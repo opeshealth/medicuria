@@ -30,19 +30,19 @@ const databaseObservationSQL = `SELECT jsonb_build_object(
  'roleReplication',(SELECT rolreplication FROM pg_roles WHERE oid=current_user::regrole),
  'connectionOwnsDatabase',pg_has_role(current_user,(SELECT datdba FROM pg_database WHERE datname=current_database()),'MEMBER'),
  'ownedApplicationSchemaCount',(SELECT count(*) FROM pg_namespace n
-   WHERE n.nspname ~ '^synqoria(_|$)' AND n.nspname<>'synqoria_migrator' AND pg_has_role(current_user,n.nspowner,'MEMBER')),
+   WHERE n.nspname ~ '^medicuria(_|$)' AND n.nspname<>'medicuria_migrator' AND pg_has_role(current_user,n.nspowner,'MEMBER')),
  'privilegedMembershipCount',(SELECT count(*) FROM pg_roles r
    WHERE r.oid<>current_user::regrole AND pg_has_role(current_user,r.oid,'MEMBER')
    AND (r.rolsuper OR r.rolbypassrls OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication
         OR r.rolname IN ('pg_execute_server_program','pg_read_server_files','pg_write_server_files','pg_read_all_data','pg_write_all_data'))),
  'applicationTableCount',(SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-   WHERE n.nspname ~ '^synqoria(_|$)' AND n.nspname<>'synqoria_migrator' AND c.relkind IN ('r','p')),
+   WHERE n.nspname ~ '^medicuria(_|$)' AND n.nspname<>'medicuria_migrator' AND c.relkind IN ('r','p')),
  'ownedApplicationTableCount',(SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-   WHERE n.nspname ~ '^synqoria(_|$)' AND n.nspname<>'synqoria_migrator' AND c.relkind IN ('r','p') AND pg_has_role(current_user,c.relowner,'MEMBER')),
+   WHERE n.nspname ~ '^medicuria(_|$)' AND n.nspname<>'medicuria_migrator' AND c.relkind IN ('r','p') AND pg_has_role(current_user,c.relowner,'MEMBER')),
  'rlsDisabledTableCount',(SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-   WHERE n.nspname ~ '^synqoria(_|$)' AND n.nspname<>'synqoria_migrator' AND c.relkind IN ('r','p') AND NOT c.relrowsecurity),
+   WHERE n.nspname ~ '^medicuria(_|$)' AND n.nspname<>'medicuria_migrator' AND c.relkind IN ('r','p') AND NOT c.relrowsecurity),
  'forceRlsDisabledTableCount',(SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-   WHERE n.nspname ~ '^synqoria(_|$)' AND n.nspname<>'synqoria_migrator' AND c.relkind IN ('r','p') AND NOT c.relforcerowsecurity),
+   WHERE n.nspname ~ '^medicuria(_|$)' AND n.nspname<>'medicuria_migrator' AND c.relkind IN ('r','p') AND NOT c.relforcerowsecurity),
  'replicationDetailsVisible',pg_has_role(current_user,'pg_monitor','MEMBER'),
  'replicationPeerCount',CASE WHEN pg_has_role(current_user,'pg_monitor','MEMBER') THEN (SELECT count(*) FROM pg_stat_replication) ELSE NULL END,
  'streamingPeerCount',CASE WHEN pg_has_role(current_user,'pg_monitor','MEMBER') THEN (SELECT count(*) FROM pg_stat_replication WHERE state='streaming') ELSE NULL END,
@@ -94,7 +94,7 @@ func (psqlDatabaseReader) Read(ctx context.Context, arguments []string) ([]byte,
 }
 
 func databaseArguments(service string) []string {
-	connection := "service=" + service + " sslmode=verify-full connect_timeout=5 application_name=synqoria-sedm-observer options='-c default_transaction_read_only=on -c statement_timeout=5000 -c lock_timeout=1000'"
+	connection := "service=" + service + " sslmode=verify-full connect_timeout=5 application_name=medicuria-sedm-observer options='-c default_transaction_read_only=on -c statement_timeout=5000 -c lock_timeout=1000'"
 	return []string{"-X", "-A", "-t", "-w", "--set=ON_ERROR_STOP=1", "--pset=pager=off", "--dbname", connection, "--command", databaseObservationSQL}
 }
 

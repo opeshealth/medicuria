@@ -2,7 +2,7 @@
 -- External proof publisher MUST bind source actor, clinical subject opaque reference,
 -- action, outcome and event-time, not only payload digest.
 BEGIN;
-ALTER TABLE synqoria_audit.ingest_attestations
+ALTER TABLE medicuria_audit.ingest_attestations
  ADD COLUMN source_actor uuid NOT NULL,
  ADD COLUMN subject_ref uuid,
  ADD COLUMN event_action varchar(64) NOT NULL CHECK(event_action ~ '^[A-Z][A-Z0-9_]{1,63}$'),
@@ -10,7 +10,7 @@ ALTER TABLE synqoria_audit.ingest_attestations
  ADD COLUMN occurred_at timestamptz NOT NULL,
  ADD COLUMN envelope_sha256 char(64) NOT NULL CHECK(envelope_sha256 ~ '^[0-9a-f]{64}$');
 
-CREATE OR REPLACE FUNCTION synqoria_audit.independent_proof_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
+CREATE OR REPLACE FUNCTION medicuria_audit.independent_proof_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN
  PERFORM pg_advisory_xact_lock(hashtextextended(OLD.proof_id::text,34));
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'audit_proof_delete_denied' USING ERRCODE='23514';END IF;
@@ -29,7 +29,7 @@ BEGIN
  RETURN NEW;
 END $f$;
 
-CREATE FUNCTION synqoria_audit.stream_head_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
+CREATE FUNCTION medicuria_audit.stream_head_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
 DECLARE stored_hash text;
 BEGIN
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'audit_stream_head_delete_denied' USING ERRCODE='23514';END IF;
@@ -44,7 +44,7 @@ BEGIN
     OR NEW.last_sequence<>OLD.last_sequence+1 THEN
   RAISE EXCEPTION 'audit_stream_sequence_invalid' USING ERRCODE='23514';
  END IF;
- SELECT event_sha256 INTO stored_hash FROM synqoria_audit.evidence_events
+ SELECT event_sha256 INTO stored_hash FROM medicuria_audit.evidence_events
  WHERE cell_id=NEW.cell_id AND facility_id=NEW.facility_id AND stream_id=NEW.stream_id
    AND sequence=NEW.last_sequence;
  IF stored_hash IS NULL OR stored_hash<>NEW.last_hash THEN
@@ -52,18 +52,18 @@ BEGIN
  END IF;
  RETURN NEW;
 END $f$;
-CREATE TRIGGER m34_stream_head_guard BEFORE INSERT OR UPDATE OR DELETE ON synqoria_audit.stream_heads
- FOR EACH ROW EXECUTE FUNCTION synqoria_audit.stream_head_guard();
-REVOKE ALL ON FUNCTION synqoria_audit.stream_head_guard() FROM PUBLIC;
+CREATE TRIGGER m34_stream_head_guard BEFORE INSERT OR UPDATE OR DELETE ON medicuria_audit.stream_heads
+ FOR EACH ROW EXECUTE FUNCTION medicuria_audit.stream_head_guard();
+REVOKE ALL ON FUNCTION medicuria_audit.stream_head_guard() FROM PUBLIC;
 
 -- A reviewed retention/export scope cannot be replaced during decision.
 -- Replace generic review trigger with schema-specific functions:
 -- PostgreSQL PL/pgSQL may still resolve referenced fields in an unused branch.
-DROP TRIGGER m34_export_review_guard ON synqoria_audit.export_requests;
-DROP TRIGGER m34_retention_review_guard ON synqoria_audit.retention_reviews;
-DROP FUNCTION synqoria_audit.review_guard();
+DROP TRIGGER m34_export_review_guard ON medicuria_audit.export_requests;
+DROP TRIGGER m34_retention_review_guard ON medicuria_audit.retention_reviews;
+DROP FUNCTION medicuria_audit.review_guard();
 
-CREATE FUNCTION synqoria_audit.export_review_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
+CREATE FUNCTION medicuria_audit.export_review_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'audit_review_delete_denied' USING ERRCODE='23514';END IF;
  IF NEW.version<>OLD.version+1 OR OLD.status<>'PROPOSED'
@@ -76,7 +76,7 @@ BEGIN
  THEN RAISE EXCEPTION 'audit_export_scope_immutable' USING ERRCODE='23514';END IF;
  RETURN NEW;
 END $f$;
-CREATE FUNCTION synqoria_audit.retention_review_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
+CREATE FUNCTION medicuria_audit.retention_review_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'audit_review_delete_denied' USING ERRCODE='23514';END IF;
  IF NEW.version<>OLD.version+1 OR OLD.status<>'PROPOSED'
@@ -89,10 +89,10 @@ BEGIN
  THEN RAISE EXCEPTION 'audit_retention_scope_immutable' USING ERRCODE='23514';END IF;
  RETURN NEW;
 END $f$;
-CREATE TRIGGER m34_export_review_guard BEFORE UPDATE OR DELETE ON synqoria_audit.export_requests
- FOR EACH ROW EXECUTE FUNCTION synqoria_audit.export_review_guard();
-CREATE TRIGGER m34_retention_review_guard BEFORE UPDATE OR DELETE ON synqoria_audit.retention_reviews
- FOR EACH ROW EXECUTE FUNCTION synqoria_audit.retention_review_guard();
-REVOKE ALL ON FUNCTION synqoria_audit.export_review_guard() FROM PUBLIC;
-REVOKE ALL ON FUNCTION synqoria_audit.retention_review_guard() FROM PUBLIC;
+CREATE TRIGGER m34_export_review_guard BEFORE UPDATE OR DELETE ON medicuria_audit.export_requests
+ FOR EACH ROW EXECUTE FUNCTION medicuria_audit.export_review_guard();
+CREATE TRIGGER m34_retention_review_guard BEFORE UPDATE OR DELETE ON medicuria_audit.retention_reviews
+ FOR EACH ROW EXECUTE FUNCTION medicuria_audit.retention_review_guard();
+REVOKE ALL ON FUNCTION medicuria_audit.export_review_guard() FROM PUBLIC;
+REVOKE ALL ON FUNCTION medicuria_audit.retention_review_guard() FROM PUBLIC;
 COMMIT;

@@ -6,7 +6,7 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 const require=createRequire(import.meta.url),root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const playwright=require(process.env.PLAYWRIGHT_CORE_PATH||"playwright-core"),webpack=require("next/dist/compiled/webpack/webpack").webpack;
-const temporary=await mkdtemp(path.join(tmpdir(),"synqoria-m06-context-"));
+const temporary=await mkdtemp(path.join(tmpdir(),"medicuria-m06-context-"));
 const reactRoot=path.dirname(require.resolve("react/package.json",{paths:[path.join(root,"apps/web")]})),reactDomRoot=path.dirname(require.resolve("react-dom/package.json",{paths:[path.join(root,"apps/web")]}));
 const A="11111111-1111-4111-8111-111111111111",B="22222222-2222-4222-8222-222222222222",EA="33333333-3333-4333-8333-333333333333",EB="44444444-4444-4444-8444-444444444444",O="55555555-5555-4555-8555-555555555555";
 let browser,assertions=0,deny=0,listHold=null,postHold=null;const commands=[],errors=[];let revision=1,summaryHold=null,summaryMismatch=false,lineageMismatch=false;const reads=[];

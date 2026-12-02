@@ -1,4 +1,4 @@
-# SYNQORIA v0.42.0 — reconciled cumulative engineering checkpoint
+# MEDICURIA v0.42.0 — reconciled cumulative engineering checkpoint
 
 **Continuity:** The latest Library checkpoint at the time of reconciliation was a separately created v0.41.0 with P06-B0044 (5 Java assertions). Its original test, status and evidence are retained under `AppointmentTransitionMutationHistoricalTest.java`, `docs/program/STATUS_v0.41.0_concurrent.md` and `evidence/batches/v410-concurrent-historical.json`. The B0044 SQL binding was strengthened and reverified (18 Java assertions) but **not counted again** in the 20 new batches P06-B0045–B0064. This v0.42.0 is the merged successor.
 
@@ -48,6 +48,6 @@ Historical P06-B0001–B0064 have batch evidence; **64 foundational batch IDs do
 - No concurrent real database double-booking, crash/restart recovery, delivery/inbox, backup/restore, transaction failover, OIDC authority or real production key management.
 - No Next.js or Expo application build/device test, accessibility/screen-reader audit or complete 320–1920 visual matrix; UX-core tests are not native/mobile certification.
 - No qualified clinical review, hospital consent/legal policy approvals, signed security assessment or pilot acceptance. Clinical/triage/medication writes remain disabled.
-- GitHub installation search for `synqoria` returned no repository; no GitHub push was performed. Persistent Library checkpoint is authoritative if upload verified.
+- GitHub installation search for `medicuria` returned no repository; no GitHub push was performed. Persistent Library checkpoint is authoritative if upload verified.
 
 **Next exact batch: P06-B0065.** Prioritize an isolated synthetic PostgreSQL harness and DBA-reviewed schema/RLS/grants; then execute actual restricted-role isolation, concurrent double-booking, rollback and outbox/idempotency integration tests. Independently unblocked source and UX work may continue without bypassing clinical release gates.

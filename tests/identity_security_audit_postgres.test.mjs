@@ -5,9 +5,9 @@ import {readFileSync} from "node:fs";
 import {spawnSync} from "node:child_process";
 import {randomUUID} from "node:crypto";
 import {IDENTITY_AUDIT_INSERT_SQL} from "../apps/web/lib/identity-security-audit.mjs";
-if(process.env.SYNQORIA_POSTGRES_INTEGRATION!=="1")throw Error("Requires disposable PostgreSQL integration DB");
+if(process.env.MEDICURIA_POSTGRES_INTEGRATION!=="1")throw Error("Requires disposable PostgreSQL integration DB");
 const env={...process.env,PGHOST:"127.0.0.1",PGPORT:"5432",PGUSER:"postgres",
- PGPASSWORD:"test-only-never-use-production",PGDATABASE:"synqoria_oidc_test",
+ PGPASSWORD:"test-only-never-use-production",PGDATABASE:"medicuria_oidc_test",
  PGOPTIONS:"-c statement_timeout=10000"};
 let cmd="psql",args=["-X","-A","-t","-v","ON_ERROR_STOP=1"];
 if(spawnSync("psql",["--version"],{encoding:"utf8"}).status!==0){
@@ -24,7 +24,7 @@ const run=(sql,{fail=false}={})=>{
  return out.stdout;
 };
 const esc=s=>s.replaceAll("'","''");
-const staffRole="SET ROLE synqoria_identity_audit_writer;\n";
+const staffRole="SET ROLE medicuria_identity_audit_writer;\n";
 const sqlArgs=(eventId,kind="LOGIN_GRANTED",outcome="PERMITTED",timestamp=Date.now())=>[
  "'"+eventId+"'","'"+ "a".repeat(64)+"'","'"+ "b".repeat(64)+"'",
  "'"+esc(kind)+"'","'"+esc(outcome)+"'","'"+randomUUID()+"'",String(timestamp)
@@ -34,25 +34,25 @@ const append=(eventId,kind,outcome,at)=>staffRole+
  "EXECUTE identity_audit("+sqlArgs(eventId,kind,outcome,at)+");";
 
 test("P03-B0043 real audit table has insert-only NOLOGIN role and forced RLS",()=>{
- run("CREATE SCHEMA IF NOT EXISTS synqoria_identity;");
+ run("CREATE SCHEMA IF NOT EXISTS medicuria_identity;");
  const schema=readFileSync(new URL("../services/identity/db/staff_security_audit_v1.sql",import.meta.url),"utf8");
  run(schema);
- assert.match(run("SELECT relrowsecurity,relforcerowsecurity FROM pg_class WHERE oid='synqoria_identity.staff_security_audit'::regclass;"),/t\|t/);
- assert.match(run("SELECT rolcanlogin,rolbypassrls FROM pg_roles WHERE rolname='synqoria_identity_audit_writer';"),/f\|f/);
- assert.equal(run("SELECT count(*) FROM pg_policies WHERE schemaname='synqoria_identity' AND tablename='staff_security_audit';").trim(),"1");
+ assert.match(run("SELECT relrowsecurity,relforcerowsecurity FROM pg_class WHERE oid='medicuria_identity.staff_security_audit'::regclass;"),/t\|t/);
+ assert.match(run("SELECT rolcanlogin,rolbypassrls FROM pg_roles WHERE rolname='medicuria_identity_audit_writer';"),/f\|f/);
+ assert.equal(run("SELECT count(*) FROM pg_policies WHERE schemaname='medicuria_identity' AND tablename='staff_security_audit';").trim(),"1");
 });
 test("P03-B0043 real Postgres append accepts only enum metadata and pseudonymous digests",()=>{
  const id=randomUUID();
  assert.match(run(append(id)),/INSERT 0 1/);
- const stored=run("SELECT kind,outcome FROM synqoria_identity.staff_security_audit WHERE event_id='"+id+"';");
+ const stored=run("SELECT kind,outcome FROM medicuria_identity.staff_security_audit WHERE event_id='"+id+"';");
  assert.match(stored,/LOGIN_GRANTED\|PERMITTED/);
  assert.match(run(append(randomUUID(),"LOGIN_DENIED","DENIED")) ,/INSERT 0 1/);
 });
 test("P03-B0043 writer cannot SELECT, DELETE or UPDATE historical metadata",()=>{
  for(const sql of [
-  staffRole+"SELECT event_id FROM synqoria_identity.staff_security_audit;",
-  staffRole+"DELETE FROM synqoria_identity.staff_security_audit;",
-  staffRole+"UPDATE synqoria_identity.staff_security_audit SET outcome='DENIED';"
+  staffRole+"SELECT event_id FROM medicuria_identity.staff_security_audit;",
+  staffRole+"DELETE FROM medicuria_identity.staff_security_audit;",
+  staffRole+"UPDATE medicuria_identity.staff_security_audit SET outcome='DENIED';"
  ])assert.match(run(sql,{fail:true}),/permission denied/i);
 });
 test("P03-B0043 illegal event and stale timestamp reject without bypass",()=>{

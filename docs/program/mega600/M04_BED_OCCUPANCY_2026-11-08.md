@@ -9,7 +9,7 @@ The source audit confirmed M04-12: `EncounterActions.propose_bed` records a bed 
 * `V024__m04_ward_bed_occupancy.sql`: `ward_units`, `ward_beds`, append-only `bed_assignments` ledger; partial unique indexes make "one active occupant per bed" and "one active bed per encounter" database invariants; a trigger forbids deletes and changes to a stay's identity; FORCE RLS.
 * `R004__m04_bed_occupancy_runtime_scope.sql`: scoped policies and least-privilege grants for the restricted runtime role (releases only through the release columns, once).
 * `BedOccupancyJdbc`: create ward/bed, assign, atomic transfer (beds locked in id order), release, out-of-service/in-service (refused while occupied), placement lookup, per-ward occupancy. Idempotent by command id, bed revisions and outbox rows in the same transaction. Patients must exist in scope and not be MERGED.
-* `BedOccupancyHttpHandler` with `contracts/openapi/synqoria-m04-bed-occupancy-v1.json` and `tests/test_m04_bed_contract.py`.
+* `BedOccupancyHttpHandler` with `contracts/openapi/medicuria-m04-bed-occupancy-v1.json` and `tests/test_m04_bed_contract.py`.
 
 ## Tests actually run (local, PostgreSQL 18.6, Java 25, restricted NOBYPASSRLS runtime role)
 Whole clinical-core suite 59/59 including `BedOccupancyPgIntegrationTest` (9) and `BedOccupancyHttpPgIntegrationTest` (2); registers 11/11; contract parity 4/4; migration audit passes. CI runs are linked on the PR.

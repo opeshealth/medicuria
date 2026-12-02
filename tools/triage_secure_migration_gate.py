@@ -4,10 +4,10 @@ NOT an RLS role/privilege test: deployment stays forbidden without a real databa
 from pathlib import Path
 import re,json
 TABLES=(
- 'synqoria_triage_secure_cases_quarantine',
- 'synqoria_triage_secure_events_quarantine',
- 'synqoria_triage_secure_outbox_quarantine',
- 'synqoria_triage_secure_receipts_quarantine',
+ 'medicuria_triage_secure_cases_quarantine',
+ 'medicuria_triage_secure_events_quarantine',
+ 'medicuria_triage_secure_outbox_quarantine',
+ 'medicuria_triage_secure_receipts_quarantine',
 )
 def audit(sql):
  text=Path(sql).read_text(encoding='utf-8')

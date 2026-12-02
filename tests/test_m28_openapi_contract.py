@@ -7,9 +7,9 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = yaml.safe_load((ROOT / "contracts/openapi/synqoria-m28-analytics-v1.yaml").read_text(encoding="utf-8"))
-api = (ROOT / "services/analytics-core/src/main/java/org/synqoria/analytics/Api.java").read_text(encoding="utf-8")
-perm = (ROOT / "services/analytics-core/src/main/java/org/synqoria/analytics/domain/Domain.java").read_text(encoding="utf-8")
+spec = yaml.safe_load((ROOT / "contracts/openapi/medicuria-m28-analytics-v1.yaml").read_text(encoding="utf-8"))
+api = (ROOT / "services/analytics-core/src/main/java/org/medicuria/analytics/Api.java").read_text(encoding="utf-8")
+perm = (ROOT / "services/analytics-core/src/main/java/org/medicuria/analytics/domain/Domain.java").read_text(encoding="utf-8")
 
 errors = []
 assert spec["info"]["title"] == "Medicuria M28 Hospital Operations and Business Intelligence API"
@@ -100,9 +100,9 @@ for path, ops in spec["paths"].items():
             errors.append(f"{path} {verb}: unknown permission")
 # the generated document is current: regenerating produces identical text
 import subprocess
-before = (ROOT / "contracts/openapi/synqoria-m28-analytics-v1.yaml").read_text(encoding="utf-8")
+before = (ROOT / "contracts/openapi/medicuria-m28-analytics-v1.yaml").read_text(encoding="utf-8")
 subprocess.run([sys.executable, str(ROOT / "tools/gen_m28_openapi.py")], check=True, capture_output=True)
-if (ROOT / "contracts/openapi/synqoria-m28-analytics-v1.yaml").read_text(encoding="utf-8") != before:
+if (ROOT / "contracts/openapi/medicuria-m28-analytics-v1.yaml").read_text(encoding="utf-8") != before:
     errors.append("contract is stale: run tools/gen_m28_openapi.py")
 
 if errors:

@@ -183,7 +183,7 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 			failure(w, 413, "configuration exceeds size limit")
 			return
 		}
-		config, err := Decode(data, filepath.Join(s.Root, "tools/deployment-manager/schemas/synqoria-deployment-schema.json"))
+		config, err := Decode(data, filepath.Join(s.Root, "tools/deployment-manager/schemas/medicuria-deployment-schema.json"))
 		if err != nil {
 			failure(w, 422, err.Error())
 			return

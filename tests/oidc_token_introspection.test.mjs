@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {verifyActiveOidcAccessToken,OidcIntrospectionError} from "../apps/web/lib/oidc-token-introspection.mjs";
-const issuer="https://identity.synqoria.org/realms/hospital",now=1814980000;
+const issuer="https://identity.medicuria.org/realms/hospital",now=1814980000;
 const config={issuer,introspectionEndpoint:issuer+"/protocol/openid-connect/token/introspect",
- clientId:"synqoria-staff",clientSecret:"vault-only-secret-DO-NOT-COMMIT-ACTUAL-ONE-0123456789",
- apiAudience:"synqoria-clinical-core"};
+ clientId:"medicuria-staff",clientSecret:"vault-only-secret-DO-NOT-COMMIT-ACTUAL-ONE-0123456789",
+ apiAudience:"medicuria-clinical-core"};
 const signedToken="headerpayload.somejwtclaims.signature";
 const verifiedIdentity=Object.freeze({subject:"verified-staff-subject",methods:["pwd","otp"]});
 const valid={active:true,sub:verifiedIdentity.subject,client_id:config.clientId,exp:now+300,
@@ -40,10 +40,10 @@ test("revoked, wrong subject, wrong audience, expired, forged issuer and untrust
 test("untrusted configuration and malformed tokens deny before network",async()=>{
  let called=0;const fetcher=async()=>{called++;return response();};
  for(const endpoint of [
- "http://identity.synqoria.org/realms/hospital/token",
+ "http://identity.medicuria.org/realms/hospital/token",
  "https://attacker.example/token",
- "https://identity.synqoria.org/other/token",
- "https://identity.synqoria.org/realms/hospital/token?redirect=https://attacker.example"
+ "https://identity.medicuria.org/other/token",
+ "https://identity.medicuria.org/realms/hospital/token?redirect=https://attacker.example"
  ])await deny(()=>verifyActiveOidcAccessToken(signedToken,verifiedIdentity,
  {...config,introspectionEndpoint:endpoint},{fetcher,nowSeconds:now}));
  await deny(()=>verifyActiveOidcAccessToken("not-a-jwt",verifiedIdentity,config,{fetcher,nowSeconds:now}));

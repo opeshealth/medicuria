@@ -33,12 +33,12 @@ printf '%s' "$TLS_PASS" > "$OUT/issuer/tls.pass"
 printf '%s' "$ISSUER" > "$OUT/issuer/issuer_url"
 
 # Token-signing key, created by the repository's own test kit. The issuer and clinical-core only ever receive the public half.
-export SYNQORIA_TEST_DEPLOYMENT=true SYNQORIA_PROFILE=test-deployment
-export SYNQORIA_SYNTHETIC_DATA_ACK=I-ACKNOWLEDGE-SYNTHETIC-DATA-ONLY-NO-REAL-PATIENTS
-KIT=$(java -cp /app/app.jar org.synqoria.testdeployment.SyntheticTestKit generate-key "$OUT/probe/signing.pk8" "$KID")
+export MEDICURIA_TEST_DEPLOYMENT=true MEDICURIA_PROFILE=test-deployment
+export MEDICURIA_SYNTHETIC_DATA_ACK=I-ACKNOWLEDGE-SYNTHETIC-DATA-ONLY-NO-REAL-PATIENTS
+KIT=$(java -cp /app/app.jar org.medicuria.testdeployment.SyntheticTestKit generate-key "$OUT/probe/signing.pk8" "$KID")
 cp "$OUT/probe/signing.pk8" "$OUT/issuer/signing.pk8"
-N=$(printf '%s\n' "$KIT" | sed -n 's/^SYNQORIA_TEST_ISSUER_JWK_N=//p')
-THUMB=$(printf '%s\n' "$KIT" | sed -n 's/^SYNQORIA_TEST_ISSUER_JWK_THUMBPRINT=//p')
+N=$(printf '%s\n' "$KIT" | sed -n 's/^MEDICURIA_TEST_ISSUER_JWK_N=//p')
+THUMB=$(printf '%s\n' "$KIT" | sed -n 's/^MEDICURIA_TEST_ISSUER_JWK_THUMBPRINT=//p')
 printf '%s' "$N" > "$OUT/issuer/jwk_n"
 printf '%s' "$KID" > "$OUT/issuer/jwk_kid"
 
@@ -67,40 +67,40 @@ while IFS='|' read -r svc prefix db role; do
   mkdir -p "$OUT/$svc"
   cp "$TMP/truststore.p12" "$OUT/$svc/truststore.p12"
   {
-    printf "export SYNQORIA_%s_DB_PASSWORD='%s'\n" "$prefix" "$PW"
-    printf "export JAVA_OPTS='%s -Djavax.net.ssl.trustStore=/run/synqoria/truststore.p12 -Djavax.net.ssl.trustStoreType=PKCS12 -Djavax.net.ssl.trustStorePassword=%s'\n" "$JAVA_OPTS_COMMON" "$TRUST_PASS"
-    [ "$svc" = cell-lifecycle-core ] && printf "export SYNQORIA_FLEET_ROUTING_KEY='%s'\n" "$(hex)"
+    printf "export MEDICURIA_%s_DB_PASSWORD='%s'\n" "$prefix" "$PW"
+    printf "export JAVA_OPTS='%s -Djavax.net.ssl.trustStore=/run/medicuria/truststore.p12 -Djavax.net.ssl.trustStoreType=PKCS12 -Djavax.net.ssl.trustStorePassword=%s'\n" "$JAVA_OPTS_COMMON" "$TRUST_PASS"
+    [ "$svc" = cell-lifecycle-core ] && printf "export MEDICURIA_FLEET_ROUTING_KEY='%s'\n" "$(hex)"
     :
   } > "$OUT/$svc/service.env"
 done <<'EOF'
-analytics-core|ANALYTICS|analytics_synthetic_test|synqoria_analytics_runtime
-audit-core|AUDIT|audit_synthetic_test|synqoria_audit_runtime
-cell-lifecycle-core|FLEET|fleet_synthetic_test|synqoria_fleet_runtime
-clinical-content-core|CONTENT|content_synthetic_test|synqoria_content_runtime
-hr-payroll-core|HR|hr_synthetic_test|synqoria_hr_runtime
-insurance-core|INSURANCE|insurance_synthetic_test|synqoria_insurance_runtime
-integration-management-core|INTEGRATION_MANAGEMENT|integration_synthetic_test|synqoria_integration_runtime
-nutrition-core|NUTRITION|nutrition_synthetic_test|synqoria_nutrition_runtime
-offline-sync-core|OFFLINE|offline_synthetic_test|synqoria_offline_runtime
-operations-core|OPS|operations_synthetic_test|synqoria_operations_runtime
-pharmacy-core|PHARMACY|pharmacy_synthetic_test|synqoria_pharmacy_runtime
-portal-core|PORTAL|portal_synthetic_test|synqoria_portal_runtime
-privacy-core|PRIVACY|privacy_synthetic_test|synqoria_privacy_runtime
-referrals-core|REFERRAL|referrals_synthetic_test|synqoria_referral_runtime
-audit-relay|AUDIT_RELAY|audit_relay_synthetic_test|synqoria_audit_relay_runtime
-analytics-feed|ANALYTICS_FEED|analytics_feed_synthetic_test|synqoria_analytics_feed_runtime
-reliability-core|RELIABILITY|reliability_synthetic_test|synqoria_reliability_runtime
-scheduling-core|SCHEDULING|scheduling_synthetic_test|synqoria_schedule_runtime
-specialty-core|SPECIALTY|specialty_synthetic_test|synqoria_specialty_runtime
+analytics-core|ANALYTICS|analytics_synthetic_test|medicuria_analytics_runtime
+audit-core|AUDIT|audit_synthetic_test|medicuria_audit_runtime
+cell-lifecycle-core|FLEET|fleet_synthetic_test|medicuria_fleet_runtime
+clinical-content-core|CONTENT|content_synthetic_test|medicuria_content_runtime
+hr-payroll-core|HR|hr_synthetic_test|medicuria_hr_runtime
+insurance-core|INSURANCE|insurance_synthetic_test|medicuria_insurance_runtime
+integration-management-core|INTEGRATION_MANAGEMENT|integration_synthetic_test|medicuria_integration_runtime
+nutrition-core|NUTRITION|nutrition_synthetic_test|medicuria_nutrition_runtime
+offline-sync-core|OFFLINE|offline_synthetic_test|medicuria_offline_runtime
+operations-core|OPS|operations_synthetic_test|medicuria_operations_runtime
+pharmacy-core|PHARMACY|pharmacy_synthetic_test|medicuria_pharmacy_runtime
+portal-core|PORTAL|portal_synthetic_test|medicuria_portal_runtime
+privacy-core|PRIVACY|privacy_synthetic_test|medicuria_privacy_runtime
+referrals-core|REFERRAL|referrals_synthetic_test|medicuria_referral_runtime
+audit-relay|AUDIT_RELAY|audit_relay_synthetic_test|medicuria_audit_relay_runtime
+analytics-feed|ANALYTICS_FEED|analytics_feed_synthetic_test|medicuria_analytics_feed_runtime
+reliability-core|RELIABILITY|reliability_synthetic_test|medicuria_reliability_runtime
+scheduling-core|SCHEDULING|scheduling_synthetic_test|medicuria_schedule_runtime
+specialty-core|SPECIALTY|specialty_synthetic_test|medicuria_specialty_runtime
 EOF
 
 # clinical-core: the PR #346 synthetic composition root. Synthetic roster, identifiers random per stack.
 TENANT=$(uuid); FACILITY=$(uuid); ACTOR=$(uuid); PATIENT=$(uuid); CELL=$(uuid); APPROVER=$(uuid); DECEDENT=$(uuid); ISSUER_ACTOR=$(uuid)
 CC_PW=$(hex)
-printf 'clinical_synthetic_test synqoria_clinical_runtime %s\n' "$CC_PW" >> "$OUT/db/role_passwords"
+printf 'clinical_synthetic_test medicuria_clinical_runtime %s\n' "$CC_PW" >> "$OUT/db/role_passwords"
 mkdir -p "$OUT/clinical-core"
 cat > "$OUT/clinical-core/roster.txt" <<EOF
-schema=synqoria.synthetic-roster.v1
+schema=medicuria.synthetic-roster.v1
 synthetic=true
 grant.1.actor=$ACTOR
 grant.1.tenant=$TENANT
@@ -112,11 +112,11 @@ grant.1.shiftActive=true
 grant.1.revoked=false
 EOF
 cat > "$OUT/clinical-core/service.env" <<EOF
-export SYNQORIA_TEST_DB_PASSWORD='$CC_PW'
-export SYNQORIA_TEST_ISSUER_JWK_N='$N'
-export SYNQORIA_TEST_ISSUER_JWK_THUMBPRINT='$THUMB'
-export SYNQORIA_TEST_DATA_KEY_B64='$(head -c32 /dev/urandom | base64 -w0)'
-export JAVA_OPTS='-XX:+UseSerialGC -Xmx96m -XX:TieredStopAtLevel=1 -XX:+ExitOnOutOfMemoryError -Djavax.net.ssl.trustStore=/run/synqoria/truststore.p12 -Djavax.net.ssl.trustStoreType=PKCS12 -Djavax.net.ssl.trustStorePassword=$TRUST_PASS'
+export MEDICURIA_TEST_DB_PASSWORD='$CC_PW'
+export MEDICURIA_TEST_ISSUER_JWK_N='$N'
+export MEDICURIA_TEST_ISSUER_JWK_THUMBPRINT='$THUMB'
+export MEDICURIA_TEST_DATA_KEY_B64='$(head -c32 /dev/urandom | base64 -w0)'
+export JAVA_OPTS='-XX:+UseSerialGC -Xmx96m -XX:TieredStopAtLevel=1 -XX:+ExitOnOutOfMemoryError -Djavax.net.ssl.trustStore=/run/medicuria/truststore.p12 -Djavax.net.ssl.trustStoreType=PKCS12 -Djavax.net.ssl.trustStorePassword=$TRUST_PASS'
 EOF
 cp "$TMP/truststore.p12" "$OUT/clinical-core/truststore.p12"
 # SYNTHETIC policy lines for the M32 port (capability|purpose|recipient|operation). A real deployment supplies its own governed mapping.
@@ -125,24 +125,24 @@ for R in patient.demographics encounter.summary encounter.audit note.read observ
 done > "$OUT/clinical-core/m32_policy.txt"
 
 # Issuer client and synthetic staff personas: key|label|sub|tenant|facility|cell|aud|profile|perms. Per-persona tokens: services have different claim contracts.
-WEB_PORT=${SYNQORIA_SYNTHETIC_WEB_PORT:-13443}
-printf 'synqoria-synthetic-web' > "$OUT/issuer/client_id"
+WEB_PORT=${MEDICURIA_SYNTHETIC_WEB_PORT:-13443}
+printf 'medicuria-synthetic-web' > "$OUT/issuer/client_id"
 WEB_CLIENT_SECRET=$(hex)
 printf '%s' "$WEB_CLIENT_SECRET" > "$OUT/issuer/client_secret"
-printf "export SYNQORIA_OPS_OIDC_CLIENT_SECRET='%s'\n" "$WEB_CLIENT_SECRET" > "$OUT/web/service.env"
-printf 'synqoria-synthetic-clinical' > "$OUT/issuer/clinical_audience"
+printf "export MEDICURIA_OPS_OIDC_CLIENT_SECRET='%s'\n" "$WEB_CLIENT_SECRET" > "$OUT/web/service.env"
+printf 'medicuria-synthetic-clinical' > "$OUT/issuer/clinical_audience"
 M32_CLIENT_SECRET=$(hex)
 AUDIT_RELAY_SECRET=$(hex); ANALYTICS_FEED_SECRET=$(hex); M13_FEED_SECRET=$(hex)
 # Service clients: id|secret|audience|cell|facility|permissions. Each worker gets only its own ingest permission.
 {
-  printf 'synqoria-synthetic-clinical-m32|%s|synqoria-synthetic-privacy|%s|%s|m32:policy_evaluate\n' "$M32_CLIENT_SECRET" "$CELL" "$FACILITY"
-  printf 'synqoria-synthetic-audit-relay|%s|synqoria-synthetic-audit|%s|%s|m34:ingest\n' "$AUDIT_RELAY_SECRET" "$CELL" "$FACILITY"
-  printf 'synqoria-synthetic-analytics-feed|%s|synqoria-synthetic-analytics|%s|%s|m28:ingest\n' "$ANALYTICS_FEED_SECRET" "$CELL" "$FACILITY"
-  printf 'synqoria-synthetic-m13-feed|%s|synqoria-synthetic-pharmacy|%s|%s|pharmacy.feed\n' "$M13_FEED_SECRET" "$CELL" "$FACILITY"
+  printf 'medicuria-synthetic-clinical-m32|%s|medicuria-synthetic-privacy|%s|%s|m32:policy_evaluate\n' "$M32_CLIENT_SECRET" "$CELL" "$FACILITY"
+  printf 'medicuria-synthetic-audit-relay|%s|medicuria-synthetic-audit|%s|%s|m34:ingest\n' "$AUDIT_RELAY_SECRET" "$CELL" "$FACILITY"
+  printf 'medicuria-synthetic-analytics-feed|%s|medicuria-synthetic-analytics|%s|%s|m28:ingest\n' "$ANALYTICS_FEED_SECRET" "$CELL" "$FACILITY"
+  printf 'medicuria-synthetic-m13-feed|%s|medicuria-synthetic-pharmacy|%s|%s|pharmacy.feed\n' "$M13_FEED_SECRET" "$CELL" "$FACILITY"
 } > "$OUT/issuer/service_clients"
 # M20 reads and settles against the M19 ledger as a service principal; its m19 grants are the workforce_grants row seed.sh writes.
 BILLINGSVC=$(uuid); BILLING_CLIENT_SECRET=$(hex)
-printf 'synqoria-synthetic-m20-ledger|%s|synqoria-synthetic-operations|%s|%s|m19:read,m19:payer|%s\n' "$BILLING_CLIENT_SECRET" "$CELL" "$FACILITY" "$BILLINGSVC" >> "$OUT/issuer/service_clients"
+printf 'medicuria-synthetic-m20-ledger|%s|medicuria-synthetic-operations|%s|%s|m19:read,m19:payer|%s\n' "$BILLING_CLIENT_SECRET" "$CELL" "$FACILITY" "$BILLINGSVC" >> "$OUT/issuer/service_clients"
 printf '%s' "$BILLING_CLIENT_SECRET" > "$OUT/insurance-core/ledger_client_secret"
 printf '%s' "$M32_CLIENT_SECRET" > "$OUT/clinical-core/m32_client_secret"
 printf 'https://web-synthetic.test:%s/api/operations/auth/callback' "$WEB_PORT" > "$OUT/issuer/redirect_uri"
@@ -155,7 +155,7 @@ BILLING=$(uuid); HRMANAGER=$(uuid); STOREKEEPER=$(uuid); FACILITIES=$(uuid); DRI
 IMGORDER=$(uuid); IMGTECH=$(uuid); IMGREPORT=$(uuid); IMGVERIFY=$(uuid); IMGCFGMAKER=$(uuid); IMGCFGCHECK=$(uuid); PHARMTECH=$(uuid); PHARMACIST=$(uuid); PHARMCHECK=$(uuid)
 # Operations personas: one role each, makers and checkers are different people. M20/M17 use their own service audiences.
 EVREQ=$(uuid); EVISSUE=$(uuid); SURGEON=$(uuid); SURGCFG=$(uuid); BBTECH=$(uuid); BBREVIEW=$(uuid); CASHIER=$(uuid); BILLAPPROVER=$(uuid); DEVTECH=$(uuid); DEVAPPROVER=$(uuid); CLAIMS=$(uuid); CLAIMCHECK=$(uuid); SPECCLIN=$(uuid); SPECCFG=$(uuid)
-OPS=synqoria-synthetic-operations
+OPS=medicuria-synthetic-operations
 EVR="m21:read,m21:evidence_request,m22:read,m22:evidence_request,m23:read,m23:evidence_request,m25:read,m25:evidence_request,m29:read,m29:evidence_request,m31:read,m31:evidence_request"
 EVI="m21:read,m21:evidence_issue,m22:read,m22:evidence_issue,m23:read,m23:evidence_issue,m25:read,m25:evidence_issue,m29:read,m29:evidence_issue,m31:read,m31:evidence_issue"
 SURGP="m14:read,m14:book,m14:schedule,m14:checklist,m14:readiness,m14:intraop,m14:anaesthesia,m14:recovery,m14:perform,m14:handover,m14:cancel"
@@ -194,9 +194,9 @@ HRA="m24:staff_read,m24:staff_approve,m24:contract_approve,m24:roster_read,m24:r
 DIETP="m26:worklist_read,m26:order_read,m26:order_prescribe,m26:order_amend,m26:order_cancel,m26:plan_manage,m26:subst_propose,nutrition.patient.read"
 DIETC="m26:worklist_read,m26:order_read,m26:order_approve,m26:plan_release,m26:subst_decide,m26:dispatch_approve,nutrition.patient.read"
 KITCH="m26:worklist_read,m26:order_read,m26:prep_record,m26:delivery_read,m26:delivery_record,m26:ack_record,nutrition.print.tray"
-PHARM=synqoria-synthetic-pharmacy
-CLIN=synqoria-synthetic-clinical
-PRIV=synqoria-synthetic-privacy
+PHARM=medicuria-synthetic-pharmacy
+CLIN=medicuria-synthetic-clinical
+PRIV=medicuria-synthetic-privacy
 cat > "$OUT/issuer/personas.txt" <<PERS
 registrar|SYNTHETIC registration clerk|$ACTOR|$TENANT|$FACILITY|$CELL|$CLIN=
 wardclerk|SYNTHETIC ward clerk|$WARD|$TENANT|$FACILITY|$CELL|$CLIN=
@@ -208,10 +208,10 @@ directivemaker|SYNTHETIC M32 directive maker|$DIRMAKER|$TENANT|$FACILITY|$CELL|$
 directivechecker|SYNTHETIC M32 directive checker|$DIRCHECKER|$TENANT|$FACILITY|$CELL|$PRIV=m32:directive_verify
 directiveactivator|SYNTHETIC M32 directive activator|$DIRACTIVATOR|$TENANT|$FACILITY|$CELL|$PRIV=m32:directive_activate
 privacyclerk|SYNTHETIC M32 consent clerk|$(cat /proc/sys/kernel/random/uuid)|$TENANT|$FACILITY|$CELL|$PRIV=m32:directive_create,m32:read
-reportdesigner|SYNTHETIC M28 report designer|$(cat /proc/sys/kernel/random/uuid)|$TENANT|$FACILITY|$CELL|synqoria-synthetic-analytics=m28:report_manage,m28:report_read
-contractauthor|SYNTHETIC M38 contract author|$(cat /proc/sys/kernel/random/uuid)|$TENANT|$FACILITY|$CELL|synqoria-synthetic-offline=m38:contract_manage,m38:sync_read
-scheduler|SYNTHETIC scheduler|$SCHEDULER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-scheduling=m02:read,m02:resource_write,m02:slot_publish,m02:book,m02:confirm,m02:arrive,m02:read_patient,m02:facility_settings,m02:cancel,m02:waitlist,m02:waitlist_accept,m02:offer
-procurement|SYNTHETIC procurement officer|$STORES|$TENANT|$FACILITY|$CELL|synqoria-synthetic-operations=m21:read,m21:create,m21:submit
+reportdesigner|SYNTHETIC M28 report designer|$(cat /proc/sys/kernel/random/uuid)|$TENANT|$FACILITY|$CELL|medicuria-synthetic-analytics=m28:report_manage,m28:report_read
+contractauthor|SYNTHETIC M38 contract author|$(cat /proc/sys/kernel/random/uuid)|$TENANT|$FACILITY|$CELL|medicuria-synthetic-offline=m38:contract_manage,m38:sync_read
+scheduler|SYNTHETIC scheduler|$SCHEDULER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-scheduling=m02:read,m02:resource_write,m02:slot_publish,m02:book,m02:confirm,m02:arrive,m02:read_patient,m02:facility_settings,m02:cancel,m02:waitlist,m02:waitlist_accept,m02:offer
+procurement|SYNTHETIC procurement officer|$STORES|$TENANT|$FACILITY|$CELL|medicuria-synthetic-operations=m21:read,m21:create,m21:submit
 allergyrecorder|SYNTHETIC M07 allergy recorder|$ALLERGYREC|$TENANT|$FACILITY|$CELL|$CLIN=
 allergychecker|SYNTHETIC M07 reconciliation checker|$ALLERGYCHK|$TENANT|$FACILITY|$CELL|$CLIN=
 prescriber|SYNTHETIC M08 prescriber|$PRESCRIBER|$TENANT|$FACILITY|$CELL|$CLIN=
@@ -245,24 +245,24 @@ cashier|SYNTHETIC M19 billing officer|$CASHIER|$TENANT|$FACILITY|$CELL|$OPS=$BIL
 billingapprover|SYNTHETIC M19 billing approver|$BILLAPPROVER|$TENANT|$FACILITY|$CELL|$OPS=$BILLA
 devicetech|SYNTHETIC M36 device technician|$DEVTECH|$TENANT|$FACILITY|$CELL|$OPS=$DEVP
 deviceapprover|SYNTHETIC M36 device approver|$DEVAPPROVER|$TENANT|$FACILITY|$CELL|$OPS=$DEVA
-claimsofficer|SYNTHETIC M20 claims officer|$CLAIMS|$TENANT|$FACILITY|$CELL|synqoria-synthetic-insurance=$CLAIMP
-claimsreviewer|SYNTHETIC M20 adjudication reviewer|$CLAIMCHECK|$TENANT|$FACILITY|$CELL|synqoria-synthetic-insurance=$CLAIMR
-specialtyclinician|SYNTHETIC M17 specialty clinician|$SPECCLIN|$TENANT|$FACILITY|$CELL|synqoria-synthetic-specialty=$SPECP
-specialtyconfig|SYNTHETIC M17 configuration approver|$SPECCFG|$TENANT|$FACILITY|$CELL|synqoria-synthetic-specialty=$SPECC
+claimsofficer|SYNTHETIC M20 claims officer|$CLAIMS|$TENANT|$FACILITY|$CELL|medicuria-synthetic-insurance=$CLAIMP
+claimsreviewer|SYNTHETIC M20 adjudication reviewer|$CLAIMCHECK|$TENANT|$FACILITY|$CELL|medicuria-synthetic-insurance=$CLAIMR
+specialtyclinician|SYNTHETIC M17 specialty clinician|$SPECCLIN|$TENANT|$FACILITY|$CELL|medicuria-synthetic-specialty=$SPECP
+specialtyconfig|SYNTHETIC M17 configuration approver|$SPECCFG|$TENANT|$FACILITY|$CELL|medicuria-synthetic-specialty=$SPECC
 pharmacychecker|SYNTHETIC M13 stock and configuration checker|$PHARMCHECK|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read,pharmacy.stock.approve,pharmacy.config.review,pharmacy.substitution.approve
-billing|SYNTHETIC billing officer|$BILLING|$TENANT|$FACILITY|$CELL|synqoria-synthetic-operations=m19:read,m19:invoice,m19:capture
-hrmanager|SYNTHETIC HR manager|$HRMANAGER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-hr=m24:staff_read,m24:leave_read,m24:leave_decide,m24:roster_read,m24:roster_review
-storekeeper|SYNTHETIC storekeeper|$STOREKEEPER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-operations=m22:read,m22:receive,m22:issue,m22:transfer,m22:count
-facilities|SYNTHETIC facilities technician|$FACILITIES|$TENANT|$FACILITY|$CELL|synqoria-synthetic-operations=m23:read,m23:maintenance
-driver|SYNTHETIC transport driver|$DRIVER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-operations=m25:read,m25:track,m25:respond,m25:arrive,m25:complete
-dietitian|SYNTHETIC dietitian|$DIETITIAN|$TENANT|$FACILITY|$CELL|synqoria-synthetic-nutrition=m26:order_read,m26:worklist_read,m26:order_prescribe
-mortuary|SYNTHETIC mortuary attendant|$MORTUARY|$TENANT|$FACILITY|$CELL|synqoria-synthetic-operations=m27:read,m27:identify,m27:store,m27:transfer
-itadmin|SYNTHETIC platform administrator|$ITADMIN|$TENANT|$FACILITY|$CELL|synqoria-synthetic-reliability=m40:health_read,m40:telemetry_read,m40:backup_read,m40:recovery_read
-auditor|SYNTHETIC auditor|$AUDITOR|$TENANT|$FACILITY|$CELL|synqoria-synthetic-audit=m34:read,m34:search,m34:timeline
-patient|SYNTHETIC patient|$PORTALACCT|$TENANT|$FACILITY|$CELL|synqoria-synthetic-portal=patient.self
-offlineoperator|SYNTHETIC M38 mobile device operator|$OFFLINEOP|$TENANT|$FACILITY|$CELL|synqoria-synthetic-offline=m38:device_manage,m38:sync_read,m38:sync_submit
-deviceverifier|SYNTHETIC M38 independent device verifier|$DEVICEVERIFIER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-offline=m38:device_manage,m38:sync_read
-portalpatient|SYNTHETIC patient (mobile portal)|$PORTALPATIENT|$TENANT|$FACILITY|$CELL|synqoria-synthetic-portal=
+billing|SYNTHETIC billing officer|$BILLING|$TENANT|$FACILITY|$CELL|medicuria-synthetic-operations=m19:read,m19:invoice,m19:capture
+hrmanager|SYNTHETIC HR manager|$HRMANAGER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-hr=m24:staff_read,m24:leave_read,m24:leave_decide,m24:roster_read,m24:roster_review
+storekeeper|SYNTHETIC storekeeper|$STOREKEEPER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-operations=m22:read,m22:receive,m22:issue,m22:transfer,m22:count
+facilities|SYNTHETIC facilities technician|$FACILITIES|$TENANT|$FACILITY|$CELL|medicuria-synthetic-operations=m23:read,m23:maintenance
+driver|SYNTHETIC transport driver|$DRIVER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-operations=m25:read,m25:track,m25:respond,m25:arrive,m25:complete
+dietitian|SYNTHETIC dietitian|$DIETITIAN|$TENANT|$FACILITY|$CELL|medicuria-synthetic-nutrition=m26:order_read,m26:worklist_read,m26:order_prescribe
+mortuary|SYNTHETIC mortuary attendant|$MORTUARY|$TENANT|$FACILITY|$CELL|medicuria-synthetic-operations=m27:read,m27:identify,m27:store,m27:transfer
+itadmin|SYNTHETIC platform administrator|$ITADMIN|$TENANT|$FACILITY|$CELL|medicuria-synthetic-reliability=m40:health_read,m40:telemetry_read,m40:backup_read,m40:recovery_read
+auditor|SYNTHETIC auditor|$AUDITOR|$TENANT|$FACILITY|$CELL|medicuria-synthetic-audit=m34:read,m34:search,m34:timeline
+patient|SYNTHETIC patient|$PORTALACCT|$TENANT|$FACILITY|$CELL|medicuria-synthetic-portal=patient.self
+offlineoperator|SYNTHETIC M38 mobile device operator|$OFFLINEOP|$TENANT|$FACILITY|$CELL|medicuria-synthetic-offline=m38:device_manage,m38:sync_read,m38:sync_submit
+deviceverifier|SYNTHETIC M38 independent device verifier|$DEVICEVERIFIER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-offline=m38:device_manage,m38:sync_read
+portalpatient|SYNTHETIC patient (mobile portal)|$PORTALPATIENT|$TENANT|$FACILITY|$CELL|medicuria-synthetic-portal=
 procurementapprover|SYNTHETIC M21 purchase approver|$PROCAPPROVER|$TENANT|$FACILITY|$CELL|$OPS=m21:read,m21:approve,m21:match
 procurementbuyer|SYNTHETIC M21 buyer and goods receiver|$PROCBUYER|$TENANT|$FACILITY|$CELL|$OPS=m21:read,m21:order,m21:receive
 storesclerk|SYNTHETIC M22 stores clerk|$STORESCLERK|$TENANT|$FACILITY|$CELL|$OPS=m22:read,m22:create,m22:receive,m22:issue,m22:transfer,m22:count,m22:reserve,m22:return
@@ -275,11 +275,11 @@ mortuaryreviewer|SYNTHETIC M27 release reviewer|$MORTREVIEW|$TENANT|$FACILITY|$C
 mortuaryauthorizer|SYNTHETIC M27 release authorizer|$MORTAUTH|$TENANT|$FACILITY|$CELL|$OPS=m27:read,m27:authorize
 mortuaryhandover|SYNTHETIC M27 handover officer|$MORTHANDOVER|$TENANT|$FACILITY|$CELL|$OPS=m27:read,m27:handover
 mortuarycustody|SYNTHETIC M27 custody receiver and witness|$MORTCUSTODY|$TENANT|$FACILITY|$CELL|$OPS=m27:read,m27:custody_receive
-hrofficer|SYNTHETIC M24 HR officer|$HROFFICER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-hr=m24:staff_read,m24:staff_manage,m24:contract_manage,m24:roster_read,m24:roster_manage,m24:leave_read,m24:leave_request
-hrapprover|SYNTHETIC M24 HR approver|$HRAPPROVER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-hr=m24:staff_read,m24:staff_approve,m24:contract_approve,m24:roster_read,m24:roster_review,m24:leave_read,m24:leave_decide
-dietplanner|SYNTHETIC M26 diet planner|$DIETPLANNER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-nutrition=m26:worklist_read,m26:order_read,m26:order_prescribe,m26:order_amend,m26:order_cancel,m26:plan_manage,m26:subst_propose,nutrition.patient.read
-dietchecker|SYNTHETIC M26 diet order checker|$DIETCHECKER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-nutrition=m26:worklist_read,m26:order_read,m26:order_approve,m26:plan_release,m26:subst_decide,m26:dispatch_approve,nutrition.patient.read
-kitchen|SYNTHETIC M26 kitchen and delivery|$KITCHEN|$TENANT|$FACILITY|$CELL|synqoria-synthetic-nutrition=m26:worklist_read,m26:order_read,m26:prep_record,m26:delivery_read,m26:delivery_record,m26:ack_record,nutrition.print.tray
+hrofficer|SYNTHETIC M24 HR officer|$HROFFICER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-hr=m24:staff_read,m24:staff_manage,m24:contract_manage,m24:roster_read,m24:roster_manage,m24:leave_read,m24:leave_request
+hrapprover|SYNTHETIC M24 HR approver|$HRAPPROVER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-hr=m24:staff_read,m24:staff_approve,m24:contract_approve,m24:roster_read,m24:roster_review,m24:leave_read,m24:leave_decide
+dietplanner|SYNTHETIC M26 diet planner|$DIETPLANNER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-nutrition=m26:worklist_read,m26:order_read,m26:order_prescribe,m26:order_amend,m26:order_cancel,m26:plan_manage,m26:subst_propose,nutrition.patient.read
+dietchecker|SYNTHETIC M26 diet order checker|$DIETCHECKER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-nutrition=m26:worklist_read,m26:order_read,m26:order_approve,m26:plan_release,m26:subst_decide,m26:dispatch_approve,nutrition.patient.read
+kitchen|SYNTHETIC M26 kitchen and delivery|$KITCHEN|$TENANT|$FACILITY|$CELL|medicuria-synthetic-nutrition=m26:worklist_read,m26:order_read,m26:prep_record,m26:delivery_read,m26:delivery_record,m26:ack_record,nutrition.print.tray
 PERS
 # Personas from init/personas.catalog, one uuid each; existing rows reuse the actors above. operations-audience personas get a workforce grant in seed.sh.
 : > "$OUT/seed/ops_roster.txt"
@@ -287,13 +287,13 @@ grep -v '^#' /init/personas.catalog | while IFS='|' read -r module key label aud
   [ "$audience" != existing ] || continue
   grep -q "^$key|" "$OUT/issuer/personas.txt" && continue
   sub=$(uuid)
-  printf '%s|%s|%s|%s|%s|%s|synqoria-synthetic-%s=%s\n' "$key" "$label" "$sub" "$TENANT" "$FACILITY" "$CELL" "$audience" "$perms" >> "$OUT/issuer/personas.txt"
+  printf '%s|%s|%s|%s|%s|%s|medicuria-synthetic-%s=%s\n' "$key" "$label" "$sub" "$TENANT" "$FACILITY" "$CELL" "$audience" "$perms" >> "$OUT/issuer/personas.txt"
   if [ "$audience" = operations ]; then printf '%s %s\n' "$sub" "$perms" >> "$OUT/seed/ops_roster.txt"; fi
 done
 # Public native clients of the two Expo apps: id|exact redirect|service audiences. They hold no secret, so the audience list is their only privilege boundary.
 cat > "$OUT/issuer/mobile_clients" <<MOBILE
-synqoria-synthetic-staff-mobile|org.synqoria.staff://oauth/callback|synqoria-synthetic-offline
-synqoria-synthetic-patient-mobile|org.synqoria.patient://oauth/callback|synqoria-synthetic-portal,synqoria-synthetic-offline
+medicuria-synthetic-staff-mobile|org.medicuria.staff://oauth/callback|medicuria-synthetic-offline
+medicuria-synthetic-patient-mobile|org.medicuria.patient://oauth/callback|medicuria-synthetic-portal,medicuria-synthetic-offline
 MOBILE
 cat >> "$OUT/clinical-core/roster.txt" <<EOF2
 grant.3.actor=$TRIAGE
@@ -375,18 +375,18 @@ EOF3
 printf 'WARD=%s\n' "$WARD" > "$OUT/db/e2e_ids.env"
 
 # Non-privileged helper roles the migrations grant to. They get a random password nobody receives.
-for role in synqoria_lookup_indexer synqoria_outbox_dispatcher synqoria_nutrition_dispatcher synqoria_schedule_dispatcher; do
+for role in medicuria_lookup_indexer medicuria_outbox_dispatcher medicuria_nutrition_dispatcher medicuria_schedule_dispatcher; do
   printf '%s %s\n' "$role" "$(hex)"
 done > "$OUT/db/helper_roles"
 # The evidence issuer signs in with its own credential, so only operations-core can use it.
 ISSUER_PW=$(hex)
-printf 'synqoria_operations_evidence_issuer %s\n' "$ISSUER_PW" >> "$OUT/db/helper_roles"
-printf "export SYNQORIA_OPS_EVIDENCE_ISSUER_PASSWORD='%s'\n" "$ISSUER_PW" >> "$OUT/operations-core/service.env"
+printf 'medicuria_operations_evidence_issuer %s\n' "$ISSUER_PW" >> "$OUT/db/helper_roles"
+printf "export MEDICURIA_OPS_EVIDENCE_ISSUER_PASSWORD='%s'\n" "$ISSUER_PW" >> "$OUT/operations-core/service.env"
 
 . /init/source-db.sh
 pw_for() { awk -v db="$1" '$1==db {print $3}' "$OUT/db/role_passwords"; }
 AUDIT_READER_PW=$(hex); FEED_READER_PW=$(hex); M13_READER_PW=$(hex)
-{ printf 'synqoria_audit_relay_reader %s\n' "$AUDIT_READER_PW"; printf 'synqoria_analytics_feed_reader %s\n' "$FEED_READER_PW"; printf 'synqoria_m13_feed_reader %s\n' "$M13_READER_PW"; } >> "$OUT/db/helper_roles"
+{ printf 'medicuria_audit_relay_reader %s\n' "$AUDIT_READER_PW"; printf 'medicuria_analytics_feed_reader %s\n' "$FEED_READER_PW"; printf 'medicuria_m13_feed_reader %s\n' "$M13_READER_PW"; } >> "$OUT/db/helper_roles"
 
 # audit-relay: Ed25519 evidence key generated per stack (never committed), one reader connection per registered source.
 mkdir -p "$OUT/audit-relay"
@@ -396,12 +396,12 @@ pw_for audit_relay_synthetic_test > "$OUT/audit-relay/db_password"
 printf '%s' "$AUDIT_READER_PW" > "$OUT/audit-relay/reader_password"
 {
   printf '{"scopes":[{"cell":"%s","facility":"%s"}],' "$CELL" "$FACILITY"
-  printf '"relayDatabase":{"jdbcUrl":"jdbc:postgresql://postgres:5432/audit_relay_synthetic_test","username":"synqoria_audit_relay_runtime","passwordFile":"/run/synqoria/db_password"},'
-  printf '"token":{"endpoint":"%s/token","clientId":"synqoria-synthetic-audit-relay","clientSecretFile":"/run/synqoria/client_secret","audience":"synqoria-synthetic-audit"},' "$ISSUER"
-  printf '"signing":{"keyId":"synthetic-audit-relay-1","privateKeyFile":"/run/synqoria/signing.pk8"},"auditBaseUrl":"http://audit-core:8097","sources":['
+  printf '"relayDatabase":{"jdbcUrl":"jdbc:postgresql://postgres:5432/audit_relay_synthetic_test","username":"medicuria_audit_relay_runtime","passwordFile":"/run/medicuria/db_password"},'
+  printf '"token":{"endpoint":"%s/token","clientId":"medicuria-synthetic-audit-relay","clientSecretFile":"/run/medicuria/client_secret","audience":"medicuria-synthetic-audit"},' "$ISSUER"
+  printf '"signing":{"keyId":"synthetic-audit-relay-1","privateKeyFile":"/run/medicuria/signing.pk8"},"auditBaseUrl":"http://audit-core:8097","sources":['
   sep=
   for pair in $(sed -n 's/.*"key": *"\([^"]*\)".*"service": *"\([^"]*\)".*/\1|\2/p' /services/audit-relay/config/sources.json); do
-    printf '%s{"key":"%s","jdbcUrl":"jdbc:postgresql://postgres:5432/%s","username":"synqoria_audit_relay_reader","passwordFile":"/run/synqoria/reader_password"}' "$sep" "${pair%|*}" "$(db_for_service "${pair#*|}")"
+    printf '%s{"key":"%s","jdbcUrl":"jdbc:postgresql://postgres:5432/%s","username":"medicuria_audit_relay_reader","passwordFile":"/run/medicuria/reader_password"}' "$sep" "${pair%|*}" "$(db_for_service "${pair#*|}")"
     sep=,
   done
   printf ']}'
@@ -413,30 +413,30 @@ pw_for analytics_feed_synthetic_test > "$OUT/analytics-feed/db_password"
 printf '%s' "$FEED_READER_PW" > "$OUT/analytics-feed/reader_password"
 {
   printf '{"scopes":[{"cell":"%s","facility":"%s"}],"analyticsBaseUrl":"http://analytics-core:8098",' "$CELL" "$FACILITY"
-  printf '"feedDatabase":{"jdbcUrl":"jdbc:postgresql://postgres:5432/analytics_feed_synthetic_test","username":"synqoria_analytics_feed_runtime","passwordFile":"/run/synqoria/db_password"},'
+  printf '"feedDatabase":{"jdbcUrl":"jdbc:postgresql://postgres:5432/analytics_feed_synthetic_test","username":"medicuria_analytics_feed_runtime","passwordFile":"/run/medicuria/db_password"},'
   printf '"token":{"bearerFile":"/feed-token/{facility}"},"sources":['
   sep=
   for pair in $(sed -n 's/.*"key": *"\([^"]*\)".*"table": *"\([^".]*\)\..*/\1|\2/p' /services/analytics-feed/config/feed-sources.json); do
-    printf '%s{"key":"%s","jdbcUrl":"jdbc:postgresql://postgres:5432/%s","username":"synqoria_analytics_feed_reader","passwordFile":"/run/synqoria/reader_password","analyticsSourceId":"%s"}' "$sep" "${pair%|*}" "$(db_for_schema "${pair#*|}")" "$(uuid)"
+    printf '%s{"key":"%s","jdbcUrl":"jdbc:postgresql://postgres:5432/%s","username":"medicuria_analytics_feed_reader","passwordFile":"/run/medicuria/reader_password","analyticsSourceId":"%s"}' "$sep" "${pair%|*}" "$(db_for_schema "${pair#*|}")" "$(uuid)"
     sep=,
   done
   printf ']}'
 } > "$OUT/analytics-feed/feed.json"
-printf 'synqoria-synthetic-analytics-feed' > "$OUT/feed-token/client_id"
+printf 'medicuria-synthetic-analytics-feed' > "$OUT/feed-token/client_id"
 printf '%s' "$ANALYTICS_FEED_SECRET" > "$OUT/feed-token/client_secret"
-printf 'synqoria-synthetic-analytics' > "$OUT/feed-token/audience"
+printf 'medicuria-synthetic-analytics' > "$OUT/feed-token/audience"
 printf '%s' "$FACILITY" > "$OUT/feed-token/facility"
 printf '%s/token' "$ISSUER" > "$OUT/feed-token/token_endpoint"
 cp "$TMP/ca.pem" "$OUT/feed-token/ca.pem"
 
 # M13 feed relay: idles while the gate is closed; this config applies only once the module is authorized.
 mkdir -p "$OUT/m13-feed-relay"
-printf 'export JAVA_OPTS='"'"'%s -Djavax.net.ssl.trustStore=/run/synqoria/truststore.p12 -Djavax.net.ssl.trustStoreType=PKCS12 -Djavax.net.ssl.trustStorePassword=%s'"'"'\n' "$JAVA_OPTS_COMMON" "$TRUST_PASS" > "$OUT/m13-feed-relay/service.env"
+printf 'export JAVA_OPTS='"'"'%s -Djavax.net.ssl.trustStore=/run/medicuria/truststore.p12 -Djavax.net.ssl.trustStoreType=PKCS12 -Djavax.net.ssl.trustStorePassword=%s'"'"'\n' "$JAVA_OPTS_COMMON" "$TRUST_PASS" > "$OUT/m13-feed-relay/service.env"
 cp "$TMP/truststore.p12" "$OUT/m13-feed-relay/truststore.p12"
 printf '%s' "$M13_FEED_SECRET" > "$OUT/m13-feed-relay/client_secret"
 pw_for pharmacy_synthetic_test > "$OUT/m13-feed-relay/pharmacy_password"
 printf '%s' "$M13_READER_PW" > "$OUT/m13-feed-relay/reader_password"
-printf '{"scopes":[{"cell":"%s","tenant":"%s","facility":"%s"}],"pharmacyBaseUrl":"https://pharmacy-api-synthetic.test:8443","pharmacyDatabase":{"jdbcUrl":"jdbc:postgresql://postgres:5432/pharmacy_synthetic_test","username":"synqoria_pharmacy_runtime","passwordFile":"/run/synqoria/pharmacy_password"},"sourceDatabase":{"jdbcUrl":"jdbc:postgresql://postgres:5432/clinical_synthetic_test","username":"synqoria_m13_feed_reader","passwordFile":"/run/synqoria/reader_password"},"token":{"endpoint":"%s/token","clientId":"synqoria-synthetic-m13-feed","clientSecretFile":"/run/synqoria/client_secret","audience":"synqoria-synthetic-pharmacy"}}' "$CELL" "$TENANT" "$FACILITY" "$ISSUER" > "$OUT/m13-feed-relay/relay.json"
+printf '{"scopes":[{"cell":"%s","tenant":"%s","facility":"%s"}],"pharmacyBaseUrl":"https://pharmacy-api-synthetic.test:8443","pharmacyDatabase":{"jdbcUrl":"jdbc:postgresql://postgres:5432/pharmacy_synthetic_test","username":"medicuria_pharmacy_runtime","passwordFile":"/run/medicuria/pharmacy_password"},"sourceDatabase":{"jdbcUrl":"jdbc:postgresql://postgres:5432/clinical_synthetic_test","username":"medicuria_m13_feed_reader","passwordFile":"/run/medicuria/reader_password"},"token":{"endpoint":"%s/token","clientId":"medicuria-synthetic-m13-feed","clientSecretFile":"/run/medicuria/client_secret","audience":"medicuria-synthetic-pharmacy"}}' "$CELL" "$TENANT" "$FACILITY" "$ISSUER" > "$OUT/m13-feed-relay/relay.json"
 
 cat > "$OUT/seed/ids.env" <<EOF
 CELL=$CELL

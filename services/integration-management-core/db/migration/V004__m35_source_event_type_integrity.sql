@@ -1,13 +1,13 @@
 -- M35 V004: issuer attestation includes event type; PostgreSQL admission independently
 -- checks event+digest+partner identity even when Java validation is bypassed.
 BEGIN;
-ALTER TABLE synqoria_integration.partner_proofs
+ALTER TABLE medicuria_integration.partner_proofs
  ADD COLUMN source_event_type varchar(64)
  CHECK(source_event_type IS NULL OR source_event_type ~ '^[A-Z][A-Z0-9_]{1,63}$');
-ALTER TABLE synqoria_integration.partner_proofs
+ALTER TABLE medicuria_integration.partner_proofs
  ADD CONSTRAINT m35_event_type_exact
  CHECK((proof_type='SOURCE_MESSAGE')=(source_event_type IS NOT NULL));
-CREATE OR REPLACE FUNCTION synqoria_integration.proof_guard()
+CREATE OR REPLACE FUNCTION medicuria_integration.proof_guard()
 RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'm35_proof_delete_denied' USING ERRCODE='23514';END IF;
@@ -22,12 +22,12 @@ BEGIN
  THEN RAISE EXCEPTION 'm35_proof_rebinding_denied' USING ERRCODE='23514';END IF;
  RETURN NEW;
 END $f$;
-CREATE FUNCTION synqoria_integration.message_admission() RETURNS trigger LANGUAGE plpgsql AS $f$
+CREATE FUNCTION medicuria_integration.message_admission() RETURNS trigger LANGUAGE plpgsql AS $f$
 DECLARE p record;
 BEGIN
  PERFORM pg_advisory_xact_lock(hashtextextended(NEW.source_proof_id::text,35));
- SELECT proof.proof_id,proof.external_actor INTO p FROM synqoria_integration.partner_proofs proof
- JOIN synqoria_integration.partners partner
+ SELECT proof.proof_id,proof.external_actor INTO p FROM medicuria_integration.partner_proofs proof
+ JOIN medicuria_integration.partners partner
   ON partner.cell_id=proof.cell_id AND partner.facility_id=proof.facility_id
    AND partner.partner_code=proof.partner_code
  WHERE proof.cell_id=NEW.cell_id AND proof.facility_id=NEW.facility_id
@@ -44,7 +44,7 @@ BEGIN
  END IF;
  RETURN NEW;
 END $f$;
-CREATE TRIGGER m35_message_admission_guard BEFORE INSERT ON synqoria_integration.messages
- FOR EACH ROW EXECUTE FUNCTION synqoria_integration.message_admission();
-REVOKE ALL ON FUNCTION synqoria_integration.message_admission() FROM PUBLIC;
+CREATE TRIGGER m35_message_admission_guard BEFORE INSERT ON medicuria_integration.messages
+ FOR EACH ROW EXECUTE FUNCTION medicuria_integration.message_admission();
+REVOKE ALL ON FUNCTION medicuria_integration.message_admission() FROM PUBLIC;
 COMMIT;

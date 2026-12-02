@@ -7,9 +7,9 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = yaml.safe_load((ROOT / "contracts/openapi/synqoria-m39-fleet-v1.yaml").read_text(encoding="utf-8"))
-api = (ROOT / "services/cell-lifecycle-core/src/main/java/org/synqoria/fleet/Api.java").read_text(encoding="utf-8")
-perm = (ROOT / "services/cell-lifecycle-core/src/main/java/org/synqoria/fleet/domain/Domain.java").read_text(encoding="utf-8")
+spec = yaml.safe_load((ROOT / "contracts/openapi/medicuria-m39-fleet-v1.yaml").read_text(encoding="utf-8"))
+api = (ROOT / "services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/Api.java").read_text(encoding="utf-8")
+perm = (ROOT / "services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/domain/Domain.java").read_text(encoding="utf-8")
 
 errors = []
 assert spec["openapi"].startswith("3.1"), "OpenAPI 3.1 expected"
@@ -75,9 +75,9 @@ for path, ops in spec["paths"].items():
             errors.append(f"{path} {verb}: unknown permission")
 # the generated document is current: regenerating produces identical text
 import subprocess
-before = (ROOT / "contracts/openapi/synqoria-m39-fleet-v1.yaml").read_text(encoding="utf-8")
+before = (ROOT / "contracts/openapi/medicuria-m39-fleet-v1.yaml").read_text(encoding="utf-8")
 subprocess.run([sys.executable, str(ROOT / "tools/gen_m39_openapi.py")], check=True, capture_output=True)
-if (ROOT / "contracts/openapi/synqoria-m39-fleet-v1.yaml").read_text(encoding="utf-8") != before:
+if (ROOT / "contracts/openapi/medicuria-m39-fleet-v1.yaml").read_text(encoding="utf-8") != before:
     errors.append("contract is stale: run tools/gen_m39_openapi.py")
 
 if errors:

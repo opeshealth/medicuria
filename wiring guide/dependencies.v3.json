@@ -1,9 +1,9 @@
 {
-  "schemaVersion": "synqoria.wiring.dependencies.v3",
+  "schemaVersion": "medicuria.wiring.dependencies.v3",
   "status": "DESIGN_DERIVED_NOT_VERIFIED",
   "basis": [
-    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+    "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+    "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
     "registers/ui-cross-module-workflow-14.json"
   ],
   "warning": "Not proof of implementation, not an automatically ordered build DAG; cycles, data flow direction and interface versions must be reviewed by actual domain owners.",

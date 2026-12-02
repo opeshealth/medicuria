@@ -1,5 +1,5 @@
 {
- "schemaVersion": "synqoria.m12-printable-id-map.v1",
+ "schemaVersion": "medicuria.m12-printable-id-map.v1",
  "module": "M12",
  "date": "2026-11-08",
  "purpose": "Reconciles the two printable identifier schemes for imaging: DOC-M12-nn (registers/hospital-document-template-catalog-v1.json) and HT-RAD-nnn / P05 (apps/web/app/ui/printables/catalog-rad.json). A mapping table ONLY: no identifier is renamed, no template is merged, no content is approved.",

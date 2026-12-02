@@ -3,7 +3,7 @@
 // Drives system Chrome through deploy/synthetic (compose.yaml + compose.e2e.yaml). Each case reports exactly one of
 // PASS, NOT_VERIFIED, BROKEN or BLOCKED. A case that could not run is never a PASS. No clinical, security or acceptance claim is made.
 // No patient data is put in URLs or logs: only screen IDs and HTTP statuses are logged.
-// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, SYNQORIA_SYNTHETIC_WEB_PORT (13443), SYNQORIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT
+// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, MEDICURIA_SYNTHETIC_WEB_PORT (13443), MEDICURIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT
 const path = require("node:path");
 const fs = require("node:fs");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
@@ -11,8 +11,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-cor
 const MODULE = "M12";
 const PERSONA = "clinician"; // no synthetic persona holds m12 permissions; the BFF gate answers before identity
 const DENIED_PERSONA = "registrar"; // holds no m12 permission
-const WEB_PORT = process.env.SYNQORIA_SYNTHETIC_WEB_PORT || "13443";
-const OIDC_PORT = process.env.SYNQORIA_SYNTHETIC_OIDC_PORT || "13444";
+const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
+const OIDC_PORT = process.env.MEDICURIA_SYNTHETIC_OIDC_PORT || "13444";
 const WEB = `https://web-synthetic.test:${WEB_PORT}`;
 const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const OUT = process.env.E2E_OUT || path.join(process.cwd(), "e2e-nav-m12-results");
@@ -54,7 +54,7 @@ async function setShellLang(page, lang) {
 }
 // M12 renders ImagingWorkbench (owned by w9), which carries data-real-screen-id on its <main>.
 // GATED BUILD (Issue #71, paused by the product owner): the imaging BFF answers 503 module_not_authorized until
-// SYNQORIA_M12_ENABLED and SYNQORIA_M12_AUTHORIZATION_REF exist. The synthetic stack sets neither, so every worklist
+// MEDICURIA_M12_ENABLED and MEDICURIA_M12_AUTHORIZATION_REF exist. The synthetic stack sets neither, so every worklist
 // and save is BLOCKED here and nothing is bypassed.
 const REAL = "main[data-real-screen-id]";
 async function assertRealScreen(page, screen) {
@@ -91,7 +91,7 @@ async function recordFlow(page, screen, lang) {
   if (status === 200) throw new NotVerified("imaging BFF answered 200; record open/save/return is not yet scripted for an authorized build");
   if (status === 503 && /module_not_authorized/.test(text)) {
     if (name && !(await real.locator('[role="alert"]').count())) throw new Error("BFF refused but the screen shows no refusal state");
-    throw new Blocked("imaging BFF answers 503 module_not_authorized (GATED BUILD, Issue #71): SYNQORIA_M12_ENABLED and an authorization reference are not set in the synthetic stack");
+    throw new Blocked("imaging BFF answers 503 module_not_authorized (GATED BUILD, Issue #71): MEDICURIA_M12_ENABLED and an authorization reference are not set in the synthetic stack");
   }
   if (status === 503) throw new Blocked(`imaging BFF answers 503 (${text.slice(0, 60)})`);
   throw new Error(`imaging BFF answered ${status}`);

@@ -1,4 +1,5 @@
-$ java -ea -cp /mnt/data/synqoria_v19/classes org.synqoria.registration.V190ReviewScopeTest
+Historical transcription. Original Git blob 33ffb74743b775d345274b04e67ee66904d522a4. See evidence/ARCHIVE.md.
+$ java -ea -cp /mnt/data/former-product_v19/classes org.former-product.registration.V190ReviewScopeTest
 PASS P05-B0028 8 scope checks
 
 exit=0 P05-B0028

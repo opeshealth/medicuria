@@ -10,7 +10,7 @@ DC=(docker compose -f compose.yaml -f compose.e2e.yaml)
 CORE=(oidc-issuer clinical-core operations-core scheduling-core privacy-core web tls-edge)
 PROFILES=()
 # Opt-in: also start the services behind the seven staff BFF proxies. Off by default so the browser journey boots exactly the services it uses.
-if [ "${SYNQORIA_E2E_BFF_BACKENDS:-}" = 1 ]; then
+if [ "${MEDICURIA_E2E_BFF_BACKENDS:-}" = 1 ]; then
   CORE+=(analytics-core audit-core clinical-content-core cell-lifecycle-core integration-management-core offline-sync-core reliability-core
          referrals-core audit-relay analytics-feed feed-token)
   PROFILES=(--profile workers)
@@ -19,7 +19,7 @@ fi
 # policy), so the browser lanes always start these services. The default stack (compose.yaml, up.sh) still keeps every one of them dark.
 CORE+=(hr-payroll-core nutrition-core pharmacy-core specialty-core insurance-core portal-core)
 PROFILES+=(--profile needs-governed-config --profile m13-pharmacy --profile m17-specialty --profile m20-insurance)
-TIMEOUT=${SYNQORIA_SYNTHETIC_TIMEOUT:-420}
+TIMEOUT=${MEDICURIA_SYNTHETIC_TIMEOUT:-420}
 "${DC[@]}" --profile tools --profile needs-governed-config --profile m13-pharmacy --profile m17-specialty --profile m20-insurance down -v --remove-orphans >/dev/null 2>&1
 if [ "${1:-}" != "--nobuild" ]; then
   for s in "${CORE[@]}"; do
@@ -41,13 +41,13 @@ for s in "${CORE[@]}"; do
   case "$st" in */healthy|running/) ;; *) "${DC[@]}" logs --tail 15 --no-log-prefix "$s" 2>&1 | cut -c1-240 ;; esac
 done
 # SYNTHETIC-DEMO records from the owner's fictional demo baseline (PR #432): extracted on the host, mapped by the seed, encounters through the API.
-DEMO_ZIP="../../demo data/SYNQORIA_Demo_Dataset_v3.zip"
+DEMO_ZIP="../../demo data/MEDICURIA_Demo_Dataset_v3.zip"
 if [ -f "$DEMO_ZIP" ]; then
-  export SYNQORIA_DEMO_DATA_DIR; SYNQORIA_DEMO_DATA_DIR=$(mktemp -d)
-  python3 -I init/demo_dataset.py "$DEMO_ZIP" "$SYNQORIA_DEMO_DATA_DIR" || ok=0
-  chmod -R a+rX "$SYNQORIA_DEMO_DATA_DIR"
+  export MEDICURIA_DEMO_DATA_DIR; MEDICURIA_DEMO_DATA_DIR=$(mktemp -d)
+  python3 -I init/demo_dataset.py "$DEMO_ZIP" "$MEDICURIA_DEMO_DATA_DIR" || ok=0
+  chmod -R a+rX "$MEDICURIA_DEMO_DATA_DIR"
 fi
 "${DC[@]}" --profile tools run --rm --no-deps seed || ok=0
-[ -n "${SYNQORIA_DEMO_DATA_DIR:-}" ] && { "${DC[@]}" --profile tools run --rm --no-deps clinical-seed || ok=0; }
+[ -n "${MEDICURIA_DEMO_DATA_DIR:-}" ] && { "${DC[@]}" --profile tools run --rm --no-deps clinical-seed || ok=0; }
 [ "$ok" = 1 ] && { echo "STACK READY"; exit 0; }
 echo "STACK NOT READY"; exit 1

@@ -61,7 +61,7 @@ test("M04 bed BFF allows exactly the documented routes and no query", () => {
 test("both proxies are authenticated, CSRF protected, origin pinned and bounded", () => {
  for (const name of ["registry", "beds"]) {
   const proxy = read(root + "app/api/" + name + "/proxy/[...segments]/route.ts");
-  for (const required of ["opsConfig", "opsCheckCsrf", "opsCheckOrigin", "Idempotency-Key", "Cache-Control", 'redirect:"error"', "SYNQORIA_CLINICAL_API_ORIGIN", "8192", 'parsed.protocol!=="https:"']) {
+  for (const required of ["opsConfig", "opsCheckCsrf", "opsCheckOrigin", "Idempotency-Key", "Cache-Control", 'redirect:"error"', "MEDICURIA_CLINICAL_API_ORIGIN", "8192", 'parsed.protocol!=="https:"']) {
    assert.ok(proxy.includes(required), name + " " + required);
   }
   assert.ok(proxy.includes("lib/" + name + "/proxy-policy"));

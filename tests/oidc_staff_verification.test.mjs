@@ -6,8 +6,8 @@ import {OidcVerificationError,verifyStaffOidcTokens} from "../apps/web/lib/oidc-
 const {privateKey,publicKey}=generateKeyPairSync("rsa",{modulusLength:2048});
 const publicJwk=publicKey.export({format:"jwk"});
 const jwks={keys:[{...publicJwk,kid:"test-key",use:"sig",alg:"RS256"}]};
-const issuer="https://identity.synqoria.org/realms/hospital",clientId="synqoria-staff",
- apiAudience="synqoria-clinical-core",nonce="h-random-server-owned-nonce-0123456789",now=1814980000;
+const issuer="https://identity.medicuria.org/realms/hospital",clientId="medicuria-staff",
+ apiAudience="medicuria-clinical-core",nonce="h-random-server-owned-nonce-0123456789",now=1814980000;
 const idClaims={iss:issuer,sub:"staff-directory-ref-001",aud:clientId,nonce,
   iat:now-10,exp:now+300,auth_time:now-20,amr:["pwd","otp"]};
 const accessClaims={iss:issuer,sub:idClaims.sub,aud:apiAudience,client_id:clientId,
@@ -56,7 +56,7 @@ test("expired tokens, forged future timestamps, old auth and missing MFA denied"
  rejects(options({...idClaims,amr:["pwd","otp"],nbf:now+120}));
 });
 test("invalid trusted configuration, token type and misleading scopes denied",()=>{
- rejects(options(idClaims,accessClaims,{issuer:"http://identity.synqoria.org/realms/hospital"}));
+ rejects(options(idClaims,accessClaims,{issuer:"http://identity.medicuria.org/realms/hospital"}));
  rejects(options(idClaims,accessClaims,{nonce:"short"}));
  rejects(options(idClaims,accessClaims,{maxAuthenticationAgeSeconds:86400}));
  rejects(options(idClaims,{...accessClaims,scope:"patient:view patient:view"}));

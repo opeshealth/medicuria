@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "synqoria.reconciliation.v1",
+  "schemaVersion": "medicuria.reconciliation.v1",
   "generatedAtUtc": "2026-11-29T18:28:12+00:00",
   "mainShaInspected": "d05ddccb46b54f3da5e510b0d677c56df8b073f2",
   "canonical": {

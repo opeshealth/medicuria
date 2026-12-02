@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // M08 medication prescribing - NAVIGATION browser evidence (worker w5). SYNTHETIC DATA ONLY; M08 stays behind the Issue #71 gate.
-// The synthetic stack does not set SYNQORIA_M08_ENABLED or an authorization reference, so every M08 BFF call must refuse with
+// The synthetic stack does not set MEDICURIA_M08_ENABLED or an authorization reference, so every M08 BFF call must refuse with
 // module_not_authorized. This lane proves navigation around that honest refusal: shell click-through, deep link, refresh, Back/Forward,
 // single active item and breadcrumb, one-use order hand-off (no identifier in the URL), legacy query scrub, unsaved-change guard,
 // expired session, offline, EN/FR and a 375px viewport. Order create/authorize/readback cannot run while gated and is reported BLOCKED.
@@ -10,8 +10,8 @@ const fs = require("node:fs");
 const crypto = require("node:crypto");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
 
-const WEB_PORT = process.env.SYNQORIA_SYNTHETIC_WEB_PORT || "13443";
-const OIDC_PORT = process.env.SYNQORIA_SYNTHETIC_OIDC_PORT || "13444";
+const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
+const OIDC_PORT = process.env.MEDICURIA_SYNTHETIC_OIDC_PORT || "13444";
 const WEB = `https://web-synthetic.test:${WEB_PORT}`;
 const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const OUT = process.env.E2E_OUT || path.join(process.cwd(), "nav-m08-results");
@@ -128,7 +128,7 @@ async function gate(page, lang) {
 async function handOff(page, lang) {
   const order = crypto.randomUUID();
   await page.goto(WEB + "/workforce/clinical/M08-S01", { waitUntil: "domcontentloaded" });
-  await page.evaluate(o => sessionStorage.setItem("synqoria.m08.taskContext", JSON.stringify({ order: o, at: Date.now() })), order);
+  await page.evaluate(o => sessionStorage.setItem("medicuria.m08.taskContext", JSON.stringify({ order: o, at: Date.now() })), order);
   const detail = awaitResponse(page, r => new URL(r.url()).pathname === `/api/medication/proxy/detail/${order}`);
   const details = await openSidebarModule(page);
   await details.getByRole("link", { name: M08.screens[4][lang], exact: true }).click();
@@ -136,7 +136,7 @@ async function handOff(page, lang) {
   const r = await detail;
   if (r.status() !== 503) throw new Error(`order detail answered ${r.status()} while gated`);
   if ((await page.locator("#md-order").inputValue()) !== order) throw new Error("order not carried to S05");
-  if (await page.evaluate(() => sessionStorage.getItem("synqoria.m08.taskContext"))) throw new Error("hand-off not consumed");
+  if (await page.evaluate(() => sessionStorage.getItem("medicuria.m08.taskContext"))) throw new Error("hand-off not consumed");
   await assertGated(page, "gated");
   // Legacy links with ?order= are honoured once and scrubbed from the address bar.
   const legacy = crypto.randomUUID();
@@ -231,7 +231,7 @@ async function mobile(browser, lang) {
     await step(lang, "M08-gate-refusal", page, () => gate(page, lang));
     await step(lang, "M08-order-hand-off", page, () => handOff(page, lang));
     await step(lang, "M08-unsaved-guard", page, () => dirtyGuard(page, lang));
-    await step(lang, "M08-order-journey-readback", null, async () => { throw new Blocked("M08 is gated (Issue #71): the synthetic stack sets no SYNQORIA_M08_ENABLED/authorization reference, so no order can be created, authorized or read back"); });
+    await step(lang, "M08-order-journey-readback", null, async () => { throw new Blocked("M08 is gated (Issue #71): the synthetic stack sets no MEDICURIA_M08_ENABLED/authorization reference, so no order can be created, authorized or read back"); });
     await step(lang, "M08-refusals", null, () => refusals(browser, lang));
     await step(lang, "M08-mobile-keyboard", null, () => mobile(browser, lang));
     await ctx.tracing.stop({ path: path.join(OUT, `${lang}-trace.zip`) }).catch(() => {});

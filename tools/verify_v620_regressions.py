@@ -6,12 +6,12 @@ ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'evidence/v620';OUT.mkdir(exist_ok=True,parents=True)
 CLASSES=str(ROOT/'.v620-classes')
 scenarios={
- 'java_all_domain_operations':['java','-ea','-cp',CLASSES,'org.synqoria.longitudinal.ClinicalVerticalBatchTest','all'],
- 'java_adversarial':['java','-ea','-cp',CLASSES,'org.synqoria.longitudinal.ClinicalBoundaryAdversarialTest'],
- 'java_jdbc_protocol':['java','-ea','-cp',CLASSES,'org.synqoria.longitudinal.LongitudinalJdbcContractTest','all'],
- 'java_snapshot_crypto':['java','-ea','-cp',CLASSES,'org.synqoria.longitudinal.LongitudinalDurabilityTest','all'],
- 'java_jdbc_http':['java','-ea','-cp',CLASSES,'org.synqoria.longitudinal.LongitudinalJDBCWireLoopbackTest'],
- 'java_supplemental_http':['java','-ea','-cp',CLASSES,'org.synqoria.longitudinal.LongitudinalSupplementalReadsTest','all'],
+ 'java_all_domain_operations':['java','-ea','-cp',CLASSES,'org.medicuria.longitudinal.ClinicalVerticalBatchTest','all'],
+ 'java_adversarial':['java','-ea','-cp',CLASSES,'org.medicuria.longitudinal.ClinicalBoundaryAdversarialTest'],
+ 'java_jdbc_protocol':['java','-ea','-cp',CLASSES,'org.medicuria.longitudinal.LongitudinalJdbcContractTest','all'],
+ 'java_snapshot_crypto':['java','-ea','-cp',CLASSES,'org.medicuria.longitudinal.LongitudinalDurabilityTest','all'],
+ 'java_jdbc_http':['java','-ea','-cp',CLASSES,'org.medicuria.longitudinal.LongitudinalJDBCWireLoopbackTest'],
+ 'java_supplemental_http':['java','-ea','-cp',CLASSES,'org.medicuria.longitudinal.LongitudinalSupplementalReadsTest','all'],
  'ux_core':['npm','run','check:ux'],
  'source_safety':['npm','run','check:source'],
  'canonical_registers':['npm','run','check:registers'],
@@ -21,7 +21,7 @@ scenarios={
  'quarantined_schema':['python','-m','unittest','tests.test_v620_quarantine','-v'],
  'openapi_contract':['python','-m','unittest','tests.test_longitudinal_contract','-v'],
 }
-for n in range(61,69):scenarios[f'legacy_longitudinal_HTTP_{n}']=['java','-ea','-cp',CLASSES,'org.synqoria.longitudinal.LongitudinalHttpBoundaryTest',f'P07-B{n:04d}']
+for n in range(61,69):scenarios[f'legacy_longitudinal_HTTP_{n}']=['java','-ea','-cp',CLASSES,'org.medicuria.longitudinal.LongitudinalHttpBoundaryTest',f'P07-B{n:04d}']
 results={};passed=0
 for name,command in scenarios.items():
  try:

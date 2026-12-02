@@ -20,7 +20,7 @@ test("Browser proxy never exposes ingestion, proof issuer or disposal",()=>{
  const proxy=read(root+"app/api/audit/proxy/[...segments]/route.ts");
  const policy=read(root+"lib/audit/proxy-policy.ts");
  for(const required of ["opsCheckOrigin","opsCheckCsrf","Idempotency-Key","Cache-Control",
- "SYNQORIA_AUDIT_API_ORIGIN",'redirect:"error"']){
+ "MEDICURIA_AUDIT_API_ORIGIN",'redirect:"error"']){
   assert.ok(proxy.includes(required));
  }
  assert.ok(!policy.includes('"ingest"'));
@@ -43,8 +43,8 @@ test("M34 sends the localized sign-in action to the operations login screen",()=
  const ui=read(root+"components/audit/AuditWorkbench.tsx");
  const prompt=ui.match(/state==="signin"&&<p role="alert"><a href="([^"]+)">\{t\.signIn\}<\/a>/);
  assert.ok(prompt,"the signed-out workstation exposes its localized sign-in action");
- const login=new URL(prompt[1],"https://synqoria.example");
- assert.equal(login.origin,"https://synqoria.example");
+ const login=new URL(prompt[1],"https://medicuria.example");
+ assert.equal(login.origin,"https://medicuria.example");
  assert.equal(login.pathname,"/login");
  assert.equal(login.searchParams.get("workspace"),"operations");
 });

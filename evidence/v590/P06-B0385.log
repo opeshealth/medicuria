@@ -1,4 +1,5 @@
-COMMAND: node --test --test-name-pattern=B0385: /mnt/data/synqoria_v59_work/packages/ux-core/tests/triage-v59-presentation-native.test.cjs
+Historical transcription. Original Git blob 614bbbf18ec9018e83a29297f43a2d9a112597d8. See evidence/ARCHIVE.md.
+COMMAND: node --test --test-name-pattern=B0385: /mnt/data/former-product_v59_work/packages/ux-core/tests/triage-v59-presentation-native.test.cjs
 EXIT_CODE: 0
 TAP version 13
 # Subtest: B0385: audit receipt is proven against matching revision, digest and operation

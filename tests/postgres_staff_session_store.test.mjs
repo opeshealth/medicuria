@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {randomBytes} from "node:crypto";
 import {createPostgresStaffSessionStore,StaffSessionStoreError,
  SESSION_INSERT_SQL,SESSION_READ_SQL,SESSION_REVOKE_SQL} from "../apps/web/lib/postgres-staff-session-store.mjs";
-const env={SYNQORIA_STAFF_TOKEN_WRAP_KEY:randomBytes(32).toString("hex")};
+const env={MEDICURIA_STAFF_TOKEN_WRAP_KEY:randomBytes(32).toString("hex")};
 const now=Date.parse("2026-11-05T21:50:00Z");
 const record={
  actorId:"11111111-1111-4111-8111-111111111111",

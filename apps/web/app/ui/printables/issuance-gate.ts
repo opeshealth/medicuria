@@ -64,5 +64,5 @@ export function checkPrintGate(
  return {allowed:false,eligibleForBackendReview:blockers.length===1,status:"BLANK_SPECIMEN_UNAPPROVED",blockers};
 }
 export function denyDocumentIssue():never{
- throw new Error("SYNQORIA_PRINT_BLOCKED_UNAPPROVED: use an authorized server document issuer");
+ throw new Error("MEDICURIA_PRINT_BLOCKED_UNAPPROVED: use an authorized server document issuer");
 }

@@ -20,7 +20,7 @@ None of these exist in this repository, and none may be invented. The chart refu
 | --- | --- |
 | `database.host`, `database.port`, `database.adminUser`, `database.cidrs` | Server, admin login for provisioning, egress ranges |
 | Identity database | Applied by a DBA from `services/identity/db`; there is no ordered manifest and the files are marked for DBA review |
-| `clinicalCore.roster.jdbcUrl`, `clinicalCore.roster.username` | Identity-database login that can `SET ROLE synqoria_identity_grant_feed_reader`, with `sslmode=verify-full` |
+| `clinicalCore.roster.jdbcUrl`, `clinicalCore.roster.username` | Identity-database login that can `SET ROLE medicuria_identity_grant_feed_reader`, with `sslmode=verify-full` |
 
 The migrator role needs the BYPASSRLS attribute, because FORCE RLS binds owners. Keep `log_statement` below `ddl` while the provision job runs.
 
@@ -33,7 +33,7 @@ The migrator role needs the BYPASSRLS attribute, because FORCE RLS binds owners.
 | `oidc.maxLoginAgeSeconds` | Longest token login age. The hospital session owner decides; there is no default |
 | `services.<name>.oidcAudience`, `clinicalCore.oidcAudience` | One audience per service |
 | `web.opsOidc.clientId` | Operations BFF client, optional |
-| `web.identity.*` | Staff sign-in, off by default. `SYNQORIA_OIDC_*` endpoints, client, API audience, redirect URI, trusted cell origin |
+| `web.identity.*` | Staff sign-in, off by default. `MEDICURIA_OIDC_*` endpoints, client, API audience, redirect URI, trusted cell origin |
 | `services.hr-payroll-core.governed.minRestHours` | Labour rule, supplied by HR governance |
 | `services.nutrition-core.governed.allergyMaxAgeHours`, `.mealWindowMinutes` | Clinical windows, supplied by clinical governance |
 | `gatedModules.<Mxx>` | `enabled` plus a written authorization reference from independent Issue #71 review |

@@ -1,0 +1,844 @@
+{
+ "openapi": "3.0.3",
+ "info": {
+  "title": "Medicuria M09 medication administration and dose records",
+  "version": "1.0.0",
+  "description": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] Every route answers 503 module_not_authorized unless MEDICURIA_M09_ENABLED=true and MEDICURIA_M09_AUTHORIZATION_REF are configured. doseId is supplied by the order owner (M08) and is never created by M09."
+ },
+ "components": {
+  "schemas": {
+   "Coded": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "system",
+     "code"
+    ],
+    "properties": {
+     "system": {
+      "type": "string"
+     },
+     "code": {
+      "type": "string"
+     }
+    },
+    "description": "Terminology reference only."
+   }
+  },
+  "securitySchemes": {
+   "bearer": {
+    "type": "http",
+    "scheme": "bearer"
+   }
+  }
+ },
+ "security": [
+  {
+   "bearer": []
+  }
+ ],
+ "paths": {
+  "/api/v1/clinical/patients/{patientId}/medication-administration-record": {
+   "get": {
+    "operationId": "getMedicationAdministrationRecord",
+    "x-capability": "medication:read",
+    "parameters": [
+     {
+      "name": "patientId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "invalid_request"
+     },
+     "401": {
+      "description": "authentication_required"
+     },
+     "403": {
+      "description": "permission_denied, no_active_privilege, witness_same_as_actor, check_not_own"
+     },
+     "404": {
+      "description": "not_found"
+     },
+     "503": {
+      "description": "module_not_authorized (default), policy_unconfigured, dose_source_unavailable, and other fail-closed states"
+     },
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/medication-dose-checks": {
+   "post": {
+    "operationId": "checkDose",
+    "x-capability": "medication:check",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "doseId",
+         "patientId",
+         "orderVersion",
+         "identityMethod",
+         "medication",
+         "doseValue",
+         "unit",
+         "route"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "doseId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "patientId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "orderVersion": {
+          "type": "integer",
+          "minimum": 1
+         },
+         "identityMethod": {
+          "type": "string"
+         },
+         "scanRef": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9:/_.\\-]{5,255}$"
+         },
+         "medication": {
+          "$ref": "#/components/schemas/Coded"
+         },
+         "doseValue": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,6})?$",
+          "description": "Exact decimal as a string; compared for equality with the order."
+         },
+         "unit": {
+          "$ref": "#/components/schemas/Coded"
+         },
+         "route": {
+          "$ref": "#/components/schemas/Coded"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "description": "invalid_request"
+     },
+     "401": {
+      "description": "authentication_required"
+     },
+     "403": {
+      "description": "permission_denied, no_active_privilege, witness_same_as_actor, check_not_own"
+     },
+     "404": {
+      "description": "not_found"
+     },
+     "503": {
+      "description": "module_not_authorized (default), policy_unconfigured, dose_source_unavailable, and other fail-closed states"
+     },
+     "200": {
+      "description": "Replay of the same commandId and body"
+     },
+     "201": {
+      "description": "Recorded"
+     },
+     "409": {
+      "description": "Business conflict with a stable code, e.g. dose_already_recorded, wrong_patient, safety_inputs_incomplete"
+     },
+     "412": {
+      "description": "stale_version or stale_revision"
+     },
+     "422": {
+      "description": "Invalid under shape or policy"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/medication-dose-witnesses": {
+   "post": {
+    "operationId": "attestWitness",
+    "x-capability": "medication:witness",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "doseId",
+         "patientId",
+         "purpose"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "doseId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "patientId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "purpose": {
+          "type": "string",
+          "enum": [
+           "ADMINISTRATION",
+           "CORRECTION"
+          ]
+         },
+         "checkId": {
+          "type": "string",
+          "format": "uuid"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "description": "invalid_request"
+     },
+     "401": {
+      "description": "authentication_required"
+     },
+     "403": {
+      "description": "permission_denied, no_active_privilege, witness_same_as_actor, check_not_own"
+     },
+     "404": {
+      "description": "not_found"
+     },
+     "503": {
+      "description": "module_not_authorized (default), policy_unconfigured, dose_source_unavailable, and other fail-closed states"
+     },
+     "200": {
+      "description": "Replay of the same commandId and body"
+     },
+     "201": {
+      "description": "Recorded"
+     },
+     "409": {
+      "description": "Business conflict with a stable code, e.g. dose_already_recorded, wrong_patient, safety_inputs_incomplete"
+     },
+     "412": {
+      "description": "stale_version or stale_revision"
+     },
+     "422": {
+      "description": "Invalid under shape or policy"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/medication-administrations": {
+   "post": {
+    "operationId": "administerDose",
+    "x-capability": "medication:administer",
+    "x-event": "MedicationAdministered",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "doseId",
+         "patientId",
+         "orderVersion",
+         "safetyRevision",
+         "medication",
+         "doseValue",
+         "unit",
+         "route",
+         "occurredAt",
+         "entryMode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "doseId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "patientId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "checkId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "orderVersion": {
+          "type": "integer",
+          "minimum": 1
+         },
+         "safetyRevision": {
+          "type": "integer",
+          "minimum": 1
+         },
+         "medication": {
+          "$ref": "#/components/schemas/Coded"
+         },
+         "doseValue": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,6})?$",
+          "description": "Exact decimal as a string; compared for equality with the order."
+         },
+         "unit": {
+          "$ref": "#/components/schemas/Coded"
+         },
+         "route": {
+          "$ref": "#/components/schemas/Coded"
+         },
+         "site": {
+          "$ref": "#/components/schemas/Coded"
+         },
+         "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+         },
+         "entryMode": {
+          "type": "string",
+          "enum": [
+           "REALTIME",
+           "LATE",
+           "DOWNTIME"
+          ]
+         },
+         "witnessAttestationId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "lateReasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$",
+          "description": "Must be listed in the reviewed policy."
+         },
+         "downtimeRef": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9:/_.\\-]{5,255}$"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "description": "invalid_request"
+     },
+     "401": {
+      "description": "authentication_required"
+     },
+     "403": {
+      "description": "permission_denied, no_active_privilege, witness_same_as_actor, check_not_own"
+     },
+     "404": {
+      "description": "not_found"
+     },
+     "503": {
+      "description": "module_not_authorized (default), policy_unconfigured, dose_source_unavailable, and other fail-closed states"
+     },
+     "200": {
+      "description": "Replay of the same commandId and body"
+     },
+     "201": {
+      "description": "Recorded"
+     },
+     "409": {
+      "description": "Business conflict with a stable code, e.g. dose_already_recorded, wrong_patient, safety_inputs_incomplete"
+     },
+     "412": {
+      "description": "stale_version or stale_revision"
+     },
+     "422": {
+      "description": "Invalid under shape or policy"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/medication-dose-outcomes": {
+   "post": {
+    "operationId": "recordDoseNotGiven",
+    "x-capability": "medication:dose:outcome",
+    "x-event": "MedicationDoseNotAdministered",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "doseId",
+         "patientId",
+         "orderVersion",
+         "outcome",
+         "reasonCode",
+         "occurredAt"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "doseId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "patientId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "orderVersion": {
+          "type": "integer",
+          "minimum": 1
+         },
+         "outcome": {
+          "type": "string",
+          "enum": [
+           "OMITTED",
+           "REFUSED",
+           "HELD"
+          ]
+         },
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$",
+          "description": "Must be listed in the reviewed policy."
+         },
+         "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+         },
+         "escalationRef": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9:/_.\\-]{5,255}$"
+         },
+         "reviewAt": {
+          "type": "string",
+          "format": "date-time"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "description": "invalid_request"
+     },
+     "401": {
+      "description": "authentication_required"
+     },
+     "403": {
+      "description": "permission_denied, no_active_privilege, witness_same_as_actor, check_not_own"
+     },
+     "404": {
+      "description": "not_found"
+     },
+     "503": {
+      "description": "module_not_authorized (default), policy_unconfigured, dose_source_unavailable, and other fail-closed states"
+     },
+     "200": {
+      "description": "Replay of the same commandId and body"
+     },
+     "201": {
+      "description": "Recorded"
+     },
+     "409": {
+      "description": "Business conflict with a stable code, e.g. dose_already_recorded, wrong_patient, safety_inputs_incomplete"
+     },
+     "412": {
+      "description": "stale_version or stale_revision"
+     },
+     "422": {
+      "description": "Invalid under shape or policy"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/medication-administrations/{doseId}": {
+   "get": {
+    "operationId": "getDoseHistory",
+    "x-capability": "medication:read",
+    "parameters": [
+     {
+      "name": "doseId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "invalid_request"
+     },
+     "401": {
+      "description": "authentication_required"
+     },
+     "403": {
+      "description": "permission_denied, no_active_privilege, witness_same_as_actor, check_not_own"
+     },
+     "404": {
+      "description": "not_found"
+     },
+     "503": {
+      "description": "module_not_authorized (default), policy_unconfigured, dose_source_unavailable, and other fail-closed states"
+     },
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/medication-administrations/{doseId}/corrections": {
+   "post": {
+    "operationId": "correctDose",
+    "x-capability": "medication:correct",
+    "x-event": "MedicationAdministrationCorrected",
+    "parameters": [
+     {
+      "name": "doseId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "If-Match",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^\"[0-9]{1,9}\"$"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "kind",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "kind": {
+          "type": "string",
+          "enum": [
+           "AMEND",
+           "ENTERED_IN_ERROR"
+          ]
+         },
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$",
+          "description": "Must be listed in the reviewed policy."
+         },
+         "doseValue": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,6})?$",
+          "description": "Exact decimal as a string; compared for equality with the order."
+         },
+         "unit": {
+          "$ref": "#/components/schemas/Coded"
+         },
+         "route": {
+          "$ref": "#/components/schemas/Coded"
+         },
+         "site": {
+          "$ref": "#/components/schemas/Coded"
+         },
+         "occurredAt": {
+          "type": "string",
+          "format": "date-time"
+         },
+         "witnessAttestationId": {
+          "type": "string",
+          "format": "uuid"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "description": "invalid_request"
+     },
+     "401": {
+      "description": "authentication_required"
+     },
+     "403": {
+      "description": "permission_denied, no_active_privilege, witness_same_as_actor, check_not_own"
+     },
+     "404": {
+      "description": "not_found"
+     },
+     "503": {
+      "description": "module_not_authorized (default), policy_unconfigured, dose_source_unavailable, and other fail-closed states"
+     },
+     "200": {
+      "description": "Replay of the same commandId and body"
+     },
+     "201": {
+      "description": "Recorded"
+     },
+     "409": {
+      "description": "Business conflict with a stable code, e.g. dose_already_recorded, wrong_patient, safety_inputs_incomplete"
+     },
+     "412": {
+      "description": "stale_version or stale_revision"
+     },
+     "422": {
+      "description": "Invalid under shape or policy"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/medication-administrations/{doseId}/fhir": {
+   "get": {
+    "operationId": "getFhirMedicationAdministration",
+    "x-capability": "medication:read",
+    "description": "HL7 FHIR R4 MedicationAdministration; status completed, not-done or entered-in-error.",
+    "parameters": [
+     {
+      "name": "doseId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "invalid_request"
+     },
+     "401": {
+      "description": "authentication_required"
+     },
+     "403": {
+      "description": "permission_denied, no_active_privilege, witness_same_as_actor, check_not_own"
+     },
+     "404": {
+      "description": "not_found"
+     },
+     "503": {
+      "description": "module_not_authorized (default), policy_unconfigured, dose_source_unavailable, and other fail-closed states"
+     },
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/medication-administration-policies": {
+   "post": {
+    "summary": "Maker proposes a DRAFT policy (medication:policy:propose)",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "OK"
+     },
+     "401": {
+      "description": "authentication_required"
+     },
+     "403": {
+      "description": "permission_denied or maker_checker_violation"
+     },
+     "404": {
+      "description": "not_found"
+     },
+     "503": {
+      "description": "module_not_authorized"
+     },
+     "400": {
+      "description": "invalid_request"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "evidenceRef",
+         "payload"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "evidenceRef": {
+          "type": "string"
+         },
+         "payload": {
+          "type": "object"
+         }
+        }
+       }
+      }
+     }
+    },
+    "operationId": "proposeAdministrationPolicy"
+   }
+  },
+  "/api/v1/clinical/medication-administration-policies/{version}": {
+   "get": {
+    "summary": "Checker reads a DRAFT (medication:policy:approve)",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "401": {
+      "description": "authentication_required"
+     },
+     "403": {
+      "description": "permission_denied or maker_checker_violation"
+     },
+     "404": {
+      "description": "not_found"
+     },
+     "503": {
+      "description": "module_not_authorized"
+     },
+     "400": {
+      "description": "invalid_request"
+     }
+    },
+    "parameters": [
+     {
+      "name": "version",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      }
+     }
+    ],
+    "operationId": "readAdministrationPolicyDraft"
+   }
+  },
+  "/api/v1/clinical/medication-administration-policies/{version}/approve": {
+   "post": {
+    "summary": "A different actor approves the DRAFT (medication:policy:approve)",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "401": {
+      "description": "authentication_required"
+     },
+     "403": {
+      "description": "permission_denied or maker_checker_violation"
+     },
+     "404": {
+      "description": "not_found"
+     },
+     "503": {
+      "description": "module_not_authorized"
+     },
+     "400": {
+      "description": "invalid_request"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         }
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "version",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      }
+     }
+    ],
+    "operationId": "approveAdministrationPolicy"
+   }
+  }
+ }
+}

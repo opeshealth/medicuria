@@ -2,8 +2,8 @@
 Static; PostgreSQL behaviour is covered by EmergencyIntakeHttpPgIntegrationTest. The existing triage contract is left untouched (asserted below)."""
 import pathlib, re, unittest, yaml
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-API = ROOT / 'contracts/openapi/synqoria-m03-emergency-intake-v1.yaml'
-CC = ROOT / 'services/clinical-core/src/main/java/org/synqoria'
+API = ROOT / 'contracts/openapi/medicuria-m03-emergency-intake-v1.yaml'
+CC = ROOT / 'services/clinical-core/src/main/java/org/medicuria'
 HANDLER = (CC / 'triage/EmergencyIntakeHttpHandler.java').read_text()
 SERVICE = (CC / 'triage/TriageIntakeService.java').read_text()
 FORBIDDEN = {'tenantId', 'facilityId', 'actorId', 'patientId_in', 'acuity', 'priority', 'disposition', 'presentingConcern', 'encounterId'}
@@ -53,7 +53,7 @@ class EmergencyIntakeContract(unittest.TestCase):
         self.assertIn('triage:emergency-intake', HANDLER)
 
     def test_existing_triage_contract_is_untouched(self):
-        d = yaml.safe_load((ROOT / 'contracts/openapi/synqoria-m03-triage-restricted-v1.yaml').read_text())
+        d = yaml.safe_load((ROOT / 'contracts/openapi/medicuria-m03-triage-restricted-v1.yaml').read_text())
         self.assertNotIn('/api/v1/triage/emergency-intake', d['paths'])
 
     def test_drift_is_detected(self):

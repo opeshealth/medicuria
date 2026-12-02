@@ -30,7 +30,7 @@ for(const file of [...new Set(paths)].sort()){
  walk(ast);
  if(controls.length||forms.length)rows.push({path:file,sha256:createHash('sha256').update(source).digest('hex'),forms,editableControls:controls,storageCalls:storage,saveStatus:'unverified_requires_runtime_write_and_readback',note:'Search, login, filter and command controls need semantic classification; no generic draft API is inferred.'});
 }
-const report={schemaVersion:'synqoria.form-persistence-inventory.v1',baseCommit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),scope:'Tracked and unignored JSX/TSX source under apps and packages; dynamic controls and non-JSX native screens need separate review.',productionVerified:false,summary:{components:rows.length,forms:rows.reduce((n,r)=>n+r.forms.length,0),editableControls:rows.reduce((n,r)=>n+r.editableControls.length,0),runtimeSavesVerifiedByThisAudit:0},components:rows};
+const report={schemaVersion:'medicuria.form-persistence-inventory.v1',baseCommit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),scope:'Tracked and unignored JSX/TSX source under apps and packages; dynamic controls and non-JSX native screens need separate review.',productionVerified:false,summary:{components:rows.length,forms:rows.reduce((n,r)=>n+r.forms.length,0),editableControls:rows.reduce((n,r)=>n+r.editableControls.length,0),runtimeSavesVerifiedByThisAudit:0},components:rows};
 const output=process.argv[2];
 if(output)writeFileSync(path.resolve(output),JSON.stringify(report,null,2)+'\n');
 console.log(JSON.stringify(report.summary));

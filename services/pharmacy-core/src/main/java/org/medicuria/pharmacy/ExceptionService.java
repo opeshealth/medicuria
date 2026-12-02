@@ -1,0 +1,120 @@
+package org.medicuria.pharmacy;
+
+import static org.medicuria.pharmacy.Db.S;
+import static org.medicuria.pharmacy.Db.m;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.*;
+import org.springframework.stereotype.Service;
+import org.medicuria.pharmacy.Db.Reply;
+import org.medicuria.pharmacy.Domain.*;
+
+/**
+ * M13-S05. Human reconciliation of uncertain outcomes (H03). Proposal and resolution are by different people; the database enforces it. Time only opens and escalates an
+ * exception, under governed timers. Nothing resolves one, and nothing repeats a dispense, by the passage of time.
+ */
+@Service
+public class ExceptionService {
+ public record Open(UUID dispenseId,String evidence){}
+ public record Propose(String outcome,String evidence){}
+ private static final Set<String> OUTCOMES=Set.of("HANDED_OVER","NOT_HANDED_OVER","NO_STOCK_EFFECT");
+ private static final Set<String> UNSETTLED=Set.of("CONSUME_PENDING","AUTHORIZED");
+ private final Db db;
+ private final DispenseService dispenses;
+ public ExceptionService(Db db,DispenseService dispenses){this.db=db;this.dispenses=dispenses;}
+
+ public Reply openDiscrepancy(Actor a,UUID key,Open b){
+  a.require(Perm.EXCEPTION_RESOLVE);
+  if(b.dispenseId()==null)throw new Violation("malformed_request");
+  Domain.text(b.evidence(),3,1000,"invalid_text");
+  return db.command(a,key,"exception.open",b,()->{
+   db.one("SELECT dispense_id FROM "+S+"dispenses WHERE dispense_id=? FOR UPDATE",b.dispenseId());
+   dispenses.openException(a,key,b.dispenseId(),"STOCK_DISCREPANCY",m("evidence",b.evidence()));
+   return new Reply(201,m("dispenseId",b.dispenseId(),"kind","STOCK_DISCREPANCY"));
+  });
+ }
+
+ public Reply propose(Actor a,UUID key,UUID id,Propose b){
+  a.require(Perm.EXCEPTION_RESOLVE);
+  if(b.outcome()==null||!OUTCOMES.contains(b.outcome()))throw new Violation("invalid_code");
+  Domain.text(b.evidence(),3,1000,"invalid_text");
+  return db.command(a,key,"exception.propose",List.of(id,b),()->{
+   Map<String,Object> e=db.one("SELECT status FROM "+S+"dispense_exceptions WHERE exception_id=? FOR UPDATE",id);
+   if(!"OPEN".equals(e.get("status")))throw new Violation("invalid_transition");
+   db.jdbc.update("UPDATE "+S+"dispense_exceptions SET status='PROPOSED',proposed_outcome=?,proposed_evidence=?,proposed_by=?,proposed_at=?,row_version=row_version+1 WHERE exception_id=?",b.outcome(),b.evidence(),a.id(),db.ts(db.now()),id);
+   db.audit(a,key,"EXCEPTION",id,"PROPOSED","OPEN","PROPOSED",m("outcome",b.outcome()));
+   return new Reply(200,m("exceptionId",id,"status","PROPOSED"));
+  });
+ }
+
+ /** Applies the reconciled physical outcome. HANDED_OVER records what really happened; it can never produce a second handover or ledger entry. */
+ public Reply resolve(Actor a,UUID key,UUID id){
+  a.require(Perm.EXCEPTION_RESOLVE);
+  Reply reply=db.command(a,key,"exception.resolve",id,()->{
+   Map<String,Object> e=db.one("SELECT status,dispense_id,kind,proposed_outcome,proposed_by FROM "+S+"dispense_exceptions WHERE exception_id=? FOR UPDATE",id);
+   if(!"PROPOSED".equals(e.get("status")))throw new Violation("invalid_transition");
+   if(a.id().equals(e.get("proposedBy")))throw new Violation("resolver_must_be_independent");
+   UUID did=Db.uuid(e.get("dispenseId"));
+   Map<String,Object> d=db.one("SELECT * FROM "+S+"dispenses WHERE dispense_id=? FOR UPDATE",did);
+   String status=(String)d.get("status"),outcome=(String)e.get("proposedOutcome");
+   boolean unsettled=UNSETTLED.contains(status);
+   BigDecimal q=new BigDecimal(d.get("quantity").toString());
+   switch(outcome){
+    case "HANDED_OVER"->{
+     if(!unsettled)throw new Violation("outcome_not_applicable");
+     db.jdbc.update("INSERT INTO "+S+"handovers(cell_id,facility_id,dispense_id,source,exception_id,quantity,actor_id,occurred_at) VALUES (?,?,?,'RECONCILIATION',?,?,?,?)",
+      a.cell(),a.facility(),did,id,q,a.id(),db.ts(db.now()));
+     dispenses.ledger(a,Db.uuid(d.get("batchId")),(String)d.get("locationCode"),"DISPENSE",q.negate(),q.negate(),did);
+     db.jdbc.update("UPDATE "+S+"dispenses SET status='RECONCILED',reconciled_by=?,row_version=row_version+1 WHERE dispense_id=?",a.id(),did);
+    }
+    case "NOT_HANDED_OVER"->{
+     if(!unsettled)throw new Violation("outcome_not_applicable");
+     dispenses.unreserve(a,d);
+     db.jdbc.update("UPDATE "+S+"dispenses SET status='RESERVATION_RELEASED',row_version=row_version+1 WHERE dispense_id=?",did);
+    }
+    default->{if(unsettled)throw new Violation("physical_outcome_required");}
+   }
+   db.jdbc.update("UPDATE "+S+"dispense_exceptions SET status='RESOLVED',resolved_by=?,resolved_at=?,row_version=row_version+1 WHERE exception_id=?",a.id(),db.ts(db.now()),id);
+   db.audit(a,key,"EXCEPTION",id,"RESOLVED","PROPOSED","RESOLVED",m("outcome",outcome,"dispenseId",did.toString()));
+   return new Reply(200,m("exceptionId",id,"status","RESOLVED","dispenseId",did,"stopOutcome","STOP_REQUESTED".equals(e.get("kind"))?("RESERVATION_RELEASED".equals(status)?"NOT_HANDED_OVER":outcome):null)); // a released reservation was never handed over, whatever the settled label
+  });
+  Map<String,Object> out=new LinkedHashMap<>(db.map(reply.body()));
+  Object stop=out.remove("stopOutcome");
+  if(stop!=null)out.put("m08StopResolved",dispenses.resolveStopAtM08(a,UUID.fromString(out.get("dispenseId").toString()),!"NOT_HANDED_OVER".equals(stop)));
+  return new Reply(reply.status(),out);
+ }
+
+ /** Timers come only from RELEASE_TIMING configuration. With none, the sweep does nothing. It opens and escalates exceptions; it never closes one. */
+ public Reply sweep(Actor a,UUID key){
+  a.require(Perm.EXCEPTION_RESOLVE);
+  return db.command(a,key,"exception.sweep",m("at",db.now().toString()),()->{
+   var cfg=db.rows("SELECT body FROM "+S+"governed_config_versions WHERE kind='RELEASE_TIMING' AND config_key='DEFAULT' AND status='ACTIVE'");
+   if(cfg.isEmpty())return new Reply(200,m("configured",false,"opened",0,"escalated",0));
+   Map<String,Object> body=db.map(cfg.getFirst().get("body"));
+   Instant now=db.now();
+   Instant openBefore=now.minusSeconds(((Number)body.get("unconfirmedExceptionSeconds")).longValue());
+   Instant escalateBefore=now.minusSeconds(((Number)body.get("escalationSeconds")).longValue());
+   int opened=0;
+   for(var d:db.rows("SELECT dispense_id,status FROM "+S+"dispenses WHERE status IN ('CONSUME_PENDING','AUTHORIZED') AND status_changed_at<=? ORDER BY dispense_id LIMIT 200 FOR UPDATE",db.ts(openBefore))){
+    String kind="CONSUME_PENDING".equals(d.get("status"))?"OUTCOME_UNKNOWN":"UNCONFIRMED_HANDOVER";
+    UUID did=Db.uuid(d.get("dispenseId"));
+    if(db.rows("SELECT 1 FROM "+S+"dispense_exceptions WHERE dispense_id=? AND kind=? AND status<>'RESOLVED'",did,kind).isEmpty()){
+     dispenses.openException(a,key,did,kind,m("note","timer elapsed without confirmation"));opened++;
+    }
+   }
+   int escalated=0;
+   for(var e:db.rows("SELECT exception_id,status FROM "+S+"dispense_exceptions WHERE status<>'RESOLVED' AND escalated_at IS NULL AND opened_at<=? ORDER BY exception_id LIMIT 200 FOR UPDATE",db.ts(escalateBefore))){
+    UUID ex=Db.uuid(e.get("exceptionId"));
+    db.jdbc.update("UPDATE "+S+"dispense_exceptions SET escalated_at=?,row_version=row_version+1 WHERE exception_id=?",db.ts(now),ex);
+    db.audit(a,key,"EXCEPTION",ex,"ESCALATED",(String)e.get("status"),(String)e.get("status"),m());escalated++;
+   }
+   return new Reply(200,m("configured",true,"opened",opened,"escalated",escalated));
+  });
+ }
+
+ public List<Map<String,Object>> list(Actor a){
+  a.require(Perm.READ);
+  return db.scoped(a,()->db.rows("SELECT e.exception_id,e.dispense_id,e.kind,e.status,e.evidence,e.opened_at,e.escalated_at,e.proposed_outcome,e.proposed_evidence,e.proposed_by,e.resolved_by,e.resolved_at,d.status AS dispense_status FROM "+S+"dispense_exceptions e JOIN "+S+"dispenses d ON d.cell_id=e.cell_id AND d.facility_id=e.facility_id AND d.dispense_id=e.dispense_id ORDER BY (e.status='RESOLVED'),e.opened_at DESC LIMIT 200"));
+ }
+}

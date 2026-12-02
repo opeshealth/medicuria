@@ -28,7 +28,7 @@ class CandidatePackagingTest(unittest.TestCase):
         (self.ui / "assets/app.js").write_text("'synthetic fixture only';")
         self.binary = self.base / "synthetic-elf-fixture"
         self.binary.write_bytes(b"\x7fELF\x02" + b"\0" * 13 + b"\x3e\x00" + b"synthetic fixture, not executable")
-        for directory in ["tools/deployment-manager/schemas", "deploy/production/chart/synqoria", "deploy/profiles",
+        for directory in ["tools/deployment-manager/schemas", "deploy/production/chart/medicuria", "deploy/profiles",
                           "deploy/provisioning", "deploy/ha", "deploy/recovery", "deploy/monitoring"]:
             path = self.root / directory
             path.mkdir(parents=True)
@@ -82,7 +82,7 @@ class CandidatePackagingTest(unittest.TestCase):
             self.assertEqual(digest, assemble.sha256(output / relative))
         self.assertFalse(status["productionAuthorized"])
         self.assertFalse(status["signed"])
-        self.assertFalse((output / "synqoria-offline-bundle-signature").exists())
+        self.assertFalse((output / "medicuria-offline-bundle-signature").exists())
 
     def test_identical_inputs_produce_identical_manifest_and_checksums(self):
         first, second = self.base / "first", self.base / "second"
@@ -102,7 +102,7 @@ class CandidatePackagingTest(unittest.TestCase):
     def offline_inputs(self):
         directory = self.base / "site-packages"
         directory.mkdir()
-        manifest = {"apiVersion": "deployment.synqoria.io/packages/v1", "packages": []}
+        manifest = {"apiVersion": "deployment.medicuria.io/packages/v1", "packages": []}
         for name in ("fixture-base", "fixture-agent"):
             filename = name + "_1.0_all.deb"
             data = name.encode("ascii")
@@ -204,11 +204,11 @@ class CandidatePackagingTest(unittest.TestCase):
         self.package(candidate)
         key = self.base / "synthetic-test-key"
         key.write_text("synthetic stub signer input, not a real private key")
-        bundle = self.base / "synqoria-offline-bundle.tar.zst"
+        bundle = self.base / "medicuria-offline-bundle.tar.zst"
         with patch.object(assemble, "invoke", side_effect=self.stub_signer(candidate, bundle)):
             assemble.sign_candidate(Path("synthetic-signer"), candidate, key, bundle, "synthetic-test")
         self.assertEqual(Path(str(bundle) + ".manifest.json").read_bytes(), (candidate / assemble.MANIFEST_NAME).read_bytes())
-        self.assertEqual(Path(str(bundle) + ".signature").read_bytes(), (candidate / "synqoria-offline-bundle-signature").read_bytes())
+        self.assertEqual(Path(str(bundle) + ".signature").read_bytes(), (candidate / "medicuria-offline-bundle-signature").read_bytes())
         self.assertFalse(json.loads((candidate / "SIGNING_STATUS.json").read_text())["productionAuthorized"])
         for line in (candidate / assemble.CHECKSUM_NAME).read_text().splitlines():
             digest, relative = line.split("  ", 1)

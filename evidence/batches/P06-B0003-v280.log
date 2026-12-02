@@ -1,4 +1,5 @@
-COMMAND ["java", "-ea", "-cp", "/tmp/synqoria-v280-classes", "org.synqoria.scheduling.ResourceReservationIndexTest"]
+Historical transcription. Original Git blob 3549eab9fcc8ac762dfb68666bc720d88097496d. See evidence/ARCHIVE.md.
+COMMAND ["java", "-ea", "-cp", "/tmp/former-product-v280-classes", "org.former-product.scheduling.ResourceReservationIndexTest"]
 EXIT_CODE 0
 PASS P06-B0003 13 overlap/isolation/release/concurrency assertions (in-memory only)
 

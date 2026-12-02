@@ -1,4 +1,5 @@
-command=["java", "-ea", "-cp", ".v630-classes", "org.synqoria.longitudinal.LongitudinalSupplementalReadsTest", "all"]
+Historical transcription. Original Git blob bf3f9af45e6f20a0b51de8abb5629eb3eca751d6. See evidence/ARCHIVE.md.
+command=["java", "-ea", "-cp", ".v630-classes", "org.former-product.longitudinal.LongitudinalSupplementalReadsTest", "all"]
 exit_code=0
 PASS supplemental reads all (8 focused assertions)
 

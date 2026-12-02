@@ -4,7 +4,7 @@
 Machine-readable matrix: `registers/mega600/M05.json` (validated by `tests/test_mega600_registers.py`). **11 of 30 checkpoints verified; 30/30 is not claimed.**
 
 ## 1. What already existed (inventory first; nothing rebuilt)
-M05 is the note engine inside the shared M04-M06 encrypted case aggregate (`services/clinical-core`, `org.synqoria.longitudinal`):
+M05 is the note engine inside the shared M04-M06 encrypted case aggregate (`services/clinical-core`, `org.medicuria.longitudinal`):
 `NoteActions` (24 operations: draft, sections, diagnoses, problems, references, confidentiality, review, revision, ready-to-sign, sign, co-sign, amendment, entered-in-error), `ClinicalCaseCore` (scope-bound aggregate, hash-chained audit, receipts, outbox), `LongitudinalJdbcPersistence`/`Provisioning`/`EnvelopeCrypto`, V020-V022, the restricted M04-M06 contract (note and note-index reads, shared `commands`), web read route, 7 M05 document templates and the P07 CI (`tools/check_longitudinal.sh`, domain tests only). The persistence had never run on PostgreSQL (V020 grants nothing; tests used a fake). All branches and closed PR heads are in `main`.
 
 ## 2. What this PR adds (new vs reused)

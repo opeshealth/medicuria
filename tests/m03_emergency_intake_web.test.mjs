@@ -8,9 +8,9 @@ const read=p=>readFileSync(p,"utf8");
 const actor="11111111-1111-4111-8111-111111111111",tenant="22222222-2222-4222-8222-222222222222",
  facility="33333333-3333-4333-8333-333333333333",patient="44444444-4444-4444-8444-444444444444",
  kase="55555555-5555-4555-8555-555555555555",cmdId="77777777-7777-4777-8777-777777777777";
-const env={SYNQORIA_STAFF_COOKIE_KEY:randomBytes(32).toString("hex"),SYNQORIA_TRUSTED_CELL_ORIGIN:"https://clinical.examplehospital.cm/",SYNQORIA_WEB_PUBLIC_ORIGIN:"https://staff.examplehospital.cm"};
+const env={MEDICURIA_STAFF_COOKIE_KEY:randomBytes(32).toString("hex"),MEDICURIA_TRUSTED_CELL_ORIGIN:"https://clinical.examplehospital.cm/",MEDICURIA_WEB_PUBLIC_ORIGIN:"https://staff.examplehospital.cm"};
 const stamp=Date.now(),token="VerifiedOpaqueToken1234567890";
-const cookie=caps=>sealStaffSession({issuer:"SYNQORIA_OIDC_VERIFIED_V1",actorId:actor,tenantId:tenant,facilityId:facility,bearer:token,issuedAt:stamp-2000,expiresAt:stamp+600000,capabilities:caps},{env,now:stamp});
+const cookie=caps=>sealStaffSession({issuer:"MEDICURIA_OIDC_VERIFIED_V1",actorId:actor,tenantId:tenant,facilityId:facility,bearer:token,issuedAt:stamp-2000,expiresAt:stamp+600000,capabilities:caps},{env,now:stamp});
 const all=["triage:emergency-intake","triage:intake","patient:register"];
 const good=(o={})=>({commandId:cmdId,arrivalMode:"WALK_IN",birthInformation:"UNKNOWN",language:"fr",...o});
 function req(body,{caps=all,origin="https://staff.examplehospital.cm",type="application/json"}={}){
@@ -25,7 +25,7 @@ function upstream(calls,answer=json(result(),201)){
 }
 
 test("arrival modes equal the existing triage channel set and the OpenAPI contract",()=>{
- const java=read("services/clinical-core/src/main/java/org/synqoria/triage/TriageIntakeService.java");
+ const java=read("services/clinical-core/src/main/java/org/medicuria/triage/TriageIntakeService.java");
  const set=[...java.match(/ARRIVAL_CHANNELS=Set\.of\(([^)]*)\)/)[1].matchAll(/"(\w+)"/g)].map(m=>m[1]).sort();
  assert.deepEqual([...ARRIVAL_MODES].sort(),set);
 });
@@ -49,7 +49,7 @@ test("parseEmergencyIntake refuses scope, clinical and unknown members and bad v
  assert.equal(parseEmergencyIntake([]),null);assert.equal(parseEmergencyIntake(null),null);
 });
 test("fails closed with cell_not_integrated when no trusted cell is configured",async()=>{
- const r=await writeEmergencyIntake(req(good()),{env:{...env,SYNQORIA_TRUSTED_CELL_ORIGIN:undefined},fetcher:async()=>{throw new Error("must not fetch");}});
+ const r=await writeEmergencyIntake(req(good()),{env:{...env,MEDICURIA_TRUSTED_CELL_ORIGIN:undefined},fetcher:async()=>{throw new Error("must not fetch");}});
  assert.equal(r.status,503);assert.equal((await r.json()).code,"cell_not_integrated");
 });
 test("origin, size, content type, session and capabilities are enforced before any upstream write",async()=>{

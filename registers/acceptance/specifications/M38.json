@@ -1,11 +1,11 @@
 {
-  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "schemaVersion": "medicuria.extracted-module-spec.v1",
   "moduleId": "M38",
   "name": "Offline synchronization and ownership reconciliation",
   "owner": "claude_newest",
   "originalRequirementsSource": [
-    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+    "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+    "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
   ],
   "screenIds": [
     "M38-S01",
@@ -20,7 +20,7 @@
       "kind": "domain_lifecycle",
       "description": "queued → validated → applied/conflicted → reviewed → reconciled; ownership epoch enforced",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 355,
         "verbatim": "| M38 | Offline synchronization and ownership reconciliation | Sync operations / cell-local service | A | queued → validated → applied/conflicted → reviewed → reconciled; ownership epoch enforced |"
       },
@@ -32,7 +32,7 @@
       "kind": "role_scope",
       "description": "Eligible personas: **Local operations; authorized reconciliation reviewer**. Navigation icon: **RefreshCw**. Screens: **5**.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1058,
         "verbatim": "Eligible personas: **Local operations; authorized reconciliation reviewer**. Navigation icon: **RefreshCw**. Screens: **5**."
       },
@@ -44,7 +44,7 @@
       "kind": "workflow",
       "description": "Workflow: Queue locally, validate ownership and versions, synchronize or conflict; unknown status never appears as saved centrally.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1060,
         "verbatim": "Workflow: Queue locally, validate ownership and versions, synchronize or conflict; unknown status never appears as saved centrally."
       },
@@ -56,7 +56,7 @@
       "kind": "screen_fields",
       "description": "Offline synchronization status: Local availability, owner cell, last successful sync, queued items and limits",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1064,
         "verbatim": "| M38-S01 | Offline synchronization status | D | Local availability, owner cell, last successful sync, queued items and limits | Inspect pending changes |"
       },
@@ -69,7 +69,7 @@
       "kind": "screen_primary_action",
       "description": "Offline synchronization status: Inspect pending changes",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1064,
         "verbatim": "| M38-S01 | Offline synchronization status | D | Local availability, owner cell, last successful sync, queued items and limits | Inspect pending changes |"
       },
@@ -82,7 +82,7 @@
       "kind": "screen_fields",
       "description": "Pending changes queue: Record, action, local timestamp, idempotency key, status and reason",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1065,
         "verbatim": "| M38-S02 | Pending changes queue | L | Record, action, local timestamp, idempotency key, status and reason | Open pending change |"
       },
@@ -95,7 +95,7 @@
       "kind": "screen_primary_action",
       "description": "Pending changes queue: Open pending change",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1065,
         "verbatim": "| M38-S02 | Pending changes queue | L | Record, action, local timestamp, idempotency key, status and reason | Open pending change |"
       },
@@ -108,7 +108,7 @@
       "kind": "screen_fields",
       "description": "Synchronization conflict review: Local and authoritative versions, ownership epoch, source, differing fields and permitted resolutions",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1066,
         "verbatim": "| M38-S03 | Synchronization conflict review | X | Local and authoritative versions, ownership epoch, source, differing fields and permitted resolutions | Submit reviewed resolution |"
       },
@@ -121,7 +121,7 @@
       "kind": "screen_primary_action",
       "description": "Synchronization conflict review: Submit reviewed resolution",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1066,
         "verbatim": "| M38-S03 | Synchronization conflict review | X | Local and authoritative versions, ownership epoch, source, differing fields and permitted resolutions | Submit reviewed resolution |"
       },
@@ -134,7 +134,7 @@
       "kind": "screen_fields",
       "description": "Ownership transfer review: Source, destination, freeze state, positive fencing evidence, epoch and reconciliation",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1067,
         "verbatim": "| M38-S04 | Ownership transfer review | X | Source, destination, freeze state, positive fencing evidence, epoch and reconciliation | Authorize qualified transfer |"
       },
@@ -147,7 +147,7 @@
       "kind": "screen_primary_action",
       "description": "Ownership transfer review: Authorize qualified transfer",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1067,
         "verbatim": "| M38-S04 | Ownership transfer review | X | Source, destination, freeze state, positive fencing evidence, epoch and reconciliation | Authorize qualified transfer |"
       },
@@ -160,7 +160,7 @@
       "kind": "screen_fields",
       "description": "Reconciliation history: Applied changes, rejected changes, reviewer, evidence and final versions",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1068,
         "verbatim": "| M38-S05 | Reconciliation history | T | Applied changes, rejected changes, reviewer, evidence and final versions | Inspect reconciled record |"
       },
@@ -173,7 +173,7 @@
       "kind": "screen_primary_action",
       "description": "Reconciliation history: Inspect reconciled record",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1068,
         "verbatim": "| M38-S05 | Reconciliation history | T | Applied changes, rejected changes, reviewer, evidence and final versions | Inspect reconciled record |"
       },
@@ -186,7 +186,7 @@
       "kind": "cross_module_journey",
       "description": "Offline continuity | normal: G-S10 → M38-S01/S02 → authoritative local clinical screens if available → M38-S05 | exceptions: Device-only drafts remain pending; conflicts go to M38-S03; ownership cannot transfer without M38-S04 fencing evidence",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1116,
         "verbatim": "| W12 Offline continuity | G-S10 → M38-S01/S02 → authoritative local clinical screens if available → M38-S05 | Device-only drafts remain pending; conflicts go to M38-S03; ownership cannot transfer without M38-S04 fencing evidence |"
       },
@@ -199,7 +199,7 @@
       "kind": "hazard_control",
       "description": "Conflicting offline records: M38 ownership epochs and conflict queue; required evidence: Partition/reconnect and stale-writer tests",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 413,
         "verbatim": "| H06 Conflicting offline records | M38 ownership epochs and conflict queue | Partition/reconnect and stale-writer tests | Offline emergency care needs alternate records |"
       },
@@ -212,7 +212,7 @@
       "kind": "ux_acceptance",
       "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1193,
         "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
       },
@@ -225,7 +225,7 @@
       "kind": "ux_acceptance",
       "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1194,
         "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
       },
@@ -238,7 +238,7 @@
       "kind": "ux_acceptance",
       "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1195,
         "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
       },
@@ -251,7 +251,7 @@
       "kind": "ux_acceptance",
       "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1196,
         "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
       },
@@ -264,7 +264,7 @@
       "kind": "ux_acceptance",
       "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1197,
         "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
       },
@@ -277,7 +277,7 @@
       "kind": "ux_acceptance",
       "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1198,
         "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
       },
@@ -290,7 +290,7 @@
       "kind": "ux_acceptance",
       "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1199,
         "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
       },
@@ -303,7 +303,7 @@
       "kind": "ux_acceptance",
       "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1200,
         "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
       },
@@ -316,7 +316,7 @@
       "kind": "ux_acceptance",
       "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1201,
         "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
       },
@@ -329,7 +329,7 @@
       "kind": "ux_acceptance",
       "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1202,
         "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
       },

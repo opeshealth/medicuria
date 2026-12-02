@@ -14,7 +14,7 @@ const policy = await imp("lib/hr/proxy-policy.ts");
 const client = await imp("lib/hr/client.ts");
 const read = p => readFileSync(join(web, p), "utf8");
 const U = "123e4567-e89b-42d3-a456-426614174000";
-const javaDir = join(root, "services/hr-payroll-core/src/main/java/org/synqoria/hr");
+const javaDir = join(root, "services/hr-payroll-core/src/main/java/org/medicuria/hr");
 
 test("English and French dictionaries define exactly the same keys with matching placeholders", () => {
  const en = Object.keys(i18n.dictionaries.en).sort(), fr = Object.keys(i18n.dictionaries.fr).sort();
@@ -121,7 +121,7 @@ test("the six canonical routes, hub and guarded proxy exist", () => {
  }
  assert.ok(existsSync(join(web, "app/workforce/hr/page.tsx")));
  const proxy = read("app/api/hr/proxy/[...segments]/route.ts");
- for (const needle of ["isAllowed", "opsCheckCsrf", "opsCheckOrigin", "Idempotency-Key", 'redirect:"error"', "no-store", "SYNQORIA_HR_API_ORIGIN", "/api/v1/hr/"]) assert.ok(proxy.includes(needle), needle);
+ for (const needle of ["isAllowed", "opsCheckCsrf", "opsCheckOrigin", "Idempotency-Key", 'redirect:"error"', "no-store", "MEDICURIA_HR_API_ORIGIN", "/api/v1/hr/"]) assert.ok(proxy.includes(needle), needle);
 });
 
 test("static UX rules (no glow, no scaling, no clipping, approved palette, 44px targets)", () => {

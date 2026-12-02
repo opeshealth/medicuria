@@ -1,5 +1,5 @@
 {
-  "schema": "synqoria.operations-record-accountant/1",
+  "schema": "former-product.operations-record-accountant/1",
   "source": "d892f23596ff782577031b31a55fcf35e8457ff8",
   "startedUTC": "2026-11-29T08:12:18.920Z",
   "strictTLS": true,

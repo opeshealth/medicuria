@@ -4,8 +4,8 @@
 
 ## 1. Recovery re-check at ca59e1e8 (delta only)
 `git grep -il "specimen|laboratory"` over `services/ contracts/ db/` at this SHA returns only non-M11 contexts:
-* M35 partner type `LABORATORY` (`contracts/openapi/synqoria-m35-integrations-v1.yaml`, `V001__m35_partner_integration_control.sql`, `IntegrationStore.java`), unchanged from both earlier scans.
-* M21 procurement: the word "specimen" in `ProcurementService.java` / `synqoria-m21-procurement-routes-v1.json` means a *blank specimen print template* (P15/P16, `BLANK_SPECIMEN_UNAPPROVED`), not a laboratory specimen.
+* M35 partner type `LABORATORY` (`contracts/openapi/medicuria-m35-integrations-v1.yaml`, `V001__m35_partner_integration_control.sql`, `IntegrationStore.java`), unchanged from both earlier scans.
+* M21 procurement: the word "specimen" in `ProcurementService.java` / `medicuria-m21-procurement-routes-v1.json` means a *blank specimen print template* (P15/P16, `BLANK_SPECIMEN_UNAPPROVED`), not a laboratory specimen.
 * Test fixtures only: HR department name, M35 `LAB_RESULT` event-type string.
 Under `apps/web` the only lab material is **static presentation**: `apps/web/app/ui/printables/catalog-lab.json` (24 LAB print templates incl. P03/P04, preview-only) and the generic `[screenId]` shell; `issuance-gate.ts` states it never issues or signs a clinical document and requires `resultValidationCompleted`, barcode-printer validation, second-identifier and independent-review evidence before any real issuance. Conclusion unchanged: **no dedicated M11 backend exists; the recovery question to the integration lead (any other repo/branch/checkpoint holding M11 source) remains open.**
 

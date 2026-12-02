@@ -5,7 +5,7 @@ on:
       - main
     paths:
       - 'services/reliability-core/**'
-      - 'contracts/openapi/synqoria-m40-reliability-v1.yaml'
+      - 'contracts/openapi/medicuria-m40-reliability-v1.yaml'
       - 'apps/web/components/reliability/**'
       - 'apps/web/lib/reliability/**'
       - 'apps/web/app/workforce/reliability/**'
@@ -20,7 +20,7 @@ on:
       - main
     paths:
       - 'services/reliability-core/**'
-      - 'contracts/openapi/synqoria-m40-reliability-v1.yaml'
+      - 'contracts/openapi/medicuria-m40-reliability-v1.yaml'
       - 'apps/web/components/reliability/**'
       - 'apps/web/lib/reliability/**'
       - 'tests/m40_reliability_frontend.test.mjs'
@@ -52,10 +52,10 @@ jobs:
       - name: Domain, admission and real PostgreSQL integration tests
         working-directory: services/reliability-core
         env:
-          SYNQORIA_RELIABILITY_PG_TEST: '1'
-          SYNQORIA_RELIABILITY_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m40_ci
-          SYNQORIA_RELIABILITY_TEST_ADMIN_USER: postgres
-          SYNQORIA_RELIABILITY_TEST_ADMIN_PASSWORD: m40-ci-admin
+          MEDICURIA_RELIABILITY_PG_TEST: '1'
+          MEDICURIA_RELIABILITY_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m40_ci
+          MEDICURIA_RELIABILITY_TEST_ADMIN_USER: postgres
+          MEDICURIA_RELIABILITY_TEST_ADMIN_PASSWORD: m40-ci-admin
         run: mvn -B -ntp verify
       - name: Surefire summary
         if: always()

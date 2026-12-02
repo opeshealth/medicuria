@@ -5,14 +5,14 @@
 // this stack, with the reason) or NOT_VERIFIED (not exercised). Nothing here is clinical, security or production acceptance.
 // No patient identifier is written to the log or the summary; screenshots show synthetic data only.
 // Usage: node tests/nav_m03_triage_browser.cjs
-// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, SYNQORIA_SYNTHETIC_WEB_PORT (13443), SYNQORIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT
+// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, MEDICURIA_SYNTHETIC_WEB_PORT (13443), MEDICURIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT
 const path = require("node:path");
 const fs = require("node:fs");
 const { execFileSync } = require("node:child_process");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
 
-const WEB_PORT = process.env.SYNQORIA_SYNTHETIC_WEB_PORT || "13443";
-const OIDC_PORT = process.env.SYNQORIA_SYNTHETIC_OIDC_PORT || "13444";
+const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
+const OIDC_PORT = process.env.MEDICURIA_SYNTHETIC_OIDC_PORT || "13444";
 const WEB = `https://web-synthetic.test:${WEB_PORT}`;
 const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const OUT = process.env.E2E_OUT || path.join(process.cwd(), "nav-m03-results");
@@ -21,7 +21,7 @@ const PERSONA = "triagenurse"; // the only synthetic persona holding any triage 
 
 function sql(db, query) {
   return execFileSync("docker", [...COMPOSE, "exec", "-T", "postgres", "sh", "-c",
-    `PGPASSWORD=$(cat /run/synqoria/postgres_password) psql -U postgres -d ${db} -At -v ON_ERROR_STOP=1 -c "${query}"`],
+    `PGPASSWORD=$(cat /run/medicuria/postgres_password) psql -U postgres -d ${db} -At -v ON_ERROR_STOP=1 -c "${query}"`],
   { encoding: "utf8" }).trim();
 }
 
@@ -234,7 +234,7 @@ async function submitIds(page, id, patient, kase) {
     const res = await posted;
     if (res.status() !== 200) throw new Broken(`emergency intake answered ${res.status()}`);
     created = await res.json();
-    if (sql("clinical_synthetic_test", `SELECT count(*) FROM synqoria_triage_secure_cases_quarantine WHERE case_id='${created.caseId}'`) !== "1") throw new Broken("triage case not read back from PostgreSQL");
+    if (sql("clinical_synthetic_test", `SELECT count(*) FROM medicuria_triage_secure_cases_quarantine WHERE case_id='${created.caseId}'`) !== "1") throw new Broken("triage case not read back from PostgreSQL");
     if (page.url().includes(created.caseId) || page.url().includes(created.patientId)) throw new Broken("identifier placed in the URL");
     return "POST /api/clinical/triage/emergency-intake 200; case row read back from PostgreSQL";
   });

@@ -309,7 +309,7 @@ export function PatientPortal({initial="S01",initialLocale="en"}:{initial?:Scree
   u.searchParams.set("lang",next);
   window.history.replaceState(null,"",u.pathname+u.search+u.hash);acceptedURL.current=u.pathname+u.search+u.hash;
   setShellLang(next);
-  window.dispatchEvent(new Event("synqoria:navigation-change"));
+  window.dispatchEvent(new Event("medicuria:navigation-change"));
  };
  const t=pdict[lang];
  const forms=useRef(new Map<symbol,()=>boolean>()),pending=useRef(false),alive=useRef(true),commandEpoch=useRef(0),locale=useRef(lang),screenRef=useRef<Screen>(initial),acceptedURL=useRef<string|null>(null);locale.current=lang;
@@ -338,7 +338,7 @@ export function PatientPortal({initial="S01",initialLocale="en"}:{initial?:Scree
   const u=new URL(window.location.href);
   u.searchParams.set("screen","M18-"+next);
   window.history.pushState(null,"",u.pathname+u.search+u.hash);acceptedURL.current=u.pathname+u.search+u.hash;
-  window.dispatchEvent(new Event("synqoria:navigation-change"));
+  window.dispatchEvent(new Event("medicuria:navigation-change"));
  },[confirmLeave]);
  const [draft,setDraft]=useState("");const [subject,setSubject]=useState("");
  const [busy,setBusy]=useState(false);const [message,setMessage]=useState<ReactNode>("");

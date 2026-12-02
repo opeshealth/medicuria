@@ -1,0 +1,210 @@
+package org.medicuria.doseadministration;
+
+import java.math.BigDecimal;
+import java.sql.*;
+import java.util.*;
+import java.util.concurrent.*;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
+import org.medicuria.doseadministration.DoseAdministrationModel.*;
+import org.medicuria.doseadministration.DoseAdministrationPorts.*;
+import org.medicuria.medication.*;
+import org.medicuria.medication.MedicationModel.Coding;
+import org.medicuria.medication.MedicationModel.OrderInput;
+import org.medicuria.medication.MedicationModel.Quantity;
+import org.medicuria.medication.MedicationPorts.DrugReferencePort;
+import org.medicuria.medication.MedicationPorts.Evaluation;
+import org.medicuria.medication.MedicationPorts.ResolvedDrug;
+import org.medicuria.medication.MedicationPorts.RuleEvaluator;
+import org.medicuria.safety.*;
+import org.medicuria.security.TrustedAccessContext;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.medicuria.doseadministration.DoseAdministrationPgFixture.*;
+import static org.medicuria.safety.SafetyPgFixture.*;
+
+/**
+ * M08 issuance to M09 record through the real DoseOrderPort adapter, on REAL PostgreSQL 18.6 as the restricted NOBYPASSRLS runtime role. No test double stands in for M08.
+ * Synthetic identifiers and urn:synthetic:* codes only. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
+ */
+final class M08IssuanceToM09RecordPgIntegrationTest {
+ private static void ready(){Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_CC_PG_TEST")));}
+ private static final Set<String> PRESCRIBER=Set.of("medication:read","medication:prescribe","medication:assess","medication:authorize","medication:lifecycle","medication:config:propose","medication:config:approve","medication:dose:issue");
+ private final DoseAdministrationPgFixture m=new DoseAdministrationPgFixture();
+ private final SafetyPgFixture fx=m.fx;
+ private final ModuleGate m08=new ModuleGate("M08",Map.of("MEDICURIA_M08_ENABLED","true","MEDICURIA_M08_AUTHORIZATION_REF",AUTH)::get);
+ private final DoseOrderPort adapter=new MedicationDoseOrderAdapter(m08);
+ private final DoseAdministrationPorts ports=new DoseAdministrationPorts(adapter,(a,d,p,r,c)->Verdict.MATCH,(a,c,v)->ContentStatus.APPROVED);
+ private final UUID entry=UUID.randomUUID();
+ private volatile boolean highAlert=false;
+ private final DrugReferencePort drugs=new DrugReferencePort(){
+  @Override public ResolvedDrug resolve(TrustedAccessContext a,UUID id,long v){return new ResolvedDrug("Synthetic drug",null,null,highAlert,true);}
+  @Override public void validateCoding(TrustedAccessContext a,String kind,String system,String code){}
+ };
+ private final RuleEvaluator evaluator=(r,o,s)->new Evaluation(MedicationPorts.Verdict.PASS,List.of(),true);
+ private static void refused(String code,Runnable r){assertEquals(code,assertThrows(SafetyRefused.class,r::run).code());}
+ private final TrustedAccessContext prescriber=fx.who(PRESCRIBER);
+
+ private MedicationJdbc orders(TrustedAccessContext a){return new MedicationJdbc(fx.scoped(a),m08,drugs,evaluator);}
+ private MedicationDoses doses(TrustedAccessContext a){return new MedicationDoses(fx.scoped(a),m08);}
+ private DoseAdministrationJdbc m09(TrustedAccessContext a){return new DoseAdministrationJdbc(fx.scoped(a),m.on,ports);}
+ private Coded medication(){return new Coded(MedicationDoseOrderAdapter.FORMULARY_SYSTEM,entry.toString());}
+ private static long rev(UUID p)throws SQLException{return count("SELECT safety_revision FROM patient_safety_state WHERE patient_id=?",p);}
+ private static long records(UUID d)throws SQLException{return count("SELECT count(*) FROM medication_dose_records WHERE dose_id=?",d);}
+
+ private void setup(boolean doseEventInRegistry)throws Exception{
+  fx.base();
+  fx.activate(SafetyGovernedConfig.REGISTRY,SafetyJson.parseObject("{\"inputs\":[{\"inputId\":\""+INPUT+"\",\"sourceModule\":\"M07\",\"sourceField\":\"allergy.status\",\"affectsDecisions\":[\"SYNTHETIC_DECISION\"],\"freshnessRuleRef\":null,\"asyncAllowed\":false},"
+   +"{\"inputId\":\"medication.active_orders\",\"sourceModule\":\"M08\",\"sourceField\":\"medication.status\",\"affectsDecisions\":[\"SYNTHETIC_DECISION\"],\"freshnessRuleRef\":null,\"asyncAllowed\":false},"
+   +"{\"inputId\":\"medication.reconciled_history\",\"sourceModule\":\"M08\",\"sourceField\":\"medication.reconciled\",\"affectsDecisions\":[\"SYNTHETIC_DECISION\"],\"freshnessRuleRef\":null,\"asyncAllowed\":false}"
+   +(doseEventInRegistry?",{\"inputId\":\"m09.dose_event\",\"sourceModule\":\"M09\",\"sourceField\":\"dose.event\",\"affectsDecisions\":[\"SYNTHETIC_DECISION\"],\"freshnessRuleRef\":null,\"asyncAllowed\":false}":"")+"]}"));
+  m.activatePolicy(policyJson(true,DOWNTIME).replace(FLAG,MedicationDoses.HIGH_ALERT_FLAG));
+  var maker=fx.who(PRESCRIBER);var checker=fx.who(PRESCRIBER);
+  int v=fx.inTx(maker,c->MedicationConfig.propose(c,maker,MedicationConfig.RULE_PACKAGE,SafetyJson.parseObject("{\"requiredInputIds\":[\""+INPUT+"\"],\"rules\":[{\"synthetic\":true}],\"overrideReasonCodes\":[\"SYNTH_OVERRIDE\"]}"),"SYNTHETIC-EVIDENCE-0001",AUTH,fx.now));
+  fx.inTx(checker,c->{MedicationConfig.approve(c,checker,MedicationConfig.RULE_PACKAGE,v,fx.now);return null;});
+ }
+ private record Authorized(UUID order,int version,UUID patient){}
+ private Authorized authorized()throws Exception{
+  UUID p=fx.patient();m.assess(p);
+  var in=new OrderInput(p,UUID.randomUUID(),entry,1,"routine",new Quantity(DOSE,UNITS,"U1"),new Coding(ROUTES,"R1"),new Coding("urn:synthetic:frequencies","F1"),false,null,new Quantity(new BigDecimal("10"),UNITS,"U1"),null,"Synthetic indication",null);
+  UUID order=UUID.fromString((String)orders(prescriber).draft(prescriber,UUID.randomUUID(),in,fx.now).get("orderId"));
+  var z=orders(prescriber).authorize(prescriber,UUID.randomUUID(),order,1,rev(p),null,fx.now);
+  return new Authorized(order,((Long)z.get("version")).intValue(),p);
+ }
+ @SuppressWarnings("unchecked") private UUID issue(Authorized o,int plusHours){
+  var issued=doses(prescriber).issue(prescriber,UUID.randomUUID(),o.order(),o.version(),List.of(fx.now.plusSeconds(plusHours*60L)),fx.now);
+  return UUID.fromString((String)((Map<String,Object>)((List<Object>)issued.get("doses")).get(0)).get("doseId"));
+ }
+ private CheckInput check(UUID dose,UUID patient,long version){return new CheckInput(dose,patient,version,"SYNTHETIC_SCAN","SYNTHETIC-SCAN-0001",medication(),DOSE,UNIT,ROUTE);}
+ private AdministerInput give(UUID dose,UUID patient,long version,DoseAdministrationJdbc.CheckResult ck,UUID witness){return new AdministerInput(dose,patient,ck.checkId(),version,ck.safetyRevision(),medication(),DOSE,UNIT,ROUTE,SITE,fx.now,witness,"REALTIME",null,null);}
+ private DoseAdministrationJdbc.RecordResult administerFresh(TrustedAccessContext a,UUID dose,Authorized o){
+  var ck=m09(a).check(a,UUID.randomUUID(),check(dose,o.patient(),o.version()),fx.now);
+  return m09(a).administer(a,UUID.randomUUID(),give(dose,o.patient(),o.version(),ck,null),fx.now);
+ }
+
+ @Test void m08IssuedDoseReachesAnM09RecordWithItsIdentityIntact()throws Exception{
+  ready();setup(false);
+  assertEquals(0L,count("SELECT count(*) FROM pg_roles WHERE rolname=? AND (rolsuper OR rolbypassrls)",env("MEDICURIA_CC_TEST_DB_USER")));
+  var o=authorized();UUID dose=issue(o,0);var a=m.nurse();UUID cmd=UUID.randomUUID();
+  var ck=m09(a).check(a,UUID.randomUUID(),check(dose,o.patient(),o.version()),fx.now);
+  assertEquals(o.version(),ck.orderVersion());
+  var input=give(dose,o.patient(),o.version(),ck,null);
+  assertEquals("ADMINISTERED",m09(a).administer(a,cmd,input,fx.now).outcome());
+  assertEquals(1L,count("SELECT count(*) FROM medication_dose_records WHERE dose_id=? AND order_id=? AND order_version=? AND patient_id=?",dose,o.order(),o.version(),o.patient()));
+  assertEquals(1L,count("SELECT count(*) FROM clinical_outbox WHERE aggregate_type='medication_order_dose' AND aggregate_id=? AND event_type='medication.dose.issued'",dose));
+  assertEquals(1L,count("SELECT count(*) FROM clinical_outbox WHERE aggregate_type='medication_dose' AND aggregate_id=?",dose));
+  assertTrue(m09(a).administer(a,cmd,input,fx.now).replayed(),"a replay returns the original outcome");
+  refused("dose_already_recorded",()->m09(a).administer(a,UUID.randomUUID(),input,fx.now));
+  assertEquals(1L,records(dose));
+ }
+
+ @Test void portMapsTheContractFieldsOnTheCallersTransaction()throws Exception{
+  ready();setup(false);highAlert=true;
+  // a high-alert order needs an independent check of its exact version before authorization
+  UUID p=fx.patient();m.assess(p);
+  var in=new OrderInput(p,UUID.randomUUID(),entry,1,"routine",new Quantity(DOSE,UNITS,"U1"),new Coding(ROUTES,"R1"),new Coding("urn:synthetic:frequencies","F1"),false,null,new Quantity(new BigDecimal("10"),UNITS,"U1"),null,"Synthetic indication",null);
+  UUID order=UUID.fromString((String)orders(prescriber).draft(prescriber,UUID.randomUUID(),in,fx.now).get("orderId"));
+  var chk=fx.who(Set.of("medication:order:check","medication:read"));orders(chk).independentCheck(chk,UUID.randomUUID(),order,1,fx.now);
+  var z=orders(prescriber).authorize(prescriber,UUID.randomUUID(),order,1,rev(p),null,fx.now);
+  var o=new Authorized(order,((Long)z.get("version")).intValue(),p);UUID dose=issue(o,0);var a=m.nurse();
+  List<DoseOrder> due=fx.inTx(a,c->adapter.dueDoses(c,a,p));
+  assertEquals(1,due.size());var d=due.get(0);
+  assertEquals(dose,d.doseId());assertEquals(ORDER_ACTIVE_NAME,d.orderStatus());assertEquals(o.version(),d.orderVersion());assertEquals(medication(),d.medication());assertEquals("1",d.medicationVersion());
+  assertEquals(0,DOSE.compareTo(d.doseValue()));assertEquals(UNIT,d.unit());assertEquals(ROUTE,d.route());assertEquals(Set.of("HIGH_ALERT"),d.alertFlags());
+  var ck=m09(a).check(a,UUID.randomUUID(),check(dose,p,o.version()),fx.now);
+  assertTrue(ck.witnessRequired(),"the M09 witness policy reads M08's HIGH_ALERT token");
+  var w=m.nurse();var att=m09(w).witness(w,UUID.randomUUID(),new WitnessInput(dose,p,"ADMINISTRATION",ck.checkId()),fx.now).attestationId();
+  assertEquals("ADMINISTERED",m09(a).administer(a,UUID.randomUUID(),give(dose,p,o.version(),ck,att),fx.now).outcome());
+ }
+ private static final String ORDER_ACTIVE_NAME=DoseAdministrationPorts.ORDER_ACTIVE;
+
+ @Test void aHoldOrResumeMakesM09StaleAndAHeldOrderIsRefused()throws Exception{
+  ready();setup(false);var o=authorized();UUID dose=issue(o,0);var a=m.nurse();
+  var held=orders(prescriber).transition(prescriber,UUID.randomUUID(),o.order(),o.version(),"HOLD","SYNTH_REASON",fx.now,fx.now);
+  int hv=((Long)held.get("version")).intValue();
+  refused("stale_version",()->m09(a).check(a,UUID.randomUUID(),check(dose,o.patient(),o.version()),fx.now));
+  refused("order_not_active",()->m09(a).check(a,UUID.randomUUID(),check(dose,o.patient(),hv),fx.now));
+  List<DoseOrder> due=fx.inTx(a,c->adapter.dueDoses(c,a,o.patient()));
+  assertEquals("HELD",due.get(0).orderStatus(),"HELD passes through rather than mapping to ACTIVE");
+  assertEquals(0L,records(dose));
+ }
+
+ @Test void crossFacilityAndWrongPatientNeverReachARecord()throws Exception{
+  ready();setup(false);var o=authorized();UUID dose=issue(o,0);
+  var other=m.nurse(fx.tenant,fx.fac2);
+  assertEquals(Optional.empty(),fx.inTx(other,c->adapter.lockDose(c,other,dose)),"a dose outside the caller's facility is not in scope");
+  var a=m.nurse();UUID p2=fx.patient();m.assess(p2);
+  refused("wrong_patient",()->m09(a).check(a,UUID.randomUUID(),check(dose,p2,o.version()),fx.now));
+  assertEquals(0L,records(dose));
+ }
+
+ @Test void m09CannotReadADoseUnlessM08IsAlsoAuthorized()throws Exception{
+  ready();setup(false);var o=authorized();UUID dose=issue(o,0);var a=m.nurse();
+  for(var env:List.<Map<String,String>>of(Map.of(),Map.of("MEDICURIA_M08_ENABLED","true"),Map.of("MEDICURIA_M08_AUTHORIZATION_REF",AUTH))){
+   var closed=new DoseAdministrationPorts(new MedicationDoseOrderAdapter(new ModuleGate("M08",env::get)),ports.bedside(),ports.formulary());
+   var svc=new DoseAdministrationJdbc(fx.scoped(a),m.on,closed);
+   refused("module_not_authorized",()->svc.check(a,UUID.randomUUID(),check(dose,o.patient(),o.version()),fx.now));
+  }
+  assertEquals(0L,count("SELECT count(*) FROM medication_dose_checks WHERE dose_id=?",dose));
+ }
+
+ @Test void wrongRoleRefusesOnBothSides()throws Exception{
+  ready();setup(false);var o=authorized();UUID dose=issue(o,0);
+  var readOnly=fx.who(Set.of("medication:read"));
+  refused("permission_denied",()->doses(readOnly).issue(readOnly,UUID.randomUUID(),o.order(),o.version(),List.of(fx.now.plusSeconds(7200)),fx.now));
+  refused("permission_denied",()->m09(readOnly).check(readOnly,UUID.randomUUID(),check(dose,o.patient(),o.version()),fx.now));
+  assertEquals(0L,records(dose));
+ }
+
+ @Test void concurrentAdministrationsOfAnIssuedDoseYieldExactlyOneRecord()throws Exception{
+  ready();setup(false);var o=authorized();UUID dose=issue(o,0);var a=m.nurse();
+  var ck=m09(a).check(a,UUID.randomUUID(),check(dose,o.patient(),o.version()),fx.now);
+  var pool=Executors.newFixedThreadPool(8);var go=new CountDownLatch(1);List<Future<String>> out=new ArrayList<>();
+  for(int i=0;i<8;i++)out.add(pool.submit(()->{go.await();try{m09(a).administer(a,UUID.randomUUID(),give(dose,o.patient(),o.version(),ck,null),fx.now);return "OK";}catch(SafetyRefused r){return r.code();}}));
+  go.countDown();
+  List<String> codes=new ArrayList<>();for(var f:out)codes.add(f.get(30,TimeUnit.SECONDS));pool.shutdown();
+  assertEquals(1,codes.stream().filter("OK"::equals).count(),codes.toString());
+  for(String c:codes)if(!c.equals("OK"))assertTrue(Set.of("dose_already_recorded","lock_timeout").contains(c),c);
+  assertEquals(1L,records(dose));
+ }
+
+ /** M08's conservative rule, now applied by M09 too. This test used to assert that M09 still administered the second dose, which was the defect. Whether an administration should advance the revision at all stays an open clinical decision: docs/program/mega600/M08_DOSE_ISSUANCE_CONTRACT_2026-11-09.md, "Decision needed before enablement". */
+ @Test void aRecordedDoseQueuesOrderReviewOnlyWhenTheRegistryListsTheM09Input()throws Exception{
+  ready();setup(true);var o=authorized();UUID first=issue(o,0),second=issue(o,10);var a=m.nurse();long before=rev(o.patient());
+  assertEquals("ADMINISTERED",administerFresh(a,first,o).outcome());
+  assertTrue(rev(o.patient())>before,"the listed M09 input advanced the shared revision");
+  refused("order_review_required",()->doses(prescriber).issue(prescriber,UUID.randomUUID(),o.order(),o.version(),List.of(fx.now.plusSeconds(7200)),fx.now));
+  refused("order_review_required",()->administerFresh(a,second,o));
+  assertEquals(0L,records(second),"an order M08 marks review-required gives no further dose");
+ }
+ private void advanceRevision(UUID p)throws Exception{
+  var a=fx.who(Set.of());
+  fx.inTx(a,c->{var l=PatientSafetyState.lock(c,a,p);PatientSafetyState.advance(c,a,l,new PatientSafetyState.SafetyInputChange("M07",INPUT,"allergy_list",p,rev(p)+1,"NO_KNOWN_ALLERGIES",fx.now,"SYNTHETIC",UUID.randomUUID(),AUTH),null,fx.now);return null;});
+ }
+ private static long refusals(UUID p,String op)throws SQLException{return count("SELECT count(*) FROM safety_command_audit WHERE patient_id=? AND operation=? AND outcome='REFUSED' AND detail_code='order_review_required'",p,op);}
+ @Test void aReviewRequiredOrderIsRefusedAtCheckUntilAPassingReassessment()throws Exception{
+  ready();setup(false);var o=authorized();UUID dose=issue(o,0);var a=m.nurse();
+  advanceRevision(o.patient());
+  refused("order_review_required",()->m09(a).check(a,UUID.randomUUID(),check(dose,o.patient(),o.version()),fx.now));
+  assertEquals(0L,count("SELECT count(*) FROM medication_dose_checks WHERE dose_id=?",dose));
+  assertEquals(1L,refusals(o.patient(),"medication.check"));
+  orders(prescriber).reassess(prescriber,UUID.randomUUID(),o.order(),fx.now);
+  assertEquals("ADMINISTERED",administerFresh(a,dose,o).outcome(),"a passing M08 reassessment reopens the order");
+ }
+ @Test void aReviewRequiredOrderIsRefusedAtAdministerAfterAValidCheck()throws Exception{
+  ready();setup(false);var o=authorized();UUID dose=issue(o,0);var a=m.nurse();
+  var ck=m09(a).check(a,UUID.randomUUID(),check(dose,o.patient(),o.version()),fx.now);
+  advanceRevision(o.patient());
+  refused("order_review_required",()->m09(a).administer(a,UUID.randomUUID(),give(dose,o.patient(),o.version(),ck,null),fx.now));
+  assertEquals(0L,records(dose));assertEquals(1L,refusals(o.patient(),"medication.administer"));
+ }
+ @Test void theAdapterExposesTheAssessedRevision()throws Exception{
+  ready();setup(false);var o=authorized();UUID dose=issue(o,0);var a=m.nurse();
+  assertEquals(rev(o.patient()),fx.inTx(a,c->adapter.dueDoses(c,a,o.patient())).get(0).assessedPostRevision());
+  assertEquals(dose,fx.inTx(a,c->adapter.dueDoses(c,a,o.patient())).get(0).doseId());
+ }
+ @Test void withoutTheM09InputInTheRegistryARecordedDoseLeavesIssuanceOpen()throws Exception{
+  ready();setup(false);var o=authorized();UUID first=issue(o,0);var a=m.nurse();
+  assertEquals("ADMINISTERED",administerFresh(a,first,o).outcome());
+  assertNotNull(issue(o,20));
+ }
+}

@@ -4,7 +4,7 @@ import {readFileSync,existsSync} from "node:fs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const d=JSON.parse(read("registers/p03-runtime-build-engineering-2026-11-06.json"));
 test("P03 B0123 ledger is contiguous, unique, source/test backed with completed CI evidence",()=>{
- assert.equal(d.schema,"synqoria.p03.production-runtime-build.v1");
+ assert.equal(d.schema,"medicuria.p03.production-runtime-build.v1");
  assert.equal(d.cycle.target,30);
  assert.equal(d.cycle.verifiedCount,30);
  assert.equal(d.cycle.verifiedCount,d.sourceEvidence.length);
@@ -20,7 +20,7 @@ test("P03 B0123 ledger is contiguous, unique, source/test backed with completed 
   assert.equal(e.verifiedBy.conclusion,"success");
   assert.ok(Number.isSafeInteger(e.verifiedBy.runId));
   assert.equal(e.verifiedBy.url,
-   "https://github.com/exerateanalytical/synqoria/actions/runs/"+e.verifiedBy.runId);
+   "https://github.com/Opesware-Technologies/medicuria/actions/runs/"+e.verifiedBy.runId);
   assert.equal(e.clinicalAccepted,false);
   assert.equal(e.productionDeployed,false);
  }
@@ -37,7 +37,7 @@ test("P03 B0123 local engineering cycle never implies global engineering or clin
  assert.equal(d.dependencies.clinicalDisclosureEndpointDeployed,false);
 });
 test("P03 B0123 shared GitHub handoff identifies ownership, build, OPS001 and unfinished clinical stage",()=>{
- const txt=read("docs/program/SYNQORIA_MULTI_CHAT_HANDOFF.md");
+ const txt=read("docs/program/MEDICURIA_MULTI_CHAT_HANDOFF.md");
  assert.match(txt,/P03 follow-up source engineering B0112–B0122/);
  assert.match(txt,/OPS001 PR #30/);
  assert.match(txt,/clinical release \*\*DENIED\*\*/);

@@ -4,7 +4,7 @@ The Medicuria Enterprise Deployment Manager (SEDM) is a local administration ser
 
 The local service and React interface support persistent wizard drafts, signed offline packaging, operation planning and a bounded Helm execution engine. A lab operator can build the tools and evaluate these operations today. Clean-server installation, the complete offline payload, production administrator federation, failover and facility commissioning remain open. [Implementation status and evidence](IMPLEMENTATION_STATUS.json)
 
-The command is now `medicuriactl`. The previous `synqoriactl` entry point runs the same implementation and uses the same saved operations and signing state.
+The command is `medicuriactl`. A fresh installation creates its own private operation and signing state.
 
 ## Build and run
 
@@ -61,11 +61,11 @@ Use approved local key custody and a separately controlled approving identity. P
 
 ```sh
 medicuriactl offline bundle build --input approved-release-directory \
-  --bundle synqoria-offline-bundle.tar.zst --key /custodied/release-signing-key.pem --release RELEASE
-medicuriactl offline bundle import --bundle synqoria-offline-bundle.tar.zst \
+  --bundle medicuria-offline-bundle.tar.zst --key /custodied/release-signing-key.pem --release RELEASE
+medicuriactl offline bundle import --bundle medicuria-offline-bundle.tar.zst \
   --output /staging/new-release --key /trusted/release-public-key.pem
 medicuriactl offline bundle verify --root /staging/new-release \
-  --manifest /staging/new-release/synqoria-deployment-manifest.json --key /trusted/release-public-key.pem
+  --manifest /staging/new-release/medicuria-deployment-manifest.json --key /trusted/release-public-key.pem
 ```
 
 Packages support deterministic Zstandard/tar and gzip/tar, with an Ed25519-signed SHA-256 manifest. The complete approved OS/Kubernetes/image/provider payload remains pending. Import authenticates the manifest before extracting payload, bounds decompression and declared sizes, checks the compression footer and every artifact hash, then publishes a new private staging directory. Traversal, symlinks, duplicates, device paths and unsigned extras are refused. Package signatures establish artifact authenticity and integrity. Hospital production authorization follows its separate acceptance process.

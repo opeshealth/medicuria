@@ -1,7 +1,7 @@
 // Read-only installed native-task and normal role-card follow-up. No domain writes.
 const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process'),assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
-const root=process.env.SYNQORIA_AUDIT_ROOT||path.resolve(__dirname,'../../../../..');
+const root=process.env.former-product_AUDIT_ROOT||path.resolve(__dirname,'../../../../..');
 const web='https://web-synthetic.test:13443',expected=process.env.EXPECTED_BUILD;
 if(!expected)throw Error('Wait for published build GO and set EXPECTED_BUILD');
 const output=process.argv[2]||path.join(__dirname,'workspace-peer-navigation-after.json');
@@ -9,7 +9,7 @@ const report={startedAt:new Date().toISOString(),expectedBuild:expected,strictTL
 if(fs.existsSync(output)){const previous=JSON.parse(fs.readFileSync(output));report.previousRuns=[...(previous.previousRuns||[]),{...previous,previousRuns:undefined}];}
 const save=()=>fs.writeFileSync(output,JSON.stringify(report,null,2)+'\n');
 const safePath=raw=>new URL(raw).pathname.replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi,':id');
-const build=()=>cp.execFileSync('docker',['exec','synqoria-local-web-1','node','-e',"console.log(require('fs').readFileSync('/app/apps/web/.next/BUILD_ID','utf8').trim())"],{encoding:'utf8',timeout:15000}).trim();
+const build=()=>cp.execFileSync('docker',['exec','former-product-local-web-1','node','-e',"console.log(require('fs').readFileSync('/app/apps/web/.next/BUILD_ID','utf8').trim())"],{encoding:'utf8',timeout:15000}).trim();
 async function disclose(locator) {
   if (!await locator.isVisible()) {
     const details = locator.locator('xpath=ancestor::details[1]');

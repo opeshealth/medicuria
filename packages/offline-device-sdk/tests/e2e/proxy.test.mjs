@@ -19,7 +19,7 @@ const realWeb = join(repo, "apps", "web");
 const web = join(repo, ".e2e-shadow");
 const SHADOW_FILES = ["app/api/offline/proxy/[...segments]/route.ts", "app/api/operations/auth/verified-session/route.ts", "lib/operations-auth.ts", "lib/service-token.ts", "lib/service-token-exchange.mjs", "lib/operations-verified-session.mjs", "lib/verified-oidc-session.mjs", "lib/offline/proxy-policy.ts"];
 const PORT = Number(process.env.E2E_WEB_PORT ?? 3100), WEB = `http://127.0.0.1:${PORT}`, WEB_ORIGIN = `https://localhost:${PORT}`;
-const RUN = process.env.RIG_TLS === "1" && process.env.SYNQORIA_LIVE_RIG === "1";      // started by launch.mjs (trusts the rig certificate)
+const RUN = process.env.RIG_TLS === "1" && process.env.MEDICURIA_LIVE_RIG === "1";      // started by launch.mjs (trusts the rig certificate)
 const rig = new Rig();
 const A = {cell: randomUUID(), facility: randomUUID()}, B = {cell: randomUUID(), facility: randomUUID()};
 const MAKER_PERMS = ["m38:contract_manage", "m38:device_manage", "m38:head_publish", "m38:sync_read", "m38:history_read"], CHECKER_PERMS = ["m38:contract_approve", "m38:sync_read"], NURSE_PERMS = ["m38:sync_submit", "m38:sync_read"];
@@ -53,8 +53,8 @@ before(async () => {
  const require = createRequire(join(web, "package.json"));
  const nextBin = require.resolve("next/dist/bin/next");
  next = spawn(process.execPath, [nextBin, "dev", "-p", String(PORT), "-H", "127.0.0.1"], {cwd: web, stdio: ["ignore", "pipe", "pipe"], env: {...process.env, NODE_ENV: "development", NEXT_TELEMETRY_DISABLED: "1",
-  SYNQORIA_OPS_OIDC_ISSUER: ISSUER, SYNQORIA_OPS_OIDC_CLIENT_ID: "m38-e2e", SYNQORIA_OPS_OIDC_CLIENT_SECRET: "rig-only-client-secret-0000", SYNQORIA_OPS_WEB_ORIGIN: WEB_ORIGIN, SYNQORIA_OPS_API_ORIGIN: ORIGIN,
-  SYNQORIA_OFFLINE_API_ORIGIN: ORIGIN, SYNQORIA_OFFLINE_OIDC_AUDIENCE: AUDIENCE, SYNQORIA_OPS_OIDC_AUDIENCE: AUDIENCE}});
+  MEDICURIA_OPS_OIDC_ISSUER: ISSUER, MEDICURIA_OPS_OIDC_CLIENT_ID: "m38-e2e", MEDICURIA_OPS_OIDC_CLIENT_SECRET: "rig-only-client-secret-0000", MEDICURIA_OPS_WEB_ORIGIN: WEB_ORIGIN, MEDICURIA_OPS_API_ORIGIN: ORIGIN,
+  MEDICURIA_OFFLINE_API_ORIGIN: ORIGIN, MEDICURIA_OFFLINE_OIDC_AUDIENCE: AUDIENCE, MEDICURIA_OPS_OIDC_AUDIENCE: AUDIENCE}});
  next.stdout.on("data", d => { nextLog += d; }); next.stderr.on("data", d => { nextLog += d; });
  for (let i = 0; i < 180; i++) {
   try { const r = await fetch(WEB + "/api/operations/auth/verified-session"); if (r.status > 0) return; } catch { /* starting */ }
@@ -127,7 +127,7 @@ test2("CSRF and Origin are enforced on every write", async () => {
  assert.equal((await web_("POST", "/api/offline/proxy/devices", t, {body, headers: {"x-synq-ops-csrf": "d".repeat(48)}})).status, 403, "CSRF header differs from the cookie");
  assert.equal((await web_("POST", "/api/offline/proxy/devices", t, {body, origin: "https://evil.example"})).status, 403, "foreign Origin");
  assert.equal((await web_("POST", "/api/offline/proxy/devices", t, {body, origin: false})).status, 403, "no Origin");
- assert.equal(rig.psql("SELECT count(*) FROM synqoria_offline.devices").trim(), "0", "nothing was created by any refused write");
+ assert.equal(rig.psql("SELECT count(*) FROM medicuria_offline.devices").trim(), "0", "nothing was created by any refused write");
 });
 
 /** Register a device through the proxy (it is PENDING with a one-time code) and have an independent person verify it, as the service requires. */
@@ -152,8 +152,8 @@ test2("device enrollment through the proxy: privileged, scoped and audited by th
  assert.equal(verified.status, 200); assert.equal(verified.json.status, "ACTIVE");
  const again = await web_("POST", "/api/offline/proxy/devices", tok("maker", MAKER_PERMS), {body, headers: {"Idempotency-Key": key}});
  assert.equal(again.json.id, ok.json.id, "idempotent replay");
- assert.equal(rig.psql("SELECT count(*) FROM synqoria_offline.devices").trim(), "1");
- assert.equal(rig.psql(`SELECT count(*) FROM synqoria_offline.audit_events WHERE aggregate_type='DEVICE' AND action='REGISTER' AND aggregate_id='${ok.json.id}' AND actor_id='${ids.maker}'`).trim(), "1", "immutable audit evidence names the enrolling administrator");
+ assert.equal(rig.psql("SELECT count(*) FROM medicuria_offline.devices").trim(), "1");
+ assert.equal(rig.psql(`SELECT count(*) FROM medicuria_offline.audit_events WHERE aggregate_type='DEVICE' AND action='REGISTER' AND aggregate_id='${ok.json.id}' AND actor_id='${ids.maker}'`).trim(), "1", "immutable audit evidence names the enrolling administrator");
  const cur = await web_("GET", `/api/offline/proxy/devices/${ok.json.id}/cursor`, tok("nurse", NURSE_PERMS));
  assert.equal(cur.status, 200); assert.equal(cur.json.status, "ACTIVE");
  // hospital isolation through the whole stack: another hospital's administrator sees nothing and cannot read the cursor

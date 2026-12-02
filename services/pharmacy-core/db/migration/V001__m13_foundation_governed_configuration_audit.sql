@@ -1,4 +1,4 @@
--- SYNQORIA M13 pharmacy dispensing and medication inventory (GATED BUILD, Issue #71: DO NOT ENABLE until the independent sign-off).
+-- MEDICURIA M13 pharmacy dispensing and medication inventory (GATED BUILD, Issue #71: DO NOT ENABLE until the independent sign-off).
 -- Independent service (architecture v2.1 domain-service table). Tables, rows and code paths are never shared with M22 non-medication stores.
 -- Apply with a separate DATABASE MIGRATION role. GRANT and CREATE POLICY live only in db/runtime-authority/R*.sql.
 -- Ships NO clinical content: controlled-medicine rules, dispensing limits, reason codes and timers are governed configuration that is EMPTY by default.
@@ -7,22 +7,22 @@ BEGIN;
 
 DO $guard$
 BEGIN
- IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='synqoria_pharmacy_runtime'
+ IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_pharmacy_runtime'
   AND rolcanlogin AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreaterole
   AND NOT rolcreatedb AND NOT rolreplication AND NOT rolinherit)
- THEN RAISE EXCEPTION 'missing independent restricted synqoria_pharmacy_runtime';
+ THEN RAISE EXCEPTION 'missing independent restricted medicuria_pharmacy_runtime';
  END IF;
 END $guard$;
 
-CREATE SCHEMA synqoria_pharmacy;
-REVOKE ALL ON SCHEMA synqoria_pharmacy FROM PUBLIC;
+CREATE SCHEMA medicuria_pharmacy;
+REVOKE ALL ON SCHEMA medicuria_pharmacy FROM PUBLIC;
 
-CREATE FUNCTION synqoria_pharmacy.forbid_mutation() RETURNS trigger LANGUAGE plpgsql AS $f$
+CREATE FUNCTION medicuria_pharmacy.forbid_mutation() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN
  RAISE EXCEPTION '% is append-only', TG_TABLE_NAME USING ERRCODE = '42501';
 END $f$;
 
-CREATE TABLE synqoria_pharmacy.command_idempotency(
+CREATE TABLE medicuria_pharmacy.command_idempotency(
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
  actor_id uuid NOT NULL,
@@ -35,7 +35,7 @@ CREATE TABLE synqoria_pharmacy.command_idempotency(
 );
 
 -- One hash chain per facility; the head row serializes appends.
-CREATE TABLE synqoria_pharmacy.audit_chain_heads(
+CREATE TABLE medicuria_pharmacy.audit_chain_heads(
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
  seq bigint NOT NULL DEFAULT 0 CHECK(seq >= 0),
@@ -43,7 +43,7 @@ CREATE TABLE synqoria_pharmacy.audit_chain_heads(
  PRIMARY KEY(cell_id,facility_id)
 );
 
-CREATE TABLE synqoria_pharmacy.audit_events(
+CREATE TABLE medicuria_pharmacy.audit_events(
  event_id uuid NOT NULL,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -63,11 +63,11 @@ CREATE TABLE synqoria_pharmacy.audit_events(
  PRIMARY KEY(cell_id,facility_id,event_id),
  UNIQUE(cell_id,facility_id,seq)
 );
-CREATE TRIGGER audit_events_append_only BEFORE UPDATE OR DELETE ON synqoria_pharmacy.audit_events
- FOR EACH ROW EXECUTE FUNCTION synqoria_pharmacy.forbid_mutation();
+CREATE TRIGGER audit_events_append_only BEFORE UPDATE OR DELETE ON medicuria_pharmacy.audit_events
+ FOR EACH ROW EXECUTE FUNCTION medicuria_pharmacy.forbid_mutation();
 
 -- Payloads carry ids, statuses and versions only.
-CREATE TABLE synqoria_pharmacy.outbox(
+CREATE TABLE medicuria_pharmacy.outbox(
  event_id uuid NOT NULL,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -78,7 +78,7 @@ CREATE TABLE synqoria_pharmacy.outbox(
  PRIMARY KEY(cell_id,facility_id,event_id)
 );
 
-CREATE TABLE synqoria_pharmacy.inbox(
+CREATE TABLE medicuria_pharmacy.inbox(
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
  source_event_id uuid NOT NULL,
@@ -87,11 +87,11 @@ CREATE TABLE synqoria_pharmacy.inbox(
  received_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  PRIMARY KEY(cell_id,facility_id,source_event_id)
 );
-CREATE TRIGGER inbox_append_only BEFORE UPDATE OR DELETE ON synqoria_pharmacy.inbox
- FOR EACH ROW EXECUTE FUNCTION synqoria_pharmacy.forbid_mutation();
+CREATE TRIGGER inbox_append_only BEFORE UPDATE OR DELETE ON medicuria_pharmacy.inbox
+ FOR EACH ROW EXECUTE FUNCTION medicuria_pharmacy.forbid_mutation();
 
 -- Governed configuration: maker-checker in the database, immutable once proposed, ships empty.
-CREATE TABLE synqoria_pharmacy.governed_config_versions(
+CREATE TABLE medicuria_pharmacy.governed_config_versions(
  config_id uuid NOT NULL,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -117,9 +117,9 @@ CREATE TABLE synqoria_pharmacy.governed_config_versions(
  CHECK(status <> 'REJECTED' OR review_note IS NOT NULL),
  CHECK((status = 'RETIRED') = (retired_by IS NOT NULL AND retired_at IS NOT NULL))
 );
-CREATE UNIQUE INDEX governed_config_one_active ON synqoria_pharmacy.governed_config_versions(cell_id,facility_id,kind,config_key) WHERE status = 'ACTIVE';
+CREATE UNIQUE INDEX governed_config_one_active ON medicuria_pharmacy.governed_config_versions(cell_id,facility_id,kind,config_key) WHERE status = 'ACTIVE';
 
-CREATE FUNCTION synqoria_pharmacy.guard_config() RETURNS trigger LANGUAGE plpgsql AS $f$
+CREATE FUNCTION medicuria_pharmacy.guard_config() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN
  IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'configuration versions are never deleted' USING ERRCODE = '42501'; END IF;
  IF (NEW.config_id,NEW.cell_id,NEW.facility_id,NEW.kind,NEW.config_key,NEW.version,NEW.body,NEW.body_sha,NEW.source_citation,NEW.proposed_by,NEW.proposed_at)
@@ -131,7 +131,7 @@ BEGIN
  END IF;
  RETURN NEW;
 END $f$;
-CREATE TRIGGER governed_config_guard BEFORE UPDATE OR DELETE ON synqoria_pharmacy.governed_config_versions
- FOR EACH ROW EXECUTE FUNCTION synqoria_pharmacy.guard_config();
+CREATE TRIGGER governed_config_guard BEFORE UPDATE OR DELETE ON medicuria_pharmacy.governed_config_versions
+ FOR EACH ROW EXECUTE FUNCTION medicuria_pharmacy.guard_config();
 
 COMMIT;

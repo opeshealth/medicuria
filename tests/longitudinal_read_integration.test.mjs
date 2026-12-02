@@ -7,11 +7,11 @@ const actor="11111111-1111-4111-8111-111111111111",tenant="22222222-2222-4222-82
  facility="33333333-3333-4333-8333-333333333333",patient="44444444-4444-4444-8444-444444444444",
  encounter="55555555-5555-4555-8555-555555555555",noteId="66666666-6666-4666-8666-666666666666",
  observationId="77777777-7777-4777-8777-777777777777",otherId="88888888-8888-4888-8888-888888888888";
-const env={SYNQORIA_STAFF_COOKIE_KEY:randomBytes(32).toString("hex"),SYNQORIA_TRUSTED_CELL_ORIGIN:"https://clinical.examplehospital.cm/"};
+const env={MEDICURIA_STAFF_COOKIE_KEY:randomBytes(32).toString("hex"),MEDICURIA_TRUSTED_CELL_ORIGIN:"https://clinical.examplehospital.cm/"};
 const caps=["patient:view","encounter.read","encounter.audit.read","note.read","observation.read"];
 const stamp=Date.now(),token="VerifiedOpaqueToken1234567890";
 function cookie(capabilities=caps){
- return sealStaffSession({issuer:"SYNQORIA_OIDC_VERIFIED_V1",actorId:actor,tenantId:tenant,facilityId:facility,bearer:token,issuedAt:stamp-2000,expiresAt:stamp+600000,capabilities},{env,now:stamp});
+ return sealStaffSession({issuer:"MEDICURIA_OIDC_VERIFIED_V1",actorId:actor,tenantId:tenant,facilityId:facility,bearer:token,issuedAt:stamp-2000,expiresAt:stamp+600000,capabilities},{env,now:stamp});
 }
 function request(resource,query="",session=cookie()){
  return new Request("https://staff.examplehospital.cm/api/clinical/longitudinal/"+patient+"/"+encounter+"/"+resource+query,
@@ -148,7 +148,7 @@ test("unsupported/malformed patient, encounter and member IDs denied without ups
  assert.equal(calls,0);
 });
 test("cell unconfigured, unavailable or source errors fail closed without synthetic fallback",async()=>{
- const missing=await readLongitudinal(request("summary"),patient,encounter,"summary",null,{env:{SYNQORIA_STAFF_COOKIE_KEY:env.SYNQORIA_STAFF_COOKIE_KEY},fetcher:upstream()});
+ const missing=await readLongitudinal(request("summary"),patient,encounter,"summary",null,{env:{MEDICURIA_STAFF_COOKIE_KEY:env.MEDICURIA_STAFF_COOKIE_KEY},fetcher:upstream()});
  assert.equal(missing.status,503);
  const unavailable=await readLongitudinal(request("summary"),patient,encounter,"summary",null,{env,fetcher:upstream({failAt:"clinical"})});
  assert.equal(unavailable.status,503);

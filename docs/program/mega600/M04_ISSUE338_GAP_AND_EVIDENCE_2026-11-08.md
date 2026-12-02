@@ -8,8 +8,8 @@ PR: filled in the PR body and the final report (branch `w4/m04-issue338`). Sourc
 Dependency: this PR carries one hunk from open PR #342 (M01, head `59023d9c`): `PatientExistence.requireActive`, byte-identical to #342, so whichever merges first the other merges without conflict. M04 calls it; it does not redefine it.
 
 ## Headline findings
-1. **The missing serving process is the blocker for any browser run.** `services/clinical-core` has no HTTP server entry point (`HttpHandler` classes only; the Maven pom states it adds no application). Nothing can answer the BFFs' `SYNQORIA_CLINICAL_API_ORIGIN`. The production serving process needs four inputs that do not exist (`IdentityVerifier`, key custody, roster `PrivilegeSource`, `ClinicalEvidenceSource`) plus a queryable encounter index; those are security-critical deployer inputs and are out of M04's authority (listed as an interface checklist in section (h)).
-2. **A TEST-ONLY synthetic composition root was built, evaluated safe, and isolated** (section (i)). It is the minimal server entry point asked for: `org.synqoria.testdeployment.SyntheticTestCompositionRoot.main`. It exists only under Maven profile `synthetic-test-deployment`; the default/production build does not compile it (CI asserts the classes are absent). The production profile therefore still has no composition root and fails closed.
+1. **The missing serving process is the blocker for any browser run.** `services/clinical-core` has no HTTP server entry point (`HttpHandler` classes only; the Maven pom states it adds no application). Nothing can answer the BFFs' `MEDICURIA_CLINICAL_API_ORIGIN`. The production serving process needs four inputs that do not exist (`IdentityVerifier`, key custody, roster `PrivilegeSource`, `ClinicalEvidenceSource`) plus a queryable encounter index; those are security-critical deployer inputs and are out of M04's authority (listed as an interface checklist in section (h)).
+2. **A TEST-ONLY synthetic composition root was built, evaluated safe, and isolated** (section (i)). It is the minimal server entry point asked for: `org.medicuria.testdeployment.SyntheticTestCompositionRoot.main`. It exists only under Maven profile `synthetic-test-deployment`; the default/production build does not compile it (CI asserts the classes are absent). The production profile therefore still has no composition root and fails closed.
 3. **Finding for any real composition root:** the case aggregate's audit chain hashes command instants that PostgreSQL stores at microsecond precision. A nanosecond `Clock.systemUTC()` (Linux, JDK 25) makes the second command on an encounter fail (`SecurityException`, surfaced as 404) after reload. The server clock must be truncated to microseconds. Reproduced on this machine; the synthetic root does `Clock.tick(clock, 1 microsecond)`.
 4. **Encounter and admission intake now call `PatientExistence.requireActive`** (merged, unknown, other facility/tenant refused with direct tests). Wired at the bed placement/transfer guard (`GatedPlacementGuard.PatientGate`, off by default so the historical constructors keep their behaviour) and at the synthetic encounter provisioning route. ADT consent/outcome intake is NOT yet gated (remaining gap G9).
 
@@ -42,7 +42,7 @@ Spec file: `registers/acceptance/specifications/M04.json`, 31 requirements. Stat
 | M04-FLOW-W06 | M04 legs exist; M10 S02/S03 gated | synthetic E2E covers M04-S03..S07 legs | partial: M10 legs blocked by Issue #71 |
 | M04-PRINT-P08 | none (discharge summary renderer) | none | blocked: no renderer; clinical content from M05/M10 |
 | M04-UX01 | `registers/canonical-screens.json`, existing routes | `tests/test_m04_*_contract.py` | partial: scope mapped; S01/S03/S06/S07 have no screen |
-| M04-UX02 | `contracts/openapi/synqoria-m04-bed-occupancy-v1.json`, `...-adt-workflow-v1.json`, `...-m040506-restricted-v1.json` | `tests/test_m04_bed_contract.py`, `test_m04_adt_contract.py`, `test_m040506_route_parity.py` | partial: parity tests pass; no reviewed field dictionary or code systems; synthetic routes are deliberately not a product contract |
+| M04-UX02 | `contracts/openapi/medicuria-m04-bed-occupancy-v1.json`, `...-adt-workflow-v1.json`, `...-m040506-restricted-v1.json` | `tests/test_m04_bed_contract.py`, `test_m04_adt_contract.py`, `test_m040506_route_parity.py` | partial: parity tests pass; no reviewed field dictionary or code systems; synthetic routes are deliberately not a product contract |
 | M04-UX03 | n/a | n/a | blocked: no screenshots for the screens that exist; no serving process |
 | M04-UX04 | n/a | n/a | blocked: same |
 | M04-UX05 | WCAG audit 2026-11-08 covered S04/S05 only | `docs/certification/WCAG_AUDIT_2026-11-08.md` | blocked: no assistive-technology check; other screens absent |
@@ -55,12 +55,12 @@ Spec file: `registers/acceptance/specifications/M04.json`, 31 requirements. Stat
 Genuine remaining gaps (engineering): G1 queryable encounter index (S01); G2 screens S01/S03/S06/S07; G3 cleaning/isolation bed attributes; G4 cross-facility transfer; G5 discharge summary P08; G6 production serving process and its four security inputs; G7 browser/EN-FR/a11y runs; G8 outcome-event broker adapter; G9 `requireActive` on ADT consent/outcome intake and on the aggregate-side provisioning in production.
 
 ## (b) Tests and real results
-Environment: Windows 10, JDK 25.0.5+8, Maven 3.9.16, PostgreSQL 18.6 (`m26-pg`), own database `w4_m04_338_synthetic_test` with V001-V046/V050 and every R0xx overlay applied, runtime login `synqoria_clinical_runtime` (NOSUPERUSER, NOBYPASSRLS, non-owner).
+Environment: Windows 10, JDK 25.0.5+8, Maven 3.9.16, PostgreSQL 18.6 (`m26-pg`), own database `w4_m04_338_synthetic_test` with V001-V046/V050 and every R0xx overlay applied, runtime login `medicuria_clinical_runtime` (NOSUPERUSER, NOBYPASSRLS, non-owner).
 
 | Command | Result |
 | --- | --- |
-| `mvn -B -ntp clean test` in `services/clinical-core` (default profile, PG flag on) | 162 tests, 0 failures, 0 errors, 0 skipped; `target/classes/org/synqoria/testdeployment` absent |
-| `mvn -B -ntp -Psynthetic-test-deployment test -Dtest='org.synqoria.testdeployment.*Test'` | 27 tests, 0 failures: `SyntheticDeploymentRefusalTest` 9, `SyntheticIdentityAndRosterTest` 8, `SyntheticIsolationTest` 4, `SyntheticTestDeploymentPgIntegrationTest` 6 |
+| `mvn -B -ntp clean test` in `services/clinical-core` (default profile, PG flag on) | 162 tests, 0 failures, 0 errors, 0 skipped; `target/classes/org/medicuria/testdeployment` absent |
+| `mvn -B -ntp -Psynthetic-test-deployment test -Dtest='org.medicuria.testdeployment.*Test'` | 27 tests, 0 failures: `SyntheticDeploymentRefusalTest` 9, `SyntheticIdentityAndRosterTest` 8, `SyntheticIsolationTest` 4, `SyntheticTestDeploymentPgIntegrationTest` 6 |
 | plain `javac` over `src/main` + `src/test` (what `tools/check_java_security.sh` does) | compiles |
 | `python -m unittest tests.test_mega600_registers tests.test_m040506_route_parity tests.test_longitudinal_contract tests.test_m04_bed_contract tests.test_m04_adt_contract` | 32 OK |
 | `python -m pytest tests/test_pg_skip_inventory.py` | 4 passed |
@@ -78,18 +78,18 @@ Only inside an isolated test deployment, never with real patient data, via the t
 
 | Variable | Required value |
 | --- | --- |
-| `SYNQORIA_TEST_DEPLOYMENT` | exactly `true` |
-| `SYNQORIA_SYNTHETIC_DATA_ACK` | exactly `I-ACKNOWLEDGE-SYNTHETIC-DATA-ONLY-NO-REAL-PATIENTS` |
-| `SYNQORIA_PROFILE` | exactly `test-deployment` (any `prod/production/live/preprod` marker in `SYNQORIA_PROFILE`, `SPRING_PROFILES_ACTIVE`, `SYNQORIA_ENVIRONMENT`, `APP_ENV`, `NODE_ENV`, `DEPLOYMENT_ENVIRONMENT` refuses first) |
-| `SYNQORIA_TEST_ISSUER` | `https://<host>` where the host has a label containing `synthetic` or `test` and ends `.invalid`, `.test`, `.example` or `.localhost`, and contains no real-IdP marker |
-| `SYNQORIA_TEST_AUDIENCE` | `synqoria-synthetic-<name>` |
-| `SYNQORIA_TEST_ISSUER_KID`, `_JWK_N`, `_JWK_THUMBPRINT` | operator-pinned public key of the synthetic issuer (kid `synthetic-test-...`); generate with `SyntheticTestKit generate-key`; the private key never goes to the server |
-| `SYNQORIA_TEST_DATA_KEY_ID`, `SYNQORIA_TEST_DATA_KEY_B64` | `synthetic-test-key-...` and a random 32-byte key, base64; discard with the database |
-| `SYNQORIA_TEST_ROSTER_FILE` | synthetic roster file (format in `SyntheticRoster`) |
-| `SYNQORIA_TEST_DB_URL`, `_DB_USER`, `_DB_PASSWORD` | `jdbc:postgresql://host:port/<db containing synthetic or test>`; login must be NOSUPERUSER NOBYPASSRLS (checked at start) |
-| `SYNQORIA_TEST_BIND` (default `127.0.0.1`), `SYNQORIA_TEST_PORT` (default 8480) | wildcard bind refused; non-loopback allowed and flagged in the banner |
+| `MEDICURIA_TEST_DEPLOYMENT` | exactly `true` |
+| `MEDICURIA_SYNTHETIC_DATA_ACK` | exactly `I-ACKNOWLEDGE-SYNTHETIC-DATA-ONLY-NO-REAL-PATIENTS` |
+| `MEDICURIA_PROFILE` | exactly `test-deployment` (any `prod/production/live/preprod` marker in `MEDICURIA_PROFILE`, `SPRING_PROFILES_ACTIVE`, `MEDICURIA_ENVIRONMENT`, `APP_ENV`, `NODE_ENV`, `DEPLOYMENT_ENVIRONMENT` refuses first) |
+| `MEDICURIA_TEST_ISSUER` | `https://<host>` where the host has a label containing `synthetic` or `test` and ends `.invalid`, `.test`, `.example` or `.localhost`, and contains no real-IdP marker |
+| `MEDICURIA_TEST_AUDIENCE` | `medicuria-synthetic-<name>` |
+| `MEDICURIA_TEST_ISSUER_KID`, `_JWK_N`, `_JWK_THUMBPRINT` | operator-pinned public key of the synthetic issuer (kid `synthetic-test-...`); generate with `SyntheticTestKit generate-key`; the private key never goes to the server |
+| `MEDICURIA_TEST_DATA_KEY_ID`, `MEDICURIA_TEST_DATA_KEY_B64` | `synthetic-test-key-...` and a random 32-byte key, base64; discard with the database |
+| `MEDICURIA_TEST_ROSTER_FILE` | synthetic roster file (format in `SyntheticRoster`) |
+| `MEDICURIA_TEST_DB_URL`, `_DB_USER`, `_DB_PASSWORD` | `jdbc:postgresql://host:port/<db containing synthetic or test>`; login must be NOSUPERUSER NOBYPASSRLS (checked at start) |
+| `MEDICURIA_TEST_BIND` (default `127.0.0.1`), `MEDICURIA_TEST_PORT` (default 8480) | wildcard bind refused; non-loopback allowed and flagged in the banner |
 
-Start: `mvn -Psynthetic-test-deployment compile` then run `org.synqoria.testdeployment.SyntheticTestCompositionRoot` with the PostgreSQL driver on the classpath. BFFs point `SYNQORIA_CLINICAL_API_ORIGIN` at it. Not verified: how the BFFs obtain and forward a bearer in a synthetic session (no browser run was made; testers mint a token with `SyntheticTestKit mint`, effective for 5 minutes because the repository's temporal fence requires fresh authentication).
+Start: `mvn -Psynthetic-test-deployment compile` then run `org.medicuria.testdeployment.SyntheticTestCompositionRoot` with the PostgreSQL driver on the classpath. BFFs point `MEDICURIA_CLINICAL_API_ORIGIN` at it. Not verified: how the BFFs obtain and forward a bearer in a synthetic session (no browser run was made; testers mint a token with `SyntheticTestKit mint`, effective for 5 minutes because the repository's temporal fence requires fresh authentication).
 
 Flows that ran green on the real code paths in this PR (HTTP, signed synthetic token, restricted role, FORCE RLS, AES-GCM aggregate): encounter provisioning (synthetic route); checkin, activate, assign clinician, request admission, approve admission (maker-checker), propose bed; ward and bed creation; ward ADMIT/TRANSFER grants; admission consent record; guarded bed assignment (privilege, consent, aggregate facts, proposed bed) with idempotent replay; bed transfer; submit discharge plan; authorise discharge; ADT outcome DISCHARGED propose/confirm (maker-checker) releasing the bed; census, throughput, length-of-stay; summary and audit reads; cross-facility and cross-patient refusals; revoked/expired/foreign-key/real-issuer tokens refused; merged, unknown and foreign-facility patients refused at encounter and bed intake.
 
@@ -108,7 +108,7 @@ Mounted but not exercised here: notes and observations commands of the same hand
 | ADT consent/outcome patient-existence gate (G9) | not yet wired |
 
 ## (g) What the independent reviewer must verify
-1. The default `mvn package` artifact contains no `org/synqoria/testdeployment` (CI step added; verify on the exact head).
+1. The default `mvn package` artifact contains no `org/medicuria/testdeployment` (CI step added; verify on the exact head).
 2. No production source references the package (`SyntheticIsolationTest`) and nothing reads the mode from a request.
 3. The gate order and allow-lists in `SyntheticDeploymentConfig`, the claim set in `SyntheticTestIdentityVerifier`, and that `SyntheticRoster` cannot mint a wildcard capability.
 4. That "synthetic consent evidence" (roster-listed patient) is acceptable for test data and is not described anywhere as real consent.
@@ -126,12 +126,12 @@ Judgement: safe and within M04's authority as an additive, non-default, fail-clo
 | Accidental enablement | three switches (exact `true`, exact acknowledgement phrase, exact profile `test-deployment`); allow-list not deny-list | wrong spellings, empty env, missing profile |
 | Production profile | any production marker in six variables refuses first | `cannotBeEnabledInAProductionProfile...` |
 | Real IdP | issuer allow-list (reserved TLD plus `synthetic`/`test` label) plus real-IdP marker deny list; audience, kids, data-key id carry `synthetic` | 18 issuer cases incl. google/microsoft/okta/http/port/userinfo |
-| Not request-selectable | mode read once from the process environment; handler classes never read env, headers or query for mode | `SyntheticIsolationTest`, forged `X-Synqoria-Mode` header test |
+| Not request-selectable | mode read once from the process environment; handler classes never read env, headers or query for mode | `SyntheticIsolationTest`, forged `X-Medicuria-Mode` header test |
 | Identity | single pinned RSA key (modulus plus RFC 7638 thumbprint), strict header, closed claim set, `synthetic:true`, MFA, temporal fence, key validity window; reuses repository OIDC primitives | alg none, HS256, wrong kid/typ/jku, other key, tampered payload, wrong iss/aud, expired, future, extra claim, non-canonical ids |
 | Privilege and revocation | closed roster file, no wildcard, exact (actor, tenant, facility), revoked or inactive refused | 16 roster cases, 4 token-vs-roster cases |
 | Consent evidence | synthetic, only for roster-listed patients and held capabilities, 60 s | IDOR and capability tests |
 | Database | restricted role verified at start (NOSUPERUSER, NOBYPASSRLS), database name must contain `synthetic` or `test` and not `prod/live/postgres` | superuser and plain-database refusals, no port left bound |
-| Conspicuousness | banner to stderr and system logger; every response (including refusals) carries `X-Synqoria-Synthetic-Data-Only: true`; unauthenticated `/api/v1/clinical/synthetic/mode` lets a BFF detect it | banner and header tests |
+| Conspicuousness | banner to stderr and system logger; every response (including refusals) carries `X-Medicuria-Synthetic-Data-Only: true`; unauthenticated `/api/v1/clinical/synthetic/mode` lets a BFF detect it | banner and header tests |
 | Packaging | excluded from the default compile and test compile; profile never active by default; CI asserts absence | `SyntheticIsolationTest`, CI step |
 | Key custody | config-supplied synthetic key, NOT custody; data must be discarded with the database | key shape and id refusals |
 

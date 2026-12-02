@@ -39,10 +39,10 @@ jobs:
       - name: Client against real clinical-content-core
         working-directory: services/content-client
         env:
-          SYNQORIA_CONTENT_CLIENT_PG_TEST: '1'
-          SYNQORIA_CONTENT_CLIENT_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m30_client_ci
-          SYNQORIA_CONTENT_CLIENT_TEST_ADMIN_USER: postgres
-          SYNQORIA_CONTENT_CLIENT_TEST_ADMIN_PASSWORD: m30-client-admin
+          MEDICURIA_CONTENT_CLIENT_PG_TEST: '1'
+          MEDICURIA_CONTENT_CLIENT_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m30_client_ci
+          MEDICURIA_CONTENT_CLIENT_TEST_ADMIN_USER: postgres
+          MEDICURIA_CONTENT_CLIENT_TEST_ADMIN_PASSWORD: m30-client-admin
         run: mvn -B -ntp test
       - name: Required PostgreSQL classes executed
         if: always()

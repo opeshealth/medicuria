@@ -3,9 +3,9 @@ from pathlib import Path
 import re
 
 TABLES = {
-    "V012__appointment_reservation_quarantine.sql": "synqoria_appointment_reservations_quarantine",
+    "V012__appointment_reservation_quarantine.sql": "medicuria_appointment_reservations_quarantine",
     "V013__appointment_restricted_audit_quarantine.sql": None,
-    "V014__appointment_idempotency_quarantine.sql": "synqoria_appointment_idempotency_quarantine",
+    "V014__appointment_idempotency_quarantine.sql": "medicuria_appointment_idempotency_quarantine",
 }
 
 def strip_comments(sql):

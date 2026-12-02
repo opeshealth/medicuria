@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "synqoria.acceptance-40-dispatch.v1",
+  "schemaVersion": "medicuria.acceptance-40-dispatch.v1",
   "branch": "main",
   "moduleSpecsPathPattern": "registers/acceptance/specifications/MXX.json",
   "acceptanceMatrixPathPattern": "registers/acceptance/modules/MXX.json",

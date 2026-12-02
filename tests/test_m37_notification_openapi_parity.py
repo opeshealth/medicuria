@@ -12,8 +12,8 @@ import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-CONTRACT = ROOT / "contracts/openapi/synqoria-m37-notification-delivery-v1.json"
-JAVA = ROOT / "services/operations-core/src/main/java/org/synqoria/operations"
+CONTRACT = ROOT / "contracts/openapi/medicuria-m37-notification-delivery-v1.json"
+JAVA = ROOT / "services/operations-core/src/main/java/org/medicuria/operations"
 API = (JAVA / "NotificationDeliveryApi.java").read_text(encoding="utf-8")
 SERVICE = (JAVA / "NotificationDeliveryService.java").read_text(encoding="utf-8")
 SECURITY = (JAVA / "OperationsSecurity.java").read_text(encoding="utf-8")

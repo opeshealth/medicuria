@@ -4,7 +4,7 @@ import {readFileSync,readdirSync,statSync} from "node:fs";
 import {DEMO_ROLES,SYNTHETIC_ISSUER,demoLoginEnabled,demoRole} from "../apps/web/lib/demo-login.mjs";
 
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
-const enabled={SYNQORIA_DEMO_LOGIN:"true",SYNQORIA_OPS_OIDC_ISSUER:SYNTHETIC_ISSUER};
+const enabled={MEDICURIA_DEMO_LOGIN:"true",MEDICURIA_OPS_OIDC_ISSUER:SYNTHETIC_ISSUER};
 // Every persona line of the synthetic seed: key -> {label, entitlements by audience}.
 const seed=read("deploy/synthetic/init/secrets.sh");
 const personas=new Map(seed.split("\n").filter(l=>/^[a-z]+\|SYNTHETIC [^|]*\|\$[A-Z]+\|\$TENANT\|\$FACILITY\|\$CELL\|/.test(l)).map(l=>{
@@ -14,22 +14,22 @@ const held=p=>p.ents.flatMap(e=>e.split("=")[1]?.split(",").filter(Boolean)??[])
 
 test("demo panel is off by default and with a partial configuration",()=>{
  assert.equal(demoLoginEnabled({}),false);
- assert.equal(demoLoginEnabled({SYNQORIA_OPS_OIDC_ISSUER:SYNTHETIC_ISSUER}),false);
- assert.equal(demoLoginEnabled({SYNQORIA_DEMO_LOGIN:"true"}),false);
- for(const v of ["1","TRUE","yes"," true"])assert.equal(demoLoginEnabled({...enabled,SYNQORIA_DEMO_LOGIN:v}),false);
+ assert.equal(demoLoginEnabled({MEDICURIA_OPS_OIDC_ISSUER:SYNTHETIC_ISSUER}),false);
+ assert.equal(demoLoginEnabled({MEDICURIA_DEMO_LOGIN:"true"}),false);
+ for(const v of ["1","TRUE","yes"," true"])assert.equal(demoLoginEnabled({...enabled,MEDICURIA_DEMO_LOGIN:v}),false);
  assert.equal(demoLoginEnabled(enabled),true);
 });
 test("production configuration is refused even with the flag set",()=>{
  for(const issuer of ["https://idp.hospital.example","https://oidc-synthetic.test.attacker.example","http://oidc-synthetic.test"])
-  assert.equal(demoLoginEnabled({...enabled,SYNQORIA_OPS_OIDC_ISSUER:issuer}),false,issuer);
- assert.equal(demoLoginEnabled({...enabled,SYNQORIA_OIDC_ISSUER:"https://idp.hospital.org/realms/x"}),false);
+  assert.equal(demoLoginEnabled({...enabled,MEDICURIA_OPS_OIDC_ISSUER:issuer}),false,issuer);
+ assert.equal(demoLoginEnabled({...enabled,MEDICURIA_OIDC_ISSUER:"https://idp.hospital.org/realms/x"}),false);
 });
 test("only deploy/synthetic sets the flag",()=>{
  const hits=[];
  const walk=d=>{for(const n of readdirSync(new URL("../"+d,import.meta.url))){
   const p=d+"/"+n;
   if(statSync(new URL("../"+p,import.meta.url)).isDirectory())walk(p);
-  else if(read(p).includes("SYNQORIA_DEMO_LOGIN"))hits.push(p);
+  else if(read(p).includes("MEDICURIA_DEMO_LOGIN"))hits.push(p);
  }};
  walk("deploy");
  assert.deepEqual(hits,["deploy/synthetic/compose.e2e.yaml"]);
@@ -63,7 +63,7 @@ test("no persona holds every capability and new personas carry no approval or co
   assert.doesNotMatch(held(personas.get(k)).join(","),/approve|config|authorize|manage|activate/,k);
 });
 test("the patient persona is portal-only and gets no staff session",()=>{
- assert.deepEqual(personas.get("patient").ents,["synqoria-synthetic-portal=patient.self"]);
+ assert.deepEqual(personas.get("patient").ents,["medicuria-synthetic-portal=patient.self"]);
  assert.equal(demoRole("patient").portal,true);
  const cb=read("apps/web/app/api/operations/auth/callback/route.ts");
  const portal=cb.slice(cb.indexOf("if(demo?.portal)"),cb.indexOf("const response=clear("));

@@ -6,14 +6,14 @@ import {sealStaffSession,STAFF_COOKIE} from "../apps/web/lib/clinical-session.mj
 import {handleDoseAdministrationRequest,moduleAuthorized,parseBody,VERBS,VOCABULARY} from "../apps/web/lib/dose-administration/dose-administration-bff.mjs";
 import {dict,errorText,detectLang} from "../apps/web/components/dose-administration/dose-administration-i18n.ts";
 const read=p=>readFileSync(p,"utf8");
-const SPEC=JSON.parse(read("contracts/openapi/synqoria-m09-medication-administration-v1.json"));
-const HANDLER=read("services/clinical-core/src/main/java/org/synqoria/doseadministration/DoseAdministrationHttpHandler.java");
+const SPEC=JSON.parse(read("contracts/openapi/medicuria-m09-medication-administration-v1.json"));
+const HANDLER=read("services/clinical-core/src/main/java/org/medicuria/doseadministration/DoseAdministrationHttpHandler.java");
 const actor="11111111-1111-4111-8111-111111111111",tenant="22222222-2222-4222-8222-222222222222",facility="33333333-3333-4333-8333-333333333333",patient="44444444-4444-4444-8444-444444444444",dose="55555555-5555-4555-8555-555555555555",cmd="a7777777-7777-4777-a777-777777777777";
 const REF="SYNTHETIC-AUTH-REF-0001",ORIGIN="https://staff.examplehospital.cm";
-const env={SYNQORIA_STAFF_COOKIE_KEY:randomBytes(32).toString("hex"),SYNQORIA_TRUSTED_CELL_ORIGIN:"https://clinical.examplehospital.cm/",SYNQORIA_WEB_PUBLIC_ORIGIN:ORIGIN,SYNQORIA_M09_ENABLED:"true",SYNQORIA_M09_AUTHORIZATION_REF:REF};
+const env={MEDICURIA_STAFF_COOKIE_KEY:randomBytes(32).toString("hex"),MEDICURIA_TRUSTED_CELL_ORIGIN:"https://clinical.examplehospital.cm/",MEDICURIA_WEB_PUBLIC_ORIGIN:ORIGIN,MEDICURIA_M09_ENABLED:"true",MEDICURIA_M09_AUTHORIZATION_REF:REF};
 const stamp=Date.now();
 const ALL=["patient:view","medication:read","medication:check","medication:administer","medication:dose:outcome","medication:witness","medication:correct"];
-const cookie=(caps,e=env)=>sealStaffSession({issuer:"SYNQORIA_OIDC_VERIFIED_V1",actorId:actor,tenantId:tenant,facilityId:facility,bearer:"VerifiedOpaqueToken1234567890",issuedAt:stamp-2000,expiresAt:stamp+600000,capabilities:caps},{env:e,now:stamp});
+const cookie=(caps,e=env)=>sealStaffSession({issuer:"MEDICURIA_OIDC_VERIFIED_V1",actorId:actor,tenantId:tenant,facilityId:facility,bearer:"VerifiedOpaqueToken1234567890",issuedAt:stamp-2000,expiresAt:stamp+600000,capabilities:caps},{env:e,now:stamp});
 const json=(v,s=200)=>new Response(JSON.stringify(v),{status:s,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
 const c={system:"urn:synthetic:x",code:"C1"};
 const given={medication:c,doseValue:"7",unit:c,route:c};
@@ -27,7 +27,7 @@ function req(method,verb,id,{body,caps=ALL,origin=ORIGIN,headers={},e=env}={}){
 function cell(calls,result={ok:true},status=200){return async(url,init)=>{calls.push({url,init});if(url.endsWith("/api/v1/facility/context"))return json({facilityId:facility,revision:2});return json(result,status);};}
 
 test("T17 dark by default: every verb answers 503 module_not_authorized before anything else, and enabling needs both settings",async()=>{
- for(const e of [{},{SYNQORIA_M09_ENABLED:"true"},{SYNQORIA_M09_AUTHORIZATION_REF:REF},{...env,SYNQORIA_M09_ENABLED:"TRUE"},{...env,SYNQORIA_M09_ENABLED:"false"},{...env,SYNQORIA_M09_AUTHORIZATION_REF:"  "},{...env,SYNQORIA_M09_AUTHORIZATION_REF:"x"}]){
+ for(const e of [{},{MEDICURIA_M09_ENABLED:"true"},{MEDICURIA_M09_AUTHORIZATION_REF:REF},{...env,MEDICURIA_M09_ENABLED:"TRUE"},{...env,MEDICURIA_M09_ENABLED:"false"},{...env,MEDICURIA_M09_AUTHORIZATION_REF:"  "},{...env,MEDICURIA_M09_AUTHORIZATION_REF:"x"}]){
   assert.equal(moduleAuthorized(e),false);
   for(const verb of [...Object.keys(VERBS),"nonsense"]){
    const calls=[];const r=await handleDoseAdministrationRequest(new Request(ORIGIN+"/x",{method:VERBS[verb]?.method??"GET"}),verb,dose,null,{env:e,fetcher:cell(calls)});
@@ -35,7 +35,7 @@ test("T17 dark by default: every verb answers 503 module_not_authorized before a
   }
  }
  assert.equal(moduleAuthorized(env),true);assert.equal(moduleAuthorized({}),false);
- const noCell={...env};delete noCell.SYNQORIA_TRUSTED_CELL_ORIGIN;
+ const noCell={...env};delete noCell.MEDICURIA_TRUSTED_CELL_ORIGIN;
  const r=await handleDoseAdministrationRequest(req("GET","mar",patient,{e:noCell}),"mar",patient,null,{env:noCell,fetcher:cell([])});
  assert.equal(r.status,503);assert.equal((await r.json()).code,"cell_not_integrated");
  assert.equal((await handleDoseAdministrationRequest(new Request(ORIGIN+"/x"),"mar",patient,null,{env,fetcher:cell([])})).status,401);
@@ -101,7 +101,7 @@ test("origin, content type, dose binding and If-Match are enforced before any up
 test("T16 EN/FR parity, refusal codes translated, and the five screens are labelled, live and default-free",()=>{
  assert.deepEqual(Object.keys(dict.en).sort(),Object.keys(dict.fr).sort());
  for(const k of Object.keys(dict.en))assert.ok(dict.fr[k].trim(),k);
- const java=read("services/clinical-core/src/main/java/org/synqoria/doseadministration/DoseAdministrationJdbc.java");
+ const java=read("services/clinical-core/src/main/java/org/medicuria/doseadministration/DoseAdministrationJdbc.java");
  const codes=new Set([...java.matchAll(/new SafetyRefused\("([a-z_]+)"\)/g)].map(m=>m[1]));
  const skip=new Set(["invalid_check","invalid_witness","invalid_administration","invalid_outcome","invalid_correction","invalid_policy","policy_not_draft","maker_checker_violation"]);
  for(const code of codes)if(!skip.has(code)){assert.ok(dict.en["e_"+code],"EN "+code);assert.ok(dict.fr["e_"+code],"FR "+code);}

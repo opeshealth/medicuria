@@ -10,7 +10,7 @@ on:
       - 'apps/web/app/api/audit/**'
       - 'tests/m34_audit_frontend.test.mjs'
       - 'tests/test_m34_audit_openapi.py'
-      - 'contracts/openapi/synqoria-m34-audit-v1.yaml'
+      - 'contracts/openapi/medicuria-m34-audit-v1.yaml'
       - 'services/audit-core/src/main/java/**'
       - '.github/workflows/m34-audit-web.yml'
   pull_request:
@@ -21,7 +21,7 @@ on:
       - 'apps/web/app/api/audit/**'
       - 'tests/m34_audit_frontend.test.mjs'
       - 'tests/test_m34_audit_openapi.py'
-      - 'contracts/openapi/synqoria-m34-audit-v1.yaml'
+      - 'contracts/openapi/medicuria-m34-audit-v1.yaml'
       - 'services/audit-core/src/main/java/**'
       - '.github/workflows/m34-audit-web.yml'
 permissions:

@@ -1,5 +1,5 @@
 {
- "schemaVersion": "synqoria.cert.audit-exceptions.v1",
+ "schemaVersion": "medicuria.cert.audit-exceptions.v1",
  "note": "Time-boxed, explicit exceptions for npm audit findings. Honoured only if the package matches, every advisory id currently reported for it is listed, reason and owner are set, and expires >= today. A new advisory on the same package, or an expired entry, makes the gate fail again.",
  "exceptions": [
   {

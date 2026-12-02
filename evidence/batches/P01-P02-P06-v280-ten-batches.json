@@ -64,8 +64,8 @@
         "java",
         "-ea",
         "-cp",
-        "/tmp/synqoria-v280-classes",
-        "org.synqoria.scheduling.AppointmentWindowTest"
+        "/tmp/former-product-v280-classes",
+        "org.former-product.scheduling.AppointmentWindowTest"
       ],
       "exit_code": 0,
       "verified": true,
@@ -80,8 +80,8 @@
         "java",
         "-ea",
         "-cp",
-        "/tmp/synqoria-v280-classes",
-        "org.synqoria.scheduling.AppointmentAggregateTest"
+        "/tmp/former-product-v280-classes",
+        "org.former-product.scheduling.AppointmentAggregateTest"
       ],
       "exit_code": 0,
       "verified": true,
@@ -96,8 +96,8 @@
         "java",
         "-ea",
         "-cp",
-        "/tmp/synqoria-v280-classes",
-        "org.synqoria.scheduling.ResourceReservationIndexTest"
+        "/tmp/former-product-v280-classes",
+        "org.former-product.scheduling.ResourceReservationIndexTest"
       ],
       "exit_code": 0,
       "verified": true,
@@ -112,8 +112,8 @@
         "java",
         "-ea",
         "-cp",
-        "/tmp/synqoria-v280-classes",
-        "org.synqoria.scheduling.AppointmentAccessPolicyTest"
+        "/tmp/former-product-v280-classes",
+        "org.former-product.scheduling.AppointmentAccessPolicyTest"
       ],
       "exit_code": 0,
       "verified": true,
@@ -128,8 +128,8 @@
         "java",
         "-ea",
         "-cp",
-        "/tmp/synqoria-v280-classes",
-        "org.synqoria.scheduling.AppointmentCommandFingerprintTest"
+        "/tmp/former-product-v280-classes",
+        "org.former-product.scheduling.AppointmentCommandFingerprintTest"
       ],
       "exit_code": 0,
       "verified": true,
@@ -144,8 +144,8 @@
         "java",
         "-ea",
         "-cp",
-        "/tmp/synqoria-v280-classes",
-        "org.synqoria.scheduling.AppointmentWorkflowPreflightTest"
+        "/tmp/former-product-v280-classes",
+        "org.former-product.scheduling.AppointmentWorkflowPreflightTest"
       ],
       "exit_code": 0,
       "verified": true,

@@ -1,3 +1,4 @@
-command: java -ea -cp /mnt/data/synqoria_v18/classes org.synqoria.security.V180OidcBoundaryTest P03-B0026
+Historical transcription. Original Git blob a6c5ca1162e77b727a2062a4e7127e4a720fb664. See evidence/ARCHIVE.md.
+command: java -ea -cp /mnt/data/former-product_v18/classes org.former-product.security.V180OidcBoundaryTest P03-B0026
 exit=0
 PASS P03-B0026 8 assertions; clinical/OIDC admission remains LOCKED

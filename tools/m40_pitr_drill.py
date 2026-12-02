@@ -9,7 +9,7 @@ Negative checks: a tampered object and a wrong key scope are refused, and recove
 Measured seconds describe this synthetic dataset and machine only; they are not an RPO/RTO for any hospital cell.
 Only containers and volumes created by this run are touched.
 
-Usage: SYNQORIA_M40_KMS_PROVIDER=local-test SYNQORIA_M40_OBJECT_STORE=local-test SYNQORIA_M40_LOCAL_TEST_ROOT=<dir> \
+Usage: MEDICURIA_M40_KMS_PROVIDER=local-test MEDICURIA_M40_OBJECT_STORE=local-test MEDICURIA_M40_LOCAL_TEST_ROOT=<dir> \
   python -m tools.m40_pitr_drill --allow-local-test-providers --evidence evidence.json
 """
 from __future__ import annotations
@@ -98,7 +98,7 @@ def fetch_and_open(keys: KeyProvider, store: ObjectStore, entry: dict[str, objec
         cipher.unlink(missing_ok=True)
 
 
-RUN_LABEL = "org.synqoria.m40.recovery-run"
+RUN_LABEL = "org.medicuria.m40.recovery-run"
 DRILL_TIMEOUT = 20 * 60
 CLEANUP_TIMEOUT = 30
 
@@ -110,7 +110,7 @@ class Stack:
         self.run_id = uuid.uuid4().hex if run_id is None else run_id
         if not re.fullmatch(r"[0-9a-f]{32}", self.run_id):
             raise DrillFailed("invalid_run_id")
-        self.prefix = f"synqoria-m40-drill-{self.run_id}"
+        self.prefix = f"medicuria-m40-drill-{self.run_id}"
         self.label = f"{RUN_LABEL}={self.run_id}"
         self.password = secrets.token_urlsafe(24)
         self.deadline = time.monotonic() + DRILL_TIMEOUT

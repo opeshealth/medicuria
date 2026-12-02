@@ -7,8 +7,8 @@ Use `medicuriactl audit-relay verify` before commissioning the relay and after c
 | Input | Source |
 | --- | --- |
 | `--approved-config` | The version of the relay configuration independently approved for this installation. Obtain it from hospital change control. A copy of the current pod's configuration cannot establish which sources should be present. |
-| `--relay-config` | The running worker's configuration at `SYNQORIA_AUDIT_RELAY_CONFIG`. |
-| `--source-registry` | The registry selected by `SYNQORIA_AUDIT_RELAY_SOURCES` in that same worker and release. |
+| `--relay-config` | The running worker's configuration at `MEDICURIA_AUDIT_RELAY_CONFIG`. |
+| `--source-registry` | The registry selected by `MEDICURIA_AUDIT_RELAY_SOURCES` in that same worker and release. |
 | Standard input | Fresh JSON output from the running worker’s normal `status` command. |
 
 The two configuration inputs need only `scopes[].cell`, `scopes[].facility`, and `sources[].key`. The registry input needs only `sources[].key`. Use approved local projections containing just those fields. The verifier ignores unrelated fields and does not open any password, client credential, or signing-key path. The status report includes only approved scope and source identifiers for gaps. A count represents any unexpected scopes. Keep installation inputs and output within the site's evidence boundary.

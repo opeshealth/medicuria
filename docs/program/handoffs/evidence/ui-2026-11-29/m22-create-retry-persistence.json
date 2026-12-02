@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "synqoria.isolated-m22-create-retry.v1",
+  "schemaVersion": "former-product.isolated-m22-create-retry.v1",
   "date": "2026-11-29",
   "status": "PASS_REAL_VISIBLE_CREATE_CONFIRMED_REPLAY_RELOAD_AND_SCOPED_DATABASE",
   "scope": "Single anonymous quarantined stationery item, normal original storesclerk permissions, private isolated fixture only",
@@ -20,11 +20,11 @@
       "command": "node --check tests/m22_isolated_persistence_20261129.cjs",
       "exitCode": 0
     },
-    "command": "PLAYWRIGHT_CORE_PATH=<pinned1.56.1package> SYNQORIA_ISOLATED_FORM_DIR=<own fixture> SYNQORIA_M22_RETRY_PROOF=1 SYNQORIA_ISOLATED_FORM_GO=OWN-DISPOSABLE-M22-CREATE-RETRY-ONLY node tests/m22_isolated_persistence_20261129.cjs",
+    "command": "PLAYWRIGHT_CORE_PATH=<pinned1.56.1package> former-product_ISOLATED_FORM_DIR=<own fixture> former-product_M22_RETRY_PROOF=1 former-product_ISOLATED_FORM_GO=OWN-DISPOSABLE-M22-CREATE-RETRY-ONLY node tests/m22_isolated_persistence_20261129.cjs",
     "defaultMode": "Ordinary-create mode remains separately guarded. Its current refactored source was syntax-checked, not independently rerun without the opt-in flag. Prior basic create proof retains its own immutable hashes in additional-form-persistence.json."
   },
   "environment": {
-    "project": "synqoria-m31-edit-7998472f7f",
+    "project": "former-product-m31-edit-7998472f7f",
     "fixtureHistory": "Reused only own stopped synthetic M31 test database; no seed, migration, roster or grant replay during M22 followup",
     "m22BaselineCount": 0,
     "actualSelect1ReadinessRequired": true,
@@ -101,7 +101,7 @@
     "groupCount": 4,
     "groups": [
       {
-        "currentRole": "synqoria_operations_runtime",
+        "currentRole": "former-product_operations_runtime",
         "superuser": false,
         "bypassRls": false,
         "ownsItems": false,
@@ -143,9 +143,9 @@
     "meaning": "One item/audit/outbox/completedreceipt at version1 after two identical UI submissions; wrong cell/facility see no record or associated evidence."
   },
   "databaseReproducibility": {
-    "exactSql": "\\set ON_ERROR_STOP on\nBEGIN READ ONLY;\nSELECT json_build_object('currentRole',current_user,'superuser',r.rolsuper,'bypassRls',r.rolbypassrls,'ownsItems',c.relowner=r.oid,'rls',c.relrowsecurity,'forceRls',c.relforcerowsecurity) FROM pg_roles r JOIN pg_class c ON c.oid='synqoria_operations.items'::regclass WHERE r.rolname=current_user;\nSELECT set_config('synqoria.cell',:'cell',true) AS scope \\gset\nSELECT set_config('synqoria.facility',:'facility',true) AS scope \\gset\nSELECT json_build_object('scope','authorized','items',count(*),'status',max(status),'version',max(version),'stationery',bool_and(fields->>'stockClass'='STATIONERY'),'auditEvents',(SELECT count(*) FROM synqoria_operations.audit_events WHERE item_id=:'item'::uuid),'auditVersion',(SELECT max(item_version) FROM synqoria_operations.audit_events WHERE item_id=:'item'::uuid),'outboxEvents',(SELECT count(*) FROM synqoria_operations.outbox WHERE item_id=:'item'::uuid),'outboxVersion',(SELECT max(event_version) FROM synqoria_operations.outbox WHERE item_id=:'item'::uuid),'idempotencyReceipts',(SELECT count(*) FROM synqoria_operations.command_idempotency WHERE item_id=:'item'::uuid AND result_version=1)) FROM synqoria_operations.items WHERE id=:'item'::uuid;\nSELECT set_config('synqoria.cell','00000000-0000-4000-8000-000000000099',true) AS scope \\gset\nSELECT json_build_object('scope','wrong-cell','items',(SELECT count(*) FROM synqoria_operations.items WHERE id=:'item'::uuid),'auditEvents',(SELECT count(*) FROM synqoria_operations.audit_events WHERE item_id=:'item'::uuid),'outboxEvents',(SELECT count(*) FROM synqoria_operations.outbox WHERE item_id=:'item'::uuid),'idempotencyReceipts',(SELECT count(*) FROM synqoria_operations.command_idempotency WHERE item_id=:'item'::uuid));\nSELECT set_config('synqoria.cell',:'cell',true) AS scope \\gset\nSELECT set_config('synqoria.facility','00000000-0000-4000-8000-000000000098',true) AS scope \\gset\nSELECT json_build_object('scope','wrong-facility','items',(SELECT count(*) FROM synqoria_operations.items WHERE id=:'item'::uuid),'auditEvents',(SELECT count(*) FROM synqoria_operations.audit_events WHERE item_id=:'item'::uuid),'outboxEvents',(SELECT count(*) FROM synqoria_operations.outbox WHERE item_id=:'item'::uuid),'idempotencyReceipts',(SELECT count(*) FROM synqoria_operations.command_idempotency WHERE item_id=:'item'::uuid));\nROLLBACK;\r\n",
+    "exactSql": "\\set ON_ERROR_STOP on\nBEGIN READ ONLY;\nSELECT json_build_object('currentRole',current_user,'superuser',r.rolsuper,'bypassRls',r.rolbypassrls,'ownsItems',c.relowner=r.oid,'rls',c.relrowsecurity,'forceRls',c.relforcerowsecurity) FROM pg_roles r JOIN pg_class c ON c.oid='former-product_operations.items'::regclass WHERE r.rolname=current_user;\nSELECT set_config('former-product.cell',:'cell',true) AS scope \\gset\nSELECT set_config('former-product.facility',:'facility',true) AS scope \\gset\nSELECT json_build_object('scope','authorized','items',count(*),'status',max(status),'version',max(version),'stationery',bool_and(fields->>'stockClass'='STATIONERY'),'auditEvents',(SELECT count(*) FROM former-product_operations.audit_events WHERE item_id=:'item'::uuid),'auditVersion',(SELECT max(item_version) FROM former-product_operations.audit_events WHERE item_id=:'item'::uuid),'outboxEvents',(SELECT count(*) FROM former-product_operations.outbox WHERE item_id=:'item'::uuid),'outboxVersion',(SELECT max(event_version) FROM former-product_operations.outbox WHERE item_id=:'item'::uuid),'idempotencyReceipts',(SELECT count(*) FROM former-product_operations.command_idempotency WHERE item_id=:'item'::uuid AND result_version=1)) FROM former-product_operations.items WHERE id=:'item'::uuid;\nSELECT set_config('former-product.cell','00000000-0000-4000-8000-000000000099',true) AS scope \\gset\nSELECT json_build_object('scope','wrong-cell','items',(SELECT count(*) FROM former-product_operations.items WHERE id=:'item'::uuid),'auditEvents',(SELECT count(*) FROM former-product_operations.audit_events WHERE item_id=:'item'::uuid),'outboxEvents',(SELECT count(*) FROM former-product_operations.outbox WHERE item_id=:'item'::uuid),'idempotencyReceipts',(SELECT count(*) FROM former-product_operations.command_idempotency WHERE item_id=:'item'::uuid));\nSELECT set_config('former-product.cell',:'cell',true) AS scope \\gset\nSELECT set_config('former-product.facility','00000000-0000-4000-8000-000000000098',true) AS scope \\gset\nSELECT json_build_object('scope','wrong-facility','items',(SELECT count(*) FROM former-product_operations.items WHERE id=:'item'::uuid),'auditEvents',(SELECT count(*) FROM former-product_operations.audit_events WHERE item_id=:'item'::uuid),'outboxEvents',(SELECT count(*) FROM former-product_operations.outbox WHERE item_id=:'item'::uuid),'idempotencyReceipts',(SELECT count(*) FROM former-product_operations.command_idempotency WHERE item_id=:'item'::uuid));\nROLLBACK;\r\n",
     "executedSqlSha256": "0f04517d77e6b5f5e28d72fe0ceacccfc79c324a2c01b586e270741cb04bce0c",
-    "runtimeLoginScriptLf": "#!/bin/sh\nset -eu\nexport PGPASSWORD=\"$(awk '$2==\"synqoria_operations_runtime\" {print $3}' /run/synqoria/role_passwords)\"\nexec psql -h 127.0.0.1 -U synqoria_operations_runtime -d operations_synthetic_test -Atq -v item=\"$1\" -v cell=\"$2\" -v facility=\"$3\" -f /tmp/verify-m22.sql\n",
+    "runtimeLoginScriptLf": "#!/bin/sh\nset -eu\nexport PGPASSWORD=\"$(awk '$2==\"former-product_operations_runtime\" {print $3}' /run/former-product/role_passwords)\"\nexec psql -h 127.0.0.1 -U former-product_operations_runtime -d operations_synthetic_test -Atq -v item=\"$1\" -v cell=\"$2\" -v facility=\"$3\" -f /tmp/verify-m22.sql\n",
     "credentialHandling": "Reads runtime password inside own generated private PG volume only; never printed or copied to evidence.",
     "parameters": {
       "item": "Validated UUID from saved receipt.id",
@@ -174,7 +174,7 @@
     }
   },
   "cleanup": {
-    "command": "docker compose -p synqoria-m31-edit-7998472f7f -f <exact own private compose.json> down --volumes --remove-orphans",
+    "command": "docker compose -p former-product-m31-edit-7998472f7f -f <exact own private compose.json> down --volumes --remove-orphans",
     "exitCode": 0,
     "ownershipVerifiedBeforeDeletion": {
       "composeContainerLabels": 7,

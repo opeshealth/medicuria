@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "synqoria.unified-workflow-ui-engineering.v1",
+  "schemaVersion": "medicuria.unified-workflow-ui-engineering.v1",
   "date": "2026-11-28",
   "branch": "work/codex-platform-ui-2026-11-28",
   "baselineCommit": "215ba422aeb5a4d447d33738c3e06004d33f5bfd",
@@ -48,10 +48,10 @@
       ],
       "nodeCommand": "node --test tests/m10_nurse_workspace_navigation.test.mjs tests/m10_nursing_web.test.mjs",
       "nodePassed": 9,
-      "browserCommand": "SYNQORIA_M10_BROWSER_TESTS=1 node --test tests/m10_nurse_workspace_navigation.test.mjs tests/m10_nursing_web.test.mjs",
+      "browserCommand": "MEDICURIA_M10_BROWSER_TESTS=1 node --test tests/m10_nurse_workspace_navigation.test.mjs tests/m10_nursing_web.test.mjs",
       "browserNote": "One real React/Chrome test is included among the nine passing tests; do not add it again to the Node test total.",
       "reportedBy": "Nurse UI worker, direct execution",
-      "artifacts": "C:/Users/FLEXNE~1/AppData/Local/Temp/synqoria-nurse-ui-evidence-I6eHPw (results.json and four EN/FR320/1440 PNGs)",
+      "artifacts": "C:/Users/FLEXNE~1/AppData/Local/Temp/medicuria-nurse-ui-evidence-I6eHPw (results.json and four EN/FR320/1440 PNGs)",
       "partialRequirementMapping": [
         "M10-GATE-WEB",
         "M10-UX-WORKFLOW",
@@ -138,12 +138,12 @@
     "chromeFileProductVersion": "158.0.8127.88",
     "host": "Windows; system Chrome; existing installed web dependencies",
     "browserDriverEnvironment": {
-      "PLAYWRIGHT_CORE_PATH": "C:/synqoria/node_modules/playwright-core",
+      "PLAYWRIGHT_CORE_PATH": "C:/medicuria/node_modules/playwright-core",
       "CHROME_PATH": "C:/Program Files/Google/Chrome/Application/chrome.exe",
-      "SYNQORIA_PLAYWRIGHT_CORE": "C:/synqoria/node_modules/playwright-core",
-      "SYNQORIA_CHROME_EXECUTABLE": "C:/Program Files/Google/Chrome/Application/chrome.exe"
+      "MEDICURIA_PLAYWRIGHT_CORE": "C:/medicuria/node_modules/playwright-core",
+      "MEDICURIA_CHROME_EXECUTABLE": "C:/Program Files/Google/Chrome/Application/chrome.exe"
     },
-    "nurseBrowserOptIn": "SYNQORIA_M10_BROWSER_TESTS=1",
+    "nurseBrowserOptIn": "MEDICURIA_M10_BROWSER_TESTS=1",
     "databaseExercisedByTheseFixtures": false,
     "liveHospitalIssuerUsedByTheseFixtures": false
   },
@@ -157,7 +157,7 @@
     "browserCommand": "node tests/platform_shell_layout.browser.mjs",
     "sharedRouteLanguageWidthChecks": 56,
     "homeRouteLanguageWidthChecks": 16,
-    "browserArtifactDirectory": "C:/Users/FLEXNE~1/AppData/Local/Temp/synqoria-platform-shell-AprcGo",
+    "browserArtifactDirectory": "C:/Users/FLEXNE~1/AppData/Local/Temp/medicuria-platform-shell-AprcGo",
     "qualificationBrowser": "Unauthenticated actual Next/Chrome setup/refusal/layout states; no fabricated session"
   },
   "pendingVerification": [
@@ -267,7 +267,7 @@
     "reportedBy": "Synthetic issuer worker",
     "source": "deploy/synthetic/oidc-issuer/Issuer.java",
     "sourceSHA256": "4b13cc397fe753f2a2b89f33a1fcbee18bb600d8b89189ec335e00ee13a572c7",
-    "command": "JAVA_HOME=C:/synqoria/tools/jdk/jdk-25.0.5+8 python tests/synthetic_issuer_account_picker_test.py",
+    "command": "JAVA_HOME=C:/medicuria/tools/jdk/jdk-25.0.5+8 python tests/synthetic_issuer_account_picker_test.py",
     "testsPassed": 4,
     "testsFailed": 0,
     "qualification": "Java25 compilation and rendered synthetic HTML/PKCE preservation checks. Existing personas only; no new privileges or live identity acceptance claimed. Issuer image build/restart and live sign-in remain coordinator-owned pending checks."
@@ -375,7 +375,7 @@
       "apps/web/lib/app-shell/module-status.mjs:28",
       "apps/web/lib/app-shell/navigation-contract.mjs:22"
     ],
-    "finding": "Existing clinical exchanged tokens may omit synqoria_permissions. The existing status contract then returns check, which existing navigation intentionally admits for server-side authorization. Therefore the clinical workarea menu can be broader than the current clinical account permissions.",
+    "finding": "Existing clinical exchanged tokens may omit medicuria_permissions. The existing status contract then returns check, which existing navigation intentionally admits for server-side authorization. Therefore the clinical workarea menu can be broader than the current clinical account permissions.",
     "impact": "Do not claim all clinical navigation is personalized to doctor/nurse/pharmacy/lab roles. Destination services still authorize each request and may return403.",
     "nextAction": "Integration lead must agree and implement the authoritative permission-hint contract in its existing P03 ownership lane, then verify role-filtered navigation with normal scoped sessions. Do not infer grants from role labels, invent claims, broaden permissions or alter authentication in this UI change."
   },
@@ -400,7 +400,7 @@
   },
   "latestCommittedCheckpoint": {
     "commitSha": "ada211be776af7a4071f6f3be52444dc4c7e59ac",
-    "pullRequest": "https://github.com/exerateanalytical/synqoria/pull/473",
+    "pullRequest": "https://github.com/Opesware-Technologies/medicuria/pull/473",
     "pullRequestState": "draft",
     "pushObservation": "Coordinator reported pushed; subsequent changes below are uncommitted and not claimed to be covered by this commit."
   },
@@ -552,7 +552,7 @@
       "/api/operations/auth/start",
       "Normal existing authorization-code/PKCE callback role.home behavior"
     ],
-    "testCommand": "SYNQORIA_LOGIN_UI_BROWSER=1 node --test tests/login_workspace_ui.test.mjs tests/demo_login.test.mjs",
+    "testCommand": "MEDICURIA_LOGIN_UI_BROWSER=1 node --test tests/login_workspace_ui.test.mjs tests/demo_login.test.mjs",
     "testsPassed": 11,
     "testsFailed": 0,
     "testsSkipped": 0,
@@ -566,11 +566,11 @@
       768,
       1440
     ],
-    "browserArtifactDirectory": "C:/Users/FLEXNE~1/AppData/Local/Temp/synqoria-login-ui-CmXOVw",
+    "browserArtifactDirectory": "C:/Users/FLEXNE~1/AppData/Local/Temp/medicuria-login-ui-CmXOVw",
     "qualification": "Actual async page React SSR and static real Chrome HTML/CSS; no sign-in requests/session injection. Normal six-role PKCE flows remain pending.",
     "localRuntimeGate": {
       "reportedBy": "Coordinator, Docker verification",
-      "SYNQORIA_DEMO_LOGIN": true,
+      "MEDICURIA_DEMO_LOGIN": true,
       "approvedSyntheticIssuer": true,
       "productionIdentityIssuerConfigured": false,
       "scope": "Existing authorized local synthetic preview only; no production demo enablement."
@@ -660,7 +660,7 @@
     "result": "passed",
     "routeWidthLanguageChecks": 56,
     "homeWidthLanguageChecks": 16,
-    "artifactDirectory": "C:/Users/FLEXNE~1/AppData/Local/Temp/synqoria-platform-shell-37uqPX",
+    "artifactDirectory": "C:/Users/FLEXNE~1/AppData/Local/Temp/medicuria-platform-shell-37uqPX",
     "artifactSHA256": "7b6e58314f63ad7fa76c8f199c1dcafaaa2eca55b81dae788a2fd96059a37c7a",
     "qualification": "real_next_and_chrome_unauthenticated_layout_only",
     "clinicalAcceptance": false,
@@ -674,7 +674,7 @@
     "responsiveResult": "56 route +16 home checks passed",
     "liveRoleSignIns": "Six normal code+PKCE role landings verified; actual service authorization and clinical acceptance remain separate",
     "legacyDirectoryEntry": "307 to /workforce; 261 screen IDs/routes retained",
-    "watcher": "PID18436 confirmed running and idle; logs under C:/synqoria/local-run",
+    "watcher": "PID18436 confirmed running and idle; logs under C:/medicuria/local-run",
     "ci": "Exact source-head workflow46203927155: zero steps, Actions budget prevented use",
     "limits": {
       "clinicalPermissionHints": "Existing clinical tokens do not carry granular navigation permissions; check entries reauthorize at the destination. Integration-lead P03 contract required; no frontend privilege inference or grant broadening.",
@@ -686,17 +686,17 @@
     },
     "artifactCommit": "ff17e788cd9bd3f32ab1df7f1131bf3c829d1400",
     "artifactUrls": {
-      "execution-summary.json": "https://github.com/exerateanalytical/synqoria/blob/ff17e788cd9bd3f32ab1df7f1131bf3c829d1400/docs/program/handoffs/evidence/ui-2026-11-29/execution-summary.json",
-      "final-tests.log": "https://github.com/exerateanalytical/synqoria/blob/ff17e788cd9bd3f32ab1df7f1131bf3c829d1400/docs/program/handoffs/evidence/ui-2026-11-29/final-tests.log",
-      "responsive-results.json": "https://github.com/exerateanalytical/synqoria/blob/ff17e788cd9bd3f32ab1df7f1131bf3c829d1400/docs/program/handoffs/evidence/ui-2026-11-29/responsive-results.json",
-      "verified-publication.log": "https://github.com/exerateanalytical/synqoria/blob/ff17e788cd9bd3f32ab1df7f1131bf3c829d1400/docs/program/handoffs/evidence/ui-2026-11-29/verified-publication.log"
+      "execution-summary.json": "https://github.com/Opesware-Technologies/medicuria/blob/ff17e788cd9bd3f32ab1df7f1131bf3c829d1400/docs/program/handoffs/evidence/ui-2026-11-29/execution-summary.json",
+      "final-tests.log": "https://github.com/Opesware-Technologies/medicuria/blob/ff17e788cd9bd3f32ab1df7f1131bf3c829d1400/docs/program/handoffs/evidence/ui-2026-11-29/final-tests.log",
+      "responsive-results.json": "https://github.com/Opesware-Technologies/medicuria/blob/ff17e788cd9bd3f32ab1df7f1131bf3c829d1400/docs/program/handoffs/evidence/ui-2026-11-29/responsive-results.json",
+      "verified-publication.log": "https://github.com/Opesware-Technologies/medicuria/blob/ff17e788cd9bd3f32ab1df7f1131bf3c829d1400/docs/program/handoffs/evidence/ui-2026-11-29/verified-publication.log"
     },
     "scope": "Completed shared-navigation and presentation-demo engineering pass; remaining clinical/context/integration work explicitly listed in execution summary."
   },
   "currentDesktopVerification": {
     "uiSource": "d892f23596ff782577031b31a55fcf35e8457ff8",
     "installedBuild": "veAhqVaJUEk0rktg7qQDa",
-    "pullRequest": "https://github.com/exerateanalytical/synqoria/pull/473",
+    "pullRequest": "https://github.com/Opesware-Technologies/medicuria/pull/473",
     "execution": "docs/program/handoffs/evidence/ui-2026-11-29/desktop-verification.json",
     "scope": "Role navigation, in-page tasks, patient handoff, unsent drafts, EN/FR, 20px presentation, real navigation and isolated persistence checks.",
     "review": "Independent whole-spec, clinical and operational review pending.",

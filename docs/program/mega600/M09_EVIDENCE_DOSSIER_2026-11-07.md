@@ -29,7 +29,7 @@ Machine-readable matrix: `registers/mega600/M09.json` (validated by `tests/test_
 | DOC-M09-07 | Medication side-effect observation |
 
 ## 3. Forensic recovery results (`registers/mega600/recovery-scan.json`, reproducible with `tools/mega600/recovery_scan.py --baseline 3eb2894`)
-Searched: 3195 tracked paths (3179 text files read), **3215 distinct paths that ever existed on any of 161 refs** (including every pull-request head), the tracked archive `evidence/seed/SYNQORIA_Baseline_v0.1.0.zip` (21 members: authority documents and READMEs only) and the quarantined history under `docs/archive` and `docs/recovery`.
+Searched: 3195 tracked paths (3179 text files read), **3215 distinct paths that ever existed on any of 161 refs** (including every pull-request head), the tracked archive `evidence/seed/MEDICURIA_Baseline_v0.1.0.zip` (21 members: authority documents and READMEs only) and the quarantined history under `docs/archive` and `docs/recovery`.
 Capability words searched: medication administration, dose record, administered dose, medication administration record.
 * Path names matching: 0. History-only paths matching: 0. Archive members matching: 0.
 * Content hits by context: spec_or_record 15, ui_or_catalog_reference 4.

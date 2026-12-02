@@ -7,21 +7,21 @@
  */
 import {createCipheriv,createDecipheriv,randomBytes} from "node:crypto";
 
-export const STAFF_COOKIE="__Host-synqoria-staff";
-const marker="synqoria-staff-session-v1";
+export const STAFF_COOKIE="__Host-medicuria-staff";
+const marker="medicuria-staff-session-v1";
 const b64=x=>Buffer.from(x).toString("base64url");
 const from64=(text,max)=>typeof text==="string"&&text.length>0&&text.length<=max&&/^[A-Za-z0-9_-]+$/.test(text)?Buffer.from(text,"base64url"):null;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/i;
 const bearer=/^[A-Za-z0-9_.~-]{16,8192}$/;
 const capability=/^[a-z][a-z0-9:._-]{2,63}$/;
 function keyFromEnvironment(env=process.env){
- const raw=env.SYNQORIA_STAFF_COOKIE_KEY;
+ const raw=env.MEDICURIA_STAFF_COOKIE_KEY;
  if(typeof raw!=="string"||!/^[0-9a-f]{64}$/i.test(raw))return null;
  const key=Buffer.from(raw,"hex");return key.length===32?key:null;
 }
 function validPayload(x,now){
  if(!x||typeof x!=="object"||Array.isArray(x)||Object.keys(x).sort().join(",")!=="actorId,bearer,capabilities,expiresAt,facilityId,issuedAt,issuer,tenantId")return false;
- if(x.issuer!=="SYNQORIA_OIDC_VERIFIED_V1")return false;
+ if(x.issuer!=="MEDICURIA_OIDC_VERIFIED_V1")return false;
  if(!uuid.test(x.actorId)||!uuid.test(x.tenantId)||!uuid.test(x.facilityId))return false;
  if(!bearer.test(x.bearer))return false;
  if(!Number.isSafeInteger(x.issuedAt)||!Number.isSafeInteger(x.expiresAt)||x.issuedAt>now+5000||x.issuedAt<now-3600000||x.expiresAt<=now||x.expiresAt>x.issuedAt+3600000)return false;

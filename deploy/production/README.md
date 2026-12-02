@@ -17,9 +17,9 @@ The Helm chart defines the services, web tier, migration jobs and network polici
 | web | `docker build -f apps/web/Dockerfile .` |
 | migrator | `docker build -f deploy/production/images/migrator/Dockerfile .` |
 
-The repository includes Dockerfiles for `insurance-core`, `specialty-core`, `analytics-feed` and `audit-relay`. Each defaults to disabled. Commissioning an optional image requires its scanned digest and the corresponding service authority or source-reader grants. [Chart defaults](chart/synqoria/values.yaml)
+The repository includes Dockerfiles for `insurance-core`, `specialty-core`, `analytics-feed` and `audit-relay`. Each defaults to disabled. Commissioning an optional image requires its scanned digest and the corresponding service authority or source-reader grants. [Chart defaults](chart/medicuria/values.yaml)
 
-The Spring `ENTRYPOINT` sources `/run/synqoria/service.env` only when that file exists, so `deploy/synthetic` keeps working and production takes its settings from the pod environment.
+The Spring `ENTRYPOINT` sources `/run/medicuria/service.env` only when that file exists, so `deploy/synthetic` keeps working and production takes its settings from the pod environment.
 
 ## Posture
 
@@ -28,7 +28,7 @@ The Spring `ENTRYPOINT` sources `/run/synqoria/service.env` only when that file 
 - The chart creates no `Secret`. Each is an `ExternalSecret` read from `<secretStore.pathPrefix>/...`. This requires the External Secrets Operator.
 - Each service connects as its own NOSUPERUSER, NOBYPASSRLS, non-owner runtime role. Migrations run as a separate per-service migrator role, in pre-install and pre-upgrade hooks, and the admin-credential secret is removed on success.
 - Issue #71 modules (M07-M15, M17-M20, M36) are off by default. Enabling one takes a written authorization reference, which the chart cannot verify.
-- Demo login cannot be enabled: the chart has no setting for `SYNQORIA_ALLOW_DEMO_SESSIONS` or its siblings, offers no free-form environment, and the values schema rejects unknown keys. Staff login stays 503 until `web.identity.enabled`.
+- Demo login cannot be enabled: the chart has no setting for `MEDICURIA_ALLOW_DEMO_SESSIONS` or its siblings, offers no free-form environment, and the values schema rejects unknown keys. Staff login stays 503 until `web.identity.enabled`.
 
 ### Database upgrades
 
@@ -41,8 +41,8 @@ Run `python deploy/production/tests/sedm_migrator_pg18.py --execute-disposable` 
 ## Validate
 
 ```sh
-helm lint chart/synqoria -f chart/synqoria/ci/render-values.yaml
-helm template rel chart/synqoria -n synqoria -f chart/synqoria/ci/render-values.yaml > /tmp/out.yaml
+helm lint chart/medicuria -f chart/medicuria/ci/render-values.yaml
+helm template rel chart/medicuria -n medicuria -f chart/medicuria/ci/render-values.yaml > /tmp/out.yaml
 kubeconform -strict -summary -ignore-missing-schemas -kubernetes-version 1.31.0 /tmp/out.yaml
 python3 tests/check_chart.py /tmp/out.yaml
 ```

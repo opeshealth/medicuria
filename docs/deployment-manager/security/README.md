@@ -4,7 +4,7 @@ SEDM bootstrap uses a restricted local administrative listener and a short-lived
 
 ## Existing interfaces
 
-- `services/clinical-core/src/main/java/org/synqoria/production/ClinicalKmsProvider.java` defines `resolve(keyId)`, `productionGrade()` and a `ServiceLoader` factory.
+- `services/clinical-core/src/main/java/org/medicuria/production/ClinicalKmsProvider.java` defines `resolve(keyId)`, `productionGrade()` and a `ServiceLoader` factory.
 - `KmsKeyResolver.java` requires an extractable AES-256 encoding and caches each resolved key for the life of that resolver.
 - `deploy/production/KMS_PROVIDER_INTERFACE.md` defines factory registration and digest-pinned derived-image installation under `/app/kms`.
 - `tools/m40_kms_data_key.py` handles the existing AWS KMS backup key path. Its cloud ARN contract does not provide disconnected local clinical key custody.
@@ -14,7 +14,7 @@ SEDM bootstrap uses a restricted local administrative listener and a short-lived
 
 A hospital-selected local managed KMS can supply an adapter implementing the existing SPI in a derived clinical-core image. The hospital must select its supported KMS product and approve its API, workload authentication, local trust anchor, custody and recovery policy. SEDM does not select a product or create a new trust root implicitly.
 
-The adapter factory reads only `SYNQORIA_KMS_*` settings and credential references permitted by the existing chart. It must resolve keys from the selected local KMS through authenticated encrypted transport, enforce exact key identifiers and versions, and deny unknown, disabled, expired or unauthorized keys. For an HTTPS adapter, require a pinned deployment CA, hostname verification, explicit endpoint allow-list, bounded responses, strict response schema, short request deadline, redirect refusal and workload authentication such as mTLS. No raw key, credential, certificate private key or response body may enter logs, diagnostics or the infrastructure dashboard.
+The adapter factory reads only `MEDICURIA_KMS_*` settings and credential references permitted by the existing chart. It must resolve keys from the selected local KMS through authenticated encrypted transport, enforce exact key identifiers and versions, and deny unknown, disabled, expired or unauthorized keys. For an HTTPS adapter, require a pinned deployment CA, hostname verification, explicit endpoint allow-list, bounded responses, strict response schema, short request deadline, redirect refusal and workload authentication such as mTLS. No raw key, credential, certificate private key or response body may enter logs, diagnostics or the infrastructure dashboard.
 
 The current SPI requires the unwrapped AES-256 data key in process memory. A nonextractable HSM AES key cannot be supplied directly because `KmsKeyResolver` rejects a `SecretKey` whose `getEncoded()` returns null. A compatible design uses HSM-backed wrapping-key custody and an authorized local KMS data-key unwrap operation. Changing the clinical encryption contract to perform all cryptography inside an HSM requires a shared architecture decision and domain-owner implementation.
 
@@ -32,7 +32,7 @@ Example commands on a qualified Linux administration host use the real applicati
 javac --release 25 -cp '/app/app.jar:/app/lib/*:/app/kms/*' \
   -d /private/sedm-probe ProviderConformanceProbe.java
 java -cp '/private/sedm-probe:/app/app.jar:/app/lib/*:/app/kms/*' \
-  org.synqoria.sedm.security.ProviderConformanceProbe approved-provider active-key-id retired-key-id
+  org.medicuria.sedm.security.ProviderConformanceProbe approved-provider active-key-id retired-key-id
 ```
 
 Exit 0 means the selected provider declared managed custody and returned keys compatible with the SPI. Exit 78 means the probe denied or could not verify the interface. The JSON always retains `productionAccepted:false`. Provider self-declaration does not prove independent custody, authorization, rotation, outage policy, hardware protection, recovery or hospital acceptance. The probe deadline is 15 seconds for the combined provider operation.

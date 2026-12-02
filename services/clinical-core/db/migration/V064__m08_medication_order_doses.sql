@@ -1,4 +1,4 @@
--- SYNQORIA V064 - M08 order-owned dose issuance: dose_id is minted here, never at administration (architecture v2.1 s22.2; hazard H03). [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
+-- MEDICURIA V064 - M08 order-owned dose issuance: dose_id is minted here, never at administration (architecture v2.1 s22.2; hazard H03). [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
 -- Contract: docs/program/mega600/M08_DOSE_ISSUANCE_CONTRACT_2026-11-09.md. The times are supplied by the caller: no schedule is derived from a frequency code here. Append-only. Additive; authority-free (see R064).
 CREATE TABLE medication_order_doses (
  tenant_id uuid NOT NULL,

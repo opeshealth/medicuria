@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "synqoria.operations-staff-header-desktop.v1",
+  "schemaVersion": "former-product.operations-staff-header-desktop.v1",
   "status": "ALL_27_CANONICAL_HEADERS_VERIFIED_IN_BOTH_LANGUAGES",
   "scope": "READ_ONLY_INSTALLED_SYNTHETIC_PRESENTATION_NOT_WORKLIST_OR_SAVE_ACCEPTANCE",
   "sourceFrozen": "297e5d2b1fe3e239e6067c619bd431629bd768d3",

@@ -1,4 +1,5 @@
-COMMAND: node --test --test-name-pattern=B0389: /mnt/data/synqoria_v59_work/packages/ux-core/tests/triage-v59-loopback-journey.test.cjs
+Historical transcription. Original Git blob 3c86d7fb9159087a33fa4dfdd34c3c012aabdda8. See evidence/ARCHIVE.md.
+COMMAND: node --test --test-name-pattern=B0389: /mnt/data/former-product_v59_work/packages/ux-core/tests/triage-v59-loopback-journey.test.cjs
 EXIT_CODE: 0
 TAP version 13
 # Subtest: B0389: real triage HTTP client roundtrip verifies audit and server-authoritative revision

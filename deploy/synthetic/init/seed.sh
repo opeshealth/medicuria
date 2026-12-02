@@ -2,9 +2,9 @@
 # Runs the repository's existing synthetic seed scripts against the disposable operations database.
 # m27_synthetic_case_proof.sql and m27_synthetic_legal_hold.sql need a mortuary case created through the API first, so they are not run here.
 set -eu
-. /run/synqoria/ids.env
-export PGHOST=postgres PGUSER=postgres PGPASSWORD="$(cat /run/synqoria/postgres_password)"
-export PGOPTIONS="-c synqoria.synthetic_only=yes"
+. /run/medicuria/ids.env
+export PGHOST=postgres PGUSER=postgres PGPASSWORD="$(cat /run/medicuria/postgres_password)"
+export PGOPTIONS="-c medicuria.synthetic_only=yes"
 DB=operations_synthetic_test
 S=/services/operations-core/synthetic-data/m27
 PSQL="psql -d $DB -v ON_ERROR_STOP=1 -q -v cell=$CELL -v facility=$FACILITY"
@@ -17,7 +17,7 @@ $PSQL -v approver="$APPROVER" -v actor="$STORES" -v perms="m21:read,m21:create,m
 while read -r actor perms; do
   [ -n "$actor" ] || continue
   $PSQL -v approver="$APPROVER" -v actor="$actor" -v perms="$perms" -f "$S/m27_synthetic_roster.sql"
-done < /run/synqoria/ops_roster.txt
+done < /run/medicuria/ops_roster.txt
 # Login-page demo personas that act on operations-core: the same perms as their issuer entitlements, nothing more.
 for row in "$BILLING:m19:read,m19:invoice,m19:capture" "$STOREKEEPER:m22:read,m22:receive,m22:issue,m22:transfer,m22:count" "$FACILITIES:m23:read,m23:maintenance" \
   "$DRIVER:m25:read,m25:track,m25:respond,m25:arrive,m25:complete" "$MORTUARY:m27:read,m27:identify,m27:store,m27:transfer"; do
@@ -27,7 +27,7 @@ done
 while IFS='|' read -r who perms; do
   [ -n "$who" ] || continue
   $PSQL -v approver="$APPROVER" -v actor="$who" -v perms="$perms" -f "$S/m27_synthetic_roster.sql"
-done < /run/synqoria/ops_grants.txt
+done < /run/medicuria/ops_grants.txt
 # Clinical reference data the registry and bed board need; there is no admin API for facilities or wards. Synthetic codes only.
 CL="psql -d clinical_synthetic_test -v ON_ERROR_STOP=1 -q"
 $CL -c "INSERT INTO hospital_cells(cell_id,cell_status) VALUES('$CELL','ACTIVE')"
@@ -41,15 +41,15 @@ $CL -c "INSERT INTO ward_beds(tenant_id,facility_id,bed_id,ward_id,bed_code,stat
 $CL -c "INSERT INTO patient_master_index(tenant_id,patient_id,home_facility_id,identity_status) VALUES('$TENANT','$PATIENT','$FACILITY','PROVISIONAL')"
 PV="psql -d privacy_synthetic_test -v ON_ERROR_STOP=1 -q"
 PROOF=$(cat /proc/sys/kernel/random/uuid)
-$PV -c "INSERT INTO synqoria_privacy.authority_evidence(proof_id,cell_id,facility_id,subject_ref,purpose,recipient,operation,source_ref,issuer,approved_by,valid_from,valid_until,digest_sha256) VALUES('$PROOF','$CELL','$FACILITY','$PATIENT','SYNTHETIC_E2E_CARE','SYNTHETIC_CARE_TEAM','READ','SYNTHETIC-SEED','SYNTHETIC-E2E','$APPROVER',now()-interval '1 minute',now()+interval '7 days',repeat('a',64))"
+$PV -c "INSERT INTO medicuria_privacy.authority_evidence(proof_id,cell_id,facility_id,subject_ref,purpose,recipient,operation,source_ref,issuer,approved_by,valid_from,valid_until,digest_sha256) VALUES('$PROOF','$CELL','$FACILITY','$PATIENT','SYNTHETIC_E2E_CARE','SYNTHETIC_CARE_TEAM','READ','SYNTHETIC-SEED','SYNTHETIC-E2E','$APPROVER',now()-interval '1 minute',now()+interval '7 days',repeat('a',64))"
 # The synthetic patient's portal account: the demo patient persona signs in as this account.
-psql -d portal_synthetic_test -v ON_ERROR_STOP=1 -q -c "INSERT INTO synqoria_portal.accounts(id,cell_id,facility_id,subject_ref,inviter_id) VALUES('$PORTALACCT','$CELL','$FACILITY','$PATIENT','$APPROVER')"
+psql -d portal_synthetic_test -v ON_ERROR_STOP=1 -q -c "INSERT INTO medicuria_portal.accounts(id,cell_id,facility_id,subject_ref,inviter_id) VALUES('$PORTALACCT','$CELL','$FACILITY','$PATIENT','$APPROVER')"
 # SYNTHETIC-DEMO records from the owner's fictional demo baseline (PR #432), present only when the e2e lane extracted it to /demo.
-if [ -f /demo/synqoria-demo.json ]; then
+if [ -f /demo/medicuria-demo.json ]; then
   $CL -v tenant="$TENANT" -v facility="$FACILITY" -v approver="$APPROVER" -v labverifier="$LABVERIFIER" -f /init/seed-demo-clinical.sql
   $PSQL -v storekeeper="$STORESCLERK" -v assetofficer="$ASSETOFFICER" -f /init/seed-demo-operations.sql
-  echo "seeded SYNTHETIC-DEMO: wards=$($CL -Atc "SELECT count(*) FROM ward_units WHERE ward_name LIKE 'SYNTHETIC-DEMO %'") demo_items=$(psql -d $DB -Atc "SELECT count(*) FROM synqoria_operations.items WHERE fields->>'title' LIKE 'SYNTHETIC-DEMO %'")"
+  echo "seeded SYNTHETIC-DEMO: wards=$($CL -Atc "SELECT count(*) FROM ward_units WHERE ward_name LIKE 'SYNTHETIC-DEMO %'") demo_items=$(psql -d $DB -Atc "SELECT count(*) FROM medicuria_operations.items WHERE fields->>'title' LIKE 'SYNTHETIC-DEMO %'")"
 else
   echo "demo dataset not mounted: SYNTHETIC-DEMO records skipped"
 fi
-echo "seeded: workforce_grants=$(psql -d $DB -Atc 'SELECT count(*) FROM synqoria_operations.workforce_grants') authority_evidence=$(psql -d $DB -Atc 'SELECT count(*) FROM synqoria_operations.mortuary_authority_evidence')"
+echo "seeded: workforce_grants=$(psql -d $DB -Atc 'SELECT count(*) FROM medicuria_operations.workforce_grants') authority_evidence=$(psql -d $DB -Atc 'SELECT count(*) FROM medicuria_operations.mortuary_authority_evidence')"

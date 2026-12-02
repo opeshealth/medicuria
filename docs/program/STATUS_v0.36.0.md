@@ -1,4 +1,4 @@
-# SYNQORIA v0.36.0 — verified partial execution
+# MEDICURIA v0.36.0 — verified partial execution
 
 Completed 3/10 targeted batches, P06-B0035 to P06-B0037. 7 not completed.
 

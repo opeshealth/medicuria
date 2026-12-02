@@ -1,4 +1,4 @@
-# SYNQORIA v0.17.0 — Security and mobile privacy implementation review
+# MEDICURIA v0.17.0 — Security and mobile privacy implementation review
 
 ## Scope and provenance
 

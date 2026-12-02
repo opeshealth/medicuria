@@ -1,4 +1,5 @@
-COMMAND: node --test --test-name-pattern=B0380: /mnt/data/synqoria_v59_work/packages/ux-core/tests/triage-v59-patient-scope-review.test.cjs
+Historical transcription. Original Git blob 7c7d8f0b1903752948d94d3a7f3d6214048a302c. See evidence/ARCHIVE.md.
+COMMAND: node --test --test-name-pattern=B0380: /mnt/data/former-product_v59_work/packages/ux-core/tests/triage-v59-patient-scope-review.test.cjs
 EXIT_CODE: 0
 TAP version 13
 # Subtest: B0380: audit review reads strictly ordered, bounded revision evidence

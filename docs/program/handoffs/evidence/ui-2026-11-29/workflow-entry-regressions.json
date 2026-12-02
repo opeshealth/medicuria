@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "synqoria.workflow-entry.regression.v1",
+  "schemaVersion": "former-product.workflow-entry.regression.v1",
   "source": "30389c4e816aba26c7a4af34099f168f2f639978",
   "installedBuild": "3Pose_HWeWRG4HEHHRCBM",
   "buildManifestSeal": {
@@ -31,9 +31,9 @@
     "browserDriver": "1.48.2",
     "browser": "Chrome on Windows",
     "browserCasesEnabled": [
-      "SYNQORIA_HR_BROWSER_TESTS",
-      "SYNQORIA_M10_BROWSER_TESTS",
-      "SYNQORIA_LOGIN_UI_BROWSER"
+      "former-product_HR_BROWSER_TESTS",
+      "former-product_M10_BROWSER_TESTS",
+      "former-product_LOGIN_UI_BROWSER"
     ],
     "actualBrowserVersionsReportedByFixtures": [
       "158.0.8127.88"

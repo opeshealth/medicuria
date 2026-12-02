@@ -15,7 +15,7 @@
     "node": "26.13.0",
     "databaseSetup": ".github/workflows/five-operational-integrations-ci.yml",
     "migrationsAndAuthorityOverlaysApplied": 56,
-    "runtimeRole": "synqoria_operations_runtime, non-owner, NOBYPASSRLS",
+    "runtimeRole": "former-product_operations_runtime, non-owner, NOBYPASSRLS",
     "operationsTablesMissingForcedRowSecurity": 0
   },
   "implementationRun": {

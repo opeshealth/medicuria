@@ -1,0 +1,52 @@
+package org.medicuria.imaging;
+
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+import org.medicuria.security.TrustedAccessContext;
+
+/**
+ * The three integration seams of M12. Each has a REFUSING default: no vendor code, no endpoint, no credential exists in this repository.
+ * The interface contract for the real adapters (M02 scheduling read, M35 PACS launch and modality worklist) is
+ * docs/program/mega600/M12_PACS_AND_SCHEDULING_INTERFACE_CONTRACT_2026-11-08.md. DICOM/IHE identifiers cross these seams by REFERENCE only
+ * (Accession Number, Study Instance UID): never pixel data, never study bytes.
+ */
+public final class ImagingPorts {
+ private ImagingPorts(){}
+
+ /** Scope A/B: read-only view of an M02 appointment. M12 never writes scheduling data and never models rooms or slots itself. */
+ public interface SchedulingReadContract {
+  /** @param active true only while the M02 appointment is confirmed and not cancelled/no-show */
+  record AppointmentView(UUID appointmentId,UUID patientId,String resourceRef,Instant startsAt,Instant endsAt,boolean active){}
+  /** Empty when the appointment is unknown in the caller's scope. Throws {@link ImagingRefusal}("scheduling_unavailable") when M02 cannot be read. */
+  Optional<AppointmentView> appointment(TrustedAccessContext actor,UUID appointmentId);
+ }
+ /** Default: M02 is not wired, so no booking can be linked (fail closed, never "assume available"). */
+ public static final class RefusingSchedulingReadContract implements SchedulingReadContract {
+  @Override public Optional<AppointmentView> appointment(TrustedAccessContext actor,UUID appointmentId){throw new ImagingRefusal("scheduling_unavailable");}
+ }
+
+ /** Scope C seam (M35 interface layer): launch the external, authorized PACS viewer. The outcome never carries image data. */
+ public interface PacsViewerPort {
+  record StudyReference(String accessionNumber,String studyInstanceUid,UUID patientId){}
+  /** @param launchReference opaque, short-lived reference minted by the PACS interface layer; empty unless available */
+  record Outcome(boolean available,String reason,Optional<String> launchReference){
+   public static Outcome unavailable(String reason){return new Outcome(false,reason,Optional.empty());}
+  }
+  Outcome launch(TrustedAccessContext actor,StudyReference study);
+ }
+ /** Default: PACS unavailable. S05 shows the unavailable status and keeps the study metadata; nothing is queued or invented. */
+ public static final class RefusingPacsViewerPort implements PacsViewerPort {
+  @Override public Outcome launch(TrustedAccessContext actor,StudyReference study){return Outcome.unavailable("pacs_adapter_not_configured");}
+ }
+
+ /** Scope C seam (M35): publish a scheduled examination as a DICOM Modality Worklist entry (IHE SWF/RAD-4/RAD-5 style). Consumed from the outbox by the M35 layer, not called by M12 flows. */
+ public interface ModalityWorklistPort {
+  record WorklistEntry(String accessionNumber,UUID patientId,String modalityCode,String procedureCode,Instant scheduledAt){}
+  void publish(TrustedAccessContext actor,WorklistEntry entry);
+ }
+ /** Default: refuses to publish. */
+ public static final class RefusingModalityWorklistPort implements ModalityWorklistPort {
+  @Override public void publish(TrustedAccessContext actor,WorklistEntry entry){throw new ImagingRefusal("worklist_adapter_not_configured");}
+ }
+}

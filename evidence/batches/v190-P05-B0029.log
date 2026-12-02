@@ -1,4 +1,5 @@
-$ java -ea -cp /mnt/data/synqoria_v19/classes org.synqoria.registration.V190IdempotencyTest
+Historical transcription. Original Git blob f870c066cde3639686ed7cb3b92923af0526abe1. See evidence/ARCHIVE.md.
+$ java -ea -cp /mnt/data/former-product_v19/classes org.former-product.registration.V190IdempotencyTest
 PASS P05-B0029 8 idempotency checks
 
 exit=0 P05-B0029

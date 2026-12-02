@@ -18,8 +18,8 @@ def audit(sql:str):
         need(r'\b'+label+r'\b',label)
     need(r'FOREIGN\s+KEY\s*\(\s*tenant_id\s*,\s*facility_id\s*,\s*patient_id\s*,\s*case_id\s*,\s*command_id\s*,\s*revision\s*,\s*event_digest\s*\)', 'scope+revision+digest receipt FK')
     need(r'FOREIGN\s+KEY\s*\(\s*tenant_id\s*,\s*facility_id\s*,\s*patient_id\s*,\s*case_id\s*,\s*command_id\s*,\s*event_digest\s*\)', 'scoped outbox digest FK')
-    need(r'BEFORE\s+UPDATE\s+OR\s+DELETE\s+ON\s+synqoria_triage_secure_receipts_quarantine', 'append-only receipt enforcement')
-    for table in ('synqoria_triage_secure_events_quarantine','synqoria_triage_secure_receipts_quarantine','synqoria_triage_secure_outbox_quarantine'):
+    need(r'BEFORE\s+UPDATE\s+OR\s+DELETE\s+ON\s+medicuria_triage_secure_receipts_quarantine', 'append-only receipt enforcement')
+    for table in ('medicuria_triage_secure_events_quarantine','medicuria_triage_secure_receipts_quarantine','medicuria_triage_secure_outbox_quarantine'):
         for clause in ('ENABLE ROW LEVEL SECURITY','FORCE ROW LEVEL SECURITY'):
             need(r'ALTER\s+TABLE\s+'+table+r'\s+'+clause+r'\s*;', table+' '+clause)
         need(r'REVOKE\s+ALL\s+ON\s+'+table+r'\s+FROM\s+PUBLIC',table+' PUBLIC revocation')

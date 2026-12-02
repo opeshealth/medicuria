@@ -1,5 +1,5 @@
 {
- "schemaVersion": "synqoria.mega600.module.v1",
+ "schemaVersion": "medicuria.mega600.module.v1",
  "module": "M05",
  "issue": 83,
  "baselineSha": "3eb2894",
@@ -23,8 +23,8 @@
    "evidence": [
     "docs/program/mega600/M05_DOCUMENTATION_2026-11-07.md",
     "registers/reconciliation/manifest.json",
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/NoteActions.java",
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/ClinicalCaseCore.java"
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/NoteActions.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java"
    ]
   },
   {
@@ -45,7 +45,7 @@
    "rationale": "notes live in the shared M04-M06 case aggregate, so there is no duplicate service; the link to the M01 master index and to observations is by scope and free-text reference only",
    "evidence": [
     "docs/program/mega600/M05_DOCUMENTATION_2026-11-07.md",
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/ClinicalCaseCore.java"
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java"
    ],
    "remaining": "formal patient and observation reference interfaces"
   },
@@ -55,8 +55,8 @@
    "status": "verified_new",
    "rationale": "DRAFT, REVIEW, READY, SIGNED, AMENDED and ENTERED_IN_ERROR are mapped and every transition, including refusals, ran on PostgreSQL; correction is the amendment path; there is no automatic expiry of drafts",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/NoteDocumentationPgIntegrationTest.java",
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/NoteActions.java"
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/NoteActions.java"
    ]
   },
   {
@@ -65,8 +65,8 @@
    "status": "partial",
    "rationale": "case provisioning is gated by trusted evidence including the shift flag and note actions require note.write/sign/cosign capabilities (tested); the producer of the evidence (P03 verified session and roster) is the integration lead's and is not wired",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/NoteDocumentationPgIntegrationTest.java",
-    "services/clinical-core/src/main/java/org/synqoria/security/ClinicalAccessPolicy.java"
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/medicuria/security/ClinicalAccessPolicy.java"
    ],
    "remaining": "wire evidence to the P03 verified session and roster"
   },
@@ -76,7 +76,7 @@
    "status": "verified_new",
    "rationale": "real PostgreSQL 18.6 and the restricted NOBYPASSRLS role through the R002 overlay; a note write under another patient scope is refused; the rest of the isolation matrix is in the M04 PR's test of the same aggregate",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/NoteDocumentationPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java",
     "services/clinical-core/db/runtime-authority/R002__longitudinal_runtime_scope.sql"
    ]
   },
@@ -95,12 +95,12 @@
    "status": "verified_new",
    "rationale": "every note command writes one event, receipt and outbox row (tested here) and replay/stale/concurrency behaviour is proven on the same aggregate in the M04 PR; the inbox consumer was not exercised; the shared transactional outbox now has a durable, fenced dispatcher on PostgreSQL (V026, R006, dedicated non-owner dispatcher role that can change dispatch state only): FOR UPDATE SKIP LOCKED claims with leases and fences, 6 concurrent workers deliver 80 events exactly once, a late worker with a stale fence cannot acknowledge, failures back off and dead-letter after a bounded number of attempts without ever faking delivery, event content is immutable and delivery final even for the owner; and an idempotent inbox consumer commits the processed marker and handler effects in one transaction (replays are duplicates, a failing handler rolls back, 6 concurrent deliveries have one effect). No broker adapter ships (the Sink interface is the seam) and no event-specific consumers exist yet",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/NoteDocumentationPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java",
     "services/clinical-core/db/migration/V026__clinical_outbox_dispatch_state.sql",
     "services/clinical-core/db/runtime-authority/R006__clinical_outbox_dispatcher_scope.sql",
-    "services/clinical-core/src/main/java/org/synqoria/events/ClinicalOutboxDispatcher.java",
-    "services/clinical-core/src/main/java/org/synqoria/events/ClinicalInboxConsumer.java",
-    "services/clinical-core/src/it/java/org/synqoria/events/OutboxDispatcherPgIntegrationTest.java"
+    "services/clinical-core/src/main/java/org/medicuria/events/ClinicalOutboxDispatcher.java",
+    "services/clinical-core/src/main/java/org/medicuria/events/ClinicalInboxConsumer.java",
+    "services/clinical-core/src/it/java/org/medicuria/events/OutboxDispatcherPgIntegrationTest.java"
    ]
   },
   {
@@ -109,8 +109,8 @@
    "status": "partial",
    "rationale": "signed notes are immutable, the audit chain verifies on every load, review and co-signature need a second person, and note text never appears in the database (tested). Confidential notes are redacted by the existing note.read.confidential privilege (note read returns not-found, note-index omits them; HTTP-tested). Patient consent is an input of the trusted clinical-access evidence (consentOrLegalBasisVerified) produced by an evidence source that is not wired in production; the consent semantics (M32) are a design decision documented in docs/program/mega600/M05_ISSUE338_GAP_AND_EVIDENCE_2026-11-08.md",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/NoteDocumentationPgIntegrationTest.java",
-    "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalNoteHttpTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java",
+    "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalNoteHttpTest.java"
    ],
    "remaining": "M32 consent semantics and a production consent/evidence source"
   },
@@ -120,7 +120,7 @@
    "status": "partial",
    "rationale": "a note is bound to the case scope (patient and encounter) and cannot be written under another (tested); there is no note-type taxonomy",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/NoteDocumentationPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java"
    ],
    "remaining": "note types"
   },
@@ -130,8 +130,8 @@
    "status": "verified_new",
    "rationale": "draft, review, ready-to-sign, signed, amended (parent marked AMENDED, child SIGNED) and entered-in-error ran on PostgreSQL; each change is a hash-chained revision; a superseded state beyond AMENDED does not exist",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/NoteDocumentationPgIntegrationTest.java",
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/NoteActions.java"
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/NoteActions.java"
    ]
   },
   {
@@ -142,12 +142,12 @@
    "evidence": [
     "services/clinical-core/db/migration/V046__m05_professional_authority_registry.sql",
     "services/clinical-core/db/runtime-authority/R046__m05_professional_authority_runtime_scope.sql",
-    "services/clinical-core/src/it/java/org/synqoria/facility/AttachmentAndAuthorityPgIntegrationTest.java",
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/NoteDocumentationPgIntegrationTest.java",
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/NoteSigningAuthorityPgIntegrationTest.java",
-    "services/clinical-core/src/main/java/org/synqoria/facility/ProfessionalAuthorityJdbc.java",
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/NoteSigningPolicy.java",
-    "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalNoteHttpTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/facility/AttachmentAndAuthorityPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteSigningAuthorityPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/medicuria/facility/ProfessionalAuthorityJdbc.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/NoteSigningPolicy.java",
+    "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalNoteHttpTest.java"
    ],
    "remaining": "hospital-supplied privilege codes and credentialing feed; production composition root that passes a NoteSigningPolicy built on ProfessionalAuthorityJdbc.scopedRegistryGate"
   },
@@ -159,8 +159,8 @@
    "evidence": [
     "services/clinical-core/db/migration/V025__m05_encounter_diagnoses.sql",
     "services/clinical-core/db/runtime-authority/R005__m05_encounter_diagnoses_runtime_scope.sql",
-    "services/clinical-core/src/main/java/org/synqoria/facility/DiagnosisJdbc.java",
-    "services/clinical-core/src/it/java/org/synqoria/facility/DiagnosisPgIntegrationTest.java"
+    "services/clinical-core/src/main/java/org/medicuria/facility/DiagnosisJdbc.java",
+    "services/clinical-core/src/it/java/org/medicuria/facility/DiagnosisPgIntegrationTest.java"
    ]
   },
   {
@@ -169,7 +169,7 @@
    "status": "verified_new",
    "rationale": "a signed note rejects edits; an amendment is a separate child note and the original body is retained byte for byte (tested)",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/NoteDocumentationPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java"
    ]
   },
   {
@@ -178,7 +178,7 @@
    "status": "verified_new",
    "rationale": "only the signer requests a co-signature, never from oneself, only the designated person with the cosign capability can co-sign, once (tested); review and ready-to-sign cannot be done by the author",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/NoteDocumentationPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java"
    ]
   },
   {
@@ -187,7 +187,7 @@
    "status": "partial",
    "rationale": "notes are bound to the encounter by scope; references to observations are free-text strings with no existence check",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/NoteActions.java"
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/NoteActions.java"
    ],
    "remaining": "validated observation references"
   },
@@ -198,7 +198,7 @@
    "rationale": "Issue #338 static review of every web path that renders note, diagnosis or DOC-M05 template text: no HTML/script sink exists anywhere in apps/web (dangerouslySetInnerHTML, innerHTML, document.write, eval, new Function, srcDoc, ...); note text is bound only as a React child or controlled value; the 7 DOC-M05 catalog templates contain no markup and render as blank SAMPLE specimens; the BFF re-validates upstream note JSON; the Java JSON writer now escapes < > & U+2028 U+2029 as unicode escapes and answers with application/json, nosniff and CSP default-src 'none' (tested with a hostile payload). Static and API-level only: no browser run with an injected payload and no external penetration test; template version consistency is not modelled (no editable template engine exists)",
    "evidence": [
     "tests/m05_note_rendering_security.test.mjs",
-    "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalNoteHttpTest.java",
+    "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalNoteHttpTest.java",
     "apps/web/components/notes/NoteWorkbench.tsx",
     "apps/web/app/documents/DocumentRenderer.tsx"
    ],
@@ -210,11 +210,11 @@
    "status": "partial",
    "rationale": "V045 adds a fail-closed attachment REFERENCE contract (not a file store): pending by default, only an independent scanner identity holding attachment:scan-result can record CLEAN/INFECTED/SCAN_FAILED with engine and report digest, a self-scan and any change after the first verdict are refused by the database, consent is a required reference and its withdrawal permanently blocks release, isReleasable is true only for CLEAN with consent intact, storage pointers are never listed (tested on PostgreSQL as the restricted role). No bytes are stored or scanned here and no file is ever marked clean without an external scanner result. The older NoteActions attach_reference free string is unchanged",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/NoteActions.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/NoteActions.java",
     "services/clinical-core/db/migration/V045__m05_attachment_references.sql",
     "services/clinical-core/db/runtime-authority/R045__m05_attachment_references_runtime_scope.sql",
-    "services/clinical-core/src/main/java/org/synqoria/facility/AttachmentReferenceJdbc.java",
-    "services/clinical-core/src/it/java/org/synqoria/facility/AttachmentAndAuthorityPgIntegrationTest.java"
+    "services/clinical-core/src/main/java/org/medicuria/facility/AttachmentReferenceJdbc.java",
+    "services/clinical-core/src/it/java/org/medicuria/facility/AttachmentAndAuthorityPgIntegrationTest.java"
    ],
    "remaining": "external object store and malware scanner decisions and integration, HTTP handler and contract for the reference API, link from NoteActions attach_reference, consent service (M32) meaning"
   },
@@ -224,7 +224,7 @@
    "status": "verified_new",
    "rationale": "after discharge a new note draft is refused by the note engine, the encounter engine refuses further changes, and the signed record is untouched (tested)",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/NoteDocumentationPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java"
    ]
   },
   {
@@ -233,8 +233,8 @@
    "status": "partial",
    "rationale": "a cursor-paged note-index read exists and omits confidential notes without the privilege (HTTP-tested). Free-text search over note text is deliberately NOT implemented: note text exists only inside the envelope-encrypted aggregate, so any search needs a documented privacy design (options and recommendation in the Issue #338 evidence document)",
    "evidence": [
-    "contracts/openapi/synqoria-m040506-restricted-v1.json",
-    "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalNoteHttpTest.java"
+    "contracts/openapi/medicuria-m040506-restricted-v1.json",
+    "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalNoteHttpTest.java"
    ],
    "remaining": "owner decision on encounter-scoped decrypt-and-filter search versus none; no blind index without privacy review"
   },
@@ -254,7 +254,7 @@
    "status": "partial",
    "rationale": "single-note and note-index GETs are specified (reused); no cursor",
    "evidence": [
-    "contracts/openapi/synqoria-m040506-restricted-v1.json"
+    "contracts/openapi/medicuria-m040506-restricted-v1.json"
    ],
    "remaining": "cursor-based note list"
   },
@@ -264,9 +264,9 @@
    "status": "partial",
    "rationale": "the diagnosis write endpoints (record, correction, entered-in-error) and the lineage read have per-operation capabilities, a closed field set (a source or scope field is refused), strict JSON and typed refusals, and are tested over loopback HTTP on PostgreSQL (2 tests: full flow incl. replay, second primary, superseded finality, error marking; and the fail-closed boundary incl. read-only actor, forged scope header, cross-facility). The longitudinal encounter/note/observation command endpoint still has no HTTP boundary test in CI; Round 2: LongitudinalNoteHttpTest (5 scenarios, 42 checks: lifecycle and amendment, wrong role and self-review, forged scope headers and inputs, IDOR across patient and encounter, replay and same-revision race) added to tools/check_longitudinal.sh beside the 8 boundary batches; synthetic OIDC and in-memory store only",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/facility/DiagnosisHttpHandler.java",
-    "services/clinical-core/src/it/java/org/synqoria/facility/DiagnosisHttpPgIntegrationTest.java",
-    "contracts/openapi/synqoria-m05-diagnoses-v1.json",
+    "services/clinical-core/src/main/java/org/medicuria/facility/DiagnosisHttpHandler.java",
+    "services/clinical-core/src/it/java/org/medicuria/facility/DiagnosisHttpPgIntegrationTest.java",
+    "contracts/openapi/medicuria-m05-diagnoses-v1.json",
     "tests/test_m05_diagnosis_contract.py"
    ],
    "remaining": "run the longitudinal HTTP boundary test in CI; production P03 wiring"
@@ -279,7 +279,7 @@
    "evidence": [
     "tests/test_m040506_route_parity.py",
     "tests/test_longitudinal_contract.py",
-    "contracts/openapi/synqoria-m040506-restricted-v1.json"
+    "contracts/openapi/medicuria-m040506-restricted-v1.json"
    ],
    "remaining": "route and DTO parity test"
   },
@@ -307,7 +307,7 @@
    "status": "verified_new",
    "rationale": "6 PostgreSQL 18.6 integration tests pass on Java 25 as the restricted runtime role; CI evidence is attached to the PR. The slice is plain JDK code, not Spring Boot",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/NoteDocumentationPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java",
     "services/clinical-core/pom.xml",
     ".github/workflows/m05-documentation-ci.yml"
    ]
@@ -318,7 +318,7 @@
    "status": "partial",
    "rationale": "wrong author, wrong reviewer, self-review, self-cosign, missing capabilities, edits during review and after signing, amending an erroneous or unknown note and cross-patient writes are refused on PostgreSQL; forged identity at the HTTP boundary is not covered here; Round 2: HTTP-level forged identity and scope, IDOR, replay and race tests for note commands (synthetic store).",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/NoteDocumentationPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java"
    ],
    "remaining": "HTTP-level forged identity in CI"
   },

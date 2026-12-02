@@ -1,15 +1,15 @@
 #!/usr/bin/env node
-// SYNTHETIC-DATA ONLY: real-browser journeys for M28, M32 and M38 against deploy/synthetic (compose.yaml + compose.e2e.yaml with SYNQORIA_E2E_BFF_BACKENDS=1).
+// SYNTHETIC-DATA ONLY: real-browser journeys for M28, M32 and M38 against deploy/synthetic (compose.yaml + compose.e2e.yaml with MEDICURIA_E2E_BFF_BACKENDS=1).
 // Each journey signs in as a persona holding only the permissions that screen needs, opens the screen from the sidebar, saves, reloads and checks the record is still shown.
 // No acceptance, clinical or security claim is made. Exit code is non-zero if any journey fails.
-// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, SYNQORIA_SYNTHETIC_WEB_PORT (13443), SYNQORIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT
+// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, MEDICURIA_SYNTHETIC_WEB_PORT (13443), MEDICURIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT
 const path = require("node:path");
 const fs = require("node:fs");
 const crypto = require("node:crypto");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
 
-const WEB_PORT = process.env.SYNQORIA_SYNTHETIC_WEB_PORT || "13443";
-const OIDC_PORT = process.env.SYNQORIA_SYNTHETIC_OIDC_PORT || "13444";
+const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
+const OIDC_PORT = process.env.MEDICURIA_SYNTHETIC_OIDC_PORT || "13444";
 const WEB = `https://web-synthetic.test:${WEB_PORT}`;
 const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const OUT = process.env.E2E_OUT || path.join(process.cwd(), "e2e-wire-platform-results");

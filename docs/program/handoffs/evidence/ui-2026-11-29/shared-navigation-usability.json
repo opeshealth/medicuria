@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "synqoria.shared-navigation-usability.v1",
+  "schemaVersion": "former-product.shared-navigation-usability.v1",
   "scope": "Bounded shared workforce navigation usability; existing synthetic roles, no clinical records created or changed. Not production or clinical acceptance.",
   "status": "MEASURED_SHARED_NAVIGATION_REPAIRS_VERIFIED",
   "repositoryHeadAtEvidence": "4cb5b5a661f1efa8bf2d3549320241f0c86564d9",

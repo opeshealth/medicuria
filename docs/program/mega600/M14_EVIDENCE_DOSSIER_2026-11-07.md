@@ -32,7 +32,7 @@ Machine-readable matrix: `registers/mega600/M14.json` (validated by `tests/test_
 | DOC-M14-09 | Surgical specimen transfer form |
 
 ## 3. Forensic recovery results (`registers/mega600/recovery-scan.json`, reproducible with `tools/mega600/recovery_scan.py --baseline 3eb2894`)
-Searched: 3195 tracked paths (3179 text files read), **3215 distinct paths that ever existed on any of 161 refs** (including every pull-request head), the tracked archive `evidence/seed/SYNQORIA_Baseline_v0.1.0.zip` (21 members: authority documents and READMEs only) and the quarantined history under `docs/archive` and `docs/recovery`.
+Searched: 3195 tracked paths (3179 text files read), **3215 distinct paths that ever existed on any of 161 refs** (including every pull-request head), the tracked archive `evidence/seed/MEDICURIA_Baseline_v0.1.0.zip` (21 members: authority documents and READMEs only) and the quarantined history under `docs/archive` and `docs/recovery`.
 Capability words searched: theatre, surgery, surgical, anesthesia, anaesthesia, operating room, recovery room.
 * Path names matching: 0. History-only paths matching: 0. Archive members matching: 0.
 * Content hits by context: spec_or_record 20, tooling_or_test_reference 3, ui_or_catalog_reference 9.

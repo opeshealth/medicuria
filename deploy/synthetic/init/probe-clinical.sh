@@ -2,7 +2,7 @@
 # Proves clinical-core's pinned-issuer path end to end: no token is refused, a roster token signed with this stack's key is admitted.
 # The JRE image ships no curl, so the request is written directly over bash's /dev/tcp.
 set -eu
-. /run/synqoria/ids.env
+. /run/medicuria/ids.env
 ENCOUNTER=$(cat /proc/sys/kernel/random/uuid)
 PATH_URL="/api/v1/clinical/synthetic/patients/$PATIENT/encounters/$ENCOUNTER/provision"
 
@@ -17,7 +17,7 @@ code() {
 }
 
 anon=$(code)
-TOKEN=$(java -cp /app/app.jar org.synqoria.testdeployment.SyntheticTestKit mint /run/synqoria/signing.pk8 "$KID" "$ACTOR" "$TENANT" "$FACILITY")
+TOKEN=$(java -cp /app/app.jar org.medicuria.testdeployment.SyntheticTestKit mint /run/medicuria/signing.pk8 "$KID" "$ACTOR" "$TENANT" "$FACILITY")
 authed=$(code "$TOKEN")
 echo "clinical-core anonymous=$anon authenticated=$authed"
 # The synthetic patient is not registered, so an admitted call reaches the patient gate (404); 401 would mean the token was refused.

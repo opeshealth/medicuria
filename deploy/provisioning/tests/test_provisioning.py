@@ -25,7 +25,7 @@ class LocalPackageVerificationTest(unittest.TestCase):
             "file": "chrony_1_amd64.deb",
             "sha256": hashlib.sha256(self.data).hexdigest(),
         }
-        self.manifest = {"apiVersion": "deployment.synqoria.io/packages/v1", "packages": [self.package]}
+        self.manifest = {"apiVersion": "deployment.medicuria.io/packages/v1", "packages": [self.package]}
 
     def test_offline_integrity_never_asserts_signature_or_execution_approval(self):
         result = packages.validate(self.directory, self.manifest)

@@ -15,10 +15,10 @@ import {SESSION_INSERT_SQL,SESSION_READ_SQL,SESSION_REVOKE_SQL}
 import {IDENTITY_AUDIT_INSERT_SQL}
  from "../apps/web/lib/identity-security-audit.mjs";
 
-const R="synqoria_oidc_replay_runtime";
-const S="synqoria_staff_session_runtime";
-const A="synqoria_identity_audit_writer";
-const state="synqoria:oidc:state:v1:"+"a".repeat(64);
+const R="medicuria_oidc_replay_runtime";
+const S="medicuria_staff_session_runtime";
+const A="medicuria_identity_audit_writer";
+const state="medicuria:oidc:state:v1:"+"a".repeat(64);
 const digest="a".repeat(64);
 const uuid="11111111-1111-4111-8111-111111111111";
 const iv=Buffer.alloc(12,1).toString("base64url");
@@ -52,13 +52,13 @@ test("B0127 exact current and session role SQL without caller-provided arguments
 test("B0128 policy introspection is only callable from restricted replay runtime",()=>{
  pass(R,IDENTITY_SCHEMA_POLICY_SQL);
  no(S,IDENTITY_SCHEMA_POLICY_SQL);no(A,IDENTITY_SCHEMA_POLICY_SQL);
- no(R,IDENTITY_SCHEMA_POLICY_SQL,["synqoria_identity"]);
+ no(R,IDENTITY_SCHEMA_POLICY_SQL,["medicuria_identity"]);
 });
 test("B0129 OIDC replay reservations reject foreign state namespaces and malformed state digest",()=>{
  pass(R,OIDC_REPLAY_RESERVE_SQL,[state,30000]);
- for(const bad of ["synqoria:oidc:state:v2:"+"a".repeat(64),
-  "synqoria:oidc:state:v1:"+"A".repeat(64),state+"x",
-  "synqoria:oidc:state:v1:"+"x".repeat(64),"",null])
+ for(const bad of ["medicuria:oidc:state:v2:"+"a".repeat(64),
+  "medicuria:oidc:state:v1:"+"A".repeat(64),state+"x",
+  "medicuria:oidc:state:v1:"+"x".repeat(64),"",null])
   no(R,OIDC_REPLAY_RESERVE_SQL,[bad,30000]);
 });
 test("B0130 replay expiry is positive bounded integer and never arbitrary SQL interval",()=>{
@@ -144,7 +144,7 @@ test("B0142 audit occurred-at timestamp rejects string, float, negative or out-o
  }
 });
 test("B0143 ad hoc unreviewed SELECT on sensitive metadata is always denied",()=>{
- for(const raw of ["SELECT * FROM synqoria_identity.staff_sessions",
+ for(const raw of ["SELECT * FROM medicuria_identity.staff_sessions",
   "SELECT current_setting('password_encryption')","SELECT pg_roles.rolpassword FROM pg_authid",
   "SELECT audit_ledger FROM clinical.encounter"]){
   no(R,raw);no(S,raw);no(A,raw);
@@ -152,9 +152,9 @@ test("B0143 ad hoc unreviewed SELECT on sensitive metadata is always denied",()=
 });
 test("B0144 common table expressions, arbitrary INSERT and DELETE cannot escape manifest",()=>{
  for(const raw of ["WITH s AS (SELECT 1) SELECT * FROM s",
-  "INSERT INTO synqoria_identity.staff_sessions VALUES ('x')",
-  "DELETE FROM synqoria_identity.staff_sessions WHERE true",
-  "SELECT 1 AS ok UNION SELECT 2","TRUNCATE synqoria_identity.staff_sessions"])
+  "INSERT INTO medicuria_identity.staff_sessions VALUES ('x')",
+  "DELETE FROM medicuria_identity.staff_sessions WHERE true",
+  "SELECT 1 AS ok UNION SELECT 2","TRUNCATE medicuria_identity.staff_sessions"])
   no(S,raw);
 });
 test("B0145 exact SQL byte identity denies comments, trailing semicolons and whitespace",()=>{
@@ -179,7 +179,7 @@ test("B0147 an invalid array/prototype or oversized parameter bundle never opens
  no(R,IDENTITY_SQL_HEALTH,malicious);
  let connects=0;
  const pool={async connect(){connects++;throw Error("should never connect");}};
- const client=createConnectionAttestedSqlClient(pool,R,"synqoria_oidc_replay_login");
+ const client=createConnectionAttestedSqlClient(pool,R,"medicuria_oidc_replay_login");
  for(const [sql,args] of [["SELECT current_database()",[]],
    [SESSION_READ_SQL,[digest]],[OIDC_REPLAY_RESERVE_SQL,[state,"300"]]])
   await assert.rejects(()=>client.query(sql,args),IdentityAttestedQueryError);

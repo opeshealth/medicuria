@@ -1,4 +1,5 @@
-COMMAND: java -cp <classes> org.synqoria.triage.TriageV56WorklistHttpTest FACILITY_QUEUE
+Historical transcription. Original Git blob 56b0206365da554d6130da100b12efa38c9b5857. See evidence/ARCHIVE.md.
+COMMAND: java -cp <classes> org.former-product.triage.TriageV56WorklistHttpTest FACILITY_QUEUE
 EXIT: 0
 STDOUT:
 TRIAGE_V56_WORKLIST_HTTP PASS view=FACILITY_QUEUE assertions=16

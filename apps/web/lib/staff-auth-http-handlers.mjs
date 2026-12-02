@@ -103,7 +103,7 @@ export function createStaffAuthHttpHandlers(service,{
     // Even a DB outage should remove the browser cookie. Never falsely
     // report server-side revocation success; return 503 to caller.
     const h=headers();h.append("Set-Cookie",
-     "__Host-synqoria-session=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict");
+     "__Host-medicuria-session=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict");
     return new Response(null,{status:503,headers:h});
    }
   }

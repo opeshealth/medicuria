@@ -1,0 +1,154 @@
+package org.medicuria.medication;
+
+import java.math.BigDecimal;
+import java.sql.*;
+import java.time.Instant;
+import java.util.*;
+import org.medicuria.facility.BedOccupancyJdbc;
+import org.medicuria.medication.MedicationModel.Quantity;
+import org.medicuria.medication.MedicationPorts.RulePackage;
+import org.medicuria.safety.*;
+import org.medicuria.safety.PatientSafetyState.Snapshot;
+import org.medicuria.security.TrustedAccessContext;
+
+/**
+ * The one-use release ticket (architecture 22.2). Contract: docs/program/mega600/M08_RELEASE_TICKET_CONTRACT_2026-11-09.md. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
+ * M08 owns eligibility and the decision; M13 owns stock and handover. No external call runs in these transactions. Consume is the serialization point: its decision commits even when it is a denial.
+ * The decision table's primary key makes "one use" true in the database. Hazards: H02, H03. Test: R02.
+ */
+public final class MedicationRelease extends MedicationSupport {
+ public MedicationRelease(BedOccupancyJdbc.Connections connections,ModuleGate gate){super(connections,gate);}
+
+ private record Ticket(UUID ticketId,UUID dispenseId,UUID orderId,int orderVersion,UUID patientId,long safetyRevision,int ruleVersion,String ruleHash,String digest,Quantity quantity,Instant issuedAt,Instant expiresAt){}
+ private static final String TICKET="SELECT ticket_id,dispense_id,order_id,order_version,patient_id,safety_revision,rule_package_version,rule_package_hash,reservation_digest,quantity_value,quantity_unit_system,quantity_unit_code,issued_at,expires_at FROM medication_release_tickets WHERE tenant_id=? AND ";
+ private static Ticket ticket(ResultSet r) throws SQLException {
+  return new Ticket(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getInt(4),r.getObject(5,UUID.class),r.getLong(6),r.getInt(7),r.getString(8),r.getString(9),new Quantity(r.getBigDecimal(10),r.getString(11),r.getString(12)),r.getTimestamp(13).toInstant(),r.getTimestamp(14).toInstant());
+ }
+ private static Map<String,Object> ticketJson(Ticket t){
+  return map("ticketId",t.ticketId().toString(),"dispenseId",t.dispenseId().toString(),"orderId",t.orderId().toString(),"orderVersion",(long)t.orderVersion(),"patientId",t.patientId().toString(),"safetyRevision",t.safetyRevision(),
+   "rulePackageVersion",(long)t.ruleVersion(),"rulePackageHash",t.ruleHash(),"reservationDigest",t.digest(),"quantity",t.quantity().json(),"issuedAt",t.issuedAt().toString(),"expiresAt",t.expiresAt().toString(),"status","ISSUED");
+ }
+ private static void digest(String d){if(d==null||!MedicationModel.DIGEST.matcher(d).matches())throw new SafetyRefused("invalid_request");}
+ private Ticket find(TrustedAccessContext a,UUID ticket){
+  return tx(c->SafetySql.one(c,TICKET+"ticket_id=?",MedicationRelease::ticket,a.tenantId(),ticket).orElseThrow(()->new SafetyRefused("not_found")));
+ }
+ @SuppressWarnings("unchecked")
+ private static Snapshot snapshot(Connection c,TrustedAccessContext a,UUID patient,RulePackage rules,Instant now){
+  return PatientSafetyState.lockAndRead(c,a,patient,(List<String>)rules.payload().get("requiredInputIds"),now);
+ }
+
+ /** 22.2 step 3. */
+ public Map<String,Object> issue(TrustedAccessContext a,UUID command,UUID order,UUID dispense,int orderVersion,UUID patient,String reservationDigest,Quantity proposed,Instant now){
+  String auth=gate.authorizationRef();Objects.requireNonNull(command);need(a,"medication:release:request");
+  digest(reservationDigest);
+  if(dispense==null||patient==null||proposed==null)throw new SafetyRefused("invalid_request");
+  String hash=MedicationModel.fingerprint(order,dispense,orderVersion,patient,reservationDigest,proposed);
+  return guarded(a,patient,"medication.release.issue",command,auth,"medication:release:request",c->{
+   PatientSafetyState.lock(c,a,patient);
+   var prior=replay(c,a,command,"medication.release.issue",hash);if(prior.isPresent())return prior.get();
+   OrderHead h=lockOrder(c,a,order);
+   if(!h.patientId().equals(patient))throw new SafetyRefused("not_found");
+   if(!"AUTHORIZED".equals(h.status()))throw new SafetyRefused("order_not_active");
+   if(h.version()!=orderVersion)throw new SafetyRefused("order_version_changed");
+   RulePackage rules=MedicationConfig.activeRules(c,a.tenantId()).orElseThrow(()->new SafetyRefused("rule_package_unconfigured"));
+   long ttl=MedicationConfig.ticketTtlSeconds(c,a.tenantId()).orElseThrow(()->new SafetyRefused("release_policy_unconfigured"));
+   Snapshot s=snapshot(c,a,patient,rules,now);
+   if(!s.complete())throw new SafetyRefused("safety_inputs_incomplete");
+   if(PatientSafetyState.orderReviewRequired(h.assessedPost(),s.safetyRevision()))throw new SafetyRefused("order_review_required");
+   if(SafetySql.one(c,"SELECT 1 FROM medication_release_tickets WHERE tenant_id=? AND facility_id=? AND dispense_id=?",r->1,a.tenantId(),a.facilityId(),dispense).isPresent())throw new SafetyRefused("dispense_already_ticketed");
+   var limit=SafetySql.one(c,"SELECT dispense_quantity_value,dispense_unit_system,dispense_unit_code FROM medication_order_versions WHERE tenant_id=? AND order_id=? AND version=?",r->{BigDecimal v=r.getBigDecimal(1);return v==null?null:new Quantity(v,r.getString(2),r.getString(3));},a.tenantId(),order,h.version()).orElse(null);
+   if(limit==null)throw new SafetyRefused("invalid_quantity");
+   if(!limit.sameUnit(proposed))throw new SafetyRefused("unit_mismatch");
+   // Partial dispensing (22.2): consumed tickets and live undecided ones count; expired or denied ones released their share.
+   BigDecimal used=SafetySql.one(c,"SELECT COALESCE(sum(k.quantity_value),0) FROM medication_release_tickets k LEFT JOIN medication_release_decisions d ON d.tenant_id=k.tenant_id AND d.ticket_id=k.ticket_id WHERE k.tenant_id=? AND k.order_id=? AND (d.decision='AUTHORIZED_FOR_HANDOVER' OR (d.decision IS NULL AND k.expires_at>?))",r->r.getBigDecimal(1),a.tenantId(),order,now).orElse(BigDecimal.ZERO);
+   if(used.add(proposed.value()).compareTo(limit.value())>0)throw new SafetyRefused("release_quantity_exceeded");
+   UUID id=UUID.randomUUID();Instant expires=now.plusSeconds(ttl);
+   SafetySql.exec(c,"INSERT INTO medication_release_tickets (tenant_id,facility_id,ticket_id,dispense_id,order_id,order_version,patient_id,safety_revision,rule_package_version,rule_package_hash,reservation_digest,quantity_value,quantity_unit_system,quantity_unit_code,issued_by,issued_at,expires_at,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),id,dispense,order,h.version(),patient,s.safetyRevision(),rules.version(),rules.hash(),reservationDigest,proposed.value(),proposed.unitSystem(),proposed.unitCode(),a.actorId(),now,expires,auth);
+   Ticket t=new Ticket(id,dispense,order,h.version(),patient,s.safetyRevision(),rules.version(),rules.hash(),reservationDigest,proposed,now,expires);
+   event(c,a,"medication_release",id,1,"medication.release.ticket_issued",command,map("ticketId",id.toString(),"dispenseId",dispense.toString(),"orderId",order.toString(),"orderVersion",(long)h.version(),"patientId",patient.toString(),"safetyRevision",s.safetyRevision(),"expiresAt",expires.toString()));
+   return finish(c,a,command,"medication.release.issue",hash,auth,patient,ticketJson(t));
+  });
+ }
+
+ /** 22.2 step 4, the serialization point. A denial is a durable decision, so it commits. */
+ public Map<String,Object> consume(TrustedAccessContext a,UUID command,UUID ticketId,UUID dispense,int orderVersion,String reservationDigest,Instant now){
+  String auth=gate.authorizationRef();Objects.requireNonNull(command);need(a,"medication:release:consume");
+  digest(reservationDigest);
+  String hash=MedicationModel.fingerprint(ticketId,dispense,orderVersion,reservationDigest);
+  Ticket t=find(a,ticketId);
+  return guarded(a,t.patientId(),"medication.release.consume",command,auth,"medication:release:consume",c->{
+   PatientSafetyState.lock(c,a,t.patientId());
+   var prior=replay(c,a,command,"medication.release.consume",hash);if(prior.isPresent())return prior.get();
+   if(!t.dispenseId().equals(dispense)||t.orderVersion()!=orderVersion||!t.digest().equals(reservationDigest))throw new SafetyRefused("ticket_binding_mismatch");
+   if(SafetySql.one(c,"SELECT 1 FROM medication_release_decisions WHERE tenant_id=? AND ticket_id=?",r->1,a.tenantId(),ticketId).isPresent())throw new SafetyRefused("ticket_already_decided");
+   OrderHead h=lockOrder(c,a,t.orderId());
+   var rules=MedicationConfig.activeRules(c,a.tenantId());
+   String denial=null;long revision=t.safetyRevision();
+   if(!now.isBefore(t.expiresAt()))denial="ticket_expired";
+   else if(!Set.of("AUTHORIZED").contains(h.status()))denial="order_not_active";
+   else if(h.version()!=t.orderVersion())denial="order_version_changed";
+   else if(rules.isEmpty()||rules.get().version()!=t.ruleVersion()||!rules.get().hash().equals(t.ruleHash()))denial="rule_package_changed";
+   else{
+    Snapshot s=snapshot(c,a,t.patientId(),rules.get(),now);
+    revision=s.safetyRevision();
+    if(s.safetyRevision()!=t.safetyRevision())denial="safety_revision_changed";
+    else if(!s.complete())denial="safety_inputs_incomplete";
+   }
+   String decision=denial==null?"AUTHORIZED_FOR_HANDOVER":"DENIED";UUID decisionId=UUID.randomUUID();
+   SafetySql.exec(c,"INSERT INTO medication_release_decisions (tenant_id,facility_id,ticket_id,decision_id,decision,denial_code,safety_revision,decided_by,decided_at,command_id,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?)",a.tenantId(),a.facilityId(),ticketId,decisionId,decision,denial,revision,a.actorId(),now,command,auth);
+   event(c,a,"medication_release",ticketId,2,"medication.release.decision_recorded",command,map("ticketId",ticketId.toString(),"dispenseId",dispense.toString(),"orderId",t.orderId().toString(),"decision",decision,"denialCode",denial,"safetyRevision",revision));
+   return finish(c,a,command,"medication.release.consume",hash,auth,t.patientId(),map("decisionId",decisionId.toString(),"ticketId",ticketId.toString(),"dispenseId",dispense.toString(),"decision",decision,"denialCode",denial,"safetyRevision",revision,"decidedAt",now.toString()));
+  });
+ }
+
+ /** 22.2 step 6. */
+ public Map<String,Object> confirmHandover(TrustedAccessContext a,UUID command,UUID ticketId,UUID dispense,UUID handedOverBy,Instant occurredAt,Quantity quantity,Instant now){
+  String auth=gate.authorizationRef();Objects.requireNonNull(command);need(a,"medication:release:confirm");
+  if(handedOverBy==null||occurredAt==null||quantity==null)throw new SafetyRefused("invalid_request");
+  String hash=MedicationModel.fingerprint(ticketId,dispense,handedOverBy,occurredAt,quantity);
+  Ticket t=find(a,ticketId);
+  return guarded(a,t.patientId(),"medication.release.handover",command,auth,"medication:release:confirm",c->{
+   PatientSafetyState.lock(c,a,t.patientId());
+   var prior=replay(c,a,command,"medication.release.handover",hash);if(prior.isPresent())return prior.get();
+   if(!t.dispenseId().equals(dispense))throw new SafetyRefused("ticket_binding_mismatch");
+   if(SafetySql.one(c,"SELECT 1 FROM medication_release_decisions WHERE tenant_id=? AND ticket_id=? AND decision='AUTHORIZED_FOR_HANDOVER'",r->1,a.tenantId(),ticketId).isEmpty())throw new SafetyRefused("no_authorized_decision");
+   if(!t.quantity().sameUnit(quantity))throw new SafetyRefused("unit_mismatch");
+   if(quantity.value().compareTo(t.quantity().value())>0)throw new SafetyRefused("quantity_exceeds_ticket");
+   if(SafetySql.one(c,"SELECT 1 FROM medication_release_handovers WHERE tenant_id=? AND ticket_id=?",r->1,a.tenantId(),ticketId).isPresent())throw new SafetyRefused("conflict");
+   boolean stopped=SafetySql.one(c,"SELECT 1 FROM medication_release_stops WHERE tenant_id=? AND ticket_id=?",r->1,a.tenantId(),ticketId).isPresent();
+   SafetySql.exec(c,"INSERT INTO medication_release_handovers (tenant_id,facility_id,ticket_id,handed_over_by,occurred_at,quantity_value,quantity_unit_system,quantity_unit_code,recorded_by,recorded_at,command_id,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),ticketId,handedOverBy,occurredAt,quantity.value(),quantity.unitSystem(),quantity.unitCode(),a.actorId(),now,command,auth);
+   event(c,a,"medication_release",ticketId,stopped?4:3,"medication.release.handover_confirmed",command,map("ticketId",ticketId.toString(),"dispenseId",dispense.toString(),"orderId",t.orderId().toString()));
+   return finish(c,a,command,"medication.release.handover",hash,auth,t.patientId(),map("ticketId",ticketId.toString(),"dispenseId",dispense.toString(),"status","HANDOVER_CONFIRMED"));
+  });
+ }
+
+ /** Closes the handover-may-have-occurred state. */
+ public Map<String,Object> resolveStop(TrustedAccessContext a,UUID command,UUID ticketId,UUID dispense,String outcome,UUID resolvedBy,Instant now){
+  String auth=gate.authorizationRef();Objects.requireNonNull(command);need(a,"medication:release:confirm");
+  if(outcome==null||!MedicationModel.STOP_OUTCOMES.contains(outcome)||resolvedBy==null)throw new SafetyRefused("invalid_request");
+  String hash=MedicationModel.fingerprint(ticketId,dispense,outcome,resolvedBy);
+  Ticket t=find(a,ticketId);
+  return guarded(a,t.patientId(),"medication.release.stop_resolution",command,auth,"medication:release:confirm",c->{
+   PatientSafetyState.lock(c,a,t.patientId());
+   var prior=replay(c,a,command,"medication.release.stop_resolution",hash);if(prior.isPresent())return prior.get();
+   if(!t.dispenseId().equals(dispense))throw new SafetyRefused("ticket_binding_mismatch");
+   if(SafetySql.exec(c,"UPDATE medication_release_stops SET resolution=?,resolved_by=?,resolved_at=?,resolution_command_id=? WHERE tenant_id=? AND ticket_id=? AND resolution IS NULL",outcome,resolvedBy,now,command,a.tenantId(),ticketId)!=1)throw new SafetyRefused("no_open_stop");
+   return finish(c,a,command,"medication.release.stop_resolution",hash,auth,t.patientId(),map("ticketId",ticketId.toString(),"dispenseId",dispense.toString(),"resolution",outcome));
+  });
+ }
+
+ /** 22.2 step 5: what M13 asks after a lost response. Read-only. */
+ public Map<String,Object> byDispense(TrustedAccessContext a,UUID dispense){
+  gate.authorizationRef();need(a,"medication:release:read");
+  return tx(c->{
+   Ticket t=SafetySql.one(c,TICKET+"facility_id=? AND dispense_id=?",MedicationRelease::ticket,a.tenantId(),a.facilityId(),dispense).orElseThrow(()->new SafetyRefused("not_found"));
+   Map<String,Object> out=new LinkedHashMap<>();out.put("ticket",ticketJson(t));
+   out.put("decision",SafetySql.one(c,"SELECT decision_id,decision,denial_code,safety_revision,decided_at FROM medication_release_decisions WHERE tenant_id=? AND ticket_id=?",r->map("decisionId",r.getObject(1,UUID.class).toString(),"ticketId",t.ticketId().toString(),"dispenseId",t.dispenseId().toString(),"decision",r.getString(2),"denialCode",r.getString(3),"safetyRevision",r.getLong(4),"decidedAt",r.getTimestamp(5).toInstant().toString()),a.tenantId(),t.ticketId()).orElse(null));
+   out.put("handover",SafetySql.one(c,"SELECT handed_over_by,occurred_at FROM medication_release_handovers WHERE tenant_id=? AND ticket_id=?",r->map("handedOverBy",r.getObject(1,UUID.class).toString(),"occurredAt",r.getTimestamp(2).toInstant().toString()),a.tenantId(),t.ticketId()).orElse(null));
+   out.put("stop",SafetySql.one(c,"SELECT reason_code,requested_at,resolution FROM medication_release_stops WHERE tenant_id=? AND ticket_id=?",r->map("reasonCode",r.getString(1),"requestedAt",r.getTimestamp(2).toInstant().toString(),"resolution",r.getString(3)),a.tenantId(),t.ticketId()).orElse(null));
+   return out;
+  });
+ }
+}

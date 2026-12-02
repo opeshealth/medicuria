@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {dispatchVerifiedStaffAuthRoute,bindVerifiedStaffRouteRuntime,StaffRouteBootstrapError}
  from "../apps/web/lib/verified-staff-auth-route.mjs";
-const req=new Request("https://staff.synqoria.org/api/auth/oidc/start");
+const req=new Request("https://staff.medicuria.org/api/auth/oidc/start");
 test("B0064 no bootstrapped verified identity runtime means 503 and no cookies",async()=>{
  const r=await dispatchVerifiedStaffAuthRoute("start",req);
  assert.equal(r.status,503);

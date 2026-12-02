@@ -34,11 +34,11 @@ func testRoot(t *testing.T) string {
 func testConfig(t *testing.T) Deployment {
 	t.Helper()
 	root := testRoot(t)
-	data, err := os.ReadFile(filepath.Join(root, "tools/deployment-manager/schemas/synqoria-hospital-values.example.json"))
+	data, err := os.ReadFile(filepath.Join(root, "tools/deployment-manager/schemas/medicuria-hospital-values.example.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	config, err := Decode(data, filepath.Join(root, "tools/deployment-manager/schemas/synqoria-deployment-schema.json"))
+	config, err := Decode(data, filepath.Join(root, "tools/deployment-manager/schemas/medicuria-deployment-schema.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func TestConfigurationRejectsUnknownKeysAndReleaseBypass(t *testing.T) {
 	config := testConfig(t)
 	data, _ := json.Marshal(config)
 	for _, payload := range []string{strings.Replace(string(data), `"kind":`, `"password":"do-not-store","kind":`, 1), strings.Replace(string(data), `"clinicalReleaseAuthorized":false`, `"clinicalReleaseAuthorized":true`, 1), string(data) + "\n---\n{}"} {
-		if _, err := Decode([]byte(payload), filepath.Join(testRoot(t), "tools/deployment-manager/schemas/synqoria-deployment-schema.json")); err == nil {
+		if _, err := Decode([]byte(payload), filepath.Join(testRoot(t), "tools/deployment-manager/schemas/medicuria-deployment-schema.json")); err == nil {
 			t.Fatal("unsafe configuration accepted")
 		}
 	}
@@ -142,7 +142,7 @@ func testRelease(t *testing.T, root, keyDirectory string) string {
 	privateDER, _ := x509.MarshalPKCS8PrivateKey(private)
 	privatePath := filepath.Join(keyDirectory, "signer.pem")
 	os.WriteFile(privatePath, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: privateDER}), 0600)
-	manifest := ReleaseManifest{APIVersion: "deployment.synqoria.io/release-v1", Release: "synthetic-engineering-fixture"}
+	manifest := ReleaseManifest{APIVersion: "deployment.medicuria.io/release-v1", Release: "synthetic-engineering-fixture"}
 	err = filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -160,7 +160,7 @@ func testRelease(t *testing.T, root, keyDirectory string) string {
 		t.Fatal(err)
 	}
 	data, _ := json.Marshal(manifest)
-	path := filepath.Join(root, "synqoria-deployment-manifest.json")
+	path := filepath.Join(root, "medicuria-deployment-manifest.json")
 	os.WriteFile(path, data, 0600)
 	os.WriteFile(path+".signature", []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(private, data))), 0600)
 	return privatePath
@@ -171,7 +171,7 @@ func executionFixture(t *testing.T) (*Store, Deployment, string) {
 	store := testStore(t)
 	config := testConfig(t)
 	root := t.TempDir()
-	chart := filepath.Join(root, "deploy/production/chart/synqoria")
+	chart := filepath.Join(root, "deploy/production/chart/medicuria")
 	os.MkdirAll(chart, 0700)
 	os.MkdirAll(filepath.Join(root, "services"), 0700)
 	os.WriteFile(filepath.Join(root, "services/V001__synthetic_fixture.sql"), []byte("-- synthetic signed migration fixture"), 0600)
@@ -181,7 +181,7 @@ func executionFixture(t *testing.T) (*Store, Deployment, string) {
 	os.WriteFile(filepath.Join(root, "values.yaml"), data, 0600)
 	config.Spec.Installation.ValuesSHA256 = hashBytes(data)
 	testRelease(t, root, store.Directory)
-	manifestBytes, _ := os.ReadFile(filepath.Join(root, "synqoria-deployment-manifest.json"))
+	manifestBytes, _ := os.ReadFile(filepath.Join(root, "medicuria-deployment-manifest.json"))
 	config.Spec.Release.ManifestSHA256 = hashBytes(manifestBytes)
 	return store, config, root
 }
@@ -294,8 +294,8 @@ func TestSignedOfflineRoundTripAndTamperRejection(t *testing.T) {
 	keys := t.TempDir()
 	os.WriteFile(filepath.Join(root, "payload.txt"), []byte("synthetic payload"), 0600)
 	key := testRelease(t, root, keys)
-	os.Remove(filepath.Join(root, "synqoria-deployment-manifest.json"))
-	os.Remove(filepath.Join(root, "synqoria-deployment-manifest.json.signature"))
+	os.Remove(filepath.Join(root, "medicuria-deployment-manifest.json"))
+	os.Remove(filepath.Join(root, "medicuria-deployment-manifest.json.signature"))
 	bundle := filepath.Join(t.TempDir(), "bundle.tar.gz")
 	if err := BuildBundle(root, bundle, key, "fixture"); err != nil {
 		t.Fatal(err)
@@ -305,7 +305,7 @@ func TestSignedOfflineRoundTripAndTamperRejection(t *testing.T) {
 		t.Fatal(err)
 	}
 	os.WriteFile(filepath.Join(destination, "payload.txt"), []byte("tampered"), 0600)
-	if VerifyRelease(filepath.Join(destination, "synqoria-deployment-manifest.json"), filepath.Join(destination, "synqoria-deployment-manifest.json.signature"), filepath.Join(keys, "release-trust.pub"), destination) == nil {
+	if VerifyRelease(filepath.Join(destination, "medicuria-deployment-manifest.json"), filepath.Join(destination, "medicuria-deployment-manifest.json.signature"), filepath.Join(keys, "release-trust.pub"), destination) == nil {
 		t.Fatal("tampered bundle accepted")
 	}
 }
@@ -440,7 +440,7 @@ func TestPrivateReleaseSnapshotRetainsVerifiedBytes(t *testing.T) {
 	if err := snapshotRelease(root, destination, trustKey); err != nil {
 		t.Fatal(err)
 	}
-	os.WriteFile(filepath.Join(root, "deploy/production/chart/synqoria/Chart.yaml"), []byte("tampered chart"), 0600)
+	os.WriteFile(filepath.Join(root, "deploy/production/chart/medicuria/Chart.yaml"), []byte("tampered chart"), 0600)
 	if err := verifyInstallation(destination, trustKey, config); err != nil {
 		t.Fatal("snapshot changed with source checkout", err)
 	}
@@ -483,8 +483,8 @@ func TestCorruptCompressionTrailerIsRefused(t *testing.T) {
 	keys := t.TempDir()
 	os.WriteFile(filepath.Join(root, "payload.txt"), []byte("synthetic payload"), 0600)
 	key := testRelease(t, root, keys)
-	os.Remove(filepath.Join(root, "synqoria-deployment-manifest.json"))
-	os.Remove(filepath.Join(root, "synqoria-deployment-manifest.json.signature"))
+	os.Remove(filepath.Join(root, "medicuria-deployment-manifest.json"))
+	os.Remove(filepath.Join(root, "medicuria-deployment-manifest.json.signature"))
 	bundle := filepath.Join(t.TempDir(), "bundle.tar.gz")
 	if err := BuildBundle(root, bundle, key, "synthetic"); err != nil {
 		t.Fatal(err)
@@ -505,8 +505,8 @@ func TestSigningKeyHardlinkIsRefused(t *testing.T) {
 	keys := t.TempDir()
 	os.WriteFile(filepath.Join(root, "payload.txt"), []byte("synthetic release"), 0600)
 	key := testRelease(t, root, keys)
-	os.Remove(filepath.Join(root, "synqoria-deployment-manifest.json"))
-	os.Remove(filepath.Join(root, "synqoria-deployment-manifest.json.signature"))
+	os.Remove(filepath.Join(root, "medicuria-deployment-manifest.json"))
+	os.Remove(filepath.Join(root, "medicuria-deployment-manifest.json.signature"))
 	if err := os.Link(key, filepath.Join(root, "authority-data")); err != nil {
 		t.Skip("hardlink not supported on this filesystem")
 	}

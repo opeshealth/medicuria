@@ -5,8 +5,8 @@ import {writeAdtEncounterCommand} from "../apps/web/lib/adt-commands.mjs";
 import {readFacilityTriageQueue} from "../apps/web/lib/clinical-cell.mjs";
 
 const T="11111111-1111-4111-8111-111111111111",F="22222222-2222-4222-8222-222222222222",A="33333333-3333-4333-8333-333333333333",P="44444444-4444-4444-8444-444444444444",E="55555555-5555-4555-8555-555555555555",D="66666666-6666-4666-8666-666666666666",C="77777777-7777-4777-8777-777777777777";
-const WEB="https://web.synqoria.example";
-const env={SYNQORIA_WEB_PUBLIC_ORIGIN:WEB,SYNQORIA_TRUSTED_CELL_ORIGIN:"https://cell.hospital.internal"};
+const WEB="https://web.medicuria.example";
+const env={MEDICURIA_WEB_PUBLIC_ORIGIN:WEB,MEDICURIA_TRUSTED_CELL_ORIGIN:"https://cell.hospital.internal"};
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json","cache-control":"no-store"}});
 const staff=caps=>async()=>({actorId:A,tenantId:T,facilityId:F,bearer:"b".repeat(32),sessionExpiresAt:Date.now()+60000,capabilities:caps});
 function cell(answer){

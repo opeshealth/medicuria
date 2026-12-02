@@ -2,7 +2,7 @@
 from pathlib import Path
 import re
 
-TABLES=('synqoria_triage_cases_quarantine','synqoria_triage_events_quarantine','synqoria_triage_outbox_quarantine')
+TABLES=('medicuria_triage_cases_quarantine','medicuria_triage_events_quarantine','medicuria_triage_outbox_quarantine')
 
 def audit(source):
     text=Path(source).read_text(encoding='utf-8')
@@ -19,6 +19,6 @@ def audit(source):
                   "RAISE EXCEPTION 'triage audit and outbox records are append-only'",'BEFORE UPDATE OR DELETE'):
         if token not in clean: raise ValueError('missing snapshot or append-only control: '+token)
     if clean.count('BEFORE UPDATE OR DELETE')!=2: raise ValueError('both event and outbox append-only triggers required')
-    if not re.search(r'ALTER\s+TABLE\s+synqoria_triage_cases_quarantine\s+ADD\s+COLUMN',clean,re.I):
+    if not re.search(r'ALTER\s+TABLE\s+medicuria_triage_cases_quarantine\s+ADD\s+COLUMN',clean,re.I):
         raise ValueError('snapshot columns not applied to scoped cases')
     return {'status':'quarantined_static_contract_only','rls_tables':len(TABLES),'append_only_triggers':2}

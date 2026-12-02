@@ -5,6 +5,6 @@ const copy:Readonly<Record<'en'|'fr',Record<LockedReason,string>>>={
  fr:{AUTH_REQUIRED:'Connexion vérifiée requise',FACILITY_REQUIRED:'Établissement et service vérifiés requis',OFFLINE:'Connexion à l’hôpital indisponible',REVIEW_REQUIRED:'Vérification indépendante de l’identité requise',CLINICAL_RELEASE_LOCKED:'Inscription du patient non autorisée pour un usage clinique'}
 };
 export function accessibleLockedStatus(locale:'en'|'fr',reason:LockedReason){
- return Object.freeze({id:'synqoria-locked-status',role:'alert' as const,live:'assertive' as const,
+ return Object.freeze({id:'medicuria-locked-status',role:'alert' as const,live:'assertive' as const,
   message:copy[locale][reason],canSubmit:false as const,minimumTouchTarget:48,containsPatientData:false as const});
 }

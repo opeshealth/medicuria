@@ -1,13 +1,13 @@
 /**
  * M33 screens data service (server-only): workforce accounts (S01/S02), clinical privileges (S04),
  * staff sessions (S06) and break-glass review (S07 / G-S09). Talks to SECURITY DEFINER functions in
- * synqoria_identity (m33_screens_v1.sql, break_glass_v1.sql). Cell/facility/actor come ONLY from a
+ * medicuria_identity (m33_screens_v1.sql, break_glass_v1.sql). Cell/facility/actor come ONLY from a
  * verified session identity object. Authority and maker-checker are enforced by the database.
  */
 import {GrantAdminError} from "./grant-admin-service.mjs";
 
-export const SCREENS_ROLE="synqoria_identity_m33_screens_runtime";
-export const BG_ROLE="synqoria_identity_break_glass_runtime";
+export const SCREENS_ROLE="medicuria_identity_m33_screens_runtime";
+export const BG_ROLE="medicuria_identity_break_glass_runtime";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CODES=[
  ["SCOPE_DENIED",403,"scope_denied"],["AUTHORITY_DENIED",403,"authority_denied"],
@@ -45,7 +45,7 @@ export function createScreensService({pool}){
   try{
    await client.query("BEGIN");
    await client.query("SET LOCAL ROLE "+role);
-   await client.query("SELECT set_config('synqoria.cell',$1,true),set_config('synqoria.facility',$2,true)",
+   await client.query("SELECT set_config('medicuria.cell',$1,true),set_config('medicuria.facility',$2,true)",
     [identity.cell,identity.facility]);
    const out=await fn(client);
    await client.query("COMMIT");
@@ -60,83 +60,83 @@ export function createScreensService({pool}){
  return Object.freeze({
   listAccounts:identity=>S(identity,async c=>(await c.query(
    `SELECT account_id,subject_id,organization,evidence_ref,contact_ref,employment_ref,roles,status,expires_at,submitted_by,
-     created_at,verified_by,verified_at FROM synqoria_identity.workforce_accounts WHERE facility_id=$1
+     created_at,verified_by,verified_at FROM medicuria_identity.workforce_accounts WHERE facility_id=$1
      ORDER BY created_at DESC,account_id LIMIT 200`,[identity.facility])).rows
    .map(x=>dates(x,["expires_at","created_at","verified_at"]))),
   submitAccount:(identity,b)=>S(identity,async c=>{
-   const r=await c.query("SELECT synqoria_identity.submit_workforce_account($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) AS id",
+   const r=await c.query("SELECT medicuria_identity.submit_workforce_account($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) AS id",
     [b.accountId,identity.cell,identity.facility,b.subjectId,b.organization,b.evidenceRef,b.contactRef,b.employmentRef,
      b.roles,b.expiresAt,identity.adminId]);
    return {accountId:r.rows[0].id};
   }),
   verifyAccount:(identity,accountId,approve)=>S(identity,async c=>{
-   const r=await c.query("SELECT synqoria_identity.verify_workforce_account($1,$2,$3,$4,$5) AS s",
+   const r=await c.query("SELECT medicuria_identity.verify_workforce_account($1,$2,$3,$4,$5) AS s",
     [accountId,identity.cell,identity.facility,identity.adminId,approve]);
    return {status:r.rows[0].s};
   }),
   listPrivileges:identity=>S(identity,async c=>(await c.query(
    `SELECT privilege_id,subject_id,procedure_code,credential_ref,evidence_ref,valid_from,valid_until,status,requested_by,
-     created_at,decided_by,decided_at,decision_note FROM synqoria_identity.clinical_privileges WHERE facility_id=$1
+     created_at,decided_by,decided_at,decision_note FROM medicuria_identity.clinical_privileges WHERE facility_id=$1
      ORDER BY created_at DESC,privilege_id LIMIT 200`,[identity.facility])).rows
    .map(x=>dates(x,["valid_from","valid_until","created_at","decided_at"]))),
   listProcedures:identity=>S(identity,async c=>(await c.query(
-   "SELECT procedure_code FROM synqoria_identity.m33_procedure_catalog ORDER BY procedure_code LIMIT 500")).rows.map(x=>x.procedure_code)),
+   "SELECT procedure_code FROM medicuria_identity.m33_procedure_catalog ORDER BY procedure_code LIMIT 500")).rows.map(x=>x.procedure_code)),
   listRoles:identity=>S(identity,async c=>(await c.query(
-   "SELECT role_code FROM synqoria_identity.m33_role_catalog ORDER BY role_code LIMIT 500")).rows.map(x=>x.role_code)),
+   "SELECT role_code FROM medicuria_identity.m33_role_catalog ORDER BY role_code LIMIT 500")).rows.map(x=>x.role_code)),
   requestPrivilege:(identity,b)=>S(identity,async c=>{
-   const r=await c.query("SELECT synqoria_identity.request_clinical_privilege($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) AS id",
+   const r=await c.query("SELECT medicuria_identity.request_clinical_privilege($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) AS id",
     [b.privilegeId,identity.cell,identity.facility,b.subjectId,b.procedureCode,b.credentialRef,b.evidenceRef,
      b.validFrom,b.validUntil,identity.adminId]);
    return {privilegeId:r.rows[0].id};
   }),
   decidePrivilege:(identity,id,approve,note)=>S(identity,async c=>{
-   const r=await c.query("SELECT synqoria_identity.decide_clinical_privilege($1,$2,$3,$4,$5,$6) AS s",
+   const r=await c.query("SELECT medicuria_identity.decide_clinical_privilege($1,$2,$3,$4,$5,$6) AS s",
     [id,identity.cell,identity.facility,identity.adminId,approve,note??null]);
    return {status:r.rows[0].s};
   }),
   listSessions:identity=>S(identity,async c=>(await c.query(
    `SELECT session_ref,actor_id,authenticator,created_at,last_activity_at,expires_at,revoked_at,revoked_by,revoke_reason,
      (revoked_at IS NULL AND expires_at>clock_timestamp()) AS active
-     FROM synqoria_identity.staff_session_registry WHERE facility_id=$1 ORDER BY last_activity_at DESC LIMIT 200`,
+     FROM medicuria_identity.staff_session_registry WHERE facility_id=$1 ORDER BY last_activity_at DESC LIMIT 200`,
    [identity.facility])).rows.map(x=>dates(x,["created_at","last_activity_at","expires_at","revoked_at"]))),
   revokeSession:(identity,id,reason)=>S(identity,async c=>{
-   await c.query("SELECT synqoria_identity.revoke_staff_session($1,$2,$3,$4,$5)",[id,identity.cell,identity.facility,identity.adminId,reason]);
+   await c.query("SELECT medicuria_identity.revoke_staff_session($1,$2,$3,$4,$5)",[id,identity.cell,identity.facility,identity.adminId,reason]);
    return {revoked:true};
   }),
   listAudit:identity=>S(identity,async c=>(await c.query(
    `SELECT seq::text AS seq,kind,subject_ref,actor_id,occurred_at,prev_hash,entry_hash
-     FROM synqoria_identity.m33_screens_audit WHERE facility_id=$1 ORDER BY seq DESC LIMIT 200`,[identity.facility])).rows
+     FROM medicuria_identity.m33_screens_audit WHERE facility_id=$1 ORDER BY seq DESC LIMIT 200`,[identity.facility])).rows
    .map(x=>dates(x,["occurred_at"]))),
   listBreakGlass:identity=>B(identity,async c=>(await c.query(
    `SELECT grant_id,actor_id,permissions,resource_ref,reason,granted_at,expires_at,revoked_at,review_status,reviewed_by,
      reviewed_at,review_note,review_deadline,overdue,no_review_shift_configured,currently_active
-     FROM synqoria_identity.break_glass_review_queue WHERE facility_id=$1
+     FROM medicuria_identity.break_glass_review_queue WHERE facility_id=$1
      ORDER BY overdue DESC,granted_at DESC LIMIT 200`,[identity.facility])).rows
    .map(x=>dates(x,["granted_at","expires_at","revoked_at","reviewed_at","review_deadline"]))),
   readBreakGlassAudit:identity=>B(identity,async c=>{
    const rows=(await c.query(
     `SELECT seq::text AS seq,kind,grant_id,actor_ref,by_ref,occurred_at,prev_hash,entry_hash,link_ok,hash_ok,chain_ok,
       first_bad_seq::text AS first_bad_seq,chain_length::text AS chain_length
-      FROM synqoria_identity.read_break_glass_audit($1,$2,$3,200)`,[identity.cell,identity.facility,identity.adminId])).rows
+      FROM medicuria_identity.read_break_glass_audit($1,$2,$3,200)`,[identity.cell,identity.facility,identity.adminId])).rows
     .map(x=>dates(x,["occurred_at"]));
    return {chainOk:rows.length?rows[0].chain_ok:true,firstBadSeq:rows.length?rows[0].first_bad_seq:null,
     chainLength:rows.length?rows[0].chain_length:"0",
     entries:rows.map(({chain_ok,first_bad_seq,chain_length,...e})=>e)};
   }),
   listBgEligible:identity=>B(identity,async c=>(await c.query(
-   "SELECT permission FROM synqoria_identity.bg_eligible_permissions WHERE active ORDER BY permission LIMIT 500")).rows.map(x=>x.permission)),
+   "SELECT permission FROM medicuria_identity.bg_eligible_permissions WHERE active ORDER BY permission LIMIT 500")).rows.map(x=>x.permission)),
   requestBreakGlass:(identity,b)=>B(identity,async c=>{
-   const r=await c.query("SELECT synqoria_identity.request_break_glass($1,$2,$3,$4,$5,$6,$7) AS exp",
+   const r=await c.query("SELECT medicuria_identity.request_break_glass($1,$2,$3,$4,$5,$6,$7) AS exp",
     [b.grantId,identity.cell,identity.facility,identity.adminId,b.permissions,b.reason,b.resourceRef]);
    return {grantId:b.grantId,expiresAt:iso(r.rows[0].exp)};
   }),
   reviewBreakGlass:(identity,id,decision,note)=>B(identity,async c=>{
-   const r=await c.query("SELECT synqoria_identity.review_break_glass($1,$2,$3,$4,$5,$6) AS s",
+   const r=await c.query("SELECT medicuria_identity.review_break_glass($1,$2,$3,$4,$5,$6) AS s",
     [id,identity.cell,identity.facility,identity.adminId,decision,note??null]);
    return {status:r.rows[0].s};
   }),
   revokeBreakGlass:(identity,id)=>B(identity,async c=>{
-   await c.query("SELECT synqoria_identity.revoke_break_glass($1,$2,$3,$4)",[id,identity.cell,identity.facility,identity.adminId]);
+   await c.query("SELECT medicuria_identity.revoke_break_glass($1,$2,$3,$4)",[id,identity.cell,identity.facility,identity.adminId]);
    return {revoked:true};
   }),
  });

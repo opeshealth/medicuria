@@ -1,4 +1,4 @@
--- SYNQORIA V063 - M08 one-use release tickets and the release decision (architecture v2.1 s22.2; tests R02; hazards H02, H03). [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
+-- MEDICURIA V063 - M08 one-use release tickets and the release decision (architecture v2.1 s22.2; tests R02; hazards H02, H03). [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
 -- Contract: docs/program/mega600/M08_RELEASE_TICKET_CONTRACT_2026-11-09.md. M08 owns eligibility and the decision; M13 owns stock and handover. Tickets are never updated;
 -- one decision per ticket is a primary key, so "one use" holds in the database whatever the service does. The ticket lifetime is governed configuration and ships empty.
 CREATE TABLE medication_release_tickets (

@@ -7,9 +7,9 @@
  * postgres/superuser sessions, BYPASSRLS, and cross-role membership are denied.
  */
 const allowed=Object.freeze({
- replay:"synqoria_oidc_replay_runtime",
- session:"synqoria_staff_session_runtime",
- audit:"synqoria_identity_audit_writer"
+ replay:"medicuria_oidc_replay_runtime",
+ session:"medicuria_staff_session_runtime",
+ audit:"medicuria_identity_audit_writer"
 });
 export const IDENTITY_ROLE_PROBE_SQL=`
 SELECT current_user AS role_name,
@@ -23,9 +23,9 @@ SELECT current_user AS role_name,
     JOIN pg_roles other ON other.oid = m.roleid
     WHERE m.member = r.oid
       AND other.rolname IN (
-        'synqoria_oidc_replay_runtime',
-        'synqoria_staff_session_runtime',
-        'synqoria_identity_audit_writer'
+        'medicuria_oidc_replay_runtime',
+        'medicuria_staff_session_runtime',
+        'medicuria_identity_audit_writer'
       )
       AND other.rolname <> r.rolname
   ) AS cross_role_member

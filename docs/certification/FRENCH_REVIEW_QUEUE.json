@@ -1,5 +1,5 @@
 {
- "schema": "synqoria.french-review-queue/1",
+ "schema": "medicuria.french-review-queue/1",
  "note": "Every French string here was drafted without a native speaker. Non-clinical UI text only. Set reviewed:true only after a native-speaker (and for needsClinicalTerminologyReview entries, clinical-terminology) review.",
  "entries": [
   {

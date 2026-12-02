@@ -31,7 +31,7 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
  const operations=params.workspace==="operations";
  // Workspaces requiring P03 link directly to G-S01. A mixed installation keeps its
  // existing operations login; a staff-only installation uses its verified entry.
- const verifiedStaff=!operations&&!process.env.SYNQORIA_OPS_OIDC_ISSUER&&Boolean(process.env.SYNQORIA_OIDC_ISSUER);
+ const verifiedStaff=!operations&&!process.env.MEDICURIA_OPS_OIDC_ISSUER&&Boolean(process.env.MEDICURIA_OIDC_ISSUER);
  const loginUrl=(language:"en"|"fr")=>"/login?lang="+language+(operations?"&workspace=operations":"");
  let available=verifiedStaff;
  if(!verifiedStaff){

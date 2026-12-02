@@ -10,7 +10,7 @@ on:
       - 'apps/web/app/api/integrations/**'
       - 'tests/m35_integrations_web.test.mjs'
       - 'tests/test_m35_integrations_openapi.py'
-      - 'contracts/openapi/synqoria-m35-integrations-v1.yaml'
+      - 'contracts/openapi/medicuria-m35-integrations-v1.yaml'
       - 'services/integration-management-core/src/main/java/**'
       - '.github/workflows/m35-integrations-web.yml'
 permissions:

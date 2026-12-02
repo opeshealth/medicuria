@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "synqoria.wiring.v3",
+  "schemaVersion": "medicuria.wiring.v3",
   "moduleId": "M10",
   "owner": "claude_original",
   "sourceMainSha": "153ee02941e1f4074e2eb3751a38c4cf12eb86ea",

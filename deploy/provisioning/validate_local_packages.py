@@ -44,7 +44,7 @@ def read_manifest(path: Path) -> tuple[bytes, dict]:
 def validate(directory: Path, manifest: dict) -> dict:
     if not isinstance(manifest, dict) or set(manifest) != {"apiVersion", "packages"}:
         raise ManifestError("package_manifest_fields_invalid")
-    if manifest["apiVersion"] != "deployment.synqoria.io/packages/v1":
+    if manifest["apiVersion"] != "deployment.medicuria.io/packages/v1":
         raise ManifestError("package_manifest_version_unsupported")
     packages = manifest["packages"]
     if not isinstance(packages, list) or not 1 <= len(packages) <= 4096:

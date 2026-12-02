@@ -1,4 +1,4 @@
--- SYNQORIA V090 - M11 laboratory: GOVERNED CONFIGURATION (ships EMPTY) and the hash-chained command audit. GATED BUILD, disabled by default
+-- MEDICURIA V090 - M11 laboratory: GOVERNED CONFIGURATION (ships EMPTY) and the hash-chained command audit. GATED BUILD, disabled by default
 -- (Issue #71): nothing here is clinical approval. Additive and authority-free like V001-V086 (grants and policies live in db/runtime-authority/R090).
 --
 -- NO CLINICAL CONTENT: this migration inserts no row. The test catalogue, reference intervals, critical limits, rejection-reason set and escalation
@@ -86,7 +86,7 @@ CREATE TRIGGER lab_config_versions_guard BEFORE UPDATE OR DELETE ON lab_config_v
 
 -- Command audit: one row per accepted laboratory command, hash-chained per facility. The chain position and digests are computed BY THE DATABASE (trigger,
 -- advisory lock per facility), so neither the service nor a caller of the runtime role can forge or reorder them. The row also carries the deployment's
--- authorization reference (SYNQORIA_M11_AUTHORIZATION_REF) and the request digest, and is the idempotency record of the command (unique command id).
+-- authorization reference (MEDICURIA_M11_AUTHORIZATION_REF) and the request digest, and is the idempotency record of the command (unique command id).
 CREATE TABLE lab_command_audit (
  tenant_id uuid NOT NULL,
  facility_id uuid NOT NULL,

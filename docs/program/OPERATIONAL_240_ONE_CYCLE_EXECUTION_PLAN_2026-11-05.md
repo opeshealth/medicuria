@@ -1,8 +1,8 @@
-# SYNQORIA — one-cycle recovery plan for 240 missing operational screen integrations
+# MEDICURIA — one-cycle recovery plan for 240 missing operational screen integrations
 
 **Date:** 5 November 2026  
-**Plan authority:** SYNQORIA architecture v2.1 and UI/UX v1.1; canonical 261-screen register  
-**Repository:** `exerateanalytical/synqoria`  
+**Plan authority:** MEDICURIA architecture v2.1 and UI/UX v1.1; canonical 261-screen register\
+**Repository:** `exerateanalytical/medicuria`\
 **Starting code:** `work/m04-m06-read-operations-consolidation-2026-11-05` at `31ddc403d92046ab94326e649c150c94ecc26a63` (draft PR #20).  
 **Binding manifest:** `registers/operational-240-one-cycle-batches-v1.json` — exact IDs, required fields, actions, assignment and acceptance evidence for **30 packages × 8 screens = 240 unique screens**.  
 **Status:** **PLAN ONLY; no screens implemented by this document; clinical certification DENIED.**

@@ -1,5 +1,5 @@
 {
-  "schema": "synqoria.p03.runtime-routes.v1",
+  "schema": "medicuria.p03.runtime-routes.v1",
   "stage": "P03_SOURCE_CYCLE_VERIFIED_GLOBAL_BACKLOG_OPEN",
   "branch": "work/p03-b0064-b0093-identity-route-engineering-2026-11-06",
   "base": "36e0186d0305e5432f9baba3ba30ea3504024b6c",
@@ -19,7 +19,7 @@
       "runId": 42138437846,
       "verifiedBy": {
         "kind": "github_actions",
-        "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42138437846",
+        "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42138437846",
         "conclusion": "success"
       },
       "clinicalAccepted": false,
@@ -33,7 +33,7 @@
       "runId": 42138813728,
       "verifiedBy": {
         "kind": "github_actions",
-        "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42138813728",
+        "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42138813728",
         "conclusion": "success"
       },
       "clinicalAccepted": false,
@@ -47,7 +47,7 @@
       "runId": 42138813728,
       "verifiedBy": {
         "kind": "github_actions",
-        "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42138813728",
+        "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42138813728",
         "conclusion": "success"
       },
       "clinicalAccepted": false,
@@ -61,7 +61,7 @@
       "runId": 42138813728,
       "verifiedBy": {
         "kind": "github_actions",
-        "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42138813728",
+        "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42138813728",
         "conclusion": "success"
       },
       "clinicalAccepted": false,
@@ -76,7 +76,7 @@
       "runId": 42139089029,
       "verifiedBy": {
         "kind": "github_actions",
-        "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42139089029",
+        "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42139089029",
         "conclusion": "success"
       },
       "clinicalAccepted": false,
@@ -90,7 +90,7 @@
       "runId": 42140552145,
       "verifiedBy": {
         "kind": "github_actions",
-        "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42140552145",
+        "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42140552145",
         "conclusion": "success"
       },
       "clinicalAccepted": false,
@@ -104,7 +104,7 @@
       "runId": 42140552145,
       "verifiedBy": {
         "kind": "github_actions",
-        "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42140552145",
+        "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42140552145",
         "conclusion": "success"
       },
       "clinicalAccepted": false,
@@ -118,7 +118,7 @@
       "runId": 42140552145,
       "verifiedBy": {
         "kind": "github_actions",
-        "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42140552145",
+        "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42140552145",
         "conclusion": "success"
       },
       "clinicalAccepted": false,
@@ -132,7 +132,7 @@
       "runId": 42140552145,
       "verifiedBy": {
         "kind": "github_actions",
-        "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42140552145",
+        "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42140552145",
         "conclusion": "success"
       },
       "clinicalAccepted": false,
@@ -146,7 +146,7 @@
       "runId": 42140552145,
       "verifiedBy": {
         "kind": "github_actions",
-        "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42140552145",
+        "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42140552145",
         "conclusion": "success"
       },
       "clinicalAccepted": false,
@@ -160,7 +160,7 @@
       "runId": 42141023127,
       "verifiedBy": {
         "kind": "github_actions",
-        "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42141023127",
+        "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42141023127",
         "conclusion": "success"
       },
       "clinicalAccepted": false,
@@ -174,7 +174,7 @@
       "runId": 42141023127,
       "verifiedBy": {
         "kind": "github_actions",
-        "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42141023127",
+        "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42141023127",
         "conclusion": "success"
       },
       "clinicalAccepted": false,
@@ -188,7 +188,7 @@
       "runId": 42141023127,
       "verifiedBy": {
         "kind": "github_actions",
-        "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42141023127",
+        "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42141023127",
         "conclusion": "success"
       },
       "clinicalAccepted": false,
@@ -202,7 +202,7 @@
       "runId": 42141023127,
       "verifiedBy": {
         "kind": "github_actions",
-        "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42141023127",
+        "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42141023127",
         "conclusion": "success"
       },
       "clinicalAccepted": false,
@@ -216,7 +216,7 @@
       "runId": 42141400042,
       "verifiedBy": {
         "kind": "github_actions",
-        "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42141400042",
+        "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42141400042",
         "conclusion": "success"
       },
       "clinicalAccepted": false,
@@ -230,7 +230,7 @@
       "runId": 42141400042,
       "verifiedBy": {
         "kind": "github_actions",
-        "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42141400042",
+        "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42141400042",
         "conclusion": "success"
       },
       "clinicalAccepted": false,
@@ -244,7 +244,7 @@
       "runId": 42141400042,
       "verifiedBy": {
         "kind": "github_actions",
-        "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42141400042",
+        "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42141400042",
         "conclusion": "success"
       },
       "clinicalAccepted": false,
@@ -258,7 +258,7 @@
       "runId": 42141400042,
       "verifiedBy": {
         "kind": "github_actions",
-        "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42141400042",
+        "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42141400042",
         "conclusion": "success"
       },
       "clinicalAccepted": false,
@@ -272,7 +272,7 @@
       "runId": 42141681635,
       "verifiedBy": {
         "kind": "github_actions",
-        "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42141681635",
+        "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42141681635",
         "conclusion": "success"
       },
       "clinicalAccepted": false,
@@ -286,7 +286,7 @@
       "runId": 42141681635,
       "verifiedBy": {
         "kind": "github_actions",
-        "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42141681635",
+        "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42141681635",
         "conclusion": "success"
       },
       "clinicalAccepted": false,
@@ -300,7 +300,7 @@
       "runId": 42141681635,
       "verifiedBy": {
         "kind": "github_actions",
-        "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42141681635",
+        "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42141681635",
         "conclusion": "success"
       },
       "clinicalAccepted": false,
@@ -314,7 +314,7 @@
       "runId": 42141681635,
       "verifiedBy": {
         "kind": "github_actions",
-        "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42141681635",
+        "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42141681635",
         "conclusion": "success"
       },
       "clinicalAccepted": false,
@@ -328,7 +328,7 @@
       "runId": 42142080055,
       "verifiedBy": {
         "kind": "github_actions",
-        "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42142080055",
+        "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42142080055",
         "conclusion": "success"
       },
       "clinicalAccepted": false,
@@ -342,7 +342,7 @@
       "runId": 42142080055,
       "verifiedBy": {
         "kind": "github_actions",
-        "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42142080055",
+        "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42142080055",
         "conclusion": "success"
       },
       "clinicalAccepted": false,
@@ -356,7 +356,7 @@
       "runId": 42142080055,
       "verifiedBy": {
         "kind": "github_actions",
-        "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42142080055",
+        "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42142080055",
         "conclusion": "success"
       },
       "clinicalAccepted": false,
@@ -370,7 +370,7 @@
       "runId": 42142080055,
       "verifiedBy": {
         "kind": "github_actions",
-        "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42142080055",
+        "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42142080055",
         "conclusion": "success"
       },
       "clinicalAccepted": false,
@@ -384,7 +384,7 @@
       "runId": 42142563008,
       "verifiedBy": {
         "kind": "github_actions",
-        "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42142563008",
+        "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42142563008",
         "conclusion": "success"
       },
       "clinicalAccepted": false,
@@ -398,7 +398,7 @@
       "runId": 42142563008,
       "verifiedBy": {
         "kind": "github_actions",
-        "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42142563008",
+        "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42142563008",
         "conclusion": "success"
       },
       "clinicalAccepted": false,
@@ -412,7 +412,7 @@
       "runId": 42142563008,
       "verifiedBy": {
         "kind": "github_actions",
-        "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42142563008",
+        "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42142563008",
         "conclusion": "success"
       },
       "clinicalAccepted": false,
@@ -426,7 +426,7 @@
       "runId": 42142916273,
       "verifiedBy": {
         "kind": "github_actions",
-        "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42142916273",
+        "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42142916273",
         "conclusion": "success"
       },
       "clinicalAccepted": false,
@@ -439,7 +439,7 @@
     "No pinned pg runtime dependency reconciled into apps/web package manifest and npm lockfile/build PR #23/#24; production-enabled bootstrap denies without it",
     "Trusted Keycloak issuer, signing key rotation, vault secrets, staff roster and clinical disclosure services require live installation and verification",
     "Full Next/Expo build and clinical/operational acceptance are not verified on this P03 branch",
-    "Global SYNQORIA engineering backlog is not closed, regardless of completion of this local P03 30-batch cycle",
+    "Global MEDICURIA engineering backlog is not closed, regardless of completion of this local P03 30-batch cycle",
     "All clinical acceptance and certification deferred; security release gates remain mandatory"
   ],
   "safety": {

@@ -7,9 +7,9 @@
 [CmdletBinding()]
 param(
  [Parameter(Mandatory)][string]$RepositoryRoot,
- [string]$RunRoot='C:\synqoria\local-run',
+ [string]$RunRoot='C:\medicuria\local-run',
  [string]$OverlayFile,
- [string]$WebContainer='synqoria-local-web-1',
+ [string]$WebContainer='medicuria-local-web-1',
  [uri]$PreviewUri='https://web-synthetic.test:13443/workforce',
  [switch]$Watch,
  [switch]$SkipInitialPublish,
@@ -104,7 +104,7 @@ function Invoke-DockerBounded([string[]]$Arguments,[int]$TimeoutSeconds=120,[swi
   if(!$process.WaitForExit($TimeoutSeconds*1000)){
    try{$process.Kill($true)}catch{}
    $exception=[TimeoutException]::new('Docker client deadline exceeded. No daemon outcome was assumed.')
-   if(!$ReadOnly){$script:dockerOutcomeUnknown=$true;$exception.Data['SynqoriaDockerOutcomeUnknown']=$true}
+   if(!$ReadOnly){$script:dockerOutcomeUnknown=$true;$exception.Data['MedicuriaDockerOutcomeUnknown']=$true}
    throw $exception
   }
   $text=$stdout.GetAwaiter().GetResult();$errorText=$stderr.GetAwaiter().GetResult()
@@ -131,11 +131,11 @@ function Assert-VerificationReceipt([string]$Text,$Manifest){
  if(!$receipt -or $receipt.Count -ne 3 -or !$receipt.ContainsKey('buildId') -or !$receipt.ContainsKey('digest') -or !$receipt.ContainsKey('entries') -or $receipt.buildId -ne $Manifest.Data.buildId -or $receipt.digest -ne $Manifest.Data.digest -or $receipt.entries -ne $Manifest.Data.entries.Count){throw 'Linux verification receipt differs from the captured host manifest.'}
 }
 function Volume-Labels([string]$Name){
- if($Name -notmatch ('^synqoria-preview-'+[regex]::Escape($script:previewProject)+'-[a-f0-9]{12}-[a-f0-9]{32}$')){throw 'Unscoped snapshot volume refused.'}
- $format='{"driver":{{json .Driver}},"options":{{len .Options}},"kind":{{json (index .Labels "org.synqoria.preview.kind")}},"owner":{{json (index .Labels "org.synqoria.preview.owner")}},"root":{{json (index .Labels "org.synqoria.preview.run-root")}},"manifest":{{json (index .Labels "org.synqoria.preview.manifest")}},"publication":{{json (index .Labels "org.synqoria.preview.publication")}},"build":{{json (index .Labels "org.synqoria.preview.build")}}}'
+ if($Name -notmatch ('^medicuria-preview-'+[regex]::Escape($script:previewProject)+'-[a-f0-9]{12}-[a-f0-9]{32}$')){throw 'Unscoped snapshot volume refused.'}
+ $format='{"driver":{{json .Driver}},"options":{{len .Options}},"kind":{{json (index .Labels "org.medicuria.preview.kind")}},"owner":{{json (index .Labels "org.medicuria.preview.owner")}},"root":{{json (index .Labels "org.medicuria.preview.run-root")}},"manifest":{{json (index .Labels "org.medicuria.preview.manifest")}},"publication":{{json (index .Labels "org.medicuria.preview.publication")}},"build":{{json (index .Labels "org.medicuria.preview.build")}}}'
  $meta=(Read-Docker @('volume','inspect','--format',$format,$Name))|ConvertFrom-Json -AsHashtable
  if($meta.driver -ne 'local' -or $meta.options -ne 0 -or $meta.kind -ne 'next-snapshot-v1' -or $meta.owner -ne $script:previewProject -or $meta.root -ne $script:runRootDigest -or $meta.manifest -notmatch '^[a-f0-9]{64}$' -or $meta.publication -notmatch '^[a-f0-9]{32}$' -or $meta.build -notmatch '^[A-Za-z0-9_-]{1,100}$'){throw 'Snapshot volume ownership/type/manifest label is invalid.'}
- return @{'org.synqoria.preview.kind'=$meta.kind;'org.synqoria.preview.owner'=$meta.owner;'org.synqoria.preview.run-root'=$meta.root;'org.synqoria.preview.manifest'=$meta.manifest;'org.synqoria.preview.publication'=$meta.publication;'org.synqoria.preview.build'=$meta.build}
+ return @{'org.medicuria.preview.kind'=$meta.kind;'org.medicuria.preview.owner'=$meta.owner;'org.medicuria.preview.run-root'=$meta.root;'org.medicuria.preview.manifest'=$meta.manifest;'org.medicuria.preview.publication'=$meta.publication;'org.medicuria.preview.build'=$meta.build}
 }
 function Verify-Volume([string]$Name,$Manifest){
  $receipt=Invoke-DockerBounded @('run','--rm','--pull','never','--network','none','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges','--pids-limit','64','--memory','256m','--cpus','0.5','--user',$script:previewUser,'--mount',('type=volume,source='+$Name+',target=/snapshot,readonly,volume-nocopy'),'--mount',('type=bind,source='+$volumeHelper+',target=/helper.cjs,readonly'),'--mount',('type=bind,source='+$Manifest.Path+',target=/manifest.json,readonly'),'--entrypoint','node',$script:previewImage,'--max-old-space-size=128','/helper.cjs','verify','/snapshot','/manifest.json')
@@ -156,12 +156,12 @@ function Current-Backing($Overlay,$State=$null){
   if($definition.external -ne $true -or !$definition.name){throw 'Previous snapshot volume must be explicitly external.'}
   $name=$definition.name;$labels=Volume-Labels $name
   if($actual[0].Type -ne 'volume' -or $actual[0].Name -ne $name){throw 'Previous volume is not currently mounted.'}
-  $buildId=$labels['org.synqoria.preview.build'];$snapshot=Assert-Child (Join-Path $buildRoot $buildId) $RunRoot
+  $buildId=$labels['org.medicuria.preview.build'];$snapshot=Assert-Child (Join-Path $buildRoot $buildId) $RunRoot
  }
  if($buildId -notmatch '^[A-Za-z0-9_-]{1,100}$' -or $snapshot -ne (Join-Path $buildRoot $buildId)){throw 'Previous backing is not the exact immutable build snapshot.'}
  $manifest=Read-Manifest $snapshot $buildId
  if($mount.Type -eq 'volume'){
-  if($labels['org.synqoria.preview.manifest'] -ne $manifest.Data.digest){throw 'Previous volume manifest differs from its host snapshot.'}
+  if($labels['org.medicuria.preview.manifest'] -ne $manifest.Data.digest){throw 'Previous volume manifest differs from its host snapshot.'}
   Verify-Volume $name $manifest
  }
  return @{BuildId=$buildId;Manifest=$manifest}
@@ -171,26 +171,26 @@ function Verify-MountedBuild([string]$BuildId,[string]$VolumeName){
  $mountedNext=@($state.mounts|Where-Object{$_.Destination -eq '/app/apps/web/.next'})
  if($state.image -ne $script:previewImage -or $mountedNext.Count -ne 1 -or $mountedNext[0].Type -ne 'volume' -or $mountedNext[0].Name -ne $VolumeName -or $mountedNext[0].RW){throw 'Published web does not use the exact read-only checked Linux volume/image.'}
  $labels=Volume-Labels $VolumeName
- if($labels['org.synqoria.preview.build'] -ne $BuildId){throw 'Published snapshot build label mismatch.'}
+ if($labels['org.medicuria.preview.build'] -ne $BuildId){throw 'Published snapshot build label mismatch.'}
 }
 
 function Stage-Volume([string]$Snapshot,$Manifest){
  $publication=[guid]::NewGuid().ToString('N')
  $buildDigest=(Hash-Bytes ([Text.Encoding]::UTF8.GetBytes($Manifest.Data.buildId))).ToLowerInvariant().Substring(0,12)
- $name='synqoria-preview-'+$script:previewProject+'-'+$buildDigest+'-'+$publication
+ $name='medicuria-preview-'+$script:previewProject+'-'+$buildDigest+'-'+$publication
  $stageName=$name+'-stage';$created=$false;$stageCreated=$false
  try{
   $existing=Invoke-DockerBounded @('volume','inspect','--format','{{.Name}}',$name) 30 -AllowMissingVolume -ReadOnly
   if($existing){throw 'Snapshot volume name already exists; collision refused.'}
-  Invoke-DockerBounded @('volume','create','--driver','local','--label','org.synqoria.preview.kind=next-snapshot-v1','--label',('org.synqoria.preview.owner='+$script:previewProject),'--label',('org.synqoria.preview.run-root='+$script:runRootDigest),'--label',('org.synqoria.preview.build='+$Manifest.Data.buildId),'--label',('org.synqoria.preview.manifest='+$Manifest.Data.digest),'--label',('org.synqoria.preview.publication='+$publication),$name)|Out-Null
+  Invoke-DockerBounded @('volume','create','--driver','local','--label','org.medicuria.preview.kind=next-snapshot-v1','--label',('org.medicuria.preview.owner='+$script:previewProject),'--label',('org.medicuria.preview.run-root='+$script:runRootDigest),'--label',('org.medicuria.preview.build='+$Manifest.Data.buildId),'--label',('org.medicuria.preview.manifest='+$Manifest.Data.digest),'--label',('org.medicuria.preview.publication='+$publication),$name)|Out-Null
   $labels=Volume-Labels $name
-  if($labels['org.synqoria.preview.publication'] -ne $publication -or $labels['org.synqoria.preview.manifest'] -ne $Manifest.Data.digest -or $labels['org.synqoria.preview.build'] -ne $Manifest.Data.buildId){throw 'Publication volume ownership/content-label collision; existing data was not touched.'}
+  if($labels['org.medicuria.preview.publication'] -ne $publication -or $labels['org.medicuria.preview.manifest'] -ne $Manifest.Data.digest -or $labels['org.medicuria.preview.build'] -ne $Manifest.Data.buildId){throw 'Publication volume ownership/content-label collision; existing data was not touched.'}
   $created=$true
   Invoke-DockerBounded @('run','--rm','--pull','never','--network','none','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges','--pids-limit','32','--memory','64m','--user','0:0','--mount',('type=volume,source='+$name+',target=/snapshot,readonly,volume-nocopy'),'--entrypoint','node',$script:previewImage,'-e',"if(require('fs').readdirSync('/snapshot').length)throw Error('New snapshot volume is not empty')") 30|Out-Null
   # Docker's normal host archive stream reads the Windows tree once. No bulk Windows bind is mounted in Linux.
-  Invoke-DockerBounded @('create','--name',$stageName,'--pull','never','--network','none','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges','--pids-limit','64','--memory','256m','--cpus','0.5','--user','0:0','--label','org.synqoria.preview.kind=next-staging-v1','--label',('org.synqoria.preview.owner='+$script:previewProject),'--label',('org.synqoria.preview.publication='+$publication),'--mount',('type=volume,source='+$name+',target=/snapshot,volume-nocopy'),'--mount',('type=bind,source='+$volumeHelper+',target=/helper.cjs,readonly'),'--mount',('type=bind,source='+$Manifest.Path+',target=/manifest.json,readonly'),'--entrypoint','node',$script:previewImage,'--max-old-space-size=128','/helper.cjs','verify-seal','/snapshot','/manifest.json')|Out-Null
+  Invoke-DockerBounded @('create','--name',$stageName,'--pull','never','--network','none','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges','--pids-limit','64','--memory','256m','--cpus','0.5','--user','0:0','--label','org.medicuria.preview.kind=next-staging-v1','--label',('org.medicuria.preview.owner='+$script:previewProject),'--label',('org.medicuria.preview.publication='+$publication),'--mount',('type=volume,source='+$name+',target=/snapshot,volume-nocopy'),'--mount',('type=bind,source='+$volumeHelper+',target=/helper.cjs,readonly'),'--mount',('type=bind,source='+$Manifest.Path+',target=/manifest.json,readonly'),'--entrypoint','node',$script:previewImage,'--max-old-space-size=128','/helper.cjs','verify-seal','/snapshot','/manifest.json')|Out-Null
   $stageLabels=(Read-Docker @('inspect','--format','{{json .Config.Labels}}',$stageName))|ConvertFrom-Json -AsHashtable
-  if($stageLabels['org.synqoria.preview.owner'] -ne $script:previewProject -or $stageLabels['org.synqoria.preview.publication'] -ne $publication){throw 'Staging container ownership collision.'}
+  if($stageLabels['org.medicuria.preview.owner'] -ne $script:previewProject -or $stageLabels['org.medicuria.preview.publication'] -ne $publication){throw 'Staging container ownership collision.'}
   $stageCreated=$true
   Invoke-DockerBounded @('cp',($Snapshot.Replace('\','/')+'/.'),($stageName+':/snapshot/')) 600|Out-Null
   Invoke-Checked 'node' @($volumeHelper,'verify',$Snapshot,$Manifest.Path)|Out-Null
@@ -198,7 +198,7 @@ function Stage-Volume([string]$Snapshot,$Manifest){
   Assert-VerificationReceipt $sealReceipt $Manifest
   if((Read-Docker @('inspect','--format','{{.State.ExitCode}}',$stageName)) -ne '0'){throw 'Linux snapshot manifest verification failed.'}
   Verify-Volume $name $Manifest
-  return @{Name=$name;Key=('synqoria_preview_next_'+$publication);Publication=$publication}
+  return @{Name=$name;Key=('medicuria_preview_next_'+$publication);Publication=$publication}
  }catch{
   $stageError=$_
   if($stageCreated -and !$script:dockerOutcomeUnknown){try{Invoke-DockerBounded @('rm','--force',$stageName)|Out-Null;$stageCreated=$false}catch{Write-Warning 'Owned staging container retained; cleanup deadline expired.'}}
@@ -220,7 +220,7 @@ function Read-Manifest([string]$Root,[string]$BuildId){
 }
 function Remove-UnusedOwnedVolume([string]$Name,[string]$Publication){
  $labels=Volume-Labels $Name
- if($labels['org.synqoria.preview.publication'] -ne $Publication){throw 'Unowned publication volume cleanup refused.'}
+ if($labels['org.medicuria.preview.publication'] -ne $Publication){throw 'Unowned publication volume cleanup refused.'}
  $users=Read-Docker @('ps','-aq','--filter',('volume='+$Name))
  if($users){Write-Warning 'New snapshot volume remains referenced; it was retained for coordinator review.';return}
  Invoke-DockerBounded @('volume','rm',$Name)|Out-Null
@@ -306,7 +306,7 @@ function Verify-Preview($Manifest){
  }finally{$client.Dispose()}
 }
 function Publish-Preview([string]$ExpectedSource){
- $mutex=[Threading.Mutex]::new($false,'Local\SynqoriaUiPreviewPublisher')
+ $mutex=[Threading.Mutex]::new($false,'Local\MedicuriaUiPreviewPublisher')
  $acquired=$false;$nextVolume=$null
  try{
   try{$acquired=$mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$acquired=$true}

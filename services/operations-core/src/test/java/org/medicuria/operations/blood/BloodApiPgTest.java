@@ -1,0 +1,305 @@
+package org.medicuria.operations.blood;
+
+import java.time.Instant;
+import java.util.*;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.medicuria.operations.WorkforceAdmission;
+import tools.jackson.databind.json.JsonMapper;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+/**
+ * M15 HTTP + store + PostgreSQL (restricted runtime role, FORCE RLS, DB triggers). All identities, groups, test codes and policy rows are
+ * SYNTHETIC test fixtures inserted by the admin connection standing in for the independent policy / laboratory authority; they are not clinical rules.
+ */
+final class BloodApiPgTest {
+ private final UUID cell=UUID.randomUUID(),fac=UUID.randomUUID(),otherFac=UUID.randomUUID(),authority=UUID.randomUUID();
+ private final UUID intake=UUID.randomUUID(),reviewer=UUID.randomUUID(),clinic=UUID.randomUUID(),issuer=UUID.randomUUID(),courier=UUID.randomUUID(),
+  nurseA=UUID.randomUUID(),nurseB=UUID.randomUUID(),physician=UUID.randomUUID(),auditor=UUID.randomUUID(),patient=UUID.randomUUID();
+ private static void pgOnly(){Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_OPS_PG_TEST")));}
+ private DataSource runtime(){return new DriverManagerDataSource(System.getenv("MEDICURIA_OPS_TEST_JDBC_URL"),System.getenv("MEDICURIA_OPS_TEST_DB_USER"),System.getenv("MEDICURIA_OPS_TEST_DB_PASSWORD"));}
+ private JdbcTemplate admin(){return new JdbcTemplate(new DriverManagerDataSource(System.getenv("MEDICURIA_OPS_TEST_ADMIN_JDBC_URL"),System.getenv("MEDICURIA_OPS_TEST_ADMIN_USER"),System.getenv("MEDICURIA_OPS_TEST_ADMIN_PASSWORD")));}
+ private MockMvc mvc(){
+  var ds=runtime();var jdbc=new JdbcTemplate(ds);var tm=new DataSourceTransactionManager(ds);
+  var store=new BloodStore(jdbc,tm,JsonMapper.builder().build(),"medicuria_operations_runtime");
+  return MockMvcBuilders.standaloneSetup(new BloodApi(new WorkforceAdmission(jdbc,tm),store)).setControllerAdvice(new BloodErrors())
+   .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
+ }
+ @AfterEach void clear(){SecurityContextHolder.clearContext();}
+ private void as(UUID actor,UUID facility,String...perms){
+  Instant now=Instant.now();
+  Jwt jwt=Jwt.withTokenValue("synthetic-jwt-verified-upstream").header("alg","RS256").subject(actor.toString()).issuedAt(now.minusSeconds(30)).expiresAt(now.plusSeconds(600))
+   .claim("medicuria_cell",cell.toString()).claim("medicuria_facility",facility.toString()).claim("medicuria_permissions",List.of(perms))
+   .claim("medicuria_grant_expires",now.getEpochSecond()+600).claim("medicuria_grant_revision",1L).build();
+  SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt));
+ }
+ private void roster(UUID actor,UUID facility,String...perms){
+  admin().update("INSERT INTO medicuria_operations.workforce_grants (cell_id,facility_id,actor_id,grant_revision,permissions,active,shift_from,shift_until,valid_until,approved_by,source_ref) "+
+   "VALUES(?,?,?,1,?,true,clock_timestamp()-interval '1 hour',clock_timestamp()+interval '1 hour',clock_timestamp()+interval '2 hours',?,'signed-workforce-m15-ci') ON CONFLICT(cell_id,facility_id,actor_id) DO NOTHING",
+   cell,facility,actor,perms,authority);
+ }
+ private void rosterAll(){
+  roster(intake,fac,"m15:read","m15:intake","m15:screen_review");
+  roster(reviewer,fac,"m15:read","m15:screen_review","m15:discard","m15:return_review");
+  roster(clinic,fac,"m15:read","m15:reserve");
+  roster(issuer,fac,"m15:read","m15:issue","m15:return");
+  roster(courier,fac,"m15:custody_receive");
+  roster(nurseA,fac,"m15:read","m15:bedside_verify","m15:administer","m15:monitor");
+  roster(nurseB,fac,"m15:read","m15:bedside_verify","m15:monitor");
+  roster(physician,fac,"m15:read","m15:reaction_review","m15:monitor");
+  roster(auditor,fac,"m15:read","m15:audit");
+ }
+ // synthetic policy fixtures (authority role stand-in)
+ private void policyStorage(String code){
+  admin().update("INSERT INTO medicuria_operations.blood_storage_locations (location_id,cell_id,facility_id,storage_code,approved_by,source_ref,valid_from,valid_until) VALUES(?,?,?,?,?,'synthetic-policy-ci',clock_timestamp()-interval '1 hour',clock_timestamp()+interval '1 day')",
+   UUID.randomUUID(),cell,fac,code,authority);
+ }
+ private void policyScreening(String product,String test,String ok){
+  admin().update("INSERT INTO medicuria_operations.blood_screening_policy (policy_id,cell_id,facility_id,product_code,test_code,accepted_result_code,approved_by,source_ref,valid_from,valid_until) VALUES(?,?,?,?,?,?,?,'synthetic-policy-ci',clock_timestamp()-interval '1 hour',clock_timestamp()+interval '1 day')",
+   UUID.randomUUID(),cell,fac,product,test,ok,authority);
+ }
+ private UUID policyCompat(String product,String recipient,String unitGroup,boolean cross,String crossOk){
+  UUID id=UUID.randomUUID();
+  admin().update("INSERT INTO medicuria_operations.blood_compat_policy (policy_id,cell_id,facility_id,product_code,recipient_group_code,unit_group_code,crossmatch_required,crossmatch_accepted_result,approved_by,source_ref,valid_from,valid_until) VALUES(?,?,?,?,?,?,?,?,?,'synthetic-policy-ci',clock_timestamp()-interval '1 hour',clock_timestamp()+interval '1 day')",
+   id,cell,fac,product,recipient,unitGroup,cross,crossOk,authority);
+  return id;
+ }
+ private UUID grouping(UUID pat,String grp){
+  UUID id=UUID.randomUUID();
+  admin().update("INSERT INTO medicuria_operations.blood_patient_evidence (evidence_id,cell_id,facility_id,patient_ref,kind,group_code,external_ref,authority_issuer,approved_by,valid_from,valid_until) VALUES(?,?,?,?,'GROUPING',?,?,'synthetic-lab-ci',?,clock_timestamp()-interval '5 minutes',clock_timestamp()+interval '2 hours')",
+   id,cell,fac,pat,grp,"LABGRP-"+id,authority);
+  return id;
+ }
+ private UUID crossmatch(UUID pat,UUID unit,String result){
+  UUID id=UUID.randomUUID();
+  admin().update("INSERT INTO medicuria_operations.blood_patient_evidence (evidence_id,cell_id,facility_id,patient_ref,kind,unit_id,result_code,external_ref,authority_issuer,approved_by,valid_from,valid_until) VALUES(?,?,?,?,'CROSSMATCH',?,?,?,'synthetic-lab-ci',?,clock_timestamp()-interval '5 minutes',clock_timestamp()+interval '2 hours')",
+   id,cell,fac,pat,unit,result,"LABXM-"+id,authority);
+  return id;
+ }
+ private static String json(Map<String,Object> m){return JsonMapper.builder().build().writeValueAsString(m);}
+ private static String field(String body,String key){var m=java.util.regex.Pattern.compile("\""+key+"\":\"?([^\",}]*)").matcher(body);return m.find()?m.group(1):null;}
+ private Map<String,Object> intakeBody(String unitRef,String product,String grp,boolean withResults){
+  var m=new LinkedHashMap<String,Object>();m.put("unitRef",unitRef);m.put("productCode",product);m.put("groupCode",grp);m.put("originRef","ORIGIN-SYN-1");
+  m.put("expiresAt",Instant.now().plusSeconds(86400).toString());m.put("commandId",UUID.randomUUID());
+  if(withResults)m.put("results",List.of(Map.of("testCode","T-ALPHA","resultCode","R-OK"),Map.of("testCode","T-BETA","resultCode","R-OK")));
+  return m;
+ }
+ private Map<String,Object> act(String action,long version){
+  var m=new LinkedHashMap<String,Object>();m.put("action",action);m.put("expectedVersion",version);m.put("commandId",UUID.randomUUID());return m;
+ }
+ private static final String U="/api/v1/operations/M15/units";
+ private String create(MockMvc mvc,Map<String,Object> body)throws Exception{
+  as(intake,fac,"m15:read","m15:intake");
+  var r=mvc.perform(post(U).contentType("application/json").content(json(body))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+  return field(r,"unitId");
+ }
+ private void step(MockMvc mvc,String id,UUID actor,String[] perms,Map<String,Object> body,int expected,String err)throws Exception{
+  as(actor,fac,perms);
+  var r=mvc.perform(post(U+"/"+id+"/actions").contentType("application/json").content(json(body))).andExpect(status().is(expected));
+  if(err!=null)r.andExpect(jsonPath("$.error").value(err));
+ }
+ private static final String[] REV={"m15:read","m15:screen_review","m15:discard","m15:return_review"},CLIN={"m15:read","m15:reserve"},ISS={"m15:read","m15:issue","m15:return"},
+  NA={"m15:read","m15:bedside_verify","m15:administer","m15:monitor"},NB={"m15:read","m15:bedside_verify","m15:monitor"},PH={"m15:read","m15:reaction_review","m15:monitor"};
+
+ @Test void unconfiguredPolicyFailsClosedAndEmptyStatusIsHonest()throws Exception{
+  pgOnly();rosterAll();var mvc=mvc();
+  as(clinic,fac,"m15:read","m15:reserve");
+  mvc.perform(get("/api/v1/operations/M15/policy-status")).andExpect(status().isOk()).andExpect(jsonPath("$.storageLocations").value(0)).andExpect(jsonPath("$.screeningRules").value(0)).andExpect(jsonPath("$.compatibilityRules").value(0));
+  String id=create(mvc,intakeBody("UNIT-NOPOL-"+UUID.randomUUID(),"PROD-SYN","GRP-1",true));
+  var rev=act("SCREEN_REVIEW",1);rev.put("storageCode","STORE-1");
+  step(mvc,id,reviewer,REV,rev,409,"screening_policy_not_configured");
+  as(reviewer,fac,REV);
+  mvc.perform(get(U+"/"+id)).andExpect(jsonPath("$.state").value("RECEIVED")).andExpect(jsonPath("$.version").value(1));
+  // screening policy exists but storage still unconfigured -> still blocked, still RECEIVED
+  policyScreening("PROD-SYN","T-ALPHA","R-OK");policyScreening("PROD-SYN","T-BETA","R-OK");
+  step(mvc,id,reviewer,REV,rev,409,"storage_policy_not_configured");
+ }
+
+
+ private Map<String,Object> with(Map<String,Object> m,Object...kv){for(int i=0;i<kv.length;i+=2)m.put((String)kv[i],kv[i+1]);return m;}
+ private String view(MockMvc mvc,UUID who,String[] perms,String id)throws Exception{
+  as(who,fac,perms);return mvc.perform(get(U+"/"+id)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+ }
+ private long audits(UUID unit){return admin().queryForObject("SELECT count(*) FROM medicuria_operations.blood_audit_events WHERE unit_id=?",Long.class,unit);}
+
+ @Test void fullLifecycleWithIndependentChecksMismatchHardStopReactionAndTrace()throws Exception{
+  pgOnly();rosterAll();var mvc=mvc();
+  policyStorage("STORE-A");policyScreening("PROD-L","T-ALPHA","R-OK");policyScreening("PROD-L","T-BETA","R-OK");
+  policyCompat("PROD-L","GRP-R","GRP-U",true,"XM-OK");
+  String ref="UNIT-LIFE-"+UUID.randomUUID();
+  String id=create(mvc,intakeBody(ref,"PROD-L","GRP-U",true));UUID unit=UUID.fromString(id);
+  var rev=with(act("SCREEN_REVIEW",1),"storageCode","STORE-A");
+  step(mvc,id,intake,new String[]{"m15:read","m15:screen_review"},rev,409,"maker_checker_denied");
+  step(mvc,id,clinic,CLIN,with(act("RESERVE",1),"patientRef",patient,"requestRef","REQ-1"),409,"invalid_state_transition");
+  step(mvc,id,reviewer,REV,with(act("SCREEN_REVIEW",1),"storageCode","STORE-NOPE"),409,"storage_not_approved");
+  step(mvc,id,reviewer,REV,rev,200,null);
+  assertTrue(view(mvc,reviewer,REV,id).contains("\"state\":\"AVAILABLE\""));
+  step(mvc,id,clinic,CLIN,with(act("RESERVE",2),"patientRef",patient,"requestRef","REQ-1"),409,"patient_grouping_evidence_required");
+  UUID wrongPatient=UUID.randomUUID();grouping(wrongPatient,"GRP-OTHER");
+  step(mvc,id,clinic,CLIN,with(act("RESERVE",2),"patientRef",wrongPatient,"requestRef","REQ-X"),409,"incompatible_unit");
+  grouping(patient,"GRP-R");
+  step(mvc,id,clinic,CLIN,with(act("RESERVE",2),"patientRef",patient,"requestRef","REQ-1"),409,"crossmatch_evidence_required");
+  UUID bad=crossmatch(patient,unit,"XM-BAD");
+  step(mvc,id,clinic,CLIN,with(act("RESERVE",2),"patientRef",patient,"requestRef","REQ-1"),409,"crossmatch_incompatible");
+  admin().update("UPDATE medicuria_operations.blood_patient_evidence SET revoked_at=clock_timestamp() WHERE evidence_id=?",bad);
+  UUID xm=crossmatch(patient,unit,"XM-OK");
+  step(mvc,id,clinic,CLIN,with(act("RESERVE",2),"patientRef",patient,"requestRef","REQ-1"),200,null);
+  assertTrue(view(mvc,clinic,CLIN,id).contains("\"state\":\"RESERVED\""));
+  step(mvc,id,issuer,ISS,with(act("ISSUE",3),"receiverId",issuer,"transportRef","TR-1"),409,"custody_receiver_must_be_independent");
+  step(mvc,id,issuer,ISS,with(act("ISSUE",3),"receiverId",UUID.randomUUID(),"transportRef","TR-1"),409,"custody_receiver_not_on_shift");
+  admin().update("UPDATE medicuria_operations.blood_patient_evidence SET revoked_at=clock_timestamp() WHERE evidence_id=?",xm);
+  step(mvc,id,issuer,ISS,with(act("ISSUE",3),"receiverId",courier,"transportRef","TR-1"),409,"evidence_revoked_or_expired");
+  admin().update("UPDATE medicuria_operations.blood_patient_evidence SET revoked_at=NULL WHERE evidence_id=?",xm);
+  step(mvc,id,issuer,ISS,with(act("ISSUE",3),"receiverId",courier,"transportRef","TR-1"),200,null);
+  step(mvc,id,nurseA,NA,act("ADMINISTER",4),409,"bedside_checks_incomplete");
+  step(mvc,id,nurseA,NA,with(act("BEDSIDE_CHECK",4),"scannedUnitRef",ref,"scannedPatientRef",patient),200,null);
+  step(mvc,id,nurseA,NA,with(act("BEDSIDE_CHECK",5),"scannedUnitRef",ref,"scannedPatientRef",patient),409,"bedside_checker_must_be_independent");
+  step(mvc,id,nurseA,NA,act("ADMINISTER",5),409,"bedside_checks_incomplete");
+  step(mvc,id,nurseB,NB,with(act("BEDSIDE_CHECK",5),"scannedUnitRef",ref,"scannedPatientRef",patient),200,null);
+  step(mvc,id,nurseB,NB,act("ADMINISTER",6),403,null);
+  step(mvc,id,nurseA,NA,act("ADMINISTER",6),200,null);
+  assertTrue(view(mvc,nurseA,NA,id).contains("\"state\":\"ADMINISTERED\""));
+  step(mvc,id,nurseA,NA,with(act("RECORD_OBSERVATION",7),"observationCode","OBS-SYN","observationRef","OBSREF-1"),200,null);
+  step(mvc,id,nurseA,NA,with(act("REPORT_REACTION",8),"observationCode","RXN-SYN"),200,null);
+  assertEquals(1L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.blood_outbox WHERE unit_id=? AND event_type='REACTION_ESCALATION'",Long.class,unit));
+  step(mvc,id,nurseA,NA,act("COMPLETE_TRANSFUSION",9),409,"reaction_review_pending");
+  step(mvc,id,nurseA,PH,with(act("REVIEW_REACTION",9),"observationCode","RXN-REVIEWED"),403,null);
+  step(mvc,id,physician,PH,with(act("REVIEW_REACTION",9),"observationCode","RXN-REVIEWED"),200,null);
+  step(mvc,id,nurseA,NA,act("COMPLETE_TRANSFUSION",10),200,null);
+  step(mvc,id,nurseA,NA,with(act("RECORD_OBSERVATION",11),"observationCode","OBS-LATE"),409,"invalid_state_transition");
+  as(nurseA,fac,NA);
+  mvc.perform(get(U+"/"+id+"/transfusion")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(5));
+  mvc.perform(get(U+"/"+id+"/trace")).andExpect(status().isForbidden());
+  as(auditor,fac,"m15:read","m15:audit");
+  var trace=mvc.perform(get(U+"/"+id+"/trace")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+  assertTrue(trace.contains("ADMINISTER")&&trace.contains(patient.toString()));
+  assertEquals(audits(unit),admin().queryForObject("SELECT count(*) FROM medicuria_operations.blood_outbox WHERE unit_id=?",Long.class,unit),"audit and outbox written together");
+  assertEquals(11L,audits(unit));
+  var outbox=admin().queryForObject("SELECT string_agg(payload::text,' ') FROM medicuria_operations.blood_outbox WHERE unit_id=?",String.class,unit);
+  assertFalse(outbox.contains(patient.toString()),"no patient reference in the outbox");
+  roster(auditor,otherFac,"m15:read");as(auditor,otherFac,"m15:read");
+  mvc.perform(get(U+"/"+id)).andExpect(status().isNotFound());
+  var rt=new JdbcTemplate(runtime());
+  rt.execute("SELECT 1");
+  assertThrows(Exception.class,()->rt.execute((org.springframework.jdbc.core.ConnectionCallback<Object>)c->{
+   try(var st=c.createStatement()){
+    st.execute("SELECT set_config('medicuria.cell','"+cell+"',false), set_config('medicuria.facility','"+fac+"',false)");
+    st.executeUpdate("UPDATE medicuria_operations.blood_units SET state='AVAILABLE',version=version+1");
+   }
+   return null;}));
+  assertThrows(Exception.class,()->rt.update("INSERT INTO medicuria_operations.blood_compat_policy (policy_id,cell_id,facility_id,product_code,recipient_group_code,unit_group_code,crossmatch_required,approved_by,source_ref,valid_from,valid_until) VALUES(gen_random_uuid(),?,?,'P','a','b',false,gen_random_uuid(),'x',now(),now()+interval '1 day')",cell,fac));
+ }
+
+ @Test void idempotentReplayAndStaleVersionAndCollision()throws Exception{
+  pgOnly();rosterAll();var mvc=mvc();
+  policyStorage("STORE-I");policyScreening("PROD-I","T-ALPHA","R-OK");
+  var body=intakeBody("UNIT-IDEM-"+UUID.randomUUID(),"PROD-I","GRP-U",false);
+  as(intake,fac,"m15:read","m15:intake");
+  var r1=mvc.perform(post(U).contentType("application/json").content(json(body))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+  var r2=mvc.perform(post(U).contentType("application/json").content(json(body))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+  assertEquals(field(r1,"unitId"),field(r2,"unitId"));
+  var changed=new LinkedHashMap<>(body);changed.put("originRef","ORIGIN-CHANGED");
+  mvc.perform(post(U).contentType("application/json").content(json(changed))).andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("idempotency_collision"));
+  var noKey=new LinkedHashMap<>(body);noKey.remove("commandId");
+  mvc.perform(post(U).contentType("application/json").content(json(noKey))).andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("idempotency_key_required"));
+  var expired=new LinkedHashMap<>(body);expired.put("commandId",UUID.randomUUID());expired.put("unitRef","UNIT-EXP-"+UUID.randomUUID());expired.put("expiresAt",Instant.now().minusSeconds(5).toString());
+  mvc.perform(post(U).contentType("application/json").content(json(expired))).andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("unit_expired"));
+  String id=field(r1,"unitId");
+  var rs=with(act("RECORD_SCREENING",1),"results",List.of(Map.of("testCode","T-ALPHA","resultCode","R-OK")));
+  String[] IN={"m15:read","m15:intake"};
+  step(mvc,id,intake,IN,rs,200,null);
+  step(mvc,id,intake,IN,rs,200,null);
+  assertEquals(1L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.blood_screening_results WHERE unit_id=?",Long.class,UUID.fromString(id)));
+  step(mvc,id,intake,IN,act("RECORD_SCREENING",1),409,"stale_version");
+  as(intake,fac,"m15:read","m15:intake","m15:discard");
+  mvc.perform(get(U)).andExpect(status().isForbidden());
+  step(mvc,id,intake,IN,act("NOPE",2),400,"invalid_blood_action");
+ }
+
+ @Test void screeningFailureQuarantinesReturnRequiresIndependentReviewAndDiscard()throws Exception{
+  pgOnly();rosterAll();var mvc=mvc();
+  policyStorage("STORE-R");policyScreening("PROD-R","T-ALPHA","R-OK");
+  String bad=create(mvc,with(intakeBody("UNIT-QUAR-"+UUID.randomUUID(),"PROD-R","GRP-U",false),"results",List.of(Map.of("testCode","T-ALPHA","resultCode","R-BAD"))));
+  var rev=with(act("SCREEN_REVIEW",1),"storageCode","STORE-R");
+  step(mvc,bad,reviewer,REV,rev,200,null);
+  assertTrue(view(mvc,reviewer,REV,bad).contains("\"state\":\"QUARANTINED\""));
+  step(mvc,bad,clinic,CLIN,with(act("RESERVE",2),"patientRef",patient,"requestRef","R"),409,"invalid_state_transition");
+  step(mvc,bad,reviewer,REV,with(act("DISCARD",2),"reasonCode","SCREEN-FAIL"),200,null);
+  step(mvc,bad,reviewer,REV,with(act("DISCARD",3),"reasonCode","AGAIN"),409,"invalid_state_transition");
+  String missing=create(mvc,intakeBody("UNIT-MISS-"+UUID.randomUUID(),"PROD-R","GRP-U",false));
+  step(mvc,missing,reviewer,REV,with(act("SCREEN_REVIEW",1),"storageCode","STORE-R"),409,"screening_incomplete");
+  policyCompat("PROD-R","GRP-R","GRP-U",false,null);grouping(patient,"GRP-R");
+  String ref="UNIT-RET-"+UUID.randomUUID();
+  String id=create(mvc,with(intakeBody(ref,"PROD-R","GRP-U",false),"results",List.of(Map.of("testCode","T-ALPHA","resultCode","R-OK"))));
+  step(mvc,id,reviewer,REV,with(act("SCREEN_REVIEW",1),"storageCode","STORE-R"),200,null);
+  step(mvc,id,clinic,CLIN,with(act("RESERVE",2),"patientRef",patient,"requestRef","REQ-R"),200,null);
+  step(mvc,id,clinic,CLIN,act("RELEASE_RESERVATION",3),200,null);
+  step(mvc,id,clinic,CLIN,with(act("RESERVE",4),"patientRef",patient,"requestRef","REQ-R2"),200,null);
+  step(mvc,id,issuer,ISS,with(act("ISSUE",5),"receiverId",courier,"transportRef","TR-R"),200,null);
+  step(mvc,id,issuer,ISS,with(act("RETURN",6),"conditionCode","COND-SYN"),200,null);
+  assertTrue(view(mvc,reviewer,REV,id).contains("\"state\":\"RETURNED\""));
+  step(mvc,id,issuer,new String[]{"m15:read","m15:return_review"},with(act("RETURN_REVIEW",7),"reasonCode","QA-1","disposition","AVAILABLE","storageCode","STORE-R"),403,null);
+  step(mvc,id,reviewer,REV,with(act("RETURN_REVIEW",7),"reasonCode","QA-1","disposition","AVAILABLE","storageCode","STORE-NOPE"),409,"storage_not_approved");
+  step(mvc,id,reviewer,REV,with(act("RETURN_REVIEW",7),"reasonCode","QA-1","disposition","MAYBE"),400,"invalid_blood_action");
+  step(mvc,id,reviewer,REV,with(act("RETURN_REVIEW",7),"reasonCode","QA-1","disposition","DISCARD"),200,null);
+  assertTrue(view(mvc,reviewer,REV,id).contains("\"state\":\"DISCARDED\""));
+  assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.blood_units SET state='AVAILABLE',version=version+1,storage_code='STORE-R' WHERE unit_id=?",UUID.fromString(id)));
+  assertThrows(Exception.class,()->admin().update("DELETE FROM medicuria_operations.blood_audit_events WHERE unit_id=?",UUID.fromString(id)));
+ }
+
+ @Test void bedsideMismatchIsAHardStopForLaterChecksAndAdministration()throws Exception{
+  pgOnly();rosterAll();var mvc=mvc();
+  policyStorage("STORE-H");policyScreening("PROD-H","T-ALPHA","R-OK");policyCompat("PROD-H","GRP-R","GRP-U",false,null);grouping(patient,"GRP-R");
+  String ref="UNIT-HS-"+UUID.randomUUID();
+  String id=create(mvc,with(intakeBody(ref,"PROD-H","GRP-U",false),"results",List.of(Map.of("testCode","T-ALPHA","resultCode","R-OK"))));
+  step(mvc,id,reviewer,REV,with(act("SCREEN_REVIEW",1),"storageCode","STORE-H"),200,null);
+  step(mvc,id,clinic,CLIN,with(act("RESERVE",2),"patientRef",patient,"requestRef","REQ-H"),200,null);
+  step(mvc,id,issuer,ISS,with(act("ISSUE",3),"receiverId",courier,"transportRef","TR-H"),200,null);
+  step(mvc,id,nurseA,NA,with(act("BEDSIDE_CHECK",4),"scannedUnitRef",ref,"scannedPatientRef",UUID.randomUUID()),409,"bedside_identity_mismatch");
+  assertEquals(1L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.blood_outbox WHERE unit_id=? AND event_type='BEDSIDE_MISMATCH_ESCALATION'",Long.class,UUID.fromString(id)));
+  step(mvc,id,nurseA,NA,with(act("BEDSIDE_CHECK",5),"scannedUnitRef",ref,"scannedPatientRef",patient),409,"bedside_mismatch_unresolved");
+  step(mvc,id,nurseB,NB,with(act("BEDSIDE_CHECK",5),"scannedUnitRef",ref,"scannedPatientRef",patient),409,"bedside_mismatch_unresolved");
+  step(mvc,id,nurseA,NA,act("ADMINISTER",5),409,"bedside_mismatch_unresolved");
+  assertEquals(0L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.blood_bedside_checks WHERE unit_id=? AND outcome='PASS'",Long.class,UUID.fromString(id)));
+ }
+
+ @Test void returnReviewerMustDifferFromReturner()throws Exception{
+  pgOnly();rosterAll();var mvc=mvc();
+  // issuer additionally holds return_review in the roster, yet cannot review its own return
+  roster(auditor,fac,"m15:read");
+  UUID both=UUID.randomUUID();roster(both,fac,"m15:read","m15:return","m15:return_review","m15:issue");
+  policyStorage("STORE-M");policyScreening("PROD-M","T-ALPHA","R-OK");policyCompat("PROD-M","GRP-R","GRP-U",false,null);grouping(patient,"GRP-R");
+  String id=create(mvc,with(intakeBody("UNIT-MC-"+UUID.randomUUID(),"PROD-M","GRP-U",false),"results",List.of(Map.of("testCode","T-ALPHA","resultCode","R-OK"))));
+  step(mvc,id,reviewer,REV,with(act("SCREEN_REVIEW",1),"storageCode","STORE-M"),200,null);
+  step(mvc,id,clinic,CLIN,with(act("RESERVE",2),"patientRef",patient,"requestRef","REQ-M"),200,null);
+  String[] BOTH={"m15:read","m15:return","m15:return_review","m15:issue"};
+  step(mvc,id,both,BOTH,with(act("ISSUE",3),"receiverId",courier,"transportRef","TR-M"),200,null);
+  step(mvc,id,both,BOTH,with(act("RETURN",4),"conditionCode","COND-SYN"),200,null);
+  step(mvc,id,both,BOTH,with(act("RETURN_REVIEW",5),"reasonCode","QA","disposition","DISCARD"),409,"maker_checker_denied");
+ }
+
+ @Test void databaseRefusesIllegalTransitionsEvenForOwnerWrites()throws Exception{
+  pgOnly();rosterAll();var mvc=mvc();
+  policyStorage("STORE-D");policyScreening("PROD-D","T-ALPHA","R-OK");policyCompat("PROD-D","GRP-R","GRP-U",false,null);grouping(patient,"GRP-R");
+  String id=create(mvc,with(intakeBody("UNIT-DB-"+UUID.randomUUID(),"PROD-D","GRP-U",false),"results",List.of(Map.of("testCode","T-ALPHA","resultCode","R-OK"))));
+  step(mvc,id,reviewer,REV,with(act("SCREEN_REVIEW",1),"storageCode","STORE-D"),200,null);
+  step(mvc,id,clinic,CLIN,with(act("RESERVE",2),"patientRef",patient,"requestRef","REQ-D"),200,null);
+  UUID unit=UUID.fromString(id);
+  assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.blood_units SET state='ADMINISTERED',storage_code=NULL,version=version+1 WHERE unit_id=?",unit));
+  assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.blood_units SET state='ISSUED',storage_code=NULL,version=version+1 WHERE unit_id=?",unit));
+  assertTrue(view(mvc,clinic,CLIN,id).contains("\"state\":\"RESERVED\""));
+ }
+}

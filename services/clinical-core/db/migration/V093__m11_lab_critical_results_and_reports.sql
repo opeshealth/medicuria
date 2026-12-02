@@ -1,4 +1,4 @@
--- SYNQORIA V093 - M11 critical-result notifications (hazard H05 "missed critical result", ISO 14971) and released reports with amendment lineage
+-- MEDICURIA V093 - M11 critical-result notifications (hazard H05 "missed critical result", ISO 14971) and released reports with amendment lineage
 -- (FHIR R4 DiagnosticReport shape; the signed rendering is owned by M31 and is linked BY REFERENCE only). Additive, authority-free (R093 carries the grants).
 -- GATED BUILD, disabled by default.
 --

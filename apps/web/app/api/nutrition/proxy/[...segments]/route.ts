@@ -13,7 +13,7 @@ import {isAllowed,isSafeSegments,safeQuery} from "../../../../../lib/nutrition/p
 type RouteContext={params:Promise<{segments:string[]}>};
 function send(error:string,status:number){return NextResponse.json({error,details:[]},{status,headers:{"Cache-Control":"no-store"}});}
 function apiOrigin():string{
- const raw=process.env.SYNQORIA_NUTRITION_API_ORIGIN;
+ const raw=process.env.MEDICURIA_NUTRITION_API_ORIGIN;
  if(!raw)throw new Error("nutrition_not_configured");
  const url=new URL(raw);
  if(url.protocol!=="https:"||url.username||url.password||url.search||url.hash||url.pathname!=="/")throw new Error("nutrition_not_configured");

@@ -2,7 +2,7 @@
   "result": "BLOCKED_BEFORE_NOTE_BY_AMBIGUOUS_M32_SAVE",
   "scope": "Brand-new isolated, explicitly synthetic engineering fixture only",
   "sourceHeadAtEvidenceCapture": "08ff5c932f0d4b5d51b7b150a54fc23e49524f72",
-  "project": "synqoria-note-isolated-5c79c6df88",
+  "project": "former-product-note-isolated-5c79c6df88",
   "ports": [
     22443,
     22444
@@ -55,23 +55,23 @@
       },
       "clinical-core": {
         "id": "sha256:98b50cb249b81659eb3cf5db09c965dbc650eff20e0ba34d94305626359e5877",
-        "image": "synqoria-synthetic/clinical-core"
+        "image": "former-product-synthetic/clinical-core"
       },
       "privacy-core": {
         "id": "sha256:7f86ceb173e99e632567570b72e1f82b898140e9ff230afce6aef87292e566ae",
-        "image": "synqoria-synthetic/privacy-core"
+        "image": "former-product-synthetic/privacy-core"
       },
       "oidc-issuer": {
         "id": "sha256:56219d96594ef1445c0bd0b95bc0da5c508b3097d0cd9f84459514108bbfb636",
-        "image": "synqoria-local/oidc-issuer:demo-chooser-20261128"
+        "image": "former-product-local/oidc-issuer:demo-chooser-20261128"
       },
       "web": {
         "id": "sha256:42223702bc2a2b54ecb9ddfafa2658de1ccfaa68850f8eabd981429b3b5ffda5",
-        "image": "synqoria-local/web:current"
+        "image": "former-product-local/web:current"
       },
       "tls-edge": {
         "id": "sha256:42223702bc2a2b54ecb9ddfafa2658de1ccfaa68850f8eabd981429b3b5ffda5",
-        "image": "synqoria-synthetic/web"
+        "image": "former-product-synthetic/web"
       }
     },
     "serviceStates": {
@@ -119,8 +119,8 @@
     "existing scoped clinician/test roster only",
     "existing maker/checker/activator separation",
     "existing m32-http consent adapter",
-    "SYNQORIA_REQUIRE_PATIENT_DISCLOSURE=1",
-    "SYNQORIA_REQUIRE_ENCOUNTER_DISCLOSURE=1",
+    "former-product_REQUIRE_PATIENT_DISCLOSURE=1",
+    "former-product_REQUIRE_ENCOUNTER_DISCLOSURE=1",
     "restricted PostgreSQL role and FORCE RLS",
     "unsigned note requires an ACTIVE encounter and note.write; neither provision nor note command attempted"
   ],

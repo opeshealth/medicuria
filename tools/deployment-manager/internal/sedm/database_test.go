@@ -268,13 +268,13 @@ done
 [ "$ready" = 1 ] || exit 1
 PGPASSWORD="$POSTGRES_PASSWORD" psql -X -v ON_ERROR_STOP=1 -v fixture_password="$POSTGRES_PASSWORD" -h 127.0.0.1 -U postgres -d postgres >/dev/null <<'SQL'
 CREATE ROLE sedm_observer LOGIN PASSWORD :'fixture_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
-CREATE SCHEMA synqoria_sedm_test;
-CREATE TABLE synqoria_sedm_test.scope_records(id integer PRIMARY KEY, cell_id uuid NOT NULL);
-ALTER TABLE synqoria_sedm_test.scope_records ENABLE ROW LEVEL SECURITY;
-ALTER TABLE synqoria_sedm_test.scope_records FORCE ROW LEVEL SECURITY;
-CREATE POLICY scope_isolation ON synqoria_sedm_test.scope_records USING (cell_id=current_setting('app.cell_id',true)::uuid);
-GRANT USAGE ON SCHEMA synqoria_sedm_test TO sedm_observer;
-GRANT SELECT ON synqoria_sedm_test.scope_records TO sedm_observer;
+CREATE SCHEMA medicuria_sedm_test;
+CREATE TABLE medicuria_sedm_test.scope_records(id integer PRIMARY KEY, cell_id uuid NOT NULL);
+ALTER TABLE medicuria_sedm_test.scope_records ENABLE ROW LEVEL SECURITY;
+ALTER TABLE medicuria_sedm_test.scope_records FORCE ROW LEVEL SECURITY;
+CREATE POLICY scope_isolation ON medicuria_sedm_test.scope_records USING (cell_id=current_setting('app.cell_id',true)::uuid);
+GRANT USAGE ON SCHEMA medicuria_sedm_test TO sedm_observer;
+GRANT SELECT ON medicuria_sedm_test.scope_records TO sedm_observer;
 SQL
 printf '[sedm_fixture]\nhost=localhost\nport=5432\ndbname=postgres\nuser=sedm_observer\npassword=%s\nsslrootcert=/tmp/sedm-tls/server.crt\n' "$POSTGRES_PASSWORD" >/tmp/sedm-tls/pg_service.conf
 chmod 600 /tmp/sedm-tls/pg_service.conf

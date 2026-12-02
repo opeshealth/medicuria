@@ -24,9 +24,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from deploy.provisioning.validate_local_packages import ManifestError, read_manifest, validate as validate_packages
 
 BINARY_NAME = "medicuria-deployment-manager-linux-amd64"
-MANIFEST_NAME = "synqoria-deployment-manifest.json"
-SBOM_NAME = "synqoria-software-bill-of-materials.json"
-CHECKSUM_NAME = "synqoria-deployment-manager-checksums.txt"
+MANIFEST_NAME = "medicuria-deployment-manifest.json"
+SBOM_NAME = "medicuria-software-bill-of-materials.json"
+CHECKSUM_NAME = "medicuria-deployment-manager-checksums.txt"
 
 
 class Rejected(Exception):
@@ -174,7 +174,7 @@ def assemble(root: Path, binary: Path, ui_dist: Path, destination: Path, release
                 raise Rejected("unexpected management UI release file")
             copy_file(path, payload / "apps/deployment-manager/dist" / path.relative_to(ui_dist))
         source_directories = [
-            "tools/deployment-manager/schemas", "deploy/production/chart/synqoria",
+            "tools/deployment-manager/schemas", "deploy/production/chart/medicuria",
             "deploy/profiles", "deploy/provisioning", "deploy/ha", "deploy/recovery", "deploy/monitoring",
         ]
         for directory in source_directories:
@@ -194,9 +194,9 @@ def assemble(root: Path, binary: Path, ui_dist: Path, destination: Path, release
             copy_file(root / relative, payload / relative)
         if source_inventory is None:
             inventory = root / "docs/deployment-manager/inventory/baseline.json"
-            copy_file(inventory, payload / "synqoria-deployment-inventory.json")
+            copy_file(inventory, payload / "medicuria-deployment-inventory.json")
         else:
-            (payload / "synqoria-deployment-inventory.json").write_bytes(canonical(source_inventory))
+            (payload / "medicuria-deployment-inventory.json").write_bytes(canonical(source_inventory))
         copy_file(root / "docs/deployment-manager/README.md", payload / "README.md")
         components = go_info["components"] + ui_info["components"]
         os_package_status = None
@@ -206,12 +206,12 @@ def assemble(root: Path, binary: Path, ui_dist: Path, destination: Path, release
         components.sort(key=lambda item: (item["name"], item["version"], item.get("group", "")))
         sbom = {"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1,
                 "metadata": {"component": {"type": "application", "name": "Medicuria Enterprise Deployment Manager", "version": release},
-                             "properties": [{"name": "synqoria:qualification", "value": "unsigned-engineering-candidate"}]},
+                             "properties": [{"name": "medicuria:qualification", "value": "unsigned-engineering-candidate"}]},
                 "components": components}
         (payload / SBOM_NAME).write_bytes(canonical(sbom))
         mismatches = [{"name": item["name"], "expected": ui_info["expected"].get(item["name"]), "actual": item["version"]}
                       for item in ui_info["components"] if ui_info["expected"].get(item["name"]) != item["version"]]
-        status = {"apiVersion": "synqoria.sedm.release-candidate.v1", "sourceCommit": source_commit,
+        status = {"apiVersion": "medicuria.sedm.release-candidate.v1", "sourceCommit": source_commit,
                   "sourceDirty": source_dirty, "release": release, "signed": False,
                   "productionAuthorized": False, "offlineInstallationDemonstrated": False,
                   "migrationSourceIncluded": len(migrations), "uiDependencyVersionMismatches": mismatches,
@@ -227,7 +227,7 @@ def assemble(root: Path, binary: Path, ui_dist: Path, destination: Path, release
             if path.is_file():
                 artifacts.append({"path": path.relative_to(payload).as_posix(), "sha256": sha256(path), "size": path.stat().st_size,
                                   "executable": path.name == BINARY_NAME or bool(path.stat().st_mode & 0o111)})
-        manifest = {"apiVersion": "deployment.synqoria.io/release-v1", "release": release, "artifacts": artifacts}
+        manifest = {"apiVersion": "deployment.medicuria.io/release-v1", "release": release, "artifacts": artifacts}
         (staging / MANIFEST_NAME).write_bytes(canonical(manifest))
         checksums = [f"{sha256(path)}  {path.relative_to(staging).as_posix()}" for path in sorted(staging.rglob("*")) if path.is_file()]
         (staging / CHECKSUM_NAME).write_text("\n".join(checksums) + "\n", encoding="utf-8", newline="\n")
@@ -257,7 +257,7 @@ def sign_candidate(cli: Path, candidate: Path, signing_key: Path, bundle: Path, 
         if len(base64.b64decode(signature.strip(), validate=True)) != 64:
             raise ValueError("invalid signature length")
         declared = json.loads(signed_manifest)
-        if declared["apiVersion"] != "deployment.synqoria.io/release-v1" or declared["release"] != release:
+        if declared["apiVersion"] != "deployment.medicuria.io/release-v1" or declared["release"] != release:
             raise ValueError("unexpected manifest authority or release")
         artifacts = declared["artifacts"]
         if not isinstance(artifacts, list) or not artifacts or len(artifacts) > 50000:
@@ -285,7 +285,7 @@ def sign_candidate(cli: Path, candidate: Path, signing_key: Path, bundle: Path, 
         raise Rejected("signer public metadata does not match the complete candidate payload") from error
     # The CLI's signed manifest is authoritative for the exact packaged payload.
     (candidate / MANIFEST_NAME).write_bytes(signed_manifest)
-    (candidate / "synqoria-offline-bundle-signature").write_bytes(signature)
+    (candidate / "medicuria-offline-bundle-signature").write_bytes(signature)
     # Keep status honest: production authorization and payload completeness remain denied.
     (candidate / "SIGNING_STATUS.json").write_bytes(canonical({"signedByExplicitAuthority": True, "productionAuthorized": False,
                                                               "bundle": bundle.name, "sha256": sha256(bundle)}))

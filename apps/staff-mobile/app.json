@@ -1,23 +1,23 @@
 {
   "expo": {
     "name": "Medicuria Staff",
-    "slug": "synqoria-staff",
+    "slug": "medicuria-staff",
     "version": "0.2.0",
     "orientation": "default",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "org.synqoria.staff"
+      "bundleIdentifier": "org.medicuria.staff"
     },
     "android": {
       "edgeToEdgeEnabled": true,
       "softwareKeyboardLayoutMode": "resize",
-      "package": "org.synqoria.staff"
+      "package": "org.medicuria.staff"
     },
     "platforms": [
       "ios",
       "android"
     ],
-    "scheme": "org.synqoria.staff"
+    "scheme": "org.medicuria.staff"
   }
 }

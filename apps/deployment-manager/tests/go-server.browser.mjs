@@ -16,7 +16,7 @@ const repository = path.resolve(directory,"../../..");
 const executable = process.env.SEDM_EXECUTABLE || path.join(repository,"tools/deployment-manager/bin",process.platform==="win32"?"medicuriactl.exe":"medicuriactl");
 const output = path.resolve(directory,"../test-results/go-server");
 await mkdir(output,{recursive:true});
-const state = await mkdtemp(path.join(tmpdir(),"synqoria-sedm-ui-live-"));
+const state = await mkdtemp(path.join(tmpdir(),"medicuria-sedm-ui-live-"));
 const portReservation = createServer();
 await new Promise(resolve=>portReservation.listen(0,"127.0.0.1",resolve));
 const port = portReservation.address().port;
@@ -88,7 +88,7 @@ try {
   assert.ok(discovered.logicalCPUs>=1);
   passed++;
   await page.getByRole("button",{name:"15. Installation review",exact:true}).click();
-  const config=JSON.parse(await readFile(path.join(repository,"tools/deployment-manager/schemas/synqoria-hospital-values.example.json"),"utf8"));
+  const config=JSON.parse(await readFile(path.join(repository,"tools/deployment-manager/schemas/medicuria-hospital-values.example.json"),"utf8"));
   config.spec.hospital.name="Synthetic SEDM Browser Hospital";
   let configuration=JSON.stringify(config,null,2);
   await openAdvanced(page);
@@ -246,6 +246,6 @@ try {
   await stop();
   const resolved=path.resolve(state);
   const expectedParent=path.resolve(tmpdir());
-  if(path.dirname(resolved)!==expectedParent||!path.basename(resolved).startsWith("synqoria-sedm-ui-live-")) throw new Error("refusing cleanup outside the dedicated temporary test state");
+  if(path.dirname(resolved)!==expectedParent||!path.basename(resolved).startsWith("medicuria-sedm-ui-live-")) throw new Error("refusing cleanup outside the dedicated temporary test state");
   await rm(resolved,{recursive:true,force:true});
 }

@@ -84,7 +84,7 @@ def generate(paths=None,sha=None):
     forensic={x["id"]:x for x in ev}; ownership={x["id"]:x for x in owners}
     result=[one_module(x["id"],forensic.get(x["id"],{}),paths,ownership.get(x["id"],{})) for x in mods]
     return {
-        "schemaVersion":"synqoria.acceptance.source-path-inventory.v1",
+        "schemaVersion":"medicuria.acceptance.source-path-inventory.v1",
         "headSha":sha,
         "moduleCount":len(mods),
         "modulesWithPaths":sum(bool(m["candidateSourcePaths"]) for m in result),

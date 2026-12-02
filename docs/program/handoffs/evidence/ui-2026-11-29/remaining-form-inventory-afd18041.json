@@ -1,8 +1,8 @@
 {
-  "schemaVersion": "synqoria.remaining-form-source-inventory.v1",
+  "schemaVersion": "former-product.remaining-form-source-inventory.v1",
   "sourceCommit": "afd180416ecb63a2991a007bf86532e972661e11",
   "tool": "tools/audit_form_persistence.mjs",
-  "toolCommand": "node tools/audit_form_persistence.mjs <TEMP>/synqoria-form-inventory-afd18041.json",
+  "toolCommand": "node tools/audit_form_persistence.mjs <TEMP>/former-product-form-inventory-afd18041.json",
   "toolSummary": {
     "components": 125,
     "forms": 169,

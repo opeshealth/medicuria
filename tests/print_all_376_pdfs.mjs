@@ -4,8 +4,8 @@ import {readFileSync,writeFileSync,mkdirSync} from "node:fs";
 import {resolve} from "node:path";
 import {chromium} from "playwright";
 
-const base=process.env.SYNQORIA_UI_BASE_URL||"http://127.0.0.1:3000";
-const output=process.env.SYNQORIA_STRUCTURED_PDF_DIR||"/tmp/synqoria-structured-blank-pdfs";
+const base=process.env.MEDICURIA_UI_BASE_URL||"http://127.0.0.1:3000";
+const output=process.env.MEDICURIA_STRUCTURED_PDF_DIR||"/tmp/medicuria-structured-blank-pdfs";
 mkdirSync(output,{recursive:true});
 const codes=["pat","opd","emr","nur","lab","rad","phm","sur","blo","mat","ped","con","fin","ins","sup","mor","gov","fac","amb","hr","qlt","reh","spc","sys"];
 const docs=codes.flatMap(c=>JSON.parse(readFileSync(new URL("../apps/web/app/ui/printables/catalog-"+c+".json",import.meta.url),"utf8")));

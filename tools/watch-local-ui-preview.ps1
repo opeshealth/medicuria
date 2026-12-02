@@ -6,9 +6,9 @@
 [CmdletBinding()]
 param(
  [Parameter(Mandatory)][string]$RepositoryRoot,
- [string]$RunRoot='C:\synqoria\local-run',
+ [string]$RunRoot='C:\medicuria\local-run',
  [string]$OverlayFile,
- [string]$WebContainer='synqoria-local-web-1',
+ [string]$WebContainer='medicuria-local-web-1',
  [uri]$PreviewUri='https://web-synthetic.test:13443/workforce',
  [switch]$Watch,
  [switch]$SkipInitialPublish
@@ -112,7 +112,7 @@ function Verify-Preview{
  }finally{$client.Dispose()}
 }
 function Publish-Preview([string]$ExpectedSource){
- $mutex=[Threading.Mutex]::new($false,'Local\SynqoriaUiPreviewPublisher')
+ $mutex=[Threading.Mutex]::new($false,'Local\MedicuriaUiPreviewPublisher')
  $acquired=$false
  try{
   try{$acquired=$mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$acquired=$true}

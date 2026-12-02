@@ -51,7 +51,7 @@ func run(args []string) error {
 	}
 	root := flags.String("root", ".", "Medicuria checkout or verified release directory")
 	configPath := flags.String("config", "", "HospitalDeployment YAML or JSON")
-	statePath := flags.String("state-dir", filepath.Join(userConfigDirectory, "SYNQORIA", "SEDM"), "private durable operation state directory")
+	statePath := flags.String("state-dir", filepath.Join(userConfigDirectory, "MEDICURIA", "SEDM"), "private durable operation state directory")
 	operationID := flags.String("operation", "", "saved operation identifier")
 	resourceName := flags.String("name", "", "configured node or service name for a read-only inspection")
 	databaseService := flags.String("database-service", "", "approved local libpq service reference for read-only database observations")
@@ -178,7 +178,7 @@ func run(args []string) error {
 		if err != nil {
 			return err
 		}
-		config, err = sedm.Decode(data, filepath.Join(absRoot, "tools/deployment-manager/schemas/synqoria-deployment-schema.json"))
+		config, err = sedm.Decode(data, filepath.Join(absRoot, "tools/deployment-manager/schemas/medicuria-deployment-schema.json"))
 		if err != nil {
 			return err
 		}

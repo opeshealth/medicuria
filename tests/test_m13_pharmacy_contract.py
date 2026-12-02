@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SVC = ROOT / "services/pharmacy-core"
-SPEC = json.loads((ROOT / "contracts/openapi/synqoria-m13-pharmacy-v1.json").read_text(encoding="utf-8"))
+SPEC = json.loads((ROOT / "contracts/openapi/medicuria-m13-pharmacy-v1.json").read_text(encoding="utf-8"))
 _spec = importlib.util.spec_from_file_location("gen_m13_openapi", ROOT / "tools/gen_m13_openapi.py")
 gen = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(gen)
@@ -34,7 +34,7 @@ class Contract(unittest.TestCase):
         self.assertEqual(len(got), 35)
 
     def test_mappings_all_parsed(self):
-        source = (SVC / "src/main/java/org/synqoria/pharmacy/Api.java").read_text(encoding="utf-8")
+        source = (SVC / "src/main/java/org/medicuria/pharmacy/Api.java").read_text(encoding="utf-8")
         self.assertEqual(len(re.findall(r"@(Get|Post|Put)Mapping\(", source)), len(gen.routes()))
 
     def test_bodies_are_closed_and_offer_no_scope(self):
@@ -59,7 +59,7 @@ class SafetyGuards(unittest.TestCase):
 
     def test_migrations_ship_no_configuration_rows(self):
         for f in MIGRATIONS:
-            self.assertNotRegex(strip_comments(f.read_text(encoding="utf-8")), r"(?i)INSERT\s+INTO\s+synqoria_pharmacy\.governed", f.name)
+            self.assertNotRegex(strip_comments(f.read_text(encoding="utf-8")), r"(?i)INSERT\s+INTO\s+medicuria_pharmacy\.governed", f.name)
 
     def test_grants_and_policies_live_only_in_overlays(self):
         for f in MIGRATIONS:
@@ -71,11 +71,11 @@ class SafetyGuards(unittest.TestCase):
 
     def test_m22_is_never_touched(self):
         joined = MAIN + "\n".join(f.read_text(encoding="utf-8") for f in MIGRATIONS)
-        self.assertNotRegex(joined, r"synqoria_operations\.|stock_movements|m22:")
+        self.assertNotRegex(joined, r"medicuria_operations\.|stock_movements|m22:")
 
     def test_production_wiring_of_the_m08_port_is_the_refusal(self):
-        platform = (SVC / "src/main/java/org/synqoria/pharmacy/Platform.java").read_text(encoding="utf-8")
-        adapter = (SVC / "src/main/java/org/synqoria/pharmacy/HttpReleaseAuthority.java").read_text(encoding="utf-8")
+        platform = (SVC / "src/main/java/org/medicuria/pharmacy/Platform.java").read_text(encoding="utf-8")
+        adapter = (SVC / "src/main/java/org/medicuria/pharmacy/HttpReleaseAuthority.java").read_text(encoding="utf-8")
         self.assertIn("HttpReleaseAuthority.select(System::getenv", platform, "the port is chosen only by configuration")
         self.assertRegex(adapter, r"if\(config\.isEmpty\(\)\)return new ReleaseAuthority\.Unavailable\(\);", "with no configuration the wiring refuses")
         implementers = sorted(p.name for p in (SVC / "src/main").rglob("*.java") if "implements ReleaseAuthority" in p.read_text(encoding="utf-8"))

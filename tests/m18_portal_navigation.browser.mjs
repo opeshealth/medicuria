@@ -1,7 +1,7 @@
 // Isolated real React/Chrome presentation fixture. No patient account, cookie or live API.
 import assert from 'node:assert/strict';import {createRequire} from 'node:module';import {mkdtemp,writeFile,readFile,rm} from 'node:fs/promises';import {tmpdir} from 'node:os';import path from 'node:path';import {createServer} from 'node:http';import {once} from 'node:events';import {renderToStaticMarkup} from 'react-dom/server';
 import {readFileSync} from 'node:fs';
-const require=createRequire(import.meta.url),ts=require('typescript'),React=require('react'),webpack=require('next/dist/compiled/webpack/webpack').webpack,pw=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core'),root=process.cwd(),temp=await mkdtemp(path.join(tmpdir(),'synqoria-portal-ui-'));let server,browser;let groups=0;
+const require=createRequire(import.meta.url),ts=require('typescript'),React=require('react'),webpack=require('next/dist/compiled/webpack/webpack').webpack,pw=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core'),root=process.cwd(),temp=await mkdtemp(path.join(tmpdir(),'medicuria-portal-ui-'));let server,browser;let groups=0;
 const css=await readFile('apps/web/components/m18/portal-entry.module.css','utf8');
 function loadServerComponent(file) {
  const from=createRequire(file), loaded={exports:{}};

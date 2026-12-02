@@ -14,7 +14,7 @@ if compiled.returncode:print('Java compilation failed',compiled.stderr,file=sys.
 rows=[]
 for i in range(61,71):
  batch=f'P07-B{i:04d}'
- if i<=68:command=['java','-ea','-cp',str(CLASSES),'org.synqoria.longitudinal.LongitudinalHttpBoundaryTest',batch]
+ if i<=68:command=['java','-ea','-cp',str(CLASSES),'org.medicuria.longitudinal.LongitudinalHttpBoundaryTest',batch]
  elif i==69:command=['python','-m','unittest','discover','-s','tests','-p','test_longitudinal_contract.py','-v']
  else:command=['node','--test','packages/ux-core/tests/longitudinal-client-v61.test.cjs']
  p=subprocess.run(command,cwd=ROOT,timeout=60,capture_output=True,text=True)

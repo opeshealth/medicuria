@@ -4,7 +4,7 @@
  * The destination still reads the order through /api/medication/proxy, which re-checks session, role, cell scope and the Issue #71 gate:
  * a stale or foreign identifier only produces the destination's own refusal.
  */
-export const M08_CONTEXT_KEY="synqoria.m08.taskContext";
+export const M08_CONTEXT_KEY="medicuria.m08.taskContext";
 export const TTL_MS=15*60*1000;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 export type M08Screen="M08-S01"|"M08-S02"|"M08-S03"|"M08-S04"|"M08-S05"|"M08-S06"|"M08-S07";

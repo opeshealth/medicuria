@@ -11,7 +11,7 @@ class Tests(unittest.TestCase):
    r=audit(p)
    self.assertFalse(r['ok']);self.assertTrue(any(expected in x for x in r['violations']),r)
  def test_authoritative_quarantine(self):self.assertTrue(audit(SQL)['ok'])
- def test_public_revoke_removed(self):self.check(self.sql.replace('REVOKE ALL ON synqoria_triage_secure_cases_quarantine FROM PUBLIC;',''), 'missing public revocation')
+ def test_public_revoke_removed(self):self.check(self.sql.replace('REVOKE ALL ON medicuria_triage_secure_cases_quarantine FROM PUBLIC;',''), 'missing public revocation')
  def test_force_rls_removed(self):self.check(self.sql.replace('FORCE ROW LEVEL SECURITY;','',1),'FORCE ROW LEVEL SECURITY')
  def test_row_level_security_removed(self):self.check(self.sql.replace('ENABLE ROW LEVEL SECURITY;','',1),'ENABLE ROW LEVEL SECURITY')
  def test_new_policy_not_allowed(self):self.check(self.sql+'\nCREATE POLICY allow_any ON some_table USING (true);','premature')

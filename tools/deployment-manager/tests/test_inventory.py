@@ -19,17 +19,17 @@ SPEC.loader.exec_module(inventory)
 
 class InventoryTest(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(prefix="synqoria-inventory-")
+        self.temp = tempfile.TemporaryDirectory(prefix="medicuria-inventory-")
         self.root = Path(self.temp.name)
         self.git("init", "--quiet")
         self.write("README.md", "Synthetic deployment inventory fixture\n")
         self.write("services/example-core/Dockerfile", "FROM example.invalid/runtime@sha256:" + "a" * 64 + "\nEXPOSE 8989\n")
-        self.write("services/example-core/pom.xml", '<project xmlns="http://maven.apache.org/POM/4.0.0"><groupId>org.synqoria</groupId><artifactId>example-core</artifactId><version>1.0</version><dependencies><dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId></dependency></dependencies></project>')
-        self.write("services/example-core/src/main/resources/application.yml", "password: ${SYNQORIA_EXAMPLE_DB_PASSWORD}\nissuer: ${SYNQORIA_EXAMPLE_OIDC_ISSUER}\n")
-        self.write("services/example-core/db/migration/V010__later.sql", "CREATE SCHEMA IF NOT EXISTS synqoria_example;\nCREATE ROLE synqoria_example_runtime NOLOGIN NOBYPASSRLS;\nALTER TABLE synqoria_example.records FORCE ROW LEVEL SECURITY;\nALTER SCHEMA synqoria_example OWNER TO synqoria_example_migrator;\n")
+        self.write("services/example-core/pom.xml", '<project xmlns="http://maven.apache.org/POM/4.0.0"><groupId>org.medicuria</groupId><artifactId>example-core</artifactId><version>1.0</version><dependencies><dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId></dependency></dependencies></project>')
+        self.write("services/example-core/src/main/resources/application.yml", "password: ${MEDICURIA_EXAMPLE_DB_PASSWORD}\nissuer: ${MEDICURIA_EXAMPLE_OIDC_ISSUER}\n")
+        self.write("services/example-core/db/migration/V010__later.sql", "CREATE SCHEMA IF NOT EXISTS medicuria_example;\nCREATE ROLE medicuria_example_runtime NOLOGIN NOBYPASSRLS;\nALTER TABLE medicuria_example.records FORCE ROW LEVEL SECURITY;\nALTER SCHEMA medicuria_example OWNER TO medicuria_example_migrator;\n")
         self.write("services/example-core/db/migration/V002__earlier.sql", "SELECT 2;\r\n")
         self.write("services/example-core/db/runtime-authority/R001__access.sql", "SELECT 3;\n")
-        self.write("services/identity/db/manual.sql", "-- Do not deploy without DBA review\nCREATE SCHEMA synqoria_identity;\n")
+        self.write("services/identity/db/manual.sql", "-- Do not deploy without DBA review\nCREATE SCHEMA medicuria_identity;\n")
         self.write("packages/shared/package.json", '{"name":"@medicuria/shared","version":"1.0.0"}')
         self.write("registers/acceptance/platform.json", '{"hospitalProductionRelease":"DENIED","gates":[{"id":"clinical"}]}')
         self.commit()
@@ -62,19 +62,19 @@ class InventoryTest(unittest.TestCase):
 
     def test_secret_values_and_untracked_content_are_never_collected(self):
         secret = "SYNTHETIC-NOT-A-CREDENTIAL-DO-NOT-COLLECT"
-        self.write(".env", "SYNQORIA_DB_PASSWORD=" + secret)
-        self.write("services/example-core/untracked.java", "SYNQORIA_UNTRACKED_PASSWORD=" + secret)
-        self.write("services/example-core/.env.production", "SYNQORIA_TRACKED_PASSWORD=" + secret)
+        self.write(".env", "MEDICURIA_DB_PASSWORD=" + secret)
+        self.write("services/example-core/untracked.java", "MEDICURIA_UNTRACKED_PASSWORD=" + secret)
+        self.write("services/example-core/.env.production", "MEDICURIA_TRACKED_PASSWORD=" + secret)
         self.commit()
         # An untracked source file is excluded even when under a deployable root.
-        self.write("services/example-core/untracked2.java", "SYNQORIA_UNTRACKED_2_PASSWORD=" + secret)
+        self.write("services/example-core/untracked2.java", "MEDICURIA_UNTRACKED_2_PASSWORD=" + secret)
         result = inventory.scan_repository(self.root)
         output = json.dumps(result)
         self.assertNotIn(secret, output)
-        self.assertNotIn("SYNQORIA_TRACKED_PASSWORD", output)
-        self.assertNotIn("SYNQORIA_UNTRACKED_2_PASSWORD", output)
+        self.assertNotIn("MEDICURIA_TRACKED_PASSWORD", output)
+        self.assertNotIn("MEDICURIA_UNTRACKED_2_PASSWORD", output)
         refs = self.service(result)["requiredSecretReferences"]
-        self.assertIn("SYNQORIA_EXAMPLE_DB_PASSWORD", [item["name"] for item in refs])
+        self.assertIn("MEDICURIA_EXAMPLE_DB_PASSWORD", [item["name"] for item in refs])
         self.assertFalse(result["collection"]["runtimeSecretValuesIncluded"])
 
     def test_migrations_order_numerically_then_runtime_authority_and_hash_raw_bytes(self):
@@ -102,20 +102,20 @@ class InventoryTest(unittest.TestCase):
     def test_sql_ownership_and_force_rls_are_declarations_not_runtime_assertions(self):
         result = inventory.scan_repository(self.root)
         database = self.service(result)["database"]
-        self.assertEqual("synqoria_example", database["schemas"][0]["name"])
-        self.assertEqual("synqoria_example_migrator", database["ownershipDeclarations"][0]["owner"])
-        self.assertEqual("synqoria_example.records", database["forceRlsDeclarations"][0]["table"])
+        self.assertEqual("medicuria_example", database["schemas"][0]["name"])
+        self.assertEqual("medicuria_example_migrator", database["ownershipDeclarations"][0]["owner"])
+        self.assertEqual("medicuria_example.records", database["forceRlsDeclarations"][0]["table"])
         self.assertEqual("source_declarations_only_database_verification_required", database["verification"])
         self.assertEqual("DENIED", result["productionReleaseGates"]["hospitalProductionRelease"])
         self.assertFalse(result["productionReleaseGates"]["inventoryMayAuthorizeRelease"])
 
     def test_existing_helm_registry_controls_service_runtime_database_and_gates(self):
-        self.write("deploy/production/chart/synqoria/templates/_helpers.tpl", '{{- define "synqoria.registry" -}}\nexample-core: {prefix: EXAMPLE, port: 8989, db: example, role: synqoria_example_runtime, gates: [M13]}\n{{- end -}}\n')
+        self.write("deploy/production/chart/medicuria/templates/_helpers.tpl", '{{- define "medicuria.registry" -}}\nexample-core: {prefix: EXAMPLE, port: 8989, db: example, role: medicuria_example_runtime, gates: [M13]}\n{{- end -}}\n')
         self.commit()
         service = self.service(inventory.scan_repository(self.root))
         self.assertEqual(["M13"], service["productionChart"]["gatedModules"])
-        self.assertEqual("synqoria_example_migrator", service["database"]["chartProvisioning"]["ownerRole"])
-        self.assertEqual("synqoria_example_runtime", service["database"]["chartProvisioning"]["runtimeRole"])
+        self.assertEqual("medicuria_example_migrator", service["database"]["chartProvisioning"]["ownerRole"])
+        self.assertEqual("medicuria_example_runtime", service["database"]["chartProvisioning"]["runtimeRole"])
 
     def test_non_repository_fails_without_exposing_local_content(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -137,8 +137,8 @@ class InventoryTest(unittest.TestCase):
 
     def test_go_management_module_and_listener_are_derived_from_source(self):
         self.write("tools/sample-manager/go.mod", "module example.invalid/hospital/manager\n\ngo 1.27.0\n\nrequire (\n example.invalid/schema v1.2.3\n example.invalid/encoding v2.0.1 // indirect\n)\nrequire example.invalid/other v3.1.0\n")
-        self.write("tools/sample-manager/cmd/manager/main.go", 'package main\nfunc main() { flags.String("listen", "127.0.0.1:9876", "local administration"); _ = os.Getenv("SYNQORIA_MANAGER_RESOURCE_ROOT") }\n')
-        self.write("tools/sample-manager/internal/runtime_test.go", 'package manager\nfunc TestFixture() { os.Getenv("SYNQORIA_TEST_ONLY_PASSWORD") }\n')
+        self.write("tools/sample-manager/cmd/manager/main.go", 'package main\nfunc main() { flags.String("listen", "127.0.0.1:9876", "local administration"); _ = os.Getenv("MEDICURIA_MANAGER_RESOURCE_ROOT") }\n')
+        self.write("tools/sample-manager/internal/runtime_test.go", 'package manager\nfunc TestFixture() { os.Getenv("MEDICURIA_TEST_ONLY_PASSWORD") }\n')
         self.commit()
         result = inventory.scan_repository(self.root)
         manager = next(item for item in result["deployableServices"] if item["path"] == "tools/sample-manager")
@@ -148,8 +148,8 @@ class InventoryTest(unittest.TestCase):
         self.assertEqual({"example.invalid/schema", "example.invalid/encoding", "example.invalid/other"}, {item["module"] for item in manager["dependencies"]})
         self.assertEqual("indirect", next(item["scope"] for item in manager["dependencies"] if item["module"] == "example.invalid/encoding"))
         self.assertEqual(9876, manager["networkPorts"][0]["port"])
-        self.assertIn("SYNQORIA_MANAGER_RESOURCE_ROOT", [item["name"] for item in manager["environmentVariables"]])
-        self.assertNotIn("SYNQORIA_TEST_ONLY_PASSWORD", json.dumps(manager))
+        self.assertIn("MEDICURIA_MANAGER_RESOURCE_ROOT", [item["name"] for item in manager["environmentVariables"]])
+        self.assertNotIn("MEDICURIA_TEST_ONLY_PASSWORD", json.dumps(manager))
         self.assertNotIn("image-build-sample-manager", [item["id"] for item in result["missingDeploymentComponents"]])
 
     def test_go_library_is_not_counted_as_a_deployable_service(self):
@@ -166,18 +166,18 @@ class InventoryTest(unittest.TestCase):
         self.write(module + "/go.mod", "module example.invalid/hospital/manager\ngo 1.27.0\n")
         self.write(module + "/cmd/manager/main.go", "package main\nfunc main() {}\n")
         extension = module + "/kms-adapter"
-        self.write(extension + "/src/main/resources/META-INF/services/org.synqoria.production.ClinicalKmsProvider$Factory", "# Synthetic provider fixture\norg.synqoria.fixture.LocalProviderFactory\n")
-        self.write(extension + "/src/main/java/org/synqoria/fixture/LocalProviderFactory.java", 'class LocalProviderFactory { String reference = System.getenv("SYNQORIA_KMS_CREDENTIAL_FILE"); }')
+        self.write(extension + "/src/main/resources/META-INF/services/org.medicuria.production.ClinicalKmsProvider$Factory", "# Synthetic provider fixture\norg.medicuria.fixture.LocalProviderFactory\n")
+        self.write(extension + "/src/main/java/org/medicuria/fixture/LocalProviderFactory.java", 'class LocalProviderFactory { String reference = System.getenv("MEDICURIA_KMS_CREDENTIAL_FILE"); }')
         self.commit()
         result = inventory.scan_repository(self.root)
         adapter = next(item for item in result["sharedLibraries"] if item["path"] == extension)
         self.assertEqual("java_spi_extension", adapter["kind"])
         contract = adapter["providerContracts"][0]
-        self.assertEqual("org.synqoria.production.ClinicalKmsProvider$Factory", contract["interface"])
-        self.assertEqual("org.synqoria.fixture.LocalProviderFactory", contract["providers"][0]["class"])
-        self.assertEqual("SYNQORIA_KMS_CREDENTIAL_FILE", adapter["requiredSecretReferences"][0]["name"])
+        self.assertEqual("org.medicuria.production.ClinicalKmsProvider$Factory", contract["interface"])
+        self.assertEqual("org.medicuria.fixture.LocalProviderFactory", contract["providers"][0]["class"])
+        self.assertEqual("MEDICURIA_KMS_CREDENTIAL_FILE", adapter["requiredSecretReferences"][0]["name"])
         manager = next(item for item in result["deployableServices"] if item["path"] == module)
-        self.assertNotIn("SYNQORIA_KMS_CREDENTIAL_FILE", json.dumps(manager))
+        self.assertNotIn("MEDICURIA_KMS_CREDENTIAL_FILE", json.dumps(manager))
 
     def test_react_management_assets_are_discovered_without_a_next_server(self):
         self.write("apps/management-ui/package.json", json.dumps({"name": "@medicuria/management-ui", "scripts": {"build": "node build.cjs"}, "dependencies": {"react": "19.3.1", "react-dom": "19.3.1"}}))

@@ -41,7 +41,7 @@ jobs:
           CHROME="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || true)"
           test -n "$CHROME"
           "$CHROME" --version
-          echo "SYNQORIA_CHROME_EXECUTABLE=$CHROME" >> "$GITHUB_ENV"
+          echo "MEDICURIA_CHROME_EXECUTABLE=$CHROME" >> "$GITHUB_ENV"
       - name: Verify 8 screen routes across 6 responsive browser widths
         run: node tests/ops001_browser_smoke.cjs
       - name: Preserve screenshot evidence for independent visual audit

@@ -10,14 +10,14 @@ if (process.argv.includes("--installed-desktop") || process.env.E2E_INSTALLED_DE
 // Workflow evidence: every *.json under E2E_WORKFLOW_EVIDENCE, each {"results":[{"id","status","screens":["M01-S02"]}]}. Status must be PASS on every entry naming a screen, in every language.
 // Entries without "screens" (tests/e2e_synthetic_browser.cjs summary.json) are mapped by flow id in FLOW_SCREENS below. Workflow authors should emit "screens".
 // Usage: node tests/e2e_every_screen.cjs [--modules M01,M02] [--limit N] [--report-only]   (--report-only always exits 0 when the run completed; fail rows stay in the table)
-// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, SYNQORIA_SYNTHETIC_WEB_PORT (13443), SYNQORIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT (artifact directory).
+// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, MEDICURIA_SYNTHETIC_WEB_PORT (13443), MEDICURIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT (artifact directory).
 const fs = require("node:fs");
 const path = require("node:path");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
 
 const ROOT = path.join(__dirname, "..");
-const WEB_PORT = process.env.SYNQORIA_SYNTHETIC_WEB_PORT || "13443";
-const OIDC_PORT = process.env.SYNQORIA_SYNTHETIC_OIDC_PORT || "13444";
+const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
+const OIDC_PORT = process.env.MEDICURIA_SYNTHETIC_OIDC_PORT || "13444";
 const WEB = `https://web-synthetic.test:${WEB_PORT}`;
 const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const OUT = process.env.E2E_OUT || path.join(process.cwd(), "e2e-every-screen-results");
@@ -35,7 +35,7 @@ for (const line of fs.readFileSync(path.join(ROOT, "deploy/synthetic/init/person
 }
 // M24 and M26 need governed values with no default, so their services stay off unless configured.
 const GOVERNED_OFF = new Set(["M24", "M26"]);
-const governedConfigured = { M24: Boolean(process.env.SYNQORIA_HR_MIN_REST_HOURS), M26: Boolean(process.env.SYNQORIA_NUTRITION_ALLERGY_MAX_AGE_HOURS) };
+const governedConfigured = { M24: Boolean(process.env.MEDICURIA_HR_MIN_REST_HOURS), M26: Boolean(process.env.MEDICURIA_NUTRITION_ALLERGY_MAX_AGE_HOURS) };
 // Only these English/French phrases and the stable class identify the UnintegratedScreen placeholder.
 const UNINTEGRATED_TEXT = ["Route mounted · domain backend not integrated", "Page accessible · service métier non intégré"];
 

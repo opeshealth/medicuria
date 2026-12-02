@@ -5,7 +5,7 @@
   "branch": "work/codex-m28-production-analytics-2026-11-08",
   "fixture": "Disposable loopback PostgreSQL 18.6 with synthetic fixtures",
   "commands": [
-    "mvn -B -ntp -o -f services/analytics-core/pom.xml verify (SYNQORIA_ANALYTICS_PG_TEST=1)",
+    "mvn -B -ntp -o -f services/analytics-core/pom.xml verify (MEDICURIA_ANALYTICS_PG_TEST=1)",
     "node --test tests/m28_analytics_frontend.test.mjs",
     "python tests/test_m28_openapi_contract.py",
     "git diff --check"
@@ -192,9 +192,9 @@
       "next": "16.4.5",
       "staticPagesGenerated": 1335,
       "commands": [
-        "npm ci --workspace @synqoria/web --include-workspace-root=false --no-audit --no-fund --prefer-offline",
-        "npm run build --workspace @synqoria/ux-core",
-        "npm run build --workspace @synqoria/web"
+        "npm ci --workspace @medicuria/web --include-workspace-root=false --no-audit --no-fund --prefer-offline",
+        "npm run build --workspace @medicuria/ux-core",
+        "npm run build --workspace @medicuria/web"
       ],
       "exitCode": 0
     },
@@ -262,8 +262,8 @@
   },
   "latestMainReviewed": "48285882f3b2c28f069b5c3b979c22daab3187c7",
   "previousHead": "eac6ee5268130ba9a97b96870a82273ed2e1f0dc",
-  "pullRequest": "https://github.com/exerateanalytical/synqoria/pull/133",
-  "previousBranchCI": "https://github.com/exerateanalytical/synqoria/actions/runs/42433040114",
+  "pullRequest": "https://github.com/Opesware-Technologies/medicuria/pull/133",
+  "previousBranchCI": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42433040114",
   "inventory": {
     "screens": [
       {
@@ -584,7 +584,7 @@
     "dataGovernance": "Approve result retention and query release rules for overlapping reporting periods. Current financial transport preserves exact decimals, and the privacy checks do not establish a general differencing budget."
   },
   "previousVerifiedHead": "9ee289cf73dba9b14fc592565b575cb11134b5c7",
-  "previousVerifiedCI": "https://github.com/exerateanalytical/synqoria/actions/runs/42435423932",
+  "previousVerifiedCI": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42435423932",
   "currencyMinorUnits": {
     "authority": "https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Currency.html#getDefaultFractionDigits()",
     "migration": "None. Existing published values and report snapshots are retained. Explicit recomputation applies the new checks."

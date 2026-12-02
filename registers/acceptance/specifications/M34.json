@@ -1,11 +1,11 @@
 {
-  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "schemaVersion": "medicuria.extracted-module-spec.v1",
   "moduleId": "M34",
   "name": "Audit, provenance and evidence retention",
   "owner": "claude_newest",
   "originalRequirementsSource": [
-    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+    "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+    "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
   ],
   "screenIds": [
     "M34-S01",
@@ -20,7 +20,7 @@
       "kind": "domain_lifecycle",
       "description": "captured → sealed → archived → verified; retention/disposal authorized and evidenced",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 351,
         "verbatim": "| M34 | Audit, provenance and evidence retention | Security audit / independent archival | A | captured → sealed → archived → verified; retention/disposal authorized and evidenced |"
       },
@@ -32,7 +32,7 @@
       "kind": "role_scope",
       "description": "Eligible personas: **Audit reviewer; security investigator; retention approver**. Navigation icon: **History**. Screens: **5**.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1002,
         "verbatim": "Eligible personas: **Audit reviewer; security investigator; retention approver**. Navigation icon: **History**. Screens: **5**."
       },
@@ -44,7 +44,7 @@
       "kind": "workflow",
       "description": "Workflow: Search within authorized purpose, inspect evidence and chain, export with control; application users cannot erase audit evidence.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1004,
         "verbatim": "Workflow: Search within authorized purpose, inspect evidence and chain, export with control; application users cannot erase audit evidence."
       },
@@ -56,7 +56,7 @@
       "kind": "screen_fields",
       "description": "Audit search: Actor, patient, action, outcome, time, cell and purpose filters",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1008,
         "verbatim": "| M34-S01 | Audit search | L | Actor, patient, action, outcome, time, cell and purpose filters | Search authorized evidence |"
       },
@@ -69,7 +69,7 @@
       "kind": "screen_primary_action",
       "description": "Audit search: Search authorized evidence",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1008,
         "verbatim": "| M34-S01 | Audit search | L | Actor, patient, action, outcome, time, cell and purpose filters | Search authorized evidence |"
       },
@@ -82,7 +82,7 @@
       "kind": "screen_fields",
       "description": "Audit event detail: Event ID, actor, subject, policy, timestamp, outcome, correlation and integrity status",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1009,
         "verbatim": "| M34-S02 | Audit event detail | D | Event ID, actor, subject, policy, timestamp, outcome, correlation and integrity status | Inspect related events |"
       },
@@ -95,7 +95,7 @@
       "kind": "screen_primary_action",
       "description": "Audit event detail: Inspect related events",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1009,
         "verbatim": "| M34-S02 | Audit event detail | D | Event ID, actor, subject, policy, timestamp, outcome, correlation and integrity status | Inspect related events |"
       },
@@ -108,7 +108,7 @@
       "kind": "screen_fields",
       "description": "Clinical provenance timeline: Record revisions, signatures, sources, amendments and linked evidence",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1010,
         "verbatim": "| M34-S03 | Clinical provenance timeline | T | Record revisions, signatures, sources, amendments and linked evidence | Open original revision |"
       },
@@ -121,7 +121,7 @@
       "kind": "screen_primary_action",
       "description": "Clinical provenance timeline: Open original revision",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1010,
         "verbatim": "| M34-S03 | Clinical provenance timeline | T | Record revisions, signatures, sources, amendments and linked evidence | Open original revision |"
       },
@@ -134,7 +134,7 @@
       "kind": "screen_fields",
       "description": "Audit evidence export: Case, scope, redaction, integrity manifest, recipient and approval",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1011,
         "verbatim": "| M34-S04 | Audit evidence export | X | Case, scope, redaction, integrity manifest, recipient and approval | Create controlled evidence export |"
       },
@@ -147,7 +147,7 @@
       "kind": "screen_primary_action",
       "description": "Audit evidence export: Create controlled evidence export",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1011,
         "verbatim": "| M34-S04 | Audit evidence export | X | Case, scope, redaction, integrity manifest, recipient and approval | Create controlled evidence export |"
       },
@@ -160,7 +160,7 @@
       "kind": "screen_fields",
       "description": "Retention hold and disposal review: Policy, eligible records, legal hold, scope, approvals and disposal evidence",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1012,
         "verbatim": "| M34-S05 | Retention hold and disposal review | X | Policy, eligible records, legal hold, scope, approvals and disposal evidence | Approve eligible retention action |"
       },
@@ -173,7 +173,7 @@
       "kind": "screen_primary_action",
       "description": "Retention hold and disposal review: Approve eligible retention action",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1012,
         "verbatim": "| M34-S05 | Retention hold and disposal review | X | Policy, eligible records, legal hold, scope, approvals and disposal evidence | Approve eligible retention action |"
       },
@@ -186,7 +186,7 @@
       "kind": "print_output",
       "description": "audit export manifest",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1134,
         "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
       },
@@ -199,7 +199,7 @@
       "kind": "ux_acceptance",
       "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1193,
         "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
       },
@@ -212,7 +212,7 @@
       "kind": "ux_acceptance",
       "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1194,
         "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
       },
@@ -225,7 +225,7 @@
       "kind": "ux_acceptance",
       "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1195,
         "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
       },
@@ -238,7 +238,7 @@
       "kind": "ux_acceptance",
       "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1196,
         "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
       },
@@ -251,7 +251,7 @@
       "kind": "ux_acceptance",
       "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1197,
         "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
       },
@@ -264,7 +264,7 @@
       "kind": "ux_acceptance",
       "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1198,
         "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
       },
@@ -277,7 +277,7 @@
       "kind": "ux_acceptance",
       "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1199,
         "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
       },
@@ -290,7 +290,7 @@
       "kind": "ux_acceptance",
       "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1200,
         "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
       },
@@ -303,7 +303,7 @@
       "kind": "ux_acceptance",
       "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1201,
         "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
       },
@@ -316,7 +316,7 @@
       "kind": "ux_acceptance",
       "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1202,
         "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
       },

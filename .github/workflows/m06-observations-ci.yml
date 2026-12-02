@@ -7,7 +7,7 @@ on:
       - 'tests/test_mega600_registers.py'
       - 'tools/prepare_clinical_m24_test_peer.sh'
       - '.github/workflows/m06-observations-ci.yml'
-      - 'contracts/openapi/synqoria-m040506-restricted-v1.json'
+      - 'contracts/openapi/medicuria-m040506-restricted-v1.json'
       - 'tools/write_longitudinal_contract.py'
       - 'tests/test_longitudinal_contract.py'
       - 'tests/test_m040506_route_parity.py'
@@ -16,7 +16,7 @@ on:
       - 'tests/m06_lifecycle_web.test.mjs'
       - 'tests/m06_read_model_fields_web.test.mjs'
       - 'tests/test_m06_governance_contract.py'
-      - 'contracts/openapi/synqoria-m06-observation-governance-v1.json'
+      - 'contracts/openapi/medicuria-m06-observation-governance-v1.json'
       - 'apps/web/lib/observation-governance.mjs'
       - 'apps/web/lib/longitudinal-observation-lifecycle.mjs'
       - 'apps/web/lib/longitudinal-observation-commands.mjs'
@@ -34,7 +34,7 @@ on:
       - 'tests/test_mega600_registers.py'
       - 'tools/prepare_clinical_m24_test_peer.sh'
       - '.github/workflows/m06-observations-ci.yml'
-      - 'contracts/openapi/synqoria-m040506-restricted-v1.json'
+      - 'contracts/openapi/medicuria-m040506-restricted-v1.json'
       - 'tools/write_longitudinal_contract.py'
       - 'tests/test_longitudinal_contract.py'
       - 'tests/test_m040506_route_parity.py'
@@ -43,7 +43,7 @@ on:
       - 'tests/m06_lifecycle_web.test.mjs'
       - 'tests/m06_read_model_fields_web.test.mjs'
       - 'tests/test_m06_governance_contract.py'
-      - 'contracts/openapi/synqoria-m06-observation-governance-v1.json'
+      - 'contracts/openapi/medicuria-m06-observation-governance-v1.json'
       - 'apps/web/lib/observation-governance.mjs'
       - 'apps/web/lib/longitudinal-observation-lifecycle.mjs'
       - 'apps/web/lib/longitudinal-observation-commands.mjs'
@@ -96,32 +96,32 @@ jobs:
       - name: Disposable PostgreSQL18.6, restricted non-owner runtime role, V001-V022 then the R002 overlay
         run: |
           set -euo pipefail
-          docker run -d --name synqoria-lg-pg -e POSTGRES_PASSWORD=cc-ci-admin -e POSTGRES_DB=cc_ci -p 127.0.0.1:5432:5432 postgres:18.6
+          docker run -d --name medicuria-lg-pg -e POSTGRES_PASSWORD=cc-ci-admin -e POSTGRES_DB=cc_ci -p 127.0.0.1:5432:5432 postgres:18.6
           for i in $(seq 1 60); do
-            docker exec synqoria-lg-pg psql -U postgres -d cc_ci -Atc 'SELECT 1' 2>/dev/null | grep -qx 1 && break
+            docker exec medicuria-lg-pg psql -U postgres -d cc_ci -Atc 'SELECT 1' 2>/dev/null | grep -qx 1 && break
             sleep 1
           done
-          docker exec synqoria-lg-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE synqoria_clinical_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
-          docker exec synqoria-lg-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE synqoria_outbox_dispatcher LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
-          docker exec synqoria-lg-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE synqoria_lookup_indexer LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
+          docker exec medicuria-lg-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE medicuria_clinical_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
+          docker exec medicuria-lg-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE medicuria_outbox_dispatcher LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
+          docker exec medicuria-lg-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE medicuria_lookup_indexer LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
           for migration in services/clinical-core/db/migration/V[0-9]*.sql services/clinical-core/db/runtime-authority/R[0-9]*.sql; do
-            docker exec -i synqoria-lg-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -q < "$migration"
+            docker exec -i medicuria-lg-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -q < "$migration"
           done
       - name: Prepare the real M24 roster peer for clinical database tests
-        run: bash tools/prepare_clinical_m24_test_peer.sh synqoria-lg-pg
+        run: bash tools/prepare_clinical_m24_test_peer.sh medicuria-lg-pg
       - name: Longitudinal integration tests against the real database
         working-directory: services/clinical-core
         env:
-          SYNQORIA_HR_TEST_DB_PASSWORD: cc-ci-only
-          SYNQORIA_CC_PG_TEST: '1'
-          SYNQORIA_CC_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
-          SYNQORIA_CC_TEST_DB_USER: synqoria_clinical_runtime
-          SYNQORIA_CC_TEST_DB_PASSWORD: cc-ci-only
-          SYNQORIA_CC_TEST_ADMIN_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
-          SYNQORIA_CC_TEST_ADMIN_USER: postgres
-          SYNQORIA_CC_TEST_ADMIN_PASSWORD: cc-ci-admin
-          SYNQORIA_CC_TEST_INDEXER_USER: synqoria_lookup_indexer
-          SYNQORIA_CC_TEST_INDEXER_PASSWORD: cc-ci-only
+          MEDICURIA_HR_TEST_DB_PASSWORD: cc-ci-only
+          MEDICURIA_CC_PG_TEST: '1'
+          MEDICURIA_CC_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
+          MEDICURIA_CC_TEST_DB_USER: medicuria_clinical_runtime
+          MEDICURIA_CC_TEST_DB_PASSWORD: cc-ci-only
+          MEDICURIA_CC_TEST_ADMIN_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
+          MEDICURIA_CC_TEST_ADMIN_USER: postgres
+          MEDICURIA_CC_TEST_ADMIN_PASSWORD: cc-ci-admin
+          MEDICURIA_CC_TEST_INDEXER_USER: medicuria_lookup_indexer
+          MEDICURIA_CC_TEST_INDEXER_PASSWORD: cc-ci-only
         run: mvn -B -ntp test
       - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
         run: python3 tools/assert_surefire_ran.py services/clinical-core/target/surefire-reports --required tools/pg_required/clinical-core.txt --allow tools/pg_skip_allowlist.txt

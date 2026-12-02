@@ -1,1 +1,1 @@
-{"schemaVersion":"synqoria.cert.advisories.v1","note":"Local offline advisory snapshot. Intentionally empty: advisories must be entered from a cited source (GHSA/OSV/CVE id) by a human; this file is NOT a vulnerability database.","advisories":[]}
+{"schemaVersion":"medicuria.cert.advisories.v1","note":"Local offline advisory snapshot. Intentionally empty: advisories must be entered from a cited source (GHSA/OSV/CVE id) by a human; this file is NOT a vulnerability database.","advisories":[]}

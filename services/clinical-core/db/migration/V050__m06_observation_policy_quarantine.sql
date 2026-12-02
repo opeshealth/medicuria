@@ -1,4 +1,4 @@
--- SYNQORIA V050 - M06 observation governance: versioned reference-range / plausibility / critical / staleness POLICY storage with maker-checker
+-- MEDICURIA V050 - M06 observation governance: versioned reference-range / plausibility / critical / staleness POLICY storage with maker-checker
 -- reviewed activation, and a quarantine store for untrusted measurements. Additive and authority-free like V001-V026 (grants and policies live
 -- in db/runtime-authority/R050).
 --

@@ -1,4 +1,5 @@
-COMMAND: node --test --test-name-pattern=B0388: /mnt/data/synqoria_v59_work/packages/ux-core/tests/triage-v59-high-impact.test.cjs
+Historical transcription. Original Git blob 1bbc666db1bcc2a4deb2140388ea1b69d3258a16. See evidence/ARCHIVE.md.
+COMMAND: node --test --test-name-pattern=B0388: /mnt/data/former-product_v59_work/packages/ux-core/tests/triage-v59-high-impact.test.cjs
 EXIT_CODE: 0
 TAP version 13
 # Subtest: B0388: facility queue filter requires bounded explicit case list, no global discovery

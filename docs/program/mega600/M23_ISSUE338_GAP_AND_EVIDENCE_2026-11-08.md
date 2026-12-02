@@ -10,7 +10,7 @@ Engineering evidence only, synthetic data only. No clinical, biomedical-engineer
 | Area | Merged source | Evidence |
 |---|---|---|
 | Asset lifecycle REGISTERED -> COMMISSIONED -> ACTIVE <-> MAINTENANCE -> RETIRED, WORK_ORDER lifecycle, trusted evidence gates | `domain/ModuleCatalog.java` (M23), `OperationsStore`, `external_evidence` | `SevenModuleWorkflowTest`, `OperationsBusinessPgIntegrationTest.m23BiomedicalWork...`, `OperationsAuthorityPgIntegrationTest` |
-| PM policy / plan / planner / calendar / occurrences, calibrations, history, availability, lifecycle report (V013) | `MaintenanceService`, `MaintenanceApi`, `domain/MaintenanceRules`, OpenAPI `synqoria-m23-maintenance-v1.yaml` | `MaintenancePgIntegrationTest`, `MaintenanceRulesTest`, `tests/test_m23_openapi_contract.py` |
+| PM policy / plan / planner / calendar / occurrences, calibrations, history, availability, lifecycle report (V013) | `MaintenanceService`, `MaintenanceApi`, `domain/MaintenanceRules`, OpenAPI `medicuria-m23-maintenance-v1.yaml` | `MaintenancePgIntegrationTest`, `MaintenanceRulesTest`, `tests/test_m23_openapi_contract.py` |
 | Parts usage and costs, service references (V018) | `MaintenanceService.addPartUsage/addCostReference/addServiceReference` | `sparePartsAreRecorded...`, `repairCostsAreAdministrative...`, `externalServiceReferencesAreUnattested...` |
 | Safety holds / recall, released by a different person (V030, #188) | `placeHold`, `releaseHold`, `MaintenanceGuards.requireNoActiveHold` | `aSafetyHoldBlocksReturnToService...` |
 | Disposal maker-checker and FACILITY_REQUEST (#234) | `ModuleCatalog` M23 steps, `MaintenanceRules.validateFacilityAndDisposal` | `M23FacilitiesDisposalTest`, `retirementNeedsDisposalEvidence...`, `facilityRequest*` |
@@ -53,7 +53,7 @@ Status key: verified = backend behaviour exercised by an automated test on real 
 | M23-S05-FIELDS | RETURN_TO_SERVICE (workOrderRef, inspectionRef), RETIRE (disposalRef, disposalMethod), holds | retirementNeedsDisposalEvidence..., expiredOrMissing... | partial: "restrictions" are holds only; no restricted-use return state |
 | M23-S05-ACTION | RETURN_TO_SERVICE / RETIRE (second person), VERIFY_WORK independent | theVerifierMustBeIndependent..., retirement test | verified (backend) |
 | M23-UX01 | five canonical screens, no duplicate routes, import/proxy slots | tests/operations_screen_catalog, ops_proxy_extension_slots, m23_no_duplicate_transitions | partial |
-| M23-UX02 | OpenAPI m23 maintenance, permission matrix | tests/test_m23_openapi_contract.py (1 test) | partial: item routes live in the generic `synqoria-operations-controller-routes-v1.json`, the new asset/severity fields are not enumerated in any OpenAPI schema (server whitelist only), no independent field-dictionary review |
+| M23-UX02 | OpenAPI m23 maintenance, permission matrix | tests/test_m23_openapi_contract.py (1 test) | partial: item routes live in the generic `medicuria-operations-controller-routes-v1.json`, the new asset/severity fields are not enumerated in any OpenAPI schema (server whitelist only), no independent field-dictionary review |
 | M23-UX03 | none | none | blocked: no screenshots at registered sizes; no serving cell to render the panels |
 | M23-UX04 | none | none | blocked: no 320px/zoom evidence |
 | M23-UX05 | labelled controls, live regions, WCAG audit PR automated only | other PR | partial: no screen-reader check |
@@ -67,8 +67,8 @@ Denominators: verified 6 / partial 13 / blocked 4 / total 23 (6+13+4=23).
 
 ## 4. Tests run (exact)
 
-* Environment: Windows, JDK 25.0.5+8, Maven 3.9.16, Docker container `m26-pg` PostgreSQL 18.6, own database `w9_m23_338` (all `services/operations-core/db/migration/V0*.sql` applied in order with ON_ERROR_STOP; dropped afterwards), runtime role `synqoria_operations_runtime` (NOSUPERUSER NOBYPASSRLS, non-owner); every `synqoria_operations` table verified ENABLE+FORCE RLS (0 violations of 69).
-* `mvn -B -ntp test` in `services/operations-core` with `SYNQORIA_OPS_PG_TEST=1` on a freshly created database (final tree): 208 tests, 0 failures, 0 errors, 0 skipped. `MaintenancePgIntegrationTest` 37/37 (31 existing + 6 new: wrong role, cross-facility same cell, transition race, hold place/release race, supplier/warranty/installation, severity), `MaintenanceRulesTest` 10/10 (+2 new), `M23FacilitiesDisposalTest` 3/3. (A second run on a reused database fails some unrelated OperationsBusinessPgIntegrationTest fixtures with duplicate keys; that is database reuse, not a regression, and the evidence above is from fresh databases.)
+* Environment: Windows, JDK 25.0.5+8, Maven 3.9.16, Docker container `m26-pg` PostgreSQL 18.6, own database `w9_m23_338` (all `services/operations-core/db/migration/V0*.sql` applied in order with ON_ERROR_STOP; dropped afterwards), runtime role `medicuria_operations_runtime` (NOSUPERUSER NOBYPASSRLS, non-owner); every `medicuria_operations` table verified ENABLE+FORCE RLS (0 violations of 69).
+* `mvn -B -ntp test` in `services/operations-core` with `MEDICURIA_OPS_PG_TEST=1` on a freshly created database (final tree): 208 tests, 0 failures, 0 errors, 0 skipped. `MaintenancePgIntegrationTest` 37/37 (31 existing + 6 new: wrong role, cross-facility same cell, transition race, hold place/release race, supplier/warranty/installation, severity), `MaintenanceRulesTest` 10/10 (+2 new), `M23FacilitiesDisposalTest` 3/3. (A second run on a reused database fails some unrelated OperationsBusinessPgIntegrationTest fixtures with duplicate keys; that is database reuse, not a regression, and the evidence above is from fresh databases.)
 * `python -m pytest tests/test_m23_openapi_contract.py`: 1 passed.
 * `node --test` of `m23_detail_screens` (6, 1 new), `m23_no_duplicate_transitions`, `m23_maintenance_frontend`, `operations_screen_catalog`, `ops_proxy_extension_slots`: 18+ passed, 0 failed.
 * `tsc` strict over `AssetDetailScreens.tsx` (scratch tsconfig): 0 errors.
@@ -77,7 +77,7 @@ Denominators: verified 6 / partial 13 / blocked 4 / total 23 (6+13+4=23).
 
 ## 5. Dependencies
 
-operations-core needs OIDC (`SYNQORIA_OPS_OIDC_ISSUER`, `SYNQORIA_OPS_OIDC_AUDIENCE`), DB (`SYNQORIA_OPS_JDBC_URL`, `SYNQORIA_OPS_DB_USERNAME`, `SYNQORIA_OPS_DB_PASSWORD`, `SYNQORIA_OPS_DB_RUNTIME_ROLE`), a roster feed provisioning workforce grants and shifts, an evidence issuer writing `external_evidence` (outside the runtime role), and a trusted scheduler for the planner. M37 consumes the overdue outbox event.
+operations-core needs OIDC (`MEDICURIA_OPS_OIDC_ISSUER`, `MEDICURIA_OPS_OIDC_AUDIENCE`), DB (`MEDICURIA_OPS_JDBC_URL`, `MEDICURIA_OPS_DB_USERNAME`, `MEDICURIA_OPS_DB_PASSWORD`, `MEDICURIA_OPS_DB_RUNTIME_ROLE`), a roster feed provisioning workforce grants and shifts, an evidence issuer writing `external_evidence` (outside the runtime role), and a trusted scheduler for the planner. M37 consumes the overdue outbox event.
 
 ## 6. Blocked vs unblocked workflows
 

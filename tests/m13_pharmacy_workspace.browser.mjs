@@ -8,7 +8,7 @@ import {fileURLToPath} from "node:url";
 import {createHash} from "node:crypto";
 const require=createRequire(import.meta.url),root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const playwright=require(process.env.PLAYWRIGHT_CORE_PATH||"playwright-core"),webpack=require("next/dist/compiled/webpack/webpack").webpack;
-const temporary=await mkdtemp(path.join(tmpdir(),"synqoria-pharmacy-ui-"));
+const temporary=await mkdtemp(path.join(tmpdir(),"medicuria-pharmacy-ui-"));
 const source=path.join(root,"apps/web/components/pharmacy/PharmacyWorkbench.tsx"),reactRoot=path.dirname(require.resolve("react/package.json",{paths:[path.join(root,"apps/web")]})),reactDomRoot=path.dirname(require.resolve("react-dom/package.json",{paths:[path.join(root,"apps/web")]}));
 const O="11111111-1111-4111-8111-111111111111",D="22222222-2222-4222-8222-222222222222",D2="33333333-3333-4333-8333-333333333333";
 let browser,assertions=0,readHold=null,postHold=null,denial=0,status="AUTHORIZED",oldRead=false;

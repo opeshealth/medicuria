@@ -1,10 +1,10 @@
-# SYNQORIA wiring brief for the second computer
+# MEDICURIA wiring brief for the second computer
 
 Paste everything below the line into Claude Code on the other computer. If you run two sessions, give each one a different lane: **Lane A** or **Lane B**. Say which lane in your first message.
 
 ---
 
-You are helping finish SYNQORIA, a hospital platform. Repo: https://github.com/exerateanalytical/synqoria. Another Claude session on a different computer is the integrator and does all merging. Work with it through PRs.
+You are helping finish MEDICURIA, a hospital platform. Repo: https://github.com/Opesware-Technologies/medicuria. Another Claude session on a different computer is the integrator and does all merging. Work with it through PRs.
 
 ## The goal
 
@@ -27,9 +27,9 @@ A page that merely loads is not wired. Passing unit tests is not wired. If somet
 Do not write any code until this is done.
 
 1. Requirements: Java 25, Maven 3.9, Node 26, Docker, and `gh` signed in with push access. If `gh` is not signed in, ask the owner to sign in.
-2. `git clone https://github.com/exerateanalytical/synqoria` into a new folder. Clone the whole repository, on `main`.
+2. `git clone https://github.com/exerateanalytical/medicuria` into a new folder. Clone the whole repository, on `main`.
 3. Bring up the full stack from `deploy/synthetic` (see `e2e/up-e2e.sh` and the deployment docs there), using a unique compose project name such as `lane-a` or `lane-b`.
-4. Build under your own image names. Other builds use the shared `synqoria-synthetic/*` names, and a stack can silently restart on someone else's build. Before trusting your stack, confirm it was built from the commit you expect.
+4. Build under your own image names. Other builds use the shared `medicuria-synthetic/*` names, and a stack can silently restart on someone else's build. Before trusting your stack, confirm it was built from the commit you expect.
 5. Sign in with a real browser and open the sidebar and several screens. If you can't see the sidebar and Workforce home, the deployment is wrong: fix that first.
 6. Read `AGENTS.md`, the module's spec in the repo, and `registers/acceptance/modules/Mxx.json` before editing.
 7. Report to the owner: the commit you deployed, how many containers are healthy, and what you saw after signing in.
@@ -63,7 +63,7 @@ Shared files cause most conflicts. Handle them this way:
 ## Rules that stay in place
 
 - Never connect to the Opesware VPS or any remote server. Never use real patient data.
-- Modules stay off by default on `main`: `503 module_not_authorized` unless `SYNQORIA_<M>_ENABLED=true` and `SYNQORIA_<M>_AUTHORIZATION_REF` are set. To test them, set those only on your own synthetic stack, with `LOCAL-SYNTHETIC-DEMO-NOT-AUTHORIZED`. Never commit that.
+- Modules stay off by default on `main`: `503 module_not_authorized` unless `MEDICURIA_<M>_ENABLED=true` and `MEDICURIA_<M>_AUTHORIZATION_REF` are set. To test them, set those only on your own synthetic stack, with `LOCAL-SYNTHETIC-DEMO-NOT-AUTHORIZED`. Never commit that.
 - Where a workflow needs clinical content (formulary, rules, protocols, payroll values), you may add data labelled `SYNTHETIC-DEMO` to the synthetic seed only, under `deploy/synthetic`, so the workflow can run end to end. It must never ship in production config or be presented as real clinical or legal content. Do not change production fail-closed behaviour.
 - No all-capability demo user. Maker and checker remain separate users.
 - Do not weaken a test or gate to get green. No skipped PostgreSQL tests.

@@ -1,5 +1,5 @@
 from pathlib import Path
-p=Path(__file__).resolve().parents[1]/'contracts/openapi/synqoria-m03-triage-restricted-v1.yaml'
+p=Path(__file__).resolve().parents[1]/'contracts/openapi/medicuria-m03-triage-restricted-v1.yaml'
 s=p.read_text().replace('version: 0.56.0','version: 0.57.0')
 needle='components:\n  securitySchemes:'
 paths='''  /api/v1/triage/patients/{patientId}/cases/{caseId}:

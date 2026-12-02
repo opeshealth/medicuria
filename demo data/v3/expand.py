@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-base = json.loads((ROOT / "synqoria-demo.json").read_text(encoding="utf-8"))
+base = json.loads((ROOT / "medicuria-demo.json").read_text(encoding="utf-8"))
 records = base["records"]
 departments = {row["name"]: row["id"] for row in records["departments"]}
 patients = records["patients"]
@@ -223,10 +223,10 @@ coverage = [{**unit, "department_id": dept, "roles": sorted(unit["roles"]),
 counts = dict(departments=len(coverage), scenario_roles=len({row["role"] for row in accounts_rows}),
               scenario_accounts=len(accounts_rows), scenario_record_types=len({row["record_type"] for row in events}),
               scenarios=len(cases), scenario_records=len(events))
-payload = dict(manifest=dict(dataset="synqoria-demo-v2", synthetic=True, counts=counts),
+payload = dict(manifest=dict(dataset="medicuria-demo-v2", synthetic=True, counts=counts),
                baseline=base, scenario_accounts=accounts_rows, scenarios=cases, scenario_records=events,
                department_coverage=coverage)
-(ROOT/"synqoria-demo-v2.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2)+"\n", encoding="utf-8", newline="\n")
+(ROOT/"medicuria-demo-v2.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2)+"\n", encoding="utf-8", newline="\n")
 lines = ["# Hospital coverage", "", "| Department | Scenarios | Roles | Record types |",
          "| --- | --- | --- | --- |"]
 for unit in coverage:

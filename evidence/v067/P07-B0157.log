@@ -1,5 +1,6 @@
+Historical transcription. Original Git blob 53cecb74c410cee065cb9ba13e830f68c7ba8035. See evidence/ARCHIVE.md.
 P07-B0157 | EscalationWindow
-INDIVIDUAL_TEST_CMD: java -cp .classes/157 org.synqoria.longitudinal.inboxops.InboxEscalationWindowTest
+INDIVIDUAL_TEST_CMD: java -cp .classes/157 org.former-product.longitudinal.inboxops.InboxEscalationWindowTest
 EXIT_CODE: 0
 PASS P07-B0157 EscalationWindow assertions=5
 TEST_ENV: Java 21, isolated pure policy boundary; NO live PostgreSQL, Kafka, OIDC, KMS or production clinical verification

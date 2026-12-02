@@ -8,7 +8,7 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const require=createRequire(path.join(root,"package.json"));
 const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||"playwright-core");
 const webpack=require("next/dist/compiled/webpack/webpack").webpack;
-const temporary=await mkdtemp(path.join(tmpdir(),"synqoria-attendance-capture-"));
+const temporary=await mkdtemp(path.join(tmpdir(),"medicuria-attendance-capture-"));
 const A="11111111-1111-4111-8111-111111111111",B="22222222-2222-4222-8222-222222222222",ID="33333333-3333-4333-8333-333333333333";
 let browser,mode="normal",hold=null,groups=0;const posts=[],errors=[];
 const defer=()=>{let resolve;return {promise:new Promise(r=>resolve=r),resolve:()=>resolve()};};
@@ -61,4 +61,4 @@ try{
   await page.locator("#m26-lang").selectOption("fr");assert.equal(await page.locator("#ca-i").inputValue(),"2026-11-29T09:00");assert.equal(await page.locator("#ca-o").inputValue(),"2026-11-29T17:00");groups++;
   assert.deepEqual(errors,[]);console.log(JSON.stringify({assertionGroups:groups,syntheticCommands:posts.length,liveWrites:false,liveHospitalIntegration:false,reactErrors:errors.length}));
  }
-}finally{hold?.release.resolve();await browser?.close();if(!temporary.startsWith(path.join(tmpdir(),"synqoria-attendance-capture-")))throw Error("Unsafe cleanup");await rm(temporary,{recursive:true,force:true});}
+}finally{hold?.release.resolve();await browser?.close();if(!temporary.startsWith(path.join(tmpdir(),"medicuria-attendance-capture-")))throw Error("Unsafe cleanup");await rm(temporary,{recursive:true,force:true});}

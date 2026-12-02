@@ -10,7 +10,7 @@ class CorrelationGateTests(unittest.TestCase):
         self.assertTrue(audit(SQL.read_text())['passed'])
 
     def test_unsafe_grant_denied(self):
-        self.assertFalse(audit(SQL.read_text()+ '\nGRANT ALL ON synqoria_triage_secure_events_quarantine TO PUBLIC;')['passed'])
+        self.assertFalse(audit(SQL.read_text()+ '\nGRANT ALL ON medicuria_triage_secure_events_quarantine TO PUBLIC;')['passed'])
 
     def test_bypass_rls_denied(self):
         self.assertFalse(audit(SQL.read_text()+ '\nALTER ROLE app BYPASSRLS;')['passed'])
@@ -30,16 +30,16 @@ class CorrelationGateTests(unittest.TestCase):
         self.assertFalse(audit(source)['passed'])
 
     def test_missing_receipt_append_only_denied(self):
-        source=SQL.read_text().replace('BEFORE UPDATE OR DELETE ON synqoria_triage_secure_receipts_quarantine',
-                                      'BEFORE INSERT ON synqoria_triage_secure_receipts_quarantine')
+        source=SQL.read_text().replace('BEFORE UPDATE OR DELETE ON medicuria_triage_secure_receipts_quarantine',
+                                      'BEFORE INSERT ON medicuria_triage_secure_receipts_quarantine')
         self.assertFalse(audit(source)['passed'])
 
     def test_missing_force_rls_denied(self):
-        source=SQL.read_text().replace('ALTER TABLE synqoria_triage_secure_events_quarantine FORCE ROW LEVEL SECURITY;', '')
+        source=SQL.read_text().replace('ALTER TABLE medicuria_triage_secure_events_quarantine FORCE ROW LEVEL SECURITY;', '')
         self.assertFalse(audit(source)['passed'])
 
     def test_missing_revoked_public_denied(self):
-        source=SQL.read_text().replace('REVOKE ALL ON synqoria_triage_secure_receipts_quarantine FROM PUBLIC;', '')
+        source=SQL.read_text().replace('REVOKE ALL ON medicuria_triage_secure_receipts_quarantine FROM PUBLIC;', '')
         self.assertFalse(audit(source)['passed'])
 
     def test_genesis_only_operation_rule(self):
@@ -51,6 +51,6 @@ class CorrelationGateTests(unittest.TestCase):
         self.assertFalse(audit(source)['passed'])
 
     def test_no_drop_table(self):
-        self.assertFalse(audit(SQL.read_text()+'\nDROP TABLE synqoria_triage_secure_events_quarantine;')['passed'])
+        self.assertFalse(audit(SQL.read_text()+'\nDROP TABLE medicuria_triage_secure_events_quarantine;')['passed'])
 
 if __name__=='__main__':unittest.main()

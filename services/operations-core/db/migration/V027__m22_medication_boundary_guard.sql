@@ -4,7 +4,7 @@ BEGIN;
 -- the closed list below contains only clearly non-medication general-store classes and is provisional.
 -- Pre-existing items have no stockClass and remain valid (default safe); an explicit medication flag or
 -- unknown/medication-like class is refused on any insert/update, and NEW stock items must declare a class.
-CREATE FUNCTION synqoria_operations.m22_guard_item() RETURNS trigger
+CREATE FUNCTION medicuria_operations.m22_guard_item() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 DECLARE med text; cls text;
 BEGIN
@@ -25,15 +25,15 @@ BEGIN
  END IF;
  RETURN NEW;
 END $$;
-CREATE TRIGGER m22_guard_item BEFORE INSERT OR UPDATE ON synqoria_operations.items
- FOR EACH ROW EXECUTE FUNCTION synqoria_operations.m22_guard_item();
+CREATE TRIGGER m22_guard_item BEFORE INSERT OR UPDATE ON medicuria_operations.items
+ FOR EACH ROW EXECUTE FUNCTION medicuria_operations.m22_guard_item();
 
 -- Ledger-level refusal: no receipt/issue/transfer/adjustment row may reference a medication-flagged/classed item.
-CREATE FUNCTION synqoria_operations.m22_guard_movement() RETURNS trigger
+CREATE FUNCTION medicuria_operations.m22_guard_movement() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 DECLARE f jsonb;
 BEGIN
- SELECT fields INTO f FROM synqoria_operations.items
+ SELECT fields INTO f FROM medicuria_operations.items
   WHERE cell_id = NEW.cell_id AND facility_id = NEW.facility_id AND id = NEW.item_id;
  IF f IS NOT NULL AND ((f ? 'medication' AND f->>'medication' IS DISTINCT FROM 'false')
     OR upper(coalesce(f->>'stockClass','')) ~ '(MEDIC|PHARM|DRUG|SYRINGE|DRESSING|IV_|INFUSION|GAS|NARCOTIC|CONTROLLED|VACCINE|STERILE)') THEN
@@ -41,8 +41,8 @@ BEGIN
  END IF;
  RETURN NEW;
 END $$;
-CREATE TRIGGER m22_guard_movement BEFORE INSERT ON synqoria_operations.stock_movements
- FOR EACH ROW EXECUTE FUNCTION synqoria_operations.m22_guard_movement();
-REVOKE ALL ON FUNCTION synqoria_operations.m22_guard_item() FROM PUBLIC;
-REVOKE ALL ON FUNCTION synqoria_operations.m22_guard_movement() FROM PUBLIC;
+CREATE TRIGGER m22_guard_movement BEFORE INSERT ON medicuria_operations.stock_movements
+ FOR EACH ROW EXECUTE FUNCTION medicuria_operations.m22_guard_movement();
+REVOKE ALL ON FUNCTION medicuria_operations.m22_guard_item() FROM PUBLIC;
+REVOKE ALL ON FUNCTION medicuria_operations.m22_guard_movement() FROM PUBLIC;
 COMMIT;

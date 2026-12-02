@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      CHART: deploy/production/chart/synqoria
+      CHART: deploy/production/chart/medicuria
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install helm and kubeconform at pinned checksums
@@ -34,7 +34,7 @@ jobs:
         run: |
           set -euo pipefail
           ./linux-amd64/helm lint "$CHART" -f "$CHART/ci/render-values.yaml"
-          ./linux-amd64/helm template rel "$CHART" -n synqoria -f "$CHART/ci/render-values.yaml" > out.yaml
+          ./linux-amd64/helm template rel "$CHART" -n medicuria -f "$CHART/ci/render-values.yaml" > out.yaml
       - name: Validate against Kubernetes schemas
         run: ./kubeconform -strict -summary -ignore-missing-schemas -kubernetes-version 1.31.0 out.yaml
       - name: Chart policy
@@ -58,7 +58,7 @@ jobs:
           H=./linux-amd64/helm
           V="$CHART/ci/render-values.yaml"
           ! $H template rel "$CHART" >/dev/null 2>&1
-          ! $H template rel "$CHART" -f "$V" --set web.env.SYNQORIA_ALLOW_DEMO_SESSIONS=1 >/dev/null 2>&1
+          ! $H template rel "$CHART" -f "$V" --set web.env.MEDICURIA_ALLOW_DEMO_SESSIONS=1 >/dev/null 2>&1
           ! $H template rel "$CHART" -f "$V" --set gatedModules.M07.enabled=true >/dev/null 2>&1
           ! $H template rel "$CHART" -f "$V" --set kms.provider=file-nonprod >/dev/null 2>&1
       - name: Explicit denial

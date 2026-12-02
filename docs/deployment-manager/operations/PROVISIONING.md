@@ -6,14 +6,14 @@ The playbook in `deploy/provisioning/site.yml` supports the Ubuntu Server 24.04 
 
 1. Reserve a disposable qualification environment or obtain the hospital change authorization for the exact hosts.
 2. Build a release package with all transitive OS dependencies, exact versions, package identities, license notices, supplier signatures and a reviewed SBOM. Verify its release signature against the authorized trust root before supplying any package to the playbook.
-3. Copy the approved packages to a root-controlled directory on each target, such as `/srv/synqoria-packages`. Preserve SSH host-key verification and use the approved privilege escalation mechanism.
-4. Supply an explicit inventory with a `synqoria` host group. Do not use a wildcard fleet inventory. Keep credentials outside inventory and version control.
-5. Supply a package manifest with `apiVersion` equal to `deployment.synqoria.io/packages/v1` and a nonempty `packages` array. Each entry has exactly `name`, `version`, `file`, and `sha256`. Digests contain real verified lowercase hexadecimal. Files are direct `.deb` children of the package directory. Versions are explicit pins. List packages in dependency order.
+3. Copy the approved packages to a root-controlled directory on each target, such as `/srv/medicuria-packages`. Preserve SSH host-key verification and use the approved privilege escalation mechanism.
+4. Supply an explicit inventory with a `medicuria` host group. Do not use a wildcard fleet inventory. Keep credentials outside inventory and version control.
+5. Supply a package manifest with `apiVersion` equal to `deployment.medicuria.io/packages/v1` and a nonempty `packages` array. Each entry has exactly `name`, `version`, `file`, and `sha256`. Digests contain real verified lowercase hexadecimal. Files are direct `.deb` children of the package directory. Versions are explicit pins. List packages in dependency order.
 
 Run the byte-integrity verifier on the controller's copy of the bundle.
 
 ```sh
-python3 deploy/provisioning/validate_local_packages.py /srv/synqoria-packages /secure/site/packages.json
+python3 deploy/provisioning/validate_local_packages.py /srv/medicuria-packages /secure/site/packages.json
 ```
 
 Its `CONTENT_INTEGRITY_VERIFIED` result does not authenticate a release signer. The SEDM release verifier must independently approve the package signature and trust root.

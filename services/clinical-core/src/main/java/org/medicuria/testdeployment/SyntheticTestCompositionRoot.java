@@ -1,0 +1,256 @@
+package org.medicuria.testdeployment;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
+import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
+import java.lang.reflect.Proxy;
+import java.net.InetSocketAddress;
+import java.sql.*;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.*;
+import java.util.concurrent.Executors;
+import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import javax.sql.DataSource;
+import org.medicuria.facility.*;
+import org.medicuria.http.BearerAdmission;
+import org.medicuria.http.ClinicalResponse;
+import org.medicuria.longitudinal.*;
+import org.medicuria.security.TrustedAccessContext;
+
+/**
+ * TEST-ONLY composition root (Issue #338, M04): wires {@link LongitudinalHttpHandler}, {@link BedOccupancyHttpHandler} (guarded) and
+ * {@link AdtWorkflowHttpHandler} onto the REAL code paths (restricted-role PostgreSQL, FORCE RLS, AES-GCM aggregate, GatedPlacementGuard) with
+ * synthetic stand-ins ONLY for the four inputs that production does not yet have: identity verifier, key custody, roster, consent evidence.
+ *
+ * <p>It is additive and isolated:
+ * <ul>
+ * <li>nothing outside {@code org.medicuria.testdeployment} references it, and the default Maven build does not even compile this package
+ *     (profile {@code synthetic-test-deployment}); the production profile therefore still has no composition root and fails closed;</li>
+ * <li>{@link SyntheticDeploymentConfig#fromEnvironment} must succeed first (three switches, synthetic issuer/audience/key ids, synthetic database name);</li>
+ * <li>the database login must be NOSUPERUSER and NOBYPASSRLS and the connected database name must contain {@code synthetic} or {@code test};</li>
+ * <li>the mode is decided once at start-up and is never read from a request; every response carries {@code X-Medicuria-Synthetic-Data-Only: true};</li>
+ * <li>a conspicuous banner is written to stderr and the system logger at start-up.</li>
+ * </ul>
+ * Safe-to-enable scope is synthetic data in an isolated test deployment only. It makes no production, clinical or security-acceptance claim.
+ */
+public final class SyntheticTestCompositionRoot {
+ private SyntheticTestCompositionRoot(){}
+ public static final String HEADER="X-Medicuria-Synthetic-Data-Only";
+
+ public record Assembly(Map<String,HttpHandler> routes,List<String> banner,org.medicuria.events.ClinicalOutboxRunner outbox){}
+
+ public static List<String> banner(SyntheticDeploymentConfig cfg){
+  List<String> l=new ArrayList<>();
+  String bar="!".repeat(96);
+  l.add(bar);
+  l.add("!!  Medicuria SYNTHETIC-DATA TEST DEPLOYMENT - NOT FOR REAL PATIENTS - NOT A PRODUCTION AUTHENTICATION PATH");
+  l.add("!!  Identity = TEST-ONLY issuer pinned by config ("+cfg.issuer()+"); key custody = config-supplied SYNTHETIC key;");
+  l.add("!!  roster and consent evidence = SYNTHETIC file. Never point this at real patient data. Discard the database with the test run.");
+  if(cfg.bindsBeyondLoopback())l.add("!!  WARNING: listening on a non-loopback interface ("+cfg.bindHost()+"); keep it on an isolated private network.");
+  l.add(bar);
+  return List.copyOf(l);
+ }
+
+ static void verifyDatabase(DataSource ds){
+  try(Connection c=ds.getConnection();Statement s=c.createStatement();
+      ResultSet r=s.executeQuery("SELECT r.rolsuper,r.rolbypassrls,current_database() FROM pg_roles r WHERE r.rolname=current_user")){
+   if(!r.next())throw new SyntheticDeploymentRefused("database_role_unknown");
+   if(r.getBoolean(1)||r.getBoolean(2))throw new SyntheticDeploymentRefused("database_role_unrestricted");
+   String db=r.getString(3).toLowerCase(Locale.ROOT);
+   if(!(db.contains("synthetic")||db.contains("test"))||db.contains("prod")||db.contains("live")||db.equals("postgres"))throw new SyntheticDeploymentRefused("database_not_synthetic");
+  }catch(SQLException e){throw new SyntheticDeploymentRefused("database_unavailable");}
+ }
+
+ /** Builds the handlers. Validates the database role BEFORE anything is mounted. */
+ public static Assembly assemble(SyntheticDeploymentConfig cfg,DataSource ds,Clock clock){return assemble(cfg,ds,clock,org.medicuria.production.ConsentEvidencePort.UNCONFIGURED);}
+ public static Assembly assemble(SyntheticDeploymentConfig cfg,DataSource ds,Clock clock,org.medicuria.production.ConsentEvidencePort consent){return assemble(cfg,ds,clock,consent,System::getenv);}
+ /** {@code env} supplies only the M07-M12 gate flags. It is read by the production gates on every call, so a module is dark unless its flag and written reference are both set. */
+ public static Assembly assemble(SyntheticDeploymentConfig cfg,DataSource ds,Clock clock,org.medicuria.production.ConsentEvidencePort consent,Function<String,String> env){
+  Objects.requireNonNull(cfg);Objects.requireNonNull(ds);Objects.requireNonNull(clock);Objects.requireNonNull(consent);Objects.requireNonNull(env);
+  // FINDING for any real composition root: the audit chain hashes command instants that PostgreSQL stores at microsecond precision, so a
+  // nanosecond clock (Linux, JDK 25) breaks the chain on the next load. The server clock MUST be truncated to microseconds.
+  clock=Clock.tick(clock,java.time.Duration.ofNanos(1000));
+  SyntheticDeploymentConfig.requireSyntheticIssuer(cfg.issuer());
+  verifyDatabase(ds);
+  var roster=SyntheticRoster.load(cfg.rosterFile());
+  var verifier=new SyntheticTestIdentityVerifier(cfg,clock,clock.instant().plus(java.time.Duration.ofDays(31)));
+  BearerAdmission bearer=SyntheticRoster.admission(verifier,roster,cfg);
+  var evidence=roster.evidence(clock);
+  var keys=new SyntheticKeyResolver(cfg);
+  var persistence=new LongitudinalJdbcPersistence(ds,keys);
+  EncounterAdmissionGateway gateway=new EncounterAdmissionGateway.CaseStateGateway(new PersistenceStateLoader(persistence));
+  BedOccupancyHttpHandler.ScopedConnections scoped=a->()->{
+   Connection c=ds.getConnection();
+   try{c.setAutoCommit(false);ScopedDbTransaction.bind(c,a);return c;}catch(SQLException|RuntimeException e){try{c.close();}catch(SQLException ignored){}throw e;}
+  };
+  GatedPlacementGuard.PatientGate patients=(a,p)->new org.medicuria.registration.PatientExistence(()->scoped.forActor(a).open()).requireActive(a,p);
+  Map<String,HttpHandler> routes=new LinkedHashMap<>();
+  routes.put("/api/v1/clinical/synthetic",marked(new SyntheticSupportHandler(bearer,evidence,new LongitudinalJdbcProvisioning(ds,keys),patients,clock)));
+  routes.put("/api/v1/clinical/adt",marked(new AdtWorkflowHttpHandler(bearer,scoped,clock,gateway,patients)));
+  // M01 registry shares the /patients prefix with the longitudinal handler; dispatch on the handler's own route test, as ProductionRouter does.
+  HttpHandler longitudinal=LongitudinalClinicalWiring.jdbcHandler(ds,keys,bearer,evidence,clock);
+  var registry=new org.medicuria.registration.PatientRegistryHttpHandler(bearer,a->()->scoped.forActor(a).open(),roster,clock,cfg.dataKey());
+  var provisioning=new EncounterProvisioningHttpHandler(bearer,evidence,new LongitudinalJdbcProvisioning(ds,keys),patients,clock);
+  // M07-M12 are the production handlers behind the production gates, wired as ProductionCompositionRoot wires them (M11 is not mounted there yet).
+  // Governed inputs stay absent: M08 keeps its refusing services, M09 its orders-only ports, M10 has no shift feed, M12 its refusing scheduling and PACS ports.
+  final Clock moduleClock=clock;
+  var allergies=new org.medicuria.allergy.AllergyHttpHandler(bearer,a->()->scoped.forActor(a).open(),moduleClock,new org.medicuria.safety.ModuleGate("M07",env::apply));
+  var medicationGate=new org.medicuria.safety.ModuleGate("M08",env::apply);
+  var medication=new org.medicuria.medication.MedicationHttpHandler(bearer,a->()->scoped.forActor(a).open(),org.medicuria.medication.MedicationHttpHandler.refusing(medicationGate),medicationGate,moduleClock);
+  var doses=new org.medicuria.doseadministration.DoseAdministrationHttpHandler(bearer,a->()->scoped.forActor(a).open(),moduleClock,new org.medicuria.safety.ModuleGate("M09",env::apply),org.medicuria.doseadministration.DoseAdministrationPorts.ordersOnly(new org.medicuria.doseadministration.MedicationDoseOrderAdapter(medicationGate)));
+  var nursing=new org.medicuria.nursing.NursingHttpHandler(bearer,a->()->scoped.forActor(a).open(),org.medicuria.nursing.ShiftAuthority.UNAVAILABLE,new org.medicuria.nursing.NursingModuleGate(env::apply),moduleClock);
+  var laboratory=new org.medicuria.laboratory.LabHttpHandler(bearer,a->()->scoped.forActor(a).open(),moduleClock,new org.medicuria.laboratory.LabModuleGate(env::apply));
+  var imagingGate=org.medicuria.imaging.ImagingModuleGate.fromEnvironment(env::apply);
+  var imaging=new org.medicuria.imaging.ImagingHttpHandler(bearer,a->()->scoped.forActor(a).open(),
+    connections->new org.medicuria.imaging.ImagingJdbc(connections,imagingGate,new org.medicuria.imaging.ImagingPorts.RefusingSchedulingReadContract(),new org.medicuria.imaging.ImagingPorts.RefusingPacsViewerPort()),imagingGate,moduleClock);
+  routes.put("/api/v1/clinical/nursing/",marked(nursing));
+  routes.put("/api/v1/clinical/lab/",marked(laboratory));
+  routes.put("/api/v1/medication/",marked(medication));
+  routes.put("/api/v1/imaging/",marked(imaging));
+  routes.put("/api/v1/clinical/patients",marked(x->{String p=x.getRequestURI().getRawPath();if(org.medicuria.allergy.AllergyHttpHandler.handles(p))allergies.handle(x);else if(org.medicuria.doseadministration.DoseAdministrationHttpHandler.handles(p))doses.handle(x);else if(EncounterProvisioningHttpHandler.handles(p))provisioning.handle(x);else if(org.medicuria.registration.PatientRegistryHttpHandler.handles(p))registry.handle(x);else longitudinal.handle(x);}));
+  // The staff read boundary and M03 run on the production handlers. Disclosure is decided by the M32 port only.
+  var staffCell=marked(new org.medicuria.production.StaffCellHttpHandler(bearer,ds,consent,clock));
+  routes.put("/api/v1/security",staffCell);routes.put("/api/v1/facility",staffCell);routes.put("/api/v1/patients",staffCell);
+  var triagePort=new org.medicuria.triage.TriageJdbcPersistence(ds,keys);
+  org.medicuria.registration.PatientExistenceAccess.ScopedConnections existenceScope=a->scoped.forActor(a).open();
+  var triageGate=new org.medicuria.triage.TriagePatientGate(actor->org.medicuria.registration.PatientExistenceAccess.forCaller(existenceScope,actor));
+  var coordinator=new org.medicuria.triage.TriageCommandCoordinator(triagePort,triageGate);
+  var emergency=new org.medicuria.triage.EmergencyIntakeHttpHandler(bearer,new org.medicuria.triage.EmergencyIntakeService(triagePort,coordinator,cfg.dataKey()),roster,clock);
+  // M03 queue, intake, assessment and handover: the production triage handlers, dispatched as ProductionRouter dispatches them.
+  var acuity=new org.medicuria.triage.TriageAcuityPolicyJdbc(a->()->scoped.forActor(a).open());
+  var reader=new org.medicuria.triage.TriageAuthenticatedReadGateway(triagePort);
+  org.medicuria.triage.TriageCommandHttpHandler.ClinicalEvidenceSource triageEvidence=evidence::resolve;
+  var triageCommands=new org.medicuria.triage.TriageCommandHttpHandler(bearer,triageEvidence,new org.medicuria.triage.TriageAuthenticatedCommandGateway(coordinator,acuity),clock);
+  var triageIntake=new org.medicuria.triage.TriageIntakeHttpHandler(bearer,triageEvidence,coordinator,clock);
+  var triageRead=new org.medicuria.triage.TriageReadHttpHandler(bearer,triageEvidence,reader,clock);
+  var triageWorklist=new org.medicuria.triage.TriageWorklistHttpHandler(bearer,triageEvidence,reader,clock);
+  var triageAnnotations=new org.medicuria.triage.TriageQueueAnnotationHttpHandler(bearer,triageEvidence,reader,acuity::active,clock);
+  var acuityHandler=new org.medicuria.triage.TriageAcuityPolicyHttpHandler(bearer,acuity,clock);
+  routes.put("/api/v1/triage",marked(x->{java.net.URI u=x.getRequestURI();String p=u.getRawPath();
+   if(org.medicuria.triage.EmergencyIntakeHttpHandler.PATH.equals(p))emergency.handle(x);
+   else if(org.medicuria.triage.TriageAcuityPolicyHttpHandler.handles(p))acuityHandler.handle(x);
+   else if(org.medicuria.triage.TriageIntakeHttpHandler.route(u)!=null)triageIntake.handle(x);
+   else if(org.medicuria.triage.TriageCommandHttpHandler.route(u)!=null)triageCommands.handle(x);
+   else if(org.medicuria.triage.TriageWorklistHttpHandler.route(u)!=null)triageWorklist.handle(x);
+   else if(org.medicuria.triage.TriageQueueAnnotationHttpHandler.route(u)!=null)triageAnnotations.handle(x);
+   else if(org.medicuria.triage.TriageReadHttpHandler.route(u)!=null)triageRead.handle(x);
+   else ClinicalResponse.send(x,404,ClinicalResponse.problem(404,"not_found"));}));
+   routes.put(org.medicuria.triage.TriageFacilityQueueHttpHandler.PATH,marked(new org.medicuria.triage.TriageFacilityQueueHttpHandler(bearer,evidence,triagePort::caseIds,new org.medicuria.triage.TriageAuthenticatedReadGateway(triagePort),clock)));
+  routes.put("/api/v1/clinical/encounters/worklist",marked(new org.medicuria.longitudinal.EncounterWorklistHttpHandler(bearer,scoped,clock)));
+  var beds=new BedOccupancyHttpHandler(bearer,scoped,clock,new GatedPlacementGuard(gateway,clock));
+  // M05 diagnoses: the production handler on the same scoped connections, dispatched on its own route test as ProductionRouter does.
+  var diagnoses=new DiagnosisHttpHandler(bearer,scoped::forActor,clock);
+  routes.put("/api/v1/clinical",marked(x->{String p=x.getRequestURI().getRawPath();if(DiagnosisHttpHandler.handles(p))diagnoses.handle(x);else if(org.medicuria.allergy.AllergyHttpHandler.handles(p))allergies.handle(x);else if(org.medicuria.doseadministration.DoseAdministrationHttpHandler.handles(p))doses.handle(x);else beds.handle(x);}));
+  // The dispatcher role is separate from the runtime role. Without its settings events stay pending in the outbox, and the banner says so.
+  org.medicuria.events.ClinicalOutboxRunner outbox=null;List<String> lines=new ArrayList<>(banner(cfg));
+  String outboxUrl=env.apply("MEDICURIA_OUTBOX_DB_URL");
+  if(outboxUrl!=null&&!outboxUrl.isBlank()){
+   String outboxUser=env.apply("MEDICURIA_OUTBOX_DB_USER"),outboxPassword=env.apply("MEDICURIA_OUTBOX_DB_PASSWORD");
+   outbox=org.medicuria.facility.BedProjectionOutbox.runner(ds,()->{java.sql.Connection c=DriverManager.getConnection(outboxUrl,outboxUser,outboxPassword);c.setAutoCommit(false);return c;},clock);
+  }else lines.add("MEDICURIA_OUTBOX_DB_URL is not configured: clinical outbox events stay pending.");
+  return new Assembly(Collections.unmodifiableMap(routes),List.copyOf(lines),outbox);
+ }
+
+ private static HttpHandler marked(HttpHandler delegate){
+  return x->{x.getResponseHeaders().set(HEADER,"true");x.getResponseHeaders().set("X-Medicuria-Deployment-Mode","synthetic-test-only");delegate.handle(x);};
+ }
+
+ /** Starts the isolated test server. Refuses (throws) before binding a port if any gate fails. */
+ public static HttpServer start(SyntheticDeploymentConfig cfg,DataSource ds,Clock clock)throws IOException{return start(cfg,ds,clock,System::getenv);}
+ /** As {@link #start(SyntheticDeploymentConfig,DataSource,Clock)}, reading the M07-M12 gate flags from {@code env}. */
+ public static HttpServer start(SyntheticDeploymentConfig cfg,DataSource ds,Clock clock,Function<String,String> env)throws IOException{
+  org.medicuria.production.ConsentEvidencePort consent=org.medicuria.production.ConsentEvidencePort.UNCONFIGURED;
+  String m32=System.getenv("MEDICURIA_M32_PROVIDER");
+  if(m32!=null&&!m32.isBlank()){
+   var factory=org.medicuria.production.ProductionPorts.discover().consent().get(m32);
+   if(factory==null)throw new SyntheticDeploymentRefused("m32_provider_unavailable");
+   try{consent=factory.create(System.getenv());}catch(RuntimeException e){throw new SyntheticDeploymentRefused("m32_provider_unavailable");}
+  }
+  Assembly a=assemble(cfg,ds,clock,consent,env);
+  for(String line:a.banner()){System.err.println(line);System.getLogger("org.medicuria.testdeployment").log(System.Logger.Level.WARNING,line);}
+  HttpServer server=HttpServer.create(new InetSocketAddress(cfg.bindHost(),cfg.port()),0);
+  a.routes().forEach(server::createContext);
+  server.setExecutor(Executors.newFixedThreadPool(8));
+  if(a.outbox()!=null)a.outbox().start(java.time.Duration.ofSeconds(5));
+  server.start();
+  return server;
+ }
+
+ static DataSource driverManager(SyntheticDeploymentConfig cfg){
+  return (DataSource)Proxy.newProxyInstance(DataSource.class.getClassLoader(),new Class<?>[]{DataSource.class},(p,m,a)->{
+   if(m.getName().equals("getConnection")&&(a==null||a.length==0))return DriverManager.getConnection(cfg.jdbcUrl(),cfg.dbUser(),cfg.dbPassword());
+   if(m.getName().equals("toString"))return "SyntheticDriverManagerSource";
+   throw new UnsupportedOperationException(m.getName());
+  });
+ }
+
+ /** Process entry point. Exits non-zero with a stable refusal code unless every gate passes. */
+ public static void main(String[] args)throws Exception{
+  SyntheticDeploymentConfig cfg;
+  try{cfg=SyntheticDeploymentConfig.fromEnvironment(System.getenv());}
+  catch(SyntheticDeploymentRefused r){System.err.println(r.getMessage());System.exit(78);return;}
+  HttpServer server;
+  try{server=start(cfg,driverManager(cfg),Clock.systemUTC());}
+  catch(SyntheticDeploymentRefused r){System.err.println(r.getMessage());System.exit(78);return;}
+  Runtime.getRuntime().addShutdownHook(new Thread(()->server.stop(0)));
+  System.err.println("synthetic test deployment listening on "+server.getAddress());
+ }
+
+ /**
+  * Synthetic-only support routes:
+  *   GET  /api/v1/clinical/synthetic/mode                                            (no auth; no data) lets a BFF detect the mode
+  *   POST /api/v1/clinical/synthetic/patients/{patientId}/encounters/{encounterId}/provision   (needs capability encounter.provision)
+  * Provisioning creates the EMPTY planned case row that production reaches through an unbuilt onboarding service; it is the only way a BFF can
+  * start an M04 case in a test cell.
+  */
+ static final class SyntheticSupportHandler implements HttpHandler {
+  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+  private static final Pattern MODE=Pattern.compile("^/api/v1/clinical/synthetic/mode$");
+  private static final Pattern PROVISION=Pattern.compile("^/api/v1/clinical/synthetic/patients/("+U+")/encounters/("+U+")/provision$");
+  private final BearerAdmission bearer;private final LongitudinalHttpHandler.ClinicalEvidenceSource evidence;
+  private final LongitudinalJdbcProvisioning provisioning;private final GatedPlacementGuard.PatientGate patients;private final Clock clock;
+  SyntheticSupportHandler(BearerAdmission bearer,LongitudinalHttpHandler.ClinicalEvidenceSource evidence,LongitudinalJdbcProvisioning provisioning,GatedPlacementGuard.PatientGate patients,Clock clock){
+   this.bearer=bearer;this.evidence=evidence;this.provisioning=provisioning;this.patients=patients;this.clock=clock;
+  }
+  @Override public void handle(HttpExchange x)throws IOException{
+   UUID rid=UUID.randomUUID();
+   try{
+    var uri=x.getRequestURI();String path=uri.getRawPath();
+    if(uri.getRawQuery()!=null||uri.getRawFragment()!=null||path==null){ClinicalResponse.send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
+    if(MODE.matcher(path).matches()){
+     if(!x.getRequestMethod().equals("GET")){ClinicalResponse.send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
+     ClinicalResponse.send(x,200,"{\"mode\":\"synthetic-test-only\",\"realPatientData\":false,\"authentication\":\"test-issuer-pinned-by-config\"}",rid);return;
+    }
+    Matcher m=PROVISION.matcher(path);
+    if(!m.matches()){ClinicalResponse.send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
+    if(!x.getRequestMethod().equals("POST")){ClinicalResponse.send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
+    var h=x.getRequestHeaders();
+    for(String n:List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User"))
+     if(h.containsKey(n)){ClinicalResponse.send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+    var len=h.getFirst("Content-Length");
+    if(h.containsKey("Content-Type")||(len!=null&&!len.equals("0"))||x.getRequestBody().readNBytes(1).length!=0){ClinicalResponse.send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+    Instant now=clock.instant();
+    Optional<TrustedAccessContext> id=bearer.admit(h,now);
+    if(id.isEmpty()){ClinicalResponse.send(x,401,ClinicalResponse.problem(401,"authentication_required"),rid);return;}
+    UUID patient=UUID.fromString(m.group(1)),encounter=UUID.fromString(m.group(2));
+    var proof=evidence.resolve(id.get(),patient,"encounter.provision",now);
+    if(proof==null||proof.isEmpty()){ClinicalResponse.send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
+    try{
+     try{patients.requireActive(id.get(),patient);}
+     catch(org.medicuria.registration.PatientIdentityJdbc.Refused r){
+      if(r.code().equals("patient_merged")){ClinicalResponse.send(x,409,ClinicalResponse.problem(409,"patient_merged"),rid);return;}
+      if(r.code().equals("unavailable")){ClinicalResponse.send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);return;}
+      ClinicalResponse.send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;
+     }
+     provisioning.initialize(id.get(),proof.get(),new ClinicalCaseCore.Scope(id.get().tenantId(),id.get().facilityId(),patient,encounter),now);
+     ClinicalResponse.send(x,201,"{\"provisioned\":true}",rid);
+    }catch(SecurityException e){ClinicalResponse.send(x,404,ClinicalResponse.problem(404,"not_found"),rid);}
+     catch(IllegalStateException e){ClinicalResponse.send(x,409,ClinicalResponse.problem(409,"state_conflict"),rid);}
+   }catch(RuntimeException e){ClinicalResponse.send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
+  }
+ }
+}

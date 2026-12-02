@@ -1,6 +1,6 @@
 /**
  * M33 grant-admin HTTP core + sync feed against a real disposable PostgreSQL database.
- * Requires: SYNQORIA_POSTGRES_INTEGRATION=1, a superuser in PG* env, and the `pg` package
+ * Requires: MEDICURIA_POSTGRES_INTEGRATION=1, a superuser in PG* env, and the `pg` package
  * (npm install --no-save pg@8.23.1). No mocks of the database; the only stub is the
  * identity verifier function injected for resolveAdminIdentity (a signed-JWT verifier is
  * covered by existing P03 tests).
@@ -14,10 +14,10 @@ import pg from "pg";
 import {handleGrantAdmin,resolveAdminIdentity} from "../apps/web/lib/m33/grant-admin-http.mjs";
 import {createGrantAdminService} from "../apps/web/lib/m33/grant-admin-service.mjs";
 import {syncWorkforceGrantFeed} from "../services/identity/sync/workforce_grant_feed_sync.mjs";
-if(process.env.SYNQORIA_POSTGRES_INTEGRATION!=="1")throw Error("Requires disposable PostgreSQL integration DB");
+if(process.env.MEDICURIA_POSTGRES_INTEGRATION!=="1")throw Error("Requires disposable PostgreSQL integration DB");
 const cfg={host:process.env.PGHOST||"127.0.0.1",port:Number(process.env.PGPORT||5432),
  user:process.env.PGUSER||"postgres",password:process.env.PGPASSWORD||"test-only-never-use-production",
- database:process.env.PGDATABASE||"synqoria_oidc_test"};
+ database:process.env.PGDATABASE||"medicuria_oidc_test"};
 const env={...process.env,PGHOST:cfg.host,PGPORT:String(cfg.port),PGUSER:cfg.user,PGPASSWORD:cfg.password,PGDATABASE:cfg.database};
 const PSQL=process.env.PSQL_BIN||"psql";
 const run=(sql,{fail=false}={})=>{
@@ -39,28 +39,28 @@ const T=()=>({shiftFrom:new Date(Date.now()-3600e3).toISOString(),shiftUntil:new
 
 test("setup: apply identity scripts as owner, operations V001+V002 and sync authority script, login principals",async()=>{
  run(`DO $$ BEGIN
-  IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='synqoria_identity_admin_owner') THEN CREATE ROLE synqoria_identity_admin_owner NOLOGIN NOSUPERUSER NOBYPASSRLS; END IF;
-  IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='synqoria_identity_admin_runtime') THEN CREATE ROLE synqoria_identity_admin_runtime NOLOGIN NOINHERIT NOBYPASSRLS; END IF;
-  IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='synqoria_identity_grant_feed_reader') THEN CREATE ROLE synqoria_identity_grant_feed_reader NOLOGIN NOINHERIT NOBYPASSRLS; END IF;
-  IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='synqoria_operations_grant_sync') THEN CREATE ROLE synqoria_operations_grant_sync NOLOGIN NOINHERIT NOBYPASSRLS; END IF;
-  IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='synqoria_operations_runtime') THEN CREATE ROLE synqoria_operations_runtime LOGIN PASSWORD 'ops-ci-only' NOINHERIT NOBYPASSRLS; END IF;
+  IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_identity_admin_owner') THEN CREATE ROLE medicuria_identity_admin_owner NOLOGIN NOSUPERUSER NOBYPASSRLS; END IF;
+  IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_identity_admin_runtime') THEN CREATE ROLE medicuria_identity_admin_runtime NOLOGIN NOINHERIT NOBYPASSRLS; END IF;
+  IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_identity_grant_feed_reader') THEN CREATE ROLE medicuria_identity_grant_feed_reader NOLOGIN NOINHERIT NOBYPASSRLS; END IF;
+  IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_operations_grant_sync') THEN CREATE ROLE medicuria_operations_grant_sync NOLOGIN NOINHERIT NOBYPASSRLS; END IF;
+  IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_operations_runtime') THEN CREATE ROLE medicuria_operations_runtime LOGIN PASSWORD 'ops-ci-only' NOINHERIT NOBYPASSRLS; END IF;
   IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='m33_test_admin_login') THEN CREATE ROLE m33_test_admin_login LOGIN PASSWORD '${PW}' NOINHERIT NOSUPERUSER NOBYPASSRLS; END IF;
   IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='m33_test_feed_login') THEN CREATE ROLE m33_test_feed_login LOGIN PASSWORD '${PW}' NOINHERIT NOSUPERUSER NOBYPASSRLS; END IF;
   IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='m33_test_sync_login') THEN CREATE ROLE m33_test_sync_login LOGIN PASSWORD '${PW}' NOINHERIT NOSUPERUSER NOBYPASSRLS; END IF;
  END $$;
- GRANT synqoria_identity_admin_runtime TO m33_test_admin_login WITH INHERIT FALSE, SET TRUE;
- GRANT synqoria_identity_grant_feed_reader TO m33_test_feed_login WITH INHERIT FALSE, SET TRUE;
- GRANT synqoria_operations_grant_sync TO m33_test_sync_login WITH INHERIT FALSE, SET TRUE;
- CREATE SCHEMA IF NOT EXISTS synqoria_identity; ALTER SCHEMA synqoria_identity OWNER TO synqoria_identity_admin_owner;`);
+ GRANT medicuria_identity_admin_runtime TO m33_test_admin_login WITH INHERIT FALSE, SET TRUE;
+ GRANT medicuria_identity_grant_feed_reader TO m33_test_feed_login WITH INHERIT FALSE, SET TRUE;
+ GRANT medicuria_operations_grant_sync TO m33_test_sync_login WITH INHERIT FALSE, SET TRUE;
+ CREATE SCHEMA IF NOT EXISTS medicuria_identity; ALTER SCHEMA medicuria_identity OWNER TO medicuria_identity_admin_owner;`);
  for(const f of ["workforce_grant_admin_v1","workforce_grant_revocation_reason_v1","workforce_grant_feed_reader_v1"])
-  run("SET ROLE synqoria_identity_admin_owner;\n"+file("services/identity/db/"+f+".sql"));
+  run("SET ROLE medicuria_identity_admin_owner;\n"+file("services/identity/db/"+f+".sql"));
  run(file("services/operations-core/db/migration/V001__seven_operations_cells.sql"));
  run(file("services/operations-core/db/migration/V002__workforce_and_operational_evidence.sql"));
  run(file("services/identity/db/operations_workforce_grants_sync_authority_v1.sql"));
  run(file("services/identity/db/operations_workforce_grants_sync_authority_v1.sql")); // idempotent re-apply
- run(`SET ROLE synqoria_identity_admin_owner;SELECT set_config('synqoria.cell','${cell}',false);
- INSERT INTO synqoria_identity.permission_catalog VALUES('${cell}','ops.stock.read'),('${cell}','ops.stock.write');
- INSERT INTO synqoria_identity.admin_authorities VALUES
+ run(`SET ROLE medicuria_identity_admin_owner;SELECT set_config('medicuria.cell','${cell}',false);
+ INSERT INTO medicuria_identity.permission_catalog VALUES('${cell}','ops.stock.read'),('${cell}','ops.stock.write');
+ INSERT INTO medicuria_identity.admin_authorities VALUES
   ('${cell}','${fac}','${maker}',true,false,false,true,now()+interval '1 day'),
   ('${cell}','${fac}','${checker}',false,true,false,true,now()+interval '1 day'),
   ('${cell}','${fac}','${both}',true,true,true,true,now()+interval '1 day'),
@@ -76,8 +76,8 @@ test.after(async()=>{await pool?.end();await feed?.end();await writer?.end();});
 test("feed shape equals operations-core V002 workforce_grants columns (name, type, order)",()=>{
  const q=(schema,rel)=>run(`SELECT string_agg(column_name||':'||data_type,',' ORDER BY ordinal_position) FROM information_schema.columns
   WHERE table_schema='${schema}' AND table_name='${rel}'`);
- assert.equal(q("synqoria_identity","workforce_grants_feed"),q("synqoria_operations","workforce_grants"));
- assert.match(q("synqoria_operations","workforce_grants"),/^cell_id:uuid,facility_id:uuid,actor_id:uuid,grant_revision:bigint,permissions:ARRAY/);
+ assert.equal(q("medicuria_identity","workforce_grants_feed"),q("medicuria_operations","workforce_grants"));
+ assert.match(q("medicuria_operations","workforce_grants"),/^cell_id:uuid,facility_id:uuid,actor_id:uuid,grant_revision:bigint,permissions:ARRAY/);
 });
 
 test("identity comes only from the verified session; absent/invalid is rejected",async()=>{
@@ -142,8 +142,8 @@ test("revoke needs reason and authority; reason persisted; grants and audit list
  assert.equal((await call(id(revoker),"POST",["grants","revoke"],{body:{actorId:nurse,reason:"left the ward again"}})).body.grantRevision,"2","already revoked: no second reason row");
  const after=(await call(id(revoker),"GET",["grants"])).body.items.find(x=>x.actor_id===nurse);
  assert.equal(after.active,false);assert.equal(after.revocation_reason,"left the ward");
- assert.equal(run(`SET ROLE synqoria_identity_admin_owner;SELECT set_config('synqoria.cell','${cell}',false);SELECT count(*) FROM synqoria_identity.grant_revocation_reasons;`).split("\n").pop(),"1");
- assert.match(run(`SET ROLE synqoria_identity_admin_owner;SELECT set_config('synqoria.cell','${cell}',false);UPDATE synqoria_identity.grant_revocation_reasons SET reason='tamper tamper';`,{fail:true}),/append-only/);
+ assert.equal(run(`SET ROLE medicuria_identity_admin_owner;SELECT set_config('medicuria.cell','${cell}',false);SELECT count(*) FROM medicuria_identity.grant_revocation_reasons;`).split("\n").pop(),"1");
+ assert.match(run(`SET ROLE medicuria_identity_admin_owner;SELECT set_config('medicuria.cell','${cell}',false);UPDATE medicuria_identity.grant_revocation_reasons SET reason='tamper tamper';`,{fail:true}),/append-only/);
  const audit=(await call(id(revoker),"GET",["audit"])).body.items;
  assert.deepEqual(audit.map(a=>a.kind).filter(k=>k!=="GRANT_REQUESTED").sort(),["GRANT_APPROVED","GRANT_REJECTED","GRANT_REVOKED"]);
  for(let i=0;i<audit.length-1;i++)assert.equal(audit[i].prev_hash,audit[i+1].entry_hash,"hash chain links");
@@ -164,36 +164,36 @@ test("sync feed: writer is a distinct authority, idempotent, monotonic, propagat
  await assert.rejects(()=>syncWorkforceGrantFeed({feedClient:feed,writerClient:feed,cells:[cell]}),/distinct/);
  await assert.rejects(()=>syncWorkforceGrantFeed({feedClient:feed,writerClient:writer,cells:[]}),/explicit_cell_list/);
  await assert.rejects(()=>syncWorkforceGrantFeed({feedClient:feed,writerClient:writer,cells:["x"]}),/explicit_cell_list/);
- const opsRead=sql=>run(`SET ROLE synqoria_operations_runtime;SELECT set_config('synqoria.cell','${cell}',false);SELECT set_config('synqoria.facility','${fac}',false);${sql}`).split("\n").pop();
- assert.equal(opsRead("SELECT count(*) FROM synqoria_operations.workforce_grants;"),"0");
+ const opsRead=sql=>run(`SET ROLE medicuria_operations_runtime;SELECT set_config('medicuria.cell','${cell}',false);SELECT set_config('medicuria.facility','${fac}',false);${sql}`).split("\n").pop();
+ assert.equal(opsRead("SELECT count(*) FROM medicuria_operations.workforce_grants;"),"0");
  const first=await syncWorkforceGrantFeed({feedClient:feed,writerClient:writer,cells:[cell]});
  assert.deepEqual(first,{read:1,applied:1,skipped:0});
  const again=await syncWorkforceGrantFeed({feedClient:feed,writerClient:writer,cells:[cell]});
  assert.deepEqual(again,{read:1,applied:0,skipped:1},"replay is a no-op");
  // after revocation (revision 2, active=false) the operations row must read inactive with revision 2
- assert.equal(opsRead(`SELECT grant_revision||':'||active FROM synqoria_operations.workforce_grants WHERE actor_id='${nurse}';`),"2:false");
+ assert.equal(opsRead(`SELECT grant_revision||':'||active FROM medicuria_operations.workforce_grants WHERE actor_id='${nurse}';`),"2:false");
  // exactness: operations row equals the feed row, including microsecond reviewed_at
- const a=run(`SET ROLE synqoria_identity_admin_owner;SELECT set_config('synqoria.cell','${cell}',false);SELECT reviewed_at::text||permissions::text||approved_by||source_ref FROM synqoria_identity.workforce_grants_feed WHERE actor_id='${nurse}';`).split("\n").pop();
- assert.equal(opsRead(`SELECT reviewed_at::text||permissions::text||approved_by||source_ref FROM synqoria_operations.workforce_grants WHERE actor_id='${nurse}';`),a);
+ const a=run(`SET ROLE medicuria_identity_admin_owner;SELECT set_config('medicuria.cell','${cell}',false);SELECT reviewed_at::text||permissions::text||approved_by||source_ref FROM medicuria_identity.workforce_grants_feed WHERE actor_id='${nurse}';`).split("\n").pop();
+ assert.equal(opsRead(`SELECT reviewed_at::text||permissions::text||approved_by||source_ref FROM medicuria_operations.workforce_grants WHERE actor_id='${nurse}';`),a);
  // stale revision never overwrites
- await writer.query("BEGIN");await writer.query("SET LOCAL ROLE synqoria_operations_grant_sync");
- await writer.query("SELECT set_config('synqoria.cell',$1,true),set_config('synqoria.facility',$2,true)",[cell,fac]);
- const stale=await writer.query(`SELECT synqoria_operations.apply_workforce_grant_feed_row($1,$2,$3,1,ARRAY['ops.stock.read'],true,now(),now()+interval '1 hour',now()+interval '1 hour',$4,'stale',now()) AS a`,[cell,fac,nurse,checker]);
+ await writer.query("BEGIN");await writer.query("SET LOCAL ROLE medicuria_operations_grant_sync");
+ await writer.query("SELECT set_config('medicuria.cell',$1,true),set_config('medicuria.facility',$2,true)",[cell,fac]);
+ const stale=await writer.query(`SELECT medicuria_operations.apply_workforce_grant_feed_row($1,$2,$3,1,ARRAY['ops.stock.read'],true,now(),now()+interval '1 hour',now()+interval '1 hour',$4,'stale',now()) AS a`,[cell,fac,nurse,checker]);
  assert.equal(stale.rows[0].a,false);
  await writer.query("ROLLBACK");
- assert.equal(opsRead(`SELECT grant_revision||':'||active FROM synqoria_operations.workforce_grants WHERE actor_id='${nurse}';`),"2:false");
+ assert.equal(opsRead(`SELECT grant_revision||':'||active FROM medicuria_operations.workforce_grants WHERE actor_id='${nurse}';`),"2:false");
 });
 
 test("authority separation on the operations table: runtime stays read-only; sync is scoped, cannot delete",async()=>{
- const sc=`SELECT set_config('synqoria.cell','${cell}',false);SELECT set_config('synqoria.facility','${fac}',false);`;
- const ins=`INSERT INTO synqoria_operations.workforce_grants VALUES('${cell}','${fac}','${randomUUID()}',1,ARRAY['x'],true,now(),now()+interval '1 hour',now()+interval '1 hour','${checker}','s',now());`;
- assert.match(run(`SET ROLE synqoria_operations_runtime;${sc}${ins}`,{fail:true}),/permission denied/i);
- assert.match(run(`SET ROLE synqoria_operations_runtime;${sc}UPDATE synqoria_operations.workforce_grants SET active=true;`,{fail:true}),/permission denied/i);
- assert.match(run(`SET ROLE synqoria_operations_grant_sync;${sc}DELETE FROM synqoria_operations.workforce_grants;`,{fail:true}),/permission denied/i);
- assert.match(run(`SET ROLE synqoria_operations_grant_sync;${sc}UPDATE synqoria_operations.workforce_grants SET actor_id=gen_random_uuid();`,{fail:true}),/permission denied/i);
- assert.equal(run("SET ROLE synqoria_operations_grant_sync;SELECT count(*) FROM synqoria_operations.workforce_grants;"),"0","unscoped sync sees nothing");
- assert.match(run(`SET ROLE synqoria_operations_grant_sync;SELECT set_config('synqoria.cell','${cell}',false);SELECT set_config('synqoria.facility','${randomUUID()}',false);${ins}`,{fail:true}),/row-level security/i);
- assert.equal(run(`SELECT has_table_privilege('synqoria_operations_runtime','synqoria_operations.workforce_grants','INSERT')::text||has_table_privilege('synqoria_operations_runtime','synqoria_operations.workforce_grants','UPDATE')::text`),"falsefalse");
+ const sc=`SELECT set_config('medicuria.cell','${cell}',false);SELECT set_config('medicuria.facility','${fac}',false);`;
+ const ins=`INSERT INTO medicuria_operations.workforce_grants VALUES('${cell}','${fac}','${randomUUID()}',1,ARRAY['x'],true,now(),now()+interval '1 hour',now()+interval '1 hour','${checker}','s',now());`;
+ assert.match(run(`SET ROLE medicuria_operations_runtime;${sc}${ins}`,{fail:true}),/permission denied/i);
+ assert.match(run(`SET ROLE medicuria_operations_runtime;${sc}UPDATE medicuria_operations.workforce_grants SET active=true;`,{fail:true}),/permission denied/i);
+ assert.match(run(`SET ROLE medicuria_operations_grant_sync;${sc}DELETE FROM medicuria_operations.workforce_grants;`,{fail:true}),/permission denied/i);
+ assert.match(run(`SET ROLE medicuria_operations_grant_sync;${sc}UPDATE medicuria_operations.workforce_grants SET actor_id=gen_random_uuid();`,{fail:true}),/permission denied/i);
+ assert.equal(run("SET ROLE medicuria_operations_grant_sync;SELECT count(*) FROM medicuria_operations.workforce_grants;"),"0","unscoped sync sees nothing");
+ assert.match(run(`SET ROLE medicuria_operations_grant_sync;SELECT set_config('medicuria.cell','${cell}',false);SELECT set_config('medicuria.facility','${randomUUID()}',false);${ins}`,{fail:true}),/row-level security/i);
+ assert.equal(run(`SELECT has_table_privilege('medicuria_operations_runtime','medicuria_operations.workforce_grants','INSERT')::text||has_table_privilege('medicuria_operations_runtime','medicuria_operations.workforce_grants','UPDATE')::text`),"falsefalse");
  // feed reader is read-only on identity
- assert.match(run(`SET ROLE synqoria_identity_grant_feed_reader;SELECT set_config('synqoria.cell','${cell}',false);DELETE FROM synqoria_identity.workforce_grants;`,{fail:true}),/permission denied/i);
+ assert.match(run(`SET ROLE medicuria_identity_grant_feed_reader;SELECT set_config('medicuria.cell','${cell}',false);DELETE FROM medicuria_identity.workforce_grants;`,{fail:true}),/permission denied/i);
 });

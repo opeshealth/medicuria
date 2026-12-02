@@ -38,7 +38,7 @@ func decodeFixture(input []byte) ([]byte, error) {
 
 func TestBundleCodecFormatsRoundTripAndDeterminism(t *testing.T) {
 	payload := bytes.Repeat([]byte("Medicuria synthetic offline payload\n"), 8192)
-	for _, name := range []string{"synqoria-offline-bundle.tar.zst", "legacy.tar.gz", ""} {
+	for _, name := range []string{"medicuria-offline-bundle.tar.zst", "legacy.tar.gz", ""} {
 		t.Run(name, func(t *testing.T) {
 			first := compressedFixture(t, name, payload)
 			second := compressedFixture(t, name, payload)
@@ -159,13 +159,13 @@ func TestSignedZstandardBundleRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	key := testRelease(t, root, keys)
-	if err := os.Remove(filepath.Join(root, "synqoria-deployment-manifest.json")); err != nil {
+	if err := os.Remove(filepath.Join(root, "medicuria-deployment-manifest.json")); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Remove(filepath.Join(root, "synqoria-deployment-manifest.json.signature")); err != nil {
+	if err := os.Remove(filepath.Join(root, "medicuria-deployment-manifest.json.signature")); err != nil {
 		t.Fatal(err)
 	}
-	bundle := filepath.Join(t.TempDir(), "synqoria-offline-bundle.tar.zst")
+	bundle := filepath.Join(t.TempDir(), "medicuria-offline-bundle.tar.zst")
 	if err := BuildBundle(root, bundle, key, "synthetic-zstandard-test"); err != nil {
 		t.Fatal(err)
 	}

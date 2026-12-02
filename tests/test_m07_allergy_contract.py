@@ -7,12 +7,12 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
-SPEC = json.loads((ROOT / 'contracts/openapi/synqoria-m07-allergies-v1.json').read_text(encoding='utf-8'))
-M26 = yaml.safe_load((ROOT / 'contracts/openapi/synqoria-m26-nutrition-v1.yaml').read_text(encoding='utf-8'))
+SPEC = json.loads((ROOT / 'contracts/openapi/medicuria-m07-allergies-v1.json').read_text(encoding='utf-8'))
+M26 = yaml.safe_load((ROOT / 'contracts/openapi/medicuria-m26-nutrition-v1.yaml').read_text(encoding='utf-8'))
 CC = ROOT / 'services/clinical-core'
-HANDLER = (CC / 'src/main/java/org/synqoria/allergy/AllergyHttpHandler.java').read_text(encoding='utf-8')
-JDBC = (CC / 'src/main/java/org/synqoria/allergy/AllergyJdbc.java').read_text(encoding='utf-8')
-MODEL = (CC / 'src/main/java/org/synqoria/allergy/AllergyModel.java').read_text(encoding='utf-8')
+HANDLER = (CC / 'src/main/java/org/medicuria/allergy/AllergyHttpHandler.java').read_text(encoding='utf-8')
+JDBC = (CC / 'src/main/java/org/medicuria/allergy/AllergyJdbc.java').read_text(encoding='utf-8')
+MODEL = (CC / 'src/main/java/org/medicuria/allergy/AllergyModel.java').read_text(encoding='utf-8')
 V51 = (CC / 'db/migration/V051__platform_patient_safety_state.sql').read_text(encoding='utf-8')
 V52 = (CC / 'db/migration/V052__m07_allergy_intolerance_reconciliation.sql').read_text(encoding='utf-8')
 V53 = (CC / 'db/migration/V053__platform_safety_state_m01_hook.sql').read_text(encoding='utf-8')
@@ -153,7 +153,7 @@ class M26Compatibility(unittest.TestCase):
         self.assertEqual(M26['paths']['/feed/patients/{patientRef}/allergies']['put']['operationId'], 'feedAllergies')
 
     def test_consumer_source_still_enforces_what_the_projection_assumes(self):
-        nutrition = ROOT / 'services/nutrition-core/src/main/java/org/synqoria/nutrition'
+        nutrition = ROOT / 'services/nutrition-core/src/main/java/org/medicuria/nutrition'
         domain = (nutrition / 'domain/Domain.java').read_text(encoding='utf-8')
         orders = (nutrition / 'OrderService.java').read_text(encoding='utf-8')
         # code shape, 64 max, stale-version refusal, idempotent consumption by sourceEventId, freshness (verifiedAt not in the future)
@@ -167,7 +167,7 @@ class M26Compatibility(unittest.TestCase):
         self.assertIn('no_known_allergies', (nutrition.parent.parent.parent.parent.parent.parent / 'db/migration/V001__m26_nutrition_core.sql').read_text(encoding='utf-8'))
 
     def test_documented_deltas_exist(self):
-        proj = (CC / 'src/main/java/org/synqoria/allergy/AllergyFeedProjection.java').read_text(encoding='utf-8')
+        proj = (CC / 'src/main/java/org/medicuria/allergy/AllergyFeedProjection.java').read_text(encoding='utf-8')
         self.assertIn('DELTA vs M26', proj)
         self.assertIn('no "withdraw/unknown" message', proj)
 
@@ -218,7 +218,7 @@ class DatabaseStructure(unittest.TestCase):
         for name in ('PatientSafetyStatePgIntegrationTest', 'AllergyPgIntegrationTest', 'AllergyHttpPgIntegrationTest'):
             self.assertIn(name, required)
         lane = (ROOT / '.github/workflows/m07-safety-state-ci.yml').read_text(encoding='utf-8')
-        for token in ('postgres:18.6', 'synqoria_clinical_runtime', 'NOBYPASSRLS', 'assert_surefire_ran.py', 'tools/pg_required/m07-safety.txt', 'test_m07_allergy_contract', 'm07_allergies_web.test.mjs'):
+        for token in ('postgres:18.6', 'medicuria_clinical_runtime', 'NOBYPASSRLS', 'assert_surefire_ran.py', 'tools/pg_required/m07-safety.txt', 'test_m07_allergy_contract', 'm07_allergies_web.test.mjs'):
             self.assertIn(token, lane)
 
 

@@ -1,6 +1,6 @@
 # SYNTHETIC-DATA TEST STACK ONLY. Not a production deployment and never for real patient data.
 # Use deploy/synthetic/up.sh. Secrets are generated into the stack's volume at start; none are committed.
-name: synqoria-synthetic
+name: medicuria-synthetic
 
 x-spring: &spring
   restart: "no"
@@ -20,7 +20,7 @@ x-gated: &gated
 
 services:
   secrets-init:
-    image: synqoria-synthetic/clinical-core
+    image: medicuria-synthetic/clinical-core
     build: { context: ../../services/clinical-core }
     user: "0:0"
     entrypoint: ["sh", "/init/secrets.sh"]
@@ -35,9 +35,9 @@ services:
     user: postgres
     networks: [backend]
     environment:
-      POSTGRES_PASSWORD_FILE: /run/synqoria/postgres_password
+      POSTGRES_PASSWORD_FILE: /run/medicuria/postgres_password
     volumes:
-      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: db } }
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: db } }
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "postgres"]
       interval: 3s
@@ -52,7 +52,7 @@ services:
     networks: [backend]
     entrypoint: ["sh", "/init/db-init.sh"]
     volumes:
-      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: db } }
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: db } }
       - ./init:/init:ro
       - ../../services:/services:ro
       - authority:/authority:ro
@@ -69,28 +69,28 @@ services:
     networks: [backend]
     entrypoint: ["sh", "/init/seed.sh"]
     volumes:
-      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: seed } }
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: seed } }
       - ./init:/init:ro
       - ../../services:/services:ro
 
   clinical-probe:
-    image: synqoria-synthetic/clinical-core
+    image: medicuria-synthetic/clinical-core
     profiles: [tools]
     networks: [backend]
     entrypoint: ["bash", "/init/probe-clinical.sh"]
     environment: &clinical-switches
-      SYNQORIA_TEST_DEPLOYMENT: "true"
-      SYNQORIA_PROFILE: test-deployment
-      SYNQORIA_SYNTHETIC_DATA_ACK: I-ACKNOWLEDGE-SYNTHETIC-DATA-ONLY-NO-REAL-PATIENTS
-      SYNQORIA_TEST_ISSUER: *issuer
-      SYNQORIA_TEST_AUDIENCE: synqoria-synthetic-clinical
+      MEDICURIA_TEST_DEPLOYMENT: "true"
+      MEDICURIA_PROFILE: test-deployment
+      MEDICURIA_SYNTHETIC_DATA_ACK: I-ACKNOWLEDGE-SYNTHETIC-DATA-ONLY-NO-REAL-PATIENTS
+      MEDICURIA_TEST_ISSUER: *issuer
+      MEDICURIA_TEST_AUDIENCE: medicuria-synthetic-clinical
     volumes:
-      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: probe } }
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: probe } }
       - ./init:/init:ro
 
   oidc-issuer:
     build: { context: ./oidc-issuer }
-    image: synqoria-synthetic/oidc-issuer
+    image: medicuria-synthetic/oidc-issuer
     networks:
       backend:
         aliases: [oidc-synthetic.test]
@@ -100,12 +100,12 @@ services:
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     volumes:
-      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: issuer } }
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: issuer } }
     depends_on:
       secrets-init: { condition: service_completed_successfully }
 
   clinical-core:
-    image: synqoria-synthetic/clinical-core
+    image: medicuria-synthetic/clinical-core
     build: { context: ../../services/clinical-core }
     networks: [backend]
     hostname: clinical-core
@@ -115,157 +115,157 @@ services:
     cap_drop: [ALL]
     environment:
       <<: *clinical-switches
-      SYNQORIA_TEST_ISSUER_KID: synthetic-test-issuer-1
-      SYNQORIA_TEST_DATA_KEY_ID: synthetic-test-key-1
-      SYNQORIA_TEST_ROSTER_FILE: /run/synqoria/roster.txt
-      SYNQORIA_TEST_DB_URL: jdbc:postgresql://postgres:5432/clinical_synthetic_test
-      SYNQORIA_TEST_DB_USER: synqoria_clinical_runtime
-      SYNQORIA_TEST_BIND: clinical-core
-      SYNQORIA_TEST_PORT: "8480"
+      MEDICURIA_TEST_ISSUER_KID: synthetic-test-issuer-1
+      MEDICURIA_TEST_DATA_KEY_ID: synthetic-test-key-1
+      MEDICURIA_TEST_ROSTER_FILE: /run/medicuria/roster.txt
+      MEDICURIA_TEST_DB_URL: jdbc:postgresql://postgres:5432/clinical_synthetic_test
+      MEDICURIA_TEST_DB_USER: medicuria_clinical_runtime
+      MEDICURIA_TEST_BIND: clinical-core
+      MEDICURIA_TEST_PORT: "8480"
     volumes:
-      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: clinical-core } }
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: clinical-core } }
     depends_on:
       db-init: { condition: service_completed_successfully }
 
   analytics-core:
     <<: *spring
     build: { context: ../../services/analytics-core }
-    image: synqoria-synthetic/analytics-core
+    image: medicuria-synthetic/analytics-core
     environment:
-      SYNQORIA_ANALYTICS_JDBC_URL: jdbc:postgresql://postgres:5432/analytics_synthetic_test
-      SYNQORIA_ANALYTICS_DB_USERNAME: synqoria_analytics_runtime
-      SYNQORIA_ANALYTICS_OIDC_ISSUER: *issuer
-      SYNQORIA_ANALYTICS_OIDC_AUDIENCE: synqoria-synthetic-analytics
+      MEDICURIA_ANALYTICS_JDBC_URL: jdbc:postgresql://postgres:5432/analytics_synthetic_test
+      MEDICURIA_ANALYTICS_DB_USERNAME: medicuria_analytics_runtime
+      MEDICURIA_ANALYTICS_OIDC_ISSUER: *issuer
+      MEDICURIA_ANALYTICS_OIDC_AUDIENCE: medicuria-synthetic-analytics
     volumes:
-      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: analytics-core } }
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: analytics-core } }
 
   audit-core:
     <<: *spring
     build: { context: ../../services/audit-core }
-    image: synqoria-synthetic/audit-core
+    image: medicuria-synthetic/audit-core
     environment:
-      SYNQORIA_AUDIT_JDBC_URL: jdbc:postgresql://postgres:5432/audit_synthetic_test
-      SYNQORIA_AUDIT_DB_USERNAME: synqoria_audit_runtime
-      SYNQORIA_AUDIT_OIDC_ISSUER: *issuer
-      SYNQORIA_AUDIT_OIDC_AUDIENCE: synqoria-synthetic-audit
+      MEDICURIA_AUDIT_JDBC_URL: jdbc:postgresql://postgres:5432/audit_synthetic_test
+      MEDICURIA_AUDIT_DB_USERNAME: medicuria_audit_runtime
+      MEDICURIA_AUDIT_OIDC_ISSUER: *issuer
+      MEDICURIA_AUDIT_OIDC_AUDIENCE: medicuria-synthetic-audit
     volumes:
-      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: audit-core } }
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: audit-core } }
 
   cell-lifecycle-core:
     <<: *spring
     build: { context: ../../services/cell-lifecycle-core }
-    image: synqoria-synthetic/cell-lifecycle-core
+    image: medicuria-synthetic/cell-lifecycle-core
     environment:
-      SYNQORIA_FLEET_JDBC_URL: jdbc:postgresql://postgres:5432/fleet_synthetic_test
-      SYNQORIA_FLEET_DB_USERNAME: synqoria_fleet_runtime
-      SYNQORIA_FLEET_OIDC_ISSUER: *issuer
-      SYNQORIA_FLEET_OIDC_AUDIENCE: synqoria-synthetic-fleet
+      MEDICURIA_FLEET_JDBC_URL: jdbc:postgresql://postgres:5432/fleet_synthetic_test
+      MEDICURIA_FLEET_DB_USERNAME: medicuria_fleet_runtime
+      MEDICURIA_FLEET_OIDC_ISSUER: *issuer
+      MEDICURIA_FLEET_OIDC_AUDIENCE: medicuria-synthetic-fleet
     volumes:
-      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: cell-lifecycle-core } }
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: cell-lifecycle-core } }
 
   clinical-content-core:
     <<: *spring
     build: { context: ../../services/clinical-content-core }
-    image: synqoria-synthetic/clinical-content-core
+    image: medicuria-synthetic/clinical-content-core
     environment:
-      SYNQORIA_CONTENT_JDBC_URL: jdbc:postgresql://postgres:5432/content_synthetic_test
-      SYNQORIA_CONTENT_DB_USERNAME: synqoria_content_runtime
-      SYNQORIA_CONTENT_OIDC_ISSUER: *issuer
-      SYNQORIA_CONTENT_OIDC_AUDIENCE: synqoria-synthetic-content
+      MEDICURIA_CONTENT_JDBC_URL: jdbc:postgresql://postgres:5432/content_synthetic_test
+      MEDICURIA_CONTENT_DB_USERNAME: medicuria_content_runtime
+      MEDICURIA_CONTENT_OIDC_ISSUER: *issuer
+      MEDICURIA_CONTENT_OIDC_AUDIENCE: medicuria-synthetic-content
     volumes:
-      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: clinical-content-core } }
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: clinical-content-core } }
 
   # hr-payroll-core and nutrition-core have required governed values with no default (a labour rule and clinical windows).
   # They are never invented here: both stay behind a profile and up.sh starts them only if the operator supplies the values.
   hr-payroll-core:
     <<: [*spring, *gated]
     build: { context: ../../services/hr-payroll-core }
-    image: synqoria-synthetic/hr-payroll-core
+    image: medicuria-synthetic/hr-payroll-core
     environment:
-      SYNQORIA_HR_JDBC_URL: jdbc:postgresql://postgres:5432/hr_synthetic_test
-      SYNQORIA_HR_DB_USERNAME: synqoria_hr_runtime
-      SYNQORIA_HR_OIDC_ISSUER: *issuer
-      SYNQORIA_HR_OIDC_AUDIENCE: synqoria-synthetic-hr
-      SYNQORIA_HR_FACILITY_ZONE: UTC
-      SYNQORIA_HR_MIN_REST_HOURS: ${SYNQORIA_HR_MIN_REST_HOURS:-}
+      MEDICURIA_HR_JDBC_URL: jdbc:postgresql://postgres:5432/hr_synthetic_test
+      MEDICURIA_HR_DB_USERNAME: medicuria_hr_runtime
+      MEDICURIA_HR_OIDC_ISSUER: *issuer
+      MEDICURIA_HR_OIDC_AUDIENCE: medicuria-synthetic-hr
+      MEDICURIA_HR_FACILITY_ZONE: UTC
+      MEDICURIA_HR_MIN_REST_HOURS: ${MEDICURIA_HR_MIN_REST_HOURS:-}
     volumes:
-      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: hr-payroll-core } }
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: hr-payroll-core } }
 
   nutrition-core:
     <<: [*spring, *gated]
     build: { context: ../../services, dockerfile: nutrition-core/Dockerfile }
-    image: synqoria-synthetic/nutrition-core
+    image: medicuria-synthetic/nutrition-core
     environment:
-      SYNQORIA_NUTRITION_JDBC_URL: jdbc:postgresql://postgres:5432/nutrition_synthetic_test
-      SYNQORIA_NUTRITION_DB_USERNAME: synqoria_nutrition_runtime
-      SYNQORIA_NUTRITION_OIDC_ISSUER: *issuer
-      SYNQORIA_NUTRITION_OIDC_AUDIENCE: synqoria-synthetic-nutrition
-      SYNQORIA_NUTRITION_ALLERGY_MAX_AGE_HOURS: ${SYNQORIA_NUTRITION_ALLERGY_MAX_AGE_HOURS:-}
-      SYNQORIA_NUTRITION_MEAL_WINDOW_MINUTES: ${SYNQORIA_NUTRITION_MEAL_WINDOW_MINUTES:-}
+      MEDICURIA_NUTRITION_JDBC_URL: jdbc:postgresql://postgres:5432/nutrition_synthetic_test
+      MEDICURIA_NUTRITION_DB_USERNAME: medicuria_nutrition_runtime
+      MEDICURIA_NUTRITION_OIDC_ISSUER: *issuer
+      MEDICURIA_NUTRITION_OIDC_AUDIENCE: medicuria-synthetic-nutrition
+      MEDICURIA_NUTRITION_ALLERGY_MAX_AGE_HOURS: ${MEDICURIA_NUTRITION_ALLERGY_MAX_AGE_HOURS:-}
+      MEDICURIA_NUTRITION_MEAL_WINDOW_MINUTES: ${MEDICURIA_NUTRITION_MEAL_WINDOW_MINUTES:-}
     volumes:
-      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: nutrition-core } }
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: nutrition-core } }
 
   integration-management-core:
     <<: *spring
     build: { context: ../../services/integration-management-core }
-    image: synqoria-synthetic/integration-management-core
+    image: medicuria-synthetic/integration-management-core
     environment:
-      SYNQORIA_INTEGRATION_MANAGEMENT_JDBC_URL: jdbc:postgresql://postgres:5432/integration_synthetic_test
-      SYNQORIA_INTEGRATION_MANAGEMENT_DB_USERNAME: synqoria_integration_runtime
-      SYNQORIA_INTEGRATION_MANAGEMENT_OIDC_ISSUER: *issuer
-      SYNQORIA_INTEGRATION_MANAGEMENT_OIDC_AUDIENCE: synqoria-synthetic-integration
+      MEDICURIA_INTEGRATION_MANAGEMENT_JDBC_URL: jdbc:postgresql://postgres:5432/integration_synthetic_test
+      MEDICURIA_INTEGRATION_MANAGEMENT_DB_USERNAME: medicuria_integration_runtime
+      MEDICURIA_INTEGRATION_MANAGEMENT_OIDC_ISSUER: *issuer
+      MEDICURIA_INTEGRATION_MANAGEMENT_OIDC_AUDIENCE: medicuria-synthetic-integration
     volumes:
-      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: integration-management-core } }
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: integration-management-core } }
 
   offline-sync-core:
     <<: *spring
     build: { context: ../../services/offline-sync-core }
-    image: synqoria-synthetic/offline-sync-core
+    image: medicuria-synthetic/offline-sync-core
     environment:
-      SYNQORIA_OFFLINE_JDBC_URL: jdbc:postgresql://postgres:5432/offline_synthetic_test
-      SYNQORIA_OFFLINE_DB_USERNAME: synqoria_offline_runtime
-      SYNQORIA_OFFLINE_OIDC_ISSUER: *issuer
-      SYNQORIA_OFFLINE_OIDC_AUDIENCE: synqoria-synthetic-offline
+      MEDICURIA_OFFLINE_JDBC_URL: jdbc:postgresql://postgres:5432/offline_synthetic_test
+      MEDICURIA_OFFLINE_DB_USERNAME: medicuria_offline_runtime
+      MEDICURIA_OFFLINE_OIDC_ISSUER: *issuer
+      MEDICURIA_OFFLINE_OIDC_AUDIENCE: medicuria-synthetic-offline
     volumes:
-      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: offline-sync-core } }
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: offline-sync-core } }
 
   operations-core:
     <<: *spring
     build: { context: ../../services/operations-core }
-    image: synqoria-synthetic/operations-core
+    image: medicuria-synthetic/operations-core
     environment:
-      SYNQORIA_OPS_JDBC_URL: jdbc:postgresql://postgres:5432/operations_synthetic_test
-      SYNQORIA_OPS_DB_USERNAME: synqoria_operations_runtime
-      SYNQORIA_OPS_OIDC_ISSUER: *issuer
-      SYNQORIA_OPS_OIDC_AUDIENCE: synqoria-synthetic-operations
+      MEDICURIA_OPS_JDBC_URL: jdbc:postgresql://postgres:5432/operations_synthetic_test
+      MEDICURIA_OPS_DB_USERNAME: medicuria_operations_runtime
+      MEDICURIA_OPS_OIDC_ISSUER: *issuer
+      MEDICURIA_OPS_OIDC_AUDIENCE: medicuria-synthetic-operations
       # Dedicated least-privilege login (db/runtime-authority/R001); password arrives in service.env.
-      SYNQORIA_OPS_EVIDENCE_ISSUER_JDBC_URL: jdbc:postgresql://postgres:5432/operations_synthetic_test
-      SYNQORIA_OPS_EVIDENCE_ISSUER_USERNAME: synqoria_operations_evidence_issuer
+      MEDICURIA_OPS_EVIDENCE_ISSUER_JDBC_URL: jdbc:postgresql://postgres:5432/operations_synthetic_test
+      MEDICURIA_OPS_EVIDENCE_ISSUER_USERNAME: medicuria_operations_evidence_issuer
     volumes:
-      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: operations-core } }
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: operations-core } }
 
   # M13 is a gated module (Issue #71): started only with this profile, and every route answers 503 module_not_authorized unless the flag and written reference are set.
-  # SYNQORIA_M13_M08_BASE_URL is deliberately absent, so release stays on the refusing authority.
+  # MEDICURIA_M13_M08_BASE_URL is deliberately absent, so release stays on the refusing authority.
   pharmacy-core:
     <<: *spring
     profiles: [m13-pharmacy]
     build: { context: ../../services/pharmacy-core }
-    image: synqoria-synthetic/pharmacy-core
+    image: medicuria-synthetic/pharmacy-core
     environment:
-      SYNQORIA_PHARMACY_JDBC_URL: jdbc:postgresql://postgres:5432/pharmacy_synthetic_test
-      SYNQORIA_PHARMACY_DB_USERNAME: synqoria_pharmacy_runtime
-      SYNQORIA_PHARMACY_OIDC_ISSUER: *issuer
-      SYNQORIA_PHARMACY_OIDC_AUDIENCE: synqoria-synthetic-pharmacy
-      SYNQORIA_PHARMACY_FACILITY_ZONE: UTC
-      SYNQORIA_M13_ENABLED: ${SYNQORIA_M13_ENABLED:-}
-      SYNQORIA_M13_AUTHORIZATION_REF: ${SYNQORIA_M13_AUTHORIZATION_REF:-}
+      MEDICURIA_PHARMACY_JDBC_URL: jdbc:postgresql://postgres:5432/pharmacy_synthetic_test
+      MEDICURIA_PHARMACY_DB_USERNAME: medicuria_pharmacy_runtime
+      MEDICURIA_PHARMACY_OIDC_ISSUER: *issuer
+      MEDICURIA_PHARMACY_OIDC_AUDIENCE: medicuria-synthetic-pharmacy
+      MEDICURIA_PHARMACY_FACILITY_ZONE: UTC
+      MEDICURIA_M13_ENABLED: ${MEDICURIA_M13_ENABLED:-}
+      MEDICURIA_M13_AUTHORIZATION_REF: ${MEDICURIA_M13_AUTHORIZATION_REF:-}
     volumes:
-      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: pharmacy-core } }
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: pharmacy-core } }
 
   # M13: prints the read-only M08 grants the relay needs. Runs only with the module's profile.
   m13-feed-authority:
     profiles: [m13-pharmacy]
-    image: synqoria-synthetic/pharmacy-core
+    image: medicuria-synthetic/pharmacy-core
     user: "0:0"
     network_mode: none
     entrypoint: ["sh", "/init/gen-authority.sh", "m13-feed"]
@@ -274,96 +274,96 @@ services:
   portal-core:
     <<: *spring
     build: { context: ../../services/portal-core }
-    image: synqoria-synthetic/portal-core
+    image: medicuria-synthetic/portal-core
     environment:
-      SYNQORIA_PORTAL_JDBC_URL: jdbc:postgresql://postgres:5432/portal_synthetic_test
-      SYNQORIA_PORTAL_DB_USERNAME: synqoria_portal_runtime
-      SYNQORIA_PORTAL_OIDC_ISSUER: *issuer
-      SYNQORIA_PORTAL_OIDC_AUDIENCE: synqoria-synthetic-portal
+      MEDICURIA_PORTAL_JDBC_URL: jdbc:postgresql://postgres:5432/portal_synthetic_test
+      MEDICURIA_PORTAL_DB_USERNAME: medicuria_portal_runtime
+      MEDICURIA_PORTAL_OIDC_ISSUER: *issuer
+      MEDICURIA_PORTAL_OIDC_AUDIENCE: medicuria-synthetic-portal
     volumes:
-      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: portal-core } }
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: portal-core } }
 
   privacy-core:
     <<: *spring
     build: { context: ../../services/privacy-core }
-    image: synqoria-synthetic/privacy-core
+    image: medicuria-synthetic/privacy-core
     environment:
-      SYNQORIA_PRIVACY_JDBC_URL: jdbc:postgresql://postgres:5432/privacy_synthetic_test
-      SYNQORIA_PRIVACY_DB_USERNAME: synqoria_privacy_runtime
-      SYNQORIA_PRIVACY_OIDC_ISSUER: *issuer
-      SYNQORIA_PRIVACY_OIDC_AUDIENCE: synqoria-synthetic-privacy
+      MEDICURIA_PRIVACY_JDBC_URL: jdbc:postgresql://postgres:5432/privacy_synthetic_test
+      MEDICURIA_PRIVACY_DB_USERNAME: medicuria_privacy_runtime
+      MEDICURIA_PRIVACY_OIDC_ISSUER: *issuer
+      MEDICURIA_PRIVACY_OIDC_AUDIENCE: medicuria-synthetic-privacy
     volumes:
-      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: privacy-core } }
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: privacy-core } }
 
   referrals-core:
     <<: *spring
     build: { context: ../../services, dockerfile: referrals-core/Dockerfile }
-    image: synqoria-synthetic/referrals-core
+    image: medicuria-synthetic/referrals-core
     environment:
-      SYNQORIA_REFERRAL_JDBC_URL: jdbc:postgresql://postgres:5432/referrals_synthetic_test
-      SYNQORIA_REFERRAL_DB_USERNAME: synqoria_referral_runtime
-      SYNQORIA_REFERRAL_OIDC_ISSUER: *issuer
-      SYNQORIA_REFERRAL_OIDC_AUDIENCE: synqoria-synthetic-referrals
+      MEDICURIA_REFERRAL_JDBC_URL: jdbc:postgresql://postgres:5432/referrals_synthetic_test
+      MEDICURIA_REFERRAL_DB_USERNAME: medicuria_referral_runtime
+      MEDICURIA_REFERRAL_OIDC_ISSUER: *issuer
+      MEDICURIA_REFERRAL_OIDC_AUDIENCE: medicuria-synthetic-referrals
     volumes:
-      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: referrals-core } }
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: referrals-core } }
 
   reliability-core:
     <<: *spring
     build: { context: ../../services/reliability-core }
-    image: synqoria-synthetic/reliability-core
+    image: medicuria-synthetic/reliability-core
     environment:
-      SYNQORIA_RELIABILITY_JDBC_URL: jdbc:postgresql://postgres:5432/reliability_synthetic_test
-      SYNQORIA_RELIABILITY_DB_USERNAME: synqoria_reliability_runtime
-      SYNQORIA_RELIABILITY_OIDC_ISSUER: *issuer
-      SYNQORIA_RELIABILITY_OIDC_AUDIENCE: synqoria-synthetic-reliability
+      MEDICURIA_RELIABILITY_JDBC_URL: jdbc:postgresql://postgres:5432/reliability_synthetic_test
+      MEDICURIA_RELIABILITY_DB_USERNAME: medicuria_reliability_runtime
+      MEDICURIA_RELIABILITY_OIDC_ISSUER: *issuer
+      MEDICURIA_RELIABILITY_OIDC_AUDIENCE: medicuria-synthetic-reliability
     volumes:
-      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: reliability-core } }
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: reliability-core } }
 
   scheduling-core:
     <<: *spring
     build: { context: ../../services/scheduling-core }
-    image: synqoria-synthetic/scheduling-core
+    image: medicuria-synthetic/scheduling-core
     environment:
-      SYNQORIA_SCHEDULING_JDBC_URL: jdbc:postgresql://postgres:5432/scheduling_synthetic_test
-      SYNQORIA_SCHEDULING_DB_USERNAME: synqoria_schedule_runtime
-      SYNQORIA_SCHEDULING_OIDC_ISSUER: *issuer
-      SYNQORIA_SCHEDULING_OIDC_AUDIENCE: synqoria-synthetic-scheduling
+      MEDICURIA_SCHEDULING_JDBC_URL: jdbc:postgresql://postgres:5432/scheduling_synthetic_test
+      MEDICURIA_SCHEDULING_DB_USERNAME: medicuria_schedule_runtime
+      MEDICURIA_SCHEDULING_OIDC_ISSUER: *issuer
+      MEDICURIA_SCHEDULING_OIDC_AUDIENCE: medicuria-synthetic-scheduling
     volumes:
-      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: scheduling-core } }
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: scheduling-core } }
 
   # Gated (Issue #71): every route answers 503 module_not_authorized unless the flag and written reference are set, so these stay dark by default.
   insurance-core:
     <<: *spring
     build: { context: ../../services/insurance-core }
-    image: synqoria-synthetic/insurance-core
+    image: medicuria-synthetic/insurance-core
     environment:
-      SYNQORIA_INSURANCE_JDBC_URL: jdbc:postgresql://postgres:5432/insurance_synthetic_test
-      SYNQORIA_INSURANCE_DB_USERNAME: synqoria_insurance_runtime
-      SYNQORIA_INSURANCE_OIDC_ISSUER: *issuer
-      SYNQORIA_INSURANCE_OIDC_AUDIENCE: synqoria-synthetic-insurance
-      SYNQORIA_M20_ENABLED: ${SYNQORIA_M20_ENABLED:-}
-      SYNQORIA_M20_AUTHORIZATION_REF: ${SYNQORIA_M20_AUTHORIZATION_REF:-}
+      MEDICURIA_INSURANCE_JDBC_URL: jdbc:postgresql://postgres:5432/insurance_synthetic_test
+      MEDICURIA_INSURANCE_DB_USERNAME: medicuria_insurance_runtime
+      MEDICURIA_INSURANCE_OIDC_ISSUER: *issuer
+      MEDICURIA_INSURANCE_OIDC_AUDIENCE: medicuria-synthetic-insurance
+      MEDICURIA_M20_ENABLED: ${MEDICURIA_M20_ENABLED:-}
+      MEDICURIA_M20_AUTHORIZATION_REF: ${MEDICURIA_M20_AUTHORIZATION_REF:-}
     volumes:
-      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: insurance-core } }
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: insurance-core } }
 
   specialty-core:
     <<: *spring
     build: { context: ../../services/specialty-core }
-    image: synqoria-synthetic/specialty-core
+    image: medicuria-synthetic/specialty-core
     environment:
-      SYNQORIA_SPECIALTY_JDBC_URL: jdbc:postgresql://postgres:5432/specialty_synthetic_test
-      SYNQORIA_SPECIALTY_DB_USERNAME: synqoria_specialty_runtime
-      SYNQORIA_SPECIALTY_OIDC_ISSUER: *issuer
-      SYNQORIA_SPECIALTY_OIDC_AUDIENCE: synqoria-synthetic-specialty
-      SYNQORIA_M17_ENABLED: ${SYNQORIA_M17_ENABLED:-}
-      SYNQORIA_M17_AUTHORIZATION_REF: ${SYNQORIA_M17_AUTHORIZATION_REF:-}
+      MEDICURIA_SPECIALTY_JDBC_URL: jdbc:postgresql://postgres:5432/specialty_synthetic_test
+      MEDICURIA_SPECIALTY_DB_USERNAME: medicuria_specialty_runtime
+      MEDICURIA_SPECIALTY_OIDC_ISSUER: *issuer
+      MEDICURIA_SPECIALTY_OIDC_AUDIENCE: medicuria-synthetic-specialty
+      MEDICURIA_M17_ENABLED: ${MEDICURIA_M17_ENABLED:-}
+      MEDICURIA_M17_AUTHORIZATION_REF: ${MEDICURIA_M17_AUTHORIZATION_REF:-}
     volumes:
-      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: specialty-core } }
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: specialty-core } }
 
   # Workers behind the "workers" profile. The authority services only print their read-only source grants, applied by db-init after migrations.
   audit-relay-authority:
     profiles: [workers]
-    image: synqoria-synthetic/audit-relay
+    image: medicuria-synthetic/audit-relay
     user: "0:0"
     network_mode: none
     entrypoint: ["sh", "/init/gen-authority.sh", "audit-relay"]
@@ -371,7 +371,7 @@ services:
 
   analytics-feed-authority:
     profiles: [workers]
-    image: synqoria-synthetic/analytics-feed
+    image: medicuria-synthetic/analytics-feed
     user: "0:0"
     network_mode: none
     entrypoint: ["sh", "/init/gen-authority.sh", "analytics-feed"]
@@ -382,22 +382,22 @@ services:
     <<: *spring
     profiles: [workers]
     build: { context: ../../services/audit-relay }
-    image: synqoria-synthetic/audit-relay
+    image: medicuria-synthetic/audit-relay
     environment:
-      SYNQORIA_AUDIT_RELAY_CONFIG: /run/synqoria/relay.json
+      MEDICURIA_AUDIT_RELAY_CONFIG: /run/medicuria/relay.json
     volumes:
-      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: audit-relay } }
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: audit-relay } }
 
   # Counts operational outbox events for M28. Sources stay unverified until M28 maker-checker registers and approves them; no contract or source is invented here.
   analytics-feed:
     <<: *spring
     profiles: [workers]
     build: { context: ../../services/analytics-feed }
-    image: synqoria-synthetic/analytics-feed
+    image: medicuria-synthetic/analytics-feed
     environment:
-      SYNQORIA_ANALYTICS_FEED_CONFIG: /run/synqoria/feed.json
+      MEDICURIA_ANALYTICS_FEED_CONFIG: /run/medicuria/feed.json
     volumes:
-      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: analytics-feed } }
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: analytics-feed } }
       - { type: volume, source: feed-token, target: /feed-token, read_only: true }
     depends_on:
       db-init: { condition: service_completed_successfully }
@@ -406,7 +406,7 @@ services:
 
   feed-token:
     profiles: [workers]
-    image: synqoria-synthetic/web
+    image: medicuria-synthetic/web
     user: "0:0"
     networks: [backend]
     read_only: true
@@ -414,7 +414,7 @@ services:
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     environment:
-      NODE_EXTRA_CA_CERTS: /run/synqoria/ca.pem
+      NODE_EXTRA_CA_CERTS: /run/medicuria/ca.pem
     entrypoint: ["node", "/e2e/mint-feed-token.mjs"]
     # Healthy once the first token exists, so analytics-feed never starts without one.
     healthcheck:
@@ -423,7 +423,7 @@ services:
       timeout: 3s
       retries: 40
     volumes:
-      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: feed-token } }
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: feed-token } }
       - feed-token:/feed-token
       - ./e2e:/e2e:ro
     depends_on:
@@ -431,41 +431,41 @@ services:
 
   web:
     build: { context: ../.., dockerfile: apps/web/Dockerfile }
-    image: synqoria-synthetic/web
+    image: medicuria-synthetic/web
     networks: [backend, edge]
     read_only: true
     tmpfs: ["/tmp", "/app/apps/web/.next/cache:uid=1000,gid=1000"]
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
-    ports: ["127.0.0.1:${SYNQORIA_SYNTHETIC_WEB_PORT:-13000}:3000"]
+    ports: ["127.0.0.1:${MEDICURIA_SYNTHETIC_WEB_PORT:-13000}:3000"]
     environment:
       # Identity bootstrap stays off: staff login therefore fails closed (503) in this stack.
-      SYNQORIA_CLINICAL_API_ORIGIN: http://clinical-core:8480
-      SYNQORIA_INSURANCE_API_ORIGIN: http://insurance-core:8120
-      SYNQORIA_SPECIALTY_API_ORIGIN: http://specialty-core:8117
-      SYNQORIA_ANALYTICS_API_ORIGIN: http://analytics-core:8098
-      SYNQORIA_AUDIT_API_ORIGIN: http://audit-core:8097
-      SYNQORIA_FLEET_API_ORIGIN: http://cell-lifecycle-core:8100
-      SYNQORIA_CONTENT_API_ORIGIN: http://clinical-content-core:8096
-      SYNQORIA_HR_API_ORIGIN: http://hr-payroll-core:8103
-      SYNQORIA_INTEGRATION_MANAGEMENT_API_ORIGIN: http://integration-management-core:8135
-      SYNQORIA_NUTRITION_API_ORIGIN: http://nutrition-core:8095
-      SYNQORIA_OFFLINE_API_ORIGIN: http://offline-sync-core:8099
-      SYNQORIA_OPS_API_ORIGIN: http://operations-core:8094
+      MEDICURIA_CLINICAL_API_ORIGIN: http://clinical-core:8480
+      MEDICURIA_INSURANCE_API_ORIGIN: http://insurance-core:8120
+      MEDICURIA_SPECIALTY_API_ORIGIN: http://specialty-core:8117
+      MEDICURIA_ANALYTICS_API_ORIGIN: http://analytics-core:8098
+      MEDICURIA_AUDIT_API_ORIGIN: http://audit-core:8097
+      MEDICURIA_FLEET_API_ORIGIN: http://cell-lifecycle-core:8100
+      MEDICURIA_CONTENT_API_ORIGIN: http://clinical-content-core:8096
+      MEDICURIA_HR_API_ORIGIN: http://hr-payroll-core:8103
+      MEDICURIA_INTEGRATION_MANAGEMENT_API_ORIGIN: http://integration-management-core:8135
+      MEDICURIA_NUTRITION_API_ORIGIN: http://nutrition-core:8095
+      MEDICURIA_OFFLINE_API_ORIGIN: http://offline-sync-core:8099
+      MEDICURIA_OPS_API_ORIGIN: http://operations-core:8094
       # M33 reads the identity schema directly and requires TLS to PostgreSQL. The synthetic stack provisions neither that database nor TLS,
       # so these stay empty and the M33 routes answer 503 m33_not_configured until an operator supplies them.
-      SYNQORIA_OPS_OIDC_AUDIENCE: synqoria-synthetic-operations
-      SYNQORIA_IDENTITY_M33_SCREENS_DATABASE_URL: ${SYNQORIA_IDENTITY_M33_SCREENS_DATABASE_URL:-}
-      SYNQORIA_IDENTITY_M33_SCREENS_DATABASE_CA: ${SYNQORIA_IDENTITY_M33_SCREENS_DATABASE_CA:-}
-      SYNQORIA_IDENTITY_ADMIN_DATABASE_URL: ${SYNQORIA_IDENTITY_ADMIN_DATABASE_URL:-}
-      SYNQORIA_IDENTITY_ADMIN_DATABASE_CA: ${SYNQORIA_IDENTITY_ADMIN_DATABASE_CA:-}
-      SYNQORIA_PHARMACY_API_ORIGIN: http://pharmacy-core:8104
-      SYNQORIA_PHARMACY_OIDC_AUDIENCE: synqoria-synthetic-pharmacy
-      SYNQORIA_PORTAL_API_ORIGIN: http://portal-core:8118
-      SYNQORIA_PRIVACY_API_ORIGIN: http://privacy-core:8132
-      SYNQORIA_REFERRAL_API_ORIGIN: http://referrals-core:8116
-      SYNQORIA_RELIABILITY_API_ORIGIN: http://reliability-core:8101
-      SYNQORIA_SCHEDULING_API_ORIGIN: http://scheduling-core:8102
+      MEDICURIA_OPS_OIDC_AUDIENCE: medicuria-synthetic-operations
+      MEDICURIA_IDENTITY_M33_SCREENS_DATABASE_URL: ${MEDICURIA_IDENTITY_M33_SCREENS_DATABASE_URL:-}
+      MEDICURIA_IDENTITY_M33_SCREENS_DATABASE_CA: ${MEDICURIA_IDENTITY_M33_SCREENS_DATABASE_CA:-}
+      MEDICURIA_IDENTITY_ADMIN_DATABASE_URL: ${MEDICURIA_IDENTITY_ADMIN_DATABASE_URL:-}
+      MEDICURIA_IDENTITY_ADMIN_DATABASE_CA: ${MEDICURIA_IDENTITY_ADMIN_DATABASE_CA:-}
+      MEDICURIA_PHARMACY_API_ORIGIN: http://pharmacy-core:8104
+      MEDICURIA_PHARMACY_OIDC_AUDIENCE: medicuria-synthetic-pharmacy
+      MEDICURIA_PORTAL_API_ORIGIN: http://portal-core:8118
+      MEDICURIA_PRIVACY_API_ORIGIN: http://privacy-core:8132
+      MEDICURIA_REFERRAL_API_ORIGIN: http://referrals-core:8116
+      MEDICURIA_RELIABILITY_API_ORIGIN: http://reliability-core:8101
+      MEDICURIA_SCHEDULING_API_ORIGIN: http://scheduling-core:8102
     depends_on:
       db-init: { condition: service_completed_successfully }
 

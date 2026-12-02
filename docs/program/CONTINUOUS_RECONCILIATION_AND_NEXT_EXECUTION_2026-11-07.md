@@ -1,4 +1,4 @@
-# SYNQORIA — canonical continuous reconciliation and execution control
+# MEDICURIA — canonical continuous reconciliation and execution control
 **Adopted:** 2026-11-07. **Authority:** current `main` source, current open PRs and independently verified checks. Older checkpoint markdown is historical, not the current completion ledger.
 
 ## Rule 0: no blind development, ever
@@ -20,7 +20,7 @@ At the start of **each** independent ChatGPT, Claude, Copilot or CI batch:
 ## Next path forward, in strict dependency order
 | Priority | Work package | Owner | Engineering output / acceptance |
 |---|---|---|---|
-| P0 | Fix M27 `@synqoria/ux-core` dependency resolution and duplicate shared React type failures | Integration lead | reproducible root/Next web build; failed lane reruns green |
+| P0 | Fix M27 `@medicuria/ux-core` dependency resolution and duplicate shared React type failures | Integration lead | reproducible root/Next web build; failed lane reruns green |
 | P0 | Establish verified P03 OIDC/JWKS identity and strictly scoped `/api/offline/session` integration | Integration lead + Claude interface review | signature, issuer, audience, expiry, user and cell/facility scope; revoked token denied |
 | P1 | Rebase and review M38 PR #56 against current main | Claude + integration lead | no duplicate work; browser SDK/real cookie+proxy end-to-end tests; honest 30-package status |
 | P1 | M39 real routing gateway admission, trusted service discovery and separate infrastructure executor | Integration lead | test hospital-cell isolation, maker/checker, health freshness, fail-closed routing on disposable 2-cell rig |

@@ -6,9 +6,9 @@ import {OidcFlowError,OIDC_FLOW_COOKIE,beginOidcAuthorization,inspectOidcAuthori
 
 const key=randomBytes(32).toString("hex"),now=1814980000000;
 const config={
- issuer:"https://identity.synqoria.org/realms/hospital",
- authorizationEndpoint:"https://identity.synqoria.org/realms/hospital/protocol/openid-connect/auth",
- clientId:"synqoria-staff",redirectUri:"https://app.synqoria.org/api/auth/oidc/callback",
+ issuer:"https://identity.medicuria.org/realms/hospital",
+ authorizationEndpoint:"https://identity.medicuria.org/realms/hospital/protocol/openid-connect/auth",
+ clientId:"medicuria-staff",redirectUri:"https://app.medicuria.org/api/auth/oidc/callback",
  flowKey:key
 };
 const begin=()=>beginOidcAuthorization(config,{now});
@@ -22,7 +22,7 @@ const rejects=fn=>assert.throws(fn,OidcFlowError);
 
 test("fixed HTTPS IdP redirect, cryptographic S256 challenge, encrypted scoped cookie",()=>{
  const start=begin(),url=new URL(start.authorizationUrl);
- assert.equal(url.origin,"https://identity.synqoria.org");
+ assert.equal(url.origin,"https://identity.medicuria.org");
  assert.equal(url.searchParams.get("response_type"),"code");
  assert.equal(url.searchParams.get("client_id"),config.clientId);
  assert.equal(url.searchParams.get("redirect_uri"),config.redirectUri);
@@ -32,7 +32,7 @@ test("fixed HTTPS IdP redirect, cryptographic S256 challenge, encrypted scoped c
  assert.match(url.searchParams.get("nonce"),/^[A-Za-z0-9_-]{32,128}$/);
  assert.ok(!url.toString().includes(key));
  assert.ok(!start.cookieValue.includes(url.searchParams.get("state")));
- assert.equal(OIDC_FLOW_COOKIE,"__Host-synqoria-oidc-flow");
+ assert.equal(OIDC_FLOW_COOKIE,"__Host-medicuria-oidc-flow");
  assert.deepEqual(oidcFlowCookieOptions(),{httpOnly:true,secure:true,sameSite:"lax",path:"/",maxAge:300,priority:"high"});
  assert.equal(clearOidcFlowCookieOptions().maxAge,0);
  assert.notEqual(begin().cookieValue,start.cookieValue);
@@ -72,19 +72,19 @@ test("issuer hint, callback origin, fragment and open-redirect fields are strict
  assert.equal(inspect(a,callback(a,null,"&iss="+encodeURIComponent(config.issuer))).code,"OpaqueAuthorizationCode0123456789");
  rejects(()=>inspect(a,callback(a,null,"&iss=https%3A%2F%2Fevil.example.org")));
  rejects(()=>inspect(a,callback(a,null,"&iss="+encodeURIComponent(config.issuer)+"&iss="+encodeURIComponent(config.issuer))));
- rejects(()=>inspect(a,callback(a).replace("https://app.synqoria.org","https://other.synqoria.org")));
+ rejects(()=>inspect(a,callback(a).replace("https://app.medicuria.org","https://other.medicuria.org")));
  rejects(()=>inspect(a,callback(a).replace("/api/auth/oidc/callback","/admin/callback")));
  rejects(()=>inspect(a,callback(a).replace("code=OpaqueAuthorizationCode0123456789","code=%3Cscript%3E")));
 });
 test("invalid backend configuration and unsafe endpoints never create a redirect",()=>{
  for(const delta of [
-  {issuer:"http://identity.synqoria.org/realms/hospital"},
+  {issuer:"http://identity.medicuria.org/realms/hospital"},
   {issuer:"https://localhost/realms/hospital"},
-  {authorizationEndpoint:"https://evil.synqoria.org/realms/hospital/protocol/openid-connect/auth"},
-  {authorizationEndpoint:"https://identity.synqoria.org/realms/other/protocol/openid-connect/auth"},
-  {redirectUri:"https://evil.synqoria.org/redirect"},
-  {redirectUri:"http://app.synqoria.org/api/auth/oidc/callback"},
-  {redirectUri:"https://app.synqoria.org:8443/api/auth/oidc/callback"},
+  {authorizationEndpoint:"https://evil.medicuria.org/realms/hospital/protocol/openid-connect/auth"},
+  {authorizationEndpoint:"https://identity.medicuria.org/realms/other/protocol/openid-connect/auth"},
+  {redirectUri:"https://evil.medicuria.org/redirect"},
+  {redirectUri:"http://app.medicuria.org/api/auth/oidc/callback"},
+  {redirectUri:"https://app.medicuria.org:8443/api/auth/oidc/callback"},
   {clientId:""},
   {flowKey:"short"}
  ])rejects(()=>beginOidcAuthorization({...config,...delta},{now}));

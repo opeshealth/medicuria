@@ -2,7 +2,7 @@
 from pathlib import Path
 import yaml
 r=Path(__file__).resolve().parents[1]
-contract=yaml.safe_load((r/'contracts/openapi/synqoria-registration-draft.yaml').read_text())
+contract=yaml.safe_load((r/'contracts/openapi/medicuria-registration-draft.yaml').read_text())
 assert contract['openapi']=='3.1.0' and contract['paths']=={}
 s=contract['components']['schemas']['RegistrationIntakeDraft']
 assert s['additionalProperties'] is False

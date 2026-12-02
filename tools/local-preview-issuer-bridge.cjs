@@ -1,7 +1,7 @@
 // Local synthetic preview only. Preserve end-to-end TLS; forward loopback:443 to the existing issuer.
 const net = require('node:net');
 net.createServer(client => {
-  const upstream = net.connect({host: 'synqoria-local-oidc-issuer-1', port: 443});
+  const upstream = net.connect({host: 'medicuria-local-oidc-issuer-1', port: 443});
   client.setTimeout(120000, () => client.destroy());
   upstream.setTimeout(120000, () => upstream.destroy());
   client.on('error', () => upstream.destroy());

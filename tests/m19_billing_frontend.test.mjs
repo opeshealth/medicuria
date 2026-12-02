@@ -110,7 +110,7 @@ test("static UX rules: dangerous actions confirm, controls are native, no inert 
 });
 
 test("the proxy forwards only to routes the M19 service really serves", () => {
- const api = readFileSync(join(root, "services/operations-core/src/main/java/org/synqoria/operations/billing/BillingApi.java"), "utf8");
+ const api = readFileSync(join(root, "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingApi.java"), "utf8");
  const mapped = [...api.matchAll(/@(Get|Post)Mapping\("([^"]+)"\)/g)].map(m => [m[1].toUpperCase(), m[2]]);
  const concretize = p => p.replace(/\{kind\}/g, "currencies").replace(/\{key\}/g, "CC1").replace(/\{id\}/g, U);
  const browserFacing = mapped.filter(([, p]) => !p.startsWith("/ledger/invoices") && !p.startsWith("/ledger/accounts") && !p.startsWith("/ledger/allocations") && !p.startsWith("/ledger/encounters") && !p.startsWith("/ledger/claims"));

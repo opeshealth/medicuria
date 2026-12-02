@@ -3,7 +3,7 @@ on:
   push:
     branches:
       - main
-      - integration/synqoria-production-reconciliation-2026-11-07
+      - integration/medicuria-production-reconciliation-2026-11-07
   pull_request:
     branches: [main]
 permissions:
@@ -47,15 +47,15 @@ jobs:
           npm run build --workspace @medicuria/ux-core
           npm run build --workspace @medicuria/web
       - name: Commit reproducible lockfile only after complete consolidated web build
-        if: github.event_name == 'push' && github.ref == 'refs/heads/integration/synqoria-production-reconciliation-2026-11-07'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/integration/medicuria-production-reconciliation-2026-11-07'
         run: |
           set -euo pipefail
           if ! git diff --quiet -- package-lock.json; then
-            git config user.name "synqoria-lock-reconciler[bot]"
-            git config user.email "synqoria-lock-reconciler@users.noreply.github.com"
+            git config user.name "medicuria-lock-reconciler[bot]"
+            git config user.email "medicuria-lock-reconciler@users.noreply.github.com"
             git add package-lock.json
             git commit -m "build(integration): commit exact tested npm workspace lockfile"
-            git push origin HEAD:integration/synqoria-production-reconciliation-2026-11-07
+            git push origin HEAD:integration/medicuria-production-reconciliation-2026-11-07
           fi
       - name: Production release boundary
         if: always()

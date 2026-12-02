@@ -1,8 +1,8 @@
--- SYNQORIA V070 - M09 medication administration and dose records. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
+-- MEDICURIA V070 - M09 medication administration and dose records. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
 -- Architecture v2.1 s7, s22.1, s22.2, hazards H01/H03/H04. Shapes follow HL7 FHIR R4 MedicationAdministration; the "five rights" and the independent double-check shape the
 -- data model. Neither supplies a clinical value: every medication, unit, route and site is a TERMINOLOGY REFERENCE, and every list, window, reason set and witness rule lives in
 -- medication_admin_policy, which ships EMPTY (no policy = refuse). No clinical column has a DEFAULT.
--- dose_id is NOT minted here or by M09: it is supplied by the order/schedule owner (M08) through org.synqoria.medication.MedicationPorts.DoseOrderPort. M08 has no table on main yet,
+-- dose_id is NOT minted here or by M09: it is supplied by the order/schedule owner (M08) through org.medicuria.medication.MedicationPorts.DoseOrderPort. M08 has no table on main yet,
 -- so there is deliberately no foreign key to an order table; adding one is part of integrating M08.
 -- Additive; authority-free (R070 holds grants and policies). Everything is append-only; the only UPDATE in this file is the policy life cycle.
 

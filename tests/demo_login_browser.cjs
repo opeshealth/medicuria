@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // SYNTHETIC-DATA ONLY. Drives real Chrome through the login page against deploy/synthetic (compose.yaml + compose.e2e.yaml): every demo card signs in through the
 // real OIDC flow as its own persona, lands on that role's home and is refused outside its grants.
-// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, SYNQORIA_SYNTHETIC_WEB_PORT (13443), SYNQORIA_SYNTHETIC_OIDC_PORT (13444), COMPOSE_PROJECT_NAME, E2E_OUT.
+// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, MEDICURIA_SYNTHETIC_WEB_PORT (13443), MEDICURIA_SYNTHETIC_OIDC_PORT (13444), COMPOSE_PROJECT_NAME, E2E_OUT.
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
 
-const WEB_PORT = process.env.SYNQORIA_SYNTHETIC_WEB_PORT || "13443";
-const OIDC_PORT = process.env.SYNQORIA_SYNTHETIC_OIDC_PORT || "13444";
+const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
+const OIDC_PORT = process.env.MEDICURIA_SYNTHETIC_OIDC_PORT || "13444";
 const WEB = `https://web-synthetic.test:${WEB_PORT}`;
 const OUT = process.env.E2E_OUT || path.join(process.cwd(), "e2e-synthetic-results");
 fs.mkdirSync(OUT, { recursive: true });
@@ -21,7 +21,7 @@ const HOME = { doctor: "/workforce/clinical/M05-S01", nurse: "/workforce/clinica
   procurement: "/workforce/operations/M21", stores: "/workforce/operations/M22", facilities: "/workforce/operations/M23", driver: "/workforce/operations/M25", dietitian: "/workforce/clinical/M26-S01",
   mortuary: "/workforce/clinical/M27-S01", "it-admin": "/workforce/reliability/health", auditor: "/workforce/clinical/M34-S01" };
 
-const personaFile = execFileSync("docker", ["compose", "-f", "deploy/synthetic/compose.yaml", "-f", "deploy/synthetic/compose.e2e.yaml", "exec", "-T", "oidc-issuer", "cat", "/run/synqoria/personas.txt"], { encoding: "utf8" });
+const personaFile = execFileSync("docker", ["compose", "-f", "deploy/synthetic/compose.yaml", "-f", "deploy/synthetic/compose.e2e.yaml", "exec", "-T", "oidc-issuer", "cat", "/run/medicuria/personas.txt"], { encoding: "utf8" });
 const subs = Object.fromEntries(personaFile.trim().split("\n").map(l => { const f = l.split("|"); return [f[0], f[2]]; }));
 const labels = Object.fromEntries(personaFile.trim().split("\n").map(l => { const f = l.split("|"); return [f[0], f[1]]; }));
 const claims = jwt => JSON.parse(Buffer.from(jwt.split(".")[1], "base64url").toString("utf8"));
@@ -65,7 +65,7 @@ const check = (name, ok, detail = "") => { console.log(`${ok ? "PASS" : "FAIL"} 
       if (role === "patient") {
         const pat = cookies.find(x => x.name === "__Host-synq_demo_patient");
         const cl = claims(pat.value);
-        check("patient: portal-audience token only", cl.sub === subs.patient && JSON.stringify(cl.aud) === '["synqoria-synthetic-portal"]' && JSON.stringify(cl.synqoria_permissions) === '["patient.self"]');
+        check("patient: portal-audience token only", cl.sub === subs.patient && JSON.stringify(cl.aud) === '["medicuria-synthetic-portal"]' && JSON.stringify(cl.medicuria_permissions) === '["patient.self"]');
         check("patient: no staff session", !ops);
         check("patient: staff API refused", probe === 401, String(probe));
         check("patient: portal mounted", (await p.locator("#pp-h").count()) === 0);

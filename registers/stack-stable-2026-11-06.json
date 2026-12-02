@@ -1,5 +1,5 @@
 {
-  "schema": "synqoria.release.latest-supported-stable.v1",
+  "schema": "medicuria.release.latest-supported-stable.v1",
   "asOf": "2026-11-06",
   "policy": "STABLE_GA_COMPATIBLE_PINNED_AND_TESTED",
   "productionJavaJdk": "25",
@@ -201,13 +201,13 @@
     }
   ],
   "verifiedCandidateEvidence": {
-    "java25And27": "https://github.com/exerateanalytical/synqoria/actions/runs/42307201716",
-    "pg186": "https://github.com/exerateanalytical/synqoria/actions/runs/42307201820",
-    "pgJdbc186": "https://github.com/exerateanalytical/synqoria/actions/runs/42307201701",
-    "next164React193Node26": "https://github.com/exerateanalytical/synqoria/actions/runs/42307201738",
-    "expo58Rn088StaffAndPatientAndroid": "https://github.com/exerateanalytical/synqoria/actions/runs/42307201740",
-    "node26OriginalNextBuild": "https://github.com/exerateanalytical/synqoria/actions/runs/42307201767",
-    "policyContract": "https://github.com/exerateanalytical/synqoria/actions/runs/42307201770"
+    "java25And27": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42307201716",
+    "pg186": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42307201820",
+    "pgJdbc186": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42307201701",
+    "next164React193Node26": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42307201738",
+    "expo58Rn088StaffAndPatientAndroid": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42307201740",
+    "node26OriginalNextBuild": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42307201767",
+    "policyContract": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42307201770"
   },
   "mergedProductionUpgrade": false,
   "sourcesRemainOwnedBy": [

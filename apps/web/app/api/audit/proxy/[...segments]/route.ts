@@ -9,7 +9,7 @@ function fail(error:string,status:number){
  return NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});
 }
 function auditOrigin(){
- const raw=process.env.SYNQORIA_AUDIT_API_ORIGIN;
+ const raw=process.env.MEDICURIA_AUDIT_API_ORIGIN;
  if(!raw)throw Error("audit_not_configured");
  const url=new URL(raw);
  if(url.protocol!=="https:"||url.pathname!=="/"||url.username||url.password||

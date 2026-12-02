@@ -10,9 +10,9 @@ const TIME=Date.parse("2026-11-07T12:00:00Z"), T=Math.floor(TIME/1000);
 const CELL="00000000-0000-4000-8000-000000000011";
 const FAC="00000000-0000-4000-8000-000000000022";
 const USER="00000000-0000-4000-8000-000000000033";
-const issuer="https://id.example.org/realms/synqoria",audience="synqoria-operations";
+const issuer="https://id.example.org/realms/medicuria",audience="medicuria-operations";
 const options={issuer,audience,jwks,now:TIME,expectedCell:CELL,expectedFacility:FAC};
-const claims={iss:issuer,aud:audience,sub:USER,synqoria_cell:CELL,synqoria_facility:FAC,exp:T+300,iat:T-30,nbf:T-30,synqoria_grant_expires:T+200,synqoria_permissions:["m38:sync_submit","m38:sync_read"]};
+const claims={iss:issuer,aud:audience,sub:USER,medicuria_cell:CELL,medicuria_facility:FAC,exp:T+300,iat:T-30,nbf:T-30,medicuria_grant_expires:T+200,medicuria_permissions:["m38:sync_submit","m38:sync_read"]};
 function jwt(payload=claims,header={alg:"RS256",typ:"JWT",kid:"current"}){
  const part=s=>Buffer.from(JSON.stringify(s)).toString("base64url");
  const input=part(header)+"."+part(payload);
@@ -33,20 +33,20 @@ test("tampered subject cannot be accepted",()=>{
  rejected("signature_denied",()=>verifyOperationsJwt(parts.join("."),options));
 });
 test("wrong issuer, audience, hospital, facility or user denied",()=>{
- for(const bad of [{iss:"https://evil.example"},{aud:"elsewhere"},{synqoria_cell:USER},{synqoria_facility:USER},{sub:"not-a-uuid"}]){
+ for(const bad of [{iss:"https://evil.example"},{aud:"elsewhere"},{medicuria_cell:USER},{medicuria_facility:USER},{sub:"not-a-uuid"}]){
   rejected(null,()=>verifyOperationsJwt(jwt({...claims,...bad}),options));
  }
  rejected(null,()=>verifyOperationsJwt(jwt(),{...options,expectedCell:USER}));
  rejected(null,()=>verifyOperationsJwt(jwt(),{...options,expectedFacility:USER}));
 });
 test("exp, iat, nbf and grant windows reject invalid tokens",()=>{
- for(const bad of [{exp:T-1},{iat:T+40},{nbf:T+40},{synqoria_grant_expires:T-1},{synqoria_grant_expires:T+901},{exp:T+1000}]){
+ for(const bad of [{exp:T-1},{iat:T+40},{nbf:T+40},{medicuria_grant_expires:T-1},{medicuria_grant_expires:T+901},{exp:T+1000}]){
   rejected(null,()=>verifyOperationsJwt(jwt({...claims,...bad}),options));
  }
 });
 test("invalid permissions and forged header metadata denied",()=>{
- for(const bad of [{synqoria_permissions:[]},{synqoria_permissions:["m38:sync_read","m38:sync_read"]},
-  {synqoria_permissions:["m38:sync_read","foo"]}]){
+ for(const bad of [{medicuria_permissions:[]},{medicuria_permissions:["m38:sync_read","m38:sync_read"]},
+  {medicuria_permissions:["m38:sync_read","foo"]}]){
   rejected(null,()=>verifyOperationsJwt(jwt({...claims,...bad}),options));
  }
  for(const header of [{alg:"none",kid:"current"},{alg:"HS256",kid:"current"},{alg:"RS256",kid:"current",jku:"https://evil.example"}]){

@@ -4,10 +4,10 @@ import { IDENTITY_ROLE_PROBE_SQL, verifyIdentitySqlClients } from "../../../apps
 import { IDENTITY_SCHEMA_POLICY_SQL, verifyIdentitySchemaPolicies } from "../../../apps/web/lib/identity-db-schema-policies.mjs";
 
 const lanes = {
-  replay: ["synqoria_oidc_replay_runtime", "synqoria_oidc_replay_login"],
-  session: ["synqoria_staff_session_runtime", "synqoria_staff_session_login"],
-  audit: ["synqoria_identity_audit_writer", "synqoria_identity_audit_login"],
-  roster: ["synqoria_identity_grant_feed_reader"],
+  replay: ["medicuria_oidc_replay_runtime", "medicuria_oidc_replay_login"],
+  session: ["medicuria_staff_session_runtime", "medicuria_staff_session_login"],
+  audit: ["medicuria_identity_audit_writer", "medicuria_identity_audit_login"],
+  roster: ["medicuria_identity_grant_feed_reader"],
 };
 
 // Compare effective table and column grants for both principals on the five
@@ -37,7 +37,7 @@ const aclQuery = `
           AND (acl.grantee=0 OR (acl.grantee=who.id AND acl.is_grantable))) AS unsafe_grant
   FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
   CROSS JOIN (VALUES ('runtime',current_user::regrole::oid),('login',session_user::regrole::oid)) who(principal,id)
-  WHERE n.nspname='synqoria_identity' AND c.relname=ANY(ARRAY[` +
+  WHERE n.nspname='medicuria_identity' AND c.relname=ANY(ARRAY[` +
   relations.map(name => "'" + name + "'").join(",") + "])";
 
 const transport = `
@@ -51,9 +51,9 @@ const transport = `
   WHERE pid=pg_backend_pid()`;
 
 const authority = `
-  SELECT has_schema_privilege(current_user,'synqoria_identity','USAGE')
-    AND NOT has_schema_privilege(current_user,'synqoria_identity','CREATE')
-    AND NOT has_schema_privilege(session_user,'synqoria_identity','CREATE')
+  SELECT has_schema_privilege(current_user,'medicuria_identity','USAGE')
+    AND NOT has_schema_privilege(current_user,'medicuria_identity','CREATE')
+    AND NOT has_schema_privilege(session_user,'medicuria_identity','CREATE')
     AND NOT has_database_privilege(current_user,current_database(),'CREATE')
     AND NOT has_database_privilege(session_user,current_database(),'CREATE')
     AND NOT EXISTS (SELECT 1 FROM pg_auth_members
@@ -67,8 +67,8 @@ const rosterMetadata = `
     pg_get_expr(p.polqual,t.oid) AS scope, pg_get_expr(p.polwithcheck,t.oid) AS write_scope
   FROM pg_class t JOIN pg_policy p ON p.polrelid=t.oid
     CROSS JOIN pg_class v
-  WHERE t.oid='synqoria_identity.workforce_grants'::regclass
-    AND v.oid='synqoria_identity.workforce_grants_feed'::regclass`;
+  WHERE t.oid='medicuria_identity.workforce_grants'::regclass
+    AND v.oid='medicuria_identity.workforce_grants_feed'::regclass`;
 
 function rows(sql) {
   return "(SELECT COALESCE(json_agg(q),'[]'::json) FROM (" + sql + ") q)";
@@ -85,9 +85,9 @@ function snapshot(lane, service, cell) {
   }
   const output = Object.entries(queries).map(([key, sql]) => "'" + key + "'," + rows(sql)).join(",\n");
   const roster = lane === "roster" ? `
-    SET LOCAL synqoria.cell TO '` + cell + `';
+    SET LOCAL medicuria.cell TO '` + cell + `';
     SELECT permissions,active,shift_from,shift_until,valid_until
-      FROM synqoria_identity.workforce_grants_feed
+      FROM medicuria_identity.workforce_grants_feed
       WHERE false AND cell_id IS NOT NULL AND facility_id IS NOT NULL AND actor_id IS NOT NULL;` : "";
   const sql = `BEGIN READ ONLY;
     SET LOCAL search_path = pg_catalog;
@@ -130,7 +130,7 @@ function correctGrants(lane, entries) {
 
 function protectedFeed(feed) {
   const [policy] = feed;
-  const predicate = "(cell_id=(NULLIF(current_setting('synqoria.cell'::text,true),''::text))::uuid)";
+  const predicate = "(cell_id=(NULLIF(current_setting('medicuria.cell'::text,true),''::text))::uuid)";
   const matches = s => typeof s === "string" && s.replace(/\s+/g, "") === predicate;
   return feed.length === 1 && policy.forced && policy.invoker && policy.expected_policy
     && matches(policy.scope) && matches(policy.write_scope);

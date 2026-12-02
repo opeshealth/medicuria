@@ -33,6 +33,6 @@ assert len(load('registers/canonical-screens.json')['screen_register'])==261
 for app in ['web','staff-mobile','patient-mobile']:
  d=load('apps/'+app+'/package.json');assert d['version']==ledger['version'] and d['dependencies']['@medicuria/ux-core']==ledger['version']
 assert any(x['id']=='P05-B0027' for x in ledger['batches'])  # historical milestone, not current next batch
-assert (r/'docs/authority/SYNQORIA_Platform_Architecture_v2.1.md').is_file()
-assert (r/'docs/authority/SYNQORIA_UIUX_Master_v1.1.md').is_file()
+assert (r/'docs/authority/MEDICURIA_Platform_Architecture_v2.1.md').is_file()
+assert (r/'docs/authority/MEDICURIA_UIUX_Master_v1.1.md').is_file()
 print('PASS historical v0.24.0 evidence in current '+ledger['version']+' checkpoint; 40 modules; 261 screens; release denied')

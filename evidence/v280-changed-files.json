@@ -132,7 +132,7 @@
       "sha256": "4e096690becccbaaf6afaa184bf27b18f4e7b274089080963a093177c21b713d"
     },
     {
-      "path": "evidence/batches/v280-static-320-short-200pct.png",
+      "path": "evidence/batches/v280-static-320-short-200pct.png.archive.md",
       "sha256": "70aead3d8a60a66fb121202c56e5eb64845cfd0b5811a98ef5e790f457e93e02"
     },
     {
@@ -140,51 +140,51 @@
       "sha256": "7b8a9f64e5feb34fc7ec2c3da79c801a52c1e32a405c23fac95f6cc1c38c8a60"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentAccessPolicy.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/scheduling/AppointmentAccessPolicy.java",
       "sha256": "2ab182f3673681bbb30b93bb39fc9818d39e8a27f8c99172ac42565794652447"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentAggregate.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/scheduling/AppointmentAggregate.java",
       "sha256": "bf2fbffa9d09b62f7e79ef858958f0bff7e964fddf78e141c23a31eade128e18"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentCommandFingerprint.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/scheduling/AppointmentCommandFingerprint.java",
       "sha256": "f1dcb0601258317f9cdfaf2500ed1166d8201e72afc95ec454b965d005eee9ca"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentWindow.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/scheduling/AppointmentWindow.java",
       "sha256": "3bd967eb1c371688fdc0d111190c356a1e48350f5bb6d48579f1c03a960b0068"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentWorkflowPreflight.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/scheduling/AppointmentWorkflowPreflight.java",
       "sha256": "151e891a20163e3931f53fb5409e48c3d198044eb22dbbba17c42bf2433225b7"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/scheduling/ResourceReservationIndex.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/scheduling/ResourceReservationIndex.java",
       "sha256": "7a707e0e0647cfbd97b5a0816b081e2dbfc2c945dcdb200fdade88433e6dc94e"
     },
     {
-      "path": "services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentAccessPolicyTest.java",
+      "path": "services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentAccessPolicyTest.java",
       "sha256": "b9f494da976b45bd4b4c44e0cb81f18a30ff8ba3e9afc7312ad8e4bdf9072566"
     },
     {
-      "path": "services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentAggregateTest.java",
+      "path": "services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentAggregateTest.java",
       "sha256": "a7bacde601181e77ef19bd044f8de040ec2f08bd98dda524b27988b7e54a93e8"
     },
     {
-      "path": "services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentCommandFingerprintTest.java",
+      "path": "services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentCommandFingerprintTest.java",
       "sha256": "5e59c261908f6028e8fd48fa6bd5770d5b7b000eb37c14a527c5e6983a1e3542"
     },
     {
-      "path": "services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentWindowTest.java",
+      "path": "services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentWindowTest.java",
       "sha256": "bf2e284d6b3d6008ea165a7392538bbf04942418346b90babffd6f3daac35577"
     },
     {
-      "path": "services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentWorkflowPreflightTest.java",
+      "path": "services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentWorkflowPreflightTest.java",
       "sha256": "48f15687ee5c14b2b69cf35e3e3ed8b9db499daa508341641fc53a76c8d381af"
     },
     {
-      "path": "services/clinical-core/src/test/java/org/synqoria/scheduling/ResourceReservationIndexTest.java",
+      "path": "services/clinical-core/src/test/java/org/former-product/scheduling/ResourceReservationIndexTest.java",
       "sha256": "97a049d9972a327d8acd98c5ae183468d292f2a1342c3b9fad0bda8309015748"
     },
     {

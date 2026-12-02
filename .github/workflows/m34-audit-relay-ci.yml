@@ -44,10 +44,10 @@ jobs:
       - name: Relay against real audit-core over HTTP
         working-directory: services/audit-relay
         env:
-          SYNQORIA_AUDIT_RELAY_PG_TEST: '1'
-          SYNQORIA_AUDIT_RELAY_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/relay_ci
-          SYNQORIA_AUDIT_RELAY_TEST_ADMIN_USER: postgres
-          SYNQORIA_AUDIT_RELAY_TEST_ADMIN_PASSWORD: relay-admin-ci
+          MEDICURIA_AUDIT_RELAY_PG_TEST: '1'
+          MEDICURIA_AUDIT_RELAY_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/relay_ci
+          MEDICURIA_AUDIT_RELAY_TEST_ADMIN_USER: postgres
+          MEDICURIA_AUDIT_RELAY_TEST_ADMIN_PASSWORD: relay-admin-ci
         run: mvn -B -ntp test
       - name: Required PostgreSQL classes executed
         if: always()

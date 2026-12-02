@@ -56,7 +56,7 @@ One designated auditor maps all 40 canonical modules and 261 screens against the
 
 - Web typography does not meet the requested 20-21 px reading size: apps/web/app/globals.css sets html to 16px; HR root is 16px, labels 14px and table headers 13px. These are source measurements, not a complete computed-style audit.
 - Existing M24 attendance screen: /workforce/clinical/M24-S04. Existing roster screen: /workforce/clinical/M24-S03.
-- Existing attendance capture is a privileged HR workflow accepting a staff identifier and submitted timestamps. services/hr-payroll-core/src/main/java/org/synqoria/hr/TimeService.java:315 checks the capture permission. Hospital-only nurse self check-in/out is not established by that workflow.
+- Existing attendance capture is a privileged HR workflow accepting a staff identifier and submitted timestamps. services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java:315 checks the capture permission. Hospital-only nurse self check-in/out is not established by that workflow.
 - Source inspection must trace nurse identity-to-staff binding, own-record visibility, published shifts and server-verified hospital presence separately from HR corrections/imports.
 
 ## Ordered work

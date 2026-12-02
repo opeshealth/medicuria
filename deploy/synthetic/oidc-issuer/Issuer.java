@@ -109,8 +109,8 @@ public final class Issuer {
     long now = Instant.now().getEpochSecond();
     List<String> ps = new ArrayList<>();
     for (String v : perms) ps.add(q(v));
-    return sign("{\"alg\":\"RS256\",\"typ\":\"JWT\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":[" + q(aud) + "],\"sub\":" + q(sub) + ",\"synqoria_cell\":" + q(cell) + ",\"synqoria_facility\":" + q(facility)
-        + ",\"synqoria_permissions\":[" + String.join(",", ps) + "],\"synqoria_grant_expires\":" + (now + 600) + ",\"synqoria_grant_revision\":1,\"jti\":" + q(jti())
+    return sign("{\"alg\":\"RS256\",\"typ\":\"JWT\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":[" + q(aud) + "],\"sub\":" + q(sub) + ",\"medicuria_cell\":" + q(cell) + ",\"medicuria_facility\":" + q(facility)
+        + ",\"medicuria_permissions\":[" + String.join(",", ps) + "],\"medicuria_grant_expires\":" + (now + 600) + ",\"medicuria_grant_revision\":1,\"jti\":" + q(jti())
         + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + (now + 900) + ",\"auth_time\":" + now + ",\"synthetic\":true}");
   }
   /** A token for exactly one service, in that service's own claim contract. The claims come from the issuer's persona file, never from the request. */
@@ -244,7 +244,7 @@ public final class Issuer {
     }
     ServiceClient client = id == null ? null : serviceClients.get(id);
     if (client == null || !same(secret, client.secret)) { json(x, 401, "{\"error\":\"invalid_client\"}"); return; }
-    if (!client.aud.equals(f.get("audience")) || !client.facility.equals(f.get("synqoria_facility"))) { json(x, 400, "{\"error\":\"invalid_target\"}"); return; }
+    if (!client.aud.equals(f.get("audience")) || !client.facility.equals(f.get("medicuria_facility"))) { json(x, 400, "{\"error\":\"invalid_target\"}"); return; }
     String sub = client.sub != null ? client.sub : UUID.nameUUIDFromBytes(client.id.getBytes(StandardCharsets.UTF_8)).toString();
     String token = platform(client.aud, sub, client.cell, client.facility, client.perms);
     json(x, 200, "{\"access_token\":" + q(token) + ",\"token_type\":\"Bearer\",\"expires_in\":900}");
@@ -264,7 +264,7 @@ public final class Issuer {
   }
 
   public static void main(String[] args) throws Exception {
-    String dir = "/run/synqoria/";
+    String dir = "/run/medicuria/";
     issuer = read(dir + "issuer_url");
     kid = read(dir + "jwk_kid");
     clientId = read(dir + "client_id");

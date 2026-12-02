@@ -2,7 +2,7 @@
 from pathlib import Path
 import yaml,json
 p=Path(__file__).resolve().parents[1]
-s=yaml.safe_load((p/'contracts/openapi/synqoria-registration-release-gate.yaml').read_text())
+s=yaml.safe_load((p/'contracts/openapi/medicuria-registration-release-gate.yaml').read_text())
 assert s['openapi']=='3.1.0' and s['paths']=={}
 a=s['components']['schemas']['RegistrationReleaseGate']
 assert a['additionalProperties'] is False

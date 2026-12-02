@@ -17,9 +17,9 @@
 .syn-settings-note>p:first-of-type{font-size:24px;font-weight:750;color:#073656}
 .syn-settings-status{background:#eaf2ff;color:#174ea6;border:1px solid #b8c9d8;padding:14px;border-radius:8px;max-width:1050px}
 .syn-settings :is(a,button,select):focus-visible{outline:3px solid #1664d4;outline-offset:2px}
-html[data-synqoria-density=compact] .syn-settings-form{gap:12px}
-html[data-synqoria-contrast=high] .syn-settings :is(header,.syn-settings-form,.syn-settings-note){border-color:#073656;border-width:2px}
-html[data-synqoria-motion=reduced] .syn-settings *{animation:none!important;transition:none!important}
+html[data-medicuria-density=compact] .syn-settings-form{gap:12px}
+html[data-medicuria-contrast=high] .syn-settings :is(header,.syn-settings-form,.syn-settings-note){border-color:#073656;border-width:2px}
+html[data-medicuria-motion=reduced] .syn-settings *{animation:none!important;transition:none!important}
 @media(max-width:700px){.syn-settings-form{grid-template-columns:1fr}.syn-settings-actions button{flex:1 1 150px}}
 @media(max-width:360px){.syn-settings{padding:12px}.syn-settings-actions button{flex:1 1 100%}}
 @media(prefers-reduced-motion:reduce){.syn-settings *{animation:none!important;transition:none!important}}

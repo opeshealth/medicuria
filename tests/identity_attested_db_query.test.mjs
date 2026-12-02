@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createConnectionAttestedSqlClient,IDENTITY_CONNECTION_ATTEST_SQL,
  IdentityAttestedQueryError} from "../apps/web/lib/identity-attested-db-query.mjs";
-const role="synqoria_staff_session_runtime",login="synqoria_staff_session_login";
+const role="medicuria_staff_session_runtime",login="medicuria_staff_session_login";
 const good=(changes={})=>({
  role_name:role,login_name:login,row_security:"on",
  superuser:false,bypass_rls:false,create_role:false,create_db:false,cross_role_member:false,

@@ -7,7 +7,7 @@
  * record codec, not a database, rotation, revocation or login implementation.
  */
 import {createCipheriv,createDecipheriv,createHash,randomBytes} from "node:crypto";
-export const STAFF_TICKET_COOKIE="__Host-synqoria-session";
+export const STAFF_TICKET_COOKIE="__Host-medicuria-session";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/i;
 const CAP=/^[a-z][a-z0-9:._-]{2,63}$/;
 const TOKEN=/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
@@ -17,7 +17,7 @@ const ROLE=/^[a-z][a-z0-9_-]{1,63}$/;
 const EXPECTED_KEYS="actorId,bearer,capabilities,expiresAt,facilityId,issuedAt,revision,role,shiftId,subject,tenantId";
 const MAX_LIFETIME=600000;
 const MAX_PAYLOAD=12000;
-const AAD="synqoria-staff-ticket-v1:";
+const AAD="medicuria-staff-ticket-v1:";
 const b64=x=>Buffer.from(x).toString("base64url");
 const decode=(s,max)=>{
  if(typeof s!=="string"||!/^[A-Za-z0-9_-]+$/.test(s))return null;
@@ -29,7 +29,7 @@ export class StaffTicketError extends Error {
 }
 const deny=()=>{throw new StaffTicketError();};
 function key(env){
- const raw=env?.SYNQORIA_STAFF_TOKEN_WRAP_KEY;
+ const raw=env?.MEDICURIA_STAFF_TOKEN_WRAP_KEY;
  if(typeof raw!=="string"||!/^[0-9a-f]{64}$/i.test(raw))deny();
  const v=Buffer.from(raw,"hex");if(v.length!==32)deny();return v;
 }

@@ -1,11 +1,11 @@
 {
-  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "schemaVersion": "medicuria.extracted-module-spec.v1",
   "moduleId": "M13",
   "name": "Pharmacy dispensing and medication inventory",
   "owner": "claude_original",
   "originalRequirementsSource": [
-    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+    "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+    "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
   ],
   "screenIds": [
     "M13-S01",
@@ -22,7 +22,7 @@
       "kind": "domain_lifecycle",
       "description": "reserve → authorize release → prepare → hand over → reconcile; batch/expiry and quantity traceable",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 330,
         "verbatim": "| M13 | Pharmacy dispensing and medication inventory | Pharmacy / service | A | reserve → authorize release → prepare → hand over → reconcile; batch/expiry and quantity traceable |"
       },
@@ -34,7 +34,7 @@
       "kind": "role_scope",
       "description": "Eligible personas: **Pharmacist; pharmacy stock officer**. Navigation icon: **Package**. Screens: **7**.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 671,
         "verbatim": "Eligible personas: **Pharmacist; pharmacy stock officer**. Navigation icon: **Package**. Screens: **7**."
       },
@@ -46,7 +46,7 @@
       "kind": "workflow",
       "description": "Workflow: Reserve stock, request clinical release, prepare, consume valid ticket then hand over; unknown consume response blocks repeat and enters reconciliation.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 673,
         "verbatim": "Workflow: Reserve stock, request clinical release, prepare, consume valid ticket then hand over; unknown consume response blocks repeat and enters reconciliation."
       },
@@ -58,7 +58,7 @@
       "kind": "screen_fields",
       "description": "Dispensing queue: Patient, authorized prescription, priority, reservation and release status",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 677,
         "verbatim": "| M13-S01 | Dispensing queue | L | Patient, authorized prescription, priority, reservation and release status | Open dispensing workbench |"
       },
@@ -71,7 +71,7 @@
       "kind": "screen_primary_action",
       "description": "Dispensing queue: Open dispensing workbench",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 677,
         "verbatim": "| M13-S01 | Dispensing queue | L | Patient, authorized prescription, priority, reservation and release status | Open dispensing workbench |"
       },
@@ -84,7 +84,7 @@
       "kind": "screen_fields",
       "description": "Dispensing workbench: Order, quantity, batch, expiry, substitution approval, preparation checks",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 678,
         "verbatim": "| M13-S02 | Dispensing workbench | F | Order, quantity, batch, expiry, substitution approval, preparation checks | Reserve selected stock |"
       },
@@ -97,7 +97,7 @@
       "kind": "screen_primary_action",
       "description": "Dispensing workbench: Reserve selected stock",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 678,
         "verbatim": "| M13-S02 | Dispensing workbench | F | Order, quantity, batch, expiry, substitution approval, preparation checks | Reserve selected stock |"
       },
@@ -110,7 +110,7 @@
       "kind": "screen_fields",
       "description": "Clinical release review: Dispense ID, order version, safety review, ticket expiry and current decision",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 679,
         "verbatim": "| M13-S03 | Clinical release review | X | Dispense ID, order version, safety review, ticket expiry and current decision | Consume release authorization |"
       },
@@ -123,7 +123,7 @@
       "kind": "screen_primary_action",
       "description": "Clinical release review: Consume release authorization",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 679,
         "verbatim": "| M13-S03 | Clinical release review | X | Dispense ID, order version, safety review, ticket expiry and current decision | Consume release authorization |"
       },
@@ -136,7 +136,7 @@
       "kind": "screen_fields",
       "description": "Dispensing handover: Durable authorization, patient or recipient check, quantity and instructions",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 680,
         "verbatim": "| M13-S04 | Dispensing handover | X | Durable authorization, patient or recipient check, quantity and instructions | Confirm physical handover |"
       },
@@ -149,7 +149,7 @@
       "kind": "screen_primary_action",
       "description": "Dispensing handover: Confirm physical handover",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 680,
         "verbatim": "| M13-S04 | Dispensing handover | X | Durable authorization, patient or recipient check, quantity and instructions | Confirm physical handover |"
       },
@@ -162,7 +162,7 @@
       "kind": "screen_fields",
       "description": "Dispensing exceptions: Unknown response, consumed ticket, actual handover evidence, stock discrepancy",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 681,
         "verbatim": "| M13-S05 | Dispensing exceptions | X | Unknown response, consumed ticket, actual handover evidence, stock discrepancy | Submit reconciled outcome |"
       },
@@ -175,7 +175,7 @@
       "kind": "screen_primary_action",
       "description": "Dispensing exceptions: Submit reconciled outcome",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 681,
         "verbatim": "| M13-S05 | Dispensing exceptions | X | Unknown response, consumed ticket, actual handover evidence, stock discrepancy | Submit reconciled outcome |"
       },
@@ -188,7 +188,7 @@
       "kind": "screen_fields",
       "description": "Medication stock and expiry: Product, batch, location, available and reserved quantity, expiry",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 682,
         "verbatim": "| M13-S06 | Medication stock and expiry | L | Product, batch, location, available and reserved quantity, expiry | Open batch record |"
       },
@@ -201,7 +201,7 @@
       "kind": "screen_primary_action",
       "description": "Medication stock and expiry: Open batch record",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 682,
         "verbatim": "| M13-S06 | Medication stock and expiry | L | Product, batch, location, available and reserved quantity, expiry | Open batch record |"
       },
@@ -214,7 +214,7 @@
       "kind": "screen_fields",
       "description": "Medication receipt return and adjustment: Movement type, batch, quantity, source, reason and approval",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 683,
         "verbatim": "| M13-S07 | Medication receipt return and adjustment | F | Movement type, batch, quantity, source, reason and approval | Submit stock movement |"
       },
@@ -227,7 +227,7 @@
       "kind": "screen_primary_action",
       "description": "Medication receipt return and adjustment: Submit stock movement",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 683,
         "verbatim": "| M13-S07 | Medication receipt return and adjustment | F | Movement type, batch, quantity, source, reason and approval | Submit stock movement |"
       },
@@ -240,7 +240,7 @@
       "kind": "cross_module_journey",
       "description": "Medication | normal: M08-S02 → M08-S03 → M08-S04 → M13-S01/S02 → M13-S03 → M13-S04 → M09-S01/S02/S03 | exceptions: Missing safety facts block or use approved override; cancellation M08-S06; lost release response M13-S05; held/refused dose M09-S04",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1109,
         "verbatim": "| W05 Medication | M08-S02 → M08-S03 → M08-S04 → M13-S01/S02 → M13-S03 → M13-S04 → M09-S01/S02/S03 | Missing safety facts block or use approved override; cancellation M08-S06; lost release response M13-S05; held/refused dose M09-S04 |"
       },
@@ -253,7 +253,7 @@
       "kind": "print_output",
       "description": "prescription",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1134,
         "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
       },
@@ -266,7 +266,7 @@
       "kind": "hazard_control",
       "description": "Duplicate dose/dispense/payment: M09/M13/M19 stable business IDs and idempotency; required evidence: Response loss and crash-position tests",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 410,
         "verbatim": "| H03 Duplicate dose/dispense/payment | M09/M13/M19 stable business IDs and idempotency | Response loss and crash-position tests | Physical action without confirmation requires review |"
       },
@@ -279,7 +279,7 @@
       "kind": "ux_acceptance",
       "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1193,
         "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
       },
@@ -292,7 +292,7 @@
       "kind": "ux_acceptance",
       "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1194,
         "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
       },
@@ -305,7 +305,7 @@
       "kind": "ux_acceptance",
       "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1195,
         "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
       },
@@ -318,7 +318,7 @@
       "kind": "ux_acceptance",
       "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1196,
         "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
       },
@@ -331,7 +331,7 @@
       "kind": "ux_acceptance",
       "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1197,
         "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
       },
@@ -344,7 +344,7 @@
       "kind": "ux_acceptance",
       "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1198,
         "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
       },
@@ -357,7 +357,7 @@
       "kind": "ux_acceptance",
       "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1199,
         "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
       },
@@ -370,7 +370,7 @@
       "kind": "ux_acceptance",
       "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1200,
         "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
       },
@@ -383,7 +383,7 @@
       "kind": "ux_acceptance",
       "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1201,
         "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
       },
@@ -396,7 +396,7 @@
       "kind": "ux_acceptance",
       "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1202,
         "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
       },
@@ -409,7 +409,7 @@
       "kind": "architecture_rule",
       "description": "Authority division: M08 owns clinical eligibility and release-decision records; M13 owns stock and physical handover. Neither is allowed to impersonate the other.",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 391,
         "verbatim": "Authority division: M08 owns clinical eligibility and release-decision records; M13 owns stock and physical handover. Neither is allowed to impersonate the other."
       },

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import {mkdirSync,writeFileSync} from "node:fs";
 import {chromium} from "playwright";
-const base=process.env.SYNQORIA_UI_BASE_URL||"http://127.0.0.1:3000";
-const out=process.env.SYNQORIA_UNIFIED_DOC_EVIDENCE||"/tmp/synqoria-unified-document-evidence";
+const base=process.env.MEDICURIA_UI_BASE_URL||"http://127.0.0.1:3000";
+const out=process.env.MEDICURIA_UNIFIED_DOC_EVIDENCE||"/tmp/medicuria-unified-document-evidence";
 mkdirSync(out,{recursive:true});
 const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
 const report={route:"/hospital-documents",widths:[320,768,1440],tests:[],failures:[],notes:["Sample-only UI; no medical, financial, privacy or legal issuance","No hospital-specific field dictionary or complete English/French terminology certification"]};

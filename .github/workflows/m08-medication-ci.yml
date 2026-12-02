@@ -2,12 +2,12 @@ name: M08 medication prescribing and reconciliation (GATED BUILD, dark) - Java25
 on:
   pull_request:
     paths:
-      - 'services/clinical-core/src/main/java/org/synqoria/safety/**'
-      - 'services/clinical-core/src/main/java/org/synqoria/medication/**'
-      - 'services/clinical-core/src/it/java/org/synqoria/medication/**'
+      - 'services/clinical-core/src/main/java/org/medicuria/safety/**'
+      - 'services/clinical-core/src/main/java/org/medicuria/medication/**'
+      - 'services/clinical-core/src/it/java/org/medicuria/medication/**'
       - 'services/clinical-core/db/**'
       - 'services/clinical-core/pom.xml'
-      - 'contracts/openapi/synqoria-m08-medication-v1.json'
+      - 'contracts/openapi/medicuria-m08-medication-v1.json'
       - 'docs/program/mega600/M08_RELEASE_TICKET_CONTRACT_2026-11-09.md'
       - 'tests/test_m08_medication_contract.py'
       - 'tests/m08_medication_web.test.mjs'
@@ -21,12 +21,12 @@ on:
   push:
     branches: [main]
     paths:
-      - 'services/clinical-core/src/main/java/org/synqoria/safety/**'
-      - 'services/clinical-core/src/main/java/org/synqoria/medication/**'
-      - 'services/clinical-core/src/it/java/org/synqoria/medication/**'
+      - 'services/clinical-core/src/main/java/org/medicuria/safety/**'
+      - 'services/clinical-core/src/main/java/org/medicuria/medication/**'
+      - 'services/clinical-core/src/it/java/org/medicuria/medication/**'
       - 'services/clinical-core/db/**'
       - 'services/clinical-core/pom.xml'
-      - 'contracts/openapi/synqoria-m08-medication-v1.json'
+      - 'contracts/openapi/medicuria-m08-medication-v1.json'
       - 'docs/program/mega600/M08_RELEASE_TICKET_CONTRACT_2026-11-09.md'
       - 'tests/test_m08_medication_contract.py'
       - 'tests/m08_medication_web.test.mjs'
@@ -76,29 +76,29 @@ jobs:
       - name: Disposable PostgreSQL18.6, restricted non-owner runtime roles, every migration then every runtime-authority overlay
         run: |
           set -euo pipefail
-          docker run -d --name synqoria-m08-pg -e POSTGRES_PASSWORD=cc-ci-admin -e POSTGRES_DB=cc_ci -p 127.0.0.1:5432:5432 postgres:18.6
+          docker run -d --name medicuria-m08-pg -e POSTGRES_PASSWORD=cc-ci-admin -e POSTGRES_DB=cc_ci -p 127.0.0.1:5432:5432 postgres:18.6
           for i in $(seq 1 60); do
-            docker exec synqoria-m08-pg psql -U postgres -d cc_ci -Atc 'SELECT 1' 2>/dev/null | grep -qx 1 && break
+            docker exec medicuria-m08-pg psql -U postgres -d cc_ci -Atc 'SELECT 1' 2>/dev/null | grep -qx 1 && break
             sleep 1
           done
-          for role in synqoria_clinical_runtime synqoria_outbox_dispatcher synqoria_lookup_indexer; do
-            docker exec synqoria-m08-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE $role LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
+          for role in medicuria_clinical_runtime medicuria_outbox_dispatcher medicuria_lookup_indexer; do
+            docker exec medicuria-m08-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE $role LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
           done
           for migration in services/clinical-core/db/migration/V0*.sql services/clinical-core/db/runtime-authority/R0*.sql; do
-            docker exec -i synqoria-m08-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -q < "$migration"
+            docker exec -i medicuria-m08-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -q < "$migration"
           done
       - name: M08 against the real database (incl. R01 race, R02 release ordering, crash/rollback, IDOR, replay, forged scope, direct-SQL bypass) plus safety and M07 regressions
         working-directory: services/clinical-core
         env:
-          SYNQORIA_CC_PG_TEST: '1'
-          SYNQORIA_CC_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
-          SYNQORIA_CC_TEST_DB_USER: synqoria_clinical_runtime
-          SYNQORIA_CC_TEST_DB_PASSWORD: cc-ci-only
-          SYNQORIA_CC_TEST_ADMIN_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
-          SYNQORIA_CC_TEST_ADMIN_USER: postgres
-          SYNQORIA_CC_TEST_ADMIN_PASSWORD: cc-ci-admin
-          SYNQORIA_CC_TEST_INDEXER_USER: synqoria_lookup_indexer
-          SYNQORIA_CC_TEST_INDEXER_PASSWORD: cc-ci-only
+          MEDICURIA_CC_PG_TEST: '1'
+          MEDICURIA_CC_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
+          MEDICURIA_CC_TEST_DB_USER: medicuria_clinical_runtime
+          MEDICURIA_CC_TEST_DB_PASSWORD: cc-ci-only
+          MEDICURIA_CC_TEST_ADMIN_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
+          MEDICURIA_CC_TEST_ADMIN_USER: postgres
+          MEDICURIA_CC_TEST_ADMIN_PASSWORD: cc-ci-admin
+          MEDICURIA_CC_TEST_INDEXER_USER: medicuria_lookup_indexer
+          MEDICURIA_CC_TEST_INDEXER_PASSWORD: cc-ci-only
         run: mvn -B -ntp test -Dtest='MedicationPgIntegrationTest,MedicationHttpPgIntegrationTest,PatientSafetyStatePgIntegrationTest,AllergyPgIntegrationTest,AllergyHttpPgIntegrationTest'
       - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
         run: python3 tools/assert_surefire_ran.py services/clinical-core/target/surefire-reports --required tools/pg_required/m08-medication.txt --allow tools/pg_skip_allowlist.txt

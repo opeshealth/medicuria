@@ -11,11 +11,11 @@
       "title": "Genesis event and receipt commit",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandCoordinator.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcPersistence.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandCoordinator.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageJdbcPersistence.java",
         "services/clinical-core/db/migration/V018__triage_secure_genesis_quarantine.sql"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageGenesisBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageGenesisBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0229.log",
         "evidence/v540/execution.json"
@@ -38,11 +38,11 @@
       "title": "Intake idempotent replay",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandCoordinator.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcPersistence.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandCoordinator.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageJdbcPersistence.java",
         "services/clinical-core/db/migration/V018__triage_secure_genesis_quarantine.sql"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageGenesisBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageGenesisBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0230.log",
         "evidence/v540/execution.json"
@@ -65,11 +65,11 @@
       "title": "Appointment fingerprint replay rejection",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandCoordinator.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcPersistence.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandCoordinator.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageJdbcPersistence.java",
         "services/clinical-core/db/migration/V018__triage_secure_genesis_quarantine.sql"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageGenesisBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageGenesisBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0231.log",
         "evidence/v540/execution.json"
@@ -92,11 +92,11 @@
       "title": "Duplicate intake conflict",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandCoordinator.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcPersistence.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandCoordinator.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageJdbcPersistence.java",
         "services/clinical-core/db/migration/V018__triage_secure_genesis_quarantine.sql"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageGenesisBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageGenesisBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0232.log",
         "evidence/v540/execution.json"
@@ -119,11 +119,11 @@
       "title": "Intake tenant isolation",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandCoordinator.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcPersistence.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandCoordinator.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageJdbcPersistence.java",
         "services/clinical-core/db/migration/V018__triage_secure_genesis_quarantine.sql"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageGenesisBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageGenesisBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0233.log",
         "evidence/v540/execution.json"
@@ -146,11 +146,11 @@
       "title": "Intake patient isolation",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandCoordinator.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcPersistence.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandCoordinator.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageJdbcPersistence.java",
         "services/clinical-core/db/migration/V018__triage_secure_genesis_quarantine.sql"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageGenesisBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageGenesisBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0234.log",
         "evidence/v540/execution.json"
@@ -173,11 +173,11 @@
       "title": "Intake actor isolation",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandCoordinator.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcPersistence.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandCoordinator.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageJdbcPersistence.java",
         "services/clinical-core/db/migration/V018__triage_secure_genesis_quarantine.sql"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageGenesisBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageGenesisBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0235.log",
         "evidence/v540/execution.json"
@@ -200,11 +200,11 @@
       "title": "Intake capability authorization",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandCoordinator.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcPersistence.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandCoordinator.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageJdbcPersistence.java",
         "services/clinical-core/db/migration/V018__triage_secure_genesis_quarantine.sql"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageGenesisBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageGenesisBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0236.log",
         "evidence/v540/execution.json"
@@ -227,11 +227,11 @@
       "title": "Intake expired clinical proof rejection",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandCoordinator.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcPersistence.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandCoordinator.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageJdbcPersistence.java",
         "services/clinical-core/db/migration/V018__triage_secure_genesis_quarantine.sql"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageGenesisBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageGenesisBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0237.log",
         "evidence/v540/execution.json"
@@ -254,11 +254,11 @@
       "title": "Intake rollback after case write",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandCoordinator.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcPersistence.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandCoordinator.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageJdbcPersistence.java",
         "services/clinical-core/db/migration/V018__triage_secure_genesis_quarantine.sql"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageGenesisBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageGenesisBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0238.log",
         "evidence/v540/execution.json"
@@ -281,11 +281,11 @@
       "title": "Intake rollback after audit/outbox",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandCoordinator.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcPersistence.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandCoordinator.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageJdbcPersistence.java",
         "services/clinical-core/db/migration/V018__triage_secure_genesis_quarantine.sql"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageGenesisBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageGenesisBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0239.log",
         "evidence/v540/execution.json"
@@ -308,11 +308,11 @@
       "title": "Intake rollback after receipt",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandCoordinator.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcPersistence.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandCoordinator.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageJdbcPersistence.java",
         "services/clinical-core/db/migration/V018__triage_secure_genesis_quarantine.sql"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageGenesisBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageGenesisBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0240.log",
         "evidence/v540/execution.json"
@@ -335,11 +335,11 @@
       "title": "Authenticated loopback HTTP mutation success",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0241.log",
         "evidence/v540/execution.json"
@@ -362,11 +362,11 @@
       "title": "HTTP idempotent replay without duplicate outbox",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0242.log",
         "evidence/v540/execution.json"
@@ -389,11 +389,11 @@
       "title": "HTTP bearer authentication denial",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0243.log",
         "evidence/v540/execution.json"
@@ -416,11 +416,11 @@
       "title": "HTTP missing clinical proof denial",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0244.log",
         "evidence/v540/execution.json"
@@ -443,11 +443,11 @@
       "title": "HTTP mismatched patient proof denial",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0245.log",
         "evidence/v540/execution.json"
@@ -470,11 +470,11 @@
       "title": "HTTP missing capability denial",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0246.log",
         "evidence/v540/execution.json"
@@ -497,11 +497,11 @@
       "title": "HTTP method allowlist",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0247.log",
         "evidence/v540/execution.json"
@@ -524,11 +524,11 @@
       "title": "HTTP query parameter rejection",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0248.log",
         "evidence/v540/execution.json"
@@ -551,11 +551,11 @@
       "title": "HTTP wrong patient scope rejection",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0249.log",
         "evidence/v540/execution.json"
@@ -578,11 +578,11 @@
       "title": "HTTP spoofed tenant header rejection",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0250.log",
         "evidence/v540/execution.json"
@@ -605,11 +605,11 @@
       "title": "HTTP cross-site Origin rejection",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0251.log",
         "evidence/v540/execution.json"
@@ -632,11 +632,11 @@
       "title": "HTTP Accept negotiation restriction",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0252.log",
         "evidence/v540/execution.json"
@@ -659,11 +659,11 @@
       "title": "JSON control escape rejection",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0253.log",
         "evidence/v540/execution.json"
@@ -686,11 +686,11 @@
       "title": "JSON duplicate field rejection",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0254.log",
         "evidence/v540/execution.json"
@@ -713,11 +713,11 @@
       "title": "JSON caller-controlled tenant field rejection",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0255.log",
         "evidence/v540/execution.json"
@@ -740,11 +740,11 @@
       "title": "JSON revision type enforcement",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0256.log",
         "evidence/v540/execution.json"
@@ -767,11 +767,11 @@
       "title": "JSON nonzero revision requirement",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0257.log",
         "evidence/v540/execution.json"
@@ -794,11 +794,11 @@
       "title": "Canonical command UUID enforcement",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0258.log",
         "evidence/v540/execution.json"
@@ -821,11 +821,11 @@
       "title": "Unknown triage action rejection",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0259.log",
         "evidence/v540/execution.json"
@@ -848,11 +848,11 @@
       "title": "Oversized text field rejection",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0260.log",
         "evidence/v540/execution.json"
@@ -875,11 +875,11 @@
       "title": "Superfluous reference parameter rejection",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0261.log",
         "evidence/v540/execution.json"
@@ -902,11 +902,11 @@
       "title": "Stale HTTP revision maps to 412",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0262.log",
         "evidence/v540/execution.json"
@@ -929,11 +929,11 @@
       "title": "Trailing JSON object injection rejection",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0263.log",
         "evidence/v540/execution.json"
@@ -956,11 +956,11 @@
       "title": "Unpaired Unicode surrogate rejection",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0264.log",
         "evidence/v540/execution.json"
@@ -983,11 +983,11 @@
       "title": "Nested JSON injection rejection",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0265.log",
         "evidence/v540/execution.json"
@@ -1010,11 +1010,11 @@
       "title": "Malformed JSON framing rejection",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0266.log",
         "evidence/v540/execution.json"
@@ -1037,11 +1037,11 @@
       "title": "HTTP spoofed actor header rejection",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0267.log",
         "evidence/v540/execution.json"
@@ -1064,11 +1064,11 @@
       "title": "HTTP spoofed clinical evidence header rejection",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0268.log",
         "evidence/v540/execution.json"
@@ -1351,11 +1351,11 @@
       "title": "HTTP wrong media type rejection",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0279.log",
         "evidence/v540/execution.json"
@@ -1378,11 +1378,11 @@
       "title": "HTTP missing content type rejection",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0280.log",
         "evidence/v540/execution.json"
@@ -1405,11 +1405,11 @@
       "title": "HTTP missing bearer rejection",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0281.log",
         "evidence/v540/execution.json"
@@ -1432,11 +1432,11 @@
       "title": "HTTP Cookie rejection",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0282.log",
         "evidence/v540/execution.json"
@@ -1459,11 +1459,11 @@
       "title": "HTTP spoofed facility header rejection",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0283.log",
         "evidence/v540/execution.json"
@@ -1486,11 +1486,11 @@
       "title": "HTTP unsupported observation JSON rejection",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0284.log",
         "evidence/v540/execution.json"
@@ -1513,11 +1513,11 @@
       "title": "HTTP typed reference mutation integration",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0285.log",
         "evidence/v540/execution.json"
@@ -1540,11 +1540,11 @@
       "title": "HTTP wrong case scope rejection",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0286.log",
         "evidence/v540/execution.json"
@@ -1567,11 +1567,11 @@
       "title": "HTTP storage outage mapped to safe 503",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0287.log",
         "evidence/v540/execution.json"
@@ -1594,11 +1594,11 @@
       "title": "HTTP invalid state conflict mapped to safe 409",
       "description": "Distinct executable implementation/security acceptance scenario; synthetic HTTP/transaction or static SQL only, not a deployed or clinically accepted feature.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandConflict.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageStrictJson.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandConflict.java"
       ],
-      "test_file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
+      "test_file": "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
       "evidence": [
         "evidence/v540/P06-B0288.log",
         "evidence/v540/execution.json"

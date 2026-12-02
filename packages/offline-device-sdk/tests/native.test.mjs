@@ -116,7 +116,7 @@ test("SecureKeyVault on the secure-store adapter: key persisted as 32 bytes, dev
 });
 
 test("full runtime on the native adapters (P02: only SDK-admitted offline-approved commands; sealed at rest; wipe destroys the key)", async () => {
- const NOW = Date.parse("2026-11-07T10:00:00Z"), BASE = "https://api.synqoria.test/api/offline/proxy";
+ const NOW = Date.parse("2026-11-07T10:00:00Z"), BASE = "https://api.medicuria.test/api/offline/proxy";
  const c = createAesGcmCrypto(prim());
  assert.equal((await installCryptoProvider(globalThis, c)).source, "engine", "Node has WebCrypto; the SDK uses the engine's");
  Object.defineProperty(globalThis, "crypto", { value: c, configurable: true, writable: true });      // force the provider path like Hermes: SDK internals use globalThis.crypto

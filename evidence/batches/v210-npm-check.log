@@ -1,9 +1,10 @@
+Historical transcription. Original Git blob cc6d9f9e39f51449de97a9a942ab2d0877ec0e1f. See evidence/ARCHIVE.md.
 
-> synqoria@0.20.0 check
+> former-product@0.20.0 check
 > npm run check:ux && npm run check:registers
 
 
-> synqoria@0.20.0 check:ux
+> former-product@0.20.0 check:ux
 > tsc -p packages/ux-core/tsconfig.json && node --test packages/ux-core/tests/*.test.cjs
 
 TAP version 13
@@ -605,7 +606,7 @@ ok 98 - P02-B0067: offline and online clinical writes are release-locked
 # todo 0
 # duration_ms 797.357883
 
-> synqoria@0.20.0 check:registers
+> former-product@0.20.0 check:registers
 > python tests/test_baseline.py && python tests/test_navigation_contract.py && python tests/test_v190_checkpoint.py && python tests/test_v200_checkpoint.py
 
 PASS: planning integrity, 40 unique modules, 261 unique canonical screens, 20 phases, non-fabricated code statuses

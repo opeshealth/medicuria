@@ -72,6 +72,6 @@ export function readClaims(token: string, issuer: string, audience: string, now:
   if (c.iss !== issuer || !aud.includes(audience)) return { ok: false, code: "token_wrong_audience" };
   if (typeof c.sub !== "string" || typeof c.exp !== "number" || c.exp * 1000 <= now) return { ok: false, code: "token_expired" };
   const text = (v: unknown) => typeof v === "string" ? v : null;
-  return { ok: true, value: { sub: c.sub, exp: c.exp * 1000, cell: text(c.synqoria_cell), facility: text(c.synqoria_facility), permissions: Array.isArray(c.synqoria_permissions) ? c.synqoria_permissions.filter((x): x is string => typeof x === "string") : [] } };
+  return { ok: true, value: { sub: c.sub, exp: c.exp * 1000, cell: text(c.medicuria_cell), facility: text(c.medicuria_facility), permissions: Array.isArray(c.medicuria_permissions) ? c.medicuria_permissions.filter((x): x is string => typeof x === "string") : [] } };
  } catch { return { ok: false, code: "token_malformed" }; }
 }

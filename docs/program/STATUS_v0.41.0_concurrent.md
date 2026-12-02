@@ -1,4 +1,4 @@
-# SYNQORIA v0.41.0
+# MEDICURIA v0.41.0
 
 Verified new batches: 1/60 (1.67%); remaining: 59/60 (98.33%).
 

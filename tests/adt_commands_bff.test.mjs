@@ -5,7 +5,7 @@ import {writeEncounterProvisioning} from "../apps/web/lib/encounter-provisioning
 import {writeEncounterStateCommand} from "../apps/web/lib/encounter-state-commands.mjs";
 
 const WEB="https://web.hospital.internal",CELL="https://cell.hospital.internal",CSRF="c".repeat(40);
-const env={SYNQORIA_WEB_PUBLIC_ORIGIN:WEB,SYNQORIA_TRUSTED_CELL_ORIGIN:CELL};
+const env={MEDICURIA_WEB_PUBLIC_ORIGIN:WEB,MEDICURIA_TRUSTED_CELL_ORIGIN:CELL};
 const staff={actorId:"11111111-1111-4111-8111-111111111111",tenantId:"22222222-2222-4222-8222-222222222222",facilityId:"33333333-3333-4333-8333-333333333333"};
 const PATIENT="4444aaaa-4444-4444-8444-444444444444",ENCOUNTER="55555555-5555-4555-8555-555555555555",WARD="66666666-6666-4666-8666-666666666666",BED="7777aaaa-7777-4777-8777-777777777777",STAFF="8888aaaa-8888-4888-8888-888888888888",COMMAND="9999aaaa-9999-4999-8999-999999999999";
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
@@ -98,7 +98,7 @@ test("each command needs its own capability",async()=>{
 test("fails closed on missing configuration, service refusals and an unexpected answer",async()=>{
  const body=command("encounter.approve_admission",{});
  const c=cell();
- assert.equal((await writeAdtEncounterCommand(post(body),PATIENT,ENCOUNTER,{env:{...env,SYNQORIA_WEB_PUBLIC_ORIGIN:""},fetcher:c.fetcher,sessionResolver:resolver(ALL)})).status,503);
+ assert.equal((await writeAdtEncounterCommand(post(body),PATIENT,ENCOUNTER,{env:{...env,MEDICURIA_WEB_PUBLIC_ORIGIN:""},fetcher:c.fetcher,sessionResolver:resolver(ALL)})).status,503);
  assert.equal(c.calls.length,0);
  for(const [status,expected] of [[401,401],[403,404],[404,404],[409,409],[422,409],[500,503],[503,503]]){
   assert.equal((await send(body,cell(()=>json({},status)))).status,expected,"upstream "+status);
@@ -109,7 +109,7 @@ test("fails closed on missing configuration, service refusals and an unexpected 
 });
 test("the encounter disclosure gate runs before the command when it is required",async()=>{
  const c=cell((u)=>u.endsWith("/encounter-disclosure")?json({},404):json({revision:3,auditDigest:"a".repeat(64),replay:false}));
- const r=await writeAdtEncounterCommand(post(command("encounter.approve_admission",{})),PATIENT,ENCOUNTER,{env:{...env,SYNQORIA_REQUIRE_ENCOUNTER_DISCLOSURE:"1"},fetcher:c.fetcher,sessionResolver:resolver(ALL)});
+ const r=await writeAdtEncounterCommand(post(command("encounter.approve_admission",{})),PATIENT,ENCOUNTER,{env:{...env,MEDICURIA_REQUIRE_ENCOUNTER_DISCLOSURE:"1"},fetcher:c.fetcher,sessionResolver:resolver(ALL)});
  assert.equal(r.status,404);
  assert.equal(c.calls.some(x=>x.url.endsWith("/commands")),false);
 });

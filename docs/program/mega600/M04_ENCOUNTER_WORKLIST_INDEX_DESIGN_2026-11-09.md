@@ -4,7 +4,7 @@ Engineering design only. No acceptance claim; `M04-S01-FIELDS` stays `unverified
 
 ## Problem
 
-M04-S01 needs "Patient, type, department, clinician, status and start time" across a facility. Encounter state lives in the AES-GCM case aggregate (`synqoria_longitudinal_cases_quarantine`), which cannot be queried, and whose RLS scope is a single patient and encounter.
+M04-S01 needs "Patient, type, department, clinician, status and start time" across a facility. Encounter state lives in the AES-GCM case aggregate (`medicuria_longitudinal_cases_quarantine`), which cannot be queried, and whose RLS scope is a single patient and encounter.
 
 ## Decision
 

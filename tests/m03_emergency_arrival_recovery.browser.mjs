@@ -11,7 +11,7 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||"playwright-core");
 const {webpack}=require("next/dist/compiled/webpack/webpack");
-const temp=await mkdtemp(path.join(tmpdir(),"synqoria-m03-intake-"));
+const temp=await mkdtemp(path.join(tmpdir(),"medicuria-m03-intake-"));
 let server, browser;
 try {
   const loader=path.join(temp,"tsx.cjs");

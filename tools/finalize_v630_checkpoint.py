@@ -37,7 +37,7 @@ for file in ['package.json','apps/web/package.json','apps/staff-mobile/package.j
  'previous_verified_latest':'P07-B0093','last_verified':'P07-B0104','implemented':11,
  'target_remaining_before':77,'target_remaining_after':66,'new_batches':summary['batches'],
  'clinical_certification':'DEFERRED','deployed_runtime':'NOT_VERIFIED'},indent=2)+'\n')
-(R/'docs/engineering/P07_LONGITUDINAL_OUTBOX_v0.63.0.md').write_text('''# SYNQORIA — P07 M04–M06 clinical outbox delivery v0.63.0
+(R/'docs/engineering/P07_LONGITUDINAL_OUTBOX_v0.63.0.md').write_text('''# MEDICURIA — P07 M04–M06 clinical outbox delivery v0.63.0
 
 **Engineering build, NOT production authorization or clinical certification.**
 
@@ -68,7 +68,7 @@ for file in ['package.json','apps/web/package.json','apps/staff-mobile/package.j
 
 **Next candidate:** P07-B0105, check fresh GitHub/main/PR stack and other-chat reservations first. Parallel P06 starts B0392 if still unreserved.
 ''')
-(R/'SYNQORIA_STATUS_v0.63.0.md').write_text('''# SYNQORIA v0.63.0 — 11 verified P07 event-delivery integration batches
+(R/'MEDICURIA_STATUS_v0.63.0.md').write_text('''# MEDICURIA v0.63.0 — 11 verified P07 event-delivery integration batches
 
 **Base:** v0.62.0 stacked draft PR #5; next new branch should stack on that source, not replace `main`.
 

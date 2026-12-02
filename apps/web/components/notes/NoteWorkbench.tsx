@@ -17,7 +17,7 @@ type DxState={state:"idle"|"loading"|"ok"|"signin"|"denied"|"unavailable";rows:D
 /** The four section keys named by the M05-S02 screen specification; note.set_section stores them as given. */
 const SECTION_KEYS=["history","examination","assessment","plan"] as const;
 /** M05-S01 "Start clinical note" hand-off key; read and validated by lib/m05/task-context together with the M05 task context. */
-const START_NOTE_KEY="synqoria.m05.startNote";
+const START_NOTE_KEY="medicuria.m05.startNote";
 type PendingNoteCommand={fingerprint:string;commandId:string;patient:string;encounter:string;note:string;screen:NoteScreen;operation:string;inputs:Record<string,string>;revision:number};
 type Phase="idle"|"loading"|"ready"|"saving"|"login"|"denied"|"unavailable"|"invalid"|"conflict";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/;

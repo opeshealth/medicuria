@@ -11,8 +11,8 @@ const ISSUER = "https://issuer.test", OFFLINE = "https://api.test/api/v1/offline
 const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
 const jwt = claims => "h." + b64(claims) + ".s";
 const FUTURE = () => Math.floor(Date.now() / 1000) + 900;
-const offlineToken = (sub = "user-1") => jwt({ iss: ISSUER, aud: ["offline-aud"], sub, exp: FUTURE(), synqoria_cell: "cell-1", synqoria_facility: "fac-1", synqoria_permissions: ["m38:sync_read"] });
-const env = { EXPO_PUBLIC_SYNQORIA_OIDC_ISSUER: ISSUER, EXPO_PUBLIC_SYNQORIA_STAFF_CLIENT_ID: "staff-client", EXPO_PUBLIC_SYNQORIA_OFFLINE_API: OFFLINE, EXPO_PUBLIC_SYNQORIA_OFFLINE_AUDIENCE: "offline-aud" };
+const offlineToken = (sub = "user-1") => jwt({ iss: ISSUER, aud: ["offline-aud"], sub, exp: FUTURE(), medicuria_cell: "cell-1", medicuria_facility: "fac-1", medicuria_permissions: ["m38:sync_read"] });
+const env = { EXPO_PUBLIC_MEDICURIA_OIDC_ISSUER: ISSUER, EXPO_PUBLIC_MEDICURIA_STAFF_CLIENT_ID: "staff-client", EXPO_PUBLIC_MEDICURIA_OFFLINE_API: OFFLINE, EXPO_PUBLIC_MEDICURIA_OFFLINE_AUDIENCE: "offline-aud" };
 const reply = (status, body) => ({ ok: status < 400, status, json: async () => body });
 
 function harness({ sub = "user-1", devices = () => reply(200, []), register = () => reply(201, { id: "dev-1", enrollment: { verificationCode: "ABCDE-FGHJK", expiresAt: "2099-01-01T00:00:00Z" } }), secure = new Map(), token = () => offlineToken(sub), tamperState = false, unlock = { ok: true } } = {}) {
@@ -30,7 +30,7 @@ function harness({ sub = "user-1", devices = () => reply(200, []), register = ()
  const controller = new MobileController({
   config: readConfig(env, "staff"), http, crypto: prim, clock: Date.now, uuid: () => "11111111-1111-4111-8111-111111111111",
   secure: { get: async k => secure.get(k) ?? null, set: async (k, v) => { secure.set(k, v); }, delete: async k => { secure.delete(k); } },
-  openAuth: async url => { state = new URL(url).searchParams.get("state"); return "org.synqoria.staff://oauth/callback?code=abc&state=" + (tamperState ? "other" : state); },
+  openAuth: async url => { state = new URL(url).searchParams.get("state"); return "org.medicuria.staff://oauth/callback?code=abc&state=" + (tamperState ? "other" : state); },
   createDevice: async () => ({ ok: true, device }), attachRuntime: d => attached.push(d)
  });
  return { controller, calls, attached, device, secure };

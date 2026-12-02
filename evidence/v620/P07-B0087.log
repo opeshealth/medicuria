@@ -1,4 +1,5 @@
-command=["java", "-ea", "-cp", "/mnt/data/synqoria_v62_work/.v620-classes", "org.synqoria.longitudinal.LongitudinalJdbcContractTest", "provision-denied"]
+Historical transcription. Original Git blob aa2e97bee91d2db82556d006b75c2e8324f3e1dc. See evidence/ARCHIVE.md.
+command=["java", "-ea", "-cp", "/mnt/data/former-product_v62_work/.v620-classes", "org.former-product.longitudinal.LongitudinalJdbcContractTest", "provision-denied"]
 exit_code=0
 stdout:
 PASS JDBC provision-denied (2 assertions, simulated PostgreSQL protocol only)

@@ -1,4 +1,4 @@
-"""Generate the SYNQORIA synthetic demo snapshot with Python 3."""
+"""Generate the MEDICURIA synthetic demo snapshot with Python 3."""
 from collections import defaultdict
 from datetime import datetime, timedelta, date
 from pathlib import Path
@@ -18,7 +18,7 @@ def add(table, **fields):
 def stamp(moment, minutes=0):
     return (moment + timedelta(minutes=minutes)).isoformat()
 
-hospital = add("facilities", name="SYNQORIA Demonstration Hospital", city="Douala",
+hospital = add("facilities", name="MEDICURIA Demonstration Hospital", city="Douala",
                timezone="Africa/Douala", currency="XAF", synthetic=True)
 groups = {
     "Clinical": "General Medicine|Emergency|Pediatrics|Cardiology|Endocrinology|Pulmonology|Neurology|Dermatology|Gastroenterology|Nephrology|Rheumatology|Infectious Diseases|Geriatrics|Oncology|Hematology|Psychiatry|Allergy Clinic|Pain Clinic|Occupational Medicine|Family Medicine",
@@ -200,9 +200,9 @@ def verify():
 
 if __name__ == "__main__":
     verify()
-    manifest = dict(dataset="synqoria-demo-v1", synthetic=True, snapshot_at=BASE.isoformat(),
+    manifest = dict(dataset="medicuria-demo-v1", synthetic=True, snapshot_at=BASE.isoformat(),
                     counts={table: len(rows) for table, rows in DATA.items()})
-    output = Path(sys.argv[1]) if len(sys.argv)>1 else Path("synqoria-demo.json")
+    output = Path(sys.argv[1]) if len(sys.argv)>1 else Path("medicuria-demo.json")
     output.write_text(json.dumps(dict(manifest=manifest, records=DATA), ensure_ascii=False, indent=2)+"\n",
                       encoding="utf-8", newline="\n")
     print(json.dumps(manifest, indent=2))

@@ -1,4 +1,4 @@
--- SYNQORIA V036 - M03 emergency intake with a PROVISIONAL M01 identity: one link row per composed intake command.
+-- MEDICURIA V036 - M03 emergency intake with a PROVISIONAL M01 identity: one link row per composed intake command.
 -- Additive only. Authority-free (no GRANT / CREATE POLICY): the runtime policy and grants live in db/runtime-authority/R037.
 -- The row is (a) the idempotency claim of the composed command, (b) the durable, queryable flag that the patient was created through
 -- emergency intake and must be reconciled by the existing M01 verify / merge flow (V023, maker-checker), and (c) the link patient <-> triage case.

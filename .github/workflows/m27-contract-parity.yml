@@ -3,15 +3,15 @@ on:
   push:
     branches: [main]
     paths:
-      - 'contracts/openapi/synqoria-m27-mortuary-v1.yaml'
-      - 'services/operations-core/src/main/java/org/synqoria/operations/mortuary/**'
+      - 'contracts/openapi/medicuria-m27-mortuary-v1.yaml'
+      - 'services/operations-core/src/main/java/org/medicuria/operations/mortuary/**'
       - 'apps/web/components/MortuaryWorkbench.tsx'
       - 'tests/test_m27_mortuary_contract.py'
       - '.github/workflows/m27-contract-parity.yml'
   pull_request:
     paths:
-      - 'contracts/openapi/synqoria-m27-mortuary-v1.yaml'
-      - 'services/operations-core/src/main/java/org/synqoria/operations/mortuary/**'
+      - 'contracts/openapi/medicuria-m27-mortuary-v1.yaml'
+      - 'services/operations-core/src/main/java/org/medicuria/operations/mortuary/**'
       - 'apps/web/components/MortuaryWorkbench.tsx'
       - 'tests/test_m27_mortuary_contract.py'
       - '.github/workflows/m27-contract-parity.yml'

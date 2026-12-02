@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "synqoria.local-integration-rehearsal.v1",
+  "schemaVersion": "medicuria.local-integration-rehearsal.v1",
   "base": "9b136449b5e5dd0f085f9282f5db0e6a4c04d5bc",
   "target": "main",
   "order": [
@@ -73,7 +73,7 @@
       "python tools/verify_module_acceptance.py --self-test",
       "python tools/refresh_acceptance_status.py --check",
       "python tools/audit_acceptance_source_presence.py --self-test",
-      "python tools/audit_acceptance_source_presence.py --out ../synqoria-pr-rehearsal-mx1yqhrv-source-presence.json"
+      "python tools/audit_acceptance_source_presence.py --out ../medicuria-pr-rehearsal-mx1yqhrv-source-presence.json"
     ],
     "acceptanceResult": {
       "moduleCount": 40,
@@ -116,7 +116,7 @@
         "skipped": 0
       },
       {
-        "command": "node --test --test-isolation=none tests/m{06,10,13,24,28,29,32,34,35}_*.test.mjs (expanded filenames, SYNQORIA_M10_BROWSER_TESTS=1, system Chrome)",
+        "command": "node --test --test-isolation=none tests/m{06,10,13,24,28,29,32,34,35}_*.test.mjs (expanded filenames, MEDICURIA_M10_BROWSER_TESTS=1, system Chrome)",
         "passed": 115,
         "failed": 0,
         "skipped": 0

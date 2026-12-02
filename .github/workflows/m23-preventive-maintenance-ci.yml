@@ -3,7 +3,7 @@ on:
   pull_request:
     paths:
       - 'services/operations-core/**'
-      - 'contracts/openapi/synqoria-m23-maintenance-v1.yaml'
+      - 'contracts/openapi/medicuria-m23-maintenance-v1.yaml'
       - 'tests/test_m23_openapi_contract.py'
       - 'tests/m23_maintenance_frontend.test.mjs'
       - 'apps/web/components/maintenance/**'
@@ -13,7 +13,7 @@ on:
   push:
     paths:
       - 'services/operations-core/**'
-      - 'contracts/openapi/synqoria-m23-maintenance-v1.yaml'
+      - 'contracts/openapi/medicuria-m23-maintenance-v1.yaml'
       - 'tests/test_m23_openapi_contract.py'
       - '.github/workflows/m23-preventive-maintenance-ci.yml'
 permissions:
@@ -50,28 +50,28 @@ jobs:
       - name: Disposable PostgreSQL18.6, restricted non-owner runtime role, all migrations V001-V018 and V030
         run: |
           set -euo pipefail
-          docker run -d --name synqoria-m23-pg -e POSTGRES_PASSWORD=ops-ci-admin -e POSTGRES_DB=ops_ci -p 127.0.0.1:5432:5432 postgres:18.6
+          docker run -d --name medicuria-m23-pg -e POSTGRES_PASSWORD=ops-ci-admin -e POSTGRES_DB=ops_ci -p 127.0.0.1:5432:5432 postgres:18.6
           for i in $(seq 1 60); do
-            docker exec synqoria-m23-pg psql -U postgres -d ops_ci -Atc 'SELECT 1' 2>/dev/null | grep -qx 1 && break
+            docker exec medicuria-m23-pg psql -U postgres -d ops_ci -Atc 'SELECT 1' 2>/dev/null | grep -qx 1 && break
             sleep 1
           done
-          docker exec synqoria-m23-pg psql -U postgres -d ops_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE synqoria_operations_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'ops-ci-only'"
+          docker exec medicuria-m23-pg psql -U postgres -d ops_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE medicuria_operations_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'ops-ci-only'"
           for migration in services/operations-core/db/migration/V0*.sql; do
-            docker exec -i synqoria-m23-pg psql -U postgres -d ops_ci -v ON_ERROR_STOP=1 < "$migration"
+            docker exec -i medicuria-m23-pg psql -U postgres -d ops_ci -v ON_ERROR_STOP=1 < "$migration"
           done
-          # No hard-coded table count: EVERY synqoria_operations table must be FORCE RLS, and the pm_ family must exist.
-          docker exec synqoria-m23-pg psql -U postgres -d ops_ci -Atc "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='synqoria_operations' AND c.relkind IN ('r','p') AND NOT (c.relrowsecurity AND c.relforcerowsecurity)" | grep -qx 0
-          docker exec synqoria-m23-pg psql -U postgres -d ops_ci -Atc "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='synqoria_operations' AND c.relname LIKE 'pm\_%' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity" | grep -qE '^[1-9][0-9]*$'
+          # No hard-coded table count: EVERY medicuria_operations table must be FORCE RLS, and the pm_ family must exist.
+          docker exec medicuria-m23-pg psql -U postgres -d ops_ci -Atc "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_operations' AND c.relkind IN ('r','p') AND NOT (c.relrowsecurity AND c.relforcerowsecurity)" | grep -qx 0
+          docker exec medicuria-m23-pg psql -U postgres -d ops_ci -Atc "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_operations' AND c.relname LIKE 'pm\_%' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity" | grep -qE '^[1-9][0-9]*$'
       - name: M23 rules, maintenance integration and the existing M23 regression
         working-directory: services/operations-core
         env:
-          SYNQORIA_OPS_PG_TEST: '1'
-          SYNQORIA_OPS_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/ops_ci
-          SYNQORIA_OPS_TEST_DB_USER: synqoria_operations_runtime
-          SYNQORIA_OPS_TEST_DB_PASSWORD: ops-ci-only
-          SYNQORIA_OPS_TEST_ADMIN_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/ops_ci
-          SYNQORIA_OPS_TEST_ADMIN_USER: postgres
-          SYNQORIA_OPS_TEST_ADMIN_PASSWORD: ops-ci-admin
+          MEDICURIA_OPS_PG_TEST: '1'
+          MEDICURIA_OPS_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/ops_ci
+          MEDICURIA_OPS_TEST_DB_USER: medicuria_operations_runtime
+          MEDICURIA_OPS_TEST_DB_PASSWORD: ops-ci-only
+          MEDICURIA_OPS_TEST_ADMIN_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/ops_ci
+          MEDICURIA_OPS_TEST_ADMIN_USER: postgres
+          MEDICURIA_OPS_TEST_ADMIN_PASSWORD: ops-ci-admin
         run: mvn -B -ntp -Dtest='MaintenanceRulesTest,MaintenancePgIntegrationTest,OperationsBusinessPgIntegrationTest' test
       - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
         run: python3 tools/assert_surefire_ran.py services/operations-core/target/surefire-reports --required tools/pg_required/ops-m23.txt --allow tools/pg_skip_allowlist.txt

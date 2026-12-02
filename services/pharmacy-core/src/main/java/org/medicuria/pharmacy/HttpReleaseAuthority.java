@@ -1,0 +1,196 @@
+package org.medicuria.pharmacy;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.math.BigDecimal;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
+import java.util.*;
+import java.util.function.Function;
+import java.util.regex.Pattern;
+import javax.net.ssl.SSLContext;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtDecoders;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.medicuria.pharmacy.Domain.Actor;
+import org.medicuria.pharmacy.Domain.Violation;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * HTTP adapter for the M08 release ticket contract (docs/program/mega600/M08_RELEASE_TICKET_CONTRACT_2026-11-09.md). [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
+ * Selected only when {@value #BASE_URL_ENV} is configured, https only and with no default; otherwise {@link ReleaseAuthority.Unavailable} refuses.
+ * Each call carries the acting user's exchanged token ({@link ServiceTokenExchange}). A 4xx is a definite refusal and keeps M08's code. A 5xx, a transport failure or an unreadable reply is
+ * {@link ReleaseAuthority.OutcomeUnknown}: M08 may have committed, so it is never read as "no" and never as success. There are no automatic retries; the stable command id makes a caller's retry a replay.
+ */
+final class HttpReleaseAuthority implements ReleaseAuthority {
+ static final String BASE_URL_ENV="MEDICURIA_M13_M08_BASE_URL",AUDIENCE_ENV="MEDICURIA_M13_M08_AUDIENCE",TOKEN_ENDPOINT_ENV="MEDICURIA_M13_TOKEN_EXCHANGE_ENDPOINT",
+  CLIENT_ID_ENV="MEDICURIA_M13_TOKEN_EXCHANGE_CLIENT_ID",CLIENT_SECRET_ENV="MEDICURIA_M13_TOKEN_EXCHANGE_CLIENT_SECRET";
+ private static final String PREFIX="/api/v1/medication";
+ private static final int MAX_BODY=65536;
+ private static final Pattern CODE=Pattern.compile("^[a-z][a-z0-9_]{2,63}$"),DIGEST=Pattern.compile("^[0-9a-f]{64}$"),AUDIENCE=Pattern.compile("^[A-Za-z0-9_.:/-]{3,180}$");
+
+ record Config(URI base,String audience,URI tokenEndpoint,String clientId,String clientSecret,String maxLoginAgeSeconds){
+  @Override public String toString(){return "Config["+base+"]";}
+ }
+
+ /** Empty when no base URL is set. A base URL with anything else missing or unsafe stops startup: a half-configured release path must be noticed, not silently degraded. */
+ static Optional<Config> config(Function<String,String> env){
+  String base=env.apply(BASE_URL_ENV);
+  if(base==null||base.isBlank())return Optional.empty();
+  String audience=env.apply(AUDIENCE_ENV),endpoint=env.apply(TOKEN_ENDPOINT_ENV),id=env.apply(CLIENT_ID_ENV),secret=env.apply(CLIENT_SECRET_ENV);
+  if(audience==null||!AUDIENCE.matcher(audience).matches()||id==null||id.isBlank()||secret==null||secret.length()<16)throw new IllegalStateException("m08_release_adapter_not_configured");
+  return Optional.of(new Config(origin(base),audience,https(endpoint),id,secret,env.apply("MEDICURIA_OIDC_MAX_LOGIN_AGE_SECONDS")));
+ }
+ private static URI https(String value){
+  try{
+   URI u=value==null?null:new URI(value);
+   if(u==null||!"https".equals(u.getScheme())||u.getHost()==null||u.getRawUserInfo()!=null||u.getRawQuery()!=null||u.getRawFragment()!=null)throw new IllegalStateException("m08_release_adapter_https_required");
+   return u;
+  }catch(java.net.URISyntaxException e){throw new IllegalStateException("m08_release_adapter_https_required");}
+ }
+ /** Scheme, host and optional port only; the contract fixes the path. */
+ private static URI origin(String value){
+  URI u=https(value);
+  String path=u.getRawPath();
+  if(path!=null&&!path.isEmpty()&&!path.equals("/"))throw new IllegalStateException("m08_release_adapter_https_required");
+  return URI.create("https://"+u.getRawAuthority());
+ }
+
+ static ReleaseAuthority select(Function<String,String> env,PharmacyModuleGate gate,Clock clock,JsonMapper json,String issuer){
+  Optional<Config> config=config(env);
+  if(config.isEmpty())return new ReleaseAuthority.Unavailable();
+  if(!(JwtDecoders.fromIssuerLocation(issuer) instanceof NimbusJwtDecoder decoder))throw new IllegalStateException("pharmacy_oidc_decoder_unavailable");
+  decoder.setJwtValidator(Platform.Security.exchangedTokenValidator(issuer,config.get().audience()));
+  try{return new HttpReleaseAuthority(config.get(),SSLContext.getDefault(),decoder,gate,clock,json);}
+  catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
+ }
+
+ private final URI base;private final HttpClient client;private final ServiceTokenExchange exchange;private final PharmacyModuleGate gate;private final Clock clock;private final JsonMapper json;
+
+ HttpReleaseAuthority(Config config,SSLContext tls,JwtDecoder exchangedTokenDecoder,PharmacyModuleGate gate,Clock clock,JsonMapper json){
+  this.base=config.base();this.gate=gate;this.clock=clock;this.json=json;
+  this.client=HttpClient.newBuilder().sslContext(tls).version(HttpClient.Version.HTTP_1_1).followRedirects(HttpClient.Redirect.NEVER).connectTimeout(Duration.ofSeconds(5)).build();
+  this.exchange=new ServiceTokenExchange(client,config.tokenEndpoint(),config.audience(),config.clientId(),config.clientSecret(),config.maxLoginAgeSeconds(),exchangedTokenDecoder,clock,json);
+ }
+
+ private record Reply(int status,JsonNode body){}
+ private static OutcomeUnknown malformed(){return new OutcomeUnknown("malformed_response");}
+
+ private Reply send(Actor actor,String method,String path,Map<String,Object> body){
+  gate.require();
+  String token=exchange.tokenFor(actor);
+  HttpRequest.Builder request=HttpRequest.newBuilder(base.resolve(PREFIX+path)).timeout(Duration.ofSeconds(10)).header("Authorization","Bearer "+token).header("Accept","application/json");
+  if(body==null)request.GET();
+  else request.header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body),StandardCharsets.UTF_8));
+  HttpResponse<InputStream> response;
+  byte[] raw;
+  try{
+   response=client.send(request.build(),HttpResponse.BodyHandlers.ofInputStream());
+   try(InputStream in=response.body()){raw=in.readNBytes(MAX_BODY+1);}
+  }catch(InterruptedException e){Thread.currentThread().interrupt();throw new OutcomeUnknown("interrupted");}
+  catch(IOException e){throw new OutcomeUnknown("transport_failure");}
+  if(raw.length>MAX_BODY)throw malformed();
+  JsonNode parsed;
+  try{parsed=json.readTree(raw);}catch(JacksonException e){parsed=null;}
+  int status=response.statusCode();
+  if(status==200||status==201){if(parsed==null||!parsed.isObject())throw malformed();return new Reply(status,parsed);}
+  return new Reply(status,parsed);
+ }
+
+ /** Turns a non-success into a refusal or an unknown. Any code outside the contract's shape is still "no release". */
+ private static RuntimeException failure(Reply r){
+  String code=r.body()==null?"":r.body().path("code").asString("");
+  if(r.status()>=400&&r.status()<500){
+   if(r.status()==401)return new Violation("identity_denied");
+   return new Violation(CODE.matcher(code).matches()?code:"release_refused");
+  }
+  return new OutcomeUnknown(CODE.matcher(code).matches()?code:"unexpected_status");
+ }
+ private Reply expectOk(Actor actor,String method,String path,Map<String,Object> body){
+  Reply r=send(actor,method,path,body);
+  if(r.status()!=200&&r.status()!=201)throw failure(r);
+  return r;
+ }
+
+ private static Map<String,Object> q(Quantity v){return Db.m("value",v.value().toPlainString(),"unitSystem",v.unitSystem(),"unitCode",v.unitCode());}
+ private static UUID uuid(JsonNode n,String field){
+  String s=n.path(field).asString("");
+  try{return UUID.fromString(s);}catch(IllegalArgumentException e){throw malformed();}
+ }
+ private static long number(JsonNode n,String field){
+  if(!n.path(field).isIntegralNumber())throw malformed();
+  return n.path(field).asLong();
+ }
+ private static Instant instant(JsonNode n,String field){
+  try{return Instant.parse(n.path(field).asString(""));}catch(DateTimeParseException e){throw malformed();}
+ }
+ private static String digest(JsonNode n){
+  String s=n.path("reservationDigest").asString("");
+  if(!DIGEST.matcher(s).matches())throw malformed();
+  return s;
+ }
+
+ private static Decision decision(JsonNode n){
+  Outcome outcome=switch(n.path("decision").asString("")){
+   case "AUTHORIZED_FOR_HANDOVER"->Outcome.AUTHORIZED;
+   case "DENIED"->Outcome.DENIED;
+   default->throw malformed();
+  };
+  String denial=n.path("denialCode").isString()?n.path("denialCode").asString():null;
+  if((outcome==Outcome.DENIED)==(denial==null)||(denial!=null&&!CODE.matcher(denial).matches()))throw malformed();
+  return new Decision(uuid(n,"decisionId"),uuid(n,"ticketId"),uuid(n,"dispenseId"),outcome,number(n,"safetyRevision"),denial);
+ }
+
+ @Override public void preflight(Actor actor){gate.require();exchange.tokenFor(actor);}
+
+ @Override public Ticket requestTicket(Actor actor,TicketRequest r){
+  Reply reply=expectOk(actor,"POST","/orders/"+r.orderRef()+"/release-tickets",Db.m("commandId",r.commandId().toString(),"dispenseId",r.dispenseId().toString(),"orderVersion",r.orderVersion(),
+   "patientId",r.patientRef().toString(),"reservationDigest",r.reservationDigest(),"proposedQuantity",q(r.quantity())));
+  JsonNode t=reply.body();
+  JsonNode quantity=t.path("quantity");
+  BigDecimal value;
+  try{value=new BigDecimal(quantity.path("value").asString(""));}catch(NumberFormatException e){throw malformed();}
+  if(!r.quantity().unitSystem().equals(quantity.path("unitSystem").asString(""))||!r.quantity().unitCode().equals(quantity.path("unitCode").asString("")))throw new Violation("unit_mismatch");
+  if(value.compareTo(r.quantity().value())!=0)throw new Violation("release_ticket_invalid");
+  return new Ticket(uuid(t,"ticketId"),uuid(t,"dispenseId"),number(t,"safetyRevision"),number(t,"orderVersion"),digest(t),instant(t,"expiresAt"));
+ }
+
+ @Override public Decision consume(Actor actor,ConsumeRequest r){
+  Reply reply=expectOk(actor,"POST","/release-tickets/"+r.ticketId()+"/consume",Db.m("commandId",r.commandId().toString(),"dispenseId",r.dispenseId().toString(),"orderVersion",r.orderVersion(),"reservationDigest",r.reservationDigest()));
+  return decision(reply.body());
+ }
+
+ /** Contract 4.3: 404 is ABSENT, anything else that is not an answer is unknown. */
+ @Override public Lookup lookup(Actor actor,UUID dispenseId){
+  Reply reply=send(actor,"GET","/release-decisions/by-dispense/"+dispenseId,null);
+  if(reply.status()==404)return new Lookup(LookupState.ABSENT,null);
+  if(reply.status()!=200)throw failure(reply);
+  JsonNode ticket=reply.body().path("ticket"),found=reply.body().path("decision");
+  if(!dispenseId.equals(uuid(ticket,"dispenseId")))throw malformed();
+  if(!found.isObject()){
+   if(reply.body().path("stop").isObject())return new Lookup(LookupState.STOP_REQUESTED,null);
+   return new Lookup(instant(ticket,"expiresAt").isAfter(clock.instant())?LookupState.PENDING:LookupState.EXPIRED,null);
+  }
+  Decision d=decision(found);
+  if(!dispenseId.equals(d.dispenseId())||!d.ticketId().equals(uuid(ticket,"ticketId")))throw malformed();
+  if(reply.body().path("stop").isObject()&&d.outcome()==Outcome.AUTHORIZED)return new Lookup(LookupState.STOP_REQUESTED,d);
+  return new Lookup(d.outcome()==Outcome.AUTHORIZED?LookupState.AUTHORIZED:LookupState.DENIED,d);
+ }
+
+ @Override public void confirmHandover(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,UUID handedOverBy,Instant occurredAt,Quantity quantity){
+  expectOk(actor,"POST","/release-tickets/"+ticketId+"/handover-confirmation",Db.m("commandId",commandId.toString(),"dispenseId",dispenseId.toString(),"handedOverBy",handedOverBy.toString(),"occurredAt",occurredAt.toString(),"dispensedQuantity",q(quantity)));
+ }
+
+ @Override public void resolveStop(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,boolean occurred){
+  expectOk(actor,"POST","/release-tickets/"+ticketId+"/stop-resolution",Db.m("commandId",commandId.toString(),"dispenseId",dispenseId.toString(),"outcome",occurred?"HANDOVER_OCCURRED":"HANDOVER_DID_NOT_OCCUR","resolvedBy",actor.id().toString()));
+ }
+}

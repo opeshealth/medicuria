@@ -98,7 +98,7 @@ export function NursingWorkbench({screen}:{screen:Screen}){
   setF(previous=>({...previous,[key]:value}));
  };
  const askLeave=(action:()=>void)=>{if(writing.current)return;if(dirty){leaveAction.current=action;setConfirmLeave(true);}else action();};
- const navigate=(next:Screen)=>{setView(next);window.history.pushState(null,"","/workforce/clinical/"+next);window.dispatchEvent(new Event("synqoria:navigation-change"));};
+ const navigate=(next:Screen)=>{setView(next);window.history.pushState(null,"","/workforce/clinical/"+next);window.dispatchEvent(new Event("medicuria:navigation-change"));};
  const openContext=(row:Json,next:Screen)=>{
   if(!UUID.test(str(row.taskId))||!UUID.test(str(row.encounterId))||!UUID.test(str(row.patientId))){setNotice(t.invalid);return;}
   askLeave(()=>{loadingEpoch.current++;setPlanDoc(null);setTaskDoc(null);clearDrafts();setF(previous=>({...previous,task:str(row.taskId),encounter:str(row.encounterId),patient:str(row.patientId),plan:""}));navigate(next);});

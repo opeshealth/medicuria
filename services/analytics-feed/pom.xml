@@ -3,7 +3,7 @@
  xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
  <modelVersion>4.0.0</modelVersion>
  <parent><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-parent</artifactId><version>4.1.2</version><relativePath/></parent>
- <groupId>org.synqoria</groupId><artifactId>analytics-feed</artifactId><version>0.1.0-SNAPSHOT</version>
+ <groupId>org.medicuria</groupId><artifactId>analytics-feed</artifactId><version>0.1.0-SNAPSHOT</version>
  <name>Medicuria M28 analytics feed from module outboxes</name>
  <properties><java.version>25</java.version></properties>
  <dependencies>
@@ -18,6 +18,6 @@
  <build><plugins>
   <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-enforcer-plugin</artifactId><version>3.6.1</version><executions><execution><id>supply-chain-rules</id><phase>validate</phase><goals><goal>enforce</goal></goals><configuration><rules><dependencyConvergence/><requireUpperBoundDeps/></rules></configuration></execution></executions></plugin>
   <plugin><groupId>org.codehaus.mojo</groupId><artifactId>build-helper-maven-plugin</artifactId><executions><execution><id>real-analytics-core-for-http-tests</id><phase>generate-test-sources</phase><goals><goal>add-test-source</goal></goals><configuration><sources><source>../analytics-core/src/main/java</source></sources></configuration></execution></executions></plugin>
-  <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId><configuration><mainClass>org.synqoria.analyticsfeed.FeedMain</mainClass></configuration></plugin>
+  <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId><configuration><mainClass>org.medicuria.analyticsfeed.FeedMain</mainClass></configuration></plugin>
  </plugins></build>
 </project>

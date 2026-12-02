@@ -1,5 +1,6 @@
+Historical transcription. Original Git blob 29b64c817c08d70028c7295411034526770dcc68. See evidence/ARCHIVE.md.
 
-> synqoria@0.55.0 check:registers
+> former-product@0.55.0 check:registers
 > python tests/test_baseline.py && python tests/test_navigation_contract.py && python tests/test_v240_checkpoint.py
 
 PASS: planning integrity, 40 unique modules, 261 unique canonical screens, 20 phases, non-fabricated code statuses

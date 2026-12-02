@@ -9,7 +9,7 @@ python -m unittest discover -s tools/deployment-manager/tests -p test_inventory.
 
 The command reads Git-tracked source and writes a versioned JSON inventory. It makes no network connection, invokes no application service, and performs no database or infrastructure mutation. `baseline.json` captures the reviewed starting repository commit. Regenerate inventory for each deployment release because this snapshot does not follow later source changes.
 
-The scanner uses the existing production Helm registry in `deploy/production/chart/synqoria/templates/_helpers.tpl`, the existing per-service Dockerfiles and build manifests, SQL declarations and migration paths. It includes Expo clients separately from server workloads. A product module is distinct from a deployable service. Service counts and library counts are derived from the current tracked source.
+The scanner uses the existing production Helm registry in `deploy/production/chart/medicuria/templates/_helpers.tpl`, the existing per-service Dockerfiles and build manifests, SQL declarations and migration paths. It includes Expo clients separately from server workloads. A product module is distinct from a deployable service. Service counts and library counts are derived from the current tracked source.
 
 Scanner version 1.1.0 also discovers tracked Go modules under `tools/`. Modules with a real `package main` entry point are management deployables. Other Go modules remain shared libraries. Module paths, Go versions and direct/indirect dependency versions come from `go.mod`. Literal default `listen` flags provide source-referenced administration ports. Go test files are excluded from runtime environment references.
 
@@ -35,7 +35,7 @@ Tracked `META-INF/services` manifests identify Java SPI extensions, including pr
 | Release gates | `productionReleaseGates`, copied from the existing acceptance register |
 | Security and clinical authorization | `securityRequirements`, Issue #71 module references and independent release authority |
 
-The collection includes source-authority SHA-256 values, exact baseline commit, branch, tracked working-tree status and explicit source exclusions. The schema is `synqoria.sedm.inventory.v1`. JSON serialization is stable for the same tracked files, file bytes, commit and tracked status. Raw migration-file SHA-256 digests include their original byte encoding and line endings.
+The collection includes source-authority SHA-256 values, exact baseline commit, branch, tracked working-tree status and explicit source exclusions. The schema is `medicuria.sedm.inventory.v1`. JSON serialization is stable for the same tracked files, file bytes, commit and tracked status. Raw migration-file SHA-256 digests include their original byte encoding and line endings.
 
 ## Interpretation and limits
 

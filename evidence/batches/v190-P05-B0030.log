@@ -1,4 +1,5 @@
-$ java -ea -cp /mnt/data/synqoria_v19/classes org.synqoria.registration.V190OutboxDescriptorTest
+Historical transcription. Original Git blob 3eb7adcb7dc30cebe92fbf8d1fa931b43030a391. See evidence/ARCHIVE.md.
+$ java -ea -cp /mnt/data/former-product_v19/classes org.former-product.registration.V190OutboxDescriptorTest
 PASS P05-B0030 7 metadata checks
 
 exit=0 P05-B0030

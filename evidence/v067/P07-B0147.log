@@ -1,5 +1,6 @@
+Historical transcription. Original Git blob 3949e1ffc3a5e0a99627f5454efa41fa687716ba. See evidence/ARCHIVE.md.
 P07-B0147 | RecoveryOffsetWindow
-INDIVIDUAL_TEST_CMD: java -cp .classes/147 org.synqoria.longitudinal.inboxops.InboxRecoveryOffsetWindowTest
+INDIVIDUAL_TEST_CMD: java -cp .classes/147 org.former-product.longitudinal.inboxops.InboxRecoveryOffsetWindowTest
 EXIT_CODE: 0
 PASS P07-B0147 RecoveryOffsetWindow assertions=5
 TEST_ENV: Java 21, isolated pure policy boundary; NO live PostgreSQL, Kafka, OIDC, KMS or production clinical verification

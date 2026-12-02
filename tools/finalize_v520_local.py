@@ -3,7 +3,7 @@ from pathlib import Path
 import json,hashlib,datetime,shutil
 ROOT=Path(__file__).resolve().parents[1]
 E=ROOT/'evidence/v520'; R=ROOT/'registers'
-base='services/clinical-core/src/main/java/org/synqoria/triage/'
+base='services/clinical-core/src/main/java/org/medicuria/triage/'
 items=[
  ('Deterministic bounded aggregate snapshot codec','TriageSnapshotCodec.java',['codec-roundtrip','codec-audit','codec-tamper']),
  ('Snapshot version, truncation, size and canonical ordering guards','TriageSnapshotCodec.java',['codec-determinism','codec-bad-magic','codec-truncation','codec-trailing','codec-oversize']),

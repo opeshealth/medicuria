@@ -44,7 +44,7 @@ export async function writeObservationCommand(request,patientId,encounterId,opti
  if(!cmd)return reject(400,"invalid_request");
  const scope=await admission(request,{...options,capability:"observation.write",additionalCapabilities:["patient:view"]});
  if(scope.error)return scope.error;
- if(env.SYNQORIA_REQUIRE_ENCOUNTER_DISCLOSURE==="1"){
+ if(env.MEDICURIA_REQUIRE_ENCOUNTER_DISCLOSURE==="1"){
   try{await authorizeEncounterDisclosure(scope.staff,patientId,encounterId,"observations",{origin:scope.origin,fetcher:scope.fetcher,nowMs:options.nowMs??Date.now()});}
   catch{return reject(404,"not_found");}
  }

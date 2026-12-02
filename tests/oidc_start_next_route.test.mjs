@@ -10,11 +10,11 @@ test("B0065 Next OIDC start route is dynamic Node and uses server trusted dispat
  assert.match(source,/export const revalidate=0/);
  assert.match(source,/import \{dispatchVerifiedStaffAuthRoute\} from "\.\.\/\.\.\/\.\.\/\.\.\/\.\.\/lib\/verified-staff-auth-route\.mjs"/);
  assert.match(source,/dispatchVerifiedStaffAuthRoute\("start",request\)/);
- assert.doesNotMatch(source,/SYNQORIA_STAFF_COOKIE_KEY|localStorage|process\.env\.|sealStaffSession\(/i);
+ assert.doesNotMatch(source,/MEDICURIA_STAFF_COOKIE_KEY|localStorage|process\.env\.|sealStaffSession\(/i);
 });
 test("B0065 auth start has no auto-login if verified runtime is missing",async()=>{
  const result=await dispatchVerifiedStaffAuthRoute("start",new Request(
-  "https://staff.synqoria.org/api/auth/oidc/start"));
+  "https://staff.medicuria.org/api/auth/oidc/start"));
  assert.equal(result.status,503);
  assert.equal(result.headers.get("set-cookie"),null);
 });

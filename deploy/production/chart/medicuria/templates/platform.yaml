@@ -1,0 +1,58 @@
+{{- $root := . -}}
+{{- $reg := include "medicuria.registry" . | fromYaml -}}
+{{- $prefix := include "medicuria.name" . -}}
+---
+{{ include "medicuria.externalSecret" (dict "root" $root "name" (printf "%s-trust" $prefix) "javaTrust" true "items" (list (dict "key" "truststore.p12" "remote" "shared/truststore-p12" "binary" true) (dict "key" "truststore-password" "remote" "shared/truststore-password") (dict "key" "db-ca.pem" "remote" "shared/db-ca-pem"))) }}
+---
+{{ include "medicuria.externalSecret" (dict "root" $root "name" (printf "%s-edge-tls" $prefix) "type" "kubernetes.io/tls" "items" (list (dict "key" "tls.crt" "remote" "shared/edge-tls-crt") (dict "key" "tls.key" "remote" "shared/edge-tls-key"))) }}
+---
+# Baseline: everything in this release is denied unless a workload policy allows it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $prefix }}-default-deny
+  labels:
+    app.kubernetes.io/part-of: medicuria
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $prefix }}-edge
+  labels:
+    app.kubernetes.io/part-of: medicuria
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  ingressClassName: {{ required "edge.ingressClassName is required" .Values.edge.ingressClassName }}
+  tls:
+    - secretName: {{ $prefix }}-edge-tls
+      hosts:
+        - {{ .Values.web.host | quote }}
+        {{- if .Values.clinicalCore.enabled }}
+        - {{ .Values.clinicalCore.host | quote }}
+        {{- end }}
+        {{- range $name := keys $reg | sortAlpha }}{{- $s := index $root.Values.services $name }}{{- if $s.enabled }}
+        - {{ $s.host | quote }}
+        {{- end }}{{- end }}
+  rules:
+    - host: {{ .Values.web.host | quote }}
+      http:
+        paths:
+          - {path: /, pathType: Prefix, backend: {service: {name: web, port: {name: http}}}}
+    {{- if .Values.clinicalCore.enabled }}
+    - host: {{ .Values.clinicalCore.host | quote }}
+      http:
+        paths:
+          - {path: /, pathType: Prefix, backend: {service: {name: clinical-core, port: {name: http}}}}
+    {{- end }}
+    {{- range $name := keys $reg | sortAlpha }}{{- $s := index $root.Values.services $name }}{{- if $s.enabled }}
+    - host: {{ $s.host | quote }}
+      http:
+        paths:
+          - {path: /, pathType: Prefix, backend: {service: {name: {{ $name }}, port: {name: http}}}}
+    {{- end }}{{- end }}

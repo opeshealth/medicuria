@@ -1,5 +1,6 @@
+Historical transcription. Original Git blob 46a85f2df67498d31e2dd47f7ed1449ea2005c5f. See evidence/ARCHIVE.md.
 $ javac ... LongitudinalInboxOutboxParity.java LongitudinalInboxOutboxParityTest.java (with API-compatible local EventRef stub)
-$ java -cp /mnt/data/synqoria_v065_classes org.synqoria.longitudinal.LongitudinalInboxOutboxParityTest
+$ java -cp /mnt/data/former-product_v065_classes org.former-product.longitudinal.LongitudinalInboxOutboxParityTest
 PASS P07-B0119 outbox/inbox parity 7 assertions
 EXIT_CODE=0
 NOTE: Full upstream v0.63 branch compilation NOT run.

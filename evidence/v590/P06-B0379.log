@@ -1,4 +1,5 @@
-COMMAND: node --test --test-name-pattern=B0379: /mnt/data/synqoria_v59_work/packages/ux-core/tests/triage-v59-patient-scope-review.test.cjs
+Historical transcription. Original Git blob cec6b37fe203a44550c593ecd4e01c0deeae5cd7. See evidence/ARCHIVE.md.
+COMMAND: node --test --test-name-pattern=B0379: /mnt/data/former-product_v59_work/packages/ux-core/tests/triage-v59-patient-scope-review.test.cjs
 EXIT_CODE: 0
 TAP version 13
 # Subtest: B0379: worklist fetches exactly 50 scoped cases per request and preserves requested order

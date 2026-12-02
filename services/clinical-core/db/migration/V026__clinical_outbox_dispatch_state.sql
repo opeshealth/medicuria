@@ -1,4 +1,4 @@
--- SYNQORIA V026 - durable, fenced dispatch state for the shared transactional outbox (M01/M04/M05/M06 events) and a processed marker for inbox consumers.
+-- MEDICURIA V026 - durable, fenced dispatch state for the shared transactional outbox (M01/M04/M05/M06 events) and a processed marker for inbox consumers.
 -- Additive: new nullable columns only; the registration/bed/diagnosis writers keep inserting exactly what they insert today.
 -- Authority-free (no GRANT / CREATE POLICY): see db/runtime-authority/R006.
 ALTER TABLE clinical_outbox

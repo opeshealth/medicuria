@@ -40,12 +40,12 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Start compiled application
         run: |
-          (cd apps/web && ../../node_modules/.bin/next start --port 3000) > /tmp/synqoria-identity-next.log 2>&1 &
+          (cd apps/web && ../../node_modules/.bin/next start --port 3000) > /tmp/medicuria-identity-next.log 2>&1 &
           for i in $(seq 1 60); do
             if curl -fsS http://127.0.0.1:3000/ui/catalog >/dev/null; then exit 0; fi
             sleep 2
           done
-          cat /tmp/synqoria-identity-next.log
+          cat /tmp/medicuria-identity-next.log
           exit 1
       - name: All 261 routes and seven representative generic layouts
         run: node tests/ui_browser_audit.mjs
@@ -55,9 +55,9 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: synqoria-identity-ui-evidence
+          name: medicuria-identity-ui-evidence
           path: |
-            /tmp/synqoria-ui-browser-audit/
-            /tmp/synqoria-ui-identity-audit/
+            /tmp/medicuria-ui-browser-audit/
+            /tmp/medicuria-ui-identity-audit/
           if-no-files-found: warn
           retention-days: 7

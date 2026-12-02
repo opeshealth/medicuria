@@ -1,5 +1,5 @@
 {
- "schemaVersion": "synqoria.reconciliation.anchors.v1",
+ "schemaVersion": "medicuria.reconciliation.anchors.v1",
  "purpose": "Curated, reviewable attribution of source locations to canonical modules where the source is named by capability rather than by module id. Every anchor is verified by the scanner (paths must exist at the baseline SHA and the citation document must exist). An anchor is an ATTRIBUTION CLAIM about where code lives, never a statement that the module is complete.",
  "serviceOwnership": {
   "services/scheduling-core": {
@@ -93,13 +93,13 @@
   {
    "module": "M01",
    "paths": [
-    "services/clinical-core/src/main/java/org/synqoria/registration",
+    "services/clinical-core/src/main/java/org/medicuria/registration",
     "services/clinical-core/db/migration/V003__patient_identity_consent_foundation.sql",
     "services/clinical-core/db/migration/V005__patient_registration_foundation.sql",
     "services/clinical-core/db/migration/V006__identity_lookup_quarantine.sql",
     "services/clinical-core/db/migration/V007__registration_review_quarantine.sql",
-    "contracts/openapi/synqoria-registration-draft.yaml",
-    "contracts/openapi/synqoria-registration-release-gate.yaml"
+    "contracts/openapi/medicuria-registration-draft.yaml",
+    "contracts/openapi/medicuria-registration-release-gate.yaml"
    ],
    "citation": "docs/program/V012_REGISTRATION_IMPLEMENTATION_REVIEW.md",
    "scope": "registration, identity lookup and review slices; quarantined, not live-integrated"
@@ -107,11 +107,11 @@
   {
    "module": "M02",
    "paths": [
-    "services/clinical-core/src/main/java/org/synqoria/scheduling",
+    "services/clinical-core/src/main/java/org/medicuria/scheduling",
     "services/clinical-core/db/migration/V012__appointment_reservation_quarantine.sql",
     "services/clinical-core/db/migration/V013__appointment_restricted_audit_quarantine.sql",
     "services/clinical-core/db/migration/V014__appointment_idempotency_quarantine.sql",
-    "contracts/openapi/synqoria-appointments-quarantine.yaml"
+    "contracts/openapi/medicuria-appointments-quarantine.yaml"
    ],
    "citation": "docs/program/M02_SCHEDULING_TRANSACTION_CONTRACT.md",
    "scope": "earlier quarantined scheduling slice that predates services/scheduling-core (possible overlap, see duplicate map)"
@@ -119,13 +119,13 @@
   {
    "module": "M03",
    "paths": [
-    "services/clinical-core/src/main/java/org/synqoria/triage",
+    "services/clinical-core/src/main/java/org/medicuria/triage",
     "services/clinical-core/db/migration/V015__triage_workflow_quarantine.sql",
     "services/clinical-core/db/migration/V016__triage_encrypted_snapshot_quarantine.sql",
     "services/clinical-core/db/migration/V017__triage_secure_receipts_quarantine.sql",
     "services/clinical-core/db/migration/V018__triage_secure_genesis_quarantine.sql",
     "services/clinical-core/db/migration/V019__triage_secure_correlated_evidence_quarantine.sql",
-    "contracts/openapi/synqoria-m03-triage-restricted-v1.yaml"
+    "contracts/openapi/medicuria-m03-triage-restricted-v1.yaml"
    ],
    "citation": "docs/engineering/M03_TRIAGE_v0.57.0_INTERNAL.md",
    "scope": "restricted triage queue, persistence and HTTP; quarantined"
@@ -133,9 +133,9 @@
   {
    "module": "M04",
    "paths": [
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal",
     "services/clinical-core/db/migration/V020__longitudinal_secure_quarantine.sql",
-    "contracts/openapi/synqoria-m040506-restricted-v1.json"
+    "contracts/openapi/medicuria-m040506-restricted-v1.json"
    ],
    "citation": "docs/engineering/P07_LONGITUDINAL_CORE_v0.60.0.md",
    "scope": "shared longitudinal slice; attribution to M04 versus M05/M06 is NOT verified at record level"
@@ -143,9 +143,9 @@
   {
    "module": "M05",
    "paths": [
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal",
     "services/clinical-core/db/migration/V020__longitudinal_secure_quarantine.sql",
-    "contracts/openapi/synqoria-m040506-restricted-v1.json"
+    "contracts/openapi/medicuria-m040506-restricted-v1.json"
    ],
    "citation": "docs/engineering/P07_LONGITUDINAL_CORE_v0.60.0.md",
    "scope": "shared longitudinal slice; attribution to M04 versus M05/M06 is NOT verified at record level"
@@ -153,9 +153,9 @@
   {
    "module": "M06",
    "paths": [
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal",
     "services/clinical-core/db/migration/V020__longitudinal_secure_quarantine.sql",
-    "contracts/openapi/synqoria-m040506-restricted-v1.json"
+    "contracts/openapi/medicuria-m040506-restricted-v1.json"
    ],
    "citation": "docs/engineering/P07_LONGITUDINAL_CORE_v0.60.0.md",
    "scope": "shared longitudinal slice; attribution to M04 versus M05/M06 is NOT verified at record level"
@@ -164,7 +164,7 @@
    "module": "M33",
    "paths": [
     "services/identity/db",
-    "services/clinical-core/src/main/java/org/synqoria/security",
+    "services/clinical-core/src/main/java/org/medicuria/security",
     "apps/web/lib/verified-oidc-session.mjs",
     "apps/web/lib/operations-verified-session.mjs",
     "apps/web/lib/operations-auth.ts"
@@ -404,7 +404,7 @@
     "apps/web/components/TriageCaseWorkspace.tsx",
     "apps/web/app/workforce/clinical/TriageQueueWorkspace.tsx",
     "apps/web/app/workforce/clinical/TriageReassessmentReview.tsx",
-    "services/clinical-core/src/test/java/org/synqoria/triage"
+    "services/clinical-core/src/test/java/org/medicuria/triage"
    ],
    "citation": "docs/engineering/M03_TRIAGE_v0.57.0_INTERNAL.md",
    "scope": "triage web workspaces and triage service tests"
@@ -414,7 +414,7 @@
    "paths": [
     "apps/web/app/workforce/patients",
     "apps/web/lib/ops001-patient-lookup.mjs",
-    "services/clinical-core/src/test/java/org/synqoria/registration"
+    "services/clinical-core/src/test/java/org/medicuria/registration"
    ],
    "citation": "docs/program/V012_REGISTRATION_IMPLEMENTATION_REVIEW.md",
    "scope": "patient lookup web path and registration service tests"
@@ -422,7 +422,7 @@
   {
    "module": "M04",
    "paths": [
-    "services/clinical-core/src/test/java/org/synqoria/longitudinal",
+    "services/clinical-core/src/test/java/org/medicuria/longitudinal",
     "apps/web/lib/longitudinal-cell.mjs",
     "apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx"
    ],
@@ -432,7 +432,7 @@
   {
    "module": "M05",
    "paths": [
-    "services/clinical-core/src/test/java/org/synqoria/longitudinal",
+    "services/clinical-core/src/test/java/org/medicuria/longitudinal",
     "apps/web/lib/longitudinal-cell.mjs",
     "apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx"
    ],
@@ -442,7 +442,7 @@
   {
    "module": "M06",
    "paths": [
-    "services/clinical-core/src/test/java/org/synqoria/longitudinal",
+    "services/clinical-core/src/test/java/org/medicuria/longitudinal",
     "apps/web/lib/longitudinal-cell.mjs",
     "apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx"
    ],
@@ -463,7 +463,7 @@
     "tests/identity_db_schema_policies.test.mjs",
     "tests/verified_oidc_session.test.mjs",
     "tests/operations_verified_session.test.mjs",
-    "services/clinical-core/src/test/java/org/synqoria/security",
+    "services/clinical-core/src/test/java/org/medicuria/security",
     ".github/workflows/p03-verified-session-ci.yml",
     ".github/workflows/p03-oidc-verification.yml"
    ],
@@ -588,7 +588,7 @@
     "tools/check_java_security.sh"
    ],
    "citation": "docs/program/V012_REGISTRATION_IMPLEMENTATION_REVIEW.md",
-   "scope": "engineering-checks runs tools/check_java_security.sh which executes the registration unit tests (8 org.synqoria.registration entries)"
+   "scope": "engineering-checks runs tools/check_java_security.sh which executes the registration unit tests (8 org.medicuria.registration entries)"
   }
  ]
 }

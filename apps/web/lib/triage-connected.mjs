@@ -41,7 +41,7 @@ async function readBounded(request,max){
 function originOk(request,options){
  const env=options.env??process.env;
  try{
-  const u=new URL(env.SYNQORIA_WEB_PUBLIC_ORIGIN??new URL(request.url).origin);
+  const u=new URL(env.MEDICURIA_WEB_PUBLIC_ORIGIN??new URL(request.url).origin);
   if(u.username||u.password||u.search||u.hash||u.pathname!=="/"||(u.protocol!=="https:"&&!(u.protocol==="http:"&&["localhost","127.0.0.1"].includes(u.hostname))))return reject(503,"web_origin_not_configured");
   const o=request.headers.get("origin");
   if(!o||o!==u.origin)return reject(403,"origin_denied");

@@ -1,11 +1,11 @@
 {
-  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "schemaVersion": "medicuria.extracted-module-spec.v1",
   "moduleId": "M01",
   "name": "Patient registration and master identity; identifiers, merge lineage",
   "owner": "claude_original",
   "originalRequirementsSource": [
-    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+    "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+    "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
   ],
   "screenIds": [
     "M01-S01",
@@ -21,7 +21,7 @@
       "kind": "domain_lifecycle",
       "description": "provisional → identified → merged; reversible reviewed merge; IDs never reassigned",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 318,
         "verbatim": "| M01 | Patient registration and master identity; identifiers, merge lineage | Registration / core | A | provisional → identified → merged; reversible reviewed merge; IDs never reassigned |"
       },
@@ -33,7 +33,7 @@
       "kind": "role_scope",
       "description": "Eligible personas: **Registration officer; identity steward**. Navigation icon: **Users**. Screens: **6**.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 492,
         "verbatim": "Eligible personas: **Registration officer; identity steward**. Navigation icon: **Users**. Screens: **6**."
       },
@@ -45,7 +45,7 @@
       "kind": "workflow",
       "description": "Workflow: Search before registration; possible matches require comparison; provisional identities remain visibly provisional; merge requires independent review and must preserve both histories.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 494,
         "verbatim": "Workflow: Search before registration; possible matches require comparison; provisional identities remain visibly provisional; merge requires independent review and must preserve both histories."
       },
@@ -57,7 +57,7 @@
       "kind": "screen_fields",
       "description": "Patient search: Identifier, name, birth date or estimated age, contact, match confidence",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 498,
         "verbatim": "| M01-S01 | Patient search | L | Identifier, name, birth date or estimated age, contact, match confidence | Open selected patient |"
       },
@@ -70,7 +70,7 @@
       "kind": "screen_primary_action",
       "description": "Patient search: Open selected patient",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 498,
         "verbatim": "| M01-S01 | Patient search | L | Identifier, name, birth date or estimated age, contact, match confidence | Open selected patient |"
       },
@@ -83,7 +83,7 @@
       "kind": "screen_fields",
       "description": "New patient registration: Names, identifiers and issuer, birth date or estimated flag, relevant demographic fields, contacts, address, language",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 499,
         "verbatim": "| M01-S02 | New patient registration | F | Names, identifiers and issuer, birth date or estimated flag, relevant demographic fields, contacts, address, language | Register patient |"
       },
@@ -96,7 +96,7 @@
       "kind": "screen_primary_action",
       "description": "New patient registration: Register patient",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 499,
         "verbatim": "| M01-S02 | New patient registration | F | Names, identifiers and issuer, birth date or estimated flag, relevant demographic fields, contacts, address, language | Register patient |"
       },
@@ -109,7 +109,7 @@
       "kind": "screen_fields",
       "description": "Patient identity profile: Identifiers, demographic source, contacts, verification status, duplicate flags",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 500,
         "verbatim": "| M01-S03 | Patient identity profile | D | Identifiers, demographic source, contacts, verification status, duplicate flags | Request demographic correction |"
       },
@@ -122,7 +122,7 @@
       "kind": "screen_primary_action",
       "description": "Patient identity profile: Request demographic correction",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 500,
         "verbatim": "| M01-S03 | Patient identity profile | D | Identifiers, demographic source, contacts, verification status, duplicate flags | Request demographic correction |"
       },
@@ -135,7 +135,7 @@
       "kind": "screen_fields",
       "description": "Demographic correction: Current and proposed values, source, reason, effective time",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 501,
         "verbatim": "| M01-S04 | Demographic correction | F | Current and proposed values, source, reason, effective time | Submit correction |"
       },
@@ -148,7 +148,7 @@
       "kind": "screen_primary_action",
       "description": "Demographic correction: Submit correction",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 501,
         "verbatim": "| M01-S04 | Demographic correction | F | Current and proposed values, source, reason, effective time | Submit correction |"
       },
@@ -161,7 +161,7 @@
       "kind": "screen_fields",
       "description": "Duplicate identity review: Candidate records, distinguishing identifiers, encounters, merge impact",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 502,
         "verbatim": "| M01-S05 | Duplicate identity review | X | Candidate records, distinguishing identifiers, encounters, merge impact | Propose merge |"
       },
@@ -174,7 +174,7 @@
       "kind": "screen_primary_action",
       "description": "Duplicate identity review: Propose merge",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 502,
         "verbatim": "| M01-S05 | Duplicate identity review | X | Candidate records, distinguishing identifiers, encounters, merge impact | Propose merge |"
       },
@@ -187,7 +187,7 @@
       "kind": "screen_fields",
       "description": "Merge approval and lineage: Survivor, absorbed record, reference changes, approvals, reversal history",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 503,
         "verbatim": "| M01-S06 | Merge approval and lineage | X | Survivor, absorbed record, reference changes, approvals, reversal history | Approve reviewed merge |"
       },
@@ -200,7 +200,7 @@
       "kind": "screen_primary_action",
       "description": "Merge approval and lineage: Approve reviewed merge",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 503,
         "verbatim": "| M01-S06 | Merge approval and lineage | X | Survivor, absorbed record, reference changes, approvals, reversal history | Approve reviewed merge |"
       },
@@ -213,7 +213,7 @@
       "kind": "cross_module_journey",
       "description": "Outpatient visit | normal: M01-S01 → M01-S03 → M04-S01/S02 → M03-S03 → M05-S01/S02 → M05-S04 | exceptions: New identity M01-S02; provisional identity M03-S02; duplicate review M01-S05; urgent escalation takes precedence over routine queue",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1105,
         "verbatim": "| W01 Outpatient visit | M01-S01 → M01-S03 → M04-S01/S02 → M03-S03 → M05-S01/S02 → M05-S04 | New identity M01-S02; provisional identity M03-S02; duplicate review M01-S05; urgent escalation takes precedence over routine queue |"
       },
@@ -226,7 +226,7 @@
       "kind": "print_output",
       "description": "patient identity card",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1134,
         "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
       },
@@ -239,7 +239,7 @@
       "kind": "hazard_control",
       "description": "Wrong patient/action: M01/M36 identity and wristband/device checks; clinical operations; required evidence: Wrong-ID, merge/unmerge and device reassignment tests",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 408,
         "verbatim": "| H01 Wrong patient/action | M01/M36 identity and wristband/device checks; clinical operations | Wrong-ID, merge/unmerge and device reassignment tests | Human identity errors require training and reconciliation |"
       },
@@ -252,7 +252,7 @@
       "kind": "ux_acceptance",
       "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1193,
         "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
       },
@@ -265,7 +265,7 @@
       "kind": "ux_acceptance",
       "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1194,
         "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
       },
@@ -278,7 +278,7 @@
       "kind": "ux_acceptance",
       "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1195,
         "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
       },
@@ -291,7 +291,7 @@
       "kind": "ux_acceptance",
       "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1196,
         "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
       },
@@ -304,7 +304,7 @@
       "kind": "ux_acceptance",
       "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1197,
         "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
       },
@@ -317,7 +317,7 @@
       "kind": "ux_acceptance",
       "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1198,
         "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
       },
@@ -330,7 +330,7 @@
       "kind": "ux_acceptance",
       "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1199,
         "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
       },
@@ -343,7 +343,7 @@
       "kind": "ux_acceptance",
       "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1200,
         "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
       },
@@ -356,7 +356,7 @@
       "kind": "ux_acceptance",
       "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1201,
         "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
       },
@@ -369,7 +369,7 @@
       "kind": "ux_acceptance",
       "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1202,
         "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
       },
@@ -382,7 +382,7 @@
       "kind": "architecture_rule",
       "description": "Writers are named: M01 demographic corrections; M06 observations; M07 allergy commands; M08 medication commands; M09 administration; and the core ingress handlers accepting verified M11/M12 data. Integration adapters call these handlers; they never write safety tables directly. Waveform/raw device samples do not each acquire a patient lock: M36 validates and aggregates where the approved protocol allows, then publishes selected observations with source-time and freshness metadata.",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 381,
         "verbatim": "Writers are named: M01 demographic corrections; M06 observations; M07 allergy commands; M08 medication commands; M09 administration; and the core ingress handlers accepting verified M11/M12 data. Integration adapters call these handlers; they never write safety tables directly. Waveform/raw device samples do not each acquire a patient lock: M36 validates and aggregates where the approved protocol allows, then publishes selected observations with source-time and freshness metadata."
       },
@@ -397,15 +397,15 @@
     "candidatePaths": [
       "apps/web/app/workforce/patients/new/page.tsx",
       "apps/web/lib/ops001-patient-lookup.mjs",
-      "contracts/openapi/synqoria-registration-draft.yaml",
-      "contracts/openapi/synqoria-registration-release-gate.yaml",
+      "contracts/openapi/medicuria-registration-draft.yaml",
+      "contracts/openapi/medicuria-registration-release-gate.yaml",
       "services/clinical-core/db/migration/V003__patient_identity_consent_foundation.sql",
       "services/clinical-core/db/migration/V005__patient_registration_foundation.sql",
       "services/clinical-core/db/migration/V006__identity_lookup_quarantine.sql",
       "services/clinical-core/db/migration/V007__registration_review_quarantine.sql",
-      "services/clinical-core/src/main/java/org/synqoria/registration/DuplicateCandidateQuery.java",
-      "services/clinical-core/src/main/java/org/synqoria/registration/DuplicateReviewGate.java",
-      "services/clinical-core/src/main/java/org/synqoria/registration/RegistrationAuthorization.java"
+      "services/clinical-core/src/main/java/org/medicuria/registration/DuplicateCandidateQuery.java",
+      "services/clinical-core/src/main/java/org/medicuria/registration/DuplicateReviewGate.java",
+      "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationAuthorization.java"
     ],
     "verifiedAtCurrentMain": false,
     "note": "Forensic attribution only; paths may be stale or shared, no functional assertion."

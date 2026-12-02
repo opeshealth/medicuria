@@ -11,7 +11,7 @@ function fail(error:string,status:number){
  return NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});
 }
 function origin(){
- const value=process.env.SYNQORIA_CLINICAL_API_ORIGIN;
+ const value=process.env.MEDICURIA_CLINICAL_API_ORIGIN;
  if(!value)throw Error("missing_origin");
  const parsed=new URL(value);
  if(parsed.protocol!=="https:"||parsed.username||parsed.password||parsed.search||

@@ -1,4 +1,5 @@
-COMMAND ["java", "-ea", "-cp", "/tmp/synqoria-v280-classes", "org.synqoria.scheduling.AppointmentAccessPolicyTest"]
+Historical transcription. Original Git blob bbd0ee40897001b706a05f2bdc1df94de2f2d430. See evidence/ARCHIVE.md.
+COMMAND ["java", "-ea", "-cp", "/tmp/former-product-v280-classes", "org.former-product.scheduling.AppointmentAccessPolicyTest"]
 EXIT_CODE 0
 PASS P06-B0004 8 verified tenant/facility/patient/capability denial assertions (unit)
 

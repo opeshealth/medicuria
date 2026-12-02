@@ -1,7 +1,7 @@
 from pathlib import Path
 import yaml
 root=Path(__file__).resolve().parents[1]
-p=yaml.safe_load((root/'contracts/openapi/synqoria-loopback-read-boundary.yaml').read_text())
+p=yaml.safe_load((root/'contracts/openapi/medicuria-loopback-read-boundary.yaml').read_text())
 assert p['openapi']=='3.1.0'
 assert set(p['paths'])=={'/health/live','/health/ready','/api/v1/facility/context','/api/v1/patients/{patientId}'}
 assert '401' in p['paths']['/api/v1/patients/{patientId}']['get']['responses']

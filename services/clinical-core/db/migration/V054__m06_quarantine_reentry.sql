@@ -1,4 +1,4 @@
--- SYNQORIA V054 - M06 quarantine re-entry. Additive and authority-free (grants and policies live in db/runtime-authority/R054).
+-- MEDICURIA V054 - M06 quarantine re-entry. Additive and authority-free (grants and policies live in db/runtime-authority/R054).
 --
 -- V050 lets a DIFFERENT person release a quarantined measurement, but a release wrote no observation and the same policy would simply quarantine the
 -- resubmitted value again. Re-entry closes that loop without trusting the browser: the reviewed (sealed) payload is the ONLY input of the re-entry,

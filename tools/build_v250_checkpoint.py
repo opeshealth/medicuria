@@ -2,8 +2,8 @@
 from pathlib import Path
 import zipfile,hashlib,json,datetime,os
 root=Path(__file__).resolve().parents[1]
-archive=Path('/mnt/data/SYNQORIA_v0.25.0_cumulative.zip')
-source=Path('/mnt/data/SYNQORIA_v0.24.0_cumulative.zip')
+archive=Path('/mnt/data/MEDICURIA_v0.25.0_cumulative.zip')
+source=Path('/mnt/data/MEDICURIA_v0.24.0_cumulative.zip')
 old=zipfile.ZipFile(source)
 old_hash={n:hashlib.sha256(old.read(n)).hexdigest() for n in old.namelist() if n!='evidence/CUMULATIVE_FILE_SHA256.json'}
 for p in root.rglob('*.pyc'):p.unlink()
@@ -26,7 +26,7 @@ with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
  for p in sorted(root.rglob('*')):
   if p.is_file():z.write(p,p.relative_to(root).as_posix())
 sha=hashlib.sha256(archive.read_bytes()).hexdigest()
-Path('/mnt/data/SYNQORIA_v0.25.0_SHA256.txt').write_text(f'{sha}  {archive.name}\n')
+Path('/mnt/data/MEDICURIA_v0.25.0_SHA256.txt').write_text(f'{sha}  {archive.name}\n')
 with zipfile.ZipFile(archive) as z:
  assert z.testzip() is None
  m=json.loads(z.read('evidence/CUMULATIVE_FILE_SHA256.json'))

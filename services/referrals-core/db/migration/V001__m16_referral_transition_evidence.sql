@@ -1,12 +1,12 @@
 BEGIN;
 DO $guard$ BEGIN
- IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='synqoria_referral_runtime'
+ IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_referral_runtime'
   AND rolcanlogin AND NOT rolsuper AND NOT rolbypassrls AND NOT rolinherit
   AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication)
  THEN RAISE EXCEPTION 'm16_restricted_referral_role_required';END IF;
 END $guard$;
-CREATE SCHEMA synqoria_referral;REVOKE ALL ON SCHEMA synqoria_referral FROM PUBLIC;
-CREATE TABLE synqoria_referral.authority_proofs(
+CREATE SCHEMA medicuria_referral;REVOKE ALL ON SCHEMA medicuria_referral FROM PUBLIC;
+CREATE TABLE medicuria_referral.authority_proofs(
  proof_id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,facility_id uuid NOT NULL,
  patient_ref uuid NOT NULL,referral_id uuid,
@@ -20,7 +20,7 @@ CREATE TABLE synqoria_referral.authority_proofs(
  CHECK(valid_until>valid_from),
  CHECK((kind='PATIENT_CONSENT')=(referral_id IS NULL))
 );
-CREATE TABLE synqoria_referral.referrals(
+CREATE TABLE medicuria_referral.referrals(
  id uuid PRIMARY KEY,cell_id uuid NOT NULL,facility_id uuid NOT NULL,
  patient_ref uuid NOT NULL,recipient_facility uuid NOT NULL,
  reason_code varchar(64) NOT NULL CHECK(reason_code ~ '^[A-Z][A-Z0-9_]{1,63}$'),
@@ -37,10 +37,10 @@ CREATE TABLE synqoria_referral.referrals(
  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  UNIQUE(cell_id,facility_id,id),
- FOREIGN KEY(cell_id,facility_id,consent_proof_id) REFERENCES synqoria_referral.authority_proofs(cell_id,facility_id,proof_id),
- FOREIGN KEY(cell_id,facility_id,receiving_proof_id) REFERENCES synqoria_referral.authority_proofs(cell_id,facility_id,proof_id),
- FOREIGN KEY(cell_id,facility_id,handover_proof_id) REFERENCES synqoria_referral.authority_proofs(cell_id,facility_id,proof_id),
- FOREIGN KEY(cell_id,facility_id,followup_proof_id) REFERENCES synqoria_referral.authority_proofs(cell_id,facility_id,proof_id),
+ FOREIGN KEY(cell_id,facility_id,consent_proof_id) REFERENCES medicuria_referral.authority_proofs(cell_id,facility_id,proof_id),
+ FOREIGN KEY(cell_id,facility_id,receiving_proof_id) REFERENCES medicuria_referral.authority_proofs(cell_id,facility_id,proof_id),
+ FOREIGN KEY(cell_id,facility_id,handover_proof_id) REFERENCES medicuria_referral.authority_proofs(cell_id,facility_id,proof_id),
+ FOREIGN KEY(cell_id,facility_id,followup_proof_id) REFERENCES medicuria_referral.authority_proofs(cell_id,facility_id,proof_id),
  CHECK(recipient_facility<>facility_id),
  CHECK(status NOT IN('AUTHORIZED','SENT','ACCEPTED','REJECTED','TRANSFERRED','ATTENDED','CLOSED')
   OR authorized_by IS NOT NULL),
@@ -52,19 +52,19 @@ CREATE TABLE synqoria_referral.referrals(
  CHECK(creator_id<>COALESCE(authorized_by,'00000000-0000-0000-0000-000000000000'::uuid)),
  CHECK(authorized_by IS NULL OR sent_by IS NULL OR authorized_by<>sent_by)
 );
-CREATE INDEX m16_patient_referrals ON synqoria_referral.referrals
+CREATE INDEX m16_patient_referrals ON medicuria_referral.referrals
  (cell_id,facility_id,patient_ref,created_at DESC);
-CREATE INDEX m16_open_referrals ON synqoria_referral.referrals
+CREATE INDEX m16_open_referrals ON medicuria_referral.referrals
  (cell_id,facility_id,status,created_at DESC);
-CREATE TABLE synqoria_referral.transition_events(
+CREATE TABLE medicuria_referral.transition_events(
  id uuid PRIMARY KEY,cell_id uuid NOT NULL,facility_id uuid NOT NULL,
  referral_id uuid NOT NULL,from_status varchar(16) NOT NULL,to_status varchar(16) NOT NULL,
  actor_id uuid NOT NULL,version bigint NOT NULL CHECK(version>=1),proof_id uuid,
  occurred_at timestamptz NOT NULL DEFAULT clock_timestamp(),
- FOREIGN KEY(cell_id,facility_id,referral_id) REFERENCES synqoria_referral.referrals(cell_id,facility_id,id),
+ FOREIGN KEY(cell_id,facility_id,referral_id) REFERENCES medicuria_referral.referrals(cell_id,facility_id,id),
  UNIQUE(cell_id,facility_id,referral_id,version)
 );
-CREATE TABLE synqoria_referral.commands(
+CREATE TABLE medicuria_referral.commands(
  cell_id uuid NOT NULL,facility_id uuid NOT NULL,actor_id uuid NOT NULL,command_id uuid NOT NULL,
  request_hash char(64) NOT NULL CHECK(request_hash ~ '^[0-9a-f]{64}$'),
  response jsonb,http_status int CHECK(http_status BETWEEN 100 AND 599),
@@ -72,27 +72,27 @@ CREATE TABLE synqoria_referral.commands(
  PRIMARY KEY(cell_id,facility_id,actor_id,command_id),
  CHECK((response IS NULL)=(http_status IS NULL))
 );
-CREATE TABLE synqoria_referral.audit_events(
+CREATE TABLE medicuria_referral.audit_events(
  id uuid PRIMARY KEY,cell_id uuid NOT NULL,facility_id uuid NOT NULL,
  aggregate_id uuid NOT NULL,action varchar(48) NOT NULL,
  version bigint NOT NULL,actor_id uuid NOT NULL,command_id uuid NOT NULL,
  occurred_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
-CREATE TABLE synqoria_referral.outbox(
+CREATE TABLE medicuria_referral.outbox(
  id uuid PRIMARY KEY,cell_id uuid NOT NULL,facility_id uuid NOT NULL,
  aggregate_id uuid NOT NULL,event_type varchar(80) NOT NULL,payload jsonb NOT NULL
  CHECK(jsonb_typeof(payload)='object'),created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
- FOREIGN KEY(id) REFERENCES synqoria_referral.audit_events(id)
+ FOREIGN KEY(id) REFERENCES medicuria_referral.audit_events(id)
 );
-CREATE FUNCTION synqoria_referral.immutable() RETURNS trigger LANGUAGE plpgsql AS $f$
+CREATE FUNCTION medicuria_referral.immutable() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN RAISE EXCEPTION 'm16_immutable_history' USING ERRCODE='23514';END $f$;
-CREATE TRIGGER m16_transition_immutable BEFORE UPDATE OR DELETE ON synqoria_referral.transition_events
- FOR EACH ROW EXECUTE FUNCTION synqoria_referral.immutable();
-CREATE TRIGGER m16_audit_immutable BEFORE UPDATE OR DELETE ON synqoria_referral.audit_events
- FOR EACH ROW EXECUTE FUNCTION synqoria_referral.immutable();
-CREATE TRIGGER m16_outbox_immutable BEFORE UPDATE OR DELETE ON synqoria_referral.outbox
- FOR EACH ROW EXECUTE FUNCTION synqoria_referral.immutable();
-CREATE FUNCTION synqoria_referral.proof_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
+CREATE TRIGGER m16_transition_immutable BEFORE UPDATE OR DELETE ON medicuria_referral.transition_events
+ FOR EACH ROW EXECUTE FUNCTION medicuria_referral.immutable();
+CREATE TRIGGER m16_audit_immutable BEFORE UPDATE OR DELETE ON medicuria_referral.audit_events
+ FOR EACH ROW EXECUTE FUNCTION medicuria_referral.immutable();
+CREATE TRIGGER m16_outbox_immutable BEFORE UPDATE OR DELETE ON medicuria_referral.outbox
+ FOR EACH ROW EXECUTE FUNCTION medicuria_referral.immutable();
+CREATE FUNCTION medicuria_referral.proof_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'm16_proof_delete_denied' USING ERRCODE='23514';END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended(OLD.proof_id::text,16));
@@ -107,9 +107,9 @@ BEGIN
  THEN RAISE EXCEPTION 'm16_proof_rebind_denied' USING ERRCODE='23514';END IF;
  RETURN NEW;
 END $f$;
-CREATE TRIGGER m16_proof_guard BEFORE UPDATE OR DELETE ON synqoria_referral.authority_proofs
- FOR EACH ROW EXECUTE FUNCTION synqoria_referral.proof_guard();
-CREATE FUNCTION synqoria_referral.referral_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
+CREATE TRIGGER m16_proof_guard BEFORE UPDATE OR DELETE ON medicuria_referral.authority_proofs
+ FOR EACH ROW EXECUTE FUNCTION medicuria_referral.proof_guard();
+CREATE FUNCTION medicuria_referral.referral_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'm16_referral_delete_denied' USING ERRCODE='23514';END IF;
  IF NEW.version<>OLD.version+1 OR ROW(NEW.id,NEW.cell_id,NEW.facility_id,NEW.patient_ref,
@@ -128,26 +128,26 @@ BEGIN
  ) THEN RAISE EXCEPTION 'm16_invalid_referral_transition' USING ERRCODE='23514';END IF;
  RETURN NEW;
 END $f$;
-CREATE TRIGGER m16_referral_guard BEFORE UPDATE OR DELETE ON synqoria_referral.referrals
- FOR EACH ROW EXECUTE FUNCTION synqoria_referral.referral_guard();
+CREATE TRIGGER m16_referral_guard BEFORE UPDATE OR DELETE ON medicuria_referral.referrals
+ FOR EACH ROW EXECUTE FUNCTION medicuria_referral.referral_guard();
 DO $policy$ DECLARE tbl text;BEGIN
  FOREACH tbl IN ARRAY ARRAY['authority_proofs','referrals','transition_events',
   'commands','audit_events','outbox'] LOOP
-  EXECUTE format('ALTER TABLE synqoria_referral.%I ENABLE ROW LEVEL SECURITY',tbl);
-  EXECUTE format('ALTER TABLE synqoria_referral.%I FORCE ROW LEVEL SECURITY',tbl);
-  EXECUTE format('CREATE POLICY scope ON synqoria_referral.%I USING
-  (cell_id::text=current_setting(''synqoria.cell'',true)
-   AND facility_id::text=current_setting(''synqoria.facility'',true))
-  WITH CHECK(cell_id::text=current_setting(''synqoria.cell'',true)
-   AND facility_id::text=current_setting(''synqoria.facility'',true))',tbl);
+  EXECUTE format('ALTER TABLE medicuria_referral.%I ENABLE ROW LEVEL SECURITY',tbl);
+  EXECUTE format('ALTER TABLE medicuria_referral.%I FORCE ROW LEVEL SECURITY',tbl);
+  EXECUTE format('CREATE POLICY scope ON medicuria_referral.%I USING
+  (cell_id::text=current_setting(''medicuria.cell'',true)
+   AND facility_id::text=current_setting(''medicuria.facility'',true))
+  WITH CHECK(cell_id::text=current_setting(''medicuria.cell'',true)
+   AND facility_id::text=current_setting(''medicuria.facility'',true))',tbl);
  END LOOP;
 END $policy$;
-GRANT USAGE ON SCHEMA synqoria_referral TO synqoria_referral_runtime;
-GRANT SELECT ON ALL TABLES IN SCHEMA synqoria_referral TO synqoria_referral_runtime;
-GRANT INSERT,UPDATE ON synqoria_referral.referrals,synqoria_referral.commands TO synqoria_referral_runtime;
-GRANT INSERT ON synqoria_referral.transition_events,synqoria_referral.audit_events,
- synqoria_referral.outbox TO synqoria_referral_runtime;
-REVOKE ALL ON FUNCTION synqoria_referral.immutable() FROM PUBLIC;
-REVOKE ALL ON FUNCTION synqoria_referral.proof_guard() FROM PUBLIC;
-REVOKE ALL ON FUNCTION synqoria_referral.referral_guard() FROM PUBLIC;
+GRANT USAGE ON SCHEMA medicuria_referral TO medicuria_referral_runtime;
+GRANT SELECT ON ALL TABLES IN SCHEMA medicuria_referral TO medicuria_referral_runtime;
+GRANT INSERT,UPDATE ON medicuria_referral.referrals,medicuria_referral.commands TO medicuria_referral_runtime;
+GRANT INSERT ON medicuria_referral.transition_events,medicuria_referral.audit_events,
+ medicuria_referral.outbox TO medicuria_referral_runtime;
+REVOKE ALL ON FUNCTION medicuria_referral.immutable() FROM PUBLIC;
+REVOKE ALL ON FUNCTION medicuria_referral.proof_guard() FROM PUBLIC;
+REVOKE ALL ON FUNCTION medicuria_referral.referral_guard() FROM PUBLIC;
 COMMIT;

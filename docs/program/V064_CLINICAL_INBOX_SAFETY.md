@@ -1,4 +1,4 @@
-# SYNQORIA v0.64.0 — Clinical inbox safety, stacked implementation
+# MEDICURIA v0.64.0 — Clinical inbox safety, stacked implementation
 
 **Base:** GitHub `work/longitudinal-outbox-v063`, SHA `3caa48e16239907f45374db01f7ade5f4aa98908` (PR #6). The new branch `work/longitudinal-inbox-v064` is stacked on PR #6; it must not be merged directly into `main` before the parent stack is reconciled.
 

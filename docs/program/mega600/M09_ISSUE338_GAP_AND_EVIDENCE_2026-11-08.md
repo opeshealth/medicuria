@@ -32,7 +32,7 @@ These are not `verified` in `registers/acceptance`: every status there stays `un
 
 ## (b) Commands and results
 
-Local, PostgreSQL 18.6 (`m26-pg`), own database `w_m09_admin` (dropped afterwards), JDK 25.0.5, all migrations then all overlays. The runtime connection was a throwaway `NOBYPASSRLS` login role that inherits `synqoria_clinical_runtime`, because the shared role's password is not available and must not be changed. CI uses the role itself.
+Local, PostgreSQL 18.6 (`m26-pg`), own database `w_m09_admin` (dropped afterwards), JDK 25.0.5, all migrations then all overlays. The runtime connection was a throwaway `NOBYPASSRLS` login role that inherits `medicuria_clinical_runtime`, because the shared role's password is not available and must not be changed. CI uses the role itself.
 
 See the PR body for exact counts and the head they ran on.
 
@@ -57,7 +57,7 @@ Nothing is usable end to end today: every dose flow needs M08. With a test doubl
 
 ## (f) SAFE TO ENABLE IN SYNTHETIC-DATA TESTING ONLY
 
-None of the flows can run on a deployed system yet, because no production `DoseOrderPort` exists and `DoseAdministrationHttpHandler` is not mounted by a service entry point. Once M08 is integrated, a synthetic-data environment would need: `SYNQORIA_M09_ENABLED=true`, a non-empty `SYNQORIA_M09_AUTHORIZATION_REF`, an ACTIVE `medication_admin_policy`, an ACTIVE safety registry, privilege grants, and a trusted cell origin for the BFF.
+None of the flows can run on a deployed system yet, because no production `DoseOrderPort` exists and `DoseAdministrationHttpHandler` is not mounted by a service entry point. Once M08 is integrated, a synthetic-data environment would need: `MEDICURIA_M09_ENABLED=true`, a non-empty `MEDICURIA_M09_AUTHORIZATION_REF`, an ACTIVE `medication_admin_policy`, an ACTIVE safety registry, privilege grants, and a trusted cell origin for the BFF.
 
 ### DISABLED / NOT ENABLEABLE
 

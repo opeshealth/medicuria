@@ -6,8 +6,8 @@ import java.util.*;
 import java.time.*;
 import java.security.*;
 import java.util.concurrent.atomic.*;
-import org.synqoria.nursing.*;
-import org.synqoria.security.TrustedAccessContext;
+import org.medicuria.nursing.*;
+import org.medicuria.security.TrustedAccessContext;
 
 public class M10RosterProjectionProbe {
  public static void main(String[] args)throws Exception {
@@ -18,10 +18,10 @@ public class M10RosterProjectionProbe {
   var t=TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());t.init(trust);
   var k=KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());k.init(keys,"test-only".toCharArray());
   var ctx=SSLContext.getInstance("TLS");ctx.init(k.getKeyManagers(),t.getTrustManagers(),null);SSLContext.setDefault(ctx);
-  var received=new AtomicInteger();var uri=URI.create(env.get("SYNQORIA_M10_ROSTER_ORIGIN"));
+  var received=new AtomicInteger();var uri=URI.create(env.get("MEDICURIA_M10_ROSTER_ORIGIN"));
   var peer=HttpsServer.create(new InetSocketAddress("127.0.0.1",uri.getPort()<0?443:uri.getPort()),0);
   peer.setHttpsConfigurator(new HttpsConfigurator(ctx));
-  var cell=UUID.fromString(env.get("SYNQORIA_CELL_ID"));var tenant=UUID.fromString(env.get("SYNQORIA_CELL_TENANT_ID"));
+  var cell=UUID.fromString(env.get("MEDICURIA_CELL_ID"));var tenant=UUID.fromString(env.get("MEDICURIA_CELL_TENANT_ID"));
   var facility=UUID.fromString(args[0]);var second=UUID.fromString(args[1]);var employee=UUID.randomUUID();var shift=UUID.randomUUID();
   peer.createContext("/api/v1/hr/shift-authority",x->{try(x){
    String token=Files.readString(dir.resolve("expected"));

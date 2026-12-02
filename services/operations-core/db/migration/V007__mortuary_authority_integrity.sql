@@ -3,7 +3,7 @@
 -- Issuer roles may create a new proof/hold; they may not repurpose existing evidence.
 BEGIN;
 
-CREATE FUNCTION synqoria_operations.mortuary_evidence_mutation_guard()
+CREATE FUNCTION medicuria_operations.mortuary_evidence_mutation_guard()
 RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER AS $guard$
 BEGIN
  IF TG_OP = 'DELETE' THEN
@@ -33,11 +33,11 @@ BEGIN
 END $guard$;
 
 CREATE TRIGGER mortuary_evidence_mutation_guard
- BEFORE UPDATE OR DELETE ON synqoria_operations.mortuary_authority_evidence
- FOR EACH ROW EXECUTE FUNCTION synqoria_operations.mortuary_evidence_mutation_guard();
-REVOKE ALL ON FUNCTION synqoria_operations.mortuary_evidence_mutation_guard() FROM PUBLIC;
+ BEFORE UPDATE OR DELETE ON medicuria_operations.mortuary_authority_evidence
+ FOR EACH ROW EXECUTE FUNCTION medicuria_operations.mortuary_evidence_mutation_guard();
+REVOKE ALL ON FUNCTION medicuria_operations.mortuary_evidence_mutation_guard() FROM PUBLIC;
 
-CREATE FUNCTION synqoria_operations.mortuary_hold_mutation_guard()
+CREATE FUNCTION medicuria_operations.mortuary_hold_mutation_guard()
 RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER AS $guard$
 BEGIN
  IF TG_OP = 'DELETE' THEN
@@ -64,7 +64,7 @@ BEGIN
 END $guard$;
 
 CREATE TRIGGER mortuary_hold_mutation_guard
- BEFORE UPDATE OR DELETE ON synqoria_operations.mortuary_legal_holds
- FOR EACH ROW EXECUTE FUNCTION synqoria_operations.mortuary_hold_mutation_guard();
-REVOKE ALL ON FUNCTION synqoria_operations.mortuary_hold_mutation_guard() FROM PUBLIC;
+ BEFORE UPDATE OR DELETE ON medicuria_operations.mortuary_legal_holds
+ FOR EACH ROW EXECUTE FUNCTION medicuria_operations.mortuary_hold_mutation_guard();
+REVOKE ALL ON FUNCTION medicuria_operations.mortuary_hold_mutation_guard() FROM PUBLIC;
 COMMIT;

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {verifyIdentitySqlClients,IdentityRoleVerificationError,
  IDENTITY_ROLE_PROBE_SQL} from "../apps/web/lib/identity-db-role-verification.mjs";
 
-const expected=["synqoria_oidc_replay_runtime","synqoria_staff_session_runtime","synqoria_identity_audit_writer"];
+const expected=["medicuria_oidc_replay_runtime","medicuria_staff_session_runtime","medicuria_identity_audit_writer"];
 const good=role_name=>({
  role_name,superuser:false,bypass_rls:false,create_role:false,create_db:false,
  row_security:"on",cross_role_member:false

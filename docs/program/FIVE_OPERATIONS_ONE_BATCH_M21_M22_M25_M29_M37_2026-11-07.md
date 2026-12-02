@@ -1,10 +1,10 @@
-# SYNQORIA 2026-11-07 — ONE-BATCH M21 / M22 / M25 / M29 / M37 integration
+# MEDICURIA 2026-11-07 — ONE-BATCH M21 / M22 / M25 / M29 / M37 integration
 
 This is a **single coordinated integration** of five existing administrative modules, not five newly created modules. It preserves M31, M23, M27 and all clinical services. Claude's M38 implementation and forensic reconciliation remain independently owned.
 
 ## Source and endpoints
 
-`services/operations-core/src/main/java/org/synqoria/operations/OperationsIntegrationService.java` reuses the existing `OperationsStore.scoped()` transaction and least-privilege PostgreSQL runtime role. The fixed REST controller `OperationsIntegrationApi.java` requires the established P03 signed OIDC resource-server token **and** current, independently provisioned workforce grant revision/shift:
+`services/operations-core/src/main/java/org/medicuria/operations/OperationsIntegrationService.java` reuses the existing `OperationsStore.scoped()` transaction and least-privilege PostgreSQL runtime role. The fixed REST controller `OperationsIntegrationApi.java` requires the established P03 signed OIDC resource-server token **and** current, independently provisioned workforce grant revision/shift:
 
 | Module | Verified endpoint | Implementation | Remaining external work |
 |---|---|---|---|
@@ -21,7 +21,7 @@ This is a **single coordinated integration** of five existing administrative mod
 ## Invariants and warnings
 
 1. Every request is admitted through `WorkforceAdmission.requireAuthoritativeGrant()`. The signed JWT alone is insufficient; role, current roster grant, facility, shift and grant revision must match.
-2. Runtime role `synqoria_operations_runtime` must not own tables or bypass PostgreSQL RLS. The service checks this on every scoped physical transaction.
+2. Runtime role `medicuria_operations_runtime` must not own tables or bypass PostgreSQL RLS. The service checks this on every scoped physical transaction.
 3. M22 never mutates `stock_balances` in the cycle-count path. A quantity mismatch is explicitly not evidence to issue, return or adjust anything.
 4. M21 responses describe **internal workflow records**, not externally verified cash or supplier settlement.
 5. M25 is immediate availability only; without approved GPS/dispatch providers it cannot claim a real ambulance's location or readiness.

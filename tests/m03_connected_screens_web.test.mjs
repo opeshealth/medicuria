@@ -8,9 +8,9 @@ const read=p=>readFileSync(p,"utf8");
 const actor="11111111-1111-4111-8111-111111111111",tenant="22222222-2222-4222-8222-222222222222",facility="33333333-3333-4333-8333-333333333333",
  patient="44444444-4444-4444-8444-444444444444",kase="55555555-5555-4555-8555-555555555555",cmdId="77777777-7777-4777-8777-777777777777",obsId="88888888-8888-4888-8888-888888888888",
  policyId="99999999-9999-4999-8999-999999999999";
-const env={SYNQORIA_STAFF_COOKIE_KEY:randomBytes(32).toString("hex"),SYNQORIA_TRUSTED_CELL_ORIGIN:"https://clinical.examplehospital.cm/",SYNQORIA_WEB_PUBLIC_ORIGIN:"https://staff.examplehospital.cm"};
+const env={MEDICURIA_STAFF_COOKIE_KEY:randomBytes(32).toString("hex"),MEDICURIA_TRUSTED_CELL_ORIGIN:"https://clinical.examplehospital.cm/",MEDICURIA_WEB_PUBLIC_ORIGIN:"https://staff.examplehospital.cm"};
 const stamp=Date.now(),token="VerifiedOpaqueToken1234567890";
-const cookie=caps=>sealStaffSession({issuer:"SYNQORIA_OIDC_VERIFIED_V1",actorId:actor,tenantId:tenant,facilityId:facility,bearer:token,issuedAt:stamp-2000,expiresAt:stamp+600000,capabilities:caps},{env,now:stamp});
+const cookie=caps=>sealStaffSession({issuer:"MEDICURIA_OIDC_VERIFIED_V1",actorId:actor,tenantId:tenant,facilityId:facility,bearer:token,issuedAt:stamp-2000,expiresAt:stamp+600000,capabilities:caps},{env,now:stamp});
 const ALL=["triage:read","triage:assess","triage:sign","triage:prioritize","triage:handover","triage:receive"];
 function req(body,{caps=ALL,origin="https://staff.examplehospital.cm",type="application/json"}={}){
  const headers={"Content-Type":type,cookie:STAFF_COOKIE+"="+cookie(caps)+"; __Host-synq_ops_csrf="+"c".repeat(40),"x-synq-ops-csrf":"c".repeat(40)};if(origin)headers.origin=origin;
@@ -22,7 +22,7 @@ const cmd=(o={})=>({screen:"M03-S03",commandId:cmdId,expectedRevision:3,action:"
 const ann=(o={})=>({caseId:kase,stage:"PRIORITIZED",revision:9,arrivedAt:"2026-01-01T00:00:00Z",waitSeconds:12,priority:{code:"SYN-A",rank:1,labelEn:"Synthetic A",labelFr:"Synthetique A"},reassessmentDueAt:"2026-01-01T00:10:00Z",overdue:false,...o});
 
 test("every command action mirrors the Java capability map and carries no clinical value",()=>{
- const java=read("services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java");
+ const java=read("services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java");
  for(const [action,spec] of Object.entries(TRIAGE_ACTIONS)){
   const m=new RegExp('((?:"[A-Z_]+",?\\s*)+)->\\s*"(triage:[a-z]+)"').exec(java.slice(java.indexOf("capability(String action)")));
   assert.ok(m);
@@ -56,7 +56,7 @@ test("parseTriageCommand refuses scope, time, other-screen actions and malformed
  assert.equal(parseTriageCommand([]),null);assert.equal(parseTriageCommand(null),null);
 });
 test("commands fail closed without a trusted cell and enforce origin, type, session and the per-action capability before any upstream write",async()=>{
- const none=await writeTriageCommand(req(cmd()),patient,kase,{env:{...env,SYNQORIA_TRUSTED_CELL_ORIGIN:undefined},fetcher:async()=>{throw new Error("must not fetch");}});
+ const none=await writeTriageCommand(req(cmd()),patient,kase,{env:{...env,MEDICURIA_TRUSTED_CELL_ORIGIN:undefined},fetcher:async()=>{throw new Error("must not fetch");}});
  assert.equal(none.status,503);assert.equal((await none.json()).code,"cell_not_integrated");
  const calls=[];const o={env,fetcher:upstream(calls,json({revision:4,eventDigest:"a".repeat(64),replay:false}))};
  assert.equal((await writeTriageCommand(req(cmd(),{origin:null}),patient,kase,o)).status,403);

@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 root=Path(__file__).resolve().parent.parent
-path=root/'contracts/openapi/synqoria-m040506-restricted-v1.json'
+path=root/'contracts/openapi/medicuria-m040506-restricted-v1.json'
 root_route='/api/v1/clinical/patients/{patientId}/encounters/{encounterId}'
 params=[{'name':name,'in':'path','required':True,'schema':{'type':'string','format':'uuid'}} for name in ('patientId','encounterId')]
 security=[{'bearerAuth':[]}]

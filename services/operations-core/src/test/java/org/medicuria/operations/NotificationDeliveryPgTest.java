@@ -1,0 +1,543 @@
+package org.medicuria.operations;
+
+import static org.junit.jupiter.api.Assertions.*;
+import java.nio.charset.StandardCharsets;
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.function.Function;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.medicuria.operations.NotificationDispatcher.*;
+import org.medicuria.operations.domain.OperationWorkflow;
+import org.medicuria.operations.domain.WorkflowViolation;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Real PostgreSQL + FORCE RLS + restricted runtime role. The dispatcher here is a programmable TEST DOUBLE of
+ * our own interface; it is not evidence of any real SMS/e-mail/push provider.
+ */
+final class NotificationDeliveryPgTest {
+ private final UUID cell=UUID.randomUUID(),facility=UUID.randomUUID(),maker=UUID.randomUUID(),checker=UUID.randomUUID();
+ private final JsonMapper json=JsonMapper.builder().build();
+ private void ready(){Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_OPS_PG_TEST")));}
+ private JdbcTemplate admin(){
+  return new JdbcTemplate(new DriverManagerDataSource(System.getenv("MEDICURIA_OPS_TEST_ADMIN_JDBC_URL"),
+   System.getenv("MEDICURIA_OPS_TEST_ADMIN_USER"),System.getenv("MEDICURIA_OPS_TEST_ADMIN_PASSWORD")));
+ }
+ private JdbcTemplate runtime(){
+  return new JdbcTemplate(new DriverManagerDataSource(System.getenv("MEDICURIA_OPS_TEST_JDBC_URL"),
+   System.getenv("MEDICURIA_OPS_TEST_DB_USER"),System.getenv("MEDICURIA_OPS_TEST_DB_PASSWORD")));
+ }
+ private OperationWorkflow.Actor actor(UUID who,UUID c,UUID f){
+  return new OperationWorkflow.Actor(who,c,f,Set.of("m37:deliver","m37:acknowledge","m37:escalate","m37:retry",
+   "m37:approve","m37:activate","m37:publish","m37:redrive"));
+ }
+ private OperationWorkflow.Actor actor(){return actor(maker,cell,facility);}
+ /** TEST DOUBLE: pre-existing delivery tests use opaque recipient refs; recipient authorization has its own tests below. */
+ private static final RecipientDirectory ALLOW_ALL_TEST_DOUBLE=(s,r,c)->Optional.empty();
+ private final class Rig {
+  final OperationsConnectorService connector;final NotificationDeliveryService svc;
+  Function<DispatchRequest,DispatchResult> behaviour=r->new DispatchResult.Accepted("prov-"+r.itemId());
+  Rig(NotificationDispatcher override){this(override,j->ALLOW_ALL_TEST_DOUBLE);}
+  Rig(NotificationDispatcher override,Function<JdbcTemplate,RecipientDirectory> directoryFactory){
+   DataSource ds=new DriverManagerDataSource(System.getenv("MEDICURIA_OPS_TEST_JDBC_URL"),
+    System.getenv("MEDICURIA_OPS_TEST_DB_USER"),System.getenv("MEDICURIA_OPS_TEST_DB_PASSWORD"));
+   JdbcTemplate jdbc=new JdbcTemplate(ds);
+   OperationsStore store=new OperationsStore(jdbc,json,new DataSourceTransactionManager(ds),"medicuria_operations_runtime");
+   connector=new OperationsConnectorService(store,jdbc);
+   NotificationDispatcher d=override!=null?override:new NotificationDispatcher(){
+    public String provider(){return "testdouble";}
+    public DispatchResult dispatch(DispatchRequest r){return behaviour.apply(r);}
+   };
+   svc=new NotificationDeliveryService(store,jdbc,connector,d,
+    new NotificationRetryPolicy(Duration.ofSeconds(30),Duration.ofMinutes(30),()->0.5),
+    new NotificationRateLimiter(Clock.systemUTC(),1000),json,Clock.systemUTC(),1000,1000,1000,directoryFactory.apply(jdbc));
+  }
+ }
+ private UUID job(UUID c,UUID f,String channel,String recipient,String template){return job(c,f,channel,recipient,template,UUID.randomUUID());}
+ private UUID job(UUID c,UUID f,String channel,String recipient,String template,UUID id){
+  admin().update("INSERT INTO medicuria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,"+
+   "created_by,last_actor,fields) VALUES(?,?,?,'M37','MESSAGE','QUEUED',1,?,?,'{\"severity\":\"HIGH\"}'::jsonb)",id,c,f,maker,maker);
+  admin().update("INSERT INTO medicuria_operations.notification_jobs(cell_id,facility_id,item_id,recipient_ref,template_ref,channel) "+
+   "VALUES(?,?,?,?,?,?)",c,f,id,recipient,template,channel);
+  return id;
+ }
+ private UUID job(String channel){return job(cell,facility,channel,"rcpt-"+UUID.randomUUID(),"tpl-ops");}
+ private UUID jobFor(UUID recipient){return job(cell,facility,"internal",recipient.toString(),"tpl-ops");}
+ private void activeTemplate(Rig rig,String ref,String body){
+  int v=rig.svc.registerTemplate(actor(maker,cell,facility),ref,"en",body);
+  rig.svc.activateTemplate(actor(checker,cell,facility),ref,"en",v);
+ }
+ private String state(UUID id){return admin().queryForObject("SELECT state FROM medicuria_operations.notification_jobs WHERE item_id=?",String.class,id);}
+ private byte[] receiptBody(String event,String ref,String type,Instant at){
+  return ("{\"eventId\":\""+event+"\",\"providerRef\":\""+ref+"\",\"type\":\""+type+"\",\"occurredAt\":\""+at+"\"}").getBytes(StandardCharsets.UTF_8);
+ }
+ // ---------------------------------------------------------------------------------------------------------
+
+ @Test void acceptedThenSignedDeliveredReceiptThenHumanAckAreSeparateStatesAndFullyAudited(){
+  ready();var rig=new Rig(null);UUID id=jobFor(checker);
+  var l=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst().orElseThrow();
+  rig.svc.complete(actor(),id,l.leaseId(),new DispatchResult.Accepted("prov-1-"+id),"trace-1");
+  assertEquals("SENT",state(id));                                   // accepted by provider != delivered
+  assertEquals("QUEUED",admin().queryForObject("SELECT status FROM medicuria_operations.items WHERE id=?",String.class,id));
+  assertThrows(WorkflowViolation.class,()->rig.svc.acknowledge(actor(),id));       // cannot ack before delivery
+  assertThrows(WorkflowViolation.class,()->rig.svc.acknowledge(actor(checker,cell,facility),id));
+  Instant at=Instant.now();
+  var body=receiptBody("evt-1","prov-1-"+id,"DELIVERED",at);
+  assertEquals(NotificationDeliveryService.ReceiptStatus.APPLIED,rig.svc.applyReceipt(cell,facility,"testdouble","k1",body));
+  assertEquals("DELIVERED",state(id));
+  assertNotNull(admin().queryForObject("SELECT ack_deadline_at FROM medicuria_operations.notification_jobs WHERE item_id=?",Object.class,id));
+  assertEquals(NotificationDeliveryService.ReceiptStatus.DUPLICATE,rig.svc.applyReceipt(cell,facility,"testdouble","k1",body));
+  var conflicting=receiptBody("evt-1","prov-1-"+id,"BOUNCED",at);
+  assertEquals("receipt_conflict",assertThrows(WorkflowViolation.class,()->rig.svc.applyReceipt(cell,facility,"testdouble","k1",conflicting)).getMessage());
+  assertEquals("DELIVERED",state(id));                                        // replay/forgery could not change state
+  assertEquals(1,admin().queryForObject("SELECT count(*) FROM medicuria_operations.notification_receipts WHERE item_id=?",Integer.class,id));
+  assertEquals("notification_recipient_mismatch",assertThrows(WorkflowViolation.class,()->rig.svc.acknowledge(actor(maker,cell,facility),id)).getMessage());
+  rig.svc.acknowledge(actor(checker,cell,facility),id);
+  assertEquals("ACKNOWLEDGED",state(id));
+  assertEquals(checker,admin().queryForObject("SELECT acknowledged_by FROM medicuria_operations.notification_jobs WHERE item_id=?",UUID.class,id));
+  rig.svc.acknowledge(actor(checker,cell,facility),id);                       // idempotent
+  List<String> actions=admin().queryForList("SELECT action FROM medicuria_operations.audit_events WHERE item_id=? ORDER BY occurred_at,event_id",String.class,id);
+  assertEquals(List.of("M37_SENT","M37_DELIVERED","M37_ACKNOWLEDGED"),actions);
+  assertEquals(3,admin().queryForObject("SELECT count(*) FROM medicuria_operations.outbox WHERE item_id=?",Integer.class,id));
+  assertEquals("ACKNOWLEDGED",admin().queryForObject("SELECT status FROM medicuria_operations.items WHERE id=?",String.class,id));
+  String payload=admin().queryForObject("SELECT string_agg(payload::text,' ') FROM medicuria_operations.outbox WHERE item_id=?",String.class,id);
+  assertFalse(payload.contains("rcpt-"));                                      // no recipient in outbox payloads
+ }
+ @Test void receiptForUnknownRefWrongTenantOrFutureTimestampIsRejectedAndRecordsNothing(){
+  ready();var rig=new Rig(null);UUID id=job("internal");
+  var l=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst().orElseThrow();
+  rig.svc.complete(actor(),id,l.leaseId(),new DispatchResult.Accepted("prov-x-"+id),"t");
+  var ok=receiptBody("evt-2","prov-x-"+id,"DELIVERED",Instant.now());
+  assertThrows(WorkflowViolation.class,()->rig.svc.applyReceipt(UUID.randomUUID(),facility,"testdouble","k1",ok)); // other cell
+  assertThrows(WorkflowViolation.class,()->rig.svc.applyReceipt(cell,UUID.randomUUID(),"testdouble","k1",ok));    // other facility
+  assertThrows(WorkflowViolation.class,()->rig.svc.applyReceipt(cell,facility,"testdouble","k1",
+   receiptBody("evt-3","no-such-ref","DELIVERED",Instant.now())));
+  assertThrows(WorkflowViolation.class,()->rig.svc.applyReceipt(cell,facility,"testdouble","k1",
+   receiptBody("evt-4","prov-x-"+id,"DELIVERED",Instant.now().plus(Duration.ofHours(2)))));
+  assertThrows(WorkflowViolation.class,()->rig.svc.applyReceipt(cell,facility,"testdouble","k1","not json".getBytes()));
+  assertEquals("SENT",state(id));
+  assertEquals(0,admin().queryForObject("SELECT count(*) FROM medicuria_operations.notification_receipts WHERE item_id=?",Integer.class,id));
+ }
+ @Test void lateBounceAfterDeliveryIsRecordedButDoesNotRegressState(){
+  ready();var rig=new Rig(null);UUID id=job("internal");
+  var l=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst().orElseThrow();
+  rig.svc.complete(actor(),id,l.leaseId(),new DispatchResult.Accepted("p-"+id),"t");
+  rig.svc.applyReceipt(cell,facility,"testdouble","k1",receiptBody("e1","p-"+id,"DELIVERED",Instant.now()));
+  assertEquals(NotificationDeliveryService.ReceiptStatus.RECORDED_NO_CHANGE,
+   rig.svc.applyReceipt(cell,facility,"testdouble","k1",receiptBody("e2","p-"+id,"BOUNCED",Instant.now())));
+  assertEquals("DELIVERED",state(id));
+ }
+ @Test void staleLeaseCannotCompleteAndActiveLeaseCannotBeStolen(){
+  ready();var rig=new Rig(null);UUID id=job("internal");
+  var first=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst().orElseThrow();
+  assertTrue(rig.connector.leaseNotifications(actor(),25).stream().noneMatch(x->x.itemId().equals(id))); // not stolen
+  admin().update("UPDATE medicuria_operations.notification_jobs SET lease_until=clock_timestamp()-interval '1 second',next_attempt_at=NULL WHERE item_id=?",id);
+  assertEquals("lease_lost",assertThrows(WorkflowViolation.class,()->rig.svc.complete(actor(),id,first.leaseId(),
+   new DispatchResult.Accepted("late"),"t")).getMessage());                      // expired lease cannot complete
+  var second=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst().orElseThrow();
+  assertNotEquals(first.leaseId(),second.leaseId());
+  assertEquals("lease_lost",assertThrows(WorkflowViolation.class,()->rig.svc.complete(actor(),id,first.leaseId(),
+   new DispatchResult.Accepted("zombie"),"t")).getMessage());                    // fenced out by the newer lease
+  rig.svc.complete(actor(),id,second.leaseId(),new DispatchResult.Accepted("ok-"+id),"t");
+  assertEquals("SENT",state(id));
+  assertEquals("lease_lost",assertThrows(WorkflowViolation.class,()->rig.svc.complete(actor(),id,second.leaseId(),
+   new DispatchResult.Accepted("again"),"t")).getMessage());                    // a lease completes exactly once
+ }
+ @Test void transientFailuresBackOffThenDeadLetterAndEscalateToHumans(){
+  ready();var rig=new Rig(null);UUID id=job("internal");
+  admin().update("UPDATE medicuria_operations.notification_jobs SET max_attempts=2 WHERE item_id=?",id);
+  var l1=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst().orElseThrow();
+  rig.svc.complete(actor(),id,l1.leaseId(),new DispatchResult.Transient("provider_http_503"),"t");
+  assertEquals("RETRYING",state(id));
+  assertTrue(admin().queryForObject("SELECT next_attempt_at>clock_timestamp() FROM medicuria_operations.notification_jobs WHERE item_id=?",Boolean.class,id));
+  assertTrue(rig.connector.leaseNotifications(actor(),25).stream().noneMatch(x->x.itemId().equals(id))); // backoff honoured
+  admin().update("UPDATE medicuria_operations.notification_jobs SET next_attempt_at=clock_timestamp()-interval '1 second' WHERE item_id=?",id);
+  var l2=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst().orElseThrow();
+  assertEquals(2,l2.attempt());
+  rig.svc.complete(actor(),id,l2.leaseId(),new DispatchResult.Transient("provider_http_503"),"t");
+  assertEquals("DEAD_LETTERED",state(id));
+  assertEquals(2,admin().queryForObject("SELECT count(*) FROM medicuria_operations.notification_attempts WHERE item_id=?",Integer.class,id));
+  assertTrue(rig.connector.leaseNotifications(actor(),25).stream().noneMatch(x->x.itemId().equals(id)));  // terminal
+  assertTrue(rig.svc.escalateOverdue(actor(),25)>=1);
+  assertNotNull(admin().queryForObject("SELECT escalated_at FROM medicuria_operations.notification_jobs WHERE item_id=?",Object.class,id));
+  assertEquals("DEAD_LETTERED",state(id));
+  assertEquals(0,rig.svc.escalateOverdue(actor(),25));                          // not re-escalated
+ }
+ @Test void permanentFailureDeadLettersImmediatelyAndMissedAcknowledgementEscalates(){
+  ready();var rig=new Rig(null);UUID perm=job("internal"),late=job("internal");
+  var ls=rig.connector.leaseNotifications(actor(),25);
+  var lp=ls.stream().filter(x->x.itemId().equals(perm)).findFirst().orElseThrow();
+  var ll=ls.stream().filter(x->x.itemId().equals(late)).findFirst().orElseThrow();
+  rig.svc.complete(actor(),perm,lp.leaseId(),new DispatchResult.Permanent("provider_http_400"),"t");
+  assertEquals("DEAD_LETTERED",state(perm));
+  rig.svc.complete(actor(),late,ll.leaseId(),new DispatchResult.Accepted("r-"+late),"t");
+  rig.svc.applyReceipt(cell,facility,"testdouble","k1",receiptBody("el","r-"+late,"DELIVERED",Instant.now()));
+  admin().update("UPDATE medicuria_operations.notification_jobs SET ack_deadline_at=clock_timestamp()-interval '1 minute' WHERE item_id=?",late);
+  rig.svc.escalateOverdue(actor(),25);
+  assertEquals("ESCALATED",state(late));
+  assertEquals("ESCALATED",admin().queryForObject("SELECT status FROM medicuria_operations.items WHERE id=?",String.class,late));
+  rig.svc.acknowledge(actor(checker,cell,facility),late);                       // a human can still acknowledge
+  assertEquals("ACKNOWLEDGED",state(late));
+ }
+ @Test void unconfirmedSendsAreRetriedAfterReceiptWindow(){
+  ready();var rig=new Rig(null);UUID id=job("internal");
+  var l=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst().orElseThrow();
+  rig.svc.complete(actor(),id,l.leaseId(),new DispatchResult.Accepted("u-"+id),"t");
+  assertEquals(0,rig.svc.expireUnconfirmed(actor(),25));
+  admin().update("UPDATE medicuria_operations.notification_jobs SET next_attempt_at=clock_timestamp()-interval '1 second' WHERE item_id=?",id);
+  assertTrue(rig.svc.expireUnconfirmed(actor(),25)>=1);
+  assertEquals("RETRYING",state(id));
+ }
+ @Test void orchestratorFailsClosedWithoutProviderAndDoesNotBurnAttempts(){
+  ready();var rig=new Rig(new NotificationDispatcher.FailClosed());
+  activeTemplate(rig,"tpl-ops","Ops alert ref {{reference}} severity {{severity}}");
+  UUID id=job(cell,facility,"internal","staff-1","tpl-ops");
+  var r=rig.svc.dispatchBatch(actor(),25);
+  assertTrue(r.deferred()>=1);assertEquals(0,r.sent());
+  assertEquals("QUEUED",state(id));
+  assertEquals(0,admin().queryForObject("SELECT delivery_attempts FROM medicuria_operations.notification_jobs WHERE item_id=?",Integer.class,id));
+  assertEquals("provider_not_configured",admin().queryForObject("SELECT last_error_code FROM medicuria_operations.notification_jobs WHERE item_id=?",String.class,id));
+ }
+ @Test void orchestratorEnforcesConsentOptOutTemplateAndSensitivityBeforeAnyExternalSend(){
+  ready();var rig=new Rig(null);
+  List<DispatchRequest> sent=Collections.synchronizedList(new ArrayList<>());
+  rig.behaviour=q->{sent.add(q);return new DispatchResult.Accepted("ok-"+q.itemId());};
+  activeTemplate(rig,"tpl-ops","Ops alert ref {{reference}} severity {{severity}}");
+  UUID disabledFirst=job(cell,facility,"sms","d-"+UUID.randomUUID(),"tpl-ops");
+  rig.svc.dispatchBatch(actor(),25);                                   // sms not enabled for this hospital: refused, nothing sent
+  assertEquals("channel_disabled",admin().queryForObject("SELECT last_error_code FROM medicuria_operations.notification_jobs WHERE item_id=?",String.class,disabledFirst));
+  assertTrue(sent.isEmpty());
+  rig.svc.putSettings(actor(),true,false,true,false,"en",30,15,0);
+  UUID noConsent=job(cell,facility,"sms","nobody-"+UUID.randomUUID(),"tpl-ops");
+  String optedOut="staff:"+UUID.randomUUID(),consented="in-"+UUID.randomUUID(),restricted="rs-"+UUID.randomUUID();
+  rig.svc.setPreference(actor(),optedOut,"sms",false,false,"ops-alerts","en");
+  rig.svc.setPreference(actor(),consented,"sms",true,false,"ops-alerts","en");
+  rig.svc.setPreference(actor(),restricted,"sms",true,false,"ops-alerts","en");
+  UUID out=job(cell,facility,"sms",optedOut,"tpl-ops");
+  UUID good=job(cell,facility,"sms",consented,"tpl-ops");
+  UUID noTpl=job(cell,facility,"sms",consented,"tpl-missing");
+  UUID sens=job(cell,facility,"sms",restricted,"tpl-ops");
+  admin().update("UPDATE medicuria_operations.notification_jobs SET sensitivity='RESTRICTED' WHERE item_id=?",sens);
+  rig.svc.dispatchBatch(actor(),25);
+  assertEquals("DEAD_LETTERED",state(noConsent));
+  assertEquals("no_consent",admin().queryForObject("SELECT last_error_code FROM medicuria_operations.notification_jobs WHERE item_id=?",String.class,noConsent));
+  assertEquals("recipient_opted_out",admin().queryForObject("SELECT last_error_code FROM medicuria_operations.notification_jobs WHERE item_id=?",String.class,out));
+  assertEquals("template_missing",admin().queryForObject("SELECT last_error_code FROM medicuria_operations.notification_jobs WHERE item_id=?",String.class,noTpl));
+  assertEquals("restricted_content_external_denied",admin().queryForObject("SELECT last_error_code FROM medicuria_operations.notification_jobs WHERE item_id=?",String.class,sens));
+  assertEquals("SENT",state(good));
+  assertEquals(1,sent.stream().filter(q->q.itemId().equals(good)).count());
+  assertTrue(sent.stream().noneMatch(q->Set.of(noConsent,out,noTpl,sens).contains(q.itemId())));
+  String body=sent.stream().filter(q->q.itemId().equals(good)).findFirst().orElseThrow().body();
+  assertEquals("Ops alert ref "+good.toString().substring(0,4)+"-"+good.toString().substring(4,8)+" severity HIGH",body);
+ }
+ @Test void rateLimitDefersWithoutBurningAttemptsAndDispatcherExceptionsAreTransient(){
+  ready();var rig=new Rig(null);
+  activeTemplate(rig,"tpl-ops","Ops alert ref {{reference}}");
+  // new rig with recipient limit 1/min
+  DataSource ds=new DriverManagerDataSource(System.getenv("MEDICURIA_OPS_TEST_JDBC_URL"),System.getenv("MEDICURIA_OPS_TEST_DB_USER"),System.getenv("MEDICURIA_OPS_TEST_DB_PASSWORD"));
+  JdbcTemplate jdbc=new JdbcTemplate(ds);
+  OperationsStore store=new OperationsStore(jdbc,json,new DataSourceTransactionManager(ds),"medicuria_operations_runtime");
+  var svc=new NotificationDeliveryService(store,jdbc,new OperationsConnectorService(store,jdbc),new NotificationDispatcher(){
+   public String provider(){return "boom";}
+   public DispatchResult dispatch(DispatchRequest r){throw new IllegalStateException("secret-stack-detail");}
+  },NotificationRetryPolicy.standard(),new NotificationRateLimiter(Clock.systemUTC(),100),json,Clock.systemUTC(),100,100,1,ALLOW_ALL_TEST_DOUBLE);
+  String rcpt="same-"+UUID.randomUUID();
+  UUID a=job(cell,facility,"internal",rcpt,"tpl-ops"),b=job(cell,facility,"internal",rcpt,"tpl-ops");
+  var r=svc.dispatchBatch(actor(),25);
+  assertEquals(1,r.retried());assertEquals(1,r.deferred());
+  UUID limited=state(a).equals("QUEUED")?a:b,failed=limited.equals(a)?b:a;
+  assertEquals("RETRYING",state(failed));
+  assertEquals("dispatcher_exception",admin().queryForObject("SELECT last_error_code FROM medicuria_operations.notification_jobs WHERE item_id=?",String.class,failed));
+  assertEquals("rate_limited",admin().queryForObject("SELECT last_error_code FROM medicuria_operations.notification_jobs WHERE item_id=?",String.class,limited));
+  assertEquals(0,admin().queryForObject("SELECT delivery_attempts FROM medicuria_operations.notification_jobs WHERE item_id=?",Integer.class,limited));
+ }
+ @Test void templateMakerCheckerAndVersioning(){
+  ready();var rig=new Rig(null);String ref="tpl-"+UUID.randomUUID();
+  int v1=rig.svc.registerTemplate(actor(maker,cell,facility),ref,"fr","Alerte réf {{reference}}");
+  assertEquals("maker_checker_required",assertThrows(WorkflowViolation.class,()->rig.svc.activateTemplate(actor(maker,cell,facility),ref,"fr",v1)).getMessage());
+  rig.svc.activateTemplate(actor(checker,cell,facility),ref,"fr",v1);
+  int v2=rig.svc.registerTemplate(actor(maker,cell,facility),ref,"fr","Alerte v2 réf {{reference}}");
+  assertEquals(v1+1,v2);
+  rig.svc.activateTemplate(actor(checker,cell,facility),ref,"fr",v2);
+  assertEquals(List.of(v2),admin().queryForList("SELECT version FROM medicuria_operations.notification_templates WHERE template_ref=? AND active",Integer.class,ref));
+  assertThrows(WorkflowViolation.class,()->rig.svc.registerTemplate(actor(),ref,"fr","Patient {{patientName}} diagnosis"));
+ }
+ @Test void rlsHidesOtherFacilitiesAndRuntimeRoleCannotRewriteEvidence(){
+  ready();var rig=new Rig(null);
+  UUID otherFacility=UUID.randomUUID();
+  UUID mine=job("internal"),theirs=job(cell,otherFacility,"internal","other","tpl-ops");
+  assertTrue(rig.svc.queue(actor(),null,null,null,100).stream().anyMatch(m->mine.equals(m.get("item_id"))));
+  assertTrue(rig.svc.queue(actor(),null,null,null,100).stream().noneMatch(m->theirs.equals(m.get("item_id"))));
+  var other=actor(UUID.randomUUID(),cell,otherFacility);
+  assertTrue(rig.svc.queue(other,null,null,null,100).stream().noneMatch(m->mine.equals(m.get("item_id"))));
+  assertTrue(rig.svc.attempts(other,mine,10).isEmpty());
+  assertThrows(WorkflowViolation.class,()->rig.svc.acknowledge(other,mine));               // IDOR: wrong facility
+  JdbcTemplate rt=runtime();                                                              // no scope set at all
+  for(String t:List.of("notification_jobs","notification_attempts","notification_receipts","notification_preferences","notification_templates"))
+   assertEquals(0,rt.queryForObject("SELECT count(*) FROM medicuria_operations."+t,Integer.class),t);
+  var l=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(mine)).findFirst().orElseThrow();
+  rig.svc.complete(actor(),mine,l.leaseId(),new DispatchResult.Accepted("rls-"+mine),"t");
+  assertThrows(DataAccessException.class,()->rt.update("UPDATE medicuria_operations.notification_attempts SET outcome='ACCEPTED'"));
+  assertThrows(DataAccessException.class,()->rt.update("DELETE FROM medicuria_operations.notification_receipts"));
+  assertEquals(Boolean.TRUE,admin().queryForObject("SELECT bool_and(relforcerowsecurity) FROM pg_class WHERE relnamespace='medicuria_operations'::regnamespace AND relname IN "+
+   "('notification_attempts','notification_receipts','notification_preferences','notification_templates')",Boolean.class));
+ }
+ @Test void queuePaginationIsBoundedKeysetAndValidated(){
+  ready();var rig=new Rig(null);
+  for(int i=0;i<5;i++)job("internal");
+  var page1=rig.svc.queue(actor(),"QUEUED",null,null,2);
+  assertEquals(2,page1.size());
+  var last=page1.getLast();
+  var page2=rig.svc.queue(actor(),"QUEUED",((java.sql.Timestamp)last.get("created_at")).toInstant().toString(),(UUID)last.get("item_id"),2);
+  assertFalse(page2.isEmpty());
+  assertTrue(page2.stream().noneMatch(m->page1.stream().anyMatch(p->p.get("item_id").equals(m.get("item_id")))));
+  assertThrows(WorkflowViolation.class,()->rig.svc.queue(actor(),null,null,null,1000));
+  assertThrows(WorkflowViolation.class,()->rig.svc.queue(actor(),"DROP TABLE",null,null,10));
+  assertThrows(WorkflowViolation.class,()->rig.svc.queue(actor(),null,"2026-01-01T00:00:00Z",null,10));
+  var noGrant=new OperationWorkflow.Actor(maker,cell,facility,Set.of("m37:acknowledge"));
+  assertThrows(WorkflowViolation.class,()->rig.svc.queue(noGrant,null,null,null,10));
+  assertThrows(WorkflowViolation.class,()->rig.svc.escalateOverdue(noGrant,10));
+ }
+ @Test void concurrentWorkersNeverLeaseTheSameJobTwice() throws Exception{
+  ready();var rig=new Rig(null);
+  Set<UUID> mine=new HashSet<>();for(int i=0;i<12;i++)mine.add(job("internal"));
+  ExecutorService pool=Executors.newFixedThreadPool(6);
+  List<Future<List<UUID>>> fs=new ArrayList<>();
+  for(int i=0;i<6;i++)fs.add(pool.submit(()->rig.connector.leaseNotifications(actor(),25).stream().map(x->x.itemId()).toList()));
+  List<UUID> all=new ArrayList<>();for(var f:fs)all.addAll(f.get(60,TimeUnit.SECONDS));
+  pool.shutdown();
+  assertEquals(all.size(),new HashSet<>(all).size(),"a job was leased twice");
+  assertTrue(new HashSet<>(all).containsAll(mine));
+ }
+
+ @Test void auditChainDetectsTamperingAndOutboxPublishesAtLeastOnceInOrder(){
+  ready();var rig=new Rig(null);UUID id=jobFor(checker);
+  var l=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst().orElseThrow();
+  rig.svc.complete(actor(),id,l.leaseId(),new DispatchResult.Accepted("c-"+id),"t");
+  rig.svc.applyReceipt(cell,facility,"testdouble","k1",receiptBody("ec","c-"+id,"DELIVERED",Instant.now()));
+  rig.svc.acknowledge(actor(checker,cell,facility),id);
+  assertTrue(rig.svc.verifyAuditChain(actor(),id));
+  assertEquals(3,admin().queryForObject("SELECT count(*) FROM medicuria_operations.notification_audit_chain WHERE item_id=?",Integer.class,id));
+  // outbox: failing sink publishes nothing and keeps rows; working sink drains in order exactly once
+  assertEquals(0,rig.svc.publishOutbox(actor(),50,(e,t,p)->{throw new IllegalStateException("down");}));
+  List<String> seen=new ArrayList<>();
+  int n=rig.svc.publishOutbox(actor(),50,(e,t,p)->seen.add(t));
+  assertTrue(n>=3);assertEquals(0,rig.svc.publishOutbox(actor(),50,(e,t,p)->seen.add(t)));
+  assertTrue(seen.containsAll(List.of("M37_SENT","M37_DELIVERED","M37_ACKNOWLEDGED")));
+  assertThrows(WorkflowViolation.class,()->rig.svc.publishOutbox(new OperationWorkflow.Actor(maker,cell,facility,Set.of("m37:deliver")),5,(e,t,p)->{}));
+  // tamper with history as a privileged operator: verification must fail
+  admin().update("UPDATE medicuria_operations.audit_events SET to_status='DELIVERED' WHERE item_id=? AND action='M37_SENT'",id);
+  assertFalse(rig.svc.verifyAuditChain(actor(),id));
+ }
+ @Test void hardDeadlineDeadLettersInsteadOfRetrying(){
+  ready();var rig=new Rig(null);UUID id=job("internal");
+  var l=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst().orElseThrow();
+  admin().update("UPDATE medicuria_operations.notification_jobs SET deliver_by=clock_timestamp()-interval '1 second' WHERE item_id=?",id);
+  rig.svc.complete(actor(),id,l.leaseId(),new DispatchResult.Transient("provider_http_503"),"t");
+  assertEquals("DEAD_LETTERED",state(id));
+  assertEquals("deadline_exceeded",admin().queryForObject("SELECT last_error_code FROM medicuria_operations.notification_jobs WHERE item_id=?",String.class,id));
+ }
+ @Test void callbackHttpLayerAcceptsOnlyValidSignedBodiesBoundToThePath() throws Exception{
+  ready();var rig=new Rig(null);UUID id=job("internal");
+  var l=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst().orElseThrow();
+  rig.svc.complete(actor(),id,l.leaseId(),new DispatchResult.Accepted("h-"+id),"t");
+  byte[] key="0123456789abcdef0123456789abcdef".getBytes(StandardCharsets.UTF_8);
+  var verifier=new ProviderSignature(Map.of("k1",key),Duration.ofMinutes(5));
+  var mvc=org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(
+   new NotificationDeliveryApi(null,rig.svc,new ProviderSignatures(Optional.of(verifier)))).build();
+  var off=org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(
+   new NotificationDeliveryApi(null,rig.svc,new ProviderSignatures(Optional.empty()))).build();
+  byte[] body=receiptBody("eh1","h-"+id,"DELIVERED",Instant.now());
+  long ts=Instant.now().getEpochSecond();
+  String sig=ProviderSignature.sign(key,"testdouble",cell,facility,ts,body);
+  String url="/api/v1/operations/provider-callbacks/M37/testdouble/"+cell+"/"+facility;
+  java.util.function.BiFunction<String,byte[],org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder> req=(u,b)->
+   org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(u).content(b).contentType("application/json")
+    .header("X-Medicuria-Key-Id","k1").header("X-Medicuria-Timestamp",Long.toString(ts)).header("X-Medicuria-Signature",sig);
+  var st=org.springframework.test.web.servlet.result.MockMvcResultMatchers.status();
+  mvc.perform(req.apply("/api/v1/operations/provider-callbacks/M37/testdouble/"+cell+"/"+UUID.randomUUID(),body)).andExpect(st.isUnauthorized());
+  mvc.perform(req.apply(url,"{\"tampered\":1}".getBytes())).andExpect(st.isUnauthorized());
+  off.perform(req.apply(url,body)).andExpect(st.isUnauthorized());                        // no keys configured: fail closed
+  mvc.perform(req.apply(url,new byte[ProviderSignature.MAX_BODY+1])).andExpect(st.isUnauthorized());
+  mvc.perform(req.apply(url,body).header("X-Medicuria-Timestamp",Long.toString(ts-7200))).andExpect(st.isUnauthorized());
+  assertEquals("SENT",state(id));
+  mvc.perform(req.apply(url,body)).andExpect(st.isOk())
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.status").value("APPLIED"));
+  assertEquals("DELIVERED",state(id));
+  mvc.perform(req.apply(url,body)).andExpect(st.isOk())
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.status").value("DUPLICATE"));
+ }
+
+ @Test void hospitalSettingsAreRevisionedAdminOnlyAndFailClosedByDefault(){
+  ready();var rig=new Rig(null);
+  var d=rig.svc.getSettings(actor());
+  assertTrue(d.internal());assertFalse(d.email());assertFalse(d.sms());assertFalse(d.push());assertEquals(0,d.revision());
+  assertEquals(1,rig.svc.putSettings(actor(),true,true,false,false,"fr",45,20,0));
+  assertEquals("stale_revision",assertThrows(WorkflowViolation.class,()->rig.svc.putSettings(actor(),true,false,false,false,"en",30,15,0)).getMessage());
+  assertEquals(2,rig.svc.putSettings(actor(),true,true,false,false,"fr",45,20,1));
+  assertThrows(WorkflowViolation.class,()->rig.svc.putSettings(actor(),true,true,false,false,"de",45,20,2));
+  assertThrows(WorkflowViolation.class,()->rig.svc.putSettings(actor(),true,true,false,false,"en",0,20,2));
+  assertThrows(WorkflowViolation.class,()->rig.svc.putSettings(new OperationWorkflow.Actor(maker,cell,facility,Set.of("m37:deliver")),true,true,false,false,"en",30,15,2));
+  assertEquals(45,rig.svc.getSettings(actor()).ack());
+  assertEquals(0,rig.svc.getSettings(actor(UUID.randomUUID(),cell,UUID.randomUUID())).revision());   // other facility unaffected
+  UUID id=jobFor(checker);                                                     // ack window now drives ack_deadline_at
+  var l=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst().orElseThrow();
+  rig.svc.complete(actor(),id,l.leaseId(),new DispatchResult.Accepted("s-"+id),"t");
+  rig.svc.applyReceipt(cell,facility,"testdouble","k1",receiptBody("es","s-"+id,"DELIVERED",Instant.now()));
+  long mins=admin().queryForObject("SELECT round(extract(epoch FROM ack_deadline_at-delivered_at)/60)::bigint FROM medicuria_operations.notification_jobs WHERE item_id=?",Long.class,id);
+  assertEquals(45,mins);
+ }
+ @Test void deadLetterRedriveNeedsPermissionReasonAndIsAuditedAndReChecked(){
+  ready();var rig=new Rig(null);UUID id=job("internal");
+  var l=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst().orElseThrow();
+  rig.svc.complete(actor(),id,l.leaseId(),new DispatchResult.Permanent("provider_http_400"),"t");
+  assertEquals("DEAD_LETTERED",state(id));
+  var noPerm=new OperationWorkflow.Actor(maker,cell,facility,Set.of("m37:deliver","m37:retry"));
+  assertThrows(WorkflowViolation.class,()->rig.svc.redrive(noPerm,id,"provider fixed their endpoint"));
+  assertEquals("reason_required",assertThrows(WorkflowViolation.class,()->rig.svc.redrive(actor(),id,"short")).getMessage());
+  assertThrows(WorkflowViolation.class,()->rig.svc.redrive(actor(UUID.randomUUID(),cell,UUID.randomUUID()),id,"cross facility attempt"));
+  rig.svc.redrive(actor(),id,"provider fixed their endpoint");
+  assertEquals("QUEUED",state(id));
+  assertEquals(0,admin().queryForObject("SELECT delivery_attempts FROM medicuria_operations.notification_jobs WHERE item_id=?",Integer.class,id));
+  assertEquals("provider_http_400",admin().queryForObject("SELECT previous_error_code FROM medicuria_operations.notification_redrives WHERE item_id=?",String.class,id));
+  assertEquals("QUEUED",admin().queryForObject("SELECT status FROM medicuria_operations.items WHERE id=?",String.class,id));
+  assertEquals("not_dead_lettered",assertThrows(WorkflowViolation.class,()->rig.svc.redrive(actor(),id,"second redrive attempt")).getMessage());
+  assertTrue(rig.svc.verifyAuditChain(actor(),id));
+  var again=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst();
+  assertTrue(again.isPresent());                                               // dispatchable again, with consent/template checks re-run at dispatch
+ }
+ @Test void schedulingDefersDeliveryAndRejectsPastFarOrLeasedJobs(){
+  ready();var rig=new Rig(null);UUID id=job("internal");
+  assertThrows(WorkflowViolation.class,()->rig.svc.schedule(actor(),id,Instant.now().minusSeconds(5)));
+  assertThrows(WorkflowViolation.class,()->rig.svc.schedule(actor(),id,Instant.now().plus(Duration.ofDays(31))));
+  rig.svc.schedule(actor(),id,Instant.now().plus(Duration.ofHours(2)));
+  assertTrue(rig.connector.leaseNotifications(actor(),25).stream().noneMatch(x->x.itemId().equals(id)));   // not due yet
+  admin().update("UPDATE medicuria_operations.notification_jobs SET next_attempt_at=clock_timestamp()-interval '1 second' WHERE item_id=?",id);
+  var l=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst().orElseThrow();
+  assertEquals("not_schedulable",assertThrows(WorkflowViolation.class,()->rig.svc.schedule(actor(),id,Instant.now().plusSeconds(600))).getMessage());
+  assertNotNull(l);
+ }
+
+ private void roster(UUID c,UUID f,UUID who,boolean active,Instant validUntil){
+  admin().update("INSERT INTO medicuria_operations.workforce_grants(cell_id,facility_id,actor_id,grant_revision,permissions,active,"+
+   "shift_from,shift_until,valid_until,approved_by,source_ref) VALUES(?,?,?,1,ARRAY['m37:acknowledge'],?,?,?,?,?,'roster-test')",
+   c,f,who,active,java.sql.Timestamp.from(Instant.now().minusSeconds(7200)),java.sql.Timestamp.from(Instant.now().minusSeconds(3600)),
+   java.sql.Timestamp.from(validUntil),UUID.randomUUID());
+ }
+ private String errCode(UUID id){return admin().queryForObject("SELECT last_error_code FROM medicuria_operations.notification_jobs WHERE item_id=?",String.class,id);}
+ @Test void externalDeliveryRequiresAuthorizedRecipientAndFailsClosed(){
+  ready();
+  var rig=new Rig(null,j->new RecipientDirectory.Scoped(j,(sc,ref,ch)->"ok-contact".equals(ref)&&sc.cell().equals(cell)&&"sms".equals(ch)));
+  activeTemplate(rig,"tpl-ops","Ops alert ref {{reference}}");
+  admin().update("INSERT INTO medicuria_operations.notification_settings(cell_id,facility_id,internal_enabled,email_enabled,sms_enabled,push_enabled,default_locale,ack_window_minutes,receipt_wait_minutes,revision,updated_by) "+
+   "VALUES(?,?,true,true,true,true,'en',15,15,1,?) ON CONFLICT(cell_id,facility_id) DO UPDATE SET sms_enabled=true,email_enabled=true",cell,facility,maker);
+  UUID rostered=UUID.randomUUID(),expired=UUID.randomUUID(),inactive=UUID.randomUUID(),otherFacility=UUID.randomUUID();
+  roster(cell,facility,rostered,true,Instant.now().plusSeconds(3600));
+  roster(cell,facility,expired,true,Instant.now().minusSeconds(60));
+  roster(cell,facility,inactive,false,Instant.now().plusSeconds(3600));
+  UUID otherFac=UUID.randomUUID();roster(cell,otherFac,otherFacility,true,Instant.now().plusSeconds(3600));
+  String[] refs={"staff:"+rostered,"staff:"+expired,"staff:"+inactive,"staff:"+otherFacility,"staff:not-a-uuid","patient:ok-contact","patient:unknown","patient:","free-text-recipient"};
+  String[] ch={"sms","sms","sms","sms","sms","sms","sms","sms","sms"};
+  UUID[] ids=new UUID[refs.length];
+  for(int i=0;i<refs.length;i++){
+   admin().update("INSERT INTO medicuria_operations.notification_preferences(cell_id,facility_id,recipient_ref,channel,opted_in,allow_restricted,consent_scope,locale,updated_by) "+
+    "VALUES(?,?,?,?,true,false,'ops-alerts','en',?)",cell,facility,refs[i],ch[i],maker);   // legacy rows written before write-time validation: dispatch must still refuse
+   ids[i]=job(cell,facility,ch[i],refs[i],"tpl-ops");
+  }
+  rig.svc.dispatchBatch(actor(),25);
+  assertEquals("SENT",state(ids[0]));
+  assertEquals("recipient_not_rostered",errCode(ids[1]));assertEquals("DEAD_LETTERED",state(ids[1]));
+  assertEquals("recipient_not_rostered",errCode(ids[2]));
+  assertEquals("recipient_not_rostered",errCode(ids[3]));
+  assertEquals("recipient_unresolved",errCode(ids[4]));
+  assertEquals("SENT",state(ids[5]));
+  assertEquals("patient_contact_unavailable",errCode(ids[6]));
+  assertEquals("recipient_unresolved",errCode(ids[7]));
+  assertEquals("recipient_unresolved",errCode(ids[8]));
+ }
+ @Test void defaultPatientResolverAndFailClosedDirectoryDenyEverythingExternal(){
+  ready();
+  var denyAll=new Rig(null,j->new RecipientDirectory.Scoped(j,RecipientDirectory.PatientContactResolver.FAIL_CLOSED));
+  activeTemplate(denyAll,"tpl-ops","Ops alert ref {{reference}}");
+  admin().update("INSERT INTO medicuria_operations.notification_settings(cell_id,facility_id,internal_enabled,email_enabled,sms_enabled,push_enabled,default_locale,ack_window_minutes,receipt_wait_minutes,revision,updated_by) "+
+   "VALUES(?,?,true,true,true,true,'en',15,15,1,?) ON CONFLICT(cell_id,facility_id) DO UPDATE SET sms_enabled=true",cell,facility,maker);
+  String ref="patient:p-"+UUID.randomUUID();
+  admin().update("INSERT INTO medicuria_operations.notification_preferences(cell_id,facility_id,recipient_ref,channel,opted_in,allow_restricted,consent_scope,locale,updated_by) "+
+   "VALUES(?,?,?,'sms',true,false,'ops-alerts','en',?)",cell,facility,ref,maker);
+  UUID p=job(cell,facility,"sms",ref,"tpl-ops");
+  denyAll.svc.dispatchBatch(actor(),10);
+  assertEquals("patient_contact_unavailable",errCode(p));
+  assertTrue(RecipientDirectory.FAIL_CLOSED.refusal(actor(),"staff:"+UUID.randomUUID(),"sms").isPresent());
+  // a resolver that throws must also fail closed
+  var boom=new RecipientDirectory.Scoped(admin(),(sc,r,c)->{throw new IllegalStateException("m01 down");});
+  assertEquals("patient_contact_unavailable",boom.refusal(actor(),"patient:x","sms").orElseThrow());
+ }
+
+
+ private String prefCode(Rig rig,String ref,String channel,boolean optedIn){
+  try{rig.svc.setPreference(actor(),ref,channel,optedIn,false,"ops-alerts","en");return "OK";}
+  catch(WorkflowViolation e){return e.getMessage();}
+ }
+ private int prefRows(String ref){return admin().queryForObject("SELECT count(*) FROM medicuria_operations.notification_preferences WHERE cell_id=? AND facility_id=? AND recipient_ref=?",Integer.class,cell,facility,ref);}
+ @Test void preferenceWritesValidateTheRecipientAgainstTheDirectoryAndPersistNothingOnRefusal(){
+  ready();
+  var rig=new Rig(null,j->new RecipientDirectory.Scoped(j,(sc,ref,ch)->"ok-contact".equals(ref)&&sc.cell().equals(cell)&&"sms".equals(ch)));
+  UUID rostered=UUID.randomUUID(),expired=UUID.randomUUID(),inactive=UUID.randomUUID(),otherFacility=UUID.randomUUID(),unknown=UUID.randomUUID();
+  roster(cell,facility,rostered,true,Instant.now().plusSeconds(3600));
+  roster(cell,facility,expired,true,Instant.now().minusSeconds(60));
+  roster(cell,facility,inactive,false,Instant.now().plusSeconds(3600));
+  roster(cell,UUID.randomUUID(),otherFacility,true,Instant.now().plusSeconds(3600));
+  assertEquals("OK",prefCode(rig,"staff:"+rostered,"sms",true));assertEquals(1,prefRows("staff:"+rostered));
+  for(UUID bad:List.of(expired,inactive,otherFacility,unknown)){
+   assertEquals("recipient_not_rostered",prefCode(rig,"staff:"+bad,"email",true));assertEquals(0,prefRows("staff:"+bad));
+  }
+  assertEquals("recipient_unresolved",prefCode(rig,"staff:not-a-uuid","sms",true));
+  assertEquals("recipient_unresolved",prefCode(rig,"free-text-recipient","sms",true));
+  assertEquals("recipient_unresolved",prefCode(rig,"patient:","sms",true));
+  assertEquals("OK",prefCode(rig,"patient:ok-contact","sms",true));
+  assertEquals("patient_contact_unavailable",prefCode(rig,"patient:ok-contact","email",true));   // resolver says channel unreachable
+  assertEquals("patient_contact_unavailable",prefCode(rig,"patient:unknown","sms",true));
+  assertEquals(0,prefRows("patient:unknown"));
+  // the internal channel is unchanged: opaque references are still accepted
+  String internalRef=UUID.randomUUID().toString();
+  assertEquals("OK",prefCode(rig,internalRef,"internal",true));assertEquals(1,prefRows(internalRef));
+  // opt-out is recordable without a directory hit (it only restricts delivery) but must still be a well-formed reference
+  assertEquals("OK",prefCode(rig,"patient:unknown","sms",false));assertEquals(1,prefRows("patient:unknown"));
+  assertEquals("OK",prefCode(rig,"staff:"+unknown,"sms",false));
+  assertEquals("recipient_unresolved",prefCode(rig,"free-text-recipient","sms",false));assertEquals(0,prefRows("free-text-recipient"));
+ }
+ @Test void defaultFailClosedPatientResolverRejectsPatientOptInsButStillAllowsStaffAndInternal(){
+  ready();
+  var deny=new Rig(null,j->new RecipientDirectory.Scoped(j,RecipientDirectory.PatientContactResolver.FAIL_CLOSED));
+  String p="patient:p-"+UUID.randomUUID();
+  assertEquals("patient_contact_unavailable",prefCode(deny,p,"sms",true));assertEquals(0,prefRows(p));
+  var boom=new Rig(null,j->new RecipientDirectory.Scoped(j,(sc,r,c)->{throw new IllegalStateException("m01 down");}));
+  assertEquals("patient_contact_unavailable",prefCode(boom,p,"sms",true));assertEquals(0,prefRows(p));
+  UUID staff=UUID.randomUUID();roster(cell,facility,staff,true,Instant.now().plusSeconds(3600));
+  assertEquals("OK",prefCode(deny,"staff:"+staff,"push",true));
+  var fc=new Rig(null,j->RecipientDirectory.FAIL_CLOSED);
+  assertEquals("recipient_unresolved",prefCode(fc,"staff:"+staff,"push",true));
+  assertEquals("OK",prefCode(fc,"internal-ref-"+UUID.randomUUID(),"internal",true));
+ }
+
+ @Test void digitHeavyItemReferenceIsNotMistakenForAnIdentifierOnExternalChannels(){
+  ready();var rig=new Rig(null);
+  activeTemplate(rig,"tpl-ops","Ops alert ref {{reference}}");
+  rig.svc.putSettings(actor(),true,false,true,false,"en",30,15,0);
+  String rcpt="dg-"+UUID.randomUUID();
+  rig.svc.setPreference(actor(),rcpt,"sms",true,false,"ops-alerts","en");
+  UUID id=UUID.fromString("41162742-aaaa-4aaa-8aaa-"+UUID.randomUUID().toString().substring(24));
+  job(cell,facility,"sms",rcpt,"tpl-ops",id);
+  List<String> bodies=new ArrayList<>();
+  rig.behaviour=q->{bodies.add(q.body());return new DispatchResult.Accepted("p-"+q.itemId());};
+  rig.svc.dispatchBatch(actor(),25);
+  assertEquals("SENT",state(id));assertEquals(List.of("Ops alert ref 4116-2742"),bodies);
+ }
+}

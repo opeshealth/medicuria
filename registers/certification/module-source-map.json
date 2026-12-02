@@ -1,19 +1,19 @@
 {
- "schemaVersion": "synqoria.cert.module-source-map.v1",
+ "schemaVersion": "medicuria.cert.module-source-map.v1",
  "note": "Curated, human-reviewable CANDIDATE mapping of each module to the repo paths that implement or test it. A mapping is not evidence of correctness or completeness; it only locates artefacts. Empty lists mean no module-specific implementation was found (gated M07-M13: see docs/program/mega600).",
  "modules": {
   "M01": {
    "source": [
-    "services/clinical-core/src/main/java/org/synqoria/registration/**"
+    "services/clinical-core/src/main/java/org/medicuria/registration/**"
    ],
    "tests": [
-    "services/clinical-core/src/test/java/org/synqoria/registration/**",
-    "services/clinical-core/src/it/java/org/synqoria/registration/**",
+    "services/clinical-core/src/test/java/org/medicuria/registration/**",
+    "services/clinical-core/src/it/java/org/medicuria/registration/**",
     "tests/m01_*",
     "tests/test_m01_*"
    ],
    "contracts": [
-    "contracts/openapi/synqoria-m01-*"
+    "contracts/openapi/medicuria-m01-*"
    ],
    "migrations": [
     "services/clinical-core/db/migration/V003__*",
@@ -40,17 +40,17 @@
   "M02": {
    "source": [
     "services/scheduling-core/src/main/**",
-    "services/clinical-core/src/main/java/org/synqoria/scheduling/**"
+    "services/clinical-core/src/main/java/org/medicuria/scheduling/**"
    ],
    "tests": [
     "services/scheduling-core/src/test/**",
-    "services/clinical-core/src/test/java/org/synqoria/scheduling/**",
-    "services/clinical-core/src/it/java/org/synqoria/scheduling/**",
+    "services/clinical-core/src/test/java/org/medicuria/scheduling/**",
+    "services/clinical-core/src/it/java/org/medicuria/scheduling/**",
     "tests/m02_*"
    ],
    "contracts": [
-    "contracts/openapi/synqoria-m02-*",
-    "contracts/openapi/synqoria-appointments-quarantine.yaml"
+    "contracts/openapi/medicuria-m02-*",
+    "contracts/openapi/medicuria-appointments-quarantine.yaml"
    ],
    "migrations": [
     "services/scheduling-core/db/migration/*",
@@ -69,17 +69,17 @@
   },
   "M03": {
    "source": [
-    "services/clinical-core/src/main/java/org/synqoria/triage/**"
+    "services/clinical-core/src/main/java/org/medicuria/triage/**"
    ],
    "tests": [
-    "services/clinical-core/src/test/java/org/synqoria/triage/**",
-    "services/clinical-core/src/it/java/org/synqoria/triage/**",
+    "services/clinical-core/src/test/java/org/medicuria/triage/**",
+    "services/clinical-core/src/it/java/org/medicuria/triage/**",
     "tests/m03_*",
     "tests/test_m03_*",
     "tests/triage_*"
    ],
    "contracts": [
-    "contracts/openapi/synqoria-m03-*"
+    "contracts/openapi/medicuria-m03-*"
    ],
    "migrations": [
     "services/clinical-core/db/migration/V015__*",
@@ -101,18 +101,18 @@
   },
   "M04": {
    "source": [
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/**"
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/**"
    ],
    "tests": [
-    "services/clinical-core/src/test/java/org/synqoria/longitudinal/**",
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/**",
+    "services/clinical-core/src/test/java/org/medicuria/longitudinal/**",
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/**",
     "tests/m04_*",
     "tests/test_m04_*",
     "tests/test_m040506_*"
    ],
    "contracts": [
-    "contracts/openapi/synqoria-m04-*",
-    "contracts/openapi/synqoria-m040506-*"
+    "contracts/openapi/medicuria-m04-*",
+    "contracts/openapi/medicuria-m040506-*"
    ],
    "migrations": [
     "services/clinical-core/db/migration/V020__*",
@@ -135,16 +135,16 @@
   },
   "M05": {
    "source": [
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/NoteActions.java",
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterActions.java"
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/NoteActions.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java"
    ],
    "tests": [
     "tests/m05_*",
     "tests/test_m05_*"
    ],
    "contracts": [
-    "contracts/openapi/synqoria-m05-*",
-    "contracts/openapi/synqoria-m040506-*"
+    "contracts/openapi/medicuria-m05-*",
+    "contracts/openapi/medicuria-m040506-*"
    ],
    "migrations": [
     "services/clinical-core/db/migration/V025__*",
@@ -163,18 +163,18 @@
   },
   "M06": {
    "source": [
-    "services/clinical-core/src/main/java/org/synqoria/observation/**",
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/ObservationActions.java"
+    "services/clinical-core/src/main/java/org/medicuria/observation/**",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ObservationActions.java"
    ],
    "tests": [
-    "services/clinical-core/src/test/java/org/synqoria/observation/**",
-    "services/clinical-core/src/it/java/org/synqoria/observation/**",
+    "services/clinical-core/src/test/java/org/medicuria/observation/**",
+    "services/clinical-core/src/it/java/org/medicuria/observation/**",
     "tests/m06_*",
     "tests/test_m06_*"
    ],
    "contracts": [
-    "contracts/openapi/synqoria-m06-*",
-    "contracts/openapi/synqoria-m040506-*"
+    "contracts/openapi/medicuria-m06-*",
+    "contracts/openapi/medicuria-m040506-*"
    ],
    "migrations": [
     "services/clinical-core/db/migration/V050__*"
@@ -245,14 +245,14 @@
   },
   "M21": {
    "source": [
-    "services/operations-core/src/main/java/org/synqoria/operations/Procurement*"
+    "services/operations-core/src/main/java/org/medicuria/operations/Procurement*"
    ],
    "tests": [
-    "services/operations-core/src/test/java/org/synqoria/operations/Procurement*",
+    "services/operations-core/src/test/java/org/medicuria/operations/Procurement*",
     "tests/test_m21_*"
    ],
    "contracts": [
-    "contracts/openapi/synqoria-m21-*"
+    "contracts/openapi/medicuria-m21-*"
    ],
    "migrations": [
     "services/operations-core/db/migration/V020__*",
@@ -265,17 +265,17 @@
   },
   "M22": {
    "source": [
-    "services/operations-core/src/main/java/org/synqoria/operations/StockControl*",
-    "services/operations-core/src/main/java/org/synqoria/operations/domain/Stock*"
+    "services/operations-core/src/main/java/org/medicuria/operations/StockControl*",
+    "services/operations-core/src/main/java/org/medicuria/operations/domain/Stock*"
    ],
    "tests": [
-    "services/operations-core/src/test/java/org/synqoria/operations/StockControlPgTest.java",
-    "services/operations-core/src/test/java/org/synqoria/operations/domain/StockLedgerTest.java",
+    "services/operations-core/src/test/java/org/medicuria/operations/StockControlPgTest.java",
+    "services/operations-core/src/test/java/org/medicuria/operations/domain/StockLedgerTest.java",
     "tests/m22_*",
     "tests/test_m22_*"
    ],
    "contracts": [
-    "contracts/openapi/synqoria-operations-m22-*"
+    "contracts/openapi/medicuria-operations-m22-*"
    ],
    "migrations": [
     "services/operations-core/db/migration/V011__*",
@@ -291,18 +291,18 @@
   },
   "M23": {
    "source": [
-    "services/operations-core/src/main/java/org/synqoria/operations/Maintenance*",
-    "services/operations-core/src/main/java/org/synqoria/operations/domain/Maintenance*"
+    "services/operations-core/src/main/java/org/medicuria/operations/Maintenance*",
+    "services/operations-core/src/main/java/org/medicuria/operations/domain/Maintenance*"
    ],
    "tests": [
-    "services/operations-core/src/test/java/org/synqoria/operations/Maintenance*",
-    "services/operations-core/src/test/java/org/synqoria/operations/domain/Maintenance*",
-    "services/operations-core/src/test/java/org/synqoria/operations/domain/M23*",
+    "services/operations-core/src/test/java/org/medicuria/operations/Maintenance*",
+    "services/operations-core/src/test/java/org/medicuria/operations/domain/Maintenance*",
+    "services/operations-core/src/test/java/org/medicuria/operations/domain/M23*",
     "tests/m23_*",
     "tests/test_m23_*"
    ],
    "contracts": [
-    "contracts/openapi/synqoria-m23-*"
+    "contracts/openapi/medicuria-m23-*"
    ],
    "migrations": [
     "services/operations-core/db/migration/V013__m23*",
@@ -326,7 +326,7 @@
     "tests/test_m24_*"
    ],
    "contracts": [
-    "contracts/openapi/synqoria-m24-*"
+    "contracts/openapi/medicuria-m24-*"
    ],
    "migrations": [
     "services/hr-payroll-core/db/migration/*"
@@ -342,15 +342,15 @@
   },
   "M25": {
    "source": [
-    "services/operations-core/src/main/java/org/synqoria/operations/Transport*"
+    "services/operations-core/src/main/java/org/medicuria/operations/Transport*"
    ],
    "tests": [
-    "services/operations-core/src/test/java/org/synqoria/operations/Transport*",
+    "services/operations-core/src/test/java/org/medicuria/operations/Transport*",
     "tests/m25_*",
     "tests/test_m25_*"
    ],
    "contracts": [
-    "contracts/openapi/synqoria-operations-m25-*"
+    "contracts/openapi/medicuria-operations-m25-*"
    ],
    "migrations": [
     "services/operations-core/db/migration/V017__m25*",
@@ -373,7 +373,7 @@
     "tests/test_m26_*"
    ],
    "contracts": [
-    "contracts/openapi/synqoria-m26-*"
+    "contracts/openapi/medicuria-m26-*"
    ],
    "migrations": [
     "services/nutrition-core/db/migration/*"
@@ -389,14 +389,14 @@
   },
   "M27": {
    "source": [
-    "services/operations-core/src/main/java/org/synqoria/operations/mortuary/**"
+    "services/operations-core/src/main/java/org/medicuria/operations/mortuary/**"
    ],
    "tests": [
-    "services/operations-core/src/test/java/org/synqoria/operations/mortuary/**",
+    "services/operations-core/src/test/java/org/medicuria/operations/mortuary/**",
     "tests/test_m27_*"
    ],
    "contracts": [
-    "contracts/openapi/synqoria-m27-*"
+    "contracts/openapi/medicuria-m27-*"
    ],
    "migrations": [
     "services/operations-core/db/migration/V005__*",

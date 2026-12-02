@@ -7,14 +7,14 @@ import {defaultPreferences,encodePreferences,decodePreferences,sanitizePreferenc
 
 const actor="11111111-1111-4111-8111-111111111111",tenant="22222222-2222-4222-8222-222222222222",facility="33333333-3333-4333-8333-333333333333",patient="44444444-4444-4444-8444-444444444444",caseId="55555555-5555-4555-8555-555555555555";
 const key=randomBytes(32).toString("hex");
-const env={SYNQORIA_STAFF_COOKIE_KEY:key,SYNQORIA_TRUSTED_CELL_ORIGIN:"https://cell.synqoria-clinical.org/"};
+const env={MEDICURIA_STAFF_COOKIE_KEY:key,MEDICURIA_TRUSTED_CELL_ORIGIN:"https://cell.medicuria-clinical.org/"};
 const now=Date.now(),token="VerifiedOpaqueToken1234567890";
 const payload={
- issuer:"SYNQORIA_OIDC_VERIFIED_V1",actorId:actor,tenantId:tenant,facilityId:facility,
+ issuer:"MEDICURIA_OIDC_VERIFIED_V1",actorId:actor,tenantId:tenant,facilityId:facility,
  bearer:token,issuedAt:now-2000,expiresAt:now+900000,capabilities:["patient:view","facility:view","triage:assess","triage:queue"]
 };
 const cookie=sealStaffSession(payload,{env,now});
-const authorized=()=>new Request("https://app.synqoria-clinical.org/api/clinical/test",{headers:{cookie:STAFF_COOKIE+"="+cookie,Accept:"application/json"}});
+const authorized=()=>new Request("https://app.medicuria-clinical.org/api/clinical/test",{headers:{cookie:STAFF_COOKIE+"="+cookie,Accept:"application/json"}});
 const json=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store, private"}});
 const facilityDto={facilityId:facility,revision:9};
 const patientDto={patientId:patient,identityStatus:"verified",revision:17};
@@ -37,7 +37,7 @@ test("staff cookies are authenticated, encrypted, secure and expire within an ho
  assert.equal(openStaffSession(cookie.slice(0,-2)+"xx",{env,now}),null);
  assert.equal(openStaffSession(cookie,{env,now:now+1000000}),null);
  assert.equal(openStaffSession(cookie,{env:{},now}),null);
- assert.equal(openStaffSession(cookie,{env:{...env,SYNQORIA_STAFF_COOKIE_KEY:randomBytes(32).toString("hex")},now}),null);
+ assert.equal(openStaffSession(cookie,{env:{...env,MEDICURIA_STAFF_COOKIE_KEY:randomBytes(32).toString("hex")},now}),null);
  assert.equal(readSessionCookie(STAFF_COOKIE+"="+cookie+"; "+STAFF_COOKIE+"="+cookie,{env,now}),null);
  assert.equal(readSessionCookie(STAFF_COOKIE+"="+cookie,{env,now}).facilityId,facility);
  assert.deepEqual(secureCookieOptions(),{httpOnly:true,secure:true,sameSite:"strict",path:"/",maxAge:3600,priority:"high"});
@@ -52,10 +52,10 @@ test("self-asserted sessions, bad claims and browser bearer header cannot establ
  assert.equal(readSessionCookie("Authorization=Bearer "+token,{env,now}),null);
 });
 test("untrusted or local backend origin is rejected independent of browser request",()=>{
- for(const value of ["http://cell.synqoria-clinical.org/","https://localhost/","https://127.0.0.1/","https://cell.test/","https://cell.example/","https://cell.invalid/","https://cell.synqoria-clinical.org/patients","https://user:secret@cell.synqoria-clinical.org/","https://cell.synqoria-clinical.org:8443/"]){
-  assert.equal(configuredCellOrigin({SYNQORIA_TRUSTED_CELL_ORIGIN:value}),null,value);
+ for(const value of ["http://cell.medicuria-clinical.org/","https://localhost/","https://127.0.0.1/","https://cell.test/","https://cell.example/","https://cell.invalid/","https://cell.medicuria-clinical.org/patients","https://user:secret@cell.medicuria-clinical.org/","https://cell.medicuria-clinical.org:8443/"]){
+  assert.equal(configuredCellOrigin({MEDICURIA_TRUSTED_CELL_ORIGIN:value}),null,value);
  }
- assert.equal(configuredCellOrigin(env),"https://cell.synqoria-clinical.org");
+ assert.equal(configuredCellOrigin(env),"https://cell.medicuria-clinical.org");
 });
 test("real authorized facility response verifies server-owned facility and strips credential",async()=>{
  requests.length=0;
@@ -70,11 +70,11 @@ test("real authorized facility response verifies server-owned facility and strip
 });
 test("missing session and capability never reach the backend",async()=>{
  requests.length=0;
- let r=await readPatient(new Request("https://app.synqoria-clinical.org/api/clinical/patients/"+patient),patient,{env,fetcher});
+ let r=await readPatient(new Request("https://app.medicuria-clinical.org/api/clinical/patients/"+patient),patient,{env,fetcher});
  assert.equal(r.status,401);
  assert.equal(requests.length,0);
  const limited=sealStaffSession({...payload,capabilities:["facility:view"]},{env,now});
- r=await readPatient(new Request("https://app.synqoria-clinical.org/",{headers:{cookie:STAFF_COOKIE+"="+limited}}),patient,{env,fetcher});
+ r=await readPatient(new Request("https://app.medicuria-clinical.org/",{headers:{cookie:STAFF_COOKIE+"="+limited}}),patient,{env,fetcher});
  assert.equal(r.status,404);
  assert.equal(requests.length,0);
 });
@@ -115,7 +115,7 @@ test("triage read requires verified facility, patient disclosure, capabilities a
  assert.equal(verifyTriageCase({case:{...triageDto.case,caseId:actor}},caseId),false);
 });
 test("cell health needs both live and ready, never claims clinical certification",async()=>{
- let r=await readCellHealth(new Request("https://app.synqoria-clinical.org/api/clinical/health"),{env,fetcher});
+ let r=await readCellHealth(new Request("https://app.medicuria-clinical.org/api/clinical/health"),{env,fetcher});
  assert.equal(r.status,200);
  assert.deepEqual(await r.json(),{process:"alive",readiness:"ready",kind:"service_health_only",clinicalCertification:false});
  const notReady=async(url)=>url.endsWith("/health/live")?json({process:"alive"}):json({status:503,code:"not_integrated"},503);
@@ -143,8 +143,8 @@ test("triage worklist validates explicit case scope and prevents unrestricted pa
  assert.equal(validateTriageViewRequest({view:"STATION_QUEUE",caseIds:[caseId],stationOrClinician:facility})?.view,"STATION_QUEUE");
  assert.equal(validateTriageViewRequest({view:"ARRIVALS_SINCE",caseIds:[caseId],after:"not-time"}),null);
 });
-const worklistRequest=(input,origin="https://app.synqoria-clinical.org",loggedIn=true)=>{
- return new Request("https://app.synqoria-clinical.org/api/clinical/triage/views/"+patient,{method:"POST",headers:{Origin:origin,"Content-Type":"application/json",...(loggedIn?{cookie:STAFF_COOKIE+"="+cookie}:{})},body:JSON.stringify(input)});
+const worklistRequest=(input,origin="https://app.medicuria-clinical.org",loggedIn=true)=>{
+ return new Request("https://app.medicuria-clinical.org/api/clinical/triage/views/"+patient,{method:"POST",headers:{Origin:origin,"Content-Type":"application/json",...(loggedIn?{cookie:STAFF_COOKIE+"="+cookie}:{})},body:JSON.stringify(input)});
 };
 test("cross-origin POST and malformed requested view denied before upstream read",async()=>{
  requests.length=0;
@@ -173,8 +173,8 @@ test("authorized triage worklist forwards only permitted explicit case IDs and v
 
 
 test("triage CSRF uses explicit trusted browser origin behind reverse proxy, never internal URL or spoofed Host",async()=>{
- const publicOrigin="https://staff.synqoria-clinical.org";
- const reverseProxyEnv={...env,SYNQORIA_WEB_PUBLIC_ORIGIN:publicOrigin};
+ const publicOrigin="https://staff.medicuria-clinical.org";
+ const reverseProxyEnv={...env,MEDICURIA_WEB_PUBLIC_ORIGIN:publicOrigin};
  const input={view:"FACILITY_QUEUE",caseIds:[caseId]};
  const headers={"Content-Type":"application/json",Origin:publicOrigin,cookie:STAFF_COOKIE+"="+cookie,Host:"attacker.example.net"};
  const req=new Request("https://internal.reverseproxy.local/api/clinical/triage/views/"+patient,{method:"POST",headers,body:JSON.stringify(input)});
@@ -182,6 +182,6 @@ test("triage CSRF uses explicit trusted browser origin behind reverse proxy, nev
  assert.equal(result.status,200);
  const spoofed=new Request("https://internal.reverseproxy.local/api/clinical/triage/views/"+patient,{method:"POST",headers:{...headers,Origin:"https://attacker.example.net"},body:JSON.stringify(input)});
  assert.equal((await readTriageWorklist(spoofed,patient,{env:reverseProxyEnv,fetcher})).status,403);
- const untrustedOriginEnv={...env,SYNQORIA_WEB_PUBLIC_ORIGIN:"http://public.synqoria-clinical.org"};
+ const untrustedOriginEnv={...env,MEDICURIA_WEB_PUBLIC_ORIGIN:"http://public.medicuria-clinical.org"};
  assert.equal((await readTriageWorklist(req,patient,{env:untrustedOriginEnv,fetcher})).status,503);
 });

@@ -1,4 +1,5 @@
-COMMAND ['java', '-ea', '-cp', '/tmp/synqoria-v27-classes', 'org.synqoria.registration.V270EvidenceReconciliationTest', 'P05-B0063']
+Historical transcription. Original Git blob 54c079d5e96b3503efb66891dfcf88a80db1d7c1. See evidence/ARCHIVE.md.
+COMMAND ['java', '-ea', '-cp', '/tmp/former-product-v27-classes', 'org.former-product.registration.V270EvidenceReconciliationTest', 'P05-B0063']
 EXIT 0
 STDOUT
 PASS P05-B0063 mock JDBC assertions; NO live PostgreSQL or clinical authority

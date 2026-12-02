@@ -5,11 +5,11 @@ now=datetime.datetime.now(datetime.timezone.utc).isoformat()
 load=lambda p:json.loads((r/p).read_text())
 save=lambda p,x:(r/p).write_text(json.dumps(x,indent=2,ensure_ascii=False)+'\n')
 items=[
- ('P05-B0028','Scoped reviewer/registrar separation and exact tenant/facility/command/revision fence','services/clinical-core/src/main/java/org/synqoria/registration/ReviewScopeFence.java','V190ReviewScopeTest'),
- ('P05-B0029','Idempotency fingerprint and wrong-scope conflict classification; durable atomicity not yet present','services/clinical-core/src/main/java/org/synqoria/registration/ReviewIdempotencyFence.java','V190IdempotencyTest'),
- ('P05-B0030','PHI-free review decision outbox descriptor and stable partition routing','services/clinical-core/src/main/java/org/synqoria/registration/ReviewOutboxDescriptor.java','V190OutboxDescriptorTest'),
- ('P05-B0031','Digest chain verification with strictly legal approval/revocation state sequence','services/clinical-core/src/main/java/org/synqoria/registration/ReviewChainVerifier.java','V190ChainVerifierTest'),
- ('P05-B0032','Reviewer evidence freshness and expiry fence with bounded clock skew','services/clinical-core/src/main/java/org/synqoria/registration/ReviewFreshnessWindow.java','V190FreshnessTest'),
+ ('P05-B0028','Scoped reviewer/registrar separation and exact tenant/facility/command/revision fence','services/clinical-core/src/main/java/org/medicuria/registration/ReviewScopeFence.java','V190ReviewScopeTest'),
+ ('P05-B0029','Idempotency fingerprint and wrong-scope conflict classification; durable atomicity not yet present','services/clinical-core/src/main/java/org/medicuria/registration/ReviewIdempotencyFence.java','V190IdempotencyTest'),
+ ('P05-B0030','PHI-free review decision outbox descriptor and stable partition routing','services/clinical-core/src/main/java/org/medicuria/registration/ReviewOutboxDescriptor.java','V190OutboxDescriptorTest'),
+ ('P05-B0031','Digest chain verification with strictly legal approval/revocation state sequence','services/clinical-core/src/main/java/org/medicuria/registration/ReviewChainVerifier.java','V190ChainVerifierTest'),
+ ('P05-B0032','Reviewer evidence freshness and expiry fence with bounded clock skew','services/clinical-core/src/main/java/org/medicuria/registration/ReviewFreshnessWindow.java','V190FreshnessTest'),
  ('P02-B0053','Critical-field text wrapping and accessibility sizing contract','packages/ux-core/src/native-text-safety.ts','P02-B0053'),
  ('P02-B0054','Fail-closed facility switch barrier with sensitive-state disposal and generation check','packages/ux-core/src/facility-switch-barrier.ts','P02-B0054'),
  ('P02-B0055','Patient/proxy read-only disclosure guard requiring matching grant scope, expiry and facility','packages/ux-core/src/proxy-relationship-fence.ts','P02-B0055'),
@@ -19,7 +19,7 @@ results=[]
 for bid,scope,src,command in items:
  assert (r/src).is_file()
  if bid.startswith('P05'):
-  cmd=['java','-ea','-cp',str(r/'classes'),'org.synqoria.registration.'+command]
+  cmd=['java','-ea','-cp',str(r/'classes'),'org.medicuria.registration.'+command]
  else:
   cmd=['node','--test','--test-name-pattern='+command,'packages/ux-core/tests/v190-foundations.test.cjs']
  p=subprocess.run(cmd,cwd=r,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=35)
@@ -48,7 +48,7 @@ save('evidence/batches/P02-P05-v190-ten-batches.json',{'checkpoint':'v0.19.0','b
 pkg=load('package.json');pkg['version']='0.19.0';pkg['scripts']['check:registers']='python tests/test_baseline.py && python tests/test_navigation_contract.py && python tests/test_v190_checkpoint.py';save('package.json',pkg)
 # legacy checkpoint verification must allow future versions without rewriting historical evidence
 p=r/'tests/test_v180_checkpoint.py';s=p.read_text().replace("assert l['version']==p['version']=='0.18.0'","assert l['version']==p['version'] and tuple(map(int,l['version'].split('.'))) >= (0,18,0)").replace("assert x['version']=='0.18.0' and len(x['items'])==count","assert x['version']==l['version'] and len(x['items'])==count");p.write_text(s)
-status='''# SYNQORIA — Engineering checkpoint v0.19.0
+status='''# MEDICURIA — Engineering checkpoint v0.19.0
 
 **Source:** v0.18.0 cumulative ZIP SHA-256 `5c0d815c985be9996d97763b6db2cbf6ea24d5dba3dcc5278bc3cef58011f40c`, all 494 internal manifest entries and 19 baseline seed entries verified before changes.
 
@@ -58,7 +58,7 @@ status='''# SYNQORIA — Engineering checkpoint v0.19.0
 
 **Safety:** The review components are NOT connected to a transactional PostgreSQL authority, RLS, clinical API or trusted IdP. The UX components are NOT backend access controls. Registration remains disabled, release NOT_CERTIFIED. 40 modules and 261 screen IDs preserved, 0/261 clinical screens implemented/accepted. No phase certified.
 
-**Blockers:** PostgreSQL service and isolation/concurrency tests; vetted OIDC/JWKS and reviewer grant; native Next.js/Expo builds and device testing; independent clinical/security sign-offs; verified SYNQORIA GitHub repo. See `registers/blockers.json`.
+**Blockers:** PostgreSQL service and isolation/concurrency tests; vetted OIDC/JWKS and reviewer grant; native Next.js/Expo builds and device testing; independent clinical/security sign-offs; verified MEDICURIA GitHub repo. See `registers/blockers.json`.
 
 **Next:** P05-B0027 (blocked: durable reviewer approval/revocation with RLS/audit/outbox and concurrency); independently unblocked P02-B0058 (native safe area, keyboard avoidance and 200% font checks). No external release authority claimed.
 '''

@@ -3,7 +3,7 @@
 // Drives system Chrome through deploy/synthetic (compose.yaml + compose.e2e.yaml). Each case reports exactly one of
 // PASS, NOT_VERIFIED, BROKEN or BLOCKED. A case that could not run is never a PASS. No clinical, security or acceptance claim is made.
 // No patient data is put in URLs or logs: only screen IDs and HTTP statuses are logged.
-// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, SYNQORIA_SYNTHETIC_WEB_PORT (13443), SYNQORIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT
+// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, MEDICURIA_SYNTHETIC_WEB_PORT (13443), MEDICURIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT
 const path = require("node:path");
 const fs = require("node:fs");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
@@ -11,8 +11,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-cor
 const MODULE = "M13";
 const PERSONA = "pharmacist"; // holds pharmacy.read,pharmacy.dispense,pharmacy.exception.resolve,medication:release:*
 const DENIED_PERSONA = "registrar"; // holds no pharmacy permission
-const WEB_PORT = process.env.SYNQORIA_SYNTHETIC_WEB_PORT || "13443";
-const OIDC_PORT = process.env.SYNQORIA_SYNTHETIC_OIDC_PORT || "13444";
+const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
+const OIDC_PORT = process.env.MEDICURIA_SYNTHETIC_OIDC_PORT || "13444";
 const WEB = `https://web-synthetic.test:${WEB_PORT}`;
 const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const OUT = process.env.E2E_OUT || path.join(process.cwd(), "e2e-nav-m13-results");
@@ -70,8 +70,8 @@ async function pageGet(page, url) {
 }
 function errCode(text) { try { return JSON.parse(text).error || ""; } catch { return ""; } }
 // M13 (worker w10). M13 is a GATED BUILD under Issue #71: the pharmacy BFF answers 503 module_not_authorized until
-// SYNQORIA_M13_ENABLED and SYNQORIA_M13_AUTHORIZATION_REF are set by the independent sign-off, and the e2e stack starts
-// pharmacy-core only with SYNQORIA_M13_ENABLED. This lane never sets either, so the record flow is BLOCKED by the gate and
+// MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are set by the independent sign-off, and the e2e stack starts
+// pharmacy-core only with MEDICURIA_M13_ENABLED. This lane never sets either, so the record flow is BLOCKED by the gate and
 // the case checks that the screen shows the refusal instead of data. Nothing is bypassed.
 const READ = { "M13-S01": "queue", "M13-S02": "queue", "M13-S03": "queue", "M13-S04": "queue", "M13-S05": "exceptions", "M13-S06": "stock", "M13-S07": "movements" };
 async function recordFlow(page, screen) {

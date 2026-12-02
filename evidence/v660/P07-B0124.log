@@ -1,4 +1,5 @@
+Historical transcription. Original Git blob 89f0790baba168447bb3ff797d1276570d7d0848. See evidence/ARCHIVE.md.
 javac --release 21: exit=0
-java -ea org.synqoria.longitudinal.LongitudinalInboxFailureClassTest: exit=0
+java -ea org.former-product.longitudinal.LongitudinalInboxFailureClassTest: exit=0
 PASS B0124 failure taxonomy 5 checks
 No live Kafka or PostgreSQL runtime.

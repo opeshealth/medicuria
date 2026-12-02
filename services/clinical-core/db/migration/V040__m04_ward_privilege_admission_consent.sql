@@ -1,4 +1,4 @@
--- SYNQORIA V040 - M04 ward privilege grants and admission consent evidence. Additive only. Authority-free like V001-V039 (no GRANT / CREATE POLICY):
+-- MEDICURIA V040 - M04 ward privilege grants and admission consent evidence. Additive only. Authority-free like V001-V039 (no GRANT / CREATE POLICY):
 -- scoped policies and least-privilege grants live in db/runtime-authority/R040. Synthetic-fixture tested only; no hospital acceptance is implied.
 -- These tables hold the facts a bed-placement guard checks (who may admit into a ward; whether admission consent is on record). What a hospital
 -- accepts as a valid privilege or consent basis is policy it must supply; the model only records evidence references and fails closed without them.

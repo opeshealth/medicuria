@@ -1,5 +1,6 @@
+Historical transcription. Original Git blob 47dbe03884e8e9ec16a0cb1f2245d09163d83e22. See evidence/ARCHIVE.md.
 
-> synqoria@0.61.0 check:ux
+> former-product@0.61.0 check:ux
 > tsc -p packages/ux-core/tsconfig.json && node --test packages/ux-core/tests/*.test.cjs
 
 TAP version 13

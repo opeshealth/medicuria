@@ -7,7 +7,7 @@ const d=JSON.parse(read("registers/operations-seven-delivery-2026-11-06.json"));
 const canonical=JSON.parse(read("registers/canonical-modules.json"));
 const screens=JSON.parse(read("registers/canonical-screens.json")).screen_register;
 test("Seven module delivery ledger matches canonical IDs/counts and does not fake production completion",()=>{
- assert.equal(d.schema,"synqoria.operations.seven.delivery.v1");
+ assert.equal(d.schema,"medicuria.operations.seven.delivery.v1");
  assert.equal(d.targetModuleCount,7);
  assert.equal(d.interactiveCanonicalScreenRoutes,35);
  assert.equal(d.domainTablesWithForcedRls,14);

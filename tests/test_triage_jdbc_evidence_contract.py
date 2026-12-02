@@ -4,12 +4,12 @@ Not proof of PostgreSQL behavior or a substitute for database integration tests.
 import unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
-SOURCE=ROOT/'services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcPersistence.java'
+SOURCE=ROOT/'services/clinical-core/src/main/java/org/medicuria/triage/TriageJdbcPersistence.java'
 
 def check(source):
     required=('verifyLedger(db,sc,c)',
-      'LEFT JOIN synqoria_triage_secure_receipts_quarantine r',
-      'LEFT JOIN synqoria_triage_secure_outbox_quarantine o',
+      'LEFT JOIN medicuria_triage_secure_receipts_quarantine r',
+      'LEFT JOIN medicuria_triage_secure_outbox_quarantine o',
       'AND r.patient_id=e.patient_id',
       'AND r.case_id=e.case_id',
       'AND r.command_id=e.command_id',

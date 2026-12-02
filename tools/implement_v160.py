@@ -3,10 +3,10 @@ r=Path(__file__).resolve().parents[1]
 def put(path,s):
  p=r/path;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(s)
 # P05-B0022: remove direct JDBC write seam from exported package API, add a deliberately locked public production boundary
-p=r/'services/clinical-core/src/main/java/org/synqoria/registration/RegistrationJdbc.java'
+p=r/'services/clinical-core/src/main/java/org/medicuria/registration/RegistrationJdbc.java'
 s=p.read_text().replace('public final class RegistrationJdbc {','final class RegistrationJdbc {')
 p.write_text(s)
-put('services/clinical-core/src/main/java/org/synqoria/registration/RegistrationProductionBoundary.java', '''package org.synqoria.registration;
+put('services/clinical-core/src/main/java/org/medicuria/registration/RegistrationProductionBoundary.java', '''package org.medicuria.registration;
 /** P05-B0022. Public API cannot invoke the package-private JDBC test seam. No write release exists. */
 public final class RegistrationProductionBoundary {
  private RegistrationProductionBoundary(){}
@@ -18,7 +18,7 @@ public final class RegistrationProductionBoundary {
 }
 ''')
 # P05-B0023
-put('services/clinical-core/src/main/java/org/synqoria/registration/ReviewEventTransition.java', '''package org.synqoria.registration;
+put('services/clinical-core/src/main/java/org/medicuria/registration/ReviewEventTransition.java', '''package org.medicuria.registration;
 /** P05-B0023. State machine for append-only reviewer decisions; never accepts resurrection or gaps. */
 public final class ReviewEventTransition {
  public enum State { NONE, APPROVED, REVOKED }
@@ -34,7 +34,7 @@ public final class ReviewEventTransition {
 }
 ''')
 # P05-B0024
-put('services/clinical-core/src/main/java/org/synqoria/registration/ReviewAuditChain.java', '''package org.synqoria.registration;
+put('services/clinical-core/src/main/java/org/medicuria/registration/ReviewAuditChain.java', '''package org.medicuria.registration;
 import java.security.*;import java.nio.charset.StandardCharsets;import java.util.*;
 /** P05-B0024. Domain-separated tamper-evident digest chain, NOT durable immutable audit custody. */
 public final class ReviewAuditChain {
@@ -44,7 +44,7 @@ public final class ReviewAuditChain {
    ||previousDigest==null||!previousDigest.matches("[0-9a-f]{64}")
    ||!("REVIEW_APPROVED".equals(kind)||"REVIEW_REVOKED".equals(kind)))throw new IllegalArgumentException("Invalid chain event");
   try{
-   String payload=String.join("\\n","SYNQORIA-REVIEW-EVENT-CHAIN-v1",previousDigest,Long.toString(eventVersion),kind,bindingDigest);
+   String payload=String.join("\\n","MEDICURIA-REVIEW-EVENT-CHAIN-v1",previousDigest,Long.toString(eventVersion),kind,bindingDigest);
    return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(payload.getBytes(StandardCharsets.UTF_8)));
   }catch(NoSuchAlgorithmException e){throw new IllegalStateException(e);}
  }
@@ -52,7 +52,7 @@ public final class ReviewAuditChain {
 }
 ''')
 # P05-B0025
-put('services/clinical-core/src/main/java/org/synqoria/registration/ReviewerGrantEpoch.java', '''package org.synqoria.registration;
+put('services/clinical-core/src/main/java/org/medicuria/registration/ReviewerGrantEpoch.java', '''package org.medicuria.registration;
 import java.time.Instant;import java.util.UUID;
 /** P05-B0025. Independent grant epoch check; must be loaded from authoritative IAM, never a client header. */
 public record ReviewerGrantEpoch(UUID sessionId,UUID reviewerId,long currentPolicyRevision,Instant lastVerifiedAt,boolean revoked) {
@@ -65,7 +65,7 @@ public record ReviewerGrantEpoch(UUID sessionId,UUID reviewerId,long currentPoli
 }
 ''')
 # P05-B0026
-put('services/clinical-core/src/main/java/org/synqoria/registration/ReviewReadinessReport.java', '''package org.synqoria.registration;
+put('services/clinical-core/src/main/java/org/medicuria/registration/ReviewReadinessReport.java', '''package org.medicuria.registration;
 import java.time.Instant;import java.util.UUID;
 /** P05-B0026. Reports evidence state; NEVER yields an approval to mutate a patient. */
 public final class ReviewReadinessReport {
@@ -82,7 +82,7 @@ public final class ReviewReadinessReport {
 }
 ''')
 # tests per Java batch
-put('services/clinical-core/src/test/java/org/synqoria/registration/V160ReviewSafetyTest.java', '''package org.synqoria.registration;
+put('services/clinical-core/src/test/java/org/medicuria/registration/V160ReviewSafetyTest.java', '''package org.medicuria.registration;
 import java.lang.reflect.Modifier;import java.time.*;import java.util.*;
 /** Five separately executed Java batches; synthetic identities; no real IAM/PG. */
 public final class V160ReviewSafetyTest {
@@ -269,7 +269,7 @@ print('PASS P01-B0032 release gate denies promotion and validates canonical scop
 # ensure regression invokes Java additions
 p=r/'tools/check_java_security.sh';p.write_text(p.read_text()+'''\n# v0.16.0: five independent reviewer/registration safety batches, local Java only.
 for batch in P05-B0022 P05-B0023 P05-B0024 P05-B0025 P05-B0026; do
- java -ea -cp /tmp/synqoria-security-classes org.synqoria.registration.V160ReviewSafetyTest "$batch"
+ java -ea -cp /tmp/medicuria-security-classes org.medicuria.registration.V160ReviewSafetyTest "$batch"
 done
 ''')
 print('Created 10 implementation increments (5 Java, 4 TS/native, 1 release gate)')

@@ -1,28 +1,28 @@
 {
   "checkpoint": "v0.24.0",
-  "library_folder": "/SYNQORIA",
+  "library_folder": "/former-product",
   "attempts": [
     {
       "operation": "upload",
-      "destination": "/SYNQORIA/SYNQORIA_v0.24.0_cumulative.zip",
+      "destination": "/former-product/former-product_v0.24.0_cumulative.zip",
       "status": "failed",
       "error_code": "library_storage_limit_exceeded"
     },
     {
       "operation": "upload",
-      "destination": "/SYNQORIA/SYNQORIA_v0.24.0_SHA256.txt",
+      "destination": "/former-product/former-product_v0.24.0_SHA256.txt",
       "status": "failed",
       "error_code": "library_storage_limit_exceeded"
     },
     {
       "operation": "upload",
-      "destination": "/SYNQORIA/SYNQORIA_STATUS_v0.24.0.md",
+      "destination": "/former-product/former-product_STATUS_v0.24.0.md",
       "status": "failed",
       "error_code": "library_storage_limit_exceeded"
     },
     {
       "operation": "overwrite",
-      "destination": "/SYNQORIA/SYNQORIA_CURRENT.zip",
+      "destination": "/former-product/former-product_CURRENT.zip",
       "status": "failed",
       "error_code": "library_storage_limit_exceeded"
     }

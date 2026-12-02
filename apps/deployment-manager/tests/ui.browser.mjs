@@ -14,7 +14,7 @@ const output = path.resolve(directory, "../test-results/browser");
 await mkdir(output, {recursive:true});
 const credential = "synthetic-ui-bootstrap-only";
 const csrf = "synthetic-ui-csrf-only";
-const validDeployment=JSON.parse(await readFile(path.resolve(directory,"../../../tools/deployment-manager/schemas/synqoria-hospital-values.example.json"),"utf8"));
+const validDeployment=JSON.parse(await readFile(path.resolve(directory,"../../../tools/deployment-manager/schemas/medicuria-hospital-values.example.json"),"utf8"));
 validDeployment.metadata.name="synthetic-hospital";
 let expired = false, commissioned = false, plans = 0;
 let operations = [];
@@ -119,7 +119,7 @@ async function exerciseStructuredWizard(page) {
   assert.equal(await page.getByLabel("Production key custody required",{exact:true}).isDisabled(),true);
   await page.getByRole("button",{name:"11. Storage",exact:true}).click();
   await page.getByLabel("Backup destination secret reference",{exact:true}).fill("secret://synthetic/backups");
-  await page.getByLabel("Reviewed Helm values file",{exact:true}).fill("deploy/production/chart/synqoria/ci/render-values.yaml");
+  await page.getByLabel("Reviewed Helm values file",{exact:true}).fill("deploy/production/chart/medicuria/ci/render-values.yaml");
   await page.getByRole("button",{name:"12. Backups",exact:true}).click();
   assert.equal(await page.getByLabel("Continuous WAL archiving required",{exact:true}).isDisabled(),true);
   assert.equal(await page.getByLabel("Backup destination secret reference",{exact:true}).inputValue(),"secret://synthetic/backups");

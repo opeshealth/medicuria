@@ -1,4 +1,5 @@
-COMMAND: java -cp <classes> org.synqoria.triage.TriageV56CommandHttpBatchesTest P06-B0331
+Historical transcription. Original Git blob faa0fa27db86a94fc645d9f1975f46b847d35d3f. See evidence/ARCHIVE.md.
+COMMAND: java -cp <classes> org.former-product.triage.TriageV56CommandHttpBatchesTest P06-B0331
 EXIT: 0
 STDOUT:
 P06-B0331 PASS assertions=9

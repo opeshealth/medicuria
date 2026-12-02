@@ -35,7 +35,7 @@ test("approval requires a saved definition, passing checks and all three preview
 test("lifecycle actions match the backend catalogue",()=>{
  assert.equal(lib.nextAction("DRAFT"),"APPROVE");assert.equal(lib.nextAction("APPROVED"),"PUBLISH");
  assert.equal(lib.nextAction("PUBLISHED"),"RETIRE");assert.equal(lib.nextAction("RETIRED"),null);
- const catalog=readFileSync("services/operations-core/src/main/java/org/synqoria/operations/domain/ModuleCatalog.java","utf8");
+ const catalog=readFileSync("services/operations-core/src/main/java/org/medicuria/operations/domain/ModuleCatalog.java","utf8");
  for(const [f,a] of [["DRAFT","APPROVE"],["APPROVED","PUBLISH"],["PUBLISHED","RETIRE"]])assert.match(catalog,new RegExp(`"${f}","${a}"`));
 });
 test("line editors round trip and option labels parse",()=>{
@@ -57,7 +57,7 @@ test("designer and preview never submit client-chosen digests or storage referen
  assert.doesNotMatch(readFileSync("services/operations-core/db/migration/V073__m31_template_definitions.sql","utf8"),/GRANT[^;]*(UPDATE|DELETE)/);
 });
 test("no e-signature provider ships",()=>{
- const src=readFileSync("services/operations-core/src/main/java/org/synqoria/operations/ESignatureProvider.java","utf8");
+ const src=readFileSync("services/operations-core/src/main/java/org/medicuria/operations/ESignatureProvider.java","utf8");
  assert.match(src,/esignature_provider_not_configured/);
 });
 

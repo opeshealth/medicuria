@@ -39,7 +39,7 @@ def write_json(path, value):
 def exercise(args, work, port, admin):
     database = dict(host="127.0.0.1", port=port, user="postgres", password=admin, dbname="postgres")
     jdbc = f"jdbc:postgresql://127.0.0.1:{port}/postgres"
-    roles = {r: secrets.token_hex(24) for r in ("synqoria_privacy_runtime", "synqoria_audit_relay_runtime", "synqoria_audit_relay_reader")}
+    roles = {r: secrets.token_hex(24) for r in ("medicuria_privacy_runtime", "medicuria_audit_relay_runtime", "medicuria_audit_relay_reader")}
     with psycopg.connect(**database, autocommit=True) as connection:
         if connection.execute("SHOW server_version_num").fetchone()[0] != "180006":
             raise RuntimeError("this test requires PostgreSQL 18.6")
@@ -54,8 +54,8 @@ def exercise(args, work, port, admin):
         path.write_bytes(value)
         return str(path)
 
-    relay_role = "synqoria_audit_relay_runtime"
-    source_role = "synqoria_audit_relay_reader"
+    relay_role = "medicuria_audit_relay_runtime"
+    source_role = "medicuria_audit_relay_reader"
     cell = str(uuid4())
     scopes = [{"cell": cell, "facility": str(uuid4())} for _ in range(2)]
     source = {"key": "m32.privacy", "jdbcUrl": jdbc, "username": source_role, "passwordFile": secret("reader", roles[source_role].encode())}
@@ -74,7 +74,7 @@ def exercise(args, work, port, admin):
     write_json(approved, {"scopes": scopes, "sources": [{"key": source["key"]}]})
     write_json(registry_path, registry)
     write_json(active, config)
-    env = {**os.environ, "SYNQORIA_AUDIT_RELAY_SOURCES": str(registry_path), "SYNQORIA_AUDIT_RELAY_CONFIG": str(active)}
+    env = {**os.environ, "MEDICURIA_AUDIT_RELAY_SOURCES": str(registry_path), "MEDICURIA_AUDIT_RELAY_CONFIG": str(active)}
     def relay(*mode):
         return run([args.java, "-jar", args.relay_jar, *mode], env=env)
     def verify(status, code):
@@ -109,7 +109,7 @@ def exercise(args, work, port, admin):
 
     write_json(active, config)
     with psycopg.connect(**database, autocommit=True) as connection:
-        connection.execute("REVOKE SELECT ON synqoria_privacy.audit_events FROM synqoria_audit_relay_reader")
+        connection.execute("REVOKE SELECT ON medicuria_privacy.audit_events FROM medicuria_audit_relay_reader")
     assert "SOURCE_CAPTURE_FAILED" in relay("run-once").stderr
     outage = verify(relay("status").stdout, 0)
     assert outage["coverageState"] == "COVERAGE_OBSERVED" and outage["sourcePollFreshness"] == "UNVERIFIED"

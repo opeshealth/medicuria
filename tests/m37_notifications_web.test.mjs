@@ -86,7 +86,7 @@ test("UI states are exactly the database notification_jobs.state CHECK (no BOUNC
  assert.ok(fail.every(x=>db_states.includes(x)));
  assert.ok(!ui.includes("rows.filter("));
  // the Java service validates the same set
- const java=read("services/operations-core/src/main/java/org/synqoria/operations/NotificationDeliveryService.java");
+ const java=read("services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java");
  const jstates=[...java.match(/Set<String> STATES=Set\.of\(([^)]+)\)/)[1].matchAll(/"([A-Z_]+)"/g)].map(m=>m[1]);
  assert.deepEqual([...jstates].sort(),[...db_states].sort());
 });

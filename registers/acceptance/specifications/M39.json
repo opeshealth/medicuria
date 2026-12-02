@@ -1,11 +1,11 @@
 {
-  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "schemaVersion": "medicuria.extracted-module-spec.v1",
   "moduleId": "M39",
   "name": "Tenant and cell lifecycle, routing and fleet releases",
   "owner": "claude_newest",
   "originalRequirementsSource": [
-    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+    "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+    "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
   ],
   "screenIds": [
     "M39-S01",
@@ -20,7 +20,7 @@
       "kind": "domain_lifecycle",
       "description": "provisioning → qualified → active → draining → fenced → migrated/retired; one authoritative placement",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 356,
         "verbatim": "| M39 | Tenant and cell lifecycle, routing and fleet releases | Platform operations / management plane | A | provisioning → qualified → active → draining → fenced → migrated/retired; one authoritative placement |"
       },
@@ -32,7 +32,7 @@
       "kind": "role_scope",
       "description": "Eligible personas: **Platform operator; release approver**. Navigation icon: **Network**. Screens: **5**.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1072,
         "verbatim": "Eligible personas: **Platform operator; release approver**. Navigation icon: **Network**. Screens: **5**."
       },
@@ -44,7 +44,7 @@
       "kind": "workflow",
       "description": "Workflow: Provision, qualify, activate, stage releases and observe; migration freezes and fences before route change.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1074,
         "verbatim": "Workflow: Provision, qualify, activate, stage releases and observe; migration freezes and fences before route change."
       },
@@ -56,7 +56,7 @@
       "kind": "screen_fields",
       "description": "Tenant and cell fleet: Tenant, placement, tier, capacity, version and lifecycle",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1078,
         "verbatim": "| M39-S01 | Tenant and cell fleet | L | Tenant, placement, tier, capacity, version and lifecycle | Open cell |"
       },
@@ -69,7 +69,7 @@
       "kind": "screen_primary_action",
       "description": "Tenant and cell fleet: Open cell",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1078,
         "verbatim": "| M39-S01 | Tenant and cell fleet | L | Tenant, placement, tier, capacity, version and lifecycle | Open cell |"
       },
@@ -82,7 +82,7 @@
       "kind": "screen_fields",
       "description": "Tenant provisioning: Identity, region, tier, services, quotas, residency constraints and owner",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1079,
         "verbatim": "| M39-S02 | Tenant provisioning | F | Identity, region, tier, services, quotas, residency constraints and owner | Submit provisioning plan |"
       },
@@ -95,7 +95,7 @@
       "kind": "screen_primary_action",
       "description": "Tenant provisioning: Submit provisioning plan",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1079,
         "verbatim": "| M39-S02 | Tenant provisioning | F | Identity, region, tier, services, quotas, residency constraints and owner | Submit provisioning plan |"
       },
@@ -108,7 +108,7 @@
       "kind": "screen_fields",
       "description": "Cell qualification: Isolation, dependencies, capacity, identity continuity, backup and test evidence",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1080,
         "verbatim": "| M39-S03 | Cell qualification | X | Isolation, dependencies, capacity, identity continuity, backup and test evidence | Approve cell activation |"
       },
@@ -121,7 +121,7 @@
       "kind": "screen_primary_action",
       "description": "Cell qualification: Approve cell activation",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1080,
         "verbatim": "| M39-S03 | Cell qualification | X | Isolation, dependencies, capacity, identity continuity, backup and test evidence | Approve cell activation |"
       },
@@ -134,7 +134,7 @@
       "kind": "screen_fields",
       "description": "Fleet release rollout: Artifact version, canaries, migration compatibility, health gates and rollout status",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1081,
         "verbatim": "| M39-S04 | Fleet release rollout | B | Artifact version, canaries, migration compatibility, health gates and rollout status | Start approved staged release |"
       },
@@ -147,7 +147,7 @@
       "kind": "screen_primary_action",
       "description": "Fleet release rollout: Start approved staged release",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1081,
         "verbatim": "| M39-S04 | Fleet release rollout | B | Artifact version, canaries, migration compatibility, health gates and rollout status | Start approved staged release |"
       },
@@ -160,7 +160,7 @@
       "kind": "screen_fields",
       "description": "Cell migration and routing: Copy, catchup, freeze, fencing, verify, switch, observe and retirement evidence",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1082,
         "verbatim": "| M39-S05 | Cell migration and routing | X | Copy, catchup, freeze, fencing, verify, switch, observe and retirement evidence | Advance permitted migration step |"
       },
@@ -173,7 +173,7 @@
       "kind": "screen_primary_action",
       "description": "Cell migration and routing: Advance permitted migration step",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1082,
         "verbatim": "| M39-S05 | Cell migration and routing | X | Copy, catchup, freeze, fencing, verify, switch, observe and retirement evidence | Advance permitted migration step |"
       },
@@ -186,7 +186,7 @@
       "kind": "ux_acceptance",
       "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1193,
         "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
       },
@@ -199,7 +199,7 @@
       "kind": "ux_acceptance",
       "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1194,
         "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
       },
@@ -212,7 +212,7 @@
       "kind": "ux_acceptance",
       "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1195,
         "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
       },
@@ -225,7 +225,7 @@
       "kind": "ux_acceptance",
       "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1196,
         "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
       },
@@ -238,7 +238,7 @@
       "kind": "ux_acceptance",
       "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1197,
         "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
       },
@@ -251,7 +251,7 @@
       "kind": "ux_acceptance",
       "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1198,
         "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
       },
@@ -264,7 +264,7 @@
       "kind": "ux_acceptance",
       "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1199,
         "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
       },
@@ -277,7 +277,7 @@
       "kind": "ux_acceptance",
       "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1200,
         "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
       },
@@ -290,7 +290,7 @@
       "kind": "ux_acceptance",
       "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1201,
         "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
       },
@@ -303,7 +303,7 @@
       "kind": "ux_acceptance",
       "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1202,
         "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
       },

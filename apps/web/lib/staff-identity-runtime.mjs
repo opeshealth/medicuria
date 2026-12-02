@@ -46,7 +46,7 @@ export function createStaffIdentityRuntime({
   replay=postgresOidcReplayStore(replaySql,{now});
   session=createPostgresStaffSessionStore(sessionSql,{env,now});
   audit=createIdentitySecurityAuditWriter(auditSql,{
-   pepper:env.SYNQORIA_IDENTITY_AUDIT_PEPPER,now
+   pepper:env.MEDICURIA_IDENTITY_AUDIT_PEPPER,now
   });
   service=createStaffSessionService({config:cfg,sessionStore:session,
    replayStore:replay,fetcher,now,publicOrigin:cfg.publicOrigin});

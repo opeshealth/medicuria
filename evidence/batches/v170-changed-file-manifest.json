@@ -262,43 +262,43 @@
       "change": "modified"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/security/FacilitySessionGrantFence.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/security/FacilitySessionGrantFence.java",
       "before_sha256": null,
       "after_sha256": "cb12137713c0f8c5d302f06e5f69d79b637a0dee4db47cada723bfd95d20a8ae",
       "change": "added"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/security/OidcCompactEnvelope.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/security/OidcCompactEnvelope.java",
       "before_sha256": null,
       "after_sha256": "0babdafea60453b4403446cd79d8d0dba76de54749ff0cb3c89cc740ac683e43",
       "change": "added"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/security/OidcKeyRotationFence.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/security/OidcKeyRotationFence.java",
       "before_sha256": null,
       "after_sha256": "3b7a23a1cabe5207421ae355ff80973544e5f223cd9c80a50dc75f666f38f204",
       "change": "added"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/security/OidcRs256Primitive.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/security/OidcRs256Primitive.java",
       "before_sha256": null,
       "after_sha256": "13257de8b7748ece3ccad5ef0472fec4635cda3beee2921b329b370961171ff0",
       "change": "added"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/security/OidcTemporalFence.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/security/OidcTemporalFence.java",
       "before_sha256": null,
       "after_sha256": "524afee58799cf614b01e294f2dc253f7c986be143ad7152331fe7632bd05c92",
       "change": "added"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/security/OidcTrustPins.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/security/OidcTrustPins.java",
       "before_sha256": null,
       "after_sha256": "75d5edb01c15db5bb09863880ac1e0b2a918ba801a9a933dcd9a6c65f41d7c29",
       "change": "added"
     },
     {
-      "path": "services/clinical-core/src/test/java/org/synqoria/security/V170IdentityFoundationTest.java",
+      "path": "services/clinical-core/src/test/java/org/former-product/security/V170IdentityFoundationTest.java",
       "before_sha256": null,
       "after_sha256": "041a1bc0896bfa1c6e38b82d201e2259db69f786ff3a8d6bf51f91339d8867f6",
       "change": "added"

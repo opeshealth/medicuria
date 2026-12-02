@@ -1,0 +1,251 @@
+package org.medicuria.portal;
+
+import java.nio.file.*;
+import java.sql.*;
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.junit.jupiter.api.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import tools.jackson.databind.json.JsonMapper;
+import static org.junit.jupiter.api.Assertions.*;
+import org.medicuria.portal.PatientPorts.*;
+import org.medicuria.portal.PatientStore.*;
+import org.medicuria.portal.Rules.*;
+
+/** Real PostgreSQL tests for the patient screens. Synthetic ids only; the session/consent/slot/billing
+ * seams are test doubles that exist only in this file. */
+class PatientScreensPgTest {
+ private static final UUID CELL=UUID.fromString("18000000-0000-4000-8000-000000000001");
+ private static final UUID FAC=UUID.fromString("18000000-0000-4000-8000-000000000002");
+ private static final UUID OTHER_FAC=UUID.fromString("18000000-0000-4000-8000-0000000000ff");
+ private static final UUID PATIENT=UUID.fromString("18000000-0000-4000-8000-000000000003");
+ private static final UUID STRANGER=UUID.fromString("18000000-0000-4000-8000-000000000004");
+ private static final UUID CAREGIVER=UUID.fromString("18000000-0000-4000-8000-000000000005");
+ private static final UUID A=UUID.fromString("18000000-0000-4000-8000-0000000000a1");
+ private static final UUID B=UUID.fromString("18000000-0000-4000-8000-0000000000a2");
+ private static final UUID C=UUID.fromString("18000000-0000-4000-8000-0000000000a3");
+ private JdbcTemplate admin;private PortalStore store;private PatientStore ps;private DriverManagerDataSource runtime;
+ private final AtomicBoolean consent=new AtomicBoolean(true);
+ private UUID patientAcct,strangerAcct,caregiverAcct;
+ private static UUID key(){return UUID.randomUUID();}
+ private Actor who(UUID id){return new Actor(id,CELL,FAC,Rules.PERMISSIONS);}
+ @SuppressWarnings("unchecked") private static Map<String,Object> body(PortalStore.Reply r){return (Map<String,Object>)r.body();}
+ private static UUID rid(PortalStore.Reply r){return UUID.fromString((String)body(r).get("id"));}
+ private static long ver(PortalStore.Reply r){return ((Number)body(r).get("version")).longValue();}
+ private static String code(Runnable r){return assertThrows(Problem.class,r::run).code();}
+ private PatientSession sess(UUID acct){return new PatientSession(acct,CELL,FAC);}
+ @BeforeEach void setup()throws Exception{
+  Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_PORTAL_PG_TEST")));
+  String url=System.getenv("MEDICURIA_PORTAL_TEST_JDBC_URL");
+  var administrator=new DriverManagerDataSource(url,System.getenv("MEDICURIA_PORTAL_TEST_ADMIN_USER"),System.getenv("MEDICURIA_PORTAL_TEST_ADMIN_PASSWORD"));
+  admin=new JdbcTemplate(administrator);
+  admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_portal_runtime') "+
+   "THEN CREATE ROLE medicuria_portal_runtime LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS "+
+   "NOCREATEROLE NOCREATEDB NOREPLICATION PASSWORD 'm18-ci-only';END IF;END $$");
+  admin.execute("DROP SCHEMA IF EXISTS medicuria_portal CASCADE");
+  try(Connection c=administrator.getConnection();Statement s=c.createStatement();var files=Files.list(Path.of("db","migration"))){
+   for(Path f:files.sorted().toList())s.execute(Files.readString(f));
+  }
+  runtime=new DriverManagerDataSource(url,"medicuria_portal_runtime","m18-ci-only");
+  var jdbc=new JdbcTemplate(runtime);
+  store=new PortalStore(jdbc,JsonMapper.builder().build(),new DataSourceTransactionManager(runtime),Clock.systemUTC(),"medicuria_portal_runtime");
+  consent.set(true);
+  ps=new PatientStore(store,jdbc,Clock.systemUTC(),(c,f,s,a,sc)->consent.get(),
+   (c,f,svc,from,to)->{throw new Problem("slots_unavailable");},
+   new BillingSource(){
+    public Map<String,Object> statement(UUID c,UUID f,UUID s){throw new Problem("billing_unavailable");}
+    public Map<String,Object> startPayment(UUID c,UUID f,UUID s,String i){throw new Problem("billing_unavailable");}});
+  store.configure(who(A),key(),new ConfigValue("RELATIONSHIP","TEST_RELATIONSHIP",true));
+  for(String sc:List.of("VIEW_RECORD","SEND_MESSAGES","MANAGE_APPOINTMENTS"))
+   store.configure(who(A),key(),new ConfigValue("SCOPE",sc,true));
+  store.configure(who(A),key(),new ConfigValue("SERVICE","TEST_SERVICE",true));
+  store.configure(who(A),key(),new ConfigValue("TEAM","TEST_TEAM",true));
+  patientAcct=activeAccount(PATIENT);strangerAcct=activeAccount(STRANGER);caregiverAcct=activeAccount(CAREGIVER);
+ }
+ private UUID activeAccount(UUID subject){
+  var inv=store.invite(who(A),key(),new Invite(subject));
+  var v=store.verifyAccount(who(B),key(),rid(inv),new Verification(1,"IDENTITY-EVIDENCE-"+subject));
+  store.activateAccount(who(C),key(),rid(inv),new Version(ver(v)));
+  return rid(inv);
+ }
+ private void proxyGrant(List<String> scopes){
+  var g=store.createGrant(who(A),key(),new ProxyDraft(PATIENT,caregiverAcct,"TEST_RELATIONSHIP",scopes,"REL-EVIDENCE-1",
+   Instant.now().minusSeconds(60),Instant.now().plusSeconds(3600)));
+  var v=store.verifyGrant(who(B),key(),rid(g),new Verification(1,"VERIFICATION-REF-1"));
+  store.activateGrant(who(C),key(),rid(g),new Version(ver(v)));
+ }
+ private PortalStore.Reply apptRequest(Instant start,Instant end){
+  return ps.requestAppointment(sess(patientAcct),key(),new Appointment(null,"TEST_SERVICE",null,start,end,null));
+ }
+ private static Decision confirm(long v,String ref,Instant open,Instant close){
+  return new Decision(v,true,ref,Instant.now().plusSeconds(3600),open,close,null,null,null);
+ }
+
+ @Test void defaultSeamsRefuse(){
+  var d=new PatientPorts.Defaults();
+  assertEquals("patient_identity_unverified",code(()->d.refusingPatientSession().resolve(null)));
+  assertFalse(d.refusingConsent().permits(CELL,FAC,PATIENT,patientAcct,"VIEW_RECORD"));
+  assertEquals("slots_unavailable",code(()->d.unavailableSlots().slots(CELL,FAC,"X",Instant.now(),Instant.now())));
+  assertEquals("billing_unavailable",code(()->d.unavailableBilling().statement(CELL,FAC,PATIENT)));
+  var api=new PatientApi(ps,j->{throw new RuntimeException("boom");},store,Clock.systemUTC());
+  assertEquals("patient_identity_unverified",code(()->api.home(null,null)));
+  var nullApi=new PatientApi(ps,j->null,store,Clock.systemUTC());
+  assertEquals("patient_identity_unverified",code(()->nullApi.home(null,null)));
+  var refusing=new PatientApi(ps,d.refusingPatientSession(),store,Clock.systemUTC());
+  assertEquals("patient_identity_unverified",code(()->refusing.record(null,null)));
+ }
+ @Test void appointmentLifecycleAndCheckIn(){
+  assertEquals("service_not_configured",code(()->ps.requestAppointment(sess(patientAcct),key(),
+   new Appointment(null,"UNKNOWN_SERVICE",null,Instant.now().plusSeconds(60),Instant.now().plusSeconds(3600),null))));
+  assertEquals("window_in_past",code(()->apptRequest(Instant.now().minusSeconds(7200),Instant.now().minusSeconds(3600))));
+  var req=apptRequest(Instant.now().plusSeconds(60),Instant.now().plusSeconds(7200));
+  assertEquals(201,req.status());
+  UUID id=rid(req);
+  assertEquals("invalid_transition",code(()->ps.checkIn(sess(patientAcct),key(),null,id,new Version(1))));
+  Instant now=Instant.now();
+  var confirmed=ps.decide(who(B),key(),id,confirm(1,"M02-REF-1",now.plusSeconds(1800),now.plusSeconds(7200)));
+  assertEquals("CONFIRMED",body(confirmed).get("status"));
+  assertEquals("invalid_transition",code(()->ps.decide(who(B),key(),id,new Decision(2,false,null,null,null,null,null,null,"NO_SLOT"))));
+  assertEquals("checkin_not_eligible",code(()->ps.checkIn(sess(patientAcct),key(),null,id,new Version(2))));
+  assertEquals(Boolean.FALSE,ps.appointment(sess(patientAcct),null,id).get("checkinEligible"));
+  UUID id2=rid(apptRequest(Instant.now().plusSeconds(60),Instant.now().plusSeconds(7200)));
+  ps.decide(who(B),key(),id2,confirm(1,"M02-REF-2",now.minusSeconds(60),now.plusSeconds(600)));
+  assertEquals(Boolean.TRUE,ps.appointment(sess(patientAcct),null,id2).get("checkinEligible"));
+  assertEquals("stale_version",code(()->ps.checkIn(sess(patientAcct),key(),null,id2,new Version(1))));
+  assertEquals("CHECKED_IN",body(ps.checkIn(sess(patientAcct),key(),null,id2,new Version(2))).get("status"));
+  assertEquals("invalid_transition",code(()->ps.cancelAppointment(sess(patientAcct),key(),null,id2,new Cancel(3,"CHANGED_MIND"))));
+  assertEquals("CANCELLED",body(ps.cancelAppointment(sess(patientAcct),key(),null,id,new Cancel(2,"CHANGED_MIND"))).get("status"));
+  assertEquals(2,ps.appointments(sess(patientAcct),null).size());
+  assertEquals("not_found",code(()->ps.appointment(sess(strangerAcct),null,id)));
+  assertEquals("no_live_proxy_grant",code(()->ps.appointment(sess(strangerAcct),PATIENT,id)));
+  UUID id3=rid(apptRequest(Instant.now().plusSeconds(60),Instant.now().plusSeconds(7200)));
+  assertEquals("DECLINED",body(ps.decide(who(B),key(),id3,new Decision(1,false,null,null,null,null,null,null,"NO_SLOT"))).get("status"));
+  assertEquals("permission_denied",code(()->ps.decide(new Actor(B,CELL,FAC,Set.of("m18:read")),key(),id3,
+   new Decision(2,false,null,null,null,null,null,null,"NO_SLOT"))));
+ }
+ @Test void idempotentReplay(){
+  UUID k=key();
+  Instant s=Instant.now().plusSeconds(60),e=Instant.now().plusSeconds(7200);
+  var one=ps.requestAppointment(sess(patientAcct),k,new Appointment(null,"TEST_SERVICE",null,s,e,null));
+  var two=ps.requestAppointment(sess(patientAcct),k,new Appointment(null,"TEST_SERVICE",null,s,e,null));
+  assertEquals(one.body().toString(),two.body().toString());
+  assertEquals(1,ps.appointments(sess(patientAcct),null).size());
+  assertEquals("idempotency_collision",code(()->ps.requestAppointment(sess(patientAcct),k,
+   new Appointment(null,"TEST_SERVICE",null,s,e.plusSeconds(5),null))));
+ }
+ @Test void messagesThreadsReplyAndRead(){
+  assertEquals("team_not_configured",code(()->ps.openThread(sess(patientAcct),key(),new NewThread(null,"NO_TEAM","Hi","Hello",List.of()))));
+  var t=ps.openThread(sess(patientAcct),key(),new NewThread(null,"TEST_TEAM","Question","Hello team",List.of("ATTACH-REF-1")));
+  UUID id=rid(t);
+  ps.reply(who(B),key(),id,new Post("Reply from team",List.of()));
+  var list=ps.threads(sess(patientAcct),null);
+  assertEquals(1,list.size());
+  assertEquals(1,((Number)((Map<?,?>)list.get(0)).get("unread")).intValue());
+  assertEquals(2,((List<?>)ps.thread(sess(patientAcct),null,id).get("messages")).size());
+  ps.markRead(sess(patientAcct),key(),null,id);
+  assertEquals(0,((Number)((Map<?,?>)ps.threads(sess(patientAcct),null).get(0)).get("unread")).intValue());
+  ps.post(sess(patientAcct),key(),null,id,new Post("Follow up",List.of()));
+  assertEquals(3,((List<?>)ps.thread(sess(patientAcct),null,id).get("messages")).size());
+  assertEquals("not_found",code(()->ps.thread(sess(strangerAcct),null,id)));
+  assertEquals("too_many_attachments",code(()->new Post("x",List.of("AAA","BBB","CCC","DDD","EEE","FFF"))));
+  assertEquals("invalid_text",code(()->new Post("   ",List.of())));
+  assertThrows(Exception.class,()->new JdbcTemplate(runtime).execute("DELETE FROM medicuria_portal.messages"));
+  assertThrows(Exception.class,()->admin.execute("UPDATE medicuria_portal.messages SET body='tampered'"));
+ }
+ @Test void recordVisibilityGoesThroughReleaseGateAndConsent(){
+  assertTrue(((List<?>)ps.record(sess(patientAcct),null).get("items")).isEmpty());
+  var pending=store.requestRelease(who(A),key(),new ReleaseRequest(PATIENT,"RESULT-REF-1"));
+  assertTrue(((List<?>)ps.record(sess(patientAcct),null).get("items")).isEmpty());
+  assertEquals("result_not_released",code(()->ps.openRecord(sess(patientAcct),null,"RESULT-REF-1")));
+  var released=store.approveRelease(who(B),key(),rid(pending),new Version(1));
+  assertEquals(1,((List<?>)ps.record(sess(patientAcct),null).get("items")).size());
+  assertEquals(Boolean.TRUE,ps.openRecord(sess(patientAcct),null,"RESULT-REF-1").get("released"));
+  consent.set(false);
+  assertEquals("consent_unverified",code(()->ps.record(sess(patientAcct),null)));
+  assertEquals("consent_unverified",code(()->ps.openRecord(sess(patientAcct),null,"RESULT-REF-1")));
+  consent.set(true);
+  store.withdrawRelease(who(B),key(),rid(pending),new Reasoned(ver(released),"PATIENT_REQUEST"));
+  assertTrue(((List<?>)ps.record(sess(patientAcct),null).get("items")).isEmpty());
+  assertEquals("result_not_released",code(()->ps.openRecord(sess(patientAcct),null,"RESULT-REF-1")));
+ }
+ @Test void consentPortThatThrowsFailsClosed(){
+  var bad=new PatientStore(store,new JdbcTemplate(runtime),Clock.systemUTC(),
+   (c,f,s,a,sc)->{throw new IllegalStateException("m32 down");},null,null);
+  assertEquals("consent_unverified",code(()->bad.record(sess(patientAcct),null)));
+ }
+ @Test void proxyScopeExpiryRevocationAndConsent(){
+  var pending=store.requestRelease(who(A),key(),new ReleaseRequest(PATIENT,"RESULT-REF-9"));
+  store.approveRelease(who(B),key(),rid(pending),new Version(1));
+  assertEquals("no_live_proxy_grant",code(()->ps.record(sess(caregiverAcct),PATIENT)));
+  proxyGrant(List.of("VIEW_RECORD"));
+  assertEquals(1,((List<?>)ps.record(sess(caregiverAcct),PATIENT).get("items")).size());
+  assertEquals("scope_not_granted",code(()->ps.threads(sess(caregiverAcct),PATIENT)));
+  assertEquals("scope_not_granted",code(()->ps.appointments(sess(caregiverAcct),PATIENT)));
+  assertEquals("scope_not_granted",code(()->ps.bills(sess(caregiverAcct),PATIENT)));
+  consent.set(false);
+  assertEquals("consent_unverified",code(()->ps.record(sess(caregiverAcct),PATIENT)));
+  consent.set(true);
+  @SuppressWarnings("unchecked") var sections=(Map<String,Map<String,Object>>)ps.home(sess(caregiverAcct),PATIENT).get("sections");
+  assertEquals(Boolean.TRUE,sections.get("VIEW_RECORD").get("allowed"));
+  assertEquals(Boolean.FALSE,sections.get("SEND_MESSAGES").get("allowed"));
+  UUID grantId=admin.queryForObject("SELECT id FROM medicuria_portal.proxy_grants LIMIT 1",UUID.class);
+  long v=admin.queryForObject("SELECT version FROM medicuria_portal.proxy_grants WHERE id=?",Long.class,grantId);
+  store.revokeGrant(who(B),key(),grantId,new Reasoned(v,"RELATIONSHIP_ENDED"));
+  assertEquals("no_live_proxy_grant",code(()->ps.record(sess(caregiverAcct),PATIENT)));
+ }
+ @Test void externalAuthoritiesFailClosed(){
+  assertEquals("slots_unavailable",code(()->ps.freeSlots(sess(patientAcct),null,"TEST_SERVICE",Instant.now(),Instant.now().plusSeconds(3600))));
+  assertEquals("service_not_configured",code(()->ps.freeSlots(sess(patientAcct),null,"UNKNOWN_SERVICE",Instant.now(),Instant.now().plusSeconds(3600))));
+  assertEquals("billing_unavailable",code(()->ps.bills(sess(patientAcct),null)));
+  assertEquals("billing_unavailable",code(()->ps.startPayment(sess(patientAcct),null,"INVOICE-REF-1")));
+ }
+ @Test void preferencesAndCorrections(){
+  assertNull(ps.preferences(sess(patientAcct),null).get("preferences"));
+  assertEquals("stale_version",code(()->ps.savePreferences(sess(patientAcct),key(),
+   new Preferences(null,3,"fr",List.of("SMS"),List.of()))));
+  var created=ps.savePreferences(sess(patientAcct),key(),new Preferences(null,0,"fr",List.of("SMS","EMAIL"),List.of("HIDE_DETAILS")));
+  assertEquals(201,created.status());
+  assertEquals("stale_version",code(()->ps.savePreferences(sess(patientAcct),key(),new Preferences(null,0,"en",List.of(),List.of()))));
+  ps.savePreferences(sess(patientAcct),key(),new Preferences(null,1,"en",List.of("EMAIL"),List.of()));
+  @SuppressWarnings("unchecked") var p=(Map<String,Object>)ps.preferences(sess(patientAcct),null).get("preferences");
+  assertEquals("en",p.get("languageCode"));assertEquals(2,((Number)p.get("version")).intValue());
+  assertEquals("invalid_language",code(()->new Preferences(null,0,"EN us",List.of(),List.of())));
+  var c=ps.requestCorrection(sess(patientAcct),key(),new Correction(null,"RECORD-FIELD-REF","STATEMENT-REF-1"));
+  assertEquals("OPEN",body(c).get("status"));
+  assertEquals(1,ps.corrections(sess(patientAcct),null).size());
+  assertEquals("ACCEPTED",body(store.resolveCorrection(who(B),key(),rid(c),new Resolution(1,true,"APPLIED"))).get("status"));
+  assertEquals("no_live_proxy_grant",code(()->ps.preferences(sess(strangerAcct),PATIENT)));
+ }
+ @Test void suspendedAccountAndCrossFacilityIsolation(){
+  long v=admin.queryForObject("SELECT version FROM medicuria_portal.accounts WHERE id=?",Long.class,strangerAcct);
+  var susp=store.suspendAccount(who(B),key(),strangerAcct,new Reasoned(v,"SECURITY_REVIEW"));
+  assertEquals("SUSPENDED",body(susp).get("status"));
+  assertEquals("account_not_active",code(()->ps.appointments(sess(strangerAcct),null)));
+  apptRequest(Instant.now().plusSeconds(60),Instant.now().plusSeconds(7200));
+  ps.openThread(sess(patientAcct),key(),new NewThread(null,"TEST_TEAM","S","B",List.of()));
+  var otherStaff=new Actor(B,CELL,OTHER_FAC,Rules.PERMISSIONS);
+  assertTrue(store.listing(otherStaff,"message_threads",50).isEmpty());
+  assertTrue(store.listing(otherStaff,"appointment_requests",50).isEmpty());
+  assertEquals(1,store.listing(who(B),"appointment_requests",50).size());
+  var foreign=new PatientSession(patientAcct,CELL,OTHER_FAC);
+  assertEquals("account_not_found",code(()->ps.appointments(foreign,null)));
+  for(String t:List.of("appointment_requests","message_threads","messages","patient_preferences")){
+   assertEquals(Boolean.TRUE,admin.queryForObject("SELECT relforcerowsecurity FROM pg_class WHERE oid=('medicuria_portal."+t+"')::regclass",Boolean.class));
+  }
+  assertEquals(0L,new JdbcTemplate(runtime).queryForObject("SELECT count(*) FROM medicuria_portal.appointment_requests",Long.class));
+ }
+ @Test void auditAndOutboxWrittenWithEveryPatientMutation(){
+  apptRequest(Instant.now().plusSeconds(60),Instant.now().plusSeconds(7200));
+  ps.openThread(sess(patientAcct),key(),new NewThread(null,"TEST_TEAM","S","B",List.of()));
+  ps.savePreferences(sess(patientAcct),key(),new Preferences(null,0,"fr",List.of(),List.of()));
+  assertEquals(3L,admin.queryForObject("SELECT count(*) FROM medicuria_portal.audit_events WHERE actor_id=?",Long.class,patientAcct));
+  assertEquals(3L,admin.queryForObject("SELECT count(*) FROM medicuria_portal.outbox o JOIN medicuria_portal.audit_events a USING(event_id) WHERE a.actor_id=?",Long.class,patientAcct));
+  long before=admin.queryForObject("SELECT count(*) FROM medicuria_portal.audit_events",Long.class);
+  assertThrows(Problem.class,()->ps.requestAppointment(sess(patientAcct),key(),new Appointment(null,"UNKNOWN_SERVICE",null,
+   Instant.now().plusSeconds(60),Instant.now().plusSeconds(7200),null)));
+  assertEquals(before,admin.queryForObject("SELECT count(*) FROM medicuria_portal.audit_events",Long.class));
+ }
+}

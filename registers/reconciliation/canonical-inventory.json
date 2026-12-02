@@ -290,7 +290,7 @@
    "wave": "A"
   }
  ],
- "schemaVersion": "synqoria.reconciliation.canonical.v1",
+ "schemaVersion": "medicuria.reconciliation.canonical.v1",
  "screenCount": 261,
  "screens": [
   {

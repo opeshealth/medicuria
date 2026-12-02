@@ -9,7 +9,7 @@ const c=JSON.parse(read("apps/web/lib/operations-screen-catalog.json"));
 const allowed=new Set(["M21","M22","M23","M25","M29","M31","M37"]);
 test("M31 template APPROVE/PUBLISH screen carries every field the server requires",()=>{
  const flows=JSON.parse(read("apps/web/lib/operations-screen-flows.json")).flows;
- const rules=read("services/operations-core/src/main/java/org/synqoria/operations/domain/OperationalRules.java");
+ const rules=read("services/operations-core/src/main/java/org/medicuria/operations/domain/OperationalRules.java");
  const m=/"M31:TEMPLATE:APPROVE","M31:TEMPLATE:PUBLISH" ->\s*new String\[\]\{([^}]+)\}/.exec(rules);
  assert.ok(m,"required-field rule not found");
  const required=[...m[1].matchAll(/"(\w+)"/g)].map(x=>x[1]);
@@ -26,7 +26,7 @@ test("negative: render-binding fields stay off document signing screens",()=>{
   assert.ok(!flows[id].fields.includes(f),id+" must not offer "+f);
 });
 test("seven admin module UI preview contracts preserve all 35 canonical screen IDs and actions",()=>{
- assert.equal(c.schema,"synqoria.admin.seven.screen-contract.v1");
+ assert.equal(c.schema,"medicuria.admin.seven.screen-contract.v1");
  assert.equal(c.status,"auth_required_workstation_candidate_not_accepted");
  assert.equal(c.moduleCount,7);assert.equal(c.screenCount,35);
  assert.deepEqual(new Set(c.modules.map(m=>m.id)),allowed);

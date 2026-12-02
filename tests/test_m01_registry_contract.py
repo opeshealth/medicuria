@@ -2,8 +2,8 @@
 import json, re, unittest
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
-SPEC = json.loads((ROOT / 'contracts/openapi/synqoria-m01-patient-registry-v1.json').read_text(encoding='utf-8'))
-JAVA = (ROOT / 'services/clinical-core/src/main/java/org/synqoria/registration/PatientRegistryHttpHandler.java').read_text(encoding='utf-8')
+SPEC = json.loads((ROOT / 'contracts/openapi/medicuria-m01-patient-registry-v1.json').read_text(encoding='utf-8'))
+JAVA = (ROOT / 'services/clinical-core/src/main/java/org/medicuria/registration/PatientRegistryHttpHandler.java').read_text(encoding='utf-8')
 
 BASE = '/api/v1/clinical/patients'
 HANDLER_ROUTES = {

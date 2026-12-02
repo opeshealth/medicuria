@@ -9,7 +9,7 @@ const root = process.env.PICKER_ROOT || path.resolve(path.dirname(fileURLToPath(
 const require = createRequire(path.join(root, "package.json"));
 const {chromium} = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
 const webpack = require("next/dist/compiled/webpack/webpack").webpack;
-const temporary = await mkdtemp(path.join(tmpdir(), "synqoria-scoped-note-bed-"));
+const temporary = await mkdtemp(path.join(tmpdir(), "medicuria-scoped-note-bed-"));
 const ids = {
   a: "11111111-1111-4111-8111-111111111111", b: "22222222-2222-4222-8222-222222222222",
   ea: "33333333-3333-4333-8333-333333333333", eb: "44444444-4444-4444-8444-444444444444",

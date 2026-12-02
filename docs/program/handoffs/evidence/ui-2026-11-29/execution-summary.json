@@ -1,6 +1,6 @@
 {
   "sourceCommit": "789a6087c1071ac642b584d98c2a454924866469",
-  "pullRequest": "https://github.com/exerateanalytical/synqoria/pull/473",
+  "pullRequest": "https://github.com/exerateanalytical/former-product/pull/473",
   "qualification": "Engineering preview evidence, not production or clinical acceptance",
   "allFormsVerified": false,
   "productionAuthorized": false,
@@ -65,14 +65,14 @@
   "continuousPreview": {
     "publisherOneShot": "passed",
     "watcherPid": 18436,
-    "watcherLog": "C:/synqoria/local-run/ui-preview-watcher.log",
+    "watcherLog": "C:/former-product/local-run/ui-preview-watcher.log",
     "watcherStartup": "running and idle confirmed; 20-second stable edit delay; checks/build/HTTPS verification and rollback",
     "automaticEditTriggerCycle": "Not separately exercised; the same publication function was supervised successfully"
   },
   "ci": {
     "sourceCommit": "789a6087c1071ac642b584d98c2a454924866469",
-    "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46203927155",
-    "job": "https://github.com/exerateanalytical/synqoria/actions/runs/46203927155/job/141162118734",
+    "run": "https://github.com/exerateanalytical/former-product/actions/runs/46203927155",
+    "job": "https://github.com/exerateanalytical/former-product/actions/runs/46203927155/job/141162118734",
     "executedSteps": 0,
     "status": "blocked before tests",
     "confirmedAnnotation": "The job was not started because an Actions budget is preventing further use."
@@ -101,12 +101,12 @@
   },
   "testCommand": "node --test --test-concurrency=1 tests/app_shell_web.test.mjs tests/navigation_contract_p03.test.mjs tests/canonical_261_route_registry.test.mjs tests/ops001_ui_source.test.cjs tests/nav_m05_task_navigation.test.mjs tests/m05_note_commands_web.test.mjs tests/m05_diagnoses_web.test.mjs tests/m05_note_rendering_security.test.mjs tests/m31_template_designer.test.mjs tests/platform_shell_layout.test.mjs tests/m05_note_editor_persistence.test.mjs tests/hr_employment_persistence.test.mjs tests/m31_template_editor_persistence.test.mjs tests/unified_workspace_navigation.test.mjs tests/unified_workspace_home.test.mjs tests/m04_encounter_workspace_navigation.test.mjs tests/m11_lab_workspace_navigation.test.mjs tests/m13_pharmacy_workspace.test.mjs tests/m10_nurse_workspace_navigation.test.mjs tests/m06_lifecycle_web.test.mjs tests/m06_governance_web.test.mjs tests/demo_login.test.mjs tests/login_workspace_ui.test.mjs tests/m20_insurance_web.test.mjs",
   "testEnvironment": {
-    "SYNQORIA_M10_BROWSER_TESTS": "1",
-    "SYNQORIA_HR_BROWSER_TESTS": "1",
-    "SYNQORIA_LOGIN_UI_BROWSER": "1",
-    "SYNQORIA_PLAYWRIGHT_CORE": "C:/synqoria/node_modules/playwright-core",
-    "PLAYWRIGHT_CORE_PATH": "C:/synqoria/node_modules/playwright-core",
-    "SYNQORIA_CHROME_EXECUTABLE": "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    "former-product_M10_BROWSER_TESTS": "1",
+    "former-product_HR_BROWSER_TESTS": "1",
+    "former-product_LOGIN_UI_BROWSER": "1",
+    "former-product_PLAYWRIGHT_CORE": "C:/former-product/node_modules/playwright-core",
+    "PLAYWRIGHT_CORE_PATH": "C:/former-product/node_modules/playwright-core",
+    "former-product_CHROME_EXECUTABLE": "C:/Program Files/Google/Chrome/Application/chrome.exe",
     "CHROME_PATH": "C:/Program Files/Google/Chrome/Application/chrome.exe"
   },
   "additionalCurrentBrowserFixture": {

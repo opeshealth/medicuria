@@ -4,7 +4,7 @@
 BEGIN;
 
 -- Read projection of the M08 order feed. Empty until M08 exists, so the queue is empty and reservation refuses.
-CREATE TABLE synqoria_pharmacy.order_feed(
+CREATE TABLE medicuria_pharmacy.order_feed(
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
  order_ref uuid NOT NULL,
@@ -21,7 +21,7 @@ CREATE TABLE synqoria_pharmacy.order_feed(
  PRIMARY KEY(cell_id,facility_id,order_ref)
 );
 
-CREATE TABLE synqoria_pharmacy.substitution_approvals(
+CREATE TABLE medicuria_pharmacy.substitution_approvals(
  substitution_id uuid NOT NULL,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -36,12 +36,12 @@ CREATE TABLE synqoria_pharmacy.substitution_approvals(
  decided_by uuid,
  decided_at timestamptz,
  PRIMARY KEY(cell_id,facility_id,substitution_id),
- FOREIGN KEY(cell_id,facility_id,order_ref) REFERENCES synqoria_pharmacy.order_feed(cell_id,facility_id,order_ref),
+ FOREIGN KEY(cell_id,facility_id,order_ref) REFERENCES medicuria_pharmacy.order_feed(cell_id,facility_id,order_ref),
  CHECK(substitute_product_code <> original_product_code),
  CHECK(decided_by IS NULL OR decided_by <> requested_by),
  CHECK((status = 'PROPOSED') = (decided_by IS NULL AND decided_at IS NULL))
 );
-CREATE FUNCTION synqoria_pharmacy.guard_substitution() RETURNS trigger LANGUAGE plpgsql AS $f$
+CREATE FUNCTION medicuria_pharmacy.guard_substitution() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN
  IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'substitutions are never deleted' USING ERRCODE = '42501'; END IF;
  IF OLD.status <> 'PROPOSED' OR NEW.status NOT IN ('APPROVED','REJECTED')
@@ -51,10 +51,10 @@ BEGIN
  END IF;
  RETURN NEW;
 END $f$;
-CREATE TRIGGER substitution_guard BEFORE UPDATE OR DELETE ON synqoria_pharmacy.substitution_approvals
- FOR EACH ROW EXECUTE FUNCTION synqoria_pharmacy.guard_substitution();
+CREATE TRIGGER substitution_guard BEFORE UPDATE OR DELETE ON medicuria_pharmacy.substitution_approvals
+ FOR EACH ROW EXECUTE FUNCTION medicuria_pharmacy.guard_substitution();
 
-CREATE TABLE synqoria_pharmacy.dispenses(
+CREATE TABLE medicuria_pharmacy.dispenses(
  dispense_id uuid NOT NULL,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -83,14 +83,14 @@ CREATE TABLE synqoria_pharmacy.dispenses(
  reserved_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  row_version integer NOT NULL DEFAULT 1,
  PRIMARY KEY(cell_id,facility_id,dispense_id),
- FOREIGN KEY(cell_id,facility_id,order_ref) REFERENCES synqoria_pharmacy.order_feed(cell_id,facility_id,order_ref),
- FOREIGN KEY(cell_id,facility_id,batch_id) REFERENCES synqoria_pharmacy.batches(cell_id,facility_id,batch_id),
- FOREIGN KEY(cell_id,facility_id,substitution_id) REFERENCES synqoria_pharmacy.substitution_approvals(cell_id,facility_id,substitution_id),
- FOREIGN KEY(cell_id,facility_id,control_config_id) REFERENCES synqoria_pharmacy.governed_config_versions(cell_id,facility_id,config_id),
+ FOREIGN KEY(cell_id,facility_id,order_ref) REFERENCES medicuria_pharmacy.order_feed(cell_id,facility_id,order_ref),
+ FOREIGN KEY(cell_id,facility_id,batch_id) REFERENCES medicuria_pharmacy.batches(cell_id,facility_id,batch_id),
+ FOREIGN KEY(cell_id,facility_id,substitution_id) REFERENCES medicuria_pharmacy.substitution_approvals(cell_id,facility_id,substitution_id),
+ FOREIGN KEY(cell_id,facility_id,control_config_id) REFERENCES medicuria_pharmacy.governed_config_versions(cell_id,facility_id,config_id),
  CHECK(reconciled_by IS NULL OR handed_over_by IS NULL OR reconciled_by <> handed_over_by)
 );
-CREATE INDEX dispenses_order ON synqoria_pharmacy.dispenses(cell_id,facility_id,order_ref);
-CREATE FUNCTION synqoria_pharmacy.guard_dispense() RETURNS trigger LANGUAGE plpgsql AS $f$
+CREATE INDEX dispenses_order ON medicuria_pharmacy.dispenses(cell_id,facility_id,order_ref);
+CREATE FUNCTION medicuria_pharmacy.guard_dispense() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN
  IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'dispenses are never deleted' USING ERRCODE = '42501'; END IF;
  IF (NEW.dispense_id,NEW.cell_id,NEW.facility_id,NEW.order_ref,NEW.order_version,NEW.patient_ref,NEW.product_code,NEW.batch_id,NEW.location_code,NEW.quantity,NEW.unit,NEW.substitution_id,NEW.control_config_id,NEW.witness_required,NEW.reservation_digest,NEW.reserved_by)
@@ -108,10 +108,10 @@ BEGIN
  IF NEW.status <> OLD.status THEN NEW.status_changed_at := clock_timestamp(); ELSE NEW.status_changed_at := OLD.status_changed_at; END IF;
  RETURN NEW;
 END $f$;
-CREATE TRIGGER dispenses_guard BEFORE UPDATE OR DELETE ON synqoria_pharmacy.dispenses
- FOR EACH ROW EXECUTE FUNCTION synqoria_pharmacy.guard_dispense();
+CREATE TRIGGER dispenses_guard BEFORE UPDATE OR DELETE ON medicuria_pharmacy.dispenses
+ FOR EACH ROW EXECUTE FUNCTION medicuria_pharmacy.guard_dispense();
 
-CREATE TABLE synqoria_pharmacy.release_tickets(
+CREATE TABLE medicuria_pharmacy.release_tickets(
  ticket_id uuid NOT NULL,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -123,11 +123,11 @@ CREATE TABLE synqoria_pharmacy.release_tickets(
  status varchar(10) NOT NULL CHECK(status IN ('ISSUED','CONSUMING','CONSUMED','DENIED','EXPIRED')),
  issued_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  PRIMARY KEY(cell_id,facility_id,ticket_id),
- FOREIGN KEY(cell_id,facility_id,dispense_id) REFERENCES synqoria_pharmacy.dispenses(cell_id,facility_id,dispense_id)
+ FOREIGN KEY(cell_id,facility_id,dispense_id) REFERENCES medicuria_pharmacy.dispenses(cell_id,facility_id,dispense_id)
 );
 -- M08 contract v1 (PR #354) section 4.1: one ticket per dispense id, for ever. After expiry or denial a new dispense id and reservation are used.
-CREATE UNIQUE INDEX release_ticket_one_per_dispense ON synqoria_pharmacy.release_tickets(cell_id,facility_id,dispense_id);
-CREATE FUNCTION synqoria_pharmacy.guard_ticket() RETURNS trigger LANGUAGE plpgsql AS $f$
+CREATE UNIQUE INDEX release_ticket_one_per_dispense ON medicuria_pharmacy.release_tickets(cell_id,facility_id,dispense_id);
+CREATE FUNCTION medicuria_pharmacy.guard_ticket() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN
  IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'tickets are never deleted' USING ERRCODE = '42501'; END IF;
  IF (NEW.ticket_id,NEW.cell_id,NEW.facility_id,NEW.dispense_id,NEW.safety_revision,NEW.order_version,NEW.reservation_digest,NEW.expires_at)
@@ -139,11 +139,11 @@ BEGIN
  END IF;
  RETURN NEW;
 END $f$;
-CREATE TRIGGER release_tickets_guard BEFORE UPDATE OR DELETE ON synqoria_pharmacy.release_tickets
- FOR EACH ROW EXECUTE FUNCTION synqoria_pharmacy.guard_ticket();
+CREATE TRIGGER release_tickets_guard BEFORE UPDATE OR DELETE ON medicuria_pharmacy.release_tickets
+ FOR EACH ROW EXECUTE FUNCTION medicuria_pharmacy.guard_ticket();
 
 -- The durable local record of the M08 decision, written before any physical action is permitted.
-CREATE TABLE synqoria_pharmacy.release_decisions(
+CREATE TABLE medicuria_pharmacy.release_decisions(
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
  dispense_id uuid NOT NULL,
@@ -155,25 +155,25 @@ CREATE TABLE synqoria_pharmacy.release_decisions(
  recorded_by uuid NOT NULL,
  recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  PRIMARY KEY(cell_id,facility_id,dispense_id),
- FOREIGN KEY(cell_id,facility_id,dispense_id) REFERENCES synqoria_pharmacy.dispenses(cell_id,facility_id,dispense_id),
- FOREIGN KEY(cell_id,facility_id,ticket_id) REFERENCES synqoria_pharmacy.release_tickets(cell_id,facility_id,ticket_id),
+ FOREIGN KEY(cell_id,facility_id,dispense_id) REFERENCES medicuria_pharmacy.dispenses(cell_id,facility_id,dispense_id),
+ FOREIGN KEY(cell_id,facility_id,ticket_id) REFERENCES medicuria_pharmacy.release_tickets(cell_id,facility_id,ticket_id),
  CHECK((outcome = 'DENIED') = (denial_code IS NOT NULL))
 );
-CREATE TRIGGER release_decisions_append_only BEFORE UPDATE OR DELETE ON synqoria_pharmacy.release_decisions
- FOR EACH ROW EXECUTE FUNCTION synqoria_pharmacy.forbid_mutation();
-CREATE FUNCTION synqoria_pharmacy.guard_decision() RETURNS trigger LANGUAGE plpgsql AS $f$
+CREATE TRIGGER release_decisions_append_only BEFORE UPDATE OR DELETE ON medicuria_pharmacy.release_decisions
+ FOR EACH ROW EXECUTE FUNCTION medicuria_pharmacy.forbid_mutation();
+CREATE FUNCTION medicuria_pharmacy.guard_decision() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN
- IF NOT EXISTS(SELECT 1 FROM synqoria_pharmacy.release_tickets t
+ IF NOT EXISTS(SELECT 1 FROM medicuria_pharmacy.release_tickets t
    WHERE t.cell_id = NEW.cell_id AND t.facility_id = NEW.facility_id AND t.ticket_id = NEW.ticket_id
      AND t.dispense_id = NEW.dispense_id AND t.safety_revision = NEW.safety_revision AND t.status = 'CONSUMING') THEN
   RAISE EXCEPTION 'a decision must match its consuming ticket and safety revision' USING ERRCODE = '23514';
  END IF;
  RETURN NEW;
 END $f$;
-CREATE TRIGGER release_decisions_guard BEFORE INSERT ON synqoria_pharmacy.release_decisions
- FOR EACH ROW EXECUTE FUNCTION synqoria_pharmacy.guard_decision();
+CREATE TRIGGER release_decisions_guard BEFORE INSERT ON medicuria_pharmacy.release_decisions
+ FOR EACH ROW EXECUTE FUNCTION medicuria_pharmacy.guard_decision();
 
-CREATE TABLE synqoria_pharmacy.dispense_exceptions(
+CREATE TABLE medicuria_pharmacy.dispense_exceptions(
  exception_id uuid NOT NULL,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -191,13 +191,13 @@ CREATE TABLE synqoria_pharmacy.dispense_exceptions(
  resolved_at timestamptz,
  row_version integer NOT NULL DEFAULT 1,
  PRIMARY KEY(cell_id,facility_id,exception_id),
- FOREIGN KEY(cell_id,facility_id,dispense_id) REFERENCES synqoria_pharmacy.dispenses(cell_id,facility_id,dispense_id),
+ FOREIGN KEY(cell_id,facility_id,dispense_id) REFERENCES medicuria_pharmacy.dispenses(cell_id,facility_id,dispense_id),
  CHECK(resolved_by IS NULL OR resolved_by <> proposed_by),
  CHECK((status = 'OPEN') = (proposed_by IS NULL)),
  CHECK((status = 'RESOLVED') = (resolved_by IS NOT NULL))
 );
-CREATE UNIQUE INDEX dispense_exception_one_live ON synqoria_pharmacy.dispense_exceptions(cell_id,facility_id,dispense_id,kind) WHERE status <> 'RESOLVED';
-CREATE FUNCTION synqoria_pharmacy.guard_exception() RETURNS trigger LANGUAGE plpgsql AS $f$
+CREATE UNIQUE INDEX dispense_exception_one_live ON medicuria_pharmacy.dispense_exceptions(cell_id,facility_id,dispense_id,kind) WHERE status <> 'RESOLVED';
+CREATE FUNCTION medicuria_pharmacy.guard_exception() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN
  IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'exceptions are never deleted' USING ERRCODE = '42501'; END IF;
  IF NEW.status <> OLD.status AND NOT ((OLD.status,NEW.status) IN (('OPEN','PROPOSED'),('PROPOSED','RESOLVED'))) THEN
@@ -205,10 +205,10 @@ BEGIN
  END IF;
  RETURN NEW;
 END $f$;
-CREATE TRIGGER dispense_exceptions_guard BEFORE UPDATE OR DELETE ON synqoria_pharmacy.dispense_exceptions
- FOR EACH ROW EXECUTE FUNCTION synqoria_pharmacy.guard_exception();
+CREATE TRIGGER dispense_exceptions_guard BEFORE UPDATE OR DELETE ON medicuria_pharmacy.dispense_exceptions
+ FOR EACH ROW EXECUTE FUNCTION medicuria_pharmacy.guard_exception();
 
-CREATE TABLE synqoria_pharmacy.handovers(
+CREATE TABLE medicuria_pharmacy.handovers(
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
  dispense_id uuid NOT NULL,
@@ -223,22 +223,22 @@ CREATE TABLE synqoria_pharmacy.handovers(
  occurred_at timestamptz NOT NULL,
  recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  PRIMARY KEY(cell_id,facility_id,dispense_id),
- FOREIGN KEY(cell_id,facility_id,dispense_id) REFERENCES synqoria_pharmacy.dispenses(cell_id,facility_id,dispense_id),
- FOREIGN KEY(cell_id,facility_id,exception_id) REFERENCES synqoria_pharmacy.dispense_exceptions(cell_id,facility_id,exception_id),
+ FOREIGN KEY(cell_id,facility_id,dispense_id) REFERENCES medicuria_pharmacy.dispenses(cell_id,facility_id,dispense_id),
+ FOREIGN KEY(cell_id,facility_id,exception_id) REFERENCES medicuria_pharmacy.dispense_exceptions(cell_id,facility_id,exception_id),
  CHECK(witness_id IS NULL OR witness_id <> actor_id),
  CHECK((source = 'RECONCILIATION') = (exception_id IS NOT NULL)),
  CHECK(source = 'RECONCILIATION' OR (recipient_ref IS NOT NULL AND recipient_check_code IS NOT NULL AND instructions_acknowledged IS TRUE))
 );
-CREATE TRIGGER handovers_append_only BEFORE UPDATE OR DELETE ON synqoria_pharmacy.handovers
- FOR EACH ROW EXECUTE FUNCTION synqoria_pharmacy.forbid_mutation();
-CREATE FUNCTION synqoria_pharmacy.guard_handover() RETURNS trigger LANGUAGE plpgsql AS $f$
-DECLARE d synqoria_pharmacy.dispenses%ROWTYPE;
+CREATE TRIGGER handovers_append_only BEFORE UPDATE OR DELETE ON medicuria_pharmacy.handovers
+ FOR EACH ROW EXECUTE FUNCTION medicuria_pharmacy.forbid_mutation();
+CREATE FUNCTION medicuria_pharmacy.guard_handover() RETURNS trigger LANGUAGE plpgsql AS $f$
+DECLARE d medicuria_pharmacy.dispenses%ROWTYPE;
 BEGIN
- SELECT * INTO d FROM synqoria_pharmacy.dispenses WHERE cell_id = NEW.cell_id AND facility_id = NEW.facility_id AND dispense_id = NEW.dispense_id;
+ SELECT * INTO d FROM medicuria_pharmacy.dispenses WHERE cell_id = NEW.cell_id AND facility_id = NEW.facility_id AND dispense_id = NEW.dispense_id;
  IF NOT FOUND OR d.quantity <> NEW.quantity THEN RAISE EXCEPTION 'handover quantity must equal the reserved quantity' USING ERRCODE = '23514'; END IF;
  IF NEW.source = 'NORMAL' THEN
   IF d.stop_requested THEN RAISE EXCEPTION 'handover is refused after a stop request' USING ERRCODE = '23514'; END IF;
-  IF NOT EXISTS(SELECT 1 FROM synqoria_pharmacy.release_decisions r
+  IF NOT EXISTS(SELECT 1 FROM medicuria_pharmacy.release_decisions r
     WHERE r.cell_id = NEW.cell_id AND r.facility_id = NEW.facility_id AND r.dispense_id = NEW.dispense_id AND r.outcome = 'AUTHORIZED') THEN
    RAISE EXCEPTION 'handover needs a durable AUTHORIZED release decision' USING ERRCODE = '23514';
   END IF;
@@ -246,7 +246,7 @@ BEGIN
  END IF;
  RETURN NEW;
 END $f$;
-CREATE TRIGGER handovers_guard BEFORE INSERT ON synqoria_pharmacy.handovers
- FOR EACH ROW EXECUTE FUNCTION synqoria_pharmacy.guard_handover();
+CREATE TRIGGER handovers_guard BEFORE INSERT ON medicuria_pharmacy.handovers
+ FOR EACH ROW EXECUTE FUNCTION medicuria_pharmacy.guard_handover();
 
 COMMIT;

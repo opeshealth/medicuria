@@ -4,7 +4,7 @@ import {MobileOfflineDevice, BackendStore, SecureKeyVault, KeyManager, NO_IDENTI
 import {FakeServer, DEVICE, USER, SCOPE, input} from "./helpers.mjs";
 
 const NOW = Date.parse("2026-11-07T10:00:00Z");
-const BASE = "https://api.synqoria.test/api/offline/proxy";
+const BASE = "https://api.medicuria.test/api/offline/proxy";
 
 class MemKv {                                   // AsyncStorage stand-in with fault injection
  constructor() { this.m = new Map(); this.ops = 0; this.failAt = null; }

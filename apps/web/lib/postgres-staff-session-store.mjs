@@ -15,16 +15,16 @@ export class StaffSessionStoreError extends Error {
 }
 const deny=()=>{throw new StaffSessionStoreError();};
 export const SESSION_INSERT_SQL=
- "INSERT INTO synqoria_identity.staff_sessions(session_digest,sealed_record,expires_at) "+
+ "INSERT INTO medicuria_identity.staff_sessions(session_digest,sealed_record,expires_at) "+
  "SELECT $1,$2,to_timestamp($3/1000.0) "+
  "WHERE to_timestamp($3/1000.0)>clock_timestamp() "+
  "AND to_timestamp($3/1000.0)<=clock_timestamp()+INTERVAL '10 minutes' "+
  "ON CONFLICT(session_digest) DO NOTHING";
 export const SESSION_READ_SQL=
- "SELECT sealed_record,expires_at FROM synqoria_identity.staff_sessions "+
+ "SELECT sealed_record,expires_at FROM medicuria_identity.staff_sessions "+
  "WHERE session_digest=$1 AND expires_at>clock_timestamp()";
 export const SESSION_REVOKE_SQL=
- "DELETE FROM synqoria_identity.staff_sessions "+
+ "DELETE FROM medicuria_identity.staff_sessions "+
  "WHERE session_digest=$1 AND expires_at>clock_timestamp()";
 function assertResult(result,max=1){
  if(!result||!Number.isSafeInteger(result.rowCount)||result.rowCount<0||

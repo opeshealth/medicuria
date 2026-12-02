@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-const spec=JSON.parse(readFileSync("contracts/openapi/synqoria-m01-identity-extensions-fail-closed-v1.json","utf8"));
+const spec=JSON.parse(readFileSync("contracts/openapi/medicuria-m01-identity-extensions-fail-closed-v1.json","utf8"));
 const ops=Object.entries(spec.paths).flatMap(([p,m])=>Object.entries(m).map(([verb,o])=>({p,verb,o})));
 
 test("exactly four fail-closed operations, each authenticated and gated", () => {
@@ -34,7 +34,7 @@ test("request bodies are closed and never carry tenant, facility, actor or role 
 });
 
 test("no handler implements these routes", () => {
- const h=readFileSync("services/clinical-core/src/main/java/org/synqoria/registration/PatientRegistryHttpHandler.java","utf8");
+ const h=readFileSync("services/clinical-core/src/main/java/org/medicuria/registration/PatientRegistryHttpHandler.java","utf8");
  for (const frag of ["guardian-relationships","health-id-link","cross-facility"]) assert.ok(!h.includes(frag),frag);
  // Unmerge routes may be matched, but only to refuse: pending UNMERGE_POLICY_APPROVAL the handler must never reach the unmerge store.
  for (const call of ["requestUnmerge","decideUnmerge"]) assert.ok(!h.includes(call),call);

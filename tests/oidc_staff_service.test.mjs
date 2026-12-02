@@ -7,19 +7,19 @@ import {createPostgresStaffSessionStore,SESSION_INSERT_SQL,SESSION_READ_SQL,
 import {STAFF_TICKET_COOKIE} from "../apps/web/lib/opaque-staff-session.mjs";
 import {OIDC_FLOW_COOKIE} from "../apps/web/lib/oidc-login-flow.mjs";
 const nowMs=Date.parse("2026-11-05T21:50:00Z"),nowSec=Math.floor(nowMs/1000);
-const issuer="https://auth.synqoria.org/realms/hospital",clientId="synqoria-staff",
- audience="synqoria-clinical-core",publicOrigin="https://staff.synqoria.org/";
+const issuer="https://auth.medicuria.org/realms/hospital",clientId="medicuria-staff",
+ audience="medicuria-clinical-core",publicOrigin="https://staff.medicuria.org/";
 const actor="11111111-1111-4111-8111-111111111111",tenant="22222222-2222-4222-8222-222222222222",
  facility="33333333-3333-4333-8333-333333333333",shift="44444444-4444-4444-8444-444444444444";
 const {privateKey,publicKey}=generateKeyPairSync("rsa",{modulusLength:2048});
 const config={
  oidc:{issuer,clientId,authorizationEndpoint:issuer+"/protocol/openid-connect/auth",
-  redirectUri:"https://staff.synqoria.org/api/auth/oidc/callback",flowKey:randomBytes(32).toString("hex")},
+  redirectUri:"https://staff.medicuria.org/api/auth/oidc/callback",flowKey:randomBytes(32).toString("hex")},
  token:{issuer,clientId,tokenEndpoint:issuer+"/protocol/openid-connect/token",
-  redirectUri:"https://staff.synqoria.org/api/auth/oidc/callback"},
+  redirectUri:"https://staff.medicuria.org/api/auth/oidc/callback"},
  introspection:{issuer,clientId,clientSecret:"NotRealVaultSecret-"+"x".repeat(40),
   introspectionEndpoint:issuer+"/protocol/openid-connect/token/introspect",apiAudience:audience},
- workforce:{issuer,workforceOrigin:"https://workforce.synqoria-clinical.org/",
+ workforce:{issuer,workforceOrigin:"https://workforce.medicuria-clinical.org/",
   expectedTenantId:tenant,expectedFacilityId:facility},
  jwks:{keys:[{...publicKey.export({format:"jwk"}),kid:"signing-key",alg:"RS256",use:"sig"}]},
  apiAudience:audience
@@ -31,7 +31,7 @@ const jwt=data=>{
 };
 const json=x=>new Response(JSON.stringify(x),{status:200,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
 function createHarness({active=true,facilityId=facility}={}){
- const map=new Map(),replays=new Map(),calls=[],tokenKey={SYNQORIA_STAFF_TOKEN_WRAP_KEY:randomBytes(32).toString("hex")};
+ const map=new Map(),replays=new Map(),calls=[],tokenKey={MEDICURIA_STAFF_TOKEN_WRAP_KEY:randomBytes(32).toString("hex")};
  let nonce="";
  const client={query:async(sql,args)=>{
   if(sql===SESSION_INSERT_SQL){map.set(args[0],{sealed_record:args[1],expires_at:new Date(args[2])});return {rowCount:1,rows:[]};}
@@ -55,7 +55,7 @@ function createHarness({active=true,facilityId=facility}={}){
   });
   if(url===config.introspection.introspectionEndpoint)return json({active,iss:issuer,
    sub:"staff-identity-001",aud:audience,client_id:clientId,exp:nowSec+300});
-  if(url==="https://workforce.synqoria-clinical.org/internal/v1/staff/grants/active")return json({
+  if(url==="https://workforce.medicuria-clinical.org/internal/v1/staff/grants/active")return json({
    actorId:actor,tenantId:tenant,facilityId,shiftId:shift,role:"nurse",
    status:"ACTIVE",issuer,subject:"staff-identity-001",revision:17,
    shiftStartsAt:"2026-11-05T18:00:00Z",shiftEndsAt:"2026-11-06T02:00:00Z",

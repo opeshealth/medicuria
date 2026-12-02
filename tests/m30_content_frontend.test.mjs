@@ -39,7 +39,7 @@ test("every translation key used by a component exists", () => {
 });
 
 test("server error, enum and validation codes are translated", () => {
- const dir = join(root, "services/clinical-content-core/src/main/java/org/synqoria/content");
+ const dir = join(root, "services/clinical-content-core/src/main/java/org/medicuria/content");
  const codes = new Set();
  for (const f of ["TerminologyService", "FormularyService", "PackageService", "ActivationService", "domain/Domain"])
   for (const m of readFileSync(join(dir, `${f}.java`), "utf8").matchAll(/"([a-z]+(?:_[a-z]+)+)"/g)) codes.add(m[1]);
@@ -132,7 +132,7 @@ test("the five canonical routes, hub and guarded proxy exist", () => {
  }
  assert.ok(existsSync(join(web, "app/workforce/content/page.tsx")));
  const proxy = read("app/api/content/proxy/[...segments]/route.ts");
- for (const needle of ["isAllowed", "opsCheckCsrf", "opsCheckOrigin", "Idempotency-Key", 'redirect:"error"', "no-store", "SYNQORIA_CONTENT_API_ORIGIN", "/api/v1/content/"]) assert.ok(proxy.includes(needle), needle);
+ for (const needle of ["isAllowed", "opsCheckCsrf", "opsCheckOrigin", "Idempotency-Key", 'redirect:"error"', "no-store", "MEDICURIA_CONTENT_API_ORIGIN", "/api/v1/content/"]) assert.ok(proxy.includes(needle), needle);
 });
 
 test("static UX rules (no glow, no scaling, no clipping, approved palette, 44px targets)", () => {

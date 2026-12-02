@@ -1,4 +1,4 @@
-# SYNQORIA v0.13.0 — Registration authority and safe intake engineering review
+# MEDICURIA v0.13.0 — Registration authority and safe intake engineering review
 
 ## Verified source work (ten consecutive independently exercised increments)
 

@@ -1,4 +1,4 @@
-"""Generates contracts/openapi/synqoria-m11-laboratory-v1.json from LabHttpHandler.java (GATED BUILD, Issue #71).
+"""Generates contracts/openapi/medicuria-m11-laboratory-v1.json from LabHttpHandler.java (GATED BUILD, Issue #71).
 
 Routes and the closed request-member sets are read from the handler source (get(...) / post(...) calls and the explicit Route entries), so the contract
 cannot silently drift from the code; tests/test_m11_laboratory_contract.py re-derives the same facts independently and compares. Operation metadata that
@@ -10,9 +10,9 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-LAB = ROOT / "services/clinical-core/src/main/java/org/synqoria/laboratory"
+LAB = ROOT / "services/clinical-core/src/main/java/org/medicuria/laboratory"
 HANDLER = (LAB / "LabHttpHandler.java").read_text(encoding="utf-8")
-OUT = ROOT / "contracts/openapi/synqoria-m11-laboratory-v1.json"
+OUT = ROOT / "contracts/openapi/medicuria-m11-laboratory-v1.json"
 BASE = "/api/v1/clinical/lab"
 UUID_RE = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 
@@ -182,14 +182,14 @@ def build():
         "info": {
             "title": "Medicuria M11 laboratory, specimens and result verification (GATED BUILD, DO NOT ENABLE until Issue #71 sign-off)",
             "version": "1.0.0",
-            "description": ("Engineering contract for LabHttpHandler. DISABLED BY DEFAULT: every route answers 503 module_not_authorized unless both SYNQORIA_M11_ENABLED=true and "
-                            "SYNQORIA_M11_AUTHORIZATION_REF are configured. Tenant, facility, actor and capabilities come only from the verified bearer. Bodies are closed JSON. "
+            "description": ("Engineering contract for LabHttpHandler. DISABLED BY DEFAULT: every route answers 503 module_not_authorized unless both MEDICURIA_M11_ENABLED=true and "
+                            "MEDICURIA_M11_AUTHORIZATION_REF are configured. Tenant, facility, actor and capabilities come only from the verified bearer. Bodies are closed JSON. "
                             "Tests, panels, analytes, units, reference intervals, critical limits, rejection reasons and the escalation timer are governed configuration that ships EMPTY; "
                             "this API never infers a flag and never supplies a clinical value. Shapes follow HL7 FHIR R4 ServiceRequest / Specimen / Observation / DiagnosticReport; "
                             "workflow follows ISO 15189 / CLSI GP33 style positive specimen identification and two-step verification; hazard H05 (missed critical result). "
                             "Analyzer integration is M36 (inbound submission contract only); the signed report document is M31 (lineage by reference)."),
         },
-        "x-gated-build": {"issue": 71, "enableFlag": "SYNQORIA_M11_ENABLED", "authorizationRef": "SYNQORIA_M11_AUTHORIZATION_REF", "hazards": ["H05"]},
+        "x-gated-build": {"issue": 71, "enableFlag": "MEDICURIA_M11_ENABLED", "authorizationRef": "MEDICURIA_M11_AUTHORIZATION_REF", "hazards": ["H05"]},
         "components": {"securitySchemes": {"bearerAuth": {"type": "http", "scheme": "bearer"}}},
         "paths": {},
     }

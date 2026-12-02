@@ -19,12 +19,12 @@ export class ClinicalRuntimeBindingError extends Error{
 }
 const deny=()=>{throw new ClinicalRuntimeBindingError();};
 const names=[
- "SYNQORIA_RUNTIME_MODE","SYNQORIA_PUBLIC_ORIGIN",
- "SYNQORIA_TRUSTED_CELL_ORIGIN","SYNQORIA_EXPECTED_TENANT_ID",
- "SYNQORIA_EXPECTED_FACILITY_ID","SYNQORIA_REQUIRE_OPAQUE_STAFF_SESSION",
- "SYNQORIA_REQUIRE_CLINICAL_SAME_ORIGIN","SYNQORIA_REQUIRE_UPSTREAM_NO_STORE",
- "SYNQORIA_REQUIRE_PATIENT_DISCLOSURE","SYNQORIA_AUDIT_DENIED_PATIENT_DISCLOSURE",
- "SYNQORIA_REQUIRE_ENCOUNTER_DISCLOSURE","SYNQORIA_AUDIT_DENIED_ENCOUNTER_DISCLOSURE"
+ "MEDICURIA_RUNTIME_MODE","MEDICURIA_PUBLIC_ORIGIN",
+ "MEDICURIA_TRUSTED_CELL_ORIGIN","MEDICURIA_EXPECTED_TENANT_ID",
+ "MEDICURIA_EXPECTED_FACILITY_ID","MEDICURIA_REQUIRE_OPAQUE_STAFF_SESSION",
+ "MEDICURIA_REQUIRE_CLINICAL_SAME_ORIGIN","MEDICURIA_REQUIRE_UPSTREAM_NO_STORE",
+ "MEDICURIA_REQUIRE_PATIENT_DISCLOSURE","MEDICURIA_AUDIT_DENIED_PATIENT_DISCLOSURE",
+ "MEDICURIA_REQUIRE_ENCOUNTER_DISCLOSURE","MEDICURIA_AUDIT_DENIED_ENCOUNTER_DISCLOSURE"
 ];
 export function createVerifiedClinicalRuntimeBinding(runtime,env,{
  fetcher=fetch,now=Date.now
@@ -34,9 +34,9 @@ export function createVerifiedClinicalRuntimeBinding(runtime,env,{
   requireClinicalIdentitySafety(env);
  }catch{deny();}
  if(typeof fetcher!=="function"||typeof now!=="function"||
-    !runtime?.configuration||runtime.configuration.publicOrigin!==env.SYNQORIA_PUBLIC_ORIGIN||
-    runtime.configuration.expectedTenantId!==env.SYNQORIA_EXPECTED_TENANT_ID||
-    runtime.configuration.expectedFacilityId!==env.SYNQORIA_EXPECTED_FACILITY_ID||
+    !runtime?.configuration||runtime.configuration.publicOrigin!==env.MEDICURIA_PUBLIC_ORIGIN||
+    runtime.configuration.expectedTenantId!==env.MEDICURIA_EXPECTED_TENANT_ID||
+    runtime.configuration.expectedFacilityId!==env.MEDICURIA_EXPECTED_FACILITY_ID||
     !runtime.auditWriter||typeof runtime.auditWriter.append!=="function"||
     typeof runtime.authorize!=="function")deny();
  const snapshot=Object.freeze(Object.fromEntries(names.map(name=>[name,env[name]])));

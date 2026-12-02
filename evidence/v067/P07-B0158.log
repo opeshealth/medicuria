@@ -1,5 +1,6 @@
+Historical transcription. Original Git blob 884152938ca4b8679bb3fad8dc12a31e4e479f14. See evidence/ARCHIVE.md.
 P07-B0158 | ClinicalDependencyProof
-INDIVIDUAL_TEST_CMD: java -cp .classes/158 org.synqoria.longitudinal.inboxops.InboxClinicalDependencyProofTest
+INDIVIDUAL_TEST_CMD: java -cp .classes/158 org.former-product.longitudinal.inboxops.InboxClinicalDependencyProofTest
 EXIT_CODE: 0
 PASS P07-B0158 ClinicalDependencyProof assertions=7
 TEST_ENV: Java 21, isolated pure policy boundary; NO live PostgreSQL, Kafka, OIDC, KMS or production clinical verification

@@ -5,9 +5,9 @@ const path=new URL("../services/identity/db/identity_runtime_login_principals_v1
 const sql=readFileSync(path,"utf8");
 test("B0097 each NOLOGIN RLS runtime has distinct LOGIN NOINHERIT principal",()=>{
  for(const [login,role] of [
- ["synqoria_oidc_replay_login","synqoria_oidc_replay_runtime"],
- ["synqoria_staff_session_login","synqoria_staff_session_runtime"],
- ["synqoria_identity_audit_login","synqoria_identity_audit_writer"]]){
+ ["medicuria_oidc_replay_login","medicuria_oidc_replay_runtime"],
+ ["medicuria_staff_session_login","medicuria_staff_session_runtime"],
+ ["medicuria_identity_audit_login","medicuria_identity_audit_writer"]]){
   assert.ok(sql.includes(login));
   assert.ok(sql.includes(role));
  }

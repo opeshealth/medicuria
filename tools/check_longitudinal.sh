@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-classes="$(mktemp -d -t synqoria-m040506-XXXXXX)"
+classes="$(mktemp -d -t medicuria-m040506-XXXXXX)"
 trap 'rm -rf "$classes"' EXIT
 # Java 25 matches the clinical-core production compiler. Test implementation, not clinical qualification.
 mapfile -d '' sources < <(find services/clinical-core/src/main/java services/clinical-core/src/test/java -type f -name '*.java' -print0)
@@ -14,21 +14,21 @@ javac --release 25 -encoding UTF-8 -d "$classes" "@$source_list"
 # Re-run the historical 60 domain scenarios without overwriting their original v600 evidence.
 for i in $(seq 1 60); do
   batch="$(printf 'P07-B%04d' "$i")"
-  result="$(java -ea -cp "$classes" org.synqoria.longitudinal.ClinicalVerticalBatchTest "$batch")"
+  result="$(java -ea -cp "$classes" org.medicuria.longitudinal.ClinicalVerticalBatchTest "$batch")"
   [[ "$result" == "PASS $batch "* ]] || { echo "FAIL: $batch regression" >&2; exit 1; }
 done
 echo "PASS 60 historical P07 domain operations (regression only, no new batches)"
-java -ea -cp "$classes" org.synqoria.longitudinal.ClinicalBoundaryAdversarialTest
+java -ea -cp "$classes" org.medicuria.longitudinal.ClinicalBoundaryAdversarialTest
 # M04 gap: the loopback HTTP boundary tests of LongitudinalHttpHandler (8 batches) and the durability suite were never run by this CI job.
 for i in $(seq 61 68); do
   batch="$(printf 'P07-B%04d' "$i")"
-  result="$(java -ea -cp "$classes" org.synqoria.longitudinal.LongitudinalHttpBoundaryTest "$batch")"
+  result="$(java -ea -cp "$classes" org.medicuria.longitudinal.LongitudinalHttpBoundaryTest "$batch")"
   [[ "$result" == "PASS $batch"* ]] || { echo "FAIL: $batch HTTP boundary regression" >&2; exit 1; }
 done
 echo "PASS 8 LongitudinalHttpHandler loopback boundary batches (synthetic OIDC/store; no production wiring implied)"
 # M05: note lifecycle / amendment / role / forged-scope / IDOR / replay-race at the HTTP boundary (synthetic OIDC, in-memory store)
-java -ea -cp "$classes" org.synqoria.longitudinal.LongitudinalNoteHttpTest all
-java -ea -cp "$classes" org.synqoria.longitudinal.LongitudinalDurabilityTest all
+java -ea -cp "$classes" org.medicuria.longitudinal.LongitudinalNoteHttpTest all
+java -ea -cp "$classes" org.medicuria.longitudinal.LongitudinalDurabilityTest all
 python3 tests/test_baseline.py
 python3 tests/test_navigation_contract.py
 python3 tests/test_v240_checkpoint.py

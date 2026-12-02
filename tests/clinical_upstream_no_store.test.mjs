@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {safeFetch} from "../apps/web/lib/clinical-cell.mjs";
-const origin="https://clinical.synqoria.org";
+const origin="https://clinical.medicuria.org";
 const path="/api/v1/patients/11111111-1111-4111-8111-111111111111";
 const response=(headers={})=>new Response(JSON.stringify({patientId:"approved"}),{
  status:200,headers:{"Content-Type":"application/json",...headers}

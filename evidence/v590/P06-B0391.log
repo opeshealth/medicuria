@@ -1,4 +1,5 @@
-COMMAND: node --test --test-name-pattern=B0391: /mnt/data/synqoria_v59_work/packages/ux-core/tests/triage-v59-clinical-staff-session.test.cjs
+Historical transcription. Original Git blob 2e25710b78b7668fe08c399326bedec03f6b03a7. See evidence/ARCHIVE.md.
+COMMAND: node --test --test-name-pattern=B0391: /mnt/data/former-product_v59_work/packages/ux-core/tests/triage-v59-clinical-staff-session.test.cjs
 EXIT_CODE: 0
 TAP version 13
 # Subtest: B0391: verified staff session loads only explicit patient worklist before opening case

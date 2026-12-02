@@ -1,5 +1,5 @@
 {
-  "schema": "synqoria.operational-completion-gaps.v1",
+  "schema": "medicuria.operational-completion-gaps.v1",
   "date": "2026-11-05",
   "branch": "work/m04-m06-read-operations-consolidation-2026-11-05",
   "canonicalScreens": 261,

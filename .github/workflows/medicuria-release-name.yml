@@ -1,0 +1,13 @@
+name: Medicuria release name
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  release-name:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Check file paths, content and packaged demo records
+        run: python3 tools/check_release_name.py --previous-release 0415168d314dcd12eda51e83e5be6a4115933307

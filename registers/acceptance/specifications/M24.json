@@ -1,11 +1,11 @@
 {
-  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "schemaVersion": "medicuria.extracted-module-spec.v1",
   "moduleId": "M24",
   "name": "Human resources, staffing and payroll",
   "owner": "claude_original",
   "originalRequirementsSource": [
-    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+    "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+    "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
   ],
   "screenIds": [
     "M24-S01",
@@ -21,7 +21,7 @@
       "kind": "domain_lifecycle",
       "description": "employed → rostered → attendance-approved → payroll-approved → paid; clinical privileges separate",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 341,
         "verbatim": "| M24 | Human resources, staffing and payroll | HR / service | C | employed → rostered → attendance-approved → payroll-approved → paid; clinical privileges separate |"
       },
@@ -33,7 +33,7 @@
       "kind": "role_scope",
       "description": "Eligible personas: **HR officer; rostering lead; payroll approver**. Navigation icon: **BriefcaseBusiness**. Screens: **6**.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 860,
         "verbatim": "Eligible personas: **HR officer; rostering lead; payroll approver**. Navigation icon: **BriefcaseBusiness**. Screens: **6**."
       },
@@ -45,7 +45,7 @@
       "kind": "workflow",
       "description": "Workflow: Maintain employment, roster, approve attendance, calculate and approve payroll; clinical privilege approval remains M33.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 862,
         "verbatim": "Workflow: Maintain employment, roster, approve attendance, calculate and approve payroll; clinical privilege approval remains M33."
       },
@@ -57,7 +57,7 @@
       "kind": "screen_fields",
       "description": "Staff directory: Staff ID, department, role, employment status and contacts",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 866,
         "verbatim": "| M24-S01 | Staff directory | L | Staff ID, department, role, employment status and contacts | Open staff profile |"
       },
@@ -70,7 +70,7 @@
       "kind": "screen_primary_action",
       "description": "Staff directory: Open staff profile",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 866,
         "verbatim": "| M24-S01 | Staff directory | L | Staff ID, department, role, employment status and contacts | Open staff profile |"
       },
@@ -83,7 +83,7 @@
       "kind": "screen_fields",
       "description": "Employment record: Contract, assignment, dates, confidential documents and HR access scope",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 867,
         "verbatim": "| M24-S02 | Employment record | F | Contract, assignment, dates, confidential documents and HR access scope | Save employment change |"
       },
@@ -96,7 +96,7 @@
       "kind": "screen_primary_action",
       "description": "Employment record: Save employment change",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 867,
         "verbatim": "| M24-S02 | Employment record | F | Contract, assignment, dates, confidential documents and HR access scope | Save employment change |"
       },
@@ -109,7 +109,7 @@
       "kind": "screen_fields",
       "description": "Staff roster: Shift, staff, coverage, leave and conflicts",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 868,
         "verbatim": "| M24-S03 | Staff roster | B | Shift, staff, coverage, leave and conflicts | Publish reviewed roster |"
       },
@@ -122,7 +122,7 @@
       "kind": "screen_primary_action",
       "description": "Staff roster: Publish reviewed roster",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 868,
         "verbatim": "| M24-S03 | Staff roster | B | Shift, staff, coverage, leave and conflicts | Publish reviewed roster |"
       },
@@ -135,7 +135,7 @@
       "kind": "screen_fields",
       "description": "Attendance and leave review: Recorded time, leave, exceptions, corrections and approver",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 869,
         "verbatim": "| M24-S04 | Attendance and leave review | X | Recorded time, leave, exceptions, corrections and approver | Approve attendance |"
       },
@@ -148,7 +148,7 @@
       "kind": "screen_primary_action",
       "description": "Attendance and leave review: Approve attendance",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 869,
         "verbatim": "| M24-S04 | Attendance and leave review | X | Recorded time, leave, exceptions, corrections and approver | Approve attendance |"
       },
@@ -161,7 +161,7 @@
       "kind": "screen_fields",
       "description": "Payroll preparation: Period, approved inputs, earnings, deductions, currency and exceptions",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 870,
         "verbatim": "| M24-S05 | Payroll preparation | F | Period, approved inputs, earnings, deductions, currency and exceptions | Submit payroll batch |"
       },
@@ -174,7 +174,7 @@
       "kind": "screen_primary_action",
       "description": "Payroll preparation: Submit payroll batch",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 870,
         "verbatim": "| M24-S05 | Payroll preparation | F | Period, approved inputs, earnings, deductions, currency and exceptions | Submit payroll batch |"
       },
@@ -187,7 +187,7 @@
       "kind": "screen_fields",
       "description": "Payroll approval and payment reconciliation: Totals, variances, authorizations, payment references and failures",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 871,
         "verbatim": "| M24-S06 | Payroll approval and payment reconciliation | X | Totals, variances, authorizations, payment references and failures | Approve payroll release |"
       },
@@ -200,7 +200,7 @@
       "kind": "screen_primary_action",
       "description": "Payroll approval and payment reconciliation: Approve payroll release",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 871,
         "verbatim": "| M24-S06 | Payroll approval and payment reconciliation | X | Totals, variances, authorizations, payment references and failures | Approve payroll release |"
       },
@@ -213,7 +213,7 @@
       "kind": "ux_acceptance",
       "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1193,
         "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
       },
@@ -226,7 +226,7 @@
       "kind": "ux_acceptance",
       "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1194,
         "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
       },
@@ -239,7 +239,7 @@
       "kind": "ux_acceptance",
       "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1195,
         "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
       },
@@ -252,7 +252,7 @@
       "kind": "ux_acceptance",
       "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1196,
         "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
       },
@@ -265,7 +265,7 @@
       "kind": "ux_acceptance",
       "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1197,
         "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
       },
@@ -278,7 +278,7 @@
       "kind": "ux_acceptance",
       "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1198,
         "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
       },
@@ -291,7 +291,7 @@
       "kind": "ux_acceptance",
       "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1199,
         "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
       },
@@ -304,7 +304,7 @@
       "kind": "ux_acceptance",
       "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1200,
         "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
       },
@@ -317,7 +317,7 @@
       "kind": "ux_acceptance",
       "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1201,
         "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
       },
@@ -330,7 +330,7 @@
       "kind": "ux_acceptance",
       "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1202,
         "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
       },

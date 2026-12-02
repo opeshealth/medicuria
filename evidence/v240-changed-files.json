@@ -48,12 +48,12 @@
       "after": "b49e5cceb82b126679aaf655527027deeeeae30e19a45da6434cb8dff7205508"
     },
     {
-      "path": "evidence/batches/P02-B0002-fr-390.png",
+      "path": "evidence/batches/P02-B0002-fr-390.png.archive.md",
       "before": "8a285655194bcf0245488547396a433f1bc8842cbb335943a174d9e62a8b0e0c",
       "after": "9d49e1b05344e9c8d229318e3c7c75a145bdd888a53c61871671293067312883"
     },
     {
-      "path": "evidence/batches/P02-B0001-preview-390.png",
+      "path": "evidence/batches/P02-B0001-preview-390.png.archive.md",
       "before": "c3ed15a433e5ea033f695662217f4844f9d7a7c75422e252218121ac75054d9a",
       "after": "abd656f77c33dd8cd12728354bca6c752beb9dc50647f306882828708ca645c2"
     },
@@ -105,7 +105,7 @@
       "sha256": "2c2ba64544e4c78627875202e3959e2aee61b57b0efdb640467d3c51395d5499"
     },
     {
-      "path": "evidence/batches/v240-locked-shell-1440.png",
+      "path": "evidence/batches/v240-locked-shell-1440.png.archive.md",
       "sha256": "bcc28829ed62799bb8ba06a5bba1dd0d107a3a0c61608d949b5a64eaa58a4f1a"
     },
     {
@@ -161,7 +161,7 @@
       "sha256": "d7ab7c78331b761077f14ffe9e1e7228fd17a60a1ae2bd2e8fc260fe0094f7c6"
     },
     {
-      "path": "evidence/batches/v240-locked-shell-390.png",
+      "path": "evidence/batches/v240-locked-shell-390.png.archive.md",
       "sha256": "c3718beca4151dee8467356a7ed068d9cfbc891f458c386df855714bb76e16da"
     },
     {
@@ -193,31 +193,31 @@
       "sha256": "fbb03619d032715080d9bb38f798864c661642075327206c4e3d5429f3c28c5a"
     },
     {
-      "path": "evidence/batches/v240-locked-shell-320.png",
+      "path": "evidence/batches/v240-locked-shell-320.png.archive.md",
       "sha256": "1c672dda513ff6adefcadbf6485244331d4c6b661709935c6109286e5146d550"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/registration/ReviewOutboxEvidenceV2.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/registration/ReviewOutboxEvidenceV2.java",
       "sha256": "7b7e79866bebaa08f54f3f9826c5b952be4c6eb1f5e2619c78d1fc1d4897b580"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/registration/ReviewEventJdbcReadV2.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/registration/ReviewEventJdbcReadV2.java",
       "sha256": "32378755fa1eca4e44e80b3e4163b59b9fc61c62baa5db80dd8e52b09ea59acf"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/registration/ReviewDisclosureReceiptV2.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/registration/ReviewDisclosureReceiptV2.java",
       "sha256": "db80e3794719a7cb6e1d26c40117ec6eddafc253468c018b09f34c4077db1a1f"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/registration/ReviewReplayGuardV2.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/registration/ReviewReplayGuardV2.java",
       "sha256": "c9bf29f6a13e16cbca4850a043f6bde52930912b339d7be715f7e1510b61c28b"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/registration/ReviewEventSqlPlanV2.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/registration/ReviewEventSqlPlanV2.java",
       "sha256": "207f3fea472819d5b61870862ed5ac836a66dd482978fc4b5449b77bd85ee325"
     },
     {
-      "path": "services/clinical-core/src/test/java/org/synqoria/registration/V240ReviewIntegrationTest.java",
+      "path": "services/clinical-core/src/test/java/org/former-product/registration/V240ReviewIntegrationTest.java",
       "sha256": "1df954aaf1f353ec301079b8d13f01502e669ab6efb9aa6b8137e275436bb362"
     }
   ],

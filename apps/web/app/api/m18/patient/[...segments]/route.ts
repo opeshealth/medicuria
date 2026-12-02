@@ -8,7 +8,7 @@ function send(error:string,status:number){
  return NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});
 }
 function portalOrigin(){
- const raw=process.env.SYNQORIA_PORTAL_API_ORIGIN;
+ const raw=process.env.MEDICURIA_PORTAL_API_ORIGIN;
  if(!raw)throw Error("portal_not_configured");
  const u=new URL(raw);
  if(u.protocol!=="https:"||u.username||u.password||u.search||u.hash||u.pathname!=="/")

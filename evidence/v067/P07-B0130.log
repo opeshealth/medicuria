@@ -1,5 +1,6 @@
+Historical transcription. Original Git blob 23ced91aa897159b69b7c414c3253e8744144472. See evidence/ARCHIVE.md.
 P07-B0130 | ProducerBinding
-INDIVIDUAL_TEST_CMD: java -cp .classes/130 org.synqoria.longitudinal.inboxops.InboxProducerBindingTest
+INDIVIDUAL_TEST_CMD: java -cp .classes/130 org.former-product.longitudinal.inboxops.InboxProducerBindingTest
 EXIT_CODE: 0
 PASS P07-B0130 ProducerBinding assertions=6
 TEST_ENV: Java 21, isolated pure policy boundary; NO live PostgreSQL, Kafka, OIDC, KMS or production clinical verification

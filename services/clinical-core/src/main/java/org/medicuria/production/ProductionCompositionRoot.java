@@ -1,0 +1,345 @@
+package org.medicuria.production;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
+import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
+import java.lang.reflect.Proxy;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.SecureRandom;
+import java.sql.*;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.function.UnaryOperator;
+import javax.crypto.Cipher;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.net.ssl.SSLContext;
+import javax.sql.DataSource;
+import org.medicuria.allergy.AllergyHttpHandler;
+import org.medicuria.doseadministration.DoseAdministrationHttpHandler;
+import org.medicuria.doseadministration.DoseAdministrationPorts;
+import org.medicuria.doseadministration.MedicationDoseOrderAdapter;
+import org.medicuria.facility.*;
+import org.medicuria.http.BearerAdmission;
+import org.medicuria.http.ClinicalResponse;
+import org.medicuria.imaging.*;
+import org.medicuria.laboratory.LabHttpHandler;
+import org.medicuria.laboratory.LabModuleGate;
+import org.medicuria.longitudinal.*;
+import org.medicuria.medication.MedicationHttpHandler;
+import org.medicuria.nursing.*;
+import org.medicuria.observation.*;
+import org.medicuria.observation.ObservationPorts.*;
+import org.medicuria.registration.PatientExistence;
+import org.medicuria.registration.PatientExistenceAccess;
+import org.medicuria.registration.PatientAttributeHttpHandler;
+import org.medicuria.registration.PatientAttributeKeys;
+import org.medicuria.registration.PatientAttributeService;
+import org.medicuria.registration.PatientLookupIndexRunner;
+import org.medicuria.registration.PatientRegistryHttpHandler;
+import org.medicuria.safety.ModuleGate;
+import org.medicuria.security.*;
+import org.medicuria.triage.*;
+
+/**
+ * Production composition root for clinical-core. It serves every clinical-core domain handler on the real code paths: restricted-role PostgreSQL, forced RLS and
+ * the encrypted aggregates. It accepts no synthetic stand-in and does not use the test-deployment package.
+ *
+ * <p>Trust inputs: pinned JWKS OIDC verification, a KMS provider, and the M33 roster. All are required and verified before a port is bound. M32 consent and
+ * patient care scope are ports that refuse when unconfigured. M07, M08, M09, M10, M11 and M12 stay mounted behind their own enable flags, which answer 503 module_not_authorized
+ * unless both the flag and the written authorization reference are set. This class makes no production, clinical or security acceptance claim.
+ *
+ * <p>The server speaks plain HTTP on an explicit, non-wildcard address: TLS terminates at the cell edge in front of it.
+ */
+public final class ProductionCompositionRoot {
+ private ProductionCompositionRoot(){}
+ /** Actor recorded for reading reviewed observation policies, which happens outside any user-owned query. Holds only the policy-read capability. */
+ private static final UUID POLICY_READER=UUID.nameUUIDFromBytes("medicuria.system.observation-policy-reader".getBytes(StandardCharsets.UTF_8));
+
+ public record Assembly(HttpHandler router,PinnedJwksVerifier verifier,List<String> warnings,org.medicuria.events.ClinicalOutboxRunner outbox){}
+ @FunctionalInterface private interface Scoped { Connection open(TrustedAccessContext actor)throws SQLException; }
+
+ private static ProductionStartupRefused no(String code){return new ProductionStartupRefused(code);}
+
+ private static void verifyRestrictedRole(DataSource ds,String code){
+  try(Connection c=ds.getConnection();Statement s=c.createStatement();
+      ResultSet r=s.executeQuery("SELECT r.rolsuper,r.rolbypassrls,r.rolcreaterole,r.rolcreatedb FROM pg_roles r WHERE r.rolname=current_user")){
+   if(!r.next())throw no(code+"_role_unknown");
+   if(r.getBoolean(1)||r.getBoolean(2)||r.getBoolean(3)||r.getBoolean(4))throw no(code+"_role_unrestricted");
+  }catch(SQLException e){throw no(code+"_unavailable");}
+ }
+ private static void verifySchema(DataSource ds){
+  try(Connection c=ds.getConnection();Statement s=c.createStatement();
+      ResultSet r=s.executeQuery("SELECT to_regclass('medicuria_longitudinal_cases_quarantine') IS NOT NULL,to_regclass('patient_master_index') IS NOT NULL")){
+   if(!r.next()||!r.getBoolean(1)||!r.getBoolean(2))throw no("clinical_database_schema_missing");
+  }catch(SQLException e){throw no("clinical_database_unavailable");}
+ }
+ private static boolean ping(DataSource ds){
+  try(Connection c=ds.getConnection();Statement s=c.createStatement();ResultSet r=s.executeQuery("SELECT 1")){return r.next();}catch(SQLException e){return false;}
+ }
+
+ private static <T> T select(Map<String,T> known,String name,String code){
+  T found=known.get(name);
+  if(found==null)throw no(code);
+  return found;
+ }
+
+ /** AES-256-GCM sealing for quarantined measurements. Format: key-id length, key id, 12-byte nonce, ciphertext, so a sealed value stays openable after rotation. */
+ static final class QuarantineSeal {
+  private static final byte[] AAD="medicuria-observation-quarantine-v1".getBytes(StandardCharsets.UTF_8);
+  private static final SecureRandom RAND=new SecureRandom();
+  private final KmsKeyResolver keys;
+  QuarantineSeal(KmsKeyResolver keys){this.keys=keys;}
+  byte[] seal(byte[] clear){
+   try{
+    byte[] id=keys.activeId().getBytes(StandardCharsets.UTF_8),nonce=new byte[12];
+    RAND.nextBytes(nonce);
+    Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
+    c.init(Cipher.ENCRYPT_MODE,keys.activeKey(),new GCMParameterSpec(128,nonce));
+    c.updateAAD(AAD);
+    byte[] sealed=c.doFinal(clear);
+    return ByteBuffer.allocate(1+id.length+12+sealed.length).put((byte)id.length).put(id).put(nonce).put(sealed).array();
+   }catch(GeneralSecurityException e){throw new IllegalStateException("quarantine sealing unavailable",e);}
+  }
+  byte[] open(byte[] input){
+   try{
+    ByteBuffer b=ByteBuffer.wrap(input);
+    byte[] id=new byte[Byte.toUnsignedInt(b.get())],nonce=new byte[12];
+    b.get(id);b.get(nonce);
+    byte[] sealed=new byte[b.remaining()];
+    b.get(sealed);
+    Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
+    c.init(Cipher.DECRYPT_MODE,keys.resolve(new String(id,StandardCharsets.UTF_8)),new GCMParameterSpec(128,nonce));
+    c.updateAAD(AAD);
+    return c.doFinal(sealed);
+   }catch(GeneralSecurityException|RuntimeException e){throw new SecurityException("quarantine payload unavailable",e);}
+  }
+ }
+
+ /**
+  * Verifies every trust input and builds the router. Nothing listens yet, so a refusal here leaves no port bound.
+  * The clock is truncated to microseconds because the case audit chain hashes instants that PostgreSQL stores at microsecond precision; a nanosecond clock
+  * breaks the chain on the next load of an encounter.
+  */
+ public static Assembly assemble(ProductionConfig cfg,ProductionPorts ports,DataSource clinical,DataSource rosterDb,PinnedJwksVerifier.JwksFetcher jwks,Clock systemClock){
+  Objects.requireNonNull(cfg);Objects.requireNonNull(ports);Objects.requireNonNull(clinical);Objects.requireNonNull(rosterDb);Objects.requireNonNull(jwks);
+  Clock clock=Clock.tick(Objects.requireNonNull(systemClock),Duration.ofNanos(1000));
+  List<String> warnings=new ArrayList<>();
+  Map<String,String> env=cfg.environment();
+
+  ClinicalKmsProvider kms;
+  try{kms=select(ports.kms(),cfg.kmsProvider(),"kms_provider_unavailable").create(env);}
+  catch(ProductionStartupRefused r){throw r;}
+  catch(RuntimeException e){throw no("kms_provider_unavailable");}
+  if(cfg.production()&&!kms.productionGrade())throw no("kms_provider_not_production_grade");
+  if(!kms.productionGrade())warnings.add("NON-PRODUCTION KEY CUSTODY ("+cfg.kmsProvider()+"): keys are not custodied. Do not store real patient data in this deployment.");
+
+  ConsentEvidencePort consent=ConsentEvidencePort.UNCONFIGURED;
+  if(cfg.m32Provider()!=null){
+   try{consent=select(ports.consent(),cfg.m32Provider(),"m32_provider_unavailable").create(env);}
+   catch(ProductionStartupRefused r){throw r;}
+   catch(RuntimeException e){throw no("m32_provider_unavailable");}
+  }else warnings.add("M32 consent port is not configured: longitudinal, triage and encounter-provisioning routes refuse every patient.");
+  PatientCareScopePort care=PatientCareScopePort.UNCONFIGURED;
+  if(cfg.careScopeProvider()!=null){
+   try{care=select(ports.careScope(),cfg.careScopeProvider(),"care_scope_provider_unavailable").create(env);}
+   catch(ProductionStartupRefused r){throw r;}
+   catch(RuntimeException e){throw no("care_scope_provider_unavailable");}
+  }else warnings.add("Patient care scope port is not configured: patient-scoped clinical routes refuse every patient.");
+
+  KmsKeyResolver longitudinalKeys,triageKeys,fingerprint,quarantine;
+  try{
+   longitudinalKeys=new KmsKeyResolver(kms,cfg.longitudinalKeyId(),cfg.retiredKeyIds());
+   triageKeys=new KmsKeyResolver(kms,cfg.triageKeyId(),cfg.retiredKeyIds());
+   fingerprint=new KmsKeyResolver(kms,cfg.fingerprintKeyId(),Set.of());
+   quarantine=new KmsKeyResolver(kms,cfg.quarantineKeyId(),cfg.retiredKeyIds());
+  }catch(RuntimeException e){throw no("kms_key_unavailable");}
+
+  verifyRestrictedRole(clinical,"clinical_database");
+  verifySchema(clinical);
+  verifyRestrictedRole(rosterDb,"roster_database");
+  var roster=new WorkforceGrantRoster(rosterDb,cfg.cell(),cfg.tenant(),care,clock);
+  try{roster.probe();}catch(SQLException e){throw no("roster_unavailable");}
+
+  var verifier=new PinnedJwksVerifier(cfg.issuer(),cfg.audience(),cfg.jwksUri(),cfg.jwksPins(),jwks,clock,cfg.maxLoginAge());
+  try{verifier.refresh();}
+  catch(InterruptedException e){Thread.currentThread().interrupt();throw no("oidc_jwks_unavailable");}
+  catch(IOException|RuntimeException e){throw no("oidc_jwks_unavailable");}
+
+  BearerAdmission bearer=new BearerAdmission(new ProductionAdmissionBoundary(verifier,roster,roster,cfg.issuer(),cfg.audience()));
+  var evidence=new ConsentBackedEvidenceSource(consent);
+
+  Scoped scoped=actor->{
+   Connection c=clinical.getConnection();
+   try{c.setAutoCommit(false);ScopedDbTransaction.bind(c,actor);return c;}
+   catch(SQLException|RuntimeException e){try{c.close();}catch(SQLException ignored){/* the original failure is the one to report */}throw e;}
+  };
+
+  // Longitudinal aggregate and M06 observation governance. Reviewed ACTIVE policies apply; with none reviewed there is nothing to evaluate. M37 escalation
+  // is not wired, so a value that breaches a reviewed critical policy is refused rather than recorded un-escalated.
+  var persistence=new LongitudinalJdbcPersistence(clinical,longitudinalKeys);
+  var seal=new QuarantineSeal(quarantine);
+  UnaryOperator<byte[]> sealer=seal::seal,opener=seal::open;
+  java.util.function.Function<TrustedAccessContext,ObservationGovernanceJdbc> governance=
+    actor->new ObservationGovernanceJdbc(()->scoped.open(actor),sealer,opener);
+  PolicySource policies=(t,f,code,unit)->governance.apply(new TrustedAccessContext(t,f,POLICY_READER,Set.of("observation:policy_read"),Set.of())).active(t,f,code,unit);
+  var guard=new ObservationAdmissionGuard(null,policies,null);
+  QuarantineSink sink=(actor,request)->governance.apply(actor).quarantine(actor,request);
+  NoteSigningPolicy signing=cfg.noteSigningCodes().isEmpty()?NoteSigningPolicy.denyAll():new NoteSigningPolicy(ProfessionalAuthorityJdbc.scopedRegistryGate(clinical),cfg.noteSigningCodes());
+  if(cfg.noteSigningCodes().isEmpty())warnings.add("No note signing codes are configured: every clinical note signature is refused.");
+  var longitudinal=new LongitudinalAuthenticatedGateway(persistence,guard,sink,new UnavailableEscalation(),signing);
+  var longitudinalHandler=new LongitudinalHttpHandler(bearer,evidence,longitudinal,clock);
+  var observationHandler=new ObservationGovernanceHttpHandler(bearer,governance::apply,clock,new ObservationReentryService(governance,longitudinal,evidence));
+
+  // Placement, ADT and provisioning share the encounter gateway and the M01 patient gate.
+  BedOccupancyHttpHandler.ScopedConnections beds=a->()->scoped.open(a);
+  EncounterAdmissionGateway encounters=new EncounterAdmissionGateway.CaseStateGateway(new PersistenceStateLoader(persistence));
+  GatedPlacementGuard.PatientGate patientGate=(a,p)->new PatientExistence(()->scoped.open(a)).requireActive(a,p);
+  var provisioning=new EncounterProvisioningHttpHandler(bearer,evidence,new LongitudinalJdbcProvisioning(clinical,longitudinalKeys),patientGate,clock);
+  var bed=new BedOccupancyHttpHandler(bearer,beds,clock,new GatedPlacementGuard(encounters,clock,patientGate));
+  var adt=new AdtWorkflowHttpHandler(bearer,beds,clock,encounters,patientGate);
+  var encounterWorklist=new EncounterWorklistHttpHandler(bearer,beds,clock);
+  DiagnosisHttpHandler.ScopedConnections diagnosesScope=a->()->scoped.open(a);
+  var diagnoses=new DiagnosisHttpHandler(bearer,diagnosesScope,clock);
+  var attachments=new AttachmentAuthorityHttpHandler(bearer,diagnosesScope,clock);
+  var registry=new PatientRegistryHttpHandler(bearer,a->()->scoped.open(a),roster,clock,fingerprint.activeKey().getEncoded());
+  // M01 attributes and name/birth-date search: both keys are optional configuration. Without them, or without a configured search limit, these routes refuse.
+  PatientAttributeKeys attributeKeys=PatientAttributeKeys.UNCONFIGURED;
+  if(cfg.patientAttributeKeyId()!=null&&cfg.patientLookupKeyId()!=null){
+   try{var envelopeKeys=new KmsKeyResolver(kms,cfg.patientAttributeKeyId(),cfg.retiredKeyIds());byte[] hmac=new KmsKeyResolver(kms,cfg.patientLookupKeyId(),Set.of()).activeKey().getEncoded();
+    attributeKeys=new PatientAttributeKeys(){@Override public org.medicuria.longitudinal.LongitudinalEnvelopeCrypto.KeyResolver envelope(){return envelopeKeys;}@Override public byte[] hmacKey(){return hmac.clone();}};
+   }catch(RuntimeException e){throw no("kms_key_unavailable");}
+  }else warnings.add("Patient attribute or lookup key is not configured: patient identifiers, contacts, address, aliases and name search refuse.");
+  if(cfg.patientSearchesPerMinute()==0)warnings.add("MEDICURIA_PATIENT_SEARCHES_PER_MINUTE is not configured: patient name search refuses.");
+  final PatientAttributeKeys patientKeys=attributeKeys;
+  PatientAttributeHttpHandler.IndexRunners indexRunners=null;
+  if(cfg.lookupIndexerDb()!=null&&PatientAttributeKeys.usable(patientKeys)){
+   DataSource indexerDb=driverManager(cfg.lookupIndexerDb());verifyRestrictedRole(indexerDb,"lookup_indexer_database");
+   indexRunners=actor->new PatientLookupIndexRunner(()->{Connection c=indexerDb.getConnection();try{c.setAutoCommit(false);ScopedDbTransaction.bind(c,actor);return c;}catch(SQLException|RuntimeException e){try{c.close();}catch(SQLException ignored){/* the original failure is the one to report */}throw e;}},patientKeys.hmacKey());
+  }
+  var patientAttributes=new PatientAttributeHttpHandler(bearer,a->new PatientAttributeService(()->scoped.open(a),patientKeys,cfg.patientSearchesPerMinute()),indexRunners,clock);
+
+  // Triage.
+  var triagePort=new TriageJdbcPersistence(clinical,triageKeys);
+  PatientExistenceAccess.ScopedConnections existenceScope=scoped::open;
+  var triageGate=new TriagePatientGate(actor->PatientExistenceAccess.forCaller(existenceScope,actor));
+  var coordinator=new TriageCommandCoordinator(triagePort,triageGate);
+  var acuity=new TriageAcuityPolicyJdbc(a->()->scoped.open(a));
+  var reader=new TriageAuthenticatedReadGateway(triagePort);
+  var triageCommands=new TriageCommandHttpHandler(bearer,evidence,new TriageAuthenticatedCommandGateway(coordinator,acuity),clock);
+  var triageIntake=new TriageIntakeHttpHandler(bearer,evidence,coordinator,clock);
+  var triageRead=new TriageReadHttpHandler(bearer,evidence,reader,clock);
+  var triageWorklist=new TriageWorklistHttpHandler(bearer,evidence,reader,clock);
+  var triageFacilityQueue=new org.medicuria.triage.TriageFacilityQueueHttpHandler(bearer,evidence,triagePort::caseIds,reader,clock);
+  var triageAnnotations=new TriageQueueAnnotationHttpHandler(bearer,evidence,reader,acuity::active,clock);
+  var emergency=new EmergencyIntakeHttpHandler(bearer,new EmergencyIntakeService(triagePort,coordinator,fingerprint.activeKey().getEncoded()),roster,clock);
+  var acuityHandler=new TriageAcuityPolicyHttpHandler(bearer,acuity,clock);
+
+  // Gated modules are always mounted. Their own gates answer 503 module_not_authorized before authentication unless the flag and reference are both set.
+  var allergies=new AllergyHttpHandler(bearer,a->()->scoped.open(a),clock,new ModuleGate("M07",env::get));
+  var imagingGate=ImagingModuleGate.fromEnvironment(env::get);
+  var imaging=new ImagingHttpHandler(bearer,a->()->scoped.open(a),
+    connections->new ImagingJdbc(connections,imagingGate,new ImagingPorts.RefusingSchedulingReadContract(),new ImagingPorts.RefusingPacsViewerPort()),imagingGate,clock);
+
+  // Read the current published M24 roster for the authenticated caller's facility.
+  var nursingShifts=M24PublishedRoster.configured(env,cfg.cell(),cfg.tenant(),clock);
+  var nursing=new NursingHttpHandler(bearer,a->()->scoped.open(a),nursingShifts,new NursingModuleGate(env::get),clock);
+
+  // M08: the shipped services refuse (formulary_unavailable, rule_evaluator_unconfigured) until reviewed M30 and rule-engine adapters exist, even when the gate is open.
+  var medicationGate=new ModuleGate("M08",env::get);
+  var medication=new MedicationHttpHandler(bearer,a->()->scoped.open(a),MedicationHttpHandler.refusing(medicationGate),medicationGate,clock);
+
+  // M09 reads doses from M08 through the adapter, so it needs both gates. Bedside verification (M36) and M30 content stay unintegrated: check and administer refuse even with the gates open, DOWNTIME entry included (downtime_entry_unavailable).
+  var doseAdministration=new DoseAdministrationHttpHandler(bearer,a->()->scoped.open(a),clock,new ModuleGate("M09",env::get),DoseAdministrationPorts.ordersOnly(new MedicationDoseOrderAdapter(medicationGate)));
+
+  // M11: the handler answers 503 module_not_authorized before authentication unless the flag and reference are both set.
+  var laboratory=new LabHttpHandler(bearer,a->()->scoped.open(a),clock,new LabModuleGate(env::get));
+
+  HttpHandler health=x->{
+   String path=x.getRequestURI().getRawPath();
+   if(!"GET".equals(x.getRequestMethod())){ClinicalResponse.send(x,405,ClinicalResponse.problem(405,"method_not_allowed"));return;}
+   if(path.equals("/health/live")){ClinicalResponse.send(x,200,"{\"process\":\"alive\"}");return;}
+   boolean ready=verifier.ready()&&ping(clinical)&&ping(rosterDb);
+   ClinicalResponse.send(x,ready?200:503,ready?"{\"status\":\"ready\"}":ClinicalResponse.problem(503,"not_ready"));
+  };
+
+  List<ProductionRouter.Route> routes=List.of(
+    route("health",u->"/health/live".equals(u.getRawPath())||"/health/ready".equals(u.getRawPath()),health),
+    route("staff-cell",u->StaffCellHttpHandler.handles(u.getRawPath()),new StaffCellHttpHandler(bearer,clinical,consent,clock)),
+    route("adt",u->startsWith(u,"/api/v1/clinical/adt/"),adt),
+    route("allergies",u->AllergyHttpHandler.handles(u.getRawPath()),allergies),
+    route("provisioning",u->EncounterProvisioningHttpHandler.handles(u.getRawPath()),provisioning),
+    route("longitudinal",u->LongitudinalHttpHandler.handles(u.getRawPath()),longitudinalHandler),
+    route("encounter-worklist",u->EncounterWorklistHttpHandler.handles(u.getRawPath()),encounterWorklist),
+    route("patient-attributes",u->PatientAttributeHttpHandler.handles(u.getRawPath()),patientAttributes),
+    route("registry",u->PatientRegistryHttpHandler.handles(u.getRawPath()),registry),
+    route("beds",u->BedOccupancyHttpHandler.handles(u.getRawPath()),bed),
+    route("diagnoses",u->DiagnosisHttpHandler.handles(u.getRawPath()),diagnoses),
+    route("attachments",u->AttachmentAuthorityHttpHandler.handles(u.getRawPath()),attachments),
+    route("observation-governance",u->ObservationGovernanceHttpHandler.handles(u.getRawPath()),observationHandler),
+    route("triage-emergency",u->EmergencyIntakeHttpHandler.PATH.equals(u.getRawPath()),emergency),
+    route("triage-acuity",u->TriageAcuityPolicyHttpHandler.handles(u.getRawPath()),acuityHandler),
+    route("triage-intake",u->TriageIntakeHttpHandler.route(u)!=null,triageIntake),
+    route("triage-commands",u->TriageCommandHttpHandler.route(u)!=null,triageCommands),
+    route("triage-facility-queue",u->org.medicuria.triage.TriageFacilityQueueHttpHandler.handles(u.getRawPath()),triageFacilityQueue),
+    route("triage-worklist",u->TriageWorklistHttpHandler.route(u)!=null,triageWorklist),
+    route("triage-annotations",u->TriageQueueAnnotationHttpHandler.route(u)!=null,triageAnnotations),
+    route("triage-read",u->TriageReadHttpHandler.route(u)!=null,triageRead),
+    route("nursing",u->startsWith(u,"/api/v1/clinical/nursing/"),nursing),
+    route("laboratory",u->startsWith(u,"/api/v1/clinical/lab/"),laboratory),
+    route("medication",u->startsWith(u,"/api/v1/medication/"),medication),
+    route("dose-administration",u->DoseAdministrationHttpHandler.handles(u.getRawPath()),doseAdministration),
+    route("imaging",u->startsWith(u,"/api/v1/imaging/"),imaging));
+  org.medicuria.events.ClinicalOutboxRunner outbox=null;
+  if(cfg.outboxDb()!=null){
+   DataSource outboxDb=driverManager(cfg.outboxDb());verifyRestrictedRole(outboxDb,"outbox_database");
+   outbox=org.medicuria.facility.BedProjectionOutbox.runner(clinical,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),clock);
+  }else warnings.add("MEDICURIA_OUTBOX_DB is not configured: clinical outbox events stay pending and the bed-state projection is not updated.");
+  return new Assembly(new ProductionRouter(routes),verifier,List.copyOf(warnings),outbox);
+ }
+ private static ProductionRouter.Route route(String name,java.util.function.Predicate<URI> owns,HttpHandler handler){return new ProductionRouter.Route(name,owns,handler);}
+ private static boolean startsWith(URI u,String prefix){return u.getRawPath()!=null&&u.getRawPath().startsWith(prefix);}
+
+ /** Assembles and starts listening, refusing before the bind if any gate fails. */
+ public static HttpServer start(ProductionConfig cfg,ProductionPorts ports,DataSource clinical,DataSource roster,PinnedJwksVerifier.JwksFetcher jwks,Clock clock)throws IOException{
+  Assembly a=assemble(cfg,ports,clinical,roster,jwks,clock);
+  for(String w:a.warnings()){System.getLogger("org.medicuria.production").log(System.Logger.Level.WARNING,w);}
+  HttpServer server=HttpServer.create(new InetSocketAddress(cfg.bindHost(),cfg.port()),128);
+  server.createContext("/",a.router());
+  server.setExecutor(Executors.newFixedThreadPool(32));
+  var refresher=Executors.newSingleThreadScheduledExecutor(r->{Thread t=new Thread(r,"jwks-refresh");t.setDaemon(true);return t;});
+  refresher.scheduleWithFixedDelay(()->{
+   try{a.verifier().refresh();}
+   catch(InterruptedException e){Thread.currentThread().interrupt();}
+   catch(IOException|RuntimeException e){System.getLogger("org.medicuria.production").log(System.Logger.Level.ERROR,"JWKS refresh failed; the current keyset stays valid only until its window ends");}
+  },1,1,TimeUnit.HOURS);
+  if(a.outbox()!=null)a.outbox().start(Duration.ofSeconds(5));
+  server.start();
+  return server;
+ }
+
+ static DataSource driverManager(ProductionConfig.Database db){
+  return (DataSource)Proxy.newProxyInstance(DataSource.class.getClassLoader(),new Class<?>[]{DataSource.class},(p,m,a)->{
+   if(m.getName().equals("getConnection")&&(a==null||a.length==0))return DriverManager.getConnection(db.url(),db.user(),db.password());
+   if(m.getName().equals("toString"))return "ProductionDriverManagerSource";
+   throw new UnsupportedOperationException(m.getName());
+  });
+ }
+
+ /** Process entry point. Exits 78 with a stable refusal code unless every gate passes. */
+ public static void main(String[] args)throws Exception{
+  HttpServer server;
+  try{
+   ProductionConfig cfg=ProductionConfig.fromEnvironment(System.getenv());
+   server=start(cfg,ProductionPorts.discover(),driverManager(cfg.clinicalDb()),driverManager(cfg.rosterDb()),PinnedJwksVerifier.https(SSLContext.getDefault()),Clock.systemUTC());
+  }catch(ProductionStartupRefused r){System.err.println("clinical-core refused to start: "+r.code());System.exit(78);return;}
+  Runtime.getRuntime().addShutdownHook(new Thread(()->server.stop(5)));
+  System.err.println("clinical-core listening on "+server.getAddress());
+ }
+}

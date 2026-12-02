@@ -9,10 +9,10 @@ Machine-readable matrix: `registers/mega600/M02.json` (validated by `tests/test_
 | Service | `services/scheduling-core` (Spring Boot 4.1.2, Java 25): store, API, OIDC resource-server admission | real service; resources, slots, appointments, waitlist, command idempotency, audit, outbox |
 | Database | `scheduling-core/db/migration/V001-V003` | 8 FORCE-RLS tables, slot exclusion constraint, one active appointment per slot, transition trigger, immutable audit |
 | Tests | `SchedulingPgIntegrationTest` (5 tests), `tests/m02_scheduling_openapi.test.mjs`, `tests/m02_scheduling_web.test.mjs` | sequential, single cell |
-| API | `contracts/openapi/synqoria-m02-scheduling-v1.yaml` | route/response parity test present |
+| API | `contracts/openapi/medicuria-m02-scheduling-v1.yaml` | route/response parity test present |
 | Web | `components/scheduling/SchedulingWorkbench.tsx`, `lib/scheduling/*`, `/workforce/scheduling` | M02-S01..S05 `source_api_workflow_ci_verified_unaccepted` |
 | CI | `m02-scheduling-pg18.yml` (Java 25 and 27), `m02-scheduling-web.yml` | present |
-| Overlap | quarantined clinical-core appointment slice (V012-V014, `org.synqoria.scheduling`, 81 files) | earlier, JDK-only; overlaps the live service; left untouched |
+| Overlap | quarantined clinical-core appointment slice (V012-V014, `org.medicuria.scheduling`, 81 files) | earlier, JDK-only; overlaps the live service; left untouched |
 | History | every branch and closed PR head is in `main` (PR #65 manifest) | nothing to recover |
 
 M02 is the most complete of the modules examined so far; most checkpoints are satisfied by reuse and the gaps are real functional ones.

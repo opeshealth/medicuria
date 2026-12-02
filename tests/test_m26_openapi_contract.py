@@ -7,9 +7,9 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = yaml.safe_load((ROOT / "contracts/openapi/synqoria-m26-nutrition-v1.yaml").read_text(encoding="utf-8"))
-api = (ROOT / "services/nutrition-core/src/main/java/org/synqoria/nutrition/Api.java").read_text(encoding="utf-8")
-perm = (ROOT / "services/nutrition-core/src/main/java/org/synqoria/nutrition/domain/Domain.java").read_text(encoding="utf-8")
+spec = yaml.safe_load((ROOT / "contracts/openapi/medicuria-m26-nutrition-v1.yaml").read_text(encoding="utf-8"))
+api = (ROOT / "services/nutrition-core/src/main/java/org/medicuria/nutrition/Api.java").read_text(encoding="utf-8")
+perm = (ROOT / "services/nutrition-core/src/main/java/org/medicuria/nutrition/domain/Domain.java").read_text(encoding="utf-8")
 
 errors = []
 assert spec["openapi"].startswith("3.1"), "OpenAPI 3.1 expected"

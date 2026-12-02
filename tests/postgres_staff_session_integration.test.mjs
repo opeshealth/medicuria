@@ -7,8 +7,8 @@ import {randomBytes} from "node:crypto";
 import {sealOpaqueStaffTicket} from "../apps/web/lib/opaque-staff-session.mjs";
 import {SESSION_INSERT_SQL,SESSION_READ_SQL,SESSION_REVOKE_SQL} from "../apps/web/lib/postgres-staff-session-store.mjs";
 
-if(process.env.SYNQORIA_POSTGRES_INTEGRATION!=="1")throw Error("Requires disposable PostgreSQL identity test DB");
-const cfg={PGHOST:"127.0.0.1",PGPORT:"5432",PGUSER:"postgres",PGPASSWORD:"test-only-never-use-production",PGDATABASE:"synqoria_oidc_test"};
+if(process.env.MEDICURIA_POSTGRES_INTEGRATION!=="1")throw Error("Requires disposable PostgreSQL identity test DB");
+const cfg={PGHOST:"127.0.0.1",PGPORT:"5432",PGUSER:"postgres",PGPASSWORD:"test-only-never-use-production",PGDATABASE:"medicuria_oidc_test"};
 const env={...process.env,...cfg,PGOPTIONS:"-c statement_timeout=10000"};
 let cmd="psql",args=["-X","-A","-t","-v","ON_ERROR_STOP=1"];
 if(spawnSync("psql",["--version"],{encoding:"utf8"}).status!==0){
@@ -31,7 +31,7 @@ const parallel=text=>new Promise((resolve,reject)=>{
  p.stdin.end(text);
 });
 const esc=s=>s.replaceAll("'","''");
-const runtime=sql=>"SET ROLE synqoria_staff_session_runtime;\n"+sql;
+const runtime=sql=>"SET ROLE medicuria_staff_session_runtime;\n"+sql;
 const prepared=(name,sql,types,values)=>"PREPARE "+name+"("+types+") AS "+sql+";\nEXECUTE "+name+"("+values+");";
 const insert=(s)=>runtime(prepared("create_staff",SESSION_INSERT_SQL,
  "text,text,bigint",["'"+s.digest+"'","'"+esc(s.ciphertext)+"'",String(s.expiresAt)].join(",")));
@@ -47,7 +47,7 @@ const makeRecord=()=>({
  subject:"verified-staff",role:"nurse",revision:15,
  capabilities:["patient:view"],bearer:"aaa.bbb.ccc",issuedAt:now,expiresAt:now+240000
 });
-const newSeal=()=>sealOpaqueStaffTicket(makeRecord(),{env:{SYNQORIA_STAFF_TOKEN_WRAP_KEY:wrapKey},now});
+const newSeal=()=>sealOpaqueStaffTicket(makeRecord(),{env:{MEDICURIA_STAFF_TOKEN_WRAP_KEY:wrapKey},now});
 
 test("P03-B0037 real identity schema installs FORCE RLS without LOGIN/BYPASSRLS role",()=>{
  const dir="../services/identity/db/";
@@ -55,11 +55,11 @@ test("P03-B0037 real identity schema installs FORCE RLS without LOGIN/BYPASSRLS 
   const sql=readFileSync(new URL(dir+file,import.meta.url),"utf8");
   run(sql);
  }
- const role=run("SELECT rolcanlogin,rolbypassrls FROM pg_roles WHERE rolname='synqoria_staff_session_runtime';");
+ const role=run("SELECT rolcanlogin,rolbypassrls FROM pg_roles WHERE rolname='medicuria_staff_session_runtime';");
  assert.match(role,/f\|f/);
- const rls=run("SELECT relrowsecurity,relforcerowsecurity FROM pg_class WHERE oid='synqoria_identity.staff_sessions'::regclass;");
+ const rls=run("SELECT relrowsecurity,relforcerowsecurity FROM pg_class WHERE oid='medicuria_identity.staff_sessions'::regclass;");
  assert.match(rls,/t\|t/);
- const policies=run("SELECT count(*) FROM pg_policies WHERE schemaname='synqoria_identity' AND tablename='staff_sessions';");
+ const policies=run("SELECT count(*) FROM pg_policies WHERE schemaname='medicuria_identity' AND tablename='staff_sessions';");
  assert.equal(policies.trim(),"3");
 });
 test("P03-B0037 real PostgreSQL insertion, lookup, revocation and replay denial",()=>{
@@ -72,12 +72,12 @@ test("P03-B0037 real PostgreSQL insertion, lookup, revocation and replay denial"
  assert.doesNotMatch(run(read(s)),new RegExp(s.ciphertext.replaceAll(".","[.]")));
 });
 test("P03-B0037 unauthorized roles cannot browse sessions or overwrite ciphertext",()=>{
- run("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='synqoria_staff_session_untrusted') THEN CREATE ROLE synqoria_staff_session_untrusted NOLOGIN NOBYPASSRLS; END IF; END $$;");
- const denied=run("SET ROLE synqoria_staff_session_untrusted;\nSELECT session_digest FROM synqoria_identity.staff_sessions;",{fail:true});
+ run("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_staff_session_untrusted') THEN CREATE ROLE medicuria_staff_session_untrusted NOLOGIN NOBYPASSRLS; END IF; END $$;");
+ const denied=run("SET ROLE medicuria_staff_session_untrusted;\nSELECT session_digest FROM medicuria_identity.staff_sessions;",{fail:true});
  assert.match(denied,/permission denied/i);
  const s=newSeal();
  run(insert(s));
- const deniedUpdate=run(runtime("UPDATE synqoria_identity.staff_sessions SET sealed_record='forged' WHERE session_digest='"+s.digest+"';"),{fail:true});
+ const deniedUpdate=run(runtime("UPDATE medicuria_identity.staff_sessions SET sealed_record='forged' WHERE session_digest='"+s.digest+"';"),{fail:true});
  assert.match(deniedUpdate,/permission denied/i);
 });
 test("P03-B0037 expired or over-ten-minute sessions cannot be inserted",()=>{
@@ -85,7 +85,7 @@ test("P03-B0037 expired or over-ten-minute sessions cannot be inserted",()=>{
  const tooLate=runtime(prepared("long_staff",SESSION_INSERT_SQL,"text,text,bigint",
   "'"+s.digest+"','"+esc(s.ciphertext)+"',"+String(now+900000)));
  assert.match(run(tooLate),/INSERT 0 0/);
- const bad=runtime("INSERT INTO synqoria_identity.staff_sessions(session_digest,sealed_record,expires_at) VALUES ('"+s.digest+"','"+esc(s.ciphertext)+"',clock_timestamp()+INTERVAL '12 minutes');");
+ const bad=runtime("INSERT INTO medicuria_identity.staff_sessions(session_digest,sealed_record,expires_at) VALUES ('"+s.digest+"','"+esc(s.ciphertext)+"',clock_timestamp()+INTERVAL '12 minutes');");
  assert.match(run(bad,{fail:true}),/row-level security|check constraint/i);
 });
 test("P03-B0037 eight separate PostgreSQL connections cannot duplicate one ticket",async()=>{

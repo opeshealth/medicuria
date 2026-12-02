@@ -18,12 +18,12 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 
-SCHEMA = "synqoria.sedm.inventory.v1"
+SCHEMA = "medicuria.sedm.inventory.v1"
 SCANNER_VERSION = "1.1.0"
 MAX_SOURCE_BYTES = 2 * 1024 * 1024
 SKIP_PARTS = {"node_modules", "target", ".next", ".git", "evidence", "demo data"}
 TEXT_SUFFIXES = {".go", ".java", ".yml", ".yaml", ".json", ".xml", ".sql", ".sh", ".mjs", ".ts", ".tsx", ".js", ".md", ".tpl"}
-ENV_PATTERN = re.compile(r"\b(?:SYNQORIA_[A-Z][A-Z0-9_]*|PGHOST|PGPORT|PGDATABASE|PGUSER|PGPASSWORD|JAVA_OPTS|NODE_ENV)\b")
+ENV_PATTERN = re.compile(r"\b(?:MEDICURIA_[A-Z][A-Z0-9_]*|PGHOST|PGPORT|PGDATABASE|PGUSER|PGPASSWORD|JAVA_OPTS|NODE_ENV)\b")
 SECRET_PATTERN = re.compile(r"PASSWORD|SECRET|TOKEN|CREDENTIAL|PRIVATE_KEY|COOKIE_KEY|WRAP_KEY|ROUTING_KEY|AUDIT_PEPPER")
 SQL_IDENTIFIER = r'"?([A-Za-z_][A-Za-z0-9_]*)"?'
 GATED_MODULES = {"M07", "M08", "M09", "M10", "M11", "M12", "M13", "M14", "M15", "M17", "M18", "M19", "M20", "M36"}
@@ -75,12 +75,12 @@ def source_files(root: Path) -> tuple[list[str], dict[str, str], list[dict]]:
 
 
 def registry(texts: dict[str, str]) -> dict[str, dict]:
-    name = "deploy/production/chart/synqoria/templates/_helpers.tpl"
+    name = "deploy/production/chart/medicuria/templates/_helpers.tpl"
     text = texts.get(name, "")
     result = {}
     # The existing Helm registry is YAML embedded in a Go template. Limit parsing
     # to its two explicit definitions instead of attempting to interpret templates.
-    for definition, kind in (("synqoria.registry", "service"), ("synqoria.workerRegistry", "worker")):
+    for definition, kind in (("medicuria.registry", "service"), ("medicuria.workerRegistry", "worker")):
         section = re.search(r'\{\{-?\s*define\s+"' + re.escape(definition) + r'"\s*-?\}\}(.*?)\{\{-?\s*end\s*-?\}\}', text, re.S)
         if not section:
             continue
@@ -299,7 +299,7 @@ def components(paths: list[str], texts: dict[str, str], chart: dict[str, dict]) 
             entry["kind"] = chart.get(name, {}).get("kind", "service")
         entry["productionChart"] = chart.get(name)
         if name in {"clinical-core", "web"}:
-            entry["productionChart"] = {"source": {"path": "deploy/production/chart/synqoria/templates/" + ("clinical-core.yaml" if name == "clinical-core" else "web.yaml")}, "port": 8480 if name == "clinical-core" else 3000}
+            entry["productionChart"] = {"source": {"path": "deploy/production/chart/medicuria/templates/" + ("clinical-core.yaml" if name == "clinical-core" else "web.yaml")}, "port": 8480 if name == "clinical-core" else 3000}
         entry["environmentVariables"] = environment(root, component_sources)
         entry["requiredSecretReferences"] = [{"name": item["name"], "valueIncluded": False, "sources": item["sources"]} for item in entry["environmentVariables"] if item["sensitiveName"]]
         entry["images"] = image_declarations(root, component_sources)
@@ -325,10 +325,10 @@ def components(paths: list[str], texts: dict[str, str], chart: dict[str, dict]) 
         db_name = "clinical" if name == "clinical-core" else chart.get(name, {}).get("db")
         if db_name:
             entry["database"]["chartProvisioning"] = {
-                "database": "synqoria_" + db_name,
-                "ownerRole": "synqoria_" + db_name + "_migrator",
-                "runtimeRole": "synqoria_clinical_runtime" if name == "clinical-core" else chart[name]["role"],
-                "source": {"path": "deploy/production/chart/synqoria/templates/migrations.yaml"},
+                "database": "medicuria_" + db_name,
+                "ownerRole": "medicuria_" + db_name + "_migrator",
+                "runtimeRole": "medicuria_clinical_runtime" if name == "clinical-core" else chart[name]["role"],
+                "source": {"path": "deploy/production/chart/medicuria/templates/migrations.yaml"},
                 "verification": "chart_declaration_only",
             }
         deployables.append(entry)
@@ -347,7 +347,7 @@ def scan_repository(root: Path | str) -> dict:
     stack_name = "registers/stack-stable-2026-11-06.json"
     stack = json.loads(texts.get(stack_name, "{}"))
     evidence = []
-    for path in ("docs/authority/SYNQORIA_Platform_Architecture_v2.1.md", "docs/authority/SYNQORIA_UIUX_Master_v1.1.md", "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md", "deploy/production/README.md", "deploy/production/REQUIRED_INPUTS.md", "deploy/production/KMS_PROVIDER_INTERFACE.md", "deploy/production/BACKUP_RESTORE_RUNBOOK.md"):
+    for path in ("docs/authority/MEDICURIA_Platform_Architecture_v2.1.md", "docs/authority/MEDICURIA_UIUX_Master_v1.1.md", "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md", "deploy/production/README.md", "deploy/production/REQUIRED_INPUTS.md", "deploy/production/KMS_PROVIDER_INTERFACE.md", "deploy/production/BACKUP_RESTORE_RUNBOOK.md"):
         if path in texts:
             evidence.append({"path": path, "sha256": hashlib.sha256((root / path).read_bytes()).hexdigest()})
     gaps = []
@@ -367,7 +367,7 @@ def scan_repository(root: Path | str) -> dict:
     profile_sources = []
     for path, text in texts.items():
         if path.startswith("deploy/") and Path(path).suffix in {".yaml", ".yml", ".sh"}:
-            for match in re.finditer(r"\b(?:profiles:|SYNQORIA_(?:DEPLOYMENT_)?PROFILE)", text):
+            for match in re.finditer(r"\b(?:profiles:|MEDICURIA_(?:DEPLOYMENT_)?PROFILE)", text):
                 profile_sources.append(reference(path, text, match.start()))
     capabilities = []
     for name, pattern in (
@@ -393,7 +393,7 @@ def scan_repository(root: Path | str) -> dict:
         "serviceDependencies": [{"service": component["name"], "buildDependencies": component["dependencies"], "runtimeDeclarations": component["sourceDependencies"]} for component in deployables],
         "productionRegistry": chart,
         "infrastructureComponents": infrastructure,
-        "deploymentProfiles": {"declaredSourceReferences": profile_sources, "existingProductionChart": "deploy/production/chart/synqoria", "existingSyntheticStack": "deploy/synthetic/compose.yaml", "hardwareCapacityVerified": False},
+        "deploymentProfiles": {"declaredSourceReferences": profile_sources, "existingProductionChart": "deploy/production/chart/medicuria", "existingSyntheticStack": "deploy/synthetic/compose.yaml", "hardwareCapacityVerified": False},
         "missingDeploymentComponents": gaps,
         "deploymentCapabilities": capabilities,
         "productionReleaseGates": {"authority": acceptance_name, "hospitalProductionRelease": acceptance.get("hospitalProductionRelease", "UNKNOWN"), "gates": acceptance.get("gates", []), "issue71Modules": sorted(GATED_MODULES), "inventoryMayAuthorizeRelease": False},

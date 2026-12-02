@@ -13,7 +13,7 @@ on:
       - 'tests/ops_proxy_extension_slots.test.mjs'
       - 'tests/m21_governance_screens_web.test.mjs'
       - 'apps/web/components/ProcurementGovernancePanel.tsx'
-      - 'services/operations-core/src/main/java/org/synqoria/operations/domain/StockClassGuard.java'
+      - 'services/operations-core/src/main/java/org/medicuria/operations/domain/StockClassGuard.java'
       - '.github/workflows/ops-web-contract-tests.yml'
 permissions:
   contents: read

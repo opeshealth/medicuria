@@ -41,7 +41,7 @@ class M40FullBackupChainTests(unittest.TestCase):
         self.arn = self.kms.create_key(Description="Medicuria disposable CI-only key")[
             "KeyMetadata"
         ]["Arn"]
-        self.bucket = "synqoria-m40-complete-chain-ci"
+        self.bucket = "medicuria-m40-complete-chain-ci"
         self.s3.create_bucket(
             Bucket=self.bucket, ObjectLockEnabledForBucket=True,
             CreateBucketConfiguration={"LocationConstraint": "eu-west-1"},

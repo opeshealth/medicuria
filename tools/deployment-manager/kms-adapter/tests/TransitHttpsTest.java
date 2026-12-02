@@ -1,4 +1,4 @@
-package org.synqoria.sedm.kms;
+package org.medicuria.sedm.kms;
 
 import com.sun.net.httpserver.HttpsConfigurator;
 import com.sun.net.httpserver.HttpsParameters;
@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManagerFactory;
-import org.synqoria.production.ClinicalKmsProvider;
+import org.medicuria.production.ClinicalKmsProvider;
 
 /** Synthetic TLS protocol fixture. Never included in the production adapter JAR. */
 public final class TransitHttpsTest {
@@ -73,16 +73,16 @@ public final class TransitHttpsTest {
         });
         server.start();
         Map<String, String> environment = new HashMap<>();
-        environment.put("SYNQORIA_KMS_TRANSIT_ENDPOINT", "https://localhost:" + server.getAddress().getPort());
-        environment.put("SYNQORIA_KMS_TRANSIT_CA_FILE", directory.resolve("ca.pem").toString());
-        environment.put("SYNQORIA_KMS_TRANSIT_CLIENT_KEYSTORE_FILE", directory.resolve("client.p12").toString());
-        environment.put("SYNQORIA_KMS_TRANSIT_CLIENT_PASSWORD_FILE", directory.resolve("password.txt").toString());
-        environment.put("SYNQORIA_KMS_TRANSIT_TOKEN_FILE", directory.resolve("token.txt").toString());
-        environment.put("SYNQORIA_KMS_TRANSIT_RECEIPTS_FILE", directory.resolve("receipts.txt").toString());
+        environment.put("MEDICURIA_KMS_TRANSIT_ENDPOINT", "https://localhost:" + server.getAddress().getPort());
+        environment.put("MEDICURIA_KMS_TRANSIT_CA_FILE", directory.resolve("ca.pem").toString());
+        environment.put("MEDICURIA_KMS_TRANSIT_CLIENT_KEYSTORE_FILE", directory.resolve("client.p12").toString());
+        environment.put("MEDICURIA_KMS_TRANSIT_CLIENT_PASSWORD_FILE", directory.resolve("password.txt").toString());
+        environment.put("MEDICURIA_KMS_TRANSIT_TOKEN_FILE", directory.resolve("token.txt").toString());
+        environment.put("MEDICURIA_KMS_TRANSIT_RECEIPTS_FILE", directory.resolve("receipts.txt").toString());
         ClinicalKmsProvider.Factory factory = ServiceLoader.load(ClinicalKmsProvider.Factory.class).stream()
             .map(ServiceLoader.Provider::get).filter(value -> value.name().equals("transit-managed")).findFirst().orElseThrow();
         try {
-            var insecure = new HashMap<>(environment); insecure.put("SYNQORIA_KMS_TRANSIT_ENDPOINT", "http://localhost:8200"); deny(() -> factory.create(insecure));
+            var insecure = new HashMap<>(environment); insecure.put("MEDICURIA_KMS_TRANSIT_ENDPOINT", "http://localhost:8200"); deny(() -> factory.create(insecure));
             var provider = factory.create(environment); require(provider.productionGrade());
             require(Arrays.equals(material, provider.resolve("clinical/longitudinal/v1").getEncoded()));
             require(Arrays.equals(material, provider.resolve("clinical/longitudinal/v1").getEncoded())); require(decrypts.get() == 2);

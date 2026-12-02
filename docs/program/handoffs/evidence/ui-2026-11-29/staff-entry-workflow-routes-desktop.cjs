@@ -4,7 +4,7 @@ const path = require('node:path');
 const cp = require('node:child_process');
 const assert = require('node:assert/strict');
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || 'playwright-core');
-const root = process.env.SYNQORIA_AUDIT_ROOT || path.resolve(__dirname, '../../../../..');
+const root = process.env.former-product_AUDIT_ROOT || path.resolve(__dirname, '../../../../..');
 const web = 'https://web-synthetic.test:13443';
 const expected = process.env.EXPECTED_BUILD;
 if (!expected) throw Error('EXPECTED_BUILD is required; wait for the published build GO.');
@@ -30,7 +30,7 @@ const report = { startedAt: new Date().toISOString(), expectedBuild: expected, s
 const output = process.argv[2] || path.join(__dirname, 'staff-entry-workflow-routes-desktop.json');
 if (fs.existsSync(output)) { const previous = JSON.parse(fs.readFileSync(output)); report.previousRuns = [...(previous.previousRuns || []), {...previous, previousRuns: undefined}]; }
 const save = () => fs.writeFileSync(output, JSON.stringify(report, null, 2) + '\n');
-const build = () => cp.execFileSync('docker', ['exec', 'synqoria-local-web-1', 'node', '-e',
+const build = () => cp.execFileSync('docker', ['exec', 'former-product-local-web-1', 'node', '-e',
   "console.log(require('fs').readFileSync('/app/apps/web/.next/BUILD_ID','utf8').trim())"],
   { encoding: 'utf8', timeout: 15000 }).trim();
 const safePath = raw => new URL(raw).pathname.replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi, ':id');

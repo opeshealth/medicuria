@@ -1,6 +1,6 @@
 """M11 laboratory (GATED BUILD, Issue #71): handler <-> OpenAPI parity, capability / event parity with the services, and static guards that no clinical content ships.
 
-Engineering evidence only. Nothing here is clinical acceptance, and the module stays disabled until SYNQORIA_M11_ENABLED and SYNQORIA_M11_AUTHORIZATION_REF are configured.
+Engineering evidence only. Nothing here is clinical acceptance, and the module stays disabled until MEDICURIA_M11_ENABLED and MEDICURIA_M11_AUTHORIZATION_REF are configured.
 """
 import importlib.util
 import json
@@ -9,8 +9,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-LAB = ROOT / "services/clinical-core/src/main/java/org/synqoria/laboratory"
-SPEC = json.loads((ROOT / "contracts/openapi/synqoria-m11-laboratory-v1.json").read_text(encoding="utf-8"))
+LAB = ROOT / "services/clinical-core/src/main/java/org/medicuria/laboratory"
+SPEC = json.loads((ROOT / "contracts/openapi/medicuria-m11-laboratory-v1.json").read_text(encoding="utf-8"))
 HANDLER = (LAB / "LabHttpHandler.java").read_text(encoding="utf-8")
 SERVICES = {p.stem: p.read_text(encoding="utf-8") for p in LAB.glob("*.java")}
 ALL_JAVA = "\n".join(SERVICES.values())
@@ -67,8 +67,8 @@ class Parity(unittest.TestCase):
             for code in ("400", "401", "403", "404", "503"):
                 self.assertIn(code, op["responses"], (path, method, code))
             self.assertIn("module_not_authorized", op["responses"]["503"]["description"])
-        self.assertEqual(SPEC["x-gated-build"]["enableFlag"], "SYNQORIA_M11_ENABLED")
-        self.assertEqual(SPEC["x-gated-build"]["authorizationRef"], "SYNQORIA_M11_AUTHORIZATION_REF")
+        self.assertEqual(SPEC["x-gated-build"]["enableFlag"], "MEDICURIA_M11_ENABLED")
+        self.assertEqual(SPEC["x-gated-build"]["authorizationRef"], "MEDICURIA_M11_AUTHORIZATION_REF")
 
     def test_capabilities_in_the_contract_are_exactly_the_ones_the_services_demand(self):
         used = set(re.findall(r'guard\(a, "(lab:[a-z_]+)"\)', ALL_JAVA))

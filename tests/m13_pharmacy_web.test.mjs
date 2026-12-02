@@ -9,18 +9,18 @@ const NOT_BROWSER=new Set(["post /config/{kind}","post /config/versions/{id}/rev
 
 test("the pharmacy BFF is dark by default and needs BOTH settings",()=>{
  assert.equal(ph.pharmacyModuleState({}),"module_not_authorized");
- assert.equal(ph.pharmacyModuleState({SYNQORIA_M13_ENABLED:"true"}),"module_not_authorized");
- assert.equal(ph.pharmacyModuleState({SYNQORIA_M13_AUTHORIZATION_REF:"SYNTHETIC-AUTH-0001"}),"module_not_authorized");
- for(const bad of ["TRUE","1","yes","","false"])assert.equal(ph.pharmacyModuleState({SYNQORIA_M13_ENABLED:bad,SYNQORIA_M13_AUTHORIZATION_REF:"SYNTHETIC-AUTH-0001"}),"module_not_authorized",bad);
- for(const bad of ["short","has space in it","bad;ref-value-1",""])assert.equal(ph.pharmacyModuleState({SYNQORIA_M13_ENABLED:"true",SYNQORIA_M13_AUTHORIZATION_REF:bad}),"module_not_authorized",bad);
- assert.equal(ph.pharmacyModuleState({SYNQORIA_M13_ENABLED:"true",SYNQORIA_M13_AUTHORIZATION_REF:"SYNTHETIC-AUTH-0001"}),"enabled");
+ assert.equal(ph.pharmacyModuleState({MEDICURIA_M13_ENABLED:"true"}),"module_not_authorized");
+ assert.equal(ph.pharmacyModuleState({MEDICURIA_M13_AUTHORIZATION_REF:"SYNTHETIC-AUTH-0001"}),"module_not_authorized");
+ for(const bad of ["TRUE","1","yes","","false"])assert.equal(ph.pharmacyModuleState({MEDICURIA_M13_ENABLED:bad,MEDICURIA_M13_AUTHORIZATION_REF:"SYNTHETIC-AUTH-0001"}),"module_not_authorized",bad);
+ for(const bad of ["short","has space in it","bad;ref-value-1",""])assert.equal(ph.pharmacyModuleState({MEDICURIA_M13_ENABLED:"true",MEDICURIA_M13_AUTHORIZATION_REF:bad}),"module_not_authorized",bad);
+ assert.equal(ph.pharmacyModuleState({MEDICURIA_M13_ENABLED:"true",MEDICURIA_M13_AUTHORIZATION_REF:"SYNTHETIC-AUTH-0001"}),"enabled");
 });
 
 test("the proxy refuses first, then needs a trusted origin, authentication, CSRF and bounds",()=>{
  const proxy=read(root+"app/api/pharmacy/proxy/[...segments]/route.ts");
  const gate=proxy.indexOf('pharmacyModuleState(process.env)!=="enabled"');
  assert.ok(gate>0&&gate<proxy.indexOf("opsConfig()")&&gate<proxy.indexOf("await context.params")&&gate<proxy.indexOf("fetch(endpoint"));
- for(const needed of ['fail("module_not_authorized",503)','fail("cell_not_integrated",503)',"opsCheckCsrf","opsCheckOrigin","Idempotency-Key",'redirect:"error"',"SYNQORIA_PHARMACY_API_ORIGIN","8192",'parsed.protocol!=="https:"',"readBoundedBody"])assert.ok(proxy.includes(needed),needed);
+ for(const needed of ['fail("module_not_authorized",503)','fail("cell_not_integrated",503)',"opsCheckCsrf","opsCheckOrigin","Idempotency-Key",'redirect:"error"',"MEDICURIA_PHARMACY_API_ORIGIN","8192",'parsed.protocol!=="https:"',"readBoundedBody"])assert.ok(proxy.includes(needed),needed);
  assert.ok(!proxy.includes("AUTHORIZATION_REF")&&!proxy.includes("localStorage"));
 });
 
@@ -34,7 +34,7 @@ test("the proxy exchanges the session token per service and never forwards it",(
 });
 
 test("the BFF allows exactly the documented browser routes",()=>{
- const spec=JSON.parse(read("contracts/openapi/synqoria-m13-pharmacy-v1.json"));
+ const spec=JSON.parse(read("contracts/openapi/medicuria-m13-pharmacy-v1.json"));
  const base="/api/v1/pharmacy/";
  let browser=0;
  for(const [path,ops] of Object.entries(spec.paths))for(const method of Object.keys(ops)){

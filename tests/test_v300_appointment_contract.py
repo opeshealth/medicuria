@@ -1,5 +1,5 @@
 from pathlib import Path
-p=Path(__file__).resolve().parents[1]/'contracts/openapi/synqoria-appointments-quarantine.yaml'
+p=Path(__file__).resolve().parents[1]/'contracts/openapi/medicuria-appointments-quarantine.yaml'
 s=p.read_text()
 assert 'openapi: 3.1.0' in s
 assert 'quarantine' in s.lower()

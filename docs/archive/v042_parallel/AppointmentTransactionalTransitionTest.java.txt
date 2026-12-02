@@ -1,4 +1,5 @@
-package org.synqoria.scheduling;
+Historical transcription. Original Git blob d88dc437be330376ab4c43d11f26b0729f60d74f. See evidence/ARCHIVE.md.
+package org.medicuria.scheduling;
 import java.sql.*;
 import java.lang.reflect.*;
 import java.util.*;

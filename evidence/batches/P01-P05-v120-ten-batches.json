@@ -19,8 +19,8 @@
       "batch": "P03-B0017",
       "scope": "Backend provisional-registration admission requires trusted actor with registration and identity-review privileges, matching facility, active shift and fresh grants.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/RegistrationAuthorization.java",
-        "services/clinical-core/src/test/java/org/synqoria/registration/V120RegistrationTest.java"
+        "services/clinical-core/src/main/java/org/former-product/registration/RegistrationAuthorization.java",
+        "services/clinical-core/src/test/java/org/former-product/registration/V120RegistrationTest.java"
       ],
       "verified": true,
       "exit_code": 0,
@@ -31,8 +31,8 @@
       "batch": "P05-B0001",
       "scope": "Validate provisional demographic draft, including unknown DOB, optional name and deterministic age states without invented clinical facts.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/RegistrationDraft.java",
-        "services/clinical-core/src/test/java/org/synqoria/registration/V120RegistrationTest.java"
+        "services/clinical-core/src/main/java/org/former-product/registration/RegistrationDraft.java",
+        "services/clinical-core/src/test/java/org/former-product/registration/V120RegistrationTest.java"
       ],
       "verified": true,
       "exit_code": 0,
@@ -43,8 +43,8 @@
       "batch": "P05-B0002",
       "scope": "Require reviewed identity candidate status; explicitly reject automatic merge and unresolved duplicate candidates.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/DuplicateReviewGate.java",
-        "services/clinical-core/src/test/java/org/synqoria/registration/V120RegistrationTest.java"
+        "services/clinical-core/src/main/java/org/former-product/registration/DuplicateReviewGate.java",
+        "services/clinical-core/src/test/java/org/former-product/registration/V120RegistrationTest.java"
       ],
       "verified": true,
       "exit_code": 0,
@@ -55,8 +55,8 @@
       "batch": "P05-B0003",
       "scope": "Defensive registration command with opaque UUID IDs and copied 32-byte server-side HMAC token; no plaintext identifier logs.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/RegistrationCommand.java",
-        "services/clinical-core/src/test/java/org/synqoria/registration/V120RegistrationTest.java"
+        "services/clinical-core/src/main/java/org/former-product/registration/RegistrationCommand.java",
+        "services/clinical-core/src/test/java/org/former-product/registration/V120RegistrationTest.java"
       ],
       "verified": true,
       "exit_code": 0,
@@ -67,8 +67,8 @@
       "batch": "P05-B0004",
       "scope": "Registration preflight rejects stale commands, invalid estimated birth data, inactive facilities and missing review evidence.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/RegistrationRequestPolicy.java",
-        "services/clinical-core/src/test/java/org/synqoria/registration/V120RegistrationTest.java"
+        "services/clinical-core/src/main/java/org/former-product/registration/RegistrationRequestPolicy.java",
+        "services/clinical-core/src/test/java/org/former-product/registration/V120RegistrationTest.java"
       ],
       "verified": true,
       "exit_code": 0,
@@ -79,8 +79,8 @@
       "batch": "P05-B0005",
       "scope": "JDBC transactional provisional patient, demographics, audit, outbox and command-claim inserts with rollback on each injected failure; mock JDBC only.",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/RegistrationJdbc.java",
-        "services/clinical-core/src/test/java/org/synqoria/registration/V120RegistrationTest.java"
+        "services/clinical-core/src/main/java/org/former-product/registration/RegistrationJdbc.java",
+        "services/clinical-core/src/test/java/org/former-product/registration/V120RegistrationTest.java"
       ],
       "verified": true,
       "exit_code": 0,

@@ -1,4 +1,4 @@
-# SYNQORIA — Africa medical intelligence synchronized
+# MEDICURIA — Africa medical intelligence synchronized
 
 **Latest cumulative engineering checkpoint v0.43.0. NOT clinically certified; NOT production ready.**
 

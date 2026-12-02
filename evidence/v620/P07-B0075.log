@@ -1,4 +1,5 @@
-command=["java", "-ea", "-cp", "/mnt/data/synqoria_v62_work/.v620-classes", "org.synqoria.longitudinal.LongitudinalDurabilityTest", "envelope-aad"]
+Historical transcription. Original Git blob 9e58d79935a327edad084e07f723b6ea5408c622. See evidence/ARCHIVE.md.
+command=["java", "-ea", "-cp", "/mnt/data/former-product_v62_work/.v620-classes", "org.former-product.longitudinal.LongitudinalDurabilityTest", "envelope-aad"]
 exit_code=0
 stdout:
 PASS envelope-aad 13 assertions

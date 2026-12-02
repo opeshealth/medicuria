@@ -1,5 +1,5 @@
 {
-  "apiVersion": "synqoria.sedm.kms-transit-evidence.v1",
+  "apiVersion": "medicuria.sedm.kms-transit-evidence.v1",
   "providerFactory": "transit-managed",
   "baselineCommit": "215ba422aeb5a4d447d33738c3e06004d33f5bfd",
   "source": "tools/deployment-manager/kms-adapter",
@@ -48,9 +48,9 @@
   "sourceSha256": {
     "tools/deployment-manager/kms-adapter/.gitignore": "0cf256cc9234b415f912f5b0e9f8c9364688466041611047cd3f599c35f4efa6",
     "tools/deployment-manager/kms-adapter/build.py": "458c7739a6e54b09f31a925bcdffff696a36b6f5c4a7960e8181ec537a02308c",
-    "tools/deployment-manager/kms-adapter/src/main/java/org/synqoria/sedm/kms/TransitJson.java": "694515965f340b79a0e22f650c28258b331f622c0670484b9f807a83ec6fcc82",
-    "tools/deployment-manager/kms-adapter/src/main/java/org/synqoria/sedm/kms/TransitKmsProvider.java": "ea306894030f81df17872e4a819fb563b681cdb65e79786d2298d137a87aef44",
-    "tools/deployment-manager/kms-adapter/src/main/resources/META-INF/services/org.synqoria.production.ClinicalKmsProvider$Factory": "58934e870f16624c409ad323969d6ab59d0dee0d52c2bdab21e33c8d009a74eb",
+    "tools/deployment-manager/kms-adapter/src/main/java/org/medicuria/sedm/kms/TransitJson.java": "694515965f340b79a0e22f650c28258b331f622c0670484b9f807a83ec6fcc82",
+    "tools/deployment-manager/kms-adapter/src/main/java/org/medicuria/sedm/kms/TransitKmsProvider.java": "ea306894030f81df17872e4a819fb563b681cdb65e79786d2298d137a87aef44",
+    "tools/deployment-manager/kms-adapter/src/main/resources/META-INF/services/org.medicuria.production.ClinicalKmsProvider$Factory": "58934e870f16624c409ad323969d6ab59d0dee0d52c2bdab21e33c8d009a74eb",
     "tools/deployment-manager/kms-adapter/tests/container_https_client.py": "54b859941914ac5232fca39283aa726c772859556dd23b5f8179b27444cff576",
     "tools/deployment-manager/kms-adapter/tests/container_private_files.py": "fc7a60e965f0771d11ad52aecd83a8257b7ae1144128ab791bb97505043716b1",
     "tools/deployment-manager/kms-adapter/tests/KeyMaterialExport.java": "70c5074fc9de8163abb20d1fc2de493dd9d7a176d3dcdd52a6d62678f1fdee45",
@@ -62,7 +62,7 @@
     "tools/deployment-manager/kms-adapter/tests/TransitHttpsTest.java": "f94a3809669f6e372e68c7651ed0261ea9b3bb1e4d393dc24009de4d5baba2fd"
   },
   "currentArtifact": {
-    "path": "tools/deployment-manager/kms-adapter/build/synqoria-transit-kms-adapter.jar",
+    "path": "tools/deployment-manager/kms-adapter/build/medicuria-transit-kms-adapter.jar",
     "sha256": "2d30974cf8a070d396a0ec0b3b233b44473f3029f9ce3717eaa5a808c4a70269",
     "signed": false,
     "timestampPolicy": "all JAR entries 2020-01-01T00:00:00Z"

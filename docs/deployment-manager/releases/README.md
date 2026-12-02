@@ -31,16 +31,16 @@ candidate/
     medicuria-deployment-manager-linux-amd64
     apps/deployment-manager/dist/
     tools/deployment-manager/schemas/
-    deploy/production/chart/synqoria/
+    deploy/production/chart/medicuria/
     deploy/profiles/
     deploy/provisioning/
     services/<existing-service>/db/<existing-sql>
-    synqoria-deployment-inventory.json
-    synqoria-software-bill-of-materials.json
+    medicuria-deployment-inventory.json
+    medicuria-software-bill-of-materials.json
     RELEASE_STATUS.json
     README.md
-  synqoria-deployment-manifest.json
-  synqoria-deployment-manager-checksums.txt
+  medicuria-deployment-manifest.json
+  medicuria-deployment-manager-checksums.txt
 ```
 
 The CycloneDX 1.6 SBOM identifies actual compiled Go dependencies and installed UI package versions. `RELEASE_STATUS.json` records source commit, dirty-tree status, UI version differences, payload limits and remaining acceptance gates. A metadata-only npm audit does not certify an assembled payload. Third-party licence notices, dependency security review and complete transitive component provenance remain release-authority review requirements.
@@ -71,7 +71,7 @@ python tools/deployment-manager/packaging/assemble.py --root . \
   --ui-dist apps/deployment-manager/dist \
   --output /staging/new-candidate --release APPROVED_RELEASE \
   --sign-with-cli /trusted/medicuriactl --signing-key /custodied/release-key.pem \
-  --bundle /staging/synqoria-offline-bundle.tar.zst
+  --bundle /staging/medicuria-offline-bundle.tar.zst
 ```
 
 The signing key must remain outside the candidate directory. Signing uses the actual CLI's archive builder. The Go signer writes public `<bundle>.manifest.json` and `<bundle>.signature` sidecars. The assembler checks those metadata bytes against every candidate artifact, copies the detached signature and authoritative manifest, and refreshes checksums. Python does not decompress the archive or read private key material. `SIGNING_STATUS.json` distinguishes explicit artifact signing from production authorization. Unsigned candidates omit signature files.

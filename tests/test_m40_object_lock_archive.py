@@ -28,7 +28,7 @@ class ObjectLockArchiveTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory(prefix="m40-offsite-")
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
-        self.bucket = "synqoria-m40-ci-object-lock"
+        self.bucket = "medicuria-m40-ci-object-lock"
         self.client = boto3.client("s3", region_name="us-east-1")
         self.client.create_bucket(Bucket=self.bucket, ObjectLockEnabledForBucket=True)
         self.client.put_bucket_versioning(

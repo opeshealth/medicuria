@@ -1,4 +1,4 @@
-**Product name update, 2 December 2026.** The platform is Medicuria. Its website is https://medicuria.com and its repository is https://github.com/Opesware-Technologies/medicuria. Earlier specifications, evidence and compatibility identifiers use the original name SYNQORIA.
+**Product name update, 2 December 2026.** The platform is Medicuria. Its website is https://medicuria.com and its repository is https://github.com/Opesware-Technologies/medicuria.
 
 # ACCEPTANCE SOURCE EXTRACTION OVERRIDE — 2026-11-08
 
@@ -38,14 +38,14 @@ Before claiming a module is complete, each agent MUST read `docs/quality/MODULE_
 
 **Before any task, read GitHub Issue [#135](https://github.com/Opesware-Technologies/medicuria/issues/135) in full.** This all-agent mandate supersedes any earlier issue text suggesting that 30 checkpoints, 600 checkpoint dossiers, route stubs, test-only PRs, UI shells, isolated source contributions, or CI success alone are full module delivery.
 
-For each exclusively assigned module, read the **entire** `docs/authority/SYNQORIA_Platform_Architecture_v2.1.md` and `docs/authority/SYNQORIA_UIUX_Master_v1.1.md`; extract **every** required workflow, entity, field, state transition, permission, API, persistence operation, screen action, dialog, form, report, printout, EN/FR and runtime integration. Implement **all genuinely missing production behavior**, extending the existing codebase without duplicating it. Keep working through internal engineering gaps rather than stopping at a checklist count. Test actual PostgreSQL 18.6 restricted roles/FORCE RLS, Java 25, web/native as appropriate, negative cases and real workflow integration. Preserve safe fail-closed gates when external inputs are missing, document blockers and continue independent work. Certification is later, but patient safety, privacy, auth, audit and integrity are not waived.
+For each exclusively assigned module, read the **entire** `docs/authority/MEDICURIA_Platform_Architecture_v2.1.md` and `docs/authority/MEDICURIA_UIUX_Master_v1.1.md`; extract **every** required workflow, entity, field, state transition, permission, API, persistence operation, screen action, dialog, form, report, printout, EN/FR and runtime integration. Implement **all genuinely missing production behavior**, extending the existing codebase without duplicating it. Keep working through internal engineering gaps rather than stopping at a checklist count. Test actual PostgreSQL 18.6 restricted roles/FORCE RLS, Java 25, web/native as appropriate, negative cases and real workflow integration. Preserve safe fail-closed gates when external inputs are missing, document blockers and continue independent work. Certification is later, but patient safety, privacy, auth, audit and integrity are not waived.
 
 **Active exclusive owners:** original Claude M01/M02/M04/M05/M06/M16 (then M26); second Claude M37 (then M38); Codex M28 (then M24); ChatGPT cross-module/operations/P03/M03/M39/M40 integration. Current source/PR ownership must be rechecked against latest main before any edits. Fourteen UNKNOWN modules (M07–M15, M17–M20, M36) remain behind Issue #71 independent source/human review. Follow Issue #132 for handoffs. Never overwrite concurrent PRs, self-certify, inflate completion or regenerate built modules/screens.
 
 ---
 
 # Mandatory integration and no-duplication policy (2026-11-07)
-This is the SYNQORIA **source-of-truth** integration policy for ChatGPT, Claude, Codex, Copilot and local contributors.
+This is the MEDICURIA **source-of-truth** integration policy for ChatGPT, Claude, Codex, Copilot and local contributors.
 Its authoritative production-code baseline is `main` once the reconciliation PR merges. Do not use a private chat as a substitute for live repository evidence.
 
 1. Before **every** new workstream, fetch current `origin/main`, open PRs, integration branches, existing service paths, canonical 40-module and 261-screen registers, relevant API contracts, migrations, tests and `registers/production-source-ledger-2026-11-07.json`.
@@ -57,13 +57,13 @@ Its authoritative production-code baseline is `main` once the reconciliation PR 
 7. On conflicting versions, resolve explicitly against the authoritative architecture, latest verified code and regression tests; preserve historical commits and record the chosen version. No force push or deletion of a collaborator's work.
 
 ---
-# SYNQORIA cross-workstream instructions
+# MEDICURIA cross-workstream instructions
 
-This repository is developed in multiple ChatGPT and engineering conversations. **Before any code changes, read [docs/program/SYNQORIA_MULTI_CHAT_HANDOFF.md](docs/program/SYNQORIA_MULTI_CHAT_HANDOFF.md)**, [docs/program/PHASES.md](docs/program/PHASES.md), and the canonical source/batch/screen registers.
+This repository is developed in multiple ChatGPT and engineering conversations. **Before any code changes, read [docs/program/MEDICURIA_MULTI_CHAT_HANDOFF.md](docs/program/MEDICURIA_MULTI_CHAT_HANDOFF.md)**, [docs/program/PHASES.md](docs/program/PHASES.md), and the canonical source/batch/screen registers.
 
-**Product memory:** Before planning or changing product scope, clinical workflows, stack, brand, or UX, also read [docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md](docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md). It preserves the wider OPES digital-health vision and established decisions; authoritative architecture v2.1, UI/UX v1.1, live code and actual evidence take precedence over memory.
+**Product memory:** Before planning or changing product scope, clinical workflows, stack, brand, or UX, also read [docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md](docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md). It preserves the wider OPES digital-health vision and established decisions; authoritative architecture v2.1, UI/UX v1.1, live code and actual evidence take precedence over memory.
 
-1. Fetch and verify the newest `main` commit, check the Library `/SYNQORIA/SYNQORIA_CURRENT.zip` against its SHA-256, and compare the other workstream's checkpoint before selecting the next work. The handoff file can be stale.
+1. Fetch and verify the newest `main` commit, check the Library `/MEDICURIA/MEDICURIA_CURRENT.zip` against its SHA-256, and compare the other workstream's checkpoint before selecting the next work. The handoff file can be stale.
 2. Never overwrite work from another chat, duplicate a batch ID, or overwrite the canonical cumulative archive without reconciling independent changes.
 3. Keep development branches separate; record base commit, implemented batches, changed paths, real test evidence and next unreserved batch in the shared handoff on every execution.
 4. Exactly **40 canonical modules and 261 screens**; preserve authorized clinical navigation, safety and patient/tenant scoping. Formal certification is deferred but safety controls must not be bypassed.

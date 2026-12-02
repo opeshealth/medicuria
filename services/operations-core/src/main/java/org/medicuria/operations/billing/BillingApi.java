@@ -1,0 +1,102 @@
+package org.medicuria.operations.billing;
+
+import java.util.*;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.*;
+import org.medicuria.operations.billing.BillingCore.Cmd;
+import org.medicuria.operations.billing.BillingLedgerPort.AllocationView;
+import org.medicuria.operations.billing.BillingLedgerPort.ClaimSettlementView;
+import org.medicuria.operations.billing.BillingLedgerPort.EncounterChargesView;
+import org.medicuria.operations.billing.BillingLedgerPort.InvoiceView;
+import org.medicuria.operations.domain.OperationWorkflow;
+
+/**
+ * M19 HTTP surface. Every route is authenticated by the operations SecurityFilterChain, admitted through
+ * {@link BillingAdmission} (current workforce grant) and authorised by an m19:* permission inside the service.
+ * Every POST needs an {@code Idempotency-Key} header (UUID).
+ */
+@RestController
+@RequestMapping("/api/v1/operations/M19/billing")
+public final class BillingApi {
+ private final BillingAdmission admission;
+ private final BillingConfigService config;
+ private final BillingService billing;
+ private final CashierService cashier;
+ public BillingApi(BillingAdmission admission,BillingConfigService config,BillingService billing,CashierService cashier){
+  this.admission=admission;this.config=config;this.billing=billing;this.cashier=cashier;
+ }
+ private OperationWorkflow.Actor actor(Jwt jwt){return admission.requireAuthoritativeGrant(jwt);}
+ private Cmd cmd(Jwt jwt,String key){
+  OperationWorkflow.Actor a=actor(jwt);
+  try{return new Cmd(a,key==null?null:UUID.fromString(key));}catch(IllegalArgumentException e){throw BillingException.bad("idempotency_key_required");}
+ }
+ private static UUID id(String s){try{return UUID.fromString(s);}catch(IllegalArgumentException e){throw BillingException.bad("invalid_id");}}
+
+ // ---- configuration (maker-checker)
+ @GetMapping("/config/{kind}") public List<Map<String,Object>> listConfig(@PathVariable String kind,@AuthenticationPrincipal Jwt jwt){return config.list(actor(jwt),kind);}
+ @PostMapping("/config/{kind}") public Map<String,Object> createConfig(@PathVariable String kind,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return config.create(cmd(jwt,k),kind,body);}
+ @PostMapping("/config/{kind}/{key}/approve") public Map<String,Object> approveConfig(@PathVariable String kind,@PathVariable String key,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return config.approve(cmd(jwt,k),kind,key);}
+ @PostMapping("/config/{kind}/{key}/retire") public Map<String,Object> retireConfig(@PathVariable String kind,@PathVariable String key,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return config.retire(cmd(jwt,k),kind,key);}
+
+ // ---- accounts and charges
+ @PostMapping("/accounts") public Map<String,Object> openAccount(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return billing.openAccount(cmd(jwt,k),body);}
+ @GetMapping("/accounts") public List<Map<String,Object>> accounts(@RequestParam(required=false) String status,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){return billing.accounts(actor(jwt),status,limit);}
+ @GetMapping("/accounts/{id}") public Map<String,Object> account(@PathVariable String id,@AuthenticationPrincipal Jwt jwt){return billing.accountDetail(actor(jwt),id(id));}
+ @PostMapping("/accounts/{id}/close") public Map<String,Object> closeAccount(@PathVariable String id,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return billing.closeAccount(cmd(jwt,k),id(id));}
+ @PostMapping("/charges") public Map<String,Object> capture(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return billing.capture(cmd(jwt,k),body);}
+ @PostMapping("/charges/{id}/discount") public Map<String,Object> discount(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return billing.applyDiscount(cmd(jwt,k),id(id),body);}
+ @PostMapping("/charges/{id}/post") public Map<String,Object> post(@PathVariable String id,@RequestBody(required=false) Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return billing.post(cmd(jwt,k),id(id),body==null?Map.of():body);}
+ @PostMapping("/charges/{id}/reverse") public Map<String,Object> reverse(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return billing.reverseCharge(cmd(jwt,k),id(id),body);}
+
+ // ---- invoices and disputes
+ @PostMapping("/accounts/{id}/invoices") public Map<String,Object> draft(@PathVariable String id,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return billing.draftInvoice(cmd(jwt,k),id(id));}
+ @GetMapping("/invoices") public List<Map<String,Object>> invoices(@RequestParam(required=false) String status,@RequestParam(defaultValue="50") int limit,@AuthenticationPrincipal Jwt jwt){return billing.invoices(actor(jwt),status,limit);}
+ @GetMapping("/invoices/{id}") public Map<String,Object> invoice(@PathVariable String id,@AuthenticationPrincipal Jwt jwt){return billing.invoiceDetail(actor(jwt),id(id));}
+ @PostMapping("/invoices/{id}/issue") public Map<String,Object> issue(@PathVariable String id,@RequestBody(required=false) Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return billing.issueInvoice(cmd(jwt,k),id(id),body==null?Map.of():body);}
+ @PostMapping("/invoices/{id}/cancel") public Map<String,Object> cancel(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return billing.cancelInvoice(cmd(jwt,k),id(id),body);}
+ @PostMapping("/invoices/{id}/disputes") public Map<String,Object> raiseDispute(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return billing.raiseDispute(cmd(jwt,k),id(id),body);}
+ @GetMapping("/disputes") public List<Map<String,Object>> disputes(@RequestParam(required=false) String invoiceId,@AuthenticationPrincipal Jwt jwt){return billing.disputes(actor(jwt),invoiceId==null?null:id(invoiceId));}
+ @PostMapping("/disputes/{id}/resolve") public Map<String,Object> resolveDispute(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return billing.resolveDispute(cmd(jwt,k),id(id),body);}
+
+ // ---- cashier
+ @PostMapping("/shifts") public Map<String,Object> openShift(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return cashier.openShift(cmd(jwt,k),body);}
+ @GetMapping("/shifts") public List<Map<String,Object>> shifts(@RequestParam(required=false) String status,@AuthenticationPrincipal Jwt jwt){return cashier.shifts(actor(jwt),status);}
+ @PostMapping("/shifts/{id}/close") public Map<String,Object> closeShift(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return cashier.closeShift(cmd(jwt,k),id(id),body);}
+ @PostMapping("/payments") public Map<String,Object> pay(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return cashier.pay(cmd(jwt,k),body);}
+ @GetMapping("/payments") public List<Map<String,Object>> payments(@RequestParam(required=false) String invoiceId,@RequestParam(required=false) String status,@AuthenticationPrincipal Jwt jwt){return cashier.payments(actor(jwt),invoiceId==null?null:id(invoiceId),status);}
+ @GetMapping("/payments/{id}") public Map<String,Object> payment(@PathVariable String id,@AuthenticationPrincipal Jwt jwt){return cashier.payment(actor(jwt),id(id));}
+ @PostMapping("/payments/{id}/lookup") public Map<String,Object> lookup(@PathVariable String id,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return cashier.lookup(cmd(jwt,k),id(id));}
+ @GetMapping("/payments/{id}/receipt") public Map<String,Object> receipt(@PathVariable String id,@AuthenticationPrincipal Jwt jwt){return cashier.receipt(actor(jwt),id(id));}
+ @PostMapping("/payments/{id}/receipt/print") public Map<String,Object> printReceipt(@PathVariable String id,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return cashier.printReceipt(cmd(jwt,k),id(id));}
+ @PostMapping("/payments/{id}/refunds") public Map<String,Object> requestRefund(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return cashier.requestRefund(cmd(jwt,k),id(id),body);}
+ @GetMapping("/refunds") public List<Map<String,Object>> refunds(@RequestParam(required=false) String status,@AuthenticationPrincipal Jwt jwt){return cashier.refunds(actor(jwt),status);}
+ @PostMapping("/refunds/{id}/decision") public Map<String,Object> decideRefund(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return cashier.decideRefund(cmd(jwt,k),id(id),body);}
+ @PostMapping("/refunds/{id}/settle") public Map<String,Object> settleRefund(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return cashier.settleRefund(cmd(jwt,k),id(id),body);}
+
+ // ---- ledger reads
+ @GetMapping("/ledger/trial-balance") public List<Map<String,Object>> trialBalance(@AuthenticationPrincipal Jwt jwt){return billing.trialBalance(actor(jwt));}
+ @GetMapping("/ledger/journals") public List<Map<String,Object>> journals(@RequestParam(required=false) String sourceType,@RequestParam(required=false) String sourceId,@AuthenticationPrincipal Jwt jwt){
+  return billing.journals(actor(jwt),sourceType,sourceId==null?null:id(sourceId));
+ }
+
+ // ---- M20 ledger interface over HTTP (same operations as {@link BillingLedgerPort})
+ @GetMapping("/ledger/invoices/{id}") public InvoiceView ledgerInvoice(@PathVariable String id,@AuthenticationPrincipal Jwt jwt){return billing.invoice(actor(jwt),id(id));}
+ @GetMapping("/ledger/accounts/{id}/invoices") public List<InvoiceView> ledgerInvoices(@PathVariable String id,@AuthenticationPrincipal Jwt jwt){return billing.invoicesForAccount(actor(jwt),id(id));}
+ @GetMapping("/ledger/invoices/{id}/allocations") public List<AllocationView> allocations(@PathVariable String id,@AuthenticationPrincipal Jwt jwt){return billing.allocationsForInvoice(actor(jwt),id(id));}
+ @PostMapping("/ledger/invoices/{id}/allocations") public AllocationView allocate(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  Body b=Body.of(body,"payerRef","claimRef","amountMinor","businessKey");
+  return billing.allocatePayerShare(cmd(jwt,k),id(id),b.text("payerRef",120),b.optText("claimRef",120),b.minor("amountMinor"),b.text("businessKey",120));
+ }
+ @PostMapping("/ledger/allocations/{id}/settle") public AllocationView settle(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return billing.settlePayerShare(cmd(jwt,k),id(id),Body.of(body,"settlementRef").text("settlementRef",160));
+ }
+ @PostMapping("/ledger/allocations/{id}/release") public AllocationView release(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return billing.releasePayerShare(cmd(jwt,k),id(id),Body.of(body,"reason").text("reason",240));
+ }
+ @GetMapping("/ledger/encounters/{encounterRef}/charges") public EncounterChargesView ledgerCharges(@PathVariable String encounterRef,@AuthenticationPrincipal Jwt jwt){return billing.chargesForEncounter(actor(jwt),id(encounterRef));}
+ @PostMapping("/ledger/claims/{claimRef}/settlements") public ClaimSettlementView settleClaim(@PathVariable String claimRef,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  Body b=Body.of(body,"amountMinor","currency","paymentRef");
+  return billing.settleClaim(cmd(jwt,k),claimRef,b.minor("amountMinor"),b.currency("currency"),b.text("paymentRef",160));
+ }
+}

@@ -108,7 +108,7 @@ def main():
         if p.startswith("contracts/"):
             return "domain_code"
         return "other"
-    result = {"schemaVersion": "synqoria.mega600.recovery-scan.v1", "baselineSha": sha,
+    result = {"schemaVersion": "medicuria.mega600.recovery-scan.v1", "baselineSha": sha,
               "scope": {"trackedPaths": len(head_paths), "textFilesRead": len(texts), "refs": len(refs), "pathsEverOnAnyRef": len(ever),
                         "historyOnlyPaths": history_only, "archives": {k: (None if v is None else len(v)) for k, v in sorted(archives.items())}},
               "method": "whole-token case-insensitive match of capability words in tracked paths, tracked text contents (under 1 MB), history-only paths and archive member names; "

@@ -1,4 +1,4 @@
-package org.synqoria.sedm.security;
+package org.medicuria.sedm.security;
 
 import java.io.OutputStream;
 import java.io.PrintStream;
@@ -9,7 +9,7 @@ import java.util.ServiceLoader;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import javax.crypto.SecretKey;
-import org.synqoria.production.ClinicalKmsProvider;
+import org.medicuria.production.ClinicalKmsProvider;
 
 /**
  * Explicit operator-invoked probe of the existing production KMS SPI.
@@ -96,7 +96,7 @@ public final class ProviderConformanceProbe {
                 }
             }
         }
-        output.printf("{\"schema\":\"synqoria.sedm.kms-spi-probe.v1\","
+        output.printf("{\"schema\":\"medicuria.sedm.kms-spi-probe.v1\","
                         + "\"code\":\"%s\",\"providerDeclaresManagedCustody\":%s,"
                         + "\"keyResolutionVerified\":%s,\"productionAccepted\":false}%n",
                 result.code(), result.providerDeclaresManagedCustody(),

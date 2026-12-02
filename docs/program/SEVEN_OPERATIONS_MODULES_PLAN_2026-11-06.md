@@ -1,4 +1,4 @@
-# SYNQORIA — seven administrative module implementation plan (2026-11-06)
+# MEDICURIA — seven administrative module implementation plan (2026-11-06)
 
 **Owned modules:** M21 Procurement, M22 non-medication stores, M23 biomedical assets, M25 transport and ambulances, M29 hospital configuration, M31 document governance, M37 notifications. Canonical register: `registers/canonical-modules.json`; screen IDs from `registers/canonical-screens.json`. **35 canonical screens** (6 + 5 + 5 + 5 + 4 + 6 + 4).
 

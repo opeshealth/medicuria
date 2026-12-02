@@ -9,7 +9,7 @@ const ALLOWED=new Set(["encounter.checkin","encounter.activate"]);
 export async function writeEncounterStateCommand(request,patientId,encounterId,options={}){
  const env=options.env??process.env;
  if(!validUuid(patientId)||!validUuid(encounterId))return reject(400,"invalid_request");
- const web=env.SYNQORIA_WEB_PUBLIC_ORIGIN;
+ const web=env.MEDICURIA_WEB_PUBLIC_ORIGIN;
  if(typeof web!=="string"||!web)return reject(503,"web_origin_not_configured");
  if(request.headers.get("origin")!==web)return reject(403,"origin_denied");
  if(!csrfMatches(request))return reject(403,"csrf_denied");
@@ -20,7 +20,7 @@ export async function writeEncounterStateCommand(request,patientId,encounterId,o
     !Number.isSafeInteger(v.expectedRevision)||v.expectedRevision<0||!v.inputs||Array.isArray(v.inputs)||Object.keys(v.inputs).length!==0)return reject(400,"invalid_request");
  const scope=await admission(request,{...options,capability:"encounter.write",additionalCapabilities:["patient:view"]});
  if(scope.error)return scope.error;
- if(env.SYNQORIA_REQUIRE_ENCOUNTER_DISCLOSURE==="1"){
+ if(env.MEDICURIA_REQUIRE_ENCOUNTER_DISCLOSURE==="1"){
   try{await authorizeEncounterDisclosure(scope.staff,patientId,encounterId,"summary",{origin:scope.origin,fetcher:scope.fetcher,nowMs:options.nowMs??Date.now()});}
   catch{return reject(404,"not_found");}
  }

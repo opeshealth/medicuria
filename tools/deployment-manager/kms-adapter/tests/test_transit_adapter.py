@@ -29,7 +29,7 @@ def private(path: Path):
 class TransitAdapterTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.temp = tempfile.TemporaryDirectory(prefix="synqoria-kms-transit-test-")
+        cls.temp = tempfile.TemporaryDirectory(prefix="medicuria-kms-transit-test-")
         cls.directory = Path(cls.temp.name)
         cls.jar = builder.build(cls.directory / "build")
         cls.home = builder.jdk_home()
@@ -41,9 +41,9 @@ class TransitAdapterTests(unittest.TestCase):
     def test_production_jar_has_real_spi_and_no_synthetic_provider(self):
         with zipfile.ZipFile(self.jar) as archive:
             names = archive.namelist()
-            self.assertIn("META-INF/services/org.synqoria.production.ClinicalKmsProvider$Factory", names)
-            self.assertIn("org/synqoria/sedm/kms/TransitKmsProvider.class", names)
-            self.assertFalse(any("Test" in name or "org/synqoria/production/ClinicalKmsProvider.class" == name for name in names))
+            self.assertIn("META-INF/services/org.medicuria.production.ClinicalKmsProvider$Factory", names)
+            self.assertIn("org/medicuria/sedm/kms/TransitKmsProvider.class", names)
+            self.assertFalse(any("Test" in name or "org/medicuria/production/ClinicalKmsProvider.class" == name for name in names))
 
     def test_builds_reproducibly_with_fixed_archive_timestamps(self):
         first = builder.build(self.directory / "reproducible-first")
@@ -68,7 +68,7 @@ class TransitAdapterTests(unittest.TestCase):
         compile_result = subprocess.run([str(self.home / "bin/javac"), "--release", "25", "--add-modules", "jdk.httpserver", "-cp", str(self.directory / "build/classes"), "-d", str(classes), str(HERE / "tests/TransitHttpsTest.java")], capture_output=True, text=True)
         self.assertEqual(0, compile_result.returncode, compile_result.stderr)
         classpath = os.pathsep.join([str(classes), str(self.directory / "build/classes"), str(self.jar)])
-        result = subprocess.run([str(self.home / "bin/java"), "--add-modules", "jdk.httpserver", "-cp", classpath, "org.synqoria.sedm.kms.TransitHttpsTest", str(fixture)], capture_output=True, text=True, timeout=45)
+        result = subprocess.run([str(self.home / "bin/java"), "--add-modules", "jdk.httpserver", "-cp", classpath, "org.medicuria.sedm.kms.TransitHttpsTest", str(fixture)], capture_output=True, text=True, timeout=45)
         self.assertEqual(0, result.returncode, result.stderr)
         report = json.loads(result.stdout.strip())
         self.assertEqual(11, report["controlledScenarios"])

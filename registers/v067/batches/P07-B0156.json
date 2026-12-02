@@ -1,8 +1,8 @@
 {
   "id": "P07-B0156",
   "title": "Immutable state transition circuit breaker prevents unsafe broker/DB retries",
-  "source": "services/clinical-core/src/main/java/org/synqoria/longitudinal/inboxops/InboxDependencyCircuitBreaker.java",
-  "test": "services/clinical-core/src/test/java/org/synqoria/longitudinal/inboxops/InboxDependencyCircuitBreakerTest.java",
+  "source": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxDependencyCircuitBreaker.java",
+  "test": "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxDependencyCircuitBreakerTest.java",
   "evidence": "evidence/v067/P07-B0156.log",
   "exit_code": 0,
   "focused_assertions": 6,

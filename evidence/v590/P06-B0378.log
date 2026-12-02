@@ -1,4 +1,5 @@
-COMMAND: node --test --test-name-pattern=B0378: /mnt/data/synqoria_v59_work/packages/ux-core/tests/triage-v59-typed-tasks.test.cjs
+Historical transcription. Original Git blob 0875c0713f9b51b7f2d927ee40530156b9b85fda. See evidence/ARCHIVE.md.
+COMMAND: node --test --test-name-pattern=B0378: /mnt/data/former-product_v59_work/packages/ux-core/tests/triage-v59-typed-tasks.test.cjs
 EXIT_CODE: 0
 TAP version 13
 # Subtest: B0378: safety holds cannot be placed or released without rationale

@@ -1,4 +1,5 @@
-command=["java", "-ea", "-cp", "/mnt/data/synqoria_v63_work/.v630-classes", "org.synqoria.longitudinal.LongitudinalOutboxDeliveryTest", "permit-scope"]
+Historical transcription. Original Git blob 3e1d15ccaa84928672dbd40a86ecfbe2dfccdec8. See evidence/ARCHIVE.md.
+command=["java", "-ea", "-cp", "/mnt/data/former-product_v63_work/.v630-classes", "org.former-product.longitudinal.LongitudinalOutboxDeliveryTest", "permit-scope"]
 exit_code=0
 PASS outbox permit-scope 5 assertions (synthetic store)
 

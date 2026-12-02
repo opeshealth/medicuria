@@ -92,7 +92,7 @@
           "mainBlob": "ee9efcf3f4ddb3bd106e82c6a08ab9a5ec5b19b2"
         },
         {
-          "path": "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java",
+          "path": "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralConcurrencyIsolationIntegrationTest.java",
           "status": "added",
           "branchBlob": "ff2691b5d75b710df1e57c5549373c072ce32bfe",
           "mainBlob": "853c3f369bb7e87c935c3dd002ddcc67dc178fe9"

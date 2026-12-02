@@ -1,4 +1,4 @@
-"""Generates contracts/openapi/synqoria-m13-pharmacy-v1.json from the Spring mappings and request records of services/pharmacy-core (GATED BUILD, Issue #71).
+"""Generates contracts/openapi/medicuria-m13-pharmacy-v1.json from the Spring mappings and request records of services/pharmacy-core (GATED BUILD, Issue #71).
 
 Routes come from Api.java and closed request bodies from the Java records it binds, so the contract cannot silently drift. tests/test_m13_pharmacy_contract.py compares a fresh generation.
 Run: python tools/gen_m13_openapi.py
@@ -8,8 +8,8 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-JAVA = ROOT / "services/pharmacy-core/src/main/java/org/synqoria/pharmacy"
-OUT = ROOT / "contracts/openapi/synqoria-m13-pharmacy-v1.json"
+JAVA = ROOT / "services/pharmacy-core/src/main/java/org/medicuria/pharmacy"
+OUT = ROOT / "contracts/openapi/medicuria-m13-pharmacy-v1.json"
 BASE = "/api/v1/pharmacy"
 MAPPING = re.compile(r'@(Get|Post|Put)Mapping\("([^"]+)"\)\s*\n\s*public ResponseEntity<[^\n]*?> (\w+)\(([^\n]*)\)\{')
 BODY = re.compile(r"@RequestBody (?:\w+\.)?(\w+) b")
@@ -63,7 +63,7 @@ def build():
     paths = {}
     for verb, path, method, params in routes():
         op = {"operationId": method, "security": [{"bearerAuth": []}],
-              "x-gate": "503 module_not_authorized unless SYNQORIA_M13_ENABLED and SYNQORIA_M13_AUTHORIZATION_REF are both set",
+              "x-gate": "503 module_not_authorized unless MEDICURIA_M13_ENABLED and MEDICURIA_M13_AUTHORIZATION_REF are both set",
               "parameters": [{"name": n, "in": "path", "required": True, "schema": {"type": "string"}} for n in re.findall(r"\{(\w+)\}", path)],
               "responses": {"200": {"description": "OK"}, "401": {"description": "identity_denied"}, "403": {"description": "permission_denied"},
                             "503": {"description": "module_not_authorized"}}}

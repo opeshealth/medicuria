@@ -1,5 +1,5 @@
--- SYNQORIA V104 - M12 imaging event ledger: append-only, hash-chained per request, every row carrying the authorization reference under which the command ran
--- (SYNQORIA_M12_AUTHORIZATION_REF at the time). This is the amendment / cancellation / booking-release / PACS-refusal HISTORY the lifecycle requires.
+-- MEDICURIA V104 - M12 imaging event ledger: append-only, hash-chained per request, every row carrying the authorization reference under which the command ran
+-- (MEDICURIA_M12_AUTHORIZATION_REF at the time). This is the amendment / cancellation / booking-release / PACS-refusal HISTORY the lifecycle requires.
 -- detail holds identifiers and codes only (never findings text, never study bytes). The sequence number and digest are assigned by the trigger, not by the caller:
 -- digest = sha256(prev_digest || canonical fields), so a gap or an edit is detectable by recomputation (built-in sha256, no extension). Additive; authority-free (R104).
 

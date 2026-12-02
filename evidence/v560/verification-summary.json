@@ -1,6 +1,6 @@
 {
   "checkpoint": "v0.56.0",
-  "source_authority": "Library /SYNQORIA/SYNQORIA_CURRENT.zip v0.55.0",
+  "source_authority": "Library /former-product/former-product_CURRENT.zip v0.55.0",
   "parent_root_hashes_checked": 1806,
   "requested_batches": 60,
   "completed_batches": 60,

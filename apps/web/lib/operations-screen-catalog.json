@@ -1,5 +1,5 @@
 {
-  "schema": "synqoria.admin.seven.screen-contract.v1",
+  "schema": "medicuria.admin.seven.screen-contract.v1",
   "authoritativeSource": "registers/canonical-screens.json",
   "status": "auth_required_workstation_candidate_not_accepted",
   "moduleCount": 7,

@@ -1,4 +1,4 @@
-"""Self-contained synthetic fixture tests. They do not run SYNQORIA's real services."""
+"""Self-contained synthetic fixture tests. They do not run MEDICURIA's real services."""
 import json
 import subprocess
 import sys

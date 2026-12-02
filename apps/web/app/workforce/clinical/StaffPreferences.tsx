@@ -7,9 +7,9 @@ import {InitialShellLanguage,readShellLang,setShellLang,useShellLangSync} from "
 import "./settings.css";
 function applyNonclinicalPreferences(p:UiPreferences){
  document.documentElement.lang=p.language;
- document.documentElement.dataset.synqoriaDensity=p.density;
- document.documentElement.dataset.synqoriaContrast=p.contrast;
- document.documentElement.dataset.synqoriaMotion=p.motion;
+ document.documentElement.dataset.medicuriaDensity=p.density;
+ document.documentElement.dataset.medicuriaContrast=p.contrast;
+ document.documentElement.dataset.medicuriaMotion=p.motion;
 }
 const copy={
  en:{title:"Personal settings & accessibility",intro:"Your saved presentation preferences apply to this browser. No medical data or staff credentials are stored.",language:"Language",time:"Time display",density:"Layout density",contrast:"Contrast",motion:"Animation and motion",comfortable:"Comfortable",compact:"Compact",standard:"Standard",high:"Higher contrast",system:"Follow device preference",reduced:"Reduce motion",save:"Save preferences",reset:"Reset defaults",saved:"Preferences saved in this browser",error:"Browser storage unavailable; changes remain in memory",loaded:"Preferences loaded",sample:"Time display preview",back:"Workforce operations",privacy:"Stored values are limited to language, time format, density, contrast and motion. Never store patient data or authentication tokens here."},

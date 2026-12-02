@@ -1,4 +1,4 @@
-# SYNQORIA v0.37.0 verified partial run
+# MEDICURIA v0.37.0 verified partial run
 
 3/10 batches individually compiled and tested (P06-B0038 through P06-B0040). Seven batches not completed.
 

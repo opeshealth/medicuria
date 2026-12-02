@@ -1,28 +1,28 @@
 server:
-  port: ${SYNQORIA_INSURANCE_PORT:8120}
+  port: ${MEDICURIA_INSURANCE_PORT:8120}
   error:
     include-message: never
 spring:
   application:
-    name: synqoria-insurance-core
+    name: medicuria-insurance-core
   datasource:
-    url: ${SYNQORIA_INSURANCE_JDBC_URL}
-    username: ${SYNQORIA_INSURANCE_DB_USERNAME}
-    password: ${SYNQORIA_INSURANCE_DB_PASSWORD}
+    url: ${MEDICURIA_INSURANCE_JDBC_URL}
+    username: ${MEDICURIA_INSURANCE_DB_USERNAME}
+    password: ${MEDICURIA_INSURANCE_DB_PASSWORD}
     hikari:
       maximum-pool-size: 8
       minimum-idle: 0
   sql:
     init:
       mode: never
-synqoria:
+medicuria:
   insurance:
-    issuer: ${SYNQORIA_INSURANCE_OIDC_ISSUER}
-    audience: ${SYNQORIA_INSURANCE_OIDC_AUDIENCE}
-    role: ${SYNQORIA_INSURANCE_DB_RUNTIME_ROLE:synqoria_insurance_runtime}
+    issuer: ${MEDICURIA_INSURANCE_OIDC_ISSUER}
+    audience: ${MEDICURIA_INSURANCE_OIDC_AUDIENCE}
+    role: ${MEDICURIA_INSURANCE_DB_RUNTIME_ROLE:medicuria_insurance_runtime}
     billing-ledger:
-      base-url: ${SYNQORIA_INSURANCE_BILLING_LEDGER_BASE_URL:}
-      token-endpoint: ${SYNQORIA_INSURANCE_BILLING_LEDGER_TOKEN_ENDPOINT:}
-      client-id: ${SYNQORIA_INSURANCE_BILLING_LEDGER_CLIENT_ID:}
-      client-secret-file: ${SYNQORIA_INSURANCE_BILLING_LEDGER_CLIENT_SECRET_FILE:}
-      audience: ${SYNQORIA_INSURANCE_BILLING_LEDGER_AUDIENCE:}
+      base-url: ${MEDICURIA_INSURANCE_BILLING_LEDGER_BASE_URL:}
+      token-endpoint: ${MEDICURIA_INSURANCE_BILLING_LEDGER_TOKEN_ENDPOINT:}
+      client-id: ${MEDICURIA_INSURANCE_BILLING_LEDGER_CLIENT_ID:}
+      client-secret-file: ${MEDICURIA_INSURANCE_BILLING_LEDGER_CLIENT_SECRET_FILE:}
+      audience: ${MEDICURIA_INSURANCE_BILLING_LEDGER_AUDIENCE:}

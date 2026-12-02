@@ -4,7 +4,7 @@
   "phase": "P06",
   "scope": "Transaction-local server-derived tenant/facility/patient/actor scope echo",
   "implementation": [
-    "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcScope.java"
+    "services/clinical-core/src/main/java/org/former-product/triage/TriageJdbcScope.java"
   ],
   "focused_tests": [
     "evidence/v520/scenario-jdbc-scoped-lock.log",

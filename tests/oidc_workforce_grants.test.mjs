@@ -4,8 +4,8 @@ import {resolveStaffWorkforceGrant,WorkforceAuthorizationError} from "../apps/we
 const now=Date.parse("2026-11-05T21:50:00Z");
 const actor="11111111-1111-4111-8111-111111111111",tenant="22222222-2222-4222-8222-222222222222",
  facility="33333333-3333-4333-8333-333333333333",shift="44444444-4444-4444-8444-444444444444";
-const token="aaa.bbb.ccc",issuer="https://auth.synqoria.org/realms/hospital";
-const config={workforceOrigin:"https://workforce.synqoria-clinical.org/",issuer,expectedTenantId:tenant,expectedFacilityId:facility};
+const token="aaa.bbb.ccc",issuer="https://auth.medicuria.org/realms/hospital";
+const config={workforceOrigin:"https://workforce.medicuria-clinical.org/",issuer,expectedTenantId:tenant,expectedFacilityId:facility};
 const proof=Object.freeze({subject:"staff-identity-001",accessScopes:["openid","patient:view","facility:view","triage:queue"]});
 const dto=Object.freeze({actorId:actor,tenantId:tenant,facilityId:facility,shiftId:shift,
  role:"nurse",status:"ACTIVE",issuer,subject:proof.subject,revision:17,
@@ -56,9 +56,9 @@ test("P03-B0034 unapproved and duplicated capabilities are rejected, no self-ass
 });
 test("P03-B0034 untrusted or client-selected backend URL denied before any network",async()=>{
  let calls=0;const fx=async()=>{calls++;return json(dto);};
- for(const workforceOrigin of ["http://workforce.synqoria-clinical.org/",
-   "https://127.0.0.1/","https://attacker.invalid/","https://workforce.synqoria-clinical.org:8443/",
-   "https://workforce.synqoria-clinical.org/evil","https://workforce.synqoria-clinical.org/?redirect=evil"])
+ for(const workforceOrigin of ["http://workforce.medicuria-clinical.org/",
+   "https://127.0.0.1/","https://attacker.invalid/","https://workforce.medicuria-clinical.org:8443/",
+   "https://workforce.medicuria-clinical.org/evil","https://workforce.medicuria-clinical.org/?redirect=evil"])
    await reject(()=>run(dto,fx,{...config,workforceOrigin}));
  await reject(()=>run(dto,fx,{...config,expectedFacilityId:"not-a-uuid"}));
  assert.equal(calls,0);

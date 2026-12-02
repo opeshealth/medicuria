@@ -8,11 +8,11 @@ const ID="0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 
 test("the laboratory BFF is dark by default and needs BOTH settings", () => {
  assert.equal(lab.labModuleState({}),"module_not_authorized");
- assert.equal(lab.labModuleState({SYNQORIA_M11_ENABLED:"true"}),"module_not_authorized");
- assert.equal(lab.labModuleState({SYNQORIA_M11_AUTHORIZATION_REF:"SYNTHETIC-AUTH-0001"}),"module_not_authorized");
- for (const bad of ["TRUE","1","yes","","false"]) assert.equal(lab.labModuleState({SYNQORIA_M11_ENABLED:bad,SYNQORIA_M11_AUTHORIZATION_REF:"SYNTHETIC-AUTH-0001"}),"module_not_authorized",bad);
- for (const bad of ["short","has space in it","bad;ref-value-1",""]) assert.equal(lab.labModuleState({SYNQORIA_M11_ENABLED:"true",SYNQORIA_M11_AUTHORIZATION_REF:bad}),"module_not_authorized",bad);
- assert.equal(lab.labModuleState({SYNQORIA_M11_ENABLED:"true",SYNQORIA_M11_AUTHORIZATION_REF:"SYNTHETIC-AUTH-0001"}),"enabled");
+ assert.equal(lab.labModuleState({MEDICURIA_M11_ENABLED:"true"}),"module_not_authorized");
+ assert.equal(lab.labModuleState({MEDICURIA_M11_AUTHORIZATION_REF:"SYNTHETIC-AUTH-0001"}),"module_not_authorized");
+ for (const bad of ["TRUE","1","yes","","false"]) assert.equal(lab.labModuleState({MEDICURIA_M11_ENABLED:bad,MEDICURIA_M11_AUTHORIZATION_REF:"SYNTHETIC-AUTH-0001"}),"module_not_authorized",bad);
+ for (const bad of ["short","has space in it","bad;ref-value-1",""]) assert.equal(lab.labModuleState({MEDICURIA_M11_ENABLED:"true",MEDICURIA_M11_AUTHORIZATION_REF:bad}),"module_not_authorized",bad);
+ assert.equal(lab.labModuleState({MEDICURIA_M11_ENABLED:"true",MEDICURIA_M11_AUTHORIZATION_REF:"SYNTHETIC-AUTH-0001"}),"enabled");
 });
 
 test("the laboratory proxy refuses before anything else and then needs a trusted cell, authentication, CSRF, origin and bounds", () => {
@@ -20,12 +20,12 @@ test("the laboratory proxy refuses before anything else and then needs a trusted
  const gate=proxy.indexOf('labModuleState(process.env)!=="enabled"');
  assert.ok(gate>0&&gate<proxy.indexOf("opsConfig()")&&gate<proxy.indexOf("await context.params")&&gate<proxy.indexOf("fetch(endpoint"),"gate precedes every other step");
  assert.ok(proxy.includes('fail("module_not_authorized",503)')&&proxy.includes('fail("cell_not_integrated",503)'));
- for (const required of ["opsConfig","opsCheckCsrf","opsCheckOrigin","Idempotency-Key","Cache-Control",'redirect:"error"',"SYNQORIA_CLINICAL_API_ORIGIN","8192",'parsed.protocol!=="https:"',"lib/lab/proxy-policy","readBoundedBody"]) assert.ok(proxy.includes(required), required);
+ for (const required of ["opsConfig","opsCheckCsrf","opsCheckOrigin","Idempotency-Key","Cache-Control",'redirect:"error"',"MEDICURIA_CLINICAL_API_ORIGIN","8192",'parsed.protocol!=="https:"',"lib/lab/proxy-policy","readBoundedBody"]) assert.ok(proxy.includes(required), required);
  assert.ok(!proxy.includes("localStorage")&&!proxy.includes("PASSWORD")&&!proxy.includes("AUTHORIZATION_REF"),"the reference is never sent to the browser or upstream by the BFF");
 });
 
 test("the laboratory BFF allows exactly the documented routes", () => {
- const spec=JSON.parse(read("contracts/openapi/synqoria-m11-laboratory-v1.json"));
+ const spec=JSON.parse(read("contracts/openapi/medicuria-m11-laboratory-v1.json"));
  const base="/api/v1/clinical/lab/";
  let gets=0,posts=0;
  for (const [path,ops] of Object.entries(spec.paths)) for (const method of Object.keys(ops)) {

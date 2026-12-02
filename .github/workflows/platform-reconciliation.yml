@@ -13,7 +13,7 @@ permissions:
   contents: write
   pull-requests: read
 concurrency:
-  group: synqoria-reconcile-main
+  group: medicuria-reconcile-main
   cancel-in-progress: false
 jobs:
   reconcile:
@@ -35,13 +35,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/pulls?state=open&per_page=100" > /tmp/synqoria-open-prs.json
+          gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/pulls?state=open&per_page=100" > /tmp/medicuria-open-prs.json
       - name: Produce evidence-conservative 40-module report
-        run: python tools/reconcile_platform.py --open-prs /tmp/synqoria-open-prs.json
+        run: python tools/reconcile_platform.py --open-prs /tmp/medicuria-open-prs.json
       - name: Preserve reconciliation report as CI artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: synqoria-reconciliation-${{ github.sha }}
+          name: medicuria-reconciliation-${{ github.sha }}
           path: registers/current-platform-reconciliation.json
           retention-days: 90
       - name: Reconcile latest main and commit the status register
@@ -50,14 +50,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          git config user.name "synqoria-reconciliation[bot]"
+          git config user.name "medicuria-reconciliation[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # Read latest main again so changes merged during the job are not lost.
           git fetch origin main
           git checkout main
           git reset --hard origin/main
-          gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/pulls?state=open&per_page=100" > /tmp/synqoria-open-prs.json
-          python tools/reconcile_platform.py --open-prs /tmp/synqoria-open-prs.json
+          gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/pulls?state=open&per_page=100" > /tmp/medicuria-open-prs.json
+          python tools/reconcile_platform.py --open-prs /tmp/medicuria-open-prs.json
           git add registers/current-platform-reconciliation.json
           if git diff --cached --quiet; then
             echo "No changes to reconciliation register"

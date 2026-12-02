@@ -1,4 +1,5 @@
-$ java -ea -cp /mnt/data/synqoria_v19/classes org.synqoria.registration.V190ChainVerifierTest
+Historical transcription. Original Git blob 1fbdf7bc8af80d3efd84257cf296a67bab769088. See evidence/ARCHIVE.md.
+$ java -ea -cp /mnt/data/former-product_v19/classes org.former-product.registration.V190ChainVerifierTest
 PASS P05-B0031 9 audit-chain checks
 
 exit=0 P05-B0031

@@ -3,7 +3,7 @@
 // Drives system Chrome through deploy/synthetic (compose.yaml + compose.e2e.yaml). Each case reports exactly one of
 // PASS, NOT_VERIFIED, BROKEN or BLOCKED. A case that could not run is never a PASS. No clinical, security or acceptance claim is made.
 // No patient data is put in URLs or logs: only screen IDs and HTTP statuses are logged.
-// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, SYNQORIA_SYNTHETIC_WEB_PORT (13443), SYNQORIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT
+// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, MEDICURIA_SYNTHETIC_WEB_PORT (13443), MEDICURIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT
 const path = require("node:path");
 const fs = require("node:fs");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
@@ -11,8 +11,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-cor
 const MODULE = "M24";
 const PERSONA = "hrmanager"; // holds m24:staff_read,leave_read,leave_decide,roster_read,roster_review
 const DENIED_PERSONA = "registrar"; // holds no m24 permission
-const WEB_PORT = process.env.SYNQORIA_SYNTHETIC_WEB_PORT || "13443";
-const OIDC_PORT = process.env.SYNQORIA_SYNTHETIC_OIDC_PORT || "13444";
+const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
+const OIDC_PORT = process.env.MEDICURIA_SYNTHETIC_OIDC_PORT || "13444";
 const WEB = `https://web-synthetic.test:${WEB_PORT}`;
 const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const OUT = process.env.E2E_OUT || path.join(process.cwd(), "e2e-nav-m24-results");
@@ -71,7 +71,7 @@ async function pageGet(page, url) {
 }
 function errCode(text) { try { return JSON.parse(text).error || ""; } catch { return ""; } }
 // M24 (worker w10). hr-payroll-core starts in the synthetic stack only when the operator supplies the governed
-// labour rule SYNQORIA_HR_MIN_REST_HOURS; this lane never invents it. The hrmanager persona holds staff_read,
+// labour rule MEDICURIA_HR_MIN_REST_HOURS; this lane never invents it. The hrmanager persona holds staff_read,
 // leave_read, leave_decide, roster_read and roster_review, and no staff record is seeded. Anything the stack cannot
 // provide is BLOCKED with the BFF's own answer; nothing is bypassed.
 const READ = { "M24-S01": "staff?size=25", "M24-S02": "staff?size=25", "M24-S03": "rosters?size=25", "M24-S04": "leave-requests?size=25", "M24-S05": "periods?size=25", "M24-S06": "runs?size=25" };
@@ -80,7 +80,7 @@ async function recordFlow(page, screen) {
   await assertRealScreen(page, screen);
   const res = await pageGet(page, "/api/hr/proxy/" + READ[screen.id]);
   if (res.status === 404) throw new Error(`HR BFF does not route the ${screen.id} worklist read (${errCode(res.text)})`);
-  if (res.status !== 200) throw new Blocked(`HR BFF answered ${res.status} ${errCode(res.text)} for the ${screen.id} worklist (hr-payroll-core needs the governed SYNQORIA_HR_MIN_REST_HOURS, which the lane does not invent)`);
+  if (res.status !== 200) throw new Blocked(`HR BFF answered ${res.status} ${errCode(res.text)} for the ${screen.id} worklist (hr-payroll-core needs the governed MEDICURIA_HR_MIN_REST_HOURS, which the lane does not invent)`);
   if (screen.id !== "M24-S01") throw new Blocked(`${screen.id} save needs seeded HR records and write permissions (m24:staff_write / payroll roles) that no synthetic persona holds`);
   const items = (JSON.parse(res.text).items || []);
   if (!items.length) throw new Blocked("staff worklist is empty: no synthetic staff record is seeded and hrmanager holds no m24:staff_write");

@@ -64,13 +64,13 @@ def command(arguments: list[str], root: Path, *, timeout: int = 180) -> str:
 
 
 def smoke(root: Path, go: Path, cli: Path, binary: Path, ui_dist: Path, package_inputs: list[str]) -> dict:
-    temporary = Path(tempfile.mkdtemp(prefix="synqoria-sedm-signing-smoke-"))
+    temporary = Path(tempfile.mkdtemp(prefix="medicuria-sedm-signing-smoke-"))
     try:
         helper = temporary / "synthetic-keygen.go"
         helper.write_text(KEYGEN, encoding="utf-8")
         command([str(go), "run", str(helper), str(temporary)], root / "tools/deployment-manager")
         candidate = temporary / "candidate"
-        bundle = temporary / "synqoria-offline-bundle.tar.zst"
+        bundle = temporary / "medicuria-offline-bundle.tar.zst"
         signing_key = temporary / "synthetic-signing-key.pem"
         trust_key = temporary / "synthetic-trust.pub"
         command([sys.executable, str(Path(__file__).with_name("assemble.py")), "--root", str(root),
@@ -82,7 +82,7 @@ def smoke(root: Path, go: Path, cli: Path, binary: Path, ui_dist: Path, package_
                 raise Rejected("requested .tar.zst candidate did not use Zstandard")
         if (candidate / MANIFEST_NAME).read_bytes() != Path(str(bundle) + ".manifest.json").read_bytes():
             raise Rejected("candidate manifest differs from signer public sidecar")
-        if (candidate / "synqoria-offline-bundle-signature").read_bytes() != Path(str(bundle) + ".signature").read_bytes():
+        if (candidate / "medicuria-offline-bundle-signature").read_bytes() != Path(str(bundle) + ".signature").read_bytes():
             raise Rejected("candidate detached signature differs from signer public sidecar")
         restored = temporary / "restored"
         command([str(cli), "offline", "bundle", "import", "--bundle", str(bundle),
@@ -114,7 +114,7 @@ def smoke(root: Path, go: Path, cli: Path, binary: Path, ui_dist: Path, package_
                 "postSigningChecksumsVerified": True, "privateKeyExcluded": True, "productionAuthorized": False}
     finally:
         resolved = temporary.resolve(strict=True)
-        if resolved.parent != Path(tempfile.gettempdir()).resolve(strict=True) or not resolved.name.startswith("synqoria-sedm-signing-smoke-"):
+        if resolved.parent != Path(tempfile.gettempdir()).resolve(strict=True) or not resolved.name.startswith("medicuria-sedm-signing-smoke-"):
             raise Rejected("refusing temporary signing fixture cleanup outside expected directory")
         shutil.rmtree(resolved)
 

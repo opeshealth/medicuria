@@ -30,7 +30,7 @@ Status vocabulary (author-assessed, not the acceptance validator's): **verified*
 | M06-S05-FIELDS original value, corrected value, reason, verification | **`ObservationCorrection` (new)**: original from lineage read, corrected value, reason stored as the `correction-reason` metadata of the new observation, verify-correction form | `m06_lifecycle_web` | partial | the corrected value is numeric only (the existing `capture_correction` always captures `numeric`) |
 | M06-S05-ACTION Submit correction | `ObservationCorrection`: `capture_correction`, `add_metadata`, `attach_source`, `request_verification` in order | `m06_lifecycle_web`; backend sequence in `ObservationPgIntegrationTest` | partial | a failure after step 1 is reported as partial and leaves the correction unverified |
 | M06-UX01 scope | screens mounted on the existing canonical routes only (`[screenId]/page.tsx`), no duplicate route | `m06_lifecycle_web` last test | partial | tabs/dialogs not reviewed |
-| M06-UX02 contracts | `contracts/openapi/synqoria-m06-observation-governance-v1.json` (re-entry path added), restricted M04-M06 contract | `tests/test_m06_governance_contract.py`, `test_longitudinal_contract.py`, `test_m040506_route_parity.py` (18 tests) | partial | no reviewed field dictionary, permission matrix or code systems; the lifecycle BFF is web-only and has no OpenAPI document |
+| M06-UX02 contracts | `contracts/openapi/medicuria-m06-observation-governance-v1.json` (re-entry path added), restricted M04-M06 contract | `tests/test_m06_governance_contract.py`, `test_longitudinal_contract.py`, `test_m040506_route_parity.py` (18 tests) | partial | no reviewed field dictionary, permission matrix or code systems; the lifecycle BFF is web-only and has no OpenAPI document |
 | M06-UX03 visual | none | none | blocked | needs the browser lane and approved tokens; not run |
 | M06-UX04 responsive | `observation-governance.css` (wraps, `min-width` free tables in a scroll container) | none | blocked | no 320 px run; owner: web reviewer / `real-clinical-screens.yml` |
 | M06-UX05 accessibility | labelled controls, `role=status` `aria-live=polite`, keyboard-only forms, distinct status attribute so the existing browser locators stay unambiguous | static assertions in `m06_lifecycle_web` / `m06_governance_web` | partial | no axe or assistive-technology run |
@@ -45,7 +45,7 @@ Status vocabulary (author-assessed, not the acceptance validator's): **verified*
 
 ## (b) Commands and real results
 
-Environment: Windows 10 Pro, JDK 25.0.5+8, Maven 3.9.16, Node 26, PostgreSQL 18.6 in Docker container `m26-pg`, database `w6_338` (fresh; V001-V054 then R001-R054 applied in CI order with `ON_ERROR_STOP`), tests connect as `synqoria_clinical_runtime` (LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS, non-owner, FORCE RLS tables). Env vars as in `.github/workflows/m06-observations-ci.yml`.
+Environment: Windows 10 Pro, JDK 25.0.5+8, Maven 3.9.16, Node 26, PostgreSQL 18.6 in Docker container `m26-pg`, database `w6_338` (fresh; V001-V054 then R001-R054 applied in CI order with `ON_ERROR_STOP`), tests connect as `medicuria_clinical_runtime` (LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS, non-owner, FORCE RLS tables). Env vars as in `.github/workflows/m06-observations-ci.yml`.
 
 | Command | Result |
 |---|---|
@@ -55,7 +55,7 @@ Environment: Windows 10 Pro, JDK 25.0.5+8, Maven 3.9.16, Node 26, PostgreSQL 18.
 | `node --test tests/m06_lifecycle_web.test.mjs tests/m06_governance_web.test.mjs tests/m06_vitals_trend.test.mjs tests/longitudinal_read_integration.test.mjs` | 6 + 8 + 7 + 12 = **33 pass, 0 fail** |
 | `python -m unittest tests.test_longitudinal_contract tests.test_m040506_route_parity tests.test_m06_governance_contract` | 18 pass |
 | `python -m pytest -q tests/test_pg_skip_inventory.py tests/test_assert_surefire_ran.py tests/test_mega600_registers.py` | 21 pass |
-| `tsc` over the changed components and routes (scratch config using `C:\synqoria\webcheck`) | clean except the unrelated missing `lucide-react` stub |
+| `tsc` over the changed components and routes (scratch config using `C:\medicuria\webcheck`) | clean except the unrelated missing `lucide-react` stub |
 | `python tools/audit_postgres_migrations.py` | passed, no issues (static) |
 | `tools/verify_module_acceptance.py`, `tools/refresh_acceptance_status.py --check`, `tools/check_acceptance_pr_updates.py origin/main` | see the PR body for the exact-head output |
 
@@ -73,14 +73,14 @@ Not run: the Playwright/Chromium lanes (`real-clinical-screens.yml`, `ops001_bro
 
 ## (c) Shared-file leases (minimal hunks)
 
-`apps/web/app/workforce/clinical/[screenId]/page.tsx` (one import line and the M06-S02/S03/S05 branch), `apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx` (two explanatory strings for M06-S03/S05 that said verification/correction were disabled), `services/clinical-core/.../LongitudinalHttpHandler.java` (clock tick), `LongitudinalAuthenticatedGateway.java` (`reenterReleased`, private overload), `LongitudinalClinicalWiring.java` (overload), `tools/pg_required/clinical-core.txt` (new class name), `.github/workflows/m06-observations-ci.yml` (paths and the node test list), `contracts/openapi/synqoria-m06-observation-governance-v1.json` (re-entry path, `state` query). Migration numbers V054/R054: the collision scan found open PR #340 using V051-V053/R051-R053, so V054 is the next free number in the M06 range.
+`apps/web/app/workforce/clinical/[screenId]/page.tsx` (one import line and the M06-S02/S03/S05 branch), `apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx` (two explanatory strings for M06-S03/S05 that said verification/correction were disabled), `services/clinical-core/.../LongitudinalHttpHandler.java` (clock tick), `LongitudinalAuthenticatedGateway.java` (`reenterReleased`, private overload), `LongitudinalClinicalWiring.java` (overload), `tools/pg_required/clinical-core.txt` (new class name), `.github/workflows/m06-observations-ci.yml` (paths and the node test list), `contracts/openapi/medicuria-m06-observation-governance-v1.json` (re-entry path, `state` query). Migration numbers V054/R054: the collision scan found open PR #340 using V051-V053/R051-R053, so V054 is the next free number in the M06 range.
 
 ## (d) Dependencies and seams (owned by others; documented, not built)
 
 * **M30 terminology**: `ObservationPorts.TerminologySource` has no adapter, so codes and units are not validated; units are free text.
 * **M36 device registry** (Issue #71 gated): `DeviceSourceRegistry` has no adapter; `DEVICE_VERIFIED` is staff attestation plus an attached device string, not a registry fact.
 * **M37 critical-result escalation**: `CriticalResultEscalation` defaults to `UnavailableEscalation`, so any active CRITICAL policy makes a breaching capture fail closed (never recorded un-escalated). No adapter, recipient or acknowledgement workflow exists.
-* **M32 consent / redaction**: only the `consentOrLegalBasisVerified` flag of the signed-off evidence is enforced by the gateway; M06-specific redaction is not implemented. `SYNQORIA_REQUIRE_ENCOUNTER_DISCLOSURE=1` adds the audited disclosure check on the BFF.
+* **M32 consent / redaction**: only the `consentOrLegalBasisVerified` flag of the signed-off evidence is enforced by the gateway; M06-specific redaction is not implemented. `MEDICURIA_REQUIRE_ENCOUNTER_DISCLOSURE=1` adds the audited disclosure check on the BFF.
 * **M03 triage hand-over** contract and **M04 composition root** (OIDC verifier, key custody, roster/evidence source): not in the repository (see `M04_PRODUCTION_WIRING_BLOCKER_2026-11-08.md`); the PG tests wire synthetic stand-ins inside the test class only.
 * **Policy values** are governed configuration: nothing in production code or migrations seeds a threshold; the bounds in the tests (`0`-`300`, `200`, code `synthetic-code`) exist only in those tests and mean nothing clinically.
 
@@ -92,7 +92,7 @@ Blocked: every browser-to-database path (no composition root), UCUM/terminology 
 
 ## (f) SAFE TO ENABLE IN SYNTHETIC-DATA TESTING ONLY
 
-All of these additionally need the same prerequisite set, which this PR does not create: a deployer-supplied composition root running `LongitudinalClinicalWiring.jdbcHandler(...)` (synthetic OIDC verifier, synthetic tenant key resolver, evidence source with consent flags) and a mounted `ObservationGovernanceHttpHandler` constructed with the 4-argument form plus `ObservationReentryService`; a provisioned planned encounter (`LongitudinalJdbcProvisioning`) for a patient present in `patient_master_index`; the web BFF environment `SYNQORIA_TRUSTED_CELL_ORIGIN` (https cell origin), `SYNQORIA_STAFF_COOKIE_KEY`, `SYNQORIA_WEB_PUBLIC_ORIGIN`; the database roles and migrations V001-V054 / R001-R054 applied as the workflow does. Optional hardening flags that exist: `SYNQORIA_REQUIRE_CLINICAL_SAME_ORIGIN=1`, `SYNQORIA_REQUIRE_OPAQUE_STAFF_SESSION=1`, `SYNQORIA_REQUIRE_UPSTREAM_NO_STORE=1`, `SYNQORIA_REQUIRE_ENCOUNTER_DISCLOSURE=1`, `SYNQORIA_RUNTIME_MODE=staging`.
+All of these additionally need the same prerequisite set, which this PR does not create: a deployer-supplied composition root running `LongitudinalClinicalWiring.jdbcHandler(...)` (synthetic OIDC verifier, synthetic tenant key resolver, evidence source with consent flags) and a mounted `ObservationGovernanceHttpHandler` constructed with the 4-argument form plus `ObservationReentryService`; a provisioned planned encounter (`LongitudinalJdbcProvisioning`) for a patient present in `patient_master_index`; the web BFF environment `MEDICURIA_TRUSTED_CELL_ORIGIN` (https cell origin), `MEDICURIA_STAFF_COOKIE_KEY`, `MEDICURIA_WEB_PUBLIC_ORIGIN`; the database roles and migrations V001-V054 / R001-R054 applied as the workflow does. Optional hardening flags that exist: `MEDICURIA_REQUIRE_CLINICAL_SAME_ORIGIN=1`, `MEDICURIA_REQUIRE_OPAQUE_STAFF_SESSION=1`, `MEDICURIA_REQUIRE_UPSTREAM_NO_STORE=1`, `MEDICURIA_REQUIRE_ENCOUNTER_DISCLOSURE=1`, `MEDICURIA_RUNTIME_MODE=staging`.
 
 | Flow | Extra capabilities (staff session) | Extra configuration |
 |---|---|---|

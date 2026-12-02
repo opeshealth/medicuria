@@ -1,4 +1,5 @@
-command=["java", "-ea", "-cp", "/mnt/data/synqoria_v63_work/.v630-classes", "org.synqoria.longitudinal.LongitudinalOutboxDeliveryTest", "ordered"]
+Historical transcription. Original Git blob 73cc738f453a02c4dc885078b73b5fd8972dfbde. See evidence/ARCHIVE.md.
+command=["java", "-ea", "-cp", "/mnt/data/former-product_v63_work/.v630-classes", "org.former-product.longitudinal.LongitudinalOutboxDeliveryTest", "ordered"]
 exit_code=0
 PASS outbox ordered 5 assertions (synthetic store)
 

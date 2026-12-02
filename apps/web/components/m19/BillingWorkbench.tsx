@@ -46,11 +46,11 @@ function Tabs({initial}:{initial:Tab}){
   fromLocation();
   window.addEventListener("popstate",fromLocation);
   window.addEventListener("hashchange",fromLocation);
-  window.addEventListener("synqoria:navigation-intent",onIntent);
+  window.addEventListener("medicuria:navigation-intent",onIntent);
   return()=>{
    window.removeEventListener("popstate",fromLocation);
    window.removeEventListener("hashchange",fromLocation);
-   window.removeEventListener("synqoria:navigation-intent",onIntent);
+   window.removeEventListener("medicuria:navigation-intent",onIntent);
   };
  },[]);
  const pick=(x:Tab)=>{
@@ -59,7 +59,7 @@ function Tabs({initial}:{initial:Tab}){
   u.searchParams.set("screen","M19-"+x);
   u.hash="";
   window.history.pushState(null,"",u.pathname+u.search);
-  window.dispatchEvent(new Event("synqoria:navigation-change"));
+  window.dispatchEvent(new Event("medicuria:navigation-change"));
  };
  const onKey=(e:React.KeyboardEvent,i:number)=>{
   const n=e.key==="ArrowRight"?(i+1)%TABS.length:e.key==="ArrowLeft"?(i+TABS.length-1)%TABS.length:-1;

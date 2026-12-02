@@ -886,7 +886,7 @@
         "content": {
           "application/json": {
             "schema": {
-              "$ref": "../../../tools/deployment-manager/schemas/synqoria-deployment-schema.json"
+              "$ref": "../../../tools/deployment-manager/schemas/medicuria-deployment-schema.json"
             }
           }
         }
@@ -990,7 +990,7 @@
             "type": "string"
           },
           "config": {
-            "$ref": "../../../tools/deployment-manager/schemas/synqoria-deployment-schema.json"
+            "$ref": "../../../tools/deployment-manager/schemas/medicuria-deployment-schema.json"
           },
           "state": {
             "type": "string",

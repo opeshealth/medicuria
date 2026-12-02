@@ -14,7 +14,7 @@ const require=createRequire(import.meta.url);
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const webpack=require("next/dist/compiled/webpack/webpack").webpack;
 const playwright=require(process.env.PLAYWRIGHT_CORE_PATH||"playwright-core");
-const temporary=await mkdtemp(path.join(tmpdir(),"synqoria-m05-diagnosis-"));
+const temporary=await mkdtemp(path.join(tmpdir(),"medicuria-m05-diagnosis-"));
 const source=path.join(root,"apps/web/components/diagnoses/DiagnosisWorkbench.tsx");
 const reactRoot=path.dirname(require.resolve("react/package.json",{paths:[path.join(root,"apps/web")]}));
 const reactDomRoot=path.dirname(require.resolve("react-dom/package.json",{paths:[path.join(root,"apps/web")]}));
@@ -73,7 +73,7 @@ try{
   document.querySelector("#navigation-fixture")?.remove();const holder=document.createElement("nav");holder.id="navigation-fixture";
   for(const [id,href,target] of [["spa","/synthetic-spa-target",""],["native","/synthetic-native-target",""],["blank","/synthetic-new-tab","_blank"],["hash","#synthetic-anchor",""]]){
    const anchor=document.createElement("a");anchor.id="navigation-"+id;anchor.href=href;anchor.target=target;anchor.textContent="Synthetic "+id;
-   if(id==="spa"||id==="blank")anchor.addEventListener("click",event=>{if(event.defaultPrevented)return;event.preventDefault();window.__fixtureAllowedActivation=true;if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||target==="_blank")return;window.dispatchEvent(new CustomEvent("synqoria:navigation-intent",{detail:href}));history.pushState({},"",href);});
+   if(id==="spa"||id==="blank")anchor.addEventListener("click",event=>{if(event.defaultPrevented)return;event.preventDefault();window.__fixtureAllowedActivation=true;if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||target==="_blank")return;window.dispatchEvent(new CustomEvent("medicuria:navigation-intent",{detail:href}));history.pushState({},"",href);});
    holder.append(anchor);
   }document.body.prepend(holder);
  });

@@ -5,7 +5,7 @@ sys.path.insert(0,str(root/'tools'))
 from verify_cumulative_archive import audit
 checks=0
 # Previous version was a valid legacy plain mapping; verifier must not reject it.
-legacy=Path('/mnt/data/synqoria_run/SYNQORIA_v0.40.0_cumulative.zip')
+legacy=Path('/mnt/data/medicuria_run/MEDICURIA_v0.40.0_cumulative.zip')
 if legacy.exists():
  assert audit(legacy)==[],audit(legacy)
  checks+=1

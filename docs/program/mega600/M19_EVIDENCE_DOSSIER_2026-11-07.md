@@ -33,7 +33,7 @@ Machine-readable matrix: `registers/mega600/M19.json` (validated by `tests/test_
 | DOC-M19-09 | Daily cashier report |
 
 ## 3. Forensic recovery results (`registers/mega600/recovery-scan.json`, reproducible with `tools/mega600/recovery_scan.py --baseline 3eb2894`)
-Searched: 3195 tracked paths (3179 text files read), **3215 distinct paths that ever existed on any of 161 refs** (including every pull-request head), the tracked archive `evidence/seed/SYNQORIA_Baseline_v0.1.0.zip` (21 members: authority documents and READMEs only) and the quarantined history under `docs/archive` and `docs/recovery`.
+Searched: 3195 tracked paths (3179 text files read), **3215 distinct paths that ever existed on any of 161 refs** (including every pull-request head), the tracked archive `evidence/seed/MEDICURIA_Baseline_v0.1.0.zip` (21 members: authority documents and READMEs only) and the quarantined history under `docs/archive` and `docs/recovery`.
 Capability words searched: invoice, cashier, charge capture, payment reconciliation, billing.
 * Path names matching: 0. History-only paths matching: 0. Archive members matching: 0.
 * Content hits by context: domain_code 9, spec_or_record 23, tooling_or_test_reference 4, ui_or_catalog_reference 13.
@@ -41,15 +41,15 @@ Capability words searched: invoice, cashier, charge capture, payment reconciliat
 
 | Path | Word | Owning context |
 |---|---|---|
-| `services/hr-payroll-core/src/main/java/org/synqoria/hr/Api.java` | payment reconciliation | M24 |
+| `services/hr-payroll-core/src/main/java/org/medicuria/hr/Api.java` | payment reconciliation | M24 |
 | `services/operations-core/db/migration/V002__workforce_and_operational_evidence.sql` | invoice | M21/M22/M23/M25/M27/M29/M31/M37 |
 | `services/operations-core/db/migration/V004__seven_domain_records.sql` | invoice | M21/M22/M23/M25/M27/M29/M31/M37 |
 | `services/operations-core/db/migration/V012__five_module_durable_connectors.sql` | invoice | M21/M22/M23/M25/M27/M29/M31/M37 |
-| `services/operations-core/src/main/java/org/synqoria/operations/OperationsConnectorService.java` | invoice | M21/M22/M23/M25/M27/M29/M31/M37 |
-| `services/operations-core/src/main/java/org/synqoria/operations/OperationsDomainEffects.java` | invoice | M21/M22/M23/M25/M27/M29/M31/M37 |
-| `services/operations-core/src/main/java/org/synqoria/operations/OperationsIntegrationService.java` | invoice | M21/M22/M23/M25/M27/M29/M31/M37 |
-| `services/operations-core/src/main/java/org/synqoria/operations/OperationsStore.java` | invoice | M21/M22/M23/M25/M27/M29/M31/M37 |
-| `services/operations-core/src/main/java/org/synqoria/operations/domain/ModuleCatalog.java` | invoice | M21/M22/M23/M25/M27/M29/M31/M37 |
+| `services/operations-core/src/main/java/org/medicuria/operations/OperationsConnectorService.java` | invoice | M21/M22/M23/M25/M27/M29/M31/M37 |
+| `services/operations-core/src/main/java/org/medicuria/operations/OperationsDomainEffects.java` | invoice | M21/M22/M23/M25/M27/M29/M31/M37 |
+| `services/operations-core/src/main/java/org/medicuria/operations/OperationsIntegrationService.java` | invoice | M21/M22/M23/M25/M27/M29/M31/M37 |
+| `services/operations-core/src/main/java/org/medicuria/operations/OperationsStore.java` | invoice | M21/M22/M23/M25/M27/M29/M31/M37 |
+| `services/operations-core/src/main/java/org/medicuria/operations/domain/ModuleCatalog.java` | invoice | M21/M22/M23/M25/M27/M29/M31/M37 |
 
 **Finding:** no dedicated M19 implementation exists in this repository's object database. This does not prove it was never built: private branches, other machines, other repositories and unpushed work are outside this scan. **Question for the integration lead:** does any other repository, archive or chat checkpoint hold M19 source that should be recovered and compared before anything is authorised?
 

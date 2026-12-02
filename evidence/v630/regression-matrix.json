@@ -95,7 +95,7 @@
         "-ea",
         "-cp",
         ".v630-classes",
-        "org.synqoria.longitudinal.ClinicalVerticalBatchTest",
+        "org.former-product.longitudinal.ClinicalVerticalBatchTest",
         "all"
       ],
       "exit_code": 0,
@@ -110,7 +110,7 @@
         "-ea",
         "-cp",
         ".v630-classes",
-        "org.synqoria.longitudinal.ClinicalBoundaryAdversarialTest"
+        "org.former-product.longitudinal.ClinicalBoundaryAdversarialTest"
       ],
       "exit_code": 0,
       "passed": true,
@@ -124,7 +124,7 @@
         "-ea",
         "-cp",
         ".v630-classes",
-        "org.synqoria.longitudinal.LongitudinalDurabilityTest",
+        "org.former-product.longitudinal.LongitudinalDurabilityTest",
         "all"
       ],
       "exit_code": 0,
@@ -139,7 +139,7 @@
         "-ea",
         "-cp",
         ".v630-classes",
-        "org.synqoria.longitudinal.LongitudinalJdbcContractTest",
+        "org.former-product.longitudinal.LongitudinalJdbcContractTest",
         "all"
       ],
       "exit_code": 0,
@@ -154,7 +154,7 @@
         "-ea",
         "-cp",
         ".v630-classes",
-        "org.synqoria.longitudinal.LongitudinalJDBCWireLoopbackTest"
+        "org.former-product.longitudinal.LongitudinalJDBCWireLoopbackTest"
       ],
       "exit_code": 0,
       "passed": true,
@@ -168,7 +168,7 @@
         "-ea",
         "-cp",
         ".v630-classes",
-        "org.synqoria.longitudinal.LongitudinalSupplementalReadsTest",
+        "org.former-product.longitudinal.LongitudinalSupplementalReadsTest",
         "all"
       ],
       "exit_code": 0,
@@ -211,7 +211,7 @@
         "-ea",
         "-cp",
         ".v630-classes",
-        "org.synqoria.longitudinal.LongitudinalOutboxDeliveryTest",
+        "org.former-product.longitudinal.LongitudinalOutboxDeliveryTest",
         "all"
       ],
       "exit_code": 0,
@@ -226,7 +226,7 @@
         "-ea",
         "-cp",
         ".v630-classes",
-        "org.synqoria.longitudinal.LongitudinalOutboxJdbcContractTest",
+        "org.former-product.longitudinal.LongitudinalOutboxJdbcContractTest",
         "all"
       ],
       "exit_code": 0,

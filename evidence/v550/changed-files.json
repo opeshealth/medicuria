@@ -8,7 +8,7 @@
       "sha256": "9ac3f83b06533abd89720bc6fc6c0930f1c8adc164d1c5a5412fd8a6bee97487"
     },
     {
-      "path": "SYNQORIA_STATUS_v0.55.0.md",
+      "path": "former-product_STATUS_v0.55.0.md",
       "type": "new",
       "sha256": "a0ea38d7bc2e9094f2f1396c59bcefb00cd45df456972b34533edd131742f638"
     },
@@ -193,52 +193,52 @@
       "sha256": "556eb554cab6702b1b574561199f087fbdaef00384c07a348906037d275f44a2"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/triage/TriageAudit.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/triage/TriageAudit.java",
       "type": "modified",
       "sha256": "d8c811299b732c998bac8e3b248740f7cf00cb14bae598cc1e452768005b9ede"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuditEvidence.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/triage/TriageAuditEvidence.java",
       "type": "new",
       "sha256": "58888b7162d1e92d170067ec5727543dbb256e0b5adb83c0a195f818047f444f"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/triage/TriageCase.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/triage/TriageCase.java",
       "type": "modified",
       "sha256": "8952bcb5cda138ba48270d0f4774a5a4adb0f9df16d6d43b2b0b9686d2b6bfd5"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandCoordinator.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/triage/TriageCommandCoordinator.java",
       "type": "modified",
       "sha256": "e078ef0f20ab487b28cc062a216d04ce6c1f184103ea9378da77fab66f4d1de0"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcPersistence.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/triage/TriageJdbcPersistence.java",
       "type": "modified",
       "sha256": "11cb6e2a291e15ca5d3a8e9ab52e8a4bece0dce8dec8f231e39a22463df26d5f"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/triage/TriageReadHttpHandler.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/triage/TriageReadHttpHandler.java",
       "type": "new",
       "sha256": "82cd50cd6e2cd42eb66d8b1df06a4d77e46ee2eba39757c5da1189e552ee59a0"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/triage/TriageReadService.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/triage/TriageReadService.java",
       "type": "modified",
       "sha256": "f39d3d5b33fcdb48b81b13365545204a8f4ef96530ee30aba5c747b089dbcc7b"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/triage/TriageSnapshotCodec.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/triage/TriageSnapshotCodec.java",
       "type": "modified",
       "sha256": "6fe7963c11ed10a8e135a0d9e96293d4dc58ea4d4fcdb67ba86fecb59954929b"
     },
     {
-      "path": "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuditContinuityTest.java",
+      "path": "services/clinical-core/src/test/java/org/former-product/triage/TriageAuditContinuityTest.java",
       "type": "new",
       "sha256": "1f4bea9e2cccd87189392a70be9cedfc8e5b9e03f667019933e7dbc962d9796b"
     },
     {
-      "path": "services/clinical-core/src/test/java/org/synqoria/triage/TriageReadHttpIntegrationTest.java",
+      "path": "services/clinical-core/src/test/java/org/former-product/triage/TriageReadHttpIntegrationTest.java",
       "type": "new",
       "sha256": "72b5966c245cb24cfb464b57fd64de6605894a0aaeb86e72b3bbfbea144b8c53"
     },

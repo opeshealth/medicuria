@@ -246,7 +246,7 @@ def build():
         migs.append(dict(migration=m, modules=owners))
     unattributed = [x["migration"] for x in migs if not x["modules"]]
     totals = {s: sum(1 for r in rows if r["status"] == s) for s in sorted(ACCEPT_STATUS)}
-    doc = dict(schemaVersion="synqoria.cert.traceability.v1",
+    doc = dict(schemaVersion="medicuria.cert.traceability.v1",
                notice=("Engineering traceability aid only. NOT a certification, clinical safety case or regulatory submission. "
                        "Status values are copied verbatim from the repo registers; candidate source/test links come from a curated "
                        "path map and name matching and prove location, not correctness. 'engineering_verified' is only what a register "

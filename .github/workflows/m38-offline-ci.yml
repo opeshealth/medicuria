@@ -6,7 +6,7 @@ on:
       - work/claude-m38-offline-sync-2026-11-07
     paths:
       - 'services/offline-sync-core/**'
-      - 'contracts/openapi/synqoria-m38-offline-v1.yaml'
+      - 'contracts/openapi/medicuria-m38-offline-v1.yaml'
       - 'apps/web/components/offline/**'
       - 'apps/web/lib/offline/**'
       - 'apps/web/app/workforce/offline/**'
@@ -18,7 +18,7 @@ on:
   pull_request:
     paths:
       - 'services/offline-sync-core/**'
-      - 'contracts/openapi/synqoria-m38-offline-v1.yaml'
+      - 'contracts/openapi/medicuria-m38-offline-v1.yaml'
       - 'apps/web/components/offline/**'
       - 'apps/web/lib/offline/**'
       - 'tests/m38_offline_frontend.test.mjs'
@@ -50,10 +50,10 @@ jobs:
       - name: Domain, admission and real PostgreSQL integration tests
         working-directory: services/offline-sync-core
         env:
-          SYNQORIA_OFFLINE_PG_TEST: '1'
-          SYNQORIA_OFFLINE_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m38_ci
-          SYNQORIA_OFFLINE_TEST_ADMIN_USER: postgres
-          SYNQORIA_OFFLINE_TEST_ADMIN_PASSWORD: m38-ci-admin
+          MEDICURIA_OFFLINE_PG_TEST: '1'
+          MEDICURIA_OFFLINE_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m38_ci
+          MEDICURIA_OFFLINE_TEST_ADMIN_USER: postgres
+          MEDICURIA_OFFLINE_TEST_ADMIN_PASSWORD: m38-ci-admin
         run: mvn -B -ntp verify
       - name: Surefire summary
         if: always()

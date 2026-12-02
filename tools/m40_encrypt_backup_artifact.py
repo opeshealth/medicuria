@@ -25,7 +25,7 @@ from typing import BinaryIO
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
-MAGIC = b"SYNQORIA-M40-AEAD-V1\n"
+MAGIC = b"MEDICURIA-M40-AEAD-V1\n"
 MAX_HEADER_BYTES = 2048
 CHUNK_BYTES = 1024 * 1024
 MAX_BACKUP_BYTES = 16 * 1024**3  # larger PG backups need individually keyed parts

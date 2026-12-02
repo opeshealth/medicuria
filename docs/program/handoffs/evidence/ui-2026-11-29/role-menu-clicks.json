@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "synqoria.installed-role-menu-click-observations.v1",
+  "schemaVersion": "former-product.installed-role-menu-click-observations.v1",
   "date": "2026-11-29",
   "scope": "Actual visible role-card -> work-area sidebar -> available workspace chooser -> task menu -> return journeys. Canonical pages were not directly loaded by this runner.",
   "environment": {

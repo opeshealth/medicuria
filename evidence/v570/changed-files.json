@@ -2,7 +2,7 @@
   "checkpoint": "v0.57.0",
   "source_parent": "v0.56.0",
   "added": [
-    "SYNQORIA_STATUS_v0.57.0.md",
+    "former-product_STATUS_v0.57.0.md",
     "apps/web/components/TriageCaseWorkspace.tsx",
     "docs/engineering/M03_TRIAGE_v0.57.0_INTERNAL.md",
     "evidence/v570/P06-B0363.log",
@@ -51,7 +51,7 @@
     "apps/staff-mobile/package.json",
     "apps/web/app/globals.css",
     "apps/web/package.json",
-    "contracts/openapi/synqoria-m03-triage-restricted-v1.yaml",
+    "contracts/openapi/former-product-m03-triage-restricted-v1.yaml",
     "docs/program/PHASES.md",
     "package.json",
     "packages/ux-core/dist/index.d.ts",

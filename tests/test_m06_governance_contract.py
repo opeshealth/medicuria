@@ -2,9 +2,9 @@
 import json, re, unittest
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
-SPEC = ROOT / 'contracts/openapi/synqoria-m06-observation-governance-v1.json'
-JAVA = ROOT / 'services/clinical-core/src/main/java/org/synqoria/observation/ObservationGovernanceHttpHandler.java'
-JDBC = ROOT / 'services/clinical-core/src/main/java/org/synqoria/observation/ObservationGovernanceJdbc.java'
+SPEC = ROOT / 'contracts/openapi/medicuria-m06-observation-governance-v1.json'
+JAVA = ROOT / 'services/clinical-core/src/main/java/org/medicuria/observation/ObservationGovernanceHttpHandler.java'
+JDBC = ROOT / 'services/clinical-core/src/main/java/org/medicuria/observation/ObservationGovernanceJdbc.java'
 
 def handler_routes(java):
     m = re.search(r'ROUTE=Pattern\.compile\("\^"\+BASE\+"\(\?:\(observation-policies\)\(\?:/\("\+U\+"\)/\(([a-z|]+)\)\)\?\|\(observation-quarantine\)\(\?:/\("\+U\+"\)/\(([a-z|]+)\)\)\?\)\$"\)', java)

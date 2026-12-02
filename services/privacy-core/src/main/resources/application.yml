@@ -1,16 +1,16 @@
 server:
-  port: ${SYNQORIA_PRIVACY_PORT:8132}
+  port: ${MEDICURIA_PRIVACY_PORT:8132}
   error:
     include-message: never
     include-stacktrace: never
     include-binding-errors: never
 spring:
   application:
-    name: synqoria-privacy-core
+    name: medicuria-privacy-core
   datasource:
-    url: ${SYNQORIA_PRIVACY_JDBC_URL}
-    username: ${SYNQORIA_PRIVACY_DB_USERNAME}
-    password: ${SYNQORIA_PRIVACY_DB_PASSWORD}
+    url: ${MEDICURIA_PRIVACY_JDBC_URL}
+    username: ${MEDICURIA_PRIVACY_DB_USERNAME}
+    password: ${MEDICURIA_PRIVACY_DB_PASSWORD}
     hikari:
       maximum-pool-size: 8
       minimum-idle: 0
@@ -18,8 +18,8 @@ spring:
   sql:
     init:
       mode: never
-synqoria:
+medicuria:
   privacy:
-    issuer: ${SYNQORIA_PRIVACY_OIDC_ISSUER}
-    audience: ${SYNQORIA_PRIVACY_OIDC_AUDIENCE}
-    db-runtime-role: ${SYNQORIA_PRIVACY_DB_RUNTIME_ROLE:synqoria_privacy_runtime}
+    issuer: ${MEDICURIA_PRIVACY_OIDC_ISSUER}
+    audience: ${MEDICURIA_PRIVACY_OIDC_AUDIENCE}
+    db-runtime-role: ${MEDICURIA_PRIVACY_DB_RUNTIME_ROLE:medicuria_privacy_runtime}

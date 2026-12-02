@@ -10,7 +10,7 @@ const source = process.env.OPERATIONS_SOURCE || path.join(root, "apps/web/compon
 const require = createRequire(path.join(root, "package.json"));
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
 const webpack = require("next/dist/compiled/webpack/webpack").webpack;
-const temporary = await mkdtemp(path.join(tmpdir(), "synqoria-record-write-fixture-"));
+const temporary = await mkdtemp(path.join(tmpdir(), "medicuria-record-write-fixture-"));
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
 const CELL = "33333333-3333-4333-8333-333333333333";
@@ -718,6 +718,6 @@ try {
 } finally {
   state?.hold?.release.resolve();
   await browser?.close();
-  if (!temporary.startsWith(path.join(tmpdir(), "synqoria-record-write-fixture-"))) throw Error("Unsafe cleanup");
+  if (!temporary.startsWith(path.join(tmpdir(), "medicuria-record-write-fixture-"))) throw Error("Unsafe cleanup");
   await rm(temporary, { recursive: true, force: true });
 }

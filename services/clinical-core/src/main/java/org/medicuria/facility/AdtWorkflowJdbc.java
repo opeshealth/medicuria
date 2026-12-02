@@ -1,0 +1,344 @@
+package org.medicuria.facility;
+
+import java.sql.*;
+import java.time.Instant;
+import java.util.*;
+import java.util.regex.Pattern;
+import org.medicuria.longitudinal.ClinicalCaseCore.Stage;
+import org.medicuria.registration.PatientIdentityJdbc;
+import org.medicuria.security.TrustedAccessContext;
+
+/**
+ * M04 admission / discharge / transfer workflow data on PostgreSQL (V040-V042), next to the bed authority (V024):
+ * ward privilege grants, admission consent evidence, maker-checker encounter outcomes (discharged, left against advice, deceased, admission
+ * cancelled as DISTINCT states) and the scoped census / throughput / length-of-stay projections.
+ *
+ * Fail-closed by construction: nothing here decides clinical eligibility. Outcomes are proposed by one actor and confirmed by a different actor
+ * holding the matching capability (death has its own), they bind to the case aggregate through {@link EncounterAdmissionGateway} (no gateway, no
+ * outcome), and a confirmed outcome ends the active bed stay in the same transaction. Scope comes only from the bound connection / verified identity.
+ */
+public final class AdtWorkflowJdbc {
+ public static final Set<String> OUTCOMES=Set.of("DISCHARGED","LEFT_AGAINST_ADVICE","DECEASED","ADMISSION_CANCELLED");
+ private static final Set<String> PRIVILEGES=Set.of("ADMIT","TRANSFER","DISCHARGE");
+ private static final Set<String> DECISIONS=Set.of("GRANTED","REFUSED","WITHDRAWN");
+ private static final Set<String> BASES=Set.of("PATIENT","LEGAL_REPRESENTATIVE");
+ private static final Pattern REF=Pattern.compile("^[A-Za-z0-9][A-Za-z0-9 _./:#-]{2,199}$");
+ public record Outcome(UUID outcomeId,UUID encounterId,String outcome,String status,boolean replayed){}
+
+ private final BedOccupancyJdbc.Connections connections;private final EncounterAdmissionGateway gateway;private final BedOccupancyJdbc beds;private final GatedPlacementGuard.PatientGate patients;
+ /** The M01 patient gate is mandatory: consent and outcome intake refuse a merged, unknown or out-of-scope patient before anything is written. */
+ public AdtWorkflowJdbc(BedOccupancyJdbc.Connections connections,EncounterAdmissionGateway gateway,GatedPlacementGuard.PatientGate patients){
+  this.connections=Objects.requireNonNull(connections);this.gateway=Objects.requireNonNull(gateway);this.patients=Objects.requireNonNull(patients,"patient gate required");this.beds=new BedOccupancyJdbc(connections);
+ }
+
+ private interface Work<T> { T run(Connection c) throws SQLException; }
+ private <T> T tx(Work<T> work){
+  try(Connection c=connections.open()){
+   if(c.getAutoCommit()||c.isReadOnly())throw new BedOccupancyJdbc.Refused("unavailable");
+   try{T out=work.run(c);c.commit();return out;}
+   catch(BedOccupancyJdbc.Refused r){try{c.rollback();}catch(SQLException ignored){}throw r;}
+   catch(SQLException e){try{c.rollback();}catch(SQLException ignored){}throw new BedOccupancyJdbc.Refused(map(e));}
+  }catch(SQLException e){throw new BedOccupancyJdbc.Refused("unavailable");}
+ }
+ private static String map(SQLException e){
+  String state=e.getSQLState()==null?"":e.getSQLState();String msg=String.valueOf(e.getMessage());
+  if(state.equals("23505")){
+   if(msg.contains("\"encounter_one_live_outcome\""))return "outcome_exists";
+   if(msg.contains("\"ward_staff_one_live_grant\""))return "grant_exists";
+   return "conflict";
+  }
+  return switch(state){case "42501"->"forbidden";case "23514","23503","23502"->"constraint_violation";default->"unavailable";};
+ }
+ private static void need(TrustedAccessContext a,String capability){if(!a.capabilities().contains(capability))throw new BedOccupancyJdbc.Refused("permission_denied");}
+ private static int exec(Connection c,String sql,Object... binds) throws SQLException {
+  try(PreparedStatement s=c.prepareStatement(sql)){
+   s.setQueryTimeout(5);
+   for(int i=0;i<binds.length;i++){Object b=binds[i];if(b instanceof Instant t)s.setTimestamp(i+1,Timestamp.from(t));else s.setObject(i+1,b);}
+   return s.executeUpdate();
+  }
+ }
+ private static void outbox(Connection c,TrustedAccessContext a,UUID aggregate,long revision,String type,UUID correlation) throws SQLException {
+  exec(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,'encounter_outcome',?,?,?,1,?,'{}'::jsonb)",
+   a.tenantId(),a.facilityId(),UUID.randomUUID(),aggregate,revision,type,correlation);
+ }
+ /**
+  * M01 identity gate for intake. The gate answers on its own connection, so the row is then re-read here under FOR SHARE: a merge that commits after the gate
+  * answered is seen and refused, and a merge that starts later waits for this transaction. Another facility or tenant is not_found, the same as an unknown patient.
+  */
+ private void patientUsable(Connection c,TrustedAccessContext a,UUID patient) throws SQLException {
+  try{patients.requireActive(a,patient);}
+  catch(PatientIdentityJdbc.Refused r){
+   throw new BedOccupancyJdbc.Refused(switch(r.code()){case "patient_merged","permission_denied"->r.code();case "patient_not_found"->"not_found";default->"unavailable";});
+  }
+  try(PreparedStatement s=c.prepareStatement("SELECT identity_status,merged_into_patient_id FROM patient_master_index WHERE patient_id=? FOR SHARE")){
+   s.setQueryTimeout(5);s.setObject(1,patient);
+   try(ResultSet r=s.executeQuery()){if(!r.next())throw new BedOccupancyJdbc.Refused("not_found");if("MERGED".equals(r.getString(1))||r.getObject(2)!=null)throw new BedOccupancyJdbc.Refused("patient_merged");}
+  }
+ }
+ private EncounterAdmissionGateway.AdmissionFacts facts(TrustedAccessContext a,UUID encounter,UUID patient){
+  EncounterAdmissionGateway.AdmissionFacts f;
+  try{f=gateway.admissionOf(a,encounter,patient).orElse(null);}catch(RuntimeException e){throw new BedOccupancyJdbc.Refused("unavailable");}
+  if(f==null)throw new BedOccupancyJdbc.Refused("encounter_unverified");
+  if(!encounter.equals(f.encounterId())||!patient.equals(f.patientId()))throw new BedOccupancyJdbc.Refused("encounter_patient_mismatch");
+  return f;
+ }
+
+ // ---------------------------------------------------------------- ward privilege grants
+ /** Grants a ward privilege to another staff member (never to oneself). Requires bed:manage. */
+ public UUID grantWardPrivilege(TrustedAccessContext a,UUID ward,UUID staff,String privilege,Instant validUntil,Instant now){
+  need(a,"bed:manage");
+  if(staff==null||!PRIVILEGES.contains(privilege)||(validUntil!=null&&!validUntil.isAfter(now)))throw new BedOccupancyJdbc.Refused("invalid_input");
+  if(a.actorId().equals(staff))throw new BedOccupancyJdbc.Refused("self_grant_refused");
+  UUID id=UUID.randomUUID();
+  return tx(c->{
+   try(PreparedStatement s=c.prepareStatement("SELECT status FROM ward_units WHERE ward_id=? FOR SHARE")){
+    s.setQueryTimeout(5);s.setObject(1,ward);
+    try(ResultSet r=s.executeQuery()){if(!r.next())throw new BedOccupancyJdbc.Refused("not_found");if(!"ACTIVE".equals(r.getString(1)))throw new BedOccupancyJdbc.Refused("ward_closed");}
+   }
+   exec(c,"INSERT INTO ward_staff_grants (tenant_id,facility_id,grant_id,ward_id,staff_id,privilege,granted_by,granted_at,valid_until) VALUES (?,?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),id,ward,staff,privilege,a.actorId(),now,validUntil);
+   return id;
+  });
+ }
+ public void revokeWardPrivilege(TrustedAccessContext a,UUID grant,Instant now){
+  need(a,"bed:manage");
+  tx(c->{
+   if(exec(c,"UPDATE ward_staff_grants SET revoked_by=?,revoked_at=? WHERE grant_id=? AND revoked_at IS NULL",a.actorId(),now,grant)!=1){
+    try(PreparedStatement s=c.prepareStatement("SELECT 1 FROM ward_staff_grants WHERE grant_id=?")){
+     s.setQueryTimeout(5);s.setObject(1,grant);
+     try(ResultSet r=s.executeQuery()){throw new BedOccupancyJdbc.Refused(r.next()?"already_revoked":"not_found");}
+    }
+   }
+   return null;
+  });
+ }
+ public List<Map<String,Object>> wardGrants(TrustedAccessContext a,UUID ward){
+  need(a,"bed:manage");
+  return tx(c->{
+   List<Map<String,Object>> out=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT grant_id,staff_id,privilege,granted_by,granted_at,valid_until,revoked_at FROM ward_staff_grants WHERE ward_id=? ORDER BY granted_at,grant_id")){
+    s.setQueryTimeout(5);s.setObject(1,ward);
+    try(ResultSet r=s.executeQuery()){while(r.next()){
+     Map<String,Object> m=new LinkedHashMap<>();m.put("grantId",r.getString(1));m.put("staffId",r.getString(2));m.put("privilege",r.getString(3));m.put("grantedBy",r.getString(4));
+     m.put("grantedAt",r.getTimestamp(5).toInstant().toString());m.put("validUntil",r.getTimestamp(6)==null?null:r.getTimestamp(6).toInstant().toString());
+     m.put("revokedAt",r.getTimestamp(7)==null?null:r.getTimestamp(7).toInstant().toString());out.add(m);
+    }}
+   }
+   return out;
+  });
+ }
+
+ // ---------------------------------------------------------------- admission consent evidence
+ /** Appends consent evidence (a reference to the consent record, not its content). Replay-safe by command id. Returns true if this was a replay. */
+ public boolean recordConsent(TrustedAccessContext a,UUID command,UUID encounter,UUID patient,String decision,String basis,String evidenceRef,Instant now){
+  need(a,"adt:consent:record");
+  if(command==null||encounter==null||patient==null||!DECISIONS.contains(decision)||!BASES.contains(basis)||evidenceRef==null||!REF.matcher(evidenceRef).matches())throw new BedOccupancyJdbc.Refused("invalid_input");
+  return tx(c->{
+   try(PreparedStatement s=c.prepareStatement("SELECT encounter_id,patient_id,decision FROM admission_consents WHERE command_id=?")){
+    s.setQueryTimeout(5);s.setObject(1,command);
+    try(ResultSet r=s.executeQuery()){if(r.next()){
+     if(!encounter.equals(r.getObject(1,UUID.class))||!patient.equals(r.getObject(2,UUID.class))||!decision.equals(r.getString(3)))throw new BedOccupancyJdbc.Refused("command_id_reused");
+     return true;}}
+   }
+   patientUsable(c,a,patient);
+   facts(a,encounter,patient);
+   exec(c,"INSERT INTO admission_consents (tenant_id,facility_id,consent_id,command_id,encounter_id,patient_id,decision,basis,evidence_ref,recorded_by,recorded_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),UUID.randomUUID(),command,encounter,patient,decision,basis,evidenceRef.strip(),a.actorId(),now);
+   return false;
+  });
+ }
+ public Map<String,Object> consentStatus(TrustedAccessContext a,UUID encounter){
+  need(a,"bed:read");
+  return tx(c->{
+   try(PreparedStatement s=c.prepareStatement("SELECT decision,basis,recorded_at,patient_id FROM admission_consents WHERE encounter_id=? ORDER BY seq DESC LIMIT 1")){
+    s.setQueryTimeout(5);s.setObject(1,encounter);
+    try(ResultSet r=s.executeQuery()){
+     if(!r.next())throw new BedOccupancyJdbc.Refused("not_found");
+     Map<String,Object> m=new LinkedHashMap<>();m.put("decision",r.getString(1));m.put("basis",r.getString(2));m.put("recordedAt",r.getTimestamp(3).toInstant().toString());m.put("patientId",r.getString(4));return m;
+    }
+   }
+  });
+ }
+
+ // ---------------------------------------------------------------- encounter outcomes (maker-checker)
+ private static String releaseReasonFor(String outcome){
+  return switch(outcome){case "DECEASED"->"DECEASED";case "ADMISSION_CANCELLED"->"ASSIGNED_IN_ERROR";default->"DISCHARGED";};
+ }
+ /** Proposes an outcome. Binds to the case aggregate: DISCHARGED needs the aggregate to be DISCHARGED with the discharge authorised; the others need an open encounter. */
+ public Outcome proposeOutcome(TrustedAccessContext a,UUID command,UUID encounter,UUID patient,String outcome,String reason,Instant now){
+  need(a,"adt:outcome:propose");
+  if(command==null||encounter==null||patient==null||outcome==null||!OUTCOMES.contains(outcome)||reason==null||reason.strip().length()<3||reason.length()>500)throw new BedOccupancyJdbc.Refused("invalid_input");
+  return tx(c->{
+   try(PreparedStatement s=c.prepareStatement("SELECT outcome_id,encounter_id,outcome,status FROM encounter_outcomes WHERE propose_command_id=?")){
+    s.setQueryTimeout(5);s.setObject(1,command);
+    try(ResultSet r=s.executeQuery()){if(r.next()){
+     if(!encounter.equals(r.getObject(2,UUID.class))||!outcome.equals(r.getString(3)))throw new BedOccupancyJdbc.Refused("command_id_reused");
+     return new Outcome(r.getObject(1,UUID.class),encounter,outcome,r.getString(4),true);}}
+   }
+   patientUsable(c,a,patient);
+   var f=facts(a,encounter,patient);
+   if(outcome.equals("DISCHARGED")){
+    if(f.stage()!=Stage.DISCHARGED||!f.dischargeAuthorized())throw new BedOccupancyJdbc.Refused("discharge_not_authorized");
+   }else if(f.stage()==Stage.DISCHARGED)throw new BedOccupancyJdbc.Refused("encounter_closed");
+   UUID id=UUID.randomUUID();
+   exec(c,"INSERT INTO encounter_outcomes (tenant_id,facility_id,outcome_id,encounter_id,patient_id,outcome,reason,status,propose_command_id,proposed_by,proposed_at) VALUES (?,?,?,?,?,?,?,'PROPOSED',?,?,?)",
+    a.tenantId(),a.facilityId(),id,encounter,patient,outcome,reason.strip(),command,a.actorId(),now);
+   outbox(c,a,id,1,"outcome.proposed",command);
+   return new Outcome(id,encounter,outcome,"PROPOSED",false);
+  });
+ }
+ /** A different actor confirms; the active bed stay (if any) ends in the same transaction. Replaying the same confirm command returns the same outcome. */
+ public Outcome confirmOutcome(TrustedAccessContext a,UUID command,UUID outcomeId,Instant now){
+  need(a,"adt:outcome:confirm");
+  if(command==null||outcomeId==null)throw new BedOccupancyJdbc.Refused("invalid_input");
+  return tx(c->{
+   UUID encounter;String outcome;String status;UUID proposer;UUID confirmCommand;
+   // Plain read first: the update policy only exposes PROPOSED rows to a locking read, so a replay of an already confirmed command must not lock.
+   for(boolean lock:new boolean[]{false,true}){
+    try(PreparedStatement s=c.prepareStatement("SELECT encounter_id,outcome,status,proposed_by,confirm_command_id FROM encounter_outcomes WHERE outcome_id=?"+(lock?" FOR UPDATE":""))){
+     s.setQueryTimeout(5);s.setObject(1,outcomeId);
+     try(ResultSet r=s.executeQuery()){
+      if(!r.next()){
+       if(lock)throw new BedOccupancyJdbc.Refused("outcome_final"); // settled by a concurrent transaction between the two reads
+       throw new BedOccupancyJdbc.Refused("not_found");
+      }
+      encounter=r.getObject(1,UUID.class);outcome=r.getString(2);status=r.getString(3);proposer=r.getObject(4,UUID.class);confirmCommand=r.getObject(5,UUID.class);
+     }
+    }
+    if(command.equals(confirmCommand)&&"CONFIRMED".equals(status))return new Outcome(outcomeId,encounter,outcome,status,true);
+    if(!"PROPOSED".equals(status))throw new BedOccupancyJdbc.Refused("outcome_final");
+    if(lock)return settle(c,a,command,outcomeId,encounter,outcome,proposer,now);
+   }
+   throw new BedOccupancyJdbc.Refused("unavailable");
+  });
+ }
+ private Outcome settle(Connection c,TrustedAccessContext a,UUID command,UUID outcomeId,UUID encounter,String outcome,UUID proposer,Instant now) throws SQLException {
+  {
+   if(proposer.equals(a.actorId()))throw new BedOccupancyJdbc.Refused("maker_checker_required");
+   if(outcome.equals("DECEASED"))need(a,"adt:outcome:confirm-death");
+   if(exec(c,"UPDATE encounter_outcomes SET status='CONFIRMED',confirm_command_id=?,confirmed_by=?,confirmed_at=? WHERE outcome_id=? AND status='PROPOSED'",command,a.actorId(),now,outcomeId)!=1)throw new BedOccupancyJdbc.Refused("outcome_final");
+   beds.releaseEncounterStay(c,a,command,encounter,releaseReasonFor(outcome),now);
+   outbox(c,a,outcomeId,2,"outcome.confirmed",command);
+   return new Outcome(outcomeId,encounter,outcome,"CONFIRMED",false);
+  }
+ }
+ /** The proposer (or any holder of the propose capability) can withdraw a proposal that has not been confirmed. */
+ public void withdrawOutcome(TrustedAccessContext a,UUID outcomeId,Instant now){
+  need(a,"adt:outcome:propose");
+  tx(c->{
+   if(exec(c,"UPDATE encounter_outcomes SET status='WITHDRAWN',withdrawn_by=?,withdrawn_at=? WHERE outcome_id=? AND status='PROPOSED'",a.actorId(),now,outcomeId)!=1){
+    try(PreparedStatement s=c.prepareStatement("SELECT 1 FROM encounter_outcomes WHERE outcome_id=?")){
+     s.setQueryTimeout(5);s.setObject(1,outcomeId);
+     try(ResultSet r=s.executeQuery()){throw new BedOccupancyJdbc.Refused(r.next()?"outcome_final":"not_found");}
+    }
+   }
+   outbox(c,a,outcomeId,2,"outcome.withdrawn",UUID.randomUUID());
+   return null;
+  });
+ }
+ public Map<String,Object> outcomeOf(TrustedAccessContext a,UUID encounter){
+  need(a,"bed:read");
+  return tx(c->{
+   try(PreparedStatement s=c.prepareStatement("SELECT outcome_id,outcome,status,reason,proposed_by,proposed_at,confirmed_by,confirmed_at FROM encounter_outcomes WHERE encounter_id=? AND status<>'WITHDRAWN'")){
+    s.setQueryTimeout(5);s.setObject(1,encounter);
+    try(ResultSet r=s.executeQuery()){
+     if(!r.next())throw new BedOccupancyJdbc.Refused("not_found");
+     Map<String,Object> m=new LinkedHashMap<>();m.put("outcomeId",r.getString(1));m.put("outcome",r.getString(2));m.put("status",r.getString(3));m.put("reason",r.getString(4));
+     m.put("proposedBy",r.getString(5));m.put("proposedAt",r.getTimestamp(6).toInstant().toString());
+     m.put("confirmedBy",r.getString(7));m.put("confirmedAt",r.getTimestamp(8)==null?null:r.getTimestamp(8).toInstant().toString());return m;
+    }
+   }
+  });
+ }
+
+ // ---------------------------------------------------------------- projections (read only, scoped by RLS)
+ /** Current census per active ward at {@code now}: beds, occupied, free, occupancy rate and stay age. No patient identifiers. */
+ public Map<String,Object> census(TrustedAccessContext a,Instant now){
+  need(a,"bed:read");
+  return tx(c->{
+   List<Map<String,Object>> wards=new ArrayList<>();long inService=0,occupied=0,oos=0;
+   try(PreparedStatement s=c.prepareStatement("SELECT w.ward_id,w.ward_code,w.ward_name,count(DISTINCT b.bed_id) FILTER (WHERE b.status='IN_SERVICE'),count(DISTINCT b.bed_id) FILTER (WHERE b.status='OUT_OF_SERVICE'),count(x.assignment_id),"
+     +"COALESCE(round(max(extract(epoch FROM (?::timestamptz - x.assigned_at)))/3600.0,2),0),COALESCE(round(avg(extract(epoch FROM (?::timestamptz - x.assigned_at)))/3600.0,2),0) "
+     +"FROM ward_units w LEFT JOIN ward_beds b ON b.tenant_id=w.tenant_id AND b.facility_id=w.facility_id AND b.ward_id=w.ward_id "
+     +"LEFT JOIN bed_assignments x ON x.tenant_id=b.tenant_id AND x.facility_id=b.facility_id AND x.bed_id=b.bed_id AND x.released_at IS NULL "
+     +"WHERE w.status='ACTIVE' GROUP BY w.ward_id,w.ward_code,w.ward_name ORDER BY w.ward_code")){
+    s.setQueryTimeout(5);s.setTimestamp(1,Timestamp.from(now));s.setTimestamp(2,Timestamp.from(now));
+    try(ResultSet r=s.executeQuery()){while(r.next()){
+     long ins=r.getLong(4),o=r.getLong(5),occ=r.getLong(6);
+     Map<String,Object> m=new LinkedHashMap<>();m.put("wardId",r.getString(1));m.put("ward",r.getString(2));m.put("name",r.getString(3));
+     m.put("bedsInService",ins);m.put("bedsOutOfService",o);m.put("occupied",occ);m.put("free",Math.max(0,ins-occ));m.put("occupancyPercent",ratePercent(occ,ins));
+     m.put("longestStayHours",r.getBigDecimal(7));m.put("averageStayHours",r.getBigDecimal(8));wards.add(m);
+     inService+=ins;oos+=o;occupied+=occ;
+    }}
+   }
+   Map<String,Object> out=new LinkedHashMap<>();out.put("asOf",now.toString());out.put("wards",wards);
+   Map<String,Object> total=new LinkedHashMap<>();total.put("bedsInService",inService);total.put("bedsOutOfService",oos);total.put("occupied",occupied);
+   total.put("free",Math.max(0,inService-occupied));total.put("occupancyPercent",ratePercent(occupied,inService));out.put("facility",total);
+   return out;
+  });
+ }
+ private static java.math.BigDecimal ratePercent(long occupied,long inService){
+  if(inService<=0)return java.math.BigDecimal.ZERO.setScale(1);
+  return java.math.BigDecimal.valueOf(occupied*100L).divide(java.math.BigDecimal.valueOf(inService),1,java.math.RoundingMode.HALF_UP);
+ }
+ private static void window(int days){if(days<1||days>90)throw new BedOccupancyJdbc.Refused("invalid_input");}
+
+ /** Admissions (first placements, i.e. not created by a transfer), discharges by release reason and transfers per ward in the last {@code days} days. */
+ public Map<String,Object> throughput(TrustedAccessContext a,Instant now,int days){
+  need(a,"bed:read");window(days);
+  Instant from=now.minus(java.time.Duration.ofDays(days));
+  return tx(c->{
+   Map<String,Map<String,Object>> byWard=new TreeMap<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT w.ward_code,count(*) FROM bed_assignments x JOIN ward_beds b ON b.tenant_id=x.tenant_id AND b.facility_id=x.facility_id AND b.bed_id=x.bed_id "
+     +"JOIN ward_units w ON w.tenant_id=b.tenant_id AND w.facility_id=b.facility_id AND w.ward_id=b.ward_id "
+     +"WHERE x.assigned_at>=? AND x.assigned_at<=? AND NOT EXISTS (SELECT 1 FROM bed_assignments y WHERE y.tenant_id=x.tenant_id AND y.facility_id=x.facility_id AND y.release_command_id=x.command_id) GROUP BY w.ward_code")){
+    s.setQueryTimeout(5);s.setTimestamp(1,Timestamp.from(from));s.setTimestamp(2,Timestamp.from(now));
+    try(ResultSet r=s.executeQuery()){while(r.next())row(byWard,r.getString(1)).put("admissions",r.getLong(2));}
+   }
+   try(PreparedStatement s=c.prepareStatement("SELECT w.ward_code,x.release_reason,count(*) FROM bed_assignments x JOIN ward_beds b ON b.tenant_id=x.tenant_id AND b.facility_id=x.facility_id AND b.bed_id=x.bed_id "
+     +"JOIN ward_units w ON w.tenant_id=b.tenant_id AND w.facility_id=b.facility_id AND w.ward_id=b.ward_id WHERE x.released_at>=? AND x.released_at<=? GROUP BY w.ward_code,x.release_reason")){
+    s.setQueryTimeout(5);s.setTimestamp(1,Timestamp.from(from));s.setTimestamp(2,Timestamp.from(now));
+    try(ResultSet r=s.executeQuery()){while(r.next()){
+     String reason=r.getString(2);long n=r.getLong(3);Map<String,Object> m=row(byWard,r.getString(1));
+     String key=switch(reason){case "TRANSFERRED","BED_CHANGE"->"transfersOut";case "DISCHARGED"->"discharged";case "DECEASED"->"deceased";default->"releasedInError";};
+     m.merge(key,n,(x,y)->(Long)x+(Long)y);
+    }}
+   }
+   List<Map<String,Object>> wards=new ArrayList<>();long ad=0,di=0,de=0,tr=0,er=0;
+   for(var e:byWard.entrySet()){
+    Map<String,Object> m=e.getValue();m.put("ward",e.getKey());wards.add(m);
+    ad+=(Long)m.get("admissions");di+=(Long)m.get("discharged");de+=(Long)m.get("deceased");tr+=(Long)m.get("transfersOut");er+=(Long)m.get("releasedInError");
+   }
+   Map<String,Object> total=new LinkedHashMap<>();total.put("admissions",ad);total.put("discharged",di);total.put("deceased",de);total.put("transfersOut",tr);total.put("releasedInError",er);
+   Map<String,Object> out=new LinkedHashMap<>();out.put("days",days);out.put("from",from.toString());out.put("to",now.toString());out.put("wards",wards);out.put("facility",total);
+   return out;
+  });
+ }
+ private static Map<String,Object> row(Map<String,Map<String,Object>> m,String ward){
+  return m.computeIfAbsent(ward,k->{Map<String,Object> r=new LinkedHashMap<>();for(String f:List.of("admissions","discharged","deceased","transfersOut","releasedInError"))r.put(f,0L);return r;});
+ }
+
+ /** Length of stay in hours of encounters whose whole bed history ended (DISCHARGED or DECEASED) in the window, per final ward and facility-wide. */
+ public Map<String,Object> lengthOfStay(TrustedAccessContext a,Instant now,int days){
+  need(a,"bed:read");window(days);
+  Instant from=now.minus(java.time.Duration.ofDays(days));
+  return tx(c->{
+   List<Map<String,Object>> wards=new ArrayList<>();Map<String,Object> facility=null;
+   try(PreparedStatement s=c.prepareStatement("WITH enc AS (SELECT x.encounter_id,min(x.assigned_at) a,max(x.released_at) r,(array_agg(x.release_reason ORDER BY x.released_at DESC))[1] last_reason,(array_agg(x.bed_id ORDER BY x.released_at DESC))[1] last_bed "
+     +"FROM bed_assignments x GROUP BY x.encounter_id HAVING bool_and(x.released_at IS NOT NULL)), "
+     +"closed AS (SELECT enc.*,extract(epoch FROM (enc.r-enc.a))/3600.0 hours FROM enc WHERE enc.last_reason IN ('DISCHARGED','DECEASED') AND enc.r>=? AND enc.r<=?) "
+     +"SELECT w.ward_code,count(*),round(avg(closed.hours)::numeric,2),round((percentile_cont(0.5) WITHIN GROUP (ORDER BY closed.hours::double precision))::numeric,2),round(min(closed.hours)::numeric,2),round(max(closed.hours)::numeric,2) "
+     +"FROM closed JOIN ward_beds b ON b.bed_id=closed.last_bed JOIN ward_units w ON w.tenant_id=b.tenant_id AND w.facility_id=b.facility_id AND w.ward_id=b.ward_id GROUP BY ROLLUP(w.ward_code) ORDER BY w.ward_code NULLS LAST")){
+    s.setQueryTimeout(8);s.setTimestamp(1,Timestamp.from(from));s.setTimestamp(2,Timestamp.from(now));
+    try(ResultSet r=s.executeQuery()){while(r.next()){
+     Map<String,Object> m=new LinkedHashMap<>();String ward=r.getString(1);
+     m.put("encounters",r.getLong(2));m.put("meanHours",r.getBigDecimal(3));m.put("medianHours",r.getBigDecimal(4));m.put("minHours",r.getBigDecimal(5));m.put("maxHours",r.getBigDecimal(6));
+     if(ward==null)facility=m;else{m.put("ward",ward);wards.add(m);}
+    }}
+   }
+   if(facility==null){facility=new LinkedHashMap<>();facility.put("encounters",0L);}
+   Map<String,Object> out=new LinkedHashMap<>();out.put("days",days);out.put("from",from.toString());out.put("to",now.toString());out.put("wards",wards);out.put("facility",facility);
+   return out;
+  });
+ }
+}

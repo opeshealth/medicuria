@@ -1,6 +1,6 @@
-# SYNQORIA v0.45.0 — Scheduling transaction integrity checkpoint
+# MEDICURIA v0.45.0 — Scheduling transaction integrity checkpoint
 
-Source: Library `/SYNQORIA/SYNQORIA_v0.44.0_5BATCH_cumulative.zip` SHA256 `61efe14fa0f0f59d365f26a3b9e66ddca80b8cb5ebe3940bce8885e3116a1176`.
+Source: Library `/MEDICURIA/MEDICURIA_v0.44.0_5BATCH_cumulative.zip` SHA256 `61efe14fa0f0f59d365f26a3b9e66ddca80b8cb5ebe3940bce8885e3116a1176`.
 
 Fifteen independently focused engineering batches P06-B0070..P06-B0084 improve scoped PostgreSQL GUC echo verification, timeout enforcement, scoped audit/outbox event linkage, commit/replay proof, history truncation detection, idempotency NULL handling, transition safety and register consistency. See `evidence/batches/v450-executed.json` for per-batch actual tests and exit codes.
 

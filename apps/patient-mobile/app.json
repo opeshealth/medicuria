@@ -1,23 +1,23 @@
 {
   "expo": {
     "name": "Medicuria Patient",
-    "slug": "synqoria-patient",
+    "slug": "medicuria-patient",
     "version": "0.2.0",
     "orientation": "default",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "org.synqoria.patient"
+      "bundleIdentifier": "org.medicuria.patient"
     },
     "android": {
       "edgeToEdgeEnabled": true,
       "softwareKeyboardLayoutMode": "resize",
-      "package": "org.synqoria.patient"
+      "package": "org.medicuria.patient"
     },
     "platforms": [
       "ios",
       "android"
     ],
-    "scheme": "org.synqoria.patient"
+    "scheme": "org.medicuria.patient"
   }
 }

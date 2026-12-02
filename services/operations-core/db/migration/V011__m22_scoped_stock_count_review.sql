@@ -1,7 +1,7 @@
--- SYNQORIA V011: M22 independently reviewed stock counts; no automatic stock balance adjustment.
+-- MEDICURIA V011: M22 independently reviewed stock counts; no automatic stock balance adjustment.
 -- Migration role, never application runtime, applies this file after V001-V010.
 BEGIN;
-CREATE TABLE synqoria_operations.stock_counts(
+CREATE TABLE medicuria_operations.stock_counts(
  count_id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -22,22 +22,22 @@ CREATE TABLE synqoria_operations.stock_counts(
         (reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL AND state<>'PENDING' AND reviewed_by<>requested_by)),
  UNIQUE(cell_id,facility_id,requested_by,command_id),
  FOREIGN KEY(cell_id,facility_id,item_id,lot_code,bin_code)
- REFERENCES synqoria_operations.stock_balances(cell_id,facility_id,item_id,lot_code,bin_code)
+ REFERENCES medicuria_operations.stock_balances(cell_id,facility_id,item_id,lot_code,bin_code)
 );
-CREATE INDEX stock_counts_pending ON synqoria_operations.stock_counts
+CREATE INDEX stock_counts_pending ON medicuria_operations.stock_counts
  (cell_id,facility_id,requested_at,count_id) WHERE state='PENDING';
-ALTER TABLE synqoria_operations.stock_counts ENABLE ROW LEVEL SECURITY;
-ALTER TABLE synqoria_operations.stock_counts FORCE ROW LEVEL SECURITY;
-REVOKE ALL ON synqoria_operations.stock_counts FROM PUBLIC;
-CREATE POLICY operations_scoped_counts ON synqoria_operations.stock_counts
- FOR ALL TO synqoria_operations_runtime
- USING(cell_id=NULLIF(current_setting('synqoria.cell',true),'')::uuid AND
-       facility_id=NULLIF(current_setting('synqoria.facility',true),'')::uuid)
- WITH CHECK(cell_id=NULLIF(current_setting('synqoria.cell',true),'')::uuid AND
-       facility_id=NULLIF(current_setting('synqoria.facility',true),'')::uuid);
-GRANT SELECT,INSERT,UPDATE ON synqoria_operations.stock_counts TO synqoria_operations_runtime;
+ALTER TABLE medicuria_operations.stock_counts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE medicuria_operations.stock_counts FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON medicuria_operations.stock_counts FROM PUBLIC;
+CREATE POLICY operations_scoped_counts ON medicuria_operations.stock_counts
+ FOR ALL TO medicuria_operations_runtime
+ USING(cell_id=NULLIF(current_setting('medicuria.cell',true),'')::uuid AND
+       facility_id=NULLIF(current_setting('medicuria.facility',true),'')::uuid)
+ WITH CHECK(cell_id=NULLIF(current_setting('medicuria.cell',true),'')::uuid AND
+       facility_id=NULLIF(current_setting('medicuria.facility',true),'')::uuid);
+GRANT SELECT,INSERT,UPDATE ON medicuria_operations.stock_counts TO medicuria_operations_runtime;
 -- Count identity, observed quantities and maker cannot be altered after capture.
-CREATE FUNCTION synqoria_operations.guard_stock_count() RETURNS trigger
+CREATE FUNCTION medicuria_operations.guard_stock_count() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
  IF (OLD.count_id,OLD.cell_id,OLD.facility_id,OLD.item_id,OLD.lot_code,OLD.bin_code,
@@ -52,6 +52,6 @@ BEGIN
  THEN RAISE EXCEPTION 'invalid_count_review'; END IF;
  RETURN NEW;
 END $$;
-CREATE TRIGGER stock_count_review_guard BEFORE UPDATE ON synqoria_operations.stock_counts
- FOR EACH ROW EXECUTE FUNCTION synqoria_operations.guard_stock_count();
+CREATE TRIGGER stock_count_review_guard BEFORE UPDATE ON medicuria_operations.stock_counts
+ FOR EACH ROW EXECUTE FUNCTION medicuria_operations.guard_stock_count();
 COMMIT;

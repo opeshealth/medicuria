@@ -37,8 +37,8 @@ jobs:
         run: node deploy/synthetic/e2e/persona-table.cjs --check
       - name: Boot every backend (gated modules stay dark, no governed value is set)
         env:
-          SYNQORIA_E2E_BFF_BACKENDS: '1'
-          SYNQORIA_SYNTHETIC_TIMEOUT: '900'
+          MEDICURIA_E2E_BFF_BACKENDS: '1'
+          MEDICURIA_SYNTHETIC_TIMEOUT: '900'
         run: bash deploy/synthetic/e2e/up-e2e.sh
       - name: Install browser driver
         run: npm install --no-save --no-audit --no-fund playwright-core@1.48.2

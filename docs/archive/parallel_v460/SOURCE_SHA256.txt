@@ -1,1 +1,2 @@
-52ba4db73ea0f3f77e5864960a68df792ce5d4cabe748bf6177b26902d5f73db  SYNQORIA_v0.46.0_cumulative.zip
+Historical transcription. Original Git blob 8c57456eb6d1cc96bc65e79e8a023fe25cb41b2f. See evidence/ARCHIVE.md.
+52ba4db73ea0f3f77e5864960a68df792ce5d4cabe748bf6177b26902d5f73db  MEDICURIA_v0.46.0_cumulative.zip

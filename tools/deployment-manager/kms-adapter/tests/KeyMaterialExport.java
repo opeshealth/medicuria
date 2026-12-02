@@ -1,4 +1,4 @@
-package org.synqoria.sedm.kms;
+package org.medicuria.sedm.kms;
 
 import java.nio.file.Files;
 import java.nio.file.Path;

@@ -4,7 +4,7 @@
   "phase": "P06",
   "scope": "Deterministic bounded aggregate snapshot codec",
   "implementation": [
-    "services/clinical-core/src/main/java/org/synqoria/triage/TriageSnapshotCodec.java"
+    "services/clinical-core/src/main/java/org/former-product/triage/TriageSnapshotCodec.java"
   ],
   "focused_tests": [
     "evidence/v520/scenario-codec-roundtrip.log",

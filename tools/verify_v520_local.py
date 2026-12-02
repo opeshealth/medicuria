@@ -11,7 +11,7 @@ SCENARIOS='codec-roundtrip codec-determinism codec-bad-magic codec-truncation co
 CP=str(OUT/'classes')
 checks=[
  ('java-all-compile',['javac','-d',CP,'@'+str(OUT/'java-all-sources.txt')]),
- ('v510-triage-journey',['java','-cp',CP,'org.synqoria.triage.TriageJourneyIntegrationTest']),
+ ('v510-triage-journey',['java','-cp',CP,'org.medicuria.triage.TriageJourneyIntegrationTest']),
  ('ux-core',['npm','run','check:ux']),
  ('canonical-registers',['npm','run','check:registers']),
  ('native-source',['npm','run','check:source']),
@@ -36,8 +36,8 @@ if __name__=='__main__':
   r=run(entry);results.append(r);print(r['name'],r['exit_code'],flush=True)
   if r['exit_code']!=0:break
  if all(x['exit_code']==0 for x in results):
-  jobs=[('scenario-'+s,['java','-cp',CP,'org.synqoria.triage.TriagePersistenceContractTest',s]) for s in SCENARIOS]
-  jobs += [(f'regression-P06-B{n:04d}',['java','-cp',CP,'org.synqoria.triage.TriageWorkflowBatchesTest',f'P06-B{n:04d}']) for n in range(94,154)]
+  jobs=[('scenario-'+s,['java','-cp',CP,'org.medicuria.triage.TriagePersistenceContractTest',s]) for s in SCENARIOS]
+  jobs += [(f'regression-P06-B{n:04d}',['java','-cp',CP,'org.medicuria.triage.TriageWorkflowBatchesTest',f'P06-B{n:04d}']) for n in range(94,154)]
   with ThreadPoolExecutor(max_workers=8) as pool:
    futures=[pool.submit(run,j) for j in jobs]
    for future in as_completed(futures):

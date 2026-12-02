@@ -1,4 +1,4 @@
--- SYNQORIA V046 - M05 professional-authority registry for note signing privileges. The registry ships EMPTY: no authority, profession or privilege code is
+-- MEDICURIA V046 - M05 professional-authority registry for note signing privileges. The registry ships EMPTY: no authority, profession or privilege code is
 -- invented here; the hospital's credentialing process supplies them (privilege_code is shape-checked only). A grant needs a verification evidence reference and
 -- a granting actor other than the practitioner; revocation is a one-way close. The gate that reads this table denies when nothing matches (fail closed).
 -- Additive; authority-free (grants and policies live in db/runtime-authority/R046).

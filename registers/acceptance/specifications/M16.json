@@ -1,11 +1,11 @@
 {
-  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "schemaVersion": "medicuria.extracted-module-spec.v1",
   "moduleId": "M16",
   "name": "Referrals and care transitions",
   "owner": "claude_newest",
   "originalRequirementsSource": [
-    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+    "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+    "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
   ],
   "screenIds": [
     "M16-S01",
@@ -20,7 +20,7 @@
       "kind": "domain_lifecycle",
       "description": "initiated → accepted/rejected → transferred → attended → closed; explicit receiving owner",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 333,
         "verbatim": "| M16 | Referrals and care transitions | Care coordination / core | A | initiated → accepted/rejected → transferred → attended → closed; explicit receiving owner |"
       },
@@ -32,7 +32,7 @@
       "kind": "role_scope",
       "description": "Eligible personas: **Referring clinician; receiving coordinator**. Navigation icon: **ArrowRightLeft**. Screens: **5**.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 717,
         "verbatim": "Eligible personas: **Referring clinician; receiving coordinator**. Navigation icon: **ArrowRightLeft**. Screens: **5**."
       },
@@ -44,7 +44,7 @@
       "kind": "workflow",
       "description": "Workflow: Prepare referral, seek acceptance, hand over and track attendance; rejection returns ownership to referring team.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 719,
         "verbatim": "Workflow: Prepare referral, seek acceptance, hand over and track attendance; rejection returns ownership to referring team."
       },
@@ -56,7 +56,7 @@
       "kind": "screen_fields",
       "description": "Referral worklist: Patient, destination, urgency, sender, status and response deadline",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 723,
         "verbatim": "| M16-S01 | Referral worklist | L | Patient, destination, urgency, sender, status and response deadline | Open referral |"
       },
@@ -69,7 +69,7 @@
       "kind": "screen_primary_action",
       "description": "Referral worklist: Open referral",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 723,
         "verbatim": "| M16-S01 | Referral worklist | L | Patient, destination, urgency, sender, status and response deadline | Open referral |"
       },
@@ -82,7 +82,7 @@
       "kind": "screen_fields",
       "description": "Referral preparation: Reason, summary, current treatment, attachments, recipient and disclosure basis",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 724,
         "verbatim": "| M16-S02 | Referral preparation | F | Reason, summary, current treatment, attachments, recipient and disclosure basis | Send authorized referral |"
       },
@@ -95,7 +95,7 @@
       "kind": "screen_primary_action",
       "description": "Referral preparation: Send authorized referral",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 724,
         "verbatim": "| M16-S02 | Referral preparation | F | Reason, summary, current treatment, attachments, recipient and disclosure basis | Send authorized referral |"
       },
@@ -108,7 +108,7 @@
       "kind": "screen_fields",
       "description": "Referral acceptance review: Clinical request, capacity, responsible receiver, acceptance or rejection reason",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 725,
         "verbatim": "| M16-S03 | Referral acceptance review | X | Clinical request, capacity, responsible receiver, acceptance or rejection reason | Record receiving decision |"
       },
@@ -121,7 +121,7 @@
       "kind": "screen_primary_action",
       "description": "Referral acceptance review: Record receiving decision",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 725,
         "verbatim": "| M16-S03 | Referral acceptance review | X | Clinical request, capacity, responsible receiver, acceptance or rejection reason | Record receiving decision |"
       },
@@ -134,7 +134,7 @@
       "kind": "screen_fields",
       "description": "Transition handover: Transport, clinical risks, outstanding results, receiver and acknowledgement",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 726,
         "verbatim": "| M16-S04 | Transition handover | X | Transport, clinical risks, outstanding results, receiver and acknowledgement | Confirm handover |"
       },
@@ -147,7 +147,7 @@
       "kind": "screen_primary_action",
       "description": "Transition handover: Confirm handover",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 726,
         "verbatim": "| M16-S04 | Transition handover | X | Transport, clinical risks, outstanding results, receiver and acknowledgement | Confirm handover |"
       },
@@ -160,7 +160,7 @@
       "kind": "screen_fields",
       "description": "Referral follow-up and closure: Attendance, returned advice, unresolved tasks and closure reason",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 727,
         "verbatim": "| M16-S05 | Referral follow-up and closure | F | Attendance, returned advice, unresolved tasks and closure reason | Close reviewed referral |"
       },
@@ -173,7 +173,7 @@
       "kind": "screen_primary_action",
       "description": "Referral follow-up and closure: Close reviewed referral",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 727,
         "verbatim": "| M16-S05 | Referral follow-up and closure | F | Attendance, returned advice, unresolved tasks and closure reason | Close reviewed referral |"
       },
@@ -186,7 +186,7 @@
       "kind": "cross_module_journey",
       "description": "Referral | normal: M16-S02 → M16-S03 → M16-S04 → M16-S05 | exceptions: Rejection returns responsibility; no acknowledgement remains outstanding; external transmission uses disclosure authority",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1112,
         "verbatim": "| W08 Referral | M16-S02 → M16-S03 → M16-S04 → M16-S05 | Rejection returns responsibility; no acknowledgement remains outstanding; external transmission uses disclosure authority |"
       },
@@ -199,7 +199,7 @@
       "kind": "print_output",
       "description": "referral letter",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1134,
         "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
       },
@@ -212,7 +212,7 @@
       "kind": "ux_acceptance",
       "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1193,
         "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
       },
@@ -225,7 +225,7 @@
       "kind": "ux_acceptance",
       "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1194,
         "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
       },
@@ -238,7 +238,7 @@
       "kind": "ux_acceptance",
       "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1195,
         "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
       },
@@ -251,7 +251,7 @@
       "kind": "ux_acceptance",
       "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1196,
         "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
       },
@@ -264,7 +264,7 @@
       "kind": "ux_acceptance",
       "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1197,
         "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
       },
@@ -277,7 +277,7 @@
       "kind": "ux_acceptance",
       "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1198,
         "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
       },
@@ -290,7 +290,7 @@
       "kind": "ux_acceptance",
       "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1199,
         "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
       },
@@ -303,7 +303,7 @@
       "kind": "ux_acceptance",
       "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1200,
         "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
       },
@@ -316,7 +316,7 @@
       "kind": "ux_acceptance",
       "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1201,
         "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
       },
@@ -329,7 +329,7 @@
       "kind": "ux_acceptance",
       "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1202,
         "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
       },

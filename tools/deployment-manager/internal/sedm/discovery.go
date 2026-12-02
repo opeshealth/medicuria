@@ -157,14 +157,14 @@ func Preflight(root string, config Deployment) []Check {
 
 func RepositoryInventory(ctx context.Context, root string) (json.RawMessage, error) {
 	if _, err := os.Stat(filepath.Join(root, ".git")); os.IsNotExist(err) {
-		data, readErr := boundedFile(filepath.Join(root, "synqoria-deployment-inventory.json"), 8<<20)
+		data, readErr := boundedFile(filepath.Join(root, "medicuria-deployment-inventory.json"), 8<<20)
 		if readErr != nil {
 			return nil, errors.New("offline release requires its source-derived deployment inventory")
 		}
 		var inventory struct {
 			APIVersion string `json:"apiVersion"`
 		}
-		if err = json.Unmarshal(data, &inventory); err != nil || inventory.APIVersion != "synqoria.sedm.inventory.v1" {
+		if err = json.Unmarshal(data, &inventory); err != nil || inventory.APIVersion != "medicuria.sedm.inventory.v1" {
 			return nil, errors.New("invalid offline source inventory")
 		}
 		return data, nil

@@ -1,12 +1,12 @@
-# SYNQORIA M02 — Source engineering handoff (2026-11-07)
+# MEDICURIA M02 — Source engineering handoff (2026-11-07)
 
-Owner: ChatGPT, branch `work/chatgpt-m02-appointments-2026-11-07`, [draft PR #43](https://github.com/exerateanalytical/synqoria/pull/43).
+Owner: ChatGPT, branch `work/chatgpt-m02-appointments-2026-11-07`, [draft PR #43](https://github.com/Opesware-Technologies/medicuria/pull/43).
 
 **Commit at API contract addition:** stacked on PR #36; no merge to main.
 **Implementation:** services/scheduling-core (Java25 LTS, Spring Boot 4.1.2, JDBC, OIDC JWT issuer/audience),
 PostgreSQL 18.6 (V001–V003; 8 FORCE RLS relations), browser CSRF/origin
 allowlist, five bilingual responsive screen workstations at `/workforce/scheduling/M02-S01..M02-S05`.
-**API contract:** `contracts/openapi/synqoria-m02-scheduling-v1.yaml`.
+**API contract:** `contracts/openapi/medicuria-m02-scheduling-v1.yaml`.
 
 ## Business/technical authority notes
 - **Business state:** appointments REQUESTED → CONFIRMED → ARRIVED → FULFILLED, plus cancellations and NO_SHOW; slot rescheduling uses one atomic unique constraint.

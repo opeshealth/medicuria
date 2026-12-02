@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "synqoria.acceptance-status.v1",
+  "schemaVersion": "medicuria.acceptance-status.v1",
   "state": "BASELINE_UNVERIFIED",
   "sourceMainSha": null,
   "generatedBy": "Source-extraction crosswalk + deterministic refresh; no production or clinical acceptance",

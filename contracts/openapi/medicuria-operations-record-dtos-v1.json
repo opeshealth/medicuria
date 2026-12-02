@@ -1,0 +1,586 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Medicuria Operations Java Record DTO Schema Parity",
+    "version": "0.2.0-record-parity",
+    "description": "Named DTO schemas extracted from real operations-core Java record signatures, verified by CI. Does not assert field validation, full HTTP operation binding, or provider integration; existing route/method contract remains in medicuria-operations-controller-routes-v1.json."
+  },
+  "paths": {},
+  "components": {
+    "schemas": {
+      "NewItem": {
+        "type": "object",
+        "description": "Shape parity with Java record declarations only; field-level nullability and business validation require independent review.",
+        "additionalProperties": false,
+        "x-java-source": "services/operations-core/src/main/java/org/medicuria/operations/OperationsApi.java",
+        "x-java-record": "NewItem",
+        "properties": {
+          "recordType": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": true,
+            "x-java-type": "Map<String,Object>"
+          },
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "x-java-type": "UUID"
+          }
+        }
+      },
+      "TransitionItem": {
+        "type": "object",
+        "description": "Shape parity with Java record declarations only; field-level nullability and business validation require independent review.",
+        "additionalProperties": false,
+        "x-java-source": "services/operations-core/src/main/java/org/medicuria/operations/OperationsApi.java",
+        "x-java-record": "TransitionItem",
+        "properties": {
+          "action": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "format": "int64",
+            "x-java-type": "long"
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": true,
+            "x-java-type": "Map<String,Object>"
+          },
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "x-java-type": "UUID"
+          }
+        }
+      },
+      "Review": {
+        "type": "object",
+        "description": "Shape parity with Java record declarations only; field-level nullability and business validation require independent review.",
+        "additionalProperties": false,
+        "x-java-source": "services/operations-core/src/main/java/org/medicuria/operations/OperationsIntegrationApi.java",
+        "x-java-record": "Review",
+        "properties": {
+          "accept": {
+            "type": "boolean",
+            "x-java-type": "boolean"
+          }
+        }
+      },
+      "StockMovementRequest": {
+        "type": "object",
+        "description": "Shape parity with Java record declarations only; field-level nullability and business validation require independent review.",
+        "additionalProperties": false,
+        "x-java-source": "services/operations-core/src/main/java/org/medicuria/operations/OperationsStore.java",
+        "x-java-record": "StockMovementRequest",
+        "properties": {
+          "movement": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "lot": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "bin": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int64",
+            "x-java-type": "long"
+          },
+          "referenceCode": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "format": "int64",
+            "x-java-type": "long"
+          },
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "x-java-type": "UUID"
+          }
+        }
+      },
+      "StockBalanceView": {
+        "type": "object",
+        "description": "Shape parity with Java record declarations only; field-level nullability and business validation require independent review.",
+        "additionalProperties": false,
+        "x-java-source": "services/operations-core/src/main/java/org/medicuria/operations/OperationsStore.java",
+        "x-java-record": "StockBalanceView",
+        "properties": {
+          "lot": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "bin": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "onHand": {
+            "type": "integer",
+            "format": "int64",
+            "x-java-type": "long"
+          },
+          "reserved": {
+            "type": "integer",
+            "format": "int64",
+            "x-java-type": "long"
+          },
+          "available": {
+            "type": "integer",
+            "format": "int64",
+            "x-java-type": "long"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "x-java-type": "long"
+          }
+        }
+      },
+      "ProcurementStatus": {
+        "type": "object",
+        "description": "Shape parity with Java record declarations only; field-level nullability and business validation require independent review.",
+        "additionalProperties": false,
+        "x-java-source": "services/operations-core/src/main/java/org/medicuria/operations/OperationsIntegrationService.java",
+        "x-java-record": "ProcurementStatus",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid",
+            "x-java-type": "UUID"
+          },
+          "state": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "purchaseRef": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "receiptRef": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "invoiceRef": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "amountMinor": {
+            "type": "integer",
+            "format": "int64",
+            "x-java-type": "long"
+          },
+          "currency": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "disposition": {
+            "type": "string",
+            "x-java-type": "String"
+          }
+        }
+      },
+      "StockCount": {
+        "type": "object",
+        "description": "Shape parity with Java record declarations only; field-level nullability and business validation require independent review.",
+        "additionalProperties": false,
+        "x-java-source": "services/operations-core/src/main/java/org/medicuria/operations/OperationsIntegrationService.java",
+        "x-java-record": "StockCount",
+        "properties": {
+          "countId": {
+            "type": "string",
+            "format": "uuid",
+            "x-java-type": "UUID"
+          },
+          "itemId": {
+            "type": "string",
+            "format": "uuid",
+            "x-java-type": "UUID"
+          },
+          "lot": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "bin": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "expectedOnHand": {
+            "type": "integer",
+            "format": "int64",
+            "x-java-type": "long"
+          },
+          "expectedReserved": {
+            "type": "integer",
+            "format": "int64",
+            "x-java-type": "long"
+          },
+          "countedOnHand": {
+            "type": "integer",
+            "format": "int64",
+            "x-java-type": "long"
+          },
+          "stockVersion": {
+            "type": "integer",
+            "format": "int64",
+            "x-java-type": "long"
+          },
+          "state": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "requestedBy": {
+            "type": "string",
+            "format": "uuid",
+            "x-java-type": "UUID"
+          },
+          "reviewedBy": {
+            "type": "string",
+            "format": "uuid",
+            "x-java-type": "UUID"
+          },
+          "variance": {
+            "type": "integer",
+            "format": "int64",
+            "x-java-type": "long"
+          }
+        }
+      },
+      "CountRequest": {
+        "type": "object",
+        "description": "Shape parity with Java record declarations only; field-level nullability and business validation require independent review.",
+        "additionalProperties": false,
+        "x-java-source": "services/operations-core/src/main/java/org/medicuria/operations/OperationsIntegrationService.java",
+        "x-java-record": "CountRequest",
+        "properties": {
+          "lot": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "bin": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "countedOnHand": {
+            "type": "integer",
+            "format": "int64",
+            "x-java-type": "long"
+          },
+          "commandId": {
+            "type": "string",
+            "format": "uuid",
+            "x-java-type": "UUID"
+          }
+        }
+      },
+      "ProcurementExport": {
+        "type": "object",
+        "description": "Shape parity with Java record declarations only; field-level nullability and business validation require independent review.",
+        "additionalProperties": false,
+        "x-java-source": "services/operations-core/src/main/java/org/medicuria/operations/OperationsConnectorService.java",
+        "x-java-record": "ProcurementExport",
+        "properties": {
+          "exportId": {
+            "type": "string",
+            "format": "uuid",
+            "x-java-type": "UUID"
+          },
+          "itemId": {
+            "type": "string",
+            "format": "uuid",
+            "x-java-type": "UUID"
+          },
+          "itemVersion": {
+            "type": "integer",
+            "format": "int64",
+            "x-java-type": "long"
+          },
+          "purchaseRef": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "receiptRef": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "invoiceRef": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "amountMinor": {
+            "type": "integer",
+            "format": "int64",
+            "x-java-type": "long"
+          },
+          "currency": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "digest": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "state": {
+            "type": "string",
+            "x-java-type": "String"
+          }
+        }
+      },
+      "BarcodeStock": {
+        "type": "object",
+        "description": "Shape parity with Java record declarations only; field-level nullability and business validation require independent review.",
+        "additionalProperties": false,
+        "x-java-source": "services/operations-core/src/main/java/org/medicuria/operations/OperationsConnectorService.java",
+        "x-java-record": "BarcodeStock",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid",
+            "x-java-type": "UUID"
+          },
+          "sku": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "lot": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "bin": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "onHand": {
+            "type": "integer",
+            "format": "int64",
+            "x-java-type": "long"
+          },
+          "reserved": {
+            "type": "integer",
+            "format": "int64",
+            "x-java-type": "long"
+          },
+          "stockVersion": {
+            "type": "integer",
+            "format": "int64",
+            "x-java-type": "long"
+          }
+        }
+      },
+      "VehicleReservation": {
+        "type": "object",
+        "description": "Shape parity with Java record declarations only; field-level nullability and business validation require independent review.",
+        "additionalProperties": false,
+        "x-java-source": "services/operations-core/src/main/java/org/medicuria/operations/OperationsConnectorService.java",
+        "x-java-record": "VehicleReservation",
+        "properties": {
+          "reservationId": {
+            "type": "string",
+            "format": "uuid",
+            "x-java-type": "UUID"
+          },
+          "vehicleId": {
+            "type": "string",
+            "format": "uuid",
+            "x-java-type": "UUID"
+          },
+          "startAt": {
+            "type": "string",
+            "format": "date-time",
+            "x-java-type": "Instant"
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time",
+            "x-java-type": "Instant"
+          },
+          "reservationRef": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "status": {
+            "type": "string",
+            "x-java-type": "String"
+          }
+        }
+      },
+      "ReserveVehicleRequest": {
+        "type": "object",
+        "description": "Shape parity with Java record declarations only; field-level nullability and business validation require independent review.",
+        "additionalProperties": false,
+        "x-java-source": "services/operations-core/src/main/java/org/medicuria/operations/OperationsConnectorService.java",
+        "x-java-record": "ReserveVehicleRequest",
+        "properties": {
+          "vehicleId": {
+            "type": "string",
+            "format": "uuid",
+            "x-java-type": "UUID"
+          },
+          "startAt": {
+            "type": "string",
+            "format": "date-time",
+            "x-java-type": "Instant"
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time",
+            "x-java-type": "Instant"
+          },
+          "reservationRef": {
+            "type": "string",
+            "x-java-type": "String"
+          }
+        }
+      },
+      "PublicationCursor": {
+        "type": "object",
+        "description": "Shape parity with Java record declarations only; field-level nullability and business validation require independent review.",
+        "additionalProperties": false,
+        "x-java-source": "services/operations-core/src/main/java/org/medicuria/operations/OperationsConnectorService.java",
+        "x-java-record": "PublicationCursor",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "x-java-type": "Instant"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "x-java-type": "UUID"
+          }
+        }
+      },
+      "PublicationPage": {
+        "type": "object",
+        "description": "Shape parity with Java record declarations only; field-level nullability and business validation require independent review.",
+        "additionalProperties": false,
+        "x-java-source": "services/operations-core/src/main/java/org/medicuria/operations/OperationsConnectorService.java",
+        "x-java-record": "PublicationPage",
+        "properties": {
+          "publications": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "x-java-type": "List<Map<String,Object>>"
+          },
+          "nextCursor": {
+            "$ref": "#/components/schemas/PublicationCursor",
+            "x-java-type": "PublicationCursor"
+          }
+        }
+      },
+      "NotificationLease": {
+        "type": "object",
+        "description": "Shape parity with Java record declarations only; field-level nullability and business validation require independent review.",
+        "additionalProperties": false,
+        "x-java-source": "services/operations-core/src/main/java/org/medicuria/operations/OperationsConnectorService.java",
+        "x-java-record": "NotificationLease",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid",
+            "x-java-type": "UUID"
+          },
+          "leaseId": {
+            "type": "string",
+            "format": "uuid",
+            "x-java-type": "UUID"
+          },
+          "channel": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "recipientRef": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "templateRef": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "attempt": {
+            "type": "integer",
+            "format": "int32",
+            "x-java-type": "int"
+          },
+          "leaseUntil": {
+            "type": "string",
+            "format": "date-time",
+            "x-java-type": "Instant"
+          }
+        }
+      },
+      "Item": {
+        "type": "object",
+        "description": "Shape parity with Java record declarations only; field-level nullability and business validation require independent review.",
+        "additionalProperties": false,
+        "x-java-source": "services/operations-core/src/main/java/org/medicuria/operations/domain/OperationWorkflow.java",
+        "x-java-record": "Item",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "x-java-type": "UUID"
+          },
+          "cell": {
+            "type": "string",
+            "format": "uuid",
+            "x-java-type": "UUID"
+          },
+          "facility": {
+            "type": "string",
+            "format": "uuid",
+            "x-java-type": "UUID"
+          },
+          "module": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "recordType": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "status": {
+            "type": "string",
+            "x-java-type": "String"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "x-java-type": "long"
+          },
+          "createdBy": {
+            "type": "string",
+            "format": "uuid",
+            "x-java-type": "UUID"
+          },
+          "lastActor": {
+            "type": "string",
+            "format": "uuid",
+            "x-java-type": "UUID"
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": true,
+            "x-java-type": "Map<String,Object>"
+          }
+        }
+      }
+    }
+  }
+}

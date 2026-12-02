@@ -24,7 +24,7 @@ class Forms(HTMLParser):
 class PickerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.temp=tempfile.TemporaryDirectory(prefix="synqoria-issuer-ui-")
+        cls.temp=tempfile.TemporaryDirectory(prefix="medicuria-issuer-ui-")
         cls.work=Path(cls.temp.name)
         home=os.environ.get("JAVA_HOME", "")
         javac=Path(home)/"bin/javac.exe" if home else None

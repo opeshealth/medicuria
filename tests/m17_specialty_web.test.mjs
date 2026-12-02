@@ -18,7 +18,7 @@ test("M17 shared screens S01-S04 are routed to distinct bilingual workstations",
 });
 test("M17 BFF is authenticated, CSRF protected and origin pinned",()=>{
  const proxy=read(root+"app/api/specialty/proxy/[...segments]/route.ts");
- for(const required of ["opsConfig","opsCheckCsrf","opsCheckOrigin","Idempotency-Key","Cache-Control",'redirect:"error"',"SYNQORIA_SPECIALTY_API_ORIGIN"])
+ for(const required of ["opsConfig","opsCheckCsrf","opsCheckOrigin","Idempotency-Key","Cache-Control",'redirect:"error"',"MEDICURIA_SPECIALTY_API_ORIGIN"])
   assert.ok(proxy.includes(required),required);
  assert.ok(read(root+"lib/specialty/client.ts").includes('credentials:"same-origin"'));
 });

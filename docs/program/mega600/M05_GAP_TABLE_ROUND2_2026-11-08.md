@@ -23,7 +23,7 @@ Denominator: 13 verified_new / 15 partial / 2 unverified of 30 checkpoints, unch
 | M05-19 attachments | V045/R045 + `AttachmentAuthorityHttpHandler` (#186, #209) | partial: external scanner, object store, consent |
 | M05-13 signing authority | V046 + `ProfessionalAuthorityJdbc`; gate not called by `NoteActions` | partial: needs hospital privilege codes and handler wiring |
 | M05-24/29 HTTP boundary tests in CI | The 8 `LongitudinalHttpBoundaryTest` batches already run in `tools/check_longitudinal.sh` (added by M04), so Issue #183 blocker 2 is partly stale. No note-level negative tests existed. NEW `LongitudinalNoteHttpTest`: 5 scenarios, 42 checks (lifecycle and amendment lineage; wrong role, self-review, missing capability; forged scope headers and inputs; IDOR across patient and encounter; replay and same-revision race), run by the same script | evidence added; still synthetic OIDC and in-memory store |
-| M05-25 OpenAPI parity | `synqoria-m040506-restricted-v1.json`, `test_m040506_route_parity.py` | existing |
+| M05-25 OpenAPI parity | `medicuria-m040506-restricted-v1.json`, `test_m040506_route_parity.py` | existing |
 | M05-26 screen wiring | S02/S04/S05 routed (above) | partial: no live cell |
 | M05-04/06 production OIDC to TrustedAccessContext, DB role, evidence producer (Issue #183 blocker 1) | No composition root exists on main or in any open PR (zero open PRs at start); `LongitudinalClinicalWiring.jdbcHandler` still takes caller-supplied admission, evidence and keys | BLOCKED on owner, P03 identity and KMS decision; not invented here |
 | M05-10/21 consent, redaction, privacy-safe search | note text is envelope-encrypted inside the aggregate; search over it is a design decision | blocked, decision needed |

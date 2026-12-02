@@ -1,10 +1,10 @@
 /**
  * M33 grant-admin data service (server-only). Talks to the merged SECURITY DEFINER
- * functions in synqoria_identity. The pool is injected by the deployment (a distinct LOGIN
- * principal that may SET ROLE synqoria_identity_admin_runtime). Admin id and cell/facility
+ * functions in medicuria_identity. The pool is injected by the deployment (a distinct LOGIN
+ * principal that may SET ROLE medicuria_identity_admin_runtime). Admin id and cell/facility
  * come ONLY from a verified session identity object, never from request data.
  */
-const ROLE="synqoria_identity_admin_runtime";
+const ROLE="medicuria_identity_admin_runtime";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export class GrantAdminError extends Error{
  constructor(code,status){super(code);this.name="GrantAdminError";this.code=code;this.status=status;}
@@ -37,7 +37,7 @@ export function createGrantAdminService({pool}){
   try{
    await client.query("BEGIN");
    await client.query("SET LOCAL ROLE "+ROLE);
-   await client.query("SELECT set_config('synqoria.cell',$1,true),set_config('synqoria.facility',$2,true)",
+   await client.query("SELECT set_config('medicuria.cell',$1,true),set_config('medicuria.facility',$2,true)",
     [identity.cell,identity.facility]);
    const out=await fn(client);
    await client.query("COMMIT");
@@ -51,7 +51,7 @@ export function createGrantAdminService({pool}){
  return Object.freeze({
   listRequests:(identity,{status}={})=>tx(identity,async c=>{
    const r=await c.query(`SELECT request_id,actor_id,permissions,shift_from,shift_until,valid_until,requested_by,status,decided_by,decided_at,created_at
-    FROM synqoria_identity.grant_requests WHERE facility_id=$1 AND ($2::text IS NULL OR status=$2) ORDER BY created_at DESC,request_id LIMIT 200`,
+    FROM medicuria_identity.grant_requests WHERE facility_id=$1 AND ($2::text IS NULL OR status=$2) ORDER BY created_at DESC,request_id LIMIT 200`,
     [identity.facility,status??null]);
    return r.rows.map(x=>({...x,shift_from:iso(x.shift_from),shift_until:iso(x.shift_until),valid_until:iso(x.valid_until),
     decided_at:iso(x.decided_at),created_at:iso(x.created_at)}));
@@ -59,28 +59,28 @@ export function createGrantAdminService({pool}){
   listGrants:identity=>tx(identity,async c=>{
    const r=await c.query(`SELECT g.actor_id,g.grant_revision::text AS grant_revision,g.permissions,g.active,g.shift_from,g.shift_until,g.valid_until,
     g.approved_by,g.revoked_at,g.revoked_by,rr.reason AS revocation_reason
-    FROM synqoria_identity.workforce_grants g
-    LEFT JOIN synqoria_identity.grant_revocation_reasons rr ON rr.cell_id=g.cell_id AND rr.facility_id=g.facility_id
+    FROM medicuria_identity.workforce_grants g
+    LEFT JOIN medicuria_identity.grant_revocation_reasons rr ON rr.cell_id=g.cell_id AND rr.facility_id=g.facility_id
      AND rr.actor_id=g.actor_id AND rr.grant_revision=g.grant_revision
     WHERE g.facility_id=$1 ORDER BY g.actor_id LIMIT 500`,[identity.facility]);
    return r.rows.map(x=>({...x,shift_from:iso(x.shift_from),shift_until:iso(x.shift_until),valid_until:iso(x.valid_until),revoked_at:iso(x.revoked_at)}));
   }),
   listAudit:identity=>tx(identity,async c=>{
    const r=await c.query(`SELECT seq::text AS seq,kind,request_id,actor_id,admin_id,occurred_at,prev_hash,entry_hash
-    FROM synqoria_identity.admin_audit WHERE facility_id=$1 ORDER BY seq DESC LIMIT 200`,[identity.facility]);
+    FROM medicuria_identity.admin_audit WHERE facility_id=$1 ORDER BY seq DESC LIMIT 200`,[identity.facility]);
    return r.rows.map(x=>({...x,occurred_at:iso(x.occurred_at)}));
   }),
   submit:(identity,b)=>tx(identity,async c=>{
-   const r=await c.query("SELECT synqoria_identity.submit_grant_request($1,$2,$3,$4,$5,$6,$7,$8,$9) AS id",
+   const r=await c.query("SELECT medicuria_identity.submit_grant_request($1,$2,$3,$4,$5,$6,$7,$8,$9) AS id",
     [b.requestId,identity.cell,identity.facility,b.actorId,b.permissions,b.shiftFrom,b.shiftUntil,b.validUntil,identity.adminId]);
    return {requestId:r.rows[0].id};
   }),
   decide:(identity,requestId,approve)=>tx(identity,async c=>{
-   const r=await c.query("SELECT synqoria_identity.decide_grant_request($1,$2,$3) AS rev",[requestId,identity.adminId,approve]);
+   const r=await c.query("SELECT medicuria_identity.decide_grant_request($1,$2,$3) AS rev",[requestId,identity.adminId,approve]);
    return {decision:approve?"APPROVED":"REJECTED",grantRevision:String(r.rows[0].rev)};
   }),
   revoke:(identity,actorId,reason)=>tx(identity,async c=>{
-   const r=await c.query("SELECT synqoria_identity.revoke_workforce_grant_with_reason($1,$2,$3,$4,$5) AS rev",
+   const r=await c.query("SELECT medicuria_identity.revoke_workforce_grant_with_reason($1,$2,$3,$4,$5) AS rev",
     [identity.cell,identity.facility,actorId,identity.adminId,reason]);
    return {grantRevision:String(r.rows[0].rev)};
   }),

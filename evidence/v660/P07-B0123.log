@@ -1,4 +1,5 @@
+Historical transcription. Original Git blob 9681b73aee06b45055ab30df3423440a4c8b96e1. See evidence/ARCHIVE.md.
 javac --release 21: exit=0
-java -ea org.synqoria.longitudinal.LongitudinalInboxPartitionOffsetTest: exit=0
+java -ea org.former-product.longitudinal.LongitudinalInboxPartitionOffsetTest: exit=0
 PASS P07-B0123 5 checks
 No live Kafka or PostgreSQL runtime.

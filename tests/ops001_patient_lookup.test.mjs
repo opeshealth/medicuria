@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readCanonicalPatientLookup,Ops001LookupError,createVerifiedOps001Lookup} from "../apps/web/lib/ops001-patient-lookup.mjs";
-const origin="https://staff.synqoria.org/";
+const origin="https://staff.medicuria.org/";
 const patient="11111111-1111-4111-8111-111111111111";
 const request=(body={patientId:patient},{method="POST",url=origin+"api/clinical/patient-lookup",headers={}}={})=>
  new Request(url,{method,headers:{"Content-Type":"application/json",
@@ -35,5 +35,5 @@ test("OPS001/G-S05 denies oversized payload even with false Content-Length",asyn
 test("OPS001/G-S05 forged/unverified identity runtime cannot create patient lookup service",()=>{
  assert.throws(()=>createVerifiedOps001Lookup({
   authorize:async()=>true,auditWriter:{append:async()=>true}
- },{SYNQORIA_PUBLIC_ORIGIN:origin}));
+ },{MEDICURIA_PUBLIC_ORIGIN:origin}));
 });

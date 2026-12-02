@@ -9,10 +9,10 @@
 import {createHash} from "node:crypto";
 
 export const AUDIENCE_ENV=Object.freeze({
- audit:"SYNQORIA_AUDIT_OIDC_AUDIENCE",clinical:"SYNQORIA_CLINICAL_OIDC_AUDIENCE",content:"SYNQORIA_CONTENT_OIDC_AUDIENCE",fleet:"SYNQORIA_FLEET_OIDC_AUDIENCE",
- hr:"SYNQORIA_HR_OIDC_AUDIENCE",insurance:"SYNQORIA_INSURANCE_OIDC_AUDIENCE",specialty:"SYNQORIA_SPECIALTY_OIDC_AUDIENCE",analytics:"SYNQORIA_ANALYTICS_OIDC_AUDIENCE",integrations:"SYNQORIA_INTEGRATION_MANAGEMENT_OIDC_AUDIENCE",nutrition:"SYNQORIA_NUTRITION_OIDC_AUDIENCE",offline:"SYNQORIA_OFFLINE_OIDC_AUDIENCE",
- operations:"SYNQORIA_OPS_OIDC_AUDIENCE",pharmacy:"SYNQORIA_PHARMACY_OIDC_AUDIENCE",portal:"SYNQORIA_PORTAL_OIDC_AUDIENCE",privacy:"SYNQORIA_PRIVACY_OIDC_AUDIENCE",referrals:"SYNQORIA_REFERRAL_OIDC_AUDIENCE",
- reliability:"SYNQORIA_RELIABILITY_OIDC_AUDIENCE",scheduling:"SYNQORIA_SCHEDULING_OIDC_AUDIENCE"
+ audit:"MEDICURIA_AUDIT_OIDC_AUDIENCE",clinical:"MEDICURIA_CLINICAL_OIDC_AUDIENCE",content:"MEDICURIA_CONTENT_OIDC_AUDIENCE",fleet:"MEDICURIA_FLEET_OIDC_AUDIENCE",
+ hr:"MEDICURIA_HR_OIDC_AUDIENCE",insurance:"MEDICURIA_INSURANCE_OIDC_AUDIENCE",specialty:"MEDICURIA_SPECIALTY_OIDC_AUDIENCE",analytics:"MEDICURIA_ANALYTICS_OIDC_AUDIENCE",integrations:"MEDICURIA_INTEGRATION_MANAGEMENT_OIDC_AUDIENCE",nutrition:"MEDICURIA_NUTRITION_OIDC_AUDIENCE",offline:"MEDICURIA_OFFLINE_OIDC_AUDIENCE",
+ operations:"MEDICURIA_OPS_OIDC_AUDIENCE",pharmacy:"MEDICURIA_PHARMACY_OIDC_AUDIENCE",portal:"MEDICURIA_PORTAL_OIDC_AUDIENCE",privacy:"MEDICURIA_PRIVACY_OIDC_AUDIENCE",referrals:"MEDICURIA_REFERRAL_OIDC_AUDIENCE",
+ reliability:"MEDICURIA_RELIABILITY_OIDC_AUDIENCE",scheduling:"MEDICURIA_SCHEDULING_OIDC_AUDIENCE"
 });
 const GRANT="urn:ietf:params:oauth:grant-type:token-exchange",ACCESS="urn:ietf:params:oauth:token-type:access_token";
 const bearerShape=/^[A-Za-z0-9_.~-]{16,8192}$/;
@@ -27,7 +27,7 @@ function jwtClaims(token){
 }
 /**
  * The last instant this token may be served from memory. The claims are read only to shorten the cache, never to trust the token: the service verifies it on every call.
- * clinical-core refuses a token once its login is older than SYNQORIA_OIDC_MAX_LOGIN_AGE_SECONDS, so without that limit or a readable auth_time a clinical token is not cached at all.
+ * clinical-core refuses a token once its login is older than MEDICURIA_OIDC_MAX_LOGIN_AGE_SECONDS, so without that limit or a readable auth_time a clinical token is not cached at all.
  */
 function cacheUntil(token,service,lifetime,nowMs,maxLoginAgeSeconds){
  let until=nowMs+Math.min(lifetime-SAFETY_SECONDS,840)*1000;

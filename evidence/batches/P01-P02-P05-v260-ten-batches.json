@@ -113,8 +113,8 @@
         "java",
         "-ea",
         "-cp",
-        "/tmp/synqoria-v26-classes",
-        "org.synqoria.registration.V260ReviewerGateTest",
+        "/tmp/former-product-v26-classes",
+        "org.former-product.registration.V260ReviewerGateTest",
         "P05-B0058"
       ],
       "exit_code": 0,
@@ -149,8 +149,8 @@
         "java",
         "-ea",
         "-cp",
-        "/tmp/synqoria-v26-classes",
-        "org.synqoria.registration.V260ReviewerGateTest",
+        "/tmp/former-product-v26-classes",
+        "org.former-product.registration.V260ReviewerGateTest",
         "P05-B0060"
       ],
       "exit_code": 0,
@@ -168,8 +168,8 @@
         "java",
         "-ea",
         "-cp",
-        "/tmp/synqoria-v26-classes",
-        "org.synqoria.registration.V260ReviewerGateTest",
+        "/tmp/former-product-v26-classes",
+        "org.former-product.registration.V260ReviewerGateTest",
         "P05-B0061"
       ],
       "exit_code": 0,

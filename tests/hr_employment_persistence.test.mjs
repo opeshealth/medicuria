@@ -44,12 +44,12 @@ test("employment pending writes retain input and serialize retries",()=>{
  assert.ok(source.includes('!r.data||typeof r.data!=="object"'));
 });
 
-const browserEnabled=process.env.SYNQORIA_HR_BROWSER_TESTS==="1";
+const browserEnabled=process.env.MEDICURIA_HR_BROWSER_TESTS==="1";
 test("real React HR forms preserve drafts, staff scope, retry keys and denial privacy",{skip:!browserEnabled,timeout:180000},async()=>{
- const {chromium}=require(process.env.SYNQORIA_PLAYWRIGHT_CORE||"playwright-core");
+ const {chromium}=require(process.env.MEDICURIA_PLAYWRIGHT_CORE||"playwright-core");
  const workspace=createRequire(path.join(root,"apps/web/package.json"));
  const webpack=workspace("next/dist/compiled/webpack/webpack").webpack;
- const directory=await mkdtemp(path.join(tmpdir(),"synqoria-hr-form-fixture-"));
+ const directory=await mkdtemp(path.join(tmpdir(),"medicuria-hr-form-fixture-"));
  const bundleDirectory=path.join(directory,"dist");
  await mkdir(bundleDirectory);
  const loader=path.join(directory,"typescript-loader.cjs");
@@ -104,7 +104,7 @@ test("real React HR forms preserve drafts, staff scope, retry keys and denial pr
  const origin=`http://127.0.0.1:${server.address().port}`;
  let browser;
  try{
-  browser=await chromium.launch({headless:true,...(process.env.SYNQORIA_CHROME_EXECUTABLE?{executablePath:process.env.SYNQORIA_CHROME_EXECUTABLE}:{})});
+  browser=await chromium.launch({headless:true,...(process.env.MEDICURIA_CHROME_EXECUTABLE?{executablePath:process.env.MEDICURIA_CHROME_EXECUTABLE}:{})});
   const context=await browser.newContext({locale:"en-US"});
   await context.addInitScript(()=>localStorage.setItem("synq_lang","en"));
   const page=await context.newPage();
@@ -120,7 +120,7 @@ test("real React HR forms preserve drafts, staff scope, retry keys and denial pr
   await page.locator("dialog:modal").waitFor();
   await page.locator("dialog:modal").getByRole("button",{name:"Keep editing",exact:true}).click().catch(async error=>{
    const diagnostic=await page.evaluate(()=>({lang:document.documentElement.lang,navigatorLanguage:navigator.language,storedLanguage:localStorage.getItem("synq_lang"),dialogs:[...document.querySelectorAll("dialog")].map(node=>({open:node.open,html:node.innerHTML,buttons:[...node.querySelectorAll("button")].map(button=>({text:button.textContent,display:getComputedStyle(button).display,visibility:getComputedStyle(button).visibility,disabled:button.disabled,rect:button.getBoundingClientRect().toJSON()}))}))}));
-   const artifact=path.join(tmpdir(),"synqoria-hr-keepediting-failure.json");await writeFile(artifact,JSON.stringify({scope:"synthetic_HR_fixture_only",diagnostic,errors},null,2));await page.screenshot({path:path.join(tmpdir(),"synqoria-hr-keepediting-failure.png")});console.log("HR_MODAL_FAILURE_ARTIFACT",artifact,JSON.stringify(diagnostic));throw error;
+   const artifact=path.join(tmpdir(),"medicuria-hr-keepediting-failure.json");await writeFile(artifact,JSON.stringify({scope:"synthetic_HR_fixture_only",diagnostic,errors},null,2));await page.screenshot({path:path.join(tmpdir(),"medicuria-hr-keepediting-failure.png")});console.log("HR_MODAL_FAILURE_ARTIFACT",artifact,JSON.stringify(diagnostic));throw error;
   });
   assert.equal(await page.locator("#ct-a").inputValue(),"10000");
   assert.equal(await page.locator("#ac-t").inputValue(),"vault/synthetic-token-A");

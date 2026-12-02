@@ -9,8 +9,8 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-JAVA = ROOT / "services/operations-core/src/main/java/org/synqoria/operations/mortuary"
-CONTRACT = ROOT / "contracts/openapi/synqoria-m27-mortuary-v1.yaml"
+JAVA = ROOT / "services/operations-core/src/main/java/org/medicuria/operations/mortuary"
+CONTRACT = ROOT / "contracts/openapi/medicuria-m27-mortuary-v1.yaml"
 WORKBENCH = ROOT / "apps/web/components/MortuaryWorkbench.tsx"
 PREFIX = "/api/v1/operations/M27"
 

@@ -4,16 +4,16 @@ import {readFileSync} from "node:fs";
 import {moduleAuthorized,operationsSegmentAuthorized} from "../apps/web/lib/issue71-module-gate.mjs";
 
 const REF="ISSUE-71/test-only-ref";
-const on=m=>({[`SYNQORIA_${m}_ENABLED`]:"true",[`SYNQORIA_${m}_AUTHORIZATION_REF`]:REF});
+const on=m=>({[`MEDICURIA_${m}_ENABLED`]:"true",[`MEDICURIA_${m}_AUTHORIZATION_REF`]:REF});
 const routes={M20:"insurance/proxy",M15:"m15/proxy",M19:"m19/proxy",M36:"m36/proxy",M17:"specialty/proxy",M18:"m18/patient"};
 
 test("every Issue #71 module is dark by default and needs both valid settings",()=>{
  for(const m of ["M14","M15","M17","M18","M19","M20","M36"]){
   assert.equal(moduleAuthorized(m,{}),false);
-  assert.equal(moduleAuthorized(m,{[`SYNQORIA_${m}_ENABLED`]:"true"}),false);
-  assert.equal(moduleAuthorized(m,{[`SYNQORIA_${m}_AUTHORIZATION_REF`]:REF}),false);
-  assert.equal(moduleAuthorized(m,{...on(m),[`SYNQORIA_${m}_ENABLED`]:"TRUE"}),false);
-  assert.equal(moduleAuthorized(m,{...on(m),[`SYNQORIA_${m}_AUTHORIZATION_REF`]:"short"}),false);
+  assert.equal(moduleAuthorized(m,{[`MEDICURIA_${m}_ENABLED`]:"true"}),false);
+  assert.equal(moduleAuthorized(m,{[`MEDICURIA_${m}_AUTHORIZATION_REF`]:REF}),false);
+  assert.equal(moduleAuthorized(m,{...on(m),[`MEDICURIA_${m}_ENABLED`]:"TRUE"}),false);
+  assert.equal(moduleAuthorized(m,{...on(m),[`MEDICURIA_${m}_AUTHORIZATION_REF`]:"short"}),false);
   assert.equal(moduleAuthorized(m,on(m)),true);
  }
 });

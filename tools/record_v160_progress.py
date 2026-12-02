@@ -3,11 +3,11 @@ from pathlib import Path
 import subprocess,json,datetime,hashlib,sys
 R=Path(__file__).resolve().parents[1];E=R/'evidence/batches';E.mkdir(parents=True,exist_ok=True)
 rows=[
-('P05-B0022','Constrain provisional JDBC registration writer to package-local seam and expose only locked production admission','java_unit','services/clinical-core/src/main/java/org/synqoria/registration/RegistrationProductionBoundary.java'),
-('P05-B0023','Append-only review event state transitions reject reapproval, resurrection and version gaps','java_unit','services/clinical-core/src/main/java/org/synqoria/registration/ReviewEventTransition.java'),
-('P05-B0024','Domain-separated audit hash chain binds event kind, version and prior digest','java_unit','services/clinical-core/src/main/java/org/synqoria/registration/ReviewAuditChain.java'),
-('P05-B0025','Authoritative reviewer grant epoch/session freshness comparison with revocation denial','java_unit','services/clinical-core/src/main/java/org/synqoria/registration/ReviewerGrantEpoch.java'),
-('P05-B0026','Review-only readiness composition of independent IAM, revocation and database evidence','java_unit','services/clinical-core/src/main/java/org/synqoria/registration/ReviewReadinessReport.java'),
+('P05-B0022','Constrain provisional JDBC registration writer to package-local seam and expose only locked production admission','java_unit','services/clinical-core/src/main/java/org/medicuria/registration/RegistrationProductionBoundary.java'),
+('P05-B0023','Append-only review event state transitions reject reapproval, resurrection and version gaps','java_unit','services/clinical-core/src/main/java/org/medicuria/registration/ReviewEventTransition.java'),
+('P05-B0024','Domain-separated audit hash chain binds event kind, version and prior digest','java_unit','services/clinical-core/src/main/java/org/medicuria/registration/ReviewAuditChain.java'),
+('P05-B0025','Authoritative reviewer grant epoch/session freshness comparison with revocation denial','java_unit','services/clinical-core/src/main/java/org/medicuria/registration/ReviewerGrantEpoch.java'),
+('P05-B0026','Review-only readiness composition of independent IAM, revocation and database evidence','java_unit','services/clinical-core/src/main/java/org/medicuria/registration/ReviewReadinessReport.java'),
 ('P02-B0040','Canonical workforce intake deep-link allowlist with strict shell/role/route checks','ts_node_unit','packages/ux-core/src/registration-route-guard.ts'),
 ('P02-B0041','Non-identifying EN/FR accessibility error summary with deterministic order and no save','ts_node_unit','packages/ux-core/src/registration-a11y-summary.ts'),
 ('P02-B0042','Native intake lifecycle invalidates volatile synthetic drafts on suspend/offline','ts_node_unit','packages/ux-core/src/registration-mobile-lifecycle.ts'),
@@ -15,7 +15,7 @@ rows=[
 ('P01-B0032','Executable release gate refuses promotion while clinical screen acceptance and infrastructure evidence absent','python_execution','tools/verify_release_gate.py'),
 ]
 for ident,scope,level,src in rows:
- if level=='java_unit':cmd=['java','-ea','-cp','/tmp/synqoria-security-classes','org.synqoria.registration.V160ReviewSafetyTest',ident]
+ if level=='java_unit':cmd=['java','-ea','-cp','/tmp/medicuria-security-classes','org.medicuria.registration.V160ReviewSafetyTest',ident]
  elif level=='ts_node_unit':cmd=['node','--test',f'--test-name-pattern={ident}','packages/ux-core/tests/v160-intake-safety.test.cjs']
  elif level=='tsx_syntax_and_source_static':cmd=['python','tests/test_v160_native_integration.py']
  else:cmd=['python','tests/test_v160_release_gate.py']

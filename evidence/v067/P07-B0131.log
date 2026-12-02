@@ -1,5 +1,6 @@
+Historical transcription. Original Git blob cf02864533df69a81b594eeaeeaf5f07cfd96dd9. See evidence/ARCHIVE.md.
 P07-B0131 | AuthenticatedMessage
-INDIVIDUAL_TEST_CMD: java -cp .classes/131 org.synqoria.longitudinal.inboxops.InboxAuthenticatedMessageTest
+INDIVIDUAL_TEST_CMD: java -cp .classes/131 org.former-product.longitudinal.inboxops.InboxAuthenticatedMessageTest
 EXIT_CODE: 0
 PASS P07-B0131 AuthenticatedMessage assertions=6
 TEST_ENV: Java 21, isolated pure policy boundary; NO live PostgreSQL, Kafka, OIDC, KMS or production clinical verification

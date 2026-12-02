@@ -1,6 +1,6 @@
-# SYNQORIA v0.57.0 + v0.27.1 non-destructive recovery consolidation
+# MEDICURIA v0.57.0 + v0.27.1 non-destructive recovery consolidation
 
-Date: 2026-10-31. Target: `exerateanalytical/synqoria` `main`. This checkpoint merges **source unique to a divergent, older recovery branch** into the v0.57.0 code tree without replacing any newer application source. It does not claim that every historic batch was independently verified or that production release gates have passed.
+Date: 2026-10-31. Target: `exerateanalytical/medicuria` `main`. This checkpoint merges **source unique to a divergent, older recovery branch** into the v0.57.0 code tree without replacing any newer application source. It does not claim that every historic batch was independently verified or that production release gates have passed.
 
 - GitHub previously contained v0.57.0 (1,801 tracked source files), plus a subsequent GitHub audit document. No reset, force update or deletion is authorized.
 - Original v0.27.1 recovery supplement had 15 unique project paths plus a SHA256 provenance record. All paths retained, but conflicting SQL and historical tooling were relocated to `docs/recovery/v0271/` to avoid activating outdated migrations or duplicate scripts.

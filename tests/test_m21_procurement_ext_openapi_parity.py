@@ -10,8 +10,8 @@ import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-CONTRACT = ROOT / "contracts/openapi/synqoria-m21-procurement-ext-routes-v1.json"
-JAVA = ROOT / "services/operations-core/src/main/java/org/synqoria/operations"
+CONTRACT = ROOT / "contracts/openapi/medicuria-m21-procurement-ext-routes-v1.json"
+JAVA = ROOT / "services/operations-core/src/main/java/org/medicuria/operations"
 
 
 def java_routes():

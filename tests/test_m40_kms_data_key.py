@@ -161,7 +161,7 @@ class M40KmsEnvelopeTests(unittest.TestCase):
         assert not self.recovered.exists()
 
     def test_invalid_scope_and_kms_identifier_are_rejected(self):
-        for bad in ("alias/synqoria", "arn:aws:iam::123456789012:key/hi",
+        for bad in ("alias/medicuria", "arn:aws:iam::123456789012:key/hi",
                     "arn:aws:kms:eu-west-1:123456789012:key/../bad", ""):
             with self.subTest(bad=bad), self.assertRaisesRegex(
                 Rejected, "invalid_kms_key_arn"
@@ -181,7 +181,7 @@ class M40KmsEnvelopeTests(unittest.TestCase):
         receipt = json.loads(self.receipt.read_bytes())
         self.assertEqual(receipt["version"], 1)
         self.assertEqual(receipt["encryptionContext"][
-            "synqoria:purpose"], "M40_BACKUP_DEK_V1")
+            "medicuria:purpose"], "M40_BACKUP_DEK_V1")
         self.assertNotIn("plaintext", receipt)
         self.assertNotIn(self.key.read_bytes(), self.receipt.read_bytes())
 

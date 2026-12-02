@@ -19,7 +19,7 @@ The query reads fixed PostgreSQL catalog and statistics fields. It reports the c
 - Counts of application tables with missing RLS or FORCE RLS.
 - Optional aggregate replication peer counts and observed write/flush/replay lag.
 
-Application-table counts cover ordinary and partitioned relations in the existing `synqoria` / `synqoria_*` schema namespace. The separate `synqoria_migrator` checksum ledger is excluded from the application RLS count. The observer never changes that ledger or applies SQL migrations.
+Application-table counts cover ordinary and partitioned relations in the existing `medicuria` / `medicuria_*` schema namespace. The separate `medicuria_migrator` checksum ledger is excluded from the application RLS count. The observer never changes that ledger or applies SQL migrations.
 
 Security failures produce `BLOCKED`. An absent application schema produces `NO_DATA`. Replication values remain `null` when the login lacks independently provisioned monitoring visibility or PostgreSQL has no observed lag sample. That outcome is reported as `UNVERIFIED` or `UNKNOWN`, rather than a fabricated zero-lag result. Peer counts are read only when `pg_monitor` membership establishes visibility. That membership itself never authorizes failover.
 

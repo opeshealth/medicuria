@@ -145,7 +145,7 @@ for (const file of tracked.filter(file => file.endsWith('.css'))) {
 }
 
 const result = {
-  apiVersion: 'synqoria.platform-ui.source-audit.v1',
+  apiVersion: 'medicuria.platform-ui.source-audit.v1',
   baselineCommit: cp.execFileSync('git', ['rev-parse', 'HEAD'], {cwd: root, encoding: 'utf8'}).trim(),
   scope: ['apps/web', 'packages'],
   method: 'TypeScript JSX AST over tracked source, same-file named call resolution to depth four, CSS source signals',

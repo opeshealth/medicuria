@@ -1,8 +1,8 @@
 {
   "id": "P07-B0159",
   "title": "Bounded contiguous same-patient event batch validation before DB transaction",
-  "source": "services/clinical-core/src/main/java/org/synqoria/longitudinal/inboxops/InboxAtomicEventBatchFence.java",
-  "test": "services/clinical-core/src/test/java/org/synqoria/longitudinal/inboxops/InboxAtomicEventBatchFenceTest.java",
+  "source": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxAtomicEventBatchFence.java",
+  "test": "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxAtomicEventBatchFenceTest.java",
   "evidence": "evidence/v067/P07-B0159.log",
   "exit_code": 0,
   "focused_assertions": 5,

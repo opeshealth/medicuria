@@ -10,10 +10,10 @@ BATCHES=[
  ('P02-B0086',['node','--test','packages/ux-core/tests/v260-native-more.test.cjs'],'local-only native More policy, bilingual and role scoped'),
  ('P02-B0087',['python','tests/test_v260_native_sources.py','Native.test_staff','-v'],'staff native More panel with accessible local status and locked clinical tabs'),
  ('P02-B0088',['python','tests/test_v260_native_sources.py','Native.test_patient','-v'],'patient/proxy native More panel, background reset and locked clinical tabs'),
- ('P05-B0058',['java','-ea','-cp','/tmp/synqoria-v26-classes','org.synqoria.registration.V260ReviewerGateTest','P05-B0058'],'read/append-only restricted reviewer role privilege attestation'),
+ ('P05-B0058',['java','-ea','-cp','/tmp/medicuria-v26-classes','org.medicuria.registration.V260ReviewerGateTest','P05-B0058'],'read/append-only restricted reviewer role privilege attestation'),
  ('P05-B0059',['python','tests/test_v260_replay_ddl.py','Replay.test_unique_command_per_tenant','-v'],'unapplied tenant/facility scoped unique command index migration'),
- ('P05-B0060',['java','-ea','-cp','/tmp/synqoria-v26-classes','org.synqoria.registration.V260ReviewerGateTest','P05-B0060'],'review command timestamp/identity/digest freshness checks'),
- ('P05-B0061',['java','-ea','-cp','/tmp/synqoria-v26-classes','org.synqoria.registration.V260ReviewerGateTest','P05-B0061'],'restricted transaction privilege+freshness guard, rollback and no-commit'),
+ ('P05-B0060',['java','-ea','-cp','/tmp/medicuria-v26-classes','org.medicuria.registration.V260ReviewerGateTest','P05-B0060'],'review command timestamp/identity/digest freshness checks'),
+ ('P05-B0061',['java','-ea','-cp','/tmp/medicuria-v26-classes','org.medicuria.registration.V260ReviewerGateTest','P05-B0061'],'restricted transaction privilege+freshness guard, rollback and no-commit'),
 ]
 def main():
  results=[];outdir=ROOT/'evidence/batches';outdir.mkdir(parents=True,exist_ok=True)

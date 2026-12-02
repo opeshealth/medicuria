@@ -17,15 +17,15 @@ class Checks(unittest.TestCase):
    f.write_text(f.read_text()+'\nGRANT SELECT ON patient_registration_review_events TO PUBLIC;')
    self.assertIn('unsafe_authority_or_destructive_statement',audit(dest)['issues'])
  def test_pg_probe(self):
-  self.assertEqual(assess('160001|synqoria_review|on|f|f','synqoria_review'),(True,'restricted_role_metadata_passed_not_table_rls'))
-  for raw in ('150000|synqoria_review|on|f|f','160001|postgres|on|t|t','160001|synqoria_review|off|f|f','invalid'):
-   self.assertFalse(assess(raw,'synqoria_review')[0])
-  class CP: returncode=0;stdout='160001|synqoria_review|on|f|f'
+  self.assertEqual(assess('160001|medicuria_review|on|f|f','medicuria_review'),(True,'restricted_role_metadata_passed_not_table_rls'))
+  for raw in ('150000|medicuria_review|on|f|f','160001|postgres|on|t|t','160001|medicuria_review|off|f|f','invalid'):
+   self.assertFalse(assess(raw,'medicuria_review')[0])
+  class CP: returncode=0;stdout='160001|medicuria_review|on|f|f'
   def run(args,**kw):
    self.assertIn('ON_ERROR_STOP=1',args);self.assertIn('--command',args);self.assertEqual(kw['timeout'],10)
    return CP()
-  self.assertTrue(probe('test-dsn','synqoria_review',runner=run,which=lambda x:'/usr/bin/psql')['ready'])
-  self.assertFalse(probe('','synqoria_review')['ready'])
+  self.assertTrue(probe('test-dsn','medicuria_review',runner=run,which=lambda x:'/usr/bin/psql')['ready'])
+  self.assertFalse(probe('','medicuria_review')['ready'])
  def test_build_probe(self):
   # Main now contains the exact pinned npm lock: an installed checkout can be
   # build-ready. Preserve the historical fail-closed missing-lock case in a fixture.

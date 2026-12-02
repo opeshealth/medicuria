@@ -1,5 +1,5 @@
 {
-  "apiVersion": "synqoria.sedm.implementation-status.v1",
+  "apiVersion": "medicuria.sedm.implementation-status.v1",
   "baselineCommit": "215ba422aeb5a4d447d33738c3e06004d33f5bfd",
   "branch": "work/codex-sedm-2026-11-28",
   "specification": "docs/deployment-manager/USER_SPECIFICATION.md",
@@ -164,7 +164,7 @@
       "id": "SEDM-23",
       "requirement": "Support and diagnostics",
       "status": "partially_implemented",
-      "source": "tools/deployment-manager/cmd/synqoriactl/main.go",
+      "source": "tools/deployment-manager/cmd/medicuriactl/main.go",
       "evidenceNote": "Source and engineering evidence only. See detailed inventory and operating/security guides; independent acceptance remains required."
     },
     {
@@ -270,9 +270,9 @@
   ],
   "integration": {
     "sourceCommit": "a1deffcbdc6f8d269e3acbdd047503391717ff94",
-    "pullRequest": "https://github.com/exerateanalytical/synqoria/pull/472",
+    "pullRequest": "https://github.com/Opesware-Technologies/medicuria/pull/472",
     "merged": false,
     "ciStatus": "not_started_external_actions_budget",
-    "ciRun": "https://github.com/exerateanalytical/synqoria/actions/runs/46190014234"
+    "ciRun": "https://github.com/Opesware-Technologies/medicuria/actions/runs/46190014234"
   }
 }

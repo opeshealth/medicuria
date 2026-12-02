@@ -50,7 +50,7 @@ blockers['blockers'].append({'id':'BLK-V230-001','severity':'clinical_data_integ
 save('registers/blockers.json',blockers)
 for p in [root/'package.json',*root.glob('apps/*/package.json'),root/'packages/ux-core/package.json']:
  v=json.loads(p.read_text());v['version']='0.23.0'
- if '@synqoria/ux-core' in v.get('dependencies',{}):v['dependencies']['@synqoria/ux-core']='0.23.0'
+ if '@medicuria/ux-core' in v.get('dependencies',{}):v['dependencies']['@medicuria/ux-core']='0.23.0'
  p.write_text(json.dumps(v,indent=2)+'\n')
 results=[]
 for batch,scope,level in new:

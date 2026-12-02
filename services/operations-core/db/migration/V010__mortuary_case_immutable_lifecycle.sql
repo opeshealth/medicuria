@@ -2,7 +2,7 @@
 -- and the atomic custody/audit/outbox/command commit envelope at the database layer.
 -- All checks apply to independent migration DBA and runtime, not just to the Java API.
 BEGIN;
-CREATE FUNCTION synqoria_operations.mortuary_case_transition_guard()
+CREATE FUNCTION medicuria_operations.mortuary_case_transition_guard()
 RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER AS $state$
 DECLARE allowed boolean;
 BEGIN
@@ -48,20 +48,20 @@ BEGIN
   RAISE EXCEPTION 'mortuary_storage_changed_without_custody' USING ERRCODE='23514';
  END IF;
  IF NEW.state IN('RELEASE_REVIEWED','RELEASE_AUTHORIZED','RELEASED') AND
-   EXISTS(SELECT 1 FROM synqoria_operations.mortuary_legal_holds
+   EXISTS(SELECT 1 FROM medicuria_operations.mortuary_legal_holds
     WHERE cell_id=NEW.cell_id AND facility_id=NEW.facility_id
     AND case_id=NEW.case_id AND active) THEN
   RAISE EXCEPTION 'mortuary_release_blocked_by_legal_hold' USING ERRCODE='23514';
  END IF;
  IF NEW.state='RELEASE_REVIEWED' AND
    (NEW.last_actor=NEW.intake_actor OR NOT EXISTS(
-    SELECT 1 FROM synqoria_operations.mortuary_release_reviews
+    SELECT 1 FROM medicuria_operations.mortuary_release_reviews
     WHERE cell_id=NEW.cell_id AND facility_id=NEW.facility_id AND case_id=NEW.case_id
     AND stage='REVIEW' AND actor_id=NEW.last_actor AND case_version=NEW.version)) THEN
   RAISE EXCEPTION 'mortuary_independent_review_required' USING ERRCODE='23514';
  END IF;
  IF NEW.state='RELEASE_AUTHORIZED' AND NOT EXISTS(
-    SELECT 1 FROM synqoria_operations.mortuary_release_reviews
+    SELECT 1 FROM medicuria_operations.mortuary_release_reviews
     WHERE cell_id=NEW.cell_id AND facility_id=NEW.facility_id AND case_id=NEW.case_id
     AND stage='AUTHORIZE' AND actor_id=NEW.last_actor AND case_version=NEW.version) THEN
   RAISE EXCEPTION 'mortuary_independent_authorization_required' USING ERRCODE='23514';
@@ -70,22 +70,22 @@ BEGIN
 END $state$;
 
 CREATE TRIGGER mortuary_case_transition_guard
- BEFORE INSERT OR UPDATE ON synqoria_operations.mortuary_cases
- FOR EACH ROW EXECUTE FUNCTION synqoria_operations.mortuary_case_transition_guard();
-REVOKE ALL ON FUNCTION synqoria_operations.mortuary_case_transition_guard() FROM PUBLIC;
+ BEFORE INSERT OR UPDATE ON medicuria_operations.mortuary_cases
+ FOR EACH ROW EXECUTE FUNCTION medicuria_operations.mortuary_case_transition_guard();
+REVOKE ALL ON FUNCTION medicuria_operations.mortuary_case_transition_guard() FROM PUBLIC;
 
 -- Deferred integrity gate: all work must be present in the same transaction
 -- when a case is committed. No case transition is valid with missing audit,
 -- command result or outbox evidence. This also protects the initial intake.
-CREATE FUNCTION synqoria_operations.mortuary_case_commit_guard()
+CREATE FUNCTION medicuria_operations.mortuary_case_commit_guard()
 RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER AS $commit$
 BEGIN
  IF NOT EXISTS(
-  SELECT 1 FROM synqoria_operations.mortuary_audit_events a
-  JOIN synqoria_operations.mortuary_outbox o
+  SELECT 1 FROM medicuria_operations.mortuary_audit_events a
+  JOIN medicuria_operations.mortuary_outbox o
    ON o.event_id=a.event_id AND o.cell_id=a.cell_id AND o.facility_id=a.facility_id
    AND o.case_id=a.case_id AND o.case_version=a.case_version
-  JOIN synqoria_operations.mortuary_commands c
+  JOIN medicuria_operations.mortuary_commands c
    ON c.cell_id=a.cell_id AND c.facility_id=a.facility_id
    AND c.actor_id=a.actor_id AND c.command_id=a.command_id
    AND c.case_id=a.case_id AND c.result_version=a.case_version
@@ -97,7 +97,7 @@ BEGIN
    USING ERRCODE='23514';
  END IF;
  IF NEW.state='RELEASED' AND NOT EXISTS(
-  SELECT 1 FROM synqoria_operations.mortuary_custody_events e
+  SELECT 1 FROM medicuria_operations.mortuary_custody_events e
   WHERE e.cell_id=NEW.cell_id AND e.facility_id=NEW.facility_id
    AND e.case_id=NEW.case_id AND e.case_version=NEW.version
    AND e.event_type='HANDOVER' AND e.actor_id=NEW.last_actor
@@ -110,8 +110,8 @@ BEGIN
 END $commit$;
 
 CREATE CONSTRAINT TRIGGER mortuary_case_commit_guard
- AFTER INSERT OR UPDATE ON synqoria_operations.mortuary_cases
+ AFTER INSERT OR UPDATE ON medicuria_operations.mortuary_cases
  DEFERRABLE INITIALLY DEFERRED
- FOR EACH ROW EXECUTE FUNCTION synqoria_operations.mortuary_case_commit_guard();
-REVOKE ALL ON FUNCTION synqoria_operations.mortuary_case_commit_guard() FROM PUBLIC;
+ FOR EACH ROW EXECUTE FUNCTION medicuria_operations.mortuary_case_commit_guard();
+REVOKE ALL ON FUNCTION medicuria_operations.mortuary_case_commit_guard() FROM PUBLIC;
 COMMIT;

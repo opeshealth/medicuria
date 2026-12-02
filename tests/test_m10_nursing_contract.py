@@ -7,9 +7,9 @@ import json, re, unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SPEC = json.loads((ROOT / 'contracts/openapi/synqoria-m10-nursing-v1.json').read_text(encoding='utf-8'))
-JAVA = (ROOT / 'services/clinical-core/src/main/java/org/synqoria/nursing/NursingHttpHandler.java').read_text(encoding='utf-8')
-GATE = (ROOT / 'services/clinical-core/src/main/java/org/synqoria/nursing/NursingModuleGate.java').read_text(encoding='utf-8')
+SPEC = json.loads((ROOT / 'contracts/openapi/medicuria-m10-nursing-v1.json').read_text(encoding='utf-8'))
+JAVA = (ROOT / 'services/clinical-core/src/main/java/org/medicuria/nursing/NursingHttpHandler.java').read_text(encoding='utf-8')
+GATE = (ROOT / 'services/clinical-core/src/main/java/org/medicuria/nursing/NursingModuleGate.java').read_text(encoding='utf-8')
 BASE = '/api/v1/clinical/nursing'
 SCOPE_FIELDS = {'tenantId', 'facilityId', 'actorId', 'status', 'source', 'recordedBy', 'createdBy', 'senderId'}
 
@@ -88,8 +88,8 @@ class Parity(unittest.TestCase):
 
 class GatedBuild(unittest.TestCase):
     def test_module_is_disabled_by_default_and_needs_both_settings(self):
-        self.assertIn('SYNQORIA_M10_ENABLED', GATE)
-        self.assertIn('SYNQORIA_M10_AUTHORIZATION_REF', GATE)
+        self.assertIn('MEDICURIA_M10_ENABLED', GATE)
+        self.assertIn('MEDICURIA_M10_AUTHORIZATION_REF', GATE)
         self.assertIn('module_not_authorized', GATE)
         self.assertIn('"true".equals(env.apply(ENABLED_ENV))', GATE)
         # the gate is the first thing the handler evaluates, before routing, authentication or body reading

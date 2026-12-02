@@ -45,5 +45,5 @@ export class LeaderElector {
 /** Browser adapter: navigator.locks gives true mutual exclusion across tabs; run(fn) executes only if the lock is free. */
 export interface LockManagerLike { request<R>(name: string, opts: { ifAvailable: boolean }, cb: (lock: unknown | null) => Promise<R | undefined>): Promise<R | undefined> }
 export async function webLockLeader<T>(locks: LockManagerLike, fn: () => Promise<T>): Promise<T | undefined> {
- return locks.request<T>("synqoria-offline-sync", { ifAvailable: true }, async lock => (lock ? fn() : undefined));
+ return locks.request<T>("medicuria-offline-sync", { ifAvailable: true }, async lock => (lock ? fn() : undefined));
 }

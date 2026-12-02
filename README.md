@@ -4,7 +4,7 @@
 
 [Medicuria](https://medicuria.com) is a hospital information system for on-premises use in Africa. It brings patient registration, triage, clinical records, nursing, pharmacy, laboratory, billing and hospital operations into role-based workspaces. The repository includes the bilingual web application, staff and patient mobile source, backend services, and tools for installing and operating a hospital cell.
 
-Medicuria was previously called SYNQORIA. Existing installations continue to use their original database schemas, identity audiences, mobile application IDs, and deployment state directories. Use the identifiers shipped with your installation when upgrading.
+This release targets fresh installations. Use the Medicuria database, identity, application and deployment settings supplied with this release. [Historical evidence and original records](evidence/ARCHIVE.md)
 
 ## What can I run?
 

@@ -10,11 +10,11 @@ Keep credential values in the site's external secret store. Enable the existing 
 
 | Clinical environment input | Source |
 | --- | --- |
-| `SYNQORIA_M10_ROSTER_ORIGIN` | HTTPS origin from `services.hr-payroll-core.host` |
-| `SYNQORIA_M10_ROSTER_ISSUER` | The same `oidc.issuer` used by HR |
-| `SYNQORIA_M10_ROSTER_AUDIENCE` | The same `services.hr-payroll-core.oidcAudience` used by HR |
-| `SYNQORIA_M10_ROSTER_SERVICE_ACTOR_ID` | `nursingRoster.serviceActorId` |
-| `SYNQORIA_M10_ROSTER_TOKEN_DIR` | `/run/synqoria/m10-roster` |
+| `MEDICURIA_M10_ROSTER_ORIGIN` | HTTPS origin from `services.hr-payroll-core.host` |
+| `MEDICURIA_M10_ROSTER_ISSUER` | The same `oidc.issuer` used by HR |
+| `MEDICURIA_M10_ROSTER_AUDIENCE` | The same `services.hr-payroll-core.oidcAudience` used by HR |
+| `MEDICURIA_M10_ROSTER_SERVICE_ACTOR_ID` | `nursingRoster.serviceActorId` |
+| `MEDICURIA_M10_ROSTER_TOKEN_DIR` | `/run/medicuria/m10-roster` |
 
 ## Rotate and withdraw a facility credential
 

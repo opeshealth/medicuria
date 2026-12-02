@@ -12,10 +12,10 @@ for p in r.rglob('*'):
  new[name]=hashlib.sha256(p.read_bytes()).hexdigest()
 changed=[{'path':k,'before_sha256':old.get(k),'after_sha256':new.get(k),'change':'modified' if k in old and k in new else ('added' if k in new else 'removed')} for k in sorted(set(old)|set(new)) if old.get(k)!=new.get(k)]
 (r/'evidence/batches/v160-changed-file-manifest.json').write_text(json.dumps({'base':'v0.15.0','checkpoint':'v0.16.0','generated_utc':now,'changed':changed},indent=2)+'\n')
-(r/'evidence/batches/v160-regression-timeout.json').write_text(json.dumps({'attempt':'SYNQORIA_EVIDENCE_TAG=v160 python tools/run_checks.py','result':'interrupted_by_execution_timeout','claim':'NOT_PASSED','recovery':'Separately executed Java, TypeScript, browser, source and 23 Python checks; see their individual logs and evidence.'},indent=2)+'\n')
-status='''# SYNQORIA — Engineering checkpoint v0.16.0
+(r/'evidence/batches/v160-regression-timeout.json').write_text(json.dumps({'attempt':'MEDICURIA_EVIDENCE_TAG=v160 python tools/run_checks.py','result':'interrupted_by_execution_timeout','claim':'NOT_PASSED','recovery':'Separately executed Java, TypeScript, browser, source and 23 Python checks; see their individual logs and evidence.'},indent=2)+'\n')
+status='''# MEDICURIA — Engineering checkpoint v0.16.0
 
-**Continuity:** From persistent `/SYNQORIA/SYNQORIA_CURRENT.zip` v0.15.0, matching published SHA-256 `d2766b80c85bbe92b9eab6284edb0a3e61d6a14932b87c0ba22f8d1ed5a8f97f`. All 370 prior manifest-listed source files matched SHA-256; initial seed manifest 19/19 matched.
+**Continuity:** From persistent `/MEDICURIA/MEDICURIA_CURRENT.zip` v0.15.0, matching published SHA-256 `d2766b80c85bbe92b9eab6284edb0a3e61d6a14932b87c0ba22f8d1ed5a8f97f`. All 370 prior manifest-listed source files matched SHA-256; initial seed manifest 19/19 matched.
 
 ## Actual implemented batches: 10/10, unit/source tested only
 
@@ -39,7 +39,7 @@ status='''# SYNQORIA — Engineering checkpoint v0.16.0
 - **0/261** canonical screens implemented/clinically reviewed/accepted; **40/40** module IDs and **261/261** screen IDs preserved.
 - No real PostgreSQL, restricted roles/RLS isolation tests, durable reviewer decision/event chain, real OIDC/JWKS, independent clinical approval, HSM/key custody, audit immutability or patient-scope integration. Hash chain is in-memory logic only.
 - No verified Next.js dependency build, Expo Android/iOS binaries, device screen reader, physical device/offline tests or full production visual acceptance. Static previews do not meet UX01–UX10 release gates.
-- No verified SYNQORIA GitHub repository or push. The persistent Library archive remains source authority.
+- No verified MEDICURIA GitHub repository or push. The persistent Library archive remains source authority.
 - **P01/P02/P03/P04/P05/P19 are not certified.** The public registration production boundary remains locked even with caller-supplied true flags; `RegistrationJdbc` is package-private and retained solely as a legacy mock-JDBC test seam.
 
 ## Exact next batch
@@ -59,7 +59,7 @@ The TypeScript route guard accepts only the exact workforce registration path an
 
 `verify_release_gate.py` has a deterministic nonzero release-denial exit code and is wired into the source CI workflow; CI itself was not run. External approval, signed release manifests, OIDC, PostgreSQL, clinical content and device tests are not available. See batch logs, changed manifest, blockers and status. No hospital pilot certification.
 ''')
-(r/'README.md').write_text('''# SYNQORIA — Africa medical intelligence synchronized
+(r/'README.md').write_text('''# MEDICURIA — Africa medical intelligence synchronized
 
 **Cumulative engineering checkpoint v0.16.0; NOT clinically certified, NOT production ready.**
 
