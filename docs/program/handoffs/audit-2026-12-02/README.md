@@ -4,6 +4,8 @@
 
 **Audited version.** The running desktop demo was assessed alongside `23c104dc325f992bc8723405c0994e284b18d279`, the head of PR #516. At publication, canonical main was `0415168d314dcd12eda51e83e5be6a4115933307`. The candidate was four commits ahead, with all main commits in its ancestry. There were 22 open PRs before this handoff. Findings and line references describe the candidate; a proposed repair on another branch still needs integration and retest. [Audited source](https://github.com/Opesware-Technologies/medicuria/tree/23c104dc325f992bc8723405c0994e284b18d279) · [Candidate PR](https://github.com/Opesware-Technologies/medicuria/pull/516)
 
+**Ordering-doctor follow-up.** Pharmacy records medication handover, but the prescribing screen omits the confirmation time. The laboratory addresses released reports and critical alerts to the ordering clinician. In the running demo, the standard Doctor received 403 for laboratory orders, critical results and the staff inbox. The dedicated Lab Ordering Clinician could open both laboratory queues. Two-session closure tests cover dispensing, routine and amended reports, and critical-result acknowledgement across shift change. [Clinical findings and closure tests](clinical.md#what-the-ordering-doctor-sees) · [Recorded browser responses](doctor-order-visibility.json)
+
 ## What the audit covered
 
 | Scope | Observed evidence |

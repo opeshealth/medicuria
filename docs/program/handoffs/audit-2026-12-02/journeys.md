@@ -32,7 +32,7 @@ The register defines both a normal path and at least one exception per journey. 
 
 **Exception workflow**  Rejection at receipt returns recollection task; critical finding creates M11-S08; amendment preserves original report and re-notifies affected recipients
 
-**Finding**  Current laboratory verification can accept an incomplete panel. PR #509 touches patient scope and panel completeness.
+**Finding**  Current laboratory verification can accept an incomplete panel. PR #509 touches patient scope and panel completeness. The regular Doctor demo account was denied the lab order list, open critical results and the staff inbox. The Lab Ordering Clinician could open the lab lists. The report records the ordering clinician as recipient, but delivery to the doctor's workspace still needs a two-session release, amendment and escalation test. [Ordering-doctor findings](clinical.md#what-the-ordering-doctor-sees)
 
 **Screen observations**  9 registered destinations. Neither language pass classified a registered destination in this flow as an API outage during page entry.
 
@@ -56,7 +56,7 @@ The register defines both a normal path and at least one exception per journey. 
 
 **Exception workflow**  Missing safety facts block or use approved override; cancellation M08-S06; lost release response M13-S05; held/refused dose M09-S04
 
-**Finding**  M08 authorization, M13 release/retry and M09 bedside verification have different dependencies. The running demo pharmacy service failed discovery at startup.
+**Finding**  M08 authorization, M13 release/retry and M09 bedside verification have different dependencies. The running demo pharmacy service failed discovery at startup. Prescribing receives the pharmacy handover time but omits it from the doctor's fulfillment table. Verify the doctor's order view before handover and after each confirmed dispense. [Ordering-doctor findings](clinical.md#what-the-ordering-doctor-sees)
 
 **Screen observations**  13 registered destinations. The observed outage affected M13-S01, M13-S05.
 
