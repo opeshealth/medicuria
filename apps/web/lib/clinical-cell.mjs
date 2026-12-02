@@ -71,14 +71,15 @@ export function verifyTriageCase(dto,caseId){
   typeof x.arrivedAt==="string"&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(x.arrivedAt)&&Number.isFinite(Date.parse(x.arrivedAt))&&
   ["paused","safetyHold","manualEscalation"].every(k=>typeof x[k]==="boolean");
 }
-export async function admission(request,{env=process.env,fetcher=fetch,capability="patient:view",additionalCapabilities=[],sessionResolver=null,auditWriter}={}){
+export async function admission(request,{env=process.env,fetcher=fetch,capability="patient:view",additionalCapabilities=[],sessionResolver=null,auditWriter}={},{boundRuntime=false}={}){
  if(env?.SYNQORIA_REQUIRE_CLINICAL_SAME_ORIGIN==="1"){
   try{requireClinicalRequestProvenance(request,env.SYNQORIA_PUBLIC_ORIGIN);}
   catch{return {error:reject(403,"request_provenance_denied")};}
  }
  const opaqueRequired=env?.SYNQORIA_REQUIRE_OPAQUE_STAFF_SESSION==="1";
+ // Only readers that name no patient or run the audited disclosure check opt in to the bound runtime. Every other caller stays closed.
  if(opaqueRequired&&sessionResolver===null){
-  const authority=boundClinicalAuthority(env);
+  const authority=boundRuntime===true?boundClinicalAuthority(env):null;
   if(!authority)return {error:reject(503,"opaque_session_not_integrated")};
   sessionResolver=authority.authorize;
   auditWriter=authority.auditWriter;
@@ -120,13 +121,13 @@ export async function admission(request,{env=process.env,fetcher=fetch,capabilit
  return {staff,origin,fetcher,facility:facility.body,auditWriter};
 }
 export async function readFacility(request,options={}){
- const scope=await admission(request,{...options,capability:"facility:view"});
+ const scope=await admission(request,{...options,capability:"facility:view"},{boundRuntime:true});
  if(scope.error)return scope.error;
  return ok({facilityId:scope.facility.facilityId,revision:scope.facility.revision});
 }
 export async function readPatient(request,patientId,options={}){
  if(!validUuid(patientId))return reject(400,"invalid_request");
- const scope=await admission(request,{...options,capability:"patient:view"});
+ const scope=await admission(request,{...options,capability:"patient:view"},{boundRuntime:true});
  if(scope.error)return scope.error;
  const disclosureEnv=options.env??process.env;
  if(disclosureEnv.SYNQORIA_AUDIT_DENIED_PATIENT_DISCLOSURE==="1"&&

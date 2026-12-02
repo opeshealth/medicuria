@@ -114,7 +114,7 @@ export async function readLongitudinal(request,patientId,encounterId,resource,me
  }catch{return reject(400,"invalid_request");}
  if(!query)return reject(400,"invalid_request");
  const capability=fixedResources.get(resource);
- const scope=await admission(request,{...options,capability,additionalCapabilities:["patient:view"]});
+ const scope=await admission(request,{...options,capability,additionalCapabilities:["patient:view"]},{boundRuntime:true});
  if(scope.error)return scope.error;
  const disclosureEnv=options.env??process.env;
  if(disclosureEnv.SYNQORIA_AUDIT_DENIED_ENCOUNTER_DISCLOSURE==="1"&&

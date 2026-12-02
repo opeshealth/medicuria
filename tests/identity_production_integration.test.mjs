@@ -12,6 +12,10 @@ import {initializeVerifiedStaffRoutes}
 import {dispatchVerifiedStaffAuthRoute}
  from "../apps/web/lib/verified-staff-auth-route.mjs";
 import {readLongitudinal} from "../apps/web/lib/longitudinal-cell.mjs";
+import {admission,readFacility,readPatient,readTriageCase} from "../apps/web/lib/clinical-cell.mjs";
+import {readActiveAcuityLabels} from "../apps/web/lib/triage-connected.mjs";
+import {writeEncounterStateCommand} from "../apps/web/lib/encounter-state-commands.mjs";
+import {writeEncounterProvisioning} from "../apps/web/lib/encounter-provisioning.mjs";
 import {handleMedicationRequest} from "../apps/web/lib/medication/medication-bff.mjs";
 import {handleDoseAdministrationRequest} from "../apps/web/lib/dose-administration/dose-administration-bff.mjs";
 import {handleAllergyRequest} from "../apps/web/lib/allergies/allergy-bff.mjs";
@@ -300,8 +304,8 @@ test("B0091 dynamic Next dispatch completes one-use real-signature OIDC flow and
  assert.ok(network.some(e=>e.url===env.SYNQORIA_OIDC_INTROSPECTION_ENDPOINT));
  assert.ok(network.some(e=>e.url===workforce+"/internal/v1/staff/grants/active"));
 });
-test("installed P03 session authorizes the four clinical reads and audits refused encounter disclosure",async()=>{
- const profile={...env};
+test("installed P03 session serves only disclosure-checked reads, audits refusals and keeps every other clinical route closed",async()=>{
+ const profile={...env,SYNQORIA_WEB_PUBLIC_ORIGIN:host};
  for(const module of ["M07","M08","M09"]){
   profile["SYNQORIA_"+module+"_ENABLED"]="true";
   profile["SYNQORIA_"+module+"_AUTHORIZATION_REF"]="SYNTHETIC-TEST-ONLY";
@@ -311,10 +315,7 @@ test("installed P03 session authorizes the four clinical reads and audits refuse
   ["/api/v1/facility/context",{facilityId:facility,revision:1}],
   ["/api/v1/patients/"+patient,{patientId:patient,identityStatus:"verified",revision:1}],
   ["/api/v1/clinical/patients/"+patient+"/encounters/"+encounter+"/summary",
-   {encounterId:encounter,revision:1,stage:"ACTIVE",onLeave:false,notes:0,observations:0,auditHead:"a".repeat(64)}],
-  ["/api/v1/medication/worklists/orders",{orders:[]}],
-  ["/api/v1/clinical/patients/"+patient+"/allergies",{entries:[]}],
-  ["/api/v1/clinical/patients/"+patient+"/medication-administration-record",{doses:[]}]
+   {encounterId:encounter,revision:1,stage:"ACTIVE",onLeave:false,notes:0,observations:0,auditHead:"a".repeat(64)}]
  ]);
  const calls=[];
  let disclose=true;
@@ -323,7 +324,7 @@ test("installed P03 session authorizes the four clinical reads and audits refuse
   assert.ok(init.headers.Authorization?.startsWith("Bearer "));
   const path=new URL(url).pathname;
   calls.push(path);
-  if(path==="/api/v1/security/encounter-disclosure"){
+  if(path==="/api/v1/security/encounter-disclosure"||path==="/api/v1/security/patient-disclosure"){
    const {purpose,...scope}=JSON.parse(init.body);
    assert.equal(purpose,"TREATMENT");
    return json({...scope,decision:disclose?"ALLOW":"DENY",revision:1,expiresAt:Date.now()+30000});
@@ -333,9 +334,8 @@ test("installed P03 session authorizes the four clinical reads and audits refuse
  }};
  const reads=[
   ()=>readLongitudinal(request,patient,encounter,"summary",null,options),
-  ()=>handleAllergyRequest(request,"summary",patient,null,options),
-  ()=>handleMedicationRequest(request,"worklist",null,null,options),
-  ()=>handleDoseAdministrationRequest(request,"mar",patient,null,options)
+  ()=>readPatient(request,patient,options),
+  ()=>readFacility(request,options)
  ];
  const validations=()=>network.filter(event=>event.url===env.SYNQORIA_OIDC_INTROSPECTION_ENDPOINT).length;
  for(const read of reads){
@@ -343,6 +343,25 @@ test("installed P03 session authorizes the four clinical reads and audits refuse
   const response=await read();
   assert.equal(response.status,200,await response.text());
   assert.equal(validations(),before+1);
+ }
+ const csrf="c".repeat(43);
+ const command=body=>new Request(host+"/api/clinical/command",{method:"POST",body:JSON.stringify(body),headers:{
+  Cookie:authenticatedCookie+"; __Host-synq_ops_csrf="+csrf,"X-Synq-Ops-Csrf":csrf,Origin:host,"Content-Type":"application/json"}});
+ const closed={
+  allergy:()=>handleAllergyRequest(request,"summary",patient,null,options),
+  worklist:()=>handleMedicationRequest(request,"worklist",null,null,options),
+  mar:()=>handleDoseAdministrationRequest(request,"mar",patient,null,options),
+  triageCase:()=>readTriageCase(request,patient,encounter,options),
+  acuityLabels:()=>readActiveAcuityLabels(request,options),
+  encounterCommand:()=>writeEncounterStateCommand(command({commandId:actor,expectedRevision:1,operation:"encounter.checkin",inputs:{}}),patient,encounter,options),
+  provisioning:()=>writeEncounterProvisioning(command({}),patient,encounter,options),
+  unmarkedCaller:async()=>(await admission(request,{...options,capability:"patient:view"})).error
+ };
+ for(const [name,attempt] of Object.entries(closed)){
+  const before=calls.length,response=await attempt();
+  assert.equal(response?.status,503,name);
+  assert.equal((await response.json()).code,"opaque_session_not_integrated",name);
+  assert.equal(calls.length,before,name+" must not reach the clinical cell");
  }
  const coldBinding=await import("../apps/web/lib/verified-staff-auth-route.mjs?second-route-bundle");
  assert.ok(coldBinding.boundClinicalAuthority(profile));
@@ -353,9 +372,16 @@ test("installed P03 session authorizes the four clinical reads and audits refuse
  assert.equal((await reads[0]()).status,404);
  assert.deepEqual(calls.slice(beforeDenied),["/api/v1/facility/context","/api/v1/security/encounter-disclosure"]);
  assert.equal(auditKinds().at(-1),"ENCOUNTER_DISCLOSURE_DENIED");
+ const beforePatientDenied=calls.length;
+ assert.equal((await reads[1]()).status,404);
+ assert.deepEqual(calls.slice(beforePatientDenied),["/api/v1/facility/context","/api/v1/security/patient-disclosure"]);
+ assert.equal(auditKinds().at(-1),"PATIENT_DISCLOSURE_DENIED");
+ const beforeUnbound=calls.length;
+ assert.equal((await readPatient(request,patient,{...options,env:{...profile,SYNQORIA_EXPECTED_FACILITY_ID:actor}})).status,503);
+ assert.equal(calls.length,beforeUnbound);
  const signedOut=new Request(host+"/workforce");
  const beforeSignedOut=calls.length;
- assert.equal((await handleMedicationRequest(signedOut,"worklist",null,null,options)).status,401);
+ assert.equal((await readPatient(signedOut,patient,options)).status,401);
  assert.equal(calls.length,beforeSignedOut);
 });
 test("B0092 callback replay, CSRF logout, revocation and post-revoke reauthorization deny",async()=>{
