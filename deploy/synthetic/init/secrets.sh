@@ -307,7 +307,7 @@ grant.3.revoked=false
 grant.4.actor=$CLINICIAN
 grant.4.tenant=$TENANT
 grant.4.facility=$FACILITY
-grant.4.capabilities=patient:read,patient:view,facility:view,encounter.read,encounter.write,note.read,note.write,observation.read,observation.write,diagnosis:read,diagnosis:record,diagnosis:correct
+grant.4.capabilities=patient:read,patient:view,facility:view,encounter.read,encounter.worklist,bed:read,encounter.write,note.read,note.write,observation.read,observation.write,diagnosis:read,diagnosis:record,diagnosis:correct
 grant.4.patients=$PATIENT
 grant.4.facilityActive=true
 grant.4.shiftActive=true
@@ -331,7 +331,7 @@ grant.5.revoked=false
 grant.6.actor=$ADMITAPPROVER
 grant.6.tenant=$TENANT
 grant.6.facility=$FACILITY
-grant.6.capabilities=encounter.write,encounter.read,encounter.admission.approve,patient:read,patient:view,facility:view
+grant.6.capabilities=encounter.write,encounter.read,encounter.worklist,encounter.admission.approve,patient:read,patient:view,facility:view
 grant.6.patients=$PATIENT
 grant.6.facilityActive=true
 grant.6.shiftActive=true
@@ -371,6 +371,21 @@ $IMGVERIFY|P|imaging:read,imaging:verify
 $IMGCFGMAKER||imaging:read,imaging:config-draft
 $IMGCFGCHECK||imaging:read,imaging:config-approve
 EOF3
+if [ "${SYNQORIA_M05_TEST_CHARTER:-0}" = 1 ]; then
+  # Only the private M05 browser job requests this separate, single-patient clinician.
+  chart_actor=$(uuid)
+  printf 'chartclinician|SYNTHETIC CI charting clinician|%s|%s|%s|%s|%s=\n' "$chart_actor" "$TENANT" "$FACILITY" "$CELL" "$CLIN" >> "$OUT/issuer/personas.txt"
+  cat >> "$OUT/clinical-core/roster.txt" <<EOF
+grant.$n.actor=$chart_actor
+grant.$n.tenant=$TENANT
+grant.$n.facility=$FACILITY
+grant.$n.capabilities=patient:read,patient:view,facility:view,encounter.worklist,encounter.read,encounter.write,note.read,note.write,diagnosis:read
+grant.$n.patients=$PATIENT
+grant.$n.facilityActive=true
+grant.$n.shiftActive=true
+grant.$n.revoked=false
+EOF
+fi
 # Non-secret actor ids the browser journey needs to name the ward clerk in a ward grant.
 printf 'WARD=%s\n' "$WARD" > "$OUT/db/e2e_ids.env"
 
@@ -401,34 +416,30 @@ printf '%s' "$AUDIT_READER_PW" > "$OUT/audit-relay/reader_password"
   printf '"signing":{"keyId":"synthetic-audit-relay-1","privateKeyFile":"/run/synqoria/signing.pk8"},"auditBaseUrl":"http://audit-core:8097","sources":['
   sep=
   for pair in $(sed -n 's/.*"key": *"\([^"]*\)".*"service": *"\([^"]*\)".*/\1|\2/p' /services/audit-relay/config/sources.json); do
-    printf '%s{"key":"%s","jdbcUrl":"jdbc:postgresql://postgres:5432/%s","username":"synqoria_audit_relay_reader","passwordFile":"/run/synqoria/reader_password"}' "$sep" "${pair%|*}" "$(db_for_service "${pair#*|}")"
+    database=$(db_for_service "${pair#*|}")
+    printf '%s{"key":"%s","jdbcUrl":"jdbc:postgresql://postgres:5432/%s","username":"synqoria_audit_relay_reader","passwordFile":"/run/synqoria/reader_password"}' "$sep" "${pair%|*}" "$database"
     sep=,
   done
   printf ']}'
 } > "$OUT/audit-relay/relay.json"
 
-# analytics-feed: a stable analytics source id per registered source; the sidecar refreshes the facility bearer file. Sources are registered through M28, not here.
-mkdir -p "$OUT/analytics-feed" "$OUT/feed-token"
+# The analytics worker obtains its own short-lived facility credential from the synthetic HTTPS issuer.
+mkdir -p "$OUT/analytics-feed"
+printf '%s' "$ANALYTICS_FEED_SECRET" > "$OUT/analytics-feed/client_secret"
 pw_for analytics_feed_synthetic_test > "$OUT/analytics-feed/db_password"
 printf '%s' "$FEED_READER_PW" > "$OUT/analytics-feed/reader_password"
 {
   printf '{"scopes":[{"cell":"%s","facility":"%s"}],"analyticsBaseUrl":"http://analytics-core:8098",' "$CELL" "$FACILITY"
   printf '"feedDatabase":{"jdbcUrl":"jdbc:postgresql://postgres:5432/analytics_feed_synthetic_test","username":"synqoria_analytics_feed_runtime","passwordFile":"/run/synqoria/db_password"},'
-  printf '"token":{"bearerFile":"/feed-token/{facility}"},"sources":['
+  printf '"token":{"endpoint":"%s/token","clientId":"synqoria-synthetic-analytics-feed","clientSecretFile":"/run/synqoria/client_secret","audience":"synqoria-synthetic-analytics"},"sources":[' "$ISSUER"
   sep=
   for pair in $(sed -n 's/.*"key": *"\([^"]*\)".*"table": *"\([^".]*\)\..*/\1|\2/p' /services/analytics-feed/config/feed-sources.json); do
-    printf '%s{"key":"%s","jdbcUrl":"jdbc:postgresql://postgres:5432/%s","username":"synqoria_analytics_feed_reader","passwordFile":"/run/synqoria/reader_password","analyticsSourceId":"%s"}' "$sep" "${pair%|*}" "$(db_for_schema "${pair#*|}")" "$(uuid)"
+    database=$(db_for_schema "${pair#*|}")
+    printf '%s{"key":"%s","jdbcUrl":"jdbc:postgresql://postgres:5432/%s","username":"synqoria_analytics_feed_reader","passwordFile":"/run/synqoria/reader_password","analyticsSourceId":"%s"}' "$sep" "${pair%|*}" "$database" "$(uuid)"
     sep=,
   done
   printf ']}'
 } > "$OUT/analytics-feed/feed.json"
-printf 'synqoria-synthetic-analytics-feed' > "$OUT/feed-token/client_id"
-printf '%s' "$ANALYTICS_FEED_SECRET" > "$OUT/feed-token/client_secret"
-printf 'synqoria-synthetic-analytics' > "$OUT/feed-token/audience"
-printf '%s' "$FACILITY" > "$OUT/feed-token/facility"
-printf '%s/token' "$ISSUER" > "$OUT/feed-token/token_endpoint"
-cp "$TMP/ca.pem" "$OUT/feed-token/ca.pem"
-
 # M13 feed relay: idles while the gate is closed; this config applies only once the module is authorized.
 mkdir -p "$OUT/m13-feed-relay"
 printf 'export JAVA_OPTS='"'"'%s -Djavax.net.ssl.trustStore=/run/synqoria/truststore.p12 -Djavax.net.ssl.trustStoreType=PKCS12 -Djavax.net.ssl.trustStorePassword=%s'"'"'\n' "$JAVA_OPTS_COMMON" "$TRUST_PASS" > "$OUT/m13-feed-relay/service.env"
@@ -492,7 +503,5 @@ rm -rf "$TMP"
 chown -R 10001:10001 "$OUT"
 chown -R 999:999 "$OUT/db" "$OUT/seed"
 chown -R 1000:1000 "$OUT/web" "$OUT/tls-edge"
-# feed-token runs as root with all capabilities dropped, so it can read only files root owns.
-chown -R 0:0 "$OUT/feed-token"
 touch "$OUT/.done"
 echo "throwaway secrets generated"
