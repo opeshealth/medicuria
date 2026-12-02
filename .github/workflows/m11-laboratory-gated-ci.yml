@@ -14,6 +14,7 @@ on:
       - 'registers/acceptance/modules/M11.json'
       - '.github/workflows/m11-laboratory-gated-ci.yml'
   push:
+    branches: [main]
     paths:
       - 'services/clinical-core/**'
       - 'contracts/openapi/synqoria-m11-laboratory-v1.json'
