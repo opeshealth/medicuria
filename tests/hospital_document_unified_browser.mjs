@@ -25,9 +25,9 @@ try{
   if(info.overflow||info.glow||info.overlap||js.length)report.failures.push({width,problem:"layout-runtime",info,js});
   assert.equal(await page.locator(".syn-unified-card").count(),30,"First page should have 30 cards");
   await page.getByRole("combobox",{name:"Template family"}).selectOption("pdf-sample");
-  assert.match(await page.locator(".syn-unified-results").innerText(),/304/);
+  await page.locator(".syn-unified-results").getByText("304",{exact:true}).waitFor();
   await page.getByRole("combobox",{name:"Template family"}).selectOption("structured-form");
-  assert.match(await page.locator(".syn-unified-results").innerText(),/376/);
+  await page.locator(".syn-unified-results").getByText("376",{exact:true}).waitFor();
   await page.getByRole("combobox",{name:"Hospital module"}).selectOption("M40");
   assert.ok((await page.locator(".syn-unified-card").count())>0,"M40 must have a form");
   await page.getByRole("button",{name:"Clear all filters"}).click();

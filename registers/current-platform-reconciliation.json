@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-29T17:54:03+00:00",
-  "mainShaInspected": "2d70716338bbdaa57a05d5f156d07467e96163cf",
+  "generatedAtUtc": "2026-11-29T18:28:12+00:00",
+  "mainShaInspected": "d05ddccb46b54f3da5e510b0d677c56df8b073f2",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 8
+    "openPrs": 9
   },
   "activeWork": {
     "claude": {
@@ -261,7 +261,7 @@
     {
       "number": 496,
       "title": "Route the synthetic worker grants to their owning databases",
-      "head": "1243543314f3d077e6f7e90578e3e92b4ae3cfd1",
+      "head": "9d10116cfe1bb01474607a43d8459214ed992c60",
       "branch": "codex/synthetic-worker-source-database-2026-11-29",
       "base": "main",
       "draft": false
@@ -269,7 +269,7 @@
     {
       "number": 499,
       "title": "Exercise the clinical note journey through the unified staff shell",
-      "head": "1c7b5683f6265d059b669140af76d2ccc4d5ba23",
+      "head": "48d4f36089478556afa908dd65e0875999caed4d",
       "branch": "codex/m05-clinical-navigation-evidence",
       "base": "main",
       "draft": false
@@ -285,8 +285,16 @@
     {
       "number": 501,
       "title": "Keep workforce skip links visible above scrolled content",
-      "head": "5f093f1b23ee5d1e6e0b0b679c94d8d135e23c85",
+      "head": "839f5dbd1e602b415b47e68312a04eeff65bf3a9",
       "branch": "codex/shared-workforce-skip-focus-2026-11-29",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 502,
+      "title": "Exercise prescribing navigation and verify the closed medication gate separately",
+      "head": "57aa3d70f9110b7d53239b000dd0f7bfb76b1ede",
+      "branch": "codex/m08-medication-navigation-evidence",
       "base": "main",
       "draft": false
     }

@@ -6,6 +6,7 @@ on:
     paths:
       - 'deploy/synthetic/**'
       - 'tests/e2e_synthetic_browser.cjs'
+      - 'tests/e2e_nav_m02_browser.cjs'
       - 'tests/e2e_every_screen.cjs'
       - 'tests/demo_login_browser.cjs'
       - 'tests/e2e_wire_platform_browser.cjs'
@@ -15,6 +16,7 @@ on:
     paths:
       - 'deploy/synthetic/**'
       - 'tests/e2e_synthetic_browser.cjs'
+      - 'tests/e2e_nav_m02_browser.cjs'
       - 'tests/e2e_every_screen.cjs'
       - 'tests/demo_login_browser.cjs'
       - 'tests/e2e_wire_platform_browser.cjs'
@@ -95,6 +97,7 @@ jobs:
       - name: Build and boot synthetic stack with the e2e overlay (gated modules on with SYNTHETIC-CI-NOT-AUTHORIZED; HR and nutrition on SYNTHETIC-DEMO values, not real policy; SYNTHETIC-DEMO seed)
         run: bash deploy/synthetic/e2e/up-e2e.sh
       - name: Install browser driver
+        id: m02driver
         run: npm install --no-save --no-audit --no-fund playwright-core@1.48.2
       - name: Run browser flows
         env:
@@ -102,6 +105,13 @@ jobs:
           PLAYWRIGHT_CORE_PATH: ${{ github.workspace }}/node_modules/playwright-core
           E2E_OUT: ${{ github.workspace }}/e2e-synthetic-results
         run: node tests/e2e_synthetic_browser.cjs --lang both
+      - name: Verify the five scheduling workstations and scoped booking and waitlist journeys in both languages
+        if: ${{ !cancelled() && steps.m02driver.outcome == 'success' }}
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          PLAYWRIGHT_CORE_PATH: ${{ github.workspace }}/node_modules/playwright-core
+          E2E_OUT: ${{ github.workspace }}/e2e-synthetic-results/m02-navigation
+        run: node tests/e2e_nav_m02_browser.cjs --lang both
       - name: Run demo login role cards
         if: always()
         env:
