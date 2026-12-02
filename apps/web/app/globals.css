@@ -119,3 +119,7 @@ button{white-space:normal;overflow-wrap:anywhere;min-width:0}
   max-width: 100%;
   min-width: 0;
 }
+
+/* WCAG 2.2 SC 2.4.11, technique C43: skip destinations and focused content scroll clear of the sticky staff header.
+   Off while the header itself has focus, so using its controls never moves the page. */
+html:has([data-shell-header]):not(:has([data-shell-header] :focus)){scroll-padding-block-start:calc(var(--nav-top,64px) + 8px)}

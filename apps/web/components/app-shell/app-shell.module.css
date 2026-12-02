@@ -7,7 +7,6 @@
 .workspaceReturn svg{flex:none}
 /* Keep each workstation's absolute-positioned skip link inside the content area, below the sticky shell header. */
 .shell :global(#app-content){position:relative}
-.shell :global(#app-content:target),.shell :global(#app-content :target){scroll-margin-block-start:calc(var(--nav-top,64px) + 8px)}
 #app-content:focus{outline:none}
 .top{min-height:64px;position:sticky;top:0;z-index:40;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:8px 16px;background:var(--surface);border-bottom:1px solid var(--border)}
 .menu{display:none;min-height:44px;min-width:44px;padding:8px 12px;background:var(--navy);color:#fff;border:0;border-radius:6px;font:inherit}

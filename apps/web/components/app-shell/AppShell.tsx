@@ -57,12 +57,14 @@ const router=useRouter();
  useEffect(()=>{
   const header=headerRef.current;
   if(!header)return;
-  const update=()=>setHeaderHeight(Math.ceil(header.getBoundingClientRect().height));
+  const root=document.documentElement;
+  // The page scroller reads the same measured height, so focus never scrolls content under the sticky header (globals.css).
+  const update=()=>{const height=Math.ceil(header.getBoundingClientRect().height);setHeaderHeight(height);root.style.setProperty("--nav-top",height+"px");};
   update();
   const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(update):null;
   observer?.observe(header);
   window.addEventListener("resize",update);
-  return()=>{observer?.disconnect();window.removeEventListener("resize",update);};
+  return()=>{observer?.disconnect();window.removeEventListener("resize",update);root.style.removeProperty("--nav-top");};
  },[]);
  const menuButton=useRef<HTMLButtonElement>(null);
  const firstLink=useRef<HTMLAnchorElement>(null);
@@ -178,7 +180,7 @@ const router=useRouter();
  };
  return <div className={styles.shell} lang={lang} style={{"--nav-top":headerHeight+"px"} as CSSProperties}>
   <a className={styles.skip} href="#app-content">{t.skip}</a>
-  <header ref={headerRef} className={styles.top}>
+  <header ref={headerRef} data-shell-header className={styles.top}>
    <button ref={menuButton} type="button" className={styles.menu} aria-expanded={open} aria-controls="app-sidebar" onClick={()=>setOpen(v=>!v)}>{open?t.closeMenu:t.menu}</button>
    <Link className={styles.brand} href={home} onClick={event=>navigateIntent(event,home)}>SYNQORIA</Link>
    <nav className={styles.spaces} aria-label={lang==="fr"?"Espaces":"Spaces"}>
