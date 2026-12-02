@@ -56,6 +56,102 @@ class SpecialtyPgIntegrationTest{
  }
  void reason(String code){store.addClosureReason(actor(MAKER,"m17:configure"),key(),new ReasonRequest(code,"Reason","Motif"));}
 
+ JdbcTemplate issuer(String role,String module){
+  String password=key().toString();
+  if(!Set.of("m17_test_lab","m17_test_referrals").contains(role))throw new IllegalArgumentException();
+  if(!admin.queryForObject("SELECT EXISTS(SELECT FROM pg_roles WHERE rolname=?)",Boolean.class,role))
+   admin.execute("CREATE ROLE "+role+" LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION");
+  admin.execute("ALTER ROLE "+role+" PASSWORD '"+password+"'");
+  admin.execute("GRANT USAGE ON SCHEMA synqoria_specialty TO "+role);
+  admin.execute("GRANT SELECT ON synqoria_specialty.correlation_issuers TO "+role);
+  admin.execute("GRANT INSERT(cell_id,facility_id,patient_ref,episode_id,owner_module,link_kind,external_ref,source_revision,expires_at,confirmed) ON synqoria_specialty.record_correlations TO "+role);
+  admin.update("INSERT INTO synqoria_specialty.correlation_issuers VALUES(?::regrole,?,?,?, ?,true)",role,role,CELL,FAC,module);
+  return new JdbcTemplate(ds(role,password));
+ }
+ long nextRevision=0;
+ void issue(JdbcTemplate owner,UUID cell,UUID facility,UUID patient,UUID episode,String module,String kind,UUID ref){
+  owner.update("INSERT INTO synqoria_specialty.record_correlations(cell_id,facility_id,patient_ref,episode_id,owner_module,link_kind,external_ref,source_revision,expires_at) VALUES(?,?,?,?,?,?,?,?,clock_timestamp()+interval '3 minutes')",
+   cell,facility,patient,episode,module,kind,ref,++nextRevision);
+ }
+ @Test void ownerCorrelationBindsRecordScopeKindPatientEpisodeAndIssuingService(){
+  UUID path=configure("CARDIOLOGY"),ep=enrol(path,"CARDIOLOGY"),other=enrol(path,"CARDIOLOGY"),ref=key(),command=key();
+  var clinician=actor(CLIN,"m17:link","m17:read");var link=new LinkRequest("RESULT","M11",ref);
+  var lab=issuer("m17_test_lab","M11");
+  assertEquals("record_owner_unverified",err(()->store.linkOrder(clinician,command,ep,link)));
+  issue(lab,CELL,FAC,key(),ep,"M11","RESULT",ref);
+  issue(lab,CELL,FAC,PATIENT,other,"M11","RESULT",ref);
+  issue(lab,CELL,FAC,PATIENT,ep,"M11","ORDER",ref);
+  assertEquals("record_owner_unverified",err(()->store.linkOrder(clinician,command,ep,link)));
+  assertThrows(DataAccessException.class,()->issue(lab,key(),FAC,PATIENT,ep,"M11","RESULT",ref));
+  assertThrows(DataAccessException.class,()->issue(lab,CELL,key(),PATIENT,ep,"M11","RESULT",ref));
+  assertThrows(DataAccessException.class,()->issue(lab,CELL,FAC,PATIENT,ep,"M12","RESULT",ref));
+  assertThrows(DataAccessException.class,()->issue(new JdbcTemplate(ds("synqoria_specialty_runtime","m17-ci-only")),CELL,FAC,PATIENT,ep,"M11","RESULT",ref));
+  assertEquals(0,admin.queryForObject("SELECT count(*) FROM synqoria_specialty.order_links",Integer.class));
+  issue(lab,CELL,FAC,PATIENT,ep,"M11","RESULT",ref);
+  admin.update("UPDATE synqoria_specialty.correlation_issuers SET enabled=false");
+  assertEquals("record_owner_unverified",err(()->store.linkOrder(clinician,command,ep,link)));
+  admin.update("UPDATE synqoria_specialty.correlation_issuers SET enabled=true");
+  lab.update("INSERT INTO synqoria_specialty.record_correlations(cell_id,facility_id,patient_ref,episode_id,owner_module,link_kind,external_ref,source_revision,expires_at,confirmed) VALUES(?,?,?,?,'M11','RESULT',?,?,clock_timestamp()+interval '1 minute',false)",CELL,FAC,PATIENT,ep,ref,++nextRevision);
+  assertEquals("record_owner_unverified",err(()->store.linkOrder(clinician,command,ep,link)));
+  issue(lab,CELL,FAC,PATIENT,ep,"M11","RESULT",ref);
+  var saved=store.linkOrder(clinician,command,ep,link);
+  assertEquals(201,saved.status());assertEquals(id(saved),id(store.linkOrder(clinician,command,ep,link)));
+  assertEquals(Boolean.TRUE,admin.queryForObject("SELECT owner_proof IS NOT NULL FROM synqoria_specialty.order_links",Boolean.class));
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM synqoria_specialty.outbox WHERE event_type='m17.order.linked'",Integer.class));
+  UUID expired=key();
+  admin.update("INSERT INTO synqoria_specialty.record_correlations(cell_id,facility_id,patient_ref,episode_id,owner_module,link_kind,external_ref,source_revision,issued_by,issued_at,expires_at) VALUES(?,?,?,?,'M11','RESULT',?,1,'m17_test_lab'::regrole,now()-interval '2 minutes',now()-interval '1 minute')",CELL,FAC,PATIENT,ep,expired);
+  assertEquals("record_owner_unverified",err(()->store.linkOrder(clinician,key(),ep,new LinkRequest("RESULT","M11",expired))));
+ }
+ @Test void referralEnrolmentRequiresOwnerReleaseForPatientAndCannotBeReused(){
+  UUID path=configure("CARDIOLOGY"),ref=key(),command=key();
+  var enrol=actor(NURSE,"m17:enrol");
+  var request=new EnrolRequest(PATIENT,"CARDIOLOGY",path,ref,CLIN,null,LocalDate.now());
+  var referral=issuer("m17_test_referrals","M16");
+  issue(referral,CELL,FAC,key(),null,"M16","REFERRAL",ref);
+  assertEquals("record_owner_unverified",err(()->store.enrol(enrol,command,request)));
+  issue(referral,CELL,FAC,PATIENT,null,"M16","REFERRAL",ref);
+  var saved=store.enrol(enrol,command,request);
+  assertEquals(201,saved.status());assertEquals(id(saved),id(store.enrol(enrol,command,request)));
+  assertEquals("referral_already_used",err(()->store.enrol(enrol,key(),request)));
+ }
+
+ /** A link saved on a good proof must stop reading as owner-confirmed once the owner withdraws or reassigns the record. */
+ @Test void ownerWithdrawalOrReassignmentAfterLinkingIsShownOnTheSavedLinkAndReferral(){
+  UUID path=configure("CARDIOLOGY"),ref=key(),referralRef=key();
+  var lab=issuer("m17_test_lab","M11");var referral=issuer("m17_test_referrals","M16");
+  issue(referral,CELL,FAC,PATIENT,null,"M16","REFERRAL",referralRef);
+  UUID ep=id(store.enrol(actor(NURSE,"m17:enrol"),key(),new EnrolRequest(PATIENT,"CARDIOLOGY",path,referralRef,CLIN,null,LocalDate.now())));
+  UUID other=enrol(path,"CARDIOLOGY");
+  issue(lab,CELL,FAC,PATIENT,ep,"M11","RESULT",ref);
+  store.linkOrder(actor(CLIN,"m17:link"),key(),ep,new LinkRequest("RESULT","M11",ref));
+  assertEquals("CONFIRMED",linkStatus(ep));assertEquals("CONFIRMED",referralStatus(ep));assertNull(referralStatus(other));
+  issue(lab,CELL,FAC,PATIENT,other,"M11","RESULT",ref);
+  assertEquals("WITHDRAWN",linkStatus(ep),"the owner moved the result to another episode");
+  issue(lab,CELL,FAC,PATIENT,ep,"M11","RESULT",ref);assertEquals("CONFIRMED",linkStatus(ep));
+  issue(lab,CELL,FAC,key(),ep,"M11","RESULT",ref);
+  assertEquals("WITHDRAWN",linkStatus(ep),"the owner moved the result to another patient");
+  issue(referral,CELL,FAC,PATIENT,ep,"M16","REFERRAL",referralRef);assertEquals("CONFIRMED",referralStatus(ep));
+  referral.update("INSERT INTO synqoria_specialty.record_correlations(cell_id,facility_id,patient_ref,episode_id,owner_module,link_kind,external_ref,source_revision,expires_at,confirmed) VALUES(?,?,?,?,'M16','REFERRAL',?,?,clock_timestamp()+interval '1 minute',false)",CELL,FAC,PATIENT,ep,referralRef,++nextRevision);
+  assertEquals("WITHDRAWN",referralStatus(ep));
+ }
+ @SuppressWarnings("unchecked") String linkStatus(UUID ep){
+  var link=((List<Map<String,Object>>)store.detail(actor(CLIN,"m17:read"),ep).get("orderLinks")).get(0);
+  assertEquals("CONFIRMED".equals(link.get("owner_status")),link.get("owner_verified"));
+  return (String)link.get("owner_status");
+ }
+ String referralStatus(UUID ep){return (String)store.detail(actor(CLIN,"m17:read"),ep).get("referral_owner_status");}
+ @Test void cancelledEnrolmentReleasesItsReferralWhileAnActiveOneKeepsIt(){
+  UUID path=configure("CARDIOLOGY"),ref=key();reason("ENTERED_IN_ERROR");
+  var request=new EnrolRequest(PATIENT,"CARDIOLOGY",path,ref,CLIN,null,LocalDate.now());
+  issue(issuer("m17_test_referrals","M16"),CELL,FAC,PATIENT,null,"M16","REFERRAL",ref);
+  var nurse=actor(NURSE,"m17:enrol","m17:cancel");
+  UUID first=id(store.enrol(nurse,key(),request));
+  assertEquals("referral_already_used",err(()->store.enrol(nurse,key(),request)));
+  store.cancel(nurse,key(),first,new CancelRequest(1,"ENTERED_IN_ERROR"));
+  assertEquals(201,store.enrol(nurse,key(),request).status());
+  assertEquals("referral_already_used",err(()->store.enrol(nurse,key(),request)));
+ }
+
  @Test void shipsEmptyAndEnrolmentFailsClosedUntilConfiguredAndIdentityVerified(){
   var cfg=store.configuration(actor(CLIN,"m17:read"));
   assertTrue(((List<?>)cfg.get("packages")).isEmpty());assertTrue(((List<?>)cfg.get("pathways")).isEmpty());
@@ -101,7 +197,9 @@ class SpecialtyPgIntegrationTest{
   assertEquals("ASSESSED",body(again).get("episodeStatus"));
   assertEquals("stale_version",err(()->store.startTreatment(clin,key(),ep,new Action(1))));
   assertEquals("TREATMENT_FOLLOWUP",body(store.startTreatment(clin,key(),ep,new Action(2))).get("status"));
-  store.linkOrder(clin,key(),ep,new LinkRequest("ORDER","M09",key()));
+  UUID order=key();
+  issue(issuer("m17_test_lab","M11"),CELL,FAC,PATIENT,ep,"M11","ORDER",order);
+  store.linkOrder(clin,key(),ep,new LinkRequest("ORDER","M11",order));
   assertEquals("invalid_link",err(()->store.linkOrder(clin,key(),ep,new LinkRequest("ORDER","M17",key()))),"M17 owns no orders");
   UUID fu=id(store.scheduleFollowup(clin,key(),ep,new FollowupRequest(LocalDate.now(),"REVIEW")));
   var due=store.worklist(clin,10,null,null,true);
@@ -161,7 +259,7 @@ class SpecialtyPgIntegrationTest{
  }
 
  @Test void everyTableForcesRlsAndRuntimeRoleIsRestricted(){
-  assertEquals(11,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='synqoria_specialty' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
+  assertEquals(13,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='synqoria_specialty' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
   assertEquals(0,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='synqoria_specialty' AND c.relkind='r' AND NOT (c.relrowsecurity AND c.relforcerowsecurity)",Integer.class));
   assertFalse(admin.queryForObject("SELECT has_table_privilege('synqoria_specialty_runtime','synqoria_specialty.assessments','UPDATE')",Boolean.class));
   assertFalse(admin.queryForObject("SELECT has_table_privilege('synqoria_specialty_runtime','synqoria_specialty.episodes','DELETE')",Boolean.class));

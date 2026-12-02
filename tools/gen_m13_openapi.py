@@ -70,6 +70,19 @@ def build():
         if verb != "get":
             op["parameters"].append({"name": "Idempotency-Key", "in": "header", "required": True, "schema": {"type": "string", "format": "uuid"}})
             op["responses"]["409"] = {"description": "business refusal, stable code"}
+        if method == "resolve":
+            op["description"] = ("A different authorized worker confirms the local outcome. For a locally resolved stop, "
+                                 "the same route retries peer confirmation without repeating reconciliation or dispensing.")
+            op["responses"]["200"]["content"] = {"application/json": {"schema": {"type": "object",
+                "required": ["exceptionId", "dispenseId", "status"], "properties": {
+                    "exceptionId": {"type": "string", "format": "uuid"}, "dispenseId": {"type": "string", "format": "uuid"},
+                    "status": {"const": "RESOLVED"}, "m08StopResolved": {"type": "boolean"},
+                    "stopConfirmationStatus": {"enum": ["PENDING", "CONFIRMED"]}}}}}
+        if method == "exceptionList":
+            op["description"] = "Resolved stop exceptions expose stopConfirmationStatus as PENDING or CONFIRMED."
+        if method == "sweep":
+            op["description"] = ("Escalate governed timers and retry at most five locally reconciled stops in this scope. "
+                                 "Return stopConfirmationsAttempted and stopConfirmationsConfirmed.")
         body = BODY.search(params)
         if body:
             type_prefix = re.search(r"@RequestBody (\w+)\.", params).group(1)
