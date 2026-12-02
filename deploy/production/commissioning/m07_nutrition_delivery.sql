@@ -1,4 +1,4 @@
--- Optional. Apply to the clinical database after clinical V141, V142 and R141, as the schema/table owner.
+-- Optional. Apply to the clinical database after clinical V141, V142, R141 and R142, as the schema/table owner.
 -- A DBA first creates synqoria_nutrition_delivery NOLOGIN, NOINHERIT, NO elevated attributes.
 -- The per-facility NOINHERIT login has only that role WITH ADMIN FALSE, INHERIT FALSE, SET TRUE.
 BEGIN;

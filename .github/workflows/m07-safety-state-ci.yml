@@ -86,7 +86,7 @@ jobs:
           for role in synqoria_clinical_runtime synqoria_outbox_dispatcher synqoria_lookup_indexer; do
             docker exec synqoria-m07-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE $role LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
           done
-          for migration in services/clinical-core/db/migration/V0*.sql services/clinical-core/db/migration/V141*.sql services/clinical-core/db/migration/V142*.sql services/clinical-core/db/runtime-authority/R0*.sql services/clinical-core/db/runtime-authority/R141*.sql; do
+          for migration in services/clinical-core/db/migration/V0*.sql services/clinical-core/db/migration/V141*.sql services/clinical-core/db/migration/V142*.sql services/clinical-core/db/runtime-authority/R0*.sql services/clinical-core/db/runtime-authority/R141*.sql services/clinical-core/db/runtime-authority/R142*.sql; do
             docker exec -i synqoria-m07-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -q < "$migration"
           done
       - name: Platform patient_safety_state + M07 against the real database (incl. R01 race, crash/rollback, IDOR, replay, forged scope, maker-checker via direct SQL)

@@ -62,6 +62,16 @@ final class AllergyPgIntegrationTest {
      "INSERT INTO m07_nutrition_feed_events(tenant_id,facility_id,outbox_event_id,patient_id,list_version,projection) "+
      "VALUES (?,?,?,?,?,?::jsonb)",fx.tenant,fx.fac2,UUID.randomUUID(),p,1,SafetyJson.render(first))).getSQLState());
   }
+  // The table itself refuses a version that nutrition could not act on, and an unexplained or code-carrying withdrawal.
+  Map<String,Object> voided=Map.of("sourceEventId",UUID.randomUUID().toString(),"sourceVersion",1L,"allergenCodes",List.of(),"verifiedAt",fx.now.toString(),"state","WITHDRAWN");
+  var coded=new HashMap<String,Object>(voided);coded.put("allergenCodes",List.of("SYNTH_ONE"));
+  for(Map<String,Object> bad:List.<Map<String,Object>>of(Map.of("feedStatus","NOT_FEEDABLE","reason","UNMAPPED_ENTRY"),Map.of("feedStatus","READY","feed",voided),
+    Map.of("feedStatus","READY","feed",voided,"reason","free text"),Map.of("feedStatus","READY","feed",coded,"reason","UNMAPPED_ENTRY"))){
+   try(Connection c=admin()){
+    assertEquals("23514",assertThrows(SQLException.class,()->exec(c,"INSERT INTO m07_nutrition_feed_events(tenant_id,facility_id,outbox_event_id,patient_id,list_version,projection) VALUES(?,?,?,?,1,?::jsonb)",
+      fx.tenant,fx.fac,UUID.randomUUID(),p,SafetyJson.render(bad))).getSQLState());
+   }
+  }
   // A failed projection write rolls back its upstream clinical change and shared outbox event as well.
   UUID unassessed=fx.patient();
   UUID syntheticEvent=UUID.randomUUID();
@@ -69,7 +79,7 @@ final class AllergyPgIntegrationTest {
    exec(c,"INSERT INTO clinical_outbox(tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) "+
      "VALUES(?,?,?,'test_fixture',?,1,'test_fixture',1,?,'{}')",fx.tenant,fx.fac,syntheticEvent,unassessed,UUID.randomUUID());
    exec(c,"INSERT INTO m07_nutrition_feed_events(tenant_id,facility_id,outbox_event_id,patient_id,list_version,projection) VALUES(?,?,?,?,1,?::jsonb)",
-     fx.tenant,fx.fac,syntheticEvent,unassessed,SafetyJson.render(Map.of("feedStatus","NOT_FEEDABLE","reason","NOT_ASSESSED")));
+     fx.tenant,fx.fac,syntheticEvent,unassessed,SafetyJson.render(Map.of("feedStatus","READY","feed",voided,"reason","UNMAPPED_ENTRY")));
   }
   refused("conflict",()->svc(a).assess(a,UUID.randomUUID(),unassessed,"UNKNOWN","SYNTHETIC_REASSESSMENT","CLINICIAN",null,fx.now));
   assertEquals(0,count("SELECT count(*) FROM allergy_list_state WHERE patient_id=?",unassessed));
@@ -356,14 +366,30 @@ final class AllergyPgIntegrationTest {
   assertEquals(List.of("SYNTH_TWO"),m(s.feed(a,p,fx.now).get("feed")).get("allergenCodes"));
   s.correct(a,UUID.randomUUID(),id2,1,withStatus(e("S2"),"confirmed","inactive","SYNTHETIC_INACTIVE"),fx.now);
   var withdrawal=s.feed(a,p,fx.now);assertEquals("READY",withdrawal.get("feedStatus"));assertEquals("UNKNOWN",m(withdrawal.get("feed")).get("state"));
-  // an included entry without a governed mapping blocks the feed rather than being dropped
-  UUID q=fx.patient();s.record(a,UUID.randomUUID(),q,e("S9"),fx.now);
-  var unmapped=s.feed(a,q,fx.now);assertEquals("NOT_FEEDABLE",unmapped.get("feedStatus"));assertEquals("UNMAPPED_ENTRY",unmapped.get("reason"));
+  // an included entry without a governed mapping (coded or free text) sends a blocking version rather than being dropped or sending nothing
+  var b=e("S1");var text=new Entry(b.type(),null,b.criticality(),b.verificationStatus(),b.clinicalStatus(),null,null,null,null,"Synthetic free text",b.reactions(),null,"PATIENT",null,null);
+  for(Entry unmappable:List.of(e("S9"),text)){
+   UUID q=fx.patient();s.assess(a,UUID.randomUUID(),q,"NO_KNOWN_ALLERGIES",null,"PATIENT",null,fx.now);
+   s.record(a,UUID.randomUUID(),q,unmappable,fx.now);
+   var unmapped=s.feed(a,q,fx.now);assertEquals("READY",unmapped.get("feedStatus"));assertEquals("UNMAPPED_ENTRY",unmapped.get("reason"));
+   var sent=m(unmapped.get("feed"));assertEquals("WITHDRAWN",sent.get("state"));assertEquals(List.of(),sent.get("allergenCodes"));assertEquals(2L,sent.get("sourceVersion"));
+   assertEquals(1,count("SELECT count(*) FROM m07_nutrition_feed_events WHERE patient_id=? AND list_version=2 AND projection=?::jsonb",q,SafetyJson.render(unmapped)));
+   assertFalse(SafetyJson.render(unmapped).contains("Synthetic"),"no substance text in the projection");
+  }
+  // a code map approved later reaches nutrition with the next confirmed reconciliation, under a new version and event id
+  UUID w=fx.patient();var blocked=s.record(a,UUID.randomUUID(),w,e("S9"),fx.now);var before=m(s.feed(a,w,fx.now).get("feed"));
+  fx.activate(SafetyGovernedConfig.M07_FEED_CODE_MAP,Map.of("consumer","M26","mappings",List.of(Map.of("system",SUBSTANCES,"code","S9","feedCode","SYNTH_NINE"))));
+  var maker=clinician();var checker=clinician();
+  var prepared=svc(maker).prepareReconciliation(maker,UUID.randomUUID(),w,recon("ADMISSION","HAS_ALLERGIES",null,List.of(new Line("CONFIRM_CURRENT",blocked.allergyId(),1,null,null))),fx.now);
+  svc(checker).decideReconciliation(checker,UUID.randomUUID(),prepared.reconciliationId(),"CONFIRM",null,fx.now);
+  var verified=m(s.feed(a,w,fx.now).get("feed"));
+  assertEquals(List.of("SYNTH_NINE"),verified.get("allergenCodes"));assertFalse(verified.containsKey("state"));assertEquals(blocked.listVersion()+1,verified.get("sourceVersion"));assertNotEquals(before.get("sourceEventId"),verified.get("sourceEventId"));
   // pure-logic checks of the projection rules
   var head=new AllergyFeedProjection.HeadView("HAS_ALLERGIES",4,fx.now);
   var pol=feedPolicyPayload();var map=feedMapPayload();
   assertEquals("REASSESSMENT_REQUIRED",AllergyFeedProjection.project(fx.tenant,p,head,List.of(),pol,map).reason());
-  assertEquals("FEED_UNCONFIGURED",AllergyFeedProjection.project(fx.tenant,p,head,List.of(),null,map).reason());
+  var unconfigured=AllergyFeedProjection.project(fx.tenant,p,head,List.of(),null,map);
+  assertEquals("FEED_UNCONFIGURED",unconfigured.reason());assertEquals("WITHDRAWN",unconfigured.feed().get("state"));
   assertEquals("NOT_ASSESSED",AllergyFeedProjection.project(fx.tenant,p,null,List.of(),pol,map).reason());
   assertTrue(AllergyFeedProjection.project(fx.tenant,p,new AllergyFeedProjection.HeadView("NO_KNOWN_ALLERGIES",2,fx.now),List.of(),pol,map).ready());
   assertEquals("UNKNOWN",AllergyFeedProjection.project(fx.tenant,p,new AllergyFeedProjection.HeadView("UNKNOWN",2,fx.now),List.of(),null,null).feed().get("state"));

@@ -94,6 +94,8 @@ public final class NutritionDeliveryHttp implements AllergyDelivery.Recipient {
             .PUT(HttpRequest.BodyPublishers.ofString(SafetyJson.render(feed))).build();
         try {
             HttpResponse<byte[]> response=client.send(request,HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofByteArray(),16384));
+            // Authentication and authorization refusals carry no JSON body.
+            if (response.statusCode()==401 || response.statusCode()==403) throw new AllergyDelivery.Failure(AllergyDelivery.Reason.TARGET_REJECTED);
             Map<String,Object> body=SafetyJson.parseObject(response.body());
             if (response.statusCode()==200 && ("already_applied".equals(body.get("status")) ||
                 ("applied".equals(body.get("status")) && Long.valueOf(version).equals(body.get("sourceVersion"))))) return;

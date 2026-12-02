@@ -72,6 +72,77 @@ public final class M07M26Withdrawal {
         return WIRE.readValue(json,Map.class);
     }
 
+    private static AllergyModel.Entry entry(String code, String text) {
+        return new AllergyModel.Entry("allergy", null, "high", "confirmed", "active",
+                code == null ? null : SafetyPgFixture.SUBSTANCES, code, null, code == null ? null : "Synthetic " + code, text,
+                List.of(new AllergyModel.Reaction(SafetyPgFixture.MANIFESTATIONS, "R1", "Synthetic reaction", "moderate")),
+                null, "PATIENT", null, null);
+    }
+
+    private static Map<String, Object> snapshot(NutritionPgIntegrationTest nutrition, UUID patient) {
+        return nutrition.db.scoped(nutrition.integrator, () -> nutrition.db.rows("""
+                SELECT no_known_allergies, source_version, withdrawal_state, allergen_codes
+                FROM synqoria_nutrition.allergy_snapshots WHERE patient_ref=?
+                """, patient).getFirst());
+    }
+
+    /** An allergy that nutrition cannot interpret must still replace its earlier "no known allergies". */
+    private static void unrepresentable(SafetyPgFixture source, AllergyJdbc authority, TrustedAccessContext assessor,
+                                        NutritionPgIntegrationTest nutrition, String ward, String bed,
+                                        AllergyModel.Entry recorded) throws Exception {
+        var patient = source.patient();
+        nutrition.clock.now = Instant.now();
+        nutrition.patient(patient, "SYNTHETIC-" + ward, ward, bed);
+        var none = authority.assess(assessor, UUID.randomUUID(), patient, "NO_KNOWN_ALLERGIES", null, "PATIENT", null, Instant.now());
+        var noKnown = committedProjection(assessor, patient, none.listVersion(), authority.feed(assessor, patient, Instant.now()));
+        assertEquals("applied", apply(nutrition, patient, noKnown));
+        nutrition.approvedOrder(patient);
+        var meal = nutrition.mealOf(nutrition.body(nutrition.ok(nutrition.production.create(nutrition.planner, UUID.randomUUID(),
+                new ProductionService.BatchRequest(ward, LocalDate.now(ZoneOffset.UTC).plusDays(1), "LUNCH",
+                        nutrition.clock.instant().plusSeconds(3600))))), patient);
+        assertEquals("PLANNED", nutrition.status("meal_services", meal));
+
+        var allergy = authority.record(assessor, UUID.randomUUID(), patient, recorded, Instant.now());
+        var blocked = committedProjection(assessor, patient, allergy.listVersion(), authority.feed(assessor, patient, Instant.now()));
+        if (!"READY".equals(blocked.get("feedStatus"))) {
+            assertEquals(Boolean.TRUE, snapshot(nutrition, patient).get("noKnownAllergies"));
+            assertEquals("PLANNED", nutrition.status("meal_services", meal));
+            System.out.println("GAP: M07 recorded an allergy without a transferable event (" + blocked.get("reason")
+                    + "). M26 retains verified no-known v1 and the affected meal remains PLANNED.");
+            System.exit(2);
+        }
+        @SuppressWarnings("unchecked") var wire = (Map<String, Object>) blocked.get("feed");
+        assertEquals(Set.of("sourceEventId", "sourceVersion", "allergenCodes", "verifiedAt", "state"), wire.keySet());
+        assertEquals("WITHDRAWN", wire.get("state"));
+        assertFalse(WIRE.writeValueAsString(blocked).toLowerCase(java.util.Locale.ROOT).contains("synthetic"), "no substance text leaves M07");
+        assertEquals("applied", apply(nutrition, patient, blocked));
+        assertEquals("already_applied", apply(nutrition, patient, blocked));
+        assertEquals("already_applied", apply(nutrition, patient, noKnown));
+        assertEquals("HELD", nutrition.status("meal_services", meal));
+        var held = snapshot(nutrition, patient);
+        assertEquals(Boolean.FALSE, held.get("noKnownAllergies"));
+        assertEquals("WITHDRAWN", held.get("withdrawalState"));
+        assertEquals(allergy.listVersion(), ((Number) held.get("sourceVersion")).longValue());
+        var proposal = nutrition.body(nutrition.ok(nutrition.orders.prescribe(nutrition.clinician, UUID.randomUUID(),
+                nutrition.req(patient, "CARDIAC", "NORMAL", List.of(), List.of("LUNCH")))));
+        assertEquals("allergy_reconciliation_required", nutrition.code(() -> nutrition.orders.approve(nutrition.approver, UUID.randomUUID(),
+                NutritionPgIntegrationTest.id(proposal), new OrderService.TransitionRequest(NutritionPgIntegrationTest.ver(proposal), "checked"))));
+
+        // Coding the entry with a governed substance gives the next list version and restores a verified list.
+        var coded = entry("S1", null);
+        var corrected = authority.correct(assessor, UUID.randomUUID(), allergy.allergyId(), allergy.version(),
+                new AllergyModel.Entry(coded.type(), coded.category(), coded.criticality(), coded.verificationStatus(), coded.clinicalStatus(),
+                        coded.substanceSystem(), coded.substanceCode(), null, coded.substanceDisplay(), null, coded.reactions(), null,
+                        "CLINICIAN", null, "SYNTHETIC_CODED"), Instant.now());
+        var listed = committedProjection(assessor, patient, corrected.listVersion(), authority.feed(assessor, patient, Instant.now()));
+        assertEquals("applied", apply(nutrition, patient, listed));
+        assertEquals("already_applied", apply(nutrition, patient, blocked));
+        var recovered = snapshot(nutrition, patient);
+        assertNull(recovered.get("withdrawalState"));
+        assertEquals(List.of("SYNTH_ONE"), recovered.get("allergenCodes"));
+        assertEquals("HELD", nutrition.status("meal_services", meal));
+    }
+
     public static void main(String[] args) throws Exception {
         if (args.length != 2) throw new IllegalArgumentException("Use the private runner.");
         if ("resume".equals(args[0])) {
@@ -139,6 +210,8 @@ public final class M07M26Withdrawal {
                 """, patient).getFirst());
         assertEquals(Boolean.FALSE, observed.get("noKnownAllergies"));
         assertEquals(next.listVersion(), ((Number) observed.get("sourceVersion")).longValue());
+        unrepresentable(source, authority, assessor, nutrition, "W2", "B02", entry(null, "Synthetic free text substance"));
+        unrepresentable(source, authority, assessor, nutrition, "W3", "B03", entry("S9", null));
         Files.writeString(Path.of(args[1]), WIRE.writeValueAsString(Map.of(
                 "tenant", source.tenant, "facility", source.fac, "cell", source.cell,
                 "patient", patient, "meal", meal, "earlier", earlier.get("feed"), "withdrawal", withdrawal.get("feed"))));

@@ -79,7 +79,7 @@ def execute(tmp, module_suites=False):
         overlays = sorted((CLINICAL / "db/runtime-authority").glob("R0*.sql"))
         # psql must process the repository migrations with their normal file boundaries.
         for path in [*migrations, *(CLINICAL / "db/migration").glob("V141*.sql"), *(CLINICAL / "db/migration").glob("V142*.sql"),
-                     *overlays, *(CLINICAL / "db/runtime-authority").glob("R141*.sql")]:
+                     *overlays, *(CLINICAL / "db/runtime-authority").glob("R14[12]*.sql")]:
             try:
                 sql("m07_test", path.read_text(encoding="utf-8-sig"))
             except subprocess.CalledProcessError as error:

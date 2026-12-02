@@ -22,7 +22,7 @@
      "allergenCodes",
      "verifiedAt"
     ],
-    "description": "M26 AllergyFeed 1.1. An absent state retains the verified legacy interpretation (empty codes = NO_KNOWN, otherwise LISTED). A versioned UNKNOWN or WITHDRAWN never asserts absence of allergies.",
+    "description": "M26 AllergyFeed 1.1. An absent state retains the verified legacy interpretation (empty codes = NO_KNOWN, otherwise LISTED). A versioned UNKNOWN (the assessment is unknown) or WITHDRAWN (an assessment exists but cannot be expressed as verified codes) carries no codes, voids the earlier snapshot and never asserts absence of allergies.",
     "properties": {
      "sourceEventId": {
       "type": "string",
@@ -1219,7 +1219,7 @@
       "description": "Module not authorized (code module_not_authorized: SYNQORIA_M07_ENABLED=true and SYNQORIA_M07_AUTHORIZATION_REF are both required), governed configuration empty, lock budget exhausted or unavailable (fail closed)"
      },
      "200": {
-      "description": "feedStatus READY with feed (AllergyFeed; a committed UNKNOWN is transferable) or NOT_FEEDABLE with reason NOT_ASSESSED, FEED_UNCONFIGURED, UNMAPPED_ENTRY, REASSESSMENT_REQUIRED, TOO_MANY_ENTRIES",
+      "description": "feedStatus READY with feed (AllergyFeed). Every committed list version is transferable. A feed in state WITHDRAWN is accompanied by reason FEED_UNCONFIGURED, UNMAPPED_ENTRY, REASSESSMENT_REQUIRED or TOO_MANY_ENTRIES, which stays in M07. NOT_FEEDABLE with reason NOT_ASSESSED only when no assessment exists",
       "content": {
        "application/json": {
         "schema": {

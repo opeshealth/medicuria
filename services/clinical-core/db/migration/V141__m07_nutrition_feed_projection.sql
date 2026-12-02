@@ -12,10 +12,10 @@ CREATE TABLE public.m07_nutrition_feed_events (
     UNIQUE (tenant_id, facility_id, patient_id, list_version),
     FOREIGN KEY (tenant_id, facility_id, outbox_event_id)
         REFERENCES public.clinical_outbox (tenant_id, facility_id, event_id),
+    -- Every committed list version must be transferable: a list without verified codes carries a blocking state.
     CHECK (COALESCE((
-        jsonb_typeof(projection) = 'object' AND CASE projection->>'feedStatus'
-        WHEN 'READY' THEN
-            (projection - 'feedStatus' - 'feed') = '{}'::jsonb
+        jsonb_typeof(projection) = 'object' AND projection->>'feedStatus' = 'READY'
+            AND (projection - 'feedStatus' - 'feed' - 'reason') = '{}'::jsonb
             AND jsonb_typeof(projection->'feed') = 'object'
             AND (projection->'feed') ?& ARRAY['sourceEventId','sourceVersion','verifiedAt','allergenCodes']
             AND ((projection->'feed') - ARRAY['sourceEventId','sourceVersion','verifiedAt','allergenCodes','state']) = '{}'::jsonb
@@ -23,13 +23,14 @@ CREATE TABLE public.m07_nutrition_feed_events (
             AND projection#>'{feed,sourceVersion}' = to_jsonb(list_version)
             AND jsonb_typeof(projection#>'{feed,verifiedAt}') = 'string'
             AND jsonb_typeof(projection#>'{feed,allergenCodes}') = 'array'
-            AND (NOT ((projection->'feed') ? 'state') OR
-                 (projection#>>'{feed,state}' = 'UNKNOWN' AND projection#>'{feed,allergenCodes}' = '[]'::jsonb))
-        WHEN 'NOT_FEEDABLE' THEN
-            (projection - 'feedStatus' - 'reason') = '{}'::jsonb
-            AND projection->>'reason' IN ('NOT_ASSESSED','FEED_UNCONFIGURED','UNMAPPED_ENTRY',
-                                          'REASSESSMENT_REQUIRED','INVALID_STATE','TOO_MANY_ENTRIES')
-        ELSE false END
+            AND CASE
+                WHEN NOT ((projection->'feed') ? 'state') THEN NOT (projection ? 'reason')
+                WHEN projection#>>'{feed,state}' = 'UNKNOWN' THEN
+                    NOT (projection ? 'reason') AND projection#>'{feed,allergenCodes}' = '[]'::jsonb
+                WHEN projection#>>'{feed,state}' = 'WITHDRAWN' THEN
+                    projection#>'{feed,allergenCodes}' = '[]'::jsonb
+                    AND projection->>'reason' IN ('FEED_UNCONFIGURED','UNMAPPED_ENTRY','REASSESSMENT_REQUIRED','TOO_MANY_ENTRIES')
+                ELSE false END
     ), false))
 );
 ALTER TABLE public.m07_nutrition_feed_events ENABLE ROW LEVEL SECURITY;

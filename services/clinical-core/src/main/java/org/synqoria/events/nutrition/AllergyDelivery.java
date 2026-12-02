@@ -41,9 +41,9 @@ public final class AllergyDelivery {
                 try (Statement s=db.createStatement()) {
                     s.execute("SET LOCAL ROLE synqoria_nutrition_delivery");
                     s.execute("SET LOCAL search_path = pg_catalog");
-                    s.execute("SET LOCAL statement_timeout = '8 seconds'");
-                    s.execute("SET LOCAL lock_timeout = '2 seconds'");
-                    s.execute("SET LOCAL idle_in_transaction_session_timeout = '30 seconds'");
+                    s.execute("SET LOCAL statement_timeout = '8s'");
+                    s.execute("SET LOCAL lock_timeout = '2s'");
+                    s.execute("SET LOCAL idle_in_transaction_session_timeout = '30s'");
                     try (ResultSet r=s.executeQuery("""
                         SELECT cell_id,tenant_id,facility_id,writer_actor,nutrition_origin,writer_audience,
                                issuer,consent_origin,consent_recipient
@@ -112,6 +112,11 @@ public final class AllergyDelivery {
                      ON (f.tenant_id,f.facility_id,f.outbox_event_id,f.patient_id,f.list_version)=
                         (r.tenant_id,r.facility_id,r.source_event_id,r.patient_id,r.list_version)
                     WHERE r.tenant_id=? AND r.facility_id=? AND r.completed_at IS NULL AND r.next_attempt_at<=clock_timestamp()
+                      -- Newest list first: an older assessment must not reach the kitchen while a later one is still waiting.
+                      AND NOT EXISTS (SELECT FROM public.clinical_outbox n WHERE (n.tenant_id,n.facility_id,n.aggregate_type,n.aggregate_id)=
+                            (o.tenant_id,o.facility_id,o.aggregate_type,o.aggregate_id) AND n.aggregate_revision>o.aggregate_revision
+                        AND NOT EXISTS (SELECT FROM m07_nutrition_delivery.receipts d WHERE
+                            (d.tenant_id,d.facility_id,d.source_event_id)=(n.tenant_id,n.facility_id,n.event_id) AND d.completed_at IS NOT NULL))
                     ORDER BY r.next_attempt_at,r.source_event_id LIMIT 1 FOR UPDATE OF r SKIP LOCKED
                     """)) {
                 p.setObject(1,scope.tenant()); p.setObject(2,scope.facility());

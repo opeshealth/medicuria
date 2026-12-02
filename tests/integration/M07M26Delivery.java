@@ -16,6 +16,7 @@ import javax.net.ssl.*;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.web.server.context.WebServerApplicationContext;
 import org.synqoria.allergy.AllergyJdbc;
+import org.synqoria.allergy.AllergyModel;
 import org.synqoria.events.nutrition.*;
 import org.synqoria.safety.*;
 import org.synqoria.security.TrustedAccessContext;
@@ -91,7 +92,11 @@ public final class M07M26Delivery {
             var actor=new TrustedAccessContext(tenant,facility,UUID.randomUUID(),M07_CAPS,Set.of(patient));
             var gate=new ModuleGate("M07",Map.of("SYNQORIA_M07_ENABLED","true","SYNQORIA_M07_AUTHORIZATION_REF",AUTH)::get);
             var source=new AllergyJdbc(new SafetyPgFixture().scoped(actor),gate);
-            long version=source.assess(actor,UUID.randomUUID(),patient,"UNKNOWN","SYNTHETIC_REASSESSMENT","CLINICIAN",null,Instant.now()).listVersion();
+            // The restart phase left one mapped entry. Entering it in error closes the last entry, so the assessment becomes UNKNOWN.
+            UUID recorded=UUID.fromString(str("SELECT allergy_id::text FROM allergy_intolerance_versions WHERE patient_id=?",patient));
+            var closed=new AllergyModel.Entry("allergy",null,"high","entered-in-error",null,SUBSTANCES,"S1",null,"Synthetic S1",null,
+                List.of(new AllergyModel.Reaction(MANIFESTATIONS,"R1","Synthetic reaction","moderate")),null,"CLINICIAN",null,"SYNTHETIC_ENTERED_IN_ERROR");
+            long version=source.correct(actor,UUID.randomUUID(),recorded,1,closed,Instant.now()).listVersion();
             AllergyDelivery.Connections connections=()->DriverManager.getConnection(System.getenv("SYNQORIA_CC_TEST_JDBC_URL"),login,pwd);
             var recipient=NutritionDeliveryHttp.fromConfig(scope,writer,env);
             var relay=new AllergyDelivery(scope,connections,recipient);
@@ -131,9 +136,32 @@ public final class M07M26Delivery {
                 stmt.setLong(1,version);stmt.setObject(2,patient);
                 try(var r=stmt.executeQuery()){assertTrue(r.next());assertEquals("UNKNOWN",r.getString(1));assertEquals(version,r.getLong(2));assertEquals(1,r.getLong(3));}
             }
+            // After an outage, an older "no known allergies" must never reach nutrition ahead of a later free-text allergy.
+            source.assess(actor,UUID.randomUUID(),patient,"NO_KNOWN_ALLERGIES",null,"PATIENT",null,Instant.now());
+            assertEquals(1,restarted.capture());
+            var uncoded=new AllergyModel.Entry("allergy",null,"high","confirmed","active",null,null,null,null,"Synthetic free text",
+                List.of(new AllergyModel.Reaction(MANIFESTATIONS,"R1","Synthetic reaction","moderate")),null,"PATIENT",null,null);
+            long latest=source.record(actor,UUID.randomUUID(),patient,uncoded,Instant.now()).listVersion();
+            assertFalse(restarted.deliverOne(),"the later version is committed but not captured yet");
+            assertEquals(1,restarted.capture());
+            try(var db=admin()){exec(db,"UPDATE m07_nutrition_delivery.receipts SET next_attempt_at=clock_timestamp()+interval '1 hour' WHERE list_version=?",latest);}
+            assertFalse(restarted.deliverOne(),"the later version is waiting for its retry");
+            due();
+            assertTrue(restarted.deliverOne());
+            assertEquals("DELIVERED",str("SELECT disposition FROM m07_nutrition_delivery.receipts WHERE list_version=?",latest));
+            assertFalse(restarted.caughtUp());
+            assertTrue(restarted.deliverOne());
+            assertEquals("SUPERSEDED",str("SELECT disposition FROM m07_nutrition_delivery.receipts WHERE list_version=?",latest-1));
+            assertTrue(restarted.caughtUp());
+            try(var db=DriverManager.getConnection(System.getenv("SYNQORIA_NUTRITION_TEST_JDBC_URL"),
+                    System.getenv("SYNQORIA_NUTRITION_TEST_ADMIN_USER"),System.getenv("SYNQORIA_NUTRITION_TEST_ADMIN_PASSWORD"));
+                    var stmt=db.prepareStatement("SELECT withdrawal_state,no_known_allergies,source_version FROM synqoria_nutrition.allergy_snapshots WHERE patient_ref=?")){
+                stmt.setObject(1,patient);
+                try(var r=stmt.executeQuery()){assertTrue(r.next());assertEquals("WITHDRAWN",r.getString(1));assertFalse(r.getBoolean(2));assertEquals(latest,r.getLong(3));}
+            }
             try(var db=admin()){exec(db,"UPDATE m07_nutrition_delivery.bindings SET authorized_until=clock_timestamp() WHERE database_login=?",login);}
             assertThrows(SQLException.class,restarted::caughtUp);
-            System.out.println("PASS: approved recipient, signed HTTPS delivery, consent refusal, wrong signing key, recovery after recipient commit, single M26 effect and expired source binding.");
+            System.out.println("PASS: approved recipient, signed HTTPS delivery, consent refusal, wrong signing key, recovery after recipient commit, single M26 effect, newest version first after an outage and expired source binding.");
         } finally {peer.stop(0);}
     }
     private static void due() throws SQLException {

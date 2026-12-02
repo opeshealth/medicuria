@@ -535,11 +535,12 @@ public final class AllergyJdbc {
    for(Item i:items)views.add(new AllergyFeedProjection.ItemView(i.e().type(),i.e().clinicalStatus(),i.e().verificationStatus(),i.e().substanceSystem(),i.e().substanceCode(),i.e().substanceVersion()));
    var res=AllergyFeedProjection.project(a.tenantId(),patient,h.map(x->new AllergyFeedProjection.HeadView(x.state(),x.listVersion(),x.updatedAt())).orElse(null),views,policy,map);
    Map<String,Object> m=new LinkedHashMap<>();m.put("feedStatus",res.status());
-   if(res.ready())m.put("feed",res.feed());else m.put("reason",res.reason());
+   if(res.ready())m.put("feed",res.feed());
+   if(res.reason()!=null)m.put("reason",res.reason());
    return m;
  }
 
- /** M26 pull projection. Returns {feedStatus: READY, feed:{AllergyFeed}} or {feedStatus: NOT_FEEDABLE, reason}. */
+ /** M26 pull projection. Returns {feedStatus: READY, feed:{AllergyFeed}} (with a reason when the feed is WITHDRAWN) or {feedStatus: NOT_FEEDABLE, reason} for an unassessed patient. */
  public Map<String,Object> feed(TrustedAccessContext a,UUID patient,Instant now){
   String auth=gate.authorizationRef();
   return guarded(a,patient,"allergy.read.feed",null,auth,"allergy:feed",c->{
