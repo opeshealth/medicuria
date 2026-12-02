@@ -49,6 +49,8 @@ public final class LabResultService {
    if (!NUM.matcher(e.value()).matches() || e.unit() == null || !e.unit().matches("^[^\\s]{1,64}$")) throw new Refused("invalid_result");
   } else if ("TEXT".equals(e.valueKind())) {
    if (e.value().isBlank() || e.value().length() > 400 || e.unit() != null) throw new Refused("invalid_result");
+  } else if ("NOT_PERFORMED".equals(e.valueKind())) { // FHIR R4 dataAbsentReason: the value is the reason code
+   if (!REASON.matcher(e.value()).matches() || e.unit() != null) throw new Refused("invalid_result");
   } else throw new Refused("invalid_result");
  }
  private static String digestOf(String op, String scope, Entry e, String extra) {
@@ -136,6 +138,10 @@ public final class LabResultService {
   return k.tx(c -> {
    UUID done = k.replay(c, command, "lab.result.supersede", d);
    if (done != null) return new Result(done, true);
+   // the order's panel lock always comes before any result row lock, as in verify and release
+   UUID orderId = one(c, "SELECT order_id FROM lab_results WHERE result_id = ?", r -> r.getObject(1, UUID.class), resultId);
+   if (orderId == null) throw new Refused("not_found");
+   LabOrderService.lockPanel(c, a, orderId);
    Object[] o = one(c, "SELECT status, specimen_id, test_code, analyte_code FROM lab_results WHERE result_id = ? FOR UPDATE", r -> new Object[]{r.getString(1), r.getObject(2, UUID.class), r.getString(3), r.getString(4)}, resultId);
    if (o == null) throw new Refused("not_found");
    if (!"ENTERED".equals(o[0])) throw new Refused("result_state");
@@ -193,6 +199,10 @@ public final class LabResultService {
   return k.tx(c -> {
    UUID done = k.replay(c, command, "lab.result.amend", d);
    if (done != null) return new Result(done, true);
+   // the order's panel lock always comes before any result row lock, as in verify and release
+   UUID orderId = one(c, "SELECT order_id FROM lab_results WHERE result_id = ?", r -> r.getObject(1, UUID.class), resultId);
+   if (orderId == null) throw new Refused("not_found");
+   LabOrderService.lockPanel(c, a, orderId);
    Object[] o = one(c, "SELECT status, specimen_id, test_code, analyte_code FROM lab_results WHERE result_id = ? FOR UPDATE", r -> new Object[]{r.getString(1), r.getObject(2, UUID.class), r.getString(3), r.getString(4)}, resultId);
    if (o == null) throw new Refused("not_found");
    if (!"VERIFIED".equals(o[0])) throw new Refused("result_state");
@@ -209,7 +219,7 @@ public final class LabResultService {
   k.guard(a, "lab:read");
   return k.tx(c -> {
    UUID patient = one(c, "SELECT patient_id FROM lab_orders WHERE order_id = ?", r -> r.getObject(1, UUID.class), orderId);
-   if (patient == null || (!a.permittedPatientIds().isEmpty() && !a.permittedPatientIds().contains(patient))) throw new Refused("not_found");
+   if (patient == null || !inScope(a, patient)) throw new Refused("not_found");
    List<Map<String, Object>> rows = query(c, "SELECT result_id,specimen_id,test_code,analyte_code,value_kind,value_numeric,value_text,unit,method_code,observed_at,source,source_system,interpretation,reference_policy_id,critical_policy_id,status,supersedes_id,amends_result_id,amendment_reason_code,entered_by,entered_at,verified_by,verified_at FROM lab_results WHERE order_id = ? ORDER BY entered_at, result_id",
     LabRows.map("resultId", "specimenId", "testCode", "analyteCode", "valueKind", "valueNumeric", "valueText", "unit", "methodCode", "observedAt", "source", "sourceSystem", "interpretation", "referencePolicyId", "criticalPolicyId", "status", "supersedesId", "amendsResultId", "amendmentReasonCode", "enteredBy", "enteredAt", "verifiedBy", "verifiedAt"), orderId);
    for (var m : rows) if (m.get("interpretation") == null) m.put("interpretation", "NOT_EVALUATED");

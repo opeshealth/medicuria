@@ -1384,7 +1384,8 @@
           "type": "string",
           "enum": [
            "QUANTITY",
-           "TEXT"
+           "TEXT",
+           "NOT_PERFORMED"
           ]
          }
         }
@@ -1495,7 +1496,8 @@
           "type": "string",
           "enum": [
            "QUANTITY",
-           "TEXT"
+           "TEXT",
+           "NOT_PERFORMED"
           ]
          }
         }
@@ -1697,7 +1699,8 @@
           "type": "string",
           "enum": [
            "QUANTITY",
-           "TEXT"
+           "TEXT",
+           "NOT_PERFORMED"
           ]
          }
         }
@@ -2154,7 +2157,8 @@
           "type": "string",
           "enum": [
            "QUANTITY",
-           "TEXT"
+           "TEXT",
+           "NOT_PERFORMED"
           ]
          }
         }

@@ -52,6 +52,27 @@ Flows: order -> accept -> collect -> receive/reject+recollect -> raw result entr
 
 The laboratory configuration API accepts `requiredAnalytes` when proposing a TEST. A proposal must list one to fifty distinct analyte codes. The existing independent reviewer activates the proposal. Both single-analyte tests and multi-analyte panels use this process. An order item pins the exact reviewed TEST revision. A later catalogue change applies to subsequent orders.
 
-Install clinical migration V143 and scoped grant R143 before starting this service version. The migration ships empty. The laboratory must supply its own approved definitions through the existing proposal and review endpoints. Previously stored TEST revisions have unknown membership. New orders cannot select those versions, and pending orders pinned to them cannot generate a new report. A laboratory supervisor must reconcile those pending orders under local policy. Published reports and historical amendments remain available.
+Install clinical migration V143 and scoped grant R143 before starting this service version. The migration ships empty. The laboratory must supply its own approved definitions through the existing proposal and review endpoints. Previously stored TEST revisions have unknown membership. New orders cannot select those versions, and pending orders pinned to them cannot generate a first report. A laboratory supervisor must reconcile those pending orders under local policy. Results can still be entered, verified and amended on them, and a report that was already released can still be amended.
 
 Result entry validates membership and specimen type. M11-S06 offers the pinned analytes. M11-S07 lists each required analyte and those still awaiting verification. Report release and amendment check the pinned catalogue in the database. The laboratory release authority must qualify the site catalogue and open orders before enabling M11 under Issue #71.
+
+## Review repairs, 2 December 2026
+
+Each fault below was reproduced on PostgreSQL 18.6 with the restricted runtime role before the repair (nine failing tests) and passes after it. The defaults follow published practice so that laboratory staff can test complete behaviour. They are engineering defaults, not clinical approval: the site laboratory director confirms or changes them in the Issue #71 review.
+
+| Fault | Behaviour now | Basis |
+| --- | --- | --- |
+| A wrong result released before V143 could not be corrected | An unknown panel never blocks entry, amendment or report amendment. It still blocks a first release, and new order items must pin a defined panel (database guard) | ISO 15189 amended reports |
+| An empty patient list meant every patient | An empty list means no patient. Facility-wide work needs the separate capability `lab:facility` in addition to the capability of the action | `PatientCareScopePort`, least privilege |
+| The patient filter hid critical alerts | The recipient always sees the alert. After a recorded escalation, every holder of `lab:critical_ack` sees it and can acknowledge it. A merged identity does not block acknowledgement | Hazard H05, ISO 15189 critical results |
+| Two verified values could exist for one analyte | Exactly one current verified value per ordered analyte, enforced in the database. A pending amendment is returned and amended again, not superseded | FHIR R4 Observation amended status |
+| An order with two specimen types could not be completed | The order walks every legal status. The bench list shows each received specimen while another is awaited | ISO 15189 turnaround and traceability |
+| Cancel, attempt and acknowledge had no patient check | All three check the scope above | Least privilege |
+| An unmeasurable analyte blocked the whole report | `valueKind: NOT_PERFORMED` with a reason code, verified by a second person | FHIR R4 Observation.dataAbsentReason |
+| Release, amendment and verification could deadlock | Every command takes the order's panel lock first | |
+
+**Before enabling M11:** grant `lab:facility` to bench staff, verifiers and the analyzer gateway principal. Without it they see only patients in their own care list. The synthetic personas keep their current patient lists and were not changed.
+
+**Not included:** a preliminary report document. Verified results are readable individually before the final report, and critical results notify at verification.
+
+The change to V143 was made before that migration was merged or released. A database that already applied an earlier draft of V143 must be rebuilt.

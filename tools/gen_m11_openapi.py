@@ -53,7 +53,7 @@ BOOLEAN = {"conditionAcceptable", "readBackConfirmed"}
 ARRAY = {"tests", "identifiersVerified"}
 DATETIME = {"collectedAt", "observedAt"}
 UUIDS = {"commandId", "patientId", "encounterId", "m31DocumentId"}
-ENUM = {"decision": None, "valueKind": ["QUANTITY", "TEXT"], "priority": ["ROUTINE", "URGENT", "ASAP", "STAT"]}
+ENUM = {"decision": None, "valueKind": ["QUANTITY", "TEXT", "NOT_PERFORMED"], "priority": ["ROUTINE", "URGENT", "ASAP", "STAT"]}
 
 
 def strings(expr: str):

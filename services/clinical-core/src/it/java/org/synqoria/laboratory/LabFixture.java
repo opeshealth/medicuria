@@ -51,7 +51,9 @@ final class LabFixture {
  }
  TrustedAccessContext ctx(UUID actor, String... caps) { return ctx(fac, actor, caps); }
  TrustedAccessContext ctx(UUID facility, UUID actor, String... caps) {
-  return new TrustedAccessContext(tenant, facility, actor, caps.length == 0 ? ALL : Set.of(caps), Set.of());
+  Set<String> all = new HashSet<>(caps.length == 0 ? ALL : Set.of(caps));
+  all.add(LabKernel.FACILITY);
+  return new TrustedAccessContext(tenant, facility, actor, all, Set.of());
  }
  LabKernel kernel(TrustedAccessContext a) { return new LabKernel(scoped(a), gate); }
  BedOccupancyJdbc.Connections scoped(TrustedAccessContext a) {

@@ -97,7 +97,7 @@ public final class LabReportService {
   k.guard(a, "lab:read");
   return k.tx(c -> {
    UUID patient = one(c, "SELECT patient_id FROM lab_orders WHERE order_id = ?", r -> r.getObject(1, UUID.class), orderId);
-   if (patient == null || (!a.permittedPatientIds().isEmpty() && !a.permittedPatientIds().contains(patient))) throw new Refused("not_found");
+   if (patient == null || !inScope(a, patient)) throw new Refused("not_found");
    List<Map<String, Object>> reports = query(c, "SELECT report_id,report_version,amends_report_id,amendment_reason_code,amendment_note,m31_document_id,m31_document_version,m31_content_digest,released_by,released_at FROM lab_reports WHERE order_id = ? ORDER BY report_version",
     LabRows.map("reportId", "reportVersion", "amendsReportId", "amendmentReasonCode", "amendmentNote", "m31DocumentId", "m31DocumentVersion", "m31ContentDigest", "releasedBy", "releasedAt"), orderId);
    for (var rep : reports)

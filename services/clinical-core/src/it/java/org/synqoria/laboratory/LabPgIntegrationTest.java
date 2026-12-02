@@ -675,4 +675,207 @@ final class LabPgIntegrationTest {
   assertTrue(attempt(ta, "UPDATE lab_orders SET status='VERIFIED', version=version+1 WHERE order_id=?", live.order()).startsWith("23514"), "RECEIVED cannot jump to VERIFIED");
   assertEquals("module_not_authorized", refusalWithGate(fx, () -> orders(tech).worklist(ta)));
  }
+
+ // ------------------------------------------------------------------ repairs found in review of V143
+ private TrustedAccessContext scoped(UUID actor, Set<UUID> patients, String... caps) { return new TrustedAccessContext(fx.tenant, fx.fac, actor, Set.of(caps), patients); }
+ /** Simulates a TEST revision recorded before V143: its panel membership is unknown. */
+ private void forgetPanel(UUID order) throws SQLException {
+  try (Connection c = admin()) {
+   LabFixture.exec(c, "SET session_replication_role = replica");
+   LabFixture.exec(c, "UPDATE lab_config_versions SET required_analytes=NULL WHERE config_id IN (SELECT test_config_id FROM lab_order_items WHERE order_id=?)", order);
+  }
+ }
+
+ @Test void aResultReleasedBeforePanelsExistedCanStillBeCorrected() throws Exception {
+  ready();
+  setUpTest("SYN-T1");
+  var old = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  UUID wrong = enter(tech, old, "SYN-A1", "5.0", "SYN-U");
+  verify(verifier, wrong);
+  UUID v1 = reports(verifier).release(fx.ctx(verifier), UUID.randomUUID(), old.order(), null, Instant.now()).id();
+  var pending = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  forgetPanel(old.order());
+  UUID amended = results(tech).amend(fx.ctx(tech), UUID.randomUUID(), wrong, quantity("SYN-T1", "SYN-A1", "6.0", "SYN-U"), "SYN_CORRECTION", Instant.now()).id();
+  verify(verifier, amended);
+  UUID v2 = reports(verifier).amend(fx.ctx(verifier), UUID.randomUUID(), v1, "SYN_CORRECTION", null, null, Instant.now()).id();
+  assertEquals(amended.toString(), scalar("SELECT result_id::text FROM lab_report_results WHERE report_id=?", v2));
+  assertEquals("AMENDED", scalar("SELECT status FROM lab_results WHERE result_id=?", wrong));
+  // work in progress can be recorded and verified, but an unknown panel never produces a first release
+  verify(verifier, enter(tech, pending, "SYN-A1", "1", "SYN-U"));
+  assertEquals("PROCESSED", scalar("SELECT status FROM lab_orders WHERE order_id=?", pending.order()));
+  assertEquals("results_incomplete", refusal(() -> reports(verifier).release(fx.ctx(verifier), UUID.randomUUID(), pending.order(), null, Instant.now())));
+  var panel = (Map<?, ?>) ((List<?>) orders(clinician).orderDetail(fx.ctx(clinician), old.order()).get("panels")).get(0);
+  assertNull(panel.get("requiredAnalytes"));
+  assertNull(panel.get("missingAnalytes"), "an unknown panel is never shown as having nothing missing");
+  // a new order item cannot take that exemption, also through direct SQL
+  setUpTest("SYN-T2");
+  UUID fresh = orders(clinician).createOrder(fx.ctx(clinician), UUID.randomUUID(), new LabOrderService.NewOrder(fx.patient(), UUID.randomUUID(), "ROUTINE", List.of("SYN-T2"), null, null), Instant.now()).id();
+  String direct = attempt(fx.ctx(clinician), "INSERT INTO lab_order_items (tenant_id,facility_id,item_id,order_id,test_code,test_config_id) SELECT tenant_id,facility_id,gen_random_uuid(),?,test_code,test_config_id FROM lab_order_items WHERE order_id=?", fresh, old.order());
+  assertTrue(direct.contains("panel_definition_required"), direct);
+ }
+
+ @Test void anEmptyPatientListGivesNoAccessAndOnlyTheFacilityCapabilityOpensTheBench() throws Exception {
+  ready();
+  setUpTest("SYN-T1");
+  var r = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  UUID res = enter(tech, r, "SYN-A1", "5", "SYN-U");
+  var none = scoped(verifier, Set.of(), ALL.toArray(String[]::new));
+  var o = new LabOrderService(fx.kernel(none));
+  assertTrue(o.listOrders(none, null, null).isEmpty());
+  assertTrue(o.listOrders(none, null, r.patient()).isEmpty());
+  assertTrue(o.worklist(none).isEmpty());
+  assertEquals("not_found", refusal(() -> o.orderDetail(none, r.order())));
+  assertEquals("not_found", refusal(() -> new LabResultService(fx.kernel(none)).forOrder(none, r.order())));
+  assertEquals("not_found", refusal(() -> new LabReportService(fx.kernel(none)).forOrder(none, r.order())));
+  assertEquals("not_found", refusal(() -> new LabResultService(fx.kernel(none)).verify(none, UUID.randomUUID(), res, "VERIFIED", null, Instant.now())));
+  assertEquals("not_found", refusal(() -> o.createOrder(none, UUID.randomUUID(), new LabOrderService.NewOrder(r.patient(), UUID.randomUUID(), "ROUTINE", List.of("SYN-T1"), null, null), Instant.now())));
+  assertEquals("ENTERED", scalar("SELECT status FROM lab_results WHERE result_id=?", res));
+  var bench = scoped(tech, Set.of(), "lab:read", "lab:facility");
+  assertEquals(1, new LabOrderService(fx.kernel(bench)).worklist(bench).size());
+  assertEquals(1, new LabOrderService(fx.kernel(bench)).listOrders(bench, null, null).size());
+  assertNotNull(new LabOrderService(fx.kernel(bench)).orderDetail(bench, r.order()));
+  var facilityOnly = scoped(tech, Set.of(), "lab:facility");
+  assertEquals("permission_denied", refusal(() -> new LabOrderService(fx.kernel(facilityOnly)).worklist(facilityOnly)), "facility scope is not a read permission");
+  var treating = scoped(clinician, Set.of(r.patient()), "lab:read");
+  assertTrue(new LabOrderService(fx.kernel(treating)).listOrders(treating, "CANCELLED", r.patient()).isEmpty(), "the status filter also applies to one patient");
+ }
+
+ @Test void cancellingAnotherPatientsOrderIsRefused() throws Exception {
+  ready();
+  setUpTest("SYN-T1");
+  UUID order = orders(clinician).createOrder(fx.ctx(clinician), UUID.randomUUID(), new LabOrderService.NewOrder(fx.patient(), UUID.randomUUID(), "ROUTINE", List.of("SYN-T1"), null, null), Instant.now()).id();
+  var other = scoped(UUID.randomUUID(), Set.of(UUID.randomUUID()), "lab:order", "lab:read");
+  assertEquals("not_found", refusal(() -> new LabOrderService(fx.kernel(other)).cancel(other, UUID.randomUUID(), order, "SYN_CANCEL", Instant.now())));
+  assertEquals("REQUESTED", scalar("SELECT status FROM lab_orders WHERE order_id=?", order));
+ }
+
+ @Test void theResponsibleClinicianAlwaysSeesACriticalAlertAndEscalationOpensIt() throws Exception {
+  ready();
+  setUpTest("SYN-T1");
+  fx.configure(maker, checker, "CRITICAL_LIMIT", LabFixture.interval("SYN-T1", "SYN-A1", "SYN-U", "2.0", "9.0"));
+  fx.configure(maker, checker, "ESCALATION_TIMER", LabFixture.timer(60));
+  var r = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  verify(verifier, enter(tech, r, "SYN-A1", "1.0", "SYN-U"));
+  UUID n = UUID.fromString(scalar("SELECT notification_id::text FROM lab_critical_notifications WHERE order_id=?", r.order()));
+  // the patient left the recipient's care list, or the care list is unavailable: the alert stays visible to the recipient
+  for (Set<UUID> patients : List.of(Set.<UUID>of(), Set.of(UUID.randomUUID()))) {
+   var recipient = scoped(clinician, patients, "lab:read", "lab:critical_ack");
+   assertEquals(List.of(n.toString()), new LabCriticalService(fx.kernel(recipient)).list(recipient, true).stream().map(x -> x.get("notificationId")).toList());
+  }
+  var duty = scoped(UUID.randomUUID(), Set.of(), "lab:read", "lab:critical_ack");
+  var dutyService = new LabCriticalService(fx.kernel(duty));
+  assertTrue(dutyService.list(duty, true).isEmpty(), "not escalated: not visible to an unrelated holder");
+  assertEquals("not_found", refusal(() -> dutyService.recordAttempt(duty, UUID.randomUUID(), n, "SYN_PHONE", "SYN_NO_ANSWER", Instant.now())));
+  assertEquals("not_found", refusal(() -> dutyService.acknowledge(duty, UUID.randomUUID(), n, true, null, Instant.now())));
+  critical(tech).sweep(fx.ctx(tech), UUID.randomUUID(), Instant.now().plusSeconds(120));
+  assertEquals(1, dutyService.list(duty, true).size(), "escalated: visible to everyone who may acknowledge it");
+  var readOnly = scoped(UUID.randomUUID(), Set.of(), "lab:read");
+  assertTrue(new LabCriticalService(fx.kernel(readOnly)).list(readOnly, true).isEmpty(), "reading alone does not open it");
+  // a merged patient identity must not block the acknowledgement of a live alert
+  UUID survivor = fx.patient();
+  try (Connection c = admin()) { LabFixture.exec(c, "SET session_replication_role = replica"); LabFixture.exec(c, "UPDATE patient_master_index SET identity_status='MERGED', merged_into_patient_id=?, revision=revision+1 WHERE patient_id=? AND tenant_id=?", survivor, r.patient(), fx.tenant); }
+  dutyService.acknowledge(duty, UUID.randomUUID(), n, true, null, Instant.now().plusSeconds(130));
+  assertEquals("ACKNOWLEDGED", scalar("SELECT status FROM lab_critical_notifications WHERE notification_id=?", n));
+ }
+
+ @Test void thereIsExactlyOneCurrentVerifiedValuePerAnalyte() throws Exception {
+  ready();
+  setUpTest("SYN-T1");
+  var r = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  UUID first = enter(tech, r, "SYN-A1", "5", "SYN-U");
+  verify(verifier, first);
+  UUID amended = results(tech).amend(fx.ctx(tech), UUID.randomUUID(), first, quantity("SYN-T1", "SYN-A1", "6", "SYN-U"), "SYN_CORRECTION", Instant.now()).id();
+  assertEquals("result_already_verified", refusal(() -> results(tech).supersede(fx.ctx(tech), UUID.randomUUID(), amended, quantity("SYN-T1", "SYN-A1", "7", "SYN-U"), Instant.now())), "a pending amendment is returned and amended again, so its link to the original is never lost");
+  verify(verifier, amended);
+  assertEquals("result_already_verified", refusal(() -> enter(tech, r, "SYN-A1", "7", "SYN-U")), "a verified value is amended, never entered twice");
+  assertEquals(1L, count("SELECT count(*) FROM lab_results WHERE order_id=? AND status='VERIFIED'", r.order()));
+  // an entry that predates the rule still cannot become a second verified value
+  UUID stray = UUID.randomUUID();
+  try (Connection c = admin()) {
+   LabFixture.exec(c, "SET session_replication_role = replica");
+   LabFixture.exec(c, "INSERT INTO lab_results (tenant_id,facility_id,result_id,command_id,order_id,specimen_id,patient_id,test_code,analyte_code,value_kind,value_numeric,unit,observed_at,source,payload_digest,status,entered_by,entered_at) SELECT tenant_id,facility_id,?,gen_random_uuid(),order_id,specimen_id,patient_id,test_code,analyte_code,value_kind,8,unit,observed_at,source,payload_digest,'ENTERED',entered_by,entered_at FROM lab_results WHERE result_id=?", stray, amended);
+  }
+  assertEquals("result_already_verified", refusal(() -> verify(verifier, stray)));
+  assertEquals("ENTERED", scalar("SELECT status FROM lab_results WHERE result_id=?", stray));
+ }
+
+ @Test void anOrderWithTwoSpecimenTypesIsWorkedAsEachSpecimenArrives() throws Exception {
+  ready();
+  fx.configure(maker, checker, "TEST", LabFixture.test("SYN-T1", "SYN-BLOOD"));
+  fx.configure(maker, checker, "TEST", LabFixture.test("SYN-T2", "SYN-URINE"));
+  UUID order = orders(clinician).createOrder(fx.ctx(clinician), UUID.randomUUID(), new LabOrderService.NewOrder(fx.patient(), UUID.randomUUID(), "ROUTINE", List.of("SYN-T1", "SYN-T2"), null, null), Instant.now()).id();
+  var ta = fx.ctx(tech);
+  orders(tech).accept(ta, UUID.randomUUID(), order, Instant.now());
+  UUID blood = receiveType(ta, order, "SYN-BLOOD");
+  verify(verifier, results(tech).enter(ta, UUID.randomUUID(), blood, quantity("SYN-T1", "SYN-A1", "1", "SYN-U"), Instant.now()).id());
+  UUID urine = receiveType(ta, order, "SYN-URINE");
+  assertEquals("PROCESSED", scalar("SELECT status FROM lab_orders WHERE order_id=?", order));
+  verify(verifier, results(tech).enter(ta, UUID.randomUUID(), urine, quantity("SYN-T2", "SYN-A1", "2", "SYN-U"), Instant.now()).id());
+  assertEquals("VERIFIED", scalar("SELECT status FROM lab_orders WHERE order_id=?", order));
+  assertNotNull(reports(verifier).release(fx.ctx(verifier), UUID.randomUUID(), order, null, Instant.now()));
+ }
+ @Test void theBenchListShowsASpecimenWhileAnotherOfItsOrderIsStillAwaited() throws Exception {
+  ready();
+  fx.configure(maker, checker, "TEST", LabFixture.test("SYN-T1", "SYN-BLOOD"));
+  fx.configure(maker, checker, "TEST", LabFixture.test("SYN-T2", "SYN-URINE"));
+  UUID order = orders(clinician).createOrder(fx.ctx(clinician), UUID.randomUUID(), new LabOrderService.NewOrder(fx.patient(), UUID.randomUUID(), "ROUTINE", List.of("SYN-T1", "SYN-T2"), null, null), Instant.now()).id();
+  orders(tech).accept(fx.ctx(tech), UUID.randomUUID(), order, Instant.now());
+  UUID blood = receiveType(fx.ctx(tech), order, "SYN-BLOOD");
+  assertEquals(List.of(blood.toString()), orders(tech).worklist(fx.ctx(tech)).stream().map(x -> x.get("specimenId")).toList());
+ }
+ private UUID receiveType(TrustedAccessContext a, UUID order, String type) throws SQLException {
+  UUID specimen = UUID.fromString(scalar("SELECT specimen_id::text FROM lab_specimens WHERE order_id=? AND specimen_type_code=?", order, type));
+  String label = scalar("SELECT accession_no FROM lab_specimens WHERE specimen_id=?", specimen);
+  var svc = new LabOrderService(fx.kernel(a));
+  svc.collect(a, UUID.randomUUID(), specimen, new LabOrderService.Collection(List.of("NAME", "BIRTH_DATE"), label, "SYN-CONTAINER", Instant.now()), Instant.now());
+  svc.receive(a, UUID.randomUUID(), specimen, label, true, Instant.now());
+  return specimen;
+ }
+
+ @Test void anAnalyteThatCouldNotBeMeasuredIsReportedWithItsReasonAndVerified() throws Exception {
+  ready();
+  fx.configure(maker, checker, "TEST", LabFixture.test("SYN-T1", "SYN-SPECIMEN", List.of("SYN-A1", "SYN-A2")));
+  var r = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  verify(verifier, enter(tech, r, "SYN-A1", "5", "SYN-U"));
+  var ta = fx.ctx(tech);
+  for (String bad : List.of("quantity short", "lower_case", " "))
+   assertEquals("invalid_result", refusal(() -> results(tech).enter(ta, UUID.randomUUID(), r.specimen(), new LabResultService.Entry("SYN-T1", "SYN-A2", "NOT_PERFORMED", bad, null, null, Instant.now().minusSeconds(1)), Instant.now())), bad);
+  assertEquals("invalid_result", refusal(() -> results(tech).enter(ta, UUID.randomUUID(), r.specimen(), new LabResultService.Entry("SYN-T1", "SYN-A2", "NOT_PERFORMED", "QUANTITY_NOT_SUFFICIENT", "SYN-U", null, Instant.now().minusSeconds(1)), Instant.now())), "no unit");
+  UUID absent = results(tech).enter(ta, UUID.randomUUID(), r.specimen(), new LabResultService.Entry("SYN-T1", "SYN-A2", "NOT_PERFORMED", "QUANTITY_NOT_SUFFICIENT", null, null, Instant.now().minusSeconds(1)), Instant.now()).id();
+  assertNull(scalar("SELECT value_numeric::text FROM lab_results WHERE result_id=?", absent));
+  assertNull(scalar("SELECT interpretation FROM lab_results WHERE result_id=?", absent));
+  assertEquals("PROCESSED", scalar("SELECT status FROM lab_orders WHERE order_id=?", r.order()), "it still needs a second person");
+  assertEquals("separation_of_duties", refusal(() -> verify(tech, absent)));
+  verify(verifier, absent);
+  assertEquals("VERIFIED", scalar("SELECT status FROM lab_orders WHERE order_id=?", r.order()));
+  UUID report = reports(verifier).release(fx.ctx(verifier), UUID.randomUUID(), r.order(), null, Instant.now()).id();
+  assertEquals(2L, count("SELECT count(*) FROM lab_report_results WHERE report_id=?", report));
+  assertTrue(attempt(ta, "INSERT INTO lab_results (tenant_id,facility_id,result_id,command_id,order_id,specimen_id,patient_id,test_code,analyte_code,value_kind,value_text,observed_at,source,payload_digest,status,entered_by,entered_at) SELECT tenant_id,facility_id,gen_random_uuid(),gen_random_uuid(),order_id,specimen_id,patient_id,test_code,'SYN-A9','NOT_PERFORMED','free text reason',observed_at,source,payload_digest,'ENTERED',entered_by,entered_at FROM lab_results WHERE result_id=?", absent).startsWith("23514"), "the database also requires a reason code");
+ }
+
+ @Test void verificationReleaseAndCorrectionsCannotOvertakeEachOther() throws Exception {
+  ready();
+  fx.configure(maker, checker, "TEST", LabFixture.test("SYN-T1", "SYN-SPECIMEN", List.of("SYN-A1", "SYN-A2")));
+  for (int n = 0; n < 15; n++) {
+   String round = "round " + n + ": ";
+   var r = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+   UUID a1 = enter(tech, r, "SYN-A1", "1", "SYN-U"), a2 = enter(tech, r, "SYN-A2", "2", "SYN-U");
+   // two people verify the last two analytes at once: the order must end VERIFIED
+   List<Object> both = race(2, i -> () -> { verify(i == 0 ? verifier : verifier2, i == 0 ? a1 : a2); return "OK"; });
+   assertEquals(List.of("OK", "OK"), both, round);
+   assertEquals("VERIFIED", scalar("SELECT status FROM lab_orders WHERE order_id=?", r.order()), round);
+   // release against an amendment: the report holds every current value, and is never issued over a pending one
+   List<Object> out = race(2, i -> () -> i == 0 ? reports(verifier).release(fx.ctx(verifier), UUID.randomUUID(), r.order(), null, Instant.now())
+     : results(tech).amend(fx.ctx(tech), UUID.randomUUID(), a1, quantity("SYN-T1", "SYN-A1", "3", "SYN-U"), "SYN_CORRECTION", Instant.now()));
+   assertTrue(out.get(1) instanceof LabKernel.Result, round + out);
+   assertTrue(out.get(0) instanceof LabKernel.Result || "results_incomplete".equals(out.get(0)), round + out);
+   assertEquals(out.get(0) instanceof LabKernel.Result ? 2L : 0L, count("SELECT count(*) FROM lab_report_results rr JOIN lab_reports p USING (tenant_id,facility_id,report_id) WHERE p.order_id=?", r.order()));
+   // correcting an unverified entry against its verification: one wins and no deadlock reaches the caller
+   var s = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+   UUID entered = enter(tech, s, "SYN-A1", "1", "SYN-U");
+   List<Object> duel = race(2, i -> () -> { if (i == 0) verify(verifier, entered); else results(tech).supersede(fx.ctx(tech), UUID.randomUUID(), entered, quantity("SYN-T1", "SYN-A1", "4", "SYN-U"), Instant.now()); return "OK"; });
+   assertEquals(1L, duel.stream().filter("OK"::equals).count(), round + duel);
+   assertTrue(duel.stream().allMatch(x -> Set.of("OK", "result_state", "already_decided").contains(x)), round + duel);
+  }
+ }
 }

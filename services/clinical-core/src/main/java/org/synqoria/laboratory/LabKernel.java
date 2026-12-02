@@ -66,7 +66,7 @@ public final class LabKernel {
     if (m.contains("source_message_id")) return "source_message_conflict";
     return "conflict";
    case "23514":
-    for (String code : List.of("panel_definition_required", "analyte_not_in_panel", "results_incomplete"))
+    for (String code : List.of("panel_definition_required", "analyte_not_in_panel", "results_incomplete", "result_already_verified"))
      if (m.contains(code)) return code;
     if (m.contains("separation of duties")) return "separation_of_duties";
     if (m.contains("LAB_RESULT_VERIFIER")) return "verifier_not_qualified";
@@ -150,9 +150,18 @@ public final class LabKernel {
    a.tenantId(), a.facilityId(), UUID.randomUUID(), aggregateType, aggregateId, revision, eventType, correlation, j.toString());
  }
 
- /** The patient must exist in scope, must not have been merged since (stale identity), and must be inside any per-patient restriction of the session. */
+ /**
+  * Facility-wide laboratory work (bench, verification, analyzer gateway) needs this capability in addition to the capability of the action. Everyone else
+  * reaches only the patients of the session; an empty list means no patient (PatientCareScopePort), never every patient.
+  */
+ public static final String FACILITY = "lab:facility";
+ static boolean facilityWide(TrustedAccessContext a) { return a.capabilities().contains(FACILITY); }
+ static boolean inScope(TrustedAccessContext a, UUID patient) { return facilityWide(a) || a.permittedPatientIds().contains(patient); }
+ static void requireScope(TrustedAccessContext a, UUID patient) { if (!inScope(a, patient)) throw new Refused("not_found"); }
+
+ /** The patient must exist in scope, must not have been merged since (stale identity), and must be inside the scope of the session. */
  public void checkPatient(Connection c, TrustedAccessContext a, UUID patient) throws SQLException {
-  if (!a.permittedPatientIds().isEmpty() && !a.permittedPatientIds().contains(patient)) throw new Refused("not_found");
+  requireScope(a, patient);
   String st = one(c, "SELECT identity_status FROM patient_master_index WHERE patient_id = ?", r -> r.getString(1), patient);
   if (st == null) throw new Refused("not_found");
   if ("MERGED".equals(st)) throw new Refused("patient_merged");

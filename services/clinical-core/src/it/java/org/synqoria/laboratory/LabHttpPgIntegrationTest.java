@@ -34,12 +34,13 @@ final class LabHttpPgIntegrationTest {
   var session = new TrustedSessionAdmission(t -> {
    UUID a = actors.get(t);
    return a == null ? Optional.empty() : Optional.of(new TrustedSessionAdmission.VerifiedIdentity("synthetic-issuer", "synqoria-tests", a, fx.tenant, a.equals(elsewhere) ? fx.fac2 : fx.fac, now.minusSeconds(60), now.plusSeconds(600), true, false));
-  }, id -> Optional.of(new TrustedSessionAdmission.Privileges(caps(id.actor()), Set.of(), true, true)), "synthetic-issuer", "synqoria-tests");
+  }, id -> Optional.of(new TrustedSessionAdmission.Privileges(facilityStaff(caps(id.actor())), Set.of(), true, true)), "synthetic-issuer", "synqoria-tests");
   server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
   server.createContext("/", new LabHttpHandler(new BearerAdmission(session), a -> fx.scoped(a), Clock.systemUTC(), fx.gate));
   server.start();
   base = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
  }
+ private static Set<String> facilityStaff(Set<String> caps) { var all = new HashSet<>(caps); all.add(LabKernel.FACILITY); return all; }
  private Set<String> caps(UUID a) {
   if (a.equals(maker)) return Set.of("lab:config_propose", "lab:read");
   if (a.equals(checker)) return Set.of("lab:config_review", "lab:read");
