@@ -25,7 +25,7 @@ const dict={
   checks:"Preparation checks (codes, space separated)",prepare:"Record preparation checks",requestRelease:"Request clinical release",releaseReservation:"Release reservation",
   dispense:"Dispensing reference",orderVersion:"Order version",safety:"Safety review (revision)",ticketExpiry:"Ticket expiry",decision:"Current decision",consume:"Consume release authorization",lookup:"Look up status by dispense ID",unknown:"Outcome unknown: do not hand over and do not request another ticket. Look up the status or reconcile.",none:"None",
   durable:"Durable authorization",recipient:"Patient or recipient reference",recipientCheck:"Recipient check code",instructions:"Instructions given to the recipient",witness:"Witness UUID (required for products configured as needing one)",occurred:"Handover time",handover:"Confirm physical handover",reconcile:"Reconcile (different person)",retry:"Retry confirmation to prescribing service",stop:"Stop requested: do not hand over. Handover may have occurred until reconciled; this does not recall medication.",
-  kind:"Exception",evidence:"Actual handover evidence / stock discrepancy",outcome:"Reconciled outcome",propose:"Submit reconciled outcome",resolve:"Confirm outcome (different person)",openDiscrepancy:"Record stock discrepancy",opened:"Opened",escalated:"Escalated",noClose:"Time alone never resolves an exception and never repeats a dispense.",
+  kind:"Exception",evidence:"Actual handover evidence / stock discrepancy",outcome:"Reconciled outcome",pendingStop:"Stop confirmation pending",confirmedStop:"Stop confirmed",retryStop:"Retry stop confirmation",propose:"Submit reconciled outcome",resolve:"Confirm outcome (different person)",openDiscrepancy:"Record stock discrepancy",opened:"Opened",escalated:"Escalated",noClose:"Time alone never resolves an exception and never repeats a dispense.",
   available:"Available",reserved:"Reserved",onHand:"On hand",status:"Status",openBatch:"Open batch record",ledger:"Immutable stock ledger",reason:"Reason",quarantine:"Quarantine batch",quarantineRelease:"Release quarantine (different person)",recall:"Recall batch",newBatch:"Register batch",batchNo:"Batch number",
   movementType:"Movement type",source:"Source",reasonCode:"Reason code",approval:"Approval",submit:"Submit stock movement",approve:"Approve (different person)",rejectIt:"Reject",batchId:"Batch UUID",types:{RECEIPT:"Receipt",RETURN:"Return",ADJUST_IN:"Adjustment in",ADJUST_OUT:"Adjustment out"} as Record<string,string>,
   invalid:"Check the entered values.",denied:"Action refused: ",ok:"The server accepted the action.",signin:"Hospital sign-in required.",forbidden:"Your role cannot access this.",dark:"The pharmacy module is not authorized in this deployment (Issue #71 sign-off pending). Nothing is available.",noCell:"No trusted pharmacy service is connected to this deployment."},
@@ -38,7 +38,7 @@ const dict={
   checks:"Contrôles de préparation (codes séparés par des espaces)",prepare:"Enregistrer les contrôles de préparation",requestRelease:"Demander la libération clinique",releaseReservation:"Libérer la réservation",
   dispense:"Référence de dispensation",orderVersion:"Version de la prescription",safety:"Revue de sécurité (révision)",ticketExpiry:"Expiration du ticket",decision:"Décision actuelle",consume:"Consommer l'autorisation de libération",lookup:"Rechercher l'état par identifiant de dispensation",unknown:"Résultat inconnu : ne remettez pas et ne demandez pas d'autre ticket. Recherchez l'état ou effectuez le rapprochement.",none:"Aucune",
   durable:"Autorisation durable",recipient:"Référence du patient ou du destinataire",recipientCheck:"Code de vérification du destinataire",instructions:"Instructions données au destinataire",witness:"UUID du témoin (requis pour les produits ainsi configurés)",occurred:"Heure de la remise",handover:"Confirmer la remise physique",reconcile:"Rapprocher (autre personne)",retry:"Relancer la confirmation au service de prescription",stop:"Arrêt demandé : ne remettez pas. La remise a pu avoir lieu jusqu'au rapprochement ; ceci ne rappelle pas le médicament.",
-  kind:"Exception",evidence:"Preuve de la remise réelle / écart de stock",outcome:"Résultat rapproché",propose:"Soumettre le résultat rapproché",resolve:"Confirmer le résultat (autre personne)",openDiscrepancy:"Enregistrer un écart de stock",opened:"Ouverte",escalated:"Escaladée",noClose:"Le temps seul ne résout jamais une exception et ne répète jamais une dispensation.",
+  kind:"Exception",evidence:"Preuve de la remise réelle / écart de stock",outcome:"Résultat rapproché",pendingStop:"Confirmation de l’arrêt en attente",confirmedStop:"Arrêt confirmé",retryStop:"Réessayer la confirmation de l’arrêt",propose:"Soumettre le résultat rapproché",resolve:"Confirmer le résultat (autre personne)",openDiscrepancy:"Enregistrer un écart de stock",opened:"Ouverte",escalated:"Escaladée",noClose:"Le temps seul ne résout jamais une exception et ne répète jamais une dispensation.",
   available:"Disponible",reserved:"Réservé",onHand:"En stock",status:"État",openBatch:"Ouvrir la fiche du lot",ledger:"Registre de stock immuable",reason:"Motif",quarantine:"Mettre le lot en quarantaine",quarantineRelease:"Lever la quarantaine (autre personne)",recall:"Rappeler le lot",newBatch:"Enregistrer un lot",batchNo:"Numéro de lot",
   movementType:"Type de mouvement",source:"Source",reasonCode:"Code du motif",approval:"Approbation",submit:"Soumettre le mouvement de stock",approve:"Approuver (autre personne)",rejectIt:"Rejeter",batchId:"UUID du lot",types:{RECEIPT:"Réception",RETURN:"Retour",ADJUST_IN:"Ajustement positif",ADJUST_OUT:"Ajustement négatif"} as Record<string,string>,
   invalid:"Vérifiez les valeurs saisies.",denied:"Action refusée : ",ok:"Action acceptée par le serveur.",signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",dark:"Le module de pharmacie n'est pas autorisé dans ce déploiement (validation Issue #71 en attente). Rien n'est disponible.",noCell:"Aucun service de pharmacie de confiance n'est connecté à ce déploiement."},
@@ -90,7 +90,7 @@ export function PharmacyWorkbench({screen}:{screen:Screen}){
    const r=await bff<Row>("pharmacy","POST",route,{body});
    if(!r.ok){explain(r.status,r.error);return false;}
    if(!r.data||typeof r.data!=="object"){setNotice(t.denied+"invalid_response");return false;}
-   setNotice(t.ok);return true;
+   setNotice(r.data.stopConfirmationStatus==="PENDING"?t.pendingStop:t.ok);return true;
   }finally{pending.current=false;setBusy(false);}
  };
  const num=screen.slice(4);
@@ -224,17 +224,19 @@ function Exceptions({t,get,post,busy,setNotice}:Props){
  useEffect(()=>{const reference=takeDispense();if(reference)setDisp(reference);},[]);
  const load=useCallback(async()=>{const r=await get<Row[]>("exceptions");if(r){setRows(r);setSel(-1);}},[get]);
  useEffect(()=>{void load();},[load]);
- const id=sel>=0?s(rows[sel]?.exceptionId):"";
+ const selected=sel>=0?rows[sel]:undefined;
+ const id=s(selected?.exceptionId);
+ const retryStop=selected?.stopConfirmationStatus==="PENDING";
  const changeDispense=(value:string)=>{if(disp.toLowerCase()!==value.toLowerCase()){setEvidence("");setOutcome("HANDED_OVER");setSel(-1);}setDisp(value);};
  const pickException=(index:number)=>{if(index!==sel){setEvidence("");setOutcome("HANDED_OVER");}setSel(index);};
  return <>
-  <Table head={[t.kind,t.status,t.dispense,t.opened,t.escalated,t.outcome]} idKey={t.select} selected={sel} pick={pickException} empty={t.empty} rows={rows.map(r=>[s(r.kind).replaceAll("_"," "),s(r.status),s(r.dispenseId).slice(0,8),s(r.openedAt),s(r.escalatedAt)||"—",s(r.proposedOutcome).replaceAll("_"," ")||"—"])}/>
+  <Table head={[t.kind,t.status,t.dispense,t.opened,t.escalated,t.outcome]} idKey={t.select} selected={sel} pick={pickException} empty={t.empty} rows={rows.map(r=>[s(r.kind).replaceAll("_"," "),r.stopConfirmationStatus==="PENDING"?t.pendingStop:r.stopConfirmationStatus==="CONFIRMED"?t.confirmedStop:s(r.status),s(r.dispenseId).slice(0,8),s(r.openedAt),s(r.escalatedAt)||"—",s(r.proposedOutcome).replaceAll("_"," ")||"—"])}/>
   <div className={styles.panel}><div className={styles.grid}>
    <label className={styles.field} htmlFor="pe-o">{t.outcome}<select id="pe-o" value={outcome} onChange={e=>setOutcome(e.target.value)}>{["HANDED_OVER","NOT_HANDED_OVER","NO_STOCK_EFFECT"].map(x=><option key={x} value={x}>{x.replaceAll("_"," ")}</option>)}</select></label>
    <Field id="pe-e" label={t.evidence} value={evidence} onChange={setEvidence}/><Field id="pe-d" label={t.dispense} value={disp} onChange={changeDispense}/></div>
    <div className={styles.actions}>
-    <button type="button" disabled={busy||sel<0} onClick={()=>{if(evidence.trim().length<3){setNotice(t.invalid);return;}void post("exceptions/"+id+"/proposal",{outcome,evidence:evidence.trim()}).then(ok=>{if(ok)void load();});}}>{t.propose}</button>
-    <button type="button" disabled={busy||sel<0} onClick={()=>void post("exceptions/"+id+"/resolution",{}).then(ok=>{if(ok)void load();})}>{t.resolve}</button>
+    <button type="button" disabled={busy||selected?.status!=="OPEN"} onClick={()=>{if(evidence.trim().length<3){setNotice(t.invalid);return;}void post("exceptions/"+id+"/proposal",{outcome,evidence:evidence.trim()}).then(ok=>{if(ok)void load();});}}>{t.propose}</button>
+    <button type="button" disabled={busy||(selected?.status!=="PROPOSED"&&!retryStop)} onClick={()=>void post("exceptions/"+id+"/resolution",{}).then(ok=>{if(ok)void load();})}>{retryStop?t.retryStop:t.resolve}</button>
     <button type="button" disabled={busy} onClick={()=>{if(!uuid.test(disp)||evidence.trim().length<3){setNotice(t.invalid);return;}void post("exceptions",{dispenseId:disp.toLowerCase(),evidence:evidence.trim()}).then(ok=>{if(ok)void load();});}}>{t.openDiscrepancy}</button></div>
    <p>{t.noClose}</p></div>
  </>;
