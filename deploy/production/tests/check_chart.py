@@ -42,6 +42,11 @@ def check_container(errors, doc, spec, container):
             fail(errors, doc, f"gated module enabled by default: {name}")
         if re.search(r"(PASSWORD|SECRET|PEPPER|_KEY|_DSN)$", name) and "KEY_ID" not in name and "value" in env:
             fail(errors, doc, f"secret {name} has an inline value")
+    # The trust-store password reaches Java through the mounted argument file, never through a readable process command line.
+    commands = [container.get("command"), container.get("args")]
+    commands += [((container.get(p) or {}).get("exec") or {}).get("command") for p in ("startupProbe", "readinessProbe", "livenessProbe")]
+    if any("trustStorePassword" in str(part) or "SYNQORIA_TRUSTSTORE_PASSWORD" in str(part) for c in commands for part in c or []):
+        fail(errors, doc, "trust-store password on a process command line")
 
 
 def check_worker(errors, doc, secrets):

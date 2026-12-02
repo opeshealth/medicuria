@@ -50,7 +50,7 @@ spec:
           image: {{ include "synqoria.image" (dict "name" $name "image" $v.image) }}
           imagePullPolicy: IfNotPresent
           {{- if $structuredJvm }}
-          args: {{ splitList " " (include "synqoria.javaOpts" $root) | toJson }}
+          args: {{ splitList " " (include "synqoria.javaFileOpts" $root) | toJson }}
           {{- end }}
           securityContext: {{- include "synqoria.containerSecurity" . | nindent 12 }}
           ports:
@@ -110,7 +110,7 @@ spec:
             - {name: tmp, mountPath: /tmp}
       volumes:
         - name: trust
-          secret: {{- include "synqoria.jvmTrustVolume" (dict "root" $root "optionsFile" true) | nindent 12 }}
+          secret: {{- include "synqoria.jvmTrustVolume" (dict "root" $root) | nindent 12 }}
         - name: tmp
           emptyDir: {sizeLimit: 256Mi}
 ---

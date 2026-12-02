@@ -14,8 +14,8 @@
 {{- if eq $name "audit-relay" }}
 {{- $items = append $items (dict "key" "signing-private-key" "remote" "audit-relay/signing-private-key") }}
 {{- end }}
-{{/* Quote the trust-store password as one JVM argument in the process and its status probe. */}}
-{{- $java := include "synqoria.javaOpts" $root | replace "$(SYNQORIA_TRUSTSTORE_PASSWORD)" `"$SYNQORIA_TRUSTSTORE_PASSWORD"` | printf "exec java %s -jar /app/app.jar \"$0\"" }}
+{{/* The process and its status probe read the trust-store password from the mounted argument file. */}}
+{{- $java := include "synqoria.javaFileOpts" $root | printf "exec java %s -jar /app/app.jar \"$0\"" }}
 ---
 {{ include "synqoria.externalSecret" (dict "root" $root "name" $secretName "items" $items) }}
 ---
@@ -49,9 +49,6 @@ spec:
           args: [{{ $java | quote }}, "run"]
           securityContext: {{- include "synqoria.containerSecurity" . | nindent 12 }}
           env:
-            - name: SYNQORIA_TRUSTSTORE_PASSWORD
-              valueFrom:
-                secretKeyRef: {name: {{ include "synqoria.name" $root }}-trust, key: truststore-password}
             - {name: {{ $f.configEnv }}, value: /run/synqoria/worker/config.json}
             - name: {{ $f.sourcesEnv }}
               value: {{ required (printf "workers.%s.sourcesPath is required" $name) $v.sourcesPath | quote }}
@@ -71,7 +68,7 @@ spec:
         - name: config
           secret: {secretName: {{ $secretName }}, defaultMode: 0400}
         - name: trust
-          secret: {{- include "synqoria.jvmTrustVolume" (dict "root" $root "optionsFile" false) | nindent 12 }}
+          secret: {{- include "synqoria.jvmTrustVolume" (dict "root" $root) | nindent 12 }}
         - name: tmp
           emptyDir: {sizeLimit: 128Mi}
 ---

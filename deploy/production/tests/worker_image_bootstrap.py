@@ -19,6 +19,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[3]
 POSTGRES = "postgres@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42"
 MOUNT = "/run/synqoria/worker/"
+OPTIONS_FILE = "/run/synqoria/trust/jvm-trust.options"
 WORKERS = ("analytics-feed", "audit-relay")
 GATED_SERVICES = ("insurance-core", "specialty-core")
 
@@ -37,6 +38,13 @@ def wait_for(check, reason):
             return
         time.sleep(1)
     raise RuntimeError(reason)
+
+
+def trust_options(directory, password):
+    """Write the argument file that the ExternalSecret template projects and return its mount."""
+    path = directory / ("jvm-trust-" + secrets.token_hex(4) + ".options")
+    path.write_text('"-Djavax.net.ssl.trustStorePassword=' + password + '"')
+    return ["--mount", f"type=bind,source={path},target={OPTIONS_FILE},readonly"]
 
 
 def exercise(workload, db, root, password, reader_password):
@@ -76,7 +84,8 @@ def exercise(workload, db, root, password, reader_password):
     opts = ["--network", "container:" + db, "--read-only", "--cap-drop=ALL", "--security-opt", "no-new-privileges",
             "--tmpfs", "/tmp", "--mount", f"type=bind,source={fixture},target={MOUNT.rstrip('/')},readonly",
             "--mount", f"type=bind,source={registry_file},target={registry_path},readonly"]
-    env["SYNQORIA_TRUSTSTORE_PASSWORD"] = "space " + secrets.token_hex(12)
+    trust_password = "space " + secrets.token_hex(12)
+    opts += trust_options(root, trust_password)
     for key, value in env.items():
         opts.extend(("--env", key + "=" + value))
     command = container["command"] + container["args"]
@@ -107,6 +116,8 @@ def exercise(workload, db, root, password, reader_password):
         rows = json.loads(status.stdout)
         if len(rows) != 1 or (not feed and rows[0].get("captureBlockedCode") is not None):
             raise RuntimeError(name + " did not expose the expected status")
+        if trust_password in docker("exec", process, "cat", "/proc/1/cmdline").stdout:
+            raise RuntimeError(name + " exposes the trust-store password on its command line")
         logs = docker("logs", process)
         if "SOURCE_CAPTURE_FAILED" in logs.stderr or "SOURCE_READ_FAILED" in logs.stderr:
             raise RuntimeError(name + " could not read the scoped source")
@@ -127,14 +138,13 @@ def check_gated_image_entrypoints(scratch, deployments):
             raise RuntimeError(service + " failed to source the synthetic service.env")
         container = deployments[service]["spec"]["template"]["spec"]["containers"][0]
         env = {setting["name"]: setting for setting in container["env"]}
-        key = env["SYNQORIA_TRUSTSTORE_PASSWORD"]["valueFrom"]["secretKeyRef"]["key"]
-        if key != "truststore-password" or "JAVA_OPTS" in env or container.get("command"):
+        if "JAVA_OPTS" in env or container.get("command") or "@" + OPTIONS_FILE not in container["args"]:
             raise RuntimeError(service + " must use its image entrypoint with structured JVM arguments")
-        # kubelet expands each argument separately. The stand-in contains whitespace and shell metacharacters.
+        # The stand-in contains whitespace and shell metacharacters.
         password = "two words * $HOME " + secrets.token_hex(8)
-        args = [arg.replace("$(SYNQORIA_TRUSTSTORE_PASSWORD)", password) for arg in container["args"]]
+        args = container["args"]
         # Version mode starts the real image JVM without serving clinical routes. Keep property output private.
-        probe = docker(*options, image, *args, "-XshowSettings:properties", "-version", check=False)
+        probe = docker(*options, *trust_options(scratch, password), image, *args, "-XshowSettings:properties", "-version", check=False)
         properties = {line.strip() for line in probe.stderr.splitlines()}
         if (probe.returncode or 'openjdk version "25' not in probe.stderr
                 or "javax.net.ssl.trustStorePassword = " + password not in properties
