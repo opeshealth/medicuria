@@ -3,7 +3,7 @@ import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
-import {api,uuid,code,type Row,type Detail,type History,type Config} from "../../lib/specialty/client";
+import {api,uuid,code,type Row,type Detail,type History,type Config,type OwnerStatus} from "../../lib/specialty/client";
 import {PACKAGES,STATUSES} from "../../lib/specialty/proxy-policy";
 import styles from "../../app/workforce/specialties/specialties.module.css";
 export type Screen="M17-S01"|"M17-S02"|"M17-S03"|"M17-S04";
@@ -33,6 +33,8 @@ const dictionary={
   approve:"Approve",suspend:"Suspend",retire:"Retire",proposePath:"Propose pathway",pathCode:"Pathway code",pathVersion:"Pathway version",
   labelEn:"Label (English)",labelFr:"Label (French)",addReason:"Add closure reason",reasonCode:"Reason code",
   notice:"No clinical protocol, score or threshold is built in. Packages, pathways and closure reasons are configured data approved by a second person. Orders and results stay with their owning modules.",
+  legacyLink:"Historical link · owner confirmation unavailable",ownerUnavailable:"The owning service has not confirmed this record for this patient and episode.",
+  withdrawnLink:"Withdrawn or changed by the owning service · do not rely on this link",referralUsed:"This referral already belongs to another specialty episode.",
   unverified:"Patient identity could not be verified by the identity service.",
   footer:"Not clinically accepted. Specialty protocols require independent clinical sign-off."},
  fr:{language:"Langue",refresh:"Actualiser",work:"Épisodes de spécialité",select:"Ouvrir",status:"État",pkg:"Programme",
@@ -53,6 +55,8 @@ const dictionary={
   approve:"Approuver",suspend:"Suspendre",retire:"Retirer",proposePath:"Proposer un parcours",pathCode:"Code du parcours",pathVersion:"Version du parcours",
   labelEn:"Libellé (anglais)",labelFr:"Libellé (français)",addReason:"Ajouter un motif de clôture",reasonCode:"Code du motif",
   notice:"Aucun protocole, score ou seuil clinique n'est intégré. Programmes, parcours et motifs sont des données configurées approuvées par une seconde personne. Les demandes et résultats restent chez leurs modules propriétaires.",
+  legacyLink:"Lien historique · confirmation du service indisponible",ownerUnavailable:"Le service responsable n’a pas confirmé ce dossier pour ce patient et cet épisode.",
+  withdrawnLink:"Retiré ou modifié par le service responsable · ne pas se fier à ce lien",referralUsed:"Cette référence appartient déjà à un autre épisode de spécialité.",
   unverified:"L'identité du patient n'a pas pu être vérifiée par le service d'identité.",
   footer:"Non accepté cliniquement. Les protocoles de spécialité exigent une validation clinique indépendante."}
 } as const;
@@ -101,7 +105,7 @@ export function SpecialtyWorkbench({screen}:{screen:Screen}){
   setBusy(true);setNotice("");
   try{
    const r=await api<{id?:string;status?:string}>("POST",route,{body});
-   if(!r.ok){setNotice(r.error==="patient_identity_unverified"?t.unverified:t.denied+r.error.replaceAll("_"," "));return;}
+   if(!r.ok){setNotice(r.error==="patient_identity_unverified"?t.unverified:r.error==="record_owner_unverified"?t.ownerUnavailable:r.error==="referral_already_used"?t.referralUsed:t.denied+r.error.replaceAll("_"," "));return;}
    await refresh();if(selected)await loadDetail(selected);setNotice(t.success);after?.();
   }finally{setBusy(false);}
  };
@@ -144,6 +148,7 @@ export function SpecialtyWorkbench({screen}:{screen:Screen}){
  const approvedPaths=(cfg?.pathways??[]).filter(p=>p.status==="APPROVED"&&p.package_code===f.packageCode);
  const activePkgs=(cfg?.packages??[]).filter(p=>p.status==="ACTIVE");
  const parsedOutcome=(s:string|null)=>{try{const x=s?JSON.parse(s):null;return x&&typeof x.text==="string"?x.text:s??"—";}catch{return s??"—";}};
+ const ownerNote=(status:OwnerStatus|null)=>status==="CONFIRMED"?null:<> · {status==="WITHDRAWN"?<strong>{t.withdrawnLink}</strong>:t.legacyLink}</>;
  const selector=<label className={styles.field}>{t.select}
   <select value={selected} onChange={e=>setSelected(e.target.value)}>
    <option value="">—</option>
@@ -221,6 +226,7 @@ export function SpecialtyWorkbench({screen}:{screen:Screen}){
    {!selected&&<p role="status">{t.noSelection}</p>}
    {detail&&<dl><div><dt>{t.pkg}</dt><dd>{detail.package_code}</dd></div><div><dt>{t.status}</dt><dd>{detail.status}</dd></div>
     <div><dt>{t.version}</dt><dd>{detail.version}</dd></div><div><dt>{t.patient}</dt><dd><code>{detail.patient_ref}</code></dd></div>
+    {detail.referral_ref&&<div><dt>{lang==="fr"?"Référence":"Referral"}</dt><dd><code>{detail.referral_ref}</code>{ownerNote(detail.referral_owner_status)}</dd></div>}
     {detail.closure_reason_code&&<div><dt>{t.reason}</dt><dd>{detail.closure_reason_code}</dd></div>}
     {detail.outcome&&<div><dt>{t.outcomeText}</dt><dd>{parsedOutcome(detail.outcome)}</dd></div>}</dl>}
    {detail&&screen==="M17-S03"&&<>
@@ -241,7 +247,7 @@ export function SpecialtyWorkbench({screen}:{screen:Screen}){
      <div className={styles.grid}><Field label={t.due} type="date" value={f.due} onChange={set("due")}/><Field label={t.purpose} value={f.purpose} onChange={set("purpose")}/></div>
      <button type="submit" disabled={busy}>{t.schedule}</button></form>}
     <h2>{t.links}</h2>
-    <ul>{detail.orderLinks.map(o=><li key={o.id}>{o.link_kind} · {o.owner_module} · <code>{o.external_ref}</code></li>)}</ul>
+    <ul>{detail.orderLinks.map(o=><li key={o.id}>{o.link_kind} · {o.owner_module} · <code>{o.external_ref}</code>{ownerNote(o.owner_status)}</li>)}</ul>
     {!["CLOSED","CANCELLED"].includes(detail.status)&&<form onSubmit={e=>{e.preventDefault();link();}}>
      <div className={styles.grid}>
       <label className={styles.field}>{t.linkKind}<select value={f.linkKind} onChange={e=>set("linkKind")(e.target.value)}>

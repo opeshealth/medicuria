@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 final class M14SurgeryPgTest {
  private static final Set<String> ALL=Set.of("m14:read","m14:configure","m14:configure_approve","m14:book","m14:schedule","m14:cancel","m14:checklist",
-  "m14:emergency_record","m14:emergency_approve","m14:readiness","m14:perform","m14:anaesthesia","m14:intraop","m14:recovery","m14:handover");
+  "m14:emergency_record","m14:emergency_approve","m14:readiness","m14:perform","m14:anaesthesia","m14:intraop","m14:recovery","m14:handover","m14:receive");
  private final DataSource shared=new DriverManagerDataSource(System.getenv("SYNQORIA_OPS_TEST_JDBC_URL"),
   System.getenv("SYNQORIA_OPS_TEST_DB_USER"),System.getenv("SYNQORIA_OPS_TEST_DB_PASSWORD"));
  private JdbcTemplate admin(){return new JdbcTemplate(new DriverManagerDataSource(System.getenv("SYNQORIA_OPS_TEST_ADMIN_JDBC_URL"),
@@ -72,6 +72,26 @@ final class M14SurgeryPgTest {
    s.confirmReadiness(A(),id,cmd("identityConfirmed",true,"confirmedLaterality","LEFT","consentProofId",proofId(id).toString(),"expectedVersion",2));
    return id;
   }
+  /** Writes the roster row the identity issuer would write. Hours are relative to now. */
+  void roster(UUID who,int from,int until,String...perms){
+   admin().update("INSERT INTO synqoria_operations.workforce_grants(cell_id,facility_id,actor_id,grant_revision,permissions,active,shift_from,shift_until,valid_until,approved_by,source_ref) "+
+    "VALUES(?,?,?,1,string_to_array(?,','),true,now()+make_interval(hours=>?),now()+make_interval(hours=>?),now()+interval '12 hours',?,'SYNTHETIC-M14') "+
+    "ON CONFLICT(cell_id,facility_id,actor_id) DO UPDATE SET permissions=EXCLUDED.permissions,active=true,shift_from=EXCLUDED.shift_from,shift_until=EXCLUDED.shift_until,valid_until=EXCLUDED.valid_until",
+    cell,fac,who,String.join(",",perms),from,until,UUID.randomUUID());
+  }
+  Map<String,Object> offer(UUID to,Object...more){
+   var b=cmd("receiverId",to.toString(),"receiverName","Synthetic receiver","destinationCode","DEST1","expectedVersion",5,
+    "situation","synthetic situation","background","synthetic background","assessment","synthetic assessment","recommendation","synthetic recommendation");
+   b.putAll(m(more));return b;
+  }
+  Map<String,Object> ack(Object requestId){return cmd("requestId",requestId,"expectedVersion",5,"identityConfirmed",true,"readBack","synthetic read-back");}
+  /** A case in recovery whose criteria are met, with p2 and p4 on the roster as receivers. */
+  final UUID p4=UUID.randomUUID();
+  UUID readyForHandover(){
+   fullConfig();UUID id=toRecovery();s.assessRecovery(A(),id,cmd("criterionCode","RC1","met",true));
+   roster(p2,-1,1,"m14:receive");roster(p4,-1,1,"m14:receive");return id;
+  }
+  long count(String table,String where,Object...args){return admin().queryForObject("SELECT count(*) FROM synqoria_operations."+table+" WHERE cell_id='"+cell+"' AND "+where,Long.class,args);}
   UUID toRecovery(){
    UUID id=toPreOp();check(id,"TIME_OUT","TO1");s.startProcedure(A(),id,cmd("expectedVersion",3));
    s.recordIntraop(A(),id,cmd("eventKind","COUNT","itemCode","CNT1","countBefore",4,"countAfter",4));
@@ -138,6 +158,133 @@ final class M14SurgeryPgTest {
   assertEquals("m14_consent_proof_invalid",code(()->e.s.confirmReadiness(e.A(),id,cmd("identityConfirmed",true,"confirmedLaterality","LEFT","consentProofId",pid.toString(),"expectedVersion",2))));
  }
 
+ @Test void receivingSessionMustAuthenticateAndKeepItsCurrentGrant()throws Exception{
+  ready();var e=new Env();UUID id=e.readyForHandover();e.roster(e.p1,-1,1,"m14:handover");
+  var admission=new WorkforceAdmission(new JdbcTemplate(shared),new DataSourceTransactionManager(shared));
+  try(var http=new M14ReceiptHttpFixture(new M14Api(admission,e.s))){
+   String sender=http.token(e.p1,e.cell,e.fac,"m14:handover"),receiver=http.token(e.p2,e.cell,e.fac,"m14:receive");
+   var offer=e.offer(e.p2);
+   assertEquals(403,http.send(id,"",offer,receiver).getResponse().getStatus());
+   assertEquals(422,http.send(id,"",e.offer(UUID.randomUUID()),sender).getResponse().getStatus());
+   var started=http.send(id,"",offer,sender).getResponse();assertEquals(200,started.getStatus(),started.getContentAsString());
+   var requestId=JsonMapper.builder().build().readTree(started.getContentAsString()).get("requestId").asString();
+   // ward staff see their own incoming handover with m14:receive alone; the theatre record stays closed to them
+   var inbox=http.read("handovers/incoming",receiver).getResponse();assertEquals(200,inbox.getStatus());assertTrue(inbox.getContentAsString().contains(requestId));
+   assertEquals(403,http.read("cases/"+id,receiver).getResponse().getStatus());
+   assertEquals(403,http.read("handovers/receivers",receiver).getResponse().getStatus());
+   assertTrue(http.read("handovers/receivers",sender).getResponse().getContentAsString().contains(e.p4.toString()));
+   var ack=e.ack(requestId);
+   assertEquals(401,http.send(id,"/acknowledge",ack,null).getResponse().getStatus());
+   assertEquals(403,http.send(id,"/acknowledge",ack,sender).getResponse().getStatus());
+   admin().update("UPDATE synqoria_operations.workforce_grants SET active=false WHERE cell_id=? AND facility_id=? AND actor_id=?",e.cell,e.fac,e.p2);
+   assertEquals(403,http.send(id,"/acknowledge",ack,receiver).getResponse().getStatus());
+   assertEquals("RECOVERY",e.state(id));
+   admin().update("UPDATE synqoria_operations.workforce_grants SET active=true WHERE cell_id=? AND facility_id=? AND actor_id=?",e.cell,e.fac,e.p2);
+   assertEquals(200,http.send(id,"/acknowledge",ack,receiver).getResponse().getStatus());
+   assertEquals(200,http.send(id,"/acknowledge",ack,receiver).getResponse().getStatus());
+   assertEquals("COMPLETED",e.state(id));
+  }
+ }
+
+ @Test void receiverMustBeCurrentActiveOnShiftStaffHere(){
+  ready();var e=new Env();UUID id=e.readyForHandover();
+  UUID off=UUID.randomUUID(),later=UUID.randomUUID(),noPerm=UUID.randomUUID(),inactive=UUID.randomUUID(),expired=UUID.randomUUID(),elsewhere=UUID.randomUUID();
+  e.roster(off,-3,-1,"m14:receive");e.roster(later,1,3,"m14:receive");e.roster(noPerm,-1,1,"m14:read","m14:handover");e.roster(inactive,-1,1,"m14:receive");e.roster(expired,-2,1,"m14:receive");
+  admin().update("UPDATE synqoria_operations.workforce_grants SET active=false WHERE actor_id=?",inactive);
+  admin().update("UPDATE synqoria_operations.workforce_grants SET valid_until=now()-interval '1 minute' WHERE actor_id=?",expired);
+  admin().update("INSERT INTO synqoria_operations.workforce_grants(cell_id,facility_id,actor_id,grant_revision,permissions,active,shift_from,shift_until,valid_until,approved_by,source_ref) "+
+   "VALUES(?,?,?,1,ARRAY['m14:receive'],true,now()-interval '1 hour',now()+interval '1 hour',now()+interval '1 hour',?,'SYNTHETIC-M14')",e.cell,UUID.randomUUID(),elsewhere,e.p3);
+  for(UUID who:List.of(off,later,noPerm,inactive,expired,elsewhere,UUID.randomUUID()))
+   assertEquals("m14_receiver_not_on_shift",code(()->e.s.requestHandover(e.A(),id,e.offer(who))));
+  assertEquals(0,e.count("m14_handover_requests","true"));assertEquals(0,e.count("notification_jobs","true"));assertEquals(0,e.count("m14_outbox","event_type LIKE 'm14.handover%'"));
+  assertEquals(Set.of(e.p2.toString(),e.p4.toString()),new HashSet<>(e.s.handoverReceivers(e.A()).stream().map(r->r.get("receiverId")).toList()));
+  var req=e.s.requestHandover(e.A(),id,e.offer(e.p2));
+  // the shift ends between request and acknowledgement: the receipt is refused and the sender can see why
+  e.roster(e.p2,-3,-1,"m14:receive");
+  assertEquals("m14_receiver_not_on_shift",code(()->e.s.acknowledgeHandover(e.a(e.p2,"m14:receive"),id,e.ack(req.get("requestId")))));
+  assertEquals(false,((Map<?,?>)e.s.details(e.A(),id).get("handoverRequest")).get("receiverOnShift"));assertEquals("RECOVERY",e.state(id));
+ }
+
+ @Test void namedReceiverIsNotifiedOnceAndReassignmentIsReasonedAndAudited(){
+  ready();var e=new Env();UUID id=e.readyForHandover();e.roster(e.p3,-1,1,"m14:receive","m14:handover");
+  var offer=e.offer(e.p2);var first=e.s.requestHandover(e.A(),id,offer);
+  assertEquals(first.get("requestId"),e.s.requestHandover(e.A(),id,offer).get("requestId")); // replay: same result, no second message
+  assertEquals(1,e.count("notification_jobs","recipient_ref=? AND channel='internal' AND state='QUEUED'",e.p2.toString()));
+  assertEquals(1,e.count("m14_outbox","event_type='m14.handover_requested' AND payload->>'receiverId'=?",e.p2.toString()));
+  assertEquals(0,e.count("items","fields::text LIKE '%ext-pt%' OR fields::text LIKE '%situation%'"));
+  assertEquals(0,e.count("m14_outbox","payload::text LIKE '%synthetic situation%'"));
+  assertEquals(1,e.s.incomingHandovers(e.a(e.p2,"m14:receive")).size());assertTrue(e.s.incomingHandovers(e.a(e.p4,"m14:receive")).isEmpty());
+  assertEquals("capability_denied",code(()->e.s.incomingHandovers(e.a(e.p2,"m14:read"))));
+  // p2 becomes unavailable. A colleague reassigns, with a reason, and nobody who sent it can end up receiving it.
+  var prev=first.get("requestId");
+  assertEquals("invalid_reassign_reason",code(()->e.s.requestHandover(e.C(),id,e.offer(e.p4,"previousRequestId",prev))));
+  assertEquals("invalid_reassign_reason",code(()->e.s.requestHandover(e.C(),id,e.offer(e.p4,"previousRequestId",prev,"reassignReason","short"))));
+  assertEquals("stale_handover_request",code(()->e.s.requestHandover(e.C(),id,e.offer(e.p4))));
+  e.roster(e.p1,-1,1,"m14:receive","m14:handover");
+  assertEquals("m14_independent_receiver_required",code(()->e.s.requestHandover(e.C(),id,e.offer(e.p1,"previousRequestId",prev,"reassignReason","receiver called away"))));
+  var second=e.s.requestHandover(e.C(),id,e.offer(e.p4,"previousRequestId",prev,"reassignReason","receiver called away"));
+  assertEquals(1,e.count("m14_outbox","event_type='m14.handover_reassigned' AND payload->>'receiverId'=? AND payload->>'previousReceiverId'=?",e.p4.toString(),e.p2.toString()));
+  assertEquals(1,e.count("m14_audit_events","action='HANDOVER_REASSIGNED' AND actor_id=?",e.p3));
+  assertEquals(1,e.count("notification_jobs","recipient_ref=?",e.p4.toString()));
+  assertTrue(e.s.incomingHandovers(e.a(e.p2,"m14:receive")).isEmpty());
+  assertEquals("stale_handover_request",code(()->e.s.acknowledgeHandover(e.a(e.p2,"m14:receive"),id,e.ack(prev))));
+  assertEquals("assigned_receiver_required",code(()->e.s.acknowledgeHandover(e.C(),id,e.ack(second.get("requestId")))));
+  var bad=e.ack(second.get("requestId"));bad.put("identityConfirmed",false);
+  assertEquals("identity_confirmation_required",code(()->e.s.acknowledgeHandover(e.a(e.p4,"m14:receive"),id,bad)));
+  bad.put("identityConfirmed",true);bad.put("readBack"," ");
+  assertEquals("invalid_read_back",code(()->e.s.acknowledgeHandover(e.a(e.p4,"m14:receive"),id,bad)));
+  var ack=e.ack(second.get("requestId"));
+  for(int i=0;i<2;i++)assertEquals("COMPLETED",e.s.acknowledgeHandover(e.a(e.p4,"m14:receive"),id,ack).get("state"));
+  ack.put("readBack","different content");
+  assertEquals("idempotency_collision",code(()->e.s.acknowledgeHandover(e.a(e.p4,"m14:receive"),id,ack)));
+  assertEquals(1,e.count("m14_audit_events","action='HANDOVER_COMPLETED' AND actor_id=?",e.p4));
+  var d=e.s.details(e.A(),id);assertEquals("synthetic read-back",((Map<?,?>)d.get("handover")).get("readBack"));
+  assertEquals("receiver called away",((Map<?,?>)((List<?>)d.get("handoverHistory")).get(1)).get("reassignReason"));
+  for(String sql:List.of("UPDATE synqoria_operations.m14_handover_requests SET reassign_reason='rewritten reason' WHERE case_id=?","DELETE FROM synqoria_operations.m14_handover_requests WHERE case_id=?"))
+   assertTrue(assertThrows(Exception.class,()->admin().update(sql,id)).getMessage().contains("m14_append_only_record"));
+ }
+
+ /** The restricted runtime role itself cannot forge a receipt or a request around the service. */
+ @Test void runtimeRoleCannotBypassReceiptRules(){
+  ready();var e=new Env();UUID id=e.readyForHandover();var req=e.s.requestHandover(e.A(),id,e.offer(e.p2));
+  var tx=new org.springframework.transaction.support.TransactionTemplate(new DataSourceTransactionManager(shared));var rt=new JdbcTemplate(shared);
+  java.util.function.BiFunction<UUID,Runnable,String> as=(who,work)->org.springframework.core.NestedExceptionUtils.getMostSpecificCause(assertThrows(Exception.class,()->tx.executeWithoutResult(t->{
+   for(var kv:Map.of("synqoria.cell",e.cell,"synqoria.facility",e.fac,"synqoria.m14_actor",who).entrySet())rt.queryForObject("SELECT set_config(?,?,true)",String.class,kv.getKey(),kv.getValue().toString());
+   work.run();}))).getMessage();
+  String receipt="INSERT INTO synqoria_operations.m14_handovers(cell_id,facility_id,case_id,destination_code,receiver_name,receiver_id,completed_by,request_id,acknowledged_by,identity_confirmed,read_back) VALUES(?,?,?,'DEST1','Synthetic receiver',?,?,?::uuid,?,?,?)";
+  assertTrue(as.apply(e.p1,()->rt.update(receipt,e.cell,e.fac,id,e.p2,e.p1,req.get("requestId"),e.p2,true,"x")).contains("m14_receiver_acknowledgement_required"));
+  assertTrue(as.apply(e.p2,()->rt.update(receipt,e.cell,e.fac,id,e.p2,e.p1,req.get("requestId"),e.p2,null,"x")).contains("m14_handover_read_back"));
+  assertTrue(as.apply(e.p2,()->rt.update(receipt,e.cell,e.fac,id,e.p2,e.p1,req.get("requestId"),e.p2,true,null)).contains("m14_handover_read_back"));
+  String request="INSERT INTO synqoria_operations.m14_handover_requests(cell_id,facility_id,case_id,request_id,revision,submitted_by,receiver_id,receiver_name,destination_code,situation,background,assessment,recommendation,reassign_reason) VALUES(?,?,?,gen_random_uuid(),2,?,?,'x','DEST1','s','b','a','r',?)";
+  assertTrue(as.apply(e.p3,()->rt.update(request,e.cell,e.fac,id,e.p3,e.p4,null)).contains("m14_request_reassign_reason"));
+  assertTrue(as.apply(e.p3,()->rt.update(request,e.cell,e.fac,id,e.p1,e.p4,"forged submitter")).contains("row-level security"));
+  assertTrue(as.apply(e.p3,()->rt.update(request,e.cell,e.fac,id,e.p3,UUID.randomUUID(),"unknown receiver")).contains("m14_receiver_not_on_shift"));
+  assertTrue(as.apply(e.p3,()->rt.update("UPDATE synqoria_operations.workforce_grants SET active=true")).contains("permission denied"));
+  assertEquals("RECOVERY",e.state(id));
+ }
+
+ @Test void concurrentAcknowledgementAndReassignmentLeaveOneOutcome()throws Exception{
+  ready();
+  for(int round=0;round<6;round++){
+   var e=new Env();UUID id=e.readyForHandover();var req=e.s.requestHandover(e.A(),id,e.offer(e.p2)).get("requestId");
+   boolean sameAck=round%2==0;var one=e.ack(req);var two=sameAck?e.ack(req):e.offer(e.p4,"previousRequestId",req,"reassignReason","receiver called away");
+   var gate=new java.util.concurrent.CountDownLatch(1);
+   try(var pool=java.util.concurrent.Executors.newFixedThreadPool(2)){
+    java.util.function.Function<java.util.function.Supplier<Object>,java.util.concurrent.Future<String>> run=w->pool.submit(()->{
+     gate.await();try{w.get();return "ok";}catch(WorkflowViolation x){return x.getMessage();}});
+    var a=run.apply(()->svc().acknowledgeHandover(e.a(e.p2,"m14:receive"),id,one));
+    var b=run.apply(()->sameAck?svc().acknowledgeHandover(e.a(e.p2,"m14:receive"),id,two):svc().requestHandover(e.C(),id,two));
+    gate.countDown();var got=List.of(a.get(),b.get());
+    assertEquals(1,Collections.frequency(got,"ok"),got.toString());
+    assertTrue(Set.of("stale_version","stale_handover_request").containsAll(got.stream().filter(x->!x.equals("ok")).toList()),got.toString());
+    boolean completed=got.getFirst().equals("ok")||sameAck;
+    assertEquals(completed?"COMPLETED":"RECOVERY",e.state(id));
+    assertEquals(completed?1:0,e.count("m14_handovers","true"));assertEquals(completed?1:2,e.count("m14_handover_requests","true"));
+    assertEquals(completed?1:2,e.count("notification_jobs","true"));
+   }
+  }
+ }
+
  @Test void fullHappyPathToCompletion(){
   ready();var e=new Env();e.fullConfig();
   UUID id=e.toPreOp();
@@ -164,14 +311,41 @@ final class M14SurgeryPgTest {
   e.s.recordOutcome(e.A(),id,cmd("completedAt",Instant.now().toString(),"summary","synthetic outcome","expectedVersion",4));
   assertEquals("RECOVERY",e.state(id));
   // recovery: handover needs every configured criterion met and a configured destination
-  assertEquals("m14_recovery_criteria_not_met",code(()->e.s.completeHandover(e.A(),id,cmd("destinationCode","DEST1","receiverName","Receiver","expectedVersion",5))));
+  e.roster(e.p2,-1,1,"m14:receive");
+  assertEquals("m14_recovery_criteria_not_met",code(()->e.s.requestHandover(e.A(),id,e.offer(e.p2,"destinationCode","DEST1"))));
   assertEquals("m14_recovery_criterion_not_configured",code(()->e.s.assessRecovery(e.A(),id,cmd("criterionCode","NOPE","met",true))));
   e.s.assessRecovery(e.A(),id,cmd("criterionCode","RC1","met",false,"observation","not yet"));
-  assertEquals("m14_recovery_criteria_not_met",code(()->e.s.completeHandover(e.A(),id,cmd("destinationCode","DEST1","receiverName","Receiver","expectedVersion",5))));
+  assertEquals("m14_recovery_criteria_not_met",code(()->e.s.requestHandover(e.A(),id,e.offer(e.p2,"destinationCode","DEST1"))));
   e.s.assessRecovery(e.A(),id,cmd("criterionCode","RC1","met",true));
-  assertEquals("m14_destination_not_configured",code(()->e.s.completeHandover(e.A(),id,cmd("destinationCode","NOWHERE","receiverName","Receiver","expectedVersion",5))));
+  assertEquals("m14_destination_not_configured",code(()->e.s.requestHandover(e.A(),id,e.offer(e.p2,"destinationCode","NOWHERE"))));
   assertTrue(assertThrows(Exception.class,()->admin().update("UPDATE synqoria_operations.m14_cases SET state='COMPLETED',version=version+1 WHERE case_id=?",id)).getMessage().contains("m14_gate_handover_missing"));
-  e.s.completeHandover(e.A(),id,cmd("destinationCode","DEST1","receiverName","Receiver","expectedVersion",5));
+  var offer=cmd("destinationCode","DEST1","receiverName","Receiver","receiverId",e.p2.toString(),"expectedVersion",5);
+  assertEquals("invalid_sbar",code(()->e.s.requestHandover(e.A(),id,offer)));offer.putAll(e.offer(e.p2));
+  var unnamed=new LinkedHashMap<>(offer);unnamed.remove("receiverId");assertEquals("invalid_receiver",code(()->e.s.requestHandover(e.A(),id,unnamed)));
+  var self=new LinkedHashMap<>(offer);self.put("receiverId",e.p1.toString());
+  assertEquals("independent_receiver_required",code(()->e.s.requestHandover(e.A(),id,self)));
+  var first=e.s.requestHandover(e.A(),id,offer);
+  assertEquals(first.get("requestId"),e.s.requestHandover(e.A(),id,offer).get("requestId"));
+  assertEquals("RECOVERY",e.state(id));
+  assertNull(e.s.details(e.A(),id).get("handover"));
+  assertTrue(assertThrows(Exception.class,()->admin().update("INSERT INTO synqoria_operations.m14_handovers(cell_id,facility_id,case_id,destination_code,receiver_name,receiver_id,completed_by) VALUES(?,?,?,'DEST1','Receiver',?,?)",e.cell,e.fac,id,e.p2,e.p1)).getMessage().contains("m14_receiver_acknowledgement_required"));
+  var ack=e.ack(first.get("requestId"));
+  assertEquals("assigned_receiver_required",code(()->e.s.acknowledgeHandover(e.A(),id,ack)));
+  assertEquals("assigned_receiver_required",code(()->e.s.acknowledgeHandover(e.a(e.p3,"m14:receive"),id,ack)));
+  assertEquals("capability_denied",code(()->e.s.acknowledgeHandover(e.a(e.p2,"m14:read","m14:handover"),id,ack)));
+  var receiver=e.a(e.p2,"m14:receive");
+  assertEquals("not_found",code(()->e.s.acknowledgeHandover(new Actor(e.p2,e.cell,UUID.randomUUID(),Set.of("m14:receive")),id,ack)));
+  assertEquals("not_found",code(()->e.s.acknowledgeHandover(new Actor(e.p2,UUID.randomUUID(),e.fac,Set.of("m14:receive")),id,ack)));
+  var second=e.s.requestHandover(e.A(),id,e.offer(e.p2,"previousRequestId",first.get("requestId"),"reassignReason","synthetic amended content"));
+  assertEquals("stale_handover_request",code(()->e.s.acknowledgeHandover(receiver,id,ack)));
+  var accept=e.ack(second.get("requestId"));
+  e.s.assessRecovery(e.A(),id,cmd("criterionCode","RC1","met",false));
+  assertEquals("m14_recovery_criteria_not_met",code(()->e.s.acknowledgeHandover(receiver,id,accept)));
+  assertNull(e.s.details(e.A(),id).get("handover"));
+  e.s.assessRecovery(e.A(),id,cmd("criterionCode","RC1","met",true));
+  assertEquals("COMPLETED",e.s.acknowledgeHandover(receiver,id,accept).get("state"));
+  assertEquals("COMPLETED",svc().acknowledgeHandover(receiver,id,accept).get("state"));
+  assertEquals(e.p2,admin().queryForObject("SELECT acknowledged_by FROM synqoria_operations.m14_handovers WHERE case_id=?",UUID.class,id));
   assertEquals("COMPLETED",e.state(id));
   var d=e.s.details(e.A(),id);
   assertNotNull(d.get("outcome"));assertNotNull(d.get("handover"));

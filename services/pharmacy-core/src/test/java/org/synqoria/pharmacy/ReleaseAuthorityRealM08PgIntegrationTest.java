@@ -61,6 +61,7 @@ class ReleaseAuthorityRealM08PgIntegrationTest {
  static HttpsServer proxy,issuer;
  static final AtomicInteger M08_CALLS=new AtomicInteger();
  static final AtomicReference<String> DROP_RESPONSE=new AtomicReference<>();
+ static final AtomicBoolean WRONG_STOP_RECEIPT=new AtomicBoolean();
  static final HttpClient PLAIN=HttpClient.newHttpClient();
  /** What the issuer double says about each subject token. A tenant override models an issuer that maps the actor to another tenant. */
  record Issued(UUID actor,UUID tenant,UUID facility){}
@@ -118,6 +119,12 @@ class ReleaseAuthorityRealM08PgIntegrationTest {
   catch(InterruptedException e){throw new IOException(e);}
   String drop=DROP_RESPONSE.get();
   if(drop!=null&&x.getRequestURI().getPath().endsWith(drop)){DROP_RESPONSE.set(null);x.close();return;}
+  if(x.getRequestURI().getPath().endsWith("/stop-resolution")&&WRONG_STOP_RECEIPT.getAndSet(false)){
+   byte[] unrelated=("{\"ticketId\":\""+UUID.randomUUID()+"\",\"dispenseId\":\""+UUID.randomUUID()+"\",\"resolution\":\"HANDOVER_OCCURRED\"}").getBytes(StandardCharsets.UTF_8);
+   x.sendResponseHeaders(200,unrelated.length);
+   try(var os=x.getResponseBody()){os.write(unrelated);}
+   x.close();return;
+  }
   x.getResponseHeaders().set("Content-Type","application/json");
   x.sendResponseHeaders(r.statusCode(),r.body().length==0?-1:r.body().length);
   if(r.body().length>0)try(var os=x.getResponseBody()){os.write(r.body());}
@@ -175,6 +182,7 @@ class ReleaseAuthorityRealM08PgIntegrationTest {
   }
  }
 
+ @Autowired Db db;@Autowired ExceptionService exceptions;
  @Autowired ConfigService config;@Autowired StockService stock;@Autowired DispenseService dispense;@Autowired ReleaseAuthority authority;
 
  @BeforeAll void schema()throws Exception{assumeTrue(live());PgFixture.applySchema();}
@@ -200,7 +208,7 @@ class ReleaseAuthorityRealM08PgIntegrationTest {
  }
  @BeforeEach void reset()throws Exception{
   assumeTrue(live());
-  ENV.values.clear();ENV.enable();NOW.set(null);DROP_RESPONSE.set(null);ISSUER_ERROR.set(null);M08_CALLS.set(0);
+  ENV.values.clear();ENV.enable();NOW.set(null);DROP_RESPONSE.set(null);WRONG_STOP_RECEIPT.set(false);ISSUER_ERROR.set(null);M08_CALLS.set(0);
   control("/gate?on=1");
   tenantWithTtl(600);
  }
@@ -265,6 +273,61 @@ class ReleaseAuthorityRealM08PgIntegrationTest {
   assertEquals(true,body(dispense.handover(pharm,k(),d,hand())).get("m08Confirmed"));
   assertEquals(1L,clinicalCount("SELECT count(*) FROM medication_release_handovers WHERE ticket_id=?::uuid AND recorded_by=?::uuid AND quantity_unit_system=?",ticket,pharm.id().toString(),UNIT_SYSTEM));
   assertEquals(3L,clinicalCount("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=?::uuid",ticket),"issued, decided, handed over");
+ }
+
+ private AnnotationConfigApplicationContext startPharmacy(){
+  var app=new AnnotationConfigApplicationContext();
+  org.springframework.test.context.support.TestPropertySourceUtils.addInlinedPropertiesToEnvironment(app,
+   "synqoria.pharmacy.db-runtime-role=synqoria_pharmacy_runtime","synqoria.pharmacy.facility-zone=UTC");
+  app.register(Cfg.class,Db.class,DispenseService.class,ExceptionService.class);
+  app.refresh();
+  return app;
+ }
+
+ @Test void aLostStopReceiptIsRecoveredUnderTheNextShiftWithoutRepeatingDispensing()throws Exception{
+  stocked();Order order=feedOrder(UNIT_SYSTEM);UUID d=prepared(order);
+  assertEquals("AUTHORIZED",body(dispense.consume(pharm,k(),d)).get("outcome"));
+  String ticket=local("SELECT ticket_id::text FROM synqoria_pharmacy.release_tickets WHERE dispense_id=?::uuid",d.toString());
+  var transition=Map.of("commandId",k().toString(),"ifVersion",order.version(),"action","HOLD","reasonCode","SYN_STOP","effectiveAt",Instant.now().toString());
+  var request=HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+apiPort+"/api/v1/medication/orders/"+order.ref()+"/transition"))
+   .header("Authorization","Bearer "+sign(SUBJECTS.get(pharm.subjectToken()))).header("Content-Type","application/json")
+   .POST(HttpRequest.BodyPublishers.ofString(db.encode(transition))).build();
+  var held=PLAIN.send(request,HttpResponse.BodyHandlers.ofString());
+  assertEquals(200,held.statusCode(),held.body());
+  assertEquals(1,clinicalCount("SELECT count(*) FROM medication_release_stops WHERE ticket_id=?::uuid AND resolution IS NULL",ticket));
+  dispense.stopRequested(feed,k(),new DispenseService.StopEvent(k(),d));
+  UUID ex=UUID.fromString(local("SELECT exception_id::text FROM synqoria_pharmacy.dispense_exceptions WHERE dispense_id=?::uuid",d.toString()));
+  exceptions.propose(pharm,k(),ex,new ExceptionService.Propose("NOT_HANDED_OVER","synthetic physical reconciliation"));
+  DROP_RESPONSE.set("/stop-resolution");
+  UUID resolveKey=k();
+  try(var firstApp=startPharmacy()){
+   assertEquals("PENDING",body(firstApp.getBean(ExceptionService.class).resolve(second,resolveKey,ex)).get("stopConfirmationStatus"));
+  }
+  assertEquals(second.id().toString(),clinicalText("SELECT resolved_by::text FROM medication_release_stops WHERE ticket_id=?::uuid",ticket));
+  assertEquals("RESERVATION_RELEASED",local("SELECT status FROM synqoria_pharmacy.dispenses WHERE dispense_id=?::uuid",d.toString()));
+  assertEquals("PENDING",exceptions.list(pharm).getFirst().get("stopConfirmationStatus"));
+  // Restart the actual Spring wiring, including the database boundary, HTTP adapter and token cache.
+  try(var nextApp=startPharmacy()){
+   var recovered=nextApp.getBean(ExceptionService.class);
+   Actor otherFacility=new Actor(checker.id(),cell,fac2,Perm.ALL,tenant,checker.subjectToken());
+   assertEquals("not_found",refused(()->recovered.resolve(otherFacility,k(),ex)));
+   control("/read-only?actor="+maker.id());
+   assertEquals(false,body(recovered.resolve(maker,k(),ex)).get("m08StopResolved"));
+   assertEquals("PENDING",recovered.list(checker).getFirst().get("stopConfirmationStatus"));
+   WRONG_STOP_RECEIPT.set(true);
+   assertEquals("PENDING",body(recovered.resolve(checker,k(),ex)).get("stopConfirmationStatus"),"an unrelated success response is never an acknowledgement");
+   assertEquals(1,body(recovered.sweep(checker,k())).get("stopConfirmationsConfirmed"));
+   assertEquals("CONFIRMED",recovered.list(checker).getFirst().get("stopConfirmationStatus"));
+   int calls=M08_CALLS.get();
+   assertEquals(true,body(recovered.resolve(second,resolveKey,ex)).get("m08StopResolved"));
+   assertEquals(0,body(recovered.sweep(checker,k())).get("stopConfirmationsAttempted"));
+   assertEquals(calls,M08_CALLS.get(),"receipt prevents redundant peer calls");
+  }
+  assertEquals("HANDOVER_DID_NOT_OCCUR",clinicalText("SELECT resolution FROM medication_release_stops WHERE ticket_id=?::uuid",ticket));
+  assertEquals(1,clinicalCount("SELECT count(*) FROM medication_commands WHERE operation='medication.release.stop_resolution' AND command_id=?::uuid",ReleaseAuthority.commandId(d,"stop-resolution").toString()));
+  assertEquals("0",local("SELECT count(*)::text FROM synqoria_pharmacy.handovers WHERE dispense_id=?::uuid",d.toString()));
+  assertEquals("0",local("SELECT count(*)::text FROM synqoria_pharmacy.stock_ledger WHERE dispense_id=?::uuid AND entry_type='DISPENSE'",d.toString()));
+  assertEquals("1",local("SELECT count(*)::text FROM synqoria_pharmacy.audit_events WHERE aggregate_id=?::uuid AND action='M08_STOP_CONFIRMED'",d.toString()));
  }
 
  @Test void lostConsumeResponseIsResolvedByLookupAndNeverRepeated()throws Exception{

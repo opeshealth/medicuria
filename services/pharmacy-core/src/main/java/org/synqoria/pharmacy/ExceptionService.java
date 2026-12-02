@@ -53,6 +53,8 @@ public class ExceptionService {
   a.require(Perm.EXCEPTION_RESOLVE);
   Reply reply=db.command(a,key,"exception.resolve",id,()->{
    Map<String,Object> e=db.one("SELECT status,dispense_id,kind,proposed_outcome,proposed_by FROM "+S+"dispense_exceptions WHERE exception_id=? FOR UPDATE",id);
+   if("RESOLVED".equals(e.get("status"))&&"STOP_REQUESTED".equals(e.get("kind")))
+    return new Reply(200,m("exceptionId",id,"status","RESOLVED","dispenseId",e.get("dispenseId"),"stopOutcome",true));
    if(!"PROPOSED".equals(e.get("status")))throw new Violation("invalid_transition");
    if(a.id().equals(e.get("proposedBy")))throw new Violation("resolver_must_be_independent");
    UUID did=Db.uuid(e.get("dispenseId"));
@@ -77,44 +79,65 @@ public class ExceptionService {
    }
    db.jdbc.update("UPDATE "+S+"dispense_exceptions SET status='RESOLVED',resolved_by=?,resolved_at=?,row_version=row_version+1 WHERE exception_id=?",a.id(),db.ts(db.now()),id);
    db.audit(a,key,"EXCEPTION",id,"RESOLVED","PROPOSED","RESOLVED",m("outcome",outcome,"dispenseId",did.toString()));
-   return new Reply(200,m("exceptionId",id,"status","RESOLVED","dispenseId",did,"stopOutcome","STOP_REQUESTED".equals(e.get("kind"))?("RESERVATION_RELEASED".equals(status)?"NOT_HANDED_OVER":outcome):null)); // a released reservation was never handed over, whatever the settled label
+   return new Reply(200,m("exceptionId",id,"status","RESOLVED","dispenseId",did,"stopOutcome","STOP_REQUESTED".equals(e.get("kind"))?true:null));
   });
   Map<String,Object> out=new LinkedHashMap<>(db.map(reply.body()));
-  Object stop=out.remove("stopOutcome");
-  if(stop!=null)out.put("m08StopResolved",dispenses.resolveStopAtM08(a,UUID.fromString(out.get("dispenseId").toString()),!"NOT_HANDED_OVER".equals(stop)));
+  if(out.remove("stopOutcome")!=null){
+   boolean confirmed=dispenses.resolveStopAtM08(a,key,Db.uuid(out.get("dispenseId")));
+   out.put("m08StopResolved",confirmed);
+   out.put("stopConfirmationStatus",confirmed?"CONFIRMED":"PENDING");
+  }
   return new Reply(reply.status(),out);
  }
 
- /** Timers come only from RELEASE_TIMING configuration. With none, the sweep does nothing. It opens and escalates exceptions; it never closes one. */
+ /** Runs the governed timers and retries already reconciled stops. Elapsed time never resolves a physical outcome. */
  public Reply sweep(Actor a,UUID key){
   a.require(Perm.EXCEPTION_RESOLVE);
-  return db.command(a,key,"exception.sweep",m("at",db.now().toString()),()->{
-   var cfg=db.rows("SELECT body FROM "+S+"governed_config_versions WHERE kind='RELEASE_TIMING' AND config_key='DEFAULT' AND status='ACTIVE'");
-   if(cfg.isEmpty())return new Reply(200,m("configured",false,"opened",0,"escalated",0));
-   Map<String,Object> body=db.map(cfg.getFirst().get("body"));
-   Instant now=db.now();
-   Instant openBefore=now.minusSeconds(((Number)body.get("unconfirmedExceptionSeconds")).longValue());
-   Instant escalateBefore=now.minusSeconds(((Number)body.get("escalationSeconds")).longValue());
-   int opened=0;
-   for(var d:db.rows("SELECT dispense_id,status FROM "+S+"dispenses WHERE status IN ('CONSUME_PENDING','AUTHORIZED') AND status_changed_at<=? ORDER BY dispense_id LIMIT 200 FOR UPDATE",db.ts(openBefore))){
-    String kind="CONSUME_PENDING".equals(d.get("status"))?"OUTCOME_UNKNOWN":"UNCONFIRMED_HANDOVER";
-    UUID did=Db.uuid(d.get("dispenseId"));
-    if(db.rows("SELECT 1 FROM "+S+"dispense_exceptions WHERE dispense_id=? AND kind=? AND status<>'RESOLVED'",did,kind).isEmpty()){
-     dispenses.openException(a,key,did,kind,m("note","timer elapsed without confirmation"));opened++;
-    }
-   }
-   int escalated=0;
-   for(var e:db.rows("SELECT exception_id,status FROM "+S+"dispense_exceptions WHERE status<>'RESOLVED' AND escalated_at IS NULL AND opened_at<=? ORDER BY exception_id LIMIT 200 FOR UPDATE",db.ts(escalateBefore))){
-    UUID ex=Db.uuid(e.get("exceptionId"));
-    db.jdbc.update("UPDATE "+S+"dispense_exceptions SET escalated_at=?,row_version=row_version+1 WHERE exception_id=?",db.ts(now),ex);
-    db.audit(a,key,"EXCEPTION",ex,"ESCALATED",(String)e.get("status"),(String)e.get("status"),m());escalated++;
-   }
-   return new Reply(200,m("configured",true,"opened",opened,"escalated",escalated));
+  Reply reply=db.command(a,key,"exception.sweep",m(),()->{
+   Map<String,Object> result=sweepTimers(a,key);
+   // A retried sweep must not select a different batch under the same idempotency key.
+   var pending=db.rows("SELECT d.dispense_id FROM "+S+"dispenses d WHERE d.stop_requested AND d.m08_stop_confirmed_at IS NULL AND EXISTS "+
+    "(SELECT 1 FROM "+S+"dispense_exceptions e WHERE e.cell_id=d.cell_id AND e.facility_id=d.facility_id AND e.dispense_id=d.dispense_id AND e.kind='STOP_REQUESTED' AND e.status='RESOLVED') "+
+    "ORDER BY d.m08_stop_attempted_at NULLS FIRST,d.dispense_id LIMIT 5");
+   result.put("stopConfirmationIds",pending.stream().map(d->d.get("dispenseId").toString()).toList());
+   return new Reply(200,result);
   });
+  // Only completed human decisions may be retried. M08 independently authorizes this caller.
+  Map<String,Object> result=new LinkedHashMap<>(db.map(reply.body()));
+  List<?> selected=(List<?>)result.remove("stopConfirmationIds");
+  int confirmed=0;
+  for(Object id:selected)if(dispenses.resolveStopAtM08(a,key,Db.uuid(id)))confirmed++;
+  result.put("stopConfirmationsAttempted",selected.size());
+  result.put("stopConfirmationsConfirmed",confirmed);
+  return new Reply(reply.status(),result);
+ }
+
+ private Map<String,Object> sweepTimers(Actor a,UUID key){
+  var cfg=db.rows("SELECT body FROM "+S+"governed_config_versions WHERE kind='RELEASE_TIMING' AND config_key='DEFAULT' AND status='ACTIVE'");
+  if(cfg.isEmpty())return m("configured",false,"opened",0,"escalated",0);
+  Map<String,Object> body=db.map(cfg.getFirst().get("body"));
+  Instant now=db.now();
+  Instant openBefore=now.minusSeconds(((Number)body.get("unconfirmedExceptionSeconds")).longValue());
+  Instant escalateBefore=now.minusSeconds(((Number)body.get("escalationSeconds")).longValue());
+  int opened=0;
+  for(var d:db.rows("SELECT dispense_id,status FROM "+S+"dispenses WHERE status IN ('CONSUME_PENDING','AUTHORIZED') AND status_changed_at<=? ORDER BY dispense_id LIMIT 200 FOR UPDATE",db.ts(openBefore))){
+   String kind="CONSUME_PENDING".equals(d.get("status"))?"OUTCOME_UNKNOWN":"UNCONFIRMED_HANDOVER";
+   UUID did=Db.uuid(d.get("dispenseId"));
+   if(db.rows("SELECT 1 FROM "+S+"dispense_exceptions WHERE dispense_id=? AND kind=? AND status<>'RESOLVED'",did,kind).isEmpty()){
+    dispenses.openException(a,key,did,kind,m("note","timer elapsed without confirmation"));opened++;
+   }
+  }
+  int escalated=0;
+  for(var e:db.rows("SELECT exception_id,status FROM "+S+"dispense_exceptions WHERE status<>'RESOLVED' AND escalated_at IS NULL AND opened_at<=? ORDER BY exception_id LIMIT 200 FOR UPDATE",db.ts(escalateBefore))){
+   UUID ex=Db.uuid(e.get("exceptionId"));
+   db.jdbc.update("UPDATE "+S+"dispense_exceptions SET escalated_at=?,row_version=row_version+1 WHERE exception_id=?",db.ts(now),ex);
+   db.audit(a,key,"EXCEPTION",ex,"ESCALATED",(String)e.get("status"),(String)e.get("status"),m());escalated++;
+  }
+  return m("configured",true,"opened",opened,"escalated",escalated);
  }
 
  public List<Map<String,Object>> list(Actor a){
   a.require(Perm.READ);
-  return db.scoped(a,()->db.rows("SELECT e.exception_id,e.dispense_id,e.kind,e.status,e.evidence,e.opened_at,e.escalated_at,e.proposed_outcome,e.proposed_evidence,e.proposed_by,e.resolved_by,e.resolved_at,d.status AS dispense_status FROM "+S+"dispense_exceptions e JOIN "+S+"dispenses d ON d.cell_id=e.cell_id AND d.facility_id=e.facility_id AND d.dispense_id=e.dispense_id ORDER BY (e.status='RESOLVED'),e.opened_at DESC LIMIT 200"));
+  return db.scoped(a,()->db.rows("SELECT e.exception_id,e.dispense_id,e.kind,e.status,e.evidence,e.opened_at,e.escalated_at,e.proposed_outcome,e.proposed_evidence,e.proposed_by,e.resolved_by,e.resolved_at,d.status AS dispense_status, CASE WHEN e.kind='STOP_REQUESTED' AND e.status='RESOLVED' THEN CASE WHEN d.m08_stop_confirmed_at IS NULL THEN 'PENDING' ELSE 'CONFIRMED' END END AS stop_confirmation_status FROM "+S+"dispense_exceptions e JOIN "+S+"dispenses d ON d.cell_id=e.cell_id AND d.facility_id=e.facility_id AND d.dispense_id=e.dispense_id ORDER BY (e.status='RESOLVED' AND (e.kind<>'STOP_REQUESTED' OR d.m08_stop_confirmed_at IS NOT NULL)),e.opened_at DESC LIMIT 200"));
  }
 }
