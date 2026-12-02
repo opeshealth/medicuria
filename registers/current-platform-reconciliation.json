@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-29T17:43:02+00:00",
-  "mainShaInspected": "c36810c90675f24d757db5c295fb2df4eeeaa267",
+  "generatedAtUtc": "2026-11-29T18:28:12+00:00",
+  "mainShaInspected": "d05ddccb46b54f3da5e510b0d677c56df8b073f2",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 7
+    "openPrs": 9
   },
   "activeWork": {
     "claude": {
@@ -251,14 +251,6 @@
       "draft": false
     },
     {
-      "number": 486,
-      "title": "M32: clear protected privacy workspaces when a session expires",
-      "head": "9c024d4d95413c424207500e0534eb4519570948",
-      "branch": "codex/m32-privacy-session-recovery-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 488,
       "title": "Fix production worker credentials and gated service image startup",
       "head": "14ebb2ecf071c96544ca0cf02f9010703932c291",
@@ -269,7 +261,7 @@
     {
       "number": 496,
       "title": "Route the synthetic worker grants to their owning databases",
-      "head": "1243543314f3d077e6f7e90578e3e92b4ae3cfd1",
+      "head": "9d10116cfe1bb01474607a43d8459214ed992c60",
       "branch": "codex/synthetic-worker-source-database-2026-11-29",
       "base": "main",
       "draft": false
@@ -277,8 +269,32 @@
     {
       "number": 499,
       "title": "Exercise the clinical note journey through the unified staff shell",
-      "head": "8d5f0257dc922c7567569e3c27e598a04028e8aa",
+      "head": "48d4f36089478556afa908dd65e0875999caed4d",
       "branch": "codex/m05-clinical-navigation-evidence",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 500,
+      "title": "Open secondary accounts through the real synthetic browser picker",
+      "head": "11194ea7e982729c798fcdd1e5dc79383c49f7a4",
+      "branch": "codex/synthetic-browser-account-disclosure-2026-11-29",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 501,
+      "title": "Keep workforce skip links visible above scrolled content",
+      "head": "839f5dbd1e602b415b47e68312a04eeff65bf3a9",
+      "branch": "codex/shared-workforce-skip-focus-2026-11-29",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 502,
+      "title": "Exercise prescribing navigation and verify the closed medication gate separately",
+      "head": "57aa3d70f9110b7d53239b000dd0f7bfb76b1ede",
+      "branch": "codex/m08-medication-navigation-evidence",
       "base": "main",
       "draft": false
     }

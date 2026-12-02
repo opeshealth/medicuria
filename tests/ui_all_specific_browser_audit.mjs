@@ -29,7 +29,42 @@ function activeLabelCount(spec,tab,counts){
   case "H":return counts.metrics===n;
  }
 }
+async function selectTab(page,spec,index){
+ const tab=page.getByRole("tab",{name:spec.tabs[index],exact:true});
+ await tab.click();
+ await page.getByRole("tab",{name:spec.tabs[index],exact:true,selected:true}).waitFor({timeout:3000});
+ await page.getByRole("tabpanel",{name:spec.tabs[index],exact:true}).waitFor({timeout:3000});
+}
+
+async function checkTabHydration(){
+ const spec=specs.find(screen=>screen.id==="M08-S06");
+ const page=await context.newPage();
+ let releaseScripts;
+ const scriptsHeld=new Promise(resolve=>{releaseScripts=resolve;});
+ await page.route("**/_next/static/**/*.js",async route=>{
+  await scriptsHeld;
+  await route.continue();
+ });
+ try{
+  await page.goto(base+"/ui/catalog/"+spec.id,{waitUntil:"commit",timeout:30000});
+  const tabs=page.getByRole("tab");
+  await tabs.first().waitFor({timeout:15000});
+  assert.equal(await tabs.count(),spec.tabs.length);
+  assert.equal(await tabs.evaluateAll(buttons=>buttons.every(button=>button.disabled)),true,
+   "The server-rendered tab strip must wait for its event handlers");
+  releaseScripts();
+  await selectTab(page,spec,1);
+ }catch(error){
+  recordFail(spec,1440,"tab-hydration",String(error).slice(0,350));
+ }finally{
+  releaseScripts();
+  await page.unrouteAll({behavior:"wait"});
+  await page.close();
+ }
+}
+
 try{
+ await checkTabHydration();
  // Basic HTTP contract for all 261 canonical routes.
  for(const row of registry.screen_register){
   let response;
@@ -72,8 +107,8 @@ try{
     }
     if(width===1440&&sampleShots.includes(spec.id)){await page.screenshot({path:resolve(out,spec.module+"-"+spec.id+"-1440.png"),fullPage:true});}
     for(let i=0;i<spec.tabs.length;i++){
-     await page.getByRole("tab").nth(i).click();
-     if((await page.getByRole("tab").nth(i).getAttribute("aria-selected"))!=="true")recordFail(spec,width,"tab-selection",i);
+     try{await selectTab(page,spec,i);}
+     catch(error){recordFail(spec,width,"tab-selection",{tab:i,detail:String(error).slice(0,350)});}
      const counts=await page.evaluate(()=>({
       fields:document.querySelectorAll('.syn-specific-field[data-canonical-field]').length,
       details:document.querySelectorAll('.syn-specific-attrs dt').length,
