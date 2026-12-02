@@ -22,6 +22,9 @@ on:
       - '.github/workflows/synthetic-browser-e2e.yml'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   # Non-blocking until the shell and wiring PRs land: the table is the evidence, fail rows are expected meanwhile.
   every-screen:

@@ -15,6 +15,9 @@ on:
       - '.github/workflows/p03-verified-session-route-ci.yml'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   verified-session-and-real-next-build:
     runs-on: ubuntu-latest

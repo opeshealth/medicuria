@@ -29,6 +29,9 @@ on:
       - '.github/workflows/m09-administration-ci.yml'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   web:
     name: M09 BFF (503 module_not_authorized / cell_not_integrated), OpenAPI parity, screens EN/FR, route wiring (node 26)

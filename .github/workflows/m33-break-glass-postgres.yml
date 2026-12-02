@@ -13,6 +13,9 @@ on:
       - .github/workflows/m33-break-glass-postgres.yml
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   break-glass-rls:
     runs-on: ubuntu-latest

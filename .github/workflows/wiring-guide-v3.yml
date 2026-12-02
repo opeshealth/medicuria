@@ -18,6 +18,9 @@ on:
         options: [M01, M02, M03, M04, M05, M06, M21]
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   static-inventory:
     runs-on: ubuntu-latest

@@ -4,6 +4,9 @@ on:
     paths: ['services/specialty-core/**','apps/web/components/specialty/**','apps/web/lib/specialty/**','apps/web/app/workforce/specialties/**','apps/web/app/api/specialty/**','tests/m17_specialty_web.test.mjs','.github/workflows/m17-specialty-ci.yml']
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   real-postgres:
     runs-on: ubuntu-latest

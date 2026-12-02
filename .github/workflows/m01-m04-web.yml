@@ -27,6 +27,9 @@ on:
       - '.github/workflows/m01-m04-web.yml'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   m01-m04-contract:
     runs-on: ubuntu-latest

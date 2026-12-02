@@ -34,6 +34,9 @@ on:
       - '.github/workflows/m07-safety-state-ci.yml'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   contracts:
     name: M07 OpenAPI parity, M26 AllergyFeed compatibility, schema structure, PG skip inventory

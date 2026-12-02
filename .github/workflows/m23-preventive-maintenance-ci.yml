@@ -19,6 +19,9 @@ on:
       - '.github/workflows/m23-preventive-maintenance-ci.yml'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   contract:
     name: M23 OpenAPI parity (routes, permissions, request records, idempotency)

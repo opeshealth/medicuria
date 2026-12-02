@@ -57,6 +57,9 @@ on:
       - 'apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   register:
     name: MEGA-600 checkpoint registers (structure, evidence paths, honesty rules)

@@ -12,6 +12,9 @@ on:
       - .github/workflows/p03-replay-postgres-integration.yml
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   postgres-replay-security:
     runs-on: ubuntu-latest

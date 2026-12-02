@@ -13,6 +13,9 @@ on:
       - .github/workflows/p03-session-janitor.yml
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   janitor-rls-postgres:
     runs-on: ubuntu-latest

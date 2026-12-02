@@ -16,6 +16,9 @@ on:
       - '.github/workflows/a11y-wcag-audit.yml'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   axe-keyboard:
     runs-on: ubuntu-24.04

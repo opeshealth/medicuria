@@ -15,6 +15,9 @@ on:
       - '.github/workflows/m40-offsite-object-lock-ci.yml'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   s3-versioned-object-lock:
     runs-on: ubuntu-latest

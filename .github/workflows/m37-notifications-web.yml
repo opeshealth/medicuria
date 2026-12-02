@@ -23,6 +23,9 @@ on:
       - '.github/workflows/m37-notifications-web.yml'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   m37-contract:
     runs-on: ubuntu-latest

@@ -15,6 +15,9 @@ on:
       - 'tests/ui_identity_browser_audit.mjs'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   ui-chromium:
     runs-on: ubuntu-24.04

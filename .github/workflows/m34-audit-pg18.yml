@@ -12,6 +12,9 @@ on:
       - '.github/workflows/m34-audit-pg18.yml'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   java-domain:
     strategy:
