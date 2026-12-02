@@ -10,16 +10,16 @@ const labels={
  en:{title:"Staff ID badge",issue:"Issue or replace badge",revoke:"Revoke badge",print:"Print staff ID",id:"Staff ID",
   replace:"Issuing a badge disables any previously issued badge for this employee.",stop:"Revoke this employee’s current badge?",
   confirm:"Confirm",cancel:"Cancel",retry:"Retry the same request",denied:"Badge management is unavailable for this employee.",
-  unknown:"The result is unconfirmed.",revoked:"Badge revoked",ready:"Badge ready to print",image:"Staff attendance QR code",
+  unknown:"The result is unconfirmed.",shown:"The badge was issued, but its code is shown only once and did not reach this page. Issue a replacement badge.",revoked:"Badge revoked",ready:"Badge ready to print",image:"Staff attendance QR code",
   printHelp:"Use Print staff ID to print this badge by itself."},
  fr:{title:"Badge du personnel",issue:"Émettre ou remplacer le badge",revoke:"Révoquer le badge",print:"Imprimer le badge",id:"Matricule",
   replace:"L’émission désactive tout badge précédent de cette personne.",stop:"Révoquer le badge actuel de cette personne ?",
   confirm:"Confirmer",cancel:"Annuler",retry:"Réessayer la même demande",denied:"La gestion du badge est indisponible pour cette personne.",
-  unknown:"Le résultat reste à confirmer.",revoked:"Badge révoqué",ready:"Badge prêt à imprimer",image:"Code QR de pointage",
+  unknown:"Le résultat reste à confirmer.",shown:"Le badge a été émis, mais son code n’est affiché qu’une fois et n’est pas parvenu à cette page. Émettez un badge de remplacement.",revoked:"Badge révoqué",ready:"Badge prêt à imprimer",image:"Code QR de pointage",
   printHelp:"Utilisez Imprimer le badge pour imprimer uniquement ce badge."}
 };
 type Action="issue"|"revoke";
-type Issued={scan:string;staffNumber:string;revision:number};
+type Issued={scan:string|null;staffNumber:string;revision:number};
 
 export function StaffBadge({id,number,name,active,lang}:{id:string;number:string;name:string;active:boolean;lang:Lang}){
  const t=labels[lang],lock=useRef(false);
@@ -36,7 +36,8 @@ export function StaffBadge({id,number,name,active,lang}:{id:string;number:string
    const result=await call<Issued&{status:string}>("POST","staff/"+id+"/badge"+(revoke?"/revoke":""),{key:command.key,body:{}});
    if(result.ok&&result.data&&Number.isSafeInteger(result.data.revision)&&result.data.revision>0){
     if(revoke&&result.data.status==="REVOKED"){setMessage(t.revoked);setCommand(null);return;}
-    if(!revoke&&result.data.staffNumber===number&&scanType(result.data.scan)==="BADGE"){
+    if(!revoke&&result.data.staffNumber===number&&result.data.scan===null){setMessage(t.shown);setCommand(null);return;}
+    if(!revoke&&result.data.staffNumber===number&&result.data.scan&&scanType(result.data.scan)==="BADGE"){
      const qr=qrcode(0,"M");qr.addData(result.data.scan);qr.make();
      setImage(qr.createDataURL(8,32));setMessage(t.ready);setCommand(null);return;
     }

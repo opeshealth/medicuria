@@ -14,6 +14,7 @@ import org.synqoria.hr.domain.Domain.*;
 /** M24-S01/S02: organisation, workforce records, dated lifecycle changes (maker-checker) and employment contracts. */
 @Service
 public class StaffService {
+ private static final java.security.SecureRandom BADGE_RANDOM=new java.security.SecureRandom();
  private final Db db;
  public StaffService(Db db){this.db=db;}
 
@@ -76,13 +77,15 @@ public class StaffService {
    return new Reply(201,staff(a,id));
   });
  }
+ /** The code is returned once and stored only as a hash; a replay of the same command confirms the issue with a null code. */
  public Reply issueBadge(Actor a,UUID cmd,UUID staffId){
   a.require(Perm.STAFF_MANAGE);
   return db.command(a,cmd,"BADGE_ISSUE",staffId,()->{
    db.lockAttendance(staffId);
    var person=db.one("SELECT staff_number,status FROM synqoria_hr.staff WHERE id=? FOR UPDATE",staffId);
    if(!"ACTIVE".equals(person.get("status")))throw new Violation("invalid_transition");
-   String scan="SYNQORIA:BADGE:1:"+UUID.randomUUID();
+   // All 128 bits are random (ASVS 5.0 11.5.1); UUID.randomUUID fixes six of them.
+   String scan="SYNQORIA:BADGE:1:"+new UUID(BADGE_RANDOM.nextLong(),BADGE_RANDOM.nextLong());
    long revision=db.jdbc.queryForObject("""
     INSERT INTO synqoria_hr.staff_badges(cell_id,facility_id,staff_id,badge_hash,revision) VALUES (?,?,?,?,1)
     ON CONFLICT (cell_id,facility_id,staff_id) DO UPDATE SET badge_hash=EXCLUDED.badge_hash,
@@ -90,6 +93,9 @@ public class StaffService {
     """,Long.class,a.cell(),a.facility(),staffId,Db.sha(scan));
    db.audit(a,cmd,"STAFF_BADGE",staffId,"ISSUE",null,"ISSUED",revision,Map.of());
    return new Reply(200,m("staffNumber",person.get("staffNumber"),"scan",scan,"revision",revision));
+  },issued->{
+   var stored=(Map<?,?>)issued.body();
+   return new Reply(issued.status(),m("staffNumber",stored.get("staffNumber"),"scan",null,"revision",stored.get("revision")));
   });
  }
  public Reply revokeBadge(Actor a,UUID cmd,UUID staffId){
@@ -97,10 +103,18 @@ public class StaffService {
   return db.command(a,cmd,"BADGE_REVOKE",staffId,()->{
    db.lockAttendance(staffId);
    db.one("SELECT id FROM synqoria_hr.staff WHERE id=? FOR UPDATE",staffId);
-   var result=db.one("UPDATE synqoria_hr.staff_badges SET badge_hash=NULL,revision=revision+1 WHERE staff_id=? AND badge_hash IS NOT NULL RETURNING revision",staffId);
-   db.audit(a,cmd,"STAFF_BADGE",staffId,"REVOKE","ISSUED","REVOKED",((Number)result.get("revision")).longValue(),Map.of());
-   return new Reply(200,m("status","REVOKED","revision",result.get("revision")));
+   Object revision=disableBadge(a,cmd,staffId);
+   if(revision==null)throw new Violation("not_found");
+   return new Reply(200,m("status","REVOKED","revision",revision));
   });
+ }
+ /** Returns the new revision, or null when the employee holds no current badge. */
+ private Object disableBadge(Actor a,UUID cmd,UUID staffId){
+  var rows=db.rows("UPDATE synqoria_hr.staff_badges SET badge_hash=NULL,revision=revision+1 WHERE staff_id=? AND badge_hash IS NOT NULL RETURNING revision",staffId);
+  if(rows.isEmpty())return null;
+  Object revision=rows.getFirst().get("revision");
+  db.audit(a,cmd,"STAFF_BADGE",staffId,"REVOKE","ISSUED","REVOKED",((Number)revision).longValue(),Map.of());
+  return revision;
  }
  /** Minimised projection: never includes compensation. Confidential rows are filtered by row-level security. */
  private Map<String,Object> staff(Actor a,UUID id){
@@ -203,8 +217,11 @@ public class StaffService {
   long v=((Number)s.get("version")).longValue()+1;
   db.jdbc.update("UPDATE synqoria_hr.staff SET status=?,department_id=?,position_id=?,termination_date=?,last_effective_date=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",
    to.name(),dep,pos,term,Date.valueOf(eff),s.get("id"));
-  if(kind==ChangeKind.TERMINATE)
+  if(kind==ChangeKind.TERMINATE){
    db.jdbc.update("UPDATE synqoria_hr.contracts SET status='ENDED',effective_to=?,version=version+1 WHERE staff_id=? AND status='ACTIVE'",Date.valueOf(eff),s.get("id"));
+   // Without this a lost badge from the ended employment would work again after a REHIRE. The staff row lock above orders this against issueBadge.
+   disableBadge(a,cmd,(UUID)s.get("id"));
+  }
   db.jdbc.update("UPDATE synqoria_hr.staff_changes SET status='APPLIED',applied_at=clock_timestamp(),version=version+1 WHERE id=?",changeId);
   db.audit(a,cmd,"STAFF",(UUID)s.get("id"),kind.name(),from.name(),to.name(),v,m("effectiveDate",eff.toString(),"changeId",changeId.toString()));
  }

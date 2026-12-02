@@ -112,11 +112,12 @@ async function screenCases(ctx, screen, lang) {
       const other = mod.screens.find(s => s.id !== screen.id);
       await taskControl(page, other, lang).click();
       await page.waitForURL(u => u.pathname === stripHash(other.route), { timeout: 15000 });
+      // Same-document history: goBack can settle on the router's own replaceState, so wait for the route itself.
       await page.goBack({ waitUntil: "domcontentloaded" });
-      if (new URL(page.url()).pathname !== stripHash(screen.route)) throw new Error("Back did not return to the screen");
+      await page.waitForURL(u => u.pathname === stripHash(screen.route), { timeout: 15000 }).catch(() => { throw new Error("Back did not return to the screen"); });
       await assertRealScreen(page, screen);
       await page.goForward({ waitUntil: "domcontentloaded" });
-      if (new URL(page.url()).pathname !== stripHash(other.route)) throw new Error("Forward did not return to the next screen");
+      await page.waitForURL(u => u.pathname === stripHash(other.route), { timeout: 15000 }).catch(() => { throw new Error("Forward did not return to the next screen"); });
       await page.goBack({ waitUntil: "domcontentloaded" });
     });
     await check(screen.id, lang, "locale", async () => {

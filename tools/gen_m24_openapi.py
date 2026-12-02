@@ -136,6 +136,9 @@ gate_response("/gate/intent", "post", {"origin": "String", "challenge": "String"
 gate_response("/gate/punch", "post", {"commandId": "UUID", "staffNumber": "String", "visitId": "UUID",
                                       "direction": "String", "at": "Instant", "gate": "String"})
 gate_response("/staff/{id}/badge", "post", {"staffNumber": "String", "scan": "String", "revision": "long"})
+badge = paths["/staff/{id}/badge"]["post"]
+badge["description"] += " The badge code is returned once and stored only as a hash. A replay confirms the issue with a null `scan`; issue a replacement badge if the first reply was lost."
+badge["responses"]["200"]["content"]["application/json"]["schema"]["properties"]["scan"]["type"] = ["string", "null"]
 gate_response("/staff/{id}/badge/revoke", "post", {"status": "String", "revision": "long"})
 perms = sorted(set(PERM_CONST.values()))
 doc = {

@@ -530,7 +530,8 @@ paths:
     post:
       operationId: issueBadge
       summary: Issue badge
-      description: Requires `m24:staff_manage`.
+      description: Requires `m24:staff_manage`. The badge code is returned once and stored only as a hash. A replay confirms the issue with a
+        null `scan`; issue a replacement badge if the first reply was lost.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -559,7 +560,9 @@ paths:
                   staffNumber:
                     type: string
                   scan:
-                    type: string
+                    type:
+                    - string
+                    - 'null'
                   revision:
                     type: integer
         '404':

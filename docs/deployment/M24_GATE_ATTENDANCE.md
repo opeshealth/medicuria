@@ -49,6 +49,8 @@ Inject `SYNQORIA_GATE_STORE_PASSWORD` through the service manager's secret facil
 | Wrong site or phone | A poster from another facility, an ordinary phone trying to act as the gate terminal and a revoked staff badge must each fail. Confirm the attendance history is unchanged. |
 | Off-site access | Verify the witness cannot be reached through guest Wi-Fi, mobile data and remote VPN. Test from the actual network boundaries that staff can use. |
 | Missed exit and Wi-Fi loss | Disconnecting from Wi-Fi can make network status unverified. Confirm that the last recorded entry stays open. Report a missed exit to HR for review before payroll approval. |
+| Lost badge reply | Interrupt the reply while issuing a badge, then retry. The page confirms the issue without showing the code. Issue a replacement and confirm the unseen badge is refused. |
+| Ended employment | Terminate a synthetic employee who holds a badge. The badge must fail, and must still fail after a rehire until HR issues a new one. |
 | Lost device or replaced poster | Remove the handset's fingerprint or retired poster UUID from configuration and restart the listener. Revoke the handset's certificates and access according to hospital policy. Verify the old item fails and its enrolled replacement succeeds. |
 
 Record the HR build revision, handset model and app version, network used, gate, test operator, result and review date. A fixed printed QR can be photographed. The self-service evidence shows a valid posted code was submitted from an admitted network. Its ability to locate the person depends on the network boundary and how the hospital supervises the gate. Attendance reports the last recorded crossing. Continuous physical presence requires separate evidence.
@@ -70,6 +72,18 @@ Backend revision `8b6c9a54cb6a23127912cabaad13debeb0d8548c` and client revision 
 
 Print an enrolled gate poster with `node tools/m24_gate_poster.mjs <gate-uuid> <new-html-file>`. In the HR staff record, choose **Staff ID badge**, issue the badge for the active employee, and print it. The poster and badge contain different QR formats. Staff ID, entry or exit, and time appear on the confirmed receipt. Wi-Fi loss alone leaves an open entry on the record.
 
+
+## Badge code handling · 2 December 2026
+
+| Rule | Standard | Behaviour |
+| --- | --- | --- |
+| Show once, store a hash | OWASP ASVS 5.0, secret handling | The code reaches only the first reply. The idempotency receipt keeps the staff number and revision with a null code. A retry after a lost reply confirms the issue and asks HR for a replacement badge. |
+| 128 random bits | OWASP ASVS 5.0, 11.5.1 | All bits of the code come from `SecureRandom`. The printed format is unchanged. |
+| End with the employment | OWASP ASVS 5.0, session and token termination | Applying a termination revokes the badge with an audit event. A rehire needs a newly issued badge. |
+
+Both faults were reproduced on PostgreSQL 18.6 before the repair: the receipt retained the code, and a badge from an ended employment recorded a crossing after a rehire. After the repair, Maven `verify` ran 54 tests with no failure or skip (33 database, six signed HTTP, 15 domain). The controlled Chrome suite passed 22 assertion groups, and the gate witness suite passed six tests. The earlier test that expected a replay to return the code now expects it to be withheld. Badges issued before this change keep their stored receipts: reissue them and remove those receipts before any site uses real staff badges.
+
+A visit left open when employment ends stays open. HR records the missing exit through manual attendance.
 
 ## Desktop demo verification · 29 November 2026
 

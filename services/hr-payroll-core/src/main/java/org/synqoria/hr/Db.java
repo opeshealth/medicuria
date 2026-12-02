@@ -10,6 +10,7 @@ import java.time.Clock;
 import java.time.ZoneId;
 import java.util.*;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -74,6 +75,10 @@ public class Db {
   * rejections); same key + different request is an idempotency_collision.
   */
  public Reply command(Actor actor,UUID commandId,String kind,Object request,Supplier<Reply> body){
+  return command(actor,commandId,kind,request,body,UnaryOperator.identity());
+ }
+ /** {@code receipt} maps the reply to what is stored for replays, so a one-time secret reaches only the first caller. */
+ Reply command(Actor actor,UUID commandId,String kind,Object request,Supplier<Reply> body,UnaryOperator<Reply> receipt){
   if(commandId==null)throw new Violation("idempotency_key_required");
   String hash=sha(kind+"|"+encode(request));
   return scoped(actor,()->{
@@ -86,7 +91,7 @@ public class Db {
    if(row.get("response")!=null)return new Reply(((Number)row.get("http_status")).intValue(),decode((String)row.get("response")));
    Reply reply=body.get();
    jdbc.update("UPDATE synqoria_hr.command_idempotency SET response=?::jsonb,http_status=? "+
-    "WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=?",encode(reply.body()),reply.status(),
+    "WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=?",encode(receipt.apply(reply).body()),reply.status(),
     actor.cell(),actor.facility(),actor.id(),commandId);
    return reply;
   });

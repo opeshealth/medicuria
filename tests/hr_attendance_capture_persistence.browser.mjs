@@ -12,7 +12,7 @@ const webpack=require("next/dist/compiled/webpack/webpack").webpack;
 const temporary=await mkdtemp(path.join(tmpdir(),"synqoria-attendance-capture-"));
 const A="11111111-1111-4111-8111-111111111111",B="22222222-2222-4222-8222-222222222222",ID="33333333-3333-4333-8333-333333333333";
 let browser,mode="normal",hold=null,groups=0,access={self:true,attendant:true,workday:true};
-const posts=[],errors=[],gatePosts=[],witnessPosts=[],badgeOps=[],gets=[];
+const posts=[],errors=[],gatePosts=[],witnessPosts=[],badgeOps=[],gets=[];let lostBadge=null;
 const badge="SYNQORIA:BADGE:1:"+A,gate="SYNQORIA:GATE:1:"+B;
 const defer=()=>{let resolve;return {promise:new Promise(r=>resolve=r),resolve:()=>resolve()};};
 try{
@@ -34,6 +34,11 @@ try{
   }
   if(endpoint==="staff/"+A+"/badge"||endpoint==="staff/"+A+"/badge/revoke"){
    badgeOps.push(endpoint);
+   if(lostBadge){
+    lostBadge.push(req.headers()["idempotency-key"]);
+    if(lostBadge.length===1){await route.abort("failed");return;}
+    await route.fulfill({json:{scan:null,staffNumber:"STAFF01",revision:3}});return;
+   }
    await route.fulfill({json:endpoint.endsWith("/revoke")?{status:"REVOKED",revision:2}:{scan:badge,staffNumber:"STAFF01",revision:1}});return;
   }
   if(endpoint==="gate/intent"){
@@ -113,7 +118,17 @@ try{
   await page.getByText("Badge revoked",{exact:true}).waitFor();
   assert.equal(await page.getByAltText("Staff attendance QR code").count(),0);
   assert.deepEqual(badgeOps,["staff/"+A+"/badge","staff/"+A+"/badge/revoke"]);
-  groups+=7;
+  // The service never returns a badge code twice: a retry after a lost reply must end with a clear next step.
+  lostBadge=[];
+  await page.getByRole("button",{name:"Issue or replace badge"}).click();
+  await page.getByRole("button",{name:"Confirm",exact:true}).click();
+  await page.getByRole("button",{name:"Retry the same request"}).click();
+  await page.getByText(/its code is shown only once/).waitFor();
+  assert.equal(lostBadge.length,2);assert.equal(lostBadge[0],lostBadge[1]);
+  assert.equal(await page.getByAltText("Staff attendance QR code").count(),0);
+  assert.equal(await page.getByRole("button",{name:"Issue or replace badge"}).count(),1);
+  lostBadge=null;
+  groups+=8;
   await page.setViewportSize({width:1280,height:900});
  }
  await page.locator("#m26-lang").selectOption("en");await page.locator("#at-sq").fill("fi");await page.getByRole("button",{name:/Alpha, Fixture/}).click();

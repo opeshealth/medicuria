@@ -93,7 +93,7 @@ class HrPgIntegrationTest {
   String station=poster.substring(poster.lastIndexOf(':')+1);
   UUID issue=k();
   String badge=(String)body(ok(staff.issueBadge(officer,issue,staffId))).get("scan");
-  assertEquals(badge,body(ok(staff.issueBadge(officer,issue,staffId))).get("scan"));
+  assertNull(body(ok(staff.issueBadge(officer,issue,staffId))).get("scan"),"a replay must not return the badge code again");
   var in=new GateRequest(poster,"IN");
   var out=new GateRequest(badge,"OUT");
   UUID command=k();
@@ -166,6 +166,48 @@ class HrPgIntegrationTest {
   assertEquals(0,admin.queryForObject("SELECT count(*) FROM synqoria_hr.staff_badges WHERE badge_hash IS NOT NULL",Integer.class));
   assertEquals(0,admin.queryForObject("SELECT count(*) FROM synqoria_hr.audit_events WHERE details::text LIKE '%SYNQORIA:BADGE:%'",Integer.class));
 
+ }
+
+ /** OWASP ASVS 5.0: a badge code is shown once, is stored only as a hash, and ends with the employment it was issued for. */
+ @Test void badgeCodeIsShownOnceNeverStoredAndEndsAtTermination()throws Exception{
+  UUID id=activeStaff("ONCE1","1000");
+  UUID issue=k();
+  var first=body(ok(staff.issueBadge(officer,issue,id)));
+  String badge=(String)first.get("scan");
+  for(String table:List.of("command_idempotency","audit_events","outbox","staff_badges"))
+   assertFalse(admin.queryForList("SELECT t::text AS r FROM synqoria_hr."+table+" t").toString().contains(badge.substring(badge.lastIndexOf(':')+1)),table+" retains the badge code");
+  var replay=body(ok(staff.issueBadge(officer,issue,id)));
+  assertNull(replay.get("scan"),"a replay confirms the issue without disclosing the code again");
+  assertEquals("ONCE1",replay.get("staffNumber"));assertEquals(((Number)first.get("revision")).longValue(),((Number)replay.get("revision")).longValue());
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM synqoria_hr.staff_badges WHERE staff_id=? AND badge_hash=? AND revision=1",Integer.class,id,Db.sha(badge)),"a replay does not replace the issued badge");
+  var keys=java.security.KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+  admin.update("INSERT INTO synqoria_hr.gate_authorities VALUES (?,?,?,?)",cell,facility,"https://gate.synthetic.test",Base64.getEncoder().encodeToString(keys.getPublic().getEncoded()));
+  Actor guard=a(k(),Perm.GATE_RECORD);
+  change(id,"SUSPEND",LocalDate.parse("2026-11-07"));
+  assertEquals("permission_denied",code(()->assisted(guard,badge,"IN",keys.getPrivate())));
+  change(id,"REINSTATE",LocalDate.parse("2026-11-07"));
+  ok(assisted(guard,badge,"IN",keys.getPrivate()));
+  clock.now=clock.now.plusSeconds(3600);
+  ok(assisted(guard,badge,"OUT",keys.getPrivate()));
+  change(id,"TERMINATE",LocalDate.parse("2026-11-07"));
+  assertEquals("permission_denied",code(()->assisted(guard,badge,"IN",keys.getPrivate())));
+  clock.now=clock.now.plusSeconds(86400);
+  change(id,"REHIRE",LocalDate.parse("2026-11-08"));
+  assertEquals("permission_denied",code(()->assisted(guard,badge,"IN",keys.getPrivate())),"a badge from the ended employment stays dead after a rehire");
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM synqoria_hr.audit_events WHERE aggregate_type='STAFF_BADGE' AND aggregate_id=? AND action='REVOKE'",Integer.class,id));
+  String next=(String)body(ok(staff.issueBadge(officer,k(),id))).get("scan");
+  ok(assisted(guard,next,"IN",keys.getPrivate()));
+ }
+ private void change(UUID id,String kind,LocalDate effective){
+  long version=admin.queryForObject("SELECT version FROM synqoria_hr.staff WHERE id=?",Long.class,id);
+  Map<String,Object> c=body(ok(staff.requestChange(officer,k(),id,new ChangeRequest(version,kind,effective,"synthetic "+kind,null,null))));
+  ok(staff.decideChange(manager,k(),id(c),new StaffService.Decision(ver(c),true,null)));
+ }
+ private Reply assisted(Actor guard,String badge,String direction,java.security.PrivateKey key){
+  UUID cmd=k();
+  String challenge=(String)time.gateIntent(guard,cmd,new GateRequest(badge,direction)).get("challenge");
+  try{return time.gatePunch(guard,cmd,new GatePunch(badge,direction,org.synqoria.hr.gate.GateProof.sign(key,challenge,"T_MAIN",clock.now)));}
+  catch(java.security.GeneralSecurityException e){throw new IllegalStateException(e);}
  }
 
  @Test void simultaneousSelfAndAssistedEntryCommitOneVisit()throws Exception{
