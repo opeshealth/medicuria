@@ -32,6 +32,15 @@ public final class LabConfigService {
   public Proposal {
    if (requiredAnalytes != null) requiredAnalytes = Collections.unmodifiableList(new ArrayList<>(requiredAnalytes));
   }
+  // Preserve the original wire fingerprint of previously recorded, panel-less requests.
+  String commandPayload() {
+   String fields = "Proposal[testCode=" + testCode + ", analyteCode=" + analyteCode + ", unit=" + unit +
+    ", reasonCode=" + reasonCode + ", display=" + display + ", terminologySystem=" + terminologySystem +
+    ", terminologyCode=" + terminologyCode + ", specimenTypeCode=" + specimenTypeCode + ", lowerBound=" + lowerBound +
+    ", upperBound=" + upperBound + ", timerSeconds=" + timerSeconds + ", escalateToRoleCode=" + escalateToRoleCode +
+    ", sourceRef=" + sourceRef;
+   return fields + (requiredAnalytes == null ? "]" : ", requiredAnalytes=" + requiredAnalytes + "]");
+  }
  }
 
  static String key(String kind, String test, String analyte, String unit, String reason) {
@@ -74,11 +83,12 @@ public final class LabConfigService {
 
  public Result propose(TrustedAccessContext a, UUID command, String kind, Proposal p, Instant now) {
   String ref = k.guard(a, "lab:config_propose");
-  validate(kind, p);
-  String d = digest("lab.config.propose", kind, String.valueOf(p));
+  if (p == null || kind == null) throw new Refused("invalid_config");
+  String d = digest("lab.config.propose", kind, p.commandPayload());
   return k.tx(c -> {
    UUID done = k.replay(c, command, "lab.config.propose", d);
    if (done != null) return new Result(done, true);
+   validate(kind, p);
    String key = key(kind, p.testCode(), p.analyteCode(), p.unit(), p.reasonCode());
    Integer next = one(c, "SELECT coalesce(max(version),0)+1 FROM lab_config_versions WHERE config_key = ?", r -> r.getInt(1), key);
    UUID id = UUID.randomUUID();

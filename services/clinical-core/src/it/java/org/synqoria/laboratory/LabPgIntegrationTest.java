@@ -308,6 +308,20 @@ final class LabPgIntegrationTest {
   ready();
   var makerContext = fx.ctx(maker);
   var catalogue = new LabConfigService(fx.kernel(makerContext));
+  var historical = LabFixture.test("SYN-T1", "SYN-SPECIMEN", null);
+  String oldWire = "Proposal[testCode=SYN-T1, analyteCode=null, unit=null, reasonCode=null, display=Synthetic test SYN-T1, " +
+   "terminologySystem=urn:synthetic:terminology, terminologyCode=SYN-SYN-T1, specimenTypeCode=SYN-SPECIMEN, lowerBound=null, " +
+   "upperBound=null, timerSeconds=null, escalateToRoleCode=null, sourceRef=SYNTHETIC-SOURCE-0001]";
+  var historicKey = UUID.randomUUID();
+  var historicId = UUID.randomUUID();
+  var kernel = fx.kernel(makerContext);
+  kernel.tx(c -> {
+   kernel.audit(c, makerContext, AUTH_REF, historicKey, "lab.config.propose", "lab_config", historicId, historicId,
+    LabKernel.digest("lab.config.propose", "TEST", oldWire));
+   return true;
+  });
+  assertEquals(historicId, catalogue.propose(makerContext, historicKey, "TEST", historical, Instant.now()).id());
+  assertEquals("panel_definition_required", refusal(() -> catalogue.propose(makerContext, UUID.randomUUID(), "TEST", historical, Instant.now())));
   for (List<String> invalid : List.of(List.<String>of(), List.of("A","A"), List.of("!"))) {
    assertEquals("panel_definition_required", refusal(() -> catalogue.propose(makerContext, UUID.randomUUID(), "TEST",
     LabFixture.test("SYN-T1", "SYN-SPECIMEN", invalid), Instant.now())));
