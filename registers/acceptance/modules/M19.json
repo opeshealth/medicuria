@@ -121,6 +121,15 @@
           "artifactUrl": "https://github.com/exerateanalytical/synqoria/pull/290",
           "reviewer": "none: author-run, not independently reviewed",
           "environment": "Author-run on Windows 11, JDK 25, local PostgreSQL 16.2 (NOT 18.6), synthetic data; reported by the authoring session; GitHub Actions on this head not yet green"
+        },
+        {
+          "requirementId": "M19-GATE-DATABASE",
+          "commitSha": "31244de3934af403fade9b96e3afc1373941d03a",
+          "command": "mvn -o -B -ntp clean verify (services/operations-core), fresh database with all migrations through V150 and the runtime-authority scripts",
+          "result": "385 tests, 0 failures, 0 errors, 0 skipped, including BillingPgTest 21 and 33 other billing tests; without the fix 5 of the 20 tests then in BillingPgTest failed",
+          "artifactUrl": "https://github.com/opeshealth/medicuria/blob/claude/m19-refund-currency/docs/program/m19/M19_BUILD_AND_LEDGER_INTERFACE_2026-11-08.md",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 10, Microsoft OpenJDK 25.0.5, disposable PostgreSQL 18.6, restricted runtime role, synthetic data"
         }
       ],
       "source": "registers/production-completion-ownership-40-v1.json",
@@ -141,6 +150,15 @@
           "artifactUrl": "https://github.com/exerateanalytical/synqoria/pull/290",
           "reviewer": "none: author-run, not independently reviewed",
           "environment": "Author-run on Windows 11, JDK 25, local PostgreSQL 16.2 (NOT 18.6), synthetic data; reported by the authoring session; GitHub Actions on this head not yet green"
+        },
+        {
+          "requirementId": "M19-GATE-WEB",
+          "commitSha": "31244de3934af403fade9b96e3afc1373941d03a",
+          "command": "node --test tests/m19_billing_frontend.test.mjs",
+          "result": "10 passed, 0 failed",
+          "artifactUrl": "https://github.com/opeshealth/medicuria/blob/claude/m19-refund-currency/docs/program/m19/M19_BUILD_AND_LEDGER_INTERFACE_2026-11-08.md",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 10, Node.js; source-level checks only, no browser"
         }
       ],
       "source": "registers/production-completion-ownership-40-v1.json",
@@ -639,7 +657,8 @@
     "2026-11-29. Local desktop synthetic accountant role signed in normally. Currency and account reads originally returned 403 after its roster shift expired. The user authorized renewal of this single existing shift for eight hours. A fresh sign-in and the visible billing Refresh then returned HTTP 200 on both reads. No billing transaction or hospital release was verified. See docs/program/handoffs/evidence/ui-2026-11-29/accountant-shift-renewal.json.",
     "2026-11-29 desktop build -MZN8abCWHHhINyF94d8t at 8897fed43c1110bccedd638e5f71bb1220711bbe. Chrome retrieved the initial HTML for each of the 7 registered M19 pages in both English and French. Every document returned HTTP 200 with its selected language and matching explicitly marked content regions where present. This signed-out check verifies shared presentation only. See docs/program/handoffs/evidence/ui-2026-11-29/workspace-first-language.json.",
     "2026-11-29 installed desktop application 04ce43272308f9b2f93bc99f1427c281c001f621, build UydKKuzkpzWl9tVYEPMgc. Chrome opened all 7 registered M19 screens in English at 1440px and French at 320px. Each measured page had one visible page title, the requested document language and no horizontal overflow. Staff-facing headings and navigation labels were free of module and screen codes. All measured reading and form controls were at least 20px. These signed-out and access-gated page measurements are recorded in docs/program/handoffs/evidence/ui-2026-11-29/workstation-labels-final.json. The ordinary accountant completed all eight billing tabs at 320px in French, with account and currency reads returning HTTP 200, in accountant-final-build-desktop.json.",
-    "2026-11-29 dashboard application 8a6551bc96ae940d8770412f5e8205719f7e6e22, installed build Ucq4XDcE82M-EARZI6CqT. The cashier shortcut retains the M19-S04 payment destination, with updated bilingual text and the registered receipt icon. This is a placement change. Source tests and installed journeys are distinguished in docs/program/handoffs/evidence/ui-2026-11-29/desktop-verification.json and workspace-home-layout-review.json."
+    "2026-11-29 dashboard application 8a6551bc96ae940d8770412f5e8205719f7e6e22, installed build Ucq4XDcE82M-EARZI6CqT. The cashier shortcut retains the M19-S04 payment destination, with updated bilingual text and the registered receipt icon. This is a placement change. Source tests and installed journeys are distinguished in docs/program/handoffs/evidence/ui-2026-11-29/desktop-verification.json and workspace-home-layout-review.json.",
+    "2026-12-02 (engineering evidence only, no requirement claimed verified): a cash refund settles only from the cashier's own open drawer in the refund currency; otherwise 409 shift_currency_mismatch or open_shift_required and nothing is posted. Cash receipts use the same check. V150 adds the database guard, close-out and cash movements take turns, and close-out counts only refunds in the drawer currency. Statuses remain unverified; Issue #71 independent review still required. See docs/program/m19/M19_BUILD_AND_LEDGER_INTERFACE_2026-11-08.md."
   ],
   "navigationContractReview": {
     "status": "PENDING_RUNTIME_VERIFICATION",
