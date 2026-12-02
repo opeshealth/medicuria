@@ -74,14 +74,21 @@ const journeys = [
   const res = await saved;
   if (!res.ok()) throw new Error("save refused: " + res.status() + " " + await res.text());
   const id = (await res.json()).id;
-  const listed = page.waitForResponse(r => new URL(r.url()).pathname.endsWith("/directives") && r.request().method() === "GET");
-  await page.reload({ waitUntil: "domcontentloaded" });
-  const read = await listed;
-  if (!read.ok()) throw new Error("directive list after reload answered " + read.status());
-  const rows = await read.json();
+  // The save triggers its own list refresh. Finish it before the new document loads.
+  await page.getByText(/\[DRAFT\]/).waitFor({timeout: 20000});
+  await page.reload({waitUntil: "domcontentloaded"});
+  const rowButton = page.getByRole("table").getByRole("button", {name: id.substring(0, 8), exact: true});
+  await rowButton.waitFor({timeout: 20000});
+  const rows = await page.evaluate(async () => {
+    const response = await fetch("/api/privacy/proxy/directives?limit=50", {
+      credentials: "same-origin", cache: "no-store", headers: {Accept: "application/json"}
+    });
+    if (!response.ok) throw new Error("Post-reload directive list returned " + response.status);
+    return response.json();
+  });
   const persisted = rows.find(row => row.id === id);
   if (persisted?.subject_ref !== subject || persisted.status !== "DRAFT") throw new Error("Created directive was absent or changed after reload.");
-  await page.getByRole("table").getByRole("button", { name: id.substring(0, 8), exact: true }).click();
+  await rowButton.click();
   const details = page.locator("details").filter({ has: page.locator("summary").filter({ hasText: id }) });
   await details.locator(":scope > summary").click();
   await details.getByText(subject, { exact: true }).waitFor({ timeout: 20000 });

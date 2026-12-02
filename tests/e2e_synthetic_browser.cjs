@@ -123,21 +123,16 @@ async function M02(page, lang) {
   // M02 requires independently issued identity evidence. Issuing it is outside M02; the runner seeds a synthetic proof row as the stack's admin, like the other synthetic seeds.
   const proof = execFileSync("docker", [...COMPOSE, "exec", "-T", "postgres", "cat", "/proc/sys/kernel/random/uuid"], { encoding: "utf8" }).trim();
   sql("scheduling_synthetic_test", `INSERT INTO synqoria_schedule.patient_proofs(proof_id,cell_id,facility_id,patient_ref,issuer,approved_by,valid_from,valid_until) SELECT '${proof}',cell_id,facility_id,'${state[lang].patient}','SYNTHETIC-E2E',gen_random_uuid(),now()-interval '1 minute',now()+interval '1 hour' FROM synqoria_schedule.resources WHERE id='${resourceId}'`);
-  const list = awaitResponse(page, r => new URL(r.url()).pathname === "/api/registry/proxy/page" && r.request().method() === "GET");
   await open(page, "M02-S02", lang);
-  const listed = await list;
-  const picker = page.locator('[data-patient-picker="bk-patient"]');
-  const patient = state[lang].patient;
-  const inList = listed.ok() && (await listed.json()).items.some(row => row.patientId === patient);
-  if (!inList) {
-    await picker.locator("#bk-patient-name").fill(state[lang].patientName);
-    const search = awaitResponse(page, r => new URL(r.url()).pathname === "/api/registry/proxy/search" && r.request().method() === "POST");
-    await picker.getByRole("button").click();
-    const found = await search;
-    if (!found.ok()) throw new Error(`booking patient picker: registry/page GET ${listed.status()}, registry/search POST ${found.status()}`);
-  }
-  await picker.locator("#bk-patient").selectOption(patient);
+  const directoryStatus = await page.evaluate(async () => (await fetch("/api/registry/proxy/page?limit=1", {cache: "no-store"})).status);
+  const search = await csrfPost(page, "/api/registry/proxy/search", {legalName: state[lang].patientName}, {idempotent: true});
+  if (directoryStatus !== 403 || search.status !== 403) throw new Error("scheduler registry refusals: page " + directoryStatus + ", search " + search.status);
   await page.getByLabel(t.proof).first().fill(proof);
+  const selection = awaitResponse(page, r => new URL(r.url()).pathname.endsWith("/patient-selection") && r.request().method() === "POST");
+  await page.getByRole("button", {name: lang === "fr" ? "Vérifier le patient" : "Verify patient", exact: true}).click();
+  const verified = await selection;
+  if (verified.status() !== 200 || (await verified.json()).patientRef !== state[lang].patient) throw new Error("booking patient proof was not verified");
+  await page.waitForFunction(patient => document.querySelector("#bk-patient")?.textContent.includes(patient), state[lang].patient);
   await page.getByLabel(t.slot).first().fill(slotId);
   const booked = awaitResponse(page, r => /proxy\/appointments$/.test(new URL(r.url()).pathname) && r.request().method() === "POST");
   await page.getByRole("button", { name: t.book }).click();
@@ -249,7 +244,23 @@ async function M04start(page, lang, { patient, encounter }) {
   await signIn(page, "clinician");
   await openWithShellLanguage(page, "M04-S02", lang);
   const overview = page.locator('main[data-real-screen-id="M04-S02"]');
+  const pickerRead = awaitResponse(page, r => new URL(r.url()).pathname === "/api/beds/proxy/encounter-worklist-patient/" + patient && r.request().method() === "GET");
   await overview.locator("#lr-patient").selectOption(patient);
+  const picker = await pickerRead;
+  if (picker.status() !== 200) throw new Error("Clinician encounter selection returned HTTP " + picker.status());
+  const {items} = await picker.json();
+  if (!Array.isArray(items) || !items.some(row => row.encounterId === encounter) || items.some(row => row.patientId !== patient))
+    throw new Error("The clinician worklist did not match the assigned patient and provisioned encounter");
+  const outsideAssignment = state[lang]?.patient;
+  if (outsideAssignment && outsideAssignment !== patient) {
+    const refused = await page.evaluate(async patientId => {
+      const response = await fetch("/api/beds/proxy/encounter-worklist-patient/" + encodeURIComponent(patientId), {cache: "no-store"});
+      const body = response.ok ? await response.json() : null;
+      return {status: response.status, items: body?.items};
+    }, outsideAssignment);
+    if (refused.status !== 200 || !Array.isArray(refused.items) || refused.items.length !== 0)
+      throw new Error("The clinician worklist did not return the required empty result outside the assigned patient scope");
+  }
   await overview.locator("#lr-encounter").selectOption(encounter);
   await overview.getByRole("button", { name: lang === "fr" ? "Charger le dossier autorisé" : "Load authorized record", exact: true }).click();
   await overview.locator('[data-clinical-status="ready"]').waitFor({ timeout: 15000 });
