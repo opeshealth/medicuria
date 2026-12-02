@@ -22,7 +22,7 @@ States: **Merged** · **PR open** (reviewed by the integration session, waiting 
 | Cold start, readiness, feed configuration, deployment guide | Held | branch `claude/cold-start-recovery`; related #488 is merged. Full 28-service boot not run yet |
 | M28 feed scan resume | Merged | #485 |
 | M01 merge retry receipt | Held | branch `claude/m01-merge-retry` |
-| M01 new merge proposal refused after a rejection (found during repair) | In progress | branch `claude/m01-merge-retry` |
+| M01 new merge proposal refused after a rejection (found during repair) | Queued (paused at the usage limit) | branch `claude/m01-merge-retry` |
 | M02 scoped booking and rescheduling | Merged | #511 |
 | M02/M04 browser sign-in and journeys | Merged | #500 |
 | M03 routine payment settlement policy | Blocked | owner decision 1 |
@@ -43,7 +43,7 @@ States: **Merged** · **PR open** (reviewed by the integration session, waiting 
 | Outage shown as empty list, duplicated controls, 19px heading, three CSS fixtures, M02 label | In progress | branch `claude/shared-ux-states` |
 | 28 alias URLs | Queued | after #506 |
 | Bound prints P01, P02, P08, P13 | Queued | after the print-marks branch |
-| M21 "specimen" wording in order and receipt models | In progress | branch `claude/m21-specimen-wording` |
+| M21 "specimen" wording in order and receipt models | Queued (paused at the usage limit) | branch `claude/m21-specimen-wording` |
 | Rename to Medicuria | Queued, last | #516 |
 
 Items the audit lists as outstanding proof (real devices, PACS, payers, identity provider, printers, two-site cutover, restores, clinical content approval) are site commissioning work. They are not code defects and are not in this table.
@@ -67,3 +67,10 @@ GitHub refuses new jobs with this message: "The job was not started because rece
 7. **M01 merge reversal.** The accountable owner must approve the reattribution policy before reversal is exposed.
 8. **M28 feed sources.** Two different people must register and approve each analytics source. An operator then puts the issued id in the feed configuration and restarts the worker.
 9. **Installed demo.** Its services that stopped on 2 December stay down until it is rebuilt from the cold-start branch.
+
+## Where to resume
+
+- Merged with `main` locally, register checks passed, not pushed: #478 `4ce40004`, #501 `979665c9`, #506 `ff315cf3`, #510 `ca2d166f`, #504 `9f941ee2` (after #510), #522 `0ae6c852`, #523 `ffdc5a46`, #524 `51000c05`, #525 `ff49092e`, #526 `0f600007`, #509 `170b8b62`.
+- #509 also updates its M11 browser test to the current screens. That test failed on every earlier run checked. The new version has not run in a browser.
+- #505 is repaired locally at `a9bb7c53`; its diff is not reviewed yet.
+- "In progress" branches have uncommitted work in their `Medicuria-*` folders. Do not delete those folders.
