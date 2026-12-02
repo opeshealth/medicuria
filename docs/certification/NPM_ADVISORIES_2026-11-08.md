@@ -28,3 +28,15 @@ Risk: native module ABI changes, locked-shell test updates, offline-sync behavio
 
 ## Gate and explicit exception
 `registers/certification/gating.json` keeps `dependency_audit_fail_on = "high"` (not weakened). The one remaining high advisory (image-size, GHSA-5p2g-fcmc-qvqq and GHSA-w3rx-r6r6-pgpr) is covered by a time-boxed entry in `registers/certification/audit_exceptions.json`: build-time only (Metro under expo 54), breaking Expo bump needed, owner "Integration lead (mobile/Expo upgrade owner)", granted 2026-11-08, **expires 2026-12-08**. `audit_deps.py` honours an exception only when the package matches, every advisory id currently reported for it is listed, reason and owner are set, and it is unexpired; a new advisory or an expired entry makes the gate fail at `high` again. Tests: `tests/certification/test_certification_tools.py::AuditExceptions` (non-excepted high fails, expired fails, new advisory on excepted package fails, missing owner/reason ignored, valid exception downgraded and recorded).
+
+## Update 2026-12-02: new advisories
+The gate failed on PR 518 on newly published advisories; that PR changes no dependencies. `npm audit --package-lock-only` on main `0415168d`:
+
+| | total | low | moderate | high | critical |
+|---|---|---|---|---|---|
+| Before | 13 | 1 | 8 | 3 | 1 |
+| After | 11 | 1 | 8 | 2 | 0 |
+
+- `cross-spawn` 7.0.6 -> 7.1.2 (critical, GHSA-ghv9-86vm-4v8m) and `ws` 6.2.6 -> 6.2.7, 7.5.13 -> 7.5.14, 8.22.1 -> 8.23.1 (high, GHSA-37g9-w4hg-h9qr): fixed, inside the ranges their dependents declare.
+- `tar` 7.5.22 -> 7.5.24: the newest 7.x, 19 advisories remain. They are fixed only in tar 8. With tar 8.1.0, Expo CLI 54.0.0's file call works, but its stream call (`build/src/utils/npm.js`) fails because `extract` returns a Promise instead of a writable stream. Not overridden. Covered by a time-boxed exception that names all 19 advisories and expires 2027-01-01, accepted by the repository owner.
+- `image-size`: unchanged. Its exception expires 2026-12-08 and was not extended here.
