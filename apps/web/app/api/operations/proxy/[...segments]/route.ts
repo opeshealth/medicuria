@@ -161,8 +161,8 @@ extraGet.push(m27ReleaseRecord,m27Summary);
 // ===== proxy slot M14 begin =====
 // M14 surgery (built at the product owner's direction; Issue #71 review pending): the documented M14Api routes only. Consent proofs and config issuance are not writable here beyond the maker-checker endpoints.
 const m14Case="^M14/cases/"+uuid;
-const m14Reads=new RegExp("^M14/(?:config|config/status|cases)$|"+m14Case+"$");
-const m14Writes=new RegExp("^M14/(?:config|config/decision|cases)$|"+m14Case+"/(?:schedule|cancel|checklist|exceptions|exception-approvals|readiness|start|anaesthesia|intraop|outcome|recovery|handover)$");
+const m14Reads=new RegExp("^M14/(?:config|config/status|cases|handovers/incoming|handovers/receivers)$|"+m14Case+"$");
+const m14Writes=new RegExp("^M14/(?:config|config/decision|cases)$|"+m14Case+"/(?:schedule|cancel|checklist|exceptions|exception-approvals|readiness|start|anaesthesia|intraop|outcome|recovery|handover(?:/acknowledge)?)$");
 extraGet.push(m14Reads);
 extraPost.push(m14Writes);
 extraLimited.push(/^M14\/cases$/);
