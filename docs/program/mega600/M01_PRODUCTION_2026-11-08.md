@@ -24,3 +24,18 @@ Whole clinical-core suite 48/48: `PatientIdentityPgIntegrationTest` 11, `Patient
 * Replayed registration commands return 503 (existing `RegistrationJdbc` behaviour), not a replay response.
 
 Checkpoints verified: 13 of 30 (was 8). 30/30 is not claimed.
+
+## Command retries (2026-12-02, commit `2e607d41ca324fb099e6f69a134e48aa515532b0`)
+Fault found by the #517 audit: a retried merge request answered with a new request id that was never stored. `PatientRegistryHttpHandler` sent the id it had just generated, not the stored one.
+
+* A retry returns the original request id and the original `PENDING` receipt with HTTP 200 and `replay: true`, also after the request was decided. `GET /{id}/lineage` shows the current state.
+* A replay must match what was recorded: person, patients, reason and evidence. Otherwise the answer is 409 `command_id_reused`. Demographic changes also compare the stored values, and merge decisions the decided request; both accepted a different request before.
+* A transaction advisory lock per command id serialises concurrent retries. One request is created and the others replay it.
+* Merge reversal is unchanged. No migration: the event and its request share one transaction and one time, so requests stored before this fix replay correctly too.
+
+Tests, PostgreSQL 18.6, restricted NOBYPASSRLS role, synthetic data. Before the fix: 19 run, 5 failures, 1 error, all six in the new tests. After: the same two classes 19/19. Whole clinical-core suite: 454 run, 0 failures, 8 errors, from the local setup. Seven came from a missing dispatcher password and passed when their classes were rerun with it. `NursingHttpPgIntegrationTest.realPublishedRosterIsScopedAndRecheckedOnEveryHandover` was not run, because it needs the packaged M24 service.
+
+Still open:
+* After a rejected merge, a second request for the same source patient is refused with 409 `conflict` until that patient's revision changes, because the outbox accepts one event of a type per revision.
+* The web screens create a new command id for every submit, so a person who submits again after a lost response sees 409 `conflict`, not a replay.
+* `PatientAttributeService` replays return stored ids and states, but a code proposal does not compare labels, and retire and code-decision replays do not compare the reason.
