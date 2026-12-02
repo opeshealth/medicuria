@@ -16,6 +16,13 @@ test("M17 shared screens S01-S04 are routed to distinct bilingual workstations",
  assert.ok(!ui.includes("mockData"));
  assert.ok(read(root+"app/workforce/specialties/page.tsx").includes("/workforce/specialties/M17-S01"),"the nav target /workforce/specialties resolves");
 });
+test("M17 owner-evidence messages exist in both languages and withdrawn links are labelled",()=>{
+ const ui=read(root+"components/specialty/SpecialtyWorkbench.tsx");
+ for(const k of ["legacyLink","withdrawnLink","ownerUnavailable","referralUsed"])
+  assert.equal(ui.split(k+':"').length-1,2,k+" in EN and FR");
+ assert.ok(ui.includes("ownerNote(o.owner_status)")&&ui.includes("ownerNote(detail.referral_owner_status)"));
+ assert.ok(ui.includes('"referral_already_used"?t.referralUsed'));
+});
 test("M17 BFF is authenticated, CSRF protected and origin pinned",()=>{
  const proxy=read(root+"app/api/specialty/proxy/[...segments]/route.ts");
  for(const required of ["opsConfig","opsCheckCsrf","opsCheckOrigin","Idempotency-Key","Cache-Control",'redirect:"error"',"SYNQORIA_SPECIALTY_API_ORIGIN"])

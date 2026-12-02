@@ -12,6 +12,7 @@ const temporary=await mkdtemp(path.join(tmpdir(),"synqoria-pharmacy-ui-"));
 const source=path.join(root,"apps/web/components/pharmacy/PharmacyWorkbench.tsx"),reactRoot=path.dirname(require.resolve("react/package.json",{paths:[path.join(root,"apps/web")]})),reactDomRoot=path.dirname(require.resolve("react-dom/package.json",{paths:[path.join(root,"apps/web")]}));
 const O="11111111-1111-4111-8111-111111111111",D="22222222-2222-4222-8222-222222222222",D2="33333333-3333-4333-8333-333333333333";
 let browser,assertions=0,readHold=null,postHold=null,denial=0,status="AUTHORIZED",oldRead=false;
+let stopStatus="PENDING",stopAttempts=0;
 const commands=[],errors=[];const defer=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};
 try{
  const loader=path.join(temporary,"loader.cjs"),cssLoader=path.join(temporary,"css.cjs"),link=path.join(temporary,"link.cjs"),entry=path.join(temporary,"entry.tsx");
@@ -28,11 +29,14 @@ try{
   if(url.pathname==="/"){await route.fulfill({contentType:"text/html",body:'<!doctype html><html><head><meta charset="utf-8"></head><body><div id="root"></div></body></html>'});return;}
   if(!url.pathname.startsWith("/api/pharmacy/proxy/")){await answer(route,404,{error:"fixture_missing"});return;}
   if(denial){await answer(route,denial,{error:denial===401?"authentication_required":"permission_denied"});return;}
-  if(request.method()==="POST"){commands.push({route:rel,body:request.postDataJSON()});if(postHold)await postHold.promise;await answer(route,200,{dispenseId:D,status:"RESERVED"});return;}
+  if(request.method()==="POST"){commands.push({route:rel,body:request.postDataJSON()});if(postHold)await postHold.promise;
+   if(rel==="exceptions/"+O+"/resolution"){stopStatus=++stopAttempts===1?"PENDING":"CONFIRMED";await answer(route,200,{exceptionId:O,dispenseId:D,status:"RESOLVED",stopConfirmationStatus:stopStatus});return;}
+   await answer(route,200,{dispenseId:D,status:"RESERVED"});return;}
   if(rel==="queue"){await answer(route,200,[{orderRef:O,patientLabel:"SYNTHETIC PATIENT",productCode:"SYNTHETIC_PRODUCT",quantity:"2",unit:"UNIT",priority:"ROUTINE",latestDispenseStatus:"RESERVED"}]);return;}
   if(rel===`orders/${O}/dispenses`){await answer(route,200,[{orderRef:O,dispenseId:D,productCode:"SYNTHETIC_PRODUCT",batchId:D2,quantity:"2",unit:"UNIT",status:"AUTHORIZED"}]);return;}
   if(rel===`dispenses/${D}`||rel===`dispenses/${D2}`){const id=rel.split("/")[1],snapshot={dispenseId:id,status,orderVersion:1,tickets:[],decision:[{outcome:"AUTHORIZED"}],stopRequested:false};if(id===D&&oldRead&&readHold)await readHold.promise;await answer(route,200,snapshot);return;}
-  if(rel==="stock"||rel==="movements"||rel==="exceptions"){await answer(route,200,[]);return;}
+  if(rel==="exceptions"){await answer(route,200,[{exceptionId:O,dispenseId:D,kind:"STOP_REQUESTED",status:"RESOLVED",stopConfirmationStatus:stopStatus}]);return;}
+  if(rel==="stock"||rel==="movements"){await answer(route,200,[]);return;}
   await answer(route,404,{error:"fixture_missing"});
  });
  await page.goto("https://fixture.invalid/");await page.addStyleTag({content:(await readFile(path.join(root,"apps/web/app/globals.css"),"utf8"))+"\n"+(await readFile(path.join(root,"apps/web/components/pharmacy/pharmacy.module.css"),"utf8"))});await page.addScriptTag({content:await readFile(path.join(temporary,"bundle.js"),"utf8")});
@@ -47,7 +51,19 @@ try{
  denial=401;await page.getByRole("button",{name:"Load",exact:true}).click();await page.getByRole("alert").waitFor();assert.equal(await page.locator("#ph-r").count(),0);assert.equal(await page.locator("fieldset").count(),0);assert.equal(await page.getByText("SYNTHETIC RECIPIENT",{exact:true}).count(),0);assertions++;
  denial=0;status="CONSUME_PENDING";await page.evaluate(()=>window.__navigate("/workforce/clinical/M13-S03"));await page.locator("#pr-id").fill(D);await page.getByRole("button",{name:"Look up status by dispense ID",exact:true}).waitFor();assert.equal(await page.getByRole("button",{name:"Consume release authorization",exact:true}).count(),0);assert.equal(await page.getByRole("link",{name:"Continue to handover",exact:true}).count(),0);assert.match(await main().innerText(),/Outcome unknown: do not hand over/);assertions++;
  denial=403;await page.getByRole("button",{name:"Load",exact:true}).click();await page.getByRole("alert").waitFor();assert.equal(await page.locator("fieldset").count(),0);assertions++;
- denial=0;await page.evaluate(()=>window.__navigate("/workforce/clinical/M13-S01"));await page.getByText("SYNTHETIC PATIENT",{exact:true}).waitFor();await page.getByLabel("Language",{exact:false}).selectOption("fr");await page.getByRole("heading",{name:"File de dispensation",exact:true}).waitFor();assertions++;
+ denial=0;await page.evaluate(()=>window.__navigate("/workforce/clinical/M13-S05"));
+ await page.getByText("Stop confirmation pending",{exact:true}).waitFor();
+ await page.getByRole("button",{name:"Select",exact:true}).click();
+ assert.equal(await page.getByRole("button",{name:"Submit reconciled outcome"}).isDisabled(),true);
+ await page.getByRole("button",{name:"Retry stop confirmation"}).click();
+ await page.getByRole("status").filter({hasText:"Stop confirmation pending"}).waitFor();
+ assert.equal(stopAttempts,1);assertions++;
+ await page.getByLabel("Language",{exact:false}).selectOption("fr");
+ await page.getByRole("button",{name:"Sélectionner",exact:true}).click();
+ await page.getByRole("button",{name:"Réessayer la confirmation de l’arrêt"}).click();
+ await page.getByText("Arrêt confirmé",{exact:true}).waitFor();
+ assert.equal(stopAttempts,2);assert.equal(commands.slice(-2).every(c=>c.route==="exceptions/"+O+"/resolution"),true);assertions++;
+ await page.evaluate(()=>window.__navigate("/workforce/clinical/M13-S01"));await page.getByText("SYNTHETIC PATIENT",{exact:true}).waitFor();await page.getByLabel(/Language|Langue/).selectOption("fr");await page.getByRole("heading",{name:"File de dispensation",exact:true}).waitFor();assertions++;
  for(const width of [320,768,1024,1440]){await page.setViewportSize({width,height:1000});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);const measured=await page.evaluate(()=>({body:getComputedStyle(document.querySelector("main")).fontSize,label:getComputedStyle(document.querySelector(".lang")).fontSize,select:getComputedStyle(document.querySelector(".lang select")).fontSize,button:getComputedStyle(document.querySelector("main button")).fontSize,table:getComputedStyle(document.querySelector("table")).fontSize}));for(const value of Object.values(measured))assert.equal(value,"20px");assertions++;}
  assert.deepEqual(errors,[]);console.log(JSON.stringify({scope:"synthetic_API_fixture_real_React_Chrome_no_clinical_DB",assertions,syntheticPOSTs:commands.length,sourceSHA256:createHash("sha256").update(await readFile(source)).digest("hex"),liveClinicalIntegration:false}));await context.close();
 }finally{await browser?.close();await rm(temporary,{recursive:true,force:true});}

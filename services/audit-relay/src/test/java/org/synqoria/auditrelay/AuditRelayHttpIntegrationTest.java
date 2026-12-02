@@ -76,7 +76,7 @@ class AuditRelayHttpIntegrationTest {
   tokenRejected.set(false);
   exec("DROP SCHEMA IF EXISTS synqoria_audit CASCADE;DROP SCHEMA IF EXISTS synqoria_audit_relay CASCADE;DROP SCHEMA IF EXISTS synqoria_privacy CASCADE;");
   for(String v:List.of("V001__m34_audit_provenance_evidence","V002__m34_attested_envelope_and_chain_guards","V003__m34_evidence_admission_integrity","V004__m34_legal_hold_placement"))apply("../audit-core/db/migration/"+v+".sql");
-  apply("db/migration/V001__m34_audit_relay_state.sql");apply("db/migration/V002__m34_capture_blocked.sql");
+  apply("db/migration/V001__m34_audit_relay_state.sql");apply("db/migration/V002__m34_capture_blocked.sql");apply("db/migration/V003__m34_source_poll_freshness.sql");
   for(String v:List.of("V001__m32_consent_privacy_governance","V002__m32_evidence_revocation_advisory_fence","V003__m32_retention_erasure_legal_hold"))apply("../privacy-core/db/migration/"+v+".sql");
   exec(Registry.authoritySql(source,"synqoria_audit_relay_reader"));
  }
@@ -111,6 +111,27 @@ class AuditRelayHttpIntegrationTest {
  long evidence()throws Exception{return count("SELECT count(*) FROM synqoria_audit.evidence_events");}
  long status(String st)throws Exception{return count("SELECT count(*) FROM synqoria_audit_relay.deliveries WHERE status='"+st+"'");}
 
+ @Test void aQuietSourceRequiresAnActualSuccessfulPollAndAgesOutAcrossRestart()throws Exception{
+  Duration allowed=Duration.ofMinutes(5);
+  var unseen=relay().status();
+  assertEquals(1,unseen.size());assertNull(unseen.getFirst().lastSuccessfulPollAt());
+  assertFalse(Relay.healthy(unseen,Instant.now(),allowed));
+  assertFalse(Relay.healthy(List.of(),Instant.now(),allowed));
+  assertEquals(0,relay().runOnce().captured());
+  var quiet=relay().status().getFirst();
+  Instant polled=quiet.lastSuccessfulPollAt();
+  assertNotNull(polled);assertNull(quiet.oldestUndelivered());
+  assertTrue(Relay.healthy(List.of(quiet),polled,allowed));
+  exec("REVOKE SELECT ON synqoria_privacy.audit_events FROM synqoria_audit_relay_reader");
+  relay().runOnce();
+  var failed=relay().status();
+  assertEquals(polled,failed.getFirst().lastSuccessfulPollAt());
+  assertNotNull(failed.getFirst().lastFailedPollAt());assertFalse(Relay.healthy(failed,Instant.now(),allowed));
+  assertFalse(Relay.healthy(List.of(quiet),polled.plus(allowed).plusSeconds(1),Duration.ofDays(1),allowed));
+  assertFalse(Relay.healthy(List.of(quiet),polled.minusSeconds(1),allowed));
+  exec(Registry.authoritySql(source,"synqoria_audit_relay_reader"));
+  relay().runOnce();assertTrue(Relay.healthy(relay().status(),Instant.now(),allowed));
+ }
  @Test void withoutAttestationNothingIsAdmittedAndTheBacklogIsVisible()throws Exception{
   sourceEvent(FAC,"DIRECTIVE_CREATE");
   var r=relay().runOnce();

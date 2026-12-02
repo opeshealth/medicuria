@@ -13,8 +13,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Feeds M28 from module outbox tables. Only an event identifier, type and time leave the source, never the payload.
- * Each pass re-reads an overlap window behind the watermark, because a row's time is assigned before it commits, and walks it by
- * (time, id) keyset so a window larger than one page is read to the end. The watermark moves only over pages M28 accepted, and
+ * Each scan starts in the overlap window behind the watermark because a row's time is assigned before commit. Bounded passes resume by
+ * (time, id) up to the last visible source key captured when the scan began. A later scan revisits the overlap. Only acknowledged pages advance, and
  * resends are safe because M28 deduplicates on sourceEventId.
  */
 public final class Feed {
@@ -58,7 +58,7 @@ public final class Feed {
  private final Map<String,UUID> analyticsSourceIds;private final String baseUrl;private final Tokens tokens;private final Duration overlap;private final int batch;private final int maxPages;
  private final HttpClient http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NEVER).build();
 
- /** Pages one pass may send while it holds the cursor lock. At 200 per page, only more than 20,000 events inside one overlap window can stall. */
+ /** Pages one pass may send while holding the cursor lock. A subsequent pass resumes the same scan. */
  public static final int DEFAULT_MAX_PAGES=100;
  public Feed(Connections feedDb,Map<String,Connections> sourceDbs,List<Source> sources,List<Scope> scopes,Map<String,UUID> analyticsSourceIds,String baseUrl,Tokens tokens,Duration overlap,int batch){
   this(feedDb,sourceDbs,sources,scopes,analyticsSourceIds,baseUrl,tokens,overlap,batch,DEFAULT_MAX_PAGES);
@@ -86,56 +86,105 @@ public final class Feed {
   return new Summary(sent,quarantined,failed);
  }
  private static final List<String> FEED_SCOPE=List.of("synqoria.cell","synqoria.facility");
- /** Holds the cursor row lock through the send, so two workers never move one source's watermark at the same time. */
+ private record Position(Instant at,UUID id){
+  static Position read(ResultSet row,String timeColumn,String idColumn)throws SQLException{
+   Timestamp at=row.getTimestamp(timeColumn);
+   return at==null?null:new Position(at.toInstant(),row.getObject(idColumn,UUID.class));
+  }
+ }
+ private record Cursor(Instant watermark,Position after,Position end){}
+ /** Holds one cursor lock through a bounded pass. Only acknowledged pages advance its position. */
  private int[] runSource(Scope scope,Source s)throws SQLException{
   try(Connection c=feedDb.open()){
    c.setAutoCommit(false);scope(c,FEED_SCOPE,scope);
-   try(PreparedStatement p=c.prepareStatement("INSERT INTO synqoria_analytics_feed.cursors(cell_id,facility_id,source_key) VALUES(?,?,?) ON CONFLICT DO NOTHING")){p.setObject(1,scope.cell());p.setObject(2,scope.facility());p.setString(3,s.key());p.executeUpdate();}
+   try(PreparedStatement p=c.prepareStatement("INSERT INTO synqoria_analytics_feed.cursors(cell_id,facility_id,source_key) VALUES(?,?,?) ON CONFLICT DO NOTHING")){
+    p.setObject(1,scope.cell());p.setObject(2,scope.facility());p.setString(3,s.key());p.executeUpdate();
+   }
    c.commit();scope(c,FEED_SCOPE,scope);
-   Instant watermark;
-   try(PreparedStatement p=c.prepareStatement("SELECT watermark FROM synqoria_analytics_feed.cursors WHERE cell_id=? AND facility_id=? AND source_key=? FOR UPDATE SKIP LOCKED")){
+   Cursor cursor;
+   try(PreparedStatement p=c.prepareStatement("SELECT watermark,scan_after_at,scan_after_id,scan_end_at,scan_end_id FROM synqoria_analytics_feed.cursors WHERE cell_id=? AND facility_id=? AND source_key=? FOR UPDATE SKIP LOCKED")){
     p.setObject(1,scope.cell());p.setObject(2,scope.facility());p.setString(3,s.key());
-    try(ResultSet r=p.executeQuery()){if(!r.next()){c.rollback();return new int[3];}Timestamp t=r.getTimestamp(1);watermark=t==null?null:t.toInstant();}
+    try(ResultSet r=p.executeQuery()){
+     if(!r.next()){c.rollback();return new int[3];}
+     Timestamp watermark=r.getTimestamp("watermark");
+     cursor=new Cursor(watermark==null?null:watermark.toInstant(),Position.read(r,"scan_after_at","scan_after_id"),Position.read(r,"scan_end_at","scan_end_id"));
+    }
    }
+   Connections source=sourceDbs.get(s.key());
    UUID target=analyticsSourceIds.get(s.key());
-   if(target==null||!sourceDbs.containsKey(s.key())){record(c,scope,s,watermark,"SOURCE_NOT_CONFIGURED",0,false);c.commit();return new int[]{0,0,1};}
-   Instant afterAt=watermark==null?Instant.EPOCH:watermark.minus(overlap),high=watermark;UUID afterId=new UUID(0,0);
-   int sent=0;long quarantined=0;boolean more=false;
-   for(int page=0;page<maxPages;page++){
-    List<Event> events;
-    try{events=read(sourceDbs.get(s.key()),s,scope,afterAt,afterId);}
-    catch(SQLException e){record(c,scope,s,high,"SOURCE_READ_FAILED",quarantined,false);c.commit();return new int[]{sent,(int)quarantined,1};}
-    more=events.size()==batch;
-    if(events.isEmpty())break;
-    String[] error=new String[1];long[] q=new long[1];
-    if(!send(scope,target,events,error,q)){record(c,scope,s,high,error[0],quarantined,false);c.commit();return new int[]{sent,(int)quarantined,1};}
-    sent+=events.size();quarantined+=q[0];
-    Event last=events.getLast();afterAt=last.at();afterId=last.id();
-    if(high==null||afterAt.isAfter(high))high=afterAt;
-    if(!more)break;
-   }
-   // Out of pages with more to read and nothing newer than the old watermark: the next pass would resend this same window forever.
-   if(more&&watermark!=null&&!high.isAfter(watermark)){record(c,scope,s,high,"FEED_STALLED",quarantined,false);c.commit();return new int[]{sent,(int)quarantined,1};}
-   record(c,scope,s,high,null,quarantined,true);
+   int sent=0;long quarantined=0;
+   String error=null;
+   if(target==null||source==null){error="SOURCE_NOT_CONFIGURED";}
+   else try{
+    Position end=cursor.end()==null?upperBound(source,s,scope):cursor.end();
+    cursor=new Cursor(cursor.watermark(),cursor.after(),end);
+    for(int page=0;end!=null&&page<maxPages;page++){
+     List<Event> events=read(source,s,scope,cursor);
+     if(events.isEmpty()){cursor=new Cursor(cursor.watermark(),null,null);break;}
+     String[] sendError=new String[1];long[] pageQuarantined=new long[1];
+     if(!send(scope,target,events,sendError,pageQuarantined)){error=sendError[0];break;}
+     sent+=events.size();quarantined+=pageQuarantined[0];
+     Event last=events.getLast();
+     Position after=new Position(last.at(),last.id());
+     Instant watermark=cursor.watermark();
+     if(watermark==null||last.at().isAfter(watermark))watermark=last.at();
+     if(events.size()<batch||after.equals(end)){
+      cursor=new Cursor(watermark,null,null);
+      break;
+     }
+     cursor=new Cursor(watermark,after,end);
+    }
+   }catch(SQLException e){error="SOURCE_READ_FAILED";}
+   record(c,scope,s,cursor,error,quarantined);
    c.commit();
-   return new int[]{sent,(int)quarantined,0};
+   return new int[]{sent,(int)quarantined,error==null?0:1};
   }
  }
- private void record(Connection c,Scope scope,Source s,Instant watermark,String error,long quarantined,boolean success)throws SQLException{
-  try(PreparedStatement p=c.prepareStatement("UPDATE synqoria_analytics_feed.cursors SET watermark=?,last_error=?,quarantined_total=quarantined_total+?,last_success_at=CASE WHEN ? THEN clock_timestamp() ELSE last_success_at END WHERE cell_id=? AND facility_id=? AND source_key=?")){
-   p.setTimestamp(1,watermark==null?null:Timestamp.from(watermark));p.setString(2,error);p.setLong(3,quarantined);p.setBoolean(4,success);p.setObject(5,scope.cell());p.setObject(6,scope.facility());p.setString(7,s.key());p.executeUpdate();
+ private void record(Connection c,Scope scope,Source s,Cursor cursor,String error,long quarantined)throws SQLException{
+  String sql="UPDATE synqoria_analytics_feed.cursors SET watermark=?,scan_after_at=?,scan_after_id=?,scan_end_at=?,scan_end_id=?,last_error=?,"+
+   "quarantined_total=quarantined_total+?,last_success_at=CASE WHEN ? THEN clock_timestamp() ELSE last_success_at END WHERE cell_id=? AND facility_id=? AND source_key=?";
+  try(PreparedStatement p=c.prepareStatement(sql)){
+   p.setTimestamp(1,cursor.watermark()==null?null:Timestamp.from(cursor.watermark()));
+   setPosition(p,2,cursor.after());setPosition(p,4,cursor.end());
+   p.setString(6,error);p.setLong(7,quarantined);p.setBoolean(8,error==null);
+   p.setObject(9,scope.cell());p.setObject(10,scope.facility());p.setString(11,s.key());p.executeUpdate();
   }
  }
- private List<Event> read(Connections db,Source s,Scope scope,Instant afterAt,UUID afterId)throws SQLException{
+ private static void setPosition(PreparedStatement p,int index,Position position)throws SQLException{
+  p.setTimestamp(index,position==null?null:Timestamp.from(position.at()));
+  p.setObject(index+1,position==null?null:position.id(),Types.OTHER);
+ }
+ private static String fromScope(Source s){
+  return " FROM "+s.table()+" t WHERE t."+s.scopeColumns().get(0)+"=? AND t."+s.scopeColumns().get(1)+"=?";
+ }
+ private Position upperBound(Connections db,Source s,Scope scope)throws SQLException{
   try(Connection c=db.open()){
    c.setAutoCommit(false);scope(c,s.scopeSettings(),scope);
-   String sql="SELECT t."+s.eventId()+",t."+s.eventType()+"::text,t."+s.occurredAt()+" FROM "+s.table()+" t WHERE t."+s.scopeColumns().get(0)+"=? AND t."+s.scopeColumns().get(1)+"=? AND (t."+s.occurredAt()+",t."+s.eventId()+")>(?,?::uuid) ORDER BY t."+s.occurredAt()+",t."+s.eventId()+" LIMIT ?";
-   List<Event> out=new ArrayList<>();
+   String sql="SELECT t."+s.occurredAt()+",t."+s.eventId()+fromScope(s)+" ORDER BY t."+s.occurredAt()+" DESC,t."+s.eventId()+" DESC LIMIT 1";
    try(PreparedStatement p=c.prepareStatement(sql)){
-    p.setQueryTimeout(30);p.setObject(1,scope.cell());p.setObject(2,scope.facility());p.setTimestamp(3,Timestamp.from(afterAt));p.setObject(4,afterId);p.setInt(5,batch);
+    p.setQueryTimeout(30);p.setObject(1,scope.cell());p.setObject(2,scope.facility());
+    try(ResultSet r=p.executeQuery()){
+     return r.next()?new Position(r.getTimestamp(1).toInstant(),r.getObject(2,UUID.class)):null;
+    }
+   }
+  }
+ }
+ private List<Event> read(Connections db,Source s,Scope scope,Cursor cursor)throws SQLException{
+  try(Connection c=db.open()){
+   c.setAutoCommit(false);scope(c,s.scopeSettings(),scope);
+   String order="t."+s.occurredAt()+",t."+s.eventId();
+   String sql="SELECT t."+s.eventId()+",t."+s.eventType()+"::text,t."+s.occurredAt()+fromScope(s)+" AND ("+order+")<=(?,?)";
+   if(cursor.after()!=null)sql+=" AND ("+order+")>(?,?)";
+   else if(cursor.watermark()!=null)sql+=" AND t."+s.occurredAt()+">=?";
+   List<Event> out=new ArrayList<>();
+   try(PreparedStatement p=c.prepareStatement(sql+" ORDER BY "+order+" LIMIT ?")){
+    p.setQueryTimeout(30);p.setObject(1,scope.cell());p.setObject(2,scope.facility());setPosition(p,3,cursor.end());
+    int limitIndex=5;
+    if(cursor.after()!=null){setPosition(p,5,cursor.after());limitIndex=7;}
+    else if(cursor.watermark()!=null){p.setTimestamp(5,Timestamp.from(cursor.watermark().minus(overlap)));limitIndex=6;}
+    p.setInt(limitIndex,batch);
     try(ResultSet r=p.executeQuery()){while(r.next())out.add(new Event(r.getObject(1,UUID.class),r.getString(2),r.getTimestamp(3).toInstant()));}
    }
-   c.rollback();
    return out;
   }
  }
