@@ -206,7 +206,7 @@ public class DeliveryService {
    if(a.id().equals(i.get("reporterId")))throw new Violation("resolver_must_be_independent");
    if(r.note()==null||r.note().isBlank()||r.note().length()>500)throw new Violation("resolution_note_required");
    db.jdbc.update("UPDATE synqoria_nutrition.delivery_incidents SET status='RESOLVED',resolved_by=?,resolved_at=clock_timestamp(),resolution_note=?,"+
-    "escalated_at=COALESCE(escalated_at,clock_timestamp()),version=version+1,updated_at=clock_timestamp() WHERE id=?",a.id(),r.note(),id);
+    "version=version+1,updated_at=clock_timestamp() WHERE id=?",a.id(),r.note(),id);
    db.audit(a,cmd,"INCIDENT",id,"RESOLVE",(String)i.get("status"),"RESOLVED",r.expectedVersion()+1,m());
    return new Reply(200,db.one("SELECT * FROM synqoria_nutrition.delivery_incidents WHERE id=?",id));
   });
