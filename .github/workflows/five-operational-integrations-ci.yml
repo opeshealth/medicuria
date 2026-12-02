@@ -5,6 +5,7 @@ on:
       - 'services/operations-core/**'
       - '.github/workflows/five-operational-integrations-ci.yml'
   push:
+    branches: [main]
     paths:
       - 'services/operations-core/**'
       - '.github/workflows/five-operational-integrations-ci.yml'
