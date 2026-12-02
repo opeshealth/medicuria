@@ -37,7 +37,7 @@ Status key: verified = backend behaviour exercised by an automated test on real 
 
 | Spec id | Source paths | Test paths | Status |
 |---|---|---|---|
-| M22-SPEC-LIFECYCLE | ModuleCatalog M22 (QUARANTINED -> RELEASE -> AVAILABLE -> RESERVE -> ISSUE -> RETURN, count/adjust), StockLedger, V025 | StockLedgerTest, StockControlPgTest, OperationsAuthorityPgIntegrationTest | partial: non-serviceable returns are only flagged; disposition goes through the adjustment flow (not automated); cold-chain absent |
+| M22-SPEC-LIFECYCLE | ModuleCatalog M22 (QUARANTINED -> RELEASE -> AVAILABLE -> RESERVE -> ISSUE -> RETURN, count/adjust), StockLedger, V025 | StockLedgerTest, StockControlPgTest, OperationsAuthorityPgIntegrationTest | partial: returns are quarantined until an independent disposition since V144 (2026-12-02); cold-chain absent |
 | M22-UX-PERSONAS | `m22:*` workforce grants (create, receive, release, reserve, issue, return, count, adjust, approve, transfer, reorder, read) | grant-denial cases in StockControlPgTest | partial: grants exist; persona (storekeeper, stock approver) to grant mapping not reviewed |
 | M22-UX-WORKFLOW | as lifecycle; adjustments need reason + independent approver | StockControlPgTest (adjustments, count -> adjustment) | partial: same as lifecycle |
 | M22-S01-FIELDS | `/{module}/items`, `/balances`, reports/reorder, reports/expiry, classification-review | StockControlPgTest reorder/expiry; tsc | partial: no browser run of the S01 panel in this PR |
@@ -81,7 +81,7 @@ M21 verified goods receipt (`receiptRef`) gates RECEIVE; M29 owns the future aut
 ## 7. Blocked vs unblocked workflows
 
 Unblocked (engineering): register non-medication stock item with a closed-list class; QC release; receive against a verified GRN; reserve/issue/release/return; lot expiry (set once) and expiry/reorder reports; bin transfer; reason-coded maker-checker adjustment and count-to-adjustment; issue note and lot trace; issue destination and return condition; classification review queue.
-Blocked/open: cold-chain (see section 8), disposition of non-serviceable returns (flag only), medication and clinical consumables (M13), authoritative class list, persona review, UX03/04/09/10 evidence.
+Blocked/open: cold-chain (see section 8), medication and clinical consumables (M13), authoritative class list, persona review, UX03/04/09/10 evidence.
 
 ## 8. SAFE TO ENABLE IN SYNTHETIC-DATA TESTING ONLY
 
@@ -102,7 +102,7 @@ Prerequisites for all rows: isolated test deployment, synthetic fixtures only, m
 |---|---|
 | Any medication, IV fluid, medical gas, vaccine, sterile clinical consumable, pharmacy store stock | Issue #71 / M13; guard refuses by design; classification decisions (section 3) open |
 | Cold-chain monitoring (temperature excursions, quarantine on excursion) | Not implemented: requires reviewed temperature limits (clinical/pharmacy input, not invented) and a device feed (M25/M36, Issue #71 for M36). No safe interface exists to enable |
-| Automated disposition of non-serviceable returns | Not implemented: only flagged; disposition today is a manual reason-coded adjustment or QUARANTINE_REVIEW follow-up |
+| Automated disposition of returns | Not offered by design: since V144 every return is quarantined and a second authorized person decides it (`m22:adjust`). See M22_STORES_CONTROLS_2026-11-08.md |
 | Supplier/ERP posting from stores | M21 owns; missing external input |
 | Production use of the legacy default class | Open decision 4 |
 
