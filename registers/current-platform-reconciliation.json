@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-02T21:41:21+00:00",
-  "mainShaInspected": "e30a6858cbb41e7c94d4a0cfb41f29d4439be977",
+  "generatedAtUtc": "2026-12-02T21:57:16+00:00",
+  "mainShaInspected": "9c95c980854a596965abc395cf5c4737fabcbf3e",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 23
+    "openPrs": 21
   },
   "activeWork": {
     "claude": {
@@ -391,22 +391,6 @@
       "title": "M15: refuse a transfusion start when its crossmatch has expired or been withdrawn",
       "head": "20cf0a8b546345553279a2d0293d73431da99df7",
       "branch": "claude/m15-administration-compatibility-recheck",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 519,
-      "title": "Update vulnerable npm packages and time-box the remaining tar advisories",
-      "head": "95720ad71754d4b6e2a26456e9b1d5566bef8a51",
-      "branch": "claude/npm-audit-security-updates",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 520,
-      "title": "Stop running 18 workflows twice for every pull request update",
-      "head": "c2c1adddff76c9ccc79611cd145193a091f17aeb",
-      "branch": "claude/reduce-actions-minutes",
       "base": "main",
       "draft": false
     }
