@@ -11,6 +11,7 @@ on:
       - 'docs/program/handoffs/M23_*'
       - '.github/workflows/m23-preventive-maintenance-ci.yml'
   push:
+    branches: [main]
     paths:
       - 'services/operations-core/**'
       - 'contracts/openapi/synqoria-m23-maintenance-v1.yaml'

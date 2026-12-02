@@ -7,6 +7,7 @@ on:
       - 'tests/operations_verified_session.test.mjs'
       - '.github/workflows/p03-verified-session-route-ci.yml'
   push:
+    branches: [main]
     paths:
       - 'apps/web/app/api/operations/auth/verified-session/**'
       - 'apps/web/lib/operations-verified-session.*'
