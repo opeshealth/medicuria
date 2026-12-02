@@ -1121,6 +1121,7 @@
   },
   "/api/v1/pharmacy/exceptions": {
    "get": {
+    "description": "Resolved stop exceptions expose stopConfirmationStatus as PENDING or CONFIRMED.",
     "operationId": "exceptionList",
     "parameters": [],
     "responses": {
@@ -1211,6 +1212,7 @@
   },
   "/api/v1/pharmacy/exceptions/sweep": {
    "post": {
+    "description": "Escalate governed timers and retry at most five locally reconciled stops in this scope. Return stopConfirmationsAttempted and stopConfirmationsConfirmed.",
     "operationId": "sweep",
     "parameters": [
      {
@@ -1320,6 +1322,7 @@
   },
   "/api/v1/pharmacy/exceptions/{id}/resolution": {
    "post": {
+    "description": "A different authorized worker confirms the local outcome. For a locally resolved stop, the same route retries peer confirmation without repeating reconciliation or dispensing.",
     "operationId": "resolve",
     "parameters": [
      {
@@ -1342,6 +1345,40 @@
     ],
     "responses": {
      "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "dispenseId": {
+           "format": "uuid",
+           "type": "string"
+          },
+          "exceptionId": {
+           "format": "uuid",
+           "type": "string"
+          },
+          "m08StopResolved": {
+           "type": "boolean"
+          },
+          "status": {
+           "const": "RESOLVED"
+          },
+          "stopConfirmationStatus": {
+           "enum": [
+            "PENDING",
+            "CONFIRMED"
+           ]
+          }
+         },
+         "required": [
+          "exceptionId",
+          "dispenseId",
+          "status"
+         ],
+         "type": "object"
+        }
+       }
+      },
       "description": "OK"
      },
      "401": {
