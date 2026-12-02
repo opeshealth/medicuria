@@ -122,7 +122,7 @@ private static void code(String expected,org.junit.jupiter.api.function.Executab
   code("slot_not_open",()->store.book(who,key(),new Booking(PATIENT,proof(),oSlot,List.of(rSlot),null)),"nor co-booked twice");
   @SuppressWarnings("unchecked") var open=(List<Map<String,Object>>)store.availability(actor("m02:read"),room,Instant.now(),future(86400),50).get("slots");
   assertFalse(open.stream().anyMatch(m->rSlot.toString().equals(m.get("slotId"))),"held slot is not offered");
-  code("multi_resource_reschedule_unsupported",()->store.reschedule(who,key(),appt,new Move(1,slot(provider,20000,21000))));
+  code("companion_slot_unavailable",()->store.reschedule(who,key(),appt,new Move(1,slot(provider,20000,21000))));
   assertThrows(DataAccessException.class,()->admin.update("DELETE FROM synqoria_schedule.appointment_extra_slots"));
   assertEquals(200,store.appointmentAction(actor("m02:cancel"),key(),appt,"cancel",new Version(1)).status());
   assertEquals(1L,count("SELECT count(*) FROM synqoria_schedule.appointment_extra_slots WHERE appointment_id=? AND released_at IS NOT NULL",appt));
@@ -130,6 +130,75 @@ private static void code(String expected,org.junit.jupiter.api.function.Executab
   assertEquals(count("SELECT count(*) FROM synqoria_schedule.audit_events"),count("SELECT count(*) FROM synqoria_schedule.outbox"));
  }
 
+ @Test void movePreservesCompanionCoverageRetryAndHistory(){
+  UUID provider=resource("PROVIDER"),room=resource("ROOM"),equipment=resource("EQUIPMENT");
+  UUID first=slot(provider,4000,4600),second=slot(provider,8000,8600);
+  UUID oldRoom=slot(room,3800,4800),newRoom=slot(room,7800,8800),equipmentSlot=slot(equipment,3600,9000);
+  Actor scheduler=actor("m02:book");
+  UUID appt=id(store.book(scheduler,key(),new Booking(PATIENT,proof(),first,List.of(oldRoom,equipmentSlot),null)));
+  UUID busy=booked(newRoom);
+  code("companion_slot_unavailable",()->store.reschedule(scheduler,key(),appt,new Move(1,second)));
+  code("not_found",()->store.reschedule(stranger("m02:book"),key(),appt,new Move(1,second)));
+  String holds="SELECT count(*) FROM synqoria_schedule.appointment_extra_slots WHERE appointment_id=? AND slot_id=?";
+  assertEquals(1L,count(holds+" AND released_at IS NULL",appt,oldRoom));
+  assertEquals(0L,count(holds,appt,newRoom));
+  store.appointmentAction(actor("m02:cancel"),key(),busy,"cancel",new Version(1));
+  UUID retry=key();
+  assertEquals(200,store.reschedule(scheduler,retry,appt,new Move(1,second)).status());
+  assertEquals(200,store.reschedule(scheduler,retry,appt,new Move(1,second)).status());
+  code("stale_version",()->store.reschedule(scheduler,key(),appt,new Move(1,first)));
+  assertEquals(1L,count(holds+" AND released_at IS NOT NULL",appt,oldRoom));
+  assertEquals(1L,count(holds+" AND released_at IS NULL",appt,newRoom));
+  assertEquals(200,store.reschedule(scheduler,key(),appt,new Move(2,first)).status());
+  assertEquals(2L,count(holds,appt,oldRoom));
+  assertEquals(1L,count(holds+" AND released_at IS NULL",appt,oldRoom));
+  assertEquals(1L,count(holds+" AND released_at IS NOT NULL",appt,newRoom));
+  assertEquals(1L,count(holds,appt,equipmentSlot));
+  assertEquals(1L,count(holds+" AND released_at IS NULL",appt,equipmentSlot));
+  assertEquals(2L,count("SELECT count(*) FROM synqoria_schedule.audit_events WHERE aggregate_id=? AND action='RESCHEDULE'",appt));
+  assertEquals(2L,count("SELECT count(*) FROM synqoria_schedule.outbox WHERE aggregate_id=? AND event_type='m02.appointment.RESCHEDULE'",appt));
+ }
+ @Test void twoConcurrentMovesCannotAcquireTheSameCompanionSlot()throws Exception{
+  UUID room=resource("ROOM"),firstProvider=resource("PROVIDER"),secondProvider=resource("PROVIDER");
+  UUID left=slot(firstProvider,4000,4600),right=slot(secondProvider,8000,8600);
+  UUID oldLeft=slot(room,3800,4800),oldRight=slot(room,7800,8800),newRoom=slot(room,11800,12800);
+  UUID leftTarget=slot(firstProvider,12000,12600),rightTarget=slot(secondProvider,12000,12600);
+  Actor scheduler=actor("m02:book");
+  UUID a=id(store.book(scheduler,key(),new Booking(PATIENT,proof(),left,List.of(oldLeft),null)));
+  UUID b=id(store.book(scheduler,key(),new Booking(PATIENT,proof(),right,List.of(oldRight),null)));
+  var start=new java.util.concurrent.CountDownLatch(1);
+  try(var pool=java.util.concurrent.Executors.newFixedThreadPool(2)){
+   List<java.util.concurrent.Future<Boolean>> results=new ArrayList<>();
+   for(var move:List.of(List.of(a,leftTarget),List.of(b,rightTarget)))results.add(pool.submit(()->{
+    start.await();
+    try{store.reschedule(scheduler,key(),move.get(0),new Move(1,move.get(1)));return true;}
+    catch(Denied ex){assertEquals("slot_not_open",ex.code);return false;}
+   }));
+   start.countDown();assertNotEquals(results.get(0).get(15,java.util.concurrent.TimeUnit.SECONDS),results.get(1).get(15,java.util.concurrent.TimeUnit.SECONDS));
+  }
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_schedule.appointment_extra_slots WHERE slot_id=? AND released_at IS NULL",newRoom));
+  assertEquals(2L,count("SELECT count(*) FROM synqoria_schedule.appointment_extra_slots WHERE released_at IS NULL"));
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_schedule.appointments WHERE version=2"));
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_schedule.audit_events WHERE action='RESCHEDULE'"));
+ }
+ @Test void proofSelectionRequiresIndependentLiveEvidenceAndExactPurposeGrants(){
+  UUID proof=proof();var request=new PatientSelection(proof,"BOOK");
+  Actor scheduler=actor("m02:book","m02:read_patient");
+  assertEquals(Map.of("patientRef",PATIENT),store.selectPatient(scheduler,request));
+  code("permission_denied",()->store.selectPatient(actor("m02:book"),request));
+  code("permission_denied",()->store.selectPatient(actor("m02:read_patient"),request));
+  code("permission_denied",()->store.selectPatient(scheduler,new PatientSelection(proof,"WAITLIST")));
+  assertEquals(Map.of("patientRef",PATIENT),store.selectPatient(actor("m02:waitlist","m02:read_patient"),new PatientSelection(proof,"WAITLIST")));
+  code("invalid_purpose",()->store.selectPatient(scheduler,new PatientSelection(proof,"REGISTRY")));
+  code("evidence_unavailable",()->store.selectPatient(stranger("m02:read_patient","m02:book"),request));
+  code("evidence_unavailable",()->store.selectPatient(new Actor(ACTOR,key(),FAC,scheduler.grants()),request));
+  code("evidence_unavailable",()->store.selectPatient(new Actor(ISSUER,CELL,FAC,scheduler.grants()),request));
+  code("evidence_unavailable",()->store.selectPatient(scheduler,new PatientSelection(key(),"BOOK")));
+  assertEquals(2L,count("SELECT count(*) FROM synqoria_schedule.audit_events WHERE aggregate_type='patient_selection' AND aggregate_id=?",proof));
+  admin.update("UPDATE synqoria_schedule.patient_proofs SET revoked_at=clock_timestamp() WHERE proof_id=?",proof);
+  code("evidence_unavailable",()->store.selectPatient(scheduler,request));
+  code("evidence_unavailable",()->store.book(scheduler,key(),new Booking(PATIENT,proof,slot(resource("ROOM"),4000,4600))));
+ }
  @Test void concurrentCoBookingsOfOneRoomSlotAdmitExactlyOne()throws Exception{
   UUID room=resource("ROOM");UUID rSlot=slot(room,3000,6000);int n=6;
   List<UUID> slots=new ArrayList<>();for(int i=0;i<n;i++)slots.add(slot(resource("PROVIDER"),3600,5400));
