@@ -38,6 +38,11 @@ function language(header = "") {
   return supported.sort((a, b) => b.weight - a.weight)[0]?.name ?? "en";
 }
 
+/** The saved display choice (LANGUAGE_PREFERENCE) comes before the browser's languages, as on the sign-in page. */
+function savedLanguage(cookies = "") {
+  return cookies.split(";").map(item => item.trim()).find(item => item === "synq_lang=en" || item === "synq_lang=fr")?.slice(-2);
+}
+
 function acceptsHtml(header) {
   return header.split(",").some(item => {
     const [type, ...params] = item.trim().toLowerCase().split(/\s*;\s*/);
@@ -52,7 +57,7 @@ export function authNavigationError(path, requestHeaders, status) {
   const destination = entries.get(path);
   if (!destination || requestHeaders.get("sec-fetch-mode") !== "navigate" ||
       requestHeaders.get("sec-fetch-dest") !== "document" || !acceptsHtml(requestHeaders.get("accept") ?? "")) return null;
-  const lang = language(requestHeaders.get("accept-language") ?? "");
+  const lang = savedLanguage(requestHeaders.get("cookie") ?? "") ?? language(requestHeaders.get("accept-language") ?? "");
   const labels = copy[lang];
   const message = status >= 500 || status === 429 ? "unavailable" : status === 403 ? "denied" : "expired";
   const retry = destination.startsWith("/login")
@@ -70,13 +75,17 @@ export function authNavigationError(path, requestHeaders, status) {
     "Cache-Control": "no-store, private",
     "Referrer-Policy": "no-referrer",
     "X-Content-Type-Options": "nosniff",
-    "Vary": "Accept, Accept-Language, Sec-Fetch-Dest, Sec-Fetch-Mode",
+    "Vary": "Accept, Accept-Language, Cookie, Sec-Fetch-Dest, Sec-Fetch-Mode",
   };
   return {body, headers};
 }
 
-/** Direct Next.js deployments use the same document as the synthetic HTTPS edge. */
-export function operationsSignInError(request, status, error) {
+/** Direct Next.js deployments use the same document as the synthetic HTTPS edge.
+ * expiredCookies names the one-use sign-in cookies that a failed callback must not leave behind.
+ */
+export function operationsSignInError(request, status, error, expiredCookies = []) {
   const page = authNavigationError(new URL(request.url).pathname, request.headers, status);
-  return page ? new Response(page.body, {status, headers:page.headers}) : Response.json({error}, {status, headers:{"Cache-Control":"no-store, private"}});
+  const response = page ? new Response(page.body, {status, headers:page.headers}) : Response.json({error}, {status, headers:{"Cache-Control":"no-store, private"}});
+  for (const name of expiredCookies) response.headers.append("Set-Cookie", name + "=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax");
+  return response;
 }

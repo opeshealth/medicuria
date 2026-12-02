@@ -6,6 +6,8 @@ import {demoLoginEnabled,demoRole} from "../../../../../lib/demo-login.mjs";
 import {patientCookieName} from "../../../../../lib/m18/patient-policy";
 import {serviceBearer} from "../../../../../lib/service-token";
 
+const FLOW_COOKIES=[OPS_COOKIE.state,OPS_COOKIE.verifier,OPS_COOKIE.demoRole];
+
 export async function GET(request:NextRequest){
  const state=request.nextUrl.searchParams.get("state")||"";
  const code=request.nextUrl.searchParams.get("code")||"";
@@ -15,7 +17,7 @@ export async function GET(request:NextRequest){
   const config=opsConfig();
   if(!state||!stored||!opsEqual(state,stored)||!code||code.length>4096||
     !/^[A-Za-z0-9_~-]{40,128}$/.test(verifier))
-   return operationsSignInError(request,400,"invalid_oauth_callback");
+   return operationsSignInError(request,400,"invalid_oauth_callback",FLOW_COOKIES);
   const discovery=await opsDiscovery(config);
   const params=new URLSearchParams({
    grant_type:"authorization_code",client_id:config.clientId,code,
@@ -26,17 +28,17 @@ export async function GET(request:NextRequest){
    method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
    body:params.toString(),cache:"no-store",signal:AbortSignal.timeout(8000)
   });
-  if(!exchange.ok)return operationsSignInError(request,401,"oauth_exchange_rejected");
+  if(!exchange.ok)return operationsSignInError(request,401,"oauth_exchange_rejected",FLOW_COOKIES);
   const result=await exchange.json() as Record<string,unknown>;
   if(result.token_type!=="Bearer"||typeof result.access_token!=="string"||
      result.access_token.length>16000||result.access_token.length<80 ||
      !Number.isFinite(Number(result.expires_in))||Number(result.expires_in)<60)
-   return operationsSignInError(request,401,"invalid_oidc_response");
+   return operationsSignInError(request,401,"invalid_oidc_response",FLOW_COOKIES);
   const maxAge=Math.min(Math.floor(Number(result.expires_in)),900);
   // The demo role only chooses the landing page and session kind; grants still come from the issuer for whoever actually signed in.
   const demo=demoLoginEnabled(process.env)?demoRole(request.cookies.get(OPS_COOKIE.demoRole)?.value):null;
   const clear=(target:NextResponse)=>{
-   for(const name of [OPS_COOKIE.state,OPS_COOKIE.verifier,OPS_COOKIE.demoRole])
+   for(const name of FLOW_COOKIES)
     target.cookies.set(name,"",{...opsCookieDefaults,maxAge:0});
    return target;
   };
@@ -56,5 +58,5 @@ export async function GET(request:NextRequest){
    path:"/",secure:true,sameSite:"strict",httpOnly:false,maxAge
   });
   return response;
- }catch{return operationsSignInError(request,503,"operations_identity_unavailable");}
+ }catch{return operationsSignInError(request,503,"operations_identity_unavailable",FLOW_COOKIES);}
 }
