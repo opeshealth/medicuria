@@ -42,7 +42,7 @@ class PharmacyPgIntegrationTest {
   @Override public Lookup lookup(Actor a,UUID id){Decision d=decided.get(id);return d==null?new Lookup(LookupState.ABSENT,null):new Lookup(LookupState.valueOf(d.outcome().name()),d);}
   final AtomicInteger confirmed=new AtomicInteger(),stops=new AtomicInteger();volatile boolean failConfirm=false;volatile Boolean lastOccurred=null;
   @Override public void confirmHandover(Actor a,UUID c,UUID t,UUID d,UUID by,Instant at,Quantity q){if(failConfirm)throw new OutcomeUnknown();confirmed.incrementAndGet();}
-  @Override public void resolveStop(Actor a,UUID c,UUID t,UUID d,boolean occurred){stops.incrementAndGet();lastOccurred=occurred;}
+  @Override public void resolveStop(Actor a,UUID c,UUID t,UUID d,boolean occurred,UUID resolvedBy){stops.incrementAndGet();lastOccurred=occurred;}
  }
  static final class AtomicLong2 extends java.util.concurrent.atomic.AtomicLong {}
 
