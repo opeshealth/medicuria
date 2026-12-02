@@ -32,8 +32,6 @@ dir_for() {
     reliability_synthetic_test) echo reliability-core ;;
     scheduling_synthetic_test) echo scheduling-core ;;
     clinical_synthetic_test) echo clinical-core ;;
-    insurance_synthetic_test) echo insurance-core ;;
-    specialty_synthetic_test) echo specialty-core ;;
     audit_relay_synthetic_test) echo audit-relay ;;
     analytics_feed_synthetic_test) echo analytics-feed ;;
     *) echo "unknown database $1" >&2; exit 1 ;;
@@ -68,6 +66,7 @@ done < /run/medicuria/role_passwords
 for f in /authority/*.sql; do
   [ -f "$f" ] || continue
   db=$(basename "$f" | sed 's/__.*//')
+  dir_for "$db" >/dev/null || exit 1
   if ! $PSQL -d "$db" -f "$f" >/tmp/out 2>&1; then echo "FAIL authority $(basename "$f"): $(grep -m1 ERROR /tmp/out)"; rc=1; fi
 done
 exit $rc

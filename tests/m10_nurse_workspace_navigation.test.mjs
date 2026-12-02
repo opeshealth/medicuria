@@ -78,7 +78,7 @@ test("real React nurse workflow carries context, protects drafts, returns to wor
  const origin=`http://127.0.0.1:${server.address().port}`;let browser;
  try{
   browser=await chromium.launch({headless:true,...(process.env.MEDICURIA_CHROME_EXECUTABLE?{executablePath:process.env.MEDICURIA_CHROME_EXECUTABLE}:{})});
-  const context=await browser.newContext({viewport:{width:1440,height:1000}});const page=await context.newPage();const errors=[];page.on("pageerror",error=>errors.push(error.message));
+  const context=await browser.newContext({locale:"en-US",viewport:{width:1440,height:1000}});const page=await context.newPage();const errors=[];page.on("pageerror",error=>errors.push(error.message));
   await page.goto(origin+"/workforce/clinical/M10-S01");
   await page.getByRole("button",{name:"Open care plan",exact:true}).click();
   await page.getByRole("heading",{name:"Nursing care plan",exact:true}).waitFor();

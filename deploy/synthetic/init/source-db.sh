@@ -27,6 +27,8 @@ db_for_schema() {
     medicuria_fleet) echo fleet_synthetic_test ;;
     medicuria_content) echo content_synthetic_test ;;
     medicuria_hr) echo hr_synthetic_test ;;
+    medicuria_insurance) db_for_service insurance-core ;;
+    medicuria_specialty) db_for_service specialty-core ;;
     medicuria_integration) echo integration_synthetic_test ;;
     medicuria_nutrition) echo nutrition_synthetic_test ;;
     medicuria_offline) echo offline_synthetic_test ;;

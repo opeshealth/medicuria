@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'deploy/synthetic/**'
+      - 'services/analytics-feed/config/feed-sources.json'
+      - 'tests/test_synthetic_feed_databases.py'
       - 'services/*/Dockerfile'
       - 'services/*/db/**'
       - 'services/*/src/main/resources/application.yml'
@@ -12,6 +14,8 @@ on:
   pull_request:
     paths:
       - 'deploy/synthetic/**'
+      - 'services/analytics-feed/config/feed-sources.json'
+      - 'tests/test_synthetic_feed_databases.py'
       - 'services/*/Dockerfile'
       - 'services/*/db/**'
       - 'services/*/src/main/resources/application.yml'
@@ -32,6 +36,8 @@ jobs:
           ! grep -nE '^FROM [^ ]+' services/*/Dockerfile apps/web/Dockerfile deploy/synthetic/oidc-issuer/Dockerfile | grep -v '@sha256:'
           ! grep -nE 'image: postgres' deploy/synthetic/compose.yaml | grep -v '@sha256:'
           ! grep -nE '^USER (root|0)' services/*/Dockerfile apps/web/Dockerfile deploy/synthetic/oidc-issuer/Dockerfile
+      - name: Verify synthetic feed database ownership
+        run: python3 tests/test_synthetic_feed_databases.py
       - name: Build, boot, seed and health-check
         run: bash deploy/synthetic/up.sh
       - name: Container state on failure

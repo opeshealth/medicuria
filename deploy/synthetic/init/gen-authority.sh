@@ -7,11 +7,13 @@ umask 022
 case "$1" in
   audit-relay)
     sed -n 's/.*"key": *"\([^"]*\)".*"service": *"\([^"]*\)".*/\1 \2/p' /app/config/sources.json | while read -r key service; do
-      java -jar /app/app.jar source-authority "$key" > "/authority/$(db_for_service "$service")__audit-$key.sql"
+      db=$(db_for_service "$service") || exit 1
+      java -jar /app/app.jar source-authority "$key" > "/authority/${db}__audit-$key.sql"
     done ;;
   analytics-feed)
     sed -n 's/.*"key": *"\([^"]*\)".*"table": *"\([^".]*\)\..*/\1 \2/p' /app/config/feed-sources.json | while read -r key schema; do
-      java -jar /app/app.jar source-authority "$key" > "/authority/$(db_for_schema "$schema")__feed-$key.sql"
+      db=$(db_for_schema "$schema") || exit 1
+      java -jar /app/app.jar source-authority "$key" > "/authority/${db}__feed-$key.sql"
     done ;;
   m13-feed)
     java -jar /app/app.jar feed-relay source-authority > /authority/clinical_synthetic_test__m13-feed.sql ;;
