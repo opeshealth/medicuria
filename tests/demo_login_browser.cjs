@@ -6,6 +6,7 @@ const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
+const { revealAccount } = require("../deploy/synthetic/e2e/reveal-account.cjs");
 
 const WEB_PORT = process.env.SYNQORIA_SYNTHETIC_WEB_PORT || "13443";
 const OIDC_PORT = process.env.SYNQORIA_SYNTHETIC_OIDC_PORT || "13444";
@@ -55,7 +56,8 @@ const check = (name, ok, detail = "") => { console.log(`${ok ? "PASS" : "FAIL"} 
     const p = await c.newPage();
     try {
       await p.goto(WEB + "/login", { waitUntil: "domcontentloaded" });
-      await Promise.all([p.waitForURL(u => u.pathname === HOME[role], { timeout: 30000, waitUntil: "domcontentloaded" }), p.locator(`button[data-demo-role="${role}"]`).click()]);
+      const card = await revealAccount(p, p.locator(`button[data-demo-role="${role}"]`));
+      await Promise.all([p.waitForURL(u => u.origin === WEB && u.pathname === HOME[role], { timeout: 30000, waitUntil: "domcontentloaded" }), card.click()]);
       const cookies = await c.cookies();
       const ops = cookies.find(x => x.name === "__Host-synq_ops_access");
       const tx = cookies.find(x => x.name === "__Host-synq_ops_oauth_state" || x.name === "__Host-synq_ops_demo_role");
