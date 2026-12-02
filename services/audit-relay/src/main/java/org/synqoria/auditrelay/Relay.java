@@ -18,7 +18,7 @@ public final class Relay {
  }
  public record Summary(int captured,int delivered,int retrying,int awaitingAttestation,int blocked){}
  public record StreamStatus(UUID cell,UUID facility,String sourceKey,UUID streamId,long pending,long awaitingAttestation,long blocked,long delivered,
-   Instant oldestUndelivered,String lastError){}
+   Instant oldestUndelivered,String lastError,Instant lastSuccessfulPollAt,Instant lastFailedPollAt,boolean pollRequired){}
 
  private final Connections relayDb;private final Map<String,Connections> sourceDbs;private final List<Registry.Source> sources;
  private final List<Evidence.Scope> scopes;private final Http.AuditClient audit;private final Evidence.Signer signer;
@@ -26,6 +26,8 @@ public final class Relay {
 
  public Relay(Connections relayDb,Map<String,Connections> sourceDbs,List<Registry.Source> sources,List<Evidence.Scope> scopes,
    Http.AuditClient audit,Evidence.Signer signer,Policy policy,Clock clock){
+  if(sources.isEmpty())throw new IllegalStateException("relay_sources_not_configured");
+  if(scopes.size()!=new HashSet<>(scopes).size())throw new IllegalStateException("relay_duplicate_scope");
   if(scopes.isEmpty())throw new IllegalStateException("relay_scopes_not_configured");
   this.relayDb=relayDb;this.sourceDbs=Map.copyOf(sourceDbs);this.sources=List.copyOf(sources);this.scopes=List.copyOf(scopes);
   this.audit=Objects.requireNonNull(audit);this.signer=Objects.requireNonNull(signer);this.policy=policy;this.clock=clock;
@@ -50,7 +52,10 @@ public final class Relay {
     Connections db=sourceDbs.get(s.key());
     if(db==null){report(s,scope,"SOURCE_NOT_CONFIGURED");continue;}
     try{captured+=capture(s,db,scope);}
-    catch(SQLException|RuntimeException e){report(s,scope,"SOURCE_CAPTURE_FAILED");}
+    catch(SQLException|RuntimeException e){
+     report(s,scope,"SOURCE_CAPTURE_FAILED");
+     try{recordFailedPoll(s,scope);}catch(SQLException unavailable){report(s,scope,"RELAY_STATE_UNAVAILABLE");}
+    }
    }
    try{
     for(UUID stream:claimable(scope)){
@@ -59,6 +64,16 @@ public final class Relay {
    }catch(SQLException e){report(null,scope,"RELAY_STATE_UNAVAILABLE");}
   }
   return new Summary(captured,delivered,retrying,awaiting,blocked);
+ }
+ private void recordFailedPoll(Registry.Source source,Evidence.Scope scope)throws SQLException{
+  relayTx(scope,c->{
+   try(PreparedStatement p=c.prepareStatement("""
+     UPDATE synqoria_audit_relay.streams SET last_failed_poll_at=clock_timestamp()
+     WHERE cell_id=? AND facility_id=? AND stream_id=?
+     """)){
+    p.setObject(1,scope.cell());p.setObject(2,scope.facility());p.setObject(3,Evidence.streamId(source,scope));return p.executeUpdate();
+   }
+  });
  }
  private static void report(Registry.Source s,Evidence.Scope scope,String code){
   System.err.println("{\"level\":\"ERROR\",\"event\":\"audit_relay\",\"code\":\""+code+"\",\"source\":\""+(s==null?"-":s.key())+"\",\"cell\":\""+scope.cell()+"\",\"facility\":\""+scope.facility()+"\"}");
@@ -97,19 +112,19 @@ public final class Relay {
    if(rows.size()<policy.batch())break;
   }
   String blockCode=unusable;
+  Instant capturedUntil=high;
   relayTx(scope,c->{
-   try(PreparedStatement p=c.prepareStatement("UPDATE synqoria_audit_relay.streams SET capture_blocked_code=? WHERE cell_id=? AND facility_id=? AND stream_id=? AND capture_blocked_code IS DISTINCT FROM ?")){
-    p.setString(1,blockCode);p.setObject(2,scope.cell());p.setObject(3,scope.facility());p.setObject(4,stream);p.setString(5,blockCode);return p.executeUpdate();
+   try(PreparedStatement p=c.prepareStatement("""
+     UPDATE synqoria_audit_relay.streams
+     SET capture_blocked_code=?, captured_until=GREATEST(captured_until,?),
+         last_failed_poll_at=CASE WHEN ? THEN last_failed_poll_at ELSE clock_timestamp() END,
+         last_successful_poll_at=CASE WHEN ? THEN clock_timestamp() ELSE last_successful_poll_at END
+     WHERE cell_id=? AND facility_id=? AND stream_id=?
+     """)){
+    p.setString(1,blockCode);p.setTimestamp(2,capturedUntil==null?null:Timestamp.from(capturedUntil));p.setBoolean(3,blockCode==null);
+    p.setBoolean(4,blockCode==null);p.setObject(5,scope.cell());p.setObject(6,scope.facility());p.setObject(7,stream);return p.executeUpdate();
    }
   });
-  if(high!=null&&!high.equals(watermark)){
-   Instant done=high;
-   relayTx(scope,c->{
-    try(PreparedStatement p=c.prepareStatement("UPDATE synqoria_audit_relay.streams SET captured_until=GREATEST(captured_until,?) WHERE cell_id=? AND facility_id=? AND stream_id=?")){
-     p.setTimestamp(1,Timestamp.from(done));p.setObject(2,scope.cell());p.setObject(3,scope.facility());p.setObject(4,stream);return p.executeUpdate();
-    }
-   });
-  }
   return total;
  }
  private List<Evidence.SourceRow> read(Connection c,Registry.Source s,Evidence.Scope scope,Instant after,UUID afterId)throws SQLException{
@@ -257,16 +272,24 @@ public final class Relay {
   List<StreamStatus> out=new ArrayList<>();
   for(Evidence.Scope scope:scopes)out.addAll(relayTx(scope,c->{
    List<StreamStatus> rows=new ArrayList<>();
+   Set<UUID> expectedStreams=new HashSet<>();
+   for(Registry.Source source:sources)expectedStreams.add(Evidence.streamId(source,scope));
    try(PreparedStatement p=c.prepareStatement("SELECT s.source_key,s.stream_id,count(*) FILTER(WHERE d.status='PENDING'),count(*) FILTER(WHERE d.status='AWAITING_ATTESTATION'),"+
      "count(*) FILTER(WHERE d.status='BLOCKED'),count(*) FILTER(WHERE d.status='DELIVERED'),min(d.captured_at) FILTER(WHERE d.status<>'DELIVERED'),"+
-     "(array_agg(d.last_error ORDER BY d.sequence) FILTER(WHERE d.status<>'DELIVERED'))[1],s.capture_blocked_code "+
+     "(array_agg(d.last_error ORDER BY d.sequence) FILTER(WHERE d.status<>'DELIVERED'))[1],s.capture_blocked_code,s.last_successful_poll_at,s.last_failed_poll_at "+
      "FROM synqoria_audit_relay.streams s LEFT JOIN synqoria_audit_relay.deliveries d ON d.cell_id=s.cell_id AND d.facility_id=s.facility_id AND d.stream_id=s.stream_id "+
-     "GROUP BY s.source_key,s.stream_id,s.capture_blocked_code ORDER BY s.source_key")){
+     "GROUP BY s.source_key,s.stream_id,s.capture_blocked_code,s.last_successful_poll_at,s.last_failed_poll_at ORDER BY s.source_key")){
     try(ResultSet r=p.executeQuery()){
      while(r.next()){Timestamp t=r.getTimestamp(7);
-      String captureBlocked=r.getString(9);
-      rows.add(new StreamStatus(scope.cell(),scope.facility(),r.getString(1),r.getObject(2,UUID.class),r.getLong(3),r.getLong(4),r.getLong(5)+(captureBlocked==null?0:1),r.getLong(6),t==null?null:t.toInstant(),captureBlocked==null?r.getString(8):captureBlocked));}
+      String captureBlocked=r.getString(9);Timestamp poll=r.getTimestamp(10),failure=r.getTimestamp(11);
+      rows.add(new StreamStatus(scope.cell(),scope.facility(),r.getString(1),r.getObject(2,UUID.class),r.getLong(3),r.getLong(4),r.getLong(5)+(captureBlocked==null?0:1),r.getLong(6),t==null?null:t.toInstant(),captureBlocked==null?r.getString(8):captureBlocked,poll==null?null:poll.toInstant(),failure==null?null:failure.toInstant(),expectedStreams.contains(r.getObject(2,UUID.class))));}
     }
+   }
+   Set<UUID> observed=new HashSet<>();
+   for(StreamStatus row:rows)observed.add(row.streamId());
+   for(Registry.Source source:sources){
+    UUID expected=Evidence.streamId(source,scope);
+    if(!observed.contains(expected))rows.add(new StreamStatus(scope.cell(),scope.facility(),source.key(),expected,0,0,1,0,null,"SOURCE_NOT_POLLED",null,null,true));
    }
    return rows;
   }));
@@ -274,6 +297,12 @@ public final class Relay {
  }
  /** Healthy only when nothing is blocked and nothing has waited longer than the allowed delay. */
  public static boolean healthy(List<StreamStatus> streams,Instant now,Duration maxAge){
-  return streams.stream().allMatch(s->s.blocked()==0&&(s.oldestUndelivered()==null||!s.oldestUndelivered().plus(maxAge).isBefore(now)));
+  return healthy(streams,now,maxAge,maxAge);
+ }
+ public static boolean healthy(List<StreamStatus> streams,Instant now,Duration maxAge,Duration maxPollAge){
+  if(maxAge.isNegative()||maxPollAge.isNegative()||maxPollAge.isZero())return false;
+  return streams.stream().anyMatch(StreamStatus::pollRequired)&&streams.stream().allMatch(s->s.blocked()==0&&(!s.pollRequired()||s.lastSuccessfulPollAt()!=null&&
+   (s.lastFailedPollAt()==null||s.lastSuccessfulPollAt().isAfter(s.lastFailedPollAt()))&&
+   !s.lastSuccessfulPollAt().isAfter(now)&&!s.lastSuccessfulPollAt().plus(maxPollAge).isBefore(now))&&(s.oldestUndelivered()==null||!s.oldestUndelivered().plus(maxAge).isBefore(now)));
  }
 }

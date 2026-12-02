@@ -150,9 +150,38 @@ class AuditPgIntegrationTest {
   var manifestBody=store.manifest(manifest,id(r));
   assertEquals(false,manifestBody.get("clinicalDataExported"));
   assertEquals("NOT_CONNECTED",manifestBody.get("signedObjectStatus"));
+  accepted(event(stream,2));
+  assertEquals(manifestBody.get("manifestSha256"),store.manifest(manifest,id(r)).get("manifestSha256"),
+   "a later legitimate append must not invalidate the approved export range");
   assertEquals(1,store.list(manifest,"export_requests",10).size());
   assertThrows(DataAccessException.class,()->admin.update(
    "UPDATE synqoria_audit.export_requests SET recipient='OTHER' WHERE id=?",id(r)));
+ }
+ @Test void boundedApprovalAndLegacyHeadApprovalRemainVerifiableAfterAppend()throws Exception{
+  UUID stream=key();
+  for(int n=1;n<=3;n++)accepted(event(stream,n));
+  var req=new ExportRequest(stream,"AUDIT_REVIEW","REGULATOR",2,2,Instant.now().plusSeconds(3600));
+  UUID bounded=id(store.requestExport(request,key(),req));
+  store.reviewExport(review,key(),bounded,new Decision(1,true,"AUTHORIZED"));
+  String second=admin.queryForObject("SELECT event_sha256 FROM synqoria_audit.evidence_events WHERE stream_id=? AND sequence=2",String.class,stream);
+  String third=(String)store.verify(timeline,stream).get("headHash");
+  String prefix="M34-MANIFEST|"+stream+"|2|2|AUDIT_REVIEW|REGULATOR|";
+  var sha=java.security.MessageDigest.getInstance("SHA-256");
+  String expected=java.util.HexFormat.of().formatHex(sha.digest((prefix+second).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+  String legacy=java.util.HexFormat.of().formatHex(sha.digest((prefix+third).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+  assertEquals(expected,store.manifest(manifest,bounded).get("manifestSha256"));
+
+  // Reproduce a pre-upgrade approval by moving a new proposal through its original review transition.
+  UUID prior=id(store.requestExport(request,key(),req));
+  assertEquals(1,admin.update("UPDATE synqoria_audit.export_requests SET status='APPROVED',version=2,reviewed_by=?,reviewed_at=clock_timestamp(),decision_reason='AUTHORIZED',manifest_sha256=? WHERE id=?",REVIEWER,legacy,prior));
+  accepted(event(stream,4));
+  assertEquals(legacy,store.manifest(manifest,prior).get("manifestSha256"));
+  admin.execute("ALTER TABLE synqoria_audit.evidence_events DISABLE TRIGGER evidence_events_immutable");
+  try{
+   admin.update("UPDATE synqoria_audit.evidence_events SET action='REWRITTEN' WHERE stream_id=? AND sequence=2",stream);
+  }finally{admin.execute("ALTER TABLE synqoria_audit.evidence_events ENABLE TRIGGER evidence_events_immutable");}
+  assertThrows(Problem.class,()->store.manifest(manifest,bounded));
+  assertThrows(Problem.class,()->store.manifest(manifest,prior));
  }
  @Test void legalHoldBlocksRetentionReviewAndNoDisposalOccurs(){
   UUID stream=key();accepted(event(stream,1));

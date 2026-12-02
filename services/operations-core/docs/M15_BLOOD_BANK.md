@@ -1,4 +1,4 @@
-# M15 Blood bank and transfusion (V090)
+# M15 Blood bank and transfusion (V090, V091)
 
 Built at the product owner's direction. Source for this module was unknown (Issue #71). Not claimed complete; not approved for clinical use.
 
@@ -7,6 +7,11 @@ Built at the product owner's direction. Source for this module was unknown (Issu
 * API `/api/v1/operations/M15/*` (units, actions, screening, transfusion, trace, policy-status). Permissions `m15:*`. Every command carries `commandId` (idempotent, request-hash bound), `expectedVersion`, writes audit + outbox in the same transaction.
 * Independence: screening reviewer differs from intake actor and result recorders; return reviewer differs from returner; custody receiver differs from issuer and is on shift (`m15:custody_receive`); bedside checks need two different staff; reaction reviewer differs from reporter.
 * Bedside identity mismatch is a hard stop: recorded, escalated through the outbox (`BEDSIDE_MISMATCH_ESCALATION`), HTTP 409 `bedside_identity_mismatch`. A reaction escalates (`REACTION_ESCALATION`) and blocks completion until independently reviewed.
+* Compatibility is re-validated twice in the writing transaction: at `ISSUE` and again at `ADMINISTER`. If the reserved grouping, crossmatch or policy row is revoked or outside its validity, the command is refused (409 `evidence_revoked_or_expired`) and nothing is written. The unit stays `ISSUED`, so it can be returned, reviewed and reserved again on current evidence. A crossmatch renewed after reservation does not replace the reserved one.
+* V091 orders a withdrawal or a new laboratory result against a concurrent issue or start with advisory locks, one per patient for laboratory results and one per policy row (the M27 V006 pattern). A withdrawal in progress resolves before the start decides; a later one waits for the start to commit. The runtime role still has SELECT only on authority tables. A start that has already committed is not undone by a later withdrawal.
+* `ISSUE` and `ADMINISTER` also refuse when an unrevoked laboratory result contradicts the reservation: a grouping other than the policy's recipient group (409 `patient_grouping_conflict`), or a crossmatch of this patient with this unit that is not the policy's accepted result (409 `crossmatch_incompatible`), even when the policy does not require a crossmatch. A contradiction not older than the evidence relied on still blocks after its validity ends. Only the laboratory resolves it, by revoking the wrong row. A policy that does not require a crossmatch should still name the accepted result if crossmatches are recorded for that product.
+* Laboratory feed contract: when replacing a result in one transaction, insert the new row first, then revoke the old one. The reverse order can deadlock with a start; nothing unsafe is written, but one side must retry.
+* Not covered: results held by another facility or cell, and any alert for a result that arrives after the transfusion has started.
 
 ## What ships EMPTY (fail closed; loaded by an independent authority, runtime role is SELECT only)
 | Table | Gate |
