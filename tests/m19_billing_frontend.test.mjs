@@ -92,6 +92,15 @@ test("client classifies failures, including the fail-closed 422", () => {
  assert.ok(client.UUID_RE.test(U));
 });
 
+test("a drawer in another currency is explained in both languages, not shown as a raw code", () => {
+ const ui = readFileSync(join(web, "components/m19/ui.tsx"), "utf8");
+ assert.ok(ui.includes('failure.code==="shift_currency_mismatch"') && ui.includes('"conflict.shift_currency_mismatch"'));
+ const svc = readFileSync(join(root, "services/operations-core/src/main/java/org/synqoria/operations/billing/CashierService.java"), "utf8");
+ assert.ok(svc.includes('conflict("shift_currency_mismatch")'), "the service still sends this code");
+ assert.match(i18n.translate("en", "conflict.shift_currency_mismatch"), /same currency/);
+ assert.match(i18n.translate("fr", "conflict.shift_currency_mismatch"), /même devise/);
+});
+
 test("static UX rules: dangerous actions confirm, controls are native, no inert buttons, route and proxy are wired", () => {
  const dir = join(web, "components/m19");
  const screens = readFileSync(join(dir, "Screens.tsx"), "utf8");

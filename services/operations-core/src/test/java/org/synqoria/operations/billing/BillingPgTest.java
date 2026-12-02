@@ -348,6 +348,132 @@ final class BillingPgTest {
   code("gateway_refund_not_configured",()->g.cashier.settleRefund(g.c(g.cashierA),g.id(gr,"refundId"),g.m("settlementRef","x")));
  }
 
+ private static long expected(Fx f,OperationWorkflow.Actor cashier){
+  return f.cashier.shifts(cashier,"OPEN").stream().filter(s->cashier.actor().equals(s.get("cashierId"))).map(s->((Number)s.get("expectedCashMinor")).longValue()).findFirst().orElseThrow();
+ }
+ @Test void cashRefundSettlesOnlyFromAnOpenDrawerInTheRefundCurrency(){
+  ready();Fx f=new Fx(false).configured();f.cfg("currencies",f.m("code","XAF","minorDigits",0));
+  UUID inv=f.issuedInvoice();UUID own=f.openShift(f.cashierA,500);
+  UUID payId=f.id(f.pay(f.cashierA,inv,"CASH",2200,"CUR-1","receivedMinor",2200),"paymentId");
+  UUID rid=f.id(f.cashier.requestRefund(f.c(f.cashierA),payId,f.m("amountMinor",700,"reason","synthetic overcharge")),"refundId");
+  f.cashier.decideRefund(f.c(f.supervisor),rid,f.m("decision","APPROVE"));
+  var other=f.actor("m19:cashier","m19:read");
+  code("open_shift_required",()->f.cashier.settleRefund(f.c(other),rid,f.m("settlementRef","payout-1")));
+  UUID foreign=f.id(f.cashier.openShift(f.c(other),f.m("currency","XAF","openingFloatMinor",1000)),"shiftId");
+  long journals=f.count("m19_journals"),outbox=f.count("m19_outbox"),audit=f.count("m19_audit_events");
+  var e=code("shift_currency_mismatch",()->f.cashier.settleRefund(f.c(other),rid,f.m("settlementRef","payout-1")));
+  assertEquals(409,e.status());
+  // nothing moved: refund, invoice, ledger, audit/outbox and both drawers are unchanged
+  assertEquals("APPROVED",f.cashier.refunds(other,null).getFirst().get("status"));
+  assertEquals("SETTLED",f.invoice(inv).get("status"));assertEquals(2200L,((Number)f.invoice(inv).get("paidMinor")).longValue());
+  assertEquals(journals,f.count("m19_journals"));assertEquals(outbox,f.count("m19_outbox"));assertEquals(audit,f.count("m19_audit_events"));
+  assertEquals(1000L,expected(f,other));assertEquals(2700L,expected(f,f.cashierA));
+  // paid out once from the matching drawer; a replay of the same command pays nothing more
+  Cmd cmd=f.c(f.cashierA);
+  var first=f.cashier.settleRefund(cmd,rid,f.m("settlementRef","payout-1"));
+  assertEquals(first,f.cashier.settleRefund(cmd,rid,f.m("settlementRef","payout-1")));
+  assertEquals(journals+1,f.count("m19_journals"));f.balancedLedger();
+  assertEquals(own,admin().queryForObject("SELECT shift_id FROM synqoria_operations.m19_refunds WHERE refund_id=?",UUID.class,rid));
+  assertEquals(1000L,expected(f,other));assertEquals(2000L,expected(f,f.cashierA));
+  // each drawer closes at zero variance in its own currency
+  assertEquals(0L,((Number)f.cashier.closeShift(f.c(f.supervisor),foreign,f.m("countedCashMinor",1000)).get("varianceMinor")).longValue());
+  assertEquals(0L,((Number)f.cashier.closeShift(f.c(f.supervisor),own,f.m("countedCashMinor",2000)).get("varianceMinor")).longValue());
+ }
+
+ @Test void refusedRefundSettlementCanBeRetriedWithTheSameCommandOnceTheRightDrawerIsOpen(){
+  ready();Fx f=new Fx(false).configured();f.cfg("currencies",f.m("code","XAF","minorDigits",0));
+  UUID inv=f.issuedInvoice();UUID own=f.openShift(f.cashierA,0);
+  UUID payId=f.id(f.pay(f.cashierA,inv,"CASH",2200,"CUR-R","receivedMinor",2200),"paymentId");
+  UUID rid=f.id(f.cashier.requestRefund(f.c(f.cashierA),payId,f.m("amountMinor",700,"reason","r")),"refundId");
+  f.cashier.decideRefund(f.c(f.supervisor),rid,f.m("decision","APPROVE"));
+  f.cashier.closeShift(f.c(f.supervisor),own,f.m("countedCashMinor",2200));
+  UUID xaf=f.id(f.cashier.openShift(f.c(f.cashierA),f.m("currency","XAF","openingFloatMinor",1000)),"shiftId");
+  Cmd cmd=f.c(f.cashierA);
+  code("shift_currency_mismatch",()->f.cashier.settleRefund(cmd,rid,f.m("settlementRef","p")));
+  f.cashier.closeShift(f.c(f.supervisor),xaf,f.m("countedCashMinor",1000));
+  f.openShift(f.cashierA,900);
+  assertEquals("SETTLED",f.cashier.settleRefund(cmd,rid,f.m("settlementRef","p")).get("status"));
+  assertEquals(200L,expected(f,f.cashierA));
+ }
+
+ @Test void cashReceiptIsRefusedByADrawerInAnotherCurrencyAndANonCashRefundNeedsNoDrawer(){
+  ready();Fx f=new Fx(false).configured();f.cfg("currencies",f.m("code","XAF","minorDigits",0));
+  UUID inv=f.issuedInvoice();
+  f.cashier.openShift(f.c(f.cashierA),f.m("currency","XAF","openingFloatMinor",1000));
+  code("shift_currency_mismatch",()->f.pay(f.cashierA,inv,"CASH",1100,"CUR-2","receivedMinor",1100));
+  assertEquals(0,f.count("m19_payments"));assertEquals(1000L,expected(f,f.cashierA));
+  UUID payId=f.id(f.pay(f.cashierA,inv,"BANK",1100,"CUR-3","externalRef","transfer-1"),"paymentId");
+  UUID rid=f.id(f.cashier.requestRefund(f.c(f.cashierA),payId,f.m("amountMinor",100,"reason","r")),"refundId");
+  f.cashier.decideRefund(f.c(f.supervisor),rid,f.m("decision","APPROVE"));
+  assertEquals("SETTLED",f.cashier.settleRefund(f.c(f.cashierA),rid,f.m("settlementRef","t")).get("status"));
+  assertNull(admin().queryForObject("SELECT shift_id FROM synqoria_operations.m19_refunds WHERE refund_id=?",UUID.class,rid));
+  assertEquals(1000L,expected(f,f.cashierA));
+ }
+
+ /** The database refuses the same postings for the restricted runtime role even if the service is bypassed. */
+ @Test void databaseRefusesCashAgainstAWrongClosedForeignOrMissingDrawer(){
+  ready();Fx f=new Fx(false).configured();f.cfg("currencies",f.m("code","XAF","minorDigits",0));
+  UUID inv=f.issuedInvoice();UUID own=f.openShift(f.cashierA,0);
+  UUID payId=f.id(f.pay(f.cashierA,inv,"CASH",1100,"CUR-4","receivedMinor",1100),"paymentId");
+  UUID rid=f.id(f.cashier.requestRefund(f.c(f.cashierA),payId,f.m("amountMinor",700,"reason","r")),"refundId");
+  f.cashier.decideRefund(f.c(f.supervisor),rid,f.m("decision","APPROVE"));
+  var other=f.actor("m19:cashier","m19:read");
+  UUID xaf=f.id(f.cashier.openShift(f.c(other),f.m("currency","XAF","openingFloatMinor",1000)),"shiftId");
+  java.util.function.BiFunction<UUID,OperationWorkflow.Actor,String> settle=(shift,by)->chain(assertThrows(Exception.class,()->f.core.scoped(by,()->f.core.jdbc.update(
+   "UPDATE synqoria_operations.m19_refunds SET status='SETTLED',shift_id=?,settled_by=?,settled_at=clock_timestamp(),settlement_ref='x',version=version+1 WHERE cell_id=? AND facility_id=? AND refund_id=?",shift,by.actor(),f.cell,f.fac,rid))));
+  java.util.function.BiFunction<UUID,OperationWorkflow.Actor,String> receive=(shift,by)->chain(assertThrows(Exception.class,()->f.core.scoped(by,()->f.core.jdbc.update(
+   "INSERT INTO synqoria_operations.m19_payments(cell_id,facility_id,payment_id,invoice_id,shift_id,tender_code,amount_minor,currency,received_minor,business_key,status,created_by) VALUES(?,?,?,?,?,'CASH',5,'XTS',5,?,'INITIATED',?)",
+   f.cell,f.fac,UUID.randomUUID(),inv,shift,"raw-"+UUID.randomUUID(),by.actor()))));
+  assertEquals("synqoria_operations_runtime",f.core.scoped(other,()->f.core.jdbc.queryForObject("SELECT current_user::text",String.class)));
+  for(var post:List.of(settle,receive)){
+   String foreign=post.apply(xaf,other),none=post.apply(null,other),notMine=post.apply(own,other);
+   assertTrue(foreign.contains("m19_cash_drawer_currency_mismatch"),foreign);
+   assertTrue(none.contains("m19_cash_drawer_required"),none);
+   assertTrue(notMine.contains("m19_cash_drawer_required"),notMine);
+  }
+  f.cashier.closeShift(f.c(f.supervisor),own,f.m("countedCashMinor",1100));
+  for(var post:List.of(settle,receive))assertTrue(post.apply(own,f.cashierA).contains("m19_cash_drawer_required"));
+  assertEquals("APPROVED",f.cashier.refunds(other,null).getFirst().get("status"));
+ }
+
+ /** A refund booked on a foreign-currency drawer before V150 is not counted as that drawer's cash at close-out. */
+ @Test void closeOutIgnoresAnOlderRefundBookedInAnotherCurrency(){
+  ready();Fx f=new Fx(false).configured();f.cfg("currencies",f.m("code","XAF","minorDigits",0));
+  UUID inv=f.issuedInvoice();f.openShift(f.cashierA,0);
+  UUID payId=f.id(f.pay(f.cashierA,inv,"CASH",2200,"CUR-L","receivedMinor",2200),"paymentId");
+  UUID rid=f.id(f.cashier.requestRefund(f.c(f.cashierA),payId,f.m("amountMinor",700,"reason","r")),"refundId");
+  f.cashier.decideRefund(f.c(f.supervisor),rid,f.m("decision","APPROVE"));
+  f.cashier.settleRefund(f.c(f.cashierA),rid,f.m("settlementRef","p"));
+  var other=f.actor("m19:cashier","m19:read");
+  UUID xaf=f.id(f.cashier.openShift(f.c(other),f.m("currency","XAF","openingFloatMinor",1000)),"shiftId");
+  // synthetic pre-V150 row: only an administrator with triggers off can still produce it
+  admin().execute("DO $$ BEGIN SET LOCAL session_replication_role=replica; UPDATE synqoria_operations.m19_refunds SET shift_id='"+xaf+"' WHERE refund_id='"+rid+"'; END $$");
+  assertEquals(1000L,expected(f,other));
+  assertEquals(0L,((Number)f.cashier.closeShift(f.c(f.supervisor),xaf,f.m("countedCashMinor",1000)).get("varianceMinor")).longValue());
+ }
+
+ /** A close-out in progress and a cash refund cannot both win: the refund waits, then is refused because the drawer is closed. */
+ @Test void cashRefundCannotSlipIntoADrawerThatIsBeingClosed() throws Exception{
+  ready();Fx f=new Fx(false).configured();
+  UUID inv=f.issuedInvoice();UUID own=f.openShift(f.cashierA,0);
+  UUID payId=f.id(f.pay(f.cashierA,inv,"CASH",2200,"CUR-5","receivedMinor",2200),"paymentId");
+  UUID rid=f.id(f.cashier.requestRefund(f.c(f.cashierA),payId,f.m("amountMinor",700,"reason","r")),"refundId");
+  f.cashier.decideRefund(f.c(f.supervisor),rid,f.m("decision","APPROVE"));
+  ExecutorService ex=Executors.newSingleThreadExecutor();
+  try{
+   List<Future<?>> refund=new ArrayList<>();
+   f.core.scoped(f.supervisor,()->{
+    f.cashier.closeShift(f.c(f.supervisor),own,f.m("countedCashMinor",2200));   // joins this transaction, still uncommitted
+    refund.add(ex.submit(()->f.cashier.settleRefund(f.c(f.cashierA),rid,f.m("settlementRef","late"))));
+    assertThrows(TimeoutException.class,()->refund.getFirst().get(1500,TimeUnit.MILLISECONDS));
+    return 0;
+   });
+   var failed=assertThrows(ExecutionException.class,()->refund.getFirst().get(20,TimeUnit.SECONDS));
+   assertTrue(failed.getCause().getMessage().startsWith("open_shift_required"),chain(failed));
+  }finally{ex.shutdownNow();}
+  assertEquals("APPROVED",f.cashier.refunds(f.cashierA,null).getFirst().get("status"));
+ }
+
  @Test void chargeReversalInvoiceCancellationDiscountAndZeroValueRules(){
   ready();Fx f=new Fx(false).configured();
   UUID acct=f.account();

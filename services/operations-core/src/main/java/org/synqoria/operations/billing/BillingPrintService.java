@@ -194,7 +194,7 @@ public class BillingPrintService {
    List<Map<String,Object>> pays=core.jdbc.queryForList("SELECT tender_code,count(*) AS n,COALESCE(sum(amount_minor),0) AS total_minor FROM synqoria_operations.m19_payments "+
     "WHERE cell_id=? AND facility_id=? AND shift_id=? AND status='CONFIRMED' GROUP BY tender_code ORDER BY tender_code",a.cell(),a.facility(),shiftId);
    Map<String,Object> rf=core.jdbc.queryForMap("SELECT count(*) AS n,COALESCE(sum(amount_minor),0) AS total_minor FROM synqoria_operations.m19_refunds "+
-    "WHERE cell_id=? AND facility_id=? AND shift_id=? AND status='SETTLED'",a.cell(),a.facility(),shiftId);
+    "WHERE cell_id=? AND facility_id=? AND shift_id=? AND status='SETTLED' AND currency=?::bpchar",a.cell(),a.facility(),shiftId,cur);
    Map<String,Object> s=new LinkedHashMap<>();
    s.put("shiftId",shiftId.toString());s.put("cashierRef",String.valueOf(sh.get("cashier_id")));s.put("closedByRef",String.valueOf(sh.get("closed_by")));
    s.put("currency",cur);s.put("minorDigits",dg);s.put("openedAt",String.valueOf(sh.get("opened_at")));s.put("closedAt",String.valueOf(sh.get("closed_at")));
