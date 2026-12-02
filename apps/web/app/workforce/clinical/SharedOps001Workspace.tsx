@@ -225,7 +225,19 @@ type LockState="absent"|"pending"|"complete"|"uncertain";
 function SessionLock({locale,sessions}:{locale:Locale;sessions:BrowserSessions}){
  const [staff,setStaff]=useState<LockState>(sessions.staff?"pending":"absent");
  const [operations,setOperations]=useState<LockState>(sessions.operations?"pending":"absent");
+ const [staffRetry,setStaffRetry]=useState(false);
  const once=useRef(false);
+ // A 503 may already have expired the HttpOnly ticket cookie. A repeat request would then answer 204 for an
+ // absent ticket and look like a confirmed revocation, so only refused or undelivered requests are retryable.
+ async function signOutStaff(){
+  setStaff("pending");setStaffRetry(false);
+  try{
+   const response=await fetch("/api/auth/logout",{method:"POST",credentials:"same-origin",cache:"no-store",
+    redirect:"error",headers:{Accept:"application/json"}});
+   setStaff(response.status===204?"complete":"uncertain");
+   setStaffRetry(response.status!==204&&response.status!==503);
+  }catch{setStaff("uncertain");setStaffRetry(true);}
+ }
  async function signOutOperations(){
   setOperations("pending");
   try{
@@ -238,23 +250,22 @@ function SessionLock({locale,sessions}:{locale:Locale;sessions:BrowserSessions})
  useEffect(()=>{
   if(once.current)return;
   once.current=true;
-  if(sessions.staff){
-   void fetch("/api/auth/logout",{method:"POST",credentials:"same-origin",cache:"no-store",
-    redirect:"error",headers:{Accept:"application/json"}})
-    .then(response=>setStaff(response.status===204?"complete":"uncertain"),()=>setStaff("uncertain"));
-  }
+  if(sessions.staff)void signOutStaff();
   if(sessions.operations)void signOutOperations();
  },[sessions.staff,sessions.operations]);
  return <section className="ops001-card ops001-card--locked" aria-live="polite">
   <LockKeyhole size={38} aria-hidden="true"/><h2>{t(locale,"This workspace is concealed","Cet espace est masqué")}</h2>
   {staff==="absent"&&operations==="absent"&&<p>{t(locale,"No staff session was found in this browser.","Aucune session du personnel n’a été trouvée dans ce navigateur.")}</p>}
-  {staff==="pending"&&<p>{t(locale,"Requesting staff session revocation…","Révocation de la session du personnel en cours…")}</p>}
+  {staff==="pending"&&<p>{t(locale,"Requesting server revocation. This page conceals its own view; other open tabs are not secure until revocation is confirmed.",
+   "Révocation demandée. Cette page masque son contenu; les autres onglets ne sont sécurisés qu’après confirmation serveur.")}</p>}
   {staff==="complete"&&<p>{t(locale,"The staff identity service confirmed sign-out.","Le service d’identité du personnel a confirmé la déconnexion.")}</p>}
   {staff==="uncertain"&&<p role="alert">{t(locale,"Server revocation could not be confirmed. Keep this workstation locked and contact your administrator.","Révocation serveur non confirmée. Gardez le poste verrouillé et contactez votre administrateur.")}</p>}
   {operations==="pending"&&<p>{t(locale,"Signing out of operations in this browser…","Déconnexion des opérations dans ce navigateur…")}</p>}
   {operations==="complete"&&<p>{t(locale,"The operations account is signed out of this browser.","Le compte des opérations est déconnecté de ce navigateur.")}</p>}
   {operations==="uncertain"&&<p role="alert">{t(locale,"Operations sign-out could not be confirmed. Keep this workstation locked.","Déconnexion des opérations non confirmée. Gardez le poste verrouillé.")}</p>}
   <div className="ops001-actions">
+   {staff==="uncertain"&&staffRetry&&<button type="button" className="ops001-primary" onClick={()=>void signOutStaff()}>
+    <LogOut size={18}/>{t(locale,"Retry staff session revocation","Réessayer la révocation de la session du personnel")}</button>}
    {operations==="uncertain"&&<button type="button" className="ops001-primary" onClick={()=>void signOutOperations()}>
     <LogOut size={18}/>{t(locale,"Retry operations sign-out","Réessayer la déconnexion des opérations")}</button>}
    {staff!=="pending"&&operations!=="pending"&&<>

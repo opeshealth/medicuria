@@ -74,3 +74,54 @@ test("OPS001 design uses responsive flat colors, accessible focus and no glow",(
  for(const forbidden of ["linear-gradient(", "radial-gradient(", "box-shadow:", "text-shadow:", "filter:drop-shadow(",
   "transform:scale("])assert.ok(!s.includes(forbidden),forbidden);
 });
+// Minimal hook runtime: runs the real G-S07 component without a DOM so refusals and retries can be driven exactly.
+function mountSessionLock(sessions,answer){
+ const compiled=ts.transpileModule(read(views),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,
+  target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
+ const cells=new Map(),calls=[];let frame,effects=[];
+ const slot=make=>{const key=frame.path+"#"+frame.index++;if(!cells.has(key))cells.set(key,make());return cells.get(key);};
+ const react={useState:initial=>{const cell=slot(()=>({value:initial}));return [cell.value,next=>{cell.value=next;}];},
+  useRef:current=>slot(()=>({current})),useCallback:fn=>fn,
+  useEffect:fn=>{const cell=slot(()=>({ran:false}));if(!cell.ran){cell.ran=true;effects.push(fn);}}};
+ const jsx=(type,props)=>({type,props}),module={exports:{}};
+ const modules={react,"react/jsx-runtime":{jsx,jsxs:jsx,Fragment:"fragment"},"next/link":{__esModule:true,default:"a"},
+  "lucide-react":new Proxy({},{get:()=>()=>null})};
+ new Function("require","module","exports","fetch",compiled)(name=>modules[name]||
+  (name.endsWith("lang-sync")?{useShellLanguage:()=>["en",()=>{}]}:name.endsWith("clinical-bff")?{csrfHeader:()=>({})}:{}),
+  module,module.exports,async url=>{calls.push(url);return answer(url,calls.length);});
+ const walk=(node,path)=>{
+  if(node===null||node===undefined||typeof node==="boolean")return [];
+  if(Array.isArray(node))return node.flatMap((child,i)=>walk(child,path+"."+i));
+  if(typeof node!=="object")return [{text:String(node)}];
+  if(typeof node.type==="function"){const outer=frame;frame={path:path+"/"+node.type.name,index:0};
+   const out=node.type(node.props);const inner=frame.path;frame=outer;return walk(out,inner);}
+  const children=walk(node.props.children,path+"/"+node.type);
+  return [{type:node.type,props:node.props,text:""},...children];
+ };
+ const render=()=>{const nodes=walk(jsx(module.exports.default,{screenId:"G-S07",sessions}),"");
+  const pending=effects;effects=[];pending.forEach(fn=>fn());return nodes;};
+ const settle=()=>new Promise(resolve=>setImmediate(()=>setImmediate(resolve)));
+ return {calls,settle,text:()=>render().map(n=>n.text).join(" "),
+  retry:()=>render().find(n=>n.type==="button"&&n.props.className==="ops001-primary")};
+}
+const staffLogout="/api/auth/logout",uncertain=/Server revocation could not be confirmed/;
+test("G-S07 retries staff revocation that never reached a decision",async()=>{
+ for(const first of [()=>{throw new TypeError("network");},()=>({status:403})]){
+  const screen=mountSessionLock({staff:true,operations:false},(_url,n)=>n===1?first():{status:204});
+  assert.match(screen.text(),/other open tabs are not secure until revocation is confirmed/);
+  await screen.settle();
+  assert.match(screen.text(),uncertain);
+  const retry=screen.retry();assert.ok(retry,"staff revocation must be retryable");
+  retry.props.onClick();await screen.settle();
+  assert.deepEqual(screen.calls,[staffLogout,staffLogout]);
+  assert.match(screen.text(),/staff identity service confirmed sign-out/);
+  assert.equal(screen.retry(),undefined);
+ }
+});
+test("G-S07 never turns a 503 whose cookie was expired into a confirmed revocation",async()=>{
+ const screen=mountSessionLock({staff:true,operations:false},(_url,n)=>({status:n===1?503:204}));
+ screen.text();await screen.settle();
+ assert.match(screen.text(),uncertain);
+ assert.equal(screen.retry(),undefined);
+ assert.deepEqual(screen.calls,[staffLogout]);
+});
