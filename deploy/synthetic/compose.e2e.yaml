@@ -7,6 +7,7 @@ services:
   secrets-init:
     environment:
       SYNQORIA_SYNTHETIC_WEB_PORT: ${SYNQORIA_SYNTHETIC_WEB_PORT:-13443}
+      SYNQORIA_M05_TEST_CHARTER: ${SYNQORIA_M05_TEST_CHARTER:-0}
 
   clinical-core:
     networks:
