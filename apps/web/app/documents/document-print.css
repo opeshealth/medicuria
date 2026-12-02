@@ -92,8 +92,4 @@
 .syn-doc-lineitem-card strong{font-weight:750;color:#475569;font-size:10px;line-height:1.35}
 .syn-doc-lineitem-card span{border-bottom:1px solid #b9c0c9;color:#475569;font-size:12px;min-height:15px}
 @media(max-width:850px){.syn-doc-lineitem-card{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@page{
- @bottom-left{content:"SYNQORIA — UNISSUED SAMPLE";font-family:system-ui,sans-serif;font-size:8pt;color:#74440a}
- @bottom-right{content:"Page " counter(page) " of " counter(pages);font-family:system-ui,sans-serif;font-size:8pt;color:#475569}
-}
 @media print{.syn-doc-lineitem-card{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
