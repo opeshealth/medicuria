@@ -75,11 +75,10 @@ def execute(tmp, module_suites=False):
         for role in ("synqoria_clinical_runtime", "synqoria_outbox_dispatcher", "synqoria_lookup_indexer"):
             sql("m07_test", f"CREATE ROLE {role} LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB "
                             f"NOREPLICATION NOBYPASSRLS PASSWORD '{clinical_pass}'")
-        migrations = sorted((CLINICAL / "db/migration").glob("V0*.sql"))
-        overlays = sorted((CLINICAL / "db/runtime-authority").glob("R0*.sql"))
+        migrations = sorted((CLINICAL / "db/migration").glob("V[0-9]*.sql"))
+        overlays = sorted((CLINICAL / "db/runtime-authority").glob("R[0-9]*.sql"))
         # psql must process the repository migrations with their normal file boundaries.
-        for path in [*migrations, *(CLINICAL / "db/migration").glob("V141*.sql"), *(CLINICAL / "db/migration").glob("V142*.sql"),
-                     *overlays, *(CLINICAL / "db/runtime-authority").glob("R14[12]*.sql")]:
+        for path in [*migrations, *overlays]:
             try:
                 sql("m07_test", path.read_text(encoding="utf-8-sig"))
             except subprocess.CalledProcessError as error:

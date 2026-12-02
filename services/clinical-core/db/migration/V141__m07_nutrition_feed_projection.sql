@@ -12,6 +12,7 @@ CREATE TABLE public.m07_nutrition_feed_events (
     UNIQUE (tenant_id, facility_id, patient_id, list_version),
     FOREIGN KEY (tenant_id, facility_id, outbox_event_id)
         REFERENCES public.clinical_outbox (tenant_id, facility_id, event_id),
+    FOREIGN KEY (tenant_id, patient_id) REFERENCES patient_master_index(tenant_id, patient_id),
     -- Every committed list version must be transferable: a list without verified codes carries a blocking state.
     CHECK (COALESCE((
         jsonb_typeof(projection) = 'object' AND projection->>'feedStatus' = 'READY'
