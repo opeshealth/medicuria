@@ -79,7 +79,7 @@ def build():
                 "required": [n for _, n in fields], "properties": {n: schema_type(t) for t, n in fields}}}}}
         paths.setdefault(BASE + path, {})[verb] = op
     return {"openapi": "3.1.0",
-            "info": {"title": "SYNQORIA M13 pharmacy dispensing and medication inventory (GATED BUILD - DO NOT ENABLE until Issue #71 sign-off)", "version": "1.0.0"},
+            "info": {"title": "Medicuria M13 pharmacy dispensing and medication inventory (GATED BUILD - DO NOT ENABLE until Issue #71 sign-off)", "version": "1.0.0"},
             "components": {"securitySchemes": {"bearerAuth": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"}}},
             "paths": paths}
 

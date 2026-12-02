@@ -59,7 +59,7 @@ createRoot(document.getElementById("root")).render(hosts[Number(new URL(location
   await page.evaluate(language=>{localStorage.clear();localStorage.setItem("synq_lang",language);},lang);await page.addScriptTag({content:bundle});
   await page.locator("h1").first().waitFor();await page.waitForFunction(language=>document.documentElement.lang===language,lang);
   const h=page.locator("h1").first();assert.ok((await h.textContent()).trim());
-  const header=h.locator('xpath=..');if(host<9)assert.equal(await header.locator("p").filter({hasText:/^SYNQORIA$/}).count(),0,"no duplicate brand-only eyebrow");assert.doesNotMatch(await header.textContent(),/M\d{2}(?:-S\d{2})?|G-S\d{2}/,"technical header code");
+  const header=h.locator('xpath=..');if(host<9)assert.equal(await header.locator("p").filter({hasText:/^Medicuria$/}).count(),0,"no duplicate brand-only eyebrow");assert.doesNotMatch(await header.textContent(),/M\d{2}(?:-S\d{2})?|G-S\d{2}/,"technical header code");
   if(host===0){const tabs=page.locator('[role="tablist"] [role="tab"]');assert.equal(await tabs.count(),8);assert.doesNotMatch((await tabs.allTextContents()).join(' '),/S0[1-7]\s*·/);assert.equal(await page.locator('[data-screen-id="M19-S01"]').count(),1);}
   else{
    const nav=page.locator('nav').first();assert.ok(await nav.getAttribute('aria-label'));const label=await nav.getAttribute('aria-label');if(host<9)assert.ok(lang==='fr'?/Tâches/.test(label):/tasks/.test(label));

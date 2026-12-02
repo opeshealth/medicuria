@@ -47,7 +47,7 @@ public final class SyntheticTestCompositionRoot {
   List<String> l=new ArrayList<>();
   String bar="!".repeat(96);
   l.add(bar);
-  l.add("!!  SYNQORIA SYNTHETIC-DATA TEST DEPLOYMENT - NOT FOR REAL PATIENTS - NOT A PRODUCTION AUTHENTICATION PATH");
+  l.add("!!  Medicuria SYNTHETIC-DATA TEST DEPLOYMENT - NOT FOR REAL PATIENTS - NOT A PRODUCTION AUTHENTICATION PATH");
   l.add("!!  Identity = TEST-ONLY issuer pinned by config ("+cfg.issuer()+"); key custody = config-supplied SYNTHETIC key;");
   l.add("!!  roster and consent evidence = SYNTHETIC file. Never point this at real patient data. Discard the database with the test run.");
   if(cfg.bindsBeyondLoopback())l.add("!!  WARNING: listening on a non-loopback interface ("+cfg.bindHost()+"); keep it on an isolated private network.");

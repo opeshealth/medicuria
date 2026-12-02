@@ -1,4 +1,4 @@
-name: SYNQORIA unified hospital documents
+name: Medicuria unified hospital documents
 on:
   workflow_dispatch:
   push:

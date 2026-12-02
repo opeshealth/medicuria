@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "SYNQORIA M21 Procurement extension routes",
+    "title": "Medicuria M21 Procurement extension routes",
     "version": "0.1.0-route-parity",
     "description": "M21 supplier quotations, conflict-of-interest declarations, returns to supplier, supplier qualification documents and read-only reports. Route/method inventory only. No external finance/ERP integration (credit notes fail closed). UNAPPROVED: no supplier or document approval is implied."
   },

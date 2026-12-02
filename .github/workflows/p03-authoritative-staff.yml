@@ -1,4 +1,4 @@
-name: SYNQORIA P03 staff grants and identity gate
+name: Medicuria P03 staff grants and identity gate
 on:
   push:
     branches:

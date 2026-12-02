@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:synqoria:clinical-outbox-envelope:v1",
-  "title": "SYNQORIA Clinical Outbox Metadata Envelope (Draft)",
+  "title": "Medicuria Clinical Outbox Metadata Envelope (Draft)",
   "description": "Transport metadata only. Clinical payload schema, encryption and consent review are separately gated. occurredAt requires canonical RFC3339 timestamp lexical shape even when runtime format-checking extensions are unavailable; calendar-validity checks remain a separate runtime requirement.",
   "type": "object",
   "additionalProperties": false,

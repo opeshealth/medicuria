@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0064: explicit, verified, server-only Next.js identity bridge.
+ * Medicuria P03-B0064: explicit, verified, server-only Next.js identity bridge.
  * This process-local binding does not create credentials, DB connections or
  * authorize users. Deployment must bootstrap a verified runtime from trusted
  * TLS DB clients/IdP configuration before enabling the auth API routes.

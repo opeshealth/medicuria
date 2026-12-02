@@ -7,7 +7,7 @@ export const dynamicParams=false;
 export function generateStaticParams(){return M18_DOC_IDS.map(docId=>({docId}));}
 export async function generateMetadata({params}:{params:Promise<{docId:string}>}){
  const {docId}=await params;
- return {title:"SYNQORIA patient document sample - "+docId,robots:{index:false,follow:false}};
+ return {title:"Medicuria patient document sample - "+docId,robots:{index:false,follow:false}};
 }
 export default async function Page({params,searchParams}:{params:Promise<{docId:string}>;searchParams:Promise<{lang?:string|string[]}>}){
  const {docId}=await params;

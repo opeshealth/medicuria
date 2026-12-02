@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: SYNQORIA M03 queue annotations and overdue reassessments (additive)
+  title: Medicuria M03 queue annotations and overdue reassessments (additive)
   version: 0.1.0
   description: Internal evidence-only contract. Additive beside synqoria-m03-triage-restricted-v1.yaml; the eight-view worklist
     response (TriageCaseSummary) is unchanged. Priority labels and reassessment intervals come only from the maker-checker

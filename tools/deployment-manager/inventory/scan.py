@@ -407,7 +407,7 @@ def main(argv: list[str] | None = None) -> int:
     # inherit a legacy code page and cannot encode source text such as EN/FR labels.
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="strict")
-    parser = argparse.ArgumentParser(description="Read-only SYNQORIA SEDM source inventory; never a deployment acceptance check")
+    parser = argparse.ArgumentParser(description="Read-only Medicuria SEDM source inventory; never a deployment acceptance check")
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--output", type=Path, help="Write JSON to this path instead of standard output")
     args = parser.parse_args(argv)

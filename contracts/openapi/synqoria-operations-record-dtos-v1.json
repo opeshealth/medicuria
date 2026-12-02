@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "SYNQORIA Operations Java Record DTO Schema Parity",
+    "title": "Medicuria Operations Java Record DTO Schema Parity",
     "version": "0.2.0-record-parity",
     "description": "Named DTO schemas extracted from real operations-core Java record signatures, verified by CI. Does not assert field validation, full HTTP operation binding, or provider integration; existing route/method contract remains in synqoria-operations-controller-routes-v1.json."
   },

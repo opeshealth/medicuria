@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: SYNQORIA M35 integrations API
+  title: Medicuria M35 integrations API
   version: 1.1.0
   description: >
     Authenticated hospital-cell scoped management contracts. All authority evidence

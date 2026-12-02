@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: SYNQORIA M02 scheduling API
+  title: Medicuria M02 scheduling API
   version: 1.0.0
   description: >
     Authenticated hospital-cell scoped management contracts. All authority evidence

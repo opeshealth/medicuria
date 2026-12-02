@@ -1,4 +1,4 @@
-/** SYNQORIA document library: 376 blank prototype templates. Not a legal, financial or clinical issuance service. */
+/** Medicuria document library: 376 blank prototype templates. Not a legal, financial or clinical issuance service. */
 import d1 from "./catalog-pat.json";
 import d2 from "./catalog-opd.json";
 import d3 from "./catalog-emr.json";

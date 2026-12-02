@@ -41,6 +41,12 @@ async function render(language="en",demo=true,{staffIssuer,operationsIssuer=true
  }
  finally{for(const key of keys){if(prior[key]===undefined)delete process.env[key];else process.env[key]=prior[key];}}
 }
+test("the public login carries the Medicuria name in both languages",async()=>{
+ for(const language of ["en","fr"]){
+  const html=await render(language);
+  assert.match(html,/<p class="brand">Medicuria<\/p>/);
+ }
+});
 test("existing sign-in gate and all18 exact role POST contracts are preserved in EN/FR",async()=>{
  for(const language of ["en","fr"]){const html=await render(language);assert.equal((html.match(/<form /g)||[]).length,18);assert.equal((html.match(/action="\/api\/operations\/auth\/demo-start"/g)||[]).length,18);for(const role of DEMO_ROLES){assert.ok(html.includes(`name="role" value="${role.id}"`));assert.ok(html.includes(role[language].replaceAll("&","&amp;")));}assert.doesNotMatch(html,/\uFFFD|\u00c3/);}
  const disabled=await render("en",false);assert.doesNotMatch(disabled,/<form /);assert.match(disabled,/href="\/api\/operations\/auth\/start"/);

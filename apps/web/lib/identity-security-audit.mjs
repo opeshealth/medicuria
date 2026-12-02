@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0043 — privacy-preserving identity security audit writer.
+ * Medicuria P03-B0043 — privacy-preserving identity security audit writer.
  *
  * Append-only security metadata, no patient/clinical content or raw staff
  * identifiers. Actor and tenant are separately HMAC-pseudonymized with a

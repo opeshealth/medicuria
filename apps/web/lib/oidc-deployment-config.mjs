@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0050: exact server-only trusted IdP and workforce config.
+ * Medicuria P03-B0050: exact server-only trusted IdP and workforce config.
  *
  * A browser must never supply issuer, auth endpoints, tenant/cell context,
  * signing JWKs, OAuth client secret, PKCE flow-key or encryption material.

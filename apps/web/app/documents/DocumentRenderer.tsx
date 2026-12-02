@@ -76,7 +76,7 @@ export function DocumentRenderer({template}:{template:DocumentTemplate}){
   </section>}
   <main id="syn-doc-paper" className="syn-doc-paper" data-template-id={template.id} data-intended-media={template.media} aria-label={template.title+" blank printable sample"}>
    <header className="syn-doc-letterhead">
-    <div className="syn-doc-brand"><strong>SYNQORIA</strong><small>Africa medical intelligence synchronized.</small></div>
+    <div className="syn-doc-brand"><strong>Medicuria</strong><small>Africa medical intelligence synchronized.</small></div>
     <div className="syn-doc-facility">
      <strong>[Hospital / Facility — Not configured]</strong>
      <span>[Address · Telephone · Registration/licence reference]</span>
@@ -97,7 +97,7 @@ export function DocumentRenderer({template}:{template:DocumentTemplate}){
    <FormSections template={template}/>
    <footer className="syn-doc-sheet-footer">
     <div className="syn-doc-authority"><strong>Verified sign-off</strong><p>Not signed. Author, credentials, organization, effective source revision and cryptographic evidence must be provided by an authorized backend service.</p></div>
-    <div className="syn-doc-footer-row"><span>SYNQORIA · {template.id} · SAMPLE ONLY</span><span>Retention: facility policy pending</span><span>Printable sample, not an issued document</span></div>
+    <div className="syn-doc-footer-row"><span>Medicuria · {template.id} · SAMPLE ONLY</span><span>Retention: facility policy pending</span><span>Printable sample, not an issued document</span></div>
    </footer>
   </main>
   <nav className="syn-doc-outside-nav" aria-label="Document navigation"><Link href="/documents">Back to full library</Link><Link href="/ui/catalog/components">Shared components</Link><Link href="/ui/catalog/workflows">Hospital workflow maps</Link></nav>

@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03 — server-only authorization-code + PKCE handshake boundary.
+ * Medicuria P03 — server-only authorization-code + PKCE handshake boundary.
  *
  * Source-only until integrated with a TRUSTED OIDC token endpoint, one-time
  * replay store, IdP revocation and scoped workforce/tenant-cell authorization.

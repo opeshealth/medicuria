@@ -37,7 +37,7 @@ func decodeFixture(input []byte) ([]byte, error) {
 }
 
 func TestBundleCodecFormatsRoundTripAndDeterminism(t *testing.T) {
-	payload := bytes.Repeat([]byte("SYNQORIA synthetic offline payload\n"), 8192)
+	payload := bytes.Repeat([]byte("Medicuria synthetic offline payload\n"), 8192)
 	for _, name := range []string{"synqoria-offline-bundle.tar.zst", "legacy.tar.gz", ""} {
 		t.Run(name, func(t *testing.T) {
 			first := compressedFixture(t, name, payload)
@@ -154,7 +154,7 @@ func TestBundleCodecPropagatesOutputFailures(t *testing.T) {
 func TestSignedZstandardBundleRoundTrip(t *testing.T) {
 	root := t.TempDir()
 	keys := t.TempDir()
-	payload := []byte("SYNQORIA signed synthetic Zstandard package fixture")
+	payload := []byte("Medicuria signed synthetic Zstandard package fixture")
 	if err := os.WriteFile(filepath.Join(root, "payload.txt"), payload, 0600); err != nil {
 		t.Fatal(err)
 	}

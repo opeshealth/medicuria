@@ -1,7 +1,7 @@
 {
  "openapi": "3.1.0",
  "info": {
-  "title": "SYNQORIA M04 ward, bed and occupancy authority",
+  "title": "Medicuria M04 ward, bed and occupancy authority",
   "version": "1.0.0",
   "description": "Engineering contract for BedOccupancyHttpHandler. Tenant, facility and actor come only from the verified bearer. No hospital acceptance is implied."
  },

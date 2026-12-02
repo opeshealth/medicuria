@@ -1,4 +1,4 @@
-name: SYNQORIA Wiring Guide v3 — source integrity and optional E2E
+name: Medicuria Wiring Guide v3 — source integrity and optional E2E
 on:
   pull_request:
     paths:

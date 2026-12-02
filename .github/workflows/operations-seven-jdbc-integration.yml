@@ -1,4 +1,4 @@
-name: SYNQORIA seven-module real JDBC atomicity integration
+name: Medicuria seven-module real JDBC atomicity integration
 on:
   push:
     branches:

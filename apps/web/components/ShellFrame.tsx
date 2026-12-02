@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { attachMobileMoreDisclosure } from '../lib/mobile-more-controller';
 import Link from 'next/link';
-import { allowedWorkspaces, translate, selectLocale, workspaceLabel, type Locale, type Shell } from '@synqoria/ux-core';
+import { allowedWorkspaces, translate, selectLocale, workspaceLabel, type Locale, type Shell } from '@medicuria/ux-core';
 
 /** Presentation only. Empty grants intentionally prevent data-bearing workspace navigation. */
 export function ShellFrame({shell}:{shell:Shell}) {
@@ -26,7 +26,7 @@ export function ShellFrame({shell}:{shell:Shell}) {
   return <div className="shell" lang={locale}>
     <a className="skip-link" href="#main">{t('skipToContent')}</a>
     <header className="topbar">
-      <Link href={localized("/")} className="brand" aria-label="SYNQORIA">SYNQORIA</Link>
+      <Link href={localized("/")} className="brand" aria-label="Medicuria">Medicuria</Link>
       <span className="topbar-context">{shellTitle} · {t('noFacility')} · {t('noConnection')}</span>
       <nav className="shell-switcher" aria-label={locale==='fr'?'Espaces':'Spaces'}>
         <Link href={localized("/workforce")} aria-current={shell==='workforce'?'page':undefined}>{locale==='fr'?'Personnel':'Workforce'}</Link>
@@ -46,7 +46,7 @@ export function ShellFrame({shell}:{shell:Shell}) {
       <Link href={localized("/")} className="back-link">{t('backToEntry')}</Link>
     </aside>
     <main className="main" id="main" aria-label={t('mainContent')}>
-      <nav className="breadcrumb" aria-label={locale==='fr'?'Fil d’Ariane':'Breadcrumb'}><Link href={localized("/")}>SYNQORIA</Link> / <span aria-current="page">{shellTitle}</span></nav>
+      <nav className="breadcrumb" aria-label={locale==='fr'?'Fil d’Ariane':'Breadcrumb'}><Link href={localized("/")}>Medicuria</Link> / <span aria-current="page">{shellTitle}</span></nav>
       <h1>{shellTitle}</h1>
       <p className="lead">{t('accessBlocked')}</p>
       <section className="task-panel" aria-labelledby="status-heading">

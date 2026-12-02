@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0048: encounter-disclosure denial auditing.
+ * Medicuria P03-B0048: encounter-disclosure denial auditing.
  *
  * Writes no encounter ID, patient ID, note body, diagnosis, token or
  * requester-supplied arbitrary fields into the identity audit table.

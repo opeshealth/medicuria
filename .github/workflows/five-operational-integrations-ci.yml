@@ -1,4 +1,4 @@
-name: SYNQORIA M21 M22 M25 M29 M37 coordinated integrations (engineering, not hospital acceptance)
+name: Medicuria M21 M22 M25 M29 M37 coordinated integrations (engineering, not hospital acceptance)
 on:
   pull_request:
     paths:

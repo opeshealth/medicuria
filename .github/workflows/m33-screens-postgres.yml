@@ -1,4 +1,4 @@
-name: SYNQORIA M33 screens PostgreSQL
+name: Medicuria M33 screens PostgreSQL
 on:
   push:
     branches: [main]

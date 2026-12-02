@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03 / GATE-01: server-only OIDC token verification boundary.
+ * Medicuria P03 / GATE-01: server-only OIDC token verification boundary.
  *
  * This DOES NOT create a staff session or grant tenant/patient access. The
  * caller must separately validate token revocation, authoritative staff/shift

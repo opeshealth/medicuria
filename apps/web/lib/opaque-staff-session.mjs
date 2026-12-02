@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0036 — opaque browser session and encrypted server-only record.
+ * Medicuria P03-B0036 — opaque browser session and encrypted server-only record.
  *
  * A browser receives only 256-bit random ticket reference. The JWT, staff
  * facility, role and privileges are AES-256-GCM-encrypted for storage in the

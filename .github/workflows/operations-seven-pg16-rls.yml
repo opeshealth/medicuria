@@ -1,4 +1,4 @@
-name: SYNQORIA seven operations real PostgreSQL18.6 RLS migration
+name: Medicuria seven operations real PostgreSQL18.6 RLS migration
 on:
   push:
     branches:

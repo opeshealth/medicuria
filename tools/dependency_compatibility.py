@@ -16,7 +16,7 @@ def audit(root):
   if m.get('version')!=version:issues.append('version_mismatch:'+w)
   for field in ('dependencies','devDependencies'):
    for name,pin in m.get(field,{}).items():
-    if name.startswith('@synqoria/'):
+    if name.startswith('@medicuria/'):
      if pin!=version:issues.append('workspace_pin:'+w+':'+name)
     elif not isinstance(pin,str) or not re.fullmatch(r'\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?',pin):issues.append('floating_pin:'+w+':'+name)
     versions[(w,name)]=pin

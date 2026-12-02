@@ -1,6 +1,6 @@
 # Commission audit relay source coverage
 
-Use `synqoriactl audit-relay verify` before commissioning the relay and after changes to facility scopes, source readers, or the running worker configuration. It compares the site's approved set with the active configuration, the worker's loaded registry, and the stream rows returned by its existing `status` command.
+Use `medicuriactl audit-relay verify` before commissioning the relay and after changes to facility scopes, source readers, or the running worker configuration. It compares the site's approved set with the active configuration, the worker's loaded registry, and the stream rows returned by its existing `status` command.
 
 ## Inputs
 
@@ -20,7 +20,7 @@ The M34 worker applies every declared source to each of its configured cell/faci
 Using the site's existing authorized process access, run `java -jar /app/app.jar status` with the running worker's environment, mounted trust settings and projected files. The deployment's normal status probe supplies those JVM options. Capture its standard output and record its exit code. Use the same pod revision to obtain the active configuration and source registry. A nonzero worker status already requires investigation.
 
 ```sh
-synqoriactl audit-relay verify \
+medicuriactl audit-relay verify \
   --approved-config approved-scopes-and-sources.json \
   --relay-config running-scopes-and-sources.json \
   --source-registry running-source-keys.json \
@@ -43,7 +43,7 @@ Build the CLI with the repository's Go toolchain and package `services/audit-rel
 
 ```sh
 python tools/deployment-manager/tests/audit_relay_commissioning_pg.py \
-  --cli /path/to/synqoriactl --java /path/to/java \
+  --cli /path/to/medicuriactl --java /path/to/java \
   --relay-jar services/audit-relay/target/audit-relay-0.1.0-SNAPSHOT.jar \
   --pg-bin /path/to/postgresql-18.6/bin
 ```

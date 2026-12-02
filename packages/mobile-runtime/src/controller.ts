@@ -17,7 +17,7 @@ export function readConfig(env: Record<string, string | undefined>, app: "staff"
  const p = app === "staff" ? "STAFF" : "PATIENT";
  const issuer = env.EXPO_PUBLIC_SYNQORIA_OIDC_ISSUER, clientId = env[`EXPO_PUBLIC_SYNQORIA_${p}_CLIENT_ID`], offlineApi = env.EXPO_PUBLIC_SYNQORIA_OFFLINE_API, offlineAudience = env.EXPO_PUBLIC_SYNQORIA_OFFLINE_AUDIENCE;
  if (!issuer || !clientId || !offlineApi || !offlineAudience) return null;
- return { oidc: { issuer, clientId, redirectUri: `org.synqoria.${app}://oauth/callback` }, offlineApi, offlineAudience, portalApi: env.EXPO_PUBLIC_SYNQORIA_PORTAL_API ?? null, portalAudience: env.EXPO_PUBLIC_SYNQORIA_PORTAL_AUDIENCE ?? null, deviceLabel: `SYNQORIA ${app} mobile` };
+ return { oidc: { issuer, clientId, redirectUri: `org.synqoria.${app}://oauth/callback` }, offlineApi, offlineAudience, portalApi: env.EXPO_PUBLIC_SYNQORIA_PORTAL_API ?? null, portalAudience: env.EXPO_PUBLIC_SYNQORIA_PORTAL_AUDIENCE ?? null, deviceLabel: `Medicuria ${app} mobile` };
 }
 
 export type Deps = {

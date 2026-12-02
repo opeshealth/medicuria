@@ -1,4 +1,4 @@
-name: SYNQORIA hospital document template contracts and Next build
+name: Medicuria hospital document template contracts and Next build
 on:
   push:
     branches: [main, work/hospital-document-templates-2026-11-05]

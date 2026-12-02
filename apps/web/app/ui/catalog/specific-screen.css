@@ -1,4 +1,4 @@
-/* SYNQORIA Warm Clinical v1.1. No glow, gradients, shadows, fixed-height clipping or scale hacks. */
+/* Medicuria Warm Clinical v1.1. No glow, gradients, shadows, fixed-height clipping or scale hacks. */
 .syn-specific{--syn-sky:#1664d4;--syn-navy:#073656;--syn-text:#172b4d;--syn-muted:#475569;--syn-border:#d7dce1;--syn-bg:#f7f5f0;color:var(--syn-text);font-size:16px;line-height:1.5;max-width:100%;min-width:0}
 .syn-specific *{box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
 .syn-specific h3{font-size:20px;line-height:1.4;margin:0 0 12px;color:#073656}

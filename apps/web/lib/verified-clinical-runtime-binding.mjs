@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0063: verified staff identity -> clinical read composition.
+ * Medicuria P03-B0063: verified staff identity -> clinical read composition.
  *
  * Only an instance issued by createVerifiedStaffIdentityRuntime() may supply
  * hospital read authentication. The binding snapshots server-owned hospital

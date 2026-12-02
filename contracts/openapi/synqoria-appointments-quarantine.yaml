@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: SYNQORIA M02 Appointments — restricted internal contract
+  title: Medicuria M02 Appointments — restricted internal contract
   version: 0.30.0-quarantine
   description: Contract-only; no live endpoint or production write enabled.
 paths:

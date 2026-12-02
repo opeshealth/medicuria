@@ -186,6 +186,6 @@ test("workbench panels receive the language through the shared context, not thei
 test("root routes export a specific title", () => {
  for (const [f, t] of [["clinical/page.tsx", "Clinical workspace"], ["mortuary/page.tsx", "Mortuary"], ["nutrition/page.tsx", "Nutrition"], ["operations/page.tsx", "Operations modules"], ["patients/new/layout.tsx", "New patient registration"]]) {
   const src = read("apps/web/app/workforce/" + f);
-  assert.match(src, new RegExp(`export const metadata=\\{title:"${t}[^"]* · SYNQORIA"\\}`), f);
+  assert.match(src, new RegExp(`export const metadata=\\{title:"${t}[^"]* · Medicuria"\\}`), f);
  }
 });

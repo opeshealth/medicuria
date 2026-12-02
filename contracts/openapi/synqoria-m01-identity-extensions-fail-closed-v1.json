@@ -1,7 +1,7 @@
 {
  "openapi": "3.1.0",
  "info": {
-  "title": "SYNQORIA M01 identity extensions (fail-closed interface stubs)",
+  "title": "Medicuria M01 identity extensions (fail-closed interface stubs)",
   "version": "0.1.0",
   "description": "Specification-only stubs for identity unmerge, guardian/proxy relationships, Health ID/MPI exchange and consent-gated cross-facility lookup. NO handler implements these routes. Every operation is documented as fail-closed: a conforming server answers 501 not_implemented_fail_closed (after authentication and authorization) and performs no read, write, outbound call, issuance or approval. Tenant, cell, facility and actor come only from the verified bearer; no request field may carry them. See docs/program/mega600/M01_IDENTITY_EXTENSIONS_FAIL_CLOSED_2026-11-08.md."
  },

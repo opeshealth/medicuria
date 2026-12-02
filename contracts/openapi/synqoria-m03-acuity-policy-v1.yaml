@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: SYNQORIA M03 acuity policy governance contract
+  title: Medicuria M03 acuity policy governance contract
   version: 0.1.0
   description: Internal evidence-only contract. The labels, ranks and reassessment intervals are entered by a
     hospital governance proposal and activated by a different person; none is built in. Requires verified production

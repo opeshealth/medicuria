@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "SYNQORIA Operations Evidence Issuance",
+    "title": "Medicuria Operations Evidence Issuance",
     "version": "1.0.0",
     "description": "Maker-checker issuance of external_evidence through the dedicated evidence issuer database login. One actor requests, a different actor issues; neither may be the maker of the record. Permissions: <module>:evidence_request and <module>:evidence_issue. Issuance records that two authorized people reviewed an external reference; it does not verify the artifact."
   },

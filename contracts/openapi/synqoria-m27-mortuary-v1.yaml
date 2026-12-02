@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: SYNQORIA M27 Mortuary and Decedent Release API
+  title: Medicuria M27 Mortuary and Decedent Release API
   version: 1.0.0-draft
   description: |
     Authenticated, facility-scoped clinical administration of decedent intake, custody

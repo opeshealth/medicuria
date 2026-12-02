@@ -1,4 +1,4 @@
-"""SYNQORIA: guard complete 40-module exclusive ownership and review-gated source.
+"""Medicuria: guard complete 40-module exclusive ownership and review-gated source.
 
 This checks the programme plan only. It does NOT assert that any module has been built,
 tested in production, or clinically accepted.

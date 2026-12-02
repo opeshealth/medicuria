@@ -1,4 +1,4 @@
-name: SYNQORIA P03 restricted staff-session janitor
+name: Medicuria P03 restricted staff-session janitor
 on:
   push:
     branches:

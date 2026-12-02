@@ -1,4 +1,4 @@
-name: SYNQORIA all 304 printable hospital document samples
+name: Medicuria all 304 printable hospital document samples
 on:
   workflow_dispatch:
   push:

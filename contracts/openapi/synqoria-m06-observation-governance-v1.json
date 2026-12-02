@@ -1,7 +1,7 @@
 {
  "openapi": "3.1.0",
  "info": {
-  "title": "SYNQORIA M06 observation governance HTTP",
+  "title": "Medicuria M06 observation governance HTTP",
   "version": "0.1.0",
   "description": "Reviewed-policy maker-checker and quarantine resolution (ObservationGovernanceHttpHandler). Implementation contract only; no live OIDC/PostgreSQL qualification, no default policy, no clinical threshold, no clinical certification. Decimal bounds are JSON strings."
  },

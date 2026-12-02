@@ -1,4 +1,4 @@
-name: SYNQORIA M39 fleet lifecycle CI (engineering evidence, not operational acceptance; no real cell is touched)
+name: Medicuria M39 fleet lifecycle CI (engineering evidence, not operational acceptance; no real cell is touched)
 on:
   push:
     branches:

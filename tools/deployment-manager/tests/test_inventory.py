@@ -30,7 +30,7 @@ class InventoryTest(unittest.TestCase):
         self.write("services/example-core/db/migration/V002__earlier.sql", "SELECT 2;\r\n")
         self.write("services/example-core/db/runtime-authority/R001__access.sql", "SELECT 3;\n")
         self.write("services/identity/db/manual.sql", "-- Do not deploy without DBA review\nCREATE SCHEMA synqoria_identity;\n")
-        self.write("packages/shared/package.json", '{"name":"@synqoria/shared","version":"1.0.0"}')
+        self.write("packages/shared/package.json", '{"name":"@medicuria/shared","version":"1.0.0"}')
         self.write("registers/acceptance/platform.json", '{"hospitalProductionRelease":"DENIED","gates":[{"id":"clinical"}]}')
         self.commit()
 
@@ -180,7 +180,7 @@ class InventoryTest(unittest.TestCase):
         self.assertNotIn("SYNQORIA_KMS_CREDENTIAL_FILE", json.dumps(manager))
 
     def test_react_management_assets_are_discovered_without_a_next_server(self):
-        self.write("apps/management-ui/package.json", json.dumps({"name": "@synqoria/management-ui", "scripts": {"build": "node build.cjs"}, "dependencies": {"react": "19.3.1", "react-dom": "19.3.1"}}))
+        self.write("apps/management-ui/package.json", json.dumps({"name": "@medicuria/management-ui", "scripts": {"build": "node build.cjs"}, "dependencies": {"react": "19.3.1", "react-dom": "19.3.1"}}))
         self.commit()
         result = inventory.scan_repository(self.root)
         app = next(item for item in result["deployableServices"] if item["path"] == "apps/management-ui")

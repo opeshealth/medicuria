@@ -1,7 +1,7 @@
 {
  "openapi": "3.1.0",
  "info": {
-  "title": "SYNQORIA M01 patient attributes, governed codes and keyed search",
+  "title": "Medicuria M01 patient attributes, governed codes and keyed search",
   "version": "1.0.0",
   "description": "Engineering contract for PatientAttributeHttpHandler. Scope comes only from the verified bearer. Codes are empty hospital configuration; routes refuse until key custody and a search limit are configured. No identifier system, format or Health ID is implied."
  },

@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "SYNQORIA M37 Notification Delivery API",
+    "title": "Medicuria M37 Notification Delivery API",
     "version": "1.0.0-m37",
     "description": "Request/response contract for NotificationDeliveryApi (services/operations-core). Machine-checked against the Java routes and request records by tests/test_m37_notification_openapi_parity.py. Describes engineering behaviour only; no live provider is connected and no clinical acceptance is implied."
   },

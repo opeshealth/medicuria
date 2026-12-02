@@ -21,7 +21,7 @@ The device must resolve those `.test` names, reach the issuer on port 443 and tr
 
 ## Commands
 
-`npm run typecheck` and `npx expo export --platform android`, from this directory. Metro resolves `@synqoria/ux-core` to source, so no build of that package is needed.
+`npm run typecheck` and `npx expo export --platform android`, from this directory. Metro resolves `@medicuria/ux-core` to source, so no build of that package is needed.
 
 ## Not done yet
 

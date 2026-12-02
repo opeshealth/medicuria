@@ -1,4 +1,4 @@
-name: SYNQORIA M26 nutrition CI (engineering evidence, not clinical certification)
+name: Medicuria M26 nutrition CI (engineering evidence, not clinical certification)
 on:
   push:
     branches:

@@ -57,7 +57,7 @@ for index in range(100):
     patient = add("patients", name=name, mrn=f"SYN-DEMO-{number:05}", facility_id=hospital,
                   date_of_birth=date(1952+(index*7)%72, index%12+1, index%27+1).isoformat(),
                   sex="female" if index%20<10 else "male", city=city, locality=locality,
-                  language="fr" if index%3 else "en", email=f"patient{number}@synqoria.example",
+                  language="fr" if index%3 else "en", email=f"patient{number}@medicuria.example",
                   phone=None, registered_at="2026-08-01T08:00:00+01:00")
     add("consents", patient_id=patient, scope="demo-care", status="recorded")
     if index%9 == 0:

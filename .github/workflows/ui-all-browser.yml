@@ -1,4 +1,4 @@
-name: SYNQORIA all-screen browser verification
+name: Medicuria all-screen browser verification
 on:
   workflow_dispatch:
   push:

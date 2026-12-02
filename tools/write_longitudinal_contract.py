@@ -60,7 +60,7 @@ for suffix,method,summary in views:
    {'name':'limit','in':'query','required':False,'schema':{'type':'integer','minimum':1,'maximum':100,'default':50}}])
  paths[root_route+'/'+suffix]={method:{'summary':summary,'security':security,'parameters':p,
    'responses':{'200':ok200.get(suffix,{'description':summary}),**errors}}}
-contract={'openapi':'3.0.3','info':{'title':'SYNQORIA M04–M06 restricted clinical HTTP','version':'0.62.0',
+contract={'openapi':'3.0.3','info':{'title':'Medicuria M04–M06 restricted clinical HTTP','version':'0.62.0',
  'description':'Implementation contract only; no live OIDC/PostgreSQL qualification or clinical certification'},
  'servers':[{'url':'https://hospital.example.invalid'}],
  'paths':paths,'components':{'securitySchemes':{'bearerAuth':{'type':'http','scheme':'bearer','bearerFormat':'opaque'}}}}

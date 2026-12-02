@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0053 — verify the actual PostgreSQL runtime identity role.
+ * Medicuria P03-B0053 — verify the actual PostgreSQL runtime identity role.
  *
  * Distinct client objects alone do NOT prove separate DB credentials.
  * Before live staff authentication, require each SQL connection to return

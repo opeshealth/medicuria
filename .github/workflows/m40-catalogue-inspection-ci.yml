@@ -1,4 +1,4 @@
-name: SYNQORIA M40 catalogue-bound backup integrity (synthetic)
+name: Medicuria M40 catalogue-bound backup integrity (synthetic)
 on:
   pull_request:
     paths:

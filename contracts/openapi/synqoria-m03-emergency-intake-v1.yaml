@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: SYNQORIA M03-S02 emergency intake contract
+  title: Medicuria M03-S02 emergency intake contract
   version: 0.1.0
   description: Internal evidence-only, additive contract (does not extend synqoria-m03-triage-restricted-v1.yaml). Creates a PROVISIONAL M01 patient and the M03 triage case in one
     transaction. Tenant, facility and actor come only from the verified bearer. No acuity, priority, presenting-concern or disposition exists in this API; opening an M04 emergency

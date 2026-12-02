@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0070 and B0082–B0085: exact confidential IdP transport.
+ * Medicuria P03-B0070 and B0082–B0085: exact confidential IdP transport.
  * Do not forward client-supplied HTTP methods, credentials, tokens or URLs.
  * Token-exchange, introspection and workforce credentials are not interchangeable.
  */

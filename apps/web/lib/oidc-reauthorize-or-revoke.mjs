@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0056: revoke stale server-side sessions on failed live
+ * Medicuria P03-B0056: revoke stale server-side sessions on failed live
  * introspection or roster/shift/role reauthorization.
  *
  * Repeated requests cannot keep a stale encrypted staff ticket alive after

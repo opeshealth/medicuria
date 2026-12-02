@@ -1,4 +1,4 @@
-name: SYNQORIA P03 identity replay PostgreSQL integration
+name: Medicuria P03 identity replay PostgreSQL integration
 on:
   push:
     branches:

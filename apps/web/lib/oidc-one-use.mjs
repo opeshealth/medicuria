@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03 one-use OIDC authorization state coordinator.
+ * Medicuria P03 one-use OIDC authorization state coordinator.
  *
  * Storage is an injected durable, shared, atomic TTL adapter, NOT this module's
  * memory. Required adapter semantics: reserve(key, expiresAt) atomically inserts

@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0060: bind every clinical admission to the deployment's
+ * Medicuria P03-B0060: bind every clinical admission to the deployment's
  * single authoritative hospital tenant and facility.
  *
  * A valid staff cookie from another hospital cannot be replayed into this

@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: SYNQORIA M30 Terminology, Formularies and Clinical Content Governance API
+  title: Medicuria M30 Terminology, Formularies and Clinical Content Governance API
   version: 1.0.0
   description: |
     Contract for canonical screens M30-S01..S05, implemented by `services/clinical-content-core`.

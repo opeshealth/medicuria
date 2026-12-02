@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: SYNQORIA Read-Only Loopback Adapter — Test Harness Contract
+  title: Medicuria Read-Only Loopback Adapter — Test Harness Contract
   version: 0.8.0-preintegration
   description: >-
     Implemented in dependency-free Java HttpServer with test-only injected identity verifier.

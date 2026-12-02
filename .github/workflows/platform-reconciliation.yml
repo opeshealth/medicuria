@@ -1,4 +1,4 @@
-name: SYNQORIA automatic post-merge reconciliation
+name: Medicuria automatic post-merge reconciliation
 on:
   push:
     branches: [main]

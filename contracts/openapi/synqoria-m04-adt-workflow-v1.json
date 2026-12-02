@@ -1,7 +1,7 @@
 {
  "openapi": "3.1.0",
  "info": {
-  "title": "SYNQORIA M04 ADT workflow (ward privilege, admission consent, encounter outcomes, census/throughput/length-of-stay)",
+  "title": "Medicuria M04 ADT workflow (ward privilege, admission consent, encounter outcomes, census/throughput/length-of-stay)",
   "version": "1.0.0",
   "description": "Engineering contract for AdtWorkflowHttpHandler (mount at /api/v1/clinical/adt). Tenant, facility and actor come only from the verified bearer. Outcomes bind to the encrypted case aggregate through EncounterAdmissionGateway; with no gateway wired every outcome/consent call fails closed. No hospital or clinical acceptance is implied."
  },

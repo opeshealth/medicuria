@@ -1,4 +1,4 @@
-name: SYNQORIA consolidated-source integration (not hospital release)
+name: Medicuria consolidated-source integration (not hospital release)
 on:
   push:
     branches:
@@ -44,8 +44,8 @@ jobs:
       - name: Compile all canonical workstations with consolidated dependencies
         run: |
           node --test tests/production_canonical_source_reconciliation.test.mjs
-          npm run build --workspace @synqoria/ux-core
-          npm run build --workspace @synqoria/web
+          npm run build --workspace @medicuria/ux-core
+          npm run build --workspace @medicuria/web
       - name: Commit reproducible lockfile only after complete consolidated web build
         if: github.event_name == 'push' && github.ref == 'refs/heads/integration/synqoria-production-reconciliation-2026-11-07'
         run: |

@@ -1,4 +1,4 @@
-name: SYNQORIA 40-module production ownership contract
+name: Medicuria 40-module production ownership contract
 on:
   pull_request:
     paths:

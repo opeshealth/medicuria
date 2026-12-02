@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0062: server-owned hospital role/capability ceiling.
+ * Medicuria P03-B0062: server-owned hospital role/capability ceiling.
  *
  * A signed staff token and positive workforce response must still match the
  * hospital tenant's approved role matrix. Role names and grants from an IdP,

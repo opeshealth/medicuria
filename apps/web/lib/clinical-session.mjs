@@ -1,5 +1,5 @@
 /**
- * SYNQORIA server-only encrypted staff-session adapter.
+ * Medicuria server-only encrypted staff-session adapter.
  * There is deliberately NO browser-facing login/session issuance endpoint.
  * A qualified OIDC authorization-code/MFA callback must validate the upstream
  * tokens, revocation, scopes, tenant and facility before calling sealStaffSession.

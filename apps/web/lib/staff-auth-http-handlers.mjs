@@ -1,7 +1,7 @@
 import {requireCanonicalStaffAuthRequest} from "./staff-auth-request-origin.mjs";
 import {OIDC_FLOW_COOKIE,clearOidcFlowCookieOptions} from "./oidc-login-flow.mjs";
 /**
- * SYNQORIA P03-B0049: server-only Next/Fetch-compatible login HTTP boundary.
+ * Medicuria P03-B0049: server-only Next/Fetch-compatible login HTTP boundary.
  *
  * IdP start, callback, and logout responses cannot reflect caller-controlled
  * redirect URLs or tokens. Cookies are host-only Secure HttpOnly SameSite,

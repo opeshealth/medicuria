@@ -13,7 +13,7 @@ const require = createRequire(import.meta.url);
 const {chromium} = require(process.env.SEDM_PLAYWRIGHT_CORE || "playwright-core");
 const directory = path.dirname(fileURLToPath(import.meta.url));
 const repository = path.resolve(directory,"../../..");
-const executable = process.env.SEDM_EXECUTABLE || path.join(repository,"tools/deployment-manager/bin",process.platform==="win32"?"synqoriactl.exe":"synqoriactl");
+const executable = process.env.SEDM_EXECUTABLE || path.join(repository,"tools/deployment-manager/bin",process.platform==="win32"?"medicuriactl.exe":"medicuriactl");
 const output = path.resolve(directory,"../test-results/go-server");
 await mkdir(output,{recursive:true});
 const state = await mkdtemp(path.join(tmpdir(),"synqoria-sedm-ui-live-"));

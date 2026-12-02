@@ -1,4 +1,4 @@
-name: SYNQORIA 35 operations screen contract previews
+name: Medicuria 35 operations screen contract previews
 on:
   push:
     branches: [main]

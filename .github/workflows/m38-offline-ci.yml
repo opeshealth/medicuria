@@ -1,4 +1,4 @@
-name: SYNQORIA M38 offline synchronization CI (engineering evidence, not clinical approval or security certification)
+name: Medicuria M38 offline synchronization CI (engineering evidence, not clinical approval or security certification)
 on:
   push:
     branches:

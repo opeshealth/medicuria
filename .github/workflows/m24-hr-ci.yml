@@ -1,4 +1,4 @@
-name: SYNQORIA M24 HR and payroll CI (engineering evidence, not legal or payroll compliance sign-off)
+name: Medicuria M24 HR and payroll CI (engineering evidence, not legal or payroll compliance sign-off)
 on:
   push:
     branches:

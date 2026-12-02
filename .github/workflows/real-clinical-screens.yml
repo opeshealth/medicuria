@@ -1,4 +1,4 @@
-name: SYNQORIA real clinical browser behavior and BFF denial evidence (engineering only)
+name: Medicuria real clinical browser behavior and BFF denial evidence (engineering only)
 on:
   push:
     branches: [main]

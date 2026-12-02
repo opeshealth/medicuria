@@ -1,4 +1,4 @@
-name: SYNQORIA M30 clinical content CI (engineering evidence, not clinical approval)
+name: Medicuria M30 clinical content CI (engineering evidence, not clinical approval)
 on:
   push:
     branches:

@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0054: production/clinical staging identity policy gate.
+ * Medicuria P03-B0054: production/clinical staging identity policy gate.
  *
  * The old sealed/demo session mode and opt-in disclosure flags cannot be
  * relied upon for clinical deployments. A production identity runtime must

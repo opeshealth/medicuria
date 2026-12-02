@@ -206,7 +206,7 @@ table("M20", "coverages", [dict(
 supplier_ids = table("M21", "suppliers", [dict(
     module_id="M21", record_type="SUPPLIER", status=["ACTIVE", "ACTIVE", "UNDER_REVIEW"][i % 3],
     fields=dict(name=f"Synthetic Supplier {i+1:03} SARL", supplier_code=f"SYN-SUP-{i+1:04}",
-                country_code="CM", email=f"supplier{i+1:03}@synqoria.example")) for i in range(N)])
+                country_code="CM", email=f"supplier{i+1:03}@medicuria.example")) for i in range(N)])
 cat_ids = table("M21", "catalogue_items", [dict(
     module_id="M21", record_type="CATALOGUE_ITEM", supplier_id=supplier_ids[i], status="ACTIVE",
     fields=dict(item_code=f"SYN-CAT-{i+1:04}", description=["Gloves, examination", "Gauze swab", "Syringe 5 mL",
@@ -348,7 +348,7 @@ staff_rows = []
 for i in range(N):
     person = people[i]
     role = "Doctor" if person.startswith("DEMO-DOCTORS") else "Nurse" if person.startswith("DEMO-STAFF") else roles[2 + i % (len(roles) - 2)]
-    staff_rows.append(dict(person_ref=person, username=f"staff.demo.{i+1:03}", email=f"staff{i+1:03}@synqoria.example",
+    staff_rows.append(dict(person_ref=person, username=f"staff.demo.{i+1:03}", email=f"staff{i+1:03}@medicuria.example",
                            role=role, department_id=dept_ids[i % N], login_enabled=False,
                            status=["ACTIVE", "ACTIVE", "ACTIVE", "SUSPENDED"][i % 4]))
 staff_ids = table("M33", "staff_accounts", staff_rows)

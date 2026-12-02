@@ -1,7 +1,7 @@
 {
  "openapi": "3.1.0",
  "info": {
-  "title": "SYNQORIA M07 allergies, intolerances and reconciliation (GATED BUILD - DO NOT ENABLE until Issue #71 sign-off)",
+  "title": "Medicuria M07 allergies, intolerances and reconciliation (GATED BUILD - DO NOT ENABLE until Issue #71 sign-off)",
   "version": "1.0.0",
   "description": "Dark by default: every operation answers 503 module_not_authorized unless SYNQORIA_M07_ENABLED=true AND SYNQORIA_M07_AUTHORIZATION_REF are configured. Scope (tenant, facility, actor, capabilities) comes only from the verified bearer. Capabilities: allergy:read, allergy:record, allergy:correct, allergy:assess, allergy:reconcile (maker), allergy:reconcile:check (checker), allergy:feed. Shapes follow HL7 FHIR R4 AllergyIntolerance; terminology is by reference only. No clinical content is supplied."
  },

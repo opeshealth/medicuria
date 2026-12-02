@@ -1,6 +1,6 @@
 # Commission the M10 published roster reader
 
-The clinical process uses the M24 published roster to check an employee's shift before certain nursing actions. The reader is implemented in [PR #479](https://github.com/exerateanalytical/synqoria/pull/479). Install an image containing that change before commissioning this integration. The nursing module's independent clinical authorization is governed by the existing `gatedModules.M10` setting.
+The clinical process uses the M24 published roster to check an employee's shift before certain nursing actions. The reader is implemented in [PR #479](https://github.com/Opesware-Technologies/medicuria/pull/479). Install an image containing that change before commissioning this integration. The nursing module's independent clinical authorization is governed by the existing `gatedModules.M10` setting.
 
 ## Site values
 

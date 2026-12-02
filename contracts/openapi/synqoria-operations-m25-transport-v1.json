@@ -1,7 +1,7 @@
 {
  "openapi": "3.1.0",
  "info": {
-  "title": "SYNQORIA operations M25 transport",
+  "title": "Medicuria operations M25 transport",
   "version": "1.0.0",
   "description": "Dispatch board, trip timeline, driver dispatch response, trip event log, cost references, utilization and trip exceptions with independent resolution. Engineering contract, not hospital acceptance; telemetry read and the signed provider position callback are documented; no GPS provider connectivity is claimed."
  },

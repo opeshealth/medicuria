@@ -1,7 +1,7 @@
 {
  "openapi": "3.1.0",
  "info": {
-  "title": "SYNQORIA M05 attachment references and professional authority",
+  "title": "Medicuria M05 attachment references and professional authority",
   "version": "1.0.0",
   "description": "Engineering contract for AttachmentAuthorityHttpHandler. Fail closed: no bytes are stored or scanned here, no file is clean without an external scanner verdict from a different identity, and no authority exists until a hospital-supplied grant is recorded. Scope comes only from the verified bearer."
  },

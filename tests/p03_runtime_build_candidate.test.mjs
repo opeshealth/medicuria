@@ -21,6 +21,6 @@ test('P03-B0096 candidate CI fetches exact audited npm lock and builds real app'
  assert.match(content,/6fa90a4aa72db790d86b7782d45ced40389b5f8987da65138fae7548b5f9eb2b/);
  assert.match(content,/npm install --package-lock-only/);
  assert.match(content,/npm ci --no-audit --no-fund/);
- assert.match(content,/npm run build --workspace @synqoria\/web/);
+ assert.match(content,/npm run build --workspace @medicuria\/web/);
  assert.doesNotMatch(content,/git push|clinicalRelease: true/);
 });

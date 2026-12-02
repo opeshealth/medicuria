@@ -38,7 +38,7 @@ class M40FullBackupChainTests(unittest.TestCase):
         self.work.mkdir(mode=0o700)
         self.kms = boto3.client("kms", region_name="eu-west-1")
         self.s3 = boto3.client("s3", region_name="eu-west-1")
-        self.arn = self.kms.create_key(Description="SYNQORIA disposable CI-only key")[
+        self.arn = self.kms.create_key(Description="Medicuria disposable CI-only key")[
             "KeyMetadata"
         ]["Arn"]
         self.bucket = "synqoria-m40-complete-chain-ci"

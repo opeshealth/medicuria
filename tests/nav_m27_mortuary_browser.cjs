@@ -84,7 +84,7 @@ async function activeState(page, id, lang) {
   const crumb = page.locator('nav[aria-label="Breadcrumb"], nav[aria-label="Fil d’Ariane"]').first().locator('[aria-current="page"]');
   if (await crumb.count() !== 1 || (await crumb.innerText()).trim() !== s[lang]) throw new Broken("shell breadcrumb does not end at the screen");
 }
-// The task marker is the workbench eyebrow "SYNQORIA · M27 · <id>" plus its h1, and, when authorized, the register panel.
+// The task marker is the workbench eyebrow "Medicuria · M27 · <id>" plus its h1, and, when authorized, the register panel.
 async function taskRendered(page, id, lang, expect = "register") {
   const s = SCREENS.find(x => x.id === id);
   const main = page.locator("main[aria-labelledby='mortuary-workstation']");

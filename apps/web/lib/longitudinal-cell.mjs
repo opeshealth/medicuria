@@ -1,5 +1,5 @@
 /**
- * SYNQORIA M04–M06 restricted longitudinal READ adapter.
+ * Medicuria M04–M06 restricted longitudinal READ adapter.
  * Contract source: P07's contracts/openapi/synqoria-m040506-restricted-v1.json
  * and LongitudinalHttpHandler.java.  No clinical commands or demo PHI.
  * The P07 backend remains unmerged/unqualified: an absent clinical cell fails closed.

@@ -63,8 +63,8 @@ export function writeAuthNavigationError(request, response, status, upstream = {
     : destination;
   const body = `<!doctype html><html lang="${lang}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${labels[message]} · SYNQORIA</title><style>${css}</style></head>
-<body><main><strong>SYNQORIA</strong><h1>${labels[message]}</h1>
+<title>${labels[message]} · Medicuria</title><style>${css}</style></head>
+<body><main><strong>Medicuria</strong><h1>${labels[message]}</h1>
 <p>${labels[message + "Hint"]}</p><a href="${retry}">${labels.back}</a></main></body></html>`;
   const headers = {
     "Content-Type": "text/html; charset=utf-8",

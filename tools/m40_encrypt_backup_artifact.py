@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SYNQORIA M40: bounded streaming AES-256-GCM backup envelope.
+"""Medicuria M40: bounded streaming AES-256-GCM backup envelope.
 
 Independent KMS/workload agent supplies a unique 32-byte data-encryption key
 as an absolute, protected, regular file. This program does NOT fetch KMS keys,

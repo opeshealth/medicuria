@@ -1,6 +1,6 @@
 # Database and endpoint failover qualification
 
-The existing SYNQORIA architecture requires a single writable owner, positive fencing and external-effect reconciliation. A network timeout is not proof that the former primary is stopped. SEDM failover execution must remain denied until the site's approved provider can prove fencing and the independent approver accepts the exact promotion plan.
+The existing Medicuria architecture requires a single writable owner, positive fencing and external-effect reconciliation. A network timeout is not proof that the former primary is stopped. SEDM failover execution must remain denied until the site's approved provider can prove fencing and the independent approver accepts the exact promotion plan.
 
 ## Candidate topologies
 

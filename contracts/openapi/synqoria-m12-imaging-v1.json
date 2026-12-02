@@ -1,7 +1,7 @@
 {
  "openapi": "3.1.0",
  "info": {
-  "title": "SYNQORIA M12 imaging, radiology workflow and PACS references (GATED BUILD, Issue #71)",
+  "title": "Medicuria M12 imaging, radiology workflow and PACS references (GATED BUILD, Issue #71)",
   "version": "1.0.0",
   "description": "Engineering contract for ImagingHttpHandler. DARK by default: every route answers 503 module_not_authorized unless SYNQORIA_M12_ENABLED=true AND SYNQORIA_M12_AUTHORIZATION_REF is configured. Tenant, facility and actor come only from the verified bearer. Closed JSON bodies. FHIR R4 ServiceRequest/ImagingStudy/DiagnosticReport shapes; DICOM Accession Number and Study Instance UID by reference only (never pixel data). No clinical content is shipped: screening protocols, report templates and critical-finding definitions are governed configuration, empty by default. Not a clinical approval."
  },

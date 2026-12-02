@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: SYNQORIA M03 restricted triage HTTP contract
+  title: Medicuria M03 restricted triage HTTP contract
   version: 0.57.0
   description: Internal evidence-only contract. Requires verified production OIDC/RLS/clinical
     review before deployment; no clinical priority inference.

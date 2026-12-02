@@ -50,7 +50,7 @@ try{
   // Cancelled ordinary navigation must not queue focus, emit intent, change route or discard a draft.
   // The M38 canonical task opens in the workforce shell even for a platform administrator.
   const home=route.startsWith("/platform")?"/platform":`/workforce?area=${item.id.split("-")[0]}#app-content`;
-  const homeLink=page.locator("header").getByRole("link",{name:"SYNQORIA",exact:true});
+  const homeLink=page.locator("header").getByRole("link",{name:"Medicuria",exact:true});
   assert.equal(await homeLink.getAttribute("href"),home);
   if(item.role==="platform-admin")assert.equal(await page.locator('header nav a[href="/platform"]').count(),1);
   await page.locator("#draft").focus();

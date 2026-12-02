@@ -1,4 +1,4 @@
-name: SYNQORIA hospital printable document library
+name: Medicuria hospital printable document library
 on:
   push:
     branches: [work/hospital-document-library-2026-11-05]

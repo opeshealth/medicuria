@@ -1,7 +1,7 @@
 {
  "openapi": "3.1.0",
  "info": {
-  "title": "SYNQORIA M11 laboratory, specimens and result verification (GATED BUILD, DO NOT ENABLE until Issue #71 sign-off)",
+  "title": "Medicuria M11 laboratory, specimens and result verification (GATED BUILD, DO NOT ENABLE until Issue #71 sign-off)",
   "version": "1.0.0",
   "description": "Engineering contract for LabHttpHandler. DISABLED BY DEFAULT: every route answers 503 module_not_authorized unless both SYNQORIA_M11_ENABLED=true and SYNQORIA_M11_AUTHORIZATION_REF are configured. Tenant, facility, actor and capabilities come only from the verified bearer. Bodies are closed JSON. Tests, panels, analytes, units, reference intervals, critical limits, rejection reasons and the escalation timer are governed configuration that ships EMPTY; this API never infers a flag and never supplies a clinical value. Shapes follow HL7 FHIR R4 ServiceRequest / Specimen / Observation / DiagnosticReport; workflow follows ISO 15189 / CLSI GP33 style positive specimen identification and two-step verification; hazard H05 (missed critical result). Analyzer integration is M36 (inbound submission contract only); the signed report document is M31 (lineage by reference)."
  },

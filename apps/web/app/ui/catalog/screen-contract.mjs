@@ -1,4 +1,4 @@
-/** Canonical SYNQORIA screen preview contract. NOT an approved clinical field dictionary. */
+/** Canonical Medicuria screen preview contract. NOT an approved clinical field dictionary. */
 export const SCREEN_LAYOUTS = {
   "F": "form",
   "L": "worklist",

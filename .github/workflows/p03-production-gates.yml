@@ -1,4 +1,4 @@
-name: SYNQORIA P03 deployment checks
+name: Medicuria P03 deployment checks
 on:
   workflow_dispatch:
   push:

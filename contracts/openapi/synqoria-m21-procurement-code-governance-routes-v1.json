@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "SYNQORIA M21 Procurement governed code sets",
+    "title": "Medicuria M21 Procurement governed code sets",
     "version": "0.1.0-route-parity",
     "description": "M21 governed code references for urgency, department, delivery need and payment terms. Shipped empty; vocabularies are hospital configuration under maker-checker (proposer and activator must differ). A referenced code that is not active fails closed. Route/method inventory only. UNAPPROVED: no financial or regulatory approval is implied."
   },

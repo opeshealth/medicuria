@@ -12,7 +12,7 @@ api = (ROOT / "services/analytics-core/src/main/java/org/synqoria/analytics/Api.
 perm = (ROOT / "services/analytics-core/src/main/java/org/synqoria/analytics/domain/Domain.java").read_text(encoding="utf-8")
 
 errors = []
-assert spec["info"]["title"] == "SYNQORIA M28 Hospital Operations and Business Intelligence API"
+assert spec["info"]["title"] == "Medicuria M28 Hospital Operations and Business Intelligence API"
 assert spec["openapi"].startswith("3.1"), "OpenAPI 3.1 expected"
 
 # 1. Route parity ---------------------------------------------------------------------------

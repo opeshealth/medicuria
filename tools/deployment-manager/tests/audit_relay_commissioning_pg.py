@@ -1,6 +1,6 @@
 """Verify the SEDM commissioning command against an isolated real M34 relay and PostgreSQL 18.6.
 
-Requires built synqoriactl and audit-relay jars, Java 25, local PostgreSQL 18.6 binaries,
+Requires built medicuriactl and audit-relay jars, Java 25, local PostgreSQL 18.6 binaries,
 psycopg 3 and cryptography. Uses a new temporary cluster on loopback and no hospital configuration.
 """
 import argparse

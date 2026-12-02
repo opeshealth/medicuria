@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0124–B0153 / identity SQL operation boundary.
+ * Medicuria P03-B0124–B0153 / identity SQL operation boundary.
  *
  * Runtime selectors are NOT a general-purpose SQL transport. Each transaction
  * may execute one exact canonical statement with an exact parameter schema.

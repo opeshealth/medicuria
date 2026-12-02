@@ -1,7 +1,7 @@
 {
  "openapi": "3.0.3",
  "info": {
-  "title": "SYNQORIA M09 medication administration and dose records",
+  "title": "Medicuria M09 medication administration and dose records",
   "version": "1.0.0",
   "description": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] Every route answers 503 module_not_authorized unless SYNQORIA_M09_ENABLED=true and SYNQORIA_M09_AUTHORIZATION_REF are configured. doseId is supplied by the order owner (M08) and is never created by M09."
  },

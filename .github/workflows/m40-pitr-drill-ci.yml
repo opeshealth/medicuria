@@ -1,4 +1,4 @@
-name: SYNQORIA M40 encrypted PITR restore drill (synthetic)
+name: Medicuria M40 encrypted PITR restore drill (synthetic)
 on:
   pull_request:
     paths:

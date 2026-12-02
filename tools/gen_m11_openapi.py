@@ -180,7 +180,7 @@ def build():
     spec = {
         "openapi": "3.1.0",
         "info": {
-            "title": "SYNQORIA M11 laboratory, specimens and result verification (GATED BUILD, DO NOT ENABLE until Issue #71 sign-off)",
+            "title": "Medicuria M11 laboratory, specimens and result verification (GATED BUILD, DO NOT ENABLE until Issue #71 sign-off)",
             "version": "1.0.0",
             "description": ("Engineering contract for LabHttpHandler. DISABLED BY DEFAULT: every route answers 503 module_not_authorized unless both SYNQORIA_M11_ENABLED=true and "
                             "SYNQORIA_M11_AUTHORIZATION_REF are configured. Tenant, facility, actor and capabilities come only from the verified bearer. Bodies are closed JSON. "

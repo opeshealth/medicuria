@@ -1,4 +1,4 @@
-# SYNQORIA production deployment assets
+# Medicuria production deployment assets
 
 The Helm chart defines the services, web tier, migration jobs and network policies for one hospital cell. Engineering evidence covers chart rendering, manifest checks and selected recovery tooling on disposable infrastructure. A hospital installation, its identity and key providers, and its recovery objectives still require site verification. **Hospital production release is denied.** [Current deployment status](../../docs/program/STATUS.md) · [Chart and operations evidence](../../docs/deployment-manager/operations/evidence.json)
 

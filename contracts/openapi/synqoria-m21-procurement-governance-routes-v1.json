@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "SYNQORIA M21 Procurement governance routes",
+    "title": "Medicuria M21 Procurement governance routes",
     "version": "0.1.0-route-parity",
     "description": "M21 minimum-quotation policy (governed hospital configuration, maker-checker: proposer and activator must differ; empty means not enforced), RFQ quotation comparison (facts only, no award), supplier contract register, budget commitment and supplier performance reports (facts only, no score) and fail-closed e-invoicing/ERP/credit-note seams. Route/method inventory only. No external finance/ERP integration: dispatch always fails closed. UNAPPROVED: no clinical, financial or regulatory approval is implied."
   },

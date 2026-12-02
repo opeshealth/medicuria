@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Current-commit, path-only source attribution for SYNQORIA's 40 modules.
+"""Current-commit, path-only source attribution for Medicuria's 40 modules.
 
 Source-path existence is NOT functional behavior, API parity, tested integration,
 clinical suitability, or an authorization to write high-risk gated modules.

@@ -1,5 +1,5 @@
 ---
-- name: Apply an explicitly authorized SYNQORIA host baseline
+- name: Apply an explicitly authorized Medicuria host baseline
   hosts: synqoria
   become: true
   gather_facts: true

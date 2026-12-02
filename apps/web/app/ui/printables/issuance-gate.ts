@@ -1,4 +1,4 @@
-/** SYNQORIA hospital document issuance safety contract.
+/** Medicuria hospital document issuance safety contract.
  * This module deliberately NEVER issues, signs or sends a clinical/financial document.
  * A real issuer must implement the listed server-side checks and obtain approved release evidence.
  */

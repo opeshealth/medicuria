@@ -1,4 +1,4 @@
-/** SYNQORIA hospital document preview runtime contracts; no actual clinical issue or signature. */
+/** Medicuria hospital document preview runtime contracts; no actual clinical issue or signature. */
 export const CANONICAL_PRINT_CODES = Object.freeze(["P01","P02","P03","P04","P05","P06","P07","P08","P09","P10","P11","P12","P13","P14","P15","P16","P17","P18"]);
 export const DOCUMENT_TABLE_COLUMNS = Object.freeze({
   "triage_3": [

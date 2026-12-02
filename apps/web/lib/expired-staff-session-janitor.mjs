@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0046: bounded, isolated expired-session janitor.
+ * Medicuria P03-B0046: bounded, isolated expired-session janitor.
  *
  * The injected SQL client must use synqoria_staff_session_janitor only.
  * It cannot read ciphertext or active staff tickets under forced RLS.

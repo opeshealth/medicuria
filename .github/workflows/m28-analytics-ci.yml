@@ -1,4 +1,4 @@
-name: SYNQORIA M28 analytics and BI CI (engineering evidence, not clinical, financial or governance sign-off)
+name: Medicuria M28 analytics and BI CI (engineering evidence, not clinical, financial or governance sign-off)
 on:
   push:
     branches:

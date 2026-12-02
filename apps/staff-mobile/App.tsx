@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { mobileShellTabs, MobileVisibilityFence, MobilePrivacyLatch, nativeTextSafety, mobileScopeDisclosure, nativeLockedAnnouncement, nativeOfflineAction, lockedNavigationAccessibility, NativePrivacyCurtain, nativePrivacyAnnouncement, nativeAccessStatus, nativeStaffScope, nativeDeepLinkGate, NativeScopeTransition, NativeResponseEpoch, NativeOfflineWriteQueue, nativeMoreItems, nativeMoreCanOpen } from '@synqoria/ux-core';
+import { mobileShellTabs, MobileVisibilityFence, MobilePrivacyLatch, nativeTextSafety, mobileScopeDisclosure, nativeLockedAnnouncement, nativeOfflineAction, lockedNavigationAccessibility, NativePrivacyCurtain, nativePrivacyAnnouncement, nativeAccessStatus, nativeStaffScope, nativeDeepLinkGate, NativeScopeTransition, NativeResponseEpoch, NativeOfflineWriteQueue, nativeMoreItems, nativeMoreCanOpen } from '@medicuria/ux-core';
 import {RegistrationPreview} from './RegistrationPreview';
 import { View, Text, Pressable, ScrollView, StyleSheet, StatusBar, AppState, KeyboardAvoidingView, Platform } from 'react-native';
 import OfflinePanel from './OfflinePanel';
@@ -39,7 +39,7 @@ export default function App({gate,initialLocale,onLocale}:{gate?:(locale:'en'|'f
  const selected=tabs.find(item=>item.id===active) ?? tabs[0];
  return <SafeAreaProvider><SafeAreaView edges={['top','bottom','left','right']} style={s.safe}><KeyboardAvoidingView style={s.keyboard} behavior={Platform.OS==='ios'?'padding':undefined}><StatusBar barStyle="dark-content" backgroundColor={colors.surface}/>
   <View style={s.header}>
-   <View style={s.headingRow}><Text style={s.brand}>SYNQORIA</Text>
+   <View style={s.headingRow}><Text style={s.brand}>Medicuria</Text>
     <View accessible accessibilityLabel={t.language} style={s.languageRow}>
      <Pressable accessibilityRole="button" accessibilityLabel="English" accessibilityState={{selected:locale==='en'}} onPress={()=>setLocale('en')} style={[s.languageButton,locale==='en'&&s.languageActive]}><Text style={[s.languageLabel,locale==='en'&&s.languageSelected]}>EN</Text></Pressable>
      <Pressable accessibilityRole="button" accessibilityLabel="Français" accessibilityState={{selected:locale==='fr'}} onPress={()=>setLocale('fr')} style={[s.languageButton,locale==='fr'&&s.languageActive]}><Text style={[s.languageLabel,locale==='fr'&&s.languageSelected]}>FR</Text></Pressable>

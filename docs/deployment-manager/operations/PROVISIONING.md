@@ -1,6 +1,6 @@
 # Authorized host provisioning
 
-The playbook in `deploy/provisioning/site.yml` supports the Ubuntu Server 24.04 LTS x86-64 engineering candidate. It installs only explicitly pinned local `.deb` files, creates the locked SYNQORIA service identity, and prepares application directories. Hostname, SSH, time and kernel changes each have an additional opt-in. It does not format disks, change RAID, alter firmware, repartition storage or start a cluster.
+The playbook in `deploy/provisioning/site.yml` supports the Ubuntu Server 24.04 LTS x86-64 engineering candidate. It installs only explicitly pinned local `.deb` files, creates the locked Medicuria service identity, and prepares application directories. Hostname, SSH, time and kernel changes each have an additional opt-in. It does not format disks, change RAID, alter firmware, repartition storage or start a cluster.
 
 ## Prepare inputs
 

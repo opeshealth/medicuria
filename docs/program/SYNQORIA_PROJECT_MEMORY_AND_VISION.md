@@ -1,5 +1,7 @@
 # SYNQORIA — Project Memory, Vision & Engineering Constitution
 
+**Product name update, 2 December 2026.** The platform is Medicuria. Its website is https://medicuria.com and its repository is https://github.com/Opesware-Technologies/medicuria. Earlier specifications, evidence and compatibility identifiers use the original name SYNQORIA.
+
 **Document:** SYNQORIA-PM-001 · **Version:** 1.1 · **Recorded:** 31 October 2026 (Africa/Douala)  
 **Programme:** OPES Health Systems / Opesware Technologies · **Product:** SYNQORIA  
 **Official identity:** **SYNQORIA — Africa medical intelligence synchronized.**  

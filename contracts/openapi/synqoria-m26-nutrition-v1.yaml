@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: SYNQORIA M26 Catering and Dietary Orders API
+  title: Medicuria M26 Catering and Dietary Orders API
   version: 1.0.0
   summary: Dietary orders, meal production planning and meal delivery for one hospital cell and facility.
   description: |

@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "SYNQORIA Enterprise Deployment Manager local administrative API",
+    "title": "Medicuria Enterprise Deployment Manager local administrative API",
     "version": "0.1.0",
     "description": "Loopback-only infrastructure management. Bootstrap authentication and a session do not grant clinical access or production authorization. Host-changing execution requires explicit administrator server startup authorization and verified release artifacts."
   },

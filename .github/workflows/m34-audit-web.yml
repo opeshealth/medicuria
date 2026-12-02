@@ -45,8 +45,8 @@ jobs:
         run: node --test tests/m34_audit_frontend.test.mjs
       - name: Build UX core and M34 canonical workstations
         run: |
-          npm run build --workspace @synqoria/ux-core
-          npm run build --workspace @synqoria/web
+          npm run build --workspace @medicuria/ux-core
+          npm run build --workspace @medicuria/web
       - name: Preserve hospital acceptance boundary
         if: always()
         run: echo "M34 SHA256 metadata-only source and synthetic builds. No legal, hospital or clinical certification."

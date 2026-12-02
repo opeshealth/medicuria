@@ -1,7 +1,7 @@
 {
  "openapi": "3.1.0",
  "info": {
-  "title": "SYNQORIA operations M22 stores controls",
+  "title": "Medicuria operations M22 stores controls",
   "version": "1.0.0",
   "description": "Lot expiry, reorder levels, maker-checker reason-coded adjustments, bin transfers, issue notes and lot traceability for non-medication stock. Engineering contract, not hospital acceptance."
  },

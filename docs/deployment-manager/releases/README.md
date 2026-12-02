@@ -11,14 +11,14 @@ Build with the pinned Go 1.27.4 toolchain and standalone UI lockfile.
 ```sh
 cd tools/deployment-manager
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
-  -ldflags='-s -w -buildid=' -o bin/synqoriactl ./cmd/synqoriactl
+  -ldflags='-s -w -buildid=' -o bin/medicuriactl ./cmd/medicuriactl
 cd ../../apps/deployment-manager
 npm ci --ignore-scripts --workspaces=false
 npm test
 npm run build
 cd ../..
 python tools/deployment-manager/packaging/assemble.py --root . \
-  --binary tools/deployment-manager/bin/synqoriactl \
+  --binary tools/deployment-manager/bin/medicuriactl \
   --ui-dist apps/deployment-manager/dist \
   --output /staging/sedm-engineering-candidate --release engineering-COMMIT
 ```
@@ -28,7 +28,7 @@ The output directory must be new and outside the source input directories. The a
 ```text
 candidate/
   payload/
-    synqoria-deployment-manager-linux-amd64
+    medicuria-deployment-manager-linux-amd64
     apps/deployment-manager/dist/
     tools/deployment-manager/schemas/
     deploy/production/chart/synqoria/
@@ -63,14 +63,14 @@ The host playbook separately checks package identity and installed versions. Har
 
 ## Explicit signing
 
-An authority may supply an existing Ed25519 PKCS8 private key to the existing `synqoriactl offline bundle build` adapter through the assembler. No key is generated or embedded.
+An authority may supply an existing Ed25519 PKCS8 private key to the existing `medicuriactl offline bundle build` adapter through the assembler. No key is generated or embedded.
 
 ```sh
 python tools/deployment-manager/packaging/assemble.py --root . \
-  --binary tools/deployment-manager/bin/synqoriactl \
+  --binary tools/deployment-manager/bin/medicuriactl \
   --ui-dist apps/deployment-manager/dist \
   --output /staging/new-candidate --release APPROVED_RELEASE \
-  --sign-with-cli /trusted/synqoriactl --signing-key /custodied/release-key.pem \
+  --sign-with-cli /trusted/medicuriactl --signing-key /custodied/release-key.pem \
   --bundle /staging/synqoria-offline-bundle.tar.zst
 ```
 
@@ -85,8 +85,8 @@ The distribution supports the requested `.tar.zst` format and existing `.tar.gz`
 ```sh
 python tools/deployment-manager/packaging/signed_candidate_smoke.py \
   --execute-synthetic-signing --root . --go /verified/go/bin/go \
-  --cli tools/deployment-manager/bin/synqoriactl \
-  --binary tools/deployment-manager/bin/synqoria-deployment-manager-linux-amd64 \
+  --cli tools/deployment-manager/bin/medicuriactl \
+  --binary tools/deployment-manager/bin/medicuria-deployment-manager-linux-amd64 \
   --ui-dist apps/deployment-manager/dist
 ```
 

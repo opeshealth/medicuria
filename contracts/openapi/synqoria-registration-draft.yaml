@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: SYNQORIA provisional registration data contracts (UNEXPOSED)
+  title: Medicuria provisional registration data contracts (UNEXPOSED)
   version: 0.13.0-draft
   description: Component schemas only. No routes, no live handler, no clinical approval.
 paths: {}

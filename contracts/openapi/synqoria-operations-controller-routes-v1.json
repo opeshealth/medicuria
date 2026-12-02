@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "SYNQORIA Operations-Core Controller Route Inventory",
+    "title": "Medicuria Operations-Core Controller Route Inventory",
     "version": "0.1.0-route-parity",
     "description": "Machine-checked controller route/method surface. NOT a complete DTO/schema-level OpenAPI contract. Existing M27 and other independent domain OpenAPI files remain canonical for their endpoints."
   },

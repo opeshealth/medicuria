@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0069: deployment-owned, role-separated TLS PostgreSQL pools.
+ * Medicuria P03-B0069: deployment-owned, role-separated TLS PostgreSQL pools.
  *
  * Requires externally provisioned, independently restricted PostgreSQL roles.
  * Pool construction does not grant roles, install migrations, or prove RLS.

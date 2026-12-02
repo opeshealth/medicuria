@@ -1,4 +1,4 @@
-name: SYNQORIA M40 reliability CI (engineering evidence, not operational acceptance; no recovery guarantee)
+name: Medicuria M40 reliability CI (engineering evidence, not operational acceptance; no recovery guarantee)
 on:
   push:
     branches:

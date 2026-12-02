@@ -341,5 +341,5 @@
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://deployment.synqoria.io/schema/v1",
-  "title": "SYNQORIA HospitalDeployment v1"
+  "title": "Medicuria HospitalDeployment v1"
 }

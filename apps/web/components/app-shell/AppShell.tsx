@@ -180,7 +180,7 @@ const router=useRouter();
   <a className={styles.skip} href="#app-content">{t.skip}</a>
   <header ref={headerRef} className={styles.top}>
    <button ref={menuButton} type="button" className={styles.menu} aria-expanded={open} aria-controls="app-sidebar" onClick={()=>setOpen(v=>!v)}>{open?t.closeMenu:t.menu}</button>
-   <Link className={styles.brand} href={home} onClick={event=>navigateIntent(event,home)}>SYNQORIA</Link>
+   <Link className={styles.brand} href={home} onClick={event=>navigateIntent(event,home)}>Medicuria</Link>
    <nav className={styles.spaces} aria-label={lang==="fr"?"Espaces":"Spaces"}>
     <Link href={workforceHome} onClick={event=>navigateIntent(event,workforceHome)} aria-current={shell==="workforce"?"page":undefined}>{t.workforce}</Link>
     <Link href="/platform" onClick={event=>navigateIntent(event,"/platform")} aria-current={shell==="platform"?"page":undefined}>{t.platform}</Link>

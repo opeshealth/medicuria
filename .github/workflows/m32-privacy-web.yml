@@ -38,8 +38,8 @@ jobs:
         run: node tests/m32_privacy_session_recovery.browser.mjs
       - name: Build UX core and production-framework five M32 workstations
         run: |
-          npm run build --workspace @synqoria/ux-core
-          npm run build --workspace @synqoria/web
+          npm run build --workspace @medicuria/ux-core
+          npm run build --workspace @medicuria/web
       - name: Explicitly withhold hospital/clinical acceptance
         if: always()
         run: echo "M32 source build only. Institutional consent signing, privacy law and clinical deployment acceptance DENIED."

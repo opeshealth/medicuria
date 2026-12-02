@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0055: security-policy schema attestation.
+ * Medicuria P03-B0055: security-policy schema attestation.
  *
  * An authenticated restricted DB role is not enough: the three identity
  * tables must also have FORCE ROW LEVEL SECURITY and only expected, scoped

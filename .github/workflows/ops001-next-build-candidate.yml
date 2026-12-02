@@ -31,9 +31,9 @@ jobs:
       - name: Install current committed Next16/React19 locked workspaces
         run: npm ci --no-audit --no-fund
       - name: Compile pinned UX core workspace before web imports
-        run: npm run build --workspace @synqoria/ux-core
+        run: npm run build --workspace @medicuria/ux-core
       - name: Compile the entire actual Next.js workforce web application
-        run: npm run build --workspace @synqoria/web
+        run: npm run build --workspace @medicuria/web
       - name: Use pre-installed Chrome on the GitHub Ubuntu image with pinned Playwright API
         run: |
           set -euo pipefail

@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "SYNQORIA M21 Procurement evidence routes",
+    "title": "Medicuria M21 Procurement evidence routes",
     "version": "0.1.0-route-parity",
     "description": "M21 requisition lines, goods receipt, supplier invoice, three-way match read model and printable PO/GRN data models. Route/method inventory only. No external finance/ERP integration is exposed (fail closed). Printable templates P15/P16 remain BLANK_SPECIMEN_UNAPPROVED."
   },

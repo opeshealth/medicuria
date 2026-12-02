@@ -1,4 +1,4 @@
-name: SYNQORIA M38 offline device client CI (engineering evidence, not hospital acceptance or certification)
+name: Medicuria M38 offline device client CI (engineering evidence, not hospital acceptance or certification)
 on:
   push:
     branches:

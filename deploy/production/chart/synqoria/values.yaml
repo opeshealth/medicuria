@@ -1,4 +1,4 @@
-# SYNQORIA production values. Every empty value is a required deployer input (see deploy/production/REQUIRED_INPUTS.md); the chart refuses to render without it.
+# Medicuria production values. Every empty value is a required deployer input (see deploy/production/REQUIRED_INPUTS.md); the chart refuses to render without it.
 # Nothing here is a real endpoint, key, or credential. Resource figures are engineering starting points, not load-tested.
 
 # Optional feed for nursing shift-bound commands. Module activation is governed separately by gatedModules.M10.

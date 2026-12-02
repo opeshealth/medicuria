@@ -14,7 +14,7 @@ const fields=JSON.parse(readFileSync(new URL("../registers/hospital-document-fie
 const templates=catalog.templates;
 const widths=[320,1440];
 const report={
- title:"SYNQORIA 304 blank document sample browser/print audit",sourceVersion:catalog.schemaVersion,
+ title:"Medicuria 304 blank document sample browser/print audit",sourceVersion:catalog.schemaVersion,
  model:"UNISSUED / SAMPLE ONLY / NO PHI",checkedRoutes:0,layoutChecks:0,expectedLayoutChecks:templates.length*widths.length,
  printedPdfCount:0,pdfEvidence:[],screenshotCount:0,moduleScreenshotCount:0,
  checkTypes:["Route 200","exact field/group count","sample watermark","blank-only content","no body overflow","no interactive overlap/glow","user-initiated browser print","PDF signature"],

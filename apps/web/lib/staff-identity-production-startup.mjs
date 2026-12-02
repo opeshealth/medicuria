@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0071: server bootstrap from approved deployment credentials.
+ * Medicuria P03-B0071: server bootstrap from approved deployment credentials.
  *
  * Requires explicitly enabled, validated clinical safety config and runtime
  * trust; there is NO guest fallback. Call once per Node server process at

@@ -1,4 +1,4 @@
-name: SYNQORIA M40 AES256-GCM backup encryption and authenticated restore (synthetic)
+name: Medicuria M40 AES256-GCM backup encryption and authenticated restore (synthetic)
 on:
   pull_request:
     paths:

@@ -1,4 +1,4 @@
-name: SYNQORIA P03 staff session PostgreSQL integration
+name: Medicuria P03 staff session PostgreSQL integration
 on:
   push:
     branches:

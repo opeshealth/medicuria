@@ -59,7 +59,7 @@ try{
  browser=await playwright.chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'})});
  const context=await browser.newContext(),page=await context.newPage();page.setDefaultTimeout(5000);page.on('pageerror',error=>console.error('M11_FIXTURE_CLIENT_ERROR',error.message));
  const select=()=>page.getByRole('button',{name:'Select',exact:true}),linkTo=name=>page.getByRole('link',{name,exact:true});
- await page.goto(origin);await select().first().waitFor();assert.equal((await page.locator('main').innerText()).includes('SYNQORIA · M11'),false);pass();
+ await page.goto(origin);await select().first().waitFor();assert.equal((await page.locator('main').innerText()).includes('Medicuria · M11'),false);pass();
  fixture.hold[A]=defer();await select().nth(0).click();await select().nth(1).click();await page.getByText('SYNTHETIC_B',{exact:false}).waitFor();fixture.hold[A].resolve();await page.waitForTimeout(50);assert.equal(await linkTo('Specimen collection').count(),0);assert.equal(await linkTo('Specimen receipt and rejection').count(),1);pass();
  await linkTo('Specimen receipt and rejection').click();await page.locator('#lp-ord').waitFor();assert.equal(await page.locator('#lp-ord').inputValue(),B);await page.getByRole('cell',{name:'LABBCDEFGH234',exact:true}).waitFor();assert.equal(page.url().includes(B),false);assert.equal(await page.locator('#lp-ord').evaluate(el=>getComputedStyle(el).fontSize),'20px');pass();
  await linkTo('Laboratory orders').click();await page.getByText('SYNTHETIC_B',{exact:false}).waitFor();assert.equal(await linkTo('Specimen receipt and rejection').count(),1);pass();

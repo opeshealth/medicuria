@@ -1,4 +1,4 @@
-/* M28 — Warm Clinical tokens from SYNQORIA UI/UX Master v1.1 §5. No glow, no transform scaling,
+/* M28 — Warm Clinical tokens from Medicuria UI/UX Master v1.1 §5. No glow, no transform scaling,
    no fixed-height text clipping; grids use minmax(0,1fr); forms collapse to one column before labels collide. */
 .root{--navy:#073656;--primary:#1664d4;--primary-hover:#1253b1;--primary-pressed:#0e438f;--link:#0b4aa2;
  --canvas:#f7f5f0;--surface:#fff;--subtle:#f0eee7;--text:#172b4d;--muted:#475569;--border:#64748b;--decor:#dedcd5;

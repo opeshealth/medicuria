@@ -1,7 +1,7 @@
 {
  "openapi": "3.1.0",
  "info": {
-  "title": "SYNQORIA M10 nursing care plans, inpatient tasks and handovers (GATED BUILD, DISABLED BY DEFAULT)",
+  "title": "Medicuria M10 nursing care plans, inpatient tasks and handovers (GATED BUILD, DISABLED BY DEFAULT)",
   "version": "1.0.0",
   "description": "Engineering contract for NursingHttpHandler. Issue #71 GATED BUILD - DO NOT ENABLE until independent sign-off. Every route answers 503 module_not_authorized unless SYNQORIA_M10_ENABLED=true AND SYNQORIA_M10_AUTHORIZATION_REF are configured. Resource shapes follow HL7 FHIR R4 CarePlan and Task; the handover is SBAR-structured. Tenant, facility and actor come only from the verified bearer. No clinical content (vocabularies, interventions, thresholds, grace, escalation, reason sets) is supplied: policies are governed configuration, empty by default. Shift linkage uses the M24 shift-authority feed contract and fails closed."
  },

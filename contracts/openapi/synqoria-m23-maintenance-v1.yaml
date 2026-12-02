@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: SYNQORIA M23 Preventive Maintenance, Calibration and Servicing Calendar API
+  title: Medicuria M23 Preventive Maintenance, Calibration and Servicing Calendar API
   version: 1.0.0-draft
   description: |
     Extension of the existing M23 assets and work orders (operations-core). It plans, links, verifies independently and reports;

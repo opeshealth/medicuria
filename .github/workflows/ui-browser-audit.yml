@@ -1,4 +1,4 @@
-name: SYNQORIA UI browser specimen audit
+name: Medicuria UI browser specimen audit
 on:
   workflow_dispatch:
   push:

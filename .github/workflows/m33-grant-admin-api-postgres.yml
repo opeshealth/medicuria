@@ -1,4 +1,4 @@
-name: SYNQORIA M33 grant admin API and sync feed PostgreSQL
+name: Medicuria M33 grant admin API and sync feed PostgreSQL
 on:
   push:
     branches: [main]

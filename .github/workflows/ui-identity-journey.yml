@@ -1,4 +1,4 @@
-name: SYNQORIA identity UI build and browser gates
+name: Medicuria identity UI build and browser gates
 on:
   workflow_dispatch:
   push:

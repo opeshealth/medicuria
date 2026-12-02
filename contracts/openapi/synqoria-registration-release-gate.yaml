@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: SYNQORIA Registration Release Boundary
+  title: Medicuria Registration Release Boundary
   version: 0.14.0-draft
   description: No registration write path is enabled until external clinical/security/data gates are verified.
 paths: {}

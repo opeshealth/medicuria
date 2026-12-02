@@ -28,7 +28,7 @@ def actor(role, department):
         accounts[key] = account_id
         accounts_rows.append(dict(id=account_id, role=role, department_id=departments[department],
                           display_name=f"{names[(number-1)%len(names)]} · {role}", username=f"demo.user.{number:03}",
-                          email=f"user{number:03}@synqoria.example", login_enabled=False))
+                          email=f"user{number:03}@medicuria.example", login_enabled=False))
     return accounts[key]
 
 def scenario(title, patient_no, spec):

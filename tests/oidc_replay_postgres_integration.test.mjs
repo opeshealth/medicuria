@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03 OIDC replay-state PostgreSQL INTEGRATION tests.
+ * Medicuria P03 OIDC replay-state PostgreSQL INTEGRATION tests.
  * Runs against a disposable real PostgreSQL instance in dedicated CI.
  * No hospital, patient, production credentials or PHI data involved.
  * Uses the exact source SQL strings exported by the runtime adapter.

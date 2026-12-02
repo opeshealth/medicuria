@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0037 — restricted PostgreSQL server-side staff session store.
+ * Medicuria P03-B0037 — restricted PostgreSQL server-side staff session store.
  *
  * Browser ticket reference is random, short and opaque; only its SHA-256 digest
  * is sent to SQL. The server stores AES-GCM ciphertext with external vault key.

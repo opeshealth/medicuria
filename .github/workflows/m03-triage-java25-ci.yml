@@ -1,4 +1,4 @@
-name: SYNQORIA M03 real triage Java 25 regression (synthetic; not clinical certification)
+name: Medicuria M03 real triage Java 25 regression (synthetic; not clinical certification)
 on:
   pull_request:
     paths:

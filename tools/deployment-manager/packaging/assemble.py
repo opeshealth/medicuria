@@ -2,7 +2,7 @@
 """Assemble a reproducible SEDM engineering candidate from actual built artifacts.
 
 This tool never generates signing keys or marks a candidate deployable. Signing
-is optional and uses synqoriactl's existing signed offline-bundle implementation.
+is optional and uses medicuriactl's existing signed offline-bundle implementation.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from deploy.provisioning.validate_local_packages import ManifestError, read_manifest, validate as validate_packages
 
-BINARY_NAME = "synqoria-deployment-manager-linux-amd64"
+BINARY_NAME = "medicuria-deployment-manager-linux-amd64"
 MANIFEST_NAME = "synqoria-deployment-manifest.json"
 SBOM_NAME = "synqoria-software-bill-of-materials.json"
 CHECKSUM_NAME = "synqoria-deployment-manager-checksums.txt"
@@ -205,7 +205,7 @@ def assemble(root: Path, binary: Path, ui_dist: Path, destination: Path, release
             components.extend(packages)
         components.sort(key=lambda item: (item["name"], item["version"], item.get("group", "")))
         sbom = {"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1,
-                "metadata": {"component": {"type": "application", "name": "SYNQORIA Enterprise Deployment Manager", "version": release},
+                "metadata": {"component": {"type": "application", "name": "Medicuria Enterprise Deployment Manager", "version": release},
                              "properties": [{"name": "synqoria:qualification", "value": "unsigned-engineering-candidate"}]},
                 "components": components}
         (payload / SBOM_NAME).write_bytes(canonical(sbom))

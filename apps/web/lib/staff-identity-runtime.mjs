@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0052 — composed trusted staff identity runtime.
+ * Medicuria P03-B0052 — composed trusted staff identity runtime.
  *
  * One immutable server-owned dependency graph: pinned IdP/JWKS/tenant config,
  * three independently restricted PostgreSQL role clients, cryptographic OIDC,

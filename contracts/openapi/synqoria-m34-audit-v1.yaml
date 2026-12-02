@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: SYNQORIA M34 Audit, Provenance and Evidence Governance API
+  title: Medicuria M34 Audit, Provenance and Evidence Governance API
   version: 1.1.0
   description: >
     Cell/facility-scoped metadata-only, independently attested source evidence.

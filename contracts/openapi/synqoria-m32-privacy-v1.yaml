@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: SYNQORIA M32 Privacy and Consent API
+  title: Medicuria M32 Privacy and Consent API
   version: 1.0.0
   description: >
     Hospital-cell scoped governance commands and Boolean policy evaluation.

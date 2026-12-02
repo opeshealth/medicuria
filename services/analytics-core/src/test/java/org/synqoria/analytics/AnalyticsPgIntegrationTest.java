@@ -634,7 +634,7 @@ class AnalyticsPgIntegrationTest {
   assertEquals(dl,body(ok(reports.download(f1.maker,downloadKey,id(ex)))));
   assertEquals(0L,count("SELECT count(*) FROM synqoria_analytics.command_idempotency WHERE command_id=? AND jsonb_exists(response,'content')",downloadKey));
   String csv=(String)dl.get("content");
-  assertTrue(csv.startsWith("\uFEFF\"# SYNQORIA M28 export"),csv);
+  assertTrue(csv.startsWith("\uFEFF\"# Medicuria M28 export"),csv);
   assertTrue(csv.contains("quarterly board pack, revue qualité \"\"équipe\"\"")&&csv.contains("approved by "+f1.checker.id()));
   assertTrue(csv.contains("'=cmd|x"),"formula-looking dimension is neutralised: "+csv);assertFalse(csv.contains(",=cmd"));
   assertEquals(ready.get("artifactSha256").toString().trim(),dl.get("sha256"));

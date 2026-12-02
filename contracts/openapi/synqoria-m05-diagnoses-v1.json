@@ -1,7 +1,7 @@
 {
  "openapi": "3.1.0",
  "info": {
-  "title": "SYNQORIA M05 structured encounter diagnoses",
+  "title": "Medicuria M05 structured encounter diagnoses",
   "version": "1.0.0",
   "description": "Engineering contract for DiagnosisHttpHandler. Clinician-entered only: no suggestion, inference or coding assistance. Tenant, facility and actor come only from the verified bearer. Code meaning is the terminology service's; only the code shape is validated."
  },

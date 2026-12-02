@@ -3,7 +3,7 @@ import {Files, UserRound} from "lucide-react";
 import {requestLanguage} from "../../lib/app-shell/request-language";
 import styles from "../../components/m18/portal-entry.module.css";
 
-export const metadata={title:"SYNQORIA patient portal",robots:{index:false,follow:false}};
+export const metadata={title:"Medicuria patient portal",robots:{index:false,follow:false}};
 
 const copy={
  en:{
@@ -11,14 +11,14 @@ const copy={
   access:"Patient access", note:"Use your verified patient session to open your own record or that of a dependent you are authorised to represent.",
   enter:"Open patient portal", documents:"Blank document samples",
   samples:"View the hospital’s blank templates. They contain no patient information.",
-  browse:"Browse document samples", home:"Back to SYNQORIA"
+  browse:"Browse document samples", home:"Back to Medicuria"
  },
  fr:{
   title:"Portail patient", body:"Consultez votre dossier, demandez un rendez-vous ou lisez les messages de votre équipe soignante.",
   access:"Accès patient", note:"Une session patient vérifiée vous permet d’ouvrir votre dossier ou celui d’une personne que vous êtes autorisé à représenter.",
   enter:"Ouvrir le portail patient", documents:"Modèles de documents vierges",
   samples:"Consultez les modèles vierges de l’hôpital. Ils ne contiennent aucune information patient.",
-  browse:"Consulter les modèles", home:"Retour à SYNQORIA"
+  browse:"Consulter les modèles", home:"Retour à Medicuria"
  }
 };
 

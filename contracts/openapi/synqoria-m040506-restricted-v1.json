@@ -1,7 +1,7 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "SYNQORIA M04–M06 restricted clinical HTTP",
+    "title": "Medicuria M04–M06 restricted clinical HTTP",
     "version": "0.62.0",
     "description": "Implementation contract only; no live OIDC/PostgreSQL qualification or clinical certification"
   },

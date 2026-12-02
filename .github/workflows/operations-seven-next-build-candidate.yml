@@ -1,4 +1,4 @@
-name: SYNQORIA seven modules actual Next build
+name: Medicuria seven modules actual Next build
 on:
   push:
     branches: [main]
@@ -27,8 +27,8 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Compile actual UX core and Next.js operations screens
         run: |
-          npm run build --workspace @synqoria/ux-core
-          npm run build --workspace @synqoria/web
+          npm run build --workspace @medicuria/ux-core
+          npm run build --workspace @medicuria/web
       - name: Check 35 unique screen IDs match canonical source
         run: node --test tests/operations_screen_catalog.test.mjs
       - name: Keep build separate from release certification

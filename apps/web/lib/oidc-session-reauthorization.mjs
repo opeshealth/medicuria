@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0038 — reauthorize every scoped staff request.
+ * Medicuria P03-B0038 — reauthorize every scoped staff request.
  *
  * A live encrypted ticket is NOT a standing clinical grant. The request must
  * pass: opaque-cookie authenticity, server-side non-revoked session load,

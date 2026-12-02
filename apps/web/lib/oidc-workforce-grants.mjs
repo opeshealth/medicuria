@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0034 — Authoritative workforce/shift entitlement boundary.
+ * Medicuria P03-B0034 — Authoritative workforce/shift entitlement boundary.
  *
  * A valid OIDC token, MFA assertion or self-asserted role never grants access
  * to a hospital cell. The server alone provisions this HTTPS workforce source,

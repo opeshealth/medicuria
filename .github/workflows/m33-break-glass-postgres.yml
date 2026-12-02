@@ -1,4 +1,4 @@
-name: SYNQORIA M33 break-glass PostgreSQL
+name: Medicuria M33 break-glass PostgreSQL
 on:
   push:
     branches: [main]

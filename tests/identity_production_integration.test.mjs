@@ -1,5 +1,5 @@
 /**
- * SYNQORIA B0090–B0092: hermetic, positive composition integration.
+ * Medicuria B0090–B0092: hermetic, positive composition integration.
  *
  * Real Node crypto and real route/http/SQL adapter code, but simulated
  * PostgreSQL connections, TLS evidence and Keycloak/roster HTTP answers.

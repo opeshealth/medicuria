@@ -1,7 +1,7 @@
 {
  "openapi": "3.1.0",
  "info": {
-  "title": "SYNQORIA M08 Medication prescribing and reconciliation",
+  "title": "Medicuria M08 Medication prescribing and reconciliation",
   "version": "1.0.0",
   "description": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] Every route answers 503 module_not_authorized unless SYNQORIA_M08_ENABLED=true and SYNQORIA_M08_AUTHORIZATION_REF are set. Order shape follows HL7 FHIR R4 MedicationRequest. Release ticket routes are specified in docs/program/mega600/M08_RELEASE_TICKET_CONTRACT_2026-11-09.md."
  },

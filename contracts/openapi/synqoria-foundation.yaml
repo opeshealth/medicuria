@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: SYNQORIA Foundation API (design contract only)
+  title: Medicuria Foundation API (design contract only)
   version: 0.2.0-draft
   description: >-
     Initial API contract. Not implemented, integrated or approved for clinical use.

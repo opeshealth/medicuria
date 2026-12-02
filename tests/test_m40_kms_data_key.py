@@ -30,7 +30,7 @@ class M40KmsEnvelopeTests(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.client = boto3.client("kms", region_name="eu-west-1")
         self.arn = self.client.create_key(
-            Description="SYNQORIA synthetic M40 CI key; no production role or patient data"
+            Description="Medicuria synthetic M40 CI key; no production role or patient data"
         )["KeyMetadata"]["Arn"]
         self.cell, self.facility, self.backup = (str(uuid.uuid4()) for _ in range(3))
         self.receipt = self.root / "sealed-dek.json"

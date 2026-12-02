@@ -84,4 +84,4 @@ test("visual restrictions: responsive controls, no glow or gradient effects",()=
  assert.match(css,/overflow-wrap:anywhere/);
  assert.match(css,/prefers-reduced-motion/);
 });
-console.log("SYNQORIA: structural UI contract tests only, NOT rendered browser/a11y/clinical acceptance");
+console.log("Medicuria: structural UI contract tests only, NOT rendered browser/a11y/clinical acceptance");

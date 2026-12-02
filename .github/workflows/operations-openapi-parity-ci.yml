@@ -1,4 +1,4 @@
-name: SYNQORIA operations Java route / OpenAPI parity (source evidence only)
+name: Medicuria operations Java route / OpenAPI parity (source evidence only)
 on:
   pull_request:
     paths:
