@@ -1,0 +1,2144 @@
+{
+ "P01-alt": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 1167,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 of 2Medicuria — UNISSUED SAMPLE",
+    "tail": "Document version — Issued at —"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 371,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 2 of 2Medicuria — UNISSUED SAMPLE",
+    "tail": "Printable sample, not an issued document"
+   }
+  ],
+  "sha256": "03332f55b5167f79f9791bf5ce4aa4f1e7d4faa4d15166a6cf679b6067d0022f"
+ },
+ "P01-en": {
+  "pages": [
+   {
+    "mm": [
+     148,
+     210
+    ],
+    "chars": 833,
+    "number": true,
+    "xy": false,
+    "sample": true,
+    "start": "Page 1 Medicuria Africa medical intelligence synchronized.",
+    "tail": "originate from the permitted authoritative system."
+   },
+   {
+    "mm": [
+     148,
+     210
+    ],
+    "chars": 199,
+    "number": true,
+    "xy": false,
+    "sample": false,
+    "start": "Page 2 Identity Local identifier Second approved",
+    "tail": "Provisional identity flag Facility Effective time"
+   },
+   {
+    "mm": [
+     148,
+     210
+    ],
+    "chars": 720,
+    "number": true,
+    "xy": false,
+    "sample": true,
+    "start": "Page 3 Authorization / signature evidence Authorized",
+    "tail": "VALID Prototype template, no issuance date"
+   }
+  ],
+  "sha256": "956f1dd4d9006f4a062ccb169003225d15bff75bdcdb893e1bc3c31a60bfdda5"
+ },
+ "P01-fr": {
+  "pages": [
+   {
+    "mm": [
+     148,
+     210
+    ],
+    "chars": 840,
+    "number": true,
+    "xy": false,
+    "sample": true,
+    "start": "Page 1 Medicuria Africa medical intelligence synchronized.",
+    "tail": "clinique doivent provenir du système autorisé."
+   },
+   {
+    "mm": [
+     148,
+     210
+    ],
+    "chars": 199,
+    "number": true,
+    "xy": false,
+    "sample": false,
+    "start": "Page 2 Identité Local identifier Second approved",
+    "tail": "Provisional identity flag Facility Effective time"
+   },
+   {
+    "mm": [
+     148,
+     210
+    ],
+    "chars": 710,
+    "number": true,
+    "xy": false,
+    "sample": true,
+    "start": "Page 3 Autorisation / preuve de signature",
+    "tail": "VALIDE Maquette sans date de délivrance"
+   }
+  ],
+  "sha256": "c2d8905b4079409578377c5631db2a6d97850c3608d94115885225e654f8ba96"
+ },
+ "P02-alt": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 1226,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 of 2Medicuria — UNISSUED SAMPLE",
+    "tail": "— Department/contact — Order identifier —"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 522,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 2 of 2Medicuria — UNISSUED SAMPLE",
+    "tail": "Printable sample, not an issued document"
+   }
+  ],
+  "sha256": "61a59193fd5c403dc3e14d2ad4f2ee602906aa6786bc983a1496f76f9b1c5aa8"
+ },
+ "P02-en": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 854,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 / 2 Medicuria Africa medical",
+    "tail": "originate from the permitted authoritative system."
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 892,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 2 / 2 Appointment Visit reference",
+    "tail": "VALID Prototype template, no issuance date"
+   }
+  ],
+  "sha256": "848fb21e1845ffcd0417991a7a9d19f0b7c0b73ffb0ed1005f951d2467ed0824"
+ },
+ "P02-fr": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 861,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 / 2 Medicuria Africa medical",
+    "tail": "clinique doivent provenir du système autorisé."
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 882,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 2 / 2 Rendez-vous Visit reference",
+    "tail": "VALIDE Maquette sans date de délivrance"
+   }
+  ],
+  "sha256": "867308722c3b5be35b01b24d7269f31fc9e3a00883f880fa31e94c165c3c5397"
+ },
+ "P03-alt": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 1230,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 of 2Medicuria — UNISSUED SAMPLE",
+    "tail": "— Encounter or specimen/accession identifier —"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 419,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 2 of 2Medicuria — UNISSUED SAMPLE",
+    "tail": "Printable sample, not an issued document"
+   }
+  ],
+  "sha256": "154f42e89aac33bc6ded19f21efb94dc4193c9c7e50b8c8279dd741cd30409a0"
+ },
+ "P03-en": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 884,
+    "number": true,
+    "xy": false,
+    "sample": true,
+    "start": "SAMPLE · Page 1 Medicuria Africa medical",
+    "tail": "patient identifiers Encounter and order reference"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 1035,
+    "number": true,
+    "xy": false,
+    "sample": true,
+    "start": "SAMPLE · Page 2 Collection Specimen accession",
+    "tail": "VALID Prototype template, no issuance date"
+   }
+  ],
+  "sha256": "0013c58c49035fd6d2c2fc080ebcbcac7020e813a36cbb9eb482108077be34b1"
+ },
+ "P03-fr": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 900,
+    "number": true,
+    "xy": false,
+    "sample": true,
+    "start": "SAMPLE · Page 1 Medicuria Africa medical",
+    "tail": "patient identifiers Encounter and order reference"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 1018,
+    "number": true,
+    "xy": false,
+    "sample": true,
+    "start": "SAMPLE · Page 2 Collection Specimen accession",
+    "tail": "VALIDE Maquette sans date de délivrance"
+   }
+  ],
+  "sha256": "5516f67b2cb925b89980b61a5106c327bd7da002f6335ced2b90845d55354057"
+ },
+ "P04-alt": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 1399,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 of 3Medicuria — UNISSUED SAMPLE",
+    "tail": "professional — Professional registration reference —"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 662,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 2 of 3Medicuria — UNISSUED SAMPLE",
+    "tail": "Not entered — approved content required"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 656,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 3 of 3Medicuria — UNISSUED SAMPLE",
+    "tail": "Printable sample, not an issued document"
+   }
+  ],
+  "sha256": "d3009c99f58a469bcf9ee7e1d72c0b5cc150a070f53fea9488f181771ebe3ba6"
+ },
+ "P04-en": {
+  "pages": [
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 834,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 / 4 Medicuria Africa medical",
+    "tail": "originate from the permitted authoritative system."
+   },
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 155,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 2 / 4 Report Ordered investigation",
+    "tail": "Specimen site Collected time Received time"
+   },
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 343,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 3 / 4 Analysis Analyte and",
+    "tail": "and source Flag / interpretation Method"
+   },
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 1027,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 4 / 4 Analyte / test",
+    "tail": "VALID Prototype template, no issuance date"
+   }
+  ],
+  "sha256": "605cf054d21124a50950617ed370c72fcf9e36a751697c51639e6c584f90ec79"
+ },
+ "P04-fr": {
+  "pages": [
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 850,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 / 4 Medicuria Africa medical",
+    "tail": "clinique doivent provenir du système autorisé."
+   },
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 159,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 2 / 4 Rapport Ordered investigation",
+    "tail": "Specimen site Collected time Received time"
+   },
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 353,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 3 / 4 Analyse Analyte and",
+    "tail": "/ source Alerte / interprétation Méthode"
+   },
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 1017,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 4 / 4 Analyte / code",
+    "tail": "VALIDE Maquette sans date de délivrance"
+   }
+  ],
+  "sha256": "f73722b57c09a4cc15a4e6a2266bdd505cc698bbbf8c9b4ee0d281bdb200268f"
+ },
+ "P05-alt": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 1154,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 of 2Medicuria — UNISSUED SAMPLE",
+    "tail": "study identifier — Study timestamp —"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 879,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 2 of 2Medicuria — UNISSUED SAMPLE",
+    "tail": "Printable sample, not an issued document"
+   }
+  ],
+  "sha256": "65f51ce932b74a14d6f77093174d4f99bc3d1133679ea53aff938d623d2c0f2d"
+ },
+ "P05-en": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 920,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 / 3 Medicuria Africa medical",
+    "tail": "Study/accession ID Performed date/time Requesting clinician"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 315,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 2 / 3 Clinical question Indication",
+    "tail": "/ laterality Finding Impression / follow-up"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 801,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 3 / 3 Authorization / signature",
+    "tail": "VALID Prototype template, no issuance date"
+   }
+  ],
+  "sha256": "de545c127816ac7bba8b6502e3544734f45d9a06b1db22cd8defe25b2eaf78d0"
+ },
+ "P05-fr": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 927,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 / 3 Medicuria Africa medical",
+    "tail": "Study/accession ID Performed date/time Requesting clinician"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 336,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 2 / 3 Clinical question Indication",
+    "tail": "/ laterality Finding Impression / follow-up"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 796,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 3 / 3 Autorisation / preuve",
+    "tail": "VALIDE Maquette sans date de délivrance"
+   }
+  ],
+  "sha256": "b831fe73eaa60ee319ee0a8318d475250fee75156b81e65cf9d06067520ed7f7"
+ },
+ "P06-alt": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 1386,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 of 3Medicuria — UNISSUED SAMPLE",
+    "tail": "professional — Professional registration reference —"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 1023,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 2 of 3Medicuria — UNISSUED SAMPLE",
+    "tail": "— Approval or signature timestamp —"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 414,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 3 of 3Medicuria — UNISSUED SAMPLE",
+    "tail": "Printable sample, not an issued document"
+   }
+  ],
+  "sha256": "8c94c4e4dfb7e5be1973a0abcc8532718eff22990ce972704ec7b43749fca286"
+ },
+ "P06-en": {
+  "pages": [
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 816,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 / 4 Medicuria Africa medical",
+    "tail": "originate from the permitted authoritative system."
+   },
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 235,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 2 / 4 Prescribing Encounter and",
+    "tail": "and timing Duration Quantity and repeats"
+   },
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 309,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 3 / 4 Safety Allergy assessment",
+    "tail": "Route Frequency Duration Qty / refills"
+   },
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 914,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 4 / 4 Authorization / signature",
+    "tail": "VALID Prototype template, no issuance date"
+   }
+  ],
+  "sha256": "7d39439bd5bb4972d8d82d87da15bb9dbb42e936b93f77a56bf70302198ed7bf"
+ },
+ "P06-fr": {
+  "pages": [
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 830,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 / 4 Medicuria Africa medical",
+    "tail": "clinique doivent provenir du système autorisé."
+   },
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 235,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 2 / 4 Prescribing Encounter and",
+    "tail": "and timing Duration Quantity and repeats"
+   },
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 333,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 3 / 4 Sécurité Allergy assessment",
+    "tail": "Voie Fréquence Durée Quantité / renouvellements"
+   },
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 909,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 4 / 4 Autorisation / preuve",
+    "tail": "VALIDE Maquette sans date de délivrance"
+   }
+  ],
+  "sha256": "144ed3a7e4a6a0a86ab2ff59e8e498912dfdf1346b31d4d1831470824fb07483"
+ },
+ "P07-alt": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 1329,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 of 2Medicuria — UNISSUED SAMPLE",
+    "tail": "start — Ward/bed when relevant —"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 1085,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 2 of 2Medicuria — UNISSUED SAMPLE",
+    "tail": "Printable sample, not an issued document"
+   }
+  ],
+  "sha256": "2ef235f256e5f5f3fb796eb8cf2be78dcde7accefd34ad26851ef957bffee793"
+ },
+ "P07-en": {
+  "pages": [
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 847,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 / 4 Medicuria Africa medical",
+    "tail": "originate from the permitted authoritative system."
+   },
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 208,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 2 / 4 Patient and order",
+    "tail": "actual time Given or withheld status"
+   },
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 289,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 3 / 4 Accountability Nurse and",
+    "tail": "Actual time / outcome Administering staff"
+   },
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 845,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 4 / 4 Authorization / signature",
+    "tail": "VALID Prototype template, no issuance date"
+   }
+  ],
+  "sha256": "d0e8c818c43f43e29874fa1fd798926e21401e1c97b0adf7c3ae9629e61b428f"
+ },
+ "P07-fr": {
+  "pages": [
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 847,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 / 4 Medicuria Africa medical",
+    "tail": "clinique doivent provenir du système autorisé."
+   },
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 208,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 2 / 4 Patient and order",
+    "tail": "actual time Given or withheld status"
+   },
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 301,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 3 / 4 Accountability Nurse and",
+    "tail": "Actual time / outcome Administering staff"
+   },
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 840,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 4 / 4 Autorisation / preuve",
+    "tail": "VALIDE Maquette sans date de délivrance"
+   }
+  ],
+  "sha256": "ffc17883f3873125735f9d6d6efc124e28b9c56e0e7860220250bd0f9793c078"
+ },
+ "P08-alt": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 1145,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 of 3Medicuria — UNISSUED SAMPLE",
+    "tail": "for discharge — Discharge diagnosis —"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 803,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 2 of 3Medicuria — UNISSUED SAMPLE",
+    "tail": "verification and independent approval status —"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 313,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 3 of 3Medicuria — UNISSUED SAMPLE",
+    "tail": "Printable sample, not an issued document"
+   }
+  ],
+  "sha256": "ab6806911b1d23395fb007c109e4a1625dbd2af7892fb4ed85a9687e90f9eae7"
+ },
+ "P08-en": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 886,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 / 3 Medicuria Africa medical",
+    "tail": "date Discharge date Attending service Disposition"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 634,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 2 / 3 Clinical course Main",
+    "tail": "a valid electronic or legal signature."
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 530,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 3 / 3 Not valid for",
+    "tail": "VALID Prototype template, no issuance date"
+   }
+  ],
+  "sha256": "7f5f98bb1e46a337b0e9465fa44b61775fbb06a3c14a7dbc960573eb667b3292"
+ },
+ "P08-fr": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 900,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 / 3 Medicuria Africa medical",
+    "tail": "date Discharge date Attending service Disposition"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 669,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 2 / 3 Parcours clinique Main",
+    "tail": "une signature électronique ou légale valide."
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 501,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 3 / 3 Non valable pour",
+    "tail": "VALIDE Maquette sans date de délivrance"
+   }
+  ],
+  "sha256": "94826e1e44aa9f233aebc32122a35d47809ae512ccc0d10a9afcb2f3e3bf812e"
+ },
+ "P09-alt": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 1128,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 of 2Medicuria — UNISSUED SAMPLE",
+    "tail": "— 03 Referral Receiving facility/clinician —"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 1009,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 2 of 2Medicuria — UNISSUED SAMPLE",
+    "tail": "Printable sample, not an issued document"
+   }
+  ],
+  "sha256": "70eb66999634c1b6bee156a74eae3859ac10992975e24eb37291528f0ae51d18"
+ },
+ "P09-en": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 919,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 / 2 Medicuria Africa medical",
+    "tail": "institution and service Referral date Priority"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 969,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 2 / 2 Clinical summary Reason",
+    "tail": "VALID Prototype template, no issuance date"
+   }
+  ],
+  "sha256": "3a13576c68c90d3373f1c9664c6b8265f5d4f9c34c3e40be1690446e29bb2d4f"
+ },
+ "P09-fr": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 926,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 / 2 Medicuria Africa medical",
+    "tail": "institution and service Referral date Priority"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 964,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 2 / 2 Clinical summary Reason",
+    "tail": "VALIDE Maquette sans date de délivrance"
+   }
+  ],
+  "sha256": "66976ce03861bf29774d2a9ed5a632c08057540777ed5eebed6eb382d950320d"
+ },
+ "P10-alt": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 1286,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 of 2Medicuria — UNISSUED SAMPLE",
+    "tail": "start — Ward/bed when relevant —"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 827,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 2 of 2Medicuria — UNISSUED SAMPLE",
+    "tail": "Printable sample, not an issued document"
+   }
+  ],
+  "sha256": "a213c7d43feb5ffd6487de0a621eb6ee0d4ee55891899e3749329e29c1fd30d0"
+ },
+ "P10-en": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 801,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 / 3 Medicuria Africa medical",
+    "tail": "as configured Address and invoice series"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 406,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 2 / 3 Recipient Payer identity",
+    "tail": "XAF Tax category Line total XAF"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 1257,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 3 / 3 Service / product",
+    "tail": "VALID Prototype template, no issuance date"
+   }
+  ],
+  "sha256": "70e91020b94b7de4c4c5dfa951715208558f339ad187d38b6d9f3b64642749b1"
+ },
+ "P10-fr": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 808,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 / 3 Medicuria Africa medical",
+    "tail": "as configured Address and invoice series"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 444,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 2 / 3 Destinataire Payer identity",
+    "tail": "Catégorie fiscale Montant de ligne XAF"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 1236,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 3 / 3 Code prestation /",
+    "tail": "VALIDE Maquette sans date de délivrance"
+   }
+  ],
+  "sha256": "63ba987603a6eece5dcba7e6d196e12dcb0020a78d34b45df225e7d92b212101"
+ },
+ "P11-alt": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 1425,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 of 2Medicuria — UNISSUED SAMPLE",
+    "tail": "Currency / tax rules: pending configuration"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 827,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 2 of 2Medicuria — UNISSUED SAMPLE",
+    "tail": "Printable sample, not an issued document"
+   }
+  ],
+  "sha256": "4ee990f6a065fe0ca8621fb99b1533b479214eb79a9735fd8fd72cafa67e9ca7"
+ },
+ "P11-en": {
+  "pages": [
+   {
+    "mm": [
+     80,
+     200
+    ],
+    "chars": 708,
+    "number": true,
+    "xy": false,
+    "sample": true,
+    "start": "Page 1 Medicuria Africa medical intelligence synchronized.",
+    "tail": "originate from the permitted authoritative system."
+   },
+   {
+    "mm": [
+     80,
+     200
+    ],
+    "chars": 277,
+    "number": true,
+    "xy": false,
+    "sample": false,
+    "start": "Page 2 Transaction Receipt ID Linked invoice",
+    "tail": "Blank table — no real values"
+   },
+   {
+    "mm": [
+     80,
+     200
+    ],
+    "chars": 638,
+    "number": true,
+    "xy": false,
+    "sample": false,
+    "start": "Page 3 Paid invoice / component Method",
+    "tail": "a valid electronic or legal signature."
+   },
+   {
+    "mm": [
+     80,
+     200
+    ],
+    "chars": 555,
+    "number": true,
+    "xy": false,
+    "sample": true,
+    "start": "Page 4 Not valid for patient care,",
+    "tail": "VALID Prototype template, no issuance date"
+   }
+  ],
+  "sha256": "b0465f1c93aa7751ea15d5559ad795e6cb92dac31d3d63b68297630524384bf8"
+ },
+ "P11-fr": {
+  "pages": [
+   {
+    "mm": [
+     80,
+     200
+    ],
+    "chars": 713,
+    "number": true,
+    "xy": false,
+    "sample": true,
+    "start": "Page 1 Medicuria Africa medical intelligence synchronized.",
+    "tail": "clinique doivent provenir du système autorisé."
+   },
+   {
+    "mm": [
+     80,
+     200
+    ],
+    "chars": 291,
+    "number": true,
+    "xy": false,
+    "sample": false,
+    "start": "Page 2 Transaction Receipt ID Linked invoice",
+    "tail": "Tableau vierge — aucune donnée réelle"
+   },
+   {
+    "mm": [
+     80,
+     200
+    ],
+    "chars": 630,
+    "number": true,
+    "xy": false,
+    "sample": false,
+    "start": "Page 3 Paid invoice / component Méthode",
+    "tail": "une signature électronique ou légale valide."
+   },
+   {
+    "mm": [
+     80,
+     200
+    ],
+    "chars": 526,
+    "number": true,
+    "xy": false,
+    "sample": true,
+    "start": "Page 4 Non valable pour soins, médicaments,",
+    "tail": "VALIDE Maquette sans date de délivrance"
+   }
+  ],
+  "sha256": "2adf913a3541a6938ef4e8586e843e9e9ec7fc28e793933545a20e10a7af7e5a"
+ },
+ "P12-alt": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 1391,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 of 3Medicuria — UNISSUED SAMPLE",
+    "tail": "— Interpreter and communication needs —"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 935,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 2 of 3Medicuria — UNISSUED SAMPLE",
+    "tail": "verification and independent approval status —"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 509,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 3 of 3Medicuria — UNISSUED SAMPLE",
+    "tail": "Printable sample, not an issued document"
+   }
+  ],
+  "sha256": "25782593ccc83cad68b2f1cf41b6d9733daeb61ff2436411cb82d82665bcdf37"
+ },
+ "P12-en": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 907,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 / 3 Medicuria Africa medical",
+    "tail": "processing purpose Patient and proxy identification"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 542,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 2 / 3 Information Risks and",
+    "tail": "/ not recorded No choice made"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 1059,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 3 / 3 Authorization / signature",
+    "tail": "VALID Prototype template, no issuance date"
+   }
+  ],
+  "sha256": "7f619cefe3ecbf57804c1c7a0d6a4e4d83c49b03ee10500b60e9780820ea793c"
+ },
+ "P12-fr": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 923,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 / 3 Medicuria Africa medical",
+    "tail": "processing purpose Patient and proxy identification"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 494,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 2 / 3 Information Risks and",
+    "tail": "□ Refusé □ Indéterminé Aucun choix"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 1059,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 3 / 3 Autorisation / preuve",
+    "tail": "VALIDE Maquette sans date de délivrance"
+   }
+  ],
+  "sha256": "432923ba4acefe8e62a18fe5f3b1f564aeaf98511038a8254c8d227a1d867619"
+ },
+ "P13-alt": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 1204,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 of 2Medicuria — UNISSUED SAMPLE",
+    "tail": "indication — Team and operator —"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 941,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 2 of 2Medicuria — UNISSUED SAMPLE",
+    "tail": "Printable sample, not an issued document"
+   }
+  ],
+  "sha256": "5243456d01a2e1da0435804a94254044d4776334d7b10e33501b92d4260ce745"
+ },
+ "P13-en": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 892,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 / 3 Medicuria Africa medical",
+    "tail": "coded classification Date and theatre Indication"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 357,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 2 / 3 Team and technique",
+    "tail": "or action Time Surgeon / reviewer"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 792,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 3 / 3 Authorization / signature",
+    "tail": "VALID Prototype template, no issuance date"
+   }
+  ],
+  "sha256": "894ecef59bc3c38250ea4484786159d2c4ec4c817da696fd2f895f20274b05bc"
+ },
+ "P13-fr": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 909,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 / 3 Medicuria Africa medical",
+    "tail": "coded classification Date and theatre Indication"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 371,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 2 / 3 Team and technique",
+    "tail": "or action Time Surgeon / reviewer"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 787,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 3 / 3 Autorisation / preuve",
+    "tail": "VALIDE Maquette sans date de délivrance"
+   }
+  ],
+  "sha256": "f3feba065d36f1985c482734eaf59c7c8232d1313cff1de1a65cc15d327191d4"
+ },
+ "P14-alt": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 1099,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 of 3Medicuria — UNISSUED SAMPLE",
+    "tail": "start — Ward/bed when relevant —"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 1002,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 2 of 3Medicuria — UNISSUED SAMPLE",
+    "tail": "organizational registration or representative authority —"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 523,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 3 of 3Medicuria — UNISSUED SAMPLE",
+    "tail": "Printable sample, not an issued document"
+   }
+  ],
+  "sha256": "8f2e29351eeb9107f7a2ca5f5015b202b85b1ab56657baa83cdde6a2e2543403"
+ },
+ "P14-en": {
+  "pages": [
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 808,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 / 4 Medicuria Africa medical",
+    "tail": "originate from the permitted authoritative system."
+   },
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 236,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 2 / 4 Order Patient identifiers",
+    "tail": "Two-person bedside verification Monitoring and events"
+   },
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 518,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 3 / 4 Traceability Staff and",
+    "tail": "a valid electronic or legal signature."
+   },
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 573,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 4 / 4 Not valid for",
+    "tail": "VALID Prototype template, no issuance date"
+   }
+  ],
+  "sha256": "b397e78030ba3176e8d47041769514e42b5683b1affded88ef93064c6e2293bd"
+ },
+ "P14-fr": {
+  "pages": [
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 819,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 / 4 Medicuria Africa medical",
+    "tail": "clinique doivent provenir du système autorisé."
+   },
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 253,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 2 / 4 Prescription / demande",
+    "tail": "Two-person bedside verification Monitoring and events"
+   },
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 555,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 3 / 4 Traceability Staff and",
+    "tail": "une signature électronique ou légale valide."
+   },
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 544,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 4 / 4 Non valable pour",
+    "tail": "VALIDE Maquette sans date de délivrance"
+   }
+  ],
+  "sha256": "0cc6cbc89b1e4939165ef9ff681dd2c194ac3b9109d4ba97a5333339609080e4"
+ },
+ "P15-alt": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 1183,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 of 2Medicuria — UNISSUED SAMPLE",
+    "tail": "— — — — — —"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 992,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 2 of 2Medicuria — UNISSUED SAMPLE",
+    "tail": "Printable sample, not an issued document"
+   }
+  ],
+  "sha256": "2913fb1d075d9bdfc4f52fe5fbc68cb35fa11b4b733030af550cd72c0091f161"
+ },
+ "P15-en": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 832,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 / 3 Medicuria Africa medical",
+    "tail": "and contract Delivery address and dates"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 566,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 2 / 3 Items SKU and",
+    "tail": "calculated or represented by this example."
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 799,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 3 / 3 Authorization / signature",
+    "tail": "VALID Prototype template, no issuance date"
+   }
+  ],
+  "sha256": "207cda8b7b3fabc7480687f0147a4eaa6fb9051c2c2a95b1228350d1f6ac7650"
+ },
+ "P15-fr": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 825,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 / 3 Medicuria Africa medical",
+    "tail": "and contract Delivery address and dates"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 559,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 2 / 3 Items SKU and",
+    "tail": "calculé ni certifié par cet exemple."
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 794,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 3 / 3 Autorisation / preuve",
+    "tail": "VALIDE Maquette sans date de délivrance"
+   }
+  ],
+  "sha256": "2a352662243084b7b88fbb21c7383fbbf9259dab531004965488349184602168"
+ },
+ "P16-alt": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 1299,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 of 2Medicuria — UNISSUED SAMPLE",
+    "tail": "— Receiving custodian and timestamp —"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 964,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 2 of 2Medicuria — UNISSUED SAMPLE",
+    "tail": "Printable sample, not an issued document"
+   }
+  ],
+  "sha256": "d37fc83529ffac771883bbad32a2a3265987a8121334a8796055e915280d3e60"
+ },
+ "P16-en": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 876,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 / 3 Medicuria Africa medical",
+    "tail": "quantity ordered/delivered/accepted Batch and expiry Condition"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 754,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 2 / 3 Quality Discrepancies and",
+    "tail": "a valid electronic or legal signature."
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 530,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 3 / 3 Not valid for",
+    "tail": "VALID Prototype template, no issuance date"
+   }
+  ],
+  "sha256": "4db1d200aba96c400037f6f421b346cfb2c6a4bbac55931332716a35b78612ad"
+ },
+ "P16-fr": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 869,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 / 3 Medicuria Africa medical",
+    "tail": "quantity ordered/delivered/accepted Batch and expiry Condition"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 758,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 2 / 3 Qualité Discrepancies and",
+    "tail": "une signature électronique ou légale valide."
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 501,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 3 / 3 Non valable pour",
+    "tail": "VALIDE Maquette sans date de délivrance"
+   }
+  ],
+  "sha256": "4e422304bf421c80d7b4944514aa8bef11a2ecf082d6415bdbd14d9a5d497a54"
+ },
+ "P17-alt": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 1280,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 of 3Medicuria — UNISSUED SAMPLE",
+    "tail": "Release recipient, authority and ID —"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 640,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 2 of 3Medicuria — UNISSUED SAMPLE",
+    "tail": "organizational registration or representative authority —"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 523,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 3 of 3Medicuria — UNISSUED SAMPLE",
+    "tail": "Printable sample, not an issued document"
+   }
+  ],
+  "sha256": "3162c62c14ba6fa35a156aebb88660bc91ffb27f39e2432a30ac2dcdfd71e17e"
+ },
+ "P17-en": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 813,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 / 3 Medicuria Africa medical",
+    "tail": "and verified source Death record reference"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 350,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 2 / 3 Custody Received date/time",
+    "tail": "destination Date / time Sender Receiver"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 797,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 3 / 3 Authorization / signature",
+    "tail": "VALID Prototype template, no issuance date"
+   }
+  ],
+  "sha256": "2a3282004db668fe6532d65693452c904bebd8b3c8fcae5890a7a413d8ecfb02"
+ },
+ "P17-fr": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 820,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 / 3 Medicuria Africa medical",
+    "tail": "and verified source Death record reference"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 364,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 2 / 3 Garde Received date/time",
+    "tail": "destination Date / time Sender Receiver"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 792,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 3 / 3 Autorisation / preuve",
+    "tail": "VALIDE Maquette sans date de délivrance"
+   }
+  ],
+  "sha256": "78fdea864f6df6812739521fc2b3ed358b49a8f287cad5bc2b0ee55ae5f2f12f"
+ },
+ "P18-alt": {
+  "pages": [
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 1313,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 of 2Medicuria — UNISSUED SAMPLE",
+    "tail": "— Recipient / disclosure scope —"
+   },
+   {
+    "mm": [
+     210,
+     297
+    ],
+    "chars": 576,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 2 of 2Medicuria — UNISSUED SAMPLE",
+    "tail": "Printable sample, not an issued document"
+   }
+  ],
+  "sha256": "5430782d5aecf4db20349abb19070e52ab5b579ef66d8ae68d811ae65854dbce"
+ },
+ "P18-en": {
+  "pages": [
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 741,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 / 4 Medicuria Africa medical",
+    "tail": "originate from the permitted authoritative system."
+   },
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 229,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 2 / 4 Request Authorized audit",
+    "tail": "permission Encryption and retention Independent approval"
+   },
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 213,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 3 / 4 Release Artifact identity",
+    "tail": "Action Source digest / provenance Reviewer"
+   },
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 842,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 4 / 4 Authorization / signature",
+    "tail": "VALID Prototype template, no issuance date"
+   }
+  ],
+  "sha256": "27235ecfa2dd4d55bcfeacae89ed6525536ebfad0ff1f057d0db3ecba6ed6013"
+ },
+ "P18-fr": {
+  "pages": [
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 729,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 1 / 4 Medicuria Africa medical",
+    "tail": "clinique doivent provenir du système autorisé."
+   },
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 229,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 2 / 4 Request Authorized audit",
+    "tail": "permission Encryption and retention Independent approval"
+   },
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 229,
+    "number": true,
+    "xy": true,
+    "sample": false,
+    "start": "Page 3 / 4 Libération Artifact identity",
+    "tail": "Action Source digest / provenance Reviewer"
+   },
+   {
+    "mm": [
+     297,
+     210
+    ],
+    "chars": 837,
+    "number": true,
+    "xy": true,
+    "sample": true,
+    "start": "Page 4 / 4 Autorisation / preuve",
+    "tail": "VALIDE Maquette sans date de délivrance"
+   }
+  ],
+  "sha256": "6814fc11e06a1e96049694c75c0ea2a8ad3a9986c1a7d330cd253ca8dfdf2969"
+ }
+}
