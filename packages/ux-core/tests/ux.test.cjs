@@ -5,7 +5,13 @@ test('approved colour pairs meet 4.5:1 text contrast', () => {
   for (const [fg,bg] of approvedTextPairs) assert.ok(contrastRatio(fg,bg)>=4.5,`${fg} on ${bg}`);
 });
 test('design tokens preserve approved palette',()=>{
-  assert.equal(colors.canvas,'#F7F5F0');assert.equal(colors.navy,'#073656');assert.equal(colors.primary,'#1664D4');
+  assert.equal(colors.canvas,'#F7F5F0');assert.equal(colors.navy,'#073656');assert.equal(colors.primary,colors.navy);
+  const css = require('node:fs').readFileSync(require.resolve('../src/action-colors.css'), 'utf8');
+  for (const [name, value] of Object.entries({
+    action: colors.primary, 'action-hover': colors.primaryHover, 'action-pressed': colors.primaryPressed,
+    'on-action': colors.surface, 'action-disabled': colors.neutralBackground, 'on-action-disabled': colors.neutralForeground,
+  })) assert.ok(css.includes('--'+name+': '+value+';'), name+' must agree across web and native');
+  assert.notEqual(colors.focus,colors.primary);
 });
 test('navigation only includes licensed and granted stable workspace roots',()=>{
   const caps=new Set(['workspace:patients','workspace:clinical','platform:cells']);

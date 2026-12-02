@@ -2,7 +2,7 @@
 .skip{position:absolute;top:-500px;left:12px;background:#fff;padding:12px;z-index:20}
 .skip:focus-visible{top:12px}
 .header{max-width:870px;margin-bottom:28px}.header h1{font-size:clamp(24px,3vw,34px);line-height:1.2;margin:10px 0}
-.header p{max-width:76ch;line-height:1.65}.eyebrow{font-size:13px;font-weight:750;letter-spacing:.055em;color:#42526d;text-transform:uppercase}
+.header p{max-width:76ch;line-height:1.65}.eyebrow{font-size:13px;font-weight:750;letter-spacing:.055em;color:var(--muted);text-transform:uppercase}
 .warning{border:1px solid #8da2be;border-left:4px solid #29537d;background:#edf2f7;color:#1e354b;padding:14px 18px;border-radius:8px}
 .modules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px}
 .module{background:#fff;border:1px solid #d7dce2;border-radius:14px;padding:clamp(18px,2vw,26px);min-width:0}
@@ -40,9 +40,9 @@
  background:#fff;max-width:720px;margin:18px 0}
 .opsGate h3{margin-top:0}
 .opsLink{display:inline-flex;min-height:44px;align-items:center;border-radius:8px;
- border:1px solid #244a71;color:#fff;background:#244a71;padding:10px 16px;
+ border:1px solid var(--button-fill);color:var(--button-label);background:var(--button-fill);padding:10px 16px;
  text-decoration:none;font-weight:650}
-.opsLink:hover{background:#173652}
+
 .opsColumns{display:grid;grid-template-columns:minmax(230px,.8fr) minmax(0,1.4fr);gap:18px;margin:22px 0}
 .opsPanel{border:1px solid #d7dce2;border-radius:12px;background:#fff;
  padding:clamp(16px,2.2vw,25px);min-width:0;margin-bottom:18px}
@@ -61,7 +61,7 @@
 .opsField input:focus-visible,.opsField select:focus-visible,
 .opsWorkbench button:focus-visible,.opsLink:focus-visible{outline:3px solid #1664d4;outline-offset:3px}
 .opsFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0}
-.opsPrimary{background:#244a71;color:#fff;border-color:#244a71;font-weight:700}
+.opsPrimary{background:var(--button-fill);color:var(--button-label);border-color:var(--button-fill);font-weight:700}
 .opsDetails{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
 .opsDetails div{border:1px solid #d9e0e7;background:#fbfcfd;border-radius:8px;padding:11px;min-width:0}
 .opsDetails dt{color:#5b6778;font-size:12px;font-weight:700}

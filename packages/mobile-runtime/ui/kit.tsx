@@ -1,6 +1,8 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { colors as theme } from '../../ux-core/src/tokens';
+
 export const colors = { navy: '#073656', canvas: '#F7F5F0', surface: '#FFFFFF', text: '#172B4D', muted: '#475569', border: '#DEDCD5', blue: '#1664D4', subtle: '#F0EEE7', warn: '#8A4B00', warnBg: '#FFF4E0' };
 
 export function Card({ title, children }: { title?: string; children: React.ReactNode }) {
@@ -14,7 +16,7 @@ export function Note({ children, alert }: { children: React.ReactNode; alert?: b
  return <Text accessibilityRole={alert ? 'alert' : undefined} accessibilityLiveRegion={alert ? 'polite' : undefined} style={[s.note, alert && s.alert]}>{children}</Text>;
 }
 export function Btn({ label, onPress, disabled, secondary }: { label: string; onPress: () => void; disabled?: boolean; secondary?: boolean }) {
- return <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress} style={[s.btn, secondary && s.btnSecondary, disabled && s.btnDisabled]}><Text style={[s.btnText, secondary && s.btnTextSecondary]}>{label}</Text></Pressable>;
+ return <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [s.btn, secondary && s.btnSecondary, pressed && !secondary && s.btnPressed, disabled && s.btnDisabled]}><Text style={[s.btnText, secondary && s.btnTextSecondary, disabled && s.btnTextDisabled]}>{label}</Text></Pressable>;
 }
 export function Field({ label, value, onChange, multiline }: { label: string; value: string; onChange: (v: string) => void; multiline?: boolean }) {
  return <View style={s.field}><Text style={s.label}>{label}</Text><TextInput accessibilityLabel={label} value={value} onChangeText={onChange} autoCapitalize="none" autoCorrect={false} multiline={multiline} style={[s.input, multiline && s.multiline]} /></View>;
@@ -31,8 +33,9 @@ const s = StyleSheet.create({
  label: { fontSize: 14, lineHeight: 20, color: colors.muted, fontWeight: '600' }, value: { fontSize: 16, lineHeight: 24, color: colors.text },
  note: { backgroundColor: colors.subtle, color: colors.text, padding: 12, borderRadius: 8, marginTop: 12, fontSize: 15, lineHeight: 22 },
  alert: { backgroundColor: colors.warnBg, color: colors.warn, fontWeight: '600' },
- btn: { minHeight: 48, paddingHorizontal: 16, justifyContent: 'center', alignItems: 'center', borderRadius: 8, backgroundColor: colors.navy, marginTop: 12 },
- btnSecondary: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.navy }, btnDisabled: { opacity: 0.5 },
+ btn: { minHeight: 48, paddingHorizontal: 16, justifyContent: 'center', alignItems: 'center', borderRadius: 8, backgroundColor: theme.primary, marginTop: 12 },
+ btnSecondary: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.navy }, btnPressed: { backgroundColor: theme.primaryPressed },
+ btnDisabled: { backgroundColor: theme.neutralBackground, borderColor: theme.borderControl }, btnTextDisabled: { color: theme.neutralForeground },
  btnText: { color: colors.surface, fontSize: 16, fontWeight: '700' }, btnTextSecondary: { color: colors.navy },
  field: { marginTop: 12 }, input: { minHeight: 48, borderWidth: 1, borderColor: colors.muted, borderRadius: 8, paddingHorizontal: 12, fontSize: 16, color: colors.text, backgroundColor: colors.surface, marginTop: 4 }, multiline: { minHeight: 96, textAlignVertical: 'top', paddingVertical: 8 },
  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },

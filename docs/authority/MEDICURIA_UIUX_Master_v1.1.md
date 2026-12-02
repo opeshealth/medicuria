@@ -83,9 +83,9 @@ Light clinical theme only in this baseline. Dark mode requires a separately test
 | Token | Hex | Use |
 |---|---|---|
 | brand.navy | #073656 | Navigation, wordmark, strong headings |
-| action.primary | #1664D4 | Primary action surface; white label |
-| action.hover | #1253B1 | Primary hover surface; white label |
-| action.pressed | #0E438F | Primary pressed surface; white label |
+| action.primary | #073656 | Sign in, Save, Submit and other primary actions with white labels |
+| action.hover | #104766 | Primary hover surface; white label |
+| action.pressed | #092C46 | Primary pressed surface; white label |
 | link | #0B4AA2 | Underlined inline links on approved light surfaces |
 | nav.hover | #104766 | Sidebar item hover; white text |
 | nav.selected | #165A7A | Selected sidebar item; white text and solid white indicator |
@@ -144,8 +144,8 @@ Calculated approved pair checks (version 1.1):
 | White text on #104766 | 9.93:1 | 4.5:1 | Pass token calculation |
 | White text on #165A7A | 7.56:1 | 4.5:1 | Pass token calculation |
 | White text on #1664D4 | 5.52:1 | 4.5:1 | Pass token calculation |
-| White text on #1253B1 | 7.25:1 | 4.5:1 | Pass token calculation |
-| White text on #0E438F | 9.47:1 | 4.5:1 | Pass token calculation |
+| Primary hover, white on #104766 | 9.93:1 | 4.5:1 | Pass token calculation |
+| Primary pressed, white on #092C46 | 14.38:1 | 4.5:1 | Pass token calculation |
 | White text on #B42318 | 6.57:1 | 4.5:1 | Pass token calculation |
 | White text on #912018 | 8.66:1 | 4.5:1 | Pass token calculation |
 | White text on #781B14 | 10.68:1 | 4.5:1 | Pass token calculation |
@@ -350,9 +350,9 @@ The following CSS is a token declaration for web implementation, not a complete 
   --sq-surface-hover: #F5F7FA;
   --sq-surface-pressed: #E2E8F0;
   --sq-navy: #073656;
-  --sq-primary: #1664D4;
-  --sq-primary-hover: #1253B1;
-  --sq-primary-pressed: #0E438F;
+  --sq-primary: #073656;
+  --sq-primary-hover: #104766;
+  --sq-primary-pressed: #092C46;
   --sq-link: #0B4AA2;
   --sq-text: #172B4D;
   --sq-text-secondary: #475569;
@@ -1230,3 +1230,9 @@ Document checks completed for version 1.1: 40/40 modules covered; 261/261 unique
 ## 19. Revision 1.1 record
 
 User-requested refinement: cream background direction; comprehensive colour layering and interaction states; exact typography and button geometry; tabs, forms, tables, alerts and responsive rules; shared-token enforcement. The 261-screen inventory, module ownership and clinical workflows remain unchanged. Contrast values were recalculated for the revised palette. No rendered component review or live application test is implied.
+
+## Button palette update, 2 December 2026
+
+Sign in sets the visual reference for the primary action in each task. Use the same deep navy for submitting a form, loading a record, or continuing a workflow. On the warm cream canvas, white cards and inputs keep the work area quiet. Use an outlined navy action for alternatives. Pair the pale blue selected state with a visible indicator or label. Reserve brighter blue for keyboard focus, and retain named clinical status colors with their text and icons. The interaction states and measured contrast ratios are listed in section 5.
+
+Web and Deployment Manager share `packages/ux-core/src/action-colors.css`. Native controls consume the matching `colors` in `packages/ux-core/src/tokens.ts`. The UX tests check that both definitions agree. To reproduce the authored palette count at a commit, run `python tools/audit_ui_blues.py <commit>`. The audit counts unique RGB values with HSL hue 195–250 degrees and saturation of at least 15 percent, including pale blue-grays. Alpha variants count once. The baseline at `8e1cfd3` had 175 such colors in addition to Sign in. The count covers interface source in the apps, shared packages and synthetic sign-in page. A rendered primary button can be checked independently with `node tests/action_palette.browser.cjs` against the local HTTPS demo.
