@@ -6,46 +6,55 @@ States: **Merged** · **PR open** (reviewed by the integration session, waiting 
 
 | Audit finding | State | Where |
 | --- | --- | --- |
-| M15 transfusion starts after crossmatch expiry | PR open | #518 |
+| M15 transfusion starts after crossmatch expiry | Merged | #518 |
 | M11 incomplete lab panel verified, patient scope | PR open | #509 |
 | M07/M26 allergy withdrawal | PR open (draft) | #505 |
-| M14 handover without receiver acknowledgement | PR open | #513 |
+| M14 handover without receiver acknowledgement | Merged | #513 |
 | M18 reply sent to another care team | PR open | #523 |
-| M38 wrong or unreachable record on the staff phone | PR open | #521 |
-| M33 session revocation and production session binding | PR open | #510, then #504; sign-in recovery #507 |
+| M38 wrong or unreachable record on the staff phone | Merged | #521 |
+| M33 session revocation and production session binding | PR open | #510, then #504. Sign-in recovery #507 is merged |
 | M19 refund from a drawer in another currency | PR open | #525 |
 | M22 damaged returns issued again | PR open | #522 |
 | M24 overlapping attendance paid twice | In progress | branch `claude/m24-overlap-pay`, after #478 |
 | M26 invented escalation time | PR open | #526 |
 | Sample pages without invalid mark, French print text, cashier versus P11 rules | In progress | branch `claude/print-sample-marks` |
 | M31-S06 authorized print action | In progress | branch `claude/m31-authorized-print` |
-| Cold start, readiness, feed configuration, deployment guide | In progress | branch `claude/cold-start-recovery`; related #488 |
-| M28 feed scan resume | PR open | #485 |
+| Cold start, readiness, feed configuration, deployment guide | Held | branch `claude/cold-start-recovery`; related #488 is merged. Full 28-service boot not run yet |
+| M28 feed scan resume | Merged | #485 |
 | M01 merge retry receipt | Held | branch `claude/m01-merge-retry` |
-| M01 new merge proposal refused after a rejection (found during repair) | Queued | |
+| M01 new merge proposal refused after a rejection (found during repair) | In progress | branch `claude/m01-merge-retry` |
 | M02 scoped booking and rescheduling | Merged | #511 |
 | M02/M04 browser sign-in and journeys | Merged | #500 |
 | M03 routine payment settlement policy | Blocked | owner decision 1 |
-| M04 bed projection lag not visible in readiness | Queued | |
-| M05 signing check race | Queued | |
+| M04 bed projection lag not visible in readiness | In progress | branch in folder `Medicuria-m04m05` |
+| M05 signing check race | In progress | same branch |
 | M06 device, terminology and escalation sources | Queued | after the M08/M09 wiring |
-| M08/M09 formulary, rules and bedside checks | In progress | branch `claude/m08-m09-content-binding`; related #502 |
+| M08/M09 formulary, rules and bedside checks | In progress | branch `claude/m08-m09-content-binding`; related #502 is merged |
 | M12 appointment reader and PACS launch | In progress | branch `claude/m12-imaging-binding` |
 | M13 stopped-prescription confirmation | Merged | #483 |
 | Ordering doctor cannot see results or dispensing time | In progress | branch `claude/ordering-doctor-access` |
 | M17 owner correlation | Merged | #512 |
-| M34 bounded audit manifest and relay poll health | PR open | #508 |
+| M34 bounded audit manifest and relay poll health | Merged | #508 |
 | M36-S05 run authorized diagnostic | In progress | branch `claude/m36-diagnostics-m37-limits` |
 | M37 notification limits per process | In progress | same branch |
-| M39 cell write fence never called | In progress | branch `claude/m39-cell-write-fence` |
+| M39 cell write fence never called | Held | branch `claude/m39-cell-write-fence` |
+| M39 follow-up: other services' databases are not fenced, the FENCE step does not reach cells, `CellEpochProof.Guard` is not wired | Queued | after the M39 branch |
 | M40 recovery point calculation | PR open | #524 |
 | Outage shown as empty list, duplicated controls, 19px heading, three CSS fixtures, M02 label | In progress | branch `claude/shared-ux-states` |
 | 28 alias URLs | Queued | after #506 |
 | Bound prints P01, P02, P08, P13 | Queued | after the print-marks branch |
-| M21 "specimen" wording in order and receipt models | Queued | |
+| M21 "specimen" wording in order and receipt models | In progress | branch `claude/m21-specimen-wording` |
 | Rename to Medicuria | Queued, last | #516 |
 
 Items the audit lists as outstanding proof (real devices, PACS, payers, identity provider, printers, two-site cutover, restores, clinical content approval) are site commissioning work. They are not code defects and are not in this table.
+
+## Blocker 1: GitHub stopped running checks (2 December 2026, about 23:45 UTC)
+
+GitHub refuses new jobs with this message: "The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your settings."
+
+- Only the account owner can fix this, in GitHub, Settings, Billing & plans. No merge can pass its checks until then.
+- Branches that conflicted or were behind are merged with `main` on the integration computer and are not pushed yet, except the rename (#516), which goes last.
+- After the fix: push the updated branches in small groups, let the checks run, then merge the green ones.
 
 ## Decisions and inputs needed from people
 
@@ -56,3 +65,5 @@ Items the audit lists as outstanding proof (real devices, PACS, payers, identity
 5. **French review.** New French text needs a native reader.
 6. **M15, M19, M22 and M11 engineering defaults.** Blood bank, finance, stores and laboratory leads confirm or change them. Each is described in its module document.
 7. **M01 merge reversal.** The accountable owner must approve the reattribution policy before reversal is exposed.
+8. **M28 feed sources.** Two different people must register and approve each analytics source. An operator then puts the issued id in the feed configuration and restarts the worker.
+9. **Installed demo.** Its services that stopped on 2 December stay down until it is rebuilt from the cold-start branch.
