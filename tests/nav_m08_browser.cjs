@@ -5,7 +5,10 @@
 const path = require("node:path");
 const fs = require("node:fs");
 const crypto = require("node:crypto");
+const { execFileSync } = require("node:child_process");
+const { pathToFileURL } = require("node:url");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
+const { revealAccount } = require("../deploy/synthetic/e2e/reveal-account.cjs");
 
 const WEB_PORT = process.env.SYNQORIA_SYNTHETIC_WEB_PORT || "13443";
 const OIDC_PORT = process.env.SYNQORIA_SYNTHETIC_OIDC_PORT || "13444";
@@ -42,10 +45,7 @@ const awaitResponse = (page, match) => { const p = page.waitForResponse(match, {
 async function signIn(page, persona) {
   await page.goto(WEB + "/api/operations/auth/start", { waitUntil: "domcontentloaded" });
   const button = page.locator(`button[data-persona="${persona}"]`);
-  await button.waitFor({state: "attached", timeout: 15000});
-  if (!(await button.isVisible())) {
-    await page.locator("details:not([open])").filter({has: button}).locator(":scope > summary").click();
-  }
+  await revealAccount(page, button);
   await Promise.all([page.waitForURL(u => u.pathname.startsWith("/workforce"), {timeout: 30000}), button.click()]);
   await page.waitForLoadState("domcontentloaded");
 }
@@ -174,6 +174,32 @@ async function handOff(page, lang) {
   if (await page.locator("#md-order").inputValue()) throw new Error("identifier survived a refresh");
   return "one-use receiver rechecked the opaque order with its BFF; legacy ?order= scrubbed and not restored on refresh";
 }
+// The web gate answers before the cell is called, so clinical-core's own gate is asked directly on the stack's private network.
+// No credential is sent: an open gate answers 401, a closed one 503 before authentication.
+function coreGate() {
+  const probe = `Promise.all([["GET","worklists/orders"],["POST","orders"]].map(async([method,path])=>{
+    const r=await fetch("http://clinical-core:8480/api/v1/medication/"+path,{method,...(method==="POST"?{headers:{"Content-Type":"application/json"},body:"{}"}:{})});
+    return method+" "+r.status+" "+(await r.json()).code;})).then(a=>console.log(a.join(",")),e=>{console.error(e);process.exit(1)})`;
+  const answer = execFileSync("docker", ["compose", "-f", "compose.yaml", "-f", "compose.e2e.yaml", "exec", "-T", "web", "node", "-e", probe],
+    { cwd: path.join(__dirname, "../deploy/synthetic"), encoding: "utf8", timeout: 30000 }).trim();
+  const want = profile === "dark" ? "503 module_not_authorized" : "401 authentication_required";
+  if (answer !== `GET ${want},POST ${want}`) throw new Error("clinical-core medication gate answered " + answer);
+  return "clinical-core read and write without a credential: " + want;
+}
+// Every browser-reachable medication command, sent by the signed-in prescriber, must be refused by the closed gate.
+async function darkWrites(page) {
+  const { VERBS } = await import(pathToFileURL(path.join(__dirname, "../apps/web/lib/medication/medication-bff.mjs")));
+  const urls = Object.entries(VERBS).filter(([, v]) => v.method === "POST")
+    .map(([verb, v]) => "/api/medication/proxy/" + verb + (v.subject === "none" ? "" : "/" + crypto.randomUUID()));
+  if (!urls.length) throw new Error("no medication commands found");
+  const replies = await page.evaluate(list => Promise.all(list.map(async url => {
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    return { url, status: r.status, code: (await r.json()).code };
+  })), urls);
+  const open = replies.filter(r => r.status !== 503 || r.code !== "module_not_authorized");
+  if (open.length) throw new Error("medication commands not refused by the gate: " + open.map(r => r.url.split("/")[4] + " " + r.status + " " + r.code).join(", "));
+  return replies.length + " medication commands refused with 503 module_not_authorized";
+}
 async function dirtyGuard(page, lang) {
   await page.goto(WEB + "/workforce/clinical/M08-S03", { waitUntil: "domcontentloaded" });
   await shellLang(page, lang);
@@ -258,12 +284,14 @@ async function mobile(browser, lang) {
     await step(lang, "M08-click-through", page, () => clickThrough(page, lang));
     await step(lang, "M08-worklist-and-queue", page, () => readWorklist(page, lang));
     await step(lang, "M08-order-hand-off", page, () => handOff(page, lang));
+    await step(lang, "M08-core-gate", null, async () => coreGate());
     if (profile === "enabled") {
       await step(lang, "M08-deep-link-history", page, () => deepLinkHistory(page, lang));
       await step(lang, "M08-unsaved-guard", page, () => dirtyGuard(page, lang));
       await step(lang, "M08-refusals", null, () => refusals(browser, lang));
       await step(lang, "M08-mobile-keyboard", null, () => mobile(browser, lang));
     } else {
+      await step(lang, "M08-command-refusals", page, () => darkWrites(page));
       await step(lang, "M08-order-journey-readback", null, async () => { throw new Blocked("Issue #71 gate is closed. No order is created, authorized or read back."); });
     }
     await ctx.close();
