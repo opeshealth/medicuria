@@ -44,11 +44,16 @@ public final class RelayMain {
   List<Evidence.Scope> scopes=new ArrayList<>();
   if(cfg.has("scopes"))for(JsonNode s:cfg.get("scopes"))scopes.add(new Evidence.Scope(UUID.fromString(need(s,"cell")),UUID.fromString(need(s,"facility"))));
   Map<String,Relay.Connections> sourceDbs=new HashMap<>();
-  if(cfg.has("sources"))for(JsonNode s:cfg.get("sources"))sourceDbs.put(need(s,"key"),db(need(s,"jdbcUrl"),need(s,"username"),secret(s,"passwordFile")));
+  if(cfg.has("sources"))for(JsonNode s:cfg.get("sources")){
+   if(sourceDbs.putIfAbsent(need(s,"key"),db(need(s,"jdbcUrl"),need(s,"username"),secret(s,"passwordFile")))!=null)
+    throw new IllegalStateException("relay_duplicate_source");
+  }
+  var enabled=all.sources().stream().filter(s->sourceDbs.containsKey(s.key())).toList();
+  if(enabled.size()!=sourceDbs.size())throw new IllegalStateException("relay_unknown_source");
   JsonNode relayDb=cfg.get("relayDatabase"),token=cfg.get("token"),signing=cfg.get("signing");
   if(relayDb==null||token==null||signing==null)throw new IllegalStateException("relay_config_incomplete");
   Http.Tokens tokens=new Http.ClientCredentials(need(token,"endpoint"),need(token,"clientId"),secret(token,"clientSecretFile"),need(token,"audience"),Clock.systemUTC());
-  Relay relay=new Relay(db(need(relayDb,"jdbcUrl"),need(relayDb,"username"),secret(relayDb,"passwordFile")),sourceDbs,all.sources(),scopes,
+  Relay relay=new Relay(db(need(relayDb,"jdbcUrl"),need(relayDb,"username"),secret(relayDb,"passwordFile")),sourceDbs,enabled,scopes,
    new Http.AuditClient(need(cfg,"auditBaseUrl"),tokens),Evidence.Signer.fromPkcs8File(need(signing,"keyId"),Path.of(need(signing,"privateKeyFile"))),Relay.Policy.standard(),Clock.systemUTC());
   JsonMapper json=JsonMapper.builder().build();
   switch(mode){
@@ -57,7 +62,8 @@ public final class RelayMain {
    case "status"->{
     var status=relay.status();System.out.println(json.writeValueAsString(status));
     long maxAge=cfg.hasNonNull("maxUndeliveredSeconds")?cfg.get("maxUndeliveredSeconds").asLong():900;
-    return Relay.healthy(status,Instant.now(),Duration.ofSeconds(maxAge))?0:2;
+    long maxPollAge=cfg.hasNonNull("maxSourcePollSeconds")?cfg.get("maxSourcePollSeconds").asLong():900;
+    return Relay.healthy(status,Instant.now(),Duration.ofSeconds(maxAge),Duration.ofSeconds(maxPollAge))?0:2;
    }
    default->throw new IllegalStateException("relay_unknown_mode");
   }
