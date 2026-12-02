@@ -1,6 +1,6 @@
 # Medicuria platform audit and repair handoff
 
-> **Dated record.** This audit describes the state observed on 2 December 2026 and is not updated as repairs land. Line references use the paths of PR #516 (`org/medicuria`), which differ on `main` until that rename merges. #511 has merged since publication. Repairs are open as #518 (M15), #521 (M38), #522 (M22), #523 (M18), #524 (M40), #525 (M19) and #526 (M26); check each PR for its current state. Each repair still needs independent review and retest. The production decision stays HOLD.
+> **Dated record.** This audit describes the state observed on 2 December 2026 and is not updated as repairs land. Line references use the paths of PR #516 (`org/medicuria`), which differ on `main` until that rename merges. #511 has merged since publication. Repairs are open as #518 (M15), #521 (M38), #522 (M22), #523 (M18), #524 (M40), #525 (M19) and #526 (M26); the state of every finding is kept in [STATUS.md](STATUS.md). Each repair still needs independent review and retest. The production decision stays HOLD.
 
 **2 December 2026 · Hospital production decision: HOLD.** A transfusion started after its crossmatch expired. A scheduler could create availability but received HTTP 403 when searching for the patient needed to book the appointment. A printed prescription sample could lose its invalidity warning when its pages were separated. These were observed with synthetic records. They are sufficient to withhold this candidate from a hospital rollout.
 

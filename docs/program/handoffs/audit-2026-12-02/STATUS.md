@@ -1,0 +1,58 @@
+# Audit tracker
+
+Repair state of each finding in the 2 December 2026 audit. Last updated 3 December 2026. "Merged" means the code is on `main`. It does not mean clinically approved: every acceptance register stays `unverified`, Issue #71 review is still required, and the production decision stays HOLD.
+
+States: **Merged** · **PR open** (reviewed by the integration session, waiting for checks) · **Held** (finished and reviewed, not pushed yet) · **In progress** · **Queued** (not started) · **Blocked** (needs a person, see below)
+
+| Audit finding | State | Where |
+| --- | --- | --- |
+| M15 transfusion starts after crossmatch expiry | PR open | #518 |
+| M11 incomplete lab panel verified, patient scope | PR open | #509 |
+| M07/M26 allergy withdrawal | PR open (draft) | #505 |
+| M14 handover without receiver acknowledgement | PR open | #513 |
+| M18 reply sent to another care team | PR open | #523 |
+| M38 wrong or unreachable record on the staff phone | PR open | #521 |
+| M33 session revocation and production session binding | PR open | #510, then #504; sign-in recovery #507 |
+| M19 refund from a drawer in another currency | PR open | #525 |
+| M22 damaged returns issued again | PR open | #522 |
+| M24 overlapping attendance paid twice | In progress | branch `claude/m24-overlap-pay`, after #478 |
+| M26 invented escalation time | PR open | #526 |
+| Sample pages without invalid mark, French print text, cashier versus P11 rules | In progress | branch `claude/print-sample-marks` |
+| M31-S06 authorized print action | In progress | branch `claude/m31-authorized-print` |
+| Cold start, readiness, feed configuration, deployment guide | In progress | branch `claude/cold-start-recovery`; related #488 |
+| M28 feed scan resume | PR open | #485 |
+| M01 merge retry receipt | Held | branch `claude/m01-merge-retry` |
+| M01 new merge proposal refused after a rejection (found during repair) | Queued | |
+| M02 scoped booking and rescheduling | Merged | #511 |
+| M02/M04 browser sign-in and journeys | Merged | #500 |
+| M03 routine payment settlement policy | Blocked | owner decision 1 |
+| M04 bed projection lag not visible in readiness | Queued | |
+| M05 signing check race | Queued | |
+| M06 device, terminology and escalation sources | Queued | after the M08/M09 wiring |
+| M08/M09 formulary, rules and bedside checks | In progress | branch `claude/m08-m09-content-binding`; related #502 |
+| M12 appointment reader and PACS launch | In progress | branch `claude/m12-imaging-binding` |
+| M13 stopped-prescription confirmation | Merged | #483 |
+| Ordering doctor cannot see results or dispensing time | In progress | branch `claude/ordering-doctor-access` |
+| M17 owner correlation | Merged | #512 |
+| M34 bounded audit manifest and relay poll health | PR open | #508 |
+| M36-S05 run authorized diagnostic | In progress | branch `claude/m36-diagnostics-m37-limits` |
+| M37 notification limits per process | In progress | same branch |
+| M39 cell write fence never called | In progress | branch `claude/m39-cell-write-fence` |
+| M40 recovery point calculation | PR open | #524 |
+| Outage shown as empty list, duplicated controls, 19px heading, three CSS fixtures, M02 label | In progress | branch `claude/shared-ux-states` |
+| 28 alias URLs | Queued | after #506 |
+| Bound prints P01, P02, P08, P13 | Queued | after the print-marks branch |
+| M21 "specimen" wording in order and receipt models | Queued | |
+| Rename to Medicuria | Queued, last | #516 |
+
+Items the audit lists as outstanding proof (real devices, PACS, payers, identity provider, printers, two-site cutover, restores, clinical content approval) are site commissioning work. They are not code defects and are not in this table.
+
+## Decisions and inputs needed from people
+
+1. **Routine payment policy (M03/M19).** The hospital must say when a routine patient counts as settled: paid, payer-allocated, disputed, refunded and offline.
+2. **`image-size` security exception.** It expires on 8 December 2026. Decide whether to extend it or to schedule the Expo 55 upgrade, which is untested.
+3. **Clinical review (Issue #71).** Required for M07 to M15, M17 to M20 and M36 before hospital use.
+4. **Reviewed clinical content.** An approved formulary, dose rules, terminology and critical limits must be supplied and activated by clinicians.
+5. **French review.** New French text needs a native reader.
+6. **M15, M19, M22 and M11 engineering defaults.** Blood bank, finance, stores and laboratory leads confirm or change them. Each is described in its module document.
+7. **M01 merge reversal.** The accountable owner must approve the reattribution policy before reversal is exposed.
