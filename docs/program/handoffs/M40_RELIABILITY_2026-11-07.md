@@ -45,6 +45,14 @@ Pre-flight: no M38/M39/M40 branch, PR or code existed before this work. Files of
 * The reopening scope names services; actually re-enabling traffic is performed by external tooling.
 * No outbox relay, no scheduler, no load test, no `next build`, no browser rendering, no accessibility audit, no dependency scan or SBOM. Java 27 lane is informational.
 
+## 2026-12-02 achieved recovery point
+* **Fault (audit #517):** reopening computed the RPO from the requested `target_time` and clamped negatives to zero, so a drill with no recovery evidence could show a loss of 0 and an OK posture.
+* **Now:** RESTORE_DB accepts `lastRecoveredTransactionAt`, backed by that step's evidence reference. `V004__m40_evidenced_recovery_point.sql` stores it write-once with the restored position and evidence, and refuses any measurement whose RPO differs from outage start minus that time, rounded up to a second. Definitions: ISO 22301 and NIST SP 800-34.
+* **Unknown:** no evidence, or evidence dated after the outage, gives a null RPO. The posture shows unknown, is never OK, and the evaluator raises `RPO_UNKNOWN`. Measurements stored before V004 keep their immutable rows and read as unknown.
+* **Deploy V004 together with this service build.** The earlier build's reopening is refused when it would store a target-time RPO.
+* **Verified locally** (Java 25, PostgreSQL 18.6, restricted runtime role, forced RLS): `mvn verify` 30 tests, 0 failures, 0 skipped (20 on PostgreSQL); OpenAPI parity 36 operations; frontend tests 10/10, at commit `356cd702fe579fb74da5cdcbb45df409cb60d5d7`. Before the fix the new target-time test failed: expected unknown, got 0.
+* **Limits:** the time is typed by the recovery operator from the restore evidence; the service does not read the restored server itself. No hospital recovery point is claimed.
+
 ## Open integration dependencies
 1. A backup agent that records backups (digest, WAL range, key reference, object references) and an independent verification job that recomputes digests and tests restores.
 2. Collectors that submit signals and redacted telemetry with correlation and trace ids; OpenTelemetry export is not implemented here.

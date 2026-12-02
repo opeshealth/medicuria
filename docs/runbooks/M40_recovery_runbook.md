@@ -14,11 +14,14 @@ Declare (severity, service, impact) → acknowledge within the SLA (SEV1 5 min, 
 3. Use the WAL continuity check before planning a recovery.
 
 ## Recovering
-Plan (verified FULL base, target WAL position, outage start; mark *exercise* in disposable environments) → **authorize (different person)** → Fence (confirm egress disabled **and** writers stopped, with evidence) → Restore (restored position must equal the target) → Reconcile objects (none missing) → Recover audit (chain digest) → Reconcile external effects (none pending) → Begin validation → record the six validations → **reopen the named services (approver neither planned nor authorized)**.
+Plan (verified FULL base, target WAL position, outage start; mark *exercise* in disposable environments) → **authorize (different person)** → Fence (confirm egress disabled **and** writers stopped, with evidence) → Restore (restored position must equal the target; record the last recovered transaction time, see below) → Reconcile objects (none missing) → Recover audit (chain digest) → Reconcile external effects (none pending) → Begin validation → record the six validations → **reopen the named services (approver neither planned nor authorized)**.
 Abort is possible until reopening; after a failed validation, abort and re-plan.
 
+## Last recovered transaction
+Read the commit time from the restored server, not from the plan: the PostgreSQL recovery log line "last completed transaction was at log time ...", or `pg_last_xact_replay_timestamp()` before promotion. Reference that output as the evidence of the restore step. If neither shows a time, leave the field empty. Never enter the requested target time. The screen reads the time in the browser's time zone, so convert it first. The value cannot be changed after the restore step; after a mistake, abort and re-plan.
+
 ## After reopening
-The console stores the measured time to reopen and the data-loss window for that recovery, labelled exercise or real. Do not quote them as targets.
+The console stores the measured time to reopen and the data-loss window for that recovery, labelled exercise or real. The data-loss window is the outage start (or drill reference time) minus the last recovered transaction. It reads unknown when that transaction was not evidenced or is dated after the outage; the posture then needs attention. Do not quote them as targets.
 
 ## Never
 Treat a creation success as a verified backup, reopen with an unreconciled external effect, reuse the planner as authorizer or approver, or edit tables by hand (triggers refuse).
