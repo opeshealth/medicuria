@@ -38,6 +38,7 @@ The migrator role needs the BYPASSRLS attribute, because FORCE RLS binds owners.
 | `services.nutrition-core.governed.allergyMaxAgeHours`, `.mealWindowMinutes` | Clinical windows, supplied by clinical governance |
 | `gatedModules.<Mxx>` | `enabled` plus a written authorization reference from independent Issue #71 review |
 | `clinicalCore.m32Provider`, `careScopeProvider`, `noteSigningCodes` | Optional; unset means those functions refuse |
+| `clinicalCore.cellPlacements` | Leave empty for a standalone hospital. For a hospital in an M39 cell fleet: `route-key=epoch[,...]`, see the M39 fleet runbook |
 
 ## Key custody
 
