@@ -16,7 +16,7 @@ function Body(){
  const {t,lang}=useRl();
  const [page,setPage]=useState(0);const [sel,setSel]=useState("");
  const [scenario,setScenario]=useState("DATABASE_FAILURE");const [exercise,setExercise]=useState(true);const [base,setBase]=useState("");const [lsn,setLsn]=useState("");const [tt,setTt]=useState("");const [outage,setOutage]=useState("");
- const [ev,setEv]=useState("");const [egress,setEgress]=useState(false);const [writers,setWriters]=useState(false);const [rl,setRl]=useState("");const [missing,setMissing]=useState("");const [digest,setDigest]=useState("");const [pending,setPending]=useState("");const [why,setWhy]=useState("");
+ const [ev,setEv]=useState("");const [egress,setEgress]=useState(false);const [writers,setWriters]=useState(false);const [rl,setRl]=useState("");const [lastTx,setLastTx]=useState("");const [missing,setMissing]=useState("");const [digest,setDigest]=useState("");const [pending,setPending]=useState("");const [why,setWhy]=useState("");
  const [fail,setFail]=useState<Failure|null>(null);const [msg,setMsg]=useState<string|null>(null);const [busy,setBusy]=useState(false);
  const list=useLoad<Page<Rec>>(s=>call("GET","recoveries",{query:{page,size:10},signal:s}),[page]);
  const bases=useLoad<Page<Bk>>(s=>call("GET","backups",{query:{kind:"FULL",status:"VERIFIED",size:50},signal:s}),[]);
@@ -25,7 +25,7 @@ function Body(){
  const act=async(p:ReturnType<typeof call>,done?:string)=>{
   setBusy(true);setFail(null);setMsg(null);
   const x=await p;setBusy(false);
-  if(x.ok){if(done)setMsg(done);list.reload();detail.reload();}else setFail(x);
+  if(x.ok){setLastTx("");if(done)setMsg(done);list.reload();detail.reload();}else setFail(x);
  };
  const planWhy=!base||!/^[0-9]{1,18}$/.test(lsn)||!outage?t("disabled.input"):null;
  const plan=()=>act(call("POST","recoveries",{body:{scenario,exercise,baseBackupId:base,targetLsn:Number(lsn),targetTime:tt?new Date(tt).toISOString():null,outageStartedAt:new Date(outage).toISOString(),incidentId:null},key:newKey()}),t("rc.planned"));
@@ -35,7 +35,8 @@ function Body(){
   next==="FENCE"&&!(egress&&writers)?t("err.fencing_not_confirmed"):next==="RESTORE_DB"&&!/^[0-9]{1,18}$/.test(rl)?t("disabled.input"):next==="RECONCILE_OBJECTS"&&!/^[0-9]+$/.test(missing)?t("disabled.input"):
   next==="RECOVER_AUDIT"&&!HEX.test(digest)?t("disabled.input"):next==="RECONCILE_EFFECTS"&&!/^[0-9]+$/.test(pending)?t("disabled.input"):null;
  const runStep=()=>r&&next&&act(call("POST",`recoveries/${r.id}/steps`,{body:{expectedVersion:r.version,step:next,evidenceRef:ev.trim()||null,egressDisabled:egress,writersStopped:writers,restoredLsn:rl?Number(rl):null,
-  objectsMissing:missing?Number(missing):null,auditChainDigest:digest||null,effectsPending:pending?Number(pending):null},key:newKey()}),t("rc.done"));
+  objectsMissing:missing?Number(missing):null,auditChainDigest:digest||null,effectsPending:pending?Number(pending):null,
+  lastRecoveredTransactionAt:next==="RESTORE_DB"&&lastTx?new Date(lastTx).toISOString():null},key:newKey()}),t("rc.done"));
  const final=r&&["REOPENED","ABORTED"].includes(r.state);
  return <>
   <section className={styles.panel} aria-labelledby="p-h">
@@ -60,7 +61,7 @@ function Body(){
     <ul className={styles.list}>{list.data.items.map(x=><li key={x.id} className={styles.card}>
      <strong>{enumLabel(lang,"scenario",x.scenario)}</strong> <Badge tone={toneFor(x.state)}>{enumLabel(lang,"rec",x.state)}</Badge> {!x.exercise&&<Badge tone="danger">{t("rc.real")}</Badge>}
      <p className={styles.hint}>{x.baseSnapshot} → {x.targetLsn} · {fmtTime(lang,x.outageStartedAt)}</p>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setMsg(null);setFail(null);}}>{t("common.select")}</button>
+     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setLastTx("");setMsg(null);setFail(null);}}>{t("common.select")}</button>
     </li>)}</ul>
     <Pager page={page} size={10} total={list.data.total} onPage={setPage}/>
    </>}
@@ -75,6 +76,7 @@ function Body(){
      <label className={styles.checkRow}><input type="checkbox" checked={egress} onChange={e=>setEgress(e.target.checked)}/> {t("rc.egress")}</label>
      <label className={styles.checkRow}><input type="checkbox" checked={writers} onChange={e=>setWriters(e.target.checked)}/> {t("rc.writers")}</label>
      <Field id="rc-rl" label={t("rc.restoredLsn")}><input id="rc-rl" inputMode="numeric" className={styles.input} value={rl} onChange={e=>setRl(e.target.value)}/></Field>
+     <Field id="rc-lt" label={t("rc.lastTx")} hint={t("rc.lastTxHint")}><input id="rc-lt" type="datetime-local" step="0.001" className={styles.input} value={lastTx} onChange={e=>setLastTx(e.target.value)}/></Field>
      <Field id="rc-ms" label={t("rc.missing")}><input id="rc-ms" inputMode="numeric" className={styles.input} value={missing} onChange={e=>setMissing(e.target.value)}/></Field>
      <Field id="rc-ad" label={t("rc.auditDigest")} wide><input id="rc-ad" className={`${styles.input} ${styles.mono}`} value={digest} onChange={e=>setDigest(e.target.value.trim().toLowerCase())}/></Field>
      <Field id="rc-pe" label={t("rc.pending")}><input id="rc-pe" inputMode="numeric" className={styles.input} value={pending} onChange={e=>setPending(e.target.value)}/></Field>

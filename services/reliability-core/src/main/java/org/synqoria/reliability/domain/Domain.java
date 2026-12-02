@@ -142,5 +142,15 @@ public final class Domain {
  public static String stepTo(String step){String[] s=STEP.get(step);if(s==null)throw new Violation("invalid_step");return s[1];}
  public static final List<String> VALIDATION_ITEMS=List.of("SMOKE_TESTS","IDENTITY_CONTINUITY","CLINICAL_RECONCILIATION","FINANCIAL_RECONCILIATION","AUDIT_CONTINUITY","EGRESS_STATE");
  public static final Set<String> SCENARIOS=Set.of("DATABASE_FAILURE","APPLICATION_FAILURE","INFRASTRUCTURE_LOSS","CONNECTIVITY_INTERRUPTION","ISOLATED_CELL_FAILURE");
+ /**
+  * Achieved recovery point in seconds (ISO 22301, NIST SP 800-34): disruption (or drill reference) time minus the commit time of the last
+  * transaction evidenced in the restored database, rounded up. Null means unknown: nothing was evidenced, or the evidence is dated after
+  * the disruption and so cannot measure a loss. The requested target time plays no part.
+  */
+ public static Long achievedRpoSeconds(Instant lastRecoveredTransactionAt,Instant disruptionAt){
+  if(lastRecoveredTransactionAt==null||lastRecoveredTransactionAt.isAfter(disruptionAt))return null;
+  Duration lost=Duration.between(lastRecoveredTransactionAt,disruptionAt);
+  return lost.getSeconds()+(lost.getNano()>0?1:0);
+ }
  public static final List<String> BACKUP_CHECKS=List.of("INVENTORY","INTEGRITY","ENCRYPTION_KEY","COMPLETENESS","RESTORE_READINESS");
 }

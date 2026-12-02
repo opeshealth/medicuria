@@ -63,15 +63,16 @@ const en = {
  "bk.noChecks": "Not yet verified.", "bk.verified": "Verification recorded.", "bk.objects": "Object references",
  // S04
  "rc.title": "Recovery plan and execution", "rc.intro": "Plan from a verified backup with continuous WAL, have someone else authorize it, fence the cell, restore, reconcile and recover the audit trail. Each step needs recorded evidence.",
- "rc.plan": "Plan a recovery", "rc.scenario": "Scenario", "rc.exercise": "This is an exercise in a disposable environment", "rc.base": "Verified base backup", "rc.targetLsn": "Target WAL position", "rc.targetTime": "Target time",
+ "rc.plan": "Plan a recovery", "rc.scenario": "Scenario", "rc.exercise": "This is an exercise in a disposable environment", "rc.base": "Verified base backup", "rc.targetLsn": "Target WAL position", "rc.targetTime": "Requested target time",
  "rc.outage": "Outage began", "rc.planAction": "Plan recovery", "rc.list": "Recoveries", "rc.none": "No recoveries.", "rc.authorize": "Authorize", "rc.abort": "Abort recovery", "rc.abortReason": "Abort reason", "rc.evidence": "Evidence for this step",
- "rc.egress": "Egress disabled", "rc.writers": "Writers stopped", "rc.restoredLsn": "Restored WAL position", "rc.missing": "Objects still missing", "rc.auditDigest": "Audit chain digest (SHA-256)", "rc.pending": "External effects still pending",
+ "rc.egress": "Egress disabled", "rc.writers": "Writers stopped", "rc.restoredLsn": "Restored WAL position", "rc.lastTx": "Last recovered transaction",
+ "rc.lastTxHint": "Commit time shown by the restore evidence. Leave empty if the evidence does not show it: the data lost window is then unknown.", "rc.missing": "Objects still missing", "rc.auditDigest": "Audit chain digest (SHA-256)", "rc.pending": "External effects still pending",
  "rc.next": "Next step", "rc.steps": "Recorded steps", "rc.pick": "Select a recovery.", "rc.real": "Real recovery", "rc.planned": "Recovery planned.", "rc.done": "Step recorded.", "rc.base0": "No verified full backup available.",
  // S05
  "va.title": "Recovery validation and reopening", "va.intro": "Reopening is scoped, independently approved and needs six passing validations. The numbers shown are what was measured, never a promise.",
  "va.pick": "Recoveries being validated", "va.none": "No recovery is being validated.", "va.items": "Validation items", "va.record": "Record validation", "va.item": "Item", "va.result": "Result", "va.residual": "Residual risk",
  "va.reopen": "Reopen services", "va.scope": "Services to reopen", "va.missing": "Not recorded", "va.measure": "Measured recovery times", "va.rto": "Time to reopen", "va.rpo": "Data lost window", "va.noMeasure": "Nothing has been measured yet.",
- "va.noGuarantee": "These are measurements of specific recoveries, not guarantees.", "va.recorded": "Validation recorded.", "va.reopened": "Services reopened.", "va.minutes": "{n} min", "va.history": "Measurements",
+ "va.noGuarantee": "These are measurements of specific recoveries, not guarantees.", "va.recorded": "Validation recorded.", "va.reopened": "Services reopened.", "va.minutes": "{n} min", "va.unknown": "Unknown (not evidenced)", "va.history": "Measurements",
  // S06
  "tl.title": "Operational telemetry explorer", "tl.intro": "Logs and traces are redacted before they are stored. Every search you run here is itself recorded.",
  "tl.filters": "Search", "tl.correlation": "Correlation id", "tl.level": "Level", "tl.search": "Search", "tl.results": "Events", "tl.none": "No events.", "tl.redactions": "{n} redactions", "tl.trace": "Trace", "tl.access": "Who searched what",
@@ -87,7 +88,7 @@ const en = {
  "po.createdBy": "Proposed by", "po.needSecond": "Approval needs a person other than the proposer.",
  "enum.policy.DRAFT": "Draft", "enum.policy.ACTIVE": "Active", "enum.policy.RETIRED": "Retired",
  "enum.posture.OK": "OK", "enum.posture.ATTENTION": "Needs attention", "enum.posture.UNKNOWN": "Unknown", "enum.pstate.FRESH": "Fresh", "enum.pstate.STALE": "Stale", "enum.pstate.NONE": "None recorded",
- "enum.cond.NO_ACTIVE_POLICY": "No active policy", "enum.cond.BACKUP_NONE": "No verified backup", "enum.cond.BACKUP_STALE": "Backup too old", "enum.cond.DRILL_NONE": "No restore exercise", "enum.cond.DRILL_STALE": "Restore exercise overdue", "enum.cond.RTO_BREACHED": "RTO breached", "enum.cond.RPO_BREACHED": "RPO breached",
+ "enum.cond.NO_ACTIVE_POLICY": "No active policy", "enum.cond.BACKUP_NONE": "No verified backup", "enum.cond.BACKUP_STALE": "Backup too old", "enum.cond.DRILL_NONE": "No restore exercise", "enum.cond.DRILL_STALE": "Restore exercise overdue", "enum.cond.RTO_BREACHED": "RTO breached", "enum.cond.RPO_BREACHED": "RPO breached", "enum.cond.RPO_UNKNOWN": "RPO unknown",
  "enum.outcome.RAISED": "Incident opened", "enum.outcome.LINKED": "Linked to open incident", "enum.outcome.ALREADY_RECORDED": "Already recorded this window",
  "err.invalid_policy": "The policy is not valid: every objective must be a positive number.", "err.invalid_evaluation": "The evaluation request is not valid (severity SEV1 to SEV4, window of at least 60 seconds)."
 } as const;
@@ -152,14 +153,15 @@ const fr: Record<Key, string> = {
  "bk.baseBackup": "Sauvegarde de base (complète)", "bk.target": "Position WAL cible", "bk.walAction": "Vérifier la continuité", "bk.continuous": "Continue jusqu’à la cible.", "bk.gap": "Trou entre {a} et {b}.", "bk.pick": "Sélectionnez une sauvegarde.",
  "bk.noChecks": "Pas encore vérifiée.", "bk.verified": "Vérification enregistrée.", "bk.objects": "Références d’objets",
  "rc.title": "Plan et exécution de reprise", "rc.intro": "Planifiez à partir d’une sauvegarde vérifiée avec WAL continu, faites autoriser par une autre personne, isolez la cellule, restaurez, réconciliez et récupérez la piste d’audit. Chaque étape exige une preuve enregistrée.",
- "rc.plan": "Planifier une reprise", "rc.scenario": "Scénario", "rc.exercise": "Il s’agit d’un exercice en environnement jetable", "rc.base": "Sauvegarde de base vérifiée", "rc.targetLsn": "Position WAL cible", "rc.targetTime": "Heure cible",
+ "rc.plan": "Planifier une reprise", "rc.scenario": "Scénario", "rc.exercise": "Il s’agit d’un exercice en environnement jetable", "rc.base": "Sauvegarde de base vérifiée", "rc.targetLsn": "Position WAL cible", "rc.targetTime": "Heure cible demandée",
  "rc.outage": "Début de la panne", "rc.planAction": "Planifier la reprise", "rc.list": "Reprises", "rc.none": "Aucune reprise.", "rc.authorize": "Autoriser", "rc.abort": "Abandonner la reprise", "rc.abortReason": "Motif d’abandon", "rc.evidence": "Preuve de cette étape",
- "rc.egress": "Sortie désactivée", "rc.writers": "Écritures arrêtées", "rc.restoredLsn": "Position WAL restaurée", "rc.missing": "Objets encore manquants", "rc.auditDigest": "Empreinte de la chaîne d’audit (SHA-256)", "rc.pending": "Effets externes encore en attente",
+ "rc.egress": "Sortie désactivée", "rc.writers": "Écritures arrêtées", "rc.restoredLsn": "Position WAL restaurée", "rc.lastTx": "Dernière transaction récupérée",
+ "rc.lastTxHint": "Heure de validation indiquée par la preuve de restauration. Laissez vide si la preuve ne l’indique pas : la fenêtre de données perdues est alors inconnue.", "rc.missing": "Objets encore manquants", "rc.auditDigest": "Empreinte de la chaîne d’audit (SHA-256)", "rc.pending": "Effets externes encore en attente",
  "rc.next": "Étape suivante", "rc.steps": "Étapes enregistrées", "rc.pick": "Sélectionnez une reprise.", "rc.real": "Reprise réelle", "rc.planned": "Reprise planifiée.", "rc.done": "Étape enregistrée.", "rc.base0": "Aucune sauvegarde complète vérifiée disponible.",
  "va.title": "Validation et réouverture", "va.intro": "La réouverture est ciblée, approuvée indépendamment et exige six validations réussies. Les chiffres affichés sont ceux qui ont été mesurés, jamais une promesse.",
  "va.pick": "Reprises en cours de validation", "va.none": "Aucune reprise n’est en cours de validation.", "va.items": "Éléments de validation", "va.record": "Enregistrer la validation", "va.item": "Élément", "va.result": "Résultat", "va.residual": "Risque résiduel",
  "va.reopen": "Rouvrir les services", "va.scope": "Services à rouvrir", "va.missing": "Non enregistré", "va.measure": "Durées de reprise mesurées", "va.rto": "Délai de réouverture", "va.rpo": "Fenêtre de données perdues", "va.noMeasure": "Rien n’a encore été mesuré.",
- "va.noGuarantee": "Ce sont des mesures de reprises précises, pas des garanties.", "va.recorded": "Validation enregistrée.", "va.reopened": "Services rouverts.", "va.minutes": "{n} min", "va.history": "Mesures",
+ "va.noGuarantee": "Ce sont des mesures de reprises précises, pas des garanties.", "va.recorded": "Validation enregistrée.", "va.reopened": "Services rouverts.", "va.minutes": "{n} min", "va.unknown": "Inconnue (sans preuve)", "va.history": "Mesures",
  "tl.title": "Explorateur de télémétrie opérationnelle", "tl.intro": "Les journaux et traces sont masqués avant d’être stockés. Chaque recherche faite ici est elle-même enregistrée.",
  "tl.filters": "Recherche", "tl.correlation": "Identifiant de corrélation", "tl.level": "Niveau", "tl.search": "Rechercher", "tl.results": "Événements", "tl.none": "Aucun événement.", "tl.redactions": "{n} masquages", "tl.trace": "Trace", "tl.access": "Qui a cherché quoi",
  "tl.accessNone": "Aucune recherche enregistrée.", "tl.returned": "{n} renvoyés", "tl.attributes": "Attributs", "tl.message": "Message", "tl.event": "Événement",
@@ -174,7 +176,7 @@ const fr: Record<Key, string> = {
  "po.createdBy": "Proposée par", "po.needSecond": "L’approbation exige une personne autre que le proposant.",
  "enum.policy.DRAFT": "Brouillon", "enum.policy.ACTIVE": "Active", "enum.policy.RETIRED": "Retirée",
  "enum.posture.OK": "Conforme", "enum.posture.ATTENTION": "À surveiller", "enum.posture.UNKNOWN": "Inconnue", "enum.pstate.FRESH": "À jour", "enum.pstate.STALE": "Périmée", "enum.pstate.NONE": "Aucune enregistrée",
- "enum.cond.NO_ACTIVE_POLICY": "Aucune politique active", "enum.cond.BACKUP_NONE": "Aucune sauvegarde vérifiée", "enum.cond.BACKUP_STALE": "Sauvegarde trop ancienne", "enum.cond.DRILL_NONE": "Aucun exercice de restauration", "enum.cond.DRILL_STALE": "Exercice de restauration en retard", "enum.cond.RTO_BREACHED": "RTO dépassé", "enum.cond.RPO_BREACHED": "RPO dépassé",
+ "enum.cond.NO_ACTIVE_POLICY": "Aucune politique active", "enum.cond.BACKUP_NONE": "Aucune sauvegarde vérifiée", "enum.cond.BACKUP_STALE": "Sauvegarde trop ancienne", "enum.cond.DRILL_NONE": "Aucun exercice de restauration", "enum.cond.DRILL_STALE": "Exercice de restauration en retard", "enum.cond.RTO_BREACHED": "RTO dépassé", "enum.cond.RPO_BREACHED": "RPO dépassé", "enum.cond.RPO_UNKNOWN": "RPO inconnu",
  "enum.outcome.RAISED": "Incident ouvert", "enum.outcome.LINKED": "Rattachée à un incident ouvert", "enum.outcome.ALREADY_RECORDED": "Déjà enregistrée dans cette fenêtre",
  "err.invalid_policy": "La politique n’est pas valide : chaque objectif doit être un nombre positif.", "err.invalid_evaluation": "La demande d’évaluation n’est pas valide (gravité SEV1 à SEV4, fenêtre d’au moins 60 secondes)."
 };

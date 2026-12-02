@@ -39,6 +39,7 @@ public class PostureService {
   if("NONE".equals(d))out.add("DRILL_NONE");else if("STALE".equals(d))out.add("DRILL_STALE");
   if(Boolean.TRUE.equals(ms.get("rtoBreached")))out.add("RTO_BREACHED");
   if(Boolean.TRUE.equals(ms.get("rpoBreached")))out.add("RPO_BREACHED");
+  if(Boolean.TRUE.equals(ms.get("present"))&&ms.get("rpoBreached")==null)out.add("RPO_UNKNOWN");
   return out;
  }
  /** Pure: start of the fixed window containing now, as an epoch-second string. */
@@ -86,6 +87,7 @@ public class PostureService {
    case "DRILL_NONE"->"No reopened restore exercise exists for this cell.";
    case "DRILL_STALE"->"The latest reopened restore exercise is older than the approved drill interval.";
    case "RTO_BREACHED"->"The latest measured recovery time exceeds the approved objective.";
+   case "RPO_UNKNOWN"->"The latest recovery has no usable evidence of the last recovered transaction, so its recovery point is unknown.";
    default->"The latest measured recovery point exceeds the approved objective.";
   };
  }

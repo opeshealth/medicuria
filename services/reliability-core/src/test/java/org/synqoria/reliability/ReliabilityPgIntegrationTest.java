@@ -45,7 +45,7 @@ class ReliabilityPgIntegrationTest {
   DriverManagerDataSource ads=new DriverManagerDataSource(adminUrl,adminUser,adminPassword);admin=new JdbcTemplate(ads);
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='synqoria_reliability_runtime') THEN CREATE ROLE synqoria_reliability_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD '"+runtimePassword+"'; END IF; END $$");
   admin.execute("DROP SCHEMA IF EXISTS synqoria_reliability CASCADE");
-  try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m40_reliability.sql")));s.execute(Files.readString(Path.of("db","migration","V002__m40_backup_policy.sql")));s.execute(Files.readString(Path.of("db","migration","V003__m40_posture_alarms.sql")));}
+  try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m40_reliability.sql")));s.execute(Files.readString(Path.of("db","migration","V002__m40_backup_policy.sql")));s.execute(Files.readString(Path.of("db","migration","V003__m40_posture_alarms.sql")));s.execute(Files.readString(Path.of("db","migration","V004__m40_evidenced_recovery_point.sql")));}
   DriverManagerDataSource rds=new DriverManagerDataSource(url,runtimeUser,runtimePassword);runtimeDs=rds;
   clock=new MutableClock();
   db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"synqoria_reliability_runtime","UTC");
@@ -184,13 +184,14 @@ class ReliabilityPgIntegrationTest {
  // ------------------------------------------------------------------ B06-B08 recovery
  UUID okBase(){verifiedBackup("WAL_ARCHIVE","wal-1",200,300);return verifiedBackup("FULL","full-1",100,200);}
  Plan plan(UUID base,boolean exercise){return new Plan("DATABASE_FAILURE",exercise,base,250,clock.instant().minusSeconds(3600),clock.instant().minusSeconds(1800),null);}
- StepRequest st(Map<String,Object> r,String step,String ev,Boolean eg,Boolean wr,Long lsn,Long obj,String audit,Long eff){return new StepRequest(ver(r),step,ev,eg,wr,lsn,obj,audit,eff);}
+ StepRequest st(Map<String,Object> r,String step,String ev,Boolean eg,Boolean wr,Long lsn,Long obj,String audit,Long eff){return new StepRequest(ver(r),step,ev,eg,wr,lsn,obj,audit,eff,null);}
  Map<String,Object> step(Map<String,Object> r,StepRequest s){return body(ok(rec.step(ops,k(),id(r),s)));}
- Map<String,Object> toValidating(UUID base,boolean exercise){
-  Map<String,Object> r=body(ok(rec.plan(ops,k(),plan(base,exercise))));
+ Map<String,Object> toValidating(UUID base,boolean exercise){Plan p=plan(base,exercise);return toValidating(p,p.outageStartedAt().minusSeconds(900));}   // 15 min lost, although the target asked for 30
+ Map<String,Object> toValidating(Plan plan,Instant lastRecovered){
+  Map<String,Object> r=body(ok(rec.plan(ops,k(),plan)));
   r=body(ok(rec.authorize(authorizer,k(),id(r),new Authorize(ver(r)))));
   r=step(r,st(r,"FENCE","fence-1",true,true,null,null,null,null));
-  r=step(r,st(r,"RESTORE_DB","restore-1",null,null,250L,null,null,null));
+  r=step(r,new StepRequest(ver(r),"RESTORE_DB","restore-1",null,null,250L,null,null,null,lastRecovered));
   r=step(r,st(r,"RECONCILE_OBJECTS","objects-1",null,null,null,0L,null,null));
   r=step(r,st(r,"RECOVER_AUDIT",null,null,null,null,null,DG,null));
   r=step(r,st(r,"RECONCILE_EFFECTS","effects-1",null,null,null,null,null,0L));
@@ -234,7 +235,7 @@ class ReliabilityPgIntegrationTest {
   Map<String,Object> au=r;
   assertEquals("effects_unreconciled",code(()->rec.step(ops,k(),id(au),st(au,"RECONCILE_EFFECTS","e",null,null,null,null,null,2L))));
   assertEquals(4L,count("SELECT count(*) FROM synqoria_reliability.recovery_steps"));
-  assertEquals("stale_version",code(()->rec.step(ops,k(),id(au),new StepRequest(1,"RECONCILE_EFFECTS","e",null,null,null,null,null,0L))));
+  assertEquals("stale_version",code(()->rec.step(ops,k(),id(au),new StepRequest(1,"RECONCILE_EFFECTS","e",null,null,null,null,null,0L,null))));
  }
  @Test void reopeningNeedsAllSixValidationsAnIndependentApproverAndMeasuresRtoRpo(){
   UUID base=okBase();
@@ -259,10 +260,60 @@ class ReliabilityPgIntegrationTest {
   @SuppressWarnings("unchecked") Map<String,Object> m=(Map<String,Object>)done.get("measurement");
   assertEquals("EXERCISE",m.get("source"));
   assertEquals(1800L+600L,((Number)m.get("rtoSeconds")).longValue());                     // outage 30 min before planning + 10 min until reopening
-  assertEquals(1800L,((Number)m.get("rpoSeconds")).longValue());                         // target 60 min ago, outage 30 min ago
+  assertEquals(900L,((Number)m.get("rpoSeconds")).longValue());                          // last recovered transaction 45 min ago, outage 30 min ago
   assertEquals(1L,count("SELECT count(*) FROM synqoria_reliability.rpo_rto_measurements"));
   assertEquals("invalid_transition",code(()->rec.abort(ops,k(),id(v),new Abort(ver(done),"too late to abort now"))));
   assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_reliability.rpo_rto_measurements SET rto_seconds=1"));
+ }
+ @Test void aRequestedTargetTimeIsNeverReportedAsTheAchievedRecoveryPoint(){
+  UUID base=okBase();
+  PolicyService pol=new PolicyService(db);
+  Actor pm=actor(cell,facility,Perm.POLICY_MANAGE,Perm.BACKUP_READ),pa=actor(cell,facility,Perm.POLICY_APPROVE);
+  Map<String,Object> p=body(ok(pol.create(pm,k(),new PolicyService.PolicyRequest("FACILITY-POLICY-1",3600,7200,86400,604800))));
+  ok(pol.approve(pa,k(),id(p),new PolicyService.Transition(1)));
+  service("clinical-api","CRITICAL",List.of());
+  Instant outage=clock.instant().minusSeconds(1800);
+  Map<String,Object> v=toValidating(new Plan("DATABASE_FAILURE",true,base,250,outage,outage,null),null);    // the planner asks for the moment of the outage
+  Map<String,Object> done=reopen(v);
+  Map<?,?> m=(Map<?,?>)done.get("measurement");
+  assertNull(m.get("rpoSeconds"),"no recovered transaction was evidenced, so the achieved recovery point is unknown");
+  assertEquals("ATTENTION",pol.posture(pm).get("overall"),"an unknown recovery point is never a pass");
+  assertNull(((Map<?,?>)pol.posture(pm).get("latestMeasurement")).get("rpoBreached"));
+  // the evaluator raises it as its own condition
+  Map<String,Object> ev=body(ok(new PostureService(db,pol,inc).evaluate(actor(cell,facility,Perm.POSTURE_EVALUATE),k(),new PostureService.EvaluationRequest("SEV3",3600))));
+  assertEquals(List.of("RPO_UNKNOWN"),((List<?>)ev.get("conditions")).stream().map(c->((Map<?,?>)c).get("condition")).toList());
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_reliability.posture_alarms WHERE condition='RPO_UNKNOWN'"));
+  // evidence dated after the disruption is inconsistent: unknown, never clamped to zero
+  Map<String,Object> late=reopen(toValidating(new Plan("DATABASE_FAILURE",true,base,250,outage,outage,null),outage.plusSeconds(60)));
+  assertNull(((Map<?,?>)late.get("measurement")).get("rpoSeconds"));
+  assertEquals(outage.plusSeconds(60).toString(),late.get("lastRecoveredTransactionAt"));
+  // a drill that really lost two hours breaches the one-hour objective although the target asked for no loss
+  Map<String,Object> bad=reopen(toValidating(new Plan("DATABASE_FAILURE",true,base,250,outage,outage,null),outage.minusSeconds(7200)));
+  assertEquals(7200L,((Number)((Map<?,?>)bad.get("measurement")).get("rpoSeconds")).longValue());
+  assertEquals(true,((Map<?,?>)pol.posture(pm).get("latestMeasurement")).get("rpoBreached"));
+  List<?> all=(List<?>)rec.measurements(ops,0,10).get("items");
+  assertEquals(3,all.size());assertEquals(2L,all.stream().filter(x->((Map<?,?>)x).get("rpoSeconds")==null).count());
+ }
+ @Test void theDatabaseRefusesAnUnevidencedOrRewrittenRecoveryPoint(){
+  UUID base=okBase();
+  UUID rid=id(toValidating(base,true));
+  String insert="INSERT INTO synqoria_reliability.rpo_rto_measurements(id,cell_id,facility_id,recovery_id,source,rto_seconds,rpo_seconds) VALUES (gen_random_uuid(),?,?,?,'EXERCISE',1,?)";
+  for(Long lie:Arrays.asList(0L,899L,null))assertTrue(assertThrows(DataAccessException.class,()->asRuntime(insert,cell,facility,rid,lie)).getMessage().contains("m40_rpo_not_evidenced"),"rpo "+lie);
+  for(String set:List.of("last_recovered_transaction_at=outage_started_at","last_recovered_transaction_at=NULL","restore_evidence='rewritten'","restored_lsn=251"))
+   assertTrue(assertThrows(DataAccessException.class,()->asRuntime("UPDATE synqoria_reliability.recoveries SET "+set+" WHERE id=?",rid)).getMessage().contains("m40_immutable_record"),set);
+  // a row stored before V004 (value taken from the target time, nothing evidenced) is kept but reported as unknown
+  UUID old=id(toValidating(plan(base,true),null));
+  admin.execute("ALTER TABLE synqoria_reliability.rpo_rto_measurements DISABLE TRIGGER rpo_rto_measurements_evidenced");
+  admin.update(insert,cell,facility,old,0L);
+  admin.execute("ALTER TABLE synqoria_reliability.rpo_rto_measurements ENABLE TRIGGER rpo_rto_measurements_evidenced");
+  assertNull(((Map<?,?>)rec.get(ops,old).get("measurement")).get("rpoSeconds"));
+  assertEquals(0L,count("SELECT rpo_seconds FROM synqoria_reliability.rpo_rto_measurements"));
+ }
+ /** Raw statement as the restricted runtime role inside this cell's scope. */
+ void asRuntime(String sql,Object...args){db.scoped(ops,()->db.jdbc.update(sql,args));}
+ Map<String,Object> reopen(Map<String,Object> v){
+  for(String item:Domain.VALIDATION_ITEMS)ok(rec.validate(verifier,k(),id(v),new ValidationItem(item,"PASS","ev-"+item,null)));
+  return body(ok(rec.reopen(approver,k(),id(v),new Reopen(ver(rec.get(ops,id(v))),List.of("clinical-api")))));
  }
  @Test void aFailedValidationBlocksReopeningAndNothingIsMeasuredForAbortedRecoveries(){
   UUID base=okBase();
@@ -305,7 +356,7 @@ class ReliabilityPgIntegrationTest {
   UUID key=k();StepRequest s=st(r,"FENCE","fence-1",true,true,null,null,null,null);
   Reply a=rec.step(ops,key,id(r),s),b=rec.step(ops,key,id(r),s);
   assertEquals(a.status(),b.status());assertEquals(1L,count("SELECT count(*) FROM synqoria_reliability.recovery_steps"));
-  assertEquals("idempotency_collision",code(()->rec.step(ops,key,id(body(a)),new StepRequest(s.expectedVersion(),"FENCE","other",true,true,null,null,null,null))));
+  assertEquals("idempotency_collision",code(()->rec.step(ops,key,id(body(a)),new StepRequest(s.expectedVersion(),"FENCE","other",true,true,null,null,null,null,null))));
  }
  @Test void backupPolicyIsMakerCheckerAndPostureFailsClosedUntilEvidenceExists(){
   PolicyService pol=new PolicyService(db);
@@ -336,7 +387,7 @@ class ReliabilityPgIntegrationTest {
   assertEquals("FRESH",((Map<?,?>)post.get("backup")).get("state"));
   assertEquals("FRESH",((Map<?,?>)post.get("restoreDrill")).get("state"));
   assertEquals(false,((Map<?,?>)post.get("latestMeasurement")).get("rtoBreached"));      // measured RTO 2400s <= 7200s objective
-  assertEquals(false,((Map<?,?>)post.get("latestMeasurement")).get("rpoBreached"));      // measured RPO 1800s <= 3600s objective
+  assertEquals(false,((Map<?,?>)post.get("latestMeasurement")).get("rpoBreached"));      // measured RPO 900s <= 3600s objective
   assertEquals("OK",post.get("overall"));
   clock.now=clock.now.plusSeconds(86400+10);                                               // backup now older than the 24h limit
   Map<String,Object> stale=pol.posture(pm);

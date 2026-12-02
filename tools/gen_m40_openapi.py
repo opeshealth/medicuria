@@ -123,6 +123,8 @@ doc = {
             "BACKUPS: a backup is RECORDED when created and VERIFIED only after five independent passing checks by a different person; the INTEGRITY check passes only if the digest recomputed from the artifact equals the recorded digest. "
             "RECOVERY: planned against a VERIFIED base backup and continuous WAL; independent authorization; positive fencing confirmation; restore must reach the target position; objects and external effects must be fully reconciled; audit chain recovered; six validations must pass; "
             "reopening is scoped to named services and approved by someone who neither planned nor authorized the recovery. RPO/RTO rows exist only for recoveries that actually reopened and are labelled EXERCISE or REAL. "
+            "RECOVERY POINT: rpoSeconds is outageStartedAt (the disruption, or the drill reference time) minus lastRecoveredTransactionAt, the commit time evidenced in the RESTORE_DB step, rounded up; targetTime is only the request and is never used. "
+            "rpoSeconds and rpoBreached are null (unknown, never a pass) when no transaction was evidenced or the evidence is dated after the disruption; the posture then needs attention and raises RPO_UNKNOWN. "
             "IDEMPOTENCY: every POST needs Idempotency-Key (replays return the stored response); transitions carry expectedVersion (mismatch is 409 stale_version)."),
     },
     "servers": [{"url": "/api/v1/reliability"}], "security": [{"oidc": []}],
