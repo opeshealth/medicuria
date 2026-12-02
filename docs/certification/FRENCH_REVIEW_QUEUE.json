@@ -1647,8 +1647,8 @@
   },
   {
    "key": "stores.returnsLoaded",
-   "en": "Returns needing review loaded.",
-   "fr": "Retours à examiner chargés.",
+   "en": "Returns in quarantine loaded.",
+   "fr": "Retours en quarantaine chargés.",
    "source": [
     "apps/web/components/StoresControlPanel.tsx"
    ],
@@ -1691,8 +1691,8 @@
   },
   {
    "key": "stores.returnCondRecorded",
-   "en": "Return condition recorded; non-serviceable returns need review.",
-   "fr": "État du retour enregistré ; les retours non utilisables doivent être examinés.",
+   "en": "Return condition recorded. The return stays in quarantine until a decision is recorded.",
+   "fr": "État du retour enregistré. Le retour reste en quarantaine jusqu'à l'enregistrement d'une décision.",
    "source": [
     "apps/web/components/StoresControlPanel.tsx"
    ],
@@ -1713,8 +1713,8 @@
   },
   {
    "key": "stores.listReturns",
-   "en": "List returns needing review",
-   "fr": "Lister les retours à examiner",
+   "en": "List returns in quarantine",
+   "fr": "Lister les retours en quarantaine",
    "source": [
     "apps/web/components/StoresControlPanel.tsx"
    ],
@@ -1724,8 +1724,8 @@
   },
   {
    "key": "stores.lblReturnsReview",
-   "en": "Returns needing review",
-   "fr": "Retours à examiner",
+   "en": "Returns in quarantine",
+   "fr": "Retours en quarantaine",
    "source": [
     "apps/web/components/StoresControlPanel.tsx"
    ],
@@ -10243,6 +10243,160 @@
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "wb.held",
+   "en": "Quarantined",
+   "fr": "En quarantaine",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "stores.dispositionTitle",
+   "en": "Decide on a quarantined return",
+   "fr": "Décider d'un retour en quarantaine",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "stores.dispositionNote",
+   "en": "Every return stays in quarantine and cannot be reserved, issued or transferred until a second authorized person records a decision. Damaged, expired, recalled, opened or used goods cannot go back to available stock.",
+   "fr": "Tout retour reste en quarantaine et ne peut être ni réservé, ni sorti, ni transféré avant la décision d'une deuxième personne autorisée. Un article endommagé, périmé, rappelé, ouvert ou utilisé ne peut pas revenir dans le stock disponible.",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "stores.dispositionOutcome",
+   "en": "Decision",
+   "fr": "Décision",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "stores.recordDisposition",
+   "en": "Record decision",
+   "fr": "Enregistrer la décision",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "stores.dispositionRecorded",
+   "en": "Decision recorded and stock updated.",
+   "fr": "Décision enregistrée et stock mis à jour.",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "code.RECALLED",
+   "en": "RECALLED",
+   "fr": "Rappelé",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "code.RESTOCK",
+   "en": "Return to available stock",
+   "fr": "Remettre dans le stock disponible",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "code.DISPOSE",
+   "en": "Dispose",
+   "fr": "Éliminer",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "code.return_inspection_required",
+   "en": "Record the condition of the return first.",
+   "fr": "Enregistrez d'abord l'état du retour.",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "code.return_already_decided",
+   "en": "A decision is already recorded for this return.",
+   "fr": "Une décision est déjà enregistrée pour ce retour.",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "code.unfit_return_restock_refused",
+   "en": "This return is unfit for use and cannot go back to available stock.",
+   "fr": "Ce retour est impropre à l'utilisation et ne peut pas revenir dans le stock disponible.",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "code.adjustment_would_breach_quarantine",
+   "en": "This adjustment would remove quarantined returns. Record a decision for those returns first.",
+   "fr": "Cet ajustement retirerait des retours en quarantaine. Enregistrez d'abord une décision pour ces retours.",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "code.maker_checker_denied",
+   "en": "A different authorized person must record this decision.",
+   "fr": "Une autre personne autorisée doit enregistrer cette décision.",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
    "reviewed": false
   }
  ]

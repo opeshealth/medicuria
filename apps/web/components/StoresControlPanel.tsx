@@ -32,7 +32,7 @@ async function call<T>(path:string,init?:{method:"POST";body:unknown}):Promise<T
  }
  return value as T;
 }
-function friendly(e:unknown,t:TFn,lang:Lang){return e instanceof Error?(e.message===RESP_INVALID?t("common.responseInvalid"):(m22RefusalMessage(e.message,lang)||e.message.replaceAll("_"," "))):t("common.requestFailed");}
+function friendly(e:unknown,t:TFn,lang:Lang){return e instanceof Error?(e.message===RESP_INVALID?t("common.responseInvalid"):(m22RefusalMessage(e.message,lang)||codeLabel(t,e.message))):t("common.requestFailed");}
 const REASONS=["DAMAGED","EXPIRED_WRITE_OFF","LOST","FOUND","DATA_CORRECTION","COUNT_VARIANCE"];
 function Table({rows,label}:{rows:Row[];label:string}){
  const {t}=useT();
@@ -139,11 +139,23 @@ export function StoresControlPanel({screenId,selectedItemId}:Props){
    <h4>{t("stores.returnConditionAndCustody")}</h4>
    <div className={styles.opsFields}>{field("rMovementId",t("stores.returnMovementId"))}{field("rUnit",t("stores.returningUnit"))}
     <label className={styles.opsField}><span>{t("stores.condition")}</span><select name="rCond" value={v.rCond||""} onChange={e=>setV(o=>({...o,rCond:e.target.value}))}>
-     <option value="">{t("stores.select")}</option>{["SERVICEABLE","DAMAGED","EXPIRED","OPENED_OR_USED","QUARANTINE_REVIEW"].map(c=><option key={c} value={c}>{codeLabel(t,c)}</option>)}</select></label></div>
+     <option value="">{t("stores.select")}</option>{["SERVICEABLE","DAMAGED","EXPIRED","RECALLED","OPENED_OR_USED","QUARANTINE_REVIEW"].map(c=><option key={c} value={c}>{codeLabel(t,c)}</option>)}</select></label></div>
    <button type="button" disabled={busy||!uuid.test(v.rMovementId||"")||!v.rUnit||!v.rCond} onClick={()=>run(()=>call("M22/stores/movements/"+v.rMovementId+"/custody",{method:"POST",
      body:{unitRef:v.rUnit,conditionCode:v.rCond,note:null,commandId:crypto.randomUUID()}}),t("stores.returnCondRecorded"))}>{t("stores.recordReturnCond")}</button>
    <button type="submit" disabled={busy}>{t("stores.listReturns")}</button>
    <Table rows={returns} label={t("stores.lblReturnsReview")}/>
+  </form>}
+  {screenId==="M22-S04"&&<form onSubmit={e=>{e.preventDefault();run(async()=>{
+    await call("M22/stores/returns/"+v.rMovementId+"/disposition",{method:"POST",
+     body:{outcome:v.dOutcome,referenceCode:v.dRef,narrative:v.dNarrative,commandId:crypto.randomUUID()}});
+    setReturns(await call<Row[]>("M22/stores/reports/returns-review?limit=100"));},t("stores.dispositionRecorded"));}}>
+   <h4>{t("stores.dispositionTitle")}</h4>
+   <p className={styles.caption}>{t("stores.dispositionNote")}</p>
+   <div className={styles.opsFields}>{field("rMovementId",t("stores.returnMovementId"))}
+    <label className={styles.opsField}><span>{t("stores.dispositionOutcome")}</span><select name="dOutcome" value={v.dOutcome||""} onChange={set("dOutcome")}>
+     <option value="">{t("stores.select")}</option>{["RESTOCK","DISPOSE","RETURN_TO_SUPPLIER"].map(c=><option key={c} value={c}>{codeLabel(t,c)}</option>)}</select></label>
+    {field("dRef",t("stores.reference2"))}{field("dNarrative",t("stores.narrative"))}</div>
+   <button type="submit" disabled={busy||!uuid.test(v.rMovementId||"")||!v.dOutcome||!v.dRef||(v.dNarrative||"").trim().length<5}>{t("stores.recordDisposition")}</button>
   </form>}
 
 

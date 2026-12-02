@@ -1504,6 +1504,10 @@
             "type": "integer",
             "format": "int64"
           },
+          "held": {
+            "type": "integer",
+            "format": "int64"
+          },
           "available": {
             "type": "integer",
             "format": "int64"
@@ -1722,6 +1726,10 @@
             "format": "int64"
           },
           "reserved": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "held": {
             "type": "integer",
             "format": "int64"
           },

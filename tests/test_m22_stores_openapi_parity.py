@@ -24,7 +24,7 @@ class M22StoresContractTest(unittest.TestCase):
     def test_routes_and_methods_match_controller(self):
         contract = {(m, p) for p, ms in self.doc["paths"].items() for m in ms}
         self.assertEqual(java_routes(self.api), contract)
-        self.assertEqual(14, len(contract))  # 11 + custody + returns-review + classification-review; kept equal to the controller route count
+        self.assertEqual(15, len(contract))  # 11 + custody + returns-review + classification-review + return disposition; kept equal to the controller route count
 
     def test_every_operation_is_bearer_secured_and_gated_in_java(self):
         self.assertIn("requireAuthoritativeGrant", self.api)
@@ -54,6 +54,7 @@ class M22StoresContractTest(unittest.TestCase):
             "Decision": ("accept",),
             "TransferRequest": ("lot", "fromBin", "toBin", "quantity", "referenceCode", "commandId"),
             "CustodyRequest": ("unitRef", "conditionCode", "note", "commandId"),
+            "DispositionRequest": ("outcome", "referenceCode", "narrative", "commandId"),
         }
         for name, fields in records.items():
             m = re.search(r"public record %s\(([^)]*)\)" % name, self.svc)
@@ -64,7 +65,8 @@ class M22StoresContractTest(unittest.TestCase):
                    for ms in self.doc["paths"].values() for op in ms.values() if "requestBody" in op]
         self.assertEqual({tuple(s) for s in schemas}, {
             records["LotRequest"], records["ReorderRequest"], records["AdjustmentRequest"][:6] + ("commandId",),
-            records["CountAdjustmentRequest"], records["Decision"], records["TransferRequest"], records["CustodyRequest"]})
+            records["CountAdjustmentRequest"], records["Decision"], records["TransferRequest"], records["CustodyRequest"],
+            records["DispositionRequest"]})
 
 
 if __name__ == "__main__":

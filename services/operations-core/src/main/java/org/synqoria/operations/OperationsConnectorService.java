@@ -105,7 +105,7 @@ public final class OperationsConnectorService {
  }
 
  public record BarcodeStock(UUID itemId,String sku,String lot,String bin,long onHand,
-  long reserved,long stockVersion){}
+  long reserved,long held,long stockVersion){}
  /**
   * M22 only identifies an exact SKU/lot/bin stock row; no scanner is trusted
   * as an authority and a duplicate SKU mapping is denied, not guessed.
@@ -114,7 +114,7 @@ public final class OperationsConnectorService {
   actor.require("m22:read");code(sku);code(lot);code(bin);
   return store.scoped(actor,()->{
    var found=jdbc.query(
-    "SELECT i.id,i.fields->>'sku' AS sku,b.lot_code,b.bin_code,b.on_hand,b.reserved,b.version "+
+    "SELECT i.id,i.fields->>'sku' AS sku,b.lot_code,b.bin_code,b.on_hand,b.reserved,b.held,b.version "+
     "FROM synqoria_operations.items i "+
     "JOIN synqoria_operations.stock_balances b ON b.item_id=i.id "+
     "AND b.cell_id=i.cell_id AND b.facility_id=i.facility_id "+
@@ -123,7 +123,7 @@ public final class OperationsConnectorService {
     "AND b.lot_code=? AND b.bin_code=? LIMIT 2",
     (rs,i)->new BarcodeStock(rs.getObject("id",UUID.class),rs.getString("sku"),
      rs.getString("lot_code"),rs.getString("bin_code"),rs.getLong("on_hand"),
-     rs.getLong("reserved"),rs.getLong("version")),
+     rs.getLong("reserved"),rs.getLong("held"),rs.getLong("version")),
     actor.cell(),actor.facility(),sku,lot,bin);
    if(found.isEmpty())throw new WorkflowViolation("not_found");
    if(found.size()!=1)throw new WorkflowViolation("ambiguous_stock_identifier");
