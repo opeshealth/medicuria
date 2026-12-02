@@ -9,6 +9,11 @@ nursingRoster:
   facilityIds: []
   refreshSeconds: 30
 
+nutritionDelivery:
+  enabled: false
+  configMap: ""
+  policyConfigMap: ""
+
 secretStore:
   kind: ClusterSecretStore
   name: ""

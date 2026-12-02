@@ -86,7 +86,7 @@ jobs:
           for role in synqoria_clinical_runtime synqoria_outbox_dispatcher synqoria_lookup_indexer; do
             docker exec synqoria-m07-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE $role LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
           done
-          for migration in services/clinical-core/db/migration/V0*.sql services/clinical-core/db/migration/V141*.sql services/clinical-core/db/runtime-authority/R0*.sql services/clinical-core/db/runtime-authority/R141*.sql; do
+          for migration in services/clinical-core/db/migration/V0*.sql services/clinical-core/db/migration/V141*.sql services/clinical-core/db/migration/V142*.sql services/clinical-core/db/runtime-authority/R0*.sql services/clinical-core/db/runtime-authority/R141*.sql; do
             docker exec -i synqoria-m07-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -q < "$migration"
           done
       - name: Platform patient_safety_state + M07 against the real database (incl. R01 race, crash/rollback, IDOR, replay, forged scope, maker-checker via direct SQL)
@@ -127,11 +127,14 @@ jobs:
             target="$GITHUB_WORKSPACE/services/$mod/target"
             cp="$cp:$target/classes:$target/test-classes:$(cat "$target/allergy-withdrawal.classpath")"
           done
-          javac --release 25 -cp "$cp" -d "$RUNNER_TEMP" tests/integration/M07M26Withdrawal.java
+          javac --release 25 -cp "$cp" -d "$RUNNER_TEMP" tests/integration/M07M26Withdrawal.java tests/integration/M07M26Delivery.java
           cd services/nutrition-core
           for phase in prepare resume; do
             java -cp "$cp" org.synqoria.nutrition.M07M26Withdrawal "$phase" "$RUNNER_TEMP/m07-m26-test-state.json"
           done
+          export SYNQORIA_FIXTURE_KEY_PASSWORD="$(openssl rand -hex 24)"
+          python ../../tools/verify_m07_m26_withdrawal.py --prepare-relay-tls "$RUNNER_TEMP"
+          java -cp "$cp" org.synqoria.nutrition.M07M26Delivery "$RUNNER_TEMP/m07-m26-test-state.json"
       - name: Print exact test evidence
         if: always()
         run: grep -h 'Tests run' services/clinical-core/target/surefire-reports/*.txt || true

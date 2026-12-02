@@ -2,6 +2,16 @@
  "type": "object",
  "additionalProperties": false,
  "properties": {
+  "nutritionDelivery": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["enabled","configMap","policyConfigMap"],
+   "properties": {
+    "enabled": {"type":"boolean"},
+    "configMap": {"type":"string"},
+    "policyConfigMap": {"type":"string"}
+   }
+  },
   "nursingRoster": {
    "type": "object",
    "additionalProperties": false,

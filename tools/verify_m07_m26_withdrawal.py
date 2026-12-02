@@ -25,6 +25,17 @@ def check(command, *, env, content=None):
                    text=True, encoding="utf-8", env=env, check=True, timeout=120)
 
 
+def make_tls_fixture(tmp, env):
+    check(["keytool", "-genkeypair", "-keystore", str(tmp / "relay.p12"), "-storetype", "PKCS12",
+               "-storepass:env", "SYNQORIA_FIXTURE_KEY_PASSWORD", "-alias", "relay", "-keyalg", "RSA",
+               "-keysize", "2048", "-validity", "1", "-dname", "CN=localhost",
+               "-ext", "SAN=DNS:localhost,IP:127.0.0.1"], env=env)
+    check(["keytool", "-exportcert", "-keystore", str(tmp / "relay.p12"), "-storepass:env", "SYNQORIA_FIXTURE_KEY_PASSWORD",
+           "-alias", "relay", "-file", str(tmp / "relay.cer")], env=env)
+    check(["keytool", "-importcert", "-noprompt", "-keystore", str(tmp / "trust.p12"), "-storetype", "PKCS12",
+           "-storepass:env", "SYNQORIA_FIXTURE_KEY_PASSWORD", "-alias", "relay", "-file", str(tmp / "relay.cer")], env=env)
+
+
 def execute(tmp, module_suites=False):
     env = {k: v for k, v in os.environ.items() if not k.startswith(("PG", "SYNQORIA_"))}
     version = subprocess.check_output(["postgres", "--version"], text=True, env=env).split()
@@ -39,7 +50,7 @@ def execute(tmp, module_suites=False):
     # Java argument files avoid Windows command-line limits. Convert paths to portable JVM slashes.
     cp_args = tmp / "classpath.args"
     cp_args.write_text('-classpath\n"' + classpath.replace("\\", "/") + '"\n', encoding="utf-8")
-    check(["javac", "--release", "25", "@" + str(cp_args), "-d", str(tmp), str(PROBE)], env=env)
+    check(["javac", "--release", "25", "@" + str(cp_args), "-d", str(tmp), str(PROBE), str(PROBE.with_name("M07M26Delivery.java"))], env=env)
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -67,7 +78,7 @@ def execute(tmp, module_suites=False):
         migrations = sorted((CLINICAL / "db/migration").glob("V0*.sql"))
         overlays = sorted((CLINICAL / "db/runtime-authority").glob("R0*.sql"))
         # psql must process the repository migrations with their normal file boundaries.
-        for path in [*migrations, *(CLINICAL / "db/migration").glob("V141*.sql"),
+        for path in [*migrations, *(CLINICAL / "db/migration").glob("V141*.sql"), *(CLINICAL / "db/migration").glob("V142*.sql"),
                      *overlays, *(CLINICAL / "db/runtime-authority").glob("R141*.sql")]:
             try:
                 sql("m07_test", path.read_text(encoding="utf-8-sig"))
@@ -100,6 +111,11 @@ def execute(tmp, module_suites=False):
                     print(line.replace(admin_pass, "[redacted]").replace(clinical_pass, "[redacted]")
                           .replace(nutrition_pass, "[redacted]"), file=sys.stderr)
             raise RuntimeError("Cross-module assertions or fixture failed; no acceptance result")
+        fixture_key = secrets.token_hex(24)
+        cert_env = {**runtime, "SYNQORIA_FIXTURE_KEY_PASSWORD": fixture_key}
+        make_tls_fixture(tmp, cert_env)
+        subprocess.run(["java", "@" + str(cp_args), "org.synqoria.nutrition.M07M26Delivery", str(tmp / "test-state.json")],
+                       cwd=NUTRITION, env=cert_env, check=True, timeout=180)
         if module_suites:
             maven = shutil.which("mvn")
             for module, arguments in [
@@ -114,12 +130,16 @@ def execute(tmp, module_suites=False):
 
 
 if __name__ == "__main__":
-    for tool in ("java", "javac", "postgres", "initdb", "psql", "pg_ctl"):
-        if not shutil.which(tool):
-            sys.exit("Missing required executable: " + tool)
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--module-suites", action="store_true", help="also run the full M07 and M26 CI test selections")
+    parser.add_argument("--prepare-relay-tls", type=Path, help="generate temporary loopback certificates only")
     args = parser.parse_args()
+    if args.prepare_relay_tls:
+        make_tls_fixture(args.prepare_relay_tls, os.environ)
+        sys.exit(0)
+    for tool in ("java", "javac", "postgres", "initdb", "psql", "pg_ctl"):
+        if not shutil.which(tool):
+            sys.exit("Missing required executable: " + tool)
     with tempfile.TemporaryDirectory(prefix="m07-m26-withdrawal-") as directory:
         sys.exit(execute(Path(directory), args.module_suites))
