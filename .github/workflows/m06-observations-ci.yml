@@ -5,6 +5,7 @@ on:
       - 'services/clinical-core/**'
       - 'registers/mega600/**'
       - 'tests/test_mega600_registers.py'
+      - 'tools/prepare_clinical_m24_test_peer.sh'
       - '.github/workflows/m06-observations-ci.yml'
       - 'contracts/openapi/synqoria-m040506-restricted-v1.json'
       - 'tools/write_longitudinal_contract.py'
@@ -27,10 +28,12 @@ on:
       - 'apps/web/components/observations/**'
       - 'apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx'
   push:
+    branches: [main]
     paths:
       - 'services/clinical-core/**'
       - 'registers/mega600/**'
       - 'tests/test_mega600_registers.py'
+      - 'tools/prepare_clinical_m24_test_peer.sh'
       - '.github/workflows/m06-observations-ci.yml'
       - 'contracts/openapi/synqoria-m040506-restricted-v1.json'
       - 'tools/write_longitudinal_contract.py'
@@ -105,9 +108,12 @@ jobs:
           for migration in services/clinical-core/db/migration/V[0-9]*.sql services/clinical-core/db/runtime-authority/R[0-9]*.sql; do
             docker exec -i synqoria-lg-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -q < "$migration"
           done
+      - name: Prepare the real M24 roster peer for clinical database tests
+        run: bash tools/prepare_clinical_m24_test_peer.sh synqoria-lg-pg
       - name: Longitudinal integration tests against the real database
         working-directory: services/clinical-core
         env:
+          SYNQORIA_HR_TEST_DB_PASSWORD: cc-ci-only
           SYNQORIA_CC_PG_TEST: '1'
           SYNQORIA_CC_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
           SYNQORIA_CC_TEST_DB_USER: synqoria_clinical_runtime

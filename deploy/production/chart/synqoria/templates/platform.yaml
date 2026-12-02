@@ -2,7 +2,7 @@
 {{- $reg := include "synqoria.registry" . | fromYaml -}}
 {{- $prefix := include "synqoria.name" . -}}
 ---
-{{ include "synqoria.externalSecret" (dict "root" $root "name" (printf "%s-trust" $prefix) "items" (list (dict "key" "truststore.p12" "remote" "shared/truststore-p12" "binary" true) (dict "key" "truststore-password" "remote" "shared/truststore-password") (dict "key" "db-ca.pem" "remote" "shared/db-ca-pem"))) }}
+{{ include "synqoria.externalSecret" (dict "root" $root "name" (printf "%s-trust" $prefix) "javaTrust" true "items" (list (dict "key" "truststore.p12" "remote" "shared/truststore-p12" "binary" true) (dict "key" "truststore-password" "remote" "shared/truststore-password") (dict "key" "db-ca.pem" "remote" "shared/db-ca-pem"))) }}
 ---
 {{ include "synqoria.externalSecret" (dict "root" $root "name" (printf "%s-edge-tls" $prefix) "type" "kubernetes.io/tls" "items" (list (dict "key" "tls.crt" "remote" "shared/edge-tls-crt") (dict "key" "tls.key" "remote" "shared/edge-tls-key"))) }}
 ---

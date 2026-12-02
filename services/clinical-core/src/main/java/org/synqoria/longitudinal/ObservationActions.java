@@ -2,6 +2,8 @@ package org.synqoria.longitudinal;
 
 import java.time.Instant;
 import java.util.*;
+import java.util.function.Consumer;
+import org.synqoria.observation.ObservationAdmissionGuard;
 import static org.synqoria.longitudinal.ClinicalCaseCore.*;
 import static org.synqoria.longitudinal.ClinicalActionInput.*;
 
@@ -23,7 +25,11 @@ public final class ObservationActions {
  }
  /** @param admission runs inside the command transaction after input validation and before any mutation (never on an idempotent replay); it may refuse by throwing. */
  public static Result run(ClinicalCaseCore core,Scope scope,Actor actor,Command cmd,
-                         String action,Map<String,String> args,java.util.function.Consumer<Map<String,String>> admission){
+                         String action,Map<String,String> args,Consumer<Map<String,String>> admission){
+  return run(core,scope,actor,cmd,action,args,ObservationAdmissionGuard.unconfigured(),admission);
+ }
+ static Result run(ClinicalCaseCore core,Scope scope,Actor actor,Command cmd,String action,
+                   Map<String,String> args,ObservationAdmissionGuard guard,Consumer<Map<String,String>> admission){
   if(!OPERATIONS.contains(action)||action.equals("observation.timeline")||action.equals("observation.correction_lineage"))
    throw new IllegalArgumentException("write operation unavailable");
   Map<String,String> in=switch(action) {
@@ -47,7 +53,7 @@ public final class ObservationActions {
             case "observation.complete_set" -> validateExact(args,"setId");
             default -> throw new IllegalArgumentException("unknown action");
         };
-  return core.execute(scope,actor,cmd,"observation.write",action,canonical(in),s->{admission.accept(in);apply(s,actor,cmd,action,in);});
+  return core.execute(scope,actor,cmd,"observation.write",action,canonical(in),s->{admission.accept(in);apply(s,actor,cmd,action,in,guard);});
  }
  public static final Set<String> SOURCE_TYPES=Set.of("DEVICE_VERIFIED","MANUAL_ENTRY","PATIENT_REPORTED");
  /** The typed source of a recorded source string, or UNTYPED for legacy free text. */
@@ -73,7 +79,12 @@ public final class ObservationActions {
       require(previous.code.equals(o.code));previous.status=Observation.Status.CORRECTED;}
   s.observations.put(id,o);
  }
- private static void apply(State s,Actor a,Command c,String op,Map<String,String> in){
+ private static void verifyDeviceSource(State state,Observation observation,ObservationAdmissionGuard guard){
+  if(sourceType(observation).equals("DEVICE_VERIFIED")){
+   guard.requireRegisteredDevice(state.scope.tenant(),state.scope.facility(),observation.device);
+  }
+ }
+ private static void apply(State s,Actor a,Command c,String op,Map<String,String> in,ObservationAdmissionGuard guard){
   UUID id=op.equals("observation.create_set")||op.equals("observation.complete_set") ? null:requiredId(in,"observationId");
   switch(op){
    case "observation.capture_numeric" -> capture(s,a,id,in,"numeric",null);
@@ -82,14 +93,21 @@ public final class ObservationActions {
    case "observation.attach_device" -> {var o=mutable(s,id);require(o.author.equals(a.id()));
       // provenance consistency: a manually entered or patient-reported value cannot also claim a device
       String kind=sourceType(o);forbid(kind.equals("MANUAL_ENTRY")||kind.equals("PATIENT_REPORTED"));
-      o.device=required(in,"device",128);}
+      String device=required(in,"device",128);
+      if(kind.equals("DEVICE_VERIFIED"))require(device.equals(o.device));
+      o.device=device;}
    case "observation.record_context" -> {var o=mutable(s,id);require(o.author.equals(a.id()));
       o.context=required(in,"context",256);}
    case "observation.attach_source" -> {var o=mutable(s,id);require(o.author.equals(a.id()));
       require(!o.metadata.containsKey("evidence-source")); // provenance is set once
       String source=required(in,"source",128);
       // typed source: DEVICE_VERIFIED, MANUAL_ENTRY or PATIENT_REPORTED (optionally ":detail"); other text stays an untyped legacy source
-      if(sourceTypeOf(source).equals("DEVICE_VERIFIED"))require(hasDevice(o));
+      String kind=sourceTypeOf(source);
+      if(kind.equals("DEVICE_VERIFIED")){
+       require(hasDevice(o));
+       guard.requireRegisteredDevice(s.scope.tenant(),s.scope.facility(),o.device);
+      }
+      if(kind.equals("MANUAL_ENTRY")||kind.equals("PATIENT_REPORTED"))require(!hasDevice(o));
       o.metadata.put("evidence-source",source);}
    case "observation.add_metadata" -> {var o=mutable(s,id);require(o.author.equals(a.id()));
       String key=required(in,"key",64);forbid(key.equals("evidence-source")||key.startsWith("system:"));
@@ -97,10 +115,11 @@ public final class ObservationActions {
    case "observation.remove_metadata" -> {var o=mutable(s,id);require(o.author.equals(a.id()));
       String key=required(in,"key",64);forbid(key.equals("evidence-source"));require(o.metadata.remove(key)!=null);}
    case "observation.request_verification" -> {var o=mutable(s,id);require(o.author.equals(a.id()));
-      require(!sourceType(o).equals("DEVICE_VERIFIED")||hasDevice(o));
+      verifyDeviceSource(s,o,guard);
       o.status=Observation.Status.PENDING;}
    case "observation.verify" -> {var o=observation(s,id);require(o.status==Observation.Status.PENDING&&!o.author.equals(a.id()));
-      a.require("observation.verify");o.verifier=a.id();o.status=Observation.Status.VERIFIED;}
+      a.require("observation.verify");verifyDeviceSource(s,o,guard);
+      o.verifier=a.id();o.status=Observation.Status.VERIFIED;}
    case "observation.reject" -> {var o=observation(s,id);require(o.status==Observation.Status.PENDING&&!o.author.equals(a.id()));
       a.require("observation.verify");o.verifier=a.id();o.verificationReason=required(in,"reason",512);
       o.status=Observation.Status.REJECTED;}
@@ -110,7 +129,8 @@ public final class ObservationActions {
    case "observation.capture_correction" -> {var prior=requiredId(in,"priorId");require(!id.equals(prior));
       capture(s,a,id,in,"numeric",prior);}
    case "observation.verify_correction" -> {var o=observation(s,id);require(o.replaces!=null&&o.status==Observation.Status.PENDING&&!o.author.equals(a.id()));
-      a.require("observation.verify");o.status=Observation.Status.VERIFIED;o.verifier=a.id();}
+      a.require("observation.verify");verifyDeviceSource(s,o,guard);
+      o.status=Observation.Status.VERIFIED;o.verifier=a.id();}
    case "observation.invalidate" -> {var o=observation(s,id);
       require(o.status==Observation.Status.CAPTURED||o.status==Observation.Status.REJECTED||o.status==Observation.Status.VERIFIED);
       a.require("observation.invalidate");o.status=Observation.Status.INVALIDATED;

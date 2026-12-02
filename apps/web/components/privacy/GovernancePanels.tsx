@@ -2,7 +2,8 @@
 
 import {RefusalState} from "../app-shell/RefusalState";
 import {useCallback,useEffect,useId,useRef,useState,type KeyboardEvent,type ReactNode} from "react";
-import {call,code,uuid,reference,PAGE_SIZE,
+import {usePrivacyRequest} from "./session-access";
+import {code,uuid,reference,PAGE_SIZE,
  type PolicyRow,type HoldRow,type ErasureRow,type AccountingReport} from "../../lib/privacy/client";
 import {gov,failureText,type Locale} from "../../lib/privacy/strings";
 import styles from "../../app/workforce/privacy/privacy.module.css";
@@ -44,17 +45,21 @@ export function useConfirm(lang:Locale){
 }
 
 function useCollection<T>(route:string){
+ const call=usePrivacyRequest();
  const [rows,setRows]=useState<T[]>([]);
  const [page,setPage]=useState(0);
  const [status,setStatusRaw]=useState("");
  const [more,setMore]=useState(false);
  const [state,setState]=useState<State>("loading");
  const [failure,setFailure]=useState("");
+ const latest=useRef(0);
  const refresh=useCallback(async()=>{
+  const request=++latest.current;
   setState("loading");
   const query:Record<string,string|number>={limit:PAGE_SIZE+1,offset:page*PAGE_SIZE};
   if(status)query.status=status;
   const result=await call<T[]>("GET",route,{query});
+  if(request!==latest.current)return;
   if(result.ok){
    setMore(result.data.length>PAGE_SIZE);
    setRows(result.data.slice(0,PAGE_SIZE));
@@ -64,12 +69,13 @@ function useCollection<T>(route:string){
    setState(result.status===401?"signin":result.status===403?"forbidden":
     result.code==="offline"?"offline":"error");
   }
- },[route,status,page]);
- useEffect(()=>{void refresh();},[refresh]);
+ },[call,route,status,page]);
+ useEffect(()=>{void refresh();return ()=>{latest.current++;};},[refresh]);
  const setStatus=(value:string)=>{setStatusRaw(value);setPage(0);};
  return {rows,page,setPage,status,setStatus,more,state,failure,refresh};
 }
 function useAction(lang:Locale,refresh:()=>Promise<void>){
+ const call=usePrivacyRequest();
  const [busy,setBusy]=useState(false);
  const [notice,setNotice]=useState<Notice>(null);
  const run=async(route:string,body:object):Promise<boolean>=>{
@@ -77,7 +83,10 @@ function useAction(lang:Locale,refresh:()=>Promise<void>){
   setBusy(true);setNotice(null);
   try{
    const result=await call<{status:string}>("POST",route,{body});
-   if(!result.ok){setNotice({kind:"err",text:failureText(lang,result.code)});return false;}
+   if(!result.ok){
+    if(result.status===403)await refresh();
+    setNotice({kind:"err",text:failureText(lang,result.code)});return false;
+   }
    setNotice({kind:"ok",text:gov[lang].accepted+" ["+result.data.status+"]"});
    await refresh();return true;
   }finally{setBusy(false);}
@@ -88,7 +97,7 @@ function useAction(lang:Locale,refresh:()=>Promise<void>){
 function StateView({state,failure,lang,onRetry}:{state:State;failure:string;lang:Locale;onRetry:()=>void}){
  const t=gov[lang];
  if(state==="loading")return <p role="status">{t.loading}</p>;
- if(state==="signin")return <p role="alert"><a href="/login?workspace=operations">{t.signIn}</a></p>;
+ if(state==="signin")return <p role="alert"><a href={"/login?workspace=operations&lang="+lang}>{t.signIn}</a></p>;
  if(state==="forbidden")return <div role="alert"><RefusalState kind="role"/></div>;
  if(state==="offline")return <p role="alert">{t.offline}</p>;
  if(state==="error")return <p role="alert">{t.unavailable} ({failure}) <button type="button" onClick={onRetry}>{t.retry}</button></p>;
@@ -372,6 +381,7 @@ export function ErasureRequests({lang}:{lang:Locale}){
 
 /** Subject-facing disclosure accounting. Read-only; the server redacts and audits every read. */
 export function DisclosureAccounting({lang}:{lang:Locale}){
+ const call=usePrivacyRequest();
  const t=gov[lang];
  const [subject,setSubject]=useState("");
  const [asked,setAsked]=useState("");
@@ -380,16 +390,20 @@ export function DisclosureAccounting({lang}:{lang:Locale}){
  const [state,setState]=useState<State|"idle">("idle");
  const [failure,setFailure]=useState("");
  const [tried,setTried]=useState(false);
+ const latest=useRef(0);
+ useEffect(()=>()=>{latest.current++;},[]);
  const load=useCallback(async(target:string,pageNo:number)=>{
+  const request=++latest.current;
   setState("loading");
   const result=await call<AccountingReport>("GET","disclosure-accounting",
    {query:{subject:target,limit:PAGE_SIZE,offset:pageNo*PAGE_SIZE}});
+  if(request!==latest.current)return;
   if(result.ok){setReport(result.data);setState(result.data.disclosures.length?"ready":"empty");setFailure("");}
   else{
    setReport(null);setFailure(result.code);
    setState(result.status===401?"signin":result.status===403?"forbidden":result.code==="offline"?"offline":"error");
   }
- },[]);
+ },[call]);
  const submit=()=>{
   setTried(true);
   if(!uuidOk(subject))return;

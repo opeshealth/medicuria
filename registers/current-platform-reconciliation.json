@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-29T17:23:16+00:00",
-  "mainShaInspected": "8eedf350a0c252837de46024ebc473a31e8cb3d7",
+  "generatedAtUtc": "2026-12-02T21:57:16+00:00",
+  "mainShaInspected": "9c95c980854a596965abc395cf5c4737fabcbf3e",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 19
+    "openPrs": 21
   },
   "activeWork": {
     "claude": {
@@ -227,154 +227,170 @@
   },
   "openPullRequests": [
     {
-      "number": 477,
-      "title": "Document the desktop demo, deployment manager and hospital release status",
-      "head": "e58555bf2a1a7752466db1da7b055f9693320e67",
-      "branch": "codex/docs-deployment-readiness-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 478,
       "title": "M24 workforce attendance using gate posters and staff ID badges",
-      "head": "8e3a822a64fd3a81c6f20aa4c9df2e399c675124",
+      "head": "9c9ed84621fe2be560c294fc3b2226758d8a4b28",
       "branch": "codex/m24-staff-self-service-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 479,
-      "title": "M10: Bind nursing tasks and handovers to the current M24 published roster",
-      "head": "99ba4024ea7b8719506fb530b0fe6bb64ba4b20f",
-      "branch": "codex/m10-ambiguous-roster-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 480,
-      "title": "Complete the M35 integration delivery API contract",
-      "head": "f06a6e8968bc7ef606c12ede5f2be10bf51052ca",
-      "branch": "codex/m35-integration-contract-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 481,
-      "title": "M29: include all facility descendants in publication impact review",
-      "head": "5196583475f3179e274326263e1ba2735fd9946c",
-      "branch": "codex/m29-complete-impact-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 482,
-      "title": "M06 require current device enrollment for observation provenance",
-      "head": "3bfda78c7712c8d36cc8bb2e5dee9215870a4193",
-      "branch": "codex/m06-device-provenance-qualification",
       "base": "main",
       "draft": false
     },
     {
       "number": 483,
       "title": "M13: recover prescribing stop confirmations after outages",
-      "head": "ee8e9d57394bf3b4e1930a76015afc6e80689f9b",
+      "head": "c359362834509aa61e3c4db410bfe5676c9dcd0c",
       "branch": "codex/m13-stop-confirmation-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 484,
-      "title": "Complete M34 provenance and legal hold contracts",
-      "head": "38005c4bbbb43f7d4801a1a1091cc4d0758950d7",
-      "branch": "codex/m34-evidence-contract-2026-11-29",
       "base": "main",
       "draft": false
     },
     {
       "number": 485,
       "title": "Resume bounded M28 outbox scans across restarts",
-      "head": "ee078248612745e6b4b607fc6127356ebbb6abf4",
+      "head": "d737ec84607ced951e4c330effdea903fde89bef",
       "branch": "codex/m28-resume-analytics-feed-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 486,
-      "title": "M32: clear protected privacy workspaces when a session expires",
-      "head": "9c2d5b0248efc6d2d6b673f2890916da5cade04e",
-      "branch": "codex/m32-privacy-session-recovery-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 487,
-      "title": "Keep production database upgrades and their checksum receipts atomic",
-      "head": "0702927c73897ed51a1af3122c483de15a5449ae",
-      "branch": "codex/serialize-production-migrations-2026-11-29",
       "base": "main",
       "draft": false
     },
     {
       "number": 488,
       "title": "Fix production worker credentials and gated service image startup",
-      "head": "cc6775a3d5f451f29fbd60dc1b3a69b897f39838",
+      "head": "414b96b3373f93466d3dfaf7c6d76e63d40aa019",
       "branch": "codex/production-worker-startup-2026-11-29",
       "base": "main",
       "draft": false
     },
     {
-      "number": 489,
-      "title": "Commission scoped M10 roster credentials in the clinical deployment chart",
-      "head": "379958d4d77176c4e2e142c55c86f4da0307cfb0",
-      "branch": "codex/m10-roster-chart-2026-11-29",
+      "number": 499,
+      "title": "Exercise the clinical note journey through the unified staff shell",
+      "head": "bc751b6850bf57aa8f7781629959a9f473332d12",
+      "branch": "codex/m05-clinical-navigation-evidence",
       "base": "main",
       "draft": false
     },
     {
-      "number": 490,
-      "title": "Include verified local OS packages in the deployment manager bundle",
-      "head": "78e87d8e8e7e94fa6f0c1f359ec6aede541d43a9",
-      "branch": "codex/package-offline-os-inputs-2026-11-29",
+      "number": 501,
+      "title": "Keep workforce skip links visible above scrolled content",
+      "head": "839f5dbd1e602b415b47e68312a04eeff65bf3a9",
+      "branch": "codex/shared-workforce-skip-focus-2026-11-29",
       "base": "main",
       "draft": false
     },
     {
-      "number": 491,
-      "title": "Bound encrypted recovery drills and verify scoped cleanup",
-      "head": "23b8980a33b061e0832d99e39fc0c4d090251b76",
-      "branch": "codex/m40-bounded-recovery-drill-2026-11-29",
+      "number": 502,
+      "title": "Exercise prescribing navigation and verify the closed medication gate separately",
+      "head": "c98236544569b33af3e5878fdb901e4f25bd143d",
+      "branch": "codex/m08-medication-navigation-evidence",
       "base": "main",
       "draft": false
     },
     {
-      "number": 492,
-      "title": "Preflight restricted identity database commissioning before clinical sign-in",
-      "head": "ed8a317683d85641df98151f94e0aa753b4ee3a4",
-      "branch": "codex/identity-database-commissioning-2026-11-29",
+      "number": 504,
+      "title": "Bind production clinical reads to the verified P03 staff session",
+      "head": "4de6a493f9d22cebc5c22e5f1dfa39bd9fa78928",
+      "branch": "codex/clinical-production-session-binding-2026-11-29",
       "base": "main",
       "draft": false
     },
     {
-      "number": 493,
-      "title": "Verify commissioned audit relay streams in the deployment manager",
-      "head": "b0ed870ce9dfd68a2878ec45ed3535c04bb10050",
-      "branch": "codex/commission-audit-stream-coverage",
+      "number": 505,
+      "title": "Reproduce lost allergy withdrawal across clinical and nutrition services",
+      "head": "ff4de2b6baef69aaf3afd71e61c0cc8ae085e5d2",
+      "branch": "codex/m07-m26-withdrawal-evidence",
+      "base": "main",
+      "draft": true
+    },
+    {
+      "number": 506,
+      "title": "Restore 23 canonical platform workstations and lock the active browser session",
+      "head": "d7064eb711617760ac540338011c08402f8acdd4",
+      "branch": "codex/canonical-operations-workstations-2026-11-29",
       "base": "main",
       "draft": false
     },
     {
-      "number": 495,
-      "title": "Preserve JVM trust secrets through existing production image entrypoints",
-      "head": "28ca6775c853a49b46794f03e59659005e3036b4",
-      "branch": "codex/production-jvm-trust-argument-file-2026-11-29",
+      "number": 507,
+      "title": "Show a usable bilingual recovery page when direct staff sign-in fails",
+      "head": "249b5766b36b1ef03baf16668fad795ba0684665",
+      "branch": "codex/login-issuer-outage-recovery-2026-11-29",
       "base": "main",
       "draft": false
     },
     {
-      "number": 496,
-      "title": "Route the synthetic worker grants to their owning databases",
-      "head": "ddf7467533010e3df782d3ce98426494d4ca9471",
-      "branch": "codex/synthetic-worker-source-database-2026-11-29",
+      "number": 508,
+      "title": "M34 harden bounded audit manifests and relay poll health",
+      "head": "f29b57be7c1485b30e616b97fe047b92a46e0c92",
+      "branch": "codex/m34-bounded-audit-health-2026-11-29",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 509,
+      "title": "Enforce patient scope and verified panel completeness in laboratory workflows",
+      "head": "92ad4ae5c8fa8979e9ab4b521d19266c51883a9f",
+      "branch": "codex/m11-patient-scoped-queues",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 510,
+      "title": "M33 enforce administrative revocation on scoped P03 staff sessions",
+      "head": "da2e6442f8105f1dea031f8f0cf27c5869ea5de9",
+      "branch": "codex/m33-admin-session-revocation-2026-11-29",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 512,
+      "title": "Require owner-confirmed specialty record links",
+      "head": "5db03b7369cfc79974f5b22d2c1b8323971e95d4",
+      "branch": "codex/m17-owner-correlation-2026-11-29",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 513,
+      "title": "Require the designated receiving staff member to acknowledge surgical handovers",
+      "head": "7b1affacd8aeb02f54b67d1f684d625400f49049",
+      "branch": "codex/m14-receiving-staff-acknowledgement",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 514,
+      "title": "Bump the actions group with 5 updates",
+      "head": "6bbf165ab28e216e4c05f3d9bae804e478a0f828",
+      "branch": "dependabot/github_actions/actions-0ef17907c6",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 515,
+      "title": "Hand off Codex engineering repairs and verification to Claude",
+      "head": "7e9ae8d26e42e48dac0884c23b387a3dcd7ff168",
+      "branch": "codex/claude-engineering-handoff-2026-12-02",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 516,
+      "title": "Use Medicuria throughout the fresh-install hospital platform",
+      "head": "23c104dc325f992bc8723405c0994e284b18d279",
+      "branch": "codex/medicuria-platform-rename",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 517,
+      "title": "Audit Medicuria workflows, UI and release blockers across all 40 modules",
+      "head": "b3c3177d10e918dfbc3fa821433af24414568c59",
+      "branch": "codex/medicuria-platform-audit-2026-12-02",
+      "base": "main",
+      "draft": true
+    },
+    {
+      "number": 518,
+      "title": "M15: refuse a transfusion start when its crossmatch has expired or been withdrawn",
+      "head": "20cf0a8b546345553279a2d0293d73431da99df7",
+      "branch": "claude/m15-administration-compatibility-recheck",
       "base": "main",
       "draft": false
     }
@@ -404,7 +420,7 @@
     },
     {
       "id": "M02",
-      "codeSignals": 10,
+      "codeSignals": 11,
       "exampleSourcePaths": [
         "services/scheduling-core/db/migration/V001__m02_resource_appointments.sql",
         "services/scheduling-core/db/migration/V002__m02_rescheduling_transition.sql",
@@ -415,7 +431,8 @@
         "services/scheduling-core/db/migration/V007__m02_outbox_dispatch_state.sql",
         "services/scheduling-core/db/migration/V008__m02_waitlist_priority_expiry_slot_block.sql",
         "services/scheduling-core/db/migration/V009__m02_imaging_resource_kind.sql",
-        "services/scheduling-core/db/migration/V010__m02_closure_reasons.sql"
+        "services/scheduling-core/db/migration/V010__m02_closure_reasons.sql",
+        "services/scheduling-core/db/migration/V011__m02_rescheduled_hold_history.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",

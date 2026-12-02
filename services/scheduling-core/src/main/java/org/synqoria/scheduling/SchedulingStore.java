@@ -133,24 +133,46 @@ public class SchedulingStore {
  private Reply result(int status,UUID id,String state,long version){
   return new Reply(status,Map.of("id",id.toString(),"status",state,"version",version));
  }
- private void patient(Actor a,UUID proof,UUID ref){
-  if(proof==null||ref==null)throw new Denied("evidence_unavailable");
+ private UUID verifiedPatient(Actor a,UUID proof){
+  if(proof==null)throw new Denied("evidence_unavailable");
   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?::text,2))",proof.toString());
-  var matches=jdbc.queryForList("SELECT proof_id FROM synqoria_schedule.patient_proofs "+
-   "WHERE cell_id=? AND facility_id=? AND proof_id=? AND patient_ref=? "+
-   "AND approved_by<>? AND valid_from<=clock_timestamp() AND valid_until>clock_timestamp() "+
-   "AND revoked_at IS NULL",a.cell(),a.facility(),proof,ref,a.id());
+  var matches=jdbc.queryForList("SELECT patient_ref FROM synqoria_schedule.patient_proofs "+
+   "WHERE cell_id=? AND facility_id=? AND proof_id=? AND approved_by<>? "+
+   "AND valid_from<=clock_timestamp() AND valid_until>clock_timestamp() AND revoked_at IS NULL",
+   UUID.class,a.cell(),a.facility(),proof,a.id());
   if(matches.size()!=1)throw new Denied("evidence_unavailable");
+  return matches.get(0);
  }
- private Map<String,Object> checkSlot(Actor a,UUID id){
+ private void patient(Actor a,UUID proof,UUID ref){
+  if(ref==null||!verifiedPatient(a,proof).equals(ref))throw new Denied("evidence_unavailable");
+ }
+ public record PatientSelection(UUID proofId,String purpose){}
+ public Map<String,UUID> selectPatient(Actor a,PatientSelection request){
+  a.require("m02:read_patient");
+  if(request==null||request.purpose()==null)throw new Denied("invalid_purpose");
+  a.require(switch(request.purpose()){
+   case "BOOK"->"m02:book";
+   case "WAITLIST"->"m02:waitlist";
+   default->throw new Denied("invalid_purpose");
+  });
+  return scoped(a,()->{
+   UUID patient=verifiedPatient(a,request.proofId());
+   // Keep the proof reference within the restricted access audit. It does not belong in an integration event.
+   jdbc.update("INSERT INTO synqoria_schedule.audit_events(id,cell_id,facility_id,aggregate_type,aggregate_id,action,version,actor_id,command_id) VALUES(?,?,?,'patient_selection',?,?,1,?,?)",
+    UUID.randomUUID(),a.cell(),a.facility(),request.proofId(),request.purpose(),a.id(),UUID.randomUUID());
+   return Map.of("patientRef",patient);
+  });
+ }
+ private Map<String,Object> checkSlot(Actor a,UUID id){return checkSlot(a,id,null);}
+ private Map<String,Object> checkSlot(Actor a,UUID id,UUID ownAppointment){
   var slot=row(a,"slots",id);
   if(!"OPEN".equals(slot.get("status")))throw new Denied("slot_not_open");
   if(!((Timestamp)slot.get("starts_at")).toInstant().isAfter(clock.instant()))
    throw new Denied("slot_not_open");
   var resource=row(a,"resources",(UUID)slot.get("resource_id"));
   if(!"ACTIVE".equals(resource.get("status")))throw new Denied("resource_not_active");
-  if(!jdbc.queryForList("SELECT 1 FROM synqoria_schedule.appointment_extra_slots WHERE cell_id=? AND facility_id=? AND slot_id=? AND released_at IS NULL",
-    a.cell(),a.facility(),id).isEmpty())throw new Denied("slot_not_open");
+  if(!jdbc.queryForList("SELECT 1 FROM synqoria_schedule.appointment_extra_slots WHERE cell_id=? AND facility_id=? AND slot_id=? AND released_at IS NULL AND appointment_id IS DISTINCT FROM ?::uuid",
+    a.cell(),a.facility(),id,ownAppointment).isEmpty())throw new Denied("slot_not_open");
   rosterCover(a,slot,resource);
   return slot;
  }
@@ -177,10 +199,10 @@ public class SchedulingStore {
   return out;
  }
  /** Locks every slot of a multi-resource booking in one global order so concurrent bookings cannot deadlock. */
- private void lockSlots(Actor a,UUID primary,List<UUID> extra){
-  if(extra.isEmpty()||primary==null)return;
-  List<UUID> ids=new ArrayList<>(extra);ids.add(primary);Collections.sort(ids);
-  for(UUID id:ids)row(a,"slots",id);
+ private void lockSlots(Actor a,Collection<UUID> slots){
+  var resources=new TreeSet<UUID>();
+  for(UUID id:new TreeSet<>(slots))resources.add((UUID)row(a,"slots",id).get("resource_id"));
+  for(UUID resource:resources)row(a,"resources",resource);
  }
  public List<Map<String,Object>> list(Actor a,String table,int limit){
   a.require("m02:read");
@@ -341,14 +363,15 @@ public class SchedulingStore {
  }
  public Reply book(Actor a,UUID key,Booking req){
   a.require("m02:book");
-  if(req==null)throw new Denied("invalid_booking");
+  if(req==null||req.slotId()==null)throw new Denied("invalid_booking");
   return command(a,key,"BOOK",req,()->{
    patient(a,req.proofId(),req.patientRef());
    if(req.proxyRef()!=null)consent.requireProxyConsent(a,req.patientRef(),req.proxyRef());
    List<UUID> extra=req.additionalSlotIds()==null?List.of():req.additionalSlotIds();
    for(UUID e:extra)if(e==null)throw new Denied("invalid_booking");
    if(extra.size()>4||new HashSet<>(extra).size()!=extra.size()||extra.contains(req.slotId()))throw new Denied("invalid_booking");
-   lockSlots(a,req.slotId(),extra);
+   List<UUID> slots=new ArrayList<>(extra);slots.add(req.slotId());
+   lockSlots(a,slots);
    var primary=checkSlot(a,req.slotId());
    Set<Object> resources=new HashSet<>();resources.add(primary.get("resource_id"));
    for(UUID e:extra){
@@ -416,6 +439,20 @@ public class SchedulingStore {
    return result(200,id,next,request.expectedVersion()+1);
   });
  }
+ private record HoldMove(UUID previous,UUID replacement){}
+ private List<HoldMove> companionSlots(Actor a,UUID appointment,UUID target){
+  // Slots of a resource cannot overlap (V001). Exactly one slot can cover the new primary window.
+  return jdbc.query("""
+   SELECT held.slot_id, replacement.id
+   FROM synqoria_schedule.appointment_extra_slots held
+   JOIN synqoria_schedule.slots old ON (old.cell_id,old.facility_id,old.id)=(held.cell_id,held.facility_id,held.slot_id)
+   JOIN synqoria_schedule.slots target ON (target.cell_id,target.facility_id,target.id)=(held.cell_id,held.facility_id,?)
+   LEFT JOIN synqoria_schedule.slots replacement ON (replacement.cell_id,replacement.facility_id,replacement.resource_id)=(old.cell_id,old.facility_id,old.resource_id)
+    AND replacement.resource_id<>target.resource_id AND replacement.starts_at<=target.starts_at AND replacement.ends_at>=target.ends_at
+   WHERE held.cell_id=? AND held.facility_id=? AND held.appointment_id=? AND held.released_at IS NULL
+   ORDER BY held.slot_id
+   """,(rs,n)->new HoldMove(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class)),target,a.cell(),a.facility(),appointment);
+ }
  public Reply reschedule(Actor a,UUID key,UUID id,Move move){
   a.require("m02:book");
   if(move==null||move.slotId()==null)throw new Denied("invalid_slot");
@@ -424,10 +461,27 @@ public class SchedulingStore {
    if(!Set.of("REQUESTED","CONFIRMED").contains(str(appt.get("status"))))
     throw new Denied("invalid_transition");
    if(move.slotId().equals(appt.get("slot_id")))throw new Denied("invalid_slot");
-   if(!jdbc.queryForList("SELECT 1 FROM synqoria_schedule.appointment_extra_slots WHERE cell_id=? AND facility_id=? AND appointment_id=? AND released_at IS NULL",
-     a.cell(),a.facility(),id).isEmpty())throw new Denied("multi_resource_reschedule_unsupported");
    patient(a,(UUID)appt.get("proof_id"),(UUID)appt.get("patient_ref"));
+   var companions=companionSlots(a,id,move.slotId());
+   var slots=new ArrayList<UUID>(List.of((UUID)appt.get("slot_id"),move.slotId()));
+   for(var hold:companions){
+    if(hold.replacement()==null)throw new Denied("companion_slot_unavailable");
+    slots.add(hold.previous());slots.add(hold.replacement());
+   }
+   lockSlots(a,slots);
    checkSlot(a,move.slotId());
+   for(var hold:companions){
+    checkSlot(a,hold.replacement(),id);
+    if(!jdbc.queryForList("SELECT 1 FROM synqoria_schedule.appointments WHERE cell_id=? AND facility_id=? AND slot_id=? AND status IN('REQUESTED','CONFIRMED','ARRIVED')",
+      a.cell(),a.facility(),hold.replacement()).isEmpty())throw new Denied("companion_slot_unavailable");
+   }
+   for(var hold:companions){
+    if(hold.previous().equals(hold.replacement()))continue;
+    jdbc.update("UPDATE synqoria_schedule.appointment_extra_slots SET released_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND appointment_id=? AND slot_id=? AND released_at IS NULL",
+     a.cell(),a.facility(),id,hold.previous());
+    jdbc.update("INSERT INTO synqoria_schedule.appointment_extra_slots(cell_id,facility_id,appointment_id,slot_id,held_by) VALUES(?,?,?,?,?)",
+     a.cell(),a.facility(),id,hold.replacement(),a.id());
+   }
    jdbc.update("UPDATE synqoria_schedule.appointments SET slot_id=?,version=version+1,"+
     "last_actor=?,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",
     move.slotId(),a.id(),a.cell(),a.facility(),id);

@@ -76,3 +76,21 @@ Only on a disposable environment with synthetic data, never with real patients:
 6. Confirm the outbox event contract with M37 and an authorized scheduler for the escalation sweep.
 7. Confirm audit-chain custody and anchoring; M04/M05 should adopt an equivalent chain.
 8. Run the browser, accessibility, responsive and operations checks listed as blocked above.
+
+## Published roster connection, 29 November 2026
+
+The production clinical process now reads M24's reviewed roster over HTTPS when a nursing task or handover requires a shift. It looks up the employee by the M24 staff record's P03 user reference at the clinical server time. The authenticated clinical context selects the facility. The clinical process configuration pins its hospital cell and its distinct tenant. A current shift can narrow an already-authorized operation.
+
+The integration lead supplies these inputs to clinical-core in the site's deployment configuration.
+
+| Setting | Site input |
+| --- | --- |
+| `SYNQORIA_M10_ROSTER_ORIGIN` | HTTPS origin of the approved M24 service, trusted by the clinical runtime's TLS trust store |
+| `SYNQORIA_M10_ROSTER_ISSUER` | Exact HTTPS issuer accepted by that M24 service |
+| `SYNQORIA_M10_ROSTER_AUDIENCE` | M24's resource audience |
+| `SYNQORIA_M10_ROSTER_SERVICE_ACTOR_ID` | Opaque UUID of the site's dedicated M10 roster reader |
+| `SYNQORIA_M10_ROSTER_TOKEN_DIR` | Absolute path to a private, read-only mount. The approved credential provider atomically rotates one `<facility UUID>.jwt` file per served facility. |
+
+The operator's credential provider supplies a short-lived M24 JWT containing only the `m24:shift_authority_read` permission and the matching service subject, hospital cell, facility and audience. M24 enforces its normal signature, issuer, expiry and permission checks. M10 reads the file on every lookup. Removing the mount entry stops the next lookup. The current M24 resource server validates signed JWTs locally, so the operator must bound their lifetime and withdraw the mounted credential promptly when access is revoked. Immediate issuer-side revocation of an already issued JWT needs site verification. Keep tokens outside Git, browser storage, diagnostic output and chart values. Confidential staff remain subject to the existing M24 visibility policy. Facilities must validate their employee-to-P03 mappings and confirm whether this restricted feed covers their expected roster.
+
+Missing credentials, stale snapshots, concurrent covering shifts, failed TLS, provider errors and invalid responses deny the command. The test lane packages the existing HR service, seeds synthetic roster state in PostgreSQL 18.6, runs M24 under its restricted role and submits a handover through the M10 HTTP handler. Both services use their own scoped database roles. The clinical user's session/privileges and the HR issuer in this lane are controlled fixtures. Site token rotation, real-issuer/browser verification, governed personnel mappings and independent Issue #71 approval remain deployment dependencies.

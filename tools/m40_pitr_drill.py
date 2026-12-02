@@ -17,11 +17,10 @@ from __future__ import annotations
 import argparse
 import base64
 import hashlib
-import io
 import json
 import os
+import re
 import secrets
-import shutil
 import subprocess
 import sys
 import tarfile
@@ -29,6 +28,7 @@ import tempfile
 import time
 import uuid
 from pathlib import Path
+from typing import BinaryIO
 
 from tools.m40_encrypt_backup_artifact import Rejected, decrypt, encrypt
 from tools.m40_recovery_providers import (
@@ -98,37 +98,69 @@ def fetch_and_open(keys: KeyProvider, store: ObjectStore, entry: dict[str, objec
         cipher.unlink(missing_ok=True)
 
 
+RUN_LABEL = "org.synqoria.m40.recovery-run"
+DRILL_TIMEOUT = 20 * 60
+CLEANUP_TIMEOUT = 30
+
+
 class Stack:
     """Tracks every container and volume created by this run so that cleanup removes those and nothing else."""
 
-    def __init__(self) -> None:
-        self.prefix = "synqoria-m40-drill-" + secrets.token_hex(4)
+    def __init__(self, run_id: str | None = None) -> None:
+        self.run_id = uuid.uuid4().hex if run_id is None else run_id
+        if not re.fullmatch(r"[0-9a-f]{32}", self.run_id):
+            raise DrillFailed("invalid_run_id")
+        self.prefix = f"synqoria-m40-drill-{self.run_id}"
+        self.label = f"{RUN_LABEL}={self.run_id}"
         self.password = secrets.token_urlsafe(24)
-        self.containers: list[str] = []
-        self.volumes: list[str] = []
+        self.deadline = time.monotonic() + DRILL_TIMEOUT
+        self.cleanup_state = "not_needed"
+        self.creation_timed_out = False
 
-    @staticmethod
-    def docker(*args: str, stdin: bytes | None = None, check: bool = True) -> subprocess.CompletedProcess[bytes]:
-        result = subprocess.run(["docker", *args], input=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    def docker(self, *args: str, stdin: BinaryIO | None = None, stdout=subprocess.PIPE,
+               check: bool = True, timeout: float = 30) -> subprocess.CompletedProcess[bytes]:
+        remaining = min(timeout, self.deadline - time.monotonic())
+        if remaining <= 0:
+            raise DrillFailed("docker_deadline_reached")
+        try:
+            result = subprocess.run(["docker", *args], stdin=stdin, stdout=stdout, stderr=subprocess.PIPE,
+                                    timeout=remaining)
+        except subprocess.TimeoutExpired:
+            if args[0] == "run" or args[:2] == ("volume", "create"):
+                self.creation_timed_out = True
+            raise DrillFailed(f"docker_{args[0]}_timed_out") from None
+        except OSError:
+            raise DrillFailed("docker_cli_unavailable") from None
         if check and result.returncode != 0:
-            raise DrillFailed(f"docker_{args[0]}_failed: {result.stderr.decode(errors='replace')[-400:]}")
+            # CLI errors can include arguments or environmental credentials.
+            raise DrillFailed(f"docker_{args[0]}_exit_{result.returncode}")
         return result
 
     def volume(self, suffix: str) -> str:
         name = f"{self.prefix}-{suffix}"
-        self.docker("volume", "create", name)
-        self.volumes.append(name)
+        self.cleanup_state = "unverified"
+        self.docker("volume", "create", "--label", self.label, name)
+        # Docker returns success when a volume with this name already exists.
+        actual = self.docker("volume", "inspect", "--format", '{{index .Labels "' + RUN_LABEL + '"}}', name)
+        if actual.stdout.decode().strip() != self.run_id:
+            raise DrillFailed("volume_ownership_mismatch")
         return name
 
+    def run(self, name: str, *args: str, stdin: BinaryIO | None = None) -> subprocess.CompletedProcess[bytes]:
+        self.cleanup_state = "unverified"
+        return self.docker("run", "--name", f"{self.prefix}-{name}", "--label", self.label,
+                           "--network", "none", *args, stdin=stdin, timeout=180)
+
     def start(self, suffix: str, mounts: list[str], *server_args: str) -> str:
-        name = f"{self.prefix}-{suffix}"
-        args = ["run", "-d", "--name", name, "-e", f"POSTGRES_PASSWORD={self.password}", "-e", f"POSTGRES_DB={DATABASE}",
+        args = ["-d", "-e", f"POSTGRES_PASSWORD={self.password}", "-e", f"POSTGRES_DB={DATABASE}",
                 "-e", f"PGDATA={PGDATA}"]
         for mount in mounts:
             args += ["-v", mount]
-        self.containers.append(name)
-        self.docker(*args, IMAGE, *server_args)
-        return name
+        result = self.run(suffix, *args, IMAGE, *server_args)
+        container = result.stdout.decode().strip()
+        if not re.fullmatch(r"[0-9a-f]{64}", container):
+            raise DrillFailed("container_id_unavailable")
+        return container
 
     def sql(self, container: str, statement: str, check: bool = True) -> str:
         result = self.docker("exec", "-u", "postgres", container, "psql", "-X", "-A", "-t", "-v", "ON_ERROR_STOP=1",
@@ -136,7 +168,7 @@ class Stack:
         return result.stdout.decode().strip()
 
     def running(self, container: str) -> bool:
-        result = self.docker("inspect", "-f", "{{.State.Running}}", container, check=False)
+        result = self.docker("inspect", "-f", "{{.State.Running}}", container)
         return result.stdout.decode().strip() == "true"
 
     def logs(self, container: str) -> str:
@@ -155,33 +187,56 @@ class Stack:
             time.sleep(0.25)
         raise DrillFailed("postgres_not_ready")
 
+    def resources(self) -> tuple[list[str], list[str]]:
+        selection = ["--filter", "label=" + self.label]
+        containers = self.docker("ps", "-a", "--no-trunc", *selection, "--format", "{{.ID}} {{.Names}}")
+        volumes = self.docker("volume", "ls", *selection, "--format", "{{.Name}}")
+        ids = []
+        for line in containers.stdout.decode().splitlines():
+            parts = line.split()
+            if (len(parts) != 2 or not re.fullmatch(r"[0-9a-f]{64}", parts[0])
+                    or not parts[1].startswith(self.prefix + "-")):
+                raise DrillFailed("unexpected_container_in_cleanup")
+            ids.append(parts[0])
+        names = volumes.stdout.decode().splitlines()
+        if any(not name.startswith(self.prefix + "-") for name in names):
+            raise DrillFailed("unexpected_volume_in_cleanup")
+        return ids, names
+
     def cleanup(self) -> None:
-        for container in self.containers:
-            self.docker("rm", "-f", container, check=False)
-        for volume in self.volumes:
-            self.docker("volume", "rm", "-f", volume, check=False)
+        self.cleanup_state = "unverified"
+        self.deadline = time.monotonic() + CLEANUP_TIMEOUT
+        ids, names = self.resources()
+        if ids:
+            self.docker("rm", "--force", "--volumes", *ids)
+        if names:
+            self.docker("volume", "rm", *names)
+        if any(self.resources()):
+            raise DrillFailed("resources_remaining")
+        # The daemon may complete a create request after its client has timed out.
+        if self.creation_timed_out:
+            raise DrillFailed("reinspect_after_timed_out_create")
+        self.cleanup_state = "verified"
 
 
-def load_recovery_volume(stack: Stack, base_tar: Path, wal_tar: bytes, target: str) -> tuple[str, str]:
+def load_recovery_volume(stack: Stack, base_tar: Path, wal_files: dict[str, Path], target: str) -> tuple[str, str]:
     data, wal = stack.volume("recovery-" + secrets.token_hex(2)), stack.volume("wal-" + secrets.token_hex(2))
-    stack.docker("run", "--rm", "-i", "-u", "root", "-v", f"{wal}:/wal", IMAGE, "sh", "-euc",
-                 "tar -xf - -C /wal && chown -R postgres:postgres /wal", stdin=wal_tar)
+    with tempfile.TemporaryFile(dir=base_tar.parent) as wal_tar:
+        with tarfile.open(fileobj=wal_tar, mode="w") as archive:
+            for name, segment in wal_files.items():
+                archive.add(segment, arcname=name)
+        wal_tar.seek(0)
+        stack.run("load-wal-" + secrets.token_hex(4), "--rm", "-i", "-u", "root", "-v", f"{wal}:/wal",
+                  IMAGE, "sh", "-euc", "tar -xf - -C /wal && chown -R postgres:postgres /wal", stdin=wal_tar)
     settings = (f"restore_command = 'cp /wal/%f %p'\nrecovery_target_time = '{target}'\n"
                 "recovery_target_action = 'promote'\n")
     script = (f"mkdir -p {PGDATA} && tar -xf - -C {PGDATA} && touch {PGDATA}/recovery.signal && "
               f"printf %s \"$RECOVERY_SETTINGS\" >> {PGDATA}/postgresql.auto.conf && "
               f"chown -R postgres:postgres /var/lib/postgresql && chmod 700 {PGDATA}")
-    stack.docker("run", "--rm", "-i", "-u", "root", "-e", f"RECOVERY_SETTINGS={settings}",
-                 "-v", f"{data}:/var/lib/postgresql", IMAGE, "sh", "-euc", script, stdin=base_tar.read_bytes())
+    with base_tar.open("rb") as base:
+        stack.run("load-base-" + secrets.token_hex(4), "--rm", "-i", "-u", "root", "-e", f"RECOVERY_SETTINGS={settings}",
+                  "-v", f"{data}:/var/lib/postgresql", IMAGE, "sh", "-euc", script, stdin=base)
     return data, wal
-
-
-def wal_archive(files: dict[str, Path]) -> bytes:
-    buffer = io.BytesIO()
-    with tarfile.open(fileobj=buffer, mode="w") as archive:
-        for name, path in files.items():
-            archive.add(path, arcname=name)
-    return buffer.getvalue()
 
 
 def expect_refused(action) -> bool:
@@ -192,29 +247,30 @@ def expect_refused(action) -> bool:
     return False
 
 
-def run_drill(keys: KeyProvider, store: ObjectStore, rows: int, work: Path) -> dict[str, object]:
-    stack = Stack()
+def run_drill(keys: KeyProvider, store: ObjectStore, rows: int, work: Path, stack: Stack | None = None) -> dict[str, object]:
+    if stack is None:
+        stack = Stack()
     prefix = f"drill/{stack.prefix}"
     try:
         data_volume, staging = stack.volume("primary-data"), stack.volume("wal-staging")
-        stack.docker("run", "--rm", "-u", "root", "-v", f"{staging}:/wal-staging", IMAGE, "chown", "postgres:postgres", "/wal-staging")
+        stack.run("prepare-wal", "--rm", "-u", "root", "-v", f"{staging}:/wal-staging", IMAGE, "chown", "postgres:postgres", "/wal-staging")
         primary = stack.start(
             "primary", [f"{data_volume}:/var/lib/postgresql", f"{staging}:/wal-staging"],
             "-c", "wal_level=replica", "-c", "archive_mode=on", "-c", "archive_timeout=2s",
             "-c", "archive_command=test ! -f /wal-staging/%f && cp %p /wal-staging/%f")
         stack.wait_ready(primary)
-        if int(stack.sql(primary, "SHOW server_version_num")) < 180000:
-            raise DrillFailed("postgres_18_required")
+        if stack.sql(primary, "SHOW server_version_num") != "180006":
+            raise DrillFailed("postgres_18_6_required")
         stack.sql(primary, "CREATE TABLE public.m40_drill_probe(id bigint PRIMARY KEY, marker text NOT NULL)")
         stack.sql(primary, "INSERT INTO public.m40_drill_probe "
                            f"SELECT g,'synthetic-'||md5(g::text) FROM generate_series(1,{int(rows)}) g")
 
         started = time.monotonic()
         stack.docker("exec", "-u", "postgres", primary, "sh", "-euc",
-                     "mkdir /tmp/base && pg_basebackup -U postgres -D /tmp/base -Ft -X fetch --checkpoint=fast --no-password")
+                     "mkdir /tmp/base && pg_basebackup -U postgres -D /tmp/base -Ft -X fetch --checkpoint=fast --no-password", timeout=180)
         base_plain = work / "base.tar"
         with base_plain.open("wb") as out:
-            subprocess.run(["docker", "exec", "-u", "postgres", primary, "cat", "/tmp/base/base.tar"], stdout=out, check=True)
+            stack.docker("exec", "-u", "postgres", primary, "cat", "/tmp/base/base.tar", stdout=out, timeout=180)
         catalogue = {"base": seal_and_ship(keys, store, f"{prefix}/base/base.tar.enc", base_plain, work), "wal": []}
         base_plain.unlink()
         backup_seconds = time.monotonic() - started
@@ -245,27 +301,27 @@ def run_drill(keys: KeyProvider, store: ObjectStore, rows: int, work: Path) -> d
         for name in names:
             plain = work / name
             with plain.open("wb") as out:
-                subprocess.run(["docker", "exec", primary, "cat", f"/wal-staging/{name}"], stdout=out, check=True)
+                stack.docker("exec", primary, "cat", f"/wal-staging/{name}", stdout=out, timeout=180)
             catalogue["wal"].append(seal_and_ship(keys, store, f"{prefix}/wal/{name}.enc", plain, work))
             plain.unlink()
         if len(store.list(f"{prefix}/wal/")) != len(names) or not names:
             raise DrillFailed("wal_shipping_incomplete")
 
         # Disaster: the primary and every local copy are gone. Recovery may use only the store and the catalogue.
-        stack.docker("rm", "-f", primary)
-        stack.docker("volume", "rm", "-f", data_volume, staging)
-        stack.containers.remove(primary)
-        stack.volumes.remove(data_volume)
-        stack.volumes.remove(staging)
+        stack.docker("rm", "--force", "--volumes", primary)
+        stack.docker("volume", "rm", data_volume, staging)
 
         probe = catalogue["wal"][0]
         wrong_scope = dict(probe, objectId=str(uuid.uuid4()))
         tampered_name = f"{prefix}/tampered/segment.enc"
         copy = work / "tampered.enc"
         store.get(str(probe["name"]), copy)
-        raw = bytearray(copy.read_bytes())
-        raw[len(raw) // 2] ^= 0x01
-        copy.write_bytes(bytes(raw))
+        with copy.open("r+b") as payload:
+            midpoint = copy.stat().st_size // 2
+            payload.seek(midpoint)
+            byte = payload.read(1)
+            payload.seek(midpoint)
+            payload.write(bytes([byte[0] ^ 0x01]))
         store.put(tampered_name, copy)
         copy.unlink()
         tampered = dict(probe, name=tampered_name)
@@ -288,7 +344,7 @@ def run_drill(keys: KeyProvider, store: ObjectStore, rows: int, work: Path) -> d
             wal_files[name] = wal_dir / name
         fetched_seconds = time.monotonic() - restore_started
 
-        recovered_data, recovered_wal = load_recovery_volume(stack, restored_base, wal_archive(wal_files), target)
+        recovered_data, recovered_wal = load_recovery_volume(stack, restored_base, wal_files, target)
         restored = stack.start("restored", [f"{recovered_data}:/var/lib/postgresql", f"{recovered_wal}:/wal:ro"],
                                "-c", "archive_mode=off")
         stack.wait_ready(restored)
@@ -307,7 +363,7 @@ def run_drill(keys: KeyProvider, store: ObjectStore, rows: int, work: Path) -> d
         if stack.sql(restored, f"SELECT count(*) FROM public.m40_drill_probe WHERE id={int(rows) + 3}") != "1":
             raise DrillFailed("restored_cluster_not_writable")
 
-        gap_data, gap_wal = load_recovery_volume(stack, restored_base, wal_archive({}), target)
+        gap_data, gap_wal = load_recovery_volume(stack, restored_base, {}, target)
         without_wal = stack.start("without-wal", [f"{gap_data}:/var/lib/postgresql", f"{gap_wal}:/wal:ro"],
                                   "-c", "archive_mode=off")
         deadline = time.monotonic() + 120
@@ -331,7 +387,14 @@ def run_drill(keys: KeyProvider, store: ObjectStore, rows: int, work: Path) -> d
             "recovery_without_wal_refused": True,
         }
     finally:
-        stack.cleanup()
+        if stack.cleanup_state == "unverified":
+            already_failed = sys.exc_info()[0] is not None
+            try:
+                stack.cleanup()
+            except DrillFailed as exc:
+                print(f"M40_PITR_CLEANUP_UNVERIFIED run={stack.run_id} reason={exc}", file=sys.stderr, flush=True)
+                if not already_failed:
+                    raise
 
 
 def sha256_of_object(store: ObjectStore, name: str, work: Path) -> str:
@@ -343,32 +406,85 @@ def sha256_of_object(store: ObjectStore, name: str, work: Path) -> str:
         path.unlink(missing_ok=True)
 
 
+def posix_files_supported() -> bool:
+    return all(hasattr(os, name) for name in ("O_NOFOLLOW", "O_DIRECTORY", "fchmod"))
+
+
+def publish_evidence(path: Path, text: str) -> None:
+    # Replace a previous receipt atomically; interruption must never leave an old PASS for this run.
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as out:
+            temporary = Path(out.name)
+            out.write(text + "\n")
+            out.flush()
+            os.fsync(out.fileno())
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="M40 timed restore drill (synthetic, disposable containers)")
     parser.add_argument("--allow-local-test-providers", action="store_true")
     parser.add_argument("--rows", type=int, default=50000)
     parser.add_argument("--evidence", type=Path)
+    parser.add_argument("--cleanup-run", metavar="RUN_ID", help="Retry cleanup of one labelled synthetic run")
     args = parser.parse_args()
+    if args.cleanup_run is not None:
+        try:
+            stack = Stack(args.cleanup_run)
+            stack.cleanup()
+        except DrillFailed as exc:
+            print(f"M40_PITR_CLEANUP_UNVERIFIED reason={exc}", file=sys.stderr)
+            return 1
+        print(f"M40_PITR_CLEANUP_VERIFIED run={stack.run_id}")
+        return 0
+
+    stack = Stack()
+    print(f"M40_PITR_DRILL_START run={stack.run_id}", file=sys.stderr, flush=True)
+    evidence = {}
+    if args.evidence:
+        try:
+            publish_evidence(args.evidence, json.dumps({"status": "RUNNING", "run_id": stack.run_id, "cleanup": "unverified"}))
+        except OSError:
+            print("M40_PITR_DRILL_REFUSED evidence_unwritable", file=sys.stderr)
+            return 2
     try:
+        if not posix_files_supported():
+            raise ConfigurationRefused("posix_trusted_files_required")
+        if args.rows < 1:
+            raise ConfigurationRefused("positive_row_count_required")
         keys = key_provider_from_env(os.environ, args.allow_local_test_providers)
         store = object_store_from_env(os.environ, args.allow_local_test_providers)
+        stack.docker("version", "--format", "{{.Server.Version}}", timeout=8)
+        with tempfile.TemporaryDirectory(prefix="m40-drill-") as directory:
+            evidence = run_drill(keys, store, args.rows, Path(directory), stack)
+        status, code = "PASS", 0
     except ConfigurationRefused as exc:
-        print(f"M40_PITR_DRILL_REFUSED {exc}", file=sys.stderr)
-        return 2
-    work = Path(tempfile.mkdtemp(prefix="m40-drill-"))
-    try:
-        evidence = run_drill(keys, store, args.rows, work)
-    except (DrillFailed, Rejected, KeyRecoveryRefused, subprocess.CalledProcessError) as exc:
-        print(f"M40_PITR_DRILL_FAIL {type(exc).__name__}: {exc}", file=sys.stderr)
-        return 1
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
+        status, code = "REFUSED", 2
+        evidence["reason"] = str(exc)
+    except (DrillFailed, Rejected, KeyRecoveryRefused) as exc:
+        status, code = "FAIL", 1
+        evidence["reason"] = str(exc)
+    except KeyboardInterrupt:
+        status, code = "INTERRUPTED", 130
+        evidence["reason"] = "operator_interrupted"
+    except OSError:
+        status, code = "FAIL", 1
+        evidence["reason"] = "operating_system_error"
+    evidence.update(status=status, run_id=stack.run_id, cleanup=stack.cleanup_state)
     text = json.dumps(evidence, indent=1, sort_keys=True)
     if args.evidence:
-        args.evidence.write_text(text + "\n", encoding="utf-8")
+        try:
+            publish_evidence(args.evidence, text)
+        except OSError:
+            print("M40_PITR_DRILL_FAIL evidence_unwritable", file=sys.stderr)
+            return 1
     print(text)
-    print("M40_PITR_DRILL_PASS")
-    return 0
+    print(f"M40_PITR_DRILL_{status}", file=sys.stdout if code == 0 else sys.stderr)
+    return code
 
 
 if __name__ == "__main__":
