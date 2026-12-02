@@ -111,6 +111,15 @@
           "artifactUrl": "https://github.com/exerateanalytical/synqoria/pull/288",
           "reviewer": "none: author-run, not independently reviewed",
           "environment": "Author-run on Windows 11, JDK 25, local PostgreSQL 16.2 (NOT 18.6), synthetic data; reported by the authoring session; GitHub Actions on this head not yet green"
+        },
+        {
+          "requirementId": "M14-GATE-DATABASE",
+          "commitSha": "7bbb55ddbd682408585a2a1b0a55a37df4e3e319",
+          "command": "mvn -o -B -ntp verify (services/operations-core), migrations V001-V140 applied to a fresh database",
+          "result": "384 tests, 0 failures, 0 errors, 0 skipped, including 13 M14SurgeryPgTest. Handover tests cover forced RLS, forged writes by the runtime role, roster refusals, another facility and concurrent receipt and reassignment.",
+          "artifactUrl": "https://github.com/opeshealth/medicuria/pull/513",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 10, JDK 25.0.5, disposable postgres:18.6 container, restricted NOBYPASSRLS runtime role, synthetic data; no GitHub Actions run on this commit yet"
         }
       ],
       "source": "registers/production-completion-ownership-40-v1.json",
@@ -131,6 +140,15 @@
           "artifactUrl": "https://github.com/exerateanalytical/synqoria/pull/288",
           "reviewer": "none: author-run, not independently reviewed",
           "environment": "Author-run on Windows 11, JDK 25, local PostgreSQL 16.2 (NOT 18.6), synthetic data; reported by the authoring session; GitHub Actions on this head not yet green"
+        },
+        {
+          "requirementId": "M14-GATE-WEB",
+          "commitSha": "7bbb55ddbd682408585a2a1b0a55a37df4e3e319",
+          "command": "node --test tests/m14_proxy_mount.test.mjs tests/m14_ui_logic.test.mjs",
+          "result": "12 passed, 0 failed. Contract, proxy and EN/FR key checks only; no browser run and no next build.",
+          "artifactUrl": "https://github.com/opeshealth/medicuria/pull/513",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 10, JDK 25.0.5, disposable postgres:18.6 container, restricted NOBYPASSRLS runtime role, synthetic data; no GitHub Actions run on this commit yet"
         }
       ],
       "source": "registers/production-completion-ownership-40-v1.json",
@@ -151,18 +169,40 @@
       "type": "gate",
       "description": "OIDC/RBAC/ABAC, patient consent, privacy, audit and negative permission tests",
       "status": "unverified",
-      "evidence": [],
+      "evidence": [
+        {
+          "requirementId": "M14-GATE-SECURITY",
+          "commitSha": "7bbb55ddbd682408585a2a1b0a55a37df4e3e319",
+          "command": "mvn -o -B -ntp verify (services/operations-core), migrations V001-V140 applied to a fresh database",
+          "result": "384 tests, 0 failures, 0 errors, 0 skipped, including 13 M14SurgeryPgTest. RS256 synthetic tokens through the production security chain: missing token, sender, withdrawn grant and m14:receive-only reads. No live issuer.",
+          "artifactUrl": "https://github.com/opeshealth/medicuria/pull/513",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 10, JDK 25.0.5, disposable postgres:18.6 container, restricted NOBYPASSRLS runtime role, synthetic data; no GitHub Actions run on this commit yet"
+        }
+      ],
       "source": "registers/production-completion-ownership-40-v1.json",
-      "gate": "security"
+      "gate": "security",
+      "evidenceNote": "Author-run engineering evidence only; status unchanged until an independent reviewer verifies it."
     },
     {
       "id": "M14-GATE-RELIABILITY",
       "type": "gate",
       "description": "Idempotency, transactional outbox/inbox, rollback and fail-closed recovery",
       "status": "unverified",
-      "evidence": [],
+      "evidence": [
+        {
+          "requirementId": "M14-GATE-RELIABILITY",
+          "commitSha": "7bbb55ddbd682408585a2a1b0a55a37df4e3e319",
+          "command": "mvn -o -B -ntp verify (services/operations-core), migrations V001-V140 applied to a fresh database",
+          "result": "384 tests, 0 failures, 0 errors, 0 skipped, including 13 M14SurgeryPgTest. Replayed requests create one M37 message and one outbox event; changed content under a used command id is refused.",
+          "artifactUrl": "https://github.com/opeshealth/medicuria/pull/513",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 10, JDK 25.0.5, disposable postgres:18.6 container, restricted NOBYPASSRLS runtime role, synthetic data; no GitHub Actions run on this commit yet"
+        }
+      ],
       "source": "registers/production-completion-ownership-40-v1.json",
-      "gate": "reliability"
+      "gate": "reliability",
+      "evidenceNote": "Author-run engineering evidence only; status unchanged until an independent reviewer verifies it."
     },
     {
       "id": "M14-GATE-INTEGRATION",
@@ -555,6 +595,7 @@
     "2026-11-09 wiring (engineering evidence only, statuses remain unverified): one operations token may carry grants for several modules; OperationsActor keeps only the grants this path owns and refuses malformed grants or a token owning nothing here. Synthetic personas minted for this module. Remains dark behind the Issue #71 gate.",
     "2026-11-10 (engineering evidence only, no requirement claimed verified): every M14 French string (apps/web/lib/m14/m14.ts) was written without diacritics; 193 accented characters restored. A check confirmed the keys are unchanged and that, with accents removed, the text is identical to before (accents only); ambiguous cases were handled by phrase ('a' as the verb stays, 'a' meaning 'to' becomes 'à', 'Ceci enregistre que' and 'Compte rendu' stay). An existing test that required the unaccented 'deja reservee' now requires 'déjà réservée'. Regression test in tests/m14_ui_logic.test.mjs (fails without the fix, passes with it). Not browser-verified; not reviewed by a native French speaker.",
     "2026-11-29 desktop build -MZN8abCWHHhINyF94d8t at 8897fed43c1110bccedd638e5f71bb1220711bbe. Chrome retrieved the initial HTML for each of the 6 registered M14 pages in both English and French. Every document returned HTTP 200 with its selected language and matching explicitly marked content regions where present. This signed-out check verifies shared presentation only. See docs/program/handoffs/evidence/ui-2026-11-29/workspace-first-language.json.",
-    "2026-11-29 installed desktop application 04ce43272308f9b2f93bc99f1427c281c001f621, build UydKKuzkpzWl9tVYEPMgc. Chrome opened all 6 registered M14 screens in English at 1440px and French at 320px. Each measured page had one visible page title, the requested document language and no horizontal overflow. Staff-facing headings and navigation labels were free of module and screen codes. All measured reading and form controls were at least 20px. These signed-out and access-gated page measurements are recorded in docs/program/handoffs/evidence/ui-2026-11-29/workstation-labels-final.json."
+    "2026-11-29 installed desktop application 04ce43272308f9b2f93bc99f1427c281c001f621, build UydKKuzkpzWl9tVYEPMgc. Chrome opened all 6 registered M14 screens in English at 1440px and French at 320px. Each measured page had one visible page title, the requested document language and no horizontal overflow. Staff-facing headings and navigation labels were free of module and screen codes. All measured reading and form controls were at least 20px. These signed-out and access-gated page measurements are recorded in docs/program/handoffs/evidence/ui-2026-11-29/workstation-labels-final.json.",
+    "2026-12-02 M14-S06 recovery handover at 7bbb55ddbd682408585a2a1b0a55a37df4e3e319 (engineering evidence only, no requirement claimed verified): SBAR request to a named receiver whom the roster shows as active, on shift and holding m14:receive; M37 message and routed outbox event in the same transaction; identity check and read-back on the receipt; reasoned, append-only reassignment that cannot return to a sender. The M37 message needs an approved M14_HANDOVER_REQUEST template and a delivery provider. See services/operations-core/docs/M14_RECOVERY_HANDOVER.md. Issue #71 independent review still required."
   ]
 }

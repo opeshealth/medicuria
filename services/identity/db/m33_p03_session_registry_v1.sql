@@ -67,7 +67,7 @@ BEGIN
  PERFORM set_config('synqoria.cell',p_cell::text,true);
  UPDATE synqoria_identity.staff_session_registry SET signed_out_at=clock_timestamp()
  WHERE session_ref=synqoria_identity.m33_p03_ref(p_digest) AND cell_id=p_cell AND facility_id=p_fac
-   AND authenticator='P03_OIDC' AND signed_out_at IS NULL;
+   AND authenticator='P03_OIDC' AND signed_out_at IS NULL AND revoked_at IS NULL;
  accepted:=FOUND;
  PERFORM set_config('synqoria.cell',COALESCE(prior_cell,''),true);
  RETURN accepted;

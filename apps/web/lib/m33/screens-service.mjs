@@ -100,7 +100,9 @@ export function createScreensService({pool}){
    return (await c.query(
    `SELECT session_ref,actor_id,authenticator,created_at,last_activity_at,expires_at,revoked_at,revoked_by,revoke_reason,
      (revoked_at IS NULL AND signed_out_at IS NULL AND expires_at>clock_timestamp()) AS active
-     FROM synqoria_identity.staff_session_registry WHERE facility_id=$1 ORDER BY last_activity_at DESC LIMIT 200`,
+     FROM synqoria_identity.staff_session_registry WHERE facility_id=$1 ORDER BY active DESC,last_activity_at DESC
+     LIMIT GREATEST(200,(SELECT count(*) FROM synqoria_identity.staff_session_registry
+      WHERE facility_id=$1 AND revoked_at IS NULL AND signed_out_at IS NULL AND expires_at>clock_timestamp()))`,
    [identity.facility])).rows.map(x=>dates(x,["created_at","last_activity_at","expires_at","revoked_at"]));
   }),
   revokeSession:(identity,id,reason)=>S(identity,async c=>{

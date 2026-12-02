@@ -10,6 +10,9 @@ import {spawnSync} from "node:child_process";
 import {randomUUID,randomBytes} from "node:crypto";
 import pg from "pg";
 import {createPostgresStaffSessionStore} from "../apps/web/lib/postgres-staff-session-store.mjs";
+import {requireAuditedStaffLogout} from "../apps/web/lib/audited-staff-logout.mjs";
+import {revokeStaffRequestSession} from "../apps/web/lib/oidc-session-reauthorization.mjs";
+import {STAFF_TICKET_COOKIE} from "../apps/web/lib/opaque-staff-session.mjs";
 import {handleScreens,resolveAdminIdentity} from "../apps/web/lib/m33/screens-http.mjs";
 import {createScreensService} from "../apps/web/lib/m33/screens-service.mjs";
 if(process.env.SYNQORIA_POSTGRES_INTEGRATION!=="1")throw Error("Requires disposable PostgreSQL integration DB");
@@ -211,7 +214,32 @@ test("M33 session administration revokes the selected live P03 ticket across con
   assert.ok((await sessionRows()).every(row=>row.active===false));
   assert.equal(run(`SELECT count(*) FROM synqoria_identity.m33_screens_audit WHERE kind='SESSION_REVOKED' AND subject_ref='${firstRow.session_ref}'`),"1");
   await assert.rejects(tickets.query("SELECT actor_id FROM synqoria_identity.staff_session_registry"),/permission denied/i);
+  // Signing out after an administrative revocation is a completed no-op. It is not a store failure and leaves the revoked row unchanged.
+  const third=await store().issue(record),thirdRow=(await sessionRows()).find(row=>row.active);
+  assert.equal((await call(id(sessAdm),"POST",["sessions",thirdRow.session_ref,"revoke"],{body})).status,200);
+  const sessionStore=store(),audited=[];
+  const logout=requireAuditedStaffLogout({logout:request=>revokeStaffRequestSession(request,{sessionStore})},sessionStore,
+   {append:async event=>{audited.push(event);return {eventId:randomUUID()};}},{publicOrigin:"https://staff.synqoria.org/"});
+  const request=new Request("https://staff.synqoria.org/api/auth/logout",{method:"POST",
+   headers:{origin:"https://staff.synqoria.org",cookie:STAFF_TICKET_COOKIE+"="+third}});
+  assert.deepEqual(await logout.logout(request),{revoked:false});
+  assert.equal(audited.length,0);
+  assert.equal(run(`SELECT signed_out_at IS NULL FROM synqoria_identity.staff_session_registry WHERE session_ref='${thirdRow.session_ref}'`),"t");
  }finally{await tickets.end();}
+});
+
+test("S06 every active session stays listed and revocable behind more than 200 newer sessions",async()=>{
+ const busy=randomUUID(),oldest=randomUUID();
+ run(owner+`INSERT INTO synqoria_identity.m33_authorities VALUES('${cell}','${busy}','${sessAdm}',false,false,false,false,true,true,now()+interval '1 day');
+ INSERT INTO synqoria_identity.staff_session_registry(session_ref,cell_id,facility_id,actor_id,created_at,last_activity_at,expires_at)
+  VALUES('${oldest}','${cell}','${busy}','${nurse}',now()-interval '5 minutes',now()-interval '5 minutes',now()+interval '4 minutes');
+ INSERT INTO synqoria_identity.staff_session_registry(session_ref,cell_id,facility_id,actor_id,created_at,last_activity_at,expires_at)
+  SELECT gen_random_uuid(),'${cell}','${busy}',gen_random_uuid(),now(),now(),now()+interval '9 minutes' FROM generate_series(1,250);
+ INSERT INTO synqoria_identity.staff_session_registry(session_ref,cell_id,facility_id,actor_id,created_at,last_activity_at,expires_at,signed_out_at)
+  SELECT gen_random_uuid(),'${cell}','${busy}',gen_random_uuid(),now(),now(),now()+interval '9 minutes',now() FROM generate_series(1,250);`);
+ const items=(await call(id(sessAdm,busy),"GET",["sessions"])).body.items;
+ assert.equal(items.filter(row=>row.active).length,251);
+ assert.ok(items.some(row=>row.session_ref===oldest));
 });
 
 test("S07/G-S09 break-glass: request needs acknowledgement+eligible perms; review by different reviewer after end; final",async()=>{
