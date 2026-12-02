@@ -58,3 +58,25 @@ Printables (catalog `registers/hospital-document-template-catalog-v1.json`): DOC
 
 ## 8. Checkpoint statement
 Not complete, not production-ready, not accepted. Inventory is verified by search; client fences are unverified in CI by this worker; everything server-side is absent.
+
+## 9. Update 2026-12-02: patient reply bound to the displayed conversation
+
+Sections 1 to 8 describe 2026-11-08, before the portal service and screens were built. This section covers commit `470c553bdca8bd028511c972607e9b6f5b4ada40`. Every M18 requirement stays `unverified`, and Issue #71 review is still required.
+
+**Fault (audit in PR #517, `platform.md`, P1 M18 native patient messaging; reproduced).** In `packages/mobile-runtime/ui/PatientHome.tsx` the load hook kept the previous conversation on screen while the next one loaded, and accepted responses in any order. Send used the newly selected ID, and one draft was shared by all conversations. A reply written under one care team's conversation could therefore be posted to another team. The server could not notice, because a reply carried no team.
+
+**Behaviour now**
+* Loaded data belongs to the route and subject that requested it. After a switch the old conversation and its form disappear at once, and late responses or refusals are dropped.
+* Send and Mark as read use the ID of the conversation on screen. A response naming another conversation is not shown.
+* The receiving care team is shown above the messages (EN/FR).
+* Drafts are kept per conversation, in memory only. A successful send clears only the text that was sent. Mark as read no longer erases the draft.
+* `POST /api/v1/portal/me/threads/{id}/messages` requires `teamCode`. If it is not the thread's own team the service answers 409 `thread_team_mismatch` and writes nothing, not even the idempotency record. A missing or malformed `teamCode` is refused before anything is written. The web portal sends the field too. No migration was needed: the V114 trigger already makes a thread's team immutable.
+* Deploy the service with the web portal and app. An older client's reply is refused and not stored.
+
+**Basis.** IEC 62366-1 (use errors in medical device user interfaces) and the Joint Commission patient-safety goal on correct identification are the general principles: the recipient is visible and checked again when the action is taken. They were not opened for this work and no clause is quoted.
+
+**Tests run**
+* `node --test packages/mobile-runtime/tests/patient-messages.test.mjs`: 9 of 9 failed before, 9 of 9 pass after.
+* `PatientScreensPgTest` on PostgreSQL 18.6 with the team check absent: 12 run, 1 failed (the new test). With the check, `mvn verify`: 28 run, 0 failed, 0 errors, 0 skipped. All tables in `synqoria_portal` have FORCE RLS.
+
+**Not covered.** No device or emulator run. A staff reply is checked by permission and facility, not by care-team membership, because M18 holds no team roster. In the mobile appointment screen (M18-S04) the cancellation-reason text still carries over when another appointment is opened; the cancel action itself uses the appointment on screen.
