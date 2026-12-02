@@ -111,6 +111,15 @@
           "artifactUrl": "https://github.com/exerateanalytical/synqoria/pull/284",
           "reviewer": "none: author-run, not independently reviewed",
           "environment": "Author-run on Windows 11, JDK 25, local PostgreSQL 16.2 (NOT 18.6), synthetic data; reported by the authoring session; GitHub Actions on this head not yet green"
+        },
+        {
+          "requirementId": "M15-GATE-DATABASE",
+          "commitSha": "42dacde66686eddb71534e9f1153a06e6055637c",
+          "command": "mvn -B -ntp clean verify (services/operations-core), fresh database with all migrations through V140 and R001",
+          "result": "387 tests, 0 failures, 0 errors, 0 skipped, including BloodApiPgTest 15 and BloodWorkflowTest 4",
+          "artifactUrl": "https://github.com/Opesware-Technologies/medicuria/blob/claude/m15-administration-compatibility-recheck/docs/program/handoffs/evidence/m15-administration-compatibility-2026-12-02.md",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 10, Microsoft OpenJDK 25.0.5, disposable PostgreSQL 18.6, restricted runtime role, synthetic data"
         }
       ],
       "source": "registers/production-completion-ownership-40-v1.json",
@@ -557,6 +566,7 @@
     "2026-11-10 (engineering evidence only, no requirement claimed verified): the M15 language picker offered 'Francais' (no cedilla), and an existing test required that spelling. It now reads 'Français'; the test requires the correct spelling and rejects the old one (fails without the fix, passes with it). Known remaining defect: the whole M15 French dictionary is still written without diacritics (e.g. 'e' for 'é'); not fixed here. Not browser-verified.",
     "2026-11-10 (engineering evidence only, no requirement claimed verified): every M15 French string (the workbench dictionary, the six screen names and the server-refusal messages) is now written with its accents; 23 dictionary lines and 20 other strings corrected. A check confirmed the keys are unchanged and that, with accents removed, the text is identical to before (accents only). Regression test in tests/m15_blood_web.test.mjs (fails without the fix, passes with it). Not browser-verified; not reviewed by a native French speaker.",
     "2026-11-29 desktop build -MZN8abCWHHhINyF94d8t at 8897fed43c1110bccedd638e5f71bb1220711bbe. Chrome retrieved the initial HTML for each of the 6 registered M15 pages in both English and French. Every document returned HTTP 200 with its selected language and matching explicitly marked content regions where present. This signed-out check verifies shared presentation only. See docs/program/handoffs/evidence/ui-2026-11-29/workspace-first-language.json.",
-    "2026-11-29 installed desktop application 04ce43272308f9b2f93bc99f1427c281c001f621, build UydKKuzkpzWl9tVYEPMgc. Chrome opened all 6 registered M15 screens in English at 1440px and French at 320px. Each measured page had one visible page title, the requested document language and no horizontal overflow. Staff-facing headings and navigation labels were free of module and screen codes. All measured reading and form controls were at least 20px. These signed-out and access-gated page measurements are recorded in docs/program/handoffs/evidence/ui-2026-11-29/workstation-labels-final.json."
+    "2026-11-29 installed desktop application 04ce43272308f9b2f93bc99f1427c281c001f621, build UydKKuzkpzWl9tVYEPMgc. Chrome opened all 6 registered M15 screens in English at 1440px and French at 320px. Each measured page had one visible page title, the requested document language and no horizontal overflow. Staff-facing headings and navigation labels were free of module and screen codes. All measured reading and form controls were at least 20px. These signed-out and access-gated page measurements are recorded in docs/program/handoffs/evidence/ui-2026-11-29/workstation-labels-final.json.",
+    "2026-12-02 (engineering evidence only, no requirement claimed verified): ADMINISTER now re-validates the reserved grouping, crossmatch and policy in the transaction that records START, using the check ISSUE already applied. Before, a crossmatch that expired or was withdrawn after issue still produced HTTP 200 and a START. V091 orders a concurrent withdrawal against issue and start. Known open finding: a new contradictory crossmatch recorded without revoking the reserved one does not block; the transfusion authority must decide that rule. Issue #71 independent review still required. See docs/program/handoffs/evidence/m15-administration-compatibility-2026-12-02.md."
   ]
 }
