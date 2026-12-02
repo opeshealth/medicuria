@@ -7,6 +7,7 @@ on:
       - 'tests/test_operations_record_dto_parity.py'
       - '.github/workflows/operations-record-dto-parity.yml'
   push:
+    branches: [main]
     paths:
       - 'services/operations-core/src/main/java/org/synqoria/operations/**'
       - 'contracts/openapi/synqoria-operations-record-dtos-v1.json'
