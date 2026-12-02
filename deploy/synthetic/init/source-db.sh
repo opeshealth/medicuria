@@ -27,6 +27,8 @@ db_for_schema() {
     synqoria_fleet) echo fleet_synthetic_test ;;
     synqoria_content) echo content_synthetic_test ;;
     synqoria_hr) echo hr_synthetic_test ;;
+    synqoria_insurance) db_for_service insurance-core ;;
+    synqoria_specialty) db_for_service specialty-core ;;
     synqoria_integration) echo integration_synthetic_test ;;
     synqoria_nutrition) echo nutrition_synthetic_test ;;
     synqoria_offline) echo offline_synthetic_test ;;

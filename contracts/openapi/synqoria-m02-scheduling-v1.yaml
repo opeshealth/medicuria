@@ -133,6 +133,35 @@ components:
         cell: {type: string, format: uuid}
         facility: {type: string, format: uuid}
 paths:
+  /api/v1/scheduling/patient-selection:
+    post:
+      operationId: resolveSchedulingPatientProof
+      description: Resolve one independently issued proof within the active hospital cell and facility. Requires m02:read_patient and the exact purpose permission. The response contains only the patient reference. Booking revalidates the proof.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [proofId, purpose]
+              properties:
+                proofId: {type: string, format: uuid}
+                purpose: {type: string, enum: [BOOK, WAITLIST]}
+      responses:
+        '200':
+          description: Verified patient reference
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [patientRef]
+                additionalProperties: false
+                properties:
+                  patientRef: {type: string, format: uuid}
+        '401': {description: Authentication required}
+        '403': {description: Required scheduling permission missing}
+        '409': {description: Proof unavailable}
+        '422': {description: Invalid purpose}
   /api/v1/scheduling/{collection}:
     get:
       operationId: listScopedScheduling
@@ -307,6 +336,7 @@ paths:
   /api/v1/scheduling/appointments/{id}/reschedule:
     post:
       operationId: rescheduleAppointment
+      description: Move the appointment with all currently held resources in one transaction. The replacement primary slot must have a covering open slot on every companion resource. A conflict preserves the previous appointment and holds.
       parameters:
         - $ref: '#/components/parameters/Idempotency'
         - name: id

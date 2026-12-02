@@ -114,6 +114,19 @@ class SchedulingBookingFlowRegressionIntegrationTest{
  }
  long count(String sql,Object...a){return admin.queryForObject(sql,Long.class,a);}
 
+ @Test void schedulerResolvesAnIndependentProofWithoutRegistryPermission()throws Exception{
+  UUID patient=UUID.randomUUID(),verified=proof(patient);
+  String path=B+"/patient-selection",body=M.writeValueAsString(Map.of("proofId",verified,"purpose","BOOK"));
+  var result=call("POST",path,t("m02:book","m02:read_patient"),body);
+  assertEquals(200,result.statusCode(),result.body());
+  assertEquals(Map.of("patientRef",patient.toString()),map(result));
+  assertEquals("no-store",result.headers().firstValue("Cache-Control").orElse(""));
+  assertEquals(403,call("POST",path,t("m02:read_patient"),body).statusCode());
+  assertEquals(403,call("POST",path,t("m02:book"),body).statusCode());
+  assertEquals(401,call("POST",path,null,body).statusCode());
+  var hidden=call("POST",path,token(CELL,UUID.randomUUID(),"m02:book","m02:read_patient"),body);
+  assertEquals(409,hidden.statusCode());assertEquals(Map.of("error","evidence_unavailable"),map(hidden));
+ }
  /** Search availability -> book -> conflict with alternatives -> confirm -> arrive -> link -> fulfil, then cancel/no-show with retained reasons, waitlist offer/expiry/accept, slot block, history. */
  @Test void completeSchedulerJourneyOverHttpOnRestrictedFORCERLSRole()throws Exception{
   assertEquals(201,call("POST",B+"/facility/settings",t("m02:facility_settings"),"{\"timeZone\":\"Africa/Douala\"}").statusCode());
