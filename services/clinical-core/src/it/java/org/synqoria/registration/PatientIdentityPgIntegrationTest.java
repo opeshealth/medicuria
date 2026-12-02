@@ -198,4 +198,41 @@ final class PatientIdentityPgIntegrationTest {
   var other=who(tenant,fac2,ALL);assertTrue(svc(other).duplicateCandidates(other,h,10).isEmpty());
   refused("invalid_lookup",()->svc(reg).duplicateCandidates(reg,new byte[5],10));
  }
+
+ @Test void aDemographicOrVerificationReplayMustMatchWhatWasRecorded()throws Exception{
+  ready();fixtures();var reg=who(ALL);var other=who(ALL);UUID p=register(reg,"Bound One");
+  UUID change=UUID.randomUUID();svc(reg).changeDemographics(reg,change,p,1,known("Bound Uno"),false,"SPELLING_FIX",now);
+  refused("command_id_reused",()->svc(reg).changeDemographics(reg,change,p,1,known("Never Saved"),false,"SPELLING_FIX",now));
+  refused("command_id_reused",()->svc(reg).changeDemographics(reg,change,p,1,known("Bound Uno"),false,"OTHER_REASON",now));
+  refused("command_id_reused",()->svc(reg).changeDemographics(reg,change,p,2,known("Bound Uno"),false,"SPELLING_FIX",now));
+  refused("command_id_reused",()->svc(other).changeDemographics(other,change,p,1,known("Bound Uno"),false,"SPELLING_FIX",now));
+  UUID verify=UUID.randomUUID();svc(other).verifyIdentity(other,verify,p,2,"national-id-check-1",now);
+  refused("command_id_reused",()->svc(other).verifyIdentity(other,verify,p,2,"national-id-check-2",now));
+  // The change is still recognised after a verification and a later correction moved the record on.
+  svc(reg).changeDemographics(reg,UUID.randomUUID(),p,3,known("Bound Corrected"),true,"LEGAL_NAME_CORRECTION",now);
+  var again=svc(reg).changeDemographics(reg,change,p,1,known("Bound Uno"),false,"SPELLING_FIX",now);assertTrue(again.replayed());assertEquals(2L,again.revision());
+  assertEquals("Bound Corrected",str("SELECT legal_name FROM patient_registration_demographics WHERE patient_id=?",p));
+ }
+
+ @Test void aDecisionReplayBelongsToTheRequestItDecided()throws Exception{
+  ready();fixtures();var reg=who(ALL);var decider=who(ALL);UUID p=register(reg,"Decided Keep"),q=register(reg,"Decided Dup");
+  UUID r1=UUID.randomUUID(),r2=UUID.randomUUID(),reject=UUID.randomUUID();
+  svc(reg).requestMerge(reg,UUID.randomUUID(),r1,q,p,"duplicate-review-0010",now);
+  svc(decider).decideMerge(decider,reject,r1,false,"NOT_SAME_PERSON",now);
+  svc(reg).changeDemographics(reg,UUID.randomUUID(),q,1,known("Decided Dup Two"),false,"SPELLING_FIX",now); // the outbox takes one merge request event per patient revision
+  svc(reg).requestMerge(reg,UUID.randomUUID(),r2,q,p,"duplicate-review-0011",now);
+  refused("command_id_reused",()->svc(decider).decideMerge(decider,reject,r2,false,"NOT_SAME_PERSON",now));
+  refused("command_id_reused",()->svc(decider).decideMerge(decider,reject,r1,false,"OTHER_REASON",now));
+  assertTrue(svc(decider).decideMerge(decider,reject,r1,false,"NOT_SAME_PERSON",now).replayed());
+  assertEquals("PENDING",str("SELECT status FROM patient_merge_requests WHERE request_id=?",r2));
+ }
+
+ @Test void concurrentRetriesOfOneDecisionAllReceiveTheSameResult()throws Exception{
+  ready();fixtures();var reg=who(ALL);var decider=who(ALL);UUID a=register(reg,"Decide One"),b=register(reg,"Decide Two"),r=UUID.randomUUID(),cmd=UUID.randomUUID();
+  svc(reg).requestMerge(reg,UUID.randomUUID(),r,a,b,"duplicate-review-0012",now);
+  var pool=java.util.concurrent.Executors.newFixedThreadPool(8);var go=new java.util.concurrent.CountDownLatch(1);List<java.util.concurrent.Future<PatientIdentityJdbc.Outcome>> fs=new ArrayList<>();
+  for(int i=0;i<8;i++)fs.add(pool.submit(()->{go.await();return svc(decider).decideMerge(decider,cmd,r,true,"CONFIRMED_SAME",now);}));
+  go.countDown();pool.shutdown();int first=0;for(var f:fs){var o=f.get(60,java.util.concurrent.TimeUnit.SECONDS);assertEquals(2L,o.revision());if(!o.replayed())first++;}
+  assertEquals(1,first);assertEquals(1L,count("SELECT count(*) FROM patient_identity_events WHERE command_id=?",cmd));
+ }
 }

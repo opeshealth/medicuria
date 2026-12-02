@@ -47,7 +47,7 @@ final class PatientRegistryHttpPgIntegrationTest {
     public boolean shiftValid(TrustedAccessContext a,Instant n){return true;}
     public boolean grantsCurrent(TrustedAccessContext a,Instant n){return true;}},
    Clock.systemUTC(),new byte[32]);
-  server=HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(),0),0);server.createContext("/",handler);server.start();
+  server=HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(),0),0);server.createContext("/",handler);server.setExecutor(r->Thread.ofVirtual().start(r));server.start();
   base=URI.create("http://127.0.0.1:"+server.getAddress().getPort());
  }
  private HttpResponse<String> call(String method,String path,String token,String body)throws Exception{
@@ -105,6 +105,73 @@ final class PatientRegistryHttpPgIntegrationTest {
    assertEquals(404,call("GET","/api/v1/clinical/patients/"+p,tok("ELSE"),null).statusCode(),"another facility cannot see the patient");
    assertEquals(200,call("GET","/api/v1/clinical/patients/"+p,tok("READER"),null).statusCode());
    assertEquals(1L,count("SELECT count(*) FROM patient_master_index WHERE tenant_id=?",tenant),"only the one legitimate registration exists");
+  }finally{server.stop(0);}
+ }
+
+ private String registered(String name)throws Exception{var r=call("POST","/api/v1/clinical/patients",tok("ALICE"),registerBody(UUID.randomUUID(),name));assertEquals(201,r.statusCode(),r.body());return field(r.body(),"patientId");}
+ private static String mergeBody(UUID cmd,String source,String target,String evidence){return "{\"commandId\":\""+cmd+"\",\"sourcePatientId\":\""+source+"\",\"targetPatientId\":\""+target+"\",\"evidenceRef\":\""+evidence+"\"}";}
+ private HttpResponse<String> merge(String who,String body)throws Exception{return call("POST","/api/v1/clinical/patients/merge-requests",tok(who),body);}
+ private HttpResponse<String> decide(String request,UUID cmd,boolean approve,String reason)throws Exception{
+  return call("POST","/api/v1/clinical/patients/merge-requests/"+request+"/decision",tok("BOB"),"{\"commandId\":\""+cmd+"\",\"approve\":"+approve+",\"reasonCode\":\""+reason+"\"}");
+ }
+ private static void sameReceipt(HttpResponse<String> first,HttpResponse<String> retry){
+  assertEquals(200,retry.statusCode(),retry.body());assertEquals("true",field(retry.body(),"replay"));
+  assertEquals(field(first.body(),"requestId"),field(retry.body(),"requestId"),"a retry names the stored request");assertEquals("PENDING",field(retry.body(),"status"));
+ }
+
+ @Test void aMergeRequestRetryReturnsTheStoredRequest()throws Exception{
+  ready();start();try{
+   String src=registered("Retry Source"),dst=registered("Retry Target");
+   UUID cmd=UUID.randomUUID();String body=mergeBody(cmd,src,dst,"duplicate-review-retry1");
+   var first=merge("ALICE",body);assertEquals(201,first.statusCode(),first.body());String id=field(first.body(),"requestId");
+   sameReceipt(first,merge("ALICE",body));
+   assertEquals(1L,count("SELECT count(*) FROM patient_merge_requests WHERE tenant_id=?",tenant));
+   assertEquals(1L,count("SELECT count(*) FROM patient_identity_events WHERE command_id=?",cmd));
+   assertEquals(1L,count("SELECT count(*) FROM clinical_outbox WHERE correlation_id=? AND event_type='patient.merge.requested'",cmd));
+   // After a rejection and a record change the same pair is proposed again; the old command still names the old request.
+   assertEquals(200,decide(id,UUID.randomUUID(),false,"NOT_SAME_PERSON").statusCode());
+   assertEquals(200,call("POST","/api/v1/clinical/patients/"+src+"/demographics",tok("ALICE"),update(UUID.randomUUID(),1,"Retry Source Two")).statusCode());
+   var again=merge("ALICE",mergeBody(UUID.randomUUID(),src,dst,"duplicate-review-retry1"));assertEquals(201,again.statusCode(),again.body());assertNotEquals(id,field(again.body(),"requestId"));
+   sameReceipt(first,merge("ALICE",body));
+   assertEquals(200,decide(field(again.body(),"requestId"),UUID.randomUUID(),true,"CONFIRMED_SAME").statusCode());
+   sameReceipt(first,merge("ALICE",body));
+   assertEquals("MERGED",str("SELECT identity_status FROM patient_master_index WHERE patient_id=?::uuid",src));
+  }finally{server.stop(0);}
+ }
+
+ @Test void aMergeRequestKeyReusedForADifferentRequestIsRefused()throws Exception{
+  ready();start();try{
+   String src=registered("Collision Source"),dst=registered("Collision Target"),other=registered("Collision Other");
+   UUID cmd=UUID.randomUUID();String body=mergeBody(cmd,src,dst,"duplicate-review-first");
+   assertEquals(201,merge("ALICE",body).statusCode());
+   for(var changed:List.of(mergeBody(cmd,other,dst,"duplicate-review-first"),mergeBody(cmd,src,other,"duplicate-review-first"),mergeBody(cmd,src,dst,"duplicate-review-changed"))){
+    var r=merge("ALICE",changed);assertEquals(409,r.statusCode(),r.body());assertEquals("command_id_reused",field(r.body(),"code"));
+   }
+   assertEquals("command_id_reused",field(merge("BOB",body).body(),"code"),"another person cannot claim this command");
+   assertEquals(403,merge("READER",body).statusCode(),"a retry still needs the capability");
+   assertEquals(404,merge("ELSE",body).statusCode(),"another facility cannot see the stored request");
+   assertEquals(1L,count("SELECT count(*) FROM patient_merge_requests WHERE tenant_id=?",tenant));
+  }finally{server.stop(0);}
+ }
+
+ /** Eight identical requests are all in flight while the source row is locked, so none can have seen another's result first. */
+ @Test void concurrentMergeRequestRetriesCreateOneRequest()throws Exception{
+  ready();start();try{
+   String src=registered("Race Source"),dst=registered("Race Target");UUID cmd=UUID.randomUUID();String body=mergeBody(cmd,src,dst,"duplicate-review-race1");
+   var pool=java.util.concurrent.Executors.newFixedThreadPool(8);List<java.util.concurrent.Future<HttpResponse<String>>> fs=new ArrayList<>();
+   try(Connection hold=admin()){
+    hold.setAutoCommit(false);exec(hold,"UPDATE patient_master_index SET revision=revision+1 WHERE patient_id=?",UUID.fromString(src));
+    for(int i=0;i<8;i++)fs.add(pool.submit(()->merge("ALICE",body)));
+    long waiting=0;for(int i=0;i<60&&waiting<8;i++){Thread.sleep(50);waiting=count("SELECT count(*) FROM pg_stat_activity WHERE usename=? AND wait_event_type='Lock'",env("SYNQORIA_CC_TEST_DB_USER"));}
+    hold.rollback();
+    assertEquals(8L,waiting,"all eight are in flight");
+   }finally{pool.shutdown();}
+   int created=0;Set<String> ids=new HashSet<>();
+   for(var f:fs){var r=f.get(60,java.util.concurrent.TimeUnit.SECONDS);assertTrue(Set.of(200,201).contains(r.statusCode()),r.body());if(r.statusCode()==201)created++;ids.add(field(r.body(),"requestId"));}
+   assertEquals(1,created);assertEquals(1L,count("SELECT count(*) FROM patient_merge_requests WHERE tenant_id=?",tenant));
+   assertEquals(Set.of(str("SELECT request_id::text FROM patient_merge_requests WHERE tenant_id=?",tenant)),ids);
+   assertEquals(1L,count("SELECT count(*) FROM patient_identity_events WHERE command_id=?",cmd));
+   assertEquals(1L,count("SELECT count(*) FROM clinical_outbox WHERE correlation_id=?",cmd));
   }finally{server.stop(0);}
  }
 }

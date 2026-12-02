@@ -11,7 +11,8 @@ import org.synqoria.security.TrustedAccessContext;
  * duplicate-candidate lookup and merge governance (a request with evidence, a DIFFERENT person decides, never automatic).
  * Every operation runs in ONE explicit transaction on a connection already bound to the verified scope (ScopedDbTransaction); the database
  * (FORCE RLS, V023 transition guard, R003 grants) is the last line of defence, these checks give typed refusals before it.
- * Idempotent: a repeated commandId with the same effect replays; the same commandId with a different effect is refused.
+ * Idempotent: a repeated commandId with the same effect replays the recorded result, also when the retries are concurrent;
+ * the same commandId with a different effect, or from a different person, is refused.
  */
 public final class PatientIdentityJdbc {
  public static final class Refused extends RuntimeException {
@@ -20,6 +21,8 @@ public final class PatientIdentityJdbc {
   public String code(){return code;}
  }
  public record Outcome(boolean replayed, long revision) {}
+ /** The stored merge request. A replay carries the original request id, never the id proposed by the retry. */
+ public record MergeRequested(boolean replayed, long revision, UUID requestId) {}
  private static final Pattern REASON=Pattern.compile("^[A-Z][A-Z0-9_]{2,63}$");
  private static final Pattern EVIDENCE=Pattern.compile("^[A-Za-z0-9:._/-]{8,200}$");
  private final RegistrationJdbc.Connections connections;
@@ -71,6 +74,40 @@ public final class PatientIdentityJdbc {
    }
   }
  }
+ private record Recorded(long revision,Timestamp at){}
+ /**
+  * Serialises one command id until this transaction ends, then returns what it recorded earlier, or null when it is new.
+  * The patient, kind, actor, reason, evidence and related patient must all match the recorded event.
+  */
+ private Recorded recorded(Connection c,TrustedAccessContext a,UUID command,UUID patient,String kind,String reason,String evidence,UUID related) throws SQLException {
+  try(PreparedStatement s=c.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended(?,0))")){
+   s.setQueryTimeout(5);s.setString(1,"m01-identity|"+a.tenantId()+"|"+a.facilityId()+"|"+command);s.executeQuery().close();
+  }
+  try(PreparedStatement s=c.prepareStatement("SELECT patient_id,event_kind,actor_id,reason_code,evidence_ref,related_patient_id,patient_revision,recorded_at FROM patient_identity_events WHERE command_id=?")){
+   s.setQueryTimeout(5);s.setObject(1,command);
+   try(ResultSet r=s.executeQuery()){
+    if(!r.next())return null;
+    if(!patient.equals(r.getObject(1,UUID.class))||!kind.equals(r.getString(2))||!a.actorId().equals(r.getObject(3,UUID.class))
+     ||!Objects.equals(reason,r.getString(4))||!Objects.equals(evidence,r.getString(5))||!Objects.equals(related,r.getObject(6,UUID.class)))throw new Refused("command_id_reused");
+    return new Recorded(r.getLong(7),r.getTimestamp(8));
+   }
+  }
+ }
+ /** True when revision {@code revision} stored exactly these demographics: the first state superseded at or after it, else the current one. */
+ private boolean storedDemographics(Connection c,UUID patient,long revision,RegistrationDraft d) throws SQLException {
+  try(PreparedStatement s=c.prepareStatement("SELECT legal_name,date_of_birth,estimated_age_years,birth_information_status,preferred_language FROM ("
+    +"SELECT revision,legal_name,date_of_birth,estimated_age_years,birth_information_status,preferred_language FROM patient_demographic_history WHERE patient_id=? AND revision>=?"
+    +" UNION ALL SELECT 9223372036854775807,legal_name,date_of_birth,estimated_age_years,birth_information_status,preferred_language FROM patient_registration_demographics WHERE patient_id=?"
+    +") states ORDER BY revision LIMIT 1")){
+   s.setQueryTimeout(5);bind(s,patient,revision,patient);
+   try(ResultSet r=s.executeQuery()){
+    if(!r.next())return false;
+    java.sql.Date dob=r.getDate(2);int age=r.getInt(3);Integer years=r.wasNull()?null:age;
+    return Objects.equals(d.legalName(),r.getString(1))&&Objects.equals(d.dateOfBirth(),dob==null?null:dob.toLocalDate())&&Objects.equals(d.estimatedAgeYears(),years)
+     &&d.birthInformation().name().equals(r.getString(4))&&Objects.equals(d.language(),r.getString(5));
+   }
+  }
+ }
  private void event(Connection c,TrustedAccessContext a,UUID command,UUID patient,long revision,String kind,String reason,String evidence,UUID related,Instant now) throws SQLException {
   exec(c,"INSERT INTO patient_identity_events (tenant_id,facility_id,event_id,command_id,patient_id,patient_revision,event_kind,actor_id,reason_code,evidence_ref,related_patient_id,recorded_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
    a.tenantId(),a.facilityId(),UUID.randomUUID(),command,patient,revision,kind,a.actorId(),reason,evidence,related,now);
@@ -86,7 +123,11 @@ public final class PatientIdentityJdbc {
   if(!draft.plausibleAt(java.time.LocalDate.ofInstant(now,java.time.ZoneOffset.UTC)))throw new Refused("implausible_birth_date");
   String kind=correction?"DEMOGRAPHICS_CORRECTED":"DEMOGRAPHICS_UPDATED";
   return tx(c->{
-   Long done=replay(c,command,patient,kind);if(done!=null)return new Outcome(true,done);
+   Recorded done=recorded(c,a,command,patient,kind,reasonCode,null,null);
+   if(done!=null){
+    if(done.revision()!=expectedRevision+1||!storedDemographics(c,patient,done.revision(),draft))throw new Refused("command_id_reused");
+    return new Outcome(true,done.revision());
+   }
    Master m=lock(c,patient);
    if("MERGED".equals(m.status()))throw new Refused("patient_merged");
    if(m.revision()!=expectedRevision)throw new Refused("stale_revision");
@@ -116,7 +157,8 @@ public final class PatientIdentityJdbc {
  public Outcome verifyIdentity(TrustedAccessContext a,UUID command,UUID patient,long expectedRevision,String evidenceRef,Instant now){
   need(a,"patient:identity-verify");evidence(evidenceRef);
   return tx(c->{
-   Long done=replay(c,command,patient,"IDENTITY_VERIFIED");if(done!=null)return new Outcome(true,done);
+   Recorded done=recorded(c,a,command,patient,"IDENTITY_VERIFIED",null,evidenceRef,null);
+   if(done!=null){if(done.revision()!=expectedRevision+1)throw new Refused("command_id_reused");return new Outcome(true,done.revision());}
    Master m=lock(c,patient);
    if("MERGED".equals(m.status()))throw new Refused("patient_merged");
    if(!"PROVISIONAL".equals(m.status()))throw new Refused("not_provisional");
@@ -133,19 +175,31 @@ public final class PatientIdentityJdbc {
   });
  }
 
- /** Records a merge proposal with evidence. Nothing is merged. */
- public Outcome requestMerge(TrustedAccessContext a,UUID command,UUID requestId,UUID source,UUID target,String evidenceRef,Instant now){
+ /** Records a merge proposal with evidence. Nothing is merged. A replay returns the original request. */
+ public MergeRequested requestMerge(TrustedAccessContext a,UUID command,UUID requestId,UUID source,UUID target,String evidenceRef,Instant now){
   need(a,"patient:merge-request");evidence(evidenceRef);
   if(source.equals(target))throw new Refused("same_patient");
   return tx(c->{
-   Long done=replay(c,command,source,"MERGE_REQUESTED");if(done!=null)return new Outcome(true,done);
+   Recorded done=recorded(c,a,command,source,"MERGE_REQUESTED",null,evidenceRef,target);
+   if(done!=null){
+    // The event and its request were written in one transaction with the same time, so these columns name that request.
+    try(PreparedStatement q=c.prepareStatement("SELECT request_id FROM patient_merge_requests WHERE source_patient_id=? AND target_patient_id=? AND evidence_ref=? AND requested_by=? AND requested_at=?")){
+     q.setQueryTimeout(5);bind(q,source,target,evidenceRef,a.actorId());q.setTimestamp(5,done.at());
+     try(ResultSet r=q.executeQuery()){
+      if(!r.next())throw new Refused("unavailable");
+      UUID original=r.getObject(1,UUID.class);
+      if(r.next())throw new Refused("unavailable"); // never guess between two requests
+      return new MergeRequested(true,done.revision(),original);
+     }
+    }
+   }
    Master s=lock(c,source),t=lock(c,target);
    if("MERGED".equals(s.status())||"MERGED".equals(t.status()))throw new Refused("patient_merged");
    exec(c,"INSERT INTO patient_merge_requests (tenant_id,facility_id,request_id,source_patient_id,target_patient_id,source_revision,target_revision,evidence_ref,requested_by,requested_at,status) VALUES (?,?,?,?,?,?,?,?,?,?,'PENDING')",
     a.tenantId(),a.facilityId(),requestId,source,target,s.revision(),t.revision(),evidenceRef,a.actorId(),now);
    event(c,a,command,source,s.revision(),"MERGE_REQUESTED",null,evidenceRef,target,now);
    outbox(c,a,source,s.revision(),"patient.merge.requested",command);
-   return new Outcome(false,s.revision());
+   return new MergeRequested(false,s.revision(),requestId);
   });
  }
 
@@ -153,16 +207,27 @@ public final class PatientIdentityJdbc {
  public Outcome decideMerge(TrustedAccessContext a,UUID command,UUID requestId,boolean approve,String reasonCode,Instant now){
   need(a,"patient:merge-decide");reason(reasonCode);
   return tx(c->{
-   UUID source,target,requester;long srcRev,tgtRev;String status;
-   try(PreparedStatement s=c.prepareStatement("SELECT source_patient_id,target_patient_id,source_revision,target_revision,requested_by,status FROM patient_merge_requests WHERE request_id=?")){
+   UUID source,target,requester;long srcRev,tgtRev;
+   try(PreparedStatement s=c.prepareStatement("SELECT source_patient_id,target_patient_id,source_revision,target_revision,requested_by FROM patient_merge_requests WHERE request_id=?")){
     s.setQueryTimeout(5);s.setObject(1,requestId);
     try(ResultSet r=s.executeQuery()){
      if(!r.next())throw new Refused("not_found");
-     source=r.getObject(1,UUID.class);target=r.getObject(2,UUID.class);srcRev=r.getLong(3);tgtRev=r.getLong(4);requester=r.getObject(5,UUID.class);status=r.getString(6);
+     source=r.getObject(1,UUID.class);target=r.getObject(2,UUID.class);srcRev=r.getLong(3);tgtRev=r.getLong(4);requester=r.getObject(5,UUID.class);
     }
    }
    String kind=approve?"MERGE_APPROVED":"MERGE_REJECTED";
-   Long done=replay(c,command,source,kind);if(done!=null)return new Outcome(true,done);
+   Recorded done=recorded(c,a,command,source,kind,reasonCode,null,target);
+   // Read after the command lock: a concurrent retry must see the decision the first one committed.
+   String status;Timestamp decidedAt;
+   try(PreparedStatement q=c.prepareStatement("SELECT status,decided_at FROM patient_merge_requests WHERE request_id=?")){
+    q.setQueryTimeout(5);q.setObject(1,requestId);
+    try(ResultSet r=q.executeQuery()){if(!r.next())throw new Refused("not_found");status=r.getString(1);decidedAt=r.getTimestamp(2);}
+   }
+   if(done!=null){
+    // The same patients can have an earlier decided request, so the recorded decision must be the one on THIS request.
+    if(!done.at().equals(decidedAt))throw new Refused("command_id_reused");
+    return new Outcome(true,done.revision());
+   }
    if(!"PENDING".equals(status))throw new Refused("already_decided");
    if(requester.equals(a.actorId()))throw new Refused("maker_checker_same_person");
    Master s=lock(c,source),t=lock(c,target);
