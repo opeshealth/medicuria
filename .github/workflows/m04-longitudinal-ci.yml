@@ -16,6 +16,7 @@ on:
       - 'tools/prepare_clinical_m24_test_peer.sh'
       - '.github/workflows/m04-longitudinal-ci.yml'
   push:
+    branches: [main]
     paths:
       - 'services/clinical-core/**'
       - 'registers/mega600/**'

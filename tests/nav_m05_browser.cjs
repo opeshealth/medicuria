@@ -3,7 +3,7 @@
 // Drives system Chrome through the deploy/synthetic e2e stack: shell group -> module -> screen clicks, deep link, refresh,
 // Back/Forward, single active item and breadcrumb, M04 -> M05 journey with persisted readback, next-task hand-off, unsaved-change
 // guard, role refusal, expired session, offline, EN/FR and a mobile viewport. Each case reports PASS, FAIL or BLOCKED with its reason.
-// No acceptance, clinical or security claim is made. Usage: node tests/nav_m05_browser.cjs [--lang en|fr|both]
+// Start an isolated stack with SYNQORIA_M05_TEST_CHARTER=1 before running node tests/nav_m05_browser.cjs [--lang en|fr|both].
 const path = require("node:path");
 const fs = require("node:fs");
 const { execFileSync } = require("node:child_process");
@@ -47,7 +47,11 @@ const awaitResponse = (page, match) => { const p = page.waitForResponse(match, {
 async function signIn(page, persona) {
   await page.goto(WEB + "/api/operations/auth/start", { waitUntil: "domcontentloaded" });
   const button = page.locator(`button[data-persona="${persona}"]`);
-  await button.waitFor({ timeout: 10000 });
+  await button.waitFor({state: "attached", timeout: 10000});
+  if (!(await button.isVisible())) {
+    await page.locator("details").filter({has: button}).locator("summary").click();
+  }
+  await button.waitFor({state: "visible", timeout: 10000});
   await Promise.all([page.waitForURL(u => u.pathname.startsWith("/workforce") || u.pathname.startsWith("/api/operations/auth/callback"), { timeout: 30000 }).catch(() => {}), button.click()]);
   await page.waitForLoadState("domcontentloaded");
   if (!page.url().includes("/workforce")) throw new Blocked("sign-in did not reach the workforce area");
@@ -62,37 +66,32 @@ async function assertActive(page, screen, lang) {
   await page.waitForFunction(r => location.pathname === r, s.route, { timeout: 15000 });
   const active = await page.locator('#app-sidebar a[aria-current="page"]').evaluateAll(as => as.map(a => a.getAttribute("href")));
   if (active.length !== 1 || active[0] !== s.route) throw new Error(`active sidebar items ${JSON.stringify(active)} for ${screen}`);
+  const task = taskNav(page, lang).locator('a[aria-current="page"]');
+  if (await task.count() !== 1 || await task.getAttribute("href") !== s.route) throw new Error("active task does not match " + screen);
   const crumb = (await page.locator('nav ol li [aria-current="page"]').allTextContents()).map(x => x.trim());
   if (crumb.length !== 1 || crumb[0] !== s[lang]) throw new Error(`breadcrumb ${JSON.stringify(crumb)} expected ${s[lang]}`);
   // The rendered task, not just a 200: the screen's own marker.
-  const marker = screen === "M05-S03" ? page.getByText("M05 · M05-S03") : page.locator(`main[data-real-screen-id="${screen}"]`);
+  const marker = screen === "M05-S03" ? page.locator('main[data-screen-id="M05-S03"] h1') : page.locator(`main[data-real-screen-id="${screen}"]`);
   await marker.first().waitFor({ timeout: 15000 });
   if (UUID.test(page.url())) throw new Error("identifier in URL");
 }
-async function openSidebarModule(page) {
-  const mobile = (page.viewportSize()?.width || 1280) < 768;
-  if (mobile) {
-    const menu = page.locator('button[aria-controls="app-sidebar"]');
-    if ((await menu.getAttribute("aria-expanded")) !== "true") await menu.click();
-  }
-  const details = page.locator("#app-sidebar details").filter({ has: page.locator("summary span", { hasText: M05[await docLang(page)] }) }).first();
-  if (!(await details.evaluate(d => d.open))) await details.locator("summary").click();
-  return details;
+function taskNav(page, lang) {
+  return page.getByRole("navigation", {name: lang === "fr" ? "Tâches de cet espace" : "Tasks in this work area", exact: true});
 }
-const docLang = page => page.evaluate(() => document.documentElement.lang === "fr" ? "fr" : "en");
 
-// 1. Group -> module -> screen clicks for all five M05 screens, from the workforce home.
 async function clickThrough(page, lang) {
   await page.goto(WEB + "/workforce", { waitUntil: "domcontentloaded" });
   await shellLang(page, lang);
-  const groupHeading = page.locator("#app-sidebar h2", { hasText: group[lang] });
-  if (!(await groupHeading.count())) throw new Error(`group heading ${group[lang]} not in sidebar`);
+  await page.locator("#app-sidebar").getByRole("link", {name: group[lang], exact: true}).click();
+  const workspaces = page.getByRole("navigation", {name: (lang === "fr" ? "Espaces dans " : "Workspaces in ") + group[lang], exact: true});
+  await workspaces.locator("summary").click();
+  await workspaces.getByRole("link", {name: M05[lang], exact: true}).click();
   for (const s of M05.screens) {
-    const details = await openSidebarModule(page);
+    const details = taskNav(page, lang);
     await details.getByRole("link", { name: s[lang], exact: true }).click();
     await assertActive(page, s.id, lang);
   }
-  return "5/5 screens reached by click; one active item and breadcrumb each";
+  return "5/5 screens reached through the clinical area, workspace and task navigation; active link and breadcrumb verified";
 }
 // 2. Deep link, refresh, Back/Forward.
 async function deepLinkHistory(page, lang) {
@@ -104,7 +103,7 @@ async function deepLinkHistory(page, lang) {
     await assertActive(page, s.id, lang);
   }
   await page.goto(WEB + M05.screens[1].route, { waitUntil: "domcontentloaded" });
-  const details = await openSidebarModule(page);
+  const details = taskNav(page, lang);
   await details.getByRole("link", { name: M05.screens[3][lang], exact: true }).click();
   await assertActive(page, "M05-S04", lang);
   await page.goBack(); await assertActive(page, "M05-S02", lang);
@@ -138,34 +137,50 @@ async function encounterFromM04(page, lang) {
   if (!patient) throw new Blocked("no seeded synthetic patient");
   await signIn(page, "wardclerk");
   await page.goto(WEB + "/workforce/clinical/M04-S01", { waitUntil: "domcontentloaded" });
-  await page.locator("#wl-patient").fill(patient);
+  await shellLang(page, lang);
+  await page.locator("#wl-patient").selectOption(patient);
   const prov = awaitResponse(page, r => new URL(r.url()).pathname.endsWith("/provision") && r.request().method() === "POST");
-  await page.getByRole("button", { name: /Provision encounter|Provisionner la consultation/ }).click();
+  await page.getByRole("button", { name: lang === "fr" ? "Créer la consultation" : "Create encounter", exact: true }).click();
   const pr = await prov;
   if (pr.status() !== 200) throw new Blocked(`M04 provision answered ${pr.status()}`);
   const encounter = await page.locator("[data-provisioned-encounter]").getAttribute("data-provisioned-encounter", { timeout: 10000 });
-  await signIn(page, "clinician");
-  await page.goto(WEB + "/workforce/clinical/M04-S02", { waitUntil: "domcontentloaded" });
-  const panel = page.locator("section:has(#es-patient)");
-  await panel.locator("#es-patient").fill(patient);
-  await panel.locator("#es-encounter").fill(encounter);
-  await panel.getByRole("button", { name: /^(Load encounter|Charger la consultation)$/ }).click();
+  await signIn(page, "wardmanager");
+  const denied = await page.evaluate(async patientId =>
+    (await fetch("/api/beds/proxy/encounter-worklist-patient/" + patientId, {cache: "no-store"})).status, patient);
+  if (denied !== 403) throw new Error("ward manager without encounter.worklist received HTTP " + denied);
+  await signIn(page, "chartclinician");
+  await page.goto(WEB + "/workforce/clinical/M04-S01", { waitUntil: "domcontentloaded" });
+  await shellLang(page, lang);
+  await page.locator(`tr[data-worklist-encounter="${encounter}"]`).getByRole("link").click();
+  const overview = page.locator('main[data-real-screen-id="M04-S02"]');
+  await overview.locator('[data-clinical-status="ready"]').waitFor({ timeout: 15000 });
+  if (await overview.locator("#lr-patient").inputValue() !== patient || await overview.locator("#lr-encounter").inputValue() !== encounter)
+    throw new Error("encounter overview did not receive the selected worklist record");
+  const panel = page.getByRole("region", { name: lang === "fr" ? "Enregistrement et activation de la consultation" : "Encounter check-in and activation", exact: true });
   await panel.locator('[data-encounter-status="ready"]').waitFor({ timeout: 15000 });
   for (const label of [/^(Check in|Enregistrer l'arrivée)$/, /^(Activate encounter|Activer la consultation)$/]) {
     const r = awaitResponse(page, x => new URL(x.url()).pathname.endsWith("/encounter-commands") && x.request().method() === "POST");
     await panel.getByRole("button", { name: label }).click();
-    if ((await r).status() !== 200) throw new Blocked(`M04 encounter command answered ${(await r).status()}`);
-    await panel.locator('[data-encounter-status="done"]').waitFor({ timeout: 15000 });
+    const response = await r;
+    if (response.status() !== 200) throw new Blocked(`M04 encounter command answered ${response.status()}`);
   }
+  await panel.locator('[data-encounter-stage="ACTIVE"]').waitFor({ timeout: 15000 });
   return { patient, encounter };
 }
 // 3. Worklist -> record -> save -> next task: S02 draft + title save, hand-off to S04 (auto-load, readback), S03, S05, and back.
 async function journey(page, lang, ctx) {
-  await page.goto(WEB + "/workforce/clinical/M05-S02", { waitUntil: "domcontentloaded" });
-  await shellLang(page, lang);
+  const summary = awaitResponse(page, r => new URL(r.url()).pathname.endsWith(`/${ctx.encounter}/summary`) && r.request().method() === "GET");
+  await page.getByRole("link", {name: lang === "fr" ? "Ouvrir l’espace clinique" : "Open clinical workspace", exact: true}).click();
+  const received = await summary;
+  const record = await received.json();
+  if (received.status() !== 200 || record.patientId !== ctx.patient || record.encounterId !== ctx.encounter)
+    throw new Error("clinical workspace could not reauthorize the selected encounter");
+  const entry = page.locator('main[data-real-screen-id="M05-S01"]');
+  await entry.locator('[data-clinical-status="ready"]').waitFor();
+  await entry.getByRole("link", {name: lang === "fr" ? "Commencer une note clinique" : "Start clinical note", exact: true}).click();
   const main = page.locator('main[data-real-screen-id="M05-S02"]');
-  const inputs = main.locator("form input");
-  await inputs.nth(0).fill(ctx.patient); await inputs.nth(1).fill(ctx.encounter);
+  await main.locator(`#note-encounter option:checked[value="${ctx.encounter}"]`).waitFor({state:"attached"});
+  if (await main.locator("#note-patient").inputValue() !== ctx.patient) throw new Error("editor lost the selected patient");
   const created = awaitResponse(page, r => r.url().endsWith(`/${ctx.encounter}/commands`) && r.request().method() === "POST");
   await main.getByRole("button", { name: /^(Start new draft|Commencer une ébauche)$/ }).click();
   const cr = await created;
@@ -193,13 +208,13 @@ async function journey(page, lang, ctx) {
   if (rr.status() !== 200 || (await rr.json()).data?.title !== title) throw new Error(`S04 readback ${rr.status()} did not return the saved title`);
   const s04 = page.locator('main[data-real-screen-id="M05-S04"]');
   await s04.locator('[data-clinical-status="ready"]').waitFor({ timeout: 15000 });
-  if ((await s04.locator("form input").nth(2).inputValue()) !== noteId) throw new Error("note context not carried to S04");
+  if ((await s04.locator("#note-id").inputValue()) !== noteId) throw new Error("note context not carried to S04");
   if (await page.evaluate(() => sessionStorage.getItem("synqoria.m05.taskContext"))) throw new Error("hand-off not consumed");
   await s04.locator('[data-m05-target="M05-S05"]').click();
   await assertActive(page, "M05-S05", lang);
   const s05 = page.locator('main[data-real-screen-id="M05-S05"]');
   await s05.locator('[data-clinical-status="ready"]').waitFor({ timeout: 15000 });
-  if ((await s05.locator("form input").nth(2).inputValue()) !== noteId) throw new Error("note context not carried to S05");
+  if ((await s05.locator("#note-id").inputValue()) !== noteId) throw new Error("note context not carried to S05");
   await s05.locator('[data-m05-target="M05-S04"]').click();
   await assertActive(page, "M05-S04", lang);
   await s04.locator('[data-clinical-status="ready"]').waitFor({ timeout: 15000 });
@@ -207,14 +222,14 @@ async function journey(page, lang, ctx) {
   await page.goForward(); await assertActive(page, "M05-S04", lang);
   await s04.locator('[data-clinical-status="ready"]').waitFor({ state: "attached", timeout: 15000 }).catch(() => {});
   ctx.note = noteId;
+  ctx.title = title;
   return `M04 encounter -> S02 draft+save -> S04 readback -> S05 -> S04 -> Back/Forward; note ${noteId.slice(0, 8)}`;
 }
 // 3b. Note review -> diagnoses for the same encounter (M05-S04 -> M05-S03): context carried, and the diagnosis read answered by the server.
 async function toDiagnoses(page, lang, ctx) {
   await page.goto(WEB + "/workforce/clinical/M05-S04", { waitUntil: "domcontentloaded" });
   const s04 = page.locator('main[data-real-screen-id="M05-S04"]');
-  const inputs = s04.locator("form input");
-  await inputs.nth(0).fill(ctx.patient); await inputs.nth(1).fill(ctx.encounter); await inputs.nth(2).fill(ctx.note);
+  await selectNote(s04, ctx);
   await s04.getByRole("button", { name: /^(Load authorized record|Charger le dossier autorisé)$/ }).click();
   await s04.locator('[data-clinical-status="ready"]').waitFor({ timeout: 15000 });
   const lineage = awaitResponse(page, r => new URL(r.url()).pathname.startsWith("/api/diagnoses/proxy/lineage/"));
@@ -224,9 +239,6 @@ async function toDiagnoses(page, lang, ctx) {
   const lr = await lineage;
   if (lr.status() !== 200) {
     let code = ""; try { const j = await lr.json(); code = j.error || j.code || ""; } catch {}
-    // The synthetic stack runs SyntheticTestCompositionRoot, which mounts no diagnosis route (only ProductionCompositionRoot does), and its clinician grant
-    // has no diagnosis:read. Navigation and context were asserted above; the read itself cannot be exercised here, so it is BLOCKED, never a pass.
-    if (lr.status() === 404 && code === "not_found") throw new Blocked("S03 reached with encounter carried; diagnosis read not served by the synthetic clinical-core (no diagnosis route in SyntheticTestCompositionRoot)");
     throw new Error(`diagnosis lineage answered ${lr.status()} ${code}`);
   }
   await page.locator('[data-m05-task-links="M05-S03"]').waitFor({ timeout: 15000 });
@@ -236,43 +248,79 @@ async function toDiagnoses(page, lang, ctx) {
   return "S04 -> S03 (lineage 200, encounter carried) -> S04 (note reloaded)";
 }
 // 4. Refusals: another role, expired session and offline, each on a real screen with real identifiers.
-async function loadOnS04(page, ctx, noteId) {
-  const main = page.locator('main[data-real-screen-id="M05-S04"]');
-  const inputs = main.locator("form input");
-  await inputs.nth(0).fill(ctx.patient); await inputs.nth(1).fill(ctx.encounter); await inputs.nth(2).fill(noteId);
-  await main.getByRole("button", { name: /^(Load authorized record|Charger le dossier autorisé)$/ }).click();
-  await page.waitForFunction(() => !["loading", "idle"].includes(document.querySelector("main [data-clinical-status]")?.getAttribute("data-clinical-status") || "idle"), null, { timeout: 15000 });
-  return main.locator("[data-clinical-status]").getAttribute("data-clinical-status");
+async function selectNote(main, ctx) {
+  await main.locator("#note-patient").selectOption(ctx.patient);
+  await main.locator("#note-encounter").selectOption(ctx.encounter);
+  await main.locator("#note-id").selectOption(ctx.note);
+}
+async function readRecord(page, ctx, ...segments) {
+  const path = "/api/clinical/longitudinal/" + [ctx.patient, ctx.encounter, ...segments].map(encodeURIComponent).join("/");
+  return page.evaluate(async url => {
+    const response = await fetch(url, {credentials: "same-origin", cache: "no-store", redirect: "error"});
+    return {status: response.status, body: await response.json()};
+  }, path);
+}
+async function requireNoteDenials(browser, lang, ctx, persona, allowedStatuses) {
+  const session = await browser.newContext({ignoreHTTPSErrors: true});
+  try {
+    const page = await session.newPage();
+    await signIn(page, persona);
+    await page.goto(WEB + "/workforce/clinical/M05-S04");
+    await shellLang(page, lang);
+    if (persona === "wardclerk") {
+      const worklist = await page.evaluate(async patient => {
+        const response = await fetch("/api/beds/proxy/encounter-worklist-patient/" + patient, {cache: "no-store"});
+        return response.status;
+      }, ctx.patient);
+      if (worklist !== 200) throw new Error("ward clerk clinical worklist returned " + worklist);
+    }
+    for (const segments of [["notes", ctx.note], ["note-index"]]) {
+      const reply = await readRecord(page, ctx, ...segments);
+      if (!allowedStatuses.includes(reply.status)) throw new Error(persona + " " + segments[0] + " returned " + reply.status);
+      if (reply.body?.status !== reply.status || typeof reply.body.code !== "string"
+          || Object.keys(reply.body).some(key => !["status", "code"].includes(key))
+          || [ctx.title, ctx.note, ctx.patient, ctx.encounter].some(value => reply.body.code.includes(value))) {
+        throw new Error(persona + " denial did not return the private error envelope");
+      }
+    }
+    if ((await page.locator("main").innerText()).includes(ctx.title)) throw new Error(persona + " rendered the private note title");
+  } finally {
+    await session.close();
+  }
 }
 async function refusals(browser, lang, ctx) {
-  const noteId = sql("clinical_synthetic_test", "SELECT gen_random_uuid()");
-  const out = [];
-  const c1 = await browser.newContext({ ignoreHTTPSErrors: true }); const p1 = await c1.newPage();
-  await signIn(p1, "procurement");
-  await p1.goto(WEB + "/workforce/clinical/M05-S04", { waitUntil: "domcontentloaded" });
-  const s1 = await loadOnS04(p1, ctx, noteId);
-  if (!["denied", "login"].includes(s1)) throw new Error(`other role saw state ${s1}`);
-  if (await p1.locator('main section[aria-label]').count()) throw new Error("record content shown to another role");
-  out.push(`other-role=${s1}`);
-  await p1.context().clearCookies();
-  await p1.reload({ waitUntil: "domcontentloaded" });
-  const s2 = await loadOnS04(p1, ctx, noteId);
-  if (s2 !== "login") throw new Error(`expired session state ${s2}`);
-  out.push("expired=login");
-  await c1.close();
-  const c2 = await browser.newContext({ ignoreHTTPSErrors: true }); const p2 = await c2.newPage();
-  await signIn(p2, "clinician");
-  await p2.goto(WEB + "/workforce/clinical/M05-S04", { waitUntil: "domcontentloaded" });
-  await c2.setOffline(true);
-  const s3 = await loadOnS04(p2, ctx, noteId);
-  await c2.setOffline(false);
-  if (s3 !== "unavailable") throw new Error(`offline state ${s3}`);
-  out.push("offline=unavailable");
-  const s4 = await loadOnS04(p2, ctx, noteId);
-  if (!["denied", "unavailable"].includes(s4)) throw new Error(`unknown note state ${s4}`);
-  out.push(`unknown-note=${s4}`);
-  await c2.close();
-  return out.join(", ");
+  if (!ctx.note) throw new Blocked("no saved note for the access checks");
+  const route = WEB + "/workforce/clinical/M05-S04";
+  await requireNoteDenials(browser, lang, ctx, "procurement", [401]);
+  await requireNoteDenials(browser, lang, ctx, "wardclerk", [403, 404]);
+  const authorized = await browser.newContext({ignoreHTTPSErrors: true});
+  try {
+    const page = await authorized.newPage();
+    await signIn(page, "chartclinician");
+    await page.goto(route);
+    const main = page.locator('main[data-real-screen-id="M05-S04"]');
+    await selectNote(main, ctx);
+    const load = main.getByRole("button", {name: /^(Load authorized record|Charger le dossier autorisé)$/});
+    await authorized.setOffline(true);
+    await load.click();
+    await main.locator('[data-clinical-status="unavailable"]').waitFor();
+    await authorized.setOffline(false);
+    const {status: unknown} = await readRecord(page, ctx, "notes", require("node:crypto").randomUUID());
+    if (unknown !== 404) throw new Error("unknown note returned " + unknown);
+    await load.click();
+    await main.locator('[data-clinical-status="ready"]').waitFor();
+    if (await main.locator("#note-id").inputValue() !== ctx.note) throw new Error("authorized note missing before sign-out");
+    await authorized.clearCookies();
+    const {status: signedOut} = await readRecord(page, ctx, "notes", ctx.note);
+    if (signedOut !== 401) throw new Error("signed-out note read returned " + signedOut);
+    await load.click();
+    await main.locator('[data-clinical-status="login"]').waitFor();
+    if (await main.locator("#note-id").inputValue() || await main.locator("section[aria-label]").count()
+        || (await main.innerText()).includes(ctx.title)) throw new Error("private note still rendered after sign-out");
+    return "procurement denied at clinical admission; admitted ward clerk denied note and index; offline, unknown note and post-sign-out clearing verified";
+  } finally {
+    await authorized.close();
+  }
 }
 // 5. Keyboard and mobile: skip link, drawer open/Escape/focus return, no horizontal scroll at 375 px.
 async function keyboardMobile(browser, lang) {
@@ -296,11 +344,11 @@ async function keyboardMobile(browser, lang) {
     await page.waitForFunction(() => document.activeElement?.closest("#app-sidebar"), null, { timeout: 5000 });
     await page.keyboard.press("Escape");
     await page.waitForFunction(() => document.activeElement?.getAttribute("aria-controls") === "app-sidebar", null, { timeout: 5000 });
-    const details = await openSidebarModule(page);
+    const details = taskNav(page, lang);
     await details.getByRole("link", { name: M05.screens[2][lang], exact: true }).click();
     await assertActive(page, "M05-S03", lang);
     await page.screenshot({ path: path.join(OUT, `${lang}-mobile-M05-S03.png`), fullPage: true });
-    return "375px: 5/5 screens without horizontal scroll; skip link, drawer Escape focus return, drawer click";
+    return "375px: 5/5 screens without horizontal scroll; skip link, drawer Escape focus return, task selection";
   } finally { await ctx.close(); }
 }
 
@@ -312,7 +360,6 @@ async function keyboardMobile(browser, lang) {
     await step("seed", "M32-directive", p, () => directive(p)); await c.close(); }
   for (const lang of LANGS) {
     const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: lang === "fr" ? "fr-CA" : "en-CA" });
-    await ctx.tracing.start({ screenshots: true, snapshots: true });
     const page = await ctx.newPage();
     page.on("pageerror", e => console.log(`[${lang}] pageerror: ${String(e).slice(0, 200)}`));
     let encounter = null;
@@ -324,7 +371,6 @@ async function keyboardMobile(browser, lang) {
     await step(lang, "M05-S04-to-S03", page, () => { if (!encounter?.note) throw new Blocked("no note from the journey in this run"); return toDiagnoses(page, lang, encounter); });
     await step(lang, "M05-refusals", null, () => { if (!encounter) throw new Blocked("no encounter from M04 in this run"); return refusals(browser, lang, encounter); });
     await step(lang, "M05-keyboard-mobile", null, () => keyboardMobile(browser, lang));
-    await ctx.tracing.stop({ path: path.join(OUT, `${lang}-trace.zip`) }).catch(() => {});
     await ctx.close();
   }
   await browser.close();
@@ -332,6 +378,5 @@ async function keyboardMobile(browser, lang) {
   const summary = { module: "M05", head: process.env.GITHUB_SHA || null, run: process.env.GITHUB_RUN_ID || null, steps: results.length, passed: count("PASS"), failed: count("FAIL"), blocked: count("BLOCKED"), results };
   fs.writeFileSync(path.join(OUT, "summary.json"), JSON.stringify(summary, null, 2));
   console.log(`SUMMARY passed=${summary.passed}/${summary.steps} failed=${summary.failed} blocked=${summary.blocked}`);
-  // BLOCKED cases are reported in summary.json and the PR; only a FAIL (navigation or refusal behaviour wrong) fails the lane.
-  process.exitCode = summary.failed ? 1 : 0;
+  process.exitCode = summary.failed || summary.blocked ? 1 : 0;
 })().catch(e => { console.error(e); process.exit(2); });

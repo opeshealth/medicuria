@@ -7,6 +7,7 @@ on:
       - 'tests/test_m40_catalogue_backup_inspector.py'
       - '.github/workflows/m40-catalogue-inspection-ci.yml'
   push:
+    branches: [main]
     paths:
       - 'tools/m40_catalogue_backup_inspector.py'
       - 'tools/m40_verify_backup_artifact.py'
