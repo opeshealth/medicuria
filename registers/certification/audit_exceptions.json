@@ -10,6 +10,15 @@
    "owner": "Integration lead (mobile/Expo upgrade owner)",
    "granted": "2026-11-08",
    "expires": "2026-12-08"
+  },
+  {
+   "package": "tar",
+   "advisories": ["GHSA-25mm-r35j-6hgm", "GHSA-3wwj-8j6r-q339", "GHSA-4pf9-5fpx-xmr6", "GHSA-6wwr-g865-f46r", "GHSA-72fp-85cc-g945", "GHSA-7c32-79xj-j3jp", "GHSA-98v3-7xjr-fg83", "GHSA-9hmx-4f52-v64x", "GHSA-ffhw-4r4q-5cwv", "GHSA-gvrf-jx37-rjv5", "GHSA-hqgx-p3r3-2cfg", "GHSA-jmj2-9c5q-vw73", "GHSA-mhqm-9wj8-w7r4", "GHSA-mpg7-vg3p-wc3m", "GHSA-p96f-8xj2-g85p", "GHSA-qv2w-fc3h-pm27", "GHSA-rgjp-p5j7-w36x", "GHSA-wpwg-r92p-fjjh", "GHSA-xm6h-2993-3ch9"],
+   "severity": "high",
+   "reason": "Tooling only in the lock file: tar is required solely by @expo/cli@54.0.0 (^7.4.3). Updated to 7.5.24, the newest 7.x; the remaining advisories are fixed only in tar 8. Overriding to tar 8.1.0 is not safe: Expo CLI's stream form extract({cwd,filter,onentry,strip}) in build/src/utils/npm.js fails there (tested 2026-12-02). Needs the Expo SDK upgrade. Accepted by the repository owner on 2026-12-02 (see docs/certification/NPM_ADVISORIES_2026-11-08.md).",
+   "owner": "Integration lead (mobile/Expo upgrade owner)",
+   "granted": "2026-12-02",
+   "expires": "2027-01-01"
   }
  ]
 }

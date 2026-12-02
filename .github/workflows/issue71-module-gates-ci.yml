@@ -7,6 +7,7 @@ on:
       - 'tests/issue71_module_gate_bff.test.mjs'
       - '.github/workflows/issue71-module-gates-ci.yml'
   push:
+    branches: [main]
     paths:
       - 'apps/web/app/api/**'
       - 'apps/web/lib/issue71-module-gate.mjs'

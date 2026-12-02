@@ -6,6 +6,7 @@ on:
       - 'tests/test_m39_cell_health_observer.py'
       - '.github/workflows/m39-cell-health-observer-ci.yml'
   push:
+    branches: [main]
     paths:
       - 'tools/m39_cell_health_observer.py'
       - 'tests/test_m39_cell_health_observer.py'
