@@ -1615,6 +1615,16 @@
       },
       "resources": {
        "type": "object"
+      },
+      "sourceReaders": {
+       "type": "array",
+       "uniqueItems": true,
+       "maxItems": 128,
+       "items": {
+        "type": "string",
+        "maxLength": 80,
+        "pattern": "^[a-z0-9][a-z0-9-]*$"
+       }
       }
      }
     },
@@ -1642,6 +1652,16 @@
       },
       "resources": {
        "type": "object"
+      },
+      "sourceReaders": {
+       "type": "array",
+       "uniqueItems": true,
+       "maxItems": 128,
+       "items": {
+        "type": "string",
+        "maxLength": 80,
+        "pattern": "^[a-z0-9][a-z0-9-]*$"
+       }
       }
      }
     }

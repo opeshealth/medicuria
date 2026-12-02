@@ -42,7 +42,8 @@ M24 and M26 need governed values and stay off without them. "existing" personas 
 | M13 | `pharmacychecker` | M13 stock and configuration checker | existing | see init/secrets.sh |
 | M14 | `theatrebooker` | M14 theatre booking clerk | operations | m14:read, m14:book, m14:schedule, m14:cancel |
 | M14 | `surgeon` | M14 surgeon | operations | m14:read, m14:perform, m14:checklist, m14:handover, m14:emergency_record, m14:readiness |
-| M14 | `anaesthetist` | M14 anaesthetist | operations | m14:read, m14:anaesthesia, m14:intraop, m14:recovery |
+| M14 | `anaesthetist` | M14 anaesthetist | operations | m14:read, m14:anaesthesia, m14:intraop, m14:recovery, m14:handover |
+| M14 | `wardreceiver` | M14 receiving ward nurse | operations | m14:receive |
 | M14 | `theatreconfigmaker` | M14 configuration maker | operations | m14:read, m14:configure |
 | M14 | `theatreconfigchecker` | M14 configuration checker | operations | m14:read, m14:configure_approve |
 | M14 | `theatreemergencyapprover` | M14 emergency approver | operations | m14:read, m14:emergency_approve |
