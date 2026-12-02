@@ -96,7 +96,7 @@ public class SpecialtyApplication{
     case "grant_denied","permission_denied","independent_approver_required"->403;
     case "not_found"->404;
     case "invalid_transition","stale_version","idempotency_collision","open_followups",
-         "duplicate_configuration","already_linked"->409;
+         "duplicate_configuration","already_linked","referral_already_used"->409;
     case "db_role_denied"->503;
     default->422;
    };

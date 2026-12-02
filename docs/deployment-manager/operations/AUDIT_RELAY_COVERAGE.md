@@ -33,9 +33,9 @@ Exit 3 means a commissioning gap. The report names each approved pair missing fr
 
 ## Source polling and operational acceptance
 
-The M34 status contract contains delivery and blocking counts. It has no durable time of the last successful source poll. An existing stream with a quiet backlog can still look unchanged after its source reader loses access. The verification output therefore reports `sourcePollFreshness: UNVERIFIED`. Check worker errors, approved source-reader connectivity, the normal status exit code and outstanding attestation separately. Both commands are required for this commissioning procedure.
+The live M34 status command evaluates each active source and scope using durable timestamps. An empty source becomes healthy after a successful scoped read. A failed read, missing first poll, future success time, expired poll or blocked delivery makes the live check fail. Configure the site-approved positive `maxSourcePollSeconds` value in relay configuration. Its default is 900 seconds. The separate `maxUndeliveredSeconds` governs delivery backlog age. After restoring a reader, allow one successful pass and rerun live status.
 
-The M34 owner and hospital operations own the remaining health contract. Persist a successful/failed poll outcome per cell, facility and commissioned source (including successful empty reads), expose it through status, and agree a freshness interval with the site. A commissioning test should cover an omitted reader, a newly initialized stream without a successful poll, a reachable empty stream, a revoked reader, recovery after a restart and pending independent attestation. Engineering evidence must preserve hospital approval gates.
+The commissioning command checks the approved inventory against the active configuration and a captured status report. Its `sourcePollFreshness: UNVERIFIED` refers to this detached report. Run the live status command for current poll and backlog checks. Keep the independent attestation and site release decisions with their authorities.
 
 ## Reproduce with disposable data
 

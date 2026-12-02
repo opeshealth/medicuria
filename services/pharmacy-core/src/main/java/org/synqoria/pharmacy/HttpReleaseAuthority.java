@@ -190,7 +190,9 @@ final class HttpReleaseAuthority implements ReleaseAuthority {
   expectOk(actor,"POST","/release-tickets/"+ticketId+"/handover-confirmation",Db.m("commandId",commandId.toString(),"dispenseId",dispenseId.toString(),"handedOverBy",handedOverBy.toString(),"occurredAt",occurredAt.toString(),"dispensedQuantity",q(quantity)));
  }
 
- @Override public void resolveStop(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,boolean occurred){
-  expectOk(actor,"POST","/release-tickets/"+ticketId+"/stop-resolution",Db.m("commandId",commandId.toString(),"dispenseId",dispenseId.toString(),"outcome",occurred?"HANDOVER_OCCURRED":"HANDOVER_DID_NOT_OCCUR","resolvedBy",actor.id().toString()));
+ @Override public void resolveStop(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,boolean occurred,UUID resolvedBy){
+  String outcome=occurred?"HANDOVER_OCCURRED":"HANDOVER_DID_NOT_OCCUR";
+  JsonNode receipt=expectOk(actor,"POST","/release-tickets/"+ticketId+"/stop-resolution",Db.m("commandId",commandId.toString(),"dispenseId",dispenseId.toString(),"outcome",outcome,"resolvedBy",resolvedBy.toString())).body();
+  if(!ticketId.equals(uuid(receipt,"ticketId"))||!dispenseId.equals(uuid(receipt,"dispenseId"))||!outcome.equals(receipt.path("resolution").asString("")))throw malformed();
  }
 }

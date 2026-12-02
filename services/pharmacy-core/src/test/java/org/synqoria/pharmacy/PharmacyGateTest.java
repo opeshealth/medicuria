@@ -33,7 +33,7 @@ class PharmacyGateTest {
   assertEquals("release_authority_unavailable",assertThrows(Violation.class,()->wired.consume(null,null)).code());
   assertEquals("release_authority_unavailable",assertThrows(Violation.class,()->wired.lookup(null,UUID.randomUUID())).code());
   assertEquals("release_authority_unavailable",assertThrows(Violation.class,()->wired.confirmHandover(null,null,null,null,null,null,null)).code());
-  assertEquals("release_authority_unavailable",assertThrows(Violation.class,()->wired.resolveStop(null,null,null,null,true)).code());
+  assertEquals("release_authority_unavailable",assertThrows(Violation.class,()->wired.resolveStop(null,null,null,null,true,null)).code());
   assertEquals(503,Platform.Errors.status("release_authority_unavailable").value());
  }
  @Test void theHttpAdapterIsSelectedOnlyByConfigurationAndIsHttpsOnly(){
