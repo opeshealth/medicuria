@@ -13,7 +13,13 @@ docker ps -a --filter name=synqoria-local --format "{{.Names}} {{.Status}}"
 docker exec synqoria-local-web-1 cat /app/apps/web/.next/BUILD_ID
 ```
 
-Compare the build ID to the [readiness report](../docs/program/STATUS.md) before presenting recent changes. Health checks and a successful sign-in cover different parts of the system. Inspect the initializer status separately when checking startup.
+Compare the build ID to the [readiness report](../docs/program/STATUS.md) before presenting recent changes. Health checks and a successful sign-in cover different parts of the system. A healthy web container can hide services that have stopped. The following read-only command checks every required service and initializer, and exits 0 only when all are ready. Set `SYNQORIA_SYNTHETIC_PROJECT` if the Compose project has another name.
+
+```sh
+bash deploy/synthetic/readiness.sh
+```
+
+A service that starts before its issuer is reachable exits and Docker retries it up to ten times. Issuer verification is never skipped. If the issuer stays away longer, the service remains stopped and the command lists it. Start the issuer, then run `docker start` on the listed containers.
 
 ## Choose an installation path
 

@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 
@@ -263,6 +264,14 @@ public final class Issuer {
     } catch (Exception e) { json(x, 500, "{\"error\":\"server_error\"}"); }
   }
 
+  /** One thread per exchange. The default executor serves every connection on one thread, so a browser preconnect that sends no request blocked discovery for all services. */
+  private static HttpsServer listen(int port, SSLContext tls) throws IOException {
+    HttpsServer server = HttpsServer.create(new InetSocketAddress(port), 0);
+    server.setHttpsConfigurator(new HttpsConfigurator(tls));
+    server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
+    return server;
+  }
+
   public static void main(String[] args) throws Exception {
     String dir = "/run/synqoria/";
     issuer = read(dir + "issuer_url");
@@ -300,8 +309,7 @@ public final class Issuer {
         + "\"grant_types_supported\":[\"authorization_code\",\"urn:ietf:params:oauth:grant-type:token-exchange\",\"client_credentials\"],\"authorization_endpoint\":" + q(issuer + "/authorize") + ",\"token_endpoint\":" + q(issuer + "/token") + "}";
     String jwks = "{\"keys\":[{\"kty\":\"RSA\",\"use\":\"sig\",\"alg\":\"RS256\",\"kid\":" + q(kid) + ",\"e\":\"AQAB\",\"n\":" + q(read(dir + "jwk_n")) + "}]}";
 
-    HttpsServer server = HttpsServer.create(new InetSocketAddress(443), 0);
-    server.setHttpsConfigurator(new HttpsConfigurator(tls));
+    HttpsServer server = listen(443, tls);
     server.createContext("/.well-known/openid-configuration", x -> json(x, 200, discovery));
     server.createContext("/jwks", x -> json(x, 200, jwks));
     server.createContext("/healthz", x -> json(x, 200, "{\"status\":\"ok\",\"synthetic\":true}"));

@@ -39,6 +39,10 @@ The migrator role needs the BYPASSRLS attribute, because FORCE RLS binds owners.
 | `gatedModules.<Mxx>` | `enabled` plus a written authorization reference from independent Issue #71 review |
 | `clinicalCore.m32Provider`, `careScopeProvider`, `noteSigningCodes` | Optional; unset means those functions refuse |
 
+## Issuer availability at start-up
+
+Each service reads the issuer's OpenID Connect discovery document before it accepts traffic. If the issuer cannot be reached, its certificate is not trusted or the issuer name differs, the process exits. Kubernetes restarts the pod with its capped back-off, and the pod stays unready until discovery succeeds. No setting skips this check. Monitor every required Deployment. A ready `web` pod does not show that the services behind it are ready.
+
 ## Key custody
 
 `kms.provider`, the four `kms.*KeyId` values, `kms.cidrs`, `kms.port`, and a derived clinical-core image. See [KMS_PROVIDER_INTERFACE.md](KMS_PROVIDER_INTERFACE.md).
@@ -60,6 +64,6 @@ The migrator role needs the BYPASSRLS attribute, because FORCE RLS binds owners.
 | `web/oidc-client-secret`, `web/oidc-flow-key`, `web/staff-cookie-key`, `web/staff-token-wrap-key`, `web/identity-audit-pepper`, `web/identity-replay-dsn`, `web/identity-session-dsn`, `web/identity-audit-dsn`, `web/identity-db-ca-pem`, `web/oidc-jwks-json`, `web/role-policy-json` | When `web.identity.enabled` |
 | `<worker>/config-json`, `<worker>/db-password` | When a worker is enabled |
 
-## Service images missing on main
+## Services disabled by default
 
-`insurance-core`, `specialty-core`, `analytics-feed` and `audit-relay` have no Dockerfile on `main` (PRs #418 and #419 add some). Each stays disabled here until an image exists.
+`insurance-core`, `specialty-core`, `analytics-feed` and `audit-relay` each have a Dockerfile under `services/<name>/`. Disabled in the chart means switched off by `enabled: false`, not that an image cannot be built. Before enabling one, build and scan its image, pin the digest and supply its credentials. Each clinical release gate stays subject to Issue #71. A Dockerfile does not prove that the pod starts with production credentials.

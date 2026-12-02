@@ -8,6 +8,8 @@ on:
       - 'services/analytics-core/**'
       - 'services/privacy-core/db/**'
       - 'services/*/db/migration/**'
+      - 'deploy/synthetic/init/secrets.sh'
+      - 'deploy/synthetic/init/source-db.sh'
       - 'tools/pg_required/analytics-feed.txt'
       - '.github/workflows/m28-analytics-feed-ci.yml'
   pull_request:
@@ -16,6 +18,8 @@ on:
       - 'services/analytics-core/**'
       - 'services/privacy-core/db/**'
       - 'services/*/db/migration/**'
+      - 'deploy/synthetic/init/secrets.sh'
+      - 'deploy/synthetic/init/source-db.sh'
       - 'tools/pg_required/analytics-feed.txt'
       - '.github/workflows/m28-analytics-feed-ci.yml'
 permissions:
