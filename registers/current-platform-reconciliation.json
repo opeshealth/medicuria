@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-02T21:57:16+00:00",
-  "mainShaInspected": "9c95c980854a596965abc395cf5c4737fabcbf3e",
+  "generatedAtUtc": "2026-12-02T22:05:26+00:00",
+  "mainShaInspected": "e28df8f792c41726bd50047c30a2bd18841ac8b5",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 21
+    "openPrs": 19
   },
   "activeWork": {
     "claude": {
@@ -229,7 +229,7 @@
     {
       "number": 478,
       "title": "M24 workforce attendance using gate posters and staff ID badges",
-      "head": "9c9ed84621fe2be560c294fc3b2226758d8a4b28",
+      "head": "8017eab086d5b8402b5dc367f67e89d98bef73e0",
       "branch": "codex/m24-staff-self-service-2026-11-29",
       "base": "main",
       "draft": false
@@ -237,7 +237,7 @@
     {
       "number": 483,
       "title": "M13: recover prescribing stop confirmations after outages",
-      "head": "c359362834509aa61e3c4db410bfe5676c9dcd0c",
+      "head": "94f84b01d588bb1b8afdf18a5e7e9cc8ad6b3425",
       "branch": "codex/m13-stop-confirmation-2026-11-29",
       "base": "main",
       "draft": false
@@ -259,17 +259,9 @@
       "draft": false
     },
     {
-      "number": 499,
-      "title": "Exercise the clinical note journey through the unified staff shell",
-      "head": "bc751b6850bf57aa8f7781629959a9f473332d12",
-      "branch": "codex/m05-clinical-navigation-evidence",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 501,
       "title": "Keep workforce skip links visible above scrolled content",
-      "head": "839f5dbd1e602b415b47e68312a04eeff65bf3a9",
+      "head": "4df2c444b61eb530894392f7977130e527517114",
       "branch": "codex/shared-workforce-skip-focus-2026-11-29",
       "base": "main",
       "draft": false
@@ -309,7 +301,7 @@
     {
       "number": 507,
       "title": "Show a usable bilingual recovery page when direct staff sign-in fails",
-      "head": "249b5766b36b1ef03baf16668fad795ba0684665",
+      "head": "0121adff509940bb75c11240f1fc88d68b95df84",
       "branch": "codex/login-issuer-outage-recovery-2026-11-29",
       "base": "main",
       "draft": false
@@ -341,7 +333,7 @@
     {
       "number": 512,
       "title": "Require owner-confirmed specialty record links",
-      "head": "5db03b7369cfc79974f5b22d2c1b8323971e95d4",
+      "head": "4b16529b37a398f6d433ec65979d6a942b833110",
       "branch": "codex/m17-owner-correlation-2026-11-29",
       "base": "main",
       "draft": false
@@ -349,7 +341,7 @@
     {
       "number": 513,
       "title": "Require the designated receiving staff member to acknowledge surgical handovers",
-      "head": "7b1affacd8aeb02f54b67d1f684d625400f49049",
+      "head": "a1c0817bf21707c88d46eeeab8d9d2b75786731e",
       "branch": "codex/m14-receiving-staff-acknowledgement",
       "base": "main",
       "draft": false
@@ -357,16 +349,8 @@
     {
       "number": 514,
       "title": "Bump the actions group with 5 updates",
-      "head": "6bbf165ab28e216e4c05f3d9bae804e478a0f828",
+      "head": "a3a566de9bebda5007f859ce215cdb8be2846de6",
       "branch": "dependabot/github_actions/actions-0ef17907c6",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 515,
-      "title": "Hand off Codex engineering repairs and verification to Claude",
-      "head": "7e9ae8d26e42e48dac0884c23b387a3dcd7ff168",
-      "branch": "codex/claude-engineering-handoff-2026-12-02",
       "base": "main",
       "draft": false
     },
