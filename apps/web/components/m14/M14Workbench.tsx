@@ -5,7 +5,7 @@ import workstationCatalog from "../../lib/app-shell/catalog.json";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {FormEvent,ReactNode} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
-import {STRINGS,LATERALITY,PRIORITY,STATES,activeOf,configLabel,errorKind,errorText,itemsForPhase,missingConfig,pendingItems,toInstant,validBookingInput}
+import {STRINGS,SBAR,LATERALITY,PRIORITY,STATES,activeOf,configLabel,errorKind,errorText,itemsForPhase,missingConfig,pendingItems,toInstant,validBookingInput}
  from "../../lib/m14/m14";
 import type {CaseRow,ConfigRow,Details,Locale,Row,ScreenId} from "../../lib/m14/m14";
 
@@ -58,6 +58,10 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
  const [notice,setNotice]=useState<{kind:"ok"|"error";text:string}|null>(null);
  const [confirm,setConfirm]=useState<Confirm|null>(null);
  const [busy,setBusy]=useState(false);
+ // M14-S06 only. receiverOnly: the account may acknowledge handovers but has no access to the theatre record.
+ const [incoming,setIncoming]=useState<Row[]>([]);
+ const [receivers,setReceivers]=useState<Row[]>([]);
+ const [receiverOnly,setReceiverOnly]=useState(false);
  const confirmRef=useRef<HTMLButtonElement>(null);
 
  const fail=useCallback((e:unknown)=>{
@@ -68,12 +72,20 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
  },[locale,t]);
  const loadAll=useCallback(async()=>{
   setPhase("loading");
+  const optional=(path:string)=>call<Row[]>(path).catch((e:unknown)=>{if(errorKind(e)==="forbidden")return null;throw e;});
+  let mine:Row[]|null=null;
   try{
+   if(screen==="M14-S06"){
+    const [inbox,staff]=await Promise.all([optional("handovers/incoming"),optional("handovers/receivers")]);
+    mine=inbox;setIncoming(inbox??[]);setReceivers(staff??[]);
+   }
    const [c,st,list]=await Promise.all([call<ConfigRow[]>("config"),call<Record<string,number>>("config/status"),
     call<CaseRow[]>("cases?limit=100"+(filter?"&state="+filter:""))]);
-   setConfig(c);setStatus(st);setCases(list);setPhase("ready");
-  }catch(e){const k=errorKind(e);setRefusalCode(e instanceof Error?e.message:"");setPhase(k==="forbidden"?"forbidden":k==="unauthenticated"?"unauth":"unavailable");}
- },[filter]);
+   setConfig(c);setStatus(st);setCases(list);setReceiverOnly(false);setPhase("ready");
+  }catch(e){const k=errorKind(e);
+   if(k==="forbidden"&&mine){setReceiverOnly(true);setPhase("ready");return;}
+   setRefusalCode(e instanceof Error?e.message:"");setPhase(k==="forbidden"?"forbidden":k==="unauthenticated"?"unauth":"unavailable");}
+ },[filter,screen]);
  const loadDetails=useCallback(async(id:string)=>{
   if(!id){setDetails(null);return;}
   try{setDetails(await call<Details>("cases/"+id));}catch(e){setDetails(null);fail(e);}
@@ -83,7 +95,7 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
  useEffect(()=>{if(confirm)confirmRef.current?.focus();},[confirm]);
 
  const caseRow=details?details.case as unknown as CaseRow:null;
- const missing=missingConfig(screen,status);
+ const missing=receiverOnly?[]:missingConfig(screen,status);
  const disabled=busy||missing.length>0;
  const act=async(path:string,body:Record<string,unknown>,after?:()=>void)=>{
   setBusy(true);setNotice(null);
@@ -258,7 +270,16 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
       <button type="submit" disabled={disabled}>{t.recordOutcome}</button></form></>}
     {details.outcome&&<p>{t.outcome}: {when(details.outcome.completedAt)} — {s(details.outcome.summary)}</p>}</>}</>}
 
-  {screen==="M14-S06"&&<>
+  {screen==="M14-S06"&&incoming.length===0&&receiverOnly&&<p>{t.noIncoming}</p>}
+  {screen==="M14-S06"&&incoming.length>0&&<section aria-labelledby="m14-in"><h5 id="m14-in">{t.incoming}</h5>
+   {incoming.map(h=><form key={String(h.requestId)} onSubmit={form((f,reset)=>ask(t.acceptTitle,t.acceptBody,()=>act("cases/"+String(h.caseId)+"/handover/acknowledge",
+     {requestId:h.requestId,identityConfirmed:f.get("identity")==="on",readBack:f.get("readBack"),expectedVersion:Number(h.version)},reset)))}>
+    <p>{s(h.patientRef)} · {s(h.procedureCode)} · {s(h.laterality)} · {s(h.destinationCode)} · {s(h.receiverName)} · {when(h.submittedAt)}</p>
+    <dl>{SBAR.map(p=><div key={p}><dt>{t[p]}</dt><dd>{s(h[p])}</dd></div>)}</dl>
+    <label className={styles.opsField}><span><input name="identity" type="checkbox" required/> {t.receiptIdentity}</span></label>
+    <Field label={t.readBack}><textarea name="readBack" required maxLength={1000} rows={3}/></Field>
+    <button type="submit" disabled={busy}>{t.completeHandover}</button></form>)}</section>}
+  {screen==="M14-S06"&&!receiverOnly&&<>
    {caseSelect(["RECOVERY","COMPLETED"])}
    {caseRow&&details&&<>
     <h5>{t.recovery}</h5>
@@ -270,16 +291,21 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
       <Field label={t.observation}><input name="obs" type="text" maxLength={500} autoComplete="off"/></Field>
       <button type="submit" disabled={disabled}>{t.assess}</button></form>
      {details.canRequestHandover&&<form onSubmit={form((f,reset)=>ask(t.handoverTitle,t.handoverBody,()=>act("cases/"+selected+"/handover",
-       {destinationCode:f.get("dest"),receiverName:f.get("receiver"),receiverId:f.get("rid"),previousRequestId:details.handoverRequest?.requestId,expectedVersion:V},reset)))}>
-      <h5>{t.handover}</h5>
+       {destinationCode:f.get("dest"),receiverName:f.get("receiver"),receiverId:f.get("rid"),...Object.fromEntries(SBAR.map(p=>[p,f.get(p)])),
+        ...(details.handoverRequest?{previousRequestId:details.handoverRequest.requestId,reassignReason:f.get("reassign")}:{}),expectedVersion:V},reset)))}>
+      <h5>{details.handoverRequest?t.reassign:t.handover}</h5>
       <Field label={t.destination}><select name="dest" required><option value="">{t.select}</option>{activeOf(config,"DESTINATION").map(c=><option key={c.code} value={c.code}>{configLabel(c,locale)}</option>)}</select></Field>
       <Field label={t.receiver}><input name="receiver" type="text" required maxLength={200} autoComplete="off"/></Field>
-      <Field label={t.receiverId}><input name="rid" required type="text" pattern="[0-9a-fA-F\-]{36}" autoComplete="off"/></Field>
-      <button type="submit" disabled={disabled}>{t.requestHandover}</button></form>}
-     {details.handoverRequest&&<section><h5>{t.awaitingReceipt}</h5><p>{s(details.handoverRequest.destinationCode)} · {s(details.handoverRequest.receiverName)}</p>
-      {details.canRequestHandover&&details.handoverRequest.isReceiver===true&&<button type="button" disabled={disabled} onClick={()=>ask(t.acceptTitle,t.acceptBody,()=>act("cases/"+selected+"/handover/acknowledge",
-       {requestId:details.handoverRequest?.requestId,expectedVersion:V}))}>{t.completeHandover}</button>}</section>}</>}
-    {details.handover&&<p>{t.handover}: {s(details.handover.destinationCode)} · {s(details.handover.receiverName)} · {when(details.handover.completedAt)} · {details.handover.acknowledgedBy?s(details.handover.acknowledgedBy):t.legacyReceipt}</p>}</>}</>}
+      {receivers.length===0&&<p role="alert">{t.noReceivers}</p>}
+      <Field label={t.receiverId}><select name="rid" required><option value="">{t.select}</option>{receivers.map(r=><option key={String(r.receiverId)} value={String(r.receiverId)}>{s(r.receiverId)} ({t.shiftUntil} {when(r.shiftUntil)})</option>)}</select></Field>
+      {SBAR.map(p=><Field key={p} label={t[p]}><textarea name={p} required maxLength={1000} rows={2}/></Field>)}
+      {details.handoverRequest&&<Field label={t.reassignReason}><input name="reassign" type="text" required minLength={8} maxLength={500} autoComplete="off"/></Field>}
+      <button type="submit" disabled={disabled||receivers.length===0}>{details.handoverRequest?t.reassign:t.requestHandover}</button></form>}
+     {details.handoverRequest&&<section><h5>{t.awaitingReceipt}</h5><p>{s(details.handoverRequest.destinationCode)} · {s(details.handoverRequest.receiverName)} · {when(details.handoverRequest.submittedAt)}</p>
+      {details.handoverRequest.receiverOnShift!==true&&<p role="alert">{t.receiverUnavailable}</p>}</section>}</>}
+    {details.handoverHistory.length>1&&<Table empty={t.none} head={[t.version,t.receiver,t.destination,t.reassignReason,""]} rows={details.handoverHistory.map(h=>[s(h.revision),s(h.receiverName),s(h.destinationCode),s(h.reassignReason),when(h.submittedAt)])}/>}
+    {details.handover&&<p>{t.handover}: {s(details.handover.destinationCode)} · {s(details.handover.receiverName)} · {when(details.handover.completedAt)} · {details.handover.acknowledgedBy?s(details.handover.acknowledgedBy):t.legacyReceipt}</p>}
+    {details.handover?.readBack!=null&&<p>{t.readBack}: {s(details.handover.readBack)}</p>}</>}</>}
 
   {confirm&&<div role="alertdialog" aria-modal="true" aria-labelledby="m14-ct" aria-describedby="m14-cb" className={styles.opsAlert}>
    <strong id="m14-ct">{confirm.title}</strong><p id="m14-cb">{confirm.body}</p>

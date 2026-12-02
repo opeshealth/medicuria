@@ -20,7 +20,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import tools.jackson.databind.json.JsonMapper;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 
 final class M14ReceiptHttpFixture implements AutoCloseable {
  private static final String ISSUER="https://synthetic-issuer.invalid";
@@ -44,12 +44,12 @@ final class M14ReceiptHttpFixture implements AutoCloseable {
   var gate=new Issue71ModuleGateFilter(Map.of("SYNQORIA_M14_ENABLED","true","SYNQORIA_M14_AUTHORIZATION_REF","SYNTHETIC-CI-NOT-AUTHORIZED")::get);
   mvc=MockMvcBuilders.webAppContextSetup(context).addFilters(gate,context.getBean("springSecurityFilterChain",jakarta.servlet.Filter.class)).build();
  }
- String token(UUID actor,UUID cell,UUID facility)throws Exception{
+ String token(UUID actor,UUID cell,UUID facility,String...permissions)throws Exception{
   var now=Instant.now();
   var claims=new JWTClaimsSet.Builder().issuer(ISSUER).audience("synqoria-operations").subject(actor.toString())
    .issueTime(Date.from(now)).expirationTime(Date.from(now.plusSeconds(300)))
    .claim("synqoria_cell",cell.toString()).claim("synqoria_facility",facility.toString())
-   .claim("synqoria_permissions",List.of("m14:handover")).claim("synqoria_grant_revision",1)
+   .claim("synqoria_permissions",List.of(permissions)).claim("synqoria_grant_revision",1)
    .claim("synqoria_grant_expires",now.plusSeconds(300).getEpochSecond()).build();
   var jwt=new SignedJWT(new JWSHeader(JWSAlgorithm.RS256),claims);
   jwt.sign(new RSASSASigner((RSAPrivateKey)keys.getPrivate()));return jwt.serialize();
@@ -59,6 +59,9 @@ final class M14ReceiptHttpFixture implements AutoCloseable {
    .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(body));
   if(token!=null)request.header("Authorization","Bearer "+token);
   return mvc.perform(request).andReturn();
+ }
+ MvcResult read(String path,String token)throws Exception{
+  return mvc.perform(get("/api/v1/operations/M14/"+path).header("Authorization","Bearer "+token)).andReturn();
  }
  @Override public void close(){context.close();}
 }

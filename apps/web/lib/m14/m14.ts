@@ -12,8 +12,10 @@ export type CaseRow={caseId:string;patientRef:string;procedureCode:string;latera
 export type ConfigRow={kind:string;code:string;phase:string|null;labelEn:string;labelFr:string;requiresLaterality:boolean;status:string};
 export type Row=Record<string,unknown>;
 export type Details={case:Row;checklist:Row[];phaseStatus:Record<string,string>;consentProofs:Row[];exceptions:Row[];readiness:Row[];
- anaesthesia:Row[];intraop:Row[];outcome:Row|null;recovery:Row[];canRequestHandover:boolean;handoverRequest:Row|null;handover:Row|null;audit:Row[]};
+ anaesthesia:Row[];intraop:Row[];outcome:Row|null;recovery:Row[];canRequestHandover:boolean;handoverRequest:Row|null;handoverHistory:Row[];handover:Row|null;audit:Row[]};
 
+/** The SBAR parts of a recovery handover, in the order they are given. */
+export const SBAR=["situation","background","assessment","recommendation"] as const;
 export const LATERALITY=["LEFT","RIGHT","BILATERAL","MIDLINE","NOT_APPLICABLE"] as const;
 export const PRIORITY=["ELECTIVE","URGENT","EMERGENCY"] as const;
 export const STATES=["PROPOSED","BOOKED","PRE_OP_VERIFIED","IN_PROCEDURE","RECOVERY","COMPLETED","CANCELLED"] as const;
@@ -52,7 +54,7 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   outcome:"Operative outcome",completedAt:"Completion time",summary:"Summary",recordOutcome:"Record operative outcome",
   outcomeTitle:"Record the operative outcome?",outcomeBody:"Counts and the sign-out phase must be complete. The case moves to recovery.",
   recovery:"Recovery",criterion:"Criterion",met:"Met",notMet:"Not met",observation:"Observation",assess:"Record assessment",
-  handover:"Handover",destination:"Destination",receiver:"Receiver name",receiverId:"Receiver staff identifier",completeHandover:"Complete recovery handover",
+  handover:"Handover",destination:"Destination",receiver:"Receiver name",receiverId:"Receiver on shift (staff identifier)",completeHandover:"Complete recovery handover",
   handoverTitle:"Send the handover request?",handoverBody:"The case stays in recovery until the designated staff member accepts it.",requestHandover:"Send handover request",awaitingReceipt:"Awaiting receipt",acceptTitle:"Accept this handover?",acceptBody:"Confirm you received this patient at the stated destination. This completes the case.",legacyReceipt:"Historical handover without a receiver acknowledgement",
   audit:"Audit trail",done:"Recorded.",failed:"Not recorded: ",stale:"The case changed since you opened it. Refresh and review.",
   e_invalid_booking:"Check the booking fields (all required; surgeon id must be a UUID).",e_invalid_time:"Enter a valid start and end time (end after start).",e_not_found:"Not found.",e_stale_version:"The case changed since you opened it. Refresh and review.",e_invalid_case_state:"The case is not in a state that allows this.",
@@ -71,6 +73,25 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   e_m14_laterality_required:"This procedure requires a laterality.",e_idempotency_collision:"This request id was already used for different content.",
   e_invalid_receiver:"Enter the receiving staff member’s identifier.",e_independent_receiver_required:"Select a different receiving staff member.",
   e_assigned_receiver_required:"Only the designated receiving staff member can acknowledge this handover.",e_stale_handover_request:"The handover request has changed. Refresh and review the current request.",
+  incoming:"Handovers waiting for you",
+  noIncoming:"No handover is waiting for you.",
+  noReceivers:"No other staff member who can receive handovers is on shift. Ask the workforce administrator to update the roster.",
+  shiftUntil:"on shift until",
+  situation:"Situation",
+  background:"Background",
+  assessment:"Assessment",
+  recommendation:"Recommendation",
+  readBack:"Read-back: repeat the key points in your own words",
+  receiptIdentity:"I checked the patient's identity against two identifiers and my questions were answered",
+  reassign:"Reassign the handover",
+  reassignReason:"Reason for reassignment (at least 8 characters)",
+  receiverUnavailable:"The named receiver is no longer on shift. Reassign this handover.",
+  e_m14_receiver_not_on_shift:"The receiver is not a current staff member on shift with permission to receive handovers. Choose another person.",
+  e_m14_independent_receiver_required:"A person who sent this handover cannot receive it.",
+  e_m14_stale_handover_request:"The handover request has changed. Refresh and review the current request.",
+  e_invalid_sbar:"Complete all four parts of the handover (up to 1000 characters each).",
+  e_invalid_reassign_reason:"Give a reason of 8 to 500 characters for the reassignment.",
+  e_invalid_read_back:"Enter your read-back (up to 1000 characters).",
   e_decision_already_made:"A decision was already made."},
  fr:{
   lang:"Language / Langue",loading:"Chargement…",retry:"Réessayer",refresh:"Actualiser",cancel:"Annuler",confirm:"Confirmer",busy:"En cours…",none:"Rien d'enregistré.",
@@ -100,7 +121,7 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   outcome:"Résultat opératoire",completedAt:"Heure de fin",summary:"Résumé",recordOutcome:"Enregistrer le résultat opératoire",
   outcomeTitle:"Enregistrer le résultat opératoire ?",outcomeBody:"Les comptages et la phase de sortie doivent être complets. Le dossier passe en réveil.",
   recovery:"Réveil",criterion:"Critère",met:"Atteint",notMet:"Non atteint",observation:"Observation",assess:"Enregistrer l'évaluation",
-  handover:"Transmission",destination:"Destination",receiver:"Nom du receveur",receiverId:"Identifiant du receveur",completeHandover:"Terminer la transmission du réveil",
+  handover:"Transmission",destination:"Destination",receiver:"Nom du receveur",receiverId:"Receveur en service (identifiant)",completeHandover:"Terminer la transmission du réveil",
   handoverTitle:"Envoyer la demande de transmission ?",handoverBody:"Le dossier reste en réveil jusqu’à l’acceptation par le soignant désigné.",requestHandover:"Envoyer la demande de transmission",awaitingReceipt:"En attente de réception",acceptTitle:"Accepter cette transmission ?",acceptBody:"Confirmez avoir reçu ce patient à la destination indiquée. Le dossier sera clôturé.",legacyReceipt:"Transmission historique sans accusé de réception du soignant",
   audit:"Journal d'audit",done:"Enregistré.",failed:"Non enregistré : ",stale:"Le dossier a changé depuis son ouverture. Actualisez et vérifiez.",
   e_invalid_booking:"Vérifiez les champs (tous requis ; l'identifiant du chirurgien doit être un UUID).",e_invalid_time:"Saisissez des heures valides (fin après début).",e_not_found:"Introuvable.",e_stale_version:"Le dossier a changé depuis son ouverture. Actualisez et vérifiez.",e_invalid_case_state:"Le dossier n'est pas dans un état qui le permet.",
@@ -119,6 +140,25 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   e_m14_laterality_required:"Cette intervention exige une latéralité.",e_idempotency_collision:"Cet identifiant de requête a déjà servi pour un autre contenu.",
   e_invalid_receiver:"Saisissez l’identifiant du soignant destinataire.",e_independent_receiver_required:"Sélectionnez un autre soignant destinataire.",
   e_assigned_receiver_required:"Seul le soignant destinataire peut accuser réception de cette transmission.",e_stale_handover_request:"La demande de transmission a changé. Actualisez et vérifiez la demande en cours.",
+  incoming:"Transmissions qui vous attendent",
+  noIncoming:"Aucune transmission ne vous attend.",
+  noReceivers:"Aucun autre soignant habilité à recevoir une transmission n’est en service. Demandez à l’administrateur du personnel de mettre à jour le planning.",
+  shiftUntil:"en service jusqu’au",
+  situation:"Situation",
+  background:"Contexte",
+  assessment:"Évaluation",
+  recommendation:"Recommandation",
+  readBack:"Relecture : reformulez les points essentiels",
+  receiptIdentity:"J’ai vérifié l’identité du patient avec deux identifiants et mes questions ont reçu une réponse",
+  reassign:"Réattribuer la transmission",
+  reassignReason:"Motif de la réattribution (8 caractères au minimum)",
+  receiverUnavailable:"Le soignant désigné n’est plus en service. Réattribuez cette transmission.",
+  e_m14_receiver_not_on_shift:"Le destinataire n’est pas un soignant actif, en service et habilité à recevoir une transmission. Choisissez une autre personne.",
+  e_m14_independent_receiver_required:"Une personne qui a envoyé cette transmission ne peut pas la recevoir.",
+  e_m14_stale_handover_request:"La demande de transmission a changé. Actualisez et vérifiez la demande en cours.",
+  e_invalid_sbar:"Remplissez les quatre parties de la transmission (1000 caractères au maximum chacune).",
+  e_invalid_reassign_reason:"Indiquez un motif de réattribution de 8 à 500 caractères.",
+  e_invalid_read_back:"Saisissez votre relecture (1000 caractères au maximum).",
   e_decision_already_made:"Une décision a déjà été prise."}
 };
 
