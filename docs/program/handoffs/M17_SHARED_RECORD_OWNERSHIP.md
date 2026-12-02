@@ -10,7 +10,17 @@ The issuer needs schema USAGE, SELECT on its own issuer binding, and column-leve
 
 Issue a strictly increasing correlation revision per cell, facility, module, record kind and external ID. Commit the exact patient and receiving episode along with a validity window of up to five minutes. Send a higher revision with `confirmed=false` to withdraw the assertion. When changing the association, publish a higher revision. A stale assertion cannot authorize a link after the correction. The unique revision key prevents contradictory submissions of the same revision. A publisher retry should reconcile a duplicate revision with its own durable send record.
 
-For enrolment from an M16 referral, use a patient-bound REFERRAL with a null episode. Enrolment consumes that referral for one episode. Subsequent links to an existing episode require its exact identifier. The clinician's existing authorization, patient verification, pathway checks, idempotency key and audit still apply.
+For enrolment from an M16 referral, use a patient-bound REFERRAL with a null episode. Enrolment consumes that referral for one episode, and a second enrolment returns HTTP 409 `referral_already_used`. Cancelling the episode releases the referral, and enrolling again still needs a current owner confirmation. Subsequent links to an existing episode require its exact identifier. The clinician's existing authorization, patient verification, pathway checks, idempotency key and audit still apply.
+
+## After a link is saved
+
+M17 reads the owner's highest revision every time an episode is opened. `owner_status` on each link, and `referral_owner_status` on the episode, report:
+
+- `CONFIRMED`: the highest revision is confirmed for this patient, and for this episode or for no named episode.
+- `WITHDRAWN`: the owner later sent `confirmed=false`, or moved the record to another patient or episode. The workbench tells staff in English and French not to rely on the link. The row and its original proof remain as history.
+- `HISTORICAL`: the owner never attested the row.
+
+The five-minute expiry only limits new links. This follows HL7 FHIR R5 resource status, where `entered-in-error` keeps the record but stops its use.
 
 ## Upgrade and site verification
 

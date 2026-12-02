@@ -112,7 +112,44 @@ class SpecialtyPgIntegrationTest{
   issue(referral,CELL,FAC,PATIENT,null,"M16","REFERRAL",ref);
   var saved=store.enrol(enrol,command,request);
   assertEquals(201,saved.status());assertEquals(id(saved),id(store.enrol(enrol,command,request)));
-  assertThrows(DataAccessException.class,()->store.enrol(enrol,key(),request));
+  assertEquals("referral_already_used",err(()->store.enrol(enrol,key(),request)));
+ }
+
+ /** A link saved on a good proof must stop reading as owner-confirmed once the owner withdraws or reassigns the record. */
+ @Test void ownerWithdrawalOrReassignmentAfterLinkingIsShownOnTheSavedLinkAndReferral(){
+  UUID path=configure("CARDIOLOGY"),ref=key(),referralRef=key();
+  var lab=issuer("m17_test_lab","M11");var referral=issuer("m17_test_referrals","M16");
+  issue(referral,CELL,FAC,PATIENT,null,"M16","REFERRAL",referralRef);
+  UUID ep=id(store.enrol(actor(NURSE,"m17:enrol"),key(),new EnrolRequest(PATIENT,"CARDIOLOGY",path,referralRef,CLIN,null,LocalDate.now())));
+  UUID other=enrol(path,"CARDIOLOGY");
+  issue(lab,CELL,FAC,PATIENT,ep,"M11","RESULT",ref);
+  store.linkOrder(actor(CLIN,"m17:link"),key(),ep,new LinkRequest("RESULT","M11",ref));
+  assertEquals("CONFIRMED",linkStatus(ep));assertEquals("CONFIRMED",referralStatus(ep));assertNull(referralStatus(other));
+  issue(lab,CELL,FAC,PATIENT,other,"M11","RESULT",ref);
+  assertEquals("WITHDRAWN",linkStatus(ep),"the owner moved the result to another episode");
+  issue(lab,CELL,FAC,PATIENT,ep,"M11","RESULT",ref);assertEquals("CONFIRMED",linkStatus(ep));
+  issue(lab,CELL,FAC,key(),ep,"M11","RESULT",ref);
+  assertEquals("WITHDRAWN",linkStatus(ep),"the owner moved the result to another patient");
+  issue(referral,CELL,FAC,PATIENT,ep,"M16","REFERRAL",referralRef);assertEquals("CONFIRMED",referralStatus(ep));
+  referral.update("INSERT INTO synqoria_specialty.record_correlations(cell_id,facility_id,patient_ref,episode_id,owner_module,link_kind,external_ref,source_revision,expires_at,confirmed) VALUES(?,?,?,?,'M16','REFERRAL',?,?,clock_timestamp()+interval '1 minute',false)",CELL,FAC,PATIENT,ep,referralRef,++nextRevision);
+  assertEquals("WITHDRAWN",referralStatus(ep));
+ }
+ @SuppressWarnings("unchecked") String linkStatus(UUID ep){
+  var link=((List<Map<String,Object>>)store.detail(actor(CLIN,"m17:read"),ep).get("orderLinks")).get(0);
+  assertEquals("CONFIRMED".equals(link.get("owner_status")),link.get("owner_verified"));
+  return (String)link.get("owner_status");
+ }
+ String referralStatus(UUID ep){return (String)store.detail(actor(CLIN,"m17:read"),ep).get("referral_owner_status");}
+ @Test void cancelledEnrolmentReleasesItsReferralWhileAnActiveOneKeepsIt(){
+  UUID path=configure("CARDIOLOGY"),ref=key();reason("ENTERED_IN_ERROR");
+  var request=new EnrolRequest(PATIENT,"CARDIOLOGY",path,ref,CLIN,null,LocalDate.now());
+  issue(issuer("m17_test_referrals","M16"),CELL,FAC,PATIENT,null,"M16","REFERRAL",ref);
+  var nurse=actor(NURSE,"m17:enrol","m17:cancel");
+  UUID first=id(store.enrol(nurse,key(),request));
+  assertEquals("referral_already_used",err(()->store.enrol(nurse,key(),request)));
+  store.cancel(nurse,key(),first,new CancelRequest(1,"ENTERED_IN_ERROR"));
+  assertEquals(201,store.enrol(nurse,key(),request).status());
+  assertEquals("referral_already_used",err(()->store.enrol(nurse,key(),request)));
  }
 
  @Test void shipsEmptyAndEnrolmentFailsClosedUntilConfiguredAndIdentityVerified(){

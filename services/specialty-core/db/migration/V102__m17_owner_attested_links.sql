@@ -59,7 +59,9 @@ CREATE TRIGGER m17_serialize_owner_issue BEFORE INSERT ON synqoria_specialty.rec
 -- Null identifies a historical link whose owner never attested it.
 ALTER TABLE synqoria_specialty.order_links ADD COLUMN owner_proof uuid REFERENCES synqoria_specialty.record_correlations(proof_id);
 ALTER TABLE synqoria_specialty.episodes ADD COLUMN referral_proof uuid REFERENCES synqoria_specialty.record_correlations(proof_id);
-CREATE UNIQUE INDEX m17_enrolment_referral_once ON synqoria_specialty.episodes(cell_id,facility_id,referral_ref) WHERE referral_proof IS NOT NULL;
+-- A cancelled enrolment (entered in error) releases its referral. Every other status keeps it.
+CREATE UNIQUE INDEX m17_enrolment_referral_once ON synqoria_specialty.episodes(cell_id,facility_id,referral_ref)
+  WHERE referral_proof IS NOT NULL AND status<>'CANCELLED';
 CREATE FUNCTION synqoria_specialty.require_owner_proof() RETURNS trigger
 LANGUAGE plpgsql SET search_path=pg_catalog AS $$
 DECLARE patient uuid; episode uuid; owner_code text; kind text; reference uuid; proof uuid;

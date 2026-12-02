@@ -80,8 +80,11 @@ public class SpecialtyStore{
    try {
     response=work.get();
    } catch(org.springframework.dao.DataAccessException failure) {
-    if(failure.getMostSpecificCause() instanceof java.sql.SQLException sql && "P1701".equals(sql.getSQLState()))
-     throw new Problem("record_owner_unverified");
+    if(failure.getMostSpecificCause() instanceof java.sql.SQLException sql){
+     if("P1701".equals(sql.getSQLState()))throw new Problem("record_owner_unverified");
+     if("23505".equals(sql.getSQLState())&&String.valueOf(sql.getMessage()).contains("m17_enrolment_referral_once"))
+      throw new Problem("referral_already_used");
+    }
     throw failure;
    }
    jdbc.update("UPDATE synqoria_specialty.commands SET response=?::jsonb,http_status=? "+
@@ -393,17 +396,31 @@ public class SpecialtyStore{
    "AND (?::boolean IS NOT TRUE OR EXISTS(SELECT 1 FROM synqoria_specialty.followups f WHERE f.cell_id=e.cell_id AND f.facility_id=e.facility_id AND f.episode_id=e.id AND f.status='SCHEDULED' AND f.due_on<=current_date)) "+
    "ORDER BY e.created_at DESC,e.id LIMIT ?",a.cell(),a.facility(),status,status,packageCode,packageCode,followupDue,limit));
  }
+ /**
+  * Current standing of a record the owner attested when it was saved. The highest source revision decides: a withdrawal,
+  * or a move to another patient or episode, turns a saved link WITHDRAWN. Expiry only limits new links. HISTORICAL rows
+  * were never attested.
+  */
+ private static String ownerStatus(String proof,String module,String kind,String ref){
+  return "CASE WHEN "+proof+" IS NULL THEN 'HISTORICAL' WHEN (SELECT c.confirmed AND c.patient_ref=e.patient_ref "+
+   "AND (c.episode_id IS NULL OR c.episode_id=e.id) FROM synqoria_specialty.record_correlations c "+
+   "WHERE c.cell_id=e.cell_id AND c.facility_id=e.facility_id AND c.owner_module="+module+" AND c.link_kind="+kind+
+   " AND c.external_ref="+ref+" ORDER BY c.source_revision DESC LIMIT 1) THEN 'CONFIRMED' ELSE 'WITHDRAWN' END";
+ }
  public Map<String,Object> detail(Actor a,UUID id){
   a.require("m17:read");
   return scoped(a,()->{
-   var rows=jdbc.queryForList("SELECT id,patient_ref,package_code,pathway_id,referral_ref,(referral_proof IS NOT NULL) AS referral_owner_verified,responsible_clinician,team_note,episode_start,status,version,"+
+   var rows=jdbc.queryForList("SELECT id,patient_ref,package_code,pathway_id,referral_ref,CASE WHEN referral_ref IS NOT NULL THEN "+ownerStatus("referral_proof","'M16'","'REFERRAL'","e.referral_ref")+" END AS referral_owner_status,responsible_clinician,team_note,episode_start,status,version,"+
     "enrolled_by,assessed_at,treatment_started_at,closed_by,closed_at,closure_reason_code,transfer_facility,outcome::text AS outcome,created_at,updated_at "+
-    "FROM synqoria_specialty.episodes WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),id);
+    "FROM synqoria_specialty.episodes e WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),id);
    if(rows.isEmpty())throw new Problem("not_found");
    Map<String,Object> out=new LinkedHashMap<>(rows.get(0));
    out.put("assessments",jdbc.queryForList("SELECT id,kind_code,content::text AS content,content_sha256,supersedes_id,recorded_by,recorded_at FROM synqoria_specialty.assessments WHERE cell_id=? AND facility_id=? AND episode_id=? ORDER BY recorded_at,id",a.cell(),a.facility(),id));
    out.put("followups",jdbc.queryForList("SELECT id,due_on,purpose_code,status,resolved_at FROM synqoria_specialty.followups WHERE cell_id=? AND facility_id=? AND episode_id=? ORDER BY due_on,id",a.cell(),a.facility(),id));
-   out.put("orderLinks",jdbc.queryForList("SELECT id,link_kind,owner_module,external_ref,linked_at,(owner_proof IS NOT NULL) AS owner_verified FROM synqoria_specialty.order_links WHERE cell_id=? AND facility_id=? AND episode_id=? ORDER BY linked_at,id",a.cell(),a.facility(),id));
+   out.put("orderLinks",jdbc.queryForList("SELECT s.*,(s.owner_status='CONFIRMED') AS owner_verified FROM (SELECT l.id,l.link_kind,l.owner_module,l.external_ref,l.linked_at,"+
+    ownerStatus("l.owner_proof","l.owner_module","l.link_kind","l.external_ref")+" AS owner_status FROM synqoria_specialty.order_links l "+
+    "JOIN synqoria_specialty.episodes e ON e.cell_id=l.cell_id AND e.facility_id=l.facility_id AND e.id=l.episode_id "+
+    "WHERE l.cell_id=? AND l.facility_id=? AND l.episode_id=?) s ORDER BY s.linked_at,s.id",a.cell(),a.facility(),id));
    return out;
   });
  }
