@@ -15,6 +15,7 @@ on:
       - 'services/operations-core/src/main/java/org/synqoria/operations/Transport*.java'
       - '.github/workflows/operations-controller-openapi-parity.yml'
   push:
+    branches: [main]
     paths:
       - 'services/operations-core/src/main/java/org/synqoria/operations/OperationsApi.java'
       - 'services/operations-core/src/main/java/org/synqoria/operations/OperationsIntegrationApi.java'
