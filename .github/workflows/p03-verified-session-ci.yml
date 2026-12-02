@@ -6,6 +6,7 @@ on:
       - 'tests/verified_oidc_session.test.mjs'
       - '.github/workflows/p03-verified-session-ci.yml'
   push:
+    branches: [main]
     paths:
       - 'apps/web/lib/verified-oidc-session.mjs'
       - 'tests/verified_oidc_session.test.mjs'
