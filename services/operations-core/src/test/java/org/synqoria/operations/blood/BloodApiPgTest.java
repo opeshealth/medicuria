@@ -302,4 +302,189 @@ final class BloodApiPgTest {
   assertThrows(Exception.class,()->admin().update("UPDATE synqoria_operations.blood_units SET state='ISSUED',storage_code=NULL,version=version+1 WHERE unit_id=?",unit));
   assertTrue(view(mvc,clinic,CLIN,id).contains("\"state\":\"RESERVED\""));
  }
+
+ // ---------- compatibility authority at the moment administration starts ----------
+ private record Issued(String id,UUID unit,String ref,UUID grouping,UUID policy,UUID crossmatch){}
+ /** A unit taken through the normal HTTP lifecycle with live evidence: ISSUED, two independent bedside checks passed, version 6. */
+ private Issued issuedWithBothChecks(MockMvc mvc)throws Exception{
+  String product="PROD-S-"+UUID.randomUUID(),ref="UNIT-START-"+UUID.randomUUID();
+  policyStorage("STORE-S");policyScreening(product,"T-ALPHA","R-OK");
+  UUID policy=policyCompat(product,"GRP-R","GRP-U",true,"XM-OK"),grouping=grouping(patient,"GRP-R");
+  String id=create(mvc,with(intakeBody(ref,product,"GRP-U",false),"results",List.of(Map.of("testCode","T-ALPHA","resultCode","R-OK"))));
+  UUID unit=UUID.fromString(id),xm=crossmatch(patient,unit,"XM-OK");
+  step(mvc,id,reviewer,REV,with(act("SCREEN_REVIEW",1),"storageCode","STORE-S"),200,null);
+  step(mvc,id,clinic,CLIN,with(act("RESERVE",2),"patientRef",patient,"requestRef","REQ-S"),200,null);
+  step(mvc,id,issuer,ISS,with(act("ISSUE",3),"receiverId",courier,"transportRef","TR-S"),200,null);
+  step(mvc,id,nurseA,NA,with(act("BEDSIDE_CHECK",4),"scannedUnitRef",ref,"scannedPatientRef",patient),200,null);
+  step(mvc,id,nurseB,NB,with(act("BEDSIDE_CHECK",5),"scannedUnitRef",ref,"scannedPatientRef",patient),200,null);
+  return new Issued(id,unit,ref,grouping,policy,xm);
+ }
+ private record Reply(int status,String body){}
+ private Reply administer(MockMvc mvc,Issued u,Map<String,Object> body)throws Exception{
+  as(nurseA,fac,NA);
+  var r=mvc.perform(post(U+"/"+u.id()+"/actions").contentType("application/json").content(json(body))).andReturn().getResponse();
+  return new Reply(r.getStatus(),r.getContentAsString());
+ }
+ /** Independent read-back on the admin connection: committed rows only, never the API's own answer. */
+ private String persisted(Issued u){
+  return admin().queryForObject("SELECT 'unit='||b.state||'/v'||b.version||' reservation='||r.status"+
+   "||' start='||(SELECT count(*) FROM synqoria_operations.blood_transfusion_events e WHERE e.unit_id=b.unit_id AND e.kind='START')"+
+   "||' administerAudit='||(SELECT count(*) FROM synqoria_operations.blood_audit_events a WHERE a.unit_id=b.unit_id AND a.action='ADMINISTER')"+
+   "||' administerOutbox='||(SELECT count(*) FROM synqoria_operations.blood_outbox o WHERE o.unit_id=b.unit_id AND o.event_type='ADMINISTER')"+
+   "||' audits='||(SELECT count(*) FROM synqoria_operations.blood_audit_events a WHERE a.unit_id=b.unit_id)"+
+   " FROM synqoria_operations.blood_units b JOIN synqoria_operations.blood_reservations r ON r.unit_id=b.unit_id WHERE b.unit_id=?",String.class,u.unit());
+ }
+ private static final String HELD="unit=ISSUED/v6 reservation=ISSUED start=0 administerAudit=0 administerOutbox=0 audits=6";
+ private static final String STARTED="unit=ADMINISTERED/v7 reservation=ADMINISTERED start=1 administerAudit=1 administerOutbox=1 audits=7";
+ private static void evidence(String scenario,Object...facts){System.out.println("M15-READBACK "+scenario+" "+Arrays.toString(facts));}
+ private void revoke(String table,String key,UUID id){
+  assertEquals(1,admin().update("UPDATE synqoria_operations."+table+" SET revoked_at=clock_timestamp() WHERE "+key+"=?",id));
+ }
+ /** Lets a real validity end pass on the database clock, after issue and both bedside checks. */
+ private void letExpire(String table,String key,UUID id)throws Exception{
+  admin().update("UPDATE synqoria_operations."+table+" SET valid_until=clock_timestamp()+interval '300 milliseconds' WHERE "+key+"=?",id);
+  for(int i=0;i<200;i++){
+   if(Boolean.TRUE.equals(admin().queryForObject("SELECT valid_until<=clock_timestamp() FROM synqoria_operations."+table+" WHERE "+key+"=?",Boolean.class,id)))return;
+   Thread.sleep(25);
+  }
+  fail("validity did not end");
+ }
+ private void refused(String scenario,MockMvc mvc,Issued u)throws Exception{
+  var start=act("ADMINISTER",6);
+  Reply r=administer(mvc,u,start);String db=persisted(u);
+  evidence(scenario,r.status(),field(r.body(),"error"),db);
+  assertEquals(HELD,db,scenario);
+  assertEquals(409,r.status(),scenario);
+  assertEquals("evidence_revoked_or_expired",field(r.body(),"error"));
+  assertEquals(0L,admin().queryForObject("SELECT count(*) FROM synqoria_operations.blood_commands WHERE command_id=?",Long.class,(UUID)start.get("commandId")),"a refused start leaves no command row");
+  // the custody path stays open, so the held unit can go back for review
+  step(mvc,u.id(),issuer,ISS,with(act("RETURN",6),"conditionCode","COND-SYN"),200,null);
+ }
+
+ @Test void administrationIsRefusedWhenTheCrossmatchExpiredAfterIssue()throws Exception{
+  pgOnly();rosterAll();var mvc=mvc();var u=issuedWithBothChecks(mvc);
+  letExpire("blood_patient_evidence","evidence_id",u.crossmatch());
+  refused("crossmatch-expired",mvc,u);
+ }
+ @Test void administrationIsRefusedWhenTheCrossmatchWasWithdrawnAfterIssue()throws Exception{
+  pgOnly();rosterAll();var mvc=mvc();var u=issuedWithBothChecks(mvc);
+  revoke("blood_patient_evidence","evidence_id",u.crossmatch());
+  refused("crossmatch-withdrawn",mvc,u);
+  assertNotNull(admin().queryForObject("SELECT revoked_at FROM synqoria_operations.blood_patient_evidence WHERE evidence_id=?",java.sql.Timestamp.class,u.crossmatch()),"withdrawal record kept");
+ }
+ @Test void administrationIsRefusedWhenTheGroupingExpiredAfterIssue()throws Exception{
+  pgOnly();rosterAll();var mvc=mvc();var u=issuedWithBothChecks(mvc);
+  letExpire("blood_patient_evidence","evidence_id",u.grouping());
+  refused("grouping-expired",mvc,u);
+ }
+ @Test void administrationIsRefusedWhenTheCompatibilityPolicyWasWithdrawnAfterIssue()throws Exception{
+  pgOnly();rosterAll();var mvc=mvc();var u=issuedWithBothChecks(mvc);
+  revoke("blood_compat_policy","policy_id",u.policy());
+  refused("policy-withdrawn",mvc,u);
+ }
+ @Test void validAdministrationRecordsOneStartAndRetriesNeverAddAnother()throws Exception{
+  pgOnly();rosterAll();var mvc=mvc();var u=issuedWithBothChecks(mvc);
+  roster(nurseA,otherFac,NA);as(nurseA,otherFac,NA);
+  mvc.perform(post(U+"/"+u.id()+"/actions").contentType("application/json").content(json(act("ADMINISTER",6)))).andExpect(status().isNotFound());
+  assertEquals(HELD,persisted(u),"another facility cannot start this unit");
+  var start=act("ADMINISTER",6);
+  // the same command delivered twice at once, then again
+  var pool=java.util.concurrent.Executors.newFixedThreadPool(2);
+  try{
+   var a=pool.submit(()->administer(mvc,u,start));var b=pool.submit(()->administer(mvc,u,start));
+   int s1=a.get(30,java.util.concurrent.TimeUnit.SECONDS).status(),s2=b.get(30,java.util.concurrent.TimeUnit.SECONDS).status();
+   evidence("valid-start-delivered-twice-concurrently",s1,s2,persisted(u));
+   assertEquals(200,s1);assertEquals(200,s2);
+  }finally{pool.shutdownNow();}
+  assertEquals(STARTED,persisted(u));
+  assertEquals(200,administer(mvc,u,start).status());
+  assertEquals(409,administer(mvc,u,act("ADMINISTER",6)).status(),"a new command cannot start the unit again");
+  assertEquals(409,administer(mvc,u,act("ADMINISTER",7)).status());
+  // a later withdrawal does not rewrite the recorded start, and a lost-response retry still reads that start back
+  revoke("blood_patient_evidence","evidence_id",u.crossmatch());
+  Reply late=administer(mvc,u,start);
+  evidence("retry-after-later-withdrawal",late.status(),persisted(u));
+  assertEquals(200,late.status());
+  assertEquals(STARTED,persisted(u));
+ }
+
+ private static int pid(java.sql.Connection c)throws Exception{
+  try(var s=c.createStatement();var rs=s.executeQuery("SELECT pg_backend_pid()")){rs.next();return rs.getInt(1);}
+ }
+ /** PostgreSQL's own answer to who waits for whom; returns the waiting backend, or 0 if the work finished without waiting. */
+ private int waiterOn(int holder,java.util.concurrent.Future<?> work)throws Exception{
+  for(int i=0;i<600;i++){
+   var w=admin().queryForList("SELECT pid FROM pg_stat_activity WHERE ?=ANY(pg_blocking_pids(pid))",Integer.class,holder);
+   if(!w.isEmpty())return w.getFirst();
+   if(work.isDone())return 0;
+   Thread.sleep(25);
+  }
+  throw new AssertionError("neither waiting nor finished");
+ }
+ private java.sql.Connection adminTx()throws Exception{
+  var c=Objects.requireNonNull(admin().getDataSource()).getConnection();c.setAutoCommit(false);return c;
+ }
+ private void withdraw(java.sql.Connection c,UUID evidence)throws Exception{
+  try(var s=c.prepareStatement("UPDATE synqoria_operations.blood_patient_evidence SET revoked_at=clock_timestamp() WHERE evidence_id=?")){
+   s.setObject(1,evidence);assertEquals(1,s.executeUpdate());
+  }
+ }
+ @Test void aStartThatRacesAWithdrawalInProgressWaitsForItAndIsRefused()throws Exception{
+  pgOnly();rosterAll();var mvc=mvc();var u=issuedWithBothChecks(mvc);
+  var pool=java.util.concurrent.Executors.newSingleThreadExecutor();
+  try(var lab=adminTx()){
+   withdraw(lab,u.crossmatch());
+   var start=pool.submit(()->administer(mvc,u,act("ADMINISTER",6)));
+   int waiting=waiterOn(pid(lab),start);
+   lab.commit();
+   Reply r=start.get(30,java.util.concurrent.TimeUnit.SECONDS);String db=persisted(u);
+   evidence("race-withdrawal-first","startWaitedForWithdrawal="+(waiting!=0),r.status(),db);
+   assertEquals(HELD,db);
+   assertEquals(409,r.status());
+   assertTrue(waiting!=0,"the start must wait for the withdrawal to resolve");
+  }finally{pool.shutdownNow();}
+ }
+ @Test void aWithdrawalTheLaboratoryRollsBackDoesNotBlockTheStart()throws Exception{
+  pgOnly();rosterAll();var mvc=mvc();var u=issuedWithBothChecks(mvc);
+  var pool=java.util.concurrent.Executors.newSingleThreadExecutor();
+  try(var lab=adminTx()){
+   withdraw(lab,u.crossmatch());
+   var start=pool.submit(()->administer(mvc,u,act("ADMINISTER",6)));
+   waiterOn(pid(lab),start);
+   lab.rollback();
+   Reply r=start.get(30,java.util.concurrent.TimeUnit.SECONDS);
+   evidence("race-withdrawal-rolled-back",r.status(),persisted(u));
+   assertEquals(200,r.status());assertEquals(STARTED,persisted(u));
+  }finally{pool.shutdownNow();}
+ }
+ @Test void aWithdrawalThatRacesAStartInProgressCommitsAfterItAndSeesIt()throws Exception{
+  pgOnly();rosterAll();var mvc=mvc();var u=issuedWithBothChecks(mvc);
+  var pool=java.util.concurrent.Executors.newFixedThreadPool(2);
+  try(var gate=adminTx();var lab=adminTx()){
+   // Hold the start inside its own transaction: evidence checked, START inserted, audit insert waiting.
+   try(var s=gate.createStatement()){s.execute("LOCK TABLE synqoria_operations.blood_audit_events IN SHARE MODE");}
+   var start=pool.submit(()->administer(mvc,u,act("ADMINISTER",6)));
+   int starter=waiterOn(pid(gate),start);
+   assertTrue(starter!=0,"the start is paused before commit");
+   // The withdrawal reports how many committed START rows it can see before it commits itself.
+   var withdrawal=pool.submit(()->{
+    withdraw(lab,u.crossmatch());
+    try(var s=lab.prepareStatement("SELECT count(*) FROM synqoria_operations.blood_transfusion_events WHERE unit_id=? AND kind='START'")){
+     s.setObject(1,u.unit());
+     try(var rs=s.executeQuery()){rs.next();long seen=rs.getLong(1);lab.commit();return seen;}
+    }
+   });
+   int waiting=waiterOn(starter,withdrawal);
+   gate.commit();
+   Reply r=start.get(30,java.util.concurrent.TimeUnit.SECONDS);
+   long seen=withdrawal.get(30,java.util.concurrent.TimeUnit.SECONDS);
+   Boolean ordered=admin().queryForObject("SELECT e.recorded_at<x.revoked_at FROM synqoria_operations.blood_transfusion_events e,synqoria_operations.blood_patient_evidence x "+
+    "WHERE e.unit_id=? AND e.kind='START' AND x.evidence_id=?",Boolean.class,u.unit(),u.crossmatch());
+   evidence("race-start-first","withdrawalWaitedForStart="+(waiting!=0),"startRowsCommittedBeforeWithdrawal="+seen,"startRecordedBeforeRevocation="+ordered,r.status(),persisted(u));
+   assertEquals(200,r.status());assertEquals(STARTED,persisted(u));
+   assertEquals(1L,seen,"the withdrawal must commit after the start it raced");
+   assertTrue(waiting!=0,"the withdrawal must wait for the start to resolve");
+   assertEquals(Boolean.TRUE,ordered);
+  }finally{pool.shutdownNow();}
+ }
 }

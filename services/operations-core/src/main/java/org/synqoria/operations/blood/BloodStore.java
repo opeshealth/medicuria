@@ -243,6 +243,24 @@ public final class BloodStore {
   Long n=jdbc.queryForObject("SELECT count(*) FROM synqoria_operations.blood_bedside_checks WHERE reservation_id=? AND outcome='MISMATCH'",Long.class,reservation);
   if(n!=null&&n>0)throw new WorkflowViolation("bedside_mismatch_unresolved");
  }
+ /**
+  * The grouping, crossmatch and policy this reservation relied on are re-validated at the moment of issue and again at the moment
+  * administration starts: a revoked or expired row blocks. The V091 fence makes an authority change already in progress resolve before
+  * the check, and one that begins later wait for this transaction. Locks are taken in a fixed order; the check must be its own
+  * statement so that it reads what was committed while waiting.
+  */
+ private void requireLiveCompatibility(UUID reservation){
+  var keys=new TreeSet<>(jdbc.queryForList("SELECT unnest(ARRAY[grouping_evidence_id,crossmatch_evidence_id,compat_policy_id])::text "+
+   "FROM synqoria_operations.blood_reservations WHERE reservation_id=?",String.class,reservation).stream().filter(Objects::nonNull).toList());
+  for(String key:keys)jdbc.queryForList("SELECT pg_advisory_xact_lock_shared(hashtextextended(?,15))",key);
+  Long live=jdbc.queryForObject("SELECT count(*) FROM synqoria_operations.blood_reservations r "+
+   "JOIN synqoria_operations.blood_patient_evidence g ON g.evidence_id=r.grouping_evidence_id AND g.revoked_at IS NULL AND g.valid_from<=clock_timestamp() AND g.valid_until>clock_timestamp() "+
+   "JOIN synqoria_operations.blood_compat_policy p ON p.policy_id=r.compat_policy_id AND p.revoked_at IS NULL AND p.valid_from<=clock_timestamp() AND p.valid_until>clock_timestamp() "+
+   "LEFT JOIN synqoria_operations.blood_patient_evidence x ON x.evidence_id=r.crossmatch_evidence_id "+
+   "WHERE r.reservation_id=? AND (r.crossmatch_evidence_id IS NULL OR (x.revoked_at IS NULL AND x.valid_from<=clock_timestamp() AND x.valid_until>clock_timestamp()))",
+   Long.class,reservation);
+  if(live==null||live<1)throw new WorkflowViolation("evidence_revoked_or_expired");
+ }
  private record Done(UnitView view,boolean mismatch){}
 
  public UnitView change(OperationWorkflow.Actor a,UUID unitId,Change req){
@@ -344,14 +362,7 @@ public final class BloodStore {
      receiverOnShift(a,receiver);
      String transport=code(req.transportRef(),160);
      if(!u.expires().isAfter(Instant.now()))throw new WorkflowViolation("unit_expired");
-     // Evidence and policy are re-validated at the moment of issue: a revoked grouping/crossmatch or withdrawn policy blocks custody.
-     Long live=jdbc.queryForObject("SELECT count(*) FROM synqoria_operations.blood_reservations r "+
-      "JOIN synqoria_operations.blood_patient_evidence g ON g.evidence_id=r.grouping_evidence_id AND g.revoked_at IS NULL AND g.valid_from<=clock_timestamp() AND g.valid_until>clock_timestamp() "+
-      "JOIN synqoria_operations.blood_compat_policy p ON p.policy_id=r.compat_policy_id AND p.revoked_at IS NULL AND p.valid_from<=clock_timestamp() AND p.valid_until>clock_timestamp() "+
-      "LEFT JOIN synqoria_operations.blood_patient_evidence x ON x.evidence_id=r.crossmatch_evidence_id "+
-      "WHERE r.reservation_id=? AND (r.crossmatch_evidence_id IS NULL OR (x.revoked_at IS NULL AND x.valid_from<=clock_timestamp() AND x.valid_until>clock_timestamp()))",
-      Long.class,reservation);
-     if(live==null||live<1)throw new WorkflowViolation("evidence_revoked_or_expired");
+     requireLiveCompatibility(reservation);
      jdbc.update("UPDATE synqoria_operations.blood_reservations SET status='ISSUED',issued_by=?,issue_receiver=?,transport_ref=?,issued_at=clock_timestamp(),updated_at=clock_timestamp() "+
       "WHERE reservation_id=?",a.actor(),receiver,transport,reservation);
      next=State.ISSUED;storage=null;
@@ -393,6 +404,7 @@ public final class BloodStore {
      requireNoBedsideMismatch(reservation);
      Long passed=jdbc.queryForObject("SELECT count(DISTINCT actor_id) FROM synqoria_operations.blood_bedside_checks WHERE reservation_id=? AND outcome='PASS'",Long.class,reservation);
      if(passed==null||passed<2)throw new WorkflowViolation("bedside_checks_incomplete");
+     requireLiveCompatibility(reservation);
      closeReservation(a,reservation,"ADMINISTERED");
      jdbc.update("INSERT INTO synqoria_operations.blood_transfusion_events (event_id,cell_id,facility_id,reservation_id,unit_id,kind,actor_id) VALUES(?,?,?,?,?,'START',?)",
       UUID.randomUUID(),a.cell(),a.facility(),reservation,unitId,a.actor());

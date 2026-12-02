@@ -1,4 +1,4 @@
-# M15 Blood bank and transfusion (V090)
+# M15 Blood bank and transfusion (V090, V091)
 
 Built at the product owner's direction. Source for this module was unknown (Issue #71). Not claimed complete; not approved for clinical use.
 
@@ -7,6 +7,9 @@ Built at the product owner's direction. Source for this module was unknown (Issu
 * API `/api/v1/operations/M15/*` (units, actions, screening, transfusion, trace, policy-status). Permissions `m15:*`. Every command carries `commandId` (idempotent, request-hash bound), `expectedVersion`, writes audit + outbox in the same transaction.
 * Independence: screening reviewer differs from intake actor and result recorders; return reviewer differs from returner; custody receiver differs from issuer and is on shift (`m15:custody_receive`); bedside checks need two different staff; reaction reviewer differs from reporter.
 * Bedside identity mismatch is a hard stop: recorded, escalated through the outbox (`BEDSIDE_MISMATCH_ESCALATION`), HTTP 409 `bedside_identity_mismatch`. A reaction escalates (`REACTION_ESCALATION`) and blocks completion until independently reviewed.
+* Compatibility is re-validated twice in the writing transaction: at `ISSUE` and again at `ADMINISTER`. If the reserved grouping, crossmatch or policy row is revoked or outside its validity, the command is refused (409 `evidence_revoked_or_expired`) and nothing is written. The unit stays `ISSUED`, so it can be returned, reviewed and reserved again on current evidence. A crossmatch renewed after reservation does not replace the reserved one.
+* V091 orders a withdrawal against a concurrent issue or start with one advisory lock per authority row (the M27 V006 pattern). A withdrawal in progress resolves before the start decides; a later one waits for the start to commit. The runtime role still has SELECT only on authority tables. A start that has already committed is not undone by a later withdrawal.
+* Not covered: the check reads the reserved rows only. A NEW contradictory grouping or crossmatch row recorded after reservation, without revoking the reserved row, does not block issue or administration. The laboratory feed must revoke the superseded row until the clinical authority decides this rule.
 
 ## What ships EMPTY (fail closed; loaded by an independent authority, runtime role is SELECT only)
 | Table | Gate |
