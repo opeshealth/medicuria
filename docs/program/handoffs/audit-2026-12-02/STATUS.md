@@ -33,7 +33,7 @@ States: **Merged** · **PR open** (reviewed by the integration session, waiting 
 | M08/M09 formulary, rules and bedside checks | In progress | branch `claude/m08-m09-content-binding`; related #502 is merged |
 | M12 appointment reader and PACS launch | In progress | branch `claude/m12-imaging-binding` |
 | M13 stopped-prescription confirmation | Merged | #483 |
-| Ordering doctor cannot see results or dispensing time | In progress | branch `claude/ordering-doctor-access` |
+| Ordering doctor cannot see results or dispensing time | In progress | branch `claude/ordering-doctor-access`, merge after #509. Review found a duplicate lab patient-scope rule; it is being removed |
 | M17 owner correlation | Merged | #512 |
 | M34 bounded audit manifest and relay poll health | Merged | #508 |
 | M36-S05 run authorized diagnostic | In progress | branch `claude/m36-diagnostics-m37-limits` |
@@ -72,6 +72,7 @@ Re-checked on 3 December 2026 at 03:21 UTC: one refused job was run again and go
 9. **Installed demo.** Its services that stopped on 2 December stay down until it is rebuilt from the cold-start branch.
 10. **M24 payroll review.** Payroll checks `/attendance/overlaps` at each site, corrects periods already paid, and confirms whether authorised overtime shifts are meant to be paid on top of attended hours. Stop the HR service while V005 is applied.
 11. **Cashier receipt versus P11 (M19/M31).** The cashier print uses no reviewed template and appears to count copies separately from P11. P11 templates ship empty and refuse to print, so switching would stop cashier printing until a site approves one. The owner chooses the rule.
+12. **M11 bench access.** #509 makes `lab:facility` necessary for staff who work for the whole facility. The hospital decides who holds it. The synthetic `labtech` and `labverifier` accounts do not have it yet.
 
 ## Where to resume
 
