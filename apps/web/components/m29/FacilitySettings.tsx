@@ -119,6 +119,7 @@ function SettingRow({s,locale}:{s:Setting;locale:Locale}){
  };
  const label=locale==="fr"?s.labelFr:s.labelEn,gap=locale==="fr"?s.gapFr:s.gapEn;
  const rows=data===undefined?[]:s.web.valuePath?[{value:valueAt(data,s.web.valuePath)}]:rowsOf(data);
+ const meta=(row:Record<string,unknown>)=>s.web.valuePath&&data&&typeof data==="object"?data as Record<string,unknown>:row;
  return <div>
   <button type="button" className={styles.opsRecord} aria-expanded={open} onClick={toggle}><strong>{label}</strong><small>{s.module}{s.state==="gap"?" · "+t.gap:""}</small></button>
   {open&&<div>
@@ -134,7 +135,7 @@ function SettingRow({s,locale}:{s:Setting;locale:Locale}){
    </dl>
    {s.web.read?data!==undefined&&(rows.length===0?<p>{t.current}: {t.empty}</p>:<table>
     <thead><tr><th scope="col">{t.current}</th><th scope="col">{t.state}</th><th scope="col">{t.by}</th><th scope="col">{t.at}</th></tr></thead>
-    <tbody>{rows.slice(0,50).map((row,i)=><tr key={i}><td>{s.type==="secret"?describe(row.value,t,"secret"):describe(row,t)}</td><td>{reviewState(row)||t.notReported}</td><td>{changedBy(row)||t.notReported}</td><td>{changedAt(row)||t.notReported}
+    <tbody>{rows.slice(0,50).map((row,i)=><tr key={i}><td>{s.type==="secret"?describe(row.value,t,"secret"):describe(s.web.valuePath?row.value:row,t)}</td><td>{reviewState(meta(row))||t.notReported}</td><td>{changedBy(meta(row))||t.notReported}</td><td>{changedAt(meta(row))||t.notReported}
      {s.web.decision&&!s.clinical&&row[s.web.decision.statusField]===s.web.decision.statusValue&&<button type="button" onClick={()=>void decide(row)}>{t.approve}</button>}</td></tr>)}</tbody>
    </table>):<p>{t.current}: {t.ownerOnly}</p>}
    {s.web.write&&<ProposalForm s={s} locale={locale} onSent={()=>void load()}/>}

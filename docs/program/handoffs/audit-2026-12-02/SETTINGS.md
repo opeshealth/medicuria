@@ -24,6 +24,13 @@ Screen: M29-S01 Facility hierarchy, the existing administration screen of the fa
 
 | Key | Default | Screen | State | Gap |
 | --- | --- | --- | --- | --- |
+| m01.identityProof.verifiedDays | 90 | M01-S06 | working |  |
+| m01.identityProof.provisionalDays | 7 | M01-S06 | working |  |
+| m01.identityProof.presentMinutes | 10 | M01-S06 | working |  |
+| m01.identityProof.intakeMinutes | 30 | M01-S06 | working |  |
+| m01.identityProof.verifiedPurposes | none | M01-S06 | working |  |
+| m01.identityProof.evidenceKinds | DEMOGRAPHICS,MRN,DOCUMENT,GUARDIAN,PROVISIONAL_RECORD | M01-S06 | working |  |
+| m01.identityProof.documentTypes | NATIONAL_ID, PASSPORT, BIRTH_CERTIFICATE, RESIDENCE_PERMIT, REFUGEE_CARD, DRIVING_LICENCE | M01-S06 | working |  |
 | m02.facilityTimeZone | none | M02-S05 | working |  |
 | m03.acuityPolicy | none | M03-S03 | gap | The screen reads the policy in force, but no screen can propose or review a version. |
 | m06.observationPolicy | none | M06-S03 | working | Versions are read per observation code on the owner screen. |
@@ -62,6 +69,10 @@ Screen: M29-S01 Facility hierarchy, the existing administration screen of the fa
 | m24.shiftTemplates | none | M24-S03 | working |  |
 | m24.payrollRuleSets | none | M24-S05 | working |  |
 | m28.suppressionPolicies | none | M28-S05 | working |  |
+| m28.feed.runIntervalSeconds | 30 | M28-S04 | working |  |
+| m28.feed.overlapMinutes | 5 | M28-S04 | working |  |
+| m28.feed.batchSize | 200 | M28-S04 | working |  |
+| m28.feed.maxPages | 100 | M28-S04 | working |  |
 | m29.facilityProfile.hospitalName | none | M29-S01 | working |  |
 | m29.facilityProfile.defaultCurrency | none | M29-S01 | working |  |
 | m29.facilityProfile.defaultLanguage | en | M29-S01 | working |  |
@@ -74,12 +85,14 @@ Screen: M29-S01 Facility hierarchy, the existing administration screen of the fa
 | m31.templateDefinitions | none | M31-S02 | working |  |
 | m31.retentionCatalogue | none | M31-S06 | gap | Read only. There is no write API or form. |
 | m32.retentionPolicies | none | M32-S05 | working |  |
+| m33.roleProfiles | none | M33-S03 | working |  |
 | m36.facilityPolicy | none | M36-S05 | working |  |
 | m37.settings | {"ackWindowMinutes": 30, "receiptWaitMinutes": 15, "defaultLocale": "en"} | M37-S03 | working |  |
 | m37.templates | none | M37-S03 | working | The API has no list of templates. |
 | m37.callbackKeys | none | M37-S04 | gap | No API reports whether it is set. |
 | m40.backupPolicies | none | M40-S03 | working |  |
 
+The M01 identityProof, M28 feed and M33 role profile rows describe branches claude/dec-identity and claude/dec-provisioning. They answer only after those branches are merged.
 `working`: write API and form exist in the owner module. `form_here`: the API existed and the form is now in the settings area. `gap`: something is missing.
 The owner APIs do not all report who changed a value and when. The screen then says "Not reported by the service".
 A module that is not authorised in the deployment answers "Not available now".
