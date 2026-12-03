@@ -15,8 +15,6 @@ import org.medicuria.operations.domain.WorkflowViolation;
  */
 @Service
 public final class ProcurementExtService {
- private static final Set<String> RETURN_REASONS=Set.of("DAMAGED","WRONG_ITEM","EXCESS","QUALITY","OTHER");
- private static final Set<String> DOC_KINDS=Set.of("REGISTRATION","TAX","QUALIFICATION","INSURANCE","CONTACT","OTHER");
  private final OperationsStore store;
  private final JdbcTemplate jdbc;
  private final ProcurementService base;
@@ -120,7 +118,7 @@ public final class ProcurementExtService {
  }
  private Map<String,Object> ret(OperationWorkflow.Actor actor,UUID itemId,ReturnRequest r){
   actor.require("m21:receive");
-  if(r==null||r.lineNo()<1||r.quantity()<1||r.quantity()>1_000_000||r.reason()==null||!RETURN_REASONS.contains(r.reason()))
+  if(r==null||r.lineNo()<1||r.quantity()<1||r.quantity()>1_000_000||r.reason()==null)
    throw new WorkflowViolation("invalid_return");
   ProcurementService.code(r.returnRef());
   String digest=ProcurementService.sha(itemId+"|"+r.returnRef()+"|"+r.lineNo()+"|"+r.quantity()+"|"+r.reason());
@@ -133,6 +131,7 @@ public final class ProcurementExtService {
      return returns(actor,itemId);
     throw new WorkflowViolation("return_ref_conflict");
    }
+   FacilitySettings.requireCode(jdbc,actor.cell(),actor.facility(),"M21","return_reasons",r.reason(),"invalid_return");
    if(!Set.of("RECEIVED","MATCHED","CLOSED").contains(q.status()))throw new WorkflowViolation("nothing_received");
    Long accepted=jdbc.queryForObject("SELECT coalesce(sum(quantity_accepted),0) FROM medicuria_operations.procurement_receipt_lines "+
     "WHERE cell_id=? AND facility_id=? AND item_id=? AND line_no=?",Long.class,actor.cell(),actor.facility(),itemId,r.lineNo());
@@ -172,7 +171,7 @@ public final class ProcurementExtService {
  }
  private List<Map<String,Object>> supplierDoc(OperationWorkflow.Actor actor,UUID supplierId,SupplierDocRequest r){
   actor.require("m21:qualify");
-  if(r==null||r.kind()==null||!DOC_KINDS.contains(r.kind()))throw new WorkflowViolation("invalid_document");
+  if(r==null||r.kind()==null)throw new WorkflowViolation("invalid_document");
   ProcurementService.code(r.docRef());
   LocalDate until=date(r.validUntil());
   return store.scoped(actor,()->{
@@ -184,6 +183,7 @@ public final class ProcurementExtService {
      return supplierDocs(actor,supplierId);
     throw new WorkflowViolation("document_conflict");
    }
+   FacilitySettings.requireCode(jdbc,actor.cell(),actor.facility(),"M21","supplier_document_kinds",r.kind(),"invalid_document");
    jdbc.update("INSERT INTO medicuria_operations.procurement_supplier_documents (doc_id,cell_id,facility_id,supplier_id,"+
     "doc_kind,doc_ref,valid_until,recorded_by) VALUES (?,?,?,?,?,?,?,?)",UUID.randomUUID(),actor.cell(),actor.facility(),
     supplierId,r.kind(),r.docRef(),java.sql.Date.valueOf(until),actor.actor());

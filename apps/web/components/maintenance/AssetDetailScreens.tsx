@@ -4,6 +4,7 @@ import type {ReactNode} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {codeLabel,useLabels,useT,type TFn} from "../OpsLang";
 import type {Key} from "../../lib/ops-lang/i18n";
+import {useFacilityCodes} from "../../lib/settings/use-facility-codes";
 
 /**
  * Dedicated EN/FR detail screens for the EXISTING canonical screens M23-S02 (asset detail and commissioning),
@@ -84,12 +85,14 @@ function Gate({phase}:{phase:Phase}){
 function Section({id,title,children}:{id:string;title:string;children:ReactNode}){
  return <section className={styles.opsPanel} aria-labelledby={id}><h4 id={id}>{title}</h4>{children}</section>;
 }
+type Choice=string|{code:string;label:string};
+const SETTINGS="/api/operations/proxy/M23/facility-settings";
 function Field({id,label,value,onChange,type="text",options,required}:{id:string;label:string;value:string;onChange:(v:string)=>void;
- type?:string;options?:string[];required?:boolean}){
+ type?:string;options?:Choice[];required?:boolean}){
  const {t}=useT();
  return <label className={styles.opsField} htmlFor={id}><span>{label}</span>
   {options?<select id={id} value={value} onChange={e=>onChange(e.target.value)} required={required}>
-   <option value="">—</option>{options.map(o=><option key={o} value={o}>{codeLabel(t,o)}</option>)}</select>:
+   <option value="">—</option>{options.map(o=>typeof o==="string"?<option key={o} value={o}>{codeLabel(t,o)}</option>:<option key={o.code} value={o.code}>{o.label}</option>)}</select>:
    <input id={id} type={type} value={value} onChange={e=>onChange(e.target.value)} maxLength={160} autoComplete="off" required={required}/>}
  </label>;
 }
@@ -112,7 +115,7 @@ function useAction(onDone:()=>void){
 }
 function Live({notice}:{notice:string}){return <p role="status" aria-live="polite" className={styles.caption}>{notice}</p>;}
 
-type Spec={key:string;label:string;options?:string[];type?:string;optional?:boolean};
+type Spec={key:string;label:string;options?:Choice[];type?:string;optional?:boolean};
 /** One lifecycle decision wired to the item transition endpoint. Renders nothing actionable when the server offers no such step. */
 function Decision({item,steps,action,label,specs,defaults,call,onChanged}:{item:M23Item;steps:M23Step[];action:string;label:string;specs:Spec[];
  defaults?:Record<string,string>;call:Call;onChanged:()=>void}){
@@ -138,7 +141,8 @@ function Decision({item,steps,action,label,specs,defaults,call,onChanged}:{item:
 
 type HoldsResult=Row[];
 function Holds({assetId,call,onChanged}:{assetId:string;call:Call;onChanged:()=>void}){
- const {t}=useT();
+ const {lang,t}=useT();
+ const holdReasons=useFacilityCodes(SETTINGS,"hold_reasons",HOLD_REASONS,lang,c=>codeLabel(t,c));
  const [tick,setTick]=useState(0);
  const bump=useCallback(()=>{setTick(n=>n+1);onChanged();},[onChanged]);
  const {phase,data}=useRead<HoldsResult>(call,base+"holds?activeOnly=true&limit=200",tick);
@@ -164,7 +168,7 @@ function Holds({assetId,call,onChanged}:{assetId:string;call:Call;onChanged:()=>
    },t("asset.holdPlaced"));}}>
    <div className={styles.opsFields}>
     <Field id="m23d-hold-kind" label={t("asset.holdKind")} value={place.kind} onChange={x=>setPlace(o=>({...o,kind:x}))} options={HOLD_KINDS} required/>
-    <Field id="m23d-hold-reason" label={t("asset.reason")} value={place.reasonCode} onChange={x=>setPlace(o=>({...o,reasonCode:x}))} options={HOLD_REASONS} required/>
+    <Field id="m23d-hold-reason" label={t("asset.reason")} value={place.reasonCode} onChange={x=>setPlace(o=>({...o,reasonCode:x}))} options={holdReasons} required/>
     <Field id="m23d-hold-notice" label={t("asset.noticeReferenceUnverifiedPointer")} value={place.noticeRef} onChange={x=>setPlace(o=>({...o,noticeRef:x}))} required/>
    </div>
    <button type="submit" disabled={placing.busy||!place.kind||!place.reasonCode||!place.noticeRef.trim()}>{t("asset.placeSafetyHold")}</button>
@@ -229,7 +233,8 @@ export function AssetCommissioning({item,steps,call,onChanged}:Omit<Props,"scree
 
 type Parts=Row[];
 export function MaintenanceExecution({item,steps,call,onChanged}:Omit<Props,"screenId">){
- const {t}=useT();const T=useLabels(T_K);
+ const {lang,t}=useT();const T=useLabels(T_K);
+ const serviceKinds=useFacilityCodes(SETTINGS,"service_document_kinds",SERVICE_KINDS,lang,c=>codeLabel(t,c));
  const [tick,setTick]=useState(0);
  const bump=useCallback(()=>{setTick(n=>n+1);onChanged();},[onChanged]);
  const isWo=item.recordType==="WORK_ORDER";
@@ -304,7 +309,7 @@ export function MaintenanceExecution({item,steps,call,onChanged}:Omit<Props,"scr
      setS({kind:"",externalRef:"",issuerName:""});
     },t("asset.documentReferenceRecorded"));}}>
     <div className={styles.opsFields}>
-     <Field id="m23x-sk" label={t("asset.documentKind")} value={s.kind} onChange={x=>setS(o=>({...o,kind:x}))} options={SERVICE_KINDS} required/>
+     <Field id="m23x-sk" label={t("asset.documentKind")} value={s.kind} onChange={x=>setS(o=>({...o,kind:x}))} options={serviceKinds} required/>
      <Field id="m23x-sr" label={t("asset.externalReference")} value={s.externalRef} onChange={x=>setS(o=>({...o,externalRef:x}))} required/>
      <Field id="m23x-si" label={t("asset.issuer")} value={s.issuerName} onChange={x=>setS(o=>({...o,issuerName:x}))} required/>
     </div>
@@ -322,7 +327,8 @@ export function MaintenanceExecution({item,steps,call,onChanged}:Omit<Props,"scr
 }
 
 export function AssetDisposition({item,steps,call,onChanged}:Omit<Props,"screenId">){
- const {t}=useT();const T=useLabels(T_K);
+ const {lang,t}=useT();const T=useLabels(T_K);
+ const disposal=useFacilityCodes(SETTINGS,"disposal_methods",DISPOSAL,lang,c=>codeLabel(t,c));
  const asset=item.recordType==="ASSET";const wo=item.recordType==="WORK_ORDER";
  if(!asset&&!wo)return <Wrong/>;
  const f=item.fields;
@@ -342,7 +348,7 @@ export function AssetDisposition({item,steps,call,onChanged}:Omit<Props,"screenI
      specs={[{key:"workOrderRef",label:t("asset.verifiedWorkOrderReference")},{key:"inspectionRef",label:t("asset.safetyTestInspectionReference2")}]}
      defaults={{inspectionRef:String(f.inspectionRef||""),workOrderRef:String(f.workOrderRef||"")}}/>
     <Decision item={item} steps={steps} action="RETIRE" label={t("asset.retireAsset")} call={call} onChanged={onChanged}
-     specs={[{key:"disposalMethod",label:t("asset.disposalMethod"),options:DISPOSAL},{key:"disposalRef",label:t("asset.disposalEvidenceReference")}]}
+     specs={[{key:"disposalMethod",label:t("asset.disposalMethod"),options:disposal},{key:"disposalRef",label:t("asset.disposalEvidenceReference")}]}
      defaults={{disposalRef:String(f.disposalRef||""),disposalMethod:String(f.disposalMethod||"")}}/>
    </>}
    {wo&&<Decision item={item} steps={steps} action="VERIFY_WORK" label={t("asset.verifyWorkIndependently")} call={call} onChanged={onChanged}

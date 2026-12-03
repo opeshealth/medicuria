@@ -42,7 +42,7 @@ class OfflinePgIntegrationTest {
   DriverManagerDataSource ads=new DriverManagerDataSource(adminUrl,adminUser,adminPassword);admin=new JdbcTemplate(ads);
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_offline_runtime') THEN CREATE ROLE medicuria_offline_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD '"+runtimePassword+"'; END IF; END $$");
   admin.execute("DROP SCHEMA IF EXISTS medicuria_offline CASCADE");
-  try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m38_offline_sync.sql")));s.execute(Files.readString(Path.of("db","migration","V002__m38_device_lifecycle.sql")));s.execute(Files.readString(Path.of("db","migration","V003__m38_device_enrollment_verification.sql")));s.execute(Files.readString(Path.of("db","migration","V004__m38_domain_confirmation.sql")));}
+  try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m38_offline_sync.sql")));s.execute(Files.readString(Path.of("db","migration","V002__m38_device_lifecycle.sql")));s.execute(Files.readString(Path.of("db","migration","V003__m38_device_enrollment_verification.sql")));s.execute(Files.readString(Path.of("db","migration","V004__m38_domain_confirmation.sql")));s.execute(Files.readString(Path.of("db","migration","V006__m38_facility_settings.sql")));}
   DriverManagerDataSource rds=new DriverManagerDataSource(url,runtimeUser,runtimePassword);runtimeDs=rds;
   clock=new MutableClock();
   db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"medicuria_offline_runtime","UTC");
@@ -573,5 +573,27 @@ class OfflinePgIntegrationTest {
   assertTrue(sync.pendingErasures(maker).isEmpty());
   assertEquals("invalid_transition",code(()->verify(verifier,dev,code)));                              // a revoked challenge can never activate
   assertEquals(0L,count("SELECT count(*) FROM medicuria_offline.command_idempotency WHERE response::text LIKE '%'||?||'%'",code.substring(0,5)));
+ }
+ // ------------------------------------------------------------------ facility settings (V006)
+ @SuppressWarnings("unchecked") Map<String,Object> setting(Map<String,Object> view,String key){
+  return ((List<Map<String,Object>>)view.get("settings")).stream().filter(x->key.equals(x.get("key"))).findFirst().orElseThrow();
+ }
+ @SuppressWarnings("unchecked") Object staleFlag(){return ((List<Map<String,Object>>)sync.status(maker).get("devices")).get(0).get("stale");}
+ @Test void facilitySettingsChangeTheDeviceLimitAndTheConflictReasonsForThisHospitalOnly(){
+  FacilitySettings fs=new FacilitySettings(db);
+  baseline();UUID dev=device(nurse);UUID cf=staleConflict(dev,"n1",false);Map<String,Object> detail=sync.conflict(resolver,cf);
+  assertEquals(60L,setting(fs.view(maker),"device_stale_minutes").get("value"));
+  assertEquals("permission_denied",code(()->fs.change(nurse,k(),"device_stale_minutes",new FacilitySettings.Change(240,0L,"Remote clinic"))));
+  assertEquals("invalid_setting_value",code(()->fs.change(maker,k(),"device_stale_minutes",new FacilitySettings.Change(4,0L,"Remote clinic"))));
+  clock.now=clock.now.plusSeconds(7200);assertEquals(Boolean.TRUE,staleFlag());
+  ok(fs.change(maker,k(),"device_stale_minutes",new FacilitySettings.Change(240,0L,"Remote clinic")));
+  assertEquals(Boolean.FALSE,staleFlag());
+  assertEquals("stale_version",code(()->fs.change(maker,k(),"device_stale_minutes",new FacilitySettings.Change(120,0L,"Remote clinic"))));
+  assertEquals("reason_required",code(()->sync.resolve(resolver,k(),cf,new Resolution(ver(detail),"KEEP_AUTHORITATIVE","PAPER_COPY",null,2))));
+  assertEquals("invalid_setting_value",code(()->fs.change(maker,k(),"conflict_reasons",new FacilitySettings.Change(List.of(Map.of("code","PAPER_COPY","en","Paper copy","fr","Copie papier")),0L,"Paper forms are used"))),"OTHER carries a rule and stays");
+  ok(fs.change(maker,k(),"conflict_reasons",new FacilitySettings.Change(List.of(Map.of("code","PAPER_COPY","en","Paper copy","fr","Copie papier"),Map.of("code","OTHER","en","Other","fr","Autre")),0L,"Paper forms are used")));
+  ok(sync.resolve(resolver,k(),cf,new Resolution(ver(detail),"KEEP_AUTHORITATIVE","PAPER_COPY",null,2)));
+  assertEquals(60L,setting(fs.view(actor(cell,UUID.randomUUID(),Perm.SYNC_READ)),"device_stale_minutes").get("value"));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_offline.facility_setting_history SET reason='rewritten'"));
  }
 }

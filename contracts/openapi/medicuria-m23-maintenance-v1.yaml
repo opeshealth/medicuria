@@ -135,7 +135,7 @@ paths:
       summary: UNKNOWN / HEALTHY / DEGRADED / STALE; unknown or stale is never healthy
       x-medicuria-permission: m23:read
       parameters:
-        - {name: staleAfterMinutes, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 1440, default: 120}}
+        - {name: staleAfterMinutes, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 1440}, description: "Absent: facility setting planner_stale_minutes (shipped 120)"}
       responses:
         '200': {$ref: '#/components/responses/Result'}
         '401': {$ref: '#/components/responses/Denied'}

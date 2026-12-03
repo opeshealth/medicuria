@@ -40,7 +40,7 @@ class SdkInteropFixtureTest {
   admin = new JdbcTemplate(ads);
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_offline_runtime') THEN CREATE ROLE medicuria_offline_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'm38-ci-only'; END IF; END $$");
   admin.execute("DROP SCHEMA IF EXISTS medicuria_offline CASCADE");
-  try (Connection c = ads.getConnection(); Statement s = c.createStatement()) { s.execute(Files.readString(Path.of("db", "migration", "V001__m38_offline_sync.sql"))); s.execute(Files.readString(Path.of("db", "migration", "V002__m38_device_lifecycle.sql"))); s.execute(Files.readString(Path.of("db", "migration", "V003__m38_device_enrollment_verification.sql"))); s.execute(Files.readString(Path.of("db", "migration", "V004__m38_domain_confirmation.sql"))); }
+  try (Connection c = ads.getConnection(); Statement s = c.createStatement()) { s.execute(Files.readString(Path.of("db", "migration", "V001__m38_offline_sync.sql"))); s.execute(Files.readString(Path.of("db", "migration", "V002__m38_device_lifecycle.sql"))); s.execute(Files.readString(Path.of("db", "migration", "V003__m38_device_enrollment_verification.sql"))); s.execute(Files.readString(Path.of("db", "migration", "V004__m38_domain_confirmation.sql"))); s.execute(Files.readString(Path.of("db","migration","V006__m38_facility_settings.sql")));}
   DriverManagerDataSource rds = new DriverManagerDataSource(url, "medicuria_offline_runtime", "m38-ci-only");
   clock = new MutableClock();
   db = new Db(new JdbcTemplate(rds), json, new DataSourceTransactionManager(rds), clock, "medicuria_offline_runtime", "UTC");

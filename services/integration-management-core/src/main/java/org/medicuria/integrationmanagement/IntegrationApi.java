@@ -27,6 +27,15 @@ public class IntegrationApi{
   @PathVariable String collection,@RequestParam(defaultValue="25")int limit){
   return ResponseEntity.ok().header("Cache-Control","no-store").body(store.list(a(jwt),collection,limit));
  }
+ @GetMapping("/facility-settings")
+ public ResponseEntity<Map<String,Object>> settings(@AuthenticationPrincipal Jwt jwt){
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.settings(a(jwt)));
+ }
+ @PostMapping("/facility-settings/{settingKey}")
+ public ResponseEntity<Object> changeSetting(@AuthenticationPrincipal Jwt jwt,@PathVariable String settingKey,
+  @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody SettingChange req){
+  return reply(store.changeSetting(a(jwt),key(key),settingKey,req));
+ }
  @PostMapping("/partners")
  public ResponseEntity<Object> partner(@AuthenticationPrincipal Jwt jwt,
   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Partner req){

@@ -1,5 +1,6 @@
 "use client";
 
+import {ModuleSettingsPanel} from "./settings/ModuleSettingsPanel";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import Link from "next/link";
 import {workspaceNavigationIntent} from "../lib/app-shell/navigation-intent";
@@ -483,6 +484,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
      </section>}
    </div>
   </div>}
+  {state==="authorized"&&screen==="M27-S01"&&<ModuleSettingsPanel base="/api/operations/proxy/M27/facility-settings" lang={language}/>}
   <nav className={styles.links} aria-label={say("Mortuary navigation","Navigation de la morgue")}>
    {screen!=="M27-S01"&&<Link href="/workforce/clinical/M27-S01#app-content" onClick={event=>workspaceNavigationIntent(event,"/workforce/clinical/M27-S01")}>{say("Back to the mortuary register","Retour au registre mortuaire")}</Link>}
    <Link href="/workforce#app-content" onClick={event=>workspaceNavigationIntent(event,"/workforce")}>{say("Back to your workspace","Retour à votre espace de travail")}</Link>

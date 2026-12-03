@@ -43,7 +43,7 @@ jobs:
       - name: Apply M27 immutable lifecycle, audit/outbox, evidence, hold and participant gates
         run: |
           set -euo pipefail
-          for migration in services/operations-core/db/migration/V006__mortuary_release_fence.sql services/operations-core/db/migration/V007__mortuary_authority_integrity.sql services/operations-core/db/migration/V008__mortuary_bay_evidence_binding.sql services/operations-core/db/migration/V009__mortuary_participant_bound_evidence.sql services/operations-core/db/migration/V010__mortuary_case_immutable_lifecycle.sql; do
+          for migration in services/operations-core/db/migration/V006__mortuary_release_fence.sql services/operations-core/db/migration/V007__mortuary_authority_integrity.sql services/operations-core/db/migration/V008__mortuary_bay_evidence_binding.sql services/operations-core/db/migration/V009__mortuary_participant_bound_evidence.sql services/operations-core/db/migration/V010__mortuary_case_immutable_lifecycle.sql services/operations-core/db/migration/V200__facility_settings.sql; do
             docker exec -i medicuria-m27-pg psql -U postgres -d ops_ci -v ON_ERROR_STOP=1 < "$migration"
           done
       - name: Confirm EVERY operations table is FORCE RLS (no hard-coded count) and strict runtime read-only external authority

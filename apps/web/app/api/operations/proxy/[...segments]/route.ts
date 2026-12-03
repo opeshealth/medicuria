@@ -49,6 +49,9 @@ const evidenceRequests=new RegExp("^"+moduleIds+"/items/"+uuid+"/evidence-reques
 const evidenceDecision=new RegExp("^"+moduleIds+"/items/"+uuid+"/evidence-requests/"+uuid+"/decision$");
 extraGet.push(evidenceRequests);
 extraPost.push(evidenceRequests,evidenceDecision);
+// Facility settings of one module: read, and change one setting (optimistic version, reason and commandId in the body).
+extraGet.push(/^M(?:21|22|23|25|27)\/facility-settings$/);
+extraPost.push(/^M(?:21|22|23|25|27)\/facility-settings\/[a-z][a-z0-9_]{2,59}$/);
 // ===== proxy slot M21 begin =====
 // M21 procurement evidence: requisition lines, goods receipt, supplier invoice, three-way read model and PO/GRN print data models.
 const m21Read=new RegExp("^M21/procurement/"+uuid+"(?:/documents/purchase-order|/goods-receipt-document/[A-Za-z0-9_.:-]{1,80})?$");

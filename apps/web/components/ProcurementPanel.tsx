@@ -1,4 +1,5 @@
 "use client";
+import {facilityCurrency} from "../lib/facility-currency";
 import {useCallback,useEffect,useState} from "react";
 import styles from "../app/workforce/operations/operations.module.css";
 import {StructuredRecord} from "./StructuredRecord";
@@ -28,7 +29,7 @@ export function ProcurementPanel({call,itemId,status,version,screenId,onChanged}
  const [busy,setBusy]=useState(false);
  const [line,setLine]=useState({lineNo:"1",description:"",quantity:"1",unitPrice:"0"});
  const [grn,setGrn]=useState({receiptRef:"",lineNo:"1",received:"0",accepted:"0",condition:"GOOD"});
- const [invoice,setInvoice]=useState({invoiceRef:"",amount:"0",currency:"XAF"});
+ const [invoice,setInvoice]=useState({invoiceRef:"",amount:"0",currency:facilityCurrency()});
  const [doc,setDoc]=useState<Record<string,unknown>|null>(null);
  const base="M21/procurement/"+itemId;
  const load=useCallback(async()=>{

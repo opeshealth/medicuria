@@ -69,7 +69,7 @@ function useRead<T>(path:string|null){
 }
 function BoardView(){
  const {t}=useT();const L=useLabels(L_K);const FRESH=useLabels(FRESH_K);
- const {phase,data,failure,reload}=useRead<Board>("board?limit=50&staleAfterMinutes=15");
+ const {phase,data,failure,reload}=useRead<Board>("board?limit=50");
  return <section className={styles.opsPanel} aria-labelledby="m25-board-h">
   <div className={styles.opsHeader}><h3 id="m25-board-h">{L.board}</h3><button type="button" onClick={reload}>{L.refresh}</button></div>
   <Gate phase={phase} failure={failure}/>

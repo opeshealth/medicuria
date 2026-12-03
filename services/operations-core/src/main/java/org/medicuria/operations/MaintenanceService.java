@@ -473,11 +473,12 @@ public final class MaintenanceService {
  /** Staff-typed pointer to a supplier / engineer document. It is stored as UNATTESTED and can never satisfy a trusted-evidence gate. */
  public Map<String,Object> addServiceReference(OperationWorkflow.Actor a,UUID workOrderId,ServiceReferenceRequest r){
   a.require("m23:pm_record");need(workOrderId);
-  if(r.kind()==null||!Set.of("SUPPLIER_REPORT","ENGINEER_CERTIFICATE","MANUFACTURER_BULLETIN").contains(r.kind()))throw new WorkflowViolation("invalid_reference_kind");
+  if(r.kind()==null)throw new WorkflowViolation("invalid_reference_kind");
   String ref=MaintenanceRules.requireRef(r.externalRef());
   if(r.issuerName()==null||r.issuerName().isBlank()||r.issuerName().length()>160||r.issuerName().chars().anyMatch(c->c<32))throw new WorkflowViolation("invalid_issuer");
   return store.scoped(a,()->command(a,r.commandId(),"SERVICE_REF|"+workOrderId+"|"+r.kind()+"|"+ref+"|"+r.issuerName(),()->{
    requireWorkOrder(a,workOrderId);
+   FacilitySettings.requireCode(jdbc,a.cell(),a.facility(),"M23","service_document_kinds",r.kind(),"invalid_reference_kind");
    UUID id=UUID.randomUUID();
    try{jdbc.update("INSERT INTO medicuria_operations.pm_service_references(reference_id,cell_id,facility_id,work_order_ref,kind,external_ref,issuer_name,recorded_by) VALUES(?,?,?,?,?,?,?,?)",
      id,a.cell(),a.facility(),workOrderId,r.kind(),ref,r.issuerName().strip(),a.actor());}
@@ -632,7 +633,6 @@ public final class MaintenanceService {
  public record HoldRequest(String kind,String noticeRef,String reasonCode,UUID commandId){}
  public record HoldReleaseRequest(String releaseRef,UUID commandId){}
  private static final Set<String> HOLD_KINDS=Set.of("SAFETY_RECALL","OUT_OF_SERVICE_HOLD");
- private static final Set<String> HOLD_REASONS=Set.of("MANUFACTURER_RECALL","REGULATOR_NOTICE","INTERNAL_SAFETY_CONCERN","FAILED_SAFETY_TEST","SUSPECTED_FAULT");
  /**
   * Places a safety hold on an asset. The notice reference is a typed pointer (never an attestation). The hold does not move the asset
   * through the work-order state machine; it only blocks ACTIVATE / RETURN_TO_SERVICE until a different person releases it.
@@ -640,11 +640,12 @@ public final class MaintenanceService {
  public Map<String,Object> placeHold(OperationWorkflow.Actor a,UUID assetId,HoldRequest r){
   a.require("m23:hold_place");need(assetId);
   if(r.kind()==null||!HOLD_KINDS.contains(r.kind()))throw new WorkflowViolation("invalid_hold_kind");
-  if(r.reasonCode()==null||!HOLD_REASONS.contains(r.reasonCode()))throw new WorkflowViolation("invalid_hold_reason");
+  if(r.reasonCode()==null)throw new WorkflowViolation("invalid_hold_reason");
   String notice=MaintenanceRules.requireRef(r.noticeRef());
   return store.scoped(a,()->command(a,r.commandId(),"HOLD|"+assetId+"|"+r.kind()+"|"+r.reasonCode()+"|"+notice,()->{
    Asset asset=asset(a,assetId,true);
    if("RETIRED".equals(asset.status()))throw new WorkflowViolation("asset_retired");
+   FacilitySettings.requireCode(jdbc,a.cell(),a.facility(),"M23","hold_reasons",r.reasonCode(),"invalid_hold_reason");
    UUID id=UUID.randomUUID();
    try{jdbc.update("INSERT INTO medicuria_operations.pm_safety_holds(hold_id,cell_id,facility_id,asset_ref,kind,reason_code,notice_ref,placed_by) VALUES(?,?,?,?,?,?,?,?)",
      id,a.cell(),a.facility(),assetId,r.kind(),r.reasonCode(),notice,a.actor());}

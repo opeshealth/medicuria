@@ -21,6 +21,19 @@ components:
       required: true
       schema: {type: string, format: uuid}
   schemas:
+    SettingChange:
+      type: object
+      required: [value, expectedVersion, reason]
+      properties:
+        value: {description: 'Integer, or list of {code, en, fr}, within the bounds of the setting'}
+        expectedVersion: {type: integer, minimum: 0, description: 'Version shown by the read; 0 when never changed'}
+        reason: {type: string, minLength: 5, maxLength: 300}
+    FacilitySettings:
+      type: object
+      required: [settings, canEdit]
+      properties:
+        settings: {type: array, items: {type: object}}
+        canEdit: {type: boolean}
     CommandReply:
       type: object
       required: [id, status, version]
@@ -33,7 +46,7 @@ components:
       required: [partnerCode, partnerType]
       properties:
         partnerCode: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,63}$'}
-        partnerType: {type: string, enum: [HOSPITAL, LABORATORY, PAYER, GOVERNMENT, VENDOR]}
+        partnerType: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,23}$', description: 'Code of the facility list partner_types (shipped: HOSPITAL, LABORATORY, PAYER, GOVERNMENT, VENDOR)'}
     ApiProduct:
       type: object
       required: [apiCode, apiVersion, contractSha256]
@@ -196,6 +209,48 @@ paths:
         '401': {description: Authentication required}
         '403': {description: Access denied}
         '409': {description: Conflict, stale version, or external proof missing}
+  /api/v1/integrations/facility-settings:
+    get:
+      operationId: listIntegrationFacilitySettings
+      summary: Settings of this hospital with their shipped defaults and bounds
+      x-permission: m35:read
+      responses:
+        '200':
+          description: Values in force.
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/FacilitySettings'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/integrations/facility-settings/{settingKey}:
+    post:
+      operationId: changeIntegrationFacilitySetting
+      summary: Change one setting of this hospital
+      description: Audited with the reason and the previous value; used by the next delivery or registration.
+      x-permission: m35:configure
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+        - name: settingKey
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[a-z][a-z0-9_]{2,59}$'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SettingChange'}
+      responses:
+        '200':
+          description: Values in force after the change.
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/FacilitySettings'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/InvalidInput'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /api/v1/integrations/partners:
     post:
       operationId: createPartner

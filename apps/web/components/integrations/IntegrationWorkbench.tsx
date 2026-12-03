@@ -6,6 +6,8 @@ import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {api,uuid,code,hex,type Row} from "../../lib/integrations/client";
 import {RegistryPanel} from "./RegistryPanel";
+import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
+import {pickCode,useFacilityCodes} from "../../lib/settings/use-facility-codes";
 import styles from "../../app/workforce/integrations/integrations.module.css";
 
 export type Screen="M35-S01"|"M35-S02"|"M35-S03"|"M35-S04"|"M35-S05"|"M35-S06";
@@ -70,8 +72,11 @@ function Field({label,value,onChange}:{label:string;value:string;onChange:(v:str
  return <label className={styles.field}>{label}<input autoComplete="off"
   spellCheck={false} value={value} onChange={e=>onChange(e.target.value)}/></label>;
 }
+const SETTINGS="/api/integrations/proxy/facility-settings";
+const PARTNER_TYPES=["HOSPITAL","LABORATORY","PAYER","GOVERNMENT","VENDOR"];
 export function IntegrationWorkbench({screen}:{screen:Screen}){
  const [lang,setLang]=useShellLanguage();const t=languages[lang];
+ const partnerTypes=useFacilityCodes(SETTINGS,"partner_types",PARTNER_TYPES,lang,c=>c);
  const [fields,setFields]=useState<Fields>(initial);
  const [rows,setRows]=useState<Row[]>([]);
  const [messageRows,setMessageRows]=useState<Row[]>([]);
@@ -115,7 +120,7 @@ export function IntegrationWorkbench({screen}:{screen:Screen}){
   switch(screen){
    case "M35-S01":
     if(!code.test(fields.partnerCode)){setNotice(t.invalid);return;}
-    return void run("partners",{partnerCode:fields.partnerCode,partnerType:fields.partnerType});
+    return void run("partners",{partnerCode:fields.partnerCode,partnerType:pickCode(partnerTypes,fields.partnerType)});
    case "M35-S02":
     if(!code.test(fields.apiCode)||!hex.test(fields.contractSha256)){setNotice(t.invalid);return;}
     return void run("api_products",{apiCode:fields.apiCode,apiVersion:fields.apiVersion,
@@ -180,10 +185,10 @@ export function IntegrationWorkbench({screen}:{screen:Screen}){
     <div className={styles.grid}>
      {screen==="M35-S01"&&<>
       <Field label={t.code} value={fields.partnerCode} onChange={change("partnerCode")}/>
-      <label className={styles.field}>{t.partnerType}<select value={fields.partnerType}
+      <label className={styles.field}>{t.partnerType}<select value={pickCode(partnerTypes,fields.partnerType)}
        onChange={e=>change("partnerType")(e.target.value)}>
-       {["HOSPITAL","LABORATORY","PAYER","GOVERNMENT","VENDOR"].map(s=>
-        <option key={s}>{s}</option>)}</select></label></>}
+       {partnerTypes.map(s=>
+        <option key={s.code} value={s.code}>{s.label}</option>)}</select></label></>}
      {screen==="M35-S02"&&<>
       <Field label={t.apiCode} value={fields.apiCode} onChange={change("apiCode")}/>
       <Field label={t.apiVersion} value={fields.apiVersion} onChange={change("apiVersion")}/>
@@ -252,6 +257,7 @@ export function IntegrationWorkbench({screen}:{screen:Screen}){
    {selected?.status==="QUARANTINED"&&<button disabled={busy} type="button"
     onClick={()=>act("review")}>{t.reviewMessage}</button>}
   </div>}
+  {state==="ready"&&screen==="M35-S01"&&<ModuleSettingsPanel base={SETTINGS} lang={lang}/>}
   {screen==="M35-S04"&&<RegistryPanel lang={lang}/>}
   {notice&&state==="ready"&&<p className={styles.notice} role="status" aria-live="polite">{notice}</p>}
   <p className={styles.footer}>{t.notCertified}</p>

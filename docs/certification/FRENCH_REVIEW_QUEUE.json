@@ -2011,7 +2011,7 @@
   },
   {
    "key": "stores.expiredAndExpiringLots30",
-   "en": "Expired and expiring lots (30 days)",
+   "en": "Expired and expiring lots",
    "fr": "Péremption",
    "source": [
     "apps/web/components/StoresControlPanel.tsx"
@@ -5267,8 +5267,8 @@
   },
   {
    "key": "wbf.M23.requestCategory",
-   "en": "Facility category (ELECTRICAL, PLUMBING, HVAC, MEDICAL_GAS, STRUCTURAL, CLEANING, OTHER)",
-   "fr": "Catégorie d'installation (ELECTRICAL, PLUMBING, HVAC, MEDICAL_GAS, STRUCTURAL, CLEANING, OTHER)",
+   "en": "Facility category (code of the hospital list, see Hospital settings)",
+   "fr": "Catégorie d'installation (code de la liste de l'hôpital, voir Paramètres de l'hôpital)",
    "source": [
     "apps/web/components/OperationsWorkbench.tsx"
    ],
@@ -5289,8 +5289,8 @@
   },
   {
    "key": "wbf.M23.disposalMethod",
-   "en": "Disposal method (SCRAP, RECYCLE, DONATE, RETURN_TO_SUPPLIER, TRANSFER)",
-   "fr": "Mode d'élimination (SCRAP, RECYCLE, DONATE, RETURN_TO_SUPPLIER, TRANSFER)",
+   "en": "Disposal method (code of the hospital list, see Hospital settings)",
+   "fr": "Mode d'élimination (code de la liste de l'hôpital, voir Paramètres de l'hôpital)",
    "source": [
     "apps/web/components/OperationsWorkbench.tsx"
    ],

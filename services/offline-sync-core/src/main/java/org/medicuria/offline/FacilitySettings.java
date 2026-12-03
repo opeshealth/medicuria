@@ -1,0 +1,63 @@
+package org.medicuria.offline;
+
+import static org.medicuria.offline.Db.m;
+
+import java.util.*;
+import org.springframework.stereotype.Service;
+import org.medicuria.offline.Db.Reply;
+import org.medicuria.offline.domain.Domain.*;
+
+/** Per-facility settings. No row means the shipped default, which is the value that was fixed in code before. Audited with the previous value and reason. */
+@Service
+public class FacilitySettings {
+ static final List<SettingSpec> SPECS=List.of(
+  SettingSpec.number("device_stale_minutes","Minutes without contact before a device is shown as stale","Minutes sans contact avant qu'un appareil soit signalé périmé",60,5,10080),
+  SettingSpec.codes("conflict_reasons","Reasons for a conflict decision","Motifs de décision sur un conflit",24,Set.of("OTHER"),
+   "CLINICAL_REVIEW","Clinical review","Revue clinique","DUPLICATE_ENTRY","Duplicate entry","Saisie en double","SUPERSEDED_BY_NEWER","Superseded by newer","Remplacé par plus récent",
+   "DATA_ERROR","Data error","Erreur de données","OTHER","Other","Autre"));
+ public record Change(Object value,Long expectedVersion,String reason){}
+ private final Db db;
+ public FacilitySettings(Db db){this.db=db;}
+ private static SettingSpec spec(String key){return SPECS.stream().filter(s->s.key().equals(key)).findFirst().orElseThrow(()->new Violation("not_found"));}
+ /** Values in force. Call inside the scoped transaction that uses them; row level security limits the rows to the facility. */
+ static Map<String,Object> current(Db db){
+  Map<String,Object> out=new HashMap<>();
+  for(SettingSpec s:SPECS)out.put(s.key(),s.fallback());
+  for(var r:db.rows("SELECT setting_key,value::text AS value FROM medicuria_offline.facility_settings"))
+   if(out.containsKey((String)r.get("settingKey")))out.put((String)r.get("settingKey"),spec((String)r.get("settingKey")).check(db.decode((String)r.get("value"))));
+  return out;
+ }
+ static long number(Map<String,Object> current,String key){return ((Number)current.get(key)).longValue();}
+ public Map<String,Object> view(Actor a){a.require(Perm.SYNC_READ);return db.scoped(a,()->viewOf(a));}
+ private Map<String,Object> viewOf(Actor a){
+  Map<String,Map<String,Object>> rows=new HashMap<>();
+  for(var r:db.rows("SELECT setting_key,value::text AS value,version FROM medicuria_offline.facility_settings"))rows.put((String)r.get("settingKey"),r);
+  List<Map<String,Object>> out=new ArrayList<>();
+  for(SettingSpec s:SPECS){
+   var r=rows.get(s.key());
+   out.add(s.view(r==null?s.fallback():db.decode((String)r.get("value")),s.fallback(),r==null?0:((Number)r.get("version")).longValue()));
+  }
+  return m("settings",out,"canEdit",a.has(Perm.CONTRACT_MANAGE));
+ }
+ public Reply change(Actor a,UUID cmd,String key,Change c){
+  a.require(Perm.CONTRACT_MANAGE);
+  SettingSpec s=spec(key);
+  String reason=c.reason()==null?"":c.reason().strip();
+  if(c.expectedVersion()==null||c.expectedVersion()<0||reason.length()<5||reason.length()>300||reason.chars().anyMatch(x->x<32))throw new Violation("invalid_setting_value");
+  Object value;
+  try{value=s.check(c.value());}catch(IllegalArgumentException e){throw new Violation("invalid_setting_value");}
+  return db.command(a,cmd,"FACILITY_SETTING|"+key,c,()->{
+   db.jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,38))::text","facility-settings|"+a.cell()+"|"+a.facility());
+   var now=db.rows("SELECT value::text AS value,version FROM medicuria_offline.facility_settings WHERE setting_key=? FOR UPDATE",key);
+   long version=now.isEmpty()?0:((Number)now.getFirst().get("version")).longValue();
+   if(version!=c.expectedVersion())throw new Violation("stale_version");
+   String encoded=db.encode(value);
+   if(now.isEmpty())db.jdbc.update("INSERT INTO medicuria_offline.facility_settings(cell_id,facility_id,setting_key,value,updated_by) VALUES(?,?,?,?::jsonb,?)",a.cell(),a.facility(),key,encoded,a.id());
+   else db.jdbc.update("UPDATE medicuria_offline.facility_settings SET value=?::jsonb,version=version+1,updated_by=?,updated_at=clock_timestamp() WHERE setting_key=?",encoded,a.id(),key);
+   db.jdbc.update("INSERT INTO medicuria_offline.facility_setting_history(change_id,cell_id,facility_id,setting_key,version,previous_value,value,reason,actor_id,command_id) VALUES(?,?,?,?,?,?::jsonb,?::jsonb,?,?,?)",
+    UUID.randomUUID(),a.cell(),a.facility(),key,version+1,now.isEmpty()?null:now.getFirst().get("value"),encoded,reason,a.id(),cmd);
+   db.audit(a,cmd,"SETTING",UUID.nameUUIDFromBytes((a.cell()+"|"+a.facility()+"|"+key).getBytes(java.nio.charset.StandardCharsets.UTF_8)),"CHANGE",null,"IN_FORCE",version+1,m("key",key));
+   return new Reply(200,viewOf(a));
+  });
+ }
+}

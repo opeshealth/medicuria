@@ -27,8 +27,9 @@ public class IncidentService {
   "i.verified_by,i.verification_evidence,i.resolved_at,i.version FROM medicuria_reliability.incidents i LEFT JOIN medicuria_reliability.services s ON s.id=i.service_id";
  Map<String,Object> view(UUID id,Instant now){
   Map<String,Object> r=new LinkedHashMap<>(db.one(INC+" WHERE i.id=?",id));
-  r.put("ackOverdue",Domain.ackOverdue((String)r.get("severity"),(String)r.get("status"),Instant.parse((String)r.get("declaredAt")),now));
-  r.put("ackSlaMinutes",Domain.ackSlaMinutes((String)r.get("severity")));
+  long ack=FacilitySettings.ackMinutes(FacilitySettings.current(db),(String)r.get("severity"));
+  r.put("ackOverdue",Domain.ackOverdue(ack,(String)r.get("status"),Instant.parse((String)r.get("declaredAt")),now));
+  r.put("ackSlaMinutes",ack);
   r.put("timeline",db.rows("SELECT kind,text,actor_id,at FROM medicuria_reliability.incident_timeline WHERE incident_id=? ORDER BY at,id",id));
   return r;
  }
@@ -137,10 +138,10 @@ public class IncidentService {
    long total=db.jdbc.queryForObject("SELECT count(*) FROM medicuria_reliability.incidents i"+w,Long.class,base);
    Object[] args=Arrays.copyOf(base,base.length+2);args[base.length]=size;args[base.length+1]=(long)page*size;
    Instant now=db.clock.instant();
-   List<Map<String,Object>> items=new ArrayList<>();
+   List<Map<String,Object>> items=new ArrayList<>();Map<String,Object> settings=FacilitySettings.current(db);
    for(Map<String,Object> r:db.rows(INC+w+" ORDER BY i.declared_at DESC,i.id LIMIT ? OFFSET ?",args)){
     Map<String,Object> x=new LinkedHashMap<>(r);
-    x.put("ackOverdue",Domain.ackOverdue((String)r.get("severity"),(String)r.get("status"),Instant.parse((String)r.get("declaredAt")),now));
+    x.put("ackOverdue",Domain.ackOverdue(FacilitySettings.ackMinutes(settings,(String)r.get("severity")),(String)r.get("status"),Instant.parse((String)r.get("declaredAt")),now));
     items.add(x);
    }
    return db.pageOf(items,page,size,total);

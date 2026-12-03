@@ -17,7 +17,8 @@ import org.medicuria.operations.domain.WorkflowViolation;
 public final class MaintenanceApi {
  private final WorkforceAdmission admission;
  private final MaintenanceService service;
- public MaintenanceApi(WorkforceAdmission admission,MaintenanceService service){this.admission=admission;this.service=service;}
+ private final FacilitySettings settings;
+ public MaintenanceApi(WorkforceAdmission admission,MaintenanceService service,FacilitySettings settings){this.settings=settings;this.admission=admission;this.service=service;}
  public record GenerateRequest(Integer horizonDays,UUID commandId){}
  public record CommandOnly(UUID commandId){}
  private static Instant instant(String value){
@@ -52,16 +53,17 @@ public final class MaintenanceApi {
 
  @PostMapping("/planner/generate")
  public Map<String,Object> generate(@RequestBody GenerateRequest r,@AuthenticationPrincipal Jwt jwt){
-  int horizon=r.horizonDays()==null?30:r.horizonDays();
-  return service.runPlanner(admission.requireAuthoritativeGrant(jwt),r.commandId(),horizon);
+  var a=admission.requireAuthoritativeGrant(jwt);
+  return service.runPlanner(a,r.commandId(),r.horizonDays()==null?settings.number(a,"M23","planner_horizon_days"):r.horizonDays());
  }
  @PostMapping("/planner/escalate")
  public Map<String,Object> escalate(@RequestBody CommandOnly r,@AuthenticationPrincipal Jwt jwt){
   return service.escalateOverdue(admission.requireAuthoritativeGrant(jwt),r.commandId());
  }
  @GetMapping("/planner/health")
- public Map<String,Object> health(@RequestParam(defaultValue="120") int staleAfterMinutes,@AuthenticationPrincipal Jwt jwt){
-  return service.health(admission.requireAuthoritativeGrant(jwt),staleAfterMinutes);
+ public Map<String,Object> health(@RequestParam(required=false) Integer staleAfterMinutes,@AuthenticationPrincipal Jwt jwt){
+  var a=admission.requireAuthoritativeGrant(jwt);
+  return service.health(a,staleAfterMinutes==null?settings.number(a,"M23","planner_stale_minutes"):staleAfterMinutes);
  }
 
  @GetMapping("/calendar")

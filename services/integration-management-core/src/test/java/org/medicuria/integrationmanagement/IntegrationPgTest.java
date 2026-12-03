@@ -45,7 +45,7 @@ class IntegrationPgTest{
    s.execute(Files.readString(Path.of("db","migration","V003__m35_replay_status_width.sql")));
    s.execute(Files.readString(Path.of("db","migration","V004__m35_source_event_type_integrity.sql")));
    s.execute(Files.readString(Path.of("db","migration","V005__m35_event_registry_delivery_dead_letters.sql")));
-   s.execute(Files.readString(Path.of("db","migration","V006__m35_delivery_retry_schedule.sql")));
+   s.execute(Files.readString(Path.of("db","migration","V006__m35_delivery_retry_schedule.sql")));s.execute(Files.readString(Path.of("db","migration","V008__m35_facility_settings.sql")));
   }
   var runtime=ds("medicuria_integration_runtime","m35-ci-only");
   store=storeWith(runtime,List.of());
@@ -547,5 +547,36 @@ class IntegrationPgTest{
    new Mapping("MAPX","v 1","c".repeat(64),"LIS","FHIR"))).code);
   assertEquals("invalid_sha256",assertThrows(Problem.class,()->store.ingest(
    actor(CREATOR,"m35:message_ingest"),key(),new Ingest(key(),key(),"LAB_RESULT","xyz",key()))).code);
+ }
+ @SuppressWarnings("unchecked") private static Map<String,Object> setting(Map<String,Object> view,String key){
+  return ((List<Map<String,Object>>)view.get("settings")).stream().filter(x->key.equals(x.get("key"))).findFirst().orElseThrow();
+ }
+ private String refused(Runnable r){return assertThrows(Problem.class,r::run).code;}
+ private static IntegrationStore.SettingChange set(Object v,long version){return new IntegrationStore.SettingChange(v,version,"Hospital decision");}
+ @Test void facilitySettingsChangeRetriesDeadlineAndPartnerTypesForThisHospitalOnly(){
+  var cfg=new Actor(CHECKER,CELL,FAC,Set.of("m35:read","m35:configure"));
+  scheduled(List.of(adapter("SET_ADAPTER",()->new OutboundAdapter.Result(OutboundAdapter.Outcome.TRANSIENT_FAILURE,null,"PARTNER_BUSY"))));
+  assertEquals(30L,((Number)setting(store.settings(cfg),"retry_base_seconds").get("value")).longValue());
+  assertEquals("permission_denied",refused(()->store.changeSetting(actor(CHECKER,"m35:read"),key(),"retry_base_seconds",set(60,0))));
+  assertEquals("invalid_setting_value",refused(()->store.changeSetting(cfg,key(),"retry_base_seconds",set(0,0))));
+  assertEquals("setting_order_invalid",refused(()->store.changeSetting(cfg,key(),"retry_base_seconds",set(3600,0))));
+  assertEquals("not_found",refused(()->store.changeSetting(cfg,key(),"max_attempts",set(9,0))));
+  UUID cmd=key();store.changeSetting(cfg,cmd,"retry_base_seconds",set(90,0));
+  assertEquals(1L,((Number)setting(body(store.changeSetting(cfg,cmd,"retry_base_seconds",set(90,0))),"retry_base_seconds").get("version")).longValue());
+  assertEquals("stale_version",refused(()->store.changeSetting(cfg,key(),"retry_base_seconds",set(95,0))));
+  store.changeSetting(cfg,key(),"default_deadline_seconds",set(600,0));
+  UUID[] ids=approvedReplay("LAB_SET","SET_ADAPTER",null);schedule(ids[1],null);
+  assertEquals(600L,admin.queryForObject("SELECT round(extract(epoch FROM deadline_at-created_at))::bigint FROM medicuria_integration.delivery_schedules",Long.class));
+  var w=worker(W1);store.runDue(w,null);
+  clock.advance(89);assertEquals(0,store.runDue(w,null).get("claimed"));
+  clock.advance(2);assertEquals(1,store.runDue(w,null).get("claimed"));
+  var maker=actor(CREATOR,"m35:partner_create");
+  assertThrows(Problem.class,()->store.partner(maker,key(),new Partner("NGO_A","NGO")));
+  store.changeSetting(cfg,key(),"partner_types",set(List.of(Map.of("code","NGO","en","Charity","fr","ONG")),0));
+  store.partner(maker,key(),new Partner("NGO_A","NGO"));
+  assertThrows(Problem.class,()->store.partner(maker,key(),new Partner("VENDOR_A","VENDOR")));
+  var elsewhere=new Actor(CHECKER,CELL,UUID.randomUUID(),Set.of("m35:read"));
+  assertEquals(30L,((Number)setting(store.settings(elsewhere),"retry_base_seconds").get("value")).longValue());
+  assertThrows(org.springframework.dao.DataAccessException.class,()->admin.update("DELETE FROM medicuria_integration.facility_setting_history"));
  }
 }

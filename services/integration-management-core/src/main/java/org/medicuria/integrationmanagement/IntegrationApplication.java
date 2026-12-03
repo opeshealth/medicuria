@@ -38,7 +38,7 @@ public class IntegrationApplication{
  "m35:app_request","m35:app_review","m35:mapping_create","m35:mapping_validate",
  "m35:mapping_approve","m35:message_ingest","m35:message_review","m35:replay_request",
  "m35:replay_review","m35:event_type_create","m35:event_type_activate",
- "m35:replay_dispatch","m35:dead_letter_resolve","m35:delivery_worker");
+ "m35:replay_dispatch","m35:dead_letter_resolve","m35:delivery_worker","m35:configure");
  public static final class Problem extends RuntimeException{
   public final String code;public Problem(String c){super(c);code=c;}
  }

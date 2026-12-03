@@ -17,13 +17,15 @@ export function safeSegments(parts:unknown):parts is string[]{
   parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[A-Za-z0-9_-]+$/.test(x));
 }
 export function allowed(method:"GET"|"POST",path:string):boolean{
- if(method==="GET")return tables.includes(path);
+ if(method==="GET")return tables.includes(path)||path==="facility-settings";
+ if(/^facility-settings\/[a-z][a-z0-9_]{2,59}$/.test(path))return true;
  if(creates.includes(path))return true;
  const match=path.match(action);
  return !!match&&allowedActions[match[1]]?.includes(match[2]);
 }
 export function query(method:"GET"|"POST",route:string,q:URLSearchParams):URLSearchParams|null{
  if(method==="POST")return q.size===0?new URLSearchParams():null;
+ if(route==="facility-settings")return q.size===0?new URLSearchParams():null;
  if(!tables.includes(route)||[...q.keys()].some(k=>k!=="limit")||[...q.keys()].length>1)return null;
  const copy=new URLSearchParams();
  if(q.has("limit")){

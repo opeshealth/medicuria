@@ -4,6 +4,7 @@ import type {FormEvent} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {useLabels,useT,type TFn} from "../OpsLang";
 import type {Key} from "../../lib/ops-lang/i18n";
+import {useFacilityCodes} from "../../lib/settings/use-facility-codes";
 
 /**
  * M25 execution and exception actions mounted on the EXISTING canonical screens (no new route):
@@ -181,7 +182,9 @@ function TripEvent(){
 }
 
 function Exceptions(){
- const {t}=useT();const L=useLabels(L_K);const KINDS=useLabels(KINDS_K);
+ const {lang,t}=useT();const L=useLabels(L_K);const shipped=useLabels(KINDS_K);
+ const kinds=useFacilityCodes("/api/operations/proxy/M25/facility-settings","exception_kinds",Object.keys(KINDS_K),lang,c=>shipped[c]||c.replaceAll("_"," "));
+ const KINDS:Record<string,string>={...shipped,...Object.fromEntries(kinds.map(k=>[k.code,k.label]))};
  const [state,setState]=useState("OPEN");
  const [rows,setRows]=useState<Row[]|null>(null);
  const [phase,setPhase]=useState<"loading"|"ready"|"denied"|"unavailable">("loading");
@@ -231,7 +234,7 @@ function Exceptions(){
     <TripField id="m25-exc-trip" value={trip} onChange={setTrip}/>
     <label className={styles.opsField} htmlFor="m25-exc-kind"><span>{L.kind}</span>
      <select id="m25-exc-kind" value={kind} onChange={e=>setKind(e.target.value)}>
-      {Object.entries(KINDS).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+      {kinds.map(k=><option key={k.code} value={k.code}>{k.label}</option>)}</select></label>
     {kind==="DELAY"&&<label className={styles.opsField} htmlFor="m25-exc-delay"><span>{L.delay}</span>
      <input id="m25-exc-delay" type="text" inputMode="numeric" value={delay} onChange={e=>setDelay(e.target.value)} aria-invalid={delay!==""&&!delayOk} autoComplete="off"/></label>}
     <label className={styles.opsField} htmlFor="m25-exc-detail"><span>{L.detail}</span>
