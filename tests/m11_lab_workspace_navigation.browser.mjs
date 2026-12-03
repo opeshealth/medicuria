@@ -27,7 +27,7 @@ const pass=()=>assertions++;
 const A="11111111-1111-4111-8111-111111111111",B="22222222-2222-4222-8222-222222222222",SA="33333333-3333-4333-8333-333333333333",SB="44444444-4444-4444-8444-444444444444",R="55555555-5555-4555-8555-555555555555";
 const defer=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};
 const specimen=(id,order,status)=>({specimenId:id,orderId:order,accessionNo:id===SA?'LABABCDEFGH23':'LABBCDEFGH234',specimenTypeCode:'SYNTHETIC_TYPE',status,orderStatus:'RECEIVED',priority:'ROUTINE'});
-const order=(id,status)=>({orderId:id,patientId:id,priority:'ROUTINE',status,tests:[id===A?'SYNTHETIC_A':'SYNTHETIC_B'],specimens:[specimen(id===A?SA:SB,id,status==='ACCEPTED'?'AWAITING_COLLECTION':'COLLECTED')]});
+const order=(id,status)=>({orderId:id,patientId:id,priority:'ROUTINE',status,tests:[id===A?'SYNTHETIC_A':'SYNTHETIC_B'],panels:[{testCode:id===A?'SYNTHETIC_A':'SYNTHETIC_B',version:1,requiredAnalytes:['SYNTHETIC_ANALYTE','SYNTHETIC_SECOND'],missingAnalytes:['SYNTHETIC_SECOND']}],specimens:[specimen(id===A?SA:SB,id,status==='ACCEPTED'?'AWAITING_COLLECTION':'COLLECTED')]});
 let fixture={orders:[order(A,'ACCEPTED'),order(B,'COLLECTED')],hold:{},status:0,commands:[],resultStatus:'ENTERED'};
 const reply=(res,status,value)=>{if(res.destroyed)return;res.writeHead(status,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify(value));};
 try{
@@ -69,6 +69,8 @@ try{
  await linkTo('Laboratory orders').click();await page.getByText('SYNTHETIC_B',{exact:false}).waitFor();assert.equal(await linkTo('Specimen receipt and rejection').count(),1);pass();
  await select().nth(0).click();await linkTo('Specimen collection').click();await hasValue('#lc-ord',A);await page.getByRole('cell',{name:'LABABCDEFGH23',exact:true}).waitFor();pass();
  await linkTo('Specimen receipt and rejection').click();await page.locator('#lp-ord').waitFor();await linkTo('Laboratory bench worklist').waitFor();await linkTo('Laboratory bench worklist').click();await page.getByRole('cell',{name:'LABABCDEFGH23',exact:true}).waitFor();await linkTo('Open result entry').click();await hasValue('#le-ord',A);await hasValue('#le-spec',SA);await page.getByRole('cell',{name:'0',exact:true}).waitFor();pass();
+ await page.locator('#le-test').selectOption('SYNTHETIC_A');
+ assert.deepEqual(await page.locator('#le-an option').allTextContents(),['—','SYNTHETIC_ANALYTE','SYNTHETIC_SECOND']);pass();
  await linkTo('Result verification and release').click();await hasValue('#lv-ord',A);await page.getByRole('cell',{name:'0',exact:true}).waitFor();pass();
  fixture.resultStatus='VERIFIED';await linkTo('Laboratory report and amendment').click();await hasValue('#lm-ord',A);await page.getByRole('cell',{name:'0',exact:true}).waitFor();pass();
  await page.locator('select').first().selectOption('fr');await page.getByRole('heading',{name:'Rapport de laboratoire et rectification',exact:true}).waitFor();assert.equal(await linkTo('Demandes de laboratoire').count(),1);pass();

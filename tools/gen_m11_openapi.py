@@ -53,7 +53,7 @@ BOOLEAN = {"conditionAcceptable", "readBackConfirmed"}
 ARRAY = {"tests", "identifiersVerified"}
 DATETIME = {"collectedAt", "observedAt"}
 UUIDS = {"commandId", "patientId", "encounterId", "m31DocumentId"}
-ENUM = {"decision": None, "valueKind": ["QUANTITY", "TEXT"], "priority": ["ROUTINE", "URGENT", "ASAP", "STAT"]}
+ENUM = {"decision": None, "valueKind": ["QUANTITY", "TEXT", "NOT_PERFORMED"], "priority": ["ROUTINE", "URGENT", "ASAP", "STAT"]}
 
 
 def strings(expr: str):
@@ -161,6 +161,10 @@ def prop(name: str):
         return {"type": "integer", "minimum": 0}
     if name in BOOLEAN:
         return {"type": "boolean"}
+    if name == "requiredAnalytes":
+        return {"type": "array", "minItems": 1, "maxItems": 50, "uniqueItems": True,
+                "items": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$"},
+                "description": "Required only for TEST proposals. Every listed analyte must be verified for release under the ordered revision."}
     if name in ARRAY:
         return {"type": "array", "items": {"type": "string"}, "maxItems": 50}
     if name in DATETIME:

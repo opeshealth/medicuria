@@ -40,6 +40,7 @@ public final class LabReportService {
   return k.tx(c -> {
    UUID done = k.replay(c, command, "lab.report.release", d);
    if (done != null) return new Result(done, true);
+   LabOrderService.lockPanel(c, a, orderId);
    Object[] o = one(c, "SELECT status, patient_id, ordering_clinician_id FROM lab_orders WHERE order_id = ?", r -> new Object[]{r.getString(1), r.getObject(2, UUID.class), r.getObject(3, UUID.class)}, orderId);
    if (o == null) throw new Refused("not_found");
    k.checkPatient(c, a, (UUID) o[1]);
@@ -74,6 +75,7 @@ public final class LabReportService {
    Object[] p = one(c, "SELECT order_id, patient_id, recipient_id, report_version FROM lab_reports WHERE report_id = ?", r -> new Object[]{r.getObject(1, UUID.class), r.getObject(2, UUID.class), r.getObject(3, UUID.class), r.getInt(4)}, reportId);
    if (p == null) throw new Refused("not_found");
    k.checkPatient(c, a, (UUID) p[1]);
+   LabOrderService.lockPanel(c, a, (UUID) p[0]);
    if (one(c, "SELECT 1 FROM lab_reports WHERE amends_report_id = ?", r -> 1, reportId) != null) throw new Refused("report_already_exists");
    Integer replaced = one(c, "SELECT count(*)::int FROM lab_results n JOIN lab_report_results rr ON rr.tenant_id=n.tenant_id AND rr.facility_id=n.facility_id AND rr.result_id=n.amends_result_id WHERE rr.report_id = ? AND n.status = 'VERIFIED'", r -> r.getInt(1), reportId);
    if (replaced == null || replaced == 0) throw new Refused("no_verified_amendment");
@@ -95,7 +97,7 @@ public final class LabReportService {
   k.guard(a, "lab:read");
   return k.tx(c -> {
    UUID patient = one(c, "SELECT patient_id FROM lab_orders WHERE order_id = ?", r -> r.getObject(1, UUID.class), orderId);
-   if (patient == null || (!a.permittedPatientIds().isEmpty() && !a.permittedPatientIds().contains(patient))) throw new Refused("not_found");
+   if (patient == null || !inScope(a, patient)) throw new Refused("not_found");
    List<Map<String, Object>> reports = query(c, "SELECT report_id,report_version,amends_report_id,amendment_reason_code,amendment_note,m31_document_id,m31_document_version,m31_content_digest,released_by,released_at FROM lab_reports WHERE order_id = ? ORDER BY report_version",
     LabRows.map("reportId", "reportVersion", "amendsReportId", "amendmentReasonCode", "amendmentNote", "m31DocumentId", "m31DocumentVersion", "m31ContentDigest", "releasedBy", "releasedAt"), orderId);
    for (var rep : reports)
