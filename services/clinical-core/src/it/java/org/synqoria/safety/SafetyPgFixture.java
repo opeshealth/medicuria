@@ -45,6 +45,8 @@ public final class SafetyPgFixture {
  }
  public TrustedAccessContext who(UUID t,UUID f,Set<String> caps){return new TrustedAccessContext(t,f,UUID.randomUUID(),caps,Set.of());}
  public TrustedAccessContext who(Set<String> caps){return who(tenant,fac,caps);}
+ /** The same session with these patients in its care scope; an empty scope means no patient. */
+ public static TrustedAccessContext seeing(TrustedAccessContext a,UUID... patients){return new TrustedAccessContext(a.tenantId(),a.facilityId(),a.actorId(),a.capabilities(),Set.of(patients));}
  public BedOccupancyJdbc.Connections scoped(TrustedAccessContext a){return ()->{Connection c=runtime();c.setAutoCommit(false);ScopedDbTransaction.bind(c,a);return c;};}
  public interface Work<T>{T run(Connection c)throws Exception;}
  /** Runs work in one scoped runtime transaction and commits. */

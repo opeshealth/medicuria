@@ -94,6 +94,11 @@ test("EN and FR cover the same keys, and every value is filled",()=>{
  assert.equal(label("fr","st","HELD"),"Suspendue");
  assert.equal(errorText("en","no_such_code"),"no such code");
 });
+test("the prescriber sees the dispensing status, the confirmed handover time and the quantity handed over",()=>{
+ const src=read("apps/web/components/medication/MedicationWorkbench.tsx"),table=src.slice(src.indexOf("const fulfilTable="),src.indexOf("const orderPicker="));
+ for(const s of ['t("dispensingStatus")','t("handedOver")','t("handoverNotConfirmed")',"f.handedOverAt","f.handedOverQuantity","f.handedOverUnitCode"])assert.ok(table.includes(s),s);
+ for(const k of ["dispensingStatus","handedOver","handoverNotConfirmed"])assert.notEqual(dict.fr[k],dict.en[k],k);
+});
 test("screens are wired to the canonical route and carry the safety UI rules",()=>{
  const src=read("apps/web/components/medication/MedicationWorkbench.tsx"),page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
  assert.ok(page.includes('screen.module==="M08"'));

@@ -51,6 +51,7 @@ public final class LabCriticalService {
   String d = digest("lab.critical.attempt", notificationId.toString(), methodCode, outcomeCode);
   return k.tx(c -> {
    UUID done = k.replay(c, command, "lab.critical.attempt", d);
+   if (done == null) LabPatientScope.requireAlert(c, a, notificationId);
    if (done != null) return new Result(done, true);
    Object[] n = one(c, "SELECT status, version FROM lab_critical_notifications WHERE notification_id = ?", r -> new Object[]{r.getString(1), r.getInt(2)}, notificationId);
    if (n == null) throw new Refused("not_found");
@@ -109,6 +110,7 @@ public final class LabCriticalService {
  /** Open and escalated notifications first (S08), oldest first; closed ones stay readable by id. */
  public List<Map<String, Object>> list(TrustedAccessContext a, boolean openOnly) {
   k.guard(a, "lab:read");
+  if (LabPatientScope.limited(a)) return k.tx(c -> LabPatientScope.alerts(c, a, openOnly));
   return k.tx(c -> query(c, "SELECT n.notification_id,n.result_id,n.order_id,n.patient_id,n.recipient_id,n.interpretation,n.status,n.version,n.created_at,n.due_at,n.escalate_to_role_code,n.escalated_at,n.acknowledged_by,n.acknowledged_at,n.read_back_confirmed,"
     + "(SELECT count(*) FROM lab_critical_attempts t WHERE t.notification_id = n.notification_id) FROM lab_critical_notifications n "
     + (openOnly ? "WHERE n.status = 'OPEN' " : "") + "ORDER BY n.created_at, n.notification_id LIMIT 200",

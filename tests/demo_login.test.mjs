@@ -62,6 +62,11 @@ test("no persona holds every capability and new personas carry no approval or co
  for(const k of ["billing","hrmanager","storekeeper","facilities","driver","dietitian","mortuary","itadmin","auditor","patient"])
   assert.doesNotMatch(held(personas.get(k)).join(","),/approve|config|authorize|manage|activate/,k);
 });
+test("the Doctor persona reads laboratory and medication work of its own patient and decides none of it",()=>{
+ const grant=k=>seed.match(new RegExp("^grant\\.4\\."+k+"=(.*)$","m"))[1];
+ assert.equal(grant("actor"),"$CLINICIAN");assert.equal(grant("patients"),"$PATIENT","an empty list would not be the doctor's care scope");
+ assert.deepEqual(grant("capabilities").split(",").filter(c=>/^(lab|medication|dispense|m37)[:.]/.test(c)).sort(),["lab:critical_ack","lab:read","medication:read"]);
+});
 test("the patient persona is portal-only and gets no staff session",()=>{
  assert.deepEqual(personas.get("patient").ents,["synqoria-synthetic-portal=patient.self"]);
  assert.equal(demoRole("patient").portal,true);

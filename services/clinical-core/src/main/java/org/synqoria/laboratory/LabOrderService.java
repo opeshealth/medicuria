@@ -260,6 +260,7 @@ public final class LabOrderService {
  public List<Map<String, Object>> listOrders(TrustedAccessContext a, String status, UUID patientId) {
   k.guard(a, "lab:read");
   if (status != null && !Set.of("REQUESTED", "ACCEPTED", "COLLECTED", "RECEIVED", "PROCESSED", "VERIFIED", "RECOLLECT_REQUIRED", "CANCELLED").contains(status)) throw new Refused("invalid_filter");
+  if (patientId == null && LabPatientScope.limited(a)) return k.tx(c -> LabPatientScope.orders(c, a, status, ORDER_COLS, ORDER_ROW));
   return k.tx(c -> {
    if (patientId != null) {
     if (!a.permittedPatientIds().isEmpty() && !a.permittedPatientIds().contains(patientId)) return List.<Map<String, Object>>of();
@@ -283,6 +284,7 @@ public final class LabOrderService {
  /** Bench worklist (S05): RECEIVED specimens with the tests still without a verified result. No analyzer binding here (M36 is separate). */
  public List<Map<String, Object>> worklist(TrustedAccessContext a) {
   k.guard(a, "lab:read");
+  if (LabPatientScope.limited(a)) return k.tx(c -> LabPatientScope.worklist(c, a));
   return k.tx(c -> query(c, "SELECT sp.specimen_id, sp.order_id, sp.accession_no, sp.specimen_type_code, sp.received_at, o.priority, o.status, "
     + "(SELECT count(*) FROM lab_results r WHERE r.specimen_id = sp.specimen_id AND r.status = 'ENTERED'), "
     + "(SELECT count(*) FROM lab_results r WHERE r.specimen_id = sp.specimen_id AND r.status = 'VERIFIED') "
