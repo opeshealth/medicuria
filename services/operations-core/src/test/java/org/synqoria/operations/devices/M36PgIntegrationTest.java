@@ -304,6 +304,157 @@ final class M36PgIntegrationTest {
   assertThrows(DataAccessException.class,()->new JdbcTemplate(runtime()).update("UPDATE synqoria_operations.m36_gateway_reports SET queue_depth=0"));
  }
 
+ // ---------- M36-S05 "Run authorized diagnostic" ----------
+ private final UUID op=UUID.randomUUID();
+ private OperationWorkflow.Actor operator(){return new OperationWorkflow.Actor(op,cell,fac,Set.of("m36:read","m36:diagnose"));}
+ /** SYNTHETIC gateway: a fresh Ed25519 key pair that exists only in this test. */
+ private record Gw(UUID id,UUID key,java.security.KeyPair pair){}
+ private M36Service svc(int timeoutSeconds){
+  var ds=runtime();
+  return new M36Service(new JdbcTemplate(ds),new DataSourceTransactionManager(ds),JsonMapper.builder().build(),"synqoria_operations_runtime",timeoutSeconds);
+ }
+ private static java.security.KeyPair pair(){
+  try{return java.security.KeyPairGenerator.getInstance("Ed25519").generateKeyPair();}catch(java.security.GeneralSecurityException e){throw new IllegalStateException(e);}
+ }
+ private Gw keyedGateway(M36Service s){
+  UUID gid=id(s.createGateway(engineer(),new GatewayReq("GW-"+UUID.randomUUID().toString().substring(0,8),"LOC-WARD",cmd())),"gateway_id");
+  var kp=pair();
+  var k=s.proposeGatewayKey(gateway(),gid,new GatewayKeyReq(Base64.getEncoder().encodeToString(kp.getPublic().getEncoded()),cmd()));
+  s.decideGatewayKey(approver(appr),id(k,"key_id"),new DecisionReq("APPROVE",cmd()));
+  return new Gw(gid,id(k,"key_id"),kp);
+ }
+ private GatewayReportReq signed(Gw g,UUID signedFor,UUID diagnostic,String challenge,String status,java.security.KeyPair with,UUID command){
+  Instant last=Instant.ofEpochMilli(System.currentTimeMillis()-30_000);String err="OK".equals(status)?null:"LINK_FLAP";
+  var r=new GatewayReportReq(status,7,2,last,-4,"FW-1.2",err,command,diagnostic,g.key(),null);
+  try{
+   var s=java.security.Signature.getInstance("Ed25519");s.initSign(with.getPrivate());
+   s.update(M36Service.diagnosticSigningText(cell,fac,signedFor,challenge,r).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+   return new GatewayReportReq(status,7,2,last,-4,"FW-1.2",err,command,diagnostic,g.key(),Base64.getEncoder().encodeToString(s.sign()));
+  }catch(java.security.GeneralSecurityException e){throw new IllegalStateException(e);}
+ }
+ private GatewayReportReq signed(Gw g,Map<String,Object> claim,String status){
+  return signed(g,g.id(),id(claim,"diagnostic_id"),(String)claim.get("challenge"),status,g.pair(),cmd());
+ }
+ private String diagState(M36Service s,UUID gateway,UUID diagnostic){
+  return (String)s.diagnostics(operator(),gateway,50).stream().filter(x->diagnostic.equals(x.get("diagnostic_id"))).findFirst().orElseThrow().get("state");
+ }
+ private List<String> actions(String table,String column,UUID entity){
+  return admin().queryForList("SELECT "+column+" FROM synqoria_operations."+table+" WHERE entity_id=? ORDER BY "+(table.endsWith("outbox")?"created_at":"occurred_at"),String.class,entity);
+ }
+
+ @Test void diagnosticRequestIsNotAResultUntilTheGatewayReturnsACorrelatedSignedReport(){
+  pgOnly();var s=svc();var g=keyedGateway(s);UUID request=cmd();
+  var d=s.requestDiagnostic(operator(),g.id(),new DiagnosticReq(request));UUID did=id(d,"diagnostic_id");
+  assertEquals("REQUESTED",d.get("state"));assertNull(d.get("report_id"));
+  assertFalse(d.containsKey("challenge"));
+  assertTrue(s.gatewayReports(operator(),g.id(),50).isEmpty());                         // a request stores no report
+  assertEquals(did,id(s.requestDiagnostic(operator(),g.id(),new DiagnosticReq(request)),"diagnostic_id")); // same command, same request
+  denied("diagnostic_already_open",()->s.requestDiagnostic(operator(),g.id(),new DiagnosticReq(cmd())));
+  var claim=s.claimDiagnostic(gateway(),g.id(),new DiagnosticReq(cmd()));
+  assertEquals(did,id(claim,"diagnostic_id"));
+  assertEquals(claim.get("challenge"),s.claimDiagnostic(gateway(),g.id(),new DiagnosticReq(cmd())).get("challenge")); // lost pickup response
+  assertEquals("PICKED_UP",diagState(s,g.id(),did));
+  // an ordinary heartbeat never answers a diagnostic
+  s.reportGateway(gateway(),g.id(),new GatewayReportReq("OK",0,0,null,null,null,null,cmd()));
+  assertEquals("PICKED_UP",diagState(s,g.id(),did));
+  var result=signed(g,claim,"DEGRADED");
+  var rep=s.reportGateway(gateway(),g.id(),result);
+  assertEquals(did,rep.get("diagnostic_id"));
+  assertEquals(rep.get("report_id"),s.reportGateway(gateway(),g.id(),result).get("report_id"));        // same command replay
+  var redelivered=new GatewayReportReq(result.statusCode(),result.queueDepth(),result.retryCount(),result.lastDeliveryAt(),result.clockDriftSeconds(),
+   result.firmwareRef(),result.errorCode(),cmd(),did,g.key(),result.signature());
+  assertEquals(rep.get("report_id"),s.reportGateway(gateway(),g.id(),redelivered).get("report_id"));   // redelivery under a new command
+  denied("diagnostic_closed",()->s.reportGateway(gateway(),g.id(),signed(g,claim,"OK")));              // a different result cannot replace it
+  var seen=s.diagnostics(operator(),g.id(),50).getFirst();
+  assertEquals("OBSERVED",seen.get("state"));assertEquals("DEGRADED",seen.get("status_code"));assertEquals(7,seen.get("queue_depth"));
+  assertEquals(1,admin().queryForObject("SELECT count(*) FROM synqoria_operations.m36_gateway_reports WHERE diagnostic_id=?",Integer.class,did));
+  assertEquals(List.of("REQUEST","PICK_UP","RESULT"),actions("m36_audit_events","action",did));
+  assertEquals(List.of("m36.diagnostic.requested","m36.diagnostic.picked_up","m36.diagnostic.observed"),actions("m36_outbox","event_type",did));
+  assertTrue(s.claimDiagnostic(gateway(),g.id(),new DiagnosticReq(cmd())).isEmpty());
+  // a gateway-reported error closes the next request as FAILED, distinct from a timeout
+  UUID second=id(s.requestDiagnostic(operator(),g.id(),new DiagnosticReq(cmd())),"diagnostic_id");
+  s.reportGateway(gateway(),g.id(),signed(g,s.claimDiagnostic(gateway(),g.id(),new DiagnosticReq(cmd())),"ERROR"));
+  assertEquals("FAILED",diagState(s,g.id(),second));
+ }
+ @Test void offlineGatewayTimesOutAndALateSignedResultIsRefused()throws Exception{
+  pgOnly();var s=svc(1);var g=keyedGateway(s);
+  UUID never=id(s.requestDiagnostic(operator(),g.id(),new DiagnosticReq(cmd())),"diagnostic_id");
+  Thread.sleep(1200);
+  assertEquals("TIMED_OUT",diagState(s,g.id(),never));                                  // read model, before anything touches the row
+  assertTrue(s.claimDiagnostic(gateway(),g.id(),new DiagnosticReq(cmd())).isEmpty());   // an expired request is never run
+  assertEquals(List.of("REQUEST","TIME_OUT"),actions("m36_audit_events","action",never));
+  assertEquals(List.of("m36.diagnostic.requested","m36.diagnostic.timed_out"),actions("m36_outbox","event_type",never));
+  var slow=svc(3);UUID late=id(slow.requestDiagnostic(operator(),g.id(),new DiagnosticReq(cmd())),"diagnostic_id");
+  var claim=slow.claimDiagnostic(gateway(),g.id(),new DiagnosticReq(cmd()));assertEquals(late,id(claim,"diagnostic_id"));
+  Thread.sleep(3200);
+  denied("diagnostic_expired",()->slow.reportGateway(gateway(),g.id(),signed(g,claim,"OK")));
+  assertTrue(slow.gatewayReports(operator(),g.id(),50).isEmpty());
+  assertEquals("TIMED_OUT",admin().queryForObject("SELECT state FROM synqoria_operations.m36_gateway_diagnostics WHERE diagnostic_id=?",String.class,late));
+  assertEquals(List.of("REQUEST","PICK_UP","TIME_OUT"),actions("m36_audit_events","action",late));
+ }
+ @Test void ineligibleActorsUnapprovedKeysAndForgedResultsAreRefused(){
+  pgOnly();var s=svc();var g=keyedGateway(s);var other=keyedGateway(s);
+  denied("capability_denied",()->s.requestDiagnostic(engineer(),g.id(),new DiagnosticReq(cmd())));   // enrols devices, may not run diagnostics
+  denied("capability_denied",()->s.requestDiagnostic(gateway(),g.id(),new DiagnosticReq(cmd())));    // a gateway cannot ask itself
+  denied("capability_denied",()->s.claimDiagnostic(operator(),g.id(),new DiagnosticReq(cmd())));
+  denied("idempotency_key_required",()->s.requestDiagnostic(operator(),g.id(),new DiagnosticReq(null)));
+  var foreign=new OperationWorkflow.Actor(UUID.randomUUID(),cell,otherFac,Set.of("m36:read","m36:diagnose","m36:gateway"));
+  denied("not_found",()->s.requestDiagnostic(foreign,g.id(),new DiagnosticReq(cmd())));
+  UUID unkeyed=id(s.createGateway(engineer(),new GatewayReq("GW-"+UUID.randomUUID().toString().substring(0,8),"LOC-WARD",cmd())),"gateway_id");
+  denied("gateway_key_required",()->s.requestDiagnostic(operator(),unkeyed,new DiagnosticReq(cmd())));
+  denied("invalid_gateway_key",()->s.proposeGatewayKey(gateway(),unkeyed,new GatewayKeyReq("not-a-key",cmd())));
+  var selfApproved=s.proposeGatewayKey(gateway(),unkeyed,new GatewayKeyReq(Base64.getEncoder().encodeToString(pair().getPublic().getEncoded()),cmd()));
+  denied("maker_checker_denied",()->s.decideGatewayKey(new OperationWorkflow.Actor(gw,cell,fac,Set.of("m36:policy_decide")),id(selfApproved,"key_id"),new DecisionReq("APPROVE",cmd())));
+  denied("gateway_key_required",()->s.requestDiagnostic(operator(),unkeyed,new DiagnosticReq(cmd())));
+  // the requester may not also act as the gateway, even when holding both permissions
+  var both=new OperationWorkflow.Actor(UUID.randomUUID(),cell,fac,Set.of("m36:read","m36:diagnose","m36:gateway"));
+  UUID own=id(s.requestDiagnostic(both,other.id(),new DiagnosticReq(cmd())),"diagnostic_id");
+  denied("requester_cannot_report",()->s.claimDiagnostic(both,other.id(),new DiagnosticReq(cmd())));
+  var otherClaim=s.claimDiagnostic(gateway(),other.id(),new DiagnosticReq(cmd()));
+  denied("requester_cannot_report",()->s.reportGateway(both,other.id(),signed(other,otherClaim,"OK")));
+
+  UUID did=id(s.requestDiagnostic(operator(),g.id(),new DiagnosticReq(cmd())),"diagnostic_id");
+  String stored=admin().queryForObject("SELECT challenge FROM synqoria_operations.m36_gateway_diagnostics WHERE diagnostic_id=?",String.class,did);
+  denied("diagnostic_not_picked_up",()->s.reportGateway(gateway(),g.id(),signed(g,g.id(),did,stored,"OK",g.pair(),cmd())));
+  var claim=s.claimDiagnostic(gateway(),g.id(),new DiagnosticReq(cmd()));
+  denied("diagnostic_signature_rejected",()->s.reportGateway(gateway(),g.id(),signed(g,g.id(),did,stored,"OK",pair(),cmd())));                 // wrong private key
+  denied("diagnostic_signature_rejected",()->s.reportGateway(gateway(),g.id(),signed(g,g.id(),did,"0".repeat(64),"OK",g.pair(),cmd())));       // wrong challenge
+  denied("diagnostic_signature_rejected",()->s.reportGateway(gateway(),g.id(),signed(g,other.id(),did,stored,"OK",g.pair(),cmd())));           // signed for another gateway
+  var ok=signed(g,claim,"OK");
+  denied("diagnostic_signature_rejected",()->s.reportGateway(gateway(),g.id(),new GatewayReportReq("OK",0,ok.retryCount(),ok.lastDeliveryAt(),
+   ok.clockDriftSeconds(),ok.firmwareRef(),null,cmd(),did,g.key(),ok.signature())));                                                            // altered content
+  denied("diagnostic_signature_rejected",()->s.reportGateway(gateway(),g.id(),new GatewayReportReq("OK",7,2,ok.lastDeliveryAt(),
+   -4,"FW-1.2",null,cmd(),did,other.key(),ok.signature())));                                                                                    // another gateway's key id
+  denied("not_found",()->s.reportGateway(gateway(),g.id(),signed(g,g.id(),own,stored,"OK",g.pair(),cmd())));                                    // another gateway's request
+  denied("invalid_gateway_report",()->s.reportGateway(gateway(),g.id(),new GatewayReportReq("OK",0,0,null,null,null,null,cmd(),did,null,null)));// correlated but unsigned
+  assertEquals("PICKED_UP",diagState(s,g.id(),did));
+  assertTrue(s.gatewayReports(operator(),g.id(),50).isEmpty());
+  // retiring the key stops results signed by it
+  s.decideGatewayKey(approver(appr),g.key(),new DecisionReq("RETIRE",cmd()));
+  denied("diagnostic_signature_rejected",()->s.reportGateway(gateway(),g.id(),ok));
+  // the runtime role cannot close a diagnostic without a signed report, extend its deadline or delete it
+  var ds=runtime();var j=new JdbcTemplate(ds);var tx=new org.springframework.transaction.support.TransactionTemplate(new DataSourceTransactionManager(ds));
+  for(String sql:List.of("UPDATE synqoria_operations.m36_gateway_diagnostics SET state='OBSERVED',closed_at=clock_timestamp() WHERE diagnostic_id='"+did+"'",
+    "UPDATE synqoria_operations.m36_gateway_diagnostics SET state='TIMED_OUT',closed_at=clock_timestamp() WHERE diagnostic_id='"+did+"'",
+    "UPDATE synqoria_operations.m36_gateway_diagnostics SET expires_at=expires_at+interval '1 minute' WHERE diagnostic_id='"+did+"'",
+    "DELETE FROM synqoria_operations.m36_gateway_diagnostics WHERE diagnostic_id='"+did+"'"))
+   assertThrows(DataAccessException.class,()->tx.execute(x->{
+    j.queryForObject("SELECT set_config('synqoria.cell',?,true)",String.class,cell.toString());
+    j.queryForObject("SELECT set_config('synqoria.facility',?,true)",String.class,fac.toString());
+    return j.update(sql);}),sql);
+ }
+ @Test void concurrentDiagnosticRequestsOpenExactlyOne()throws Exception{
+  pgOnly();var s=svc();var g=keyedGateway(s);
+  var pool=java.util.concurrent.Executors.newFixedThreadPool(4);
+  try{
+   var all=new ArrayList<java.util.concurrent.Future<String>>();
+   for(int i=0;i<4;i++)all.add(pool.submit(()->{
+    try{s.requestDiagnostic(operator(),g.id(),new DiagnosticReq(cmd()));return "opened";}catch(WorkflowViolation e){return e.getMessage();}}));
+   var results=new ArrayList<String>();for(var f:all)results.add(f.get());
+   assertEquals(1,Collections.frequency(results,"opened"));assertEquals(3,Collections.frequency(results,"diagnostic_already_open"));
+  }finally{pool.shutdownNow();}
+ }
+
  @Test void tenantAndFacilityIsolationAndRuntimeRoleLimits(){
   pgOnly();var s=svc();var f=activeDevice(s,true);
   var foreign=new OperationWorkflow.Actor(UUID.randomUUID(),cell,otherFac,Set.of("m36:read","m36:lifecycle","m36:review","m36:ingest"));
@@ -318,6 +469,6 @@ final class M36PgIntegrationTest {
   // FORCE RLS: without a scope the runtime role sees nothing
   assertEquals(0,j.queryForObject("SELECT count(*) FROM synqoria_operations.m36_devices",Integer.class));
   assertEquals(0,admin().queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='synqoria_operations' AND c.relname LIKE 'm36_%' AND c.relkind='r' AND NOT(c.relrowsecurity AND c.relforcerowsecurity)",Integer.class));
-  assertEquals(11,admin().queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='synqoria_operations' AND c.relname LIKE 'm36_%' AND c.relkind='r'",Integer.class));
+  assertEquals(13,admin().queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='synqoria_operations' AND c.relname LIKE 'm36_%' AND c.relkind='r'",Integer.class));
  }
 }

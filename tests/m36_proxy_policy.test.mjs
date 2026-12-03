@@ -11,11 +11,18 @@ test("browser can read and act on fleet, mapping, association and review routes"
 test("gateway-only writes and unknown routes are not reachable from a browser",()=>{
  assert.equal(allowed("POST","readings"),false);
  assert.equal(allowed("POST","gateways/"+id+"/reports"),false);
+ assert.equal(allowed("POST","gateways/"+id+"/diagnostics/claim"),false);
+ assert.equal(safeSegments(["gateways",id,"diagnostics","claim"]),false);
  assert.equal(allowed("GET","readings/"+id),false);
  assert.equal(allowed("PUT","models"),false);
  assert.equal(allowed("DELETE","devices"),false);
  assert.equal(allowed("POST","devices/not-a-uuid/actions"),false);
  assert.equal(allowed("POST","../models"),false);
+});
+test("an operator can request a diagnostic and manage gateway keys, and read their history",()=>{
+ for(const p of ["gateways/"+id+"/diagnostics","gateways/"+id+"/keys"])for(const m of ["GET","POST"])assert.equal(allowed(m,p),true,m+" "+p);
+ assert.equal(allowed("POST","gateway-keys/"+id+"/decision"),true);
+ assert.equal(query("GET","gateways/"+id+"/diagnostics",new URLSearchParams("limit=10")).get("limit"),"10");
 });
 test("segments are bounded and character-restricted",()=>{
  assert.equal(safeSegments(["devices",id]),true);
