@@ -31,12 +31,12 @@ States: **Merged** · **PR open** (reviewed by the integration session, waiting 
 | M04 bed projection lag not visible in readiness | Held | branch `claude/m04-m05-readiness`, overlay R152 |
 | M05 signing check race | Held | same branch |
 | M06 device, terminology and escalation sources | In progress | branch `claude/m06-observation-sources`, built on the M08/M09 branch |
-| M08/M09 formulary, rules and bedside checks | Held | branch `claude/m08-m09-content-binding`, V147, reviewed and merged with `main` at `5a1eae10`; tests on that merged head are running. With doctor access: keep both sides in M08.json, M09.json and the migration lock |
+| M08/M09 formulary, rules and bedside checks | Held | branch `claude/m08-m09-content-binding`, V147, reviewed and merged with `main` at `5a1eae10`; that head passed 138 clinical tests and 8 rule tests on PostgreSQL 18.6. With doctor access: keep both sides in M08.json, M09.json and the migration lock |
 | M08/M09 follow-up: the production chart does not mount the new settings and tokens, and M09 calls M30 and M36 (2 seconds each at most) while it holds the patient lock | Queued | after the M08/M09 branch |
 | M12 appointment reader and PACS launch | Held | branch `claude/m12-imaging-binding`, V148. The modality worklist connection still refuses |
 | M13 stopped-prescription confirmation | Merged | #483 |
 | Ordering doctor cannot see results or dispensing time | Held | branch `claude/ordering-doctor-access`, merge after #509 |
-| Doctor-access follow-up: M08/M09 writes are not limited to the session's patients, no personal staff inbox, lab events do not reach M37 | Queued | after the M08/M09 branch |
+| Doctor-access follow-up: M08/M09 writes are not limited to the session's patients, no personal staff inbox, lab events do not reach M37 | In progress | branch `claude/doctor-access-followup`, built on the M08/M09 and doctor-access branches |
 | M17 owner correlation | Merged | #512 |
 | M34 bounded audit manifest and relay poll health | Merged | #508 |
 | M36-S05 run authorized diagnostic | Held | branch `claude/m36-diagnostics-m37-limits` at `0383c471` (with `main`), V149, V151. Operations suite 388/388 before the merge with `main`; web build and browser not run |
@@ -44,7 +44,7 @@ States: **Merged** · **PR open** (reviewed by the integration session, waiting 
 | M39 cell write fence never called | Held | branch `claude/m39-cell-write-fence` |
 | M39 follow-up: other services' databases are not fenced, the FENCE step does not reach cells, `CellEpochProof.Guard` is not wired | Queued | after the M39 branch |
 | M40 recovery point calculation | PR open | #524 |
-| Outage shown as empty list, duplicated controls, 19px heading, three CSS fixtures, M02 label | In progress | branch `claude/shared-ux-states` |
+| Outage shown as empty list, duplicated controls, 19px heading, three CSS fixtures, M02 label | Held | branch `claude/shared-ux-states` at `99c839bd` (with `main`). Conflicts to resolve: #478 (nursing screen), #509 (lab screen), M12 (imaging screen). Next build not run. After #506: hide the repeated language switch in five more screens |
 | 28 alias URLs | In progress | branch `claude/alias-urls`, built on #506 |
 | Bound prints P01, P02, P08, P13 | In progress | branch `claude/bound-prints`, built on the print-marks branch |
 | M21 "specimen" wording in order and receipt models | In progress | branch `claude/m21-specimen-wording` |
@@ -88,6 +88,7 @@ Re-checked on 3 December 2026 at 03:21, 03:36 and 03:56 UTC: one refused job was
 16. **M07 to M26 delivery.** The hospital provides a service that issues and renews the M26 writer token (15 minutes at most); delivery stops without it. It also commissions the delivery login, consent policy and terminology.
 17. **M08/M09 medicine content and scanning.** Pharmacy supplies a licensed, reviewed M30 formulary, rules and codes, and approves GTIN coding and the M36 scanner association procedure. The hospital issues the M30 and M36 service identities and facility tokens. Pharmacy also decides whether a newer formulary version should stop doses already ordered on the older one; today it does.
 18. **M36/M37 gateway diagnostics and message limits.** The hospital supplies a gateway that signs its results, a second person approves its key, and the `m36:diagnose` permission is granted to the right staff. Operations reviews the 20% share kept for urgent messages, and which severities count as urgent. Facilities that share one message provider account must split its limit.
+19. **M02 patient identity proof.** Clerks have no way to obtain the proof number that booking needs. The hospital chooses and connects an identity-proof issuer; booking stays closed until then.
 
 ## Where to resume
 
