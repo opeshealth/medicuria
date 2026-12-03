@@ -1,4 +1,5 @@
 "use client";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
@@ -97,6 +98,7 @@ function parseResults(text:string){
  return rows.length>0&&rows.length<=64&&rows.every(r=>ref.test(r.testCode)&&ref.test(r.resultCode))?rows:null;
 }
 export function BloodBankWorkbench({screen}:{screen:Screen}){
+ useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=d[lang];
  const [form,setForm]=useState<Form>(initial);
  const [units,setUnits]=useState<Unit[]>([]);
@@ -185,7 +187,7 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
     <tbody>{units.map(u=><tr key={u.unitId}>
      <td><button type="button" aria-pressed={sel?.unitId===u.unitId} onClick={()=>pick(u)}>{u.unitRef}</button></td>
      <td>{u.state}</td><td>{u.productCode}</td><td>{u.groupCode}</td>
-     <td>{new Date(u.expiresAt).toLocaleString(lang)} {u.expired&&<strong>{t.expired}</strong>}</td><td>{u.storageCode??"-"}</td></tr>)}</tbody></table></div>}
+     <td>{showTime(u.expiresAt,{seconds:true})} {u.expired&&<strong>{t.expired}</strong>}</td><td>{u.storageCode??"-"}</td></tr>)}</tbody></table></div>}
   </div>}
   {state==="ready"&&sel&&<div className={styles.panel}>
    <h2>{sel.unitRef} - {sel.state} (v{sel.version})</h2>
@@ -197,7 +199,7 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
     </div>
     <Field label={t.reason} value={form.reason} onChange={change("reason")}/>
     <details className={styles.details}><summary>{t.trace}</summary>
-     {unread.trace?<UnreadList failure={unread.trace}/>:!trace?<p role="status">{t.forbidden}</p>:<div className={styles.tableWrap}><table className={styles.table}><tbody>{trace.map(x=><tr key={x.version}><td>{x.version}</td><td>{x.action}</td><td>{x.fromState??"-"} to {x.toState}</td><td>{new Date(x.occurredAt).toLocaleString(lang)}</td></tr>)}</tbody></table></div>}
+     {unread.trace?<UnreadList failure={unread.trace}/>:!trace?<p role="status">{t.forbidden}</p>:<div className={styles.tableWrap}><table className={styles.table}><tbody>{trace.map(x=><tr key={x.version}><td>{x.version}</td><td>{x.action}</td><td>{x.fromState??"-"} to {x.toState}</td><td>{showTime(x.occurredAt,{seconds:true})}</td></tr>)}</tbody></table></div>}
     </details>
    </>}
    {screen==="M15-S02"&&sel.state==="RECEIVED"&&<>
@@ -247,7 +249,7 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
      </div></form>
    </>}
    {screen==="M15-S06"&&<><h3>{t.timeline}</h3>
-    {unread.events?<UnreadList failure={unread.events}/>:!events.length?<p role="status">{t.noEvents}</p>:<div className={styles.tableWrap}><table className={styles.table}><tbody>{events.map((x,i)=><tr key={i}><td>{x.kind}</td><td>{x.observationCode??"-"}</td><td>{x.observationRef??"-"}</td><td>{new Date(x.recordedAt).toLocaleString(lang)}</td></tr>)}</tbody></table></div>}</>}
+    {unread.events?<UnreadList failure={unread.events}/>:!events.length?<p role="status">{t.noEvents}</p>:<div className={styles.tableWrap}><table className={styles.table}><tbody>{events.map((x,i)=><tr key={i}><td>{x.kind}</td><td>{x.observationCode??"-"}</td><td>{x.observationRef??"-"}</td><td>{showTime(x.recordedAt,{seconds:true})}</td></tr>)}</tbody></table></div>}</>}
   </div>}
   {state==="ready"&&screen==="M15-S02"&&<div className={styles.panel}>
    <h2>{t.intake}</h2>

@@ -40,6 +40,7 @@ ProcurementGovernancePgTest
 ProcurementPgTest
 ProcurementSodDbPgTest
 StockControlPgTest
+FacilitySettingsPgTest
 TransportExceptionPgTest
 TransportHandoverPgTest
 TransportLifecyclePgTest

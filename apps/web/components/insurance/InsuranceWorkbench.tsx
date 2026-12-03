@@ -1,4 +1,5 @@
 "use client";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {StructuredRecord} from "../StructuredRecord";
 import {RefusalState} from "../app-shell/RefusalState";
@@ -81,6 +82,7 @@ const filters:Record<Screen,string[]>={"M20-S01":[],"M20-S02":["DRAFT","SUBMITTE
 const minor=(v:string)=>/^\d{1,15}$/.test(v)?Number(v):null;
 const isoInstant=(v:string)=>{const d=new Date(v);return v&&!Number.isNaN(d.getTime())?d.toISOString():null;};
 export function InsuranceWorkbench({screen}:{screen:Screen}){
+ useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=dictionary[lang];
  const [form,setForm]=useState<Form>(initial);
  const [rows,setRows]=useState<Row[]>([]);
@@ -228,7 +230,7 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
      <td>{String(row.status??"—")}{row.overdue?<strong> · {t.overdue}</strong>:null}</td>
      <td><code>{String(row.patient_ref??"").slice(0,12)}…</code></td>
      <td>{String(row.total_minor??row.estimate_minor??"—")} {String(row.currency??"")}</td>
-     <td>{row.created_at?new Date(String(row.created_at)).toLocaleString(lang):"—"}</td></tr>)}</tbody>
+     <td>{row.created_at?showTime(String(row.created_at),{seconds:true}):"—"}</td></tr>)}</tbody>
    </table></div>}
    {selected&&<details className={styles.details} open={screen==="M20-S03"}>
     <summary>{t.detail}: {selected.id}</summary>

@@ -16,14 +16,14 @@ import org.medicuria.operations.domain.WorkflowViolation;
  */
 @RestController
 public final class TransportTrackingApi {
- private final WorkforceAdmission admission;private final TransportTrackingService service;private final ProviderSignatures signature;
- public TransportTrackingApi(WorkforceAdmission admission,TransportTrackingService service,ProviderSignatures signature){
-  this.admission=admission;this.service=service;this.signature=signature;
+ private final WorkforceAdmission admission;private final TransportTrackingService service;private final ProviderSignatures signature;private final FacilitySettings settings;
+ public TransportTrackingApi(WorkforceAdmission admission,TransportTrackingService service,ProviderSignatures signature,FacilitySettings settings){
+  this.settings=settings;this.admission=admission;this.service=service;this.signature=signature;
  }
  @GetMapping("/api/v1/operations/connectors/M25/vehicles/positions")
- public List<Map<String,Object>> positions(@RequestParam(defaultValue="15")int staleAfterMinutes,@RequestParam(defaultValue="50")int limit,@AuthenticationPrincipal Jwt jwt){
+ public List<Map<String,Object>> positions(@RequestParam(required=false)Integer staleAfterMinutes,@RequestParam(defaultValue="50")int limit,@AuthenticationPrincipal Jwt jwt){
   OperationWorkflow.Actor a=admission.requireAuthoritativeGrant(jwt);
-  return service.latestPositions(a,staleAfterMinutes,limit);
+  return service.latestPositions(a,staleAfterMinutes==null?settings.number(a,"M25","position_stale_minutes"):staleAfterMinutes,limit);
  }
  @PostMapping("/api/v1/operations/provider-callbacks/M25/{provider}/{cell}/{facility}")
  public ResponseEntity<Map<String,String>> callback(@PathVariable String provider,@PathVariable UUID cell,@PathVariable UUID facility,

@@ -257,7 +257,9 @@ public final class MortuaryStore {
   switch(verdict){
    case VERIFIED -> {
     Duration age=Duration.between(seen.fetchedAt(),clock.instant());
-    if(age.isNegative()||age.compareTo(maxIdentityAge)>0)throw new WorkflowViolation("patient_identity_stale");
+    Object set=org.medicuria.operations.FacilitySettings.stored(jdbc,item.cellId(),item.facilityId(),"M27","identity_max_age_seconds");
+    Duration limit=set==null?maxIdentityAge:Duration.ofSeconds(((Number)set).longValue());
+    if(age.isNegative()||age.compareTo(limit)>0)throw new WorkflowViolation("patient_identity_stale");
     return "|M01_IDENTITY_"+verdict.name()+"@"+seen.fetchedAt();
    }
    case PROVISIONAL -> throw new WorkflowViolation("patient_identity_not_verified");

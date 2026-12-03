@@ -2,9 +2,12 @@
 import {useCallback,useEffect,useState} from "react";
 import styles from "../app/workforce/operations/operations.module.css";
 import {codeLabel,useT,type TFn} from "./OpsLang";
+import {useFacilityProfile} from "../lib/facility-profile";
+import {pickCode,useFacilityCodes} from "../lib/settings/use-facility-codes";
 
 export type Call=<T>(path:string,init?:{method?:"POST";body?:unknown})=>Promise<T>;
 export type Row=Record<string,string|number|boolean|null>;
+const SETTINGS="/api/operations/proxy/M21/facility-settings";
 const REASONS=["DAMAGED","WRONG_ITEM","EXCESS","QUALITY","OTHER"];
 const DOC_KINDS=["REGISTRATION","TAX","QUALIFICATION","INSURANCE","CONTACT","OTHER"];
 export function message(error:unknown,t:TFn){return error instanceof Error?error.message.replaceAll("_"," "):t("common.requestFailed");}
@@ -31,13 +34,16 @@ export function Table({rows,label}:{rows:Row[];label:string}){
 
 /** Quotations, conflict-of-interest declaration and returns for one requisition. Rules are enforced by the server. */
 export function RequisitionExtPanel({call,itemId,status,screenId}:{call:Call;itemId:string;status:string;screenId:string}){
- const {t}=useT();
+ const {lang,t}=useT();
+ const reasons=useFacilityCodes(SETTINGS,"return_reasons",REASONS,lang,c=>codeLabel(t,c));
  const base="M21/procurement/"+itemId;
  const {notice,busy,run}=useRun();
  const [quotes,setQuotes]=useState<Row[]>([]);
  const [decl,setDecl]=useState<Row[]>([]);
  const [rets,setRets]=useState<Row[]>([]);
- const [q,setQ]=useState({supplierRef:"",quoteRef:"",amount:"0",currency:"XAF",validUntil:""});
+ const hospital=useFacilityProfile();
+ const [q,setQ]=useState({supplierRef:"",quoteRef:"",amount:"0",currency:null as string|null,validUntil:""});
+ const quoteCurrency=q.currency??hospital.values.defaultCurrency??"";
  const [c,setC]=useState({conflict:false,note:""});
  const [r,setR]=useState({returnRef:"",lineNo:"1",quantity:"1",reason:"DAMAGED"});
  const load=useCallback(async()=>{
@@ -57,7 +63,7 @@ export function RequisitionExtPanel({call,itemId,status,screenId}:{call:Call;ite
   <Table rows={quotes} label={t("procx.lblQuotes")}/>
   {screenId==="M21-S03"&&canQuote&&<form onSubmit={e=>{e.preventDefault();run(async()=>{
     await call(base+"/quotations",{method:"POST",body:{commandId:crypto.randomUUID(),supplierRef:q.supplierRef.trim(),
-     quoteRef:q.quoteRef.trim(),amountMinor:int(q.amount),currency:q.currency,validUntil:q.validUntil}});await load();
+     quoteRef:q.quoteRef.trim(),amountMinor:int(q.amount),currency:quoteCurrency,validUntil:q.validUntil}});await load();
    },t("procx.quoteRecorded"));}}>
    <div className={styles.opsFields}>
     <label className={styles.opsField}><span>{t("procx.supplierUuid")}</span>
@@ -67,7 +73,7 @@ export function RequisitionExtPanel({call,itemId,status,screenId}:{call:Call;ite
     <label className={styles.opsField}><span>{t("procx.amountMinor")}</span>
      <input value={q.amount} inputMode="numeric" onChange={e=>setQ(o=>({...o,amount:e.target.value}))} required/></label>
     <label className={styles.opsField}><span>{t("procx.currency")}</span>
-     <input value={q.currency} maxLength={3} pattern="[A-Z]{3}" onChange={e=>setQ(o=>({...o,currency:e.target.value.toUpperCase()}))} required/></label>
+     <input value={quoteCurrency} maxLength={3} pattern="[A-Z]{3}" onChange={e=>setQ(o=>({...o,currency:e.target.value.toUpperCase()}))} required/></label>
     <label className={styles.opsField}><span>{t("procx.validUntil")}</span>
      <input type="date" value={q.validUntil} onChange={e=>setQ(o=>({...o,validUntil:e.target.value}))} required/></label>
    </div>
@@ -88,7 +94,7 @@ export function RequisitionExtPanel({call,itemId,status,screenId}:{call:Call;ite
   <Table rows={rets} label={t("procx.lblReturns")}/>
   {screenId==="M21-S05"&&["RECEIVED","MATCHED","CLOSED"].includes(status)&&<form onSubmit={e=>{e.preventDefault();run(async()=>{
     await call(base+"/returns",{method:"POST",body:{commandId:crypto.randomUUID(),returnRef:r.returnRef.trim(),
-     lineNo:int(r.lineNo),quantity:int(r.quantity),reason:r.reason}});await load();
+     lineNo:int(r.lineNo),quantity:int(r.quantity),reason:pickCode(reasons,r.reason)}});await load();
    },t("procx.returnRecorded"));}}>
    <div className={styles.opsFields}>
     <label className={styles.opsField}><span>{t("procx.returnRef")}</span>
@@ -98,7 +104,7 @@ export function RequisitionExtPanel({call,itemId,status,screenId}:{call:Call;ite
     <label className={styles.opsField}><span>{t("procx.quantity")}</span>
      <input value={r.quantity} inputMode="numeric" onChange={e=>setR(o=>({...o,quantity:e.target.value}))} required/></label>
     <label className={styles.opsField}><span>{t("procx.reason")}</span>
-     <select value={r.reason} onChange={e=>setR(o=>({...o,reason:e.target.value}))}>{REASONS.map(x=><option key={x} value={x}>{codeLabel(t,x)}</option>)}</select></label>
+     <select value={pickCode(reasons,r.reason)} onChange={e=>setR(o=>({...o,reason:e.target.value}))}>{reasons.map(x=><option key={x.code} value={x.code}>{x.label}</option>)}</select></label>
    </div>
    <button type="submit" disabled={busy||!r.returnRef.trim()}>{t("procx.recordReturn")}</button>
    <p className={styles.caption}>{t("procx.creditNotes")}</p>
@@ -108,7 +114,8 @@ export function RequisitionExtPanel({call,itemId,status,screenId}:{call:Call;ite
 
 /** Supplier qualification documents with expiry (screen M21-S06). */
 export function SupplierDocumentsPanel({call,supplierId,screenId}:{call:Call;supplierId:string;screenId:string}){
- const {t}=useT();
+ const {lang,t}=useT();
+ const kinds=useFacilityCodes(SETTINGS,"supplier_document_kinds",DOC_KINDS,lang,c=>codeLabel(t,c));
  const base="M21/procurement/suppliers/"+supplierId+"/documents";
  const {notice,busy,run}=useRun();
  const [docs,setDocs]=useState<Row[]>([]);
@@ -120,11 +127,11 @@ export function SupplierDocumentsPanel({call,supplierId,screenId}:{call:Call;sup
   <p role="status" aria-live="polite" className={styles.caption}>{notice}</p>
   <Table rows={docs} label={t("procx.lblDocs")}/>
   {screenId==="M21-S06"&&<form onSubmit={e=>{e.preventDefault();run(async()=>{
-    await call(base,{method:"POST",body:{commandId:crypto.randomUUID(),kind:d.kind,docRef:d.docRef.trim(),validUntil:d.validUntil}});await load();
+    await call(base,{method:"POST",body:{commandId:crypto.randomUUID(),kind:pickCode(kinds,d.kind),docRef:d.docRef.trim(),validUntil:d.validUntil}});await load();
    },t("procx.docRecorded"));}}>
    <div className={styles.opsFields}>
     <label className={styles.opsField}><span>{t("procx.kind")}</span>
-     <select value={d.kind} onChange={e=>setD(o=>({...o,kind:e.target.value}))}>{DOC_KINDS.map(x=><option key={x} value={x}>{codeLabel(t,x)}</option>)}</select></label>
+     <select value={pickCode(kinds,d.kind)} onChange={e=>setD(o=>({...o,kind:e.target.value}))}>{kinds.map(x=><option key={x.code} value={x.code}>{x.label}</option>)}</select></label>
     <label className={styles.opsField}><span>{t("procx.docRef")}</span>
      <input value={d.docRef} onChange={e=>setD(o=>({...o,docRef:e.target.value}))} required maxLength={160}/></label>
     <label className={styles.opsField}><span>{t("procx.validUntil")}</span>

@@ -1,4 +1,5 @@
 "use client";
+import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
 import {useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,fmtTime,styles,toneFor,useOf,useLoad} from "./ui";
 import {call,newKey,UUID_RE} from "../../lib/offline/client";
@@ -99,5 +100,6 @@ export default function OfflineAdmin(){
   {erasures.phase==="loading"&&!erasures.data?<Loading/>:erasures.phase==="failed"||!erasures.data?<FailureView failure={erasures.failure!} onRetry={erasures.reload}/>:
    erasures.data.length===0?<Empty message="ad.noErasures" hint={false}/>:
    <ul>{erasures.data.map(d=><li key={d.id}>{d.label} · {fmtTime(lang,d.eraseRequestedAt)}</li>)}</ul>}
+  <ModuleSettingsPanel base="/api/offline/proxy/facility-settings" lang={lang}/>
  </section>;
 }

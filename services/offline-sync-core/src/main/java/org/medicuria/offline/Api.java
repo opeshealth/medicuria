@@ -16,7 +16,8 @@ public class Api {
  private final Clock clock;
  private final SyncService sync;
  private final TransferService transfers;
- public Api(Clock clock,SyncService sync,TransferService transfers){this.clock=clock;this.sync=sync;this.transfers=transfers;}
+ private final FacilitySettings settings;
+ public Api(Clock clock,SyncService sync,TransferService transfers,FacilitySettings settings){this.settings=settings;this.clock=clock;this.sync=sync;this.transfers=transfers;}
  private Actor actor(Jwt j){return Platform.actorFrom(j,clock.instant());}
  private static UUID key(String h){
   if(h==null)throw new Violation("idempotency_key_required");
@@ -27,6 +28,9 @@ public class Api {
  private static <T> T req(T b){if(b==null)throw new Violation("malformed_request");return b;}
  private static final String K="Idempotency-Key";
 
+ // ---- facility settings
+ @GetMapping("/facility-settings") public ResponseEntity<Map<String,Object>> settingsView(@AuthenticationPrincipal Jwt j){return ok(settings.view(actor(j)));}
+ @PostMapping("/facility-settings/{settingKey}") public ResponseEntity<Object> settingsChange(@PathVariable String settingKey,@RequestHeader(value=K,required=false)String k,@RequestBody FacilitySettings.Change b,@AuthenticationPrincipal Jwt j){return out(settings.change(actor(j),key(k),settingKey,req(b)));}
  // ---- contracts
  @GetMapping("/contracts") public ResponseEntity<List<Map<String,Object>>> contracts(@AuthenticationPrincipal Jwt j){return ok(sync.contracts(actor(j)));}
  @PostMapping("/contracts") public ResponseEntity<Object> contractCreate(@RequestHeader(value=K,required=false)String k,@RequestBody SyncService.ContractRequest b,@AuthenticationPrincipal Jwt j){return out(sync.createContract(actor(j),key(k),req(b)));}

@@ -3,6 +3,7 @@ import {useCallback,useEffect,useState} from "react";
 import styles from "../app/workforce/operations/operations.module.css";
 import {m22RefusalMessage} from "../lib/m22-stock-class";
 import {codeLabel,useT,type TFn} from "./OpsLang";
+import {useFacilityCodes} from "../lib/settings/use-facility-codes";
 import type {Lang} from "../lib/ops-lang/i18n";
 
 /**
@@ -45,6 +46,7 @@ function Table({rows,label}:{rows:Row[];label:string}){
 }
 export function StoresControlPanel({screenId,selectedItemId}:Props){
  const {lang,t}=useT();
+ const reasons=useFacilityCodes("/api/operations/proxy/M22/facility-settings","adjustment_reasons",REASONS,lang,c=>codeLabel(t,c));
  const [notice,setNotice]=useState("");
  const [busy,setBusy]=useState(false);
  const [reorder,setReorder]=useState<Row[]>([]);
@@ -61,7 +63,7 @@ export function StoresControlPanel({screenId,selectedItemId}:Props){
  };
  const loadReports=useCallback(async()=>{
   const [r,x]=await Promise.all([call<Row[]>("M22/stores/reports/reorder?limit=100"),
-   call<Row[]>("M22/stores/reports/expiry?withinDays=30&limit=100")]);
+   call<Row[]>("M22/stores/reports/expiry?limit=100")]);
   setReorder(r);setExpiry(x);
  },[]);
  const loadPending=useCallback(async()=>{setPending(await call<Row[]>("M22/stores/adjustments?state=PENDING&limit=50"));},[]);
@@ -180,7 +182,7 @@ export function StoresControlPanel({screenId,selectedItemId}:Props){
      t("stores.adjRequested"));}}>
     <h4>{t("stores.step3")}</h4>
     <label className={styles.opsField}><span>{t("stores.reason")}</span><select value={v.reason||""} onChange={set("reason")}>
-     <option value="">{t("stores.selectReason")}</option>{REASONS.map(r=><option key={r} value={r}>{codeLabel(t,r)}</option>)}</select></label>
+     <option value="">{t("stores.selectReason")}</option>{reasons.map(r=><option key={r.code} value={r.code}>{r.label}</option>)}</select></label>
     <div className={styles.opsFields}>{field("narrative",t("stores.narrative"))}</div>
     <button type="submit" disabled={busy||!uuid.test(v.countId||"")||!v.reason||(v.narrative||"").trim().length<5}>{t("stores.requestAdj")}</button>
    </form>

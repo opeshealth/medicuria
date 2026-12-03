@@ -1,4 +1,5 @@
 "use client";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -79,6 +80,7 @@ function Field({label,value,onChange}:{label:string;value:string;onChange:(v:str
   autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
 }
 export function ReferralWorkbench({screen}:{screen:Screen}){
+ useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=dictionary[lang];
  const [form,setForm]=useState<Form>(initial);
  const [rows,setRows]=useState<Row[]>([]);
@@ -222,8 +224,8 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
       <td><button type="button" aria-pressed={selected?.id===row.id}
        onClick={()=>void select(row)}>{row.id.slice(0,8)}</button></td>
       <td>{row.status}</td><td><code>{row.patient_ref.slice(0,12)}…</code></td>
-      <td>{row.urgency??"—"}</td><td>{row.response_deadline?new Date(row.response_deadline).toLocaleString(lang):"—"}</td><td>{row.owner_side}</td>
-      <td>{new Date(row.created_at).toLocaleString(lang)}</td></tr>)}</tbody>
+      <td>{row.urgency??"—"}</td><td>{row.response_deadline?showTime(row.response_deadline,{seconds:true}):"—"}</td><td>{row.owner_side}</td>
+      <td>{showTime(row.created_at,{seconds:true})}</td></tr>)}</tbody>
     </table></div>}
    {cursor&&<button type="button" disabled={busy} onClick={()=>void refresh(cursor)}>{t.more}</button>}
    {selected&&detailState==="loading"&&<p role="status">{t.loadingDetail}</p>}
@@ -257,7 +259,7 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
    {selected&&detail&&<details className={styles.details}>
     <summary>{t.escalations} ({detail.openEscalations} {t.openEsc})</summary>
     {!escs.length?<p role="status">{t.noEsc}</p>:<ul>{escs.map(x=><li key={x.id}>{x.level} · {x.reason_code} ·{" "}
-     {x.acknowledged_at?new Date(x.acknowledged_at).toLocaleString(lang):
+     {x.acknowledged_at?showTime(x.acknowledged_at,{seconds:true}):
       <button type="button" disabled={busy} onClick={()=>void run("ack/"+x.id,{})}>{t.ack}</button>}</li>)}</ul>}
    </details>}
   </div>}

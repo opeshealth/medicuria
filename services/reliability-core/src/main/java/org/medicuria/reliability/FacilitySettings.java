@@ -1,0 +1,80 @@
+package org.medicuria.reliability;
+
+import static org.medicuria.reliability.Db.m;
+
+import java.util.*;
+import org.springframework.stereotype.Service;
+import org.medicuria.reliability.Db.Reply;
+import org.medicuria.reliability.domain.Domain.*;
+
+/** Per-facility settings. No row means the shipped default, which is the value that was fixed in code before. Audited with the previous value and reason. */
+@Service
+public class FacilitySettings {
+ static final List<SettingSpec> SPECS=List.of(
+  SettingSpec.number("signal_freshness_seconds","Seconds a health signal stays current","Secondes de validité d'un signal de santé",300,30,3600),
+  SettingSpec.number("latency_warn_ms","Response time warning level (ms)","Seuil d'alerte du temps de réponse (ms)",800,1,60000),
+  SettingSpec.number("latency_crit_ms","Response time critical level (ms)","Seuil critique du temps de réponse (ms)",2000,1,60000),
+  SettingSpec.number("error_rate_warn_pct","Error rate warning level (%)","Seuil d'alerte du taux d'erreur (%)",1,0,100),
+  SettingSpec.number("error_rate_crit_pct","Error rate critical level (%)","Seuil critique du taux d'erreur (%)",5,0,100),
+  SettingSpec.number("saturation_warn_pct","Saturation warning level (%)","Seuil d'alerte de saturation (%)",80,1,100),
+  SettingSpec.number("saturation_crit_pct","Saturation critical level (%)","Seuil critique de saturation (%)",95,1,100),
+  SettingSpec.number("backlog_warn","Backlog warning level (items)","Seuil d'alerte de l'arriéré (éléments)",1000,1,10000000),
+  SettingSpec.number("backlog_crit","Backlog critical level (items)","Seuil critique de l'arriéré (éléments)",10000,1,10000000),
+  SettingSpec.number("ack_minutes_sev1","Minutes to acknowledge a SEV1 incident","Minutes pour prendre en charge un incident SEV1",5,1,10080),
+  SettingSpec.number("ack_minutes_sev2","Minutes to acknowledge a SEV2 incident","Minutes pour prendre en charge un incident SEV2",15,1,10080),
+  SettingSpec.number("ack_minutes_sev3","Minutes to acknowledge a SEV3 incident","Minutes pour prendre en charge un incident SEV3",60,1,10080),
+  SettingSpec.number("ack_minutes_sev4","Minutes to acknowledge a SEV4 incident","Minutes pour prendre en charge un incident SEV4",240,1,10080));
+ public record Change(Object value,Long expectedVersion,String reason){}
+ private final Db db;
+ public FacilitySettings(Db db){this.db=db;}
+ private static SettingSpec spec(String key){return SPECS.stream().filter(s->s.key().equals(key)).findFirst().orElseThrow(()->new Violation("not_found"));}
+ /** Values in force. Call inside the scoped transaction that uses them; row level security limits the rows to the facility. */
+ static Map<String,Object> current(Db db){
+  Map<String,Object> out=new HashMap<>();
+  for(SettingSpec s:SPECS)out.put(s.key(),s.fallback());
+  for(var r:db.rows("SELECT setting_key,value::text AS value FROM medicuria_reliability.facility_settings"))
+   if(out.containsKey((String)r.get("settingKey")))out.put((String)r.get("settingKey"),spec((String)r.get("settingKey")).check(db.decode((String)r.get("value"))));
+  return out;
+ }
+ static long number(Map<String,Object> current,String key){return ((Number)current.get(key)).longValue();}
+ static Thresholds thresholds(Map<String,Object> c){
+  return new Thresholds(number(c,"latency_warn_ms"),number(c,"latency_crit_ms"),number(c,"error_rate_warn_pct"),number(c,"error_rate_crit_pct"),
+   number(c,"saturation_warn_pct"),number(c,"saturation_crit_pct"),number(c,"backlog_warn"),number(c,"backlog_crit"));
+ }
+ static long ackMinutes(Map<String,Object> c,String severity){return number(c,"ack_minutes_"+severity.toLowerCase(Locale.ROOT));}
+ public Map<String,Object> view(Actor a){a.require(Perm.HEALTH_READ);return db.scoped(a,()->viewOf(a));}
+ private Map<String,Object> viewOf(Actor a){
+  Map<String,Map<String,Object>> rows=new HashMap<>();
+  for(var r:db.rows("SELECT setting_key,value::text AS value,version FROM medicuria_reliability.facility_settings"))rows.put((String)r.get("settingKey"),r);
+  List<Map<String,Object>> out=new ArrayList<>();
+  for(SettingSpec s:SPECS){
+   var r=rows.get(s.key());
+   out.add(s.view(r==null?s.fallback():db.decode((String)r.get("value")),s.fallback(),r==null?0:((Number)r.get("version")).longValue()));
+  }
+  return m("settings",out,"canEdit",a.has(Perm.POLICY_MANAGE));
+ }
+ public Reply change(Actor a,UUID cmd,String key,Change c){
+  a.require(Perm.POLICY_MANAGE);
+  SettingSpec s=spec(key);
+  String reason=c.reason()==null?"":c.reason().strip();
+  if(c.expectedVersion()==null||c.expectedVersion()<0||reason.length()<5||reason.length()>300||reason.chars().anyMatch(x->x<32))throw new Violation("invalid_setting_value");
+  Object value;
+  try{value=s.check(c.value());}catch(IllegalArgumentException e){throw new Violation("invalid_setting_value");}
+  return db.command(a,cmd,"FACILITY_SETTING|"+key,c,()->{
+   db.jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,40))::text","facility-settings|"+a.cell()+"|"+a.facility());
+   var now=db.rows("SELECT value::text AS value,version FROM medicuria_reliability.facility_settings WHERE setting_key=? FOR UPDATE",key);
+   long version=now.isEmpty()?0:((Number)now.getFirst().get("version")).longValue();
+   if(version!=c.expectedVersion())throw new Violation("stale_version");
+   Map<String,Object> next=current(db);next.put(key,value);
+   for(String[] p:new String[][]{{"latency_warn_ms","latency_crit_ms"},{"error_rate_warn_pct","error_rate_crit_pct"},{"saturation_warn_pct","saturation_crit_pct"},{"backlog_warn","backlog_crit"}})
+    if(number(next,p[0])>number(next,p[1]))throw new Violation("setting_order_invalid");
+   String encoded=db.encode(value);
+   if(now.isEmpty())db.jdbc.update("INSERT INTO medicuria_reliability.facility_settings(cell_id,facility_id,setting_key,value,updated_by) VALUES(?,?,?,?::jsonb,?)",a.cell(),a.facility(),key,encoded,a.id());
+   else db.jdbc.update("UPDATE medicuria_reliability.facility_settings SET value=?::jsonb,version=version+1,updated_by=?,updated_at=clock_timestamp() WHERE setting_key=?",encoded,a.id(),key);
+   db.jdbc.update("INSERT INTO medicuria_reliability.facility_setting_history(change_id,cell_id,facility_id,setting_key,version,previous_value,value,reason,actor_id,command_id) VALUES(?,?,?,?,?,?::jsonb,?::jsonb,?,?,?)",
+    UUID.randomUUID(),a.cell(),a.facility(),key,version+1,now.isEmpty()?null:now.getFirst().get("value"),encoded,reason,a.id(),cmd);
+   db.audit(a,cmd,"SETTING",UUID.nameUUIDFromBytes((a.cell()+"|"+a.facility()+"|"+key).getBytes(java.nio.charset.StandardCharsets.UTF_8)),"CHANGE",null,"IN_FORCE",version+1,m("key",key));
+   return new Reply(200,viewOf(a));
+  });
+ }
+}

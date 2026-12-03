@@ -3,6 +3,7 @@ package org.medicuria.reliability;
 import static org.medicuria.reliability.Db.m;
 
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.regex.Pattern;
@@ -50,7 +51,7 @@ public class ObservabilityService {
   return db.command(a,cmd,"SIGNAL|"+serviceId,s,()->{
    db.one("SELECT id FROM medicuria_reliability.services WHERE id=?",serviceId);
    if(s.observedAt().isAfter(db.clock.instant().plusSeconds(60)))throw new Violation("invalid_signal");
-   UUID id=UUID.randomUUID();String state=Domain.signalState(s.kind(),s.value());
+   UUID id=UUID.randomUUID();String state=Domain.signalState(s.kind(),s.value(),FacilitySettings.thresholds(FacilitySettings.current(db)));
    db.jdbc.update("INSERT INTO medicuria_reliability.health_signals(id,cell_id,facility_id,service_id,signal_kind,value,state,observed_at,trace_id,reported_by) VALUES (?,?,?,?,?,?,?,?,?,?)",
     id,a.cell(),a.facility(),serviceId,s.kind(),s.value(),state,Timestamp.from(s.observedAt()),s.traceId(),a.id());
    return new Reply(201,m("id",id.toString(),"state",state));
@@ -62,6 +63,7 @@ public class ObservabilityService {
   a.require(Perm.HEALTH_READ);
   return db.scoped(a,()->{
    Instant now=db.clock.instant();
+   Duration fresh=Duration.ofSeconds(FacilitySettings.number(FacilitySettings.current(db),"signal_freshness_seconds"));
    List<Map<String,Object>> svcs=db.rows("SELECT id,service_key,name,tier,owner_ref,recovery_boundary,slo_target_pct FROM medicuria_reliability.services ORDER BY tier,service_key");
    Map<UUID,List<Signal>> sig=new HashMap<>();Map<UUID,Map<String,Object>> latest=new HashMap<>();
    for(Map<String,Object> r:db.rows("SELECT DISTINCT ON (service_id,signal_kind) service_id,signal_kind,value,state,observed_at FROM medicuria_reliability.health_signals ORDER BY service_id,signal_kind,observed_at DESC")){
@@ -70,20 +72,20 @@ public class ObservabilityService {
     latest.computeIfAbsent(sid,x->new LinkedHashMap<>()).put((String)r.get("signalKind"),r.get("value"));
    }
    Map<UUID,String> base=new HashMap<>();
-   for(Map<String,Object> s:svcs)base.put((UUID)s.get("id"),Domain.serviceHealth(sig.getOrDefault((UUID)s.get("id"),List.of()),List.of(),now));
+   for(Map<String,Object> s:svcs)base.put((UUID)s.get("id"),Domain.serviceHealth(sig.getOrDefault((UUID)s.get("id"),List.of()),List.of(),now,fresh));
    Map<UUID,List<String>> hard=new HashMap<>();
    for(Map<String,Object> d:db.rows("SELECT service_id,depends_on FROM medicuria_reliability.service_dependencies WHERE kind='HARD'"))
     hard.computeIfAbsent((UUID)d.get("serviceId"),x->new ArrayList<>()).add(base.get((UUID)d.get("dependsOn")));
    List<Map<String,Object>> out=new ArrayList<>();
    for(Map<String,Object> s:svcs){
     UUID id=(UUID)s.get("id");
-    String h=Domain.serviceHealth(sig.getOrDefault(id,List.of()),hard.getOrDefault(id,List.of()),now);
+    String h=Domain.serviceHealth(sig.getOrDefault(id,List.of()),hard.getOrDefault(id,List.of()),now,fresh);
     Map<String,Object> row=new LinkedHashMap<>(s);
     row.put("health",h);row.put("dependencyDegraded",h.equals("DEGRADED")&&base.get(id).equals("HEALTHY"));
     row.put("signals",latest.getOrDefault(id,Map.of()));
     out.add(row);
    }
-   return m("services",out,"serverTime",now.toString(),"freshnessSeconds",Domain.SIGNAL_FRESHNESS.toSeconds());
+   return m("services",out,"serverTime",now.toString(),"freshnessSeconds",fresh.toSeconds());
   });
  }
 

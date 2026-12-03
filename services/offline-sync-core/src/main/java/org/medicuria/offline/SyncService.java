@@ -21,7 +21,6 @@ public class SyncService {
  static final String PENDING="ACCEPTED_PENDING_DOMAIN";
  static final Pattern FIELD=Pattern.compile("[a-z][a-z0-9_]{0,39}");
  static final Pattern HASH=Pattern.compile("[0-9a-f]{64}");
- static final Set<String> REASONS=Set.of("CLINICAL_REVIEW","DUPLICATE_ENTRY","SUPERSEDED_BY_NEWER","DATA_ERROR","OTHER");
  public SyncService(Db db){this.db=db;}
 
  public record ContractRequest(String operationType,String recordType,String ownerDomain,boolean offlineAllowed,boolean requiresSafetyGate,boolean mergeable,int maxQueueAgeMinutes){}
@@ -488,11 +487,11 @@ public class SyncService {
   a.require(Perm.SYNC_READ);
   return db.scoped(a,()->{
    Instant now=db.clock.instant();
-   List<Map<String,Object>> devs=new ArrayList<>();
+   List<Map<String,Object>> devs=new ArrayList<>();long staleMinutes=FacilitySettings.number(FacilitySettings.current(db),"device_stale_minutes");
    for(Map<String,Object> d:db.rows(DEV+" ORDER BY d.created_at DESC")){
     Map<String,Object> x=new LinkedHashMap<>(d);
     Object seen=d.get("lastSeenAt");
-    x.put("stale",seen==null||Instant.parse((String)seen).plus(Duration.ofMinutes(60)).isBefore(now));
+    x.put("stale",seen==null||Instant.parse((String)seen).plus(Duration.ofMinutes(staleMinutes)).isBefore(now));
     x.put("sessionExpired",!Instant.parse((String)d.get("sessionExpiresAt")).isAfter(now));
     devs.add(x);
    }
@@ -530,13 +529,14 @@ public class SyncService {
  public Reply resolve(Actor a,UUID cmd,UUID id,Resolution r){
   a.require(Perm.CONFLICT_RESOLVE);req(r);
   if(!Set.of("ACCEPT_LOCAL","KEEP_AUTHORITATIVE").contains(r.resolution()))throw new Violation("invalid_resolution");
-  if(r.reasonCode()==null||!REASONS.contains(r.reasonCode()))throw new Violation("reason_required");
+  if(r.reasonCode()==null)throw new Violation("reason_required");
   if("OTHER".equals(r.reasonCode())&&(r.note()==null||r.note().trim().length()<5))throw new Violation("reason_required");
   if(r.note()!=null&&r.note().length()>500)throw new Violation("invalid_resolution");
   return db.command(a,cmd,"CONFLICT_RESOLVE|"+id,r,()->{
    Map<String,Object> x=db.rows("SELECT x.*,c.author_id,c.payload_hash,c.fields FROM medicuria_offline.conflicts x JOIN medicuria_offline.commands c ON c.id=x.command_row WHERE x.id=? FOR UPDATE OF x",id).stream().findFirst().orElseThrow(()->new Violation("not_found"));
    if(((Number)x.get("version")).longValue()!=r.expectedVersion())throw new Violation("stale_version");
    if(!"OPEN".equals(x.get("status")))throw new Violation("invalid_transition");
+   if(!SettingSpec.codesOf(FacilitySettings.current(db).get("conflict_reasons")).contains(r.reasonCode()))throw new Violation("reason_required");
    if(a.id().equals(x.get("authorId")))throw new Violation("resolver_must_be_independent");
    UUID headId=(UUID)x.get("headId");
    Map<String,Object> h=lockHead(headId);

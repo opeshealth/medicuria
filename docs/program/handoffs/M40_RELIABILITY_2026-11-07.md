@@ -62,3 +62,23 @@ Pre-flight: no M38/M39/M40 branch, PR or code existed before this work. Files of
 
 ## Integration instructions
 * Other modules must not read `medicuria_reliability` tables. Proposed register values (registers are owned elsewhere and not edited): `M40-S01..S06 code_status: implemented_unreviewed, review: pending`.
+
+## Facility settings (3 December 2026)
+
+Values that a hospital chooses are now settings of the facility, edited in M40-S01 under Hospital settings (reliability-core V005). Reading uses `GET /api/v1/reliability/facility-settings`; changing uses `POST /api/v1/reliability/facility-settings/{key}` and needs `m40:policy_manage`, the current version and a reason. No saved value means the default below, which is the value that was fixed in code. The next request uses a change. The previous value, reason and person are kept in a permanent history in the same transaction.
+
+- `signal_freshness_seconds`: 300 (30 to 3600). Basis: Value fixed in code before this change; unchanged until an administrator saves another one.
+- `latency_warn_ms`: 800 (1 to 60000). Basis: Value fixed in code before this change; unchanged until an administrator saves another one.
+- `latency_crit_ms`: 2000 (1 to 60000). Basis: Value fixed in code before this change; unchanged until an administrator saves another one.
+- `error_rate_warn_pct`: 1 (0 to 100). Basis: Value fixed in code before this change; unchanged until an administrator saves another one.
+- `error_rate_crit_pct`: 5 (0 to 100). Basis: Value fixed in code before this change; unchanged until an administrator saves another one.
+- `saturation_warn_pct`: 80 (1 to 100). Basis: Value fixed in code before this change; unchanged until an administrator saves another one.
+- `saturation_crit_pct`: 95 (1 to 100). Basis: Value fixed in code before this change; unchanged until an administrator saves another one.
+- `backlog_warn`: 1000 (1 to 10000000). Basis: Value fixed in code before this change; unchanged until an administrator saves another one.
+- `backlog_crit`: 10000 (1 to 10000000). Basis: Value fixed in code before this change; unchanged until an administrator saves another one.
+- `ack_minutes_sev1`: 5 (1 to 10080). Basis: Value fixed in code before this change; unchanged until an administrator saves another one.
+- `ack_minutes_sev2`: 15 (1 to 10080). Basis: Value fixed in code before this change; unchanged until an administrator saves another one.
+- `ack_minutes_sev3`: 60 (1 to 10080). Basis: Value fixed in code before this change; unchanged until an administrator saves another one.
+- `ack_minutes_sev4`: 240 (1 to 10080). Basis: Value fixed in code before this change; unchanged until an administrator saves another one.
+
+Evidence: PostgreSQL 18.6 with the restricted runtime logins, full service test runs with 0 failures and 0 skipped: operations-core 465, reliability-core 31, offline-sync-core 44, integration-management-core 49. Web type check clean; tests/facility_settings_web.test.mjs 8 of 8. Author-run, synthetic data, not independently reviewed. Rendered browser check not run. New French text is unreviewed. Full inventory: docs/program/handoffs/audit-2026-12-02/HARDCODED_VALUES.md.

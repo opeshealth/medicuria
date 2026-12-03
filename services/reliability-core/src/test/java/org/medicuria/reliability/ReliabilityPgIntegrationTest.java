@@ -45,10 +45,10 @@ class ReliabilityPgIntegrationTest {
   DriverManagerDataSource ads=new DriverManagerDataSource(adminUrl,adminUser,adminPassword);admin=new JdbcTemplate(ads);
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_reliability_runtime') THEN CREATE ROLE medicuria_reliability_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD '"+runtimePassword+"'; END IF; END $$");
   admin.execute("DROP SCHEMA IF EXISTS medicuria_reliability CASCADE");
-  try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m40_reliability.sql")));s.execute(Files.readString(Path.of("db","migration","V002__m40_backup_policy.sql")));s.execute(Files.readString(Path.of("db","migration","V003__m40_posture_alarms.sql")));s.execute(Files.readString(Path.of("db","migration","V004__m40_evidenced_recovery_point.sql")));}
+  try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m40_reliability.sql")));s.execute(Files.readString(Path.of("db","migration","V002__m40_backup_policy.sql")));s.execute(Files.readString(Path.of("db","migration","V003__m40_posture_alarms.sql")));s.execute(Files.readString(Path.of("db","migration","V004__m40_evidenced_recovery_point.sql")));s.execute(Files.readString(Path.of("db","migration","V005__m40_facility_settings.sql")));}
   DriverManagerDataSource rds=new DriverManagerDataSource(url,runtimeUser,runtimePassword);runtimeDs=rds;
   clock=new MutableClock();
-  db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"medicuria_reliability_runtime","UTC");
+  db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"medicuria_reliability_runtime");
   obs=new ObservabilityService(db);inc=new IncidentService(db);bk=new BackupService(db);rec=new RecoveryService(db,bk);
   ops=actor(cell,facility,Perm.SERVICE_MANAGE,Perm.SIGNAL_REPORT,Perm.HEALTH_READ,Perm.TELEMETRY_INGEST,Perm.TELEMETRY_READ,Perm.INCIDENT_MANAGE,Perm.BACKUP_RECORD,Perm.BACKUP_READ,Perm.RECOVERY_PLAN,Perm.RECOVERY_OPERATE,Perm.RECOVERY_READ);
   verifier=actor(cell,facility,Perm.BACKUP_VERIFY,Perm.INCIDENT_VERIFY,Perm.RECOVERY_VALIDATE,Perm.BACKUP_READ,Perm.RECOVERY_READ,Perm.HEALTH_READ);
@@ -476,5 +476,32 @@ class ReliabilityPgIntegrationTest {
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_reliability.backups SET size_bytes=1"));
   assertTrue(count("SELECT count(*) FROM medicuria_reliability.audit_events")>=5);
   assertEquals(count("SELECT count(*) FROM medicuria_reliability.audit_events"),count("SELECT count(*) FROM medicuria_reliability.outbox"));
+ }
+ // ------------------------------------------------------------------ facility settings (V005)
+ @SuppressWarnings("unchecked") Map<String,Object> setting(Map<String,Object> view,String key){
+  return ((List<Map<String,Object>>)view.get("settings")).stream().filter(x->key.equals(x.get("key"))).findFirst().orElseThrow();
+ }
+ @Test void facilitySettingsChangeHealthAndAcknowledgementLimitsForThisHospitalOnly(){
+  FacilitySettings fs=new FacilitySettings(db);Actor manager=actor(cell,facility,Perm.POLICY_MANAGE,Perm.HEALTH_READ);
+  assertEquals(300L,setting(fs.view(ops),"signal_freshness_seconds").get("value"));assertEquals(Boolean.FALSE,fs.view(ops).get("canEdit"));
+  assertEquals("permission_denied",code(()->fs.change(ops,k(),"signal_freshness_seconds",new FacilitySettings.Change(600,0L,"Slow link to the site"))));
+  assertEquals("invalid_setting_value",code(()->fs.change(manager,k(),"signal_freshness_seconds",new FacilitySettings.Change(29,0L,"Slow link to the site"))));
+  assertEquals("setting_order_invalid",code(()->fs.change(manager,k(),"latency_warn_ms",new FacilitySettings.Change(2001,0L,"Slow link to the site"))));
+  assertEquals("not_found",code(()->fs.change(manager,k(),"nothing",new FacilitySettings.Change(1,0L,"Slow link to the site"))));
+  UUID s=service("set-api","CRITICAL",List.of());signal(s,"READINESS",1);clock.now=clock.now.plusSeconds(400);
+  assertEquals("UNKNOWN",svc("set-api").get("health"));
+  UUID cmd=k();var c=new FacilitySettings.Change(600,0L,"Slow link to the site");
+  ok(fs.change(manager,cmd,"signal_freshness_seconds",c));ok(fs.change(manager,cmd,"signal_freshness_seconds",c));
+  assertEquals("HEALTHY",svc("set-api").get("health"),"the next read uses the new value");
+  assertEquals("stale_version",code(()->fs.change(manager,k(),"signal_freshness_seconds",c)));
+  ok(fs.change(manager,k(),"latency_warn_ms",new FacilitySettings.Change(100,0L,"Local target")));
+  clock.now=clock.now.plusSeconds(1);signal(s,"LATENCY_P95_MS",150);assertEquals("DEGRADED",svc("set-api").get("health"));
+  Map<String,Object> i=body(ok(inc.declare(ops,k(),new Declare("Slow","SEV1","set-api","Wards wait"))));
+  clock.now=clock.now.plusSeconds(600);assertEquals(Boolean.TRUE,inc.get(ops,id(i)).get("ackOverdue"));
+  ok(fs.change(manager,k(),"ack_minutes_sev1",new FacilitySettings.Change(30,0L,"Night cover is on call")));
+  assertEquals(Boolean.FALSE,inc.get(ops,id(i)).get("ackOverdue"));assertEquals(30L,((Number)inc.get(ops,id(i)).get("ackSlaMinutes")).longValue());
+  assertEquals(300L,setting(fs.view(actor(cell,UUID.randomUUID(),Perm.HEALTH_READ)),"signal_freshness_seconds").get("value"));
+  assertEquals(3L,count("SELECT count(*) FROM medicuria_reliability.facility_setting_history"));
+  assertThrows(DataAccessException.class,()->admin.update("DELETE FROM medicuria_reliability.facility_setting_history"));
  }
 }

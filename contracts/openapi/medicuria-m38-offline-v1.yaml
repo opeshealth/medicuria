@@ -18,6 +18,57 @@ servers:
 security:
 - oidc: []
 paths:
+  /facility-settings:
+    get:
+      operationId: settingsView
+      summary: Settings view
+      description: Requires `m38:sync_read`.
+      x-permission: m38:sync_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /facility-settings/{settingKey}:
+    post:
+      operationId: settingsChange
+      summary: Settings change
+      description: Requires `m38:contract_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: settingKey
+        in: path
+        required: true
+        schema:
+          type: string
+      x-permission: m38:contract_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Change'
   /contracts:
     get:
       operationId: contracts
@@ -1389,6 +1440,15 @@ components:
           type: string
       required:
       - expectedVersion
+    Change:
+      type: object
+      additionalProperties: false
+      properties:
+        value: {}
+        expectedVersion:
+          type: integer
+        reason:
+          type: string
 x-permissions:
   vocabulary:
   - m38:conflict_resolve

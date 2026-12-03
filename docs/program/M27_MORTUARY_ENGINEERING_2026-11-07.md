@@ -51,3 +51,13 @@ Check GitHub Actions for the exact final commit, **never count failed, running o
 - Transition trigger protects immutable decedent intake identity, strictly increasing case versions, legal hold release fence and the approved case state graph.
 - Deferred constraint trigger requires the matching transactionally completed command, audit event and outbox event for every case insert/transition; RELEASED additionally requires the witnessed custody handover event.
 - Direct SQL forgery regressions exercise demographic rewrite, release bypass, valid-looking but unaudited state change and storage rewrite. Legitimate Java workflow continues to use one atomic transaction. Institutional acceptance remains DENIED.
+
+## Facility settings (3 December 2026)
+
+Values that a hospital chooses are now settings of the facility, edited in M27-S01 under Hospital settings (operations-core V200). Reading uses `GET /api/v1/operations/M27/facility-settings`; changing uses `POST /api/v1/operations/M27/facility-settings/{key}` and needs `m27:configure`, the current version and a reason. No saved value means the default below, which is the value that was fixed in code. The next request uses a change. The previous value, reason and person are kept in a permanent history in the same transaction.
+
+- `identity_max_age_seconds`: 15 (5 to 120). Basis: Deployment default medicuria.ops.mortuary.patient-gate.max-age-seconds; 120 seconds is the ceiling already enforced in code.
+
+The operations audit and outbox tables need a work item, so the setting history table is the audit record, as for the M21 policy and the M37 settings.
+
+Evidence: PostgreSQL 18.6 with the restricted runtime logins, full service test runs with 0 failures and 0 skipped: operations-core 465, reliability-core 31, offline-sync-core 44, integration-management-core 49. Web type check clean; tests/facility_settings_web.test.mjs 8 of 8. Author-run, synthetic data, not independently reviewed. Rendered browser check not run. New French text is unreviewed. Full inventory: docs/program/handoffs/audit-2026-12-02/HARDCODED_VALUES.md.

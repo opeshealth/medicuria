@@ -1,4 +1,5 @@
 "use client";
+import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
 import {Badge,Empty,FailureView,Loading,RlFrame,styles,toneFor,useLoad,useRl} from "./ui";
 import {call} from "../../lib/reliability/client";
 import type {Page} from "../../lib/reliability/client";
@@ -40,6 +41,7 @@ function Body(){
     </li>)}</ul>
    </>}
   </section>
+  <ModuleSettingsPanel base="/api/reliability/proxy/facility-settings" lang={lang}/>
  </>;
 }
 export default function Health(){return <RlFrame active="health" title="hl.title" intro="hl.intro"><Body/></RlFrame>;}

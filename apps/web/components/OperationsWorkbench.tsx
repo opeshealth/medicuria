@@ -1,4 +1,5 @@
 "use client";
+import {useFacilityProfile} from "../lib/facility-profile";
 import {useUnsavedNavigation} from "./notes/use-unsaved-navigation";
 import {RefusalState} from "./app-shell/RefusalState";
 import {OutsideShell} from "./app-shell/ShellControls";
@@ -19,6 +20,7 @@ import {ProcurementCodeDatalists,ProcurementContractsPanel,ProcurementGovernance
 // ===== import slot M21 end =====
 // ===== import slot M22 begin =====
 import {StoresControlPanel} from "./StoresControlPanel";
+import {ModuleSettingsPanel} from "./settings/ModuleSettingsPanel";
 import {STOCK_CLASSES,m22RefusalMessage} from "../lib/m22-stock-class";
 // ===== import slot M22 end =====
 // ===== import slot M23 begin =====
@@ -54,8 +56,8 @@ const SHAPES:Record<string,{recordTypes:string[];fields:Field[]}>={
   D("safetyClass","Biomedical safety class"),D("assetRef","Asset UUID"),D("technicianRef","Assigned technician (workforce member UUID on shift)"),
   D("workOrderRef","Work order reference"),D("inspectionRef","Independent inspection"),D("conditionCode","Condition"),
   D("dueAt","Maintenance due date","datetime"),D("description","Maintenance notes"),
-  D("requestCategory","Facility category (ELECTRICAL, PLUMBING, HVAC, MEDICAL_GAS, STRUCTURAL, CLEANING, OTHER)"),
-  D("disposalRef","Disposal evidence reference"),D("disposalMethod","Disposal method (SCRAP, RECYCLE, DONATE, RETURN_TO_SUPPLIER, TRANSFER)")]},
+  D("requestCategory","Facility category (code of the hospital list, see Hospital settings)"),
+  D("disposalRef","Disposal evidence reference"),D("disposalMethod","Disposal method (code of the hospital list, see Hospital settings)")]},
  M25:{recordTypes:["TRIP","VEHICLE"],fields:[
   D("title","Transport request / vehicle","text",true),D("vehicleRef","Qualified vehicle UUID"),
   D("driverRef","Driver identifier"),D("originRef","Origin facility/location"),
@@ -210,6 +212,7 @@ function friendly(error:unknown,t:TFn,lang:Lang){
 }
 type Props={moduleId:string;screenId:string;name:string;nameFr:string;action:string;inputGroups:string;children?:ReactNode};
 export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Props){
+ useFacilityProfile();
  const definition=SHAPES[moduleId];
  const flow=screenFlows.flows[screenId as keyof typeof screenFlows.flows];
  const allowedTypes:string[]=flow.recordTypes;
@@ -757,6 +760,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
    {moduleId==="M21"&&screenId==="M21-S01"&&<ProcurementGovernancePanel call={call}/>}
    {moduleId==="M21"&&<ProcurementCodeDatalists call={call}/>}
    {moduleId==="M22"&&<StoresControlPanel screenId={screenId} selectedItemId={selected&&selected.recordType==="STOCK_ITEM"?selected.id:null}/>}
+   {["M21-S01","M22-S01","M23-S01","M25-S01"].includes(screenId)&&<ModuleSettingsPanel base={"/api/operations/proxy/"+moduleId+"/facility-settings"} lang={lang}/>}
    <p className={styles.caption}>{t("wb.footer")}</p>
   </>}
   <nav className={styles.opsBack} aria-label={t("wb.operationsNavigation")}>

@@ -120,6 +120,9 @@ final class MortuaryReleaseGatePgTest {
   var change=slow.cmd("REVIEW_RELEASE",c.version(),null,null,null,MortuaryTestFlow.RECIPIENT,MortuaryTestFlow.LEGAL);
   assertEquals("patient_identity_stale",code(()->slow.store.change(slow.who(slow.reviewer,"m27:review"),c.caseId(),change)));
   assertEquals("STORED",slow.store.one(slow.who(slow.officer,"m27:read"),c.caseId()).state());
+  // the facility setting (V200) replaces the deployment default for this hospital only, for the next step
+  MortuaryTestFlow.admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M27','identity_max_age_seconds','60',?)",slow.cell,slow.fac,slow.reviewer);
+  assertEquals("RELEASE_REVIEWED",slow.store.change(slow.who(slow.reviewer,"m27:review"),c.caseId(),change).state());
   var ok=new MortuaryTestFlow(ref->PatientIdentityGate.Verdict.VERIFIED,java.time.Duration.ofSeconds(15),new StepClock(1_000));
   var c2=ok.toStored(UUID.randomUUID(),"BAY-"+UUID.randomUUID().toString().substring(0,8));
   assertEquals("RELEASE_REVIEWED",ok.review(c2).state());

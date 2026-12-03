@@ -1,4 +1,5 @@
 "use client";
+import {showTime} from "../../lib/facility-profile";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useCallback,useEffect,useState} from "react";
 import {api,uuid,code,type Row} from "../../lib/integrations/client";
@@ -14,7 +15,7 @@ const text={
   empty:"No authorized records found.",refresh:"Refresh",registry:"Event-type registry",
   eventType:"Event type",direction:"Direction",adapter:"Adapter code (optional)",mapping:"Approved mapping UUID (optional)",
   create:"Register event type (draft)",activate:"Activate (independent checker)",retire:"Retire",
-  delivery:"Delivery of approved replays",replay:"Approved replay UUID",deadline:"Deadline seconds (60-86400)",
+  delivery:"Delivery of approved replays",replay:"Approved replay UUID",deadline:"Deadline seconds (60-86400; empty uses the hospital setting)",
   schedule:"Start bounded retry schedule",dispatch:"Record one manual attempt",
   runDue:"Run due deliveries now",confirmRun:"Run the delivery worker now? Configured adapters may contact partners.",
   schedules:"Retry schedules",attempts:"Delivery attempts",dead:"Dead letters",
@@ -27,7 +28,7 @@ const text={
   empty:"Aucun enregistrement autorisé.",refresh:"Actualiser",registry:"Registre des types d'événements",
   eventType:"Type d'événement",direction:"Direction",adapter:"Code de l'adaptateur (facultatif)",mapping:"UUID de correspondance approuvée (facultatif)",
   create:"Enregistrer le type (brouillon)",activate:"Activer (contrôleur indépendant)",retire:"Retirer",
-  delivery:"Livraison des reprises approuvées",replay:"UUID de la reprise approuvée",deadline:"Délai en secondes (60-86400)",
+  delivery:"Livraison des reprises approuvées",replay:"UUID de la reprise approuvée",deadline:"Délai en secondes (60-86400 ; vide : paramètre de l'hôpital)",
   schedule:"Lancer le calendrier de reprises borné",dispatch:"Enregistrer une tentative manuelle",
   runDue:"Exécuter les livraisons échues",confirmRun:"Exécuter le traitement maintenant ? Les adaptateurs configurés peuvent contacter les partenaires.",
   schedules:"Calendriers de reprise",attempts:"Tentatives de livraison",dead:"Lettres mortes",
@@ -44,7 +45,7 @@ export function RegistryPanel({lang}:{lang:Locale}){
  const [notice,setNotice]=useState("");const [busy,setBusy]=useState(false);
  const [eventType,setEventType]=useState("");const [direction,setDirection]=useState("INBOUND");
  const [adapter,setAdapter]=useState("");const [mapping,setMapping]=useState("");
- const [replay,setReplay]=useState("");const [deadline,setDeadline]=useState("3600");
+ const [replay,setReplay]=useState("");const [deadline,setDeadline]=useState("");
  const refresh=useCallback(async()=>{
   const names=["event_types","delivery_schedules","delivery_attempts","dead_letters"] as const;
   const res=await Promise.all(names.map(n=>api<Any[]>("GET",n,{query:{limit:50}})));
@@ -75,8 +76,8 @@ export function RegistryPanel({lang}:{lang:Locale}){
   void run(path,{replayId:replay,...extra});
  };
  const startSchedule=()=>{
-  const n=Number(deadline);
-  if(!Number.isInteger(n)||n<60||n>86400){setNotice(t.invalid);return;}
+  const n=deadline.trim()===""?null:Number(deadline);
+  if(n!==null&&(!Number.isInteger(n)||n<60||n>86400)){setNotice(t.invalid);return;}
   withReplay("deliveries/schedule",{deadlineSeconds:n});
  };
  const runDue=()=>{if(window.confirm(t.confirmRun))void run("deliveries/run-due",{limit:10});};
@@ -132,7 +133,7 @@ export function RegistryPanel({lang}:{lang:Locale}){
    {!lists.sched.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>ID</th><th>{t.status}</th><th>{t.tries}</th><th>{t.next}</th></tr></thead>
     <tbody>{lists.sched.map(x=><tr key={x.id}><td>{x.id.slice(0,8)}</td><td>{x.status}</td>
-     <td>{x.attempts_made}</td><td>{x.next_attempt_at?new Date(x.next_attempt_at).toLocaleString(lang):"—"}</td></tr>)}</tbody></table></div>}
+     <td>{x.attempts_made}</td><td>{x.next_attempt_at?showTime(x.next_attempt_at,{seconds:true}):"—"}</td></tr>)}</tbody></table></div>}
    <h3>{t.attempts}</h3>
    {!lists.att.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>ID</th><th>#</th><th>{t.status}</th></tr></thead>

@@ -1,4 +1,5 @@
 "use client";
+import {useFacilityCodes} from "../../lib/settings/use-facility-codes";
 import {useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,OfFrame,Pager,fmtTime,styles,toneFor,useLoad,useOf} from "./ui";
 import {call,newKey} from "../../lib/offline/client";
@@ -12,6 +13,7 @@ const REASONS=["CLINICAL_REVIEW","DUPLICATE_ENTRY","SUPERSEDED_BY_NEWER","DATA_E
 
 function Body(){
  const {t,lang}=useOf();
+ const reasons=useFacilityCodes("/api/offline/proxy/facility-settings","conflict_reasons",REASONS,lang,x=>enumLabel(lang,"reason",x));
  const [status,setStatus]=useState("OPEN");
  const [page,setPage]=useState(0);
  const [open,setOpen]=useState("");
@@ -79,7 +81,7 @@ function Body(){
      </Field>
      <Field id="cf-reason" label={t("cf.reasonCode")}>
       <select id="cf-reason" className={styles.input} value={reasonCode} onChange={e=>setReasonCode(e.target.value)}>
-       <option value="">{t("common.none")}</option>{REASONS.map(x=><option key={x} value={x}>{enumLabel(lang,"reason",x)}</option>)}
+       <option value="">{t("common.none")}</option>{reasons.map(x=><option key={x.code} value={x.code}>{x.label}</option>)}
       </select>
      </Field>
      <Field id="cf-note" label={t("cf.note")} wide><input id="cf-note" className={styles.input} maxLength={500} value={note} onChange={e=>setNote(e.target.value)}/></Field>

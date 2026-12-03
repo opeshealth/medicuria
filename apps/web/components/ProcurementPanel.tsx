@@ -1,4 +1,5 @@
 "use client";
+import {useFacilityProfile} from "../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import styles from "../app/workforce/operations/operations.module.css";
 import {StructuredRecord} from "./StructuredRecord";
@@ -28,7 +29,9 @@ export function ProcurementPanel({call,itemId,status,version,screenId,onChanged}
  const [busy,setBusy]=useState(false);
  const [line,setLine]=useState({lineNo:"1",description:"",quantity:"1",unitPrice:"0"});
  const [grn,setGrn]=useState({receiptRef:"",lineNo:"1",received:"0",accepted:"0",condition:"GOOD"});
- const [invoice,setInvoice]=useState({invoiceRef:"",amount:"0",currency:"XAF"});
+ const hospital=useFacilityProfile();
+ const [invoice,setInvoice]=useState({invoiceRef:"",amount:"0",currency:null as string|null});
+ const invoiceCurrency=invoice.currency??hospital.values.defaultCurrency??"";
  const [doc,setDoc]=useState<Record<string,unknown>|null>(null);
  const base="M21/procurement/"+itemId;
  const load=useCallback(async()=>{
@@ -93,7 +96,7 @@ export function ProcurementPanel({call,itemId,status,version,screenId,onChanged}
    </form>}
    {screenId==="M21-S05"&&status==="RECEIVED"&&!summary.invoice&&<form onSubmit={e=>{e.preventDefault();run(async()=>{
      await call(base+"/invoice",{method:"POST",body:{commandId:crypto.randomUUID(),invoiceRef:invoice.invoiceRef,
-      amountMinor:int(invoice.amount),currency:invoice.currency}});
+      amountMinor:int(invoice.amount),currency:invoiceCurrency}});
     },t("proc.invRecorded"));}}>
     <div className={styles.opsFields}>
      <label className={styles.opsField}><span>{t("proc.invoiceReference")}</span>
@@ -101,7 +104,7 @@ export function ProcurementPanel({call,itemId,status,version,screenId,onChanged}
      <label className={styles.opsField}><span>{t("proc.invoiceAmount")}</span>
       <input value={invoice.amount} inputMode="numeric" onChange={e=>setInvoice(o=>({...o,amount:e.target.value}))} required/></label>
      <label className={styles.opsField}><span>{t("proc.currency")}</span>
-      <input value={invoice.currency} onChange={e=>setInvoice(o=>({...o,currency:e.target.value.toUpperCase()}))} required maxLength={3} pattern="[A-Z]{3}"/></label>
+      <input value={invoiceCurrency} onChange={e=>setInvoice(o=>({...o,currency:e.target.value.toUpperCase()}))} required maxLength={3} pattern="[A-Z]{3}"/></label>
     </div>
     <button type="submit" disabled={busy||!invoice.invoiceRef.trim()}>{t("proc.recordInvoice")}</button>
    </form>}

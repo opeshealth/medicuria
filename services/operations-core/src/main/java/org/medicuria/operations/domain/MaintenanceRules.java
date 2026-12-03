@@ -70,18 +70,18 @@ public final class MaintenanceRules {
    return d;
   }catch(DateTimeException e){throw new WorkflowViolation(code);}
  }
- public static final Set<String> DISPOSAL_METHODS=Set.of("SCRAP","RECYCLE","DONATE","RETURN_TO_SUPPLIER","TRANSFER");
+ /** Disposal methods and facility categories are facility lists (FacilitySettings). This pure rule checks the code format; the store checks the list. */
+ private static final Pattern FACILITY_CODE=Pattern.compile("[A-Z][A-Z0-9_]{1,31}");
  /** Spec M23-S03 "severity": an administrative work priority from a closed list. It carries no clinical meaning and gates nothing. */
  public static final Set<String> WORK_SEVERITIES=Set.of("LOW","MEDIUM","HIGH","CRITICAL");
- public static final Set<String> FACILITY_CATEGORIES=Set.of("ELECTRICAL","PLUMBING","HVAC","MEDICAL_GAS","STRUCTURAL","CLEANING","OTHER");
- /** Disposal method / facility category are closed vocabularies; evidence references are typed pointers, never attestations. */
+ /** Evidence references are typed pointers, never attestations. */
  public static void validateFacilityAndDisposal(Map<String,Object> fields){
   Object m=fields.get("disposalMethod");
-  if(m!=null&&!(m instanceof String s&&DISPOSAL_METHODS.contains(s)))throw new WorkflowViolation("invalid_disposal_method");
+  if(m!=null&&!(m instanceof String s&&FACILITY_CODE.matcher(s).matches()))throw new WorkflowViolation("invalid_disposal_method");
   Object sev=fields.get("severity");
   if(sev!=null&&!(sev instanceof String s&&WORK_SEVERITIES.contains(s)))throw new WorkflowViolation("invalid_work_severity");
   Object c=fields.get("requestCategory");
-  if(c!=null&&!(c instanceof String s&&FACILITY_CATEGORIES.contains(s)))throw new WorkflowViolation("invalid_facility_category");
+  if(c!=null&&!(c instanceof String s&&FACILITY_CODE.matcher(s).matches()))throw new WorkflowViolation("invalid_facility_category");
  }
  public static ZoneId zone(String id){
   if(id==null||!ZONES.contains(id))throw new WorkflowViolation("invalid_timezone");

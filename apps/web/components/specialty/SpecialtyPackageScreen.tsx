@@ -1,4 +1,5 @@
 "use client";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
@@ -30,6 +31,7 @@ const T={
 } as const;
 const text=(s:string)=>{try{const x=JSON.parse(s);return typeof x?.text==="string"?x.text:s;}catch{return s;}};
 export function SpecialtyPackageScreen({screen}:{screen:PackageScreen}){
+ useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=T[lang];
  const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"dark"|"error">("loading");
  const [rows,setRows]=useState<Row[]>([]),[cfg,setCfg]=useState<Config|null>(null);
@@ -103,7 +105,7 @@ export function SpecialtyPackageScreen({screen}:{screen:PackageScreen}){
      <button type="submit" disabled={busy}>{t.schedule}</button></form>}
    </>}
    {detail&&<><h2>{t.recorded}</h2>{!records.length?<p role="status">{t.nothing}</p>:
-    <ul>{records.map(a=><li key={a.id}><small>{new Date(a.recorded_at).toLocaleString(lang)}</small><pre style={{whiteSpace:"pre-wrap",margin:0}}>{text(a.content)}</pre></li>)}</ul>}</>}
+    <ul>{records.map(a=><li key={a.id}><small>{showTime(a.recorded_at,{seconds:true})}</small><pre style={{whiteSpace:"pre-wrap",margin:0}}>{text(a.content)}</pre></li>)}</ul>}</>}
   </div>}
   {notice&&state==="ready"&&<p className={styles.notice} role="status" aria-live="polite">{notice}</p>}
   <p className={styles.footer}>{t.footer}</p>

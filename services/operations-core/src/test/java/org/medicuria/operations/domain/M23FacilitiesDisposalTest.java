@@ -22,7 +22,7 @@ final class M23FacilitiesDisposalTest {
   var asset=activeAsset();
   assertThrows(WorkflowViolation.class,()->OperationWorkflow.advance(asset,"RETIRE",3,actor(B,"m23:retire"),NONE,Map.of()));
   assertThrows(WorkflowViolation.class,()->OperationWorkflow.advance(asset,"RETIRE",3,actor(B,"m23:retire"),NONE,Map.of("disposalRef","DISP-1")));
-  assertThrows(WorkflowViolation.class,()->OperationWorkflow.advance(asset,"RETIRE",3,actor(B,"m23:retire"),NONE,Map.of("disposalRef","DISP-1","disposalMethod","BURY")));
+  assertThrows(WorkflowViolation.class,()->OperationWorkflow.advance(asset,"RETIRE",3,actor(B,"m23:retire"),NONE,Map.of("disposalRef","DISP-1","disposalMethod","bury it")));
   assertThrows(WorkflowViolation.class,()->OperationWorkflow.advance(asset,"RETIRE",3,actor(A,"m23:retire"),NONE,Map.of("disposalRef","DISP-1","disposalMethod","SCRAP")));
   assertThrows(WorkflowViolation.class,()->OperationWorkflow.advance(asset,"RETIRE",3,actor(B,"m23:activate"),NONE,Map.of("disposalRef","DISP-1","disposalMethod","SCRAP")));
   var retired=OperationWorkflow.advance(asset,"RETIRE",3,actor(B,"m23:retire"),NONE,Map.of("disposalRef","DISP-1","disposalMethod","SCRAP")).item();
@@ -35,7 +35,7 @@ final class M23FacilitiesDisposalTest {
   assertEquals("FACILITY_REQUESTED",r.status());
   var req=r;
   assertThrows(WorkflowViolation.class,()->OperationWorkflow.advance(req,"TRIAGE_REQUEST",1,actor(B,"m23:maintenance"),NONE,Map.of()));
-  assertThrows(WorkflowViolation.class,()->OperationWorkflow.advance(req,"TRIAGE_REQUEST",1,actor(B,"m23:maintenance"),NONE,Map.of("requestCategory","MAGIC","locationRef","ward-3")));
+  assertThrows(WorkflowViolation.class,()->OperationWorkflow.advance(req,"TRIAGE_REQUEST",1,actor(B,"m23:maintenance"),NONE,Map.of("requestCategory","by magic","locationRef","ward-3")));
   assertThrows(WorkflowViolation.class,()->OperationWorkflow.advance(req,"TRIAGE_REQUEST",1,actor(B,"m23:create"),NONE,Map.of("requestCategory","PLUMBING","locationRef","ward-3")));
   r=OperationWorkflow.advance(r,"TRIAGE_REQUEST",1,actor(B,"m23:maintenance"),NONE,Map.of("requestCategory","PLUMBING","locationRef","ward-3")).item();
   var triaged=r;

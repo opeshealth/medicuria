@@ -20,6 +20,7 @@ SCHEMAS = DOC["components"]["schemas"]
 # Operation IDs are used by generated clients. The success status belongs to the
 # business operation, including a worker tick and accepted-but-undelivered attempts.
 SUCCESS = {
+    "listIntegrationFacilitySettings": 200, "changeIntegrationFacilitySetting": 200,
     "listIntegrationGovernance": 200, "createPartner": 201, "transitionPartner": 200,
     "createApiProduct": 201, "publishApiProduct": 200, "requestDeveloperApplication": 201,
     "reviewDeveloperApplication": 200, "proposeMapping": 201, "reviewMapping": 200,

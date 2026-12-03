@@ -1,4 +1,5 @@
 "use client";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useCallback,useEffect,useState} from "react";
@@ -40,6 +41,7 @@ const n=(v:number|undefined)=>v===undefined||v===null?"—":String(v);
 
 /** Read-only census / throughput / length-of-stay figures (M04-S04). */
 export function CensusPanel({lang}:{lang:Locale}){
+ useFacilityProfile();
  const t=dict[lang];
  const [days,setDays]=useState("7"),[state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading"),[notice,setNotice]=useState("");
  const [census,setCensus]=useState<Census|null>(null),[th,setTh]=useState<Throughput|null>(null),[los,setLos]=useState<Los|null>(null);
@@ -61,7 +63,7 @@ export function CensusPanel({lang}:{lang:Locale}){
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}
   {state==="ready"&&census&&th&&los&&<div aria-live="polite">
-   <p role="status">{t.readAt} {new Date(census.asOf).toLocaleString(lang==="fr"?"fr-FR":"en-GB",{dateStyle:"short",timeStyle:"medium"})}</p>
+   <p role="status">{t.readAt} {showTime(census.asOf,{seconds:true})}</p>
    <div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t.ward}</th><th>{t.inService}</th><th>{t.occupied}</th><th>{t.free}</th><th>{t.rate}</th><th>{t.longest}</th><th>{t.average}</th></tr></thead>
     <tbody>{census.wards.map(w=><tr key={w.wardId}><td>{w.ward}</td><td>{w.bedsInService}</td><td>{w.occupied}</td><td>{w.free}</td><td>{w.occupancyPercent}</td><td>{w.longestStayHours}</td><td>{w.averageStayHours}</td></tr>)}

@@ -6,6 +6,15 @@ import {browserLanguage, displayLanguage, LANGUAGE_PREFERENCE, type DisplayLangu
 export const SHELL_LANG_EVENT = "synq-lang-change";
 export const InitialShellLanguage = createContext<DisplayLanguage | null>(null);
 let inPageChoice: DisplayLanguage | null = null;
+/** Default language of the hospital (M29 facility profile). A person's own choice always comes first. */
+let facilityLanguage: DisplayLanguage | null = null;
+const FACILITY_LANG_EVENT = "synq-facility-lang";
+export function setFacilityLanguage(language: unknown) {
+  const next = displayLanguage(language);
+  if (!next || next === facilityLanguage) return;
+  facilityLanguage = next;
+  window.dispatchEvent(new CustomEvent(FACILITY_LANG_EVENT, {detail: next}));
+}
 
 function cookieLanguage(): DisplayLanguage | null {
   try {
@@ -52,9 +61,12 @@ function subscribeLanguage(notify: (language: DisplayLanguage) => void) {
     const next = displayLanguage(event.newValue);
     if (next) { inPageChoice = next; saveCookie(next); notify(next); }
   };
+  const hospital = () => { if (facilityLanguage && !readShellLang()) notify(facilityLanguage); };
+  window.addEventListener(FACILITY_LANG_EVENT, hospital);
   window.addEventListener(SHELL_LANG_EVENT, changed);
   window.addEventListener("storage", otherTab);
   return () => {
+    window.removeEventListener(FACILITY_LANG_EVENT, hospital);
     window.removeEventListener(SHELL_LANG_EVENT, changed);
     window.removeEventListener("storage", otherTab);
   };
@@ -76,7 +88,7 @@ export function useShellLanguage(explicit?: DisplayLanguage) {
   const initial = useContext(InitialShellLanguage);
   const language = useSyncExternalStore(
     subscribeLanguage,
-    () => readShellLang() ?? explicit ?? initial ?? browserLanguage(navigator.language),
+    () => readShellLang() ?? explicit ?? facilityLanguage ?? initial ?? browserLanguage(navigator.language),
     () => explicit ?? initial ?? "en"
   );
   useEffect(() => {

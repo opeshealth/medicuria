@@ -1,0 +1,140 @@
+package org.medicuria.operations;
+
+import java.util.*;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.medicuria.operations.domain.OperationWorkflow;
+import org.medicuria.operations.domain.WorkflowViolation;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Per-facility settings of M21, M22, M23, M25 and M27 (V200). No row means the shipped default, which is the value that was fixed in code before.
+ * A change is versioned, audited with its reason and previous value in the same transaction, and used by the next request. Authorization,
+ * facility isolation, second-person rules and security ceilings are not settings and are not listed here.
+ */
+@Service
+public final class FacilitySettings {
+ static final Map<String,List<SettingSpec>> SPECS=specs();
+ private static Map<String,List<SettingSpec>> specs(){
+  Map<String,List<SettingSpec>> m=new LinkedHashMap<>();
+  m.put("M21",List.of(
+   SettingSpec.codes("return_reasons","Reasons for a return to supplier","Motifs de retour au fournisseur",16,Set.of(),
+    "DAMAGED","Damaged","Endommagé","WRONG_ITEM","Wrong item","Article erroné","EXCESS","Excess","Excédent","QUALITY","Quality","Qualité","OTHER","Other","Autre"),
+   SettingSpec.codes("supplier_document_kinds","Supplier document types","Types de documents fournisseur",24,Set.of(),
+    "REGISTRATION","Registration","Immatriculation","TAX","Tax","Fiscalité","QUALIFICATION","Qualification","Qualification",
+    "INSURANCE","Insurance","Assurance","CONTACT","Contact","Contact","OTHER","Other","Autre")));
+  m.put("M22",List.of(
+   SettingSpec.number("expiry_warning_days","Days before expiry when a lot is listed as expiring","Jours avant péremption où un lot est signalé",30,0,3650),
+   SettingSpec.codes("adjustment_reasons","Stock adjustment reasons","Motifs d'ajustement de stock",24,Set.of("COUNT_VARIANCE"),
+    "DAMAGED","Damaged","Endommagé","EXPIRED_WRITE_OFF","Expired write-off","Sortie pour péremption","LOST","Lost","Perdu","FOUND","Found","Retrouvé",
+    "DATA_CORRECTION","Data correction","Correction de données","COUNT_VARIANCE","Count variance","Écart de comptage")));
+  m.put("M23",List.of(
+   SettingSpec.codes("facility_categories","Facility request categories","Catégories de demande d'installation",32,Set.of(),
+    "ELECTRICAL","Electrical","Électricité","PLUMBING","Plumbing","Plomberie","HVAC","Heating, ventilation and cooling","Chauffage, ventilation et climatisation",
+    "MEDICAL_GAS","Medical gas","Gaz médicaux","STRUCTURAL","Structural","Bâtiment","CLEANING","Cleaning","Nettoyage","OTHER","Other","Autre"),
+   SettingSpec.codes("disposal_methods","Asset disposal methods","Modes d'élimination des équipements",32,Set.of(),
+    "SCRAP","Scrap","Mise au rebut","RECYCLE","Recycle","Recyclage","DONATE","Donate","Don","RETURN_TO_SUPPLIER","Return to supplier","Retour au fournisseur",
+    "TRANSFER","Transfer","Transfert"),
+   SettingSpec.codes("hold_reasons","Reasons for an equipment hold","Motifs de retrait d'un équipement",32,Set.of(),
+    "MANUFACTURER_RECALL","Manufacturer recall","Rappel du fabricant","REGULATOR_NOTICE","Regulator notice","Avis de l'autorité",
+    "INTERNAL_SAFETY_CONCERN","Internal safety concern","Problème de sécurité interne","FAILED_SAFETY_TEST","Failed safety test","Échec au test de sécurité",
+    "SUSPECTED_FAULT","Suspected fault","Défaut suspecté"),
+   SettingSpec.codes("service_document_kinds","Service document types","Types de documents d'intervention",24,Set.of(),
+    "SUPPLIER_REPORT","Supplier report","Rapport du fournisseur","ENGINEER_CERTIFICATE","Engineer certificate","Certificat de l'ingénieur",
+    "MANUFACTURER_BULLETIN","Manufacturer bulletin","Bulletin du fabricant"),
+   SettingSpec.number("planner_horizon_days","Days ahead that maintenance is planned","Jours de planification de la maintenance",30,1,365),
+   SettingSpec.number("planner_stale_minutes","Minutes without a planner run before it is shown as stale","Minutes sans planification avant l'état périmé",120,1,1440)));
+  m.put("M25",List.of(
+   SettingSpec.number("position_stale_minutes","Minutes before a vehicle position is shown as stale","Minutes avant qu'une position soit signalée périmée",15,1,1440),
+   SettingSpec.number("position_max_age_minutes","Oldest vehicle position accepted from the tracker, in minutes","Âge maximal d'une position acceptée, en minutes",1440,5,1440),
+   SettingSpec.codes("exception_kinds","Trip exception types","Types d'incident de trajet",24,Set.of("DELAY","CANCELLATION_REQUEST","ESCALATION"),
+    "DELAY","Delay","Retard","VEHICLE_ISSUE","Vehicle issue","Problème de véhicule","CANCELLATION_REQUEST","Cancellation request","Demande d'annulation",
+    "ESCALATION","Escalation","Escalade","OTHER","Other","Autre")));
+  m.put("M27",List.of(
+   SettingSpec.number("identity_max_age_seconds","Seconds an identity check stays valid for a release step","Secondes de validité du contrôle d'identité pour une remise",15,5,120)));
+  return Collections.unmodifiableMap(m);
+ }
+ public record Change(Object value,Long expectedVersion,String reason,UUID commandId){}
+ private final OperationsStore store;private final JdbcTemplate jdbc;private final JsonMapper json;private final long identitySeconds;
+ public FacilitySettings(OperationsStore store,JdbcTemplate jdbc,JsonMapper json,
+   @Value("${medicuria.ops.mortuary.patient-gate.max-age-seconds:15}")int identitySeconds){
+  this.store=store;this.jdbc=jdbc;this.json=json;this.identitySeconds=identitySeconds;
+ }
+ private static SettingSpec spec(String module,String key){
+  return SPECS.getOrDefault(module==null?"":module,List.of()).stream().filter(s->s.key().equals(key)).findFirst().orElseThrow(()->new WorkflowViolation("not_found"));
+ }
+ private static final JsonMapper READER=JsonMapper.builder().build();
+ /** The stored value, or null when this facility never changed it. Call inside the scoped transaction that uses it. */
+ public static Object stored(JdbcTemplate jdbc,UUID cell,UUID facility,String module,String key){
+  SettingSpec s=spec(module,key);
+  var rows=jdbc.queryForList("SELECT value::text FROM medicuria_operations.facility_settings WHERE cell_id=? AND facility_id=? AND module_id=? AND setting_key=?",
+   String.class,cell,facility,module,key);
+  return rows.isEmpty()?null:s.check(READER.readValue(rows.getFirst(),Object.class));
+ }
+ static long number(JdbcTemplate jdbc,UUID cell,UUID facility,String module,String key){
+  Object v=stored(jdbc,cell,facility,module,key);
+  return ((Number)(v==null?spec(module,key).fallback():v)).longValue();
+ }
+ static void requireCode(JdbcTemplate jdbc,UUID cell,UUID facility,String module,String key,String code,String refusal){
+  Object v=stored(jdbc,cell,facility,module,key);
+  if(code==null||!SettingSpec.codesOf(v==null?spec(module,key).fallback():v).contains(code))throw new WorkflowViolation(refusal);
+ }
+ /** For a caller that is not yet in a transaction. The caller checks the permission of the operation itself. */
+ int number(OperationWorkflow.Actor a,String module,String key){
+  return (int)(long)store.scoped(a,()->number(jdbc,a.cell(),a.facility(),module,key));
+ }
+ private static String lower(String module){return module.toLowerCase(Locale.ROOT);}
+ public Map<String,Object> view(OperationWorkflow.Actor a,String module){
+  if(module==null||!SPECS.containsKey(module))throw new WorkflowViolation("not_found");
+  a.require(lower(module)+":read");
+  return store.scoped(a,()->viewOf(a,module));
+ }
+ private Map<String,Object> viewOf(OperationWorkflow.Actor a,String module){
+  Map<String,Map<String,Object>> rows=new HashMap<>();
+  for(var r:jdbc.queryForList("SELECT setting_key,value::text AS value,version FROM medicuria_operations.facility_settings WHERE cell_id=? AND facility_id=? AND module_id=?",
+    a.cell(),a.facility(),module))rows.put((String)r.get("setting_key"),r);
+  List<Map<String,Object>> out=new ArrayList<>();
+  for(SettingSpec s:SPECS.get(module)){
+   Object shipped="identity_max_age_seconds".equals(s.key())?(Object)identitySeconds:s.fallback();
+   var r=rows.get(s.key());
+   out.add(s.view(r==null?shipped:json.readValue((String)r.get("value"),Object.class),shipped,r==null?0:((Number)r.get("version")).longValue()));
+  }
+  Map<String,Object> m=new LinkedHashMap<>();
+  m.put("module",module);m.put("settings",out);m.put("canEdit",a.permissions().contains(lower(module)+":configure"));
+  return m;
+ }
+ public Map<String,Object> change(OperationWorkflow.Actor a,String module,String key,Change c){
+  SettingSpec s=spec(module,key);
+  a.require(lower(module)+":configure");
+  if(c==null||c.commandId()==null)throw new WorkflowViolation("idempotency_key_required");
+  String reason=c.reason()==null?"":c.reason().strip();
+  if(c.expectedVersion()==null||c.expectedVersion()<0||reason.length()<5||reason.length()>300||reason.chars().anyMatch(x->x<32))
+   throw new WorkflowViolation("invalid_setting_value");
+  Object value;
+  try{value=s.check(c.value());}catch(IllegalArgumentException e){throw new WorkflowViolation("invalid_setting_value");}
+  String encoded=json.writeValueAsString(value);
+  return store.scoped(a,()->{
+   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,200))::text","facility-settings|"+a.cell()+"|"+a.facility()+"|"+module);
+   var replay=jdbc.queryForList("SELECT 1 FROM medicuria_operations.facility_setting_history WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=?",
+    a.cell(),a.facility(),a.actor(),c.commandId());
+   if(!replay.isEmpty()){
+    Long same=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.facility_setting_history WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=? "+
+     "AND module_id=? AND setting_key=? AND version=? AND value=?::jsonb AND reason=?",Long.class,a.cell(),a.facility(),a.actor(),c.commandId(),module,key,c.expectedVersion()+1,encoded,reason);
+    if(same==null||same!=1)throw new WorkflowViolation("idempotency_collision");
+    return viewOf(a,module);
+   }
+   var now=jdbc.queryForList("SELECT value::text AS value,version FROM medicuria_operations.facility_settings WHERE cell_id=? AND facility_id=? AND module_id=? AND setting_key=? FOR UPDATE",
+    a.cell(),a.facility(),module,key);
+   long version=now.isEmpty()?0:((Number)now.getFirst().get("version")).longValue();
+   if(version!=c.expectedVersion())throw new WorkflowViolation("stale_version");
+   if(now.isEmpty())jdbc.update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,?,?,?::jsonb,?)",
+     a.cell(),a.facility(),module,key,encoded,a.actor());
+   else jdbc.update("UPDATE medicuria_operations.facility_settings SET value=?::jsonb,version=version+1,updated_by=?,updated_at=clock_timestamp() "+
+     "WHERE cell_id=? AND facility_id=? AND module_id=? AND setting_key=?",encoded,a.actor(),a.cell(),a.facility(),module,key);
+   jdbc.update("INSERT INTO medicuria_operations.facility_setting_history(change_id,cell_id,facility_id,module_id,setting_key,version,previous_value,value,reason,actor_id,command_id) "+
+    "VALUES(?,?,?,?,?,?,?::jsonb,?::jsonb,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),module,key,version+1,now.isEmpty()?null:now.getFirst().get("value"),encoded,reason,a.actor(),c.commandId());
+   return viewOf(a,module);
+  });
+ }
+}

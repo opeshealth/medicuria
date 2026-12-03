@@ -43,13 +43,18 @@ public final class Domain {
  public static final Duration SIGNAL_FRESHNESS=Duration.ofMinutes(5);
  public static final Set<String> SIGNAL_KINDS=Set.of("READINESS","LATENCY_P95_MS","ERROR_RATE_PCT","SATURATION_PCT","BACKLOG");
  /** OK / WARN / CRIT for one observation. READINESS is 1 (ready) or 0 (not ready). */
- public static String signalState(String kind,double v){
+ public static String signalState(String kind,double v){return signalState(kind,v,Thresholds.DEFAULTS);}
+ /** Warning and critical levels of the hospital (facility settings). */
+ public record Thresholds(long latencyWarn,long latencyCrit,long errorWarn,long errorCrit,long saturationWarn,long saturationCrit,long backlogWarn,long backlogCrit){
+  public static final Thresholds DEFAULTS=new Thresholds(800,2000,1,5,80,95,1000,10000);
+ }
+ public static String signalState(String kind,double v,Thresholds t){
   return switch(kind){
    case "READINESS"->v>=1?"OK":"CRIT";
-   case "LATENCY_P95_MS"->v>2000?"CRIT":v>800?"WARN":"OK";
-   case "ERROR_RATE_PCT"->v>5?"CRIT":v>1?"WARN":"OK";
-   case "SATURATION_PCT"->v>95?"CRIT":v>80?"WARN":"OK";
-   case "BACKLOG"->v>10000?"CRIT":v>1000?"WARN":"OK";
+   case "LATENCY_P95_MS"->v>t.latencyCrit()?"CRIT":v>t.latencyWarn()?"WARN":"OK";
+   case "ERROR_RATE_PCT"->v>t.errorCrit()?"CRIT":v>t.errorWarn()?"WARN":"OK";
+   case "SATURATION_PCT"->v>t.saturationCrit()?"CRIT":v>t.saturationWarn()?"WARN":"OK";
+   case "BACKLOG"->v>t.backlogCrit()?"CRIT":v>t.backlogWarn()?"WARN":"OK";
    default->throw new Violation("invalid_signal");
   };
  }
@@ -59,7 +64,10 @@ public final class Domain {
   * caps the service at DEGRADED (reported as dependency-degraded by the caller); SOFT dependencies never change the state.
   */
  public static String serviceHealth(Collection<Signal> latestPerKind,Collection<String> hardDependencyStates,Instant now){
-  List<Signal> fresh=latestPerKind.stream().filter(s->!s.observedAt().plus(SIGNAL_FRESHNESS).isBefore(now)).toList();
+  return serviceHealth(latestPerKind,hardDependencyStates,now,SIGNAL_FRESHNESS);
+ }
+ public static String serviceHealth(Collection<Signal> latestPerKind,Collection<String> hardDependencyStates,Instant now,Duration freshness){
+  List<Signal> fresh=latestPerKind.stream().filter(s->!s.observedAt().plus(freshness).isBefore(now)).toList();
   Optional<Signal> ready=fresh.stream().filter(s->s.kind().equals("READINESS")).findFirst();
   if(ready.isEmpty())return "UNKNOWN";
   if(ready.get().state().equals("CRIT"))return "DOWN";
@@ -110,7 +118,10 @@ public final class Domain {
   return switch(severity){case "SEV1"->5;case "SEV2"->15;case "SEV3"->60;case "SEV4"->240;default->throw new Violation("invalid_severity");};
  }
  public static boolean ackOverdue(String severity,String status,Instant declaredAt,Instant now){
-  return status.equals("OPEN")&&declaredAt.plus(Duration.ofMinutes(ackSlaMinutes(severity))).isBefore(now);
+  return ackOverdue(ackSlaMinutes(severity),status,declaredAt,now);
+ }
+ public static boolean ackOverdue(long minutes,String status,Instant declaredAt,Instant now){
+  return status.equals("OPEN")&&declaredAt.plus(Duration.ofMinutes(minutes)).isBefore(now);
  }
 
  // ================================================================== B05 WAL continuity

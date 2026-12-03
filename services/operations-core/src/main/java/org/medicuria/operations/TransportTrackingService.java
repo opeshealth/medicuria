@@ -18,7 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 public final class TransportTrackingService {
  public enum PositionStatus{APPLIED,DUPLICATE}
- private static final Duration SKEW=Duration.ofMinutes(2),MAX_AGE=Duration.ofHours(24);
+ private static final Duration SKEW=Duration.ofMinutes(2);
  private final OperationsStore store;private final JdbcTemplate jdbc;private final JsonMapper json;private final Clock clock;
  public TransportTrackingService(OperationsStore store,JdbcTemplate jdbc,JsonMapper json,Clock clock){
   this.store=store;this.jdbc=jdbc;this.json=json;this.clock=clock;
@@ -52,7 +52,7 @@ public final class TransportTrackingService {
   Instant at;
   try{at=Instant.parse(str(m.get("recordedAt"),40));}catch(RuntimeException e){throw new WorkflowViolation("callback_rejected");}
   Instant now=clock.instant();
-  if(at.isAfter(now.plus(SKEW))||at.isBefore(now.minus(MAX_AGE)))throw new WorkflowViolation("callback_rejected");
+  if(at.isAfter(now.plus(SKEW)))throw new WorkflowViolation("callback_rejected");
   var lat=decimal(m.get("latitude"),-90,90);var lon=decimal(m.get("longitude"),-180,180);
   Integer accuracy=optInt(m.get("accuracyM"),0,10000);if(accuracy==null)throw new WorkflowViolation("callback_rejected");
   Integer speed=optInt(m.get("speedKmh"),0,300),heading=optInt(m.get("headingDeg"),0,359);
@@ -65,6 +65,7 @@ public final class TransportTrackingService {
     if(!digest.equals(prior.getFirst().get("body_digest")))throw new WorkflowViolation("position_conflict");
     return PositionStatus.DUPLICATE;
    }
+   if(at.isBefore(now.minus(Duration.ofMinutes(FacilitySettings.number(jdbc,cell,facility,"M25","position_max_age_minutes")))))throw new WorkflowViolation("callback_rejected");
    var vehicles=jdbc.queryForList("SELECT 1 FROM medicuria_operations.items WHERE cell_id=? AND facility_id=? AND id=? AND module_id='M25' AND record_type='VEHICLE'",cell,facility,vehicle);
    if(vehicles.size()!=1)throw new WorkflowViolation("callback_rejected"); // unknown vehicle or another facility's
    int inserted=jdbc.update("INSERT INTO medicuria_operations.vehicle_positions(position_id,cell_id,facility_id,vehicle_ref,provider,provider_event_id,body_digest,key_id,latitude,longitude,accuracy_m,speed_kmh,heading_deg,recorded_at) "+
