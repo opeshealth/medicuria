@@ -6,12 +6,13 @@ const key = "[A-Za-z0-9_.:-]{1,40}";
 const re = (p: string) => new RegExp("^" + p + "$");
 const GET_ROUTES = [
  `config/${kind}`, "accounts", `accounts/${uuid}`, "invoices", `invoices/${uuid}`, "disputes", "shifts", "payments", `payments/${uuid}`,
- `payments/${uuid}/receipt`, "refunds", "ledger/trial-balance", "ledger/journals"
+ `payments/${uuid}/receipt`, "refunds", "ledger/trial-balance", "ledger/journals", "print/templates"
 ].map(re);
 const POST_ROUTES = [
  `config/${kind}`, `config/${kind}/${key}/(?:approve|retire)`, "accounts", `accounts/${uuid}/(?:close|invoices)`, "charges", `charges/${uuid}/(?:discount|post|reverse)`,
  `invoices/${uuid}/(?:issue|cancel|disputes)`, `disputes/${uuid}/resolve`, "shifts", `shifts/${uuid}/close`, "payments",
- `payments/${uuid}/(?:lookup|refunds|receipt/print)`, `refunds/${uuid}/(?:decision|settle)`
+ `payments/${uuid}/(?:lookup|refunds|receipt/print)`, `refunds/${uuid}/(?:decision|settle)`,
+ "print/templates", `print/templates/${uuid}/(?:approve|retire)`
 ].map(re);
 export function isAllowed(method: string, path: string): boolean {
  if (method === "GET") return GET_ROUTES.some(r => r.test(path));

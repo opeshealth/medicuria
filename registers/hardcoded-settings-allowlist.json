@@ -1,0 +1,1901 @@
+{
+ "schemaVersion": "medicuria.hardcoded-settings-allowlist.v1",
+ "categories": {
+  "security_ceiling": "limit that protects accounts, tokens or evidence; never a hospital choice",
+  "protocol_constant": "fixed by a protocol, standard or third party",
+  "technical_timeout": "network, lease, retry or cache timing inside the software",
+  "validation_bound": "safe bound that limits what a hospital may choose, or a reference list to choose from",
+  "example_text": "example, placeholder or synthetic text that is never used as a real value",
+  "to_fix": "hospital choice that must become a facility setting"
+ },
+ "entries": [
+  {
+   "file": "apps/web/app/ui/printables/PrintablePreview.tsx",
+   "kind": "currency",
+   "text": "XAF",
+   "count": 4,
+   "category": "to_fix",
+   "reason": "Print label names one currency. It must print the facility default currency from M29 facility-profile."
+  },
+  {
+   "file": "apps/web/app/ui/printables/catalog-fin.json",
+   "kind": "currency",
+   "text": "XAF",
+   "count": 2,
+   "category": "to_fix",
+   "reason": "Print label names one currency. It must print the facility default currency from M29 facility-profile."
+  },
+  {
+   "file": "apps/web/app/ui/printables/catalog-hr.json",
+   "kind": "currency",
+   "text": "XAF",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "Print label names one currency. It must print the facility default currency from M29 facility-profile."
+  },
+  {
+   "file": "apps/web/app/ui/printables/catalog-lab.json",
+   "kind": "currency",
+   "text": "INR",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "INR here is the laboratory International Normalised Ratio, not the Indian rupee."
+  },
+  {
+   "file": "apps/web/app/ui/printables/print-profiles.ts",
+   "kind": "currency",
+   "text": "XAF",
+   "count": 16,
+   "category": "to_fix",
+   "reason": "Print label names one currency. It must print the facility default currency from M29 facility-profile."
+  },
+  {
+   "file": "apps/web/components/ProcurementExtPanel.tsx",
+   "kind": "currency",
+   "text": "XAF",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "Form starts with one currency. It must start with the facility default currency from M29 facility-profile."
+  },
+  {
+   "file": "apps/web/components/ProcurementPanel.tsx",
+   "kind": "currency",
+   "text": "XAF",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "Form starts with one currency. It must start with the facility default currency from M29 facility-profile."
+  },
+  {
+   "file": "apps/web/components/StoresControlPanel.tsx",
+   "kind": "duration",
+   "text": "withinDays=30",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "Expiry warning horizon of 30 days is a hospital stores choice."
+  },
+  {
+   "file": "apps/web/components/analytics/Analytics.tsx",
+   "kind": "duration",
+   "text": "90*86400000",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Date range of a search form or its upper bound; the user changes it and no rule depends on it."
+  },
+  {
+   "file": "apps/web/components/content/Approvals.tsx",
+   "kind": "duration",
+   "text": "days:30",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "Suggested approval period of 30 days is a hospital governance choice."
+  },
+  {
+   "file": "apps/web/components/fleet/Fleet.tsx",
+   "kind": "duration",
+   "text": "5*60*1000",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Display age of fleet health data; the platform operator owns it, not a hospital."
+  },
+  {
+   "file": "apps/web/components/hr/Preparation.tsx",
+   "kind": "currency",
+   "text": "XAF",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Example rule set shown in the editor; payroll uses only the approved rule set stored by the hospital."
+  },
+  {
+   "file": "apps/web/components/hr/Roster.tsx",
+   "kind": "duration",
+   "text": "minutes:\"480",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "New shift template starts at 480 minutes; the suggestion belongs to the hospital shift settings."
+  },
+  {
+   "file": "apps/web/components/maintenance/MaintenancePanel.tsx",
+   "kind": "duration",
+   "text": "30*86400000",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Date range of a search form or its upper bound; the user changes it and no rule depends on it."
+  },
+  {
+   "file": "apps/web/components/maintenance/MaintenancePanel.tsx",
+   "kind": "duration",
+   "text": "90*86400000",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Date range of a search form or its upper bound; the user changes it and no rule depends on it."
+  },
+  {
+   "file": "apps/web/components/notifications/NotificationWorkbench.tsx",
+   "kind": "duration",
+   "text": "SCHEDULE_MAX_DAYS=30",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Same upper bound as the server for scheduling one message."
+  },
+  {
+   "file": "apps/web/components/nutrition/Production.tsx",
+   "kind": "duration",
+   "text": "4*3600*1000",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "Suggested meal order cutoff four hours ahead is a hospital choice."
+  },
+  {
+   "file": "apps/web/components/offline/DevicePanel.tsx",
+   "kind": "duration",
+   "text": "minutes:\"480",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "Suggested offline lease of 480 minutes is a hospital choice."
+  },
+  {
+   "file": "apps/web/components/print-marks/print-fr.json",
+   "kind": "currency",
+   "text": "XAF",
+   "count": 30,
+   "category": "to_fix",
+   "reason": "Print label names one currency. It must print the facility default currency from M29 facility-profile."
+  },
+  {
+   "file": "apps/web/components/scheduling/SchedulingWorkbench.tsx",
+   "kind": "duration",
+   "text": "30*86400000",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Date range of a search form or its upper bound; the user changes it and no rule depends on it."
+  },
+  {
+   "file": "apps/web/components/scheduling/SchedulingWorkbench.tsx",
+   "kind": "duration",
+   "text": "31*86400000",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Date range of a search form or its upper bound; the user changes it and no rule depends on it."
+  },
+  {
+   "file": "apps/web/components/scheduling/SchedulingWorkbench.tsx",
+   "kind": "duration",
+   "text": "7*86400000",
+   "count": 2,
+   "category": "validation_bound",
+   "reason": "Date range of a search form or its upper bound; the user changes it and no rule depends on it."
+  },
+  {
+   "file": "apps/web/components/scheduling/SchedulingWorkbench.tsx",
+   "kind": "duration",
+   "text": "ruleDays:\"1",
+   "count": 1,
+   "category": "example_text",
+   "reason": "Editable suggestion in the recurrence form (weekday numbers), nothing is stored until the user submits."
+  },
+  {
+   "file": "apps/web/components/scheduling/SchedulingWorkbench.tsx",
+   "kind": "time_zone",
+   "text": "America/Toronto",
+   "count": 2,
+   "category": "example_text",
+   "reason": "Example of the IANA format in a label; the stored zone is M02 facility_settings."
+  },
+  {
+   "file": "apps/web/components/transport/TransportBoardPanel.tsx",
+   "kind": "duration",
+   "text": "staleAfterMinutes=15",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "A vehicle shown as out of date after 15 minutes is a hospital transport choice."
+  },
+  {
+   "file": "apps/web/lib/m05/task-context.ts",
+   "kind": "duration",
+   "text": "15*60*1000",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "apps/web/lib/m08/task-context.ts",
+   "kind": "duration",
+   "text": "15*60*1000",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "apps/web/lib/oidc-replay-postgres.mjs",
+   "kind": "duration",
+   "text": "INTERVAL '1 millisecond'",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "apps/web/lib/oidc-staff-verification.mjs",
+   "kind": "duration",
+   "text": "MAX_ACCESS_LIFETIME_SECONDS=3600",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "apps/web/lib/oidc-staff-verification.mjs",
+   "kind": "duration",
+   "text": "MAX_AUTH_AGE_SECONDS=900",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "apps/web/lib/oidc-staff-verification.mjs",
+   "kind": "duration",
+   "text": "MAX_ID_LIFETIME_SECONDS=3600",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "apps/web/lib/oidc-staff-verification.mjs",
+   "kind": "duration",
+   "text": "MAX_SKEW_SECONDS=60",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "apps/web/lib/oidc-workforce-grants.mjs",
+   "kind": "duration",
+   "text": "24*3600_000",
+   "count": 2,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "apps/web/lib/postgres-staff-session-store.mjs",
+   "kind": "duration",
+   "text": "INTERVAL '10 minutes'",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "apps/web/lib/service-token-exchange.mjs",
+   "kind": "duration",
+   "text": "SAFETY_SECONDS=20",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "apps/web/lib/specialty/task-context.ts",
+   "kind": "duration",
+   "text": "15*60*1000",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/analytics-core/src/main/java/org/medicuria/analytics/Db.java",
+   "kind": "time_zone",
+   "text": "${medicuria.analytics.facility-zone:UTC}",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "Service reads its facility time zone from the environment. It must use the M02 facility time zone setting."
+  },
+  {
+   "file": "services/analytics-core/src/main/java/org/medicuria/analytics/MetricService.java",
+   "kind": "duration",
+   "text": "minusDays(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic (next or previous day), not a chosen duration."
+  },
+  {
+   "file": "services/analytics-core/src/main/java/org/medicuria/analytics/MetricService.java",
+   "kind": "duration",
+   "text": "plusDays(2)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic (next or previous day), not a chosen duration."
+  },
+  {
+   "file": "services/analytics-core/src/main/java/org/medicuria/analytics/ReportService.java",
+   "kind": "duration",
+   "text": "${medicuria.analytics.export-ttl-hours:24}",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "How long a report export can be downloaded is a hospital choice and needs a restart today."
+  },
+  {
+   "file": "services/analytics-core/src/main/java/org/medicuria/analytics/ReportService.java",
+   "kind": "duration",
+   "text": "minusDays(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic (next or previous day), not a chosen duration."
+  },
+  {
+   "file": "services/analytics-core/src/main/java/org/medicuria/analytics/domain/Domain.java",
+   "kind": "duration",
+   "text": "plusSeconds(300)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/analytics-core/src/main/resources/application.yml",
+   "kind": "time_zone",
+   "text": "${MEDICURIA_ANALYTICS_FACILITY_ZONE:UTC}",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "Service reads its facility time zone from the environment. It must use the M02 facility time zone setting."
+  },
+  {
+   "file": "services/analytics-feed/src/main/java/org/medicuria/analyticsfeed/Feed.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(15)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/analytics-feed/src/main/java/org/medicuria/analyticsfeed/Feed.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/analytics-feed/src/main/java/org/medicuria/analyticsfeed/FeedMain.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/analytics-feed/src/main/java/org/medicuria/analyticsfeed/FeedMain.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(30)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/analytics-feed/src/main/java/org/medicuria/analyticsfeed/FeedTokens.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/analytics-feed/src/main/java/org/medicuria/analyticsfeed/FeedTokens.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/audit-core/src/main/java/org/medicuria/auditcore/AuditStore.java",
+   "kind": "duration",
+   "text": "plusSeconds(86400)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/audit-relay/src/main/java/org/medicuria/auditrelay/Http.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 2,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/audit-relay/src/main/java/org/medicuria/auditrelay/Http.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 2,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/audit-relay/src/main/java/org/medicuria/auditrelay/Relay.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(5)",
+   "count": 2,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/audit-relay/src/main/java/org/medicuria/auditrelay/Relay.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/audit-relay/src/main/java/org/medicuria/auditrelay/RelayMain.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/Db.java",
+   "kind": "time_zone",
+   "text": "${medicuria.fleet.facility-zone:UTC}",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "Service reads its facility time zone from the environment. It must use the M02 facility time zone setting."
+  },
+  {
+   "file": "services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/FleetService.java",
+   "kind": "duration",
+   "text": "plusSeconds(60)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/domain/Domain.java",
+   "kind": "duration",
+   "text": "DECISION_TTL_SECONDS=60",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/domain/Domain.java",
+   "kind": "duration",
+   "text": "HEALTH_MAX_AGE_SECONDS=300",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/domain/GatewayControlPlaneHttpClient.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/domain/GatewayControlPlaneHttpClient.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(3)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/domain/RoutingDecisionGate.java",
+   "kind": "duration",
+   "text": "plusSeconds(5)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/edge/CellEdgeForwarder.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(2)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/edge/CellEdgeForwarder.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(8)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/edge/CellEdgeForwarder.java",
+   "kind": "duration",
+   "text": "plusSeconds(5)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/edge/CellEdgeForwarder.java",
+   "kind": "duration",
+   "text": "plusSeconds(900)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/edge/CellEpochProof.java",
+   "kind": "duration",
+   "text": "MAX_SKEW_SECONDS=2",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/edge/CellEpochProof.java",
+   "kind": "duration",
+   "text": "TTL_SECONDS=8",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/edge/CellEpochWorker.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/edge/CellEpochWorker.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 2,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/cell-lifecycle-core/src/main/resources/application.yml",
+   "kind": "time_zone",
+   "text": "${MEDICURIA_FLEET_FACILITY_ZONE:UTC}",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "Service reads its facility time zone from the environment. It must use the M02 facility time zone setting."
+  },
+  {
+   "file": "services/clinical-content-core/src/main/java/org/medicuria/content/Db.java",
+   "kind": "time_zone",
+   "text": "${medicuria.content.facility-zone:UTC}",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "Service reads its facility time zone from the environment. It must use the M02 facility time zone setting."
+  },
+  {
+   "file": "services/clinical-content-core/src/main/resources/application.yml",
+   "kind": "time_zone",
+   "text": "${MEDICURIA_CONTENT_FACILITY_ZONE:UTC}",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "Service reads its facility time zone from the environment. It must use the M02 facility time zone setting."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/doseadministration/M36BedsideVerification.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(15)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Upper bound on the age of a bedside scan; the configured age must be lower."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/doseadministration/M36BedsideVerification.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(60)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/events/ClinicalOutboxRunner.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(60)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/events/ClinicalOutboxRunner.java",
+   "kind": "duration",
+   "text": "LEASE_SECONDS=60",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/events/OutboxClaimLedger.java",
+   "kind": "duration",
+   "text": "plusSeconds(300)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/events/nutrition/AllergyDelivery.java",
+   "kind": "duration",
+   "text": "interval '20 seconds'",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/events/nutrition/NutritionDeliveryHttp.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(3)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/events/nutrition/NutritionDeliveryHttp.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/facility/BedProjectionOutbox.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(10)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/facility/BedProjectionOutbox.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/facility/BedProjectionStatus.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(60)",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "Accepted bed board delay of 60 seconds is an operational choice of the hospital."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/imaging/IhePacsViewer.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(4)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/imaging/ImagingJdbc.java",
+   "kind": "duration",
+   "text": "plusSeconds(300)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/imaging/M02AppointmentReader.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(4)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/laboratory/LabNotificationRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/laboratory/LabNotificationRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalInboxClockFence.java",
+   "kind": "duration",
+   "text": "Duration.ofDays(7)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Allowed range around a configured value or message age."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalInboxClockFence.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(2)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Allowed range around a configured value or message age."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalInboxSafety.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(16)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalInboxSafety.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(5)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalOutboxDelivery.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalOutboxDelivery.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(30)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalOutboxJdbc.java",
+   "kind": "duration",
+   "text": "interval '1 second'",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalOutboxJdbc.java",
+   "kind": "duration",
+   "text": "interval '30 seconds'",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxDependencyCircuitBreaker.java",
+   "kind": "duration",
+   "text": "plusSeconds(30)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxEscalationWindow.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(60)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Allowed range around a configured value or message age."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxEscalationWindow.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Allowed range around a configured value or message age."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxEvidenceRetentionFence.java",
+   "kind": "duration",
+   "text": "Duration.ofDays(30)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Allowed range around a configured value or message age."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxEvidenceRetentionFence.java",
+   "kind": "duration",
+   "text": "Duration.ofDays(3650)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Allowed range around a configured value or message age."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxIncidentApprovalQuorum.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(1)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/M24PublishedRoster.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(4)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/M24PublishedRoster.java",
+   "kind": "duration",
+   "text": "horizonMinutes=1",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/ShiftAuthority.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(1)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/nursing/ShiftAuthority.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/observation/M36DeviceRegistry.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(60)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/production/ConsentBackedEvidenceSource.java",
+   "kind": "duration",
+   "text": "MAX_SECONDS=60",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/production/ConsentBackedEvidenceSource.java",
+   "kind": "duration",
+   "text": "minusSeconds(1)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/production/M32HttpConsentEvidencePort.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(4)",
+   "count": 3,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/production/M32HttpConsentEvidencePort.java",
+   "kind": "duration",
+   "text": "plusSeconds(60)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/production/PinnedJwksVerifier.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(6)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/production/PinnedJwksVerifier.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/production/PinnedJwksVerifier.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/production/PinnedJwksVerifier.java",
+   "kind": "duration",
+   "text": "minusSeconds(1)",
+   "count": 2,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/production/ProductionCompositionRoot.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 2,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/production/StaffCellHttpHandler.java",
+   "kind": "duration",
+   "text": "MAX_DECISION_SECONDS=55",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/registration/MortalityReferenceClient.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(30)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/registration/PatientAttributeService.java",
+   "kind": "duration",
+   "text": "minusSeconds(60)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationDraft.java",
+   "kind": "duration",
+   "text": "minusYears(130)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Plausibility bound for a date of birth."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationRequestPolicy.java",
+   "kind": "duration",
+   "text": "minusSeconds(300)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationRequestPolicy.java",
+   "kind": "duration",
+   "text": "plusSeconds(30)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationReviewPermit.java",
+   "kind": "duration",
+   "text": "minusSeconds(300)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewCommandFreshnessFence.java",
+   "kind": "duration",
+   "text": "minusSeconds(300)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewCommandFreshnessFence.java",
+   "kind": "duration",
+   "text": "plusSeconds(30)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewDecisionAuthority.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(10)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewEvidenceExportV2.java",
+   "kind": "duration",
+   "text": "plusSeconds(60)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewFreshnessWindow.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(15)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewRevocationFence.java",
+   "kind": "duration",
+   "text": "minusSeconds(15)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewerGrantEpoch.java",
+   "kind": "duration",
+   "text": "minusSeconds(15)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/registration/VerifiedReviewerSession.java",
+   "kind": "duration",
+   "text": "minusSeconds(300)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/safety/ServiceReader.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentWindow.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(24)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Safe upper bound for one booking or position record, not a chosen duration."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/scheduling/BookingHoldFence.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(15)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Safe upper bound for how long a booking hold may last."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/security/EmergencyAccessPolicy.java",
+   "kind": "duration",
+   "text": "plusSeconds(600)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/security/FacilitySessionGrantFence.java",
+   "kind": "duration",
+   "text": "minusSeconds(15)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/security/OidcPinnedKeyset.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(24)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/security/OidcSecurityBurstFence.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(1)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/security/OidcTemporalFence.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(300)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/security/OidcTemporalFence.java",
+   "kind": "duration",
+   "text": "plusSeconds(30)",
+   "count": 2,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/security/OidcTemporalFence.java",
+   "kind": "duration",
+   "text": "plusSeconds(3600)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/security/OidcTokenReplayFence.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(15)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/security/PurposeOfUseDecision.java",
+   "kind": "duration",
+   "text": "plusSeconds(900)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/security/SessionLifetimeFence.java",
+   "kind": "duration",
+   "text": "plusSeconds(3600)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/security/TrustedSessionAdmission.java",
+   "kind": "duration",
+   "text": "plusSeconds(3600)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/testdeployment/SyntheticRoster.java",
+   "kind": "duration",
+   "text": "minusSeconds(1)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/testdeployment/SyntheticRoster.java",
+   "kind": "duration",
+   "text": "plusSeconds(60)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/testdeployment/SyntheticTestCompositionRoot.java",
+   "kind": "duration",
+   "text": "Duration.ofDays(31)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/testdeployment/SyntheticTestCompositionRoot.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/content-client/src/main/java/org/medicuria/contentclient/ContentActivations.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/content-client/src/main/java/org/medicuria/contentclient/ContentActivations.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(3)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/PayrollService.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic (next or previous day), not a chosen duration."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/StaffService.java",
+   "kind": "duration",
+   "text": "minusDays(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic (next or previous day), not a chosen duration."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/StaffService.java",
+   "kind": "duration",
+   "text": "plusDays(366)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "A hire or effective date more than one year ahead is refused as implausible."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java",
+   "kind": "duration",
+   "text": "interval '2 days'",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Search margin around a day so shifts that cross midnight are found."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java",
+   "kind": "duration",
+   "text": "interval '3 days'",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Search margin around a day so shifts that cross midnight are found."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic (next or previous day), not a chosen duration."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/domain/Domain.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 2,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic (next or previous day), not a chosen duration."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/domain/Domain.java",
+   "kind": "duration",
+   "text": "plusDays(366)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "A hire or effective date more than one year ahead is refused as implausible."
+  },
+  {
+   "file": "services/insurance-core/src/main/java/org/medicuria/insurance/BillingLedgerConfig.java",
+   "kind": "duration",
+   "text": "${medicuria.insurance.billing-ledger.timeout-seconds:10}",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/insurance-core/src/main/java/org/medicuria/insurance/BillingLedgerConfig.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(4)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/insurance-core/src/main/java/org/medicuria/insurance/HttpBillingLedgerAdapter.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/insurance-core/src/main/java/org/medicuria/insurance/HttpBillingLedgerAdapter.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/insurance-core/src/main/java/org/medicuria/insurance/ServicePrincipalBillingLedgerBearer.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(4)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/integration-management-core/src/main/java/org/medicuria/integrationmanagement/FhirR4HttpOutboundAdapter.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/integration-management-core/src/main/java/org/medicuria/integrationmanagement/IntegrationStore.java",
+   "kind": "duration",
+   "text": "${medicuria.integrations.retry.base-seconds:30}",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/integration-management-core/src/main/java/org/medicuria/integrationmanagement/IntegrationStore.java",
+   "kind": "duration",
+   "text": "${medicuria.integrations.retry.cap-seconds:900}",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/integration-management-core/src/main/java/org/medicuria/integrationmanagement/IntegrationStore.java",
+   "kind": "duration",
+   "text": "${medicuria.integrations.retry.default-deadline-seconds:3600}",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "Default delivery deadline for partner messages is an integration choice and needs a restart today."
+  },
+  {
+   "file": "services/integration-management-core/src/main/java/org/medicuria/integrationmanagement/IntegrationStore.java",
+   "kind": "duration",
+   "text": "${medicuria.integrations.retry.lease-seconds:60}",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/integration-management-core/src/main/java/org/medicuria/integrationmanagement/IntegrationStore.java",
+   "kind": "duration",
+   "text": "MAX_DEADLINE_SECONDS=86400",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Upper bound for a delivery deadline."
+  },
+  {
+   "file": "services/nutrition-core/src/main/java/org/medicuria/nutrition/Db.java",
+   "kind": "time_zone",
+   "text": "${medicuria.nutrition.facility-zone:UTC}",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "Service reads its facility time zone from the environment. It must use the M02 facility time zone setting."
+  },
+  {
+   "file": "services/nutrition-core/src/main/java/org/medicuria/nutrition/OrderService.java",
+   "kind": "duration",
+   "text": "plusSeconds(60)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/nutrition-core/src/main/resources/application.yml",
+   "kind": "time_zone",
+   "text": "${MEDICURIA_NUTRITION_FACILITY_ZONE:UTC}",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "Service reads its facility time zone from the environment. It must use the M02 facility time zone setting."
+  },
+  {
+   "file": "services/offline-sync-core/src/main/java/org/medicuria/offline/Db.java",
+   "kind": "time_zone",
+   "text": "${medicuria.offline.facility-zone:UTC}",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "Service reads its facility time zone from the environment. It must use the M02 facility time zone setting."
+  },
+  {
+   "file": "services/offline-sync-core/src/main/java/org/medicuria/offline/SyncService.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(15)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "A device enrolment code must expire quickly."
+  },
+  {
+   "file": "services/offline-sync-core/src/main/java/org/medicuria/offline/SyncService.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(60)",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "A device shown as out of date after 60 minutes is a hospital choice."
+  },
+  {
+   "file": "services/offline-sync-core/src/main/java/org/medicuria/offline/domain/Domain.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/offline-sync-core/src/main/resources/application.yml",
+   "kind": "time_zone",
+   "text": "${MEDICURIA_OFFLINE_FACILITY_ZONE:UTC}",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "Service reads its facility time zone from the environment. It must use the M02 facility time zone setting."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/MaintenanceService.java",
+   "kind": "duration",
+   "text": "LEASE_SECONDS=120",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/MaintenanceService.java",
+   "kind": "duration",
+   "text": "plusSeconds(300)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationConfig.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(5)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Maximum age of a signed provider callback, limits replay."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationConfig.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationConfig.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(3)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java",
+   "kind": "duration",
+   "text": "Duration.ofDays(30)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Upper bound for scheduling or redriving one message, not a delivery target."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(10)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(15)",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "Receipt wait and acknowledgement window fallback; duplicates the notification_settings defaults."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(30)",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "Receipt wait and acknowledgement window fallback; duplicates the notification_settings defaults."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java",
+   "kind": "duration",
+   "text": "interval '24 hours'",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Upper bound for scheduling or redriving one message, not a delivery target."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java",
+   "kind": "duration",
+   "text": "plusSeconds(61)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationRetryPolicy.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(30)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationRetryPolicy.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(30)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/OperationsConnectorService.java",
+   "kind": "duration",
+   "text": "Duration.ofDays(90)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Safe upper bound for one booking or position record, not a chosen duration."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/OperationsConnectorService.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(24)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Safe upper bound for one booking or position record, not a chosen duration."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/OperationsConnectorService.java",
+   "kind": "duration",
+   "text": "interval '5 minutes'",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/OperationsConnectorService.java",
+   "kind": "duration",
+   "text": "interval '90 seconds'",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/OperationsConnectorService.java",
+   "kind": "duration",
+   "text": "minusSeconds(60)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Safe upper bound for one booking or position record, not a chosen duration."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/ShiftAuthorityFeed.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(1)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/ShiftAuthorityFeed.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/TransportService.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/TransportTrackingService.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(24)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Safe upper bound for one booking or position record, not a chosen duration."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/TransportTrackingService.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/billing/HttpsEventSink.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/billing/HttpsEventSink.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/billing/RelayService.java",
+   "kind": "duration",
+   "text": "${medicuria.ops.m19-relay.backoff-base-seconds:5}",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/billing/RelayService.java",
+   "kind": "duration",
+   "text": "${medicuria.ops.m19-relay.backoff-cap-seconds:3600}",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/billing/RelayService.java",
+   "kind": "duration",
+   "text": "${medicuria.ops.m19-relay.lease-seconds:60}",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/devices/M36Service.java",
+   "kind": "duration",
+   "text": "${medicuria.ops.m36.diagnostic-timeout-seconds:300}",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Validity of a one-use gateway diagnostic challenge."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/devices/M36Service.java",
+   "kind": "duration",
+   "text": "plusSeconds(300)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/domain/MaintenanceRules.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic (next or previous day), not a chosen duration."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/mortuary/M01HttpPatientIdentityGate.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/mortuary/MortuaryConfig.java",
+   "kind": "duration",
+   "text": "${medicuria.ops.mortuary.patient-gate.timeout-seconds:3}",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/mortuary/MortuaryStore.java",
+   "kind": "duration",
+   "text": "${medicuria.ops.mortuary.patient-gate.max-age-seconds:15}",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Freshness limit of an identity or diagnostic proof with a fixed ceiling."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/mortuary/MortuaryStore.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(2)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Freshness limit of an identity or diagnostic proof with a fixed ceiling."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/FeedRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 2,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/FeedRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/FeedRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(300)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/FeedRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 2,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/FeedRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(900)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/FeedRelayMain.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(30)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/FeedRelayMain.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/HttpReleaseAuthority.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/HttpReleaseAuthority.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/ServiceTokenExchange.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(6)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/ServiceTokenExchange.java",
+   "kind": "duration",
+   "text": "SAFETY_SECONDS=20",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/privacy-client/src/main/java/org/medicuria/privacyclient/PrivacyGate.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(2)",
+   "count": 2,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/privacy-client/src/main/java/org/medicuria/privacyclient/PrivacyGate.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(3)",
+   "count": 2,
+   "category": "security_ceiling",
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+  },
+  {
+   "file": "services/reliability-core/src/main/java/org/medicuria/reliability/Db.java",
+   "kind": "time_zone",
+   "text": "${medicuria.reliability.facility-zone:UTC}",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "Service reads its facility time zone from the environment. It must use the M02 facility time zone setting."
+  },
+  {
+   "file": "services/reliability-core/src/main/java/org/medicuria/reliability/ObservabilityService.java",
+   "kind": "duration",
+   "text": "plusSeconds(60)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/reliability-core/src/main/java/org/medicuria/reliability/RecoveryService.java",
+   "kind": "duration",
+   "text": "plusSeconds(60)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/reliability-core/src/main/java/org/medicuria/reliability/domain/Domain.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(5)",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "How old a health signal may be before it is shown as unknown is an operational choice."
+  },
+  {
+   "file": "services/reliability-core/src/main/resources/application.yml",
+   "kind": "time_zone",
+   "text": "${MEDICURIA_RELIABILITY_FACILITY_ZONE:UTC}",
+   "count": 1,
+   "category": "to_fix",
+   "reason": "Service reads its facility time zone from the environment. It must use the M02 facility time zone setting."
+  },
+  {
+   "file": "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingStore.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic (next or previous day), not a chosen duration."
+  },
+  {
+   "file": "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingStore.java",
+   "kind": "duration",
+   "text": "plusSeconds(86400)",
+   "count": 2,
+   "category": "validation_bound",
+   "reason": "Safe upper bound for one booking or position record, not a chosen duration."
+  }
+ ]
+}

@@ -1,0 +1,380 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Medicuria operations M29 facility profile",
+  "version": "1.0.0",
+  "description": "Shared hospital name, default currency and language, display formats and print identity. Immutable versions. The time zone belongs to M02. Engineering contract, not acceptance."
+ },
+ "servers": [
+  {
+   "url": "https://operations.invalid"
+  }
+ ],
+ "components": {
+  "securitySchemes": {
+   "hospitalWorkforceBearer": {
+    "type": "http",
+    "scheme": "bearer",
+    "bearerFormat": "JWT"
+   }
+  },
+  "schemas": {
+   "Values": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "hospitalName",
+     "defaultCurrency",
+     "defaultLanguage",
+     "dateFormat",
+     "timeFormat"
+    ],
+    "properties": {
+     "hospitalName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+     },
+     "defaultCurrency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+     },
+     "defaultLanguage": {
+      "enum": [
+       "en",
+       "fr"
+      ]
+     },
+     "dateFormat": {
+      "enum": [
+       "DD/MM/YYYY",
+       "MM/DD/YYYY",
+       "YYYY-MM-DD"
+      ]
+     },
+     "timeFormat": {
+      "enum": [
+       "24H",
+       "12H"
+      ]
+     },
+     "address": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 400
+     },
+     "phone": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 40
+     },
+     "email": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 160
+     },
+     "logoMediaType": {
+      "enum": [
+       "image/png",
+       "image/jpeg",
+       null
+      ]
+     },
+     "logoBase64": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 24000
+     }
+    }
+   },
+   "CurrentValues": {
+    "type": "object",
+    "description": "As Values, but hospitalName and defaultCurrency are null until the first version is saved.",
+    "properties": {
+     "hospitalName": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 160
+     },
+     "defaultCurrency": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 3
+     },
+     "defaultLanguage": {
+      "enum": [
+       "en",
+       "fr"
+      ]
+     },
+     "dateFormat": {
+      "enum": [
+       "DD/MM/YYYY",
+       "MM/DD/YYYY",
+       "YYYY-MM-DD"
+      ]
+     },
+     "timeFormat": {
+      "enum": [
+       "24H",
+       "12H"
+      ]
+     },
+     "address": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 400
+     },
+     "phone": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 40
+     },
+     "email": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 160
+     },
+     "logoMediaType": {
+      "enum": [
+       "image/png",
+       "image/jpeg",
+       null
+      ]
+     },
+     "logoBase64": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 24000
+     }
+    }
+   },
+   "ChangeRequest": {
+    "type": "object",
+    "required": [
+     "expectedVersion",
+     "commandId",
+     "reason",
+     "values"
+    ],
+    "properties": {
+     "expectedVersion": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 200
+     },
+     "values": {
+      "$ref": "#/components/schemas/Values"
+     }
+    }
+   },
+   "Profile": {
+    "type": "object",
+    "properties": {
+     "configured": {
+      "type": "boolean"
+     },
+     "version": {
+      "type": "integer"
+     },
+     "values": {
+      "$ref": "#/components/schemas/CurrentValues"
+     },
+     "changedBy": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "changedAt": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    }
+   },
+   "Change": {
+    "type": "object",
+    "properties": {
+     "version": {
+      "type": "integer"
+     },
+     "changedFields": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "reason": {
+      "type": "string"
+     },
+     "changedBy": {
+      "type": "string"
+     },
+     "changedAt": {
+      "type": "string"
+     }
+    }
+   }
+  }
+ },
+ "paths": {
+  "/api/v1/operations/M29/facility-profile": {
+   "get": {
+    "operationId": "facilityProfile",
+    "x-java-controller": "FacilityProfileApi",
+    "x-permission": "any admitted operations staff member",
+    "x-scope-policy": "Cell and facility come from the verified grant. FORCE RLS applies.",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Profile"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Invalid value"
+     },
+     "401": {
+      "description": "Sign in required"
+     },
+     "403": {
+      "description": "Not allowed"
+     }
+    }
+   },
+   "put": {
+    "operationId": "changeFacilityProfile",
+    "x-java-controller": "FacilityProfileApi",
+    "x-permission": "m29:settings_manage",
+    "x-scope-policy": "Cell and facility come from the verified grant. FORCE RLS applies.",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Profile"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Invalid value"
+     },
+     "401": {
+      "description": "Sign in required"
+     },
+     "403": {
+      "description": "Not allowed"
+     },
+     "409": {
+      "description": "stale_version, facility_profile_unchanged or an idempotency conflict"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChangeRequest"
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M29/facility-profile/history": {
+   "get": {
+    "operationId": "facilityProfileHistory",
+    "x-java-controller": "FacilityProfileApi",
+    "x-permission": "m29:read",
+    "x-scope-policy": "Cell and facility come from the verified grant. FORCE RLS applies.",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/Change"
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Invalid value"
+     },
+     "401": {
+      "description": "Sign in required"
+     },
+     "403": {
+      "description": "Not allowed"
+     }
+    },
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 20
+      }
+     }
+    ]
+   }
+  }
+ }
+}
