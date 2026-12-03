@@ -101,7 +101,15 @@ public final class SyntheticTestCompositionRoot {
   routes.put("/api/v1/clinical/adt",marked(new AdtWorkflowHttpHandler(bearer,scoped,clock,gateway,patients)));
   // M01 registry shares the /patients prefix with the longitudinal handler; dispatch on the handler's own route test, as ProductionRouter does.
   HttpHandler longitudinal=LongitudinalClinicalWiring.jdbcHandler(ds,keys,bearer,evidence,clock);
-  var registry=new org.medicuria.registration.PatientRegistryHttpHandler(bearer,a->()->scoped.forActor(a).open(),roster,clock,cfg.dataKey(),org.medicuria.registration.IdentityProofSigner.fromEnvironment(env::apply),org.medicuria.registration.PatientIdentityProofService.NO_IDENTIFIERS);
+  // M01 identifier store (TEST-ONLY keys): the synthetic data key seals the envelopes and an HMAC key derived from it makes the identifier tokens, so a clerk's
+  // MRN check and the attribute screens answer here as in production instead of identifier_check_unavailable. 30 name searches per minute per user.
+  final byte[] lookupKey=syntheticLookupKey(cfg.dataKey());
+  final org.medicuria.registration.PatientAttributeKeys attributeKeys=new org.medicuria.registration.PatientAttributeKeys(){
+   @Override public org.medicuria.longitudinal.LongitudinalEnvelopeCrypto.KeyResolver envelope(){return keys;}
+   @Override public byte[] hmacKey(){return lookupKey.clone();}};
+  java.util.function.Function<TrustedAccessContext,org.medicuria.registration.PatientAttributeService> identifierStore=a->new org.medicuria.registration.PatientAttributeService(()->scoped.forActor(a).open(),attributeKeys,30);
+  var patientAttributes=new org.medicuria.registration.PatientAttributeHttpHandler(bearer,identifierStore,null,clock);
+  var registry=new org.medicuria.registration.PatientRegistryHttpHandler(bearer,a->()->scoped.forActor(a).open(),roster,clock,cfg.dataKey(),org.medicuria.registration.IdentityProofSigner.fromEnvironment(env::apply),org.medicuria.registration.PatientIdentityProofService.attributes(identifierStore));
   var provisioning=new EncounterProvisioningHttpHandler(bearer,evidence,new LongitudinalJdbcProvisioning(ds,keys),patients,clock);
   // M07-M12 are the production handlers behind the production gates, wired as ProductionCompositionRoot wires them (M11 is not mounted there yet).
   // Governed inputs stay absent: M08 keeps its refusing services, M09 its orders-only ports, M10 has no shift feed, M12 its refusing scheduling and PACS ports.
@@ -119,7 +127,7 @@ public final class SyntheticTestCompositionRoot {
   routes.put("/api/v1/clinical/lab/",marked(laboratory));
   routes.put("/api/v1/medication/",marked(medication));
   routes.put("/api/v1/imaging/",marked(imaging));
-  routes.put("/api/v1/clinical/patients",marked(x->{String p=x.getRequestURI().getRawPath();if(org.medicuria.allergy.AllergyHttpHandler.handles(p))allergies.handle(x);else if(org.medicuria.doseadministration.DoseAdministrationHttpHandler.handles(p))doses.handle(x);else if(EncounterProvisioningHttpHandler.handles(p))provisioning.handle(x);else if(org.medicuria.registration.PatientRegistryHttpHandler.handles(p))registry.handle(x);else longitudinal.handle(x);}));
+  routes.put("/api/v1/clinical/patients",marked(x->{String p=x.getRequestURI().getRawPath();if(org.medicuria.allergy.AllergyHttpHandler.handles(p))allergies.handle(x);else if(org.medicuria.doseadministration.DoseAdministrationHttpHandler.handles(p))doses.handle(x);else if(EncounterProvisioningHttpHandler.handles(p))provisioning.handle(x);else if(org.medicuria.registration.PatientAttributeHttpHandler.handles(p))patientAttributes.handle(x);else if(org.medicuria.registration.PatientRegistryHttpHandler.handles(p))registry.handle(x);else longitudinal.handle(x);}));
   // The staff read boundary and M03 run on the production handlers. Disclosure is decided by the M32 port only.
   var staffCell=marked(new org.medicuria.production.StaffCellHttpHandler(bearer,ds,consent,clock));
   routes.put("/api/v1/security",staffCell);routes.put("/api/v1/facility",staffCell);routes.put("/api/v1/patients",staffCell);
@@ -270,5 +278,11 @@ public final class SyntheticTestCompositionRoot {
      catch(IllegalStateException e){ClinicalResponse.send(x,409,ClinicalResponse.problem(409,"state_conflict"),rid);}
    }catch(RuntimeException e){ClinicalResponse.send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
   }
+ }
+ /** TEST-ONLY: the M01 lookup key of the synthetic stack, HMAC-SHA256 of a fixed label under the synthetic data key. */
+ static byte[] syntheticLookupKey(byte[] dataKey){
+  try{var mac=javax.crypto.Mac.getInstance("HmacSHA256");mac.init(new javax.crypto.spec.SecretKeySpec(dataKey,"HmacSHA256"));
+   return mac.doFinal("medicuria-synthetic-m01-lookup-key".getBytes(java.nio.charset.StandardCharsets.US_ASCII));}
+  catch(java.security.GeneralSecurityException e){throw new IllegalStateException(e);}
  }
 }
