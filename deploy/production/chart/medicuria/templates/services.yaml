@@ -94,6 +94,10 @@ spec:
             {{- if $proof }}
             - {name: MEDICURIA_SCHEDULING_IDENTITY_PROOF_KEYS_DIR, value: /run/medicuria/identity-proof-keys}
             {{- end }}
+            {{- if eq $name "operations-core" }}
+            # M37 escalation sweep (NotificationSweepWorker), on by default.
+            - {name: MEDICURIA_OPS_M37_SWEEP_ENABLED, value: {{ ternary "true" "false" (ne $root.Values.m37Sweep.enabled false) | quote }}}
+            {{- end }}
             {{- if $f.zone }}
             - name: MEDICURIA_{{ $f.prefix }}_FACILITY_ZONE
               value: {{ required "cell.facilityZone is required" $root.Values.cell.facilityZone | quote }}

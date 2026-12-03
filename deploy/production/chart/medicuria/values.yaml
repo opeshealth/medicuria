@@ -96,6 +96,11 @@ laboratoryAlerts:
   facilityIds: []
   refreshSeconds: 30
 
+# M37 escalation sweep in operations-core: a message nobody answered in time is escalated automatically. Default on. Off only while another approved
+# process escalates; the button on M37 keeps working either way.
+m37Sweep:
+  enabled: true
+
 # Local identity proofs (M01 signs, M02 checks). Both services are needed. Keep the previous public key in publicKeys while its proofs can still be presented.
 identityProof:
   enabled: false
@@ -123,6 +128,11 @@ imaging:
     # Modality worklist server (Orthanc worklist REST interface) and the time zone of the scanners. Empty: not connected.
     worklistUrl: ""
     worklistZone: ""
+    # AE title of the scanner at each booked station, "station=AE_TITLE" pairs separated by commas. Also editable per facility on the PACS connection.
+    worklistStationAeTitles: ""
+    # Approved M12 service identity (registered in M33) that retries unconfirmed worklist entries for imaging.facilityIds. Empty: Send again only.
+    worklistWorkerActorId: ""
+    worklistWorkerSeconds: 60
     cidrs: []
     port: 443
 
