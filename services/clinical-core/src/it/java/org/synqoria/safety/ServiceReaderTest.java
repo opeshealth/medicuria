@@ -42,12 +42,12 @@ final class ServiceReaderTest {
   var tm=TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());tm.init(anchors);
   var tls=SSLContext.getInstance("TLS");tls.init(km.getKeyManagers(),tm.getTrustManagers(),null);
   var server=HttpsServer.create(new InetSocketAddress("127.0.0.1",0),0);server.setHttpsConfigurator(new HttpsConfigurator(tls));
-  List<String> seen=Collections.synchronizedList(new ArrayList<>());
+  List<String> seen=Collections.synchronizedList(new ArrayList<>()),bodies=Collections.synchronizedList(new ArrayList<>());
   server.createContext("/",x->{
-   seen.add(x.getRequestHeaders().getFirst("Authorization"));String path=x.getRequestURI().getPath();
+   seen.add(x.getRequestHeaders().getFirst("Authorization"));if(x.getRequestMethod().equals("POST"))bodies.add(x.getRequestHeaders().getFirst("Content-Type")+" "+new String(x.getRequestBody().readAllBytes(),StandardCharsets.UTF_8));String path=x.getRequestURI().getPath();
    byte[] body=(path.endsWith("broken")?"{\"a\":":"{\"a\":1.50}").getBytes(StandardCharsets.UTF_8);
    x.getResponseHeaders().set("Content-Type",path.endsWith("html")?"text/html":"application/json");
-   x.sendResponseHeaders(path.endsWith("missing")?404:path.endsWith("denied")?403:path.endsWith("error")?503:200,body.length);x.getResponseBody().write(body);x.close();
+   x.sendResponseHeaders(path.endsWith("missing")?404:path.endsWith("denied")?403:path.endsWith("error")?503:path.endsWith("created")?201:path.endsWith("conflict")?409:200,body.length);x.getResponseBody().write(body);x.close();
   });
   server.start();
   try{
@@ -58,12 +58,17 @@ final class ServiceReaderTest {
    assertTrue(seen.getFirst().startsWith("Bearer "));
    assertTrue(reader.get(actor,"/api/v1/missing").isEmpty());
    for(String p:List.of("denied","error","html","broken"))assertThrows(SafetyRefused.class,()->reader.get(actor,"/api/v1/"+p),p);
+   assertEquals(new ServiceReader.Reply(201,Map.of("a",new java.math.BigDecimal("1.50"))),reader.post(actor,"/api/v1/created",Map.of("b","v")));
+   assertEquals("application/json {\"b\":\"v\"}",bodies.getFirst());
+   assertEquals(409,reader.post(actor,"/api/v1/conflict",Map.of()).status());
+   for(String p:List.of("x","missing","denied","error"))assertThrows(SafetyRefused.class,()->reader.post(actor,"/api/v1/"+p,Map.of()),p);
+   ServiceReader readOnly=(a,p)->Optional.empty();assertThrows(SafetyRefused.class,()->readOnly.post(actor,"/api/v1/created",Map.of()));
    int sent=seen.size();
    assertThrows(SafetyRefused.class,()->reader.get(new TrustedAccessContext(UUID.randomUUID(),FACILITY,UUID.randomUUID(),Set.of(),Set.of()),"/api/v1/x"));
    assertThrows(SafetyRefused.class,()->reader.get(new TrustedAccessContext(TENANT,UUID.randomUUID(),UUID.randomUUID(),Set.of(),Set.of()),"/api/v1/x"));
    token("\"m36:read\",\"m36:verify\"",FACILITY,300);assertThrows(SafetyRefused.class,()->reader.get(actor,"/api/v1/x"));
    token("\"m36:read\"",UUID.randomUUID(),300);assertThrows(SafetyRefused.class,()->reader.get(actor,"/api/v1/x"));
-   token("\"m36:read\"",FACILITY,-1);assertThrows(SafetyRefused.class,()->reader.get(actor,"/api/v1/x"));
+   token("\"m36:read\"",FACILITY,-1);assertThrows(SafetyRefused.class,()->reader.get(actor,"/api/v1/x"));assertThrows(SafetyRefused.class,()->reader.post(actor,"/api/v1/created",Map.of()));
    token("\"m36:read\"",FACILITY,3600);assertThrows(SafetyRefused.class,()->reader.get(actor,"/api/v1/x"));
    assertEquals(sent,seen.size(),"no request leaves without a valid token for this facility");
   }finally{server.stop(0);}

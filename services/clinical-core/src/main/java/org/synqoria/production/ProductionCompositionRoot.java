@@ -62,7 +62,7 @@ public final class ProductionCompositionRoot {
  /** Actor recorded for reading reviewed observation policies, which happens outside any user-owned query. Holds only the policy-read capability. */
  private static final UUID POLICY_READER=UUID.nameUUIDFromBytes("synqoria.system.observation-policy-reader".getBytes(StandardCharsets.UTF_8));
 
- public record Assembly(HttpHandler router,PinnedJwksVerifier verifier,List<String> warnings,org.synqoria.events.ClinicalOutboxRunner outbox){}
+ public record Assembly(HttpHandler router,PinnedJwksVerifier verifier,List<String> warnings,org.synqoria.events.ClinicalOutboxRunner outbox,org.synqoria.events.ClinicalOutboxRunner laboratoryAlerts){}
  @FunctionalInterface private interface Scoped { Connection open(TrustedAccessContext actor)throws SQLException; }
 
  private static ProductionStartupRefused no(String code){return new ProductionStartupRefused(code);}
@@ -297,12 +297,13 @@ public final class ProductionCompositionRoot {
     route("medication",u->startsWith(u,"/api/v1/medication/"),medication),
     route("dose-administration",u->DoseAdministrationHttpHandler.handles(u.getRawPath()),doseAdministration),
     route("imaging",u->startsWith(u,"/api/v1/imaging/"),imaging));
-  org.synqoria.events.ClinicalOutboxRunner outbox=null;
+  org.synqoria.events.ClinicalOutboxRunner outbox=null,laboratoryAlerts=null;
   if(cfg.outboxDb()!=null){
    DataSource outboxDb=driverManager(cfg.outboxDb());verifyRestrictedRole(outboxDb,"outbox_database");
    outbox=org.synqoria.facility.BedProjectionOutbox.runner(clinical,org.synqoria.facility.BedProjectionOutbox.connections(outboxDb),clock);
+   laboratoryAlerts=org.synqoria.laboratory.LabNotificationRelay.configured(env,org.synqoria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);
   }else warnings.add("SYNQORIA_OUTBOX_DB is not configured: clinical outbox events stay pending and the bed-state projection is not updated.");
-  return new Assembly(new ProductionRouter(routes),verifier,List.copyOf(warnings),outbox);
+  return new Assembly(new ProductionRouter(routes),verifier,List.copyOf(warnings),outbox,laboratoryAlerts);
  }
  private static ProductionRouter.Route route(String name,java.util.function.Predicate<URI> owns,HttpHandler handler){return new ProductionRouter.Route(name,owns,handler);}
  private static boolean startsWith(URI u,String prefix){return u.getRawPath()!=null&&u.getRawPath().startsWith(prefix);}
@@ -321,6 +322,7 @@ public final class ProductionCompositionRoot {
    catch(IOException|RuntimeException e){System.getLogger("org.synqoria.production").log(System.Logger.Level.ERROR,"JWKS refresh failed; the current keyset stays valid only until its window ends");}
   },1,1,TimeUnit.HOURS);
   if(a.outbox()!=null)a.outbox().start(Duration.ofSeconds(5));
+  if(a.laboratoryAlerts()!=null)a.laboratoryAlerts().start(Duration.ofSeconds(5));
   server.start();
   return server;
  }

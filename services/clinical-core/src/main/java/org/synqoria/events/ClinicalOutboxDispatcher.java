@@ -18,6 +18,8 @@ public final class ClinicalOutboxDispatcher {
  @FunctionalInterface public interface Connections { Connection open() throws SQLException; }
  /** Where events go (broker, HTTP, ...). Throwing means "not delivered": the event is retried. */
  @FunctionalInterface public interface Sink { void publish(Event event) throws Exception; }
+ /** The destination could not be reached. The event is retried for as long as that lasts and is never dead-lettered for it. */
+ public static final class Unavailable extends Exception { public Unavailable(String errorClass){super(errorClass);} }
  public record Event(UUID tenantId,UUID facilityId,UUID eventId,String aggregateType,UUID aggregateId,long aggregateRevision,String eventType,
                      int schemaVersion,UUID correlationId,String payload,int attempt){}
  public record Claim(Event event,UUID worker,long fence,Instant leaseUntil){}
@@ -40,15 +42,19 @@ public final class ClinicalOutboxDispatcher {
  /** Claims up to {@code limit} due events for {@code leaseSeconds} (1..300). An expired lease makes a stuck event claimable again with a higher fence. */
  public List<Claim> claim(UUID worker,Instant now,int limit,int leaseSeconds){return claim(worker,now,limit,leaseSeconds,null);}
  /** As above, limited to the given aggregate types when {@code aggregateTypes} is not null. */
- public List<Claim> claim(UUID worker,Instant now,int limit,int leaseSeconds,Set<String> aggregateTypes){
+ public List<Claim> claim(UUID worker,Instant now,int limit,int leaseSeconds,Set<String> aggregateTypes){return claim(worker,now,limit,leaseSeconds,aggregateTypes,null);}
+ /** As above. When {@code orderKey} names a payload field, an event waits until every earlier revision of the same aggregate type and field value is delivered or dead-lettered. */
+ public List<Claim> claim(UUID worker,Instant now,int limit,int leaseSeconds,Set<String> aggregateTypes,String orderKey){
   if(worker==null||now==null||limit<1||limit>100||leaseSeconds<1||leaseSeconds>300)throw new IllegalArgumentException("claim policy");
   Instant until=now.plusSeconds(leaseSeconds);
   return tx(c->{
    List<Claim> out=new ArrayList<>();
    try(PreparedStatement s=c.prepareStatement("SELECT tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload::text,delivery_attempts,fence "+
-     "FROM clinical_outbox WHERE delivered_at IS NULL AND dead_lettered_at IS NULL AND (lease_until IS NULL OR lease_until<=?) AND (next_attempt_at IS NULL OR next_attempt_at<=?) "+(aggregateTypes==null?"":"AND aggregate_type=ANY(?) ")+
-     "ORDER BY created_at,event_id LIMIT ? FOR UPDATE SKIP LOCKED")){
-    s.setQueryTimeout(10);s.setTimestamp(1,ts(now));s.setTimestamp(2,ts(now));int p=3;if(aggregateTypes!=null)s.setArray(p++,c.createArrayOf("text",aggregateTypes.toArray()));s.setInt(p,limit);
+     "FROM clinical_outbox o WHERE delivered_at IS NULL AND dead_lettered_at IS NULL AND (lease_until IS NULL OR lease_until<=?) AND (next_attempt_at IS NULL OR next_attempt_at<=?) "+(aggregateTypes==null?"":"AND aggregate_type=ANY(?) ")+
+     (orderKey==null?"":"AND NOT EXISTS(SELECT 1 FROM clinical_outbox e WHERE e.tenant_id=o.tenant_id AND e.facility_id=o.facility_id AND e.aggregate_type=o.aggregate_type AND e.payload->>?=o.payload->>? "+
+      "AND e.aggregate_revision<o.aggregate_revision AND e.delivered_at IS NULL AND e.dead_lettered_at IS NULL) ")+
+     "ORDER BY created_at,event_id LIMIT ? FOR UPDATE OF o SKIP LOCKED")){
+    s.setQueryTimeout(10);s.setTimestamp(1,ts(now));s.setTimestamp(2,ts(now));int p=3;if(aggregateTypes!=null)s.setArray(p++,c.createArrayOf("text",aggregateTypes.toArray()));if(orderKey!=null){s.setString(p++,orderKey);s.setString(p++,orderKey);}s.setInt(p,limit);
     try(ResultSet r=s.executeQuery()){
      while(r.next()){
       int attempt=r.getInt(11)+1;long fence=r.getLong(12)+1;
@@ -79,9 +85,9 @@ public final class ClinicalOutboxDispatcher {
  }
 
  /** Records a failed attempt: backoff then retry, or dead-letter once the attempt budget is spent. Returns true when dead-lettered; fenced like delivery. */
- public boolean markFailed(Claim claim,Instant now,String errorClass){
+ public boolean markFailed(Claim claim,Instant now,String errorClass){return markFailed(claim,now,errorClass,claim.event().attempt()>=maxAttempts);}
+ private boolean markFailed(Claim claim,Instant now,String errorClass,boolean dead){
   String klass=errorClass!=null&&ERROR_CLASS.matcher(errorClass).matches()?errorClass:"SINK_ERROR";
-  boolean dead=claim.event().attempt()>=maxAttempts;
   long factor=1L<<Math.min(20,Math.max(0,claim.event().attempt()-1));
   Duration backoff=baseBackoff.multipliedBy(factor);if(backoff.compareTo(maxBackoff)>0)backoff=maxBackoff;
   Instant next=now.plus(backoff);
@@ -98,12 +104,16 @@ public final class ClinicalOutboxDispatcher {
  /** One dispatch round: claim, publish each event, acknowledge or fail it. */
  public RunResult runOnce(UUID worker,Instant now,int limit,int leaseSeconds,Sink sink){return runOnce(worker,now,limit,leaseSeconds,null,sink);}
  /** One round over only the given aggregate types when {@code aggregateTypes} is not null. */
- public RunResult runOnce(UUID worker,Instant now,int limit,int leaseSeconds,Set<String> aggregateTypes,Sink sink){
+ public RunResult runOnce(UUID worker,Instant now,int limit,int leaseSeconds,Set<String> aggregateTypes,Sink sink){return runOnce(worker,now,limit,leaseSeconds,aggregateTypes,null,sink);}
+ /** As above, in revision order per {@code orderKey} when it is not null. */
+ public RunResult runOnce(UUID worker,Instant now,int limit,int leaseSeconds,Set<String> aggregateTypes,String orderKey,Sink sink){
   int ok=0,failed=0,dead=0;
-  for(Claim claim:claim(worker,now,limit,leaseSeconds,aggregateTypes)){
+  for(Claim claim:claim(worker,now,limit,leaseSeconds,aggregateTypes,orderKey)){
    try{
     sink.publish(claim.event());
     if(markDelivered(claim,Instant.now().isBefore(now)?now:Instant.now()))ok++;else failed++;
+   }catch(Unavailable e){
+    failed++;markFailed(claim,now,e.getMessage(),false);
    }catch(Exception e){
     failed++;if(markFailed(claim,now,"SINK_ERROR"))dead++;
    }
