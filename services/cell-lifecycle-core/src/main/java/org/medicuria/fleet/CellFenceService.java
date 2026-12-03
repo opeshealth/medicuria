@@ -54,7 +54,7 @@ public class CellFenceService {
 
  /** What the epoch worker of one cell has to apply, oldest first. An activation waits until every other cell of the route confirmed its fence. */
  public Map<String,Object> orders(Actor a,UUID cell){
-  a.require(Perm.FENCE_REPORT);
+  a.require(Perm.FENCE_REPORT);a.requireFenceCell(cell);
   return db.scoped(a,()->m("items",db.rows(ORDER+" WHERE o.target_cell=? AND o.status='PENDING' AND NOT (o.desired_state='ACTIVE' AND EXISTS("+
    "SELECT 1 FROM medicuria_fleet.cell_fence_orders f WHERE f.route_key=o.route_key AND f.target_cell<>o.target_cell AND f.desired_state='FENCED' AND f.status='PENDING' AND f.order_no<o.order_no)) ORDER BY o.order_no",cell)));
  }
@@ -62,7 +62,7 @@ public class CellFenceService {
   a.require(Perm.FENCE_REPORT);FleetService.req(r);
   return db.command(a,cmd,"FENCE_CONFIRM|"+id,r,()->{
    Map<String,Object> o=db.rows(ORDER+" WHERE o.id=? FOR UPDATE",id).stream().findFirst().orElseThrow(()->new Violation("not_found"));
-   a.requireTenant((UUID)o.get("tenantId"));
+   a.requireTenant((UUID)o.get("tenantId"));a.requireFenceCell((UUID)o.get("targetCell"));
    if(a.id().equals(o.get("issuedBy")))throw new Violation("completer_must_be_independent");
    if("WITHDRAWN".equals(o.get("status")))throw new Violation("invalid_transition");
    if(r.orderNo()!=((Number)o.get("orderNo")).longValue()||!o.get("routeKey").equals(r.routeKey())||!o.get("targetCell").equals(r.cellId())

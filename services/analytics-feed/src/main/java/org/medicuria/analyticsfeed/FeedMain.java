@@ -3,12 +3,11 @@ package org.medicuria.analyticsfeed;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.sql.DriverManager;
-import java.time.Duration;
 import java.util.*;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** run | run-once | status | source-authority KEY. Missing settings stop the process with a coded error; status exits 2 when a source is failing. */
+/** M28 supplies the source ids and credentials, so the configuration holds neither. run | run-once | status | source-authority KEY. Missing settings stop the process with a coded error; status exits 2 when a source is failing. */
 public final class FeedMain {
  private FeedMain(){}
  private static String need(JsonNode n,String f){
@@ -42,20 +41,20 @@ public final class FeedMain {
   JsonNode cfg=JsonMapper.builder().build().readTree(Files.readString(Path.of(path),StandardCharsets.UTF_8));
   List<Feed.Scope> scopes=new ArrayList<>();
   if(cfg.has("scopes"))for(JsonNode s:cfg.get("scopes"))scopes.add(new Feed.Scope(UUID.fromString(need(s,"cell")),UUID.fromString(need(s,"facility"))));
-  Map<String,Feed.Connections> dbs=new HashMap<>();Map<String,UUID> ids=new HashMap<>();
-  if(cfg.has("sources"))for(JsonNode s:cfg.get("sources")){dbs.put(need(s,"key"),db(need(s,"jdbcUrl"),need(s,"username"),secret(s,"passwordFile")));ids.put(need(s,"key"),UUID.fromString(need(s,"analyticsSourceId")));}
+  Map<String,Feed.Connections> dbs=new HashMap<>();
+  if(cfg.has("sources"))for(JsonNode s:cfg.get("sources")){dbs.put(need(s,"key"),db(need(s,"jdbcUrl"),need(s,"username"),secret(s,"passwordFile")));}
   JsonNode state=cfg.get("feedDatabase"),token=cfg.get("token");
   if(token==null)throw new IllegalStateException("feed_config_missing_token");
   FeedTokens tokens=new FeedTokens(need(token,"endpoint"),need(token,"clientId"),secret(token,"clientSecretFile"),need(token,"audience"),java.time.Clock.systemUTC());
   Feed.Connections own=db(need(state,"jdbcUrl"),need(state,"username"),secret(state,"passwordFile"));
   CellPlacements placements=CellPlacements.from(System::getenv);
   if(placements.declared())try(java.sql.Connection c=own.open()){placements.verify(c);}
-  Feed feed=new Feed(own,dbs,sources,scopes,ids,need(cfg,"analyticsBaseUrl"),
-   tokens,Duration.ofMinutes(5),200);
+  Feed feed=new Feed(own,dbs,sources,scopes,need(cfg,"analyticsBaseUrl"),
+   tokens);
   JsonMapper json=JsonMapper.builder().build();
   switch(mode){
    case "run-once"->{System.out.println(json.writeValueAsString(feed.runOnce()));return 0;}
-   case "run"->{while(!Thread.currentThread().isInterrupted()){System.out.println(json.writeValueAsString(feed.runOnce()));Thread.sleep(Duration.ofSeconds(30));}return 0;}
+   case "run"->{while(!Thread.currentThread().isInterrupted()){System.out.println(json.writeValueAsString(feed.runOnce()));Thread.sleep(feed.interval());}return 0;}
    case "status"->{var s=feed.status();System.out.println(json.writeValueAsString(s));return Feed.healthy(s)?0:2;}
    default->throw new IllegalStateException("feed_unknown_mode");
   }

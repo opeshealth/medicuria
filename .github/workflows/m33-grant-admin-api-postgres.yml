@@ -8,6 +8,7 @@ on:
       - apps/web/components/m33/**
       - apps/web/app/api/m33/**
       - tests/m33_grant_admin_*.test.mjs
+      - tests/m33_role_profiles_postgres.test.mjs
       - .github/workflows/m33-grant-admin-api-postgres.yml
   pull_request:
     paths:
@@ -16,6 +17,7 @@ on:
       - apps/web/components/m33/**
       - apps/web/app/api/m33/**
       - tests/m33_grant_admin_*.test.mjs
+      - tests/m33_role_profiles_postgres.test.mjs
       - .github/workflows/m33-grant-admin-api-postgres.yml
 permissions:
   contents: read
@@ -44,6 +46,6 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --no-package-lock --ignore-scripts pg@8.23.1
-      - run: node --test tests/m33_grant_admin_frontend.test.mjs tests/m33_grant_admin_api_postgres.test.mjs
+      - run: node --test --test-concurrency=1 tests/m33_grant_admin_frontend.test.mjs tests/m33_grant_admin_api_postgres.test.mjs tests/m33_role_profiles_postgres.test.mjs
         env:
           MEDICURIA_POSTGRES_INTEGRATION: '1'

@@ -59,7 +59,7 @@ test("no persona holds every capability and new personas carry no approval or co
   assert.ok(held(p).length<all.size,k);assert.ok(!held(p).includes("*"),k);
   // Only the booking clerk may call two services: scheduling, and clinical to issue the identity proof. The clinical entry carries no permission; the clinical roster decides.
   if(k==="scheduler")assert.deepEqual(p.ents.map(e=>e.split("=")[0]),["medicuria-synthetic-scheduling","$CLIN"]);
-  else assert.equal(p.ents.length,1,k+": one audience per persona");
+  else assert.equal(p.ents.length,["clinician","pharmacist","pharmacistdenied"].includes(k)?2:1,k+": one audience per persona");
  }
  for(const k of ["billing","hrmanager","storekeeper","facilities","driver","dietitian","mortuary","itadmin","auditor","patient"])
   assert.doesNotMatch(held(personas.get(k)).join(","),/approve|config|authorize|manage|activate/,k);
@@ -68,6 +68,16 @@ test("the Doctor persona reads laboratory and medication work of its own patient
  const grant=k=>seed.match(new RegExp("^grant\\.4\\."+k+"=(.*)$","m"))[1];
  assert.equal(grant("actor"),"$CLINICIAN");assert.equal(grant("patients"),"$PATIENT","an empty list would not be the doctor's care scope");
  assert.deepEqual(grant("capabilities").split(",").filter(c=>/^(lab|medication|dispense|m37)[:.]/.test(c)).sort(),["lab:critical_ack","lab:read","medication:read"]);
+});
+test("role profiles of the demo accounts: facility work, the own inbox, and a restricted denied account for each",()=>{
+ const roster=k=>{const m=seed.match(new RegExp("^[$]"+k+"[|](P?)[|](.*)$","m"));return {patients:m[1],caps:m[2].split(",")};};
+ for(const k of ["LABTECH","LABVERIFIER"])assert.ok(roster(k).caps.includes("lab:facility"),k);
+ assert.ok(roster("PHARMACIST").caps.includes("medication:facility"));
+ assert.doesNotMatch(roster("PHARMACIST").caps.join(),/prescribe|authorize|administer|approve|override/);
+ for(const k of ["LABTECHBENCH","PHARMDENIED"]){assert.doesNotMatch(roster(k).caps.join(),/:facility/,k);assert.equal(roster(k).patients,"",k);}
+ assert.deepEqual(personas.get("clinician").ents,["$CLIN=","$OPS=m37:inbox"]);
+ assert.match(seed,/^\$CLINICIAN\|m37:inbox$/m,"the inbox also needs a current workforce grant");
+ assert.doesNotMatch(seed,/^\$(ITADMIN|AUDITOR)\|/m,"an administrator gets no clinical or operations grant");
 });
 test("the patient persona is portal-only and gets no staff session",()=>{
  assert.deepEqual(personas.get("patient").ents,["medicuria-synthetic-portal=patient.self"]);

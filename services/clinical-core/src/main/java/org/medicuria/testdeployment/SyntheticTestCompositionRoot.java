@@ -41,7 +41,7 @@ public final class SyntheticTestCompositionRoot {
  private SyntheticTestCompositionRoot(){}
  public static final String HEADER="X-Medicuria-Synthetic-Data-Only";
 
- public record Assembly(Map<String,HttpHandler> routes,List<String> banner,org.medicuria.events.ClinicalOutboxRunner outbox){}
+ public record Assembly(Map<String,HttpHandler> routes,List<String> banner,org.medicuria.events.ClinicalOutboxRunner outbox,org.medicuria.events.ClinicalOutboxRunner laboratoryAlerts){}
 
  public static List<String> banner(SyntheticDeploymentConfig cfg){
   List<String> l=new ArrayList<>();
@@ -147,14 +147,20 @@ public final class SyntheticTestCompositionRoot {
   var diagnoses=new DiagnosisHttpHandler(bearer,scoped::forActor,clock);
   routes.put("/api/v1/clinical",marked(x->{String p=x.getRequestURI().getRawPath();if(DiagnosisHttpHandler.handles(p))diagnoses.handle(x);else if(org.medicuria.allergy.AllergyHttpHandler.handles(p))allergies.handle(x);else if(org.medicuria.doseadministration.DoseAdministrationHttpHandler.handles(p))doses.handle(x);else beds.handle(x);}));
   // The dispatcher role is separate from the runtime role. Without its settings events stay pending in the outbox, and the banner says so.
-  org.medicuria.events.ClinicalOutboxRunner outbox=null;List<String> lines=new ArrayList<>(banner(cfg));
+  org.medicuria.events.ClinicalOutboxRunner outbox=null,laboratoryAlerts=null;List<String> lines=new ArrayList<>(banner(cfg));
   String outboxUrl=env.apply("MEDICURIA_OUTBOX_DB_URL");
   if(outboxUrl!=null&&!outboxUrl.isBlank()){
    String outboxUser=env.apply("MEDICURIA_OUTBOX_DB_USER"),outboxPassword=env.apply("MEDICURIA_OUTBOX_DB_PASSWORD");
-   outbox=org.medicuria.facility.BedProjectionOutbox.runner(ds,()->{java.sql.Connection c=DriverManager.getConnection(outboxUrl,outboxUser,outboxPassword);c.setAutoCommit(false);return c;},clock);
+   org.medicuria.events.ClinicalOutboxDispatcher.Connections dispatcher=()->{java.sql.Connection c=DriverManager.getConnection(outboxUrl,outboxUser,outboxPassword);c.setAutoCommit(false);return c;};
+   outbox=org.medicuria.facility.BedProjectionOutbox.runner(ds,dispatcher,clock);
+   // Same relay as production. It asks the synthetic issuer for its own token.
+   Map<String,String> alerts=new HashMap<>();
+   for(String k:List.of("ORIGIN","ISSUER","AUDIENCE","SERVICE_ACTOR_ID","TOKEN_ENDPOINT","CLIENT_ID","CLIENT_SECRET_FILE")){String v=env.apply(org.medicuria.laboratory.LabNotificationRelay.PREFIX+k);if(v!=null&&!v.isBlank())alerts.put(org.medicuria.laboratory.LabNotificationRelay.PREFIX+k,v);}
+   String cell=env.apply("MEDICURIA_TEST_CELL_ID"),tenant=env.apply("MEDICURIA_TEST_TENANT_ID");
+   if(cell!=null&&tenant!=null)laboratoryAlerts=org.medicuria.laboratory.LabNotificationRelay.configured(alerts,dispatcher,UUID.fromString(cell),UUID.fromString(tenant),clock,lines);
   }else lines.add("MEDICURIA_OUTBOX_DB_URL is not configured: clinical outbox events stay pending.");
   projection.worker(outbox);
-  return new Assembly(Collections.unmodifiableMap(routes),List.copyOf(lines),outbox);
+  return new Assembly(Collections.unmodifiableMap(routes),List.copyOf(lines),outbox,laboratoryAlerts);
  }
 
  private static HttpHandler marked(HttpHandler delegate){
@@ -178,6 +184,7 @@ public final class SyntheticTestCompositionRoot {
   a.routes().forEach(server::createContext);
   server.setExecutor(Executors.newFixedThreadPool(8));
   if(a.outbox()!=null)a.outbox().start(java.time.Duration.ofSeconds(5));
+  if(a.laboratoryAlerts()!=null)a.laboratoryAlerts().start(java.time.Duration.ofSeconds(5));
   server.start();
   return server;
  }

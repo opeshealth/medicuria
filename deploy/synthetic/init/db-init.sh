@@ -62,6 +62,11 @@ while read -r db role pw; do
   echo "$svc: migrations_applied=$count ok=$ok tables_without_force_rls=$norls"
 done < /run/medicuria/role_passwords
 
+# The optional M07 to M26 delivery login, commissioned with the production script. Its facility binding is written by seed.sh.
+$PSQL -d postgres -c "CREATE ROLE medicuria_nutrition_delivery NOLOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS" \
+  -c "GRANT medicuria_nutrition_delivery TO medicuria_nutrition_relay WITH ADMIN FALSE, INHERIT FALSE, SET TRUE" || rc=1
+if ! $PSQL -d clinical_synthetic_test -c "GRANT CONNECT ON DATABASE clinical_synthetic_test TO medicuria_nutrition_relay" -f /commissioning/m07_nutrition_delivery.sql >/tmp/out 2>&1; then echo "FAIL nutrition delivery: $(grep -m1 ERROR /tmp/out)"; rc=1; fi
+
 # Worker source grants, printed by the worker images (see gen-authority.sh). Absent when the workers profile is not used.
 for f in /authority/*.sql; do
   [ -f "$f" ] || continue

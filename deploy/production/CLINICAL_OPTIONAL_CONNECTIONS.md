@@ -6,12 +6,13 @@ Settings groups in the chart for M04, M06, M08, M09 and M11. All are off by defa
 
 | Value | Meaning |
 | --- | --- |
-| `bedProjection.enabled` | Starts the worker that applies bed events to `bed_state_projection` |
+| `bedProjection.enabled` | Starts the worker that applies bed events to `bed_state_projection`. On by default |
+| `bedProjection.generatePassword` | Creates the password once in the cluster and pushes it to the store only if none exists there. On by default |
 
 Steps:
 
-1. Store a new random password at `<secretStore.pathPrefix>/clinical-core/outbox-db-password`. Never put it in values.
-2. Set `bedProjection.enabled: true` and upgrade. The provision job sets the existing role `medicuria_outbox_dispatcher` to LOGIN with the restricted runtime attributes, sets this password and grants CONNECT on `medicuria_clinical`. clinical-core receives `MEDICURIA_OUTBOX_DB_URL`, `_USER` and `_PASSWORD`. The URL is the clinical database URL with `sslmode=verify-full`.
+1. With `generatePassword: true` nobody handles the password. This needs a secret store that accepts PushSecret. With `false`, store a random password at `<secretStore.pathPrefix>/clinical-core/outbox-db-password` first. Never put it in values.
+2. Install or upgrade. The provision job sets the existing role `medicuria_outbox_dispatcher` to LOGIN with the restricted runtime attributes, sets this password and grants CONNECT on `medicuria_clinical`. clinical-core receives `MEDICURIA_OUTBOX_DB_URL`, `_USER` and `_PASSWORD`. The URL is the clinical database URL with `sslmode=verify-full`.
 3. Check `/health/ready`: `bedProjection.state` becomes `CURRENT` or `CATCHING_UP`. Alert when it is anything else for more than one minute.
 
 To rotate the password, change the stored value, wait for the External Secrets refresh, then run an upgrade and restart clinical-core. The pod reads the password only at start. Between the provision job and the restart, new dispatcher connections from old pods fail and the state becomes stale. Bed placement is not affected.
@@ -69,12 +70,13 @@ A missing or expired token does not stop clinical-core. M08 answers `formulary_u
 | Value | Meaning |
 | --- | --- |
 | `laboratoryAlerts.enabled` | clinical-core hands M11 report and critical alert events to M37 in operations-core. Requires `bedProjection`, which supplies the outbox login |
+| `laboratoryAlerts.clientId` | Optional. clinical-core then gets and renews its own token at `oidc.tokenEndpoint` with `clinical-core/m11-alerts/client-secret`, at most 900 seconds each. No token files are mounted |
 | `laboratoryAlerts.serviceActorId`, `.facilityIds`, `.refreshSeconds` | As above, with a dedicated identity |
 
 1. clinical-core receives `MEDICURIA_M11_ALERTS_` + `ORIGIN`, `ISSUER`, `AUDIENCE`, `SERVICE_ACTOR_ID` and `TOKEN_DIR` (`/run/medicuria/m11-alerts`).
 2. Tokens follow the steps above. The store path is `clinical-core/m11-alerts/<facility UUID>/token`. The permission list is exactly `m37:create`.
 3. In M37, register, approve and activate the templates `M11_REPORT_RELEASED`, `M11_REPORT_AMENDED`, `M11_CRITICAL_RESULT` and `M11_CRITICAL_ESCALATED`.
-4. Before the first start, decide what happens to M11 events that are already pending. The relay sends all of them.
+4. Nothing has to be decided about events that are already pending. On its first start in a facility the relay compares each one with the current report version and the acknowledgement. It closes a report message that a later amendment replaced, and a critical alert that was already acknowledged, and records both event ids in `lab_alert_suppressions`. Everything else is sent once, unacknowledged critical results first. A critical alert nobody acknowledged is never closed, also not after repeated refusals; the database refuses it too.
 
 A missing or expired token keeps the event pending with `last_error_class` `M37_UNAVAILABLE` and an ERROR log line. Alert on that line and on dead-lettered `lab_report` and `lab_critical` events.
 

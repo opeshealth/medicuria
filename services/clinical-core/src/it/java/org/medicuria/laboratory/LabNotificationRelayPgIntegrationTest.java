@@ -75,7 +75,9 @@ final class LabNotificationRelayPgIntegrationTest {
   configured();
   Received r = fx.receivedSpecimen(doctor, tech, "SYN-T1");
   down = true;
-  UUID result = verified(r, "5.75"), v1 = released(r), v2 = amended(result, v1);
+  UUID result = verified(r, "5.75"), v1 = released(r);
+  round(); // the relay has started in this facility: from here on every event is sent, in order
+  UUID v2 = amended(result, v1);
   for (int i = 0; i < 15; i++) round();
   assertEquals(2L, pending()); assertEquals(0L, dead(), "an outage never dead-letters a report");
   assertEquals("M37_UNAVAILABLE", scalar("SELECT last_error_class FROM clinical_outbox WHERE tenant_id=? AND event_type='lab.report.released'", fx.tenant), "the failure is visible on the event");
@@ -132,6 +134,50 @@ final class LabNotificationRelayPgIntegrationTest {
   try (Connection c = dispatcher(); Statement s = c.createStatement()) {
    assertEquals("42501", assertThrows(SQLException.class, () -> s.executeQuery("SELECT 1 FROM lab_reports")).getSQLState());
   }
+ }
+
+ private String traced(String type) throws SQLException {
+  return scalar("SELECT s.reason FROM lab_alert_suppressions s JOIN clinical_outbox o USING(tenant_id,facility_id,event_id) WHERE s.tenant_id=? AND o.event_type=?", fx.tenant, type);
+ }
+ private void critical() throws Exception {
+  fx.configure(maker, checker, "CRITICAL_LIMIT", LabFixture.interval("SYN-T1", "SYN-A1", "SYN-U", "2.0", "9.0"));
+  fx.configure(maker, checker, "ESCALATION_TIMER", LabFixture.timer(60));
+ }
+ private void acknowledge(String alert) throws Exception {
+  var d = new TrustedAccessContext(fx.tenant, fx.fac, doctor, Set.of("lab:read", "lab:critical_ack"), Set.of());
+  new LabCriticalService(fx.kernel(d)).acknowledge(d, UUID.randomUUID(), UUID.fromString(alert), true, null, Instant.now().plusSeconds(130));
+ }
+
+ @Test void theFirstStartSendsOpenCriticalResultsFirstAndOnlyTheCurrentReport() throws Exception {
+  configured(); critical();
+  Received r = fx.receivedSpecimen(doctor, tech, "SYN-T1");
+  UUID result = verified(r, "5.75"), v2 = amended(result, released(r));
+  String done = scalar("SELECT notification_id::text FROM lab_critical_notifications WHERE result_id=?", verified(fx.receivedSpecimen(doctor, tech, "SYN-T1"), "1.5"));
+  acknowledge(done);
+  String open = scalar("SELECT notification_id::text FROM lab_critical_notifications WHERE result_id=?", verified(fx.receivedSpecimen(doctor, tech, "SYN-T1"), "1.4"));
+  down = true; round(); down = false;
+  round(); round();
+  assertEquals(List.of("m11:critical/" + open, "m11:order/" + r.order() + "/report/" + v2 + "/v2"), fields().stream().map(f -> f.get("escalationRef")).toList());
+  assertEquals(2, sent.size()); assertEquals(0L, pending()); assertEquals(0L, dead());
+  assertEquals("REPORT_AMENDED_LATER", traced("lab.report.released")); assertEquals("CRITICAL_ALREADY_ACKNOWLEDGED", traced("lab.critical.created"));
+  assertEquals(2L, count("SELECT count(*) FROM lab_alert_suppressions WHERE tenant_id=?", fx.tenant), "the open critical result has no trace row: it was sent");
+  try (Connection c = dispatcher(); Statement s = c.createStatement()) {
+   assertEquals("42501", assertThrows(SQLException.class, () -> s.executeUpdate("DELETE FROM lab_alert_suppressions")).getSQLState());
+  }
+  // The database itself refuses to close an unacknowledged critical result.
+  try (var c = admin()) {
+   assertEquals("23514", assertThrows(SQLException.class, () -> exec(c, "INSERT INTO lab_alert_suppressions(tenant_id,facility_id,event_id,reason,superseding_event_id) SELECT o.tenant_id,o.facility_id,o.event_id,'CRITICAL_ALREADY_ACKNOWLEDGED',a.event_id FROM clinical_outbox o JOIN clinical_outbox a ON a.tenant_id=o.tenant_id AND a.event_type='lab.critical.acknowledged' WHERE o.tenant_id=? AND o.event_type='lab.critical.created' AND o.aggregate_id=?::uuid", fx.tenant, open)).getSQLState());
+  }
+ }
+
+ @Test void aRefusedCriticalAlertIsRetriedUntilTheResultIsAcknowledged() throws Exception {
+  configured(); critical(); refuse = true;
+  String alert = scalar("SELECT notification_id::text FROM lab_critical_notifications WHERE result_id=?", verified(fx.receivedSpecimen(doctor, tech, "SYN-T1"), "1.5"));
+  for (int i = 0; i < 14; i++) round();
+  assertEquals(0L, dead()); assertEquals(1L, pending());
+  assertEquals("M37_REFUSED", scalar("SELECT last_error_class FROM clinical_outbox WHERE tenant_id=? AND event_type='lab.critical.created'", fx.tenant));
+  acknowledge(alert); round();
+  assertEquals(1L, dead()); assertEquals(0L, pending());
  }
 
  /** operations-core checks that M37 accepts this same file (M11AlertContractTest). */

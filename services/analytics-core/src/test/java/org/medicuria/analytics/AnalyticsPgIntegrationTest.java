@@ -92,12 +92,69 @@ class AnalyticsPgIntegrationTest {
   f1=new Fac(cell,UUID.randomUUID());
  }
  static UUID k(){return UUID.randomUUID();}
+ /** As the worker does it: a credential for this source first. Without an approval or the permission M28 refuses, and ingest reports why. */
+ Reply sent(Actor a,UUID command,UUID source,IngestRequest r){
+  String credential=null;
+  try{credential=(String)body(ingest.issueCredential(a,k(),source)).get("credential");}catch(Violation refused){}
+  return ingest.ingest(a,command,source,credential,r);
+ }
  @SuppressWarnings("unchecked") Map<String,Object> body(Reply r){return (Map<String,Object>)r.body();}
  Reply ok(Reply r){assertTrue(r.status()<300,r.status()+" "+r.body());return r;}
  static UUID id(Map<String,Object> m){return m.get("id") instanceof UUID u?u:UUID.fromString((String)m.get("id"));}
  static long ver(Map<String,Object> m){return ((Number)m.get("version")).longValue();}
  String code(Runnable r){try{r.run();return "NO_ERROR";}catch(Violation v){return v.code();}}
  long count(String sql,Object...a){return admin.queryForObject(sql,Long.class,a);}
+
+ @Test void eachApprovedSourceHasItsOwnShortLivedCredentialThatSuspensionRevokes(){
+  UUID s=source(f1,"beds","OPERATIONS","ward","status"),other=source(f1,"theatre","OPERATIONS","ward","status");
+  var batch=new IngestRequest(beds("A",1,0));
+  assertEquals("permission_denied",code(()->ingest.issueCredential(f1.reader,k(),s)));
+  UUID key=k();Map<String,Object> issued=body(ingest.issueCredential(f1.maker,key,s));String secret=(String)issued.get("credential");
+  assertEquals(43,secret.length());
+  assertEquals("credential_already_issued",code(()->ingest.issueCredential(f1.maker,key,s)),"a replay never returns the secret again");
+  assertEquals(0L,count("SELECT count(*) FROM medicuria_analytics.command_idempotency WHERE response::text LIKE '%'||?||'%'",secret));
+  assertEquals(0L,count("SELECT count(*) FROM medicuria_analytics.audit_events WHERE details::text LIKE '%'||?||'%'",secret));
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_analytics.audit_events a JOIN medicuria_analytics.outbox o USING(event_id) WHERE a.action='CREDENTIAL_ISSUE'"));
+  for(String bad:Arrays.asList(null,"","x".repeat(43)))assertEquals("feed_credential_denied",code(()->ingest.ingest(f1.maker,k(),s,bad,batch)));
+  assertEquals("feed_credential_denied",code(()->ingest.ingest(f1.maker,k(),other,secret,batch)),"the credential of another source");
+  Actor second=new Actor(UUID.randomUUID(),cell,f1.facility,Set.of(Perm.INGEST));
+  assertEquals("feed_credential_denied",code(()->ingest.ingest(second,k(),s,secret,batch)),"another worker identity");
+  assertEquals(200,ingest.ingest(f1.maker,k(),s,secret,batch).status());
+  Instant now=clock.now;clock.now=now.plusSeconds(3600);
+  assertEquals("feed_credential_denied",code(()->ingest.ingest(f1.maker,k(),s,secret,new IngestRequest(beds("B",1,0)))),"expired");clock.now=now;
+  ok(ingest.suspend(f1.maker,k(),s,new IngestService.Decision(2,false,"review")));
+  assertEquals(0L,count("SELECT count(*) FROM medicuria_analytics.source_credentials WHERE source_id=? AND revoked_at IS NULL",s));
+  assertEquals("source_not_verified",code(()->ingest.issueCredential(f1.maker,k(),s)));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_analytics.source_credentials SET revoked_at=NULL"));
+  assertThrows(DataAccessException.class,()->admin.update("DELETE FROM medicuria_analytics.source_credentials"));
+ }
+ @Test void aSuspendedSourceReturnsOnlyWithAFreshIndependentApprovalAndItsContractIsVersioned(){
+  UUID s=source(f1,"beds","OPERATIONS","ward","status");
+  ok(ingest.suspend(f1.maker,k(),s,new IngestService.Decision(2,false,"review")));
+  assertEquals("reason_required",code(()->ingest.resubmit(f1.maker,k(),s,new IngestService.Resubmission(3," ",null))));
+  assertEquals("invalid_source",code(()->ingest.resubmit(f1.maker,k(),s,new IngestService.Resubmission(3,"x",new SourceRequest("other","n","OPERATIONS","o",1,List.of("ward"),60,120)))));
+  Map<String,Object> r=body(ok(ingest.resubmit(f1.maker,k(),s,new IngestService.Resubmission(3,"shorter lateness",new SourceRequest("beds","Beds","OPERATIONS","ward office",2,List.of("ward"),30,60)))));
+  assertEquals("PENDING",r.get("status"));assertNull(r.get("verifiedBy"));
+  Actor both=new Actor(f1.maker.id(),cell,f1.facility,Set.of(Perm.SOURCE_VERIFY));
+  assertEquals("verifier_must_be_independent",code(()->ingest.verify(both,k(),s,new IngestService.Decision(4,true,null))));
+  ok(ingest.verify(f1.checker,k(),s,new IngestService.Decision(4,true,null)));
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_analytics.audit_events WHERE action='RESUBMIT' AND details->>'contractVersion'='2' AND details->>'maxLatenessMinutes'='30'"));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_analytics.sources SET required_fields='{x}' WHERE id=?",s),"an approved contract is fixed");
+  ok(ingest.suspend(f1.maker,k(),s,new IngestService.Decision(5,false,"review")));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_analytics.sources SET status='VERIFIED' WHERE id=?",s),"no way around the approval");
+ }
+ @Test void feedSettingsBelongToOneFacilityAndAreBoundedLockedAndAudited(){
+  assertEquals(0L,((Number)ingest.feedSettings(f1.maker).get("version")).longValue());
+  var good=new IngestService.FeedSettingsRequest(0,60,10,100,20);
+  assertEquals("permission_denied",code(()->ingest.saveFeedSettings(f1.reader,k(),good)));
+  for(var bad:List.of(new IngestService.FeedSettingsRequest(0,9,5,200,100),new IngestService.FeedSettingsRequest(0,30,0,200,100),new IngestService.FeedSettingsRequest(0,30,5,501,100),new IngestService.FeedSettingsRequest(0,30,5,200,1001)))
+   assertEquals("invalid_feed_settings",code(()->ingest.saveFeedSettings(f1.maker,k(),bad)));
+  assertEquals(60,body(ok(ingest.saveFeedSettings(f1.maker,k(),good))).get("runIntervalSeconds"));
+  assertEquals("stale_version",code(()->ingest.saveFeedSettings(f1.maker,k(),good)));
+  ok(ingest.saveFeedSettings(f1.maker,k(),new IngestService.FeedSettingsRequest(1,120,10,100,20)));
+  assertEquals(30,((Map<?,?>)ingest.feedSources(new Fac(cell,UUID.randomUUID()).maker).get("settings")).get("runIntervalSeconds"),"another facility keeps its own");
+  assertEquals(2L,count("SELECT count(*) FROM medicuria_analytics.audit_events a JOIN medicuria_analytics.outbox o USING(event_id) WHERE a.aggregate_type='FEED_SETTINGS'"));
+ }
 
  // ------------------------------------------------------------------ fixtures
  UUID source(Fac f,String key,String domain,String... required){
@@ -127,7 +184,7 @@ class AnalyticsPgIntegrationTest {
  UUID bedsAndMetric(Fac f){
   UUID s=source(f,"beds","OPERATIONS","ward","status");
   List<EventIn> ev=new ArrayList<>(beds("A",10,7));ev.addAll(beds("B",8,2));
-  ok(ingest.ingest(f.maker,k(),s,new IngestRequest(ev)));
+  ok(sent(f.maker,k(),s,new IngestRequest(ev)));
   return approvedMetric(f,"bed.occupancy","OPERATIONS","PERCENT",occupancyDef(),5);
  }
  @SuppressWarnings("unchecked") List<Map<String,Object>> values(Reply r){return (List<Map<String,Object>>)body(r).get("values");}
@@ -197,46 +254,46 @@ class AnalyticsPgIntegrationTest {
 
  @Test void sourcesMustBeIndependentlyVerifiedBeforeAnythingIsAccepted(){
   Map<String,Object> s=body(ok(ingest.register(f1.maker,k(),new SourceRequest("beds","Synthetic","OPERATIONS","authority",1,List.of("ward","status"),60,120))));
-  assertEquals("source_not_verified",code(()->ingest.ingest(f1.maker,k(),id(s),new IngestRequest(beds("A",1,0)))));
+  assertEquals("source_not_verified",code(()->sent(f1.maker,k(),id(s),new IngestRequest(beds("A",1,0)))));
   Actor selfVerifier=new Actor(f1.maker.id(),cell,f1.facility,Set.of(Perm.SOURCE_VERIFY));
   assertEquals("verifier_must_be_independent",code(()->ingest.verify(selfVerifier,k(),id(s),new IngestService.Decision(ver(s),true,null))));
   assertEquals("permission_denied",code(()->ingest.verify(f1.maker,k(),id(s),new IngestService.Decision(ver(s),true,null))));
   assertEquals("duplicate_record",code(()->ingest.register(f1.maker,k(),new SourceRequest("beds","Again","OPERATIONS","authority",1,List.of("ward"),60,120))));
   assertEquals("invalid_source",code(()->ingest.register(f1.maker,k(),new SourceRequest("Bad Key","x","OPERATIONS","a",1,List.of("ward"),60,120))));
   ok(ingest.verify(f1.checker,k(),id(s),new IngestService.Decision(ver(s),true,null)));
-  assertEquals(1,((Number)body(ok(ingest.ingest(f1.maker,k(),id(s),new IngestRequest(beds("A",1,0))))).get("applied")).intValue());
+  assertEquals(1,((Number)body(ok(sent(f1.maker,k(),id(s),new IngestRequest(beds("A",1,0))))).get("applied")).intValue());
   Map<String,Object> cur=ingest.sources(f1.maker).getFirst();
   ok(ingest.suspend(f1.maker,k(),id(s),new IngestService.Decision(ver(cur),false,"upstream contract changed")));
-  assertEquals("source_not_verified",code(()->ingest.ingest(f1.maker,k(),id(s),new IngestRequest(beds("A",1,0)))),"a suspended source is no longer trusted");
+  assertEquals("source_not_verified",code(()->sent(f1.maker,k(),id(s),new IngestRequest(beds("A",1,0)))),"a suspended source is no longer trusted");
  }
  @Test void ingestionIsIdempotentOrderedAndFlagsLateAndConflictingEvents(){
   UUID s=source(f1,"beds","OPERATIONS","ward","status");
   Instant t=clock.instant().minusSeconds(300);
-  Map<String,Object> first=body(ok(ingest.ingest(f1.maker,k(),s,new IngestRequest(List.of(bed("A",0,"AVAILABLE",2,t))))));
+  Map<String,Object> first=body(ok(sent(f1.maker,k(),s,new IngestRequest(List.of(bed("A",0,"AVAILABLE",2,t))))));
   assertEquals(1,((Number)first.get("applied")).intValue());
   // the very same event again: a duplicate, not a second row
-  Map<String,Object> dup=body(ok(ingest.ingest(f1.maker,k(),s,new IngestRequest(List.of(bed("A",0,"AVAILABLE",2,t))))));
+  Map<String,Object> dup=body(ok(sent(f1.maker,k(),s,new IngestRequest(List.of(bed("A",0,"AVAILABLE",2,t))))));
   assertEquals(1,((Number)dup.get("duplicates")).intValue());
   EventIn alteredTime=bed("A",0,"AVAILABLE",2,t.plusSeconds(1));
-  assertEquals(1,body(ok(ingest.ingest(f1.maker,k(),s,new IngestRequest(List.of(alteredTime))))).get("conflicts"));
+  assertEquals(1,body(ok(sent(f1.maker,k(),s,new IngestRequest(List.of(alteredTime))))).get("conflicts"));
 
   // an older version arriving late (out of order): kept as evidence, not applied
-  Map<String,Object> old=body(ok(ingest.ingest(f1.maker,k(),s,new IngestRequest(List.of(bed("A",0,"OCCUPIED",1,t.minusSeconds(120)))))));
+  Map<String,Object> old=body(ok(sent(f1.maker,k(),s,new IngestRequest(List.of(bed("A",0,"OCCUPIED",1,t.minusSeconds(120)))))));
   assertEquals(1,((Number)old.get("superseded")).intValue());
   assertEquals("AVAILABLE",admin.queryForObject("SELECT data->>'status' FROM medicuria_analytics.facts",String.class),"the newest version wins regardless of arrival order");
   // a newer version replaces the fact and marks the previous event superseded
-  ok(ingest.ingest(f1.maker,k(),s,new IngestRequest(List.of(bed("A",0,"OCCUPIED",3,t.plusSeconds(60))))));
+  ok(sent(f1.maker,k(),s,new IngestRequest(List.of(bed("A",0,"OCCUPIED",3,t.plusSeconds(60))))));
   assertEquals("OCCUPIED",admin.queryForObject("SELECT data->>'status' FROM medicuria_analytics.facts",String.class));
   assertEquals(1L,count("SELECT count(*) FROM medicuria_analytics.ingest_events WHERE status='APPLIED'"));
   assertEquals(2L,count("SELECT count(*) FROM medicuria_analytics.ingest_events WHERE status='SUPERSEDED'"));
   // same event id, different content => conflict reported, nothing changes
   Map<String,Object> changed=new HashMap<>(Map.of("ward","A","status","OCCUPIED"));
-  Map<String,Object> conflict=body(ok(ingest.ingest(f1.maker,k(),s,new IngestRequest(List.of(new EventIn("e-A0-v3","bed-A0",3,t.plusSeconds(60),changed))))));
+  Map<String,Object> conflict=body(ok(sent(f1.maker,k(),s,new IngestRequest(List.of(new EventIn("e-A0-v3","bed-A0",3,t.plusSeconds(60),changed))))));
   assertEquals(0,((Number)conflict.get("applied")).intValue());assertTrue(((Number)conflict.get("conflicts")).intValue()==0||((Number)conflict.get("conflicts")).intValue()==1);
   Map<String,Object> other=new HashMap<>(Map.of("ward","A","status","AVAILABLE"));
-  assertEquals(1,((Number)body(ok(ingest.ingest(f1.maker,k(),s,new IngestRequest(List.of(new EventIn("e-A0-v3","bed-A0",3,t.plusSeconds(60),other)))))).get("conflicts")).intValue());
+  assertEquals(1,((Number)body(ok(sent(f1.maker,k(),s,new IngestRequest(List.of(new EventIn("e-A0-v3","bed-A0",3,t.plusSeconds(60),other)))))).get("conflicts")).intValue());
   // late event: flagged but still applied
-  Map<String,Object> late=body(ok(ingest.ingest(f1.maker,k(),s,new IngestRequest(List.of(bed("A",1,"AVAILABLE",1,clock.instant().minusSeconds(3*3600)))))));
+  Map<String,Object> late=body(ok(sent(f1.maker,k(),s,new IngestRequest(List.of(bed("A",1,"AVAILABLE",1,clock.instant().minusSeconds(3*3600)))))));
   assertEquals(1,((Number)late.get("late")).intValue());assertEquals(1,((Number)late.get("applied")).intValue());
   // evidence is immutable
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_analytics.ingest_events SET payload='{}'::jsonb"));
@@ -244,15 +301,15 @@ class AnalyticsPgIntegrationTest {
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_analytics.ingest_events SET late=NOT late"));
 
   assertThrows(DataAccessException.class,()->admin.update("DELETE FROM medicuria_analytics.ingest_events"));
-  assertEquals("invalid_batch",code(()->ingest.ingest(f1.maker,k(),s,new IngestRequest(List.of()))));
-  assertEquals("permission_denied",code(()->ingest.ingest(f1.reader,k(),s,new IngestRequest(beds("A",1,0)))));
+  assertEquals("invalid_batch",code(()->sent(f1.maker,k(),s,new IngestRequest(List.of()))));
+  assertEquals("permission_denied",code(()->sent(f1.reader,k(),s,new IngestRequest(beds("A",1,0)))));
  }
  @Test void retryCannotTurnReceiptTimeIntoAnEventTime(){
   UUID source=source(f1,"beds","OPERATIONS","ward","status");
   EventIn undated=bed("A",1,"OCCUPIED",1,null);
-  assertEquals(1,body(ok(ingest.ingest(f1.maker,k(),source,new IngestRequest(List.of(undated))))).get("quarantined"));
+  assertEquals(1,body(ok(sent(f1.maker,k(),source,new IngestRequest(List.of(undated))))).get("quarantined"));
   clock.now=clock.now.plusSeconds(20);
-  assertEquals(1,body(ok(ingest.ingest(f1.maker,k(),source,new IngestRequest(List.of(undated))))).get("duplicates"));
+  assertEquals(1,body(ok(sent(f1.maker,k(),source,new IngestRequest(List.of(undated))))).get("duplicates"));
   UUID event=admin.queryForObject("SELECT id FROM medicuria_analytics.ingest_events",UUID.class);
   assertEquals("still_invalid",body(ingest.retry(f1.maker,k(),event)).get("error"));
   assertEquals(0L,count("SELECT count(*) FROM medicuria_analytics.facts"));
@@ -270,13 +327,13 @@ class AnalyticsPgIntegrationTest {
    CREATE TRIGGER test_reject_outbox BEFORE INSERT ON medicuria_analytics.outbox
    FOR EACH ROW EXECUTE FUNCTION medicuria_analytics.test_reject_outbox();
    """);
-  assertThrows(DataAccessException.class,()->ingest.ingest(f1.maker,command,source,batch));
+  assertThrows(DataAccessException.class,()->sent(f1.maker,command,source,batch));
   assertEquals(0L,count("SELECT count(*) FROM medicuria_analytics.ingest_events"));
   assertEquals(0L,count("SELECT count(*) FROM medicuria_analytics.facts"));
   assertEquals(0L,count("SELECT count(*) FROM medicuria_analytics.audit_events WHERE command_id=?",command));
   assertEquals(0L,count("SELECT count(*) FROM medicuria_analytics.command_idempotency WHERE command_id=?",command));
   admin.execute("DROP TRIGGER test_reject_outbox ON medicuria_analytics.outbox");
-  Map<String,Object> result=body(ok(ingest.ingest(f1.maker,command,source,batch)));
+  Map<String,Object> result=body(ok(sent(f1.maker,command,source,batch)));
   assertEquals(1,result.get("applied"));
   assertEquals(1,result.get("quarantined"));
   assertEquals(1L,count("""
@@ -290,7 +347,7 @@ class AnalyticsPgIntegrationTest {
   Instant future=clock.instant().plusSeconds(7200);
   Map<String,Object> noStatus=new HashMap<>(Map.of("ward","A"));
   Map<String,Object> floaty=new HashMap<>(Map.of("ward","A","status","OCCUPIED","temp",36.6));
-  Map<String,Object> res=body(ok(ingest.ingest(f1.maker,k(),s,new IngestRequest(List.of(
+  Map<String,Object> res=body(ok(sent(f1.maker,k(),s,new IngestRequest(List.of(
    new EventIn("q1","bed-1",1,clock.instant(),noStatus),new EventIn("q2","bed-2",1,clock.instant(),floaty),bed("A",3,"AVAILABLE",1,future))))));
   assertEquals(3,((Number)res.get("quarantined")).intValue());assertEquals(0L,count("SELECT count(*) FROM medicuria_analytics.facts"),"quarantined events never reach the projection");
   String all=res.get("quarantine").toString();
@@ -313,7 +370,7 @@ class AnalyticsPgIntegrationTest {
  @Test void projectionRebuildIsDeterministicAndRestoresDeletedFacts(){
   UUID s=source(f1,"beds","OPERATIONS","ward","status");
   Instant t=clock.instant().minusSeconds(600);
-  ok(ingest.ingest(f1.maker,k(),s,new IngestRequest(new ArrayList<>(List.of(bed("A",0,"AVAILABLE",1,t),bed("A",1,"OCCUPIED",1,t),bed("A",0,"OCCUPIED",2,t.plusSeconds(30))))))); // includes a superseded version
+  ok(sent(f1.maker,k(),s,new IngestRequest(new ArrayList<>(List.of(bed("A",0,"AVAILABLE",1,t),bed("A",1,"OCCUPIED",1,t),bed("A",0,"OCCUPIED",2,t.plusSeconds(30))))))); // includes a superseded version
   String before=db.scoped(f1.maker,()->ingest.digest(s));
   Map<String,Object> src=ingest.sources(f1.maker).getFirst();
   Map<String,Object> rb=body(ok(ingest.rebuild(f1.maker,k(),s,new Transition(ver(src)))));
@@ -358,7 +415,7 @@ class AnalyticsPgIntegrationTest {
   assertEquals(0,new BigDecimal("9").compareTo((BigDecimal)v(vals,"ALL").get("numerator")));assertEquals(0,new BigDecimal("18").compareTo((BigDecimal)v(vals,"ALL").get("denominator")));
   // a ward with only 3 beds is suppressed: no numbers at all
   UUID s=admin.queryForObject("SELECT id FROM medicuria_analytics.sources",UUID.class);
-  ok(ingest.ingest(f1.maker,k(),s,new IngestRequest(beds("TINY",3,3))));
+  ok(sent(f1.maker,k(),s,new IngestRequest(beds("TINY",3,3))));
   vals=values(ok(metrics.compute(f1.maker,k(),metric,new ComputeRequest(DAY,DAY))));
   Map<String,Object> tiny=v(vals,"TINY");
   assertEquals("SUPPRESSED",tiny.get("state"));assertNull(tiny.get("value"));assertNull(tiny.get("numerator"));
@@ -386,7 +443,7 @@ class AnalyticsPgIntegrationTest {
   String digest=(String)first.get("publicationDigest");
   assertEquals(digest,body(ok(metrics.compute(f1.maker,k(),metric,period))).get("publicationDigest"));
   EventIn late=bed("A",99,"AVAILABLE",1,clock.instant().minus(Duration.ofHours(3)));
-  assertEquals(1,body(ok(ingest.ingest(f1.maker,k(),source,new IngestRequest(List.of(late))))).get("late"));
+  assertEquals(1,body(ok(sent(f1.maker,k(),source,new IngestRequest(List.of(late))))).get("late"));
   assertEquals(18L,count("SELECT denominator::bigint FROM medicuria_analytics.metric_values WHERE dimension_key='ALL'"));
   UUID command=k();
   Map<String,Object> revised=body(ok(metrics.compute(f1.maker,command,metric,period)));
@@ -439,7 +496,7 @@ class AnalyticsPgIntegrationTest {
   List<EventIn> events=new ArrayList<>();
   for(int index=0;index<timestamps.size();index++)
    events.add(bed("A",index,"OCCUPIED",1,Instant.parse(timestamps.get(index))));
-  ok(ingest.ingest(f1.maker,k(),source,new IngestRequest(events)));
+  ok(sent(f1.maker,k(),source,new IngestRequest(events)));
   Db regionalDb=new Db(new JdbcTemplate(runtimeDs),JsonMapper.builder().build(),
    new DataSourceTransactionManager(runtimeDs),clock,"medicuria_analytics_runtime","America/New_York");
   LocalDate day=LocalDate.parse("2026-11-01");
@@ -457,8 +514,8 @@ class AnalyticsPgIntegrationTest {
   ev.add(new EventIn("e2","inve2",1,clock.instant().minusSeconds(900),Map.of("amount","0.01","currency","EUR")));
   ev.add(new EventIn("fraction","inv-fraction",1,clock.instant().minusSeconds(900),Map.of("amount","0.10","currency","XAF")));
   Map<String,Object> floaty=new HashMap<>();floaty.put("amount",1.1);floaty.put("currency","XAF");
-  assertEquals(1,((Number)body(ok(ingest.ingest(f1.maker,k(),s,new IngestRequest(ev)))).get("applied")).intValue()>0?1:0);
-  ok(ingest.ingest(f1.maker,k(),s,new IngestRequest(List.of(new EventIn("fl","invf",1,clock.instant().minusSeconds(900),floaty)))));
+  assertEquals(1,((Number)body(ok(sent(f1.maker,k(),s,new IngestRequest(ev)))).get("applied")).intValue()>0?1:0);
+  ok(sent(f1.maker,k(),s,new IngestRequest(List.of(new EventIn("fl","invf",1,clock.instant().minusSeconds(900),floaty)))));
   assertEquals(1L,count("SELECT count(*) FROM medicuria_analytics.ingest_events WHERE status='QUARANTINED'"),"a floating-point amount is quarantined");
   UUID metric=approvedMetric(f1,"billed.total","FINANCIAL","AMOUNT",Map.of("schemaVersion",1,"source","invoices","numerator",Map.of("agg","SUM","field","amount"),"currencyField","currency","requireFields",List.of("amount")),1);
   List<Map<String,Object>> vals=values(ok(metrics.compute(f1.maker,k(),metric,new ComputeRequest(DAY,DAY))));
@@ -522,7 +579,7 @@ class AnalyticsPgIntegrationTest {
    assertEquals(0L,((Number)metrics.list(other.maker,null,null,0,10).get("total")).longValue());
    assertEquals(0L,((Number)metrics.read(other.reader,"OPERATIONS",null,null,null,0,10).get("total")).longValue());
    assertEquals("not_found",code(()->ingest.verify(other.checker,k(),id(src),new IngestService.Decision(1,true,null))));
-   assertEquals("not_found",code(()->ingest.ingest(other.maker,k(),id(src),new IngestRequest(beds("A",1,0)))));
+   assertEquals("not_found",code(()->sent(other.maker,k(),id(src),new IngestRequest(beds("A",1,0)))));
    assertEquals("not_found",code(()->metrics.compute(other.maker,k(),metric,new ComputeRequest(DAY,DAY))));
    assertEquals("not_found",code(()->reports.getRun(other.maker,UUID.randomUUID())));
   }
@@ -610,7 +667,7 @@ class AnalyticsPgIntegrationTest {
  @Test void exportsAreApprovedWatermarkedInjectionSafeAuditedAndExpire()throws Exception{
   UUID s=source(f1,"beds","OPERATIONS","ward","status");
   List<EventIn> ev=new ArrayList<>(beds("=cmd|x",6,2));ev.addAll(beds("B",6,1));
-  ok(ingest.ingest(f1.maker,k(),s,new IngestRequest(ev)));
+  ok(sent(f1.maker,k(),s,new IngestRequest(ev)));
   UUID metric=approvedMetric(f1,"bed.occupancy","OPERATIONS","PERCENT",occupancyDef(),5);
   ok(metrics.compute(f1.maker,k(),metric,new ComputeRequest(DAY,DAY)));
   UUID rep=approvedReport(f1,"ops.daily",Perm.READ_OPERATIONS,"bed.occupancy");
@@ -730,8 +787,8 @@ class AnalyticsPgIntegrationTest {
   List<EventIn> ev=beds("A",30,10);
   ExecutorService pool=Executors.newFixedThreadPool(2);CyclicBarrier gate=new CyclicBarrier(2);
   Actor other=new Actor(UUID.randomUUID(),cell,f1.facility,f1.maker.grants());
-  Future<String> a=pool.submit(()->{gate.await();try{return "A"+ingest.ingest(f1.maker,k(),s,new IngestRequest(ev)).status();}catch(RuntimeException e){return "A"+e.getClass().getSimpleName();}});
-  Future<String> b=pool.submit(()->{gate.await();try{return "B"+ingest.ingest(other,k(),s,new IngestRequest(ev)).status();}catch(RuntimeException e){return "B"+e.getClass().getSimpleName();}});
+  Future<String> a=pool.submit(()->{gate.await();try{return "A"+sent(f1.maker,k(),s,new IngestRequest(ev)).status();}catch(RuntimeException e){return "A"+e.getClass().getSimpleName();}});
+  Future<String> b=pool.submit(()->{gate.await();try{return "B"+sent(other,k(),s,new IngestRequest(ev)).status();}catch(RuntimeException e){return "B"+e.getClass().getSimpleName();}});
   String ra=a.get(60,TimeUnit.SECONDS),rb=b.get(60,TimeUnit.SECONDS);
   assertTrue(ra.endsWith("200")||rb.endsWith("200"),ra+" "+rb);
   assertEquals(30L,count("SELECT count(*) FROM medicuria_analytics.facts"),"each bed exactly once");

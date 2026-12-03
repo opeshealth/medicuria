@@ -15,3 +15,8 @@ test("route is server-side, CSRF/origin guarded, never reads identity from the r
   assert.ok(route.includes(s),s);
  assert.ok(!/adminId\s*:\s*body|body\.adminId/.test(route));
 });
+test("the role profile picker fills the permissions and never submits a profile in their place",()=>{
+ for(const s of ['call<{items:ProfileRow[]}>("GET","profiles")',"profileNote","Hospital role profile","Profil de rôle hospitalier","<optgroup"])assert.ok(ui.includes(s),s);
+ const submit=ui.slice(ui.indexOf("const submit="),ui.indexOf("const decide="));
+ assert.ok(submit.includes("f.perms.split")&&!submit.includes("profile"));
+});

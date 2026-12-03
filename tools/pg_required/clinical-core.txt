@@ -63,3 +63,4 @@ TriageSyntheticFlowPgIntegrationTest
 MedicationPgIntegrationTest
 MedicationHttpPgIntegrationTest
 BedProjectionStatusPgIntegrationTest
+NutritionDeliveryClaimPgIntegrationTest

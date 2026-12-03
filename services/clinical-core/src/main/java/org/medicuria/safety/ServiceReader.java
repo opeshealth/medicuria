@@ -20,13 +20,13 @@ import org.medicuria.security.TrustedAccessContext;
  default Reply post(TrustedAccessContext actor,String path,Map<String,Object> body){throw new SafetyRefused("unavailable");}
 
  /**
-  * HTTPS client with a short-lived, least-privilege service token per facility, read from a mounted directory on every call (the M24 published roster pattern).
-  * Settings are PREFIX + ORIGIN, ISSUER, AUDIENCE, SERVICE_ACTOR_ID and TOKEN_DIR. The token must carry exactly the stated permissions.
+  * HTTPS client with a short-lived, least-privilege service token per facility, read from a mounted directory on every call (the M24 published roster pattern),
+  * or asked from the issuer and renewed by this service. Settings are PREFIX + ORIGIN, ISSUER, AUDIENCE and SERVICE_ACTOR_ID, with either TOKEN_DIR or TOKEN_ENDPOINT, CLIENT_ID and CLIENT_SECRET_FILE. The token must carry exactly the stated permissions.
   */
  final class Https implements ServiceReader {
   private static final Duration TIMEOUT=Duration.ofSeconds(2);
   private static final int MAX_BODY=4_000_000;
-  private final URI origin;private final String issuer,audience;private final UUID serviceActor,cell,tenant;private final Path tokens;private final Set<String> permissions;private final Clock clock;private final HttpClient http;
+  private final URI origin;private final String issuer,audience;private final UUID serviceActor,cell,tenant;private final Path tokens;private final IssuedServiceToken issued;private final Set<String> permissions;private final Clock clock;private final HttpClient http;
 
   public Https(Map<String,String> env,String prefix,Set<String> permissions,UUID cell,UUID tenant,Clock clock){
    this(env,prefix,permissions,cell,tenant,clock,HttpClient.newBuilder().connectTimeout(TIMEOUT).followRedirects(HttpClient.Redirect.NEVER).build());
@@ -38,8 +38,13 @@ import org.medicuria.security.TrustedAccessContext;
    if(!Set.of("","/").contains(origin.getRawPath()))throw new IllegalArgumentException("origin");
    issuer=https(required(env,prefix+"ISSUER")).toString();audience=required(env,prefix+"AUDIENCE");
    serviceActor=UUID.fromString(required(env,prefix+"SERVICE_ACTOR_ID"));
-   tokens=Path.of(required(env,prefix+"TOKEN_DIR"));
-   if(!tokens.isAbsolute())throw new IllegalArgumentException("token directory");
+   if(env.containsKey(prefix+"TOKEN_ENDPOINT")){
+    if(env.containsKey(prefix+"TOKEN_DIR"))throw new IllegalArgumentException("one token source");
+    tokens=null;issued=new IssuedServiceToken(issuer,required(env,prefix+"TOKEN_ENDPOINT"),required(env,prefix+"CLIENT_ID"),Path.of(required(env,prefix+"CLIENT_SECRET_FILE")),audience,clock,http);
+   }else{
+    issued=null;tokens=Path.of(required(env,prefix+"TOKEN_DIR"));
+    if(!tokens.isAbsolute())throw new IllegalArgumentException("token directory");
+   }
   }
   public static String required(Map<String,String> env,String key){
    String v=env.get(key);
@@ -53,17 +58,21 @@ import org.medicuria.security.TrustedAccessContext;
   }
   private static SafetyRefused unavailable(){return new SafetyRefused("unavailable");}
   private static long seconds(Object v){if(!(v instanceof BigDecimal n))throw unavailable();return n.longValueExact();}
-  private String token(UUID facility,long now)throws IOException{
+  private String stored(UUID facility)throws IOException{
    byte[] raw;
    try(var in=Files.newInputStream(tokens.resolve(facility+".jwt"))){raw=in.readNBytes(8195);}
    if(raw.length>8194)throw unavailable();
-   String token=new String(raw,StandardCharsets.US_ASCII).strip();
+   return new String(raw,StandardCharsets.US_ASCII).strip();
+  }
+  private String token(UUID facility,long now)throws IOException{
+   String token=issued==null?stored(facility):issued.forFacility(facility);
    var claims=ContentJson.object(ContentJson.parse(OidcCompactEnvelope.parse(token).orElseThrow(Https::unavailable).payload()));
    Object aud=claims.get("aud");
    if(!issuer.equals(claims.get("iss"))||!(audience.equals(aud)||List.of(audience).equals(aud))||!serviceActor.toString().equals(claims.get("sub"))
       ||!cell.toString().equals(claims.get("medicuria_cell"))||!facility.toString().equals(claims.get("medicuria_facility"))
       ||!(claims.get("medicuria_permissions") instanceof List<?> p)||p.size()!=permissions.size()||!permissions.equals(new HashSet<>(p)))throw unavailable();
    long grant=seconds(claims.get("medicuria_grant_expires"));
+   if(issued!=null&&seconds(claims.get("exp"))>now+IssuedServiceToken.MAX_SECONDS+30)throw unavailable();
    if(seconds(claims.get("exp"))<=now||grant<=now||grant>now+900||(claims.containsKey("nbf")&&seconds(claims.get("nbf"))>now))throw unavailable();
    return token;
   }
@@ -80,6 +89,7 @@ import org.medicuria.security.TrustedAccessContext;
      .header("Accept","application/json").header("Cache-Control","no-store");
     if(body!=null)request.header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(body));
     var response=http.send(request.build(),HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofByteArray(),MAX_BODY));
+    if(issued!=null&&response.statusCode()==401)issued.discard(actor.facilityId());
     if(!answers.contains(response.statusCode()))throw unavailable();
     if(response.statusCode()==404)return new Reply(404,null);
     if(!"application/json".equalsIgnoreCase(response.headers().firstValue("Content-Type").orElse("").split(";",2)[0].strip()))throw unavailable();

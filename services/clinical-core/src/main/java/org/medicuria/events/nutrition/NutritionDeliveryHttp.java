@@ -8,16 +8,19 @@ import java.nio.file.*;
 import java.time.*;
 import java.util.*;
 import org.medicuria.production.*;
+import org.medicuria.safety.IssuedServiceToken;
 import org.medicuria.safety.SafetyJson;
 import org.medicuria.security.*;
 
 /** Recipient transport. The M26 Spring resource server independently verifies the signature and grants. */
 public final class NutritionDeliveryHttp implements AllergyDelivery.Recipient {
     private final AllergyDelivery.Scope scope;
-    private final Path writerToken;
+    /** Either a stored token file or tokens this service asks from the issuer and renews itself. */
+    interface WriterToken { String current() throws IOException; default void discard() {} }
+    private final WriterToken writerToken;
     private final ConsentEvidencePort consent;
     private final HttpClient client;
-    NutritionDeliveryHttp(AllergyDelivery.Scope scope, Path writerToken, ConsentEvidencePort consent) {
+    NutritionDeliveryHttp(AllergyDelivery.Scope scope, WriterToken writerToken, ConsentEvidencePort consent) {
         this.scope=scope;
         this.writerToken=writerToken;
         this.consent=consent;
@@ -26,7 +29,19 @@ public final class NutritionDeliveryHttp implements AllergyDelivery.Recipient {
     }
 
     public static AllergyDelivery.Recipient fromConfig(AllergyDelivery.Scope scope, Path token, Map<String,String> env) throws IOException {
-        return new NutritionDeliveryHttp(scope,token,consent(scope,env));
+        return new NutritionDeliveryHttp(scope,() -> {
+            try (InputStream stream=Files.newInputStream(token)) {
+                byte[] bytes=stream.readNBytes(8194);
+                if (bytes.length>8193) throw new IOException("writer token too long");
+                return new String(bytes,StandardCharsets.US_ASCII).strip();
+            }
+        },consent(scope,env));
+    }
+    public static AllergyDelivery.Recipient fromConfig(AllergyDelivery.Scope scope, IssuedServiceToken tokens, Map<String,String> env) throws IOException {
+        return new NutritionDeliveryHttp(scope,new WriterToken() {
+            @Override public String current() throws IOException { return tokens.forFacility(scope.facility()); }
+            @Override public void discard() { tokens.discard(scope.facility()); }
+        },consent(scope,env));
     }
 
     static URI https(String value, boolean origin) {
@@ -64,10 +79,8 @@ public final class NutritionDeliveryHttp implements AllergyDelivery.Recipient {
     }
 
     private String writer(Instant now) throws AllergyDelivery.Failure {
-        try (InputStream stream=Files.newInputStream(writerToken)) {
-            byte[] bytes=stream.readNBytes(8194);
-            if (bytes.length>8193) throw new IllegalArgumentException();
-            String value=new String(bytes,StandardCharsets.US_ASCII).strip();
+        try {
+            String value=writerToken.current();
             var compact=OidcCompactEnvelope.parse(value).orElseThrow();
             Map<String,Object> claims=SafetyJson.parseObject(compact.payload());
             long t=now.getEpochSecond();
@@ -77,7 +90,7 @@ public final class NutritionDeliveryHttp implements AllergyDelivery.Recipient {
                 !scope.cell().toString().equals(claims.get("medicuria_cell")) ||
                 !scope.facility().toString().equals(claims.get("medicuria_facility")) ||
                 !List.of("m26:clinical_feed").equals(claims.get("medicuria_permissions")) ||
-                !(claims.get("exp") instanceof Long exp) || exp<=t+5 ||
+                !(claims.get("exp") instanceof Long exp) || exp<=t+5 || exp>t+IssuedServiceToken.MAX_SECONDS+30 ||
                 !(claims.get("medicuria_grant_expires") instanceof Long grant) || grant<=t+5 || grant>t+900 ||
                 (claims.containsKey("nbf") && (!(claims.get("nbf") instanceof Long nbf) || nbf>t)))
                 throw new IllegalArgumentException();
@@ -95,6 +108,7 @@ public final class NutritionDeliveryHttp implements AllergyDelivery.Recipient {
         try {
             HttpResponse<byte[]> response=client.send(request,HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofByteArray(),16384));
             // Authentication and authorization refusals carry no JSON body.
+            if (response.statusCode()==401) writerToken.discard();
             if (response.statusCode()==401 || response.statusCode()==403) throw new AllergyDelivery.Failure(AllergyDelivery.Reason.TARGET_REJECTED);
             Map<String,Object> body=SafetyJson.parseObject(response.body());
             if (response.statusCode()==200 && ("already_applied".equals(body.get("status")) ||

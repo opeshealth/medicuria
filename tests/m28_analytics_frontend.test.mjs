@@ -45,7 +45,7 @@ test("server error codes users can hit have specific, translated messages", () =
  for (const f of ["IngestService", "MetricService", "ReportService", "Platform", "domain/Domain"])
   for (const m of readFileSync(join(javaDir, `${f}.java`), "utf8").matchAll(/"([a-z]+(?:_[a-z]+)+)"/g)) codes.add(m[1]);
  const must = ["permission_denied", "approver_must_be_independent", "stale_version", "invalid_transition", "report_not_approved", "export_not_ready", "export_expired",
-  "unsupported_format", "invalid_period", "invalid_export", "invalid_query", "evidence_mismatch", "invalid_pagination"];
+  "unsupported_format", "invalid_period", "invalid_export", "invalid_query", "invalid_source", "verifier_must_be_independent", "invalid_feed_settings", "evidence_mismatch", "invalid_pagination"];
  for (const c of must) { assert.ok(codes.has(c), `server no longer emits ${c}`); assert.notEqual(i18n.errorKey(c), "err.generic", c); }
  assert.equal(i18n.errorKey("brand_new_code"), "err.generic");
  assert.equal(i18n.translate("fr", "common.page", {page: 2, pages: 5}), "Page 2 sur 5");
@@ -65,10 +65,12 @@ test("suppression-policy routes are allow-listed strictly (list, create, decisio
 test("proxy allow-list admits only documented browser routes and never ingestion or administration", () => {
  for (const p of ["freshness", "metrics", "metric-values", "dashboard", "cell-aggregates", "reports", "runs", `runs/${U}`, "exports"]) assert.ok(policy.isAllowed("GET", p), p);
  for (const p of [`reports/${U}/runs`, `runs/${U}/exports`, `exports/${U}/decision`, `exports/${U}/download`, "runs/process", "metrics", `metrics/${U}/decision`, "reports", `reports/${U}/decision`, `reports/${U}/schedule`]) assert.ok(policy.isAllowed("POST", p), p);
- for (const p of ["sources", `sources/${U}/events`, `sources/${U}/rebuild`, `sources/${U}/verification`, "quarantine", `quarantine/${U}/discard`, `metrics/${U}/values`,
+ for (const p of ["sources", "feed-settings", `sources/${U}/verification`, `sources/${U}/suspension`, `sources/${U}/resubmission`]) assert.ok(policy.isAllowed("POST", p), p);
+ for (const p of [`sources/${U}`, `sources/${U}/events`, `sources/${U}/credentials`, `sources/${U}/rebuild`, "sources/x/verification", "quarantine", `quarantine/${U}/discard`, `metrics/${U}/values`,
   "schedules/run-due", "exports/expire-due", "../x", "actuator/health", "runs/not-a-uuid/exports"])
   assert.ok(!policy.isAllowed("POST", p), p);
- for (const p of ["sources", "quarantine", `sources/${U}`]) assert.ok(!policy.isAllowed("GET", p), p);
+ for (const p of ["sources", "feed-settings"]) assert.ok(policy.isAllowed("GET", p), p);
+ for (const p of ["quarantine", "feed-sources", `sources/${U}`, `sources/${U}/credentials`]) assert.ok(!policy.isAllowed("GET", p), p);
  assert.ok(!policy.isAllowed("PUT", "reports") && !policy.isAllowed("DELETE", `runs/${U}`));
  assert.ok(!policy.isAllowed("GET", `exports/${U}/download`), "mutations are not readable");
  assert.ok(!policy.isSafeSegments(["a", ".."]) && !policy.isSafeSegments(["a%2fb"]) && !policy.isSafeSegments([]));
@@ -158,7 +160,7 @@ test("honesty rules: CSV only, no ingestion from the browser, hidden states expl
  const ex = read("components/analytics/Exports.tsx");
  assert.ok(/format:"CSV"/.test(ex));
  const all = tsx().map(f => readFileSync(join(compDir, f), "utf8")).join("\n");
- assert.ok(!/["`/]sources\/|["`]quarantine|rebuild/.test(all), "browser code must not call ingestion or administration");
+ assert.ok(!/\/events|\/credentials|feed-sources|["`]quarantine|rebuild/.test(all), "browser code must not call ingestion or receive a feed credential");
  const parts = read("components/analytics/parts.tsx");
  assert.ok(/explain\.SUPPRESSED/.test(parts) && /explain\.NO_DATA/.test(parts) && /explain\.INCOMPLETE/.test(parts) && /explain\.stale/.test(parts));
 });

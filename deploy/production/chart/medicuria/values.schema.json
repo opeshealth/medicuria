@@ -24,12 +24,14 @@
   }
  },
  "properties": {
+  "deploymentProfile": {"enum": ["standalone","distributed"]},
   "nutritionDelivery": {
    "type": "object",
    "additionalProperties": false,
-   "required": ["enabled","configMap","policyConfigMap"],
+   "required": ["enabled","writerClientId","configMap","policyConfigMap"],
    "properties": {
     "enabled": {"type":"boolean"},
+    "writerClientId": {"type":"string","pattern":"^$|^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$"},
     "configMap": {"type":"string"},
     "policyConfigMap": {"type":"string"}
    }
@@ -38,10 +40,14 @@
    "type": "object",
    "additionalProperties": false,
    "required": [
-    "enabled"
+    "enabled",
+    "generatePassword"
    ],
    "properties": {
     "enabled": {
+     "type": "boolean"
+    },
+    "generatePassword": {
      "type": "boolean"
     }
    }
@@ -307,6 +313,7 @@
     "refreshSeconds"
    ],
    "properties": {
+    "clientId": {"type": "string", "pattern": "^$|^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$"},
     "enabled": {
      "type": "boolean"
     },
@@ -517,6 +524,7 @@
    "type": "object",
    "additionalProperties": false,
    "properties": {
+    "tokenEndpoint": {"type": "string"},
     "issuer": {
      "type": "string"
     },

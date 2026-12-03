@@ -90,7 +90,7 @@ class AnalyticsFeedHttpIntegrationTest {
  }
  Feed feed(UUID target,String baseUrl){
   Feed.Connections reader=()->DriverManager.getConnection(url(),"medicuria_analytics_feed_reader",FEED_PW);
-  return new Feed(()->DriverManager.getConnection(url(),"medicuria_analytics_feed_runtime",FEED_PW),Map.of(source.key(),reader),List.of(source),List.of(scope),target==null?Map.of():Map.of(source.key(),target),baseUrl,s->token(FEED,s.facility(),"m28:ingest"),Duration.ofMinutes(5),200);
+  return new Feed(()->DriverManager.getConnection(url(),"medicuria_analytics_feed_runtime",FEED_PW),Map.of(source.key(),reader),List.of(source),List.of(scope),baseUrl,s->token(FEED,s.facility(),"m28:ingest"),Duration.ofMinutes(5),200,100);
  }
  UUID outbox(UUID facility,String type)throws Exception{
   UUID id=UUID.randomUUID();
@@ -111,7 +111,7 @@ class AnalyticsFeedHttpIntegrationTest {
  }
  Feed feed(UUID target,int batch,int maxPages,Feed.Tokens tokens){
   Feed.Connections reader=()->DriverManager.getConnection(url(),"medicuria_analytics_feed_reader",FEED_PW);
-  return new Feed(()->DriverManager.getConnection(url(),"medicuria_analytics_feed_runtime",FEED_PW),Map.of(source.key(),reader),List.of(source),List.of(scope),Map.of(source.key(),target),base,tokens,Duration.ofMinutes(5),batch,maxPages);
+  return new Feed(()->DriverManager.getConnection(url(),"medicuria_analytics_feed_runtime",FEED_PW),Map.of(source.key(),reader),List.of(source),List.of(scope),base,tokens,Duration.ofMinutes(5),batch,maxPages);
  }
  /** Commits n events with explicit times at start, start+step, ... in one transaction. */
  void outboxAt(int n,Instant start,Duration step)throws Exception{
@@ -208,7 +208,8 @@ class AnalyticsFeedHttpIntegrationTest {
   outboxAt(5,t,Duration.ZERO);
   var attempts=new java.util.concurrent.atomic.AtomicInteger();
   Feed interrupted=feed(src,2,3,s->{
-   if(attempts.incrementAndGet()==2)throw new java.io.IOException("test issuer unavailable");
+   if(attempts.incrementAndGet()==4) // registry, credential, first page, second page
+   throw new java.io.IOException("test issuer unavailable");
    return token(FEED,s.facility(),"m28:ingest");
   });
   var partial=interrupted.runOnce();
@@ -226,7 +227,7 @@ class AnalyticsFeedHttpIntegrationTest {
    p.setObject(1,CELL);p.setObject(2,FAC);p.setString(3,source.key());p.setTimestamp(4,java.sql.Timestamp.from(t));
    p.setString(5,"FEED_STALLED");p.executeUpdate();
   }
-  exec(Files.readString(Path.of("db/migration/V002__m28_resumable_feed_scan.sql")));
+  exec(Files.readString(Path.of("db/migration/V002__m28_resumable_feed_scan.sql")));exec(Files.readString(Path.of("db/migration/V004__source_head.sql")));
   outboxAt(1,t.minusSeconds(301),Duration.ZERO);
   outboxAt(3,t.minusSeconds(300),Duration.ZERO);
   assertEquals(2,feed(src,2,1).runOnce().sent());
@@ -253,10 +254,40 @@ class AnalyticsFeedHttpIntegrationTest {
   assertEquals(1,feed(src,base).runOnce().failed());assertEquals(0,facts());
   assertEquals("SOURCE_NOT_VERIFIED",feed(src,base).status().getFirst().lastError());
  }
+ /** One running worker: approval, suspension and a new approval take effect without a new configuration or a restart, and no event is lost. */
+ @Test void aRunningWorkerFollowsApprovalAndSuspensionAndKeepsEveryEvent()throws Exception{
+  Feed worker=feed(null,base);
+  outbox(FAC,"m32.directive.CREATE");
+  assertEquals(1,worker.runOnce().failed());assertEquals("SOURCE_NOT_REGISTERED",worker.status().getFirst().lastError());
+  UUID id=register(true);
+  assertEquals(1,worker.runOnce().sent());assertEquals(1,facts());
+  assertEquals(0L,worker.status().getFirst().lagSeconds());
+  assertEquals(0,count("SELECT count(*) FROM medicuria_analytics.command_idempotency WHERE response ? 'credential'"),"the secret is stored nowhere");
+  var s=post("/api/v1/analytics/sources/"+id+"/suspension",token(REGISTRAR,FAC,"m28:source_manage"),Map.of("expectedVersion",2,"approve",false,"note","synthetic review"));assertEquals(200,s.statusCode(),s.body());
+  assertEquals(0,count("SELECT count(*) FROM medicuria_analytics.source_credentials WHERE revoked_at IS NULL"));
+  var mark=worker.status().getFirst().watermark();
+  outboxAt(2,mark.plusSeconds(60),Duration.ofSeconds(1));
+  assertEquals(1,worker.runOnce().failed());
+  var paused=worker.status().getFirst();
+  assertEquals("SOURCE_SUSPENDED",paused.lastError());assertEquals(mark,paused.watermark());assertEquals(61L,paused.lagSeconds());assertEquals(1,facts());
+  var again=post("/api/v1/analytics/sources/"+id+"/resubmission",token(VERIFIER,FAC,"m28:source_manage"),Map.of("expectedVersion",3,"note","review finished"));assertEquals(200,again.statusCode(),again.body());
+  assertEquals(403,post("/api/v1/analytics/sources/"+id+"/verification",token(VERIFIER,FAC,"m28:source_verify"),Map.of("expectedVersion",4,"approve",true)).statusCode(),"who asked again cannot approve");
+  worker.runOnce();assertEquals("SOURCE_NOT_VERIFIED",worker.status().getFirst().lastError());
+  assertEquals(200,post("/api/v1/analytics/sources/"+id+"/verification",token(REGISTRAR,FAC,"m28:source_verify"),Map.of("expectedVersion",4,"approve",true)).statusCode());
+  assertEquals(0,worker.runOnce().failed());assertEquals(3,facts());assertEquals(0L,worker.status().getFirst().lagSeconds());
+ }
+ @Test void theFacilitySettingsOfM28ApplyWithoutARestart()throws Exception{
+  register(true);Instant t=Instant.now().minusSeconds(600).truncatedTo(java.time.temporal.ChronoUnit.MILLIS);outboxAt(5,t,Duration.ofSeconds(1));
+  Feed.Connections reader=()->DriverManager.getConnection(url(),"medicuria_analytics_feed_reader",FEED_PW);
+  Feed worker=new Feed(()->DriverManager.getConnection(url(),"medicuria_analytics_feed_runtime",FEED_PW),Map.of(source.key(),reader),List.of(source),List.of(scope),base,s->token(FEED,s.facility(),"m28:ingest"));
+  assertEquals(Duration.ofSeconds(30),worker.interval());
+  var set=post("/api/v1/analytics/feed-settings",token(REGISTRAR,FAC,"m28:source_manage"),Map.of("expectedVersion",0,"runIntervalSeconds",60,"overlapMinutes",1,"batchSize",2,"maxPages",1));assertEquals(200,set.statusCode(),set.body());
+  assertEquals(2,worker.runOnce().sent());assertEquals(Duration.ofSeconds(60),worker.interval());
+ }
  @Test void unregisteredSourceSendsNothingAndIsVisible()throws Exception{
   outbox(FAC,"m32.directive.CREATE");
   assertEquals(1,feed(null,base).runOnce().failed());
-  assertEquals("SOURCE_NOT_CONFIGURED",feed(null,base).status().getFirst().lastError());
+  assertEquals("SOURCE_NOT_REGISTERED",feed(null,base).status().getFirst().lastError());
  }
  @Test void otherFacilityEventsAreNotRead()throws Exception{
   UUID src=register(true);outbox(OTHER,"m32.directive.CREATE");outbox(FAC,"m32.directive.CREATE");

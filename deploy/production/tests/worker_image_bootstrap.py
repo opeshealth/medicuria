@@ -70,7 +70,6 @@ def exercise(workload, db, root, password, reader_password):
     config = {"scopes": [{"cell": str(uuid4()), "facility": str(uuid4())}], "sources": [source], "token": {
         "endpoint": "https://issuer.invalid/token", "clientId": name, "clientSecretFile": MOUNT + "oidc-client-secret", "audience": name}}
     if feed:
-        source["analyticsSourceId"] = str(uuid4())
         config.update(feedDatabase=state, analyticsBaseUrl="https://analytics.invalid")
     else:
         config.update(relayDatabase=state, auditBaseUrl="https://audit.invalid",

@@ -1,6 +1,10 @@
 {{- $root := . -}}
 {{- $reg := include "medicuria.registry" . | fromYaml -}}
 {{- $prefix := include "medicuria.name" . -}}
+{{- if ne .Values.deploymentProfile "distributed" }}
+{{- if (index .Values.services "cell-lifecycle-core").enabled }}{{ fail "cell-lifecycle-core (M39) requires deploymentProfile: distributed" }}{{ end }}
+{{- if .Values.clinicalCore.cellPlacements }}{{ fail "clinicalCore.cellPlacements (M39) requires deploymentProfile: distributed" }}{{ end }}
+{{- end }}
 ---
 {{ include "medicuria.externalSecret" (dict "root" $root "name" (printf "%s-trust" $prefix) "javaTrust" true "items" (list (dict "key" "truststore.p12" "remote" "shared/truststore-p12" "binary" true) (dict "key" "truststore-password" "remote" "shared/truststore-password") (dict "key" "db-ca.pem" "remote" "shared/db-ca-pem"))) }}
 ---

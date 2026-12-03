@@ -31,6 +31,8 @@ export type RequestRow={request_id:string;actor_id:string;permissions:string[];s
 export type GrantRow={actor_id:string;grant_revision:string;permissions:string[];active:boolean;shift_from:string;
  shift_until:string;valid_until:string;approved_by:string;revoked_at:string|null;revoked_by:string|null;
  revocation_reason:string|null};
+export type ProfileRow={profile_code:string;category:"CLINICAL"|"OPERATIONS"|"ADMINISTRATION";name_en:string;name_fr:string;
+ audiences:string[];permissions:string[];version:number;active:boolean;usable:boolean};
 export type AuditRow={seq:string;kind:string;request_id:string|null;actor_id:string;admin_id:string;
  occurred_at:string;prev_hash:string;entry_hash:string};
 export const SCREENS="/api/m33/screens/";

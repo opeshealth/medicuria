@@ -15,7 +15,7 @@ const CODES=[
  ["UNKNOWN_PERMISSION",422,"unknown_permission"],["IDEMPOTENCY_CONFLICT",409,"idempotency_conflict"],
  ["INVALID_TRANSITION",409,"invalid_transition"],["REQUEST_EXPIRED",409,"request_expired"],
  ["REQUEST_NOT_FOUND",404,"request_not_found"],["GRANT_NOT_FOUND",404,"grant_not_found"],
- ["REASON_REQUIRED",422,"reason_required"],["check constraint",422,"invalid_request"],
+ ["REASON_REQUIRED",422,"reason_required"],["STALE_VERSION",409,"stale_version"],["administration_has_no_clinical_access",422,"administration_no_clinical"],["check constraint",422,"invalid_request"],
  ["invalid input",422,"invalid_request"],["violates",422,"invalid_request"],
 ];
 export function mapDbError(e){
@@ -65,6 +65,14 @@ export function createGrantAdminService({pool}){
     WHERE g.facility_id=$1 ORDER BY g.actor_id LIMIT 500`,[identity.facility]);
    return r.rows.map(x=>({...x,shift_from:iso(x.shift_from),shift_until:iso(x.shift_until),valid_until:iso(x.valid_until),revoked_at:iso(x.revoked_at)}));
   }),
+  /** Role profiles of the facility, switched-off ones included so an administrator can switch them on again. Reading one grants nothing; the request carries the plain permissions. */
+  listProfiles:identity=>tx(identity,async c=>{
+   const r=await c.query(`SELECT p.profile_code,p.category,p.name_en,p.name_fr,p.audiences,p.permissions,p.version::int AS version,p.active,
+    NOT EXISTS(SELECT 1 FROM unnest(p.permissions) x(permission)
+     WHERE NOT EXISTS(SELECT 1 FROM medicuria_identity.permission_catalog k WHERE k.cell_id=p.cell_id AND k.permission=x.permission AND k.active)) AS usable
+    FROM medicuria_identity.role_profiles p WHERE p.facility_id=$1 ORDER BY p.category,p.profile_code LIMIT 200`,[identity.facility]);
+   return r.rows;
+  }),
   listAudit:identity=>tx(identity,async c=>{
    const r=await c.query(`SELECT seq::text AS seq,kind,request_id,actor_id,admin_id,occurred_at,prev_hash,entry_hash
     FROM medicuria_identity.admin_audit WHERE facility_id=$1 ORDER BY seq DESC LIMIT 200`,[identity.facility]);
@@ -74,6 +82,15 @@ export function createGrantAdminService({pool}){
    const r=await c.query("SELECT medicuria_identity.submit_grant_request($1,$2,$3,$4,$5,$6,$7,$8,$9) AS id",
     [b.requestId,identity.cell,identity.facility,b.actorId,b.permissions,b.shiftFrom,b.shiftUntil,b.validUntil,identity.adminId]);
    return {requestId:r.rows[0].id};
+  }),
+  installProfiles:identity=>tx(identity,async c=>{
+   const r=await c.query("SELECT medicuria_identity.install_standard_role_profiles($1,$2,$3) AS n",[identity.cell,identity.facility,identity.adminId]);
+   return {added:r.rows[0].n};
+  }),
+  saveProfile:(identity,b)=>tx(identity,async c=>{
+   const r=await c.query("SELECT medicuria_identity.save_role_profile($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)::int AS version",
+    [identity.cell,identity.facility,identity.adminId,b.code,b.expectedVersion,b.category,b.nameEn,b.nameFr,b.audiences,b.permissions,b.active]);
+   return {version:r.rows[0].version};
   }),
   decide:(identity,requestId,approve)=>tx(identity,async c=>{
    const r=await c.query("SELECT medicuria_identity.decide_grant_request($1,$2,$3) AS rev",[requestId,identity.adminId,approve]);

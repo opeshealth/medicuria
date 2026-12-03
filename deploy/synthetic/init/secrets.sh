@@ -55,6 +55,11 @@ keytool -importcert -noprompt -alias edge -file "$TMP/edge.pem" -keystore "$OUT/
 printf '%s' "$EDGE_PASS" > "$OUT/tls-edge/tls.pass"
 cp "$TMP/ca.pem" "$OUT/web/ca.pem"
 
+# The M07 to M26 delivery worker accepts its database only with a verified certificate.
+openssl req -new -newkey rsa:2048 -nodes -subj /CN=postgres -keyout "$TMP/pg.key" -out "$TMP/pg.csr" 2>/dev/null
+keytool -gencert -alias ca -keystore "$TMP/ca.p12" -storepass "$CA_PASS" -validity 7 -rfc -ext san=dns:postgres -ext eku=serverAuth -infile "$TMP/pg.csr" -outfile "$OUT/db/server.crt" 2>/dev/null
+cp "$TMP/pg.key" "$OUT/db/server.key"
+
 ADMIN=$(hex)
 printf '%s' "$ADMIN" > "$OUT/db/postgres_password"
 : > "$OUT/db/role_passwords"
@@ -149,6 +154,13 @@ AUDIT_RELAY_SECRET=$(hex); ANALYTICS_FEED_SECRET=$(hex); M13_FEED_SECRET=$(hex)
 # M20 reads and settles against the M19 ledger as a service principal; its m19 grants are the workforce_grants row seed.sh writes.
 BILLINGSVC=$(uuid); BILLING_CLIENT_SECRET=$(hex)
 printf 'medicuria-synthetic-m20-ledger|%s|medicuria-synthetic-operations|%s|%s|m19:read,m19:payer|%s\n' "$BILLING_CLIENT_SECRET" "$CELL" "$FACILITY" "$BILLINGSVC" >> "$OUT/issuer/service_clients"
+# M11 alerts to M37, and M07 allergy feed to M26: one service principal each, with one permission, asked from the issuer and renewed by the worker.
+LABALERT=$(uuid); LABALERT_SECRET=$(hex); NUTRIWRITER=$(uuid); NUTRIWRITER_SECRET=$(hex); NUTRI_M32_SECRET=$(hex)
+printf 'medicuria-synthetic-m11-alerts|%s|medicuria-synthetic-operations|%s|%s|m37:create|%s\n' "$LABALERT_SECRET" "$CELL" "$FACILITY" "$LABALERT" >> "$OUT/issuer/service_clients"
+printf 'medicuria-synthetic-m07-writer|%s|medicuria-synthetic-nutrition|%s|%s|m26:clinical_feed|%s\n' "$NUTRIWRITER_SECRET" "$CELL" "$FACILITY" "$NUTRIWRITER" >> "$OUT/issuer/service_clients"
+printf 'medicuria-synthetic-m07-m32|%s|medicuria-synthetic-privacy|%s|%s|m32:policy_evaluate\n' "$NUTRI_M32_SECRET" "$CELL" "$FACILITY" >> "$OUT/issuer/service_clients"
+printf '%s' "$LABALERT_SECRET" > "$OUT/clinical-core/m11_alerts_client_secret"
+printf "export MEDICURIA_TEST_CELL_ID='%s' MEDICURIA_TEST_TENANT_ID='%s' MEDICURIA_M11_ALERTS_SERVICE_ACTOR_ID='%s'\n" "$CELL" "$TENANT" "$LABALERT" >> "$OUT/clinical-core/service.env"
 printf '%s' "$BILLING_CLIENT_SECRET" > "$OUT/insurance-core/ledger_client_secret"
 printf '%s' "$M32_CLIENT_SECRET" > "$OUT/clinical-core/m32_client_secret"
 printf 'https://web-synthetic.test:%s/api/operations/auth/callback' "$WEB_PORT" > "$OUT/issuer/redirect_uri"
@@ -159,6 +171,8 @@ NURSEPLAN=$(uuid); NURSECHECK=$(uuid); LABORDER=$(uuid); LABTECH=$(uuid); LABVER
 # Login-page demo personas: one role each, least privilege, no approval or configuration authority. PORTALACCT is the portal account of the one synthetic patient.
 BILLING=$(uuid); HRMANAGER=$(uuid); STOREKEEPER=$(uuid); FACILITIES=$(uuid); DRIVER=$(uuid); DIETITIAN=$(uuid); MORTUARY=$(uuid); ITADMIN=$(uuid); AUDITOR=$(uuid); PORTALACCT=$(uuid)
 IMGORDER=$(uuid); IMGTECH=$(uuid); IMGREPORT=$(uuid); IMGVERIFY=$(uuid); IMGCFGMAKER=$(uuid); IMGCFGCHECK=$(uuid); PHARMTECH=$(uuid); PHARMACIST=$(uuid); PHARMCHECK=$(uuid)
+# Restricted accounts: same duty, no facility-wide access and no patient. They prove the refusals.
+LABTECHBENCH=$(uuid); PHARMDENIED=$(uuid)
 # Operations personas: one role each, makers and checkers are different people. M20/M17 use their own service audiences.
 EVREQ=$(uuid); EVISSUE=$(uuid); SURGEON=$(uuid); SURGCFG=$(uuid); BBTECH=$(uuid); BBREVIEW=$(uuid); CASHIER=$(uuid); BILLAPPROVER=$(uuid); DEVTECH=$(uuid); DEVAPPROVER=$(uuid); CLAIMS=$(uuid); CLAIMCHECK=$(uuid); SPECCLIN=$(uuid); SPECCFG=$(uuid)
 OPS=medicuria-synthetic-operations
@@ -207,7 +221,7 @@ cat > "$OUT/issuer/personas.txt" <<PERS
 registrar|SYNTHETIC registration clerk|$ACTOR|$TENANT|$FACILITY|$CELL|$CLIN=
 wardclerk|SYNTHETIC ward clerk|$WARD|$TENANT|$FACILITY|$CELL|$CLIN=
 triagenurse|SYNTHETIC triage nurse|$TRIAGE|$TENANT|$FACILITY|$CELL|$CLIN=
-clinician|SYNTHETIC clinician|$CLINICIAN|$TENANT|$FACILITY|$CELL|$CLIN=
+clinician|SYNTHETIC clinician|$CLINICIAN|$TENANT|$FACILITY|$CELL|$CLIN=;$OPS=m37:inbox
 wardmanager|SYNTHETIC ward manager|$WARDMGR|$TENANT|$FACILITY|$CELL|$CLIN=
 admissionapprover|SYNTHETIC admission approver|$ADMITAPPROVER|$TENANT|$FACILITY|$CELL|$CLIN=
 directivemaker|SYNTHETIC M32 directive maker|$DIRMAKER|$TENANT|$FACILITY|$CELL|$PRIV=m32:directive_create
@@ -241,7 +255,9 @@ imagingverifier|SYNTHETIC M12 report verifier|$IMGVERIFY|$TENANT|$FACILITY|$CELL
 imagingconfigmaker|SYNTHETIC M12 configuration maker|$IMGCFGMAKER|$TENANT|$FACILITY|$CELL|$CLIN=
 imagingconfigchecker|SYNTHETIC M12 configuration checker|$IMGCFGCHECK|$TENANT|$FACILITY|$CELL|$CLIN=
 pharmtech|SYNTHETIC M13 pharmacy technician|$PHARMTECH|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read,pharmacy.reserve,pharmacy.stock.propose,pharmacy.config.propose
-pharmacist|SYNTHETIC M13 pharmacist|$PHARMACIST|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read,pharmacy.dispense,pharmacy.exception.resolve,medication:release:request,medication:release:consume,medication:release:read,medication:release:confirm
+pharmacist|SYNTHETIC M13 pharmacist|$PHARMACIST|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read,pharmacy.dispense,pharmacy.exception.resolve,medication:release:request,medication:release:consume,medication:release:read,medication:release:confirm;$CLIN=
+labtechbench|SYNTHETIC M11 bench technician without facility access|$LABTECHBENCH|$TENANT|$FACILITY|$CELL|$CLIN=
+pharmacistdenied|SYNTHETIC M13 pharmacist without clinical facility access|$PHARMDENIED|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read;$CLIN=
 evidencerequester|SYNTHETIC evidence requester|$EVREQ|$TENANT|$FACILITY|$CELL|$OPS=$EVR
 evidenceissuer|SYNTHETIC evidence issuer|$EVISSUE|$TENANT|$FACILITY|$CELL|$OPS=$EVI
 surgeon|SYNTHETIC M14 theatre clinician|$SURGEON|$TENANT|$FACILITY|$CELL|$OPS=$SURGP
@@ -369,8 +385,9 @@ $MARWITNESS|P|medication:read,medication:witness
 $NURSEPLAN|P|nursing_plan:read,nursing_plan:write,nursing_plan:publish,nursing_task:read,nursing_task:create,nursing_task:assign,nursing_task:perform,nursing_handover:read,nursing_handover:submit,nursing_policy:read,nursing_policy:propose
 $NURSECHECK|P|nursing_plan:read,nursing_plan:review,nursing_plan:close,nursing_task:read,nursing_task:verify,nursing_task:escalate,nursing_task:cancel,nursing_handover:read,nursing_handover:acknowledge,nursing_policy:read,nursing_policy:review
 $LABORDER|P|lab:read,lab:order,lab:critical_ack
-$LABTECH|P|lab:read,lab:specimen,lab:result_enter,lab:result_submit
-$LABVERIFIER|P|lab:read,lab:verify,lab:release,lab:amend,lab:critical_sweep
+$LABTECH|P|lab:read,lab:facility,lab:specimen,lab:result_enter,lab:result_submit
+$LABTECHBENCH||lab:read,lab:specimen,lab:result_enter,lab:result_submit
+$LABVERIFIER|P|lab:read,lab:facility,lab:verify,lab:release,lab:amend,lab:critical_sweep
 $LABCFGMAKER||lab:read,lab:config_propose
 $LABCFGCHECK||lab:read,lab:config_review
 $IMGORDER|P|imaging:read,imaging:request,imaging:schedule,imaging:cancel
@@ -379,6 +396,8 @@ $IMGREPORT|P|imaging:read,imaging:report,imaging:screening-review
 $IMGVERIFY|P|imaging:read,imaging:verify
 $IMGCFGMAKER||imaging:read,imaging:config-draft
 $IMGCFGCHECK||imaging:read,imaging:config-approve
+$PHARMACIST||medication:read,medication:facility,medication:release:request,medication:release:consume,medication:release:read,medication:release:confirm
+$PHARMDENIED||medication:read,medication:release:read
 EOF3
 if [ "${MEDICURIA_M05_TEST_CHARTER:-0}" = 1 ]; then
   # Only the private M05 browser job requests this separate, single-patient clinician.
@@ -399,9 +418,26 @@ fi
 printf 'WARD=%s\n' "$WARD" > "$OUT/db/e2e_ids.env"
 
 # Non-privileged helper roles the migrations grant to. They get a random password nobody receives.
-for role in medicuria_lookup_indexer medicuria_outbox_dispatcher medicuria_nutrition_dispatcher medicuria_schedule_dispatcher; do
+for role in medicuria_lookup_indexer medicuria_nutrition_dispatcher medicuria_schedule_dispatcher; do
   printf '%s %s\n' "$role" "$(hex)"
 done > "$OUT/db/helper_roles"
+# The bed projection and the laboratory alert relay sign in as the dispatcher, so clinical-core starts both by itself.
+OUTBOX_PW=$(hex)
+printf 'medicuria_outbox_dispatcher %s\n' "$OUTBOX_PW" >> "$OUT/db/helper_roles"
+printf "export MEDICURIA_OUTBOX_DB_PASSWORD='%s'\n" "$OUTBOX_PW" >> "$OUT/clinical-core/service.env"
+# M07 to M26 delivery: its own restricted login, its own secrets, and the single consent policy line it may use. SYNTHETIC policy codes only.
+RELAY_PW=$(hex)
+printf 'medicuria_nutrition_relay %s\n' "$RELAY_PW" >> "$OUT/db/helper_roles"
+mkdir -p "$OUT/m07-nutrition-delivery"
+cp "$TMP/truststore.p12" "$TMP/ca.pem" "$OUT/m07-nutrition-delivery/"
+printf '%s' "$RELAY_PW" > "$OUT/m07-nutrition-delivery/db_password"
+printf '%s' "$NUTRIWRITER_SECRET" > "$OUT/m07-nutrition-delivery/writer_client_secret"
+printf '%s' "$NUTRI_M32_SECRET" > "$OUT/m07-nutrition-delivery/m32_client_secret"
+printf 'allergy:feed|SYNTHETIC_E2E_CARE|SYNTHETIC_CARE_TEAM|READ\n' > "$OUT/m07-nutrition-delivery/m32_policy.txt"
+{
+  printf "export JAVA_OPTS='%s -Djavax.net.ssl.trustStore=/run/medicuria/truststore.p12 -Djavax.net.ssl.trustStoreType=PKCS12 -Djavax.net.ssl.trustStorePassword=%s'\n" "$JAVA_OPTS_COMMON" "$TRUST_PASS"
+  printf "export MEDICURIA_NUTRITION_RELAY_CELL='%s' MEDICURIA_NUTRITION_RELAY_TENANT='%s' MEDICURIA_NUTRITION_RELAY_FACILITY='%s' MEDICURIA_NUTRITION_RELAY_WRITER_ACTOR='%s'\n" "$CELL" "$TENANT" "$FACILITY" "$NUTRIWRITER"
+} > "$OUT/m07-nutrition-delivery/service.env"
 # The evidence issuer signs in with its own credential, so only operations-core can use it.
 ISSUER_PW=$(hex)
 printf 'medicuria_operations_evidence_issuer %s\n' "$ISSUER_PW" >> "$OUT/db/helper_roles"
@@ -444,7 +480,7 @@ printf '%s' "$FEED_READER_PW" > "$OUT/analytics-feed/reader_password"
   sep=
   for pair in $(sed -n 's/.*"key": *"\([^"]*\)".*"table": *"\([^".]*\)\..*/\1|\2/p' /services/analytics-feed/config/feed-sources.json); do
     database=$(db_for_schema "${pair#*|}") || exit 1
-    printf '%s{"key":"%s","jdbcUrl":"jdbc:postgresql://postgres:5432/%s","username":"medicuria_analytics_feed_reader","passwordFile":"/run/medicuria/reader_password","analyticsSourceId":"%s"}' "$sep" "${pair%|*}" "$database" "$(uuid)"
+    printf '%s{"key":"%s","jdbcUrl":"jdbc:postgresql://postgres:5432/%s","username":"medicuria_analytics_feed_reader","passwordFile":"/run/medicuria/reader_password"}' "$sep" "${pair%|*}" "$database"
     sep=,
   done
   printf ']}'
@@ -470,7 +506,7 @@ printf 'TENANT=%s
 ' "$TENANT" >> "$OUT/seed/ids.env"
 printf 'SCHEDULER=%s\nSTORES=%s\nWARD=%s\nPATIENT=%s\n' "$SCHEDULER" "$STORES" "$WARD" "$PATIENT" >> "$OUT/seed/ids.env"
 printf 'BILLING=%s\nSTOREKEEPER=%s\nFACILITIES=%s\nDRIVER=%s\nMORTUARY=%s\nPORTALACCT=%s\n' "$BILLING" "$STOREKEEPER" "$FACILITIES" "$DRIVER" "$MORTUARY" "$PORTALACCT" >> "$OUT/seed/ids.env"
-printf 'LABVERIFIER=%s\nSTORESCLERK=%s\nASSETOFFICER=%s\n' "$LABVERIFIER" "$STORESCLERK" "$ASSETOFFICER" >> "$OUT/seed/ids.env"
+printf 'LABVERIFIER=%s\nSTORESCLERK=%s\nASSETOFFICER=%s\nNUTRIWRITER=%s\n' "$LABVERIFIER" "$STORESCLERK" "$ASSETOFFICER" "$NUTRIWRITER" >> "$OUT/seed/ids.env"
 # actor|permissions: workforce_grants the seed writes. BFF and M20 tokens are a subset of these.
 cat > "$OUT/seed/ops_grants.txt" <<EOG
 $EVREQ|$EVR
@@ -484,6 +520,8 @@ $BILLAPPROVER|$BILLA
 $DEVTECH|$DEVP
 $DEVAPPROVER|$DEVA
 $BILLINGSVC|m19:read,m19:payer
+$CLINICIAN|m37:inbox
+$LABALERT|m37:create
 $STORESCLERK|$STOREP
 $ASSETOFFICER|$ASSETP
 $MORTINTAKE|$MORTI

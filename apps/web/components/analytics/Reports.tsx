@@ -3,6 +3,7 @@ import {useState} from "react";
 import {ActionButton,ActionError,AnFrame,Badge,Empty,Field,FailureView,Loading,Notice,Pager,fmtTime,styles,toneFor,useAn,useLoad} from "./ui";
 import {Figure} from "./parts";
 import Governance from "./Governance";
+import FeedSources from "./FeedSources";
 import {call,newKey} from "../../lib/analytics/client";
 import type {Failure,Page} from "../../lib/analytics/client";
 import {enumLabel} from "../../lib/analytics/i18n";
@@ -105,5 +106,5 @@ function Body(){
  </>;
 }
 export default function Reports(){
- return <AnFrame active="reports" title="rp.title" intro="rp.intro"><Body/><Governance/></AnFrame>;
+ return <AnFrame active="reports" title="rp.title" intro="rp.intro"><Body/><Governance/><FeedSources/></AnFrame>;
 }

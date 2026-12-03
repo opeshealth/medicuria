@@ -104,6 +104,9 @@ for m in re.finditer(r'@(Get|Post)Mapping\("([^"]+)"\)\s*public ResponseEntity<(
         parameters.append({"name": name, "in": "query", "required": required, "schema": sch})
     if verb == "Post":
         parameters.insert(0, {"$ref": "#/components/parameters/IdempotencyKey"})
+    if "X-Feed-Credential" in params:
+        parameters.append({"name": "X-Feed-Credential", "in": "header", "required": True, "schema": {"type": "string", "maxLength": 100},
+                           "description": "Credential issued for this source by POST /sources/{id}/credentials. It lasts at most one hour and ends when the source is suspended."})
     rb = re.search(r"@RequestBody ([\w.]+) \w+", params)
     if rb:
         body_ref = rb.group(1).split(".")[-1]
@@ -170,7 +173,7 @@ doc = {
             "Malformed": {"description": "Malformed request or unsupported request fields", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
             "Unavailable": {"description": "Database unavailable or database runtime role denied", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
             "Unauthorized": {"description": "identity_denied or grant_expired", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
-            "Forbidden": {"description": "permission_denied, grant_denied or an independence rule (*_must_be_independent)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+            "Forbidden": {"description": "permission_denied, grant_denied or an independence rule (*_must_be_independent), or feed_credential_denied", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
             "NotFound": {"description": "Absent or outside the caller's cell/facility", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
             "Conflict": {"description": "stale_version, idempotency_collision, invalid_transition, source_not_verified, metric_not_approved, report_not_approved, export_not_ready, export_expired, evidence_mismatch, still_invalid, retry_limit, duplicate_record", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
             "Invalid": {"description": "Semantic validation failure", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},

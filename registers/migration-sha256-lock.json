@@ -72,6 +72,8 @@
     "V148__m12_scheduling_resource_and_result_receipt.sql": "e2368b7509958e9c8d8bc0208ed46f6792b5ea1c2d361ad0066cb5400aefceb8",
     "V153__m01_merge_reproposal.sql": "21bf2ef1113bc1b67686296770eeba9fe710e9bcba7dad3c27092a3eb929e4de",
     "V158__m39_cell_fence_delivery.sql": "0df0b983e35e1cfebc2c60a0645b62874769d566f3c2b40cff93c49002948cd0",
-    "V172__m01_identity_proof_and_controlled_reversal.sql": "afab933dcd9982c5619bac44607963ec8f30304675df5cb82429abc574ba72eb"
+    "V172__m01_identity_proof_and_controlled_reversal.sql": "afab933dcd9982c5619bac44607963ec8f30304675df5cb82429abc574ba72eb",
+    "V185__m11_lab_alert_first_start.sql": "b35e93df4890b7c1c8c1a42368615ce22e4e59a0501724f706a7b70eabaf4e35",
+    "V186__m07_nutrition_receipt_patient.sql": "e9d0c27e6c151d62b80f1cd93f40a961884d607a285a42ed92ff84d164948eb4"
   }
 }

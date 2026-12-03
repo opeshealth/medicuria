@@ -38,6 +38,14 @@ audit-relay: {db: audit_relay, role: medicuria_audit_relay_runtime, configEnv: M
 {{- end }}
 {{- end -}}
 
+{{/* Token endpoint for a worker that asks for its own token: on the issuer's own host. Args: root, for. */}}
+{{- define "medicuria.tokenEndpoint" -}}
+{{- $issuer := regexFind "^https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?" .root.Values.oidc.issuer -}}
+{{- $endpoint := .root.Values.oidc.tokenEndpoint -}}
+{{- if or (not $issuer) (not (regexMatch "^https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?/[a-zA-Z0-9._~/-]+$" $endpoint)) (ne $issuer (regexFind "^https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?" $endpoint)) }}{{ fail (printf "%s requires oidc.tokenEndpoint on the issuer host" .for) }}{{ end -}}
+{{- $endpoint -}}
+{{- end -}}
+
 {{- define "medicuria.name" -}}{{ .Release.Name }}{{- end -}}
 
 {{- define "medicuria.labels" -}}

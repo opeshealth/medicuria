@@ -92,11 +92,11 @@ public class Platform {
   static HttpStatus status(String code){
    return switch(code){
     case "not_found"->HttpStatus.NOT_FOUND;
-    case "stale_version","idempotency_collision","duplicate_record","invalid_transition","source_not_verified","metric_not_approved","report_not_approved",
+    case "stale_version","idempotency_collision","duplicate_record","invalid_transition","source_not_verified","credential_already_issued","metric_not_approved","report_not_approved",
      "export_not_ready","export_expired","evidence_mismatch","still_invalid","retry_limit"->HttpStatus.CONFLICT;
     case "database_role_denied"->HttpStatus.SERVICE_UNAVAILABLE;
     case "identity_denied","grant_expired"->HttpStatus.UNAUTHORIZED;
-    case "permission_denied","grant_denied","approver_must_be_independent","verifier_must_be_independent"->HttpStatus.FORBIDDEN;
+    case "permission_denied","grant_denied","approver_must_be_independent","verifier_must_be_independent","feed_credential_denied"->HttpStatus.FORBIDDEN;
     default->HttpStatus.UNPROCESSABLE_ENTITY;
    };
   }

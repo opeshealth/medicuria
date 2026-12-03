@@ -127,3 +127,11 @@ Proposal (additive, backward compatible, `medicuria-m26-nutrition-v1.yaml` minor
 5. A connected browser run (trusted backend, BFF env, real roster) with screenshots at registered sizes, assistive-technology testing and native-speaker French review, including the English document titles and the generic disabled reason on S03.
 6. Printable template legal/clinical approval before any issuance.
 7. Operations: relay sink, sweep scheduler, backup/restore, performance with representative data.
+
+## M07 to M26 delivery worker (decision 16, 3 December 2026)
+
+* The worker gets its M26 writer token from the issuer with client credentials, at most 900 seconds, and renews it 60 seconds before the end (RFC 6749 section 4.4). A longer token is refused.
+* Claim and result are separate short transactions. No database lock is held during a remote call. One crash or lost answer leads to a repeat that M26 recognises.
+* V186 adds the patient key to `m07_nutrition_delivery.receipts`.
+* The synthetic stack definition starts the worker. The images with this code were not run live.
+* The hospital still commissions the consent policy and terminology.

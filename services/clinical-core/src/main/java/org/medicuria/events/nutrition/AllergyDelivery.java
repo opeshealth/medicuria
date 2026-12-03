@@ -21,7 +21,9 @@ public final class AllergyDelivery {
         private final Reason reason;
         public Failure(Reason reason) { super(reason.name()); this.reason = reason; }
     }
-    private record Event(UUID id, UUID patient, long version, int schema, String projection) {}
+    private record Event(UUID id, UUID patient, long version, int schema, String projection, int attempt) {}
+    /** Longer than one consent question, one token renewal and one delivery together. */
+    private static final int CLAIM_SECONDS=60;
     private final Scope scope;
     private final Connections connections;
     private final Recipient recipient;
@@ -100,11 +102,28 @@ public final class AllergyDelivery {
         });
     }
 
+    /**
+     * Claims one due receipt, calls M32 and M26 with no transaction open, then records the result. A worker that stops in between leaves the receipt due again after the
+     * claim time. The recipient applies a repeated source event only once.
+     */
     public boolean deliverOne() throws SQLException {
+        Event event=claim();
+        if (event==null) return false;
+        Reason reason=null;
+        try {
+            Map<String,Object> feed=checkedFeed(event);
+            if (!recipient.permitted(event.patient(),Instant.now())) throw new Failure(Reason.CONSENT_UNAVAILABLE);
+            recipient.send(event.patient(),AllergyFeedProjection.sourceEventId(scope.tenant(),event.patient(),event.version()),
+                           event.version(),feed);
+        } catch (Failure e) { reason=e.reason; }
+        record(event,reason);
+        return true;
+    }
+    private Event claim() throws SQLException {
         return transaction(db -> {
             Event event;
             try (PreparedStatement p=db.prepareStatement("""
-                    SELECT r.source_event_id,r.patient_id,r.list_version,o.schema_version,f.projection::text
+                    SELECT r.source_event_id,r.patient_id,r.list_version,o.schema_version,f.projection::text,least(r.attempts,2147483646)+1
                     FROM m07_nutrition_delivery.receipts r JOIN public.clinical_outbox o
                      ON (o.tenant_id,o.facility_id,o.event_id,o.aggregate_id,o.aggregate_revision)=
                         (r.tenant_id,r.facility_id,r.source_event_id,r.patient_id,r.list_version)
@@ -121,33 +140,37 @@ public final class AllergyDelivery {
                     """)) {
                 p.setObject(1,scope.tenant()); p.setObject(2,scope.facility());
                 try (ResultSet r=p.executeQuery()) {
-                    if (!r.next()) return false;
-                    event=new Event(uuid(r,1),uuid(r,2),r.getLong(3),r.getInt(4),r.getString(5));
+                    if (!r.next()) return null;
+                    event=new Event(uuid(r,1),uuid(r,2),r.getLong(3),r.getInt(4),r.getString(5),r.getInt(6));
                 }
             }
-            Reason reason=null;
-            String disposition=null;
-            try {
-                Map<String,Object> feed=checkedFeed(event);
-                if (!recipient.permitted(event.patient(),Instant.now())) throw new Failure(Reason.CONSENT_UNAVAILABLE);
-                recipient.send(event.patient(),AllergyFeedProjection.sourceEventId(scope.tenant(),event.patient(),event.version()),
-                               event.version(),feed);
-                disposition="DELIVERED";
-            } catch (Failure e) {
-                reason=e.reason;
-                if (reason==Reason.STALE_SOURCE_VERSION && laterDelivered(db,event)) disposition="SUPERSEDED";
-            }
             try (PreparedStatement p=db.prepareStatement("""
-                  UPDATE m07_nutrition_delivery.receipts SET attempts=least(attempts,2147483646)+1,last_error=?,
-                    disposition=?,completed_at=CASE WHEN ? THEN clock_timestamp() END,
-                    next_attempt_at=clock_timestamp()+ make_interval(secs=>least(300,1<<least(attempts,9)))
+                  UPDATE m07_nutrition_delivery.receipts SET attempts=?,next_attempt_at=clock_timestamp()+make_interval(secs=>?)
                   WHERE tenant_id=? AND facility_id=? AND source_event_id=?
+                  """)) {
+                p.setInt(1,event.attempt()); p.setInt(2,CLAIM_SECONDS); p.setObject(3,scope.tenant()); p.setObject(4,scope.facility()); p.setObject(5,event.id());
+                if (p.executeUpdate()!=1) throw new SQLException("delivery_receipt_unavailable");
+            }
+            return event;
+        });
+    }
+    private void record(Event event,Reason reason) throws SQLException {
+        transaction(db -> {
+            String disposition=reason==null ? "DELIVERED"
+                : reason==Reason.STALE_SOURCE_VERSION && laterDelivered(db,event) ? "SUPERSEDED" : null;
+            // A worker whose claim ran out does not overwrite the attempt that followed, but a confirmed delivery always counts.
+            try (PreparedStatement p=db.prepareStatement("""
+                  UPDATE m07_nutrition_delivery.receipts SET last_error=?,
+                    disposition=?,completed_at=CASE WHEN ? THEN clock_timestamp() END,
+                    next_attempt_at=clock_timestamp()+ make_interval(secs=>least(300,1<<least(attempts-1,9)))
+                  WHERE tenant_id=? AND facility_id=? AND source_event_id=? AND completed_at IS NULL AND (attempts=? OR ?)
                   """)) {
                 p.setString(1,reason==null ? null : reason.name()); p.setString(2,disposition);
                 p.setBoolean(3,disposition!=null); p.setObject(4,scope.tenant()); p.setObject(5,scope.facility()); p.setObject(6,event.id());
-                if (p.executeUpdate()!=1) throw new SQLException("delivery_receipt_unavailable");
+                p.setInt(7,event.attempt()); p.setBoolean(8,disposition!=null);
+                p.executeUpdate();
             }
-            return true;
+            return null;
         });
     }
 

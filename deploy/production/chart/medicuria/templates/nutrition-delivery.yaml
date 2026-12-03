@@ -5,7 +5,7 @@
 {{- $selector := dict "root" . "name" $name }}
 {{- $secret := printf "%s-%s" (include "medicuria.name" .) $name }}
 ---
-{{ include "medicuria.externalSecret" (dict "root" . "name" $secret "items" (list (dict "key" "db-password" "remote" "nutrition-delivery/db-password") (dict "key" "writer-token" "remote" "nutrition-delivery/writer-token") (dict "key" "m32-secret" "remote" "nutrition-delivery/m32-secret"))) }}
+{{ include "medicuria.externalSecret" (dict "root" . "name" $secret "items" (list (dict "key" "db-password" "remote" "nutrition-delivery/db-password") (dict "key" "writer-client-secret" "remote" "nutrition-delivery/writer-client-secret") (dict "key" "m32-secret" "remote" "nutrition-delivery/m32-secret"))) }}
 ---
 apiVersion: batch/v1
 kind: CronJob
@@ -39,7 +39,9 @@ spec:
               env:
                 - {name: MEDICURIA_NUTRITION_RELAY_DB_PASSWORD_FILE, value: /run/relay/keys/db-password}
                 - {name: MEDICURIA_NUTRITION_RELAY_DB_CA_FILE, value: /run/medicuria/trust/db-ca.pem}
-                - {name: MEDICURIA_NUTRITION_RELAY_WRITER_TOKEN_FILE, value: /run/relay/keys/writer-token}
+                - {name: MEDICURIA_NUTRITION_RELAY_WRITER_TOKEN_ENDPOINT, value: {{ include "medicuria.tokenEndpoint" (dict "root" $ "for" "nutritionDelivery") | quote }}}
+                - {name: MEDICURIA_NUTRITION_RELAY_WRITER_CLIENT_ID, value: {{ required "nutritionDelivery.writerClientId is required" $v.writerClientId | quote }}}
+                - {name: MEDICURIA_NUTRITION_RELAY_WRITER_CLIENT_SECRET_FILE, value: /run/relay/keys/writer-client-secret}
                 - {name: MEDICURIA_M32_CLIENT_SECRET_FILE, value: /run/relay/keys/m32-secret}
                 - {name: MEDICURIA_M32_POLICY_FILE, value: /run/relay/policy/m32-policy}
               resources: {{- toYaml .Values.clinicalCore.resources | nindent 16 }}
