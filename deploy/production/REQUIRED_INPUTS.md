@@ -43,7 +43,7 @@ The migrator role needs the BYPASSRLS attribute, because FORCE RLS binds owners.
 | `laboratoryAlerts.*` | Optional M11 alert relay to M37. Needs `bedProjection`. Off: the events stay pending. [Details](CLINICAL_OPTIONAL_CONNECTIONS.md) |
 | `observationContent.*`, `observationDevices.*`, `observationAlerts.*` | Optional M06 connections to M30, M36 and M37, each independent. An enabled connection that cannot answer refuses captures. [Details](CLINICAL_OPTIONAL_CONNECTIONS.md) |
 | `clinicalCore.m32Provider`, `careScopeProvider`, `noteSigningCodes` | Optional; unset means those functions refuse |
-| `clinicalCore.cellPlacements` | Leave empty for a standalone hospital. For a hospital in an M39 cell fleet: `route-key=epoch[,...]`, see the M39 fleet runbook |
+| `clinicalCore.cellPlacements` | Leave empty for a standalone hospital. For a hospital in an M39 cell fleet: `route-key=epoch[,...]`, see the M39 fleet runbook. The chart passes it to every service and worker that writes hospital data |
 
 ## Issuer availability at start-up
 

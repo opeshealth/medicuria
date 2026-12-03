@@ -408,6 +408,7 @@
   "m39:cell_operate",
   "m39:config_approve",
   "m39:config_manage",
+  "m39:fence_report",
   "m39:fleet_read",
   "m39:health_report",
   "m39:migration_approve",

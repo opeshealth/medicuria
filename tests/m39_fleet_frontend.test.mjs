@@ -45,11 +45,11 @@ test("every translation key used by a component exists, including the dynamic fa
 
 test("server error codes users can hit have translated messages", () => {
  const codes = new Set();
- for (const f of ["FleetService", "RoutingService", "ReleaseService", "MigrationService", "Platform", "domain/Domain"])
+ for (const f of ["FleetService", "RoutingService", "ReleaseService", "MigrationService", "CellFenceService", "Platform", "domain/Domain"])
   for (const m of readFileSync(join(javaDir, `${f}.java`), "utf8").matchAll(/"([a-z]+(?:_[a-z]+)*)"/g)) codes.add(m[1]);
  const must = ["permission_denied", "tenant_scope_denied", "approver_must_be_independent", "completer_must_be_independent", "stale_version", "invalid_transition", "duplicate_record", "reason_required",
   "not_qualified", "qualification_incomplete", "stale_placement_epoch", "incompatible_release", "evidence_mismatch", "verification_failed", "irreversible", "rollout_stopped", "stage_not_open",
-  "stage_incomplete", "health_gate_failed", "migration_in_progress", "residency_violation", "route_unavailable", "route_in_migration", "lag_too_high", "evidence_required", "invalid_provisioning", "invalid_pagination"];
+  "stage_incomplete", "health_gate_failed", "migration_in_progress", "residency_violation", "route_unavailable", "route_in_migration", "lag_too_high", "cell_fence_pending", "cell_databases_invalid", "evidence_required", "invalid_provisioning", "invalid_pagination"];
  for (const c of must) { assert.ok(codes.has(c), `server no longer emits ${c}`); assert.notEqual(i18n.errorKey(c), "err.generic", c); }
  assert.equal(i18n.errorKey("brand_new_code"), "err.generic");
  assert.equal(i18n.translate("fr", "common.page", {page: 2, pages: 5}), "Page 2 sur 5");
@@ -63,7 +63,7 @@ test("proxy allow-list admits only documented browser routes and never health re
   `qualifications/${U}/checks`, `qualifications/${U}/completion`, "releases", `releases/${U}/decision`, "rollouts", `rollouts/${U}/advance`, `rollouts/${U}/stop`, `rollouts/${U}/cells/${U}/evidence`,
   "routes", `routes/${U}/switch`, "migrations", `migrations/${U}/steps`, `migrations/${U}/rollback`]) assert.ok(policy.isAllowed("POST", p), p);
  for (const p of [`cells/${U}/health`, "../x", "actuator/health", `migrations/${U}/delete`, "migrations/not-a-uuid/steps", `rollouts/${U}/cells/not-a-uuid/evidence`]) assert.ok(!policy.isAllowed("POST", p), p);
- for (const p of ["routing/acme.prod", `cells/${U}/health`]) assert.ok(!policy.isAllowed("GET", p) && !policy.isAllowed("POST", p), p);
+ for (const p of ["routing/acme.prod", `cells/${U}/health`, `cells/${U}/fence-orders`, `fence-orders/${U}/confirmation`]) assert.ok(!policy.isAllowed("GET", p) && !policy.isAllowed("POST", p), p);
  assert.ok(!policy.isAllowed("GET", `migrations/${U}/steps`), "mutations are not readable");
  assert.ok(!policy.isAllowed("PUT", "routes") && !policy.isAllowed("DELETE", `cells/${U}`));
  assert.ok(policy.isSafeSegments(["rollouts", U, "cells", U, "evidence"].slice(0, 4)) && !policy.isSafeSegments(["a", "b", "c", "d", "e"]) && !policy.isSafeSegments(["a", ".."]) && !policy.isSafeSegments([]));

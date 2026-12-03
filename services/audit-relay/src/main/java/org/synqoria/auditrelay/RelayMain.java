@@ -23,7 +23,10 @@ public final class RelayMain {
   try{return Files.readString(Path.of(need(n,f)),StandardCharsets.UTF_8).strip();}
   catch(java.io.IOException e){throw new IllegalStateException("relay_secret_unreadable_"+f);}
  }
- private static Relay.Connections db(String url,String user,String password){return ()->DriverManager.getConnection(url,user,password);}
+ private static Relay.Connections db(String url,String user,String password){
+  CellPlacements placements=CellPlacements.from(System::getenv);
+  return ()->DriverManager.getConnection(url,placements.connect(user,password));
+ }
  public static void main(String[] args)throws Exception{
   try{System.exit(execute(args));}
   catch(IllegalStateException e){System.err.println("{\"level\":\"ERROR\",\"event\":\"audit_relay\",\"code\":\""+e.getMessage()+"\"}");System.exit(78);}
@@ -53,7 +56,10 @@ public final class RelayMain {
   JsonNode relayDb=cfg.get("relayDatabase"),token=cfg.get("token"),signing=cfg.get("signing");
   if(relayDb==null||token==null||signing==null)throw new IllegalStateException("relay_config_incomplete");
   Http.Tokens tokens=new Http.ClientCredentials(need(token,"endpoint"),need(token,"clientId"),secret(token,"clientSecretFile"),need(token,"audience"),Clock.systemUTC());
-  Relay relay=new Relay(db(need(relayDb,"jdbcUrl"),need(relayDb,"username"),secret(relayDb,"passwordFile")),sourceDbs,enabled,scopes,
+  Relay.Connections own=db(need(relayDb,"jdbcUrl"),need(relayDb,"username"),secret(relayDb,"passwordFile"));
+  CellPlacements placements=CellPlacements.from(System::getenv);
+  if(placements.declared())try(java.sql.Connection c=own.open()){placements.verify(c);}
+  Relay relay=new Relay(own,sourceDbs,enabled,scopes,
    new Http.AuditClient(need(cfg,"auditBaseUrl"),tokens),Evidence.Signer.fromPkcs8File(need(signing,"keyId"),Path.of(need(signing,"privateKeyFile"))),Relay.Policy.standard(),Clock.systemUTC());
   JsonMapper json=JsonMapper.builder().build();
   switch(mode){

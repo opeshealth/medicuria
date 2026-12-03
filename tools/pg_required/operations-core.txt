@@ -8,6 +8,7 @@ BillingPrintRelayApiPgTest
 BillingPrintRemainingPgTest
 BillingRelayPgTest
 BloodApiPgTest
+CellWriteFencePgTest
 EvidenceIssuancePgTest
 M14SurgeryPgTest
 M29HierarchyImpactPgTest

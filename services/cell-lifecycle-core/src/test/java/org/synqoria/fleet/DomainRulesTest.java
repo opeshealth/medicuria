@@ -57,7 +57,7 @@ class DomainRulesTest {
   assertEquals("tenant_scope_denied",assertThrows(Violation.class,()->scoped.requireTenant(UUID.randomUUID())).code());
   assertEquals("tenant_scope_denied",assertThrows(Violation.class,scoped::requirePlatformWide).code());
   assertDoesNotThrow(()->new Actor(UUID.randomUUID(),CELL,CELL,Set.of(),Set.of()).requirePlatformWide());
-  assertEquals(17,Perm.ALL.size());
+  assertEquals(18,Perm.ALL.size());
  }
  @Test void isolationIssuesArePureAndStrict(){
   assertEquals(java.util.List.of(),IsolationReportService.issues("r",true,true,false,true,true,1,false));

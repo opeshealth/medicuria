@@ -30,6 +30,14 @@ audit-relay: {db: audit_relay, role: synqoria_audit_relay_runtime, configEnv: SY
 {{- define "synqoria.clinicalGates" -}}[M07, M08, M09, M10, M11, M12]{{- end -}}
 {{- define "synqoria.helperRoles" -}}synqoria_lookup_indexer synqoria_outbox_dispatcher synqoria_nutrition_dispatcher synqoria_schedule_dispatcher synqoria_operations_evidence_issuer{{- end -}}
 
+{{/* The M39 placement of this hospital, for every process that writes hospital data. Empty for a standalone hospital. Args: root. */}}
+{{- define "synqoria.cellPlacementEnv" -}}
+{{- with .Values.clinicalCore.cellPlacements }}
+- {name: SYNQORIA_CELL_ID, value: {{ required "cell.id is required" $.Values.cell.id | quote }}}
+- {name: SYNQORIA_CELL_PLACEMENTS, value: {{ . | quote }}}
+{{- end }}
+{{- end -}}
+
 {{- define "synqoria.name" -}}{{ .Release.Name }}{{- end -}}
 
 {{- define "synqoria.labels" -}}

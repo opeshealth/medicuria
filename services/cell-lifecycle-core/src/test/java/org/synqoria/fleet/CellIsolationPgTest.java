@@ -55,7 +55,7 @@ class CellIsolationPgTest {
   DriverManagerDataSource rds=new DriverManagerDataSource(url,RUNTIME,RUNTIME_PW);
   Clock clock=Clock.fixed(Instant.parse("2026-11-07T06:00:00Z"),ZoneOffset.UTC);
   db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,RUNTIME,"UTC");
-  releases=new ReleaseService(db);fleet=new FleetService(db,releases);routing=new RoutingService(db,"r".repeat(48));migrations=new MigrationService(db,routing);
+  releases=new ReleaseService(db);fleet=new FleetService(db,releases);routing=new RoutingService(db,"r".repeat(48));migrations=new MigrationService(db,routing,new CellFenceService(db));
   ops=actor(cellA,facA,Perm.TENANT_REQUEST,Perm.CELL_OPERATE,Perm.QUALIFY_RECORD,Perm.HEALTH_REPORT,Perm.ROUTE_MANAGE,Perm.FLEET_READ,Perm.RELEASE_MANAGE,Perm.ROLLOUT_OPERATE,Perm.MIGRATION_PLAN,Perm.MIGRATION_OPERATE);
   approver=actor(cellA,facA,Perm.TENANT_APPROVE,Perm.QUALIFY_COMPLETE,Perm.RELEASE_APPROVE,Perm.MIGRATION_APPROVE,Perm.FLEET_READ,Perm.ROUTE_READ);
   cm=actor(cellA,facA,Perm.CONFIG_MANAGE,Perm.FLEET_READ);cc=actor(cellA,facA,Perm.CONFIG_APPROVE,Perm.FLEET_READ);
@@ -86,7 +86,8 @@ class CellIsolationPgTest {
    "SELECT gen_random_uuid(),cell_id,facility_id,tenant_id,'acme-next','PROD',region,tier,capacity_units,'PROVISIONING','db/acme/next','cred/acme/next',created_by,1 FROM "+SCHEMA+".cells WHERE id=?",src[1]);
   UUID target=admin.queryForObject("SELECT id FROM "+SCHEMA+".cells WHERE cell_key='acme-next'",UUID.class);
   qualify(target);
-  ok(migrations.plan(ops,k(),new MigrationService.Plan(src[1],target,route)));
+  Map<String,Object> g=body(ok(migrations.plan(ops,k(),new MigrationService.Plan(src[1],target,route))));
+  db.scoped(ops,()->{migrations.fences.issue(ops,k(),g,(String)g.get("routeKey"),src[1],1,1,"FENCED");return true;});
   Map<String,Object> m=body(ok(releases.createManifest(ops,k(),new ReleaseService.ManifestRequest("2026.11.1",DIGEST,1,3))));
   ok(releases.decideManifest(approver,k(),id(m),new ReleaseService.Decision(ver(m),true)));
   ok(releases.startRollout(ops,k(),new ReleaseService.RolloutRequest(id(m),List.of(List.of(src[1])))));

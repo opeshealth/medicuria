@@ -52,6 +52,7 @@ spec:
             - {name: {{ $f.configEnv }}, value: /run/synqoria/worker/config.json}
             - name: {{ $f.sourcesEnv }}
               value: {{ required (printf "workers.%s.sourcesPath is required" $name) $v.sourcesPath | quote }}
+            {{- include "synqoria.cellPlacementEnv" $root | nindent 12 }}
           # A worker has no port; its own status mode reads the relay state and exits non-zero when delivery has stalled.
           livenessProbe:
             exec:

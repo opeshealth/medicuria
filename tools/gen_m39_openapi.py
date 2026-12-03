@@ -12,7 +12,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "services/cell-lifecycle-core/src/main/java/org/synqoria/fleet"
 api = (SRC / "Api.java").read_text(encoding="utf-8")
-services = {n: (SRC / f"{n}.java").read_text(encoding="utf-8") for n in ("FleetService", "RoutingService", "ReleaseService", "MigrationService", "IsolationReportService")}
+services = {n: (SRC / f"{n}.java").read_text(encoding="utf-8") for n in ("FleetService", "RoutingService", "ReleaseService", "MigrationService", "IsolationReportService", "CellFenceService")}
 perm_src = (SRC / "domain/Domain.java").read_text(encoding="utf-8")
 
 PERM_CONST = dict(re.findall(r'\b([A-Z_]+)="(m39:[a-z_]+)"', perm_src))
@@ -67,7 +67,7 @@ for sname, body in services.items():
         perm_by_method[(sname, m.group(1))] = PERM_CONST[m.group(3)]
 perm_by_method[("MigrationService", "step")] = PERM_CONST["MIGRATION_OPERATE"]       # SWITCH needs MIGRATION_APPROVE (checked in the service)
 perm_by_method[("MigrationService", "rollback")] = PERM_CONST["MIGRATION_OPERATE"]   # after the switch MIGRATION_APPROVE is needed
-FIELD_TO_SERVICE = {"fleet": "FleetService", "routing": "RoutingService", "releases": "ReleaseService", "migrations": "MigrationService", "isolation": "IsolationReportService"}
+FIELD_TO_SERVICE = {"fleet": "FleetService", "routing": "RoutingService", "releases": "ReleaseService", "migrations": "MigrationService", "isolation": "IsolationReportService", "fences": "CellFenceService"}
 
 paths = {}
 op_ids = set()
@@ -105,6 +105,8 @@ for m in re.finditer(r'@(Get|Post)Mapping\("([^"]+)"\)\s*public ResponseEntity<(
                                        "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}, "422": {"$ref": "#/components/responses/Invalid"}})
     else:
         operation["responses"].update({"200": {"$ref": "#/components/responses/Result"}, "404": {"$ref": "#/components/responses/NotFound"}, "422": {"$ref": "#/components/responses/Invalid"}})
+    if op == "migrationStep":
+        operation["responses"]["202"] = {"$ref": "#/components/responses/Result"}  # the fence is ordered, not yet confirmed
     if body_ref:
         operation["requestBody"] = {"required": True, "content": {"application/json": {"schema": {"$ref": f"#/components/schemas/{body_ref}"}}}}
     if op in op_ids:
@@ -126,6 +128,7 @@ doc = {
             "ROUTING: decisions are HMAC-signed, short-lived, carry the placement epoch and directory version, and FAIL CLOSED (only ACTIVE cells with a recent HEALTHY/DEGRADED observation are routable). Placement epochs only rise. "
             "RELEASES: approved manifests (maker-checker), schema-compatibility gate, canary stages, deployment evidence whose digest must equal the manifest, health gate between stages, automatic stop on failure or unhealthy cells. "
             "MIGRATION: prepare, copy, catch up, freeze, fence, verify, switch, observe, retire; verification must match digests; the switch needs an independent approver and the expected epoch; rollback until retirement, irreversible after. "
+            "FENCE orders one fence per database of the source cell and answers 202; the step completes only when every database returned its receipt (cell_fence_pending until then). The cell epoch worker fetches and confirms the orders. "
             "IDEMPOTENCY: every POST needs Idempotency-Key (replays return the stored response); transitions carry expectedVersion (mismatch is 409 stale_version)."),
     },
     "servers": [{"url": "/api/v1/fleet"}], "security": [{"oidc": []}],
@@ -139,7 +142,7 @@ doc = {
             "Unauthorized": {"description": "identity_denied or grant_expired", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
             "Forbidden": {"description": "permission_denied, grant_denied or tenant_scope_denied or an independence rule (*_must_be_independent)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
             "NotFound": {"description": "Absent or outside the caller's cell/facility", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
-            "Conflict": {"description": "stale_version, idempotency_collision, invalid_transition, stale_placement_epoch, not_qualified, incompatible_release, evidence_mismatch, verification_failed, irreversible, rollout_stopped, stage_not_open, stage_incomplete, health_gate_failed, qualification_incomplete, migration_in_progress, residency_violation, duplicate_record", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+            "Conflict": {"description": "stale_version, idempotency_collision, invalid_transition, stale_placement_epoch, not_qualified, incompatible_release, evidence_mismatch, verification_failed, irreversible, rollout_stopped, stage_not_open, cell_fence_pending, cell_databases_invalid, stage_incomplete, health_gate_failed, qualification_incomplete, migration_in_progress, residency_violation, duplicate_record", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
             "Invalid": {"description": "Semantic validation failure", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
         },
         "schemas": {"Error": {"type": "object", "required": ["error", "details"], "properties": {"error": {"type": "string"}, "details": {"type": "array", "items": {"type": "string"}}}}, **schemas},

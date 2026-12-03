@@ -74,6 +74,10 @@ spec:
               value: {{ required "oidc.issuer is required" $root.Values.oidc.issuer | quote }}
             - name: SYNQORIA_{{ $f.prefix }}_OIDC_AUDIENCE
               value: {{ required (printf "services.%s.oidcAudience is required" $name) $v.oidcAudience | quote }}
+            # The management plane and the recovery evidence must keep writing while a cell is fenced.
+            {{- if not (has $name (list "cell-lifecycle-core" "reliability-core")) }}
+            {{- include "synqoria.cellPlacementEnv" $root | nindent 12 }}
+            {{- end }}
             {{- if $f.zone }}
             - name: SYNQORIA_{{ $f.prefix }}_FACILITY_ZONE
               value: {{ required "cell.facilityZone is required" $root.Values.cell.facilityZone | quote }}

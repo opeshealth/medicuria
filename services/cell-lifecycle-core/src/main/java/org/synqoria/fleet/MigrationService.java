@@ -15,15 +15,17 @@ import org.synqoria.fleet.domain.Domain.*;
  */
 @Service
 public class MigrationService {
- final Db db;final RoutingService routing;
- public MigrationService(Db db,RoutingService routing){this.db=db;this.routing=routing;}
+ final Db db;final RoutingService routing;final CellFenceService fences;
+ public MigrationService(Db db,RoutingService routing,CellFenceService fences){this.db=db;this.routing=routing;this.fences=fences;}
  public record Plan(UUID sourceCell,UUID targetCell,UUID routeId){}
  public record StepRequest(long expectedVersion,String step,String evidence,String sourceDigest,String targetDigest,Long lagMs,Long expectedEpoch){}
  public record Rollback(long expectedVersion,String reason,Long expectedEpoch){}
 
  static final String MIG="SELECT g.id,g.tenant_id,g.source_cell,s.cell_key AS source_key,g.target_cell,t.cell_key AS target_key,g.route_id,r.route_key,r.placement_epoch AS route_epoch,g.state,g.source_digest,g.target_digest,"+
   "g.copy_evidence,g.catchup_lag_ms,g.fence_evidence,g.switch_epoch,g.switch_approved_by,g.rollback_reason,g.planned_by,g.version,g.created_at,g.updated_at,"+
-  "s.state AS source_state,t.state AS target_state FROM synqoria_fleet.migrations g JOIN synqoria_fleet.cells s ON s.id=g.source_cell JOIN synqoria_fleet.cells t ON t.id=g.target_cell JOIN synqoria_fleet.routes r ON r.id=g.route_id";
+  "s.state AS source_state,t.state AS target_state,"+
+  "(SELECT count(*) FROM synqoria_fleet.cell_fence_orders o WHERE o.migration_id=g.id AND o.status<>'WITHDRAWN') AS cell_orders,"+
+  "(SELECT string_agg(o.database_name,', ' ORDER BY o.order_no) FROM synqoria_fleet.cell_fence_orders o WHERE o.migration_id=g.id AND o.status='PENDING') AS cell_orders_pending FROM synqoria_fleet.migrations g JOIN synqoria_fleet.cells s ON s.id=g.source_cell JOIN synqoria_fleet.cells t ON t.id=g.target_cell JOIN synqoria_fleet.routes r ON r.id=g.route_id";
  Map<String,Object> view(UUID id){return db.one(MIG+" WHERE g.id=?",id);}
  public Reply plan(Actor a,UUID cmd,Plan p){
   a.require(Perm.MIGRATION_PLAN);a.requirePlatformWide();FleetService.req(p);
@@ -62,6 +64,7 @@ public class MigrationService {
    UUID src=(UUID)g.get("sourceCell"),tgt=(UUID)g.get("targetCell");
    String to=Domain.stepTo(r.step());
    String set="state=?";List<Object> args=new ArrayList<>();args.add(to);
+   Runnable activate=()->{};
    switch(r.step()){
     case "COPY"->{need(r.evidence());set+=",copy_evidence=?";args.add(r.evidence().trim());}
     case "CATCH_UP"->{
@@ -69,8 +72,17 @@ public class MigrationService {
      if(r.lagMs()>Domain.MAX_CATCHUP_LAG_MS)throw new Violation("lag_too_high");
      set+=",catchup_lag_ms=?";args.add(r.lagMs());}
     case "FREEZE"->cellState(src,"DRAINING","migration freeze");
-    case "FENCE"->{need(r.evidence());cellState(src,"FENCED","migration fence");set+=",fence_evidence=?";args.add(r.evidence().trim());}
+    case "FENCE"->{
+     need(r.evidence());
+     if(!fences.ordered(id)){                                                       // the first call orders the fence; the step completes once every database confirmed it
+      Map<String,Object> rt=db.rows("SELECT * FROM synqoria_fleet.routes WHERE id=? FOR UPDATE",g.get("routeId")).getFirst();
+      fences.issue(a,cmd,g,(String)rt.get("routeKey"),src,((Number)rt.get("placementEpoch")).longValue(),routing.directoryVersion(a),"FENCED");
+      return new Reply(202,view(id));
+     }
+     fences.requireConfirmed(id);
+     cellState(src,"FENCED","migration fence");set+=",fence_evidence=?";args.add(r.evidence().trim());}
     case "VERIFY"->{
+     fences.requireConfirmed(id);
      if(!validDigest(r.sourceDigest())||!validDigest(r.targetDigest()))throw new Violation("invalid_evidence");
      if(!r.sourceDigest().equals(r.targetDigest()))throw new Violation("verification_failed");           // nothing is switched on a mismatch
      cellState(src,"MIGRATING","migration verified");set+=",source_digest=?,target_digest=?";args.add(r.sourceDigest());args.add(r.targetDigest());}
@@ -83,9 +95,9 @@ public class MigrationService {
      if(!"QUALIFIED".equals(t.get("state")))throw new Violation("not_qualified");
      db.jdbc.update("UPDATE synqoria_fleet.cells SET state='ACTIVE',state_reason='migration switch',placement_epoch=?,version=version+1 WHERE id=?",next,tgt);
      db.jdbc.update("UPDATE synqoria_fleet.routes SET target_cell=?,placement_epoch=?,version=version+1,updated_at=? WHERE id=?",tgt,next,java.sql.Timestamp.from(db.clock.instant()),g.get("routeId"));
-     routing.bumpDirectory(a);
+     activate=()->fences.issue(a,cmd,g,(String)rt.get("routeKey"),tgt,next,routing.bumpDirectory(a),"ACTIVE");
      set+=",switch_epoch=?,switch_approved_by=?";args.add(next);args.add(a.id());}
-    case "OBSERVE"->{}
+    case "OBSERVE"->fences.requireConfirmed(id);                                    // every database of the target accepted the new epoch
     case "RETIRE"->{
      Map<String,Object> rt=db.one("SELECT updated_at FROM synqoria_fleet.routes WHERE id=?",g.get("routeId"));
      List<Map<String,Object>> h=db.rows("SELECT status FROM synqoria_fleet.cell_health WHERE target_cell=? AND observed_at>=? ORDER BY observed_at DESC LIMIT 1",tgt,java.sql.Timestamp.from(Instant.parse((String)rt.get("updatedAt"))));
@@ -95,6 +107,7 @@ public class MigrationService {
    }
    args.add(id);
    db.jdbc.update("UPDATE synqoria_fleet.migrations SET "+set+",version=version+1,updated_at=clock_timestamp() WHERE id=?",args.toArray());
+   activate.run();
    db.audit(a,cmd,"MIGRATION",id,r.step(),(String)g.get("state"),to,r.expectedVersion()+1,m());
    return new Reply(200,view(id));
   });
@@ -124,8 +137,14 @@ public class MigrationService {
     cellState(tgt,"FENCED","migration rollback");                                  // the target stops serving
     db.jdbc.update("UPDATE synqoria_fleet.cells SET placement_epoch=GREATEST(placement_epoch,?) WHERE id=?",next,src);
     db.jdbc.update("UPDATE synqoria_fleet.routes SET target_cell=?,placement_epoch=?,version=version+1,updated_at=? WHERE id=?",src,next,java.sql.Timestamp.from(db.clock.instant()),g.get("routeId"));
-    routing.bumpDirectory(a);
+    long directory=routing.bumpDirectory(a);
+    fences.issue(a,cmd,g,(String)rt.get("routeKey"),tgt,r.expectedEpoch(),directory,"FENCED");
+    fences.issue(a,cmd,g,(String)rt.get("routeKey"),src,next,directory,"ACTIVE");   // offered to the source cell only after the target confirmed its fence
    }else if(Set.of("DRAINING","FENCED","MIGRATING").contains(s.get("state")))cellState(src,"ACTIVE","migration rollback");
+   if(!switched&&fences.ordered(id)){
+    Map<String,Object> rt=db.rows("SELECT * FROM synqoria_fleet.routes WHERE id=? FOR UPDATE",g.get("routeId")).getFirst();
+    fences.issue(a,cmd,g,(String)rt.get("routeKey"),src,((Number)rt.get("placementEpoch")).longValue(),routing.directoryVersion(a),"ACTIVE");
+   }
    db.jdbc.update("UPDATE synqoria_fleet.migrations SET state='ROLLED_BACK',rollback_reason=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",r.reason().trim(),id);
    db.audit(a,cmd,"MIGRATION",id,"ROLLBACK",state,"ROLLED_BACK",r.expectedVersion()+1,m());
    return new Reply(200,view(id));

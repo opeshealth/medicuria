@@ -25,9 +25,9 @@ final class FeedRelayMain {
   try{return Files.readString(Path.of(need(n,f)),StandardCharsets.UTF_8).strip();}
   catch(java.io.IOException e){throw new IllegalStateException("relay_secret_unreadable_"+f);}
  }
- private static FeedRelay.Connections db(JsonNode n){
+ private static FeedRelay.Connections db(JsonNode n,CellPlacements placements){
   String url=need(n,"jdbcUrl"),user=need(n,"username"),password=secret(n,"passwordFile");
-  return ()->DriverManager.getConnection(url,user,password);
+  return ()->DriverManager.getConnection(url,placements.connect(user,password));
  }
  static void launch(String[] args){
   int code;
@@ -57,7 +57,10 @@ final class FeedRelayMain {
   String base=need(cfg,"pharmacyBaseUrl");
   if(!base.startsWith("https://"))throw new IllegalStateException("relay_pharmacy_endpoint_https_required");
   FeedRelay.Tokens tokens=new FeedRelay.ClientCredentials(need(token,"endpoint"),need(token,"clientId"),secret(token,"clientSecretFile"),need(token,"audience"),Clock.systemUTC());
-  FeedRelay relay=new FeedRelay(db(pharmacy),db(source),scopes,new FeedRelay.Client(base,tokens),gate,FeedRelay.Policy.standard(),Clock.systemUTC());
+  CellPlacements placements=CellPlacements.from(env::apply);
+  FeedRelay.Connections own=db(pharmacy,placements);
+  if(placements.declared())try(java.sql.Connection c=own.open()){placements.verify(c);}
+  FeedRelay relay=new FeedRelay(own,db(source,placements),scopes,new FeedRelay.Client(base,tokens),gate,FeedRelay.Policy.standard(),Clock.systemUTC());
   switch(mode){
    case "run-once"->{System.out.println(json.writeValueAsString(relay.runOnce()));return 0;}
    case "run"->{while(!Thread.currentThread().isInterrupted()){System.out.println(json.writeValueAsString(relay.runOnce()));Thread.sleep(Duration.ofSeconds(5));}return 0;}

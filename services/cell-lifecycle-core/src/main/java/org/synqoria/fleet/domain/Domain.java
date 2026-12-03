@@ -25,9 +25,10 @@ public final class Domain {
   public static final String FLEET_READ="m39:fleet_read", TENANT_REQUEST="m39:tenant_request", TENANT_APPROVE="m39:tenant_approve", CELL_OPERATE="m39:cell_operate",
    QUALIFY_RECORD="m39:qualify_record", QUALIFY_COMPLETE="m39:qualify_complete", HEALTH_REPORT="m39:health_report", ROUTE_MANAGE="m39:route_manage", ROUTE_READ="m39:route_read",
    RELEASE_MANAGE="m39:release_manage", RELEASE_APPROVE="m39:release_approve", ROLLOUT_OPERATE="m39:rollout_operate", MIGRATION_PLAN="m39:migration_plan",
-   MIGRATION_OPERATE="m39:migration_operate", MIGRATION_APPROVE="m39:migration_approve", CONFIG_MANAGE="m39:config_manage", CONFIG_APPROVE="m39:config_approve";
+   MIGRATION_OPERATE="m39:migration_operate", MIGRATION_APPROVE="m39:migration_approve", CONFIG_MANAGE="m39:config_manage", CONFIG_APPROVE="m39:config_approve",
+   FENCE_REPORT="m39:fence_report";
   public static final Set<String> ALL=Set.of(FLEET_READ,TENANT_REQUEST,TENANT_APPROVE,CELL_OPERATE,QUALIFY_RECORD,QUALIFY_COMPLETE,HEALTH_REPORT,ROUTE_MANAGE,ROUTE_READ,
-   RELEASE_MANAGE,RELEASE_APPROVE,ROLLOUT_OPERATE,MIGRATION_PLAN,MIGRATION_OPERATE,MIGRATION_APPROVE,CONFIG_MANAGE,CONFIG_APPROVE);
+   RELEASE_MANAGE,RELEASE_APPROVE,ROLLOUT_OPERATE,MIGRATION_PLAN,MIGRATION_OPERATE,MIGRATION_APPROVE,CONFIG_MANAGE,CONFIG_APPROVE,FENCE_REPORT);
  }
  /** tenants empty = platform-wide operator; otherwise the operator is confined to those tenants (the database enforces it too). */
  public record Actor(UUID id,UUID cell,UUID facility,Set<String> grants,Set<UUID> tenants){

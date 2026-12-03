@@ -44,6 +44,9 @@
   "synqoria_audit.retention_reviews": "M34 own workflow; already recorded in synqoria_audit.audit_actions",
   "synqoria_audit.commands": "M34 idempotency ledger",
   "synqoria_audit.outbox": "M34 own outbox",
+  "synqoria_audit_fence.m39_cell_route_fence": "M39 placement of the M34 database, not an event",
+  "synqoria_audit_fence.m39_cell_write_mode": "M39 write mode of the M34 database, not an event",
+  "synqoria_audit_fence.m39_cell_fence_receipts": "M39 delivery receipts; the management plane records each confirmation in synqoria_fleet.audit_events, which is forwarded",
   "synqoria_appointment_command_audit_quarantine": "Quarantined; pseudonymous actor and clinical writes disabled, no restricted-role wiring",
   "synqoria_operations.notification_audit_chain": "Hash chain over synqoria_operations.audit_events, which is forwarded"
  }
