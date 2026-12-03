@@ -1,2 +1,2 @@
 import {redirect} from "next/navigation";
-export default function BloodBankHub(){redirect("/workforce/blood-bank/M15-S01");}
+export default function BloodBankHub(){redirect("/workforce/clinical/M15-S01");}

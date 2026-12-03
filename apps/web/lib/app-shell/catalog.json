@@ -724,25 +724,29 @@
        "id": "M17-S01",
        "en": "Specialty service worklist",
        "fr": "Liste de travail du service spécialisé",
-       "route": "/workforce/specialties/M17-S01"
+       "route": "/workforce/clinical/M17-S01",
+       "legacyRoute": "/workforce/specialties/M17-S01"
       },
       {
        "id": "M17-S02",
        "en": "Specialty episode enrolment",
        "fr": "Inscription à un épisode spécialisé",
-       "route": "/workforce/specialties/M17-S02"
+       "route": "/workforce/clinical/M17-S02",
+       "legacyRoute": "/workforce/specialties/M17-S02"
       },
       {
        "id": "M17-S03",
        "en": "Specialty longitudinal overview",
        "fr": "Vue longitudinale spécialisée",
-       "route": "/workforce/specialties/M17-S03"
+       "route": "/workforce/clinical/M17-S03",
+       "legacyRoute": "/workforce/specialties/M17-S03"
       },
       {
        "id": "M17-S04",
        "en": "Specialty outcome and closure",
        "fr": "Résultat et clôture spécialisés",
-       "route": "/workforce/specialties/M17-S04"
+       "route": "/workforce/clinical/M17-S04",
+       "legacyRoute": "/workforce/specialties/M17-S04"
       },
       {
        "id": "M17-P01-S01",
@@ -1090,37 +1094,43 @@
        "id": "M15-S01",
        "en": "Blood unit inventory",
        "fr": "Inventaire des unités de sang",
-       "route": "/workforce/blood-bank/M15-S01"
+       "route": "/workforce/clinical/M15-S01",
+       "legacyRoute": "/workforce/blood-bank/M15-S01"
       },
       {
        "id": "M15-S02",
        "en": "Blood unit intake and screening",
        "fr": "Réception et dépistage des unités de sang",
-       "route": "/workforce/blood-bank/M15-S02"
+       "route": "/workforce/clinical/M15-S02",
+       "legacyRoute": "/workforce/blood-bank/M15-S02"
       },
       {
        "id": "M15-S03",
        "en": "Compatibility and reservation",
        "fr": "Compatibilité et réservation",
-       "route": "/workforce/blood-bank/M15-S03"
+       "route": "/workforce/clinical/M15-S03",
+       "legacyRoute": "/workforce/blood-bank/M15-S03"
       },
       {
        "id": "M15-S04",
        "en": "Blood unit issue and return",
        "fr": "Délivrance et retour d’unités de sang",
-       "route": "/workforce/blood-bank/M15-S04"
+       "route": "/workforce/clinical/M15-S04",
+       "legacyRoute": "/workforce/blood-bank/M15-S04"
       },
       {
        "id": "M15-S05",
        "en": "Bedside transfusion verification",
        "fr": "Vérification transfusionnelle au lit du patient",
-       "route": "/workforce/blood-bank/M15-S05"
+       "route": "/workforce/clinical/M15-S05",
+       "legacyRoute": "/workforce/blood-bank/M15-S05"
       },
       {
        "id": "M15-S06",
        "en": "Transfusion monitoring and reaction",
        "fr": "Surveillance transfusionnelle et réaction",
-       "route": "/workforce/blood-bank/M15-S06"
+       "route": "/workforce/clinical/M15-S06",
+       "legacyRoute": "/workforce/blood-bank/M15-S06"
       }
      ]
     },
@@ -1139,31 +1149,36 @@
        "id": "M36-S01",
        "en": "Device and gateway fleet",
        "fr": "Parc d’appareils et passerelles",
-       "route": "/workforce/devices/M36-S01"
+       "route": "/workforce/clinical/M36-S01",
+       "legacyRoute": "/workforce/devices/M36-S01"
       },
       {
        "id": "M36-S02",
        "en": "Device enrolment and mapping",
        "fr": "Enrôlement et correspondance des appareils",
-       "route": "/workforce/devices/M36-S02"
+       "route": "/workforce/clinical/M36-S02",
+       "legacyRoute": "/workforce/devices/M36-S02"
       },
       {
        "id": "M36-S03",
        "en": "Patient device association",
        "fr": "Association appareil-patient",
-       "route": "/workforce/devices/M36-S03"
+       "route": "/workforce/clinical/M36-S03",
+       "legacyRoute": "/workforce/devices/M36-S03"
       },
       {
        "id": "M36-S04",
        "en": "Device data review and quarantine",
        "fr": "Revue et quarantaine des données d’appareils",
-       "route": "/workforce/devices/M36-S04"
+       "route": "/workforce/clinical/M36-S04",
+       "legacyRoute": "/workforce/devices/M36-S04"
       },
       {
        "id": "M36-S05",
        "en": "Gateway diagnostics",
        "fr": "Diagnostics des passerelles",
-       "route": "/workforce/devices/M36-S05"
+       "route": "/workforce/clinical/M36-S05",
+       "legacyRoute": "/workforce/devices/M36-S05"
       }
      ]
     }
@@ -1546,37 +1561,43 @@
        "id": "M20-S01",
        "en": "Payer eligibility review",
        "fr": "Revue d’éligibilité du payeur",
-       "route": "/workforce/insurance/M20-S01"
+       "route": "/workforce/clinical/M20-S01",
+       "legacyRoute": "/workforce/insurance/M20-S01"
       },
       {
        "id": "M20-S02",
        "en": "Payer authorization request",
        "fr": "Demande d’autorisation au payeur",
-       "route": "/workforce/insurance/M20-S02"
+       "route": "/workforce/clinical/M20-S02",
+       "legacyRoute": "/workforce/insurance/M20-S02"
       },
       {
        "id": "M20-S03",
        "en": "Authorization tracking",
        "fr": "Suivi des autorisations",
-       "route": "/workforce/insurance/M20-S03"
+       "route": "/workforce/clinical/M20-S03",
+       "legacyRoute": "/workforce/insurance/M20-S03"
       },
       {
        "id": "M20-S04",
        "en": "Claim preparation",
        "fr": "Préparation de la demande de remboursement",
-       "route": "/workforce/insurance/M20-S04"
+       "route": "/workforce/clinical/M20-S04",
+       "legacyRoute": "/workforce/insurance/M20-S04"
       },
       {
        "id": "M20-S05",
        "en": "Claim submission and adjudication",
        "fr": "Soumission et décision de la demande",
-       "route": "/workforce/insurance/M20-S05"
+       "route": "/workforce/clinical/M20-S05",
+       "legacyRoute": "/workforce/insurance/M20-S05"
       },
       {
        "id": "M20-S06",
        "en": "Claim appeal and settlement",
        "fr": "Recours et règlement de la demande",
-       "route": "/workforce/insurance/M20-S06"
+       "route": "/workforce/clinical/M20-S06",
+       "legacyRoute": "/workforce/insurance/M20-S06"
       }
      ]
     }

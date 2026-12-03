@@ -5,8 +5,8 @@ const catalog = require("../apps/web/lib/app-shell/catalog.json");
 const origin = new URL(process.env.SYNQORIA_UI_BASE_URL || "http://127.0.0.1:3000");
 assert.equal(origin.hostname, "127.0.0.1");
 const screens = catalog.groups.flatMap(group => group.modules.flatMap(module => module.screens)).filter(screen => screen.legacyRoute);
-assert.equal(screens.length, 23);
-const api = ["/api/m33/screens/audit", "/api/offline/proxy/status", "/api/fleet/proxy/cells", "/api/reliability/proxy/health-board"];
+assert.equal(screens.length, 44);
+const api = ["/api/m15/proxy/units", "/api/specialty/proxy/list", "/api/insurance/proxy/claims", "/api/m36/proxy/devices", "/api/m33/screens/audit", "/api/offline/proxy/status", "/api/fleet/proxy/cells", "/api/reliability/proxy/health-board"];
 
 async function run() {
   const executablePath = process.env.SYNQORIA_CHROMIUM_EXECUTABLE;
@@ -25,6 +25,9 @@ async function run() {
           assert.equal(screen.route, "/workforce/clinical/" + screen.id);
           const response = await page.goto(origin.origin + screen.legacyRoute + "?lang=" + language);
           assert.equal(response.status(), 200, screen.id);
+          const hop = response.request().redirectedFrom();
+          assert.ok(hop && !hop.redirectedFrom(), screen.id + " must redirect exactly once");
+          assert.equal((await hop.response()).status(), 307, screen.id);
           const final = new URL(page.url());
           assert.equal(final.pathname, screen.route, screen.id);
           assert.equal(final.searchParams.get("lang"), language);
@@ -38,6 +41,13 @@ async function run() {
           if (language === "fr") assert.notEqual(title, titles.get(screen.id), screen.id + " must use the French title");
           titles.set(screen.id, title);
         }
+        for (const directory of ["blood-bank", "specialties", "insurance", "access-admin", "devices"]) {
+          const response = await page.goto(origin.origin + "/workforce/" + directory + "/M99-S01");
+          assert.equal(response.status(), 404, directory + " must refuse an unknown screen");
+        }
+        const episode = "17200000-0000-4000-8000-000000000001";
+        await page.goto(origin.origin + "/workforce/specialties/M17-S03?episode=" + episode + "&lang=" + language);
+        await page.waitForURL(origin.origin + "/workforce/clinical/M17-S03?lang=" + language);
         for (const path of api) {
           const {status, error} = await page.evaluate(async path => {
             const result = await fetch(path, {cache: "no-store"});
@@ -49,7 +59,7 @@ async function run() {
         await page.getByText(language === "fr" ? "Aucune session du personnel n’a été trouvée dans ce navigateur." : "No staff session was found in this browser.").waitFor();
         assert.deepEqual(writes, []);
         assert.deepEqual(errors, []);
-        console.log(language + " passed: 23 canonical workstations, 23 redirects with query, four service refusals, unsigned session lock");
+        console.log(language + " passed: 44 canonical workstations, 44 single redirects with query, unknown screens refused, old episode links scrubbed, eight service refusals, unsigned session lock");
       } finally { await context.close(); }
     }
   } finally { await browser.close(); }

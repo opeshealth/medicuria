@@ -334,7 +334,7 @@ def main():
         sid = screen["id"]
         canonical = f"/workforce/clinical/{sid}"
         entry = {"id": sid, "en": screen["name"], "fr": french(sid, ops_fr), "route": ROUTES.get(sid, canonical)}
-        if screen["module"] in {"M33", "M38", "M39", "M40"}:
+        if screen["module"] in {"M15", "M17", "M20", "M33", "M36", "M38", "M39", "M40"} and entry["route"] != canonical:
             entry["legacyRoute"] = entry["route"]
             entry["route"] = canonical
         return entry
