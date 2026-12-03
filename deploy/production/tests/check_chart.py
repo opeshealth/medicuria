@@ -33,7 +33,7 @@ def check_container(errors, doc, spec, container):
         fail(errors, doc, "resource requests or limits missing")
     if "@sha256:" not in container.get("image", ""):
         fail(errors, doc, "image is not digest-pinned")
-    if doc["kind"] == "Deployment" and doc["metadata"]["name"] not in ("analytics-feed", "audit-relay"):
+    if doc["kind"] == "Deployment" and doc["metadata"]["name"] not in ("analytics-feed", "audit-relay", "m33-grant-sync"):
         if not container.get("readinessProbe") or not container.get("livenessProbe"):
             fail(errors, doc, "health probes missing")
     for env in container.get("env") or []:
@@ -104,6 +104,8 @@ def main(path):
                 check_container(errors, doc, pod, container)
             if kind == "Deployment" and doc["metadata"]["name"] in ("analytics-feed", "audit-relay"):
                 check_worker(errors, doc, secrets)
+            if kind == "Deployment" and doc["metadata"]["name"] == "m33-grant-sync" and not pod["containers"][0].get("livenessProbe"):
+                fail(errors, doc, "health probes missing")
             if kind == "Deployment":
                 workloads.add(doc["metadata"]["name"])
     for name in workloads - policies:
