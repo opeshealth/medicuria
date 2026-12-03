@@ -117,9 +117,9 @@ class NoClinicalContent(unittest.TestCase):
         for word in ("mmol", "mg/dL", "g/L", "mEq", "potassium", "glucose", "haemoglobin", "hemoglobin", "creatinine", "sodium", "LOINC", "10*3/uL"):
             self.assertNotIn(word.lower(), code.lower(), word)
         # LabNotificationRelay holds only outbox delivery lease and retry delays, not a clinical timer.
-        timed = re.sub(r"//[^
-]*|/\*.*?\*/", "", "
-".join(v for k, v in SERVICES.items() if k != "LabNotificationRelay"), flags=re.S)
+        relay = re.sub(r"//[^\n]*|/\*.*?\*/", "", SERVICES["LabNotificationRelay"], flags=re.S)
+        self.assertIn(relay, code)
+        timed = code.replace(relay, "")
         self.assertNotRegex(timed, r"(?i)plusSeconds\(\s*\d|ofMinutes\(|ofHours\(|ofSeconds\(", "no built-in timer or timeout")
         self.assertNotRegex(code, r"(?i)(critical|reference|normal)\w*\s*=\s*-?\d", "no built-in thresholds")
 
