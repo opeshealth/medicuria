@@ -287,18 +287,20 @@ services:
       requests: {cpu: 100m, memory: 512Mi}
       limits: {cpu: "1", memory: 768Mi}
 
-# Background relays. Off until images exist on main (PRs #418 and #419) and each config.json is in the external store.
+# Enable a worker after its external credentials, source grants and configuration have been provisioned.
 workers:
   analytics-feed:
     enabled: false
-    sourcesPath: ""
+    sourcesPath: /app/config/feed-sources.json
+    sourceReaders: []
     image: {repository: "", digest: ""}
     resources:
       requests: {cpu: 50m, memory: 256Mi}
       limits: {cpu: "500m", memory: 512Mi}
   audit-relay:
     enabled: false
-    sourcesPath: ""
+    sourcesPath: /app/config/sources.json
+    sourceReaders: []
     image: {repository: "", digest: ""}
     resources:
       requests: {cpu: 50m, memory: 256Mi}
