@@ -21,8 +21,6 @@ const group = catalog.groups.find(g => g.modules.some(m => m.id === MODULE));
 const mod = group.modules.find(m => m.id === MODULE);
 const stripHash = r => r.split("#")[0];
 
-class Blocked extends Error {}
-class NotVerified extends Error {}
 const results = [];
 function record(screen, lang, check, status, detail) {
   results.push({ module: MODULE, screen, lang, check, status, detail: detail || "" });
@@ -31,19 +29,14 @@ function record(screen, lang, check, status, detail) {
 async function check(screen, lang, name, fn) {
   try { await fn(); record(screen, lang, name, "PASS"); }
   catch (e) {
-    const status = e instanceof Blocked ? "BLOCKED" : e instanceof NotVerified ? "NOT_VERIFIED" : "BROKEN";
-    record(screen, lang, name, status, String(e.message).slice(0, 300));
+    record(screen, lang, name, "BROKEN", String(e.message).slice(0, 300));
   }
 }
 
-async function signIn(page, persona = PERSONA) {
-  await page.goto(WEB + "/api/operations/auth/start", { waitUntil: "domcontentloaded" });
-  const button = page.locator(`button[data-persona="${persona}"]`);
-  await button.waitFor({ timeout: 10000 }).catch(() => { throw new Blocked(`persona ${persona} not offered by the synthetic issuer`); });
-  await Promise.all([page.waitForURL(u => u.pathname.startsWith("/workforce") || u.pathname.startsWith("/api/operations/auth/callback"), { timeout: 30000 }).catch(() => {}), button.click()]);
-  await page.waitForLoadState("domcontentloaded");
-  if (!page.url().includes("/workforce")) throw new Blocked("sign-in did not reach the workforce area");
-  await page.waitForTimeout(800);
+const staffArea = require("./e2e_staff_work_area.cjs");
+const signIn = (page, persona = PERSONA) => staffArea.signIn(page, WEB, persona);
+function taskControl(page, screen) {
+  return page.locator('nav a[data-screen-id="' + screen.id + '"][href="' + screen.route + '"]');
 }
 async function setShellLang(page, lang) {
   const label = lang === "fr" ? "FR, afficher cette page en français" : "EN, show this page in English";
@@ -70,28 +63,25 @@ async function pageGet(page, url) {
   return page.evaluate(async u => { const r = await fetch(u, { headers: { Accept: "application/json" }, credentials: "same-origin" }); return { status: r.status, text: await r.text() }; }, url);
 }
 function errCode(text) { try { return JSON.parse(text).error || ""; } catch { return ""; } }
-// M24 (worker w10). hr-payroll-core starts in the synthetic stack only when the operator supplies the governed
-// labour rule SYNQORIA_HR_MIN_REST_HOURS; this lane never invents it. The hrmanager persona holds staff_read,
-// leave_read, leave_decide, roster_read and roster_review, and no staff record is seeded. Anything the stack cannot
-// provide is BLOCKED with the BFF's own answer; nothing is bypassed.
-const READ = { "M24-S01": "staff?size=25", "M24-S02": "staff?size=25", "M24-S03": "rosters?size=25", "M24-S04": "leave-requests?size=25", "M24-S05": "periods?size=25", "M24-S06": "runs?size=25" };
+const READ = {"M24-S01":"staff?size=25","M24-S02":"staff?size=25","M24-S03":"rosters?size=25","M24-S04":"leave-requests?size=25","M24-S05":"periods?size=25","M24-S06":"runs?size=25"};
 async function recordFlow(page, screen) {
-  await page.goto(WEB + screen.route, { waitUntil: "domcontentloaded" });
+  const url = "/api/hr/proxy/" + READ[screen.id];
+  if (screen.id === "M24-S05" || screen.id === "M24-S06") {
+    const denied = await pageGet(page, url);
+    if (denied.status !== 403) throw new Error("HR manager payroll read returned " + denied.status);
+    await signIn(page, screen.id === "M24-S05" ? "payrollofficer" : "payrollapprover");
+  }
+  await page.goto(WEB + screen.route);
   await assertRealScreen(page, screen);
-  const res = await pageGet(page, "/api/hr/proxy/" + READ[screen.id]);
-  if (res.status === 404) throw new Error(`HR BFF does not route the ${screen.id} worklist read (${errCode(res.text)})`);
-  if (res.status !== 200) throw new Blocked(`HR BFF answered ${res.status} ${errCode(res.text)} for the ${screen.id} worklist (hr-payroll-core needs the governed SYNQORIA_HR_MIN_REST_HOURS, which the lane does not invent)`);
-  if (screen.id !== "M24-S01") throw new Blocked(`${screen.id} save needs seeded HR records and write permissions (m24:staff_write / payroll roles) that no synthetic persona holds`);
-  const items = (JSON.parse(res.text).items || []);
-  if (!items.length) throw new Blocked("staff worklist is empty: no synthetic staff record is seeded and hrmanager holds no m24:staff_write");
-  const link = page.locator(`main[data-real-screen-id] a[href^="/workforce/clinical/M24-S02?staffId="]`).first();
-  await link.waitFor({ timeout: 15000 });
-  await link.click();
-  await page.waitForURL(u => u.pathname === "/workforce/clinical/M24-S02", { timeout: 15000 });
-  await page.locator('main[data-real-screen-id="M24-S02"]').waitFor({ timeout: 15000 });
-  await page.goBack({ waitUntil: "domcontentloaded" });
-  if (new URL(page.url()).pathname !== screen.route) throw new Error("Back from the employment record did not return to the directory");
-  throw new Blocked("worklist > record > return works; save needs m24:staff_write, which no synthetic persona holds");
+  const response = await pageGet(page, url);
+  if (response.status !== 200 || !Array.isArray(JSON.parse(response.text).items)) throw new Error("scoped HR read returned " + response.status + " " + errCode(response.text));
+  if (screen.id === "M24-S01" && JSON.parse(response.text).items.length) {
+    await page.locator('main[data-real-screen-id] a[href^="/workforce/clinical/M24-S02?staffId="]').first().click();
+    await page.waitForURL(u => u.pathname === "/workforce/clinical/M24-S02");
+    await page.locator('main[data-real-screen-id="M24-S02"]').waitFor();
+    await page.goBack();
+    await assertRealScreen(page, screen);
+  }
 }
 
 async function assertActive(page, screen, lang) {
@@ -99,6 +89,7 @@ async function assertActive(page, screen, lang) {
   if (url.pathname !== stripHash(screen.route)) throw new Error(`path is ${url.pathname}`);
   if (url.search) throw new Error("unexpected query string on a canonical route");
   const active = page.locator('#app-sidebar a[aria-current="page"]');
+  await active.first().waitFor({state: "attached"});
   const n = await active.count();
   if (n !== 1) throw new Error(`${n} active sidebar items`);
   if ((await active.getAttribute("href")) !== screen.route) throw new Error("active sidebar item is a different screen");
@@ -117,11 +108,8 @@ async function screenCases(ctx, screen, lang) {
     await check(screen.id, lang, "click group>module>screen", async () => {
       await page.goto(WEB + "/workforce", { waitUntil: "domcontentloaded" });
       await setShellLang(page, lang);
-      const section = page.locator("#app-sidebar section", { has: page.locator("h2", { hasText: group[lang] }) });
-      if (!(await section.count())) throw new Error(`group "${group[lang]}" missing from the sidebar`);
-      const details = section.locator("details", { has: page.locator("summary", { hasText: mod[lang] }) }).first();
-      await details.locator("summary").click();
-      await details.locator(`a[href="${screen.route}"]`).click();
+      await staffArea.openWorkArea(page, group, mod, lang);
+      if (new URL(page.url()).pathname !== screen.route) await taskControl(page, screen, lang).click();
       await page.waitForURL(u => u.pathname === stripHash(screen.route), { timeout: 15000 });
       await assertRealScreen(page, screen);
       await assertActive(page, screen, lang);
@@ -135,17 +123,18 @@ async function screenCases(ctx, screen, lang) {
     await check(screen.id, lang, "refresh", async () => {
       await page.reload({ waitUntil: "domcontentloaded" });
       await assertRealScreen(page, screen);
-      await assertActive(page, screen, lang === "fr" && (await page.evaluate(() => document.documentElement.lang)) === "fr" ? "fr" : "en");
+      await assertActive(page, screen, lang);
     });
     await check(screen.id, lang, "back/forward", async () => {
       const other = mod.screens.find(s => s.id !== screen.id);
-      await page.locator(`#app-sidebar a[href="${other.route}"]`).click();
+      await taskControl(page, other, lang).click();
       await page.waitForURL(u => u.pathname === stripHash(other.route), { timeout: 15000 });
+      // Same-document history: goBack can settle on the router's own replaceState, so wait for the route itself.
       await page.goBack({ waitUntil: "domcontentloaded" });
-      if (new URL(page.url()).pathname !== stripHash(screen.route)) throw new Error("Back did not return to the screen");
+      await page.waitForURL(u => u.pathname === stripHash(screen.route), { timeout: 15000 }).catch(() => { throw new Error("Back did not return to the screen"); });
       await assertRealScreen(page, screen);
       await page.goForward({ waitUntil: "domcontentloaded" });
-      if (new URL(page.url()).pathname !== stripHash(other.route)) throw new Error("Forward did not return to the next screen");
+      await page.waitForURL(u => u.pathname === stripHash(other.route), { timeout: 15000 }).catch(() => { throw new Error("Forward did not return to the next screen"); });
       await page.goBack({ waitUntil: "domcontentloaded" });
     });
     await check(screen.id, lang, "locale", async () => {
@@ -166,18 +155,16 @@ async function screenCases(ctx, screen, lang) {
       const focused = await page.evaluate(() => document.activeElement && document.activeElement.id);
       if (focused !== "app-content") throw new Error("skip link did not move focus to the content");
     });
-    await check(screen.id, lang, "worklist>record>save>return", async () => {
+    await check(screen.id, lang, "scoped HR worklist", async () => {
       await recordFlow(page, screen);
     });
-    await check(screen.id, lang, "expired session", async () => {
-      await page.goto(WEB + screen.route, { waitUntil: "domcontentloaded" });
+    await check(screen.id, lang, "signed-out session", async () => {
+      await page.goto(WEB + screen.route);
       await ctx.clearCookies();
-      await page.reload({ waitUntil: "domcontentloaded" });
-      await page.waitForTimeout(800);
-      const signed = await page.locator('header a[href="/api/operations/auth/start"]').count();
-      if (!signed) throw new Error("after the session cookie is gone the shell still shows a signed-in state");
-      const statusRes = await pageGet(page, "/api/operations/auth/session").catch(() => null);
-      if (statusRes && statusRes.status === 200 && /"signedIn"\s*:\s*true/.test(statusRes.text)) throw new Error("session endpoint still reports signed in");
+      await page.reload();
+      await page.locator('header a[href="/login"]').waitFor();
+      const response = await pageGet(page, API);
+      if (response.status !== 401) throw new Error("signed-out protected read returned " + response.status);
     });
     if (errors.length) record(screen.id, lang, "page errors", "BROKEN", errors.join(" | "));
   } finally {
@@ -191,11 +178,10 @@ async function unsignedCase(browser, screen) {
   const page = await ctx.newPage();
   await check(screen.id, "en", "unsigned deep link", async () => {
     await page.goto(WEB + screen.route, { waitUntil: "domcontentloaded" });
-    await page.waitForTimeout(800);
-    if (!(await page.locator('header a[href="/api/operations/auth/start"]').count())) throw new Error("unsigned visitor is not offered sign-in");
+    await page.locator('header a[href="/login"]').waitFor();
     if (await page.locator('main[data-real-screen-id] a[href*="staffId="]').count()) throw new Error("unsigned visitor sees staff records");
     const api = await pageGet(page, API);
-    if (api.status === 200) throw new Error("HR proxy answered 200 to an unsigned request");
+    if (api.status !== 401) throw new Error("unsigned HR read returned " + api.status);
   });
   await ctx.close();
 }
@@ -208,7 +194,7 @@ async function deniedCase(browser, screen) {
     await page.goto(WEB + screen.route, { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(1500);
     const api = await pageGet(page, API);
-    if (api.status === 200) throw new Error(`HR proxy answered 200 to persona ${DENIED_PERSONA}, which holds no m24 permission`);
+    if (api.status !== 403) throw new Error("role without HR access returned " + api.status);
     if (await page.locator('main[data-real-screen-id] a[href*="staffId="]').count()) throw new Error("denied persona sees staff records");
   });
   await ctx.close();
@@ -223,13 +209,11 @@ async function mobileCase(browser, screen) {
     await assertRealScreen(page, screen);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     if (overflow > 1) throw new Error(`horizontal page scroll of ${overflow}px`);
-    await page.locator('header button[aria-controls="app-sidebar"]').click();
-    const link = page.locator(`#app-sidebar a[href="${screen.route}"]`);
-    if (!(await link.isVisible())) {
-      await page.locator("#app-sidebar details", { has: page.locator("summary", { hasText: mod.en }) }).first().locator("summary").click().catch(() => {});
-    }
-    if (!(await link.isVisible())) throw new Error("screen link not reachable from the mobile menu");
-    await page.keyboard.press("Escape");
+    await staffArea.mobileMenu(page, group, "en");
+    const other = mod.screens.find(s => s.id !== screen.id);
+    await taskControl(page, other, "en").click();
+    await page.waitForURL(u => u.pathname === other.route);
+    await assertRealScreen(page, other);
   });
   await page.screenshot({ path: path.join(OUT, `mobile-${screen.id}.png`), fullPage: true }).catch(() => {});
   await ctx.close();
@@ -249,7 +233,7 @@ async function mobileCase(browser, screen) {
   for (const screen of mod.screens) { await unsignedCase(browser, screen); await deniedCase(browser, screen); await mobileCase(browser, screen); }
   await browser.close();
   // Not exercised by this runner; reported honestly so no case is inferred.
-  for (const screen of mod.screens) for (const c of ["offline", "unsaved changes", "conflict", "unknown outcome", "next-module journey"])
+  for (const screen of mod.screens) for (const c of ["worklist>record>save>return", "offline", "unsaved changes", "conflict", "unknown outcome", "next-module journey"])
     record(screen.id, "en", c, "NOT_VERIFIED", "not exercised by this runner");
   const count = s => results.filter(r => r.status === s).length;
   const perScreen = Object.fromEntries(mod.screens.map(s => {
@@ -261,5 +245,5 @@ async function mobileCase(browser, screen) {
     cases: results.length, pass: count("PASS"), notVerified: count("NOT_VERIFIED"), broken: count("BROKEN"), blocked: count("BLOCKED"), perScreen, results };
   fs.writeFileSync(path.join(OUT, "summary.json"), JSON.stringify(summary, null, 2));
   console.log(`SUMMARY ${MODULE} pass=${summary.pass} not_verified=${summary.notVerified} broken=${summary.broken} blocked=${summary.blocked} perScreen=${JSON.stringify(perScreen)}`);
-  process.exitCode = summary.broken ? 1 : 0;
+  process.exitCode = summary.broken || summary.blocked ? 1 : 0;
 })().catch(e => { console.error(e); process.exit(2); });

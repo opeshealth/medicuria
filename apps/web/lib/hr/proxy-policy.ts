@@ -2,11 +2,13 @@
 const uuid = "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 const re = (p: string) => new RegExp("^" + p + "$");
 const GET_ROUTES = [
+ "me/workday","gate/access",
  "organisation", "payment-account-changes", "staff", `staff/${uuid}`, "changes", "shift-templates", "rosters", `rosters/${uuid}`, `rosters/${uuid}/check`,
  "attendance", "leave-requests", `leave-balances/${uuid}`, "leave-policy", "rule-sets", "periods", "runs", `runs/${uuid}`,
  `runs/${uuid}/payments`, `runs/${uuid}/reconciliation`
 ].map(re);
 const POST_ROUTES = [
+ "gate/intent","gate/punch",`staff/${uuid}/badge`,`staff/${uuid}/badge/revoke`,
  "departments", "positions", "staff", `staff/${uuid}/changes`, `changes/${uuid}/decision`, "changes/apply-due", `staff/${uuid}/contracts`, `contracts/${uuid}/decision`,
  `staff/${uuid}/payment-account`, `payment-account-changes/${uuid}/decision`, "shift-templates", "coverage", "rosters", `rosters/${uuid}/shifts`, `shifts/${uuid}/remove`, `shifts/${uuid}/overtime-authorization`,
  `rosters/${uuid}/(?:submit|review|revise)`, "attendance", "attendance/import", `attendance/${uuid}/(?:dispute|correction|decision)`, "leave-requests",
@@ -23,9 +25,15 @@ export function isSafeSegments(parts: unknown): parts is string[] {
   parts.every(p => typeof p === "string" && p.length > 0 && p.length <= 80 && !p.includes("%") && !p.includes(".."));
 }
 const QUERY_KEYS = new Set(["q", "departmentId", "status", "page", "size", "staffId", "from", "to"]);
-export function safeQuery(search: URLSearchParams): URLSearchParams | null {
+export function safeQuery(search: URLSearchParams, path?: string): URLSearchParams | null {
  const out = new URLSearchParams();
+ if(path&&(path.startsWith("gate/")||/^staff\/[^/]+\/badge(?:\/revoke)?$/.test(path)))return search.size===0?out:null;
  for (const [k, v] of search.entries()) {
+  if(path==="me/workday"){
+   if(k!=="date"||out.has(k)||!/^\d{4}-\d{2}-\d{2}$/.test(v))return null;
+   out.append(k,v);
+   continue;
+  }
   if (!QUERY_KEYS.has(k) || v.length > 80 || /[\u0000-\u001f]/.test(v)) return null;
   out.append(k, v);
  }

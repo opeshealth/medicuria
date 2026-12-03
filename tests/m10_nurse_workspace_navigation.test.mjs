@@ -62,6 +62,12 @@ test("real React nurse workflow carries context, protects drafts, returns to wor
   if(url.pathname==="/fixture.js"){response.writeHead(200,{"Content-Type":"application/javascript; charset=utf-8"});response.end(await readFile(path.join(bundleDirectory,"fixture.js")));return;}
   if(!url.pathname.startsWith("/api/")){response.writeHead(200,{"Content-Type":"text/html; charset=utf-8"});response.end('<!doctype html><html lang="en"><head><meta charset="utf-8"></head><body><div id="root"></div><script src="/fixture.js"></script></body></html>');return;}
   if(fixture.deny){send(response,fixture.deny,{error:fixture.deny===503?"module_not_authorized":"permission_denied"});return;}
+  if(url.pathname==="/api/hr/proxy/me/workday"){
+   const date=url.searchParams.get("date")||"2026-11-29";
+   send(response,200,{date,timeZone:"Africa/Douala",shifts:[],attendance:date==="2026-11-29"?
+    [{startsAt:"2026-11-29T06:00:00Z",endsAt:null,status:"CAPTURED"}]:[]});
+   return;
+  }
   if(request.method==="POST"){
    let body="";for await(const chunk of request)body+=chunk;fixture.posts.push({route:url.pathname,body:JSON.parse(body)});
    const complete=()=>{if(fixture.malformed){fixture.malformed=false;send(response,201,{});return;}if(fixture.failSave){fixture.failSave=false;send(response,503,{error:"nursing_unavailable"});return;}send(response,201,{planId:PLAN,status:"DRAFT",version:1});};
@@ -80,6 +86,11 @@ test("real React nurse workflow carries context, protects drafts, returns to wor
   browser=await chromium.launch({headless:true,...(process.env.SYNQORIA_CHROME_EXECUTABLE?{executablePath:process.env.SYNQORIA_CHROME_EXECUTABLE}:{})});
   const context=await browser.newContext({viewport:{width:1440,height:1000}});const page=await context.newPage();const errors=[];page.on("pageerror",error=>errors.push(error.message));
   await page.goto(origin+"/workforce/clinical/M10-S01");
+  await page.getByText("My shifts and attendance",{exact:true}).click();
+  await page.getByText(/Clock-out pending/).waitFor();
+  await page.getByLabel("Work date").fill("2026-11-28");
+  await page.getByText("No attendance recorded for this date.").waitFor();
+  await page.getByText("My shifts and attendance",{exact:true}).click();
   await page.getByRole("button",{name:"Open care plan",exact:true}).click();
   await page.getByRole("heading",{name:"Nursing care plan",exact:true}).waitFor();
   assert.equal(new URL(page.url()).pathname,"/workforce/clinical/M10-S02");

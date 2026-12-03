@@ -15,20 +15,21 @@ const offlineToken = (sub = "user-1") => jwt({ iss: ISSUER, aud: ["offline-aud"]
 const env = { EXPO_PUBLIC_SYNQORIA_OIDC_ISSUER: ISSUER, EXPO_PUBLIC_SYNQORIA_STAFF_CLIENT_ID: "staff-client", EXPO_PUBLIC_SYNQORIA_OFFLINE_API: OFFLINE, EXPO_PUBLIC_SYNQORIA_OFFLINE_AUDIENCE: "offline-aud" };
 const reply = (status, body) => ({ ok: status < 400, status, json: async () => body });
 
-function harness({ sub = "user-1", devices = () => reply(200, []), register = () => reply(201, { id: "dev-1", enrollment: { verificationCode: "ABCDE-FGHJK", expiresAt: "2099-01-01T00:00:00Z" } }), secure = new Map(), token = () => offlineToken(sub), tamperState = false, unlock = { ok: true } } = {}) {
+function harness({ sub = "user-1", devices = () => reply(200, []), register = () => reply(201, { id: "dev-1", enrollment: { verificationCode: "ABCDE-FGHJK", expiresAt: "2099-01-01T00:00:00Z" } }), secure = new Map(), token = () => offlineToken(sub), tamperState = false, unlock = { ok: true }, hrToken, clock = Date.now } = {}) {
  const calls = [], attached = [];
  const device = { init: async () => ({}), unlock: async () => unlock, lock: async r => { device.locked = r; }, identityChanged: async () => undefined, eraseDevice: async r => { device.erased = r; }, nudge() {} };
  let state = "";
  const http = async (url, init) => {
   calls.push({ url, init });
   if (url.endsWith("/.well-known/openid-configuration")) return reply(200, { issuer: ISSUER, authorization_endpoint: ISSUER + "/authorize", token_endpoint: ISSUER + "/token" });
+  if (url === ISSUER + "/token" && new URLSearchParams(init.body).get("audience") === "hr-aud") return reply(200,{access_token:hrToken});
   if (url === ISSUER + "/token") return init.body.includes("authorization_code") ? reply(200, { access_token: "session" }) : reply(200, { access_token: token() });
   if (url === OFFLINE + "/devices" && init.method === "POST") return register();
   if (url === OFFLINE + "/devices") return devices();
   return reply(404, { error: "not_found" });
  };
  const controller = new MobileController({
-  config: readConfig(env, "staff"), http, crypto: prim, clock: Date.now, uuid: () => "11111111-1111-4111-8111-111111111111",
+  config: readConfig(hrToken ? {...env,EXPO_PUBLIC_SYNQORIA_HR_API:"https://hr.test/api/v1/hr",EXPO_PUBLIC_SYNQORIA_HR_AUDIENCE:"hr-aud"} : env, "staff"), http, crypto: prim, clock, uuid: () => "11111111-1111-4111-8111-111111111111",
   secure: { get: async k => secure.get(k) ?? null, set: async (k, v) => { secure.set(k, v); }, delete: async k => { secure.delete(k); } },
   openAuth: async url => { state = new URL(url).searchParams.get("state"); return "org.synqoria.staff://oauth/callback?code=abc&state=" + (tamperState ? "other" : state); },
   createDevice: async () => ({ ok: true, device }), attachRuntime: d => attached.push(d)
@@ -44,6 +45,23 @@ test("PKCE: challenge is the S256 of the verifier, and values are unique per sig
  const u = new URL(authorizeUrl({ issuer: ISSUER, clientId: "c", redirectUri: "x://cb" }, { authorization: ISSUER + "/authorize", token: "" }, a));
  assert.equal(u.searchParams.get("code_challenge_method"), "S256");
  assert.equal(u.searchParams.get("redirect_uri"), "x://cb");
+});
+
+test("attendance requires a READY device and its own unexpired, matching subject and facility token",async()=>{
+ let now=Date.now();
+ const hr={iss:ISSUER,aud:"hr-aud",sub:"user-1",exp:Math.floor(now/1000)+30,
+  synqoria_cell:"cell-1",synqoria_facility:"fac-1",synqoria_permissions:["m24:self_gate_scan"]};
+ const secure=new Map([["device_enrollment_v1",JSON.stringify({userId:"user-1",deviceKey:"synq-x",deviceId:"dev-1",registerKey:"k"})]]);
+ const devices=()=>reply(200,[{id:"dev-1",status:"ACTIVE",boundUser:"user-1",version:1,sessionExpiresAt:"2099-01-01T00:00:00Z"}]);
+ for(const invalid of [{sub:"someone"},{aud:"other"},{synqoria_cell:"other"},{synqoria_facility:"other"},{exp:1}]){
+  const h=harness({secure,devices,hrToken:jwt({...hr,...invalid})});await h.controller.signIn();assert.equal(h.controller.attendance(),null);
+ }
+ const pending=harness({hrToken:jwt(hr)});await pending.controller.signIn();assert.equal(pending.controller.attendance(),null);
+ const h=harness({secure,devices,hrToken:jwt(hr),clock:()=>now});await h.controller.signIn();
+ const session=h.controller.attendance();
+ assert.deepEqual(session.permissions,["m24:self_gate_scan"]);assert.equal(session.api.token(),jwt(hr));
+ now=hr.exp*1000+1;assert.equal(session.api.token(),null);assert.equal(h.controller.attendance(),null);
+ now=hr.exp*1000-1;await h.controller.signOut();assert.equal(session.api.token(),null);
 });
 
 test("callback: wrong state, wrong redirect and provider errors are refused", () => {

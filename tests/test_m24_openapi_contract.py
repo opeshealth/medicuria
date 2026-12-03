@@ -69,7 +69,10 @@ if not set(spec["x-permissions"]["checker"]) <= doc_perms:
     errors.append("checker permissions not in vocabulary")
 for path, ops in spec["paths"].items():
     for verb, op in ops.items():
-        if verb == "post" and not op.get("x-permission"):
+        if path in ("/gate/intent", "/gate/punch") and verb == "post":
+            if op.get("x-permission-by-scan") != {"GATE": "m24:self_gate_scan", "BADGE": "m24:gate_record"}:
+                errors.append(f"{path} must require the permission matching the scanned QR type")
+        elif verb == "post" and not op.get("x-permission"):
             errors.append(f"post {path} has no permission check in its service method")
         if op.get("x-permission") and op["x-permission"] not in doc_perms:
             errors.append(f"{path} {verb}: unknown permission")

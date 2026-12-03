@@ -32,6 +32,8 @@ export async function createNativeOfflineDevice(identity: MobileIdentitySeam): P
 
 // Expo inlines EXPO_PUBLIC_* only for static member access, so each name is spelled out.
 const env = {
+  EXPO_PUBLIC_SYNQORIA_HR_API: process.env.EXPO_PUBLIC_SYNQORIA_HR_API,
+  EXPO_PUBLIC_SYNQORIA_HR_AUDIENCE: process.env.EXPO_PUBLIC_SYNQORIA_HR_AUDIENCE,
   EXPO_PUBLIC_SYNQORIA_OIDC_ISSUER: process.env.EXPO_PUBLIC_SYNQORIA_OIDC_ISSUER,
   EXPO_PUBLIC_SYNQORIA_STAFF_CLIENT_ID: process.env.EXPO_PUBLIC_SYNQORIA_STAFF_CLIENT_ID,
   EXPO_PUBLIC_SYNQORIA_PATIENT_CLIENT_ID: process.env.EXPO_PUBLIC_SYNQORIA_PATIENT_CLIENT_ID,

@@ -1,0 +1,7 @@
+.gatePanel{max-width:100%;margin:12px 0;font-size:20px;overflow-wrap:anywhere}
+.gatePanel summary{cursor:pointer;min-height:44px;font-weight:600}
+.gatePanel .actions{display:flex;flex-wrap:wrap;gap:10px}
+.gatePanel .btn{font:inherit;min-height:44px;padding:8px 14px;border:1px solid #64748b;border-radius:6px;background:#fff;color:#073656;cursor:pointer}
+.gatePanel .btn:focus-visible,.gatePanel summary:focus-visible{outline:3px solid #1664d4;outline-offset:2px}
+.gatePanel .btn:disabled{cursor:wait}
+.gatePreview{display:block;width:min(100%,32rem);height:auto;max-height:60vh;object-fit:contain;background:#172b4d;margin-block:12px}

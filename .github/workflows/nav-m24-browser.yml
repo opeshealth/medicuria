@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'tests/e2e_nav_m24.cjs'
+      - 'tests/e2e_staff_work_area.cjs'
       - '.github/workflows/nav-m24-browser.yml'
       - 'apps/web/components/hr/**'
 permissions:

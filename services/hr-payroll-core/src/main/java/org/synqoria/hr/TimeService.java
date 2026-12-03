@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.synqoria.hr.Db.Reply;
 import org.synqoria.hr.domain.Domain;
 import org.synqoria.hr.domain.Domain.*;
+import org.synqoria.hr.gate.GateProof;
 
 /** M24-S03/S04: shift templates, rosters (revisions, coverage, rest, overtime, independent review), attendance and leave. */
 @Service
@@ -29,6 +30,8 @@ public class TimeService {
  public record Transition(long expectedVersion){}
  public record Decision(long expectedVersion,boolean approve,String note){}
  public record AttendanceRequest(UUID staffId,LocalDate workDate,Instant clockIn,Instant clockOut,String source,String importRef){}
+ public record GateRequest(String scan,String direction){}
+ public record GatePunch(String scan,String direction,String proof){}
  public record ImportRequest(List<AttendanceRequest> records){}
  public record CorrectionRequest(long expectedVersion,Instant clockIn,Instant clockOut,String note){}
  public record DisputeRequest(long expectedVersion,String note){}
@@ -37,6 +40,143 @@ public class TimeService {
  public record LeaveRequestIn(UUID staffId,UUID leaveTypeId,LocalDate fromDate,LocalDate toDate){}
 
  LocalDate today(){return LocalDate.ofInstant(db.clock.instant(),db.zone);}
+
+ private Map<String,Object> gateAuthority(){
+  var rows=db.rows("SELECT witness_origin,signing_public_key FROM synqoria_hr.gate_authorities");
+  if(rows.size()!=1)throw new Violation("gate_not_configured");
+  var authority=rows.getFirst();
+  try{
+   var uri=java.net.URI.create((String)authority.get("witnessOrigin"));
+   if(!"https".equals(uri.getScheme())||uri.getHost()==null||uri.getRawUserInfo()!=null||
+      uri.getRawQuery()!=null||uri.getRawFragment()!=null||!uri.getPath().isEmpty())throw new IllegalArgumentException();
+  }catch(RuntimeException invalid){throw new Violation("gate_not_configured");}
+  return authority;
+ }
+ private record GateScan(boolean self,String payload,String identifier){
+  static GateScan parse(String scan){
+   if(scan==null || scan.length()>60)throw new Violation("invalid_attendance");
+   String[] parts=scan.split(":",-1);
+   if(parts.length!=4||!"SYNQORIA".equals(parts[0])||!"1".equals(parts[2])||
+      !(parts[1].equals("GATE")||parts[1].equals("BADGE")))throw new Violation("invalid_attendance");
+   try{
+    if(!UUID.fromString(parts[3]).toString().equals(parts[3]))throw new IllegalArgumentException();
+   }catch(IllegalArgumentException invalid){throw new Violation("invalid_attendance");}
+   return new GateScan(parts[1].equals("GATE"),scan,parts[3]);
+  }
+  String method(){return self?"SELF":"BADGE";}
+ }
+ private GateScan authorizedScan(Actor a,GateRequest request){
+  if(request==null||!("IN".equals(request.direction())||"OUT".equals(request.direction())))throw new Violation("invalid_attendance");
+  GateScan scan=GateScan.parse(request.scan());
+  a.require(scan.self()?Perm.SELF_GATE_SCAN:Perm.GATE_RECORD);
+  return scan;
+ }
+ private String challenge(Actor a,UUID cmd,GateRequest request){
+  return GateProof.digest(String.join("\n","gate-command-v2",a.cell().toString(),a.facility().toString(),
+   a.id().toString(),cmd.toString(),request.scan(),request.direction()));
+ }
+ public Map<String,Object> gateAccess(Actor a){
+  return m("self",a.has(Perm.SELF_GATE_SCAN),"attendant",a.has(Perm.GATE_RECORD),"workday",a.has(Perm.SELF_WORKDAY_READ));
+ }
+ public Map<String,Object> gateIntent(Actor a,UUID cmd,GateRequest request){
+  authorizedScan(a,request);
+  return db.scoped(a,()->m("origin",gateAuthority().get("witnessOrigin"),"challenge",challenge(a,cmd,request)));
+ }
+ private Map<String,Object> gateEmployee(GateScan scan){
+  String hash=scan.self()?null:Db.sha(scan.payload());
+  var people=db.rows("SELECT * FROM synqoria_hr.gate_employee(?::text)",hash);
+  if(people.size()!=1||(!scan.self()&&Boolean.TRUE.equals(people.getFirst().get("isSelf"))))
+   throw new Violation("permission_denied");
+  return people.getFirst();
+ }
+ public Reply gatePunch(Actor a,UUID cmd,GatePunch punch){
+  if(punch==null)throw new Violation("invalid_attendance");
+  var request=new GateRequest(punch.scan(),punch.direction());
+  GateScan scan=authorizedScan(a,request);
+  String binding=challenge(a,cmd,request);
+  return db.command(a,cmd,"GATE_PUNCH",request,()->{
+   var authority=gateAuthority();
+   String gate;
+   try{gate=GateProof.verify((String)authority.get("signingPublicKey"),binding,punch.proof(),db.clock.instant());}
+   catch(java.security.GeneralSecurityException|IllegalArgumentException invalid){throw new Violation("gate_proof_denied");}
+   if(scan.self()?!gate.equals(scan.identifier()):!gate.startsWith("T_"))throw new Violation("gate_proof_denied");
+   if(!scan.self())gate=gate.substring(2);
+   var person=gateEmployee(scan);
+   UUID employee=(UUID)person.get("id");
+   db.lockAttendance(employee);
+   // The badge may have been replaced or the employee link changed while this command was waiting.
+   if(!employee.equals(gateEmployee(scan).get("id")))throw new Violation("permission_denied");
+   var visits=db.rows("SELECT id,entered_at FROM synqoria_hr.gate_visits WHERE staff_id=? AND exited_at IS NULL FOR UPDATE",employee);
+   Instant now=db.clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+   UUID visit;
+   if(request.direction().equals("IN")){
+    if(!visits.isEmpty())throw new Violation("invalid_transition");
+    visit=UUID.randomUUID();
+    db.jdbc.update("INSERT INTO synqoria_hr.gate_visits(id,cell_id,facility_id,staff_id,entered_at,entry_gate,entry_witness,entry_method) VALUES (?,?,?,?,?,?,?,?)",
+     visit,a.cell(),a.facility(),employee,Timestamp.from(now),gate,a.id(),scan.method());
+   }else{
+    if(visits.size()!=1)throw new Violation("invalid_transition");
+    visit=(UUID)visits.getFirst().get("id");
+    Instant entered=Instant.parse((String)visits.getFirst().get("enteredAt"));
+    if(!now.isAfter(entered))throw new Violation("invalid_transition");
+    UUID att=persistAttendance(a,cmd,new AttendanceRequest(employee,entered.atZone(db.zone).toLocalDate(),entered,now,"DEVICE",null),null,"DEVICE");
+    db.jdbc.update("UPDATE synqoria_hr.gate_visits SET exited_at=?,exit_gate=?,exit_witness=?,exit_method=?,attendance_id=? WHERE id=?",
+     Timestamp.from(now),gate,a.id(),scan.method(),att,visit);
+   }
+   boolean entry=request.direction().equals("IN");
+   db.audit(a,cmd,"GATE_VISIT",visit,entry?"ENTER":"EXIT",entry?null:"ON_SITE",entry?"ON_SITE":"EXITED",entry?1:2,m("gate",gate,"method",scan.method()));
+   return new Reply(200,m("commandId",cmd,"staffNumber",person.get("staffNumber"),"visitId",visit,"direction",request.direction(),"at",now.toString(),"gate",gate));
+  });
+ }
+
+ public Map<String,Object> myWorkday(Actor a,LocalDate date){
+  a.require(Perm.SELF_WORKDAY_READ);
+  LocalDate day=date==null?today():date;
+  if(day.getYear()<1||day.getYear()>9999)throw new Violation("invalid_attendance");
+  Instant start=day.atStartOfDay(db.zone).toInstant();
+  Instant end=day.plusDays(1).atStartOfDay(db.zone).toInstant();
+  return db.scoped(a,()->{
+   // One statement gives the identity binding, published roster and attendance the same database snapshot.
+   var rows=db.rows("""
+       WITH linked AS (
+         SELECT id,staff_number FROM synqoria_hr.gate_employee(NULL)
+       ), binding AS (
+         SELECT count(*) AS matches,min(staff_number) AS staff_number FROM linked
+       ), entries AS (
+         SELECT 'shift' AS kind, s.id, s.starts_at, s.ends_at, r.status
+         FROM linked JOIN synqoria_hr.roster_shifts s ON s.staff_id=linked.id
+         JOIN synqoria_hr.rosters r ON r.id=s.roster_id
+         WHERE r.status='PUBLISHED' AND s.starts_at<? AND s.ends_at>?
+         UNION ALL
+         SELECT 'attendance', t.id, t.clock_in, t.clock_out, t.status
+         FROM linked JOIN synqoria_hr.attendance_records t ON t.staff_id=linked.id
+         WHERE t.work_date=?
+         UNION ALL
+         SELECT 'attendance', v.id, v.entered_at, v.exited_at, 'ON_SITE'
+         FROM linked JOIN synqoria_hr.gate_visits v ON v.staff_id=linked.id
+         WHERE v.exited_at IS NULL AND v.entered_at<? AND v.entered_at>=?
+       ), last_gate AS (
+         SELECT v.entered_at,v.exited_at FROM linked JOIN synqoria_hr.gate_visits v ON v.staff_id=linked.id
+         ORDER BY v.entered_at DESC,v.id DESC LIMIT 1
+       )
+       SELECT binding.matches,binding.staff_number,e.kind,e.starts_at,e.ends_at,e.status,g.entered_at,g.exited_at,
+         (SELECT witness_origin FROM synqoria_hr.gate_authorities) AS witness_origin
+       FROM binding LEFT JOIN entries e ON binding.matches=1 LEFT JOIN last_gate g ON binding.matches=1
+       ORDER BY e.starts_at,e.id
+       """,Timestamp.from(end),Timestamp.from(start),Date.valueOf(day),Timestamp.from(end),Timestamp.from(start));
+   if(((Number)rows.getFirst().get("matches")).intValue()!=1)throw new Violation("permission_denied");
+   List<Map<String,Object>> shifts=new ArrayList<>(),attendance=new ArrayList<>();
+   for(var row:rows){
+    if(row.get("kind")==null)continue;
+    var entry=m("startsAt",row.get("startsAt"),"endsAt",row.get("endsAt"),"status",row.get("status"));
+    if("shift".equals(row.get("kind")))shifts.add(entry);else attendance.add(entry);
+   }
+   var summary=rows.getFirst();
+   return m("staffNumber",summary.get("staffNumber"),"date",day.toString(),"timeZone",db.zone.getId(),"shifts",shifts,"attendance",attendance,
+    "lastGate",summary.get("enteredAt")==null?null:m("enteredAt",summary.get("enteredAt"),"exitedAt",summary.get("exitedAt")),
+    "witnessOrigin",summary.get("witnessOrigin"));
+  });
+ }
 
  // ---------------------------------------------------------------- templates, coverage
  public Reply createTemplate(Actor a,UUID cmd,TemplateRequest r){
@@ -306,6 +446,9 @@ public class TimeService {
   if(!List.of("DEVICE","IMPORT","MANUAL").contains(src))throw new Violation("invalid_attendance");
   if(r.importRef()!=null&&r.importRef().length()>80)throw new Violation("invalid_attendance");
   if(db.rows("SELECT 1 FROM synqoria_hr.staff WHERE id=?",r.staffId()).isEmpty())throw new Violation("not_found");
+  return persistAttendance(a,cmd,r,corrects,src);
+ }
+ private UUID persistAttendance(Actor a,UUID cmd,AttendanceRequest r,UUID corrects,String src){
   UUID id=UUID.randomUUID();
   db.jdbc.update("INSERT INTO synqoria_hr.attendance_records(id,cell_id,facility_id,staff_id,work_date,clock_in,clock_out,source,import_ref,status,corrects_id,captured_by,version) VALUES (?,?,?,?,?,?,?,?,?,'CAPTURED',?,?,1)",
    id,a.cell(),a.facility(),r.staffId(),Date.valueOf(r.workDate()),Timestamp.from(r.clockIn()),r.clockOut()==null?null:Timestamp.from(r.clockOut()),src,r.importRef(),corrects,a.id());

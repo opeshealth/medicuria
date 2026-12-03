@@ -1,0 +1,94 @@
+"use client";
+
+import {useEffect,useState} from "react";
+import {call, type Result} from "../../lib/hr/client";
+import {enumLabel, type Lang} from "../../lib/hr/i18n";
+import {witness} from "../../lib/hr/gate-witness";
+import {GateAttendance} from "./GateAttendance";
+
+type Entry = {startsAt:string; endsAt:string|null; status:string};
+type Workday = {date:string; timeZone:string; staffNumber?:string; shifts:Entry[]; attendance:Entry[];
+ lastGate?:{enteredAt:string;exitedAt:string|null}|null;witnessOrigin?:string|null};
+
+const copy = {
+ en:{title:"My shifts and attendance",day:"Work date",shifts:"Published shifts",attendance:"Recorded attendance",
+  emptyShifts:"No published shifts for this date.",emptyAttendance:"No attendance recorded for this date.",
+  loading:"Loading your workday…",denied:"Your current account cannot read a linked employment record here.",
+  error:"Your workday could not be loaded.",retry:"Try again",open:"Clock-out pending",zone:"Facility time zone"},
+ fr:{title:"Mes horaires et ma présence",day:"Date de travail",shifts:"Gardes publiées",attendance:"Pointages enregistrés",
+  emptyShifts:"Aucune garde publiée pour cette date.",emptyAttendance:"Aucun pointage enregistré pour cette date.",
+  loading:"Chargement de votre journée…",denied:"Votre compte actuel ne peut pas consulter de dossier du personnel associé ici.",
+  error:"Votre journée de travail n’a pas pu être chargée.",retry:"Réessayer",open:"Heure de sortie en attente",zone:"Fuseau horaire de l’établissement"}
+};
+
+const presence={
+ en:{on:"Hospital network verified",unknown:"Hospital network could not be verified",unset:"Hospital network verification is not configured",
+  entry:"Last gate entry",exit:"Last gate exit",onSite:"Entry recorded"},
+ fr:{on:"Réseau de l’établissement vérifié",unknown:"Réseau de l’établissement non vérifié",unset:"Vérification du réseau non configurée",
+  entry:"Dernière entrée au poste de garde",exit:"Dernière sortie au poste de garde",onSite:"Entrée enregistrée"}
+};
+
+function NetworkState({origin,lang}:{origin?:string|null;lang:Lang}){
+ const [verified,setVerified]=useState(false);
+ useEffect(()=>{
+  if(!origin)return;
+  let generation=0;
+  async function check(){
+   const sequence=++generation;
+   if(!navigator.onLine){setVerified(false);return;}
+   const bytes=crypto.getRandomValues(new Uint8Array(32));
+   const nonce=Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
+   const answer=await witness(origin!,"network",nonce).catch(()=>"");
+   if(sequence===generation)setVerified(answer===nonce);
+  }
+  void check();
+  const timer=window.setInterval(check,30000);
+  window.addEventListener("online",check);window.addEventListener("offline",check);
+  return ()=>{++generation;window.clearInterval(timer);window.removeEventListener("online",check);window.removeEventListener("offline",check);};
+ },[origin]);
+ return <p role="status">{presence[lang][!origin?"unset":verified?"on":"unknown"]}</p>;
+}
+
+function Day({lang,date,selectDate,selfScan}:{lang:Lang;date:string;selectDate:(v:string)=>void;selfScan:boolean}){
+ const t=copy[lang];
+ const [result,setResult]=useState<Result<Workday>|null>(null);
+ const [attempt,setAttempt]=useState(0);
+ useEffect(()=>{
+  const controller=new AbortController();
+  void call<Workday>("GET","me/workday",{query:{date},signal:controller.signal}).then(response=>{
+   if(!controller.signal.aborted)setResult(response);
+  });
+  return ()=>controller.abort();
+ },[date,attempt]);
+ const day=result?.ok?result.data:null;
+ function records(entries:Entry[],kind:"roster"|"att"){
+  const time=new Intl.DateTimeFormat(lang,{dateStyle:"short",timeStyle:"short",timeZone:day!.timeZone});
+  return entries.length?<ul>{entries.map((entry,index)=><li key={index}>
+   <time dateTime={entry.startsAt}>{time.format(new Date(entry.startsAt))}</time>
+   {" – "}{entry.endsAt?<time dateTime={entry.endsAt}>{time.format(new Date(entry.endsAt))}</time>:t.open}
+   {" · "}{entry.status==="ON_SITE"?presence[lang].onSite:enumLabel(lang,kind,entry.status)}
+  </li>)}</ul>:<p>{kind==="roster"?t.emptyShifts:t.emptyAttendance}</p>;
+ }
+ return <div>
+  <label>{t.day} <input type="date" value={date||day?.date||""} onChange={event=>selectDate(event.target.value)}/></label>
+  {!result&&<p role="status">{t.loading}</p>}
+  {result&&!result.ok&&<div role="alert"><p>{["unauthorized","forbidden"].includes(result.kind)?t.denied:t.error}</p>
+   <button type="button" onClick={()=>{setResult(null);setAttempt(n=>n+1);}}>{t.retry}</button></div>}
+  {day&&<>{day.staffNumber&&<p>{lang==="fr"?"Matricule":"Staff ID"} · {day.staffNumber}</p>}
+   <p>{t.zone} · {day.timeZone}</p><NetworkState key={day.witnessOrigin} origin={day.witnessOrigin} lang={lang}/>
+   {selfScan&&<GateAttendance kind="GATE" lang={lang} next={day.lastGate&&!day.lastGate.exitedAt?"OUT":"IN"} onRecorded={()=>setAttempt(n=>n+1)}/>}
+   {day.lastGate&&<p>{day.lastGate.exitedAt?presence[lang].exit:presence[lang].entry} · {
+    new Date(day.lastGate.exitedAt??day.lastGate.enteredAt).toLocaleString(lang,{timeZone:day.timeZone})}</p>}
+   <h3>{t.shifts}</h3>{records(day.shifts,"roster")}
+   <h3>{t.attendance}</h3>{records(day.attendance,"att")}</>}
+ </div>;
+}
+
+export function MyWorkday({lang,selfScan=false}:{lang:Lang;selfScan?:boolean}){
+ const [open,setOpen]=useState(false);
+ const [date,setDate]=useState("");
+ return <details onToggle={event=>setOpen(event.currentTarget.open)}>
+  <summary>{copy[lang].title}</summary>
+  {open&&<Day key={date} date={date} selectDate={setDate} lang={lang} selfScan={selfScan}/>}
+ </details>;
+}

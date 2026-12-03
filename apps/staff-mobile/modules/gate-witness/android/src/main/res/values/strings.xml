@@ -1,0 +1,4 @@
+<resources>
+  <string name="synqoria_gate_origin">Hospital gate HTTPS origin</string>
+  <string name="synqoria_gate_alias">Managed gate client certificate alias</string>
+</resources>
