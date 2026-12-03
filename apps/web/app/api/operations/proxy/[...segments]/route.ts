@@ -16,6 +16,8 @@ const transitions=new RegExp("^"+moduleIds+"/items/"+uuid+"/transitions$");
 const stockMovement=new RegExp("^M22/items/"+uuid+"/movements$");
 // M23 preventive maintenance: READ-ONLY views for the existing M23 screens. Planning, linking, calibration and approvals are not proxied.
 const m23Reads=/^M23\/maintenance\/(?:policies|plans|calendar|planner\/health|inspections\/pending)$/;
+// M23-S03 settings form: propose a maintenance interval policy and the second-person decision. The service enforces m23:pm_propose / m23:pm_approve, maker-checker and the safe bounds.
+const m23PolicyWrites=/^M23\/maintenance\/policies(?:\/(?:LOW|MEDIUM|HIGH|CRITICAL)\/versions\/[1-9][0-9]{0,5}\/decision)?$/;
 const m23Limited=/^M23\/maintenance\/(?:plans|calendar|inspections\/pending)$/;
 const isoInstant=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/;
 // M37 notification delivery: only the documented connector routes (queue/attempts/receipts reads; acknowledge, template, sweeps and dispatch writes; preferences by PUT).
@@ -214,7 +216,7 @@ extraQuery.push({test:p=>p==="M14/cases",keys:["state","from","to"],validate:(sp
 function allow(path:string,method:"GET"|"POST"|"PUT"){
  if(method==="PUT")return m37Preferences.test(path)||m37Settings.test(path)||m29Profile.test(path);
  if(method==="GET")return path==="catalog"||m37Queue.test(path)||m37Inbox.test(path)||m37Settings.test(path)||m37Item.test(path)||listing.test(path)||record.test(path)||stockBalances.test(path)||domainDetails.test(path)||mortuaryList.test(path)||mortuaryCase.test(path)||mortuaryCustody.test(path)||mortuaryApprovals.test(path)||mortuaryHolds.test(path)||mortuaryAudit.test(path)||m23Reads.test(path)||extraGet.some(r=>r.test(path));
- return listing.test(path)||transitions.test(path)||stockMovement.test(path)||mortuaryList.test(path)||mortuaryActions.test(path)||m37Ack.test(path)||m37Redrive.test(path)||m37Schedule.test(path)||m37Writes.test(path)||extraPost.some(r=>r.test(path));
+ return listing.test(path)||transitions.test(path)||m23PolicyWrites.test(path)||stockMovement.test(path)||mortuaryList.test(path)||mortuaryActions.test(path)||m37Ack.test(path)||m37Redrive.test(path)||m37Schedule.test(path)||m37Writes.test(path)||extraPost.some(r=>r.test(path));
 }
 // Upper bound only; allow() stays the exact gate. The longest allow-listed route is the M21 code-set activation: M21/procurement/code-sets/{set}/codes/{code}/versions/{n}/activate (9).
 const MAX_PATH_SEGMENTS=9;

@@ -11,18 +11,21 @@ const panel=read("apps/web/components/maintenance/MaintenancePanel.tsx");
 const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
 const regex=name=>{const m=proxy.match(new RegExp("const "+name+"=/(.*)/;"));assert.ok(m,name);return new RegExp(m[1]);};
 
-test("proxy exposes only the five M23 maintenance READ paths and never a maintenance write",()=>{
+test("proxy exposes only the five M23 maintenance READ paths and, for writes, only the M23-S03 policy proposal and its second-person decision",()=>{
  const reads=regex("m23Reads");
  for(const ok of ["M23/maintenance/policies","M23/maintenance/plans","M23/maintenance/calendar","M23/maintenance/planner/health","M23/maintenance/inspections/pending"])
   assert.ok(reads.test(ok),ok);
  for(const bad of ["M23/maintenance/planner/generate","M23/maintenance/planner/escalate","M23/maintenance/plans/1","M23/maintenance/occurrences/x/completion",
-  "M23/maintenance/assets/00000000-0000-4000-8000-000000000000/calibrations","M23/maintenance/work-orders/x/costs","M23/maintenance/policies/HIGH/versions/1/decision",
+  "M23/maintenance/assets/00000000-0000-4000-8000-000000000000/calibrations","M23/maintenance/work-orders/x/costs",
   "M21/maintenance/calendar","M23/maintenance/calendar/extra","M23/maintenance/../catalog","m23/maintenance/calendar"])
   assert.ok(!reads.test(bad),bad);
  const allowLine=proxy.split("\n").find(l=>l.includes('if(method==="GET")return'));
  assert.ok(allowLine.includes("m23Reads.test(path)"));
  const postLine=proxy.split("\n").find(l=>l.trim().startsWith("return listing.test(path)||transitions.test(path)"));
- assert.ok(postLine&&!postLine.includes("m23"),"no maintenance route is writable through the browser proxy");
+ const writes=regex("m23PolicyWrites");
+ assert.ok(postLine&&postLine.includes("m23PolicyWrites.test(path)")&&!postLine.includes("m23Reads"),"only the policy settings are writable through the browser proxy");
+ for(const ok of ["M23/maintenance/policies","M23/maintenance/policies/HIGH/versions/1/decision","M23/maintenance/policies/CRITICAL/versions/12/decision"])assert.ok(writes.test(ok),ok);
+ for(const bad of ["M23/maintenance/plans","M23/maintenance/planner/generate","M23/maintenance/policies/high/versions/1/decision","M23/maintenance/policies/HIGH/versions/x/decision","M23/maintenance/policies/HIGH"])assert.ok(!writes.test(bad),bad);
 });
 test("calendar range and thresholds are validated before they reach the service",()=>{
  const iso=regex("isoInstant");
@@ -54,9 +57,15 @@ test("the panel is mounted only for the existing M23 screens and no screen route
  const flows=JSON.parse(read("apps/web/lib/operations-screen-flows.json")).flows;
  assert.deepEqual(Object.keys(flows).filter(k=>k.startsWith("M23")),["M23-S01","M23-S02","M23-S03","M23-S04","M23-S05"]);
  const created=readdirSync(new URL("apps/web/components/maintenance/",root));
- assert.deepEqual(created.sort(),["AssetDetailScreens.tsx","MaintenancePanel.tsx"],"two components (S01/S03/S05 read panel, S02/S04/S05 detail), no duplicate screens");
+ assert.deepEqual(created.sort(),["AssetDetailScreens.tsx","MaintenancePanel.tsx","MaintenancePolicyForm.tsx"],"three components (S01/S03/S05 read panel, S02/S04/S05 detail, S03 interval settings form), no duplicate screens");
  assert.ok(!existsSync(new URL("apps/web/app/workforce/maintenance",root)),"no parallel module URL");
 });
 test("the technician field now states it is a workforce member, matching the server-side shift check",()=>{
  assert.ok(read("apps/web/components/OperationsWorkbench.tsx").includes("Assigned technician (workforce member UUID on shift)"));
+});
+test("M23-S03 carries the bilingual maintenance interval form with a second-person decision",()=>{
+ const form=read("apps/web/components/maintenance/MaintenancePolicyForm.tsx");
+ assert.ok(read("apps/web/components/maintenance/MaintenancePanel.tsx").includes("<Policy/><MaintenancePolicyForm/>"));
+ for(const s of ["Change maintenance intervals","Modifier les intervalles de maintenance","/versions/","/decision","commandId","csrfHeader()","Idempotency-Key","r.pending"])assert.ok(form.includes(s),s);
+ assert.ok(!form.includes("dangerouslySetInnerHTML")&&!/localStorage|sessionStorage/.test(form));
 });

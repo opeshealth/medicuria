@@ -97,10 +97,14 @@ final class MaintenancePgIntegrationTest {
   var p=m.proposePolicy(maker(),new MaintenanceService.PolicyRequest("HIGH",60,120,12,48,UUID.randomUUID()));
   assertEquals(1,p.get("version"));
   denied("policy_decision_pending",()->m.proposePolicy(maker(),new MaintenanceService.PolicyRequest("HIGH",45,90,12,48,UUID.randomUUID())));
+  @SuppressWarnings("unchecked") Map<String,Object> waiting=(Map<String,Object>)m.policies(maker()).stream().filter(x->"HIGH".equals(x.get("safetyClass"))).findFirst().orElseThrow().get("pending");
+  assertEquals(1,((Number)waiting.get("version")).intValue(),"the M23-S03 reviewer sees the proposal waiting for a second person");
+  assertEquals(60,((Number)waiting.get("intervalDays")).intValue());
   denied("maker_checker_denied",()->m.decidePolicy(actor(MAKER,"m23:pm_approve"),"HIGH",1,new MaintenanceService.Decision(true,UUID.randomUUID())));
   denied("capability_denied",()->m.decidePolicy(maker(),"HIGH",1,new MaintenanceService.Decision(true,UUID.randomUUID())));
   m.decidePolicy(checker(),"HIGH",1,new MaintenanceService.Decision(true,UUID.randomUUID()));
   var high=m.policies(maker()).stream().filter(x->"HIGH".equals(x.get("safetyClass"))).findFirst().orElseThrow();
+  assertNull(high.get("pending"),"nothing waits after the decision");
   assertEquals(60,high.get("intervalDays"));assertEquals("APPROVED_FACILITY_POLICY",high.get("source"));
   assertEquals("SAFE_DEFAULT",m.policies(maker()).stream().filter(x->"LOW".equals(x.get("safetyClass"))).findFirst().orElseThrow().get("source"));
   m.proposePolicy(maker(),new MaintenanceService.PolicyRequest("HIGH",45,90,12,48,UUID.randomUUID()));
