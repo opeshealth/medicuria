@@ -8,5 +8,7 @@ RUN groupadd --gid 10001 synqoria && useradd --uid 10001 --gid 10001 --no-create
 COPY --from=build --chown=10001:10001 /out /app
 USER 10001:10001
 EXPOSE 443
-HEALTHCHECK --interval=5s --timeout=3s --start-period=15s --retries=6 CMD ["bash","-c","exec 3<>/dev/tcp/127.0.0.1/443"]
+# An open port is not a working issuer. This asks for discovery over verified TLS by the public name, the same path every service uses at start-up.
+COPY --chown=10001:10001 healthcheck.sh /app/healthcheck.sh
+HEALTHCHECK --interval=5s --timeout=5s --start-period=60s --retries=6 CMD ["bash","/app/healthcheck.sh"]
 ENTRYPOINT ["java","-XX:+UseSerialGC","-Xmx32m","-XX:TieredStopAtLevel=1","-cp","/app","Issuer"]

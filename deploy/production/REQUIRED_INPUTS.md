@@ -40,6 +40,10 @@ The migrator role needs the BYPASSRLS attribute, because FORCE RLS binds owners.
 | `clinicalCore.m32Provider`, `careScopeProvider`, `noteSigningCodes` | Optional; unset means those functions refuse |
 | `clinicalCore.cellPlacements` | Leave empty for a standalone hospital. For a hospital in an M39 cell fleet: `route-key=epoch[,...]`, see the M39 fleet runbook |
 
+## Issuer availability at start-up
+
+Each service reads the issuer's OpenID Connect discovery document before it accepts traffic. If the issuer cannot be reached, its certificate is not trusted or the issuer name differs, the process exits. Kubernetes restarts the pod with its capped back-off, and the pod stays unready until discovery succeeds. No setting skips this check. Monitor every required Deployment. A ready `web` pod does not show that the services behind it are ready.
+
 ## Key custody
 
 `kms.provider`, the four `kms.*KeyId` values, `kms.cidrs`, `kms.port`, and a derived clinical-core image. See [KMS_PROVIDER_INTERFACE.md](KMS_PROVIDER_INTERFACE.md).
@@ -63,6 +67,10 @@ The migrator role needs the BYPASSRLS attribute, because FORCE RLS binds owners.
 | `<worker>/oidc-client-secret` | Confidential service client credential, mounted as `oidc-client-secret`. |
 | `<worker>/source-readers/<reader>` | Password of a separately authorized, read-only login for a source database, mounted as `source-<reader>-password`. |
 | `audit-relay/signing-private-key` | Approved Ed25519 PKCS#8 PEM, mounted as `signing-private-key` only in the audit relay. |
+
+## Services disabled by default
+
+`insurance-core`, `specialty-core`, `analytics-feed` and `audit-relay` each have a Dockerfile under `services/<name>/`. Disabled in the chart means switched off by `enabled: false`, not that an image cannot be built. Before enabling one, build and scan its image, pin the digest and supply its credentials. Each clinical release gate stays subject to Issue #71. A Dockerfile does not prove that the pod starts with production credentials.
 
 ## Analytics feed and audit relay
 

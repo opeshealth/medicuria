@@ -39,6 +39,8 @@ jobs:
         run: python3 deploy/synthetic/tests/worker_source_databases.py
       - name: Build, boot, seed and health-check
         run: bash deploy/synthetic/up.sh
+      - name: Restart services before their issuer and require recovery
+        run: bash deploy/synthetic/tests/cold_start_recovery.sh analytics-core audit-core portal-core reliability-core
       - name: Container state on failure
         if: failure()
         run: docker compose -f deploy/synthetic/compose.yaml ps -a

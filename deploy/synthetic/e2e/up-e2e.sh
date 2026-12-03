@@ -28,18 +28,12 @@ if [ "${1:-}" != "--nobuild" ]; then
   done
 fi
 "${DC[@]}" "${PROFILES[@]}" up -d --no-build "${CORE[@]}" 2>&1 | tail -12
-deadline=$((SECONDS+TIMEOUT)); ok=1
-for s in "${CORE[@]}"; do
-  while :; do
-    st=$(docker inspect -f '{{.State.Status}}/{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$("${DC[@]}" ps -a -q "$s")" 2>/dev/null)
-    case "$st" in */healthy) break ;; exited/*|dead/*) ok=0; break ;; esac
-    case " audit-relay analytics-feed " in *" $s "*) [ "$st" = running/ ] && break ;; esac
-    [ $SECONDS -lt $deadline ] || { ok=0; break; }
-    sleep 3
-  done
-  printf '%-22s %s\n' "$s" "$st"
-  case "$st" in */healthy|running/) ;; *) "${DC[@]}" logs --tail 15 --no-log-prefix "$s" 2>&1 | cut -c1-240 ;; esac
-done
+ok=1
+bash ./readiness.sh --wait "$TIMEOUT" "${CORE[@]}" | tee /tmp/e2e-readiness.txt
+if [ "${PIPESTATUS[0]}" != 0 ]; then
+  ok=0
+  for s in $(awk '$2=="NOT-READY"{print $1}' /tmp/e2e-readiness.txt); do echo "--- $s"; "${DC[@]}" logs --tail 15 --no-log-prefix "$s" 2>&1 | cut -c1-240; done
+fi
 # SYNTHETIC-DEMO records from the owner's fictional demo baseline (PR #432): extracted on the host, mapped by the seed, encounters through the API.
 DEMO_ZIP="../../demo data/SYNQORIA_Demo_Dataset_v3.zip"
 if [ -f "$DEMO_ZIP" ]; then

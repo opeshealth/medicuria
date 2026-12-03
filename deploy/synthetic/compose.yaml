@@ -2,8 +2,12 @@
 # Use deploy/synthetic/up.sh. Secrets are generated into the stack's volume at start; none are committed.
 name: synqoria-synthetic
 
+# A service refuses to start without a verified issuer, so a late issuer, database or Docker start ends the process. Docker then retries it a bounded
+# number of times. Nothing skips discovery or accepts another issuer. After the last attempt the container stays exited and readiness.sh reports it.
+x-recovery: &recovery "on-failure:10"
+
 x-spring: &spring
-  restart: "no"
+  restart: *recovery
   networks: [backend]
   read_only: true
   tmpfs: ["/tmp"]
@@ -91,6 +95,7 @@ services:
   oidc-issuer:
     build: { context: ./oidc-issuer }
     image: synqoria-synthetic/oidc-issuer
+    restart: *recovery
     networks:
       backend:
         aliases: [oidc-synthetic.test]
@@ -107,6 +112,7 @@ services:
   clinical-core:
     image: synqoria-synthetic/clinical-core
     build: { context: ../../services/clinical-core }
+    restart: *recovery
     networks: [backend]
     hostname: clinical-core
     read_only: true
@@ -405,6 +411,7 @@ services:
   web:
     build: { context: ../.., dockerfile: apps/web/Dockerfile }
     image: synqoria-synthetic/web
+    restart: *recovery
     networks: [backend, edge]
     read_only: true
     tmpfs: ["/tmp", "/app/apps/web/.next/cache:uid=1000,gid=1000"]

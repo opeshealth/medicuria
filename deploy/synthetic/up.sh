@@ -48,29 +48,12 @@ echo "== migrations"
 "${DC[@]}" logs --no-log-prefix db-init
 [ "$(docker inspect -f '{{.State.ExitCode}}' "$("${DC[@]}" ps -a -q db-init)")" = 0 ] || { echo "db-init failed"; fail=1; }
 
-echo "== waiting for health (up to ${TIMEOUT}s)"
-deadline=$((SECONDS+TIMEOUT))
-while [ $SECONDS -lt $deadline ]; do
-  pending=0
-  for s in "${TARGETS[@]}"; do
-    st=$(docker inspect -f '{{.State.Status}}/{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$("${DC[@]}" ps -a -q "$s")" 2>/dev/null)
-    case "$st" in running/starting|created/*|restarting/*) pending=1 ;; esac
-  done
-  [ "$pending" = 0 ] && break
-  sleep 5
-done
-
-echo "== service health"
-for s in "${TARGETS[@]}"; do
-  cid=$("${DC[@]}" ps -a -q "$s")
-  st=$(docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}} exit={{.State.ExitCode}}' "$cid" 2>/dev/null)
-  report "$s" "$st"
-  case "$st" in
-    "running healthy"*) ;;
-    "running  exit="*) case " ${WORKERS[*]} " in *" $s "*) ;; *) fail=1 ;; esac ;;
-    *) fail=1; echo "--- last log lines for $s"; "${DC[@]}" logs --tail 12 --no-log-prefix "$s" 2>&1 | cut -c1-220 ;;
-  esac
-done
+echo "== readiness of every required service (up to ${TIMEOUT}s)"
+bash ./readiness.sh --wait "$TIMEOUT" "${TARGETS[@]}" | tee /tmp/synthetic-readiness.txt
+if [ "${PIPESTATUS[0]}" != 0 ]; then
+  fail=1
+  for s in $(awk '$2=="NOT-READY"{print $1}' /tmp/synthetic-readiness.txt); do echo "--- last log lines for $s"; "${DC[@]}" logs --tail 12 --no-log-prefix "$s" 2>&1 | cut -c1-220; done
+fi
 for b in "${BLOCKED[@]}"; do report "BLOCKED (not started)" "$b"; done
 
 echo "== seed"
