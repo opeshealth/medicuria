@@ -127,14 +127,16 @@ The sum of the shares stays inside the account. A facility without a share uses 
 
 **Facility settings (V193, M37-S03).** `GET` and `PUT /connectors/M37/limits` hold messages per minute for the hospital (default 300) and for one receiver (6), the
 share kept for urgent messages (20 percent, 5 to 50) and the routine severities (LOW, MEDIUM, ROUTINE). A severity outside that list is urgent. CRITICAL and
-EMERGENCY can never be routine. A change applies to the next message. Each change is a new append-only row that records the person and time. The V001 audit and
-outbox tables need an M37 item, so a settings change has no outbox event. The shared account keeps at least the deployment share (20 percent), so one
+EMERGENCY can never be routine. A change applies to the next message. Each change is a new append-only row that records the person and time. Every change of the
+switches and waiting times, the limits or the allocation also writes one `notification_settings_audit` row by trigger in the same transaction (V194). The audit
+relay sends it to M34 as source `m37.settings`. The V001 outbox needs an M37 item, so a settings change has no outbox event. The shared account keeps at least the deployment share (20 percent), so one
 hospital cannot use the urgent part of the others. The account ceiling itself belongs to the provider contract and stays a deployment value.
 
 **Independent of SMS, email and internet.** The `internal` channel is delivered by a database write and takes no provider permit. Its receiver must be a
 staff address. An urgent external message that is held, refused, failed, or still without a receipt at the sweep is also raised in the local inbox
 (`M37_LOCAL_ESCALATION`, one time). Holders of `m37:acknowledge` see it. The transport state does not change, so a local raise is never shown as a
-delivery. A failure raises at once. A silent provider is found by the escalation sweep, so the sweep must be scheduled.
+delivery. A failure raises at once. A silent provider is found by the escalation sweep, so the sweep must be scheduled:
+set `MEDICURIA_OPS_M37_SWEEP_ENABLED=true` (`NotificationSweepWorker`, off by default, every 60 seconds, every facility, several instances allowed).
 
 **Basis.** Token and window quotas with criticality-based reserve (Google SRE, "Handling Overload"); escalation that does not depend on one
 transport (ISO 27799 availability, IEC 80001-1 risk management of clinical networks). The numbers are operational defaults for the facility to review.

@@ -567,6 +567,46 @@ final class NotificationDeliveryPgTest {
    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.status").value("DUPLICATE"));
  }
 
+ private List<String> settingsAudit(){return admin().queryForList("SELECT event||' '||revision||' '||actor_id FROM medicuria_operations.notification_settings_audit WHERE cell_id=? ORDER BY occurred_at,audit_id",String.class,cell);}
+ @Test void everySettingsChangeLeavesOneCentralAuditRowAndARefusalOrRollbackLeavesNone(){
+  ready();var svc=instance(10,100,100,new ArrayList<>());var plain=new OperationWorkflow.Actor(maker,cell,facility,Set.of("m37:deliver"));
+  assertThrows(WorkflowViolation.class,()->svc.putSettings(plain,true,true,false,false,"fr",45,20,0));
+  assertThrows(WorkflowViolation.class,()->svc.putSettings(actor(),true,true,false,false,"de",45,20,0));
+  assertThrows(WorkflowViolation.class,()->svc.putLimits(actor(),10,6,4,List.of("LOW"),0));
+  assertThrows(WorkflowViolation.class,()->svc.putAllocation(plain,1,0));
+  assertEquals(List.of(),settingsAudit());
+  svc.putSettings(actor(),true,true,false,false,"fr",45,20,0);svc.putSettings(actor(checker,cell,facility),true,false,false,false,"fr",45,20,1);
+  assertThrows(WorkflowViolation.class,()->svc.putSettings(actor(),true,true,true,false,"fr",45,20,1));          // stale revision
+  svc.putLimits(actor(),10,6,50,List.of("LOW"),0);svc.putAllocation(actor(),1,0);
+  var want=List.of("M37_SETTINGS_CHANGED 1 "+maker,"M37_SETTINGS_CHANGED 2 "+checker,"M37_LIMITS_CHANGED 1 "+maker,"M37_ALLOCATION_CHANGED 1 "+maker);
+  assertEquals(want,settingsAudit());
+  assertEquals("false",admin().queryForObject("SELECT settings->>'email_enabled' FROM medicuria_operations.notification_settings_audit WHERE cell_id=? AND revision=2",String.class,cell));
+  var ds=new DriverManagerDataSource(System.getenv("MEDICURIA_OPS_TEST_JDBC_URL"),System.getenv("MEDICURIA_OPS_TEST_DB_USER"),System.getenv("MEDICURIA_OPS_TEST_DB_PASSWORD"));
+  var rt=new JdbcTemplate(ds);var tx=new org.springframework.transaction.support.TransactionTemplate(new DataSourceTransactionManager(ds));
+  Function<UUID,Integer> seen=f->{rt.queryForObject("SELECT set_config('medicuria.cell',?,true)||set_config('medicuria.facility',?,true)",String.class,cell.toString(),f.toString());
+   return rt.queryForObject("SELECT count(*) FROM medicuria_operations.notification_settings_audit",Integer.class);};
+  tx.executeWithoutResult(t->{
+   assertEquals(4,seen.apply(facility));
+   rt.update("UPDATE medicuria_operations.notification_settings SET sms_enabled=true,revision=revision+1");
+   assertEquals(5,seen.apply(facility));t.setRollbackOnly();
+  });
+  assertEquals(want,settingsAudit());
+  tx.executeWithoutResult(t->assertEquals(0,seen.apply(UUID.randomUUID())));
+  for(String sql:List.of("UPDATE medicuria_operations.notification_settings_audit SET revision=9","DELETE FROM medicuria_operations.notification_settings_audit")){
+   assertThrows(DataAccessException.class,()->runtime().update(sql));assertThrows(DataAccessException.class,()->admin().update(sql));}
+  admin().update("DELETE FROM medicuria_operations.notification_provider_allocations WHERE cell_id=?",cell);
+ }
+ @Test void theScheduledSweepRaisesOverdueMessagesOfEveryFacilityOnce(){
+  ready();var rig=new Rig(null);UUID f2=UUID.randomUUID();
+  UUID one=jobFor(checker),two=job(cell,f2,"internal",checker.toString(),"tpl-ops"),early=jobFor(checker);
+  admin().update("UPDATE medicuria_operations.notification_jobs SET state='DELIVERED',delivered_at=clock_timestamp(),ack_deadline_at=clock_timestamp()-interval '1 minute' WHERE item_id IN(?,?)",one,two);
+  admin().update("UPDATE medicuria_operations.notification_jobs SET state='DELIVERED',delivered_at=clock_timestamp(),ack_deadline_at=clock_timestamp()+interval '1 hour' WHERE item_id=?",early);
+  var worker=new NotificationSweepWorker(rig.svc,runtime(),60000);
+  assertTrue(worker.runOnce()>=2);worker.runOnce();
+  assertEquals("ESCALATED",state(one));assertEquals("ESCALATED",state(two));assertEquals("DELIVERED",state(early));
+  assertEquals(List.of("M37_ESCALATED"),actions(one));assertEquals(List.of("M37_ESCALATED"),actions(two));
+  assertEquals(NotificationSweepWorker.SWEEP_PRINCIPAL,admin().queryForObject("SELECT actor_id FROM medicuria_operations.audit_events WHERE item_id=?",UUID.class,one));
+ }
  @Test void hospitalSettingsAreRevisionedAdminOnlyAndFailClosedByDefault(){
   ready();var rig=new Rig(null);
   var d=rig.svc.getSettings(actor());
