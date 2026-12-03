@@ -24,7 +24,7 @@ States: **Merged** · **PR open** (reviewed by the integration session, waiting 
 | Cold start, readiness, feed configuration, deployment guide | Held | branch `claude/cold-start-recovery`; related #488 is merged. Full 28-service boot not run yet |
 | M28 feed scan resume | Merged | #485 |
 | M01 merge retry receipt | Held | branch `claude/m01-merge-retry` |
-| M01 new merge proposal refused after a rejection (found during repair) | Queued (paused at the usage limit) | branch `claude/m01-merge-retry` |
+| M01 new merge proposal refused after a rejection (found during repair) | In progress | branch `claude/m01-merge-retry` |
 | M02 scoped booking and rescheduling | Merged | #511 |
 | M02/M04 browser sign-in and journeys | Merged | #500 |
 | M03 routine payment settlement policy | Blocked | owner decision 1 |
@@ -42,7 +42,7 @@ States: **Merged** · **PR open** (reviewed by the integration session, waiting 
 | M36-S05 run authorized diagnostic | Held | branch `claude/m36-diagnostics-m37-limits` at `0383c471` (with `main`), V149, V151. Operations suite 388/388 before the merge with `main`; web build and browser not run |
 | M37 notification limits per process | Held | same branch |
 | M39 cell write fence never called | Held | branch `claude/m39-cell-write-fence` |
-| M39 follow-up: other services' databases are not fenced, the FENCE step does not reach cells, `CellEpochProof.Guard` is not wired | Queued | after the M39 branch |
+| M39 follow-up: other services' databases are not fenced, the FENCE step does not reach cells, `CellEpochProof.Guard` is not wired | In progress | branch `claude/m39-fence-followup`, built on the M39 branch |
 | M40 recovery point calculation | PR open | #524 |
 | Outage shown as empty list, duplicated controls, 19px heading, three CSS fixtures, M02 label | Held | branch `claude/shared-ux-states` at `99c839bd` (with `main`). Conflicts to resolve: #478 (nursing screen), #509 (lab screen), M12 (imaging screen). Next build not run. After #506: hide the repeated language switch in five more screens |
 | 28 alias URLs | Held | 7 in #506, 21 in branch `claude/alias-urls` at `31804581` (contains #506, merge after it). Signed-in roles not tested. With the M36 branch: keep both notes in M36.json |
