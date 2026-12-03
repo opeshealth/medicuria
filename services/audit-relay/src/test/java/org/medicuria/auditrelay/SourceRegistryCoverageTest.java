@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 /** Reads the real migrations: a new audit table anywhere fails this until it is mapped or excluded with a reason. */
 class SourceRegistryCoverageTest {
- private static final Pattern TABLE=Pattern.compile("CREATE\\s+TABLE(?:\\s+IF\\s+NOT\\s+EXISTS)?\\s+([a-z_.0-9]*audit[a-z_.0-9]*)\\s*\\((.*?)\\n?\\s*\\);",Pattern.CASE_INSENSITIVE|Pattern.DOTALL);
+ private static final Pattern TABLE=Pattern.compile("CREATE\\s+TABLE(?:\\s+IF\\s+NOT\\s+EXISTS)?\\s+([a-z_.0-9]*(?:audit|setting_history)[a-z_.0-9]*)\\s*\\((.*?)\\n?\\s*\\);",Pattern.CASE_INSENSITIVE|Pattern.DOTALL);
  private static final Path SERVICES=Path.of("..");
  private Map<String,String> auditTables()throws Exception{
   Map<String,String> out=new TreeMap<>();
