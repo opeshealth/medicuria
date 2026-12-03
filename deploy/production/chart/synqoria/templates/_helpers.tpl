@@ -157,13 +157,13 @@ items:
 {{- end -}}
 
 {{/*
-The ServiceReader connections of clinical-core, as a YAML map of the enabled ones. Each gets one short-lived token per facility, mounted as a file.
-An incomplete or ambiguous connection refuses to render, because clinical-core would otherwise only log a warning and stay closed.
+The optional ServiceReader connections of clinical-core, as a YAML map of the enabled ones. Each gets one short-lived token per facility, mounted as a file.
+An incomplete or ambiguous connection refuses to render, because clinical-core would otherwise only log a warning and refuse the work that depends on it.
 */}}
 {{- define "synqoria.peerReaders" -}}
 {{- $v := .Values -}}
 {{- $host := "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$" -}}
-{{- $all := dict "medicationContent" (dict "service" "clinical-content-core" "prefix" "SYNQORIA_M08_CONTENT_" "slug" "m08-content") "bedsideDevices" (dict "service" "operations-core" "prefix" "SYNQORIA_M09_DEVICES_" "slug" "m09-devices") "laboratoryAlerts" (dict "service" "operations-core" "prefix" "SYNQORIA_M11_ALERTS_" "slug" "m11-alerts") -}}
+{{- $all := dict "medicationContent" (dict "service" "clinical-content-core" "prefix" "SYNQORIA_M08_CONTENT_" "slug" "m08-content") "bedsideDevices" (dict "service" "operations-core" "prefix" "SYNQORIA_M09_DEVICES_" "slug" "m09-devices") "observationContent" (dict "service" "clinical-content-core" "prefix" "SYNQORIA_M06_CONTENT_" "slug" "m06-content") "observationDevices" (dict "service" "operations-core" "prefix" "SYNQORIA_M06_DEVICES_" "slug" "m06-devices") "observationAlerts" (dict "service" "operations-core" "prefix" "SYNQORIA_M06_ALERTS_" "slug" "m06-alerts") "laboratoryAlerts" (dict "service" "operations-core" "prefix" "SYNQORIA_M11_ALERTS_" "slug" "m11-alerts") -}}
 {{- $out := dict -}}
 {{- range $key := keys $all | sortAlpha -}}
 {{- $r := index $all $key -}}

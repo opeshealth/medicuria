@@ -57,4 +57,4 @@ python3 tests/check_chart.py /tmp/out.yaml
 - audit-relay source-reader grants (`RelayMain source-authority`) and analytics-feed readers are generated per source and applied by an operator.
 - Spring readiness shows the security chain is live, not that the database is reachable; those services ship no actuator.
 
-Nursing shift-roster commissioning, site custody and rotation are documented in [M10 published roster](M10_PUBLISHED_ROSTER.md). The M04 bed projection login and the M08 and M09 peer readers are in [optional clinical connections](CLINICAL_OPTIONAL_CONNECTIONS.md).
+Nursing shift-roster commissioning, site custody and rotation are documented in [M10 published roster](M10_PUBLISHED_ROSTER.md). The M04 bed projection login and the M06, M08 and M09 peer connections are in [optional clinical connections](CLINICAL_OPTIONAL_CONNECTIONS.md).

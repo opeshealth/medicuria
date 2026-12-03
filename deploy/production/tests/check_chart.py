@@ -9,8 +9,8 @@ import sys
 import yaml
 
 FORBIDDEN_ENV = re.compile(r"SYNQORIA_(ALLOW_|TEST_|SYNTHETIC|NONPROD)|^SPRING_PROFILES_ACTIVE$")
-# A rule package identifier that ends in _KEY. It is not a credential.
-NOT_SECRET = {"SYNQORIA_M08_CONTENT_PACKAGE_KEY"}
+# Rule package identifiers that end in _KEY. They are not credentials.
+NOT_SECRET = {"SYNQORIA_M08_CONTENT_PACKAGE_KEY", "SYNQORIA_M06_CONTENT_PACKAGE_KEY"}
 GATE_ENV = re.compile(r"^SYNQORIA_M\d\d_(ENABLED|AUTHORIZATION_REF)$")
 KINDS_WITH_PODS = {"Deployment", "Job"}
 
