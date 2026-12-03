@@ -23,6 +23,7 @@ MortuaryReleaseGatePgTest
 MortuaryStorePgIntegrationTest
 MortuarySyntheticSeedPgTest
 NotificationDeliveryPgTest
+NotificationInboxPgTest
 OperationsAuthorityPgIntegrationTest
 OperationsBusinessPgIntegrationTest
 OperationsConnectorPgTest

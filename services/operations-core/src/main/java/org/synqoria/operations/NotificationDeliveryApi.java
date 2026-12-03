@@ -38,6 +38,10 @@ public final class NotificationDeliveryApi {
   @RequestParam(required=false)String afterAt,@RequestParam(required=false)UUID afterId,
   @RequestParam(defaultValue="50")int limit,@AuthenticationPrincipal Jwt jwt){
   return service.queue(actor(jwt),state,afterAt,afterId,limit);}
+ @GetMapping("/api/v1/operations/connectors/M37/inbox")
+ public List<Map<String,Object>> inbox(@RequestParam(required=false)String beforeAt,@RequestParam(required=false)UUID beforeId,
+  @RequestParam(defaultValue="50")int limit,@AuthenticationPrincipal Jwt jwt){
+  return service.inbox(actor(jwt),beforeAt,beforeId,limit);}
  @GetMapping("/api/v1/operations/connectors/M37/{itemId}/attempts")
  public List<Map<String,Object>> attempts(@PathVariable UUID itemId,@RequestParam(defaultValue="50")int limit,
   @AuthenticationPrincipal Jwt jwt){return service.attempts(actor(jwt),itemId,limit);}

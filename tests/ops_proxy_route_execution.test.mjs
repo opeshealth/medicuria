@@ -65,6 +65,22 @@ test("those routes stay POST only",async()=>{
  await refused("GET",decision,"route_denied");
  await refused("GET",activation,"route_denied");
 });
+test("the personal M37 inbox reaches the upstream by GET with a complete cursor and no other parameter",async()=>{
+ await reaches("GET","connectors/M37/inbox");
+ await refused("POST","connectors/M37/inbox","route_denied");
+ const query=async q=>{
+  const state=globalThis.__opsProxy={exchanges:0,upstream:[]},original=globalThis.fetch;
+  globalThis.fetch=async url=>{state.upstream.push(String(url));return Response.json([],{status:200});};
+  try{
+   const request=new Request("https://web.example.test/api/operations/proxy/connectors/M37/inbox?"+q);
+   Object.assign(request,{cookies:{get:()=>({value:"session"})},nextUrl:new URL(request.url)});
+   return {status:(await route.GET(request,{params:Promise.resolve({segments:["connectors","M37","inbox"]})})).status,upstream:state.upstream};
+  }finally{globalThis.fetch=original;delete globalThis.__opsProxy;}
+ };
+ const good=await query("limit=25&beforeAt=2026-12-03T05:00:00.123Z&beforeId="+uuidA);
+ assert.equal(good.status,200);assert.ok(good.upstream[0].includes("beforeId="+uuidA)&&good.upstream[0].includes("limit=25"));
+ for(const bad of ["beforeAt=2026-12-03T05:00:00.123Z","beforeAt=now&beforeId="+uuidA,"recipientRef="+uuidB,"limit=500"]){const r=await query(bad);assert.equal(r.status,400,bad);assert.equal(r.upstream.length,0,bad);}
+});
 test("unlisted paths of 6 to 9 segments are refused without any upstream call",async()=>{
  for(const path of [
   `M27/items/${uuidA}/evidence-requests/${uuidB}/decision`, // 6: module outside the evidence list

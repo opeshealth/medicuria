@@ -456,6 +456,63 @@
             "format": "int64"
           }
         }
+      },
+      "InboxRow": {
+        "type": "object",
+        "description": "One message addressed to the caller. The reference names a record in the owning module; it carries no clinical content.",
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "severity": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "template_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "internal",
+              "email",
+              "sms",
+              "push"
+            ]
+          },
+          "state": {
+            "type": "string"
+          },
+          "ack_deadline_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
       }
     }
   },
@@ -640,6 +697,132 @@
                   "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/QueueRow"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request or invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated, or no current workforce grant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: missing m37 permission.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or deliberately concealed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicting or stale state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable command.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/connectors/M37/inbox": {
+      "get": {
+        "operationId": "NotificationDeliveryApi_inbox",
+        "summary": "Messages addressed to the signed-in person only, newest first (m37:inbox, or m37:acknowledge)",
+        "tags": [
+          "M37 notification delivery"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "NotificationDeliveryApi",
+        "x-required-permission": "m37:inbox",
+        "x-scope-policy": "Validated OIDC JWT AND current workforce grant; cell/facility from the grant only (never from the request); PostgreSQL FORCE RLS; recipient is the verified actor, never a request value",
+        "parameters": [
+          {
+            "name": "beforeAt",
+            "in": "query",
+            "required": false,
+            "description": "cursor created_at; requires beforeId",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "beforeId",
+            "in": "query",
+            "required": false,
+            "description": "cursor item id; requires beforeAt",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "1-100",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InboxRow"
                   }
                 }
               }
@@ -941,7 +1124,7 @@
     "/api/v1/operations/connectors/M37/{itemId}/acknowledge": {
       "post": {
         "operationId": "NotificationDeliveryApi_acknowledge",
-        "summary": "Human acknowledgement of a DELIVERED or ESCALATED notification (addressed recipient, or any m37:acknowledge holder once escalated)",
+        "summary": "Human acknowledgement of a DELIVERED or ESCALATED notification (addressed recipient with m37:inbox or m37:acknowledge, or any m37:acknowledge holder once escalated)",
         "tags": [
           "M37 notification delivery"
         ],

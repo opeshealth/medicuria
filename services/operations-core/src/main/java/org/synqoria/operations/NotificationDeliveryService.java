@@ -402,16 +402,21 @@ public final class NotificationDeliveryService {
  }
 
  // ---------------------------------------------------------------- human acknowledgement / escalation / timeouts
- /** Human acknowledgement is separate from transport delivery; delivery never implies clinical review. */
+ /** True when the message is addressed to this person: the bare actor id, or the staff: form of the recipient directory. */
+ private static boolean own(OperationWorkflow.Actor a,String recipient){
+  return a.actor().toString().equals(recipient)||("staff:"+a.actor()).equals(recipient);
+ }
+ /** Human acknowledgement is separate from transport delivery; delivery never implies clinical review. m37:inbox reaches own messages only. */
  public void acknowledge(OperationWorkflow.Actor a,UUID item){
-  a.require("m37:acknowledge");
+  boolean accountable=a.permissions().contains("m37:acknowledge");
+  if(!accountable)a.require("m37:inbox");
   store.scoped(a,()->{
    Job j=lockJob(a,item,"");
-   if(j==null)throw new WorkflowViolation("not_found");
+   if(j==null||(!accountable&&!own(a,j.recipient())))throw new WorkflowViolation("not_found");
    if("ACKNOWLEDGED".equals(j.state()))return Boolean.TRUE; // idempotent
    if(!Set.of("DELIVERED","ESCALATED").contains(j.state()))throw new WorkflowViolation("not_delivered");
    // The addressed recipient acknowledges a delivered message; once escalated, any accountable m37:acknowledge holder may take it.
-   if("DELIVERED".equals(j.state())&&!a.actor().toString().equals(j.recipient()))
+   if("DELIVERED".equals(j.state())&&!own(a,j.recipient()))
     throw new WorkflowViolation("notification_recipient_mismatch");
    jdbc.update("UPDATE synqoria_operations.notification_jobs SET acknowledged_by=? WHERE cell_id=? AND facility_id=? AND item_id=?",
     a.actor(),a.cell(),a.facility(),item);
@@ -460,6 +465,20 @@ public final class NotificationDeliveryService {
    "FROM synqoria_operations.notification_jobs WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR state=?) "+
    "AND (?::timestamptz IS NULL OR (created_at,item_id)>(?::timestamptz,?::uuid)) ORDER BY created_at,item_id LIMIT ?",
    a.cell(),a.facility(),state,state,after==null?null:ts(after),after==null?null:ts(after),afterId,limit));
+ }
+ /** Messages addressed to the signed-in person and nobody else, newest first. There is no parameter that names another recipient. The cursor has millisecond precision, as browsers do. */
+ public List<Map<String,Object>> inbox(OperationWorkflow.Actor a,String beforeAt,UUID beforeId,int limit){
+  if(!a.permissions().contains("m37:acknowledge"))a.require("m37:inbox");
+  bounded(limit);
+  if((beforeAt==null)!=(beforeId==null))throw new WorkflowViolation("invalid_cursor");
+  Instant before;
+  try{before=beforeAt==null?null:Instant.parse(beforeAt);}catch(RuntimeException e){throw new WorkflowViolation("invalid_cursor");}
+  return store.scoped(a,()->jdbc.queryForList("SELECT n.item_id,i.fields->>'title' AS title,i.fields->>'severity' AS severity,i.fields->>'escalationRef' AS reference,"+
+   "n.template_ref,n.channel,n.state,n.ack_deadline_at,n.created_at FROM synqoria_operations.notification_jobs n "+
+   "JOIN synqoria_operations.items i ON i.cell_id=n.cell_id AND i.facility_id=n.facility_id AND i.id=n.item_id "+
+   "WHERE n.cell_id=? AND n.facility_id=? AND n.recipient_ref IN (?,?) "+
+   "AND (?::timestamptz IS NULL OR (date_trunc('milliseconds',n.created_at),n.item_id)<(?::timestamptz,?::uuid)) ORDER BY date_trunc('milliseconds',n.created_at) DESC,n.item_id DESC LIMIT ?",
+   a.cell(),a.facility(),a.actor().toString(),"staff:"+a.actor(),before==null?null:ts(before),before==null?null:ts(before),beforeId,limit));
  }
  public List<Map<String,Object>> attempts(OperationWorkflow.Actor a,UUID item,int limit){
   a.require("m37:deliver");bounded(limit);
