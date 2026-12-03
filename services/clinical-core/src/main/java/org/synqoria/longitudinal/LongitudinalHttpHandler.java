@@ -7,6 +7,8 @@ import org.synqoria.http.ClinicalResponse;
 import org.synqoria.security.TrustedAccessContext;
 import org.synqoria.security.TrustedClinicalAccessEvidence;
 import org.synqoria.longitudinal.ClinicalCaseCore.*;
+import org.synqoria.observation.ObservationAdmissionGuard;
+import org.synqoria.observation.ObservationPorts.SourceUnavailableException;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLDecoder;
@@ -201,7 +203,10 @@ public final class LongitudinalHttpHandler implements HttpHandler {
           (page.nextCursor()==null?"null":json(page.nextCursor().toString()))+"}";
       }
       ClinicalResponse.send(x,200,response,requestId);
-    }catch(SecurityException ex){reject(x,404,"not_found",requestId);}
+    }catch(ObservationAdmissionGuard.Refusal ex){reject(x,422,ex.reason().toLowerCase(Locale.ROOT),requestId);}
+     catch(ObservationAdmissionGuard.Quarantined ex){reject(x,409,"observation_quarantined",requestId);}
+     catch(SourceUnavailableException ex){reject(x,503,"critical_escalation_unavailable",requestId);}
+     catch(SecurityException ex){reject(x,404,"not_found",requestId);}
      catch(IllegalArgumentException ex){reject(x,422,"invalid_request",requestId);}
      catch(IllegalStateException ex){reject(x,409,"state_conflict",requestId);}
      catch(RuntimeException ex){reject(x,503,"service_unavailable",requestId);}

@@ -11,6 +11,7 @@ import java.util.regex.Pattern;
 import org.synqoria.http.BearerAdmission;
 import org.synqoria.http.ClinicalResponse;
 import org.synqoria.observation.ObservationPorts.PolicyKind;
+import org.synqoria.observation.ObservationPorts.SourceUnavailableException;
 import org.synqoria.registration.PatientRegistryHttpHandler;
 import org.synqoria.security.TrustedAccessContext;
 
@@ -185,6 +186,8 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
     int st=statusFor(r.code());send(x,st,ClinicalResponse.problem(st,r.code()),rid);
    }catch(ObservationAdmissionGuard.Refusal e){
     send(x,422,ClinicalResponse.problem(422,e.reason().toLowerCase(Locale.ROOT)),rid);
+   }catch(SourceUnavailableException e){
+    send(x,503,ClinicalResponse.problem(503,"critical_escalation_unavailable"),rid);
    }catch(SecurityException e){
     send(x,404,ClinicalResponse.problem(404,"not_found"),rid);
    }catch(IllegalArgumentException e){

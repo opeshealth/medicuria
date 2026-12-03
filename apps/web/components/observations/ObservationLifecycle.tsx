@@ -5,6 +5,7 @@ import {useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
 import {WorkspaceHomeLink} from "../app-shell/WorkspaceHomeLink";
 import "./observation-governance.css";
 import {csrfHeader} from "../../lib/clinical-bff";
+import {observationReason} from "../../lib/observations/source-reasons.mjs";
 
 /**
  * M06-S03 Observation verification and M06-S05 Observation correction. Writes only through the strict lifecycle BFF
@@ -47,7 +48,7 @@ type Step={operation:string;inputs:Record<string,string>};
 export type ObservationSelection={patient:string;encounter:string};
 export type ObservationPaneProps={initialContext?:ObservationSelection|null;embedded?:boolean;externalBusy?:boolean;onBusyChange?:(busy:boolean)=>void;onCommandComplete?:()=>void;onAccessDenied?:()=>void;onClearContext?:()=>void;onContextGuard?:(guard:(()=>boolean)|null)=>void};
 
-function useEncounter(props:ObservationPaneProps={}){
+function useEncounter(props:ObservationPaneProps={},lang="en"){
  const [patient,setPatientValue]=useState(""),[encounter,setEncounterValue]=useState(""),[revision,setRevision]=useState<number|null>(null);
  const [phase,setPhase]=useState<Phase>("idle"),[message,setMessage]=useState(""),[loadedFor,setLoadedFor]=useState(""),[generation,setGeneration]=useState(0);
  const epoch=useRef(0),pending=useRef(false),activeScope=useRef("");const scope=patient+"/"+encounter;activeScope.current=scope;
@@ -88,13 +89,13 @@ function useEncounter(props:ObservationPaneProps={}){
     try{
      const r=await fetch(base+"/observation-lifecycle",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify({commandId:crypto.randomUUID(),expectedRevision:rev,operation:steps[i].operation,inputs:steps[i].inputs})});
      if(activeScope.current!==requested)return false;
-     if(r.status!==200){if([401,403,404].includes(r.status)){deny(r.status);return false;}if(i>0){setPhase("unavailable");setMessage(partial+" "+steps[i].operation);setRevision(rev);return false;}setPhase(phaseFor(r.status));return false;}
+     if(r.status!==200){if([401,403,404].includes(r.status)){deny(r.status);return false;}const why=await observationReason(r,lang);if(activeScope.current!==requested)return false;if(i>0){setPhase("unavailable");setMessage(partial+" "+steps[i].operation+(why?". "+why:""));setRevision(rev);return false;}setPhase(phaseFor(r.status));setMessage(why);return false;}
      const j=await r.json();if(!Number.isSafeInteger(j.revision)||j.revision<1){setPhase("unavailable");return false;}rev=j.revision;
     }catch{setPhase("unavailable");if(i>0)setMessage(partial+" "+steps[i].operation);return false;}
    }
    setRevision(rev);setPhase("done");setMessage(String(rev));props.onCommandComplete?.();return true;
   }finally{pending.current=false;}
- },[base,revision,loaded,scope,deny,props.onCommandComplete]);
+ },[base,revision,loaded,scope,deny,props.onCommandComplete,lang]);
  const inspect=useCallback(async(id:string):Promise<Row[]|null>=>{
   if(pending.current)return null;if(!ids||!loaded||!uuid.test(id)){setPhase("invalid");return null;}
   const ticket=++epoch.current,requested=scope;setPhase("loading");setMessage("");
@@ -141,7 +142,7 @@ function Lineage({rows,x}:{rows:Row[];x:typeof t.en}){
 
 export function ObservationVerification(props:ObservationPaneProps={}){
  const [lang,setLang]=useShellLanguage(),x=t[lang];
- const e=useEncounter(props);
+ const e=useEncounter(props,lang);
  const [obs,setObs]=useState(""),[reason,setReason]=useState(""),[rows,setRows]=useState<Row[]>([]);
  const busy=e.phase==="loading"||e.phase==="saving"||!!props.externalBusy;
  const ready=e.loaded&&uuid.test(obs);
@@ -176,20 +177,24 @@ export function ObservationVerification(props:ObservationPaneProps={}){
 
 export function ObservationCorrection(props:ObservationPaneProps={}){
  const [lang,setLang]=useShellLanguage(),x=t[lang];
- const e=useEncounter(props);
+ const e=useEncounter(props,lang);
  const [prior,setPrior]=useState(""),[rows,setRows]=useState<Row[]>([]);
  const [value,setValue]=useState(""),[at,setAt]=useState(""),[why,setWhy]=useState("");
  const [corr,setCorr]=useState(""),[invId,setInvId]=useState(""),[invWhy,setInvWhy]=useState("");
  const busy=e.phase==="loading"||e.phase==="saving"||!!props.externalBusy;
  useEffect(()=>{setPrior("");setRows([]);setValue("");setAt("");setWhy("");setCorr("");setInvId("");setInvWhy("");},[e.generation]);
  useDraftGuard(e,!!(prior||value||at||why||corr||invId||invWhy),lang);
+ const draft=useRef<{key:string;id:string}|null>(null);
  const original=rows.find(r=>r.id===prior)??null;
  const complete=e.loaded&&original!==null&&value.trim()&&at&&why.trim();
  const submit=useCallback(async()=>{
   if(!complete||!original){e.setPhase("invalid");return;}
   const measured=new Date(at);
   if(!Number.isFinite(measured.getTime())){e.setPhase("invalid");return;}
-  const observationId=crypto.randomUUID();
+  // The same draft keeps its id when it is submitted again, so a critical value whose alert answer was lost raises no second alert.
+  const key=original.id+"|"+measured.toISOString()+"|"+value.trim();
+  if(draft.current?.key!==key)draft.current={key,id:crypto.randomUUID()};
+  const observationId=draft.current.id;
   const ok=await e.run([
    {operation:"observation.capture_correction",inputs:{observationId,priorId:original.id,code:original.code,unit:original.unit,value:value.trim(),measuredAt:measured.toISOString()}},
    {operation:"observation.add_metadata",inputs:{observationId,key:"correction-reason",metadata:why.trim()}},

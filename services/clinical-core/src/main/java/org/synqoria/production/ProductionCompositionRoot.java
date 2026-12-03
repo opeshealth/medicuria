@@ -194,19 +194,20 @@ public final class ProductionCompositionRoot {
    catch(SQLException|RuntimeException e){try{c.close();}catch(SQLException ignored){/* the original failure is the one to report */}throw e;}
   };
 
-  // Longitudinal aggregate and M06 observation governance. Reviewed ACTIVE policies apply; with none reviewed there is nothing to evaluate. M37 escalation
-  // is not wired, so a value that breaches a reviewed critical policy is refused rather than recorded un-escalated.
+  // Longitudinal aggregate and M06 observation governance. Reviewed ACTIVE policies apply; with none reviewed there is nothing to evaluate. Without a working
+  // M37 alert path, a value that breaches a reviewed critical policy is refused rather than recorded un-escalated.
   var persistence=new LongitudinalJdbcPersistence(clinical,longitudinalKeys);
   var seal=new QuarantineSeal(quarantine);
   UnaryOperator<byte[]> sealer=seal::seal,opener=seal::open;
   java.util.function.Function<TrustedAccessContext,ObservationGovernanceJdbc> governance=
     actor->new ObservationGovernanceJdbc(()->scoped.open(actor),sealer,opener);
   PolicySource policies=(t,f,code,unit)->governance.apply(new TrustedAccessContext(t,f,POLICY_READER,Set.of("observation:policy_read"),Set.of())).active(t,f,code,unit);
-  var guard=new ObservationAdmissionGuard(null,policies,null);
+  var observationSources=ObservationSources.configured(env,cfg.cell(),cfg.tenant(),clock,warnings);
+  var guard=new ObservationAdmissionGuard(observationSources.terminology(),policies,observationSources.devices());
   QuarantineSink sink=(actor,request)->governance.apply(actor).quarantine(actor,request);
   NoteSigningPolicy signing=cfg.noteSigningCodes().isEmpty()?NoteSigningPolicy.denyAll():new NoteSigningPolicy(ProfessionalAuthorityJdbc.scopedRegistryGate(clinical),cfg.noteSigningCodes());
   if(cfg.noteSigningCodes().isEmpty())warnings.add("No note signing codes are configured: every clinical note signature is refused.");
-  var longitudinal=new LongitudinalAuthenticatedGateway(persistence,guard,sink,new UnavailableEscalation(),signing);
+  var longitudinal=new LongitudinalAuthenticatedGateway(persistence,guard,sink,observationSources.escalation(),signing);
   var longitudinalHandler=new LongitudinalHttpHandler(bearer,evidence,longitudinal,clock);
   var observationHandler=new ObservationGovernanceHttpHandler(bearer,governance::apply,clock,new ObservationReentryService(governance,longitudinal,evidence));
 

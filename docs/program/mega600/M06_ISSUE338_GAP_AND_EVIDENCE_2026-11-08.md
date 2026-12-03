@@ -127,4 +127,25 @@ All of these additionally need the same prerequisite set, which this PR does not
 8. Review the claim "no threshold anywhere" (`m06_governance_web`, `m06_lifecycle_web` static checks, V050/V054 contain no seed row).
 9. Decide whether the shared `LongitudinalHttpHandler` clock change belongs in this PR or in the integration lead's.
 
+## (h) Governed sources, 3 December 2026
+
+This section replaces the statements in (d), (e) and "DISABLED" that say no M30, M36 or M37 adapter exists. Everything below is off until it is configured, and stays subject to Issue #71 review.
+
+| Source | Settings prefix | Service permissions | Not configured | Configured but invalid, unreachable or unreviewed |
+|---|---|---|---|---|
+| M30 codes and units | `SYNQORIA_M06_CONTENT_` (also `PACKAGE_KEY`) | `m30:activation_read`, `m30:package_read` | capture works as before, codes are not checked | every capture is refused (`terminology_unavailable`) |
+| M36 device provenance | `SYNQORIA_M06_DEVICES_` | `m36:read` | `DEVICE_VERIFIED` is refused, manual sources work | `attach_device` and `DEVICE_VERIFIED` are refused (`device_registry_unavailable`), manual sources work |
+| M37 critical alerts | `SYNQORIA_M06_ALERTS_` | `m37:create` | a value outside a reviewed CRITICAL limit is refused | the same (`critical_escalation_unavailable`) |
+
+Each prefix takes `ORIGIN`, `ISSUER`, `AUDIENCE`, `SERVICE_ACTOR_ID` and `TOKEN_DIR`. `TOKEN_DIR` holds one short-lived `{facilityId}.jwt` per facility. Startup prints a warning for every source that is absent or invalid.
+
+* **Terminology.** The active, doubly reviewed M30 rule package lists `codeRefs` such as `{"kind":"OBSERVATION_CODE","system":"http://loinc.org","code":"...","units":["..."]}`. Units are UCUM text inside the reviewed definition, because M30 concept codes cannot hold `/` or `[`. Matching is exact. A code listed under two systems is ambiguous and refused. The package version that answered is kept with the measurement.
+* **Device.** The reference is `m36:{deviceId}`. `attach_source`, `request_verification`, `verify` and `verify_correction` each need an ACTIVE device of an APPROVED model, an APPROVED mapping to the exact code and unit (decided by someone other than the proposer), and the device's one open association, verified by someone other than its creator, for this patient and begun before the measurement. An association that has ended fails every later step, so a reassigned device never gains verified provenance. The M36 records are kept per step. This does not prove that a typed number equals the device display; the second person does that.
+* **Critical alert.** M06 creates one M37 `MESSAGE` (template `M06_CRITICAL_OBSERVATION`) for the encounter's responsible clinician. It carries identifiers only. M37 owns delivery, acknowledgement and escalation across shifts. The M37 command id is derived from the observation, recipient and reviewed limit, so a retry finds the same alert. The value is recorded only after M37 confirms the alert. Without a responsible clinician the value is refused (`receiving_clinician_required`).
+* **No lock across the network.** The gateway first rehearses the command in its own transaction and stores nothing, then asks the sources, then runs the real command, which fails if the record's revision changed.
+* **Known limits.** If another person changes the record between the confirmed alert and the write, the alert exists while the value is not recorded until the user submits again. M36 unit text cannot hold `[`, so `mm[Hg]` cannot be mapped today (M36 owner). M11's critical results keep their own ledger; nothing delivers them to M37 yet (M11 owner).
+* **Proof.** `ObservationSourcesPgIntegrationTest` and `ObservationSourcesTest` (clinical-core), `ServiceReaderTest`, `M06CriticalAlertContractTest` (operations-core) and `tests/m06_governance_web.test.mjs`. The peers are in-memory stand-ins with the published JSON shapes; a run against live M30, M36 and M37 services and the browser lanes were not executed.
+
+No migration was needed: the evidence is kept in the encrypted case record.
+
 No statement here is a production, clinical or security certification.

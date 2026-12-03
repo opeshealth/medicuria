@@ -25,11 +25,15 @@ public final class M30Content {
  /** Empty when no setting is present, or when any is invalid: the composition then keeps the refusing adapters. */
  public static Optional<M30Content> configured(Map<String,String> env,UUID cell,UUID tenant,Clock clock){
   if(env.keySet().stream().noneMatch(k->k.startsWith(PREFIX)))return Optional.empty();
-  try{return Optional.of(new M30Content(new ServiceReader.Https(env,PREFIX,PERMISSIONS,cell,tenant,clock),ServiceReader.Https.required(env,PREFIX+"PACKAGE_KEY"),clock));}
+  try{return Optional.of(configured(env,PREFIX,PERMISSIONS,cell,tenant,clock));}
   catch(IllegalArgumentException e){
    System.getLogger(M30Content.class.getName()).log(System.Logger.Level.WARNING,"M08 content configuration invalid; prescribing and administration content stay unavailable");
    return Optional.empty();
   }
+ }
+ /** The same reader for another module's settings, service identity and rule package. Any missing or malformed setting throws. */
+ public static M30Content configured(Map<String,String> env,String prefix,Set<String> permissions,UUID cell,UUID tenant,Clock clock){
+  return new M30Content(new ServiceReader.Https(env,prefix,permissions,cell,tenant,clock),ServiceReader.Https.required(env,prefix+"PACKAGE_KEY"),clock);
  }
  public String packageKey(){return packageKey;}
 

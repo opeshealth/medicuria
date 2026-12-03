@@ -23,6 +23,12 @@ public final class ObservationPorts {
  public interface TerminologySource {
   Lookup code(String code) throws SourceUnavailableException;
   Lookup unit(String unit) throws SourceUnavailableException;
+  /** Whether the unit is reviewed for this code. A source without pairs answers for the unit alone. */
+  default Lookup unitFor(String code,String unit) throws SourceUnavailableException {return unit(unit);}
+  /** One capture's view of the facility's reviewed content, read before the patient record is locked. */
+  default TerminologySource forDecision(UUID tenant,UUID facility) throws SourceUnavailableException {return this;}
+  /** The exact reviewed version that answered for this code, kept with the measurement; null when the source has none. */
+  default String reference(String code){return null;}
  }
 
  // ---- reviewed policy (store: ObservationPolicyJdbc) ----
@@ -35,18 +41,25 @@ public final class ObservationPorts {
  }
 
  // ---- M36 device source references (contract only) ----
- public enum DeviceStatus { REGISTERED_ACTIVE, UNKNOWN, REVOKED }
- /** Implemented by the M36 device registry adapter; M36 is gated (Issue #71), so no production adapter ships. */
+ public enum DeviceStatus { REGISTERED_ACTIVE, UNKNOWN, REVOKED, UNMAPPED, NOT_ASSOCIATED }
+ /** One recorded measurement whose device provenance is claimed. Every value comes from the stored aggregate, never from the request. */
+ public record DeviceClaim(UUID tenant,UUID facility,UUID patient,String device,String code,String unit,Instant measuredAt){}
+ /** reference names the M36 records that supported a REGISTERED_ACTIVE answer; null when the registry has none. */
+ public record DeviceEvidence(DeviceStatus status,String reference){}
+ /** Implemented by the M36 device registry adapter (M36DeviceRegistry). */
  public interface DeviceSourceRegistry {
   DeviceStatus status(UUID tenant,UUID facility,String deviceRef) throws SourceUnavailableException;
+  /** Provenance of one measurement: the device, its reviewed mapping and its verified patient association. */
+  default DeviceEvidence evidence(DeviceClaim c) throws SourceUnavailableException {return new DeviceEvidence(status(c.tenant(),c.facility(),c.device()),null);}
  }
 
  // ---- M37 critical-result escalation (contract only) ----
- /** What M37 receives. Deliberately carries no patient name; the reference is the patient/encounter identifiers inside the verified scope. */
+ /** What the escalation receives. Deliberately carries no patient name; the reference is the patient/encounter/observation identifiers inside the verified scope.
+  *  recipient is the encounter's responsible clinician, or null when none is assigned. */
  public record CriticalResultNotice(UUID tenant,UUID facility,UUID patient,UUID encounter,UUID commandId,String code,String unit,
-                                    String direction,UUID policyId,int policyVersion,Instant raisedAt){}
+                                    String direction,UUID policyId,int policyVersion,Instant raisedAt,UUID observation,UUID recipient){}
  public record EscalationReceipt(String reference){}
- /** Implemented by the M37 notification/escalation adapter. Must be idempotent per commandId (the gateway retries on replay). */
+ /** Implemented by the M37 notification/escalation adapter. Must be idempotent per observation and recipient: a retry after a lost answer raises no second alert. */
  public interface CriticalResultEscalation {
   EscalationReceipt raise(CriticalResultNotice notice) throws SourceUnavailableException;
  }

@@ -3,11 +3,13 @@ on:
   pull_request:
     paths:
       - 'services/operations-core/**'
+      - 'contracts/m06-critical-alert-m37.json'
       - '.github/workflows/five-operational-integrations-ci.yml'
   push:
     branches: [main]
     paths:
       - 'services/operations-core/**'
+      - 'contracts/m06-critical-alert-m37.json'
       - '.github/workflows/five-operational-integrations-ci.yml'
 permissions:
   contents: read

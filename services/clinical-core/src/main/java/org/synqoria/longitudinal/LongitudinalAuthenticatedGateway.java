@@ -57,23 +57,55 @@ public final class LongitudinalAuthenticatedGateway {
   }
   private Result observationCommand(TrustedAccessContext identity,Scope scope,Actor actor,Command command,String operation,
                                     Map<String,String> inputs,Instant now,boolean reviewedRelease){
+    if(!guard.consults(operation))return ObservationActions.run(core,scope,actor,command,operation,inputs,ObservationActions.SourceProof.NONE,in->{});
+    // Rehearse the command and store nothing. It proves authority, revision and state before any peer is asked, yields the facts the peers need, and releases
+    // the patient record: no lock is held across a network call. The real command below fails on any revision change, so it acts on the same facts.
+    var rehearsed=new State[1];var validated=new ArrayList<Map<String,String>>();
+    Result rehearsal=ObservationActions.run(new ClinicalCaseCore(rehearsalOf(persistence,rehearsed)),scope,actor,command,operation,inputs,o->null,validated::add);
+    if(rehearsal.replay())return rehearsal;
+    var in=validated.getFirst();
+    Observation subject=subjectOf(rehearsed[0],in);
     try{
-      return ObservationActions.run(core,scope,actor,command,operation,inputs,guard,in->{
-        var d=guard.evaluate(scope.tenant(),scope.facility(),operation,in,now,reviewedRelease);
-        switch(d.outcome()){
-          case ADMIT -> {}
-          case REJECT -> throw new ObservationAdmissionGuard.Refusal(d.reasonCode());
-          case QUARANTINE -> throw new ObservationAdmissionGuard.Quarantined(d,in);
-          case ADMIT_AND_ESCALATE -> escalation.raise(new CriticalResultNotice(scope.tenant(),scope.facility(),scope.patient(),
-              scope.encounter(),command.id(),in.get("code"),in.get("unit"),d.direction(),d.policy().policyId(),d.policy().version(),now));
+      var d=guard.evaluate(scope.tenant(),scope.facility(),operation,in,now,reviewedRelease);
+      var kept=new LinkedHashMap<String,String>();
+      if(d.terminology()!=null)kept.put("system:terminology",d.terminology());
+      switch(d.outcome()){
+        case ADMIT -> {}
+        case REJECT -> throw new ObservationAdmissionGuard.Refusal(d.reasonCode());
+        case QUARANTINE -> throw new ObservationAdmissionGuard.Quarantined(d,in);
+        case ADMIT_AND_ESCALATE -> {
+          var receipt=escalation.raise(new CriticalResultNotice(scope.tenant(),scope.facility(),scope.patient(),scope.encounter(),command.id(),
+              subject.code,subject.unit,d.direction(),d.policy().policyId(),d.policy().version(),now,subject.id,rehearsed[0].responsible));
+          kept.put("system:critical-alert",receipt.reference()+" "+d.direction()+" policy:"+d.policy().policyId()+"/"+d.policy().version());
         }
-      });
+      }
+      boolean claimed=guard.isDeviceClaim(operation)&&ObservationActions.sourceType(subject).equals("DEVICE_VERIFIED");
+      String device=claimed?guard.requireVerifiedDevice(new DeviceClaim(scope.tenant(),scope.facility(),scope.patient(),subject.device,subject.code,subject.unit,subject.measuredAt)):null;
+      return ObservationActions.run(core,scope,actor,command,operation,inputs,new ObservationActions.SourceProof(){
+        @Override public String device(Observation o){
+          if(!claimed||!o.id.equals(subject.id)||!o.device.equals(subject.device))throw new ObservationAdmissionGuard.Refusal("DEVICE_REGISTRY_UNAVAILABLE");
+          return device;
+        }
+        @Override public Map<String,String> captured(){return kept;}
+      },x->{});
     }catch(ObservationAdmissionGuard.Quarantined q){
       if(quarantine==null)throw new ObservationAdmissionGuard.Refusal(q.decision().reasonCode());
       quarantine.quarantine(identity,new QuarantineRequest(command.id(),scope.patient(),scope.encounter(),operation,
         q.inputs().get("code"),q.inputs().get("unit"),q.decision().reasonCode(),q.decision().policy().policyId(),q.inputs(),now));
       throw q;
     }
+  }
+  private static Observation subjectOf(State after,Map<String,String> in){return ClinicalCaseCore.observation(after,ClinicalActionInput.requiredId(in,"observationId"));}
+  /** The same scoped, locked load, with the write kept in memory. */
+  private static Persistence rehearsalOf(Persistence real,State[] next){
+    return new Persistence(){
+      @Override public <T> T transaction(Scope scope,java.util.function.Function<Tx,T> action){
+        return real.transaction(scope,tx->action.apply(new Tx(){
+          @Override public State loadLocked(){return tx.loadLocked();}
+          @Override public void saveAtomically(State after,Event event,Receipt receipt){next[0]=after;}
+        }));
+      }
+    };
   }
   private Actor authorize(TrustedAccessContext identity,TrustedClinicalAccessEvidence proof,Scope scope,
                           String capability,Instant now){

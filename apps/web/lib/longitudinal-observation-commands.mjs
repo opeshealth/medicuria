@@ -6,6 +6,7 @@
 import {admission,safeFetch,verifyPatient,validUuid,reject,ok} from "./clinical-cell.mjs";
 import {authorizeEncounterDisclosure} from "./encounter-disclosure-authorization.mjs";
 import {readBoundedJson,mutationPreflight,mapRefusal} from "./observation-bff-common.mjs";
+import {OBSERVATION_REASON_CODES} from "./observations/source-reasons.mjs";
 export const OBSERVATION_COMMANDS=Object.freeze({
  "observation.capture_numeric":{in:["observationId","code","unit","value","measuredAt"]},
  "observation.capture_text":{in:["observationId","code","unit","value","measuredAt"]},
@@ -52,8 +53,8 @@ export async function writeObservationCommand(request,patientId,encounterId,opti
  if(patient.status!==200)return reject(patient.status===401?401:patient.status===404?404:503,"patient_unavailable");
  if(!verifyPatient(patient.body,patientId))return reject(503,"invalid_source_record");
  const path="/api/v1/clinical/patients/"+patientId+"/encounters/"+encounterId+"/commands";
- const r=await safeFetch(scope.origin,path,scope.staff.bearer,scope.fetcher,{method:"POST",body:cmd,maxBytes:2048,passthroughStatuses:[409,422]});
- if(r.status!==200)return mapRefusal(r.status);
+ const r=await safeFetch(scope.origin,path,scope.staff.bearer,scope.fetcher,{method:"POST",body:cmd,maxBytes:2048,passthroughStatuses:[409,422],refusalCodes:OBSERVATION_REASON_CODES});
+ if(r.status!==200)return mapRefusal(r.status,r.code);
  const b=r.body;
  if(Object.keys(b).sort().join(",")!=="auditDigest,replay,revision"||!Number.isSafeInteger(b.revision)||b.revision<1||
     !/^[0-9a-f]{64}$/.test(b.auditDigest)||typeof b.replay!=="boolean")return reject(503,"invalid_source_record");

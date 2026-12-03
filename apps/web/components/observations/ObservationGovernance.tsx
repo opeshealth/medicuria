@@ -3,6 +3,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useState} from "react";
 import "./observation-governance.css";
 import {csrfHeader} from "../../lib/clinical-bff";
+import {observationReason} from "../../lib/observations/source-reasons.mjs";
 
 /** M06 reviewed-policy governance and quarantine panels. Every number is typed by a clinician; none is defaulted here.
  * The backend enforces capability and maker-checker (a different person decides). Denied roles see a neutral denied state. */
@@ -65,10 +66,10 @@ export function QuarantineQueue(){
    const sj=await s.json();
    if(!Number.isSafeInteger(sj.data?.revision)){setPhase("unavailable");return;}
    const r=await post("/api/clinical/observation-governance/quarantine/"+i.quarantineId+"/reenter",{expectedRevision:sj.data.revision});
-   if(r.status!==200){setPhase(phaseFor(r.status));return;}
+   if(r.status!==200){setPhase(phaseFor(r.status));setMsg(await observationReason(r,lang));return;}
    setRel(p=>(p??[]).filter(h=>h.quarantineId!==i.quarantineId));setPhase("ready");setMsg(x.reentered);
   }catch{setPhase("unavailable");}
- },[x.reentered]);
+ },[x.reentered,lang]);
  const load=useCallback(async(after:string|null)=>{
   setPhase("loading");setMsg("");
   try{
