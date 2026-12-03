@@ -35,6 +35,21 @@ class DomainRulesTest {
   assertEquals(Verdict.NOT_FIRED,nonNumeric.get(0).verdict());
   assertEquals(Verdict.FIRED,Domain.evaluate(def(rule("C","all",List.of(cond("a.tags","contains","x"),cond("a.n","eq",1.0)),"X")),Map.of("a",Map.of("tags",List.of("x"),"n",1))).get(0).verdict());
  }
+ /** clinical-core evaluates activated packages under its patient lock. Both services must answer these vectors (contracts/m30-rule-engine-vectors.json) and hash a definition the same way. */
+ @SuppressWarnings("unchecked")
+ @Test void sharedVectorsHoldForClinicalCoreConsumers()throws Exception{
+  var json=tools.jackson.databind.json.JsonMapper.builder().build();
+  Map<String,Object> v=json.readValue(java.nio.file.Files.readString(java.nio.file.Path.of("..","..","contracts","m30-rule-engine-vectors.json")),Map.class);
+  var def=(Map<String,Object>)v.get("definition");
+  assertEquals(List.of(),Domain.validateDefinition(def));
+  var packages=new PackageService(new Db(null,json,null,java.time.Clock.systemUTC(),"synqoria_content_runtime","UTC"));
+  assertEquals(v.get("canonicalSha256"),Domain.sha256(packages.canon(def)));
+  for(Object o:(List<Object>)v.get("cases")){
+   var c=(Map<String,Object>)o;Map<String,Object> got=new LinkedHashMap<>();
+   for(Advice a:Domain.evaluate(def,(Map<String,Object>)c.get("facts")))got.put(a.ruleId(),a.verdict().name());
+   assertEquals(c.get("expected"),got);
+  }
+ }
  @SuppressWarnings("unchecked")
  @Test void invalidDefinitionsReportEveryProblem(){
   assertEquals(List.of("MISSING_DEFINITION"),Domain.validateDefinition(null));

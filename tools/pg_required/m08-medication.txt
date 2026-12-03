@@ -2,3 +2,4 @@
 # GATED BUILD - DO NOT ENABLE until Issue #71 sign-off. Also part of the full inventory in clinical-core.txt.
 MedicationPgIntegrationTest
 MedicationHttpPgIntegrationTest
+MedicationContentBindingPgIntegrationTest

@@ -47,7 +47,7 @@ public final class MedicationJdbc extends MedicationSupport {
    o.weight()==null?null:o.weight().value(),o.weight()==null?null:o.weight().unitSystem(),o.weight()==null?null:o.weight().unitCode(),
    reason,effective,a.actorId(),now,auth);
  }
- private void validateCodes(TrustedAccessContext a,OrderInput o){
+ private static void validateCodes(DrugReferencePort drugs,TrustedAccessContext a,OrderInput o){
   drugs.validateCoding(a,"DOSE_UNIT",o.dose().unitSystem(),o.dose().unitCode());
   drugs.validateCoding(a,"ROUTE",o.route().system(),o.route().code());
   drugs.validateCoding(a,"FREQUENCY",o.frequency().system(),o.frequency().code());
@@ -57,8 +57,9 @@ public final class MedicationJdbc extends MedicationSupport {
  }
  /** M30 is consulted before the transaction opens so that no external call runs under the patient lock. */
  private OrderContent resolve(TrustedAccessContext a,OrderInput o){
-  validateCodes(a,o);
-  ResolvedDrug d=drugs.resolve(a,o.formularyEntryId(),o.formularyVersion());
+  DrugReferencePort view=drugs.forDecision(a);
+  validateCodes(view,a,o);
+  ResolvedDrug d=view.resolve(a,o.formularyEntryId(),o.formularyVersion());
   if(d==null||!d.active())throw new SafetyRefused("formulary_entry_not_active");
   return new OrderContent(o,d.display(),d.formSystem(),d.formCode(),d.highAlert());
  }
@@ -112,14 +113,28 @@ public final class MedicationJdbc extends MedicationSupport {
  private record Guard(RulePackage rules,Snapshot snapshot,Evaluation evaluation){
   boolean complete(){return snapshot.complete();}
  }
- private Guard evaluate(Connection c,TrustedAccessContext a,UUID patient,OrderContent x,Instant now) throws SQLException {
+ private record Target(UUID patient,RuleEvaluator evaluator){}
+ /** The patient to lock, and the rule content for this order's medicine, fetched before that lock. */
+ private Target target(TrustedAccessContext a,UUID order){
+  record Row(UUID patient,UUID entry,long version){}
+  Row r=tx(c->SafetySql.one(c,"SELECT o.patient_id,v.formulary_entry_id,v.formulary_version FROM medication_orders o JOIN medication_order_versions v ON v.tenant_id=o.tenant_id AND v.order_id=o.order_id AND v.version=o.current_version WHERE o.tenant_id=? AND o.order_id=?",
+   x->new Row(x.getObject(1,UUID.class),x.getObject(2,UUID.class),x.getLong(3)),a.tenantId(),order).orElseThrow(()->new SafetyRefused("not_found")));
+  return new Target(r.patient(),evaluator.forDecision(a,r.entry(),r.version()));
+ }
+ private static PatientFacts patientFacts(Connection c,TrustedAccessContext a,UUID patient,UUID order) throws SQLException {
+  List<String> codes=new ArrayList<>();boolean uncoded=false;
+  for(String code:SafetySql.query(c,"SELECT COALESCE(v.substance_system||'|'||v.substance_code,'') FROM allergy_intolerance_versions v WHERE v.tenant_id=? AND v.patient_id=? AND v.version=(SELECT max(m.version) FROM allergy_intolerance_versions m WHERE m.tenant_id=v.tenant_id AND m.facility_id=v.facility_id AND m.allergy_id=v.allergy_id) AND COALESCE(v.clinical_status,'active')='active' AND v.verification_status NOT IN ('refuted','entered-in-error') ORDER BY 1",r->r.getString(1),a.tenantId(),patient))
+   if(code.isEmpty())uncoded=true;else codes.add(code);
+  return new PatientFacts(codes,uncoded,SafetySql.query(c,"SELECT DISTINCT v.formulary_entry_id::text FROM medication_orders o JOIN medication_order_versions v ON v.tenant_id=o.tenant_id AND v.order_id=o.order_id AND v.version=o.current_version WHERE o.tenant_id=? AND o.patient_id=? AND o.status IN ('AUTHORIZED','HELD') AND o.order_id<>? ORDER BY 1",r->r.getString(1),a.tenantId(),patient,order));
+ }
+ private static Guard evaluate(Connection c,TrustedAccessContext a,UUID patient,UUID order,RuleEvaluator evaluator,OrderContent x,Instant now) throws SQLException {
   PatientSafetyState.lock(c,a,patient);
   RulePackage rules=MedicationConfig.activeRules(c,a.tenantId()).orElseThrow(()->new SafetyRefused("rule_package_unconfigured"));
   @SuppressWarnings("unchecked") List<String> required=(List<String>)rules.payload().get("requiredInputIds");
   Snapshot s=PatientSafetyState.lockAndRead(c,a,patient,required,now);
   if(s.displayOnly())throw new SafetyRefused("unavailable");
   if(!s.complete())return new Guard(rules,s,null);
-  Evaluation e=evaluator.evaluate(rules,x,s);
+  Evaluation e=evaluator.evaluate(rules,x,s,patientFacts(c,a,patient,order));
   if(e==null||e.verdict()==null)throw new SafetyRefused("rule_evaluator_unconfigured");
   return new Guard(rules,s,e);
  }
@@ -138,6 +153,7 @@ public final class MedicationJdbc extends MedicationSupport {
   SafetySql.exec(c,"INSERT INTO medication_safety_assessments (tenant_id,facility_id,assessment_id,order_id,order_version,patient_id,command_id,kind,safety_revision,post_revision,registry_version,rule_package_version,rule_package_hash,input_versions,missing_input_ids,stale_input_ids,snapshot_complete,outcome,findings,override_reason_code,recorded_by,recorded_at,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb,?,?,?,?,?::jsonb,?,?,?,?)",
    a.tenantId(),a.facilityId(),id,h.orderId(),orderVersion,h.patientId(),command,kind,s.safetyRevision(),post,s.registryVersion(),g.rules().version(),g.rules().hash(),inputVersionsJson(s),
    c.createArrayOf("text",s.missingInputIds().toArray()),c.createArrayOf("text",s.staleInputIds().toArray()),s.complete(),outcome,findingsJson(g.evaluation()),override,a.actorId(),now,auth);
+  if(g.evaluation()!=null)ContentPin.record(c,a,ContentPin.ASSESSMENT,id,g.evaluation().contentPins(),now,auth);
   return id;
  }
  private static Map<String,Object> assessmentResult(UUID id,String outcome,Guard g,Long post){
@@ -152,14 +168,14 @@ public final class MedicationJdbc extends MedicationSupport {
  /** S03 "Request safety assessment". An incomplete snapshot is not an error here: it is recorded and routed to review, and the order cannot be authorized on it. */
  public Map<String,Object> requestAssessment(TrustedAccessContext a,UUID command,UUID order,int ifVersion,Instant now){
   String auth=gate.authorizationRef();Objects.requireNonNull(command);need(a,"medication:assess");
-  String hash=MedicationModel.fingerprint(order,ifVersion);UUID patient=patientOf(a,order);
+  String hash=MedicationModel.fingerprint(order,ifVersion);Target t=target(a,order);UUID patient=t.patient();
   return guarded(a,patient,"medication.assess",command,auth,"medication:assess",c->{
    PatientSafetyState.lock(c,a,patient);
    var prior=replay(c,a,command,"medication.assess",hash);if(prior.isPresent())return prior.get();
    OrderHead h=lockOrder(c,a,order);
    if(!Set.of("DRAFT","HELD").contains(h.status()))throw new SafetyRefused("illegal_state");
    if(h.version()!=ifVersion)throw new SafetyRefused("stale_version");
-   Guard g=evaluate(c,a,patient,load(c,a,h),now);
+   Guard g=evaluate(c,a,patient,order,t.evaluator(),load(c,a,h),now);
    String outcome=outcomeOf(g);
    UUID id=recordAssessment(c,a,h,h.version(),command,"REQUEST",g,outcome,null,null,now,auth);
    return finish(c,a,command,"medication.assess",hash,auth,patient,assessmentResult(id,outcome,g,null));
@@ -186,7 +202,7 @@ public final class MedicationJdbc extends MedicationSupport {
  public Map<String,Object> authorize(TrustedAccessContext a,UUID command,UUID order,int ifVersion,long basisRevision,String overrideReason,Instant now){
   String auth=gate.authorizationRef();Objects.requireNonNull(command);need(a,"medication:authorize");
   if(overrideReason!=null)MedicationModel.reason(overrideReason);
-  String hash=MedicationModel.fingerprint(order,ifVersion,basisRevision,overrideReason);UUID patient=patientOf(a,order);
+  String hash=MedicationModel.fingerprint(order,ifVersion,basisRevision,overrideReason);Target t=target(a,order);UUID patient=t.patient();
   return guarded(a,patient,"medication.authorize",command,auth,"medication:authorize",c->{
    Locked l=PatientSafetyState.lock(c,a,patient);
    var prior=replay(c,a,command,"medication.authorize",hash);if(prior.isPresent())return prior.get();
@@ -195,7 +211,7 @@ public final class MedicationJdbc extends MedicationSupport {
    if(h.version()!=ifVersion)throw new SafetyRefused("stale_version");
    if(l.revision()!=basisRevision)throw new SafetyRefused("stale_revision");
    OrderContent x=load(c,a,h);
-   Guard g=evaluate(c,a,patient,x,now);
+   Guard g=evaluate(c,a,patient,order,t.evaluator(),x,now);
    if(!g.complete())throw new SafetyRefused("safety_inputs_incomplete");
    String outcome=outcomeOf(g);
    if("REJECT".equals(outcome))throw new SafetyRefused("rule_rejected");
@@ -226,14 +242,14 @@ public final class MedicationJdbc extends MedicationSupport {
  /** S07 "Reassess affected order". Only a PASS clears the order from the queue. No new version and no revision: assessing changes no input. */
  public Map<String,Object> reassess(TrustedAccessContext a,UUID command,UUID order,Instant now){
   String auth=gate.authorizationRef();Objects.requireNonNull(command);need(a,"medication:assess");
-  String hash=MedicationModel.fingerprint(order);UUID patient=patientOf(a,order);
+  String hash=MedicationModel.fingerprint(order);Target t=target(a,order);UUID patient=t.patient();
   return guarded(a,patient,"medication.reassess",command,auth,"medication:assess",c->{
    Locked l=PatientSafetyState.lock(c,a,patient);
    var prior=replay(c,a,command,"medication.reassess",hash);if(prior.isPresent())return prior.get();
    OrderHead h=lockOrder(c,a,order);
    if(!Set.of("AUTHORIZED","HELD").contains(h.status()))throw new SafetyRefused("illegal_state");
    if(h.assessedPost()!=null&&h.assessedPost()>=l.revision())throw new SafetyRefused("not_review_required");
-   Guard g=evaluate(c,a,patient,load(c,a,h),now);
+   Guard g=evaluate(c,a,patient,order,t.evaluator(),load(c,a,h),now);
    String outcome=outcomeOf(g);
    UUID id=recordAssessment(c,a,h,h.version(),command,"REASSESS",g,outcome,null,null,now,auth);
    if("PASS".equals(outcome))SafetySql.exec(c,"UPDATE medication_orders SET assessed_post_revision=? WHERE tenant_id=? AND order_id=?",l.revision(),a.tenantId(),order);
@@ -368,6 +384,8 @@ public final class MedicationJdbc extends MedicationSupport {
    m.put("versions",SafetySql.query(c,"SELECT version,status,reason_code,effective_at,recorded_by,recorded_at FROM medication_order_versions WHERE tenant_id=? AND order_id=? ORDER BY version",r->{
      Timestamp e=r.getTimestamp(4);
      return map("version",(long)r.getInt(1),"status",r.getString(2),"reasonCode",r.getString(3),"effectiveAt",e==null?null:e.toInstant().toString(),"recordedBy",r.getObject(5,UUID.class).toString(),"recordedAt",r.getTimestamp(6).toInstant().toString());},a.tenantId(),order));
+   m.put("contentPins",SafetySql.query(c,"SELECT p.decision_id,p.subject_type,p.subject_key,p.subject_id,p.subject_version,p.activation_id,p.previous_activation_id,p.definition_hash FROM medication_content_pins p JOIN medication_safety_assessments s ON s.tenant_id=p.tenant_id AND s.assessment_id=p.decision_id WHERE p.tenant_id=? AND p.decision_kind='SAFETY_ASSESSMENT' AND s.order_id=? ORDER BY p.recorded_at DESC,p.decision_id,p.subject_type",r->
+     map("assessmentId",r.getObject(1,UUID.class).toString(),"subjectType",r.getString(2),"subjectKey",r.getString(3),"subjectId",r.getObject(4,UUID.class).toString(),"subjectVersion",(long)r.getInt(5),"activationId",r.getObject(6,UUID.class).toString(),"previousActivationId",str(r.getObject(7,UUID.class)),"definitionHash",r.getString(8)),a.tenantId(),order));
    m.put("assessments",SafetySql.query(c,"SELECT assessment_id,order_version,kind,safety_revision,post_revision,rule_package_version,rule_package_hash,outcome,missing_input_ids::text,stale_input_ids::text,input_versions::text,findings::text,override_reason_code,recorded_by,recorded_at FROM medication_safety_assessments WHERE tenant_id=? AND order_id=? ORDER BY recorded_at DESC,assessment_id",r->{
      long p=r.getLong(5);Long post=r.wasNull()?null:p;
      return map("assessmentId",r.getObject(1,UUID.class).toString(),"orderVersion",(long)r.getInt(2),"kind",r.getString(3),"safetyRevision",r.getLong(4),"postRevision",post,"rulePackageVersion",(long)r.getInt(6),"rulePackageHash",r.getString(7),"outcome",r.getString(8),

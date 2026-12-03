@@ -2,6 +2,7 @@ package org.synqoria.medication;
 
 import java.util.*;
 import org.synqoria.medication.MedicationModel.*;
+import org.synqoria.safety.ContentPin;
 import org.synqoria.safety.PatientSafetyState;
 import org.synqoria.safety.SafetyRefused;
 import org.synqoria.security.TrustedAccessContext;
@@ -20,6 +21,8 @@ public final class MedicationPorts {
   ResolvedDrug resolve(TrustedAccessContext a,UUID formularyEntryId,long formularyVersion);
   /** kind is DOSE_UNIT, ROUTE, FREQUENCY, DURATION_UNIT, DISPENSE_UNIT or WEIGHT_UNIT. Refuses when the code is not accepted. */
   void validateCoding(TrustedAccessContext a,String kind,String system,String code);
+  /** One consistent view of the content for one command. */
+  default DrugReferencePort forDecision(TrustedAccessContext a){return this;}
  }
  public static final DrugReferencePort REFUSING_DRUGS=new DrugReferencePort(){
   @Override public ResolvedDrug resolve(TrustedAccessContext a,UUID id,long v){throw new SafetyRefused("formulary_unavailable");}
@@ -28,10 +31,20 @@ public final class MedicationPorts {
 
  public enum Verdict{PASS,REVIEW_REQUIRED,REJECT}
  public record Finding(String code,String severity,String detailRef){}
- public record Evaluation(Verdict verdict,List<Finding> findings,boolean overridable){}
+ /** contentPins is the M30 content the evaluation used. It is stored with the assessment. */
+ public record Evaluation(Verdict verdict,List<Finding> findings,boolean overridable,List<ContentPin> contentPins){
+  public Evaluation(Verdict verdict,List<Finding> findings,boolean overridable){this(verdict,findings,overridable,List.of());}
+ }
+ /** Read under the patient lock for the rules: active coded allergies as system|code, whether an active allergy has no code, and the formulary entries of other authorized or held orders. */
+ public record PatientFacts(List<String> allergyCodes,boolean uncodedAllergy,List<String> activeEntryIds){}
  public record RulePackage(int version,String hash,Map<String,Object> payload){}
 
  /** Runs an approved rule package. Called only with a complete snapshot read under the lock. No evaluator ships: an approved engine and content are Issue #71 inputs. */
- public interface RuleEvaluator { Evaluation evaluate(RulePackage rules,OrderContent order,PatientSafetyState.Snapshot snapshot); }
+ public interface RuleEvaluator {
+  Evaluation evaluate(RulePackage rules,OrderContent order,PatientSafetyState.Snapshot snapshot);
+  default Evaluation evaluate(RulePackage rules,OrderContent order,PatientSafetyState.Snapshot snapshot,PatientFacts patient){return evaluate(rules,order,snapshot);}
+  /** Called before the patient lock, so an implementation can fetch its content then. It must not throw: a refusal belongs to evaluate. */
+  default RuleEvaluator forDecision(TrustedAccessContext a,UUID formularyEntryId,long formularyVersion){return this;}
+ }
  public static final RuleEvaluator REFUSING_EVALUATOR=(r,o,s)->{throw new SafetyRefused("rule_evaluator_unconfigured");};
 }

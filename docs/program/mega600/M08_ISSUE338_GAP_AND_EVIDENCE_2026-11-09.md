@@ -57,8 +57,8 @@ Branch `gated/m08-medication`. The PR and exact head SHA are in the PR itself; C
 |---|---|
 | `PatientSafetyState` (V051, R051) | merged, consumed through `lock`, `lockAndRead`, `advance` |
 | M07 allergies | merged |
-| M30 formulary | no read adapter: `DrugReferencePort` refuses |
-| Rule engine | none: `RuleEvaluator` refuses |
+| M30 formulary | read adapter `M30MedicationContent`; refuses until configured (2026-12-03 section below) |
+| Rule engine | evaluates the active M30 package; refuses until configured and approved |
 | M13 | consumes `M08_RELEASE_TICKET_CONTRACT_2026-11-09.md` |
 | M09 | `MedicationDoses` matches its `DoseOrderPort`; the adapter is added once both PRs are on main |
 | Production OIDC and database wiring | integration lead |
@@ -81,7 +81,7 @@ Nothing is enableable from configuration alone. A synthetic-data deployment woul
 |---|---|
 | Any use on real patients | Issue #71 |
 | Authorization and release with real content | missing configuration: no approved rule package, engine, registry or ticket lifetime |
-| Drug selection | missing production wiring: no M30 read adapter |
+| Drug selection | M30 read adapter built; no reviewed content is supplied |
 | Dispensing and administration | M13 and M09 not connected |
 | Encounter validation | encounter ids are opaque; M08 stores the reference and cannot check it until a validated interface exists |
 | Printables P06, DOC-M08-02..08 | missing external input: clinical template sign-off |
@@ -101,3 +101,26 @@ Nothing is enableable from configuration alone. A synthetic-data deployment woul
 * R02 is covered except for losing each response in turn; replay and by-dispense queries are tested separately.
 * No browser, 320px or screenshot evidence.
 * No outbox dispatcher or inbox test for M08 events (plan item E7).
+
+## 2026-12-03: M30 content binding (dark, no clinical content)
+`ProductionCompositionRoot` uses the M30 adapter when every setting below is present. With any setting absent or malformed, the refusing adapters stay in place. The Issue #71 gate is checked first, as before.
+
+| Setting (`SYNQORIA_M08_CONTENT_` prefix) | Meaning |
+|---|---|
+| `ORIGIN` | HTTPS origin of clinical-content-core |
+| `ISSUER`, `AUDIENCE`, `SERVICE_ACTOR_ID` | expected claims of the dedicated read-only service identity |
+| `TOKEN_DIR` | absolute directory holding one short-lived `<facility UUID>.jwt` per facility |
+| `PACKAGE_KEY` | M30 rule package key |
+
+The token carries exactly the M30 activation, formulary, package and terminology read permissions. The governed `M08_RULE_PACKAGE` configuration must name the same package: `"rules":[{"m30PackageKey":"<key>"}]`.
+
+What a decision requires:
+* an ACTIVE activation of an APPROVED, effective package whose definition hash matches its validated hash, with unexpired clinical and policy approvals by reviewers other than the author;
+* an ACTIVE activation of an APPROVED formulary version that explicitly states `HIGH_ALERT` or `NOT_HIGH_ALERT`;
+* units, routes and frequencies listed in the package `codeRefs`.
+
+Outcomes: a fired CRITICAL rule rejects the order and cannot be overridden. A fired WARNING needs a reviewed override reason. A WARNING or CRITICAL rule that cannot be decided blocks and cannot be overridden. An active allergy without a code needs an override reason. A route different from the formulary route rejects.
+
+`V147` stores the activation, its predecessor, the version and the definition hash for every assessment (`medication_content_pins`, append-only, FORCE RLS). Later activations and rollbacks do not change earlier pins. `contracts/m30-rule-engine-vectors.json` keeps this evaluator and the M30 evaluator in agreement.
+
+Tests: `MedicationContentBindingPgIntegrationTest`, `M30RuleEngineVectorsTest`, `ServiceReaderTest`. The PostgreSQL journeys use in-memory peers with the published M30 and M36 JSON shapes; no live M30 to M08 run exists. The production chart does not yet mount these settings or tokens.

@@ -3,15 +3,18 @@ package org.synqoria.doseadministration;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
 import org.synqoria.doseadministration.DoseAdministrationModel.Coded;
+import org.synqoria.medication.M30Content;
+import org.synqoria.safety.ContentPin;
 import org.synqoria.safety.SafetyRefused;
 import org.synqoria.security.TrustedAccessContext;
 
 /**
  * The three things M09 reads but does not own. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
- * {@link #unintegrated()} is the only implementation shipped: every call refuses or answers UNKNOWN, so M09 cannot record a dose until the owning module is integrated and reviewed.
+ * {@link #unintegrated()} is used whenever the M30 and M36 connections are not configured: every call refuses or answers UNKNOWN. {@link #configured} supplies the real adapters.
  *
  * DEPENDENCY ON M08 (orders). dose_id is minted by the order/schedule owner, never by M09 and never at click time; this port is the only way a dose_id enters M09.
  * The implementation over M08 is MedicationDoseOrderAdapter (contract: docs/program/mega600/M08_DOSE_ISSUANCE_CONTRACT_2026-11-09.md). M09 has no foreign key to the order owner's table.
@@ -31,13 +34,28 @@ public record DoseAdministrationPorts(DoseOrderPort orders,BedsideVerificationPo
  }
  public enum Verdict{MATCH,PATIENT_MISMATCH,PRODUCT_MISMATCH,UNKNOWN}
  /** Wristband and product scan attestation (M36). UNKNOWN is never a pass. */
- public interface BedsideVerificationPort { Verdict verify(TrustedAccessContext a,UUID doseId,UUID patientId,String attestationRef,Coded medication); }
+ public interface BedsideVerificationPort {
+  Verdict verify(TrustedAccessContext a,UUID doseId,UUID patientId,String attestationRef,Coded medication);
+  default Verdict verify(TrustedAccessContext a,DoseOrder order,String attestationRef){return verify(a,order.doseId(),order.patientId(),attestationRef,order.medication());}
+  /** True when one scan may verify one dose only. */
+  default boolean scanIsSingleUse(){return false;}
+ }
  public enum ContentStatus{APPROVED,WITHDRAWN,UNAVAILABLE}
  /** M30 versioned medication content (hazard H04). UNAVAILABLE is never a pass. */
- public interface FormularyPort { ContentStatus status(TrustedAccessContext a,Coded medication,String version); }
+ public interface FormularyPort {
+  ContentStatus status(TrustedAccessContext a,Coded medication,String version);
+  default ContentDecision decide(TrustedAccessContext a,Coded medication,String version){return new ContentDecision(status(a,medication,version),List.of());}
+ }
+ /** pins is the M30 content an APPROVED answer relied on. It is stored with the check and the dose record. */
+ public record ContentDecision(ContentStatus status,List<ContentPin> pins){}
 
  /** The given order source with bedside verification and M30 content unintegrated: every dose is refused at the bedside and content checks until those adapters are reviewed. */
  public static DoseAdministrationPorts ordersOnly(DoseOrderPort orders){var u=unintegrated();return new DoseAdministrationPorts(orders,u.bedside(),u.formulary());}
+ /** The M30 content and M36 bedside ports together, or neither: with only one of them configured M09 stays as closed as with none. */
+ public static DoseAdministrationPorts configured(DoseOrderPort orders,Optional<M30Content> content,Map<String,String> env,UUID cell,UUID tenant,Clock clock){
+  if(content.isEmpty())return ordersOnly(orders);
+  return M36BedsideVerification.configured(env,content.get(),cell,tenant,clock).map(b->new DoseAdministrationPorts(orders,b,new M30DoseContent(content.get()))).orElseGet(()->ordersOnly(orders));
+ }
  private static final BedsideVerificationPort NO_BEDSIDE=(a,d,p,r,m)->Verdict.UNKNOWN;
  private static final FormularyPort NO_FORMULARY=(a,m,v)->ContentStatus.UNAVAILABLE;
  /** False while either the M36 bedside port or the M30 content port is still the shipped refusing stand-in. DOWNTIME entry is refused until both exist. */

@@ -67,6 +67,7 @@
     "V141__m07_nutrition_feed_projection.sql": "f6b3fea2505085d250c1376b014cc4650dcc74e8daeee36c7a1ace293ee25d6f",
     "V142__m07_nutrition_delivery_receipts.sql": "bf19a63dd92407690dd7ec40b889a713299ca7d7937041bd0af6101df9f57206",
     "V143__m11_pinned_analyte_panel.sql": "b890fbc7e74059406327c47198f18c9d430d428b7bd479031cb7688295f3833c",
-    "V145__m39_cell_write_fence.sql": "718e8d956fa8e524cc640e3defdf27ef164c0dc75541c276e8090679d6a205db"
+    "V145__m39_cell_write_fence.sql": "718e8d956fa8e524cc640e3defdf27ef164c0dc75541c276e8090679d6a205db",
+    "V147__m08_m09_content_pins.sql": "c7fc178dd7918949d16678c5d4d83950cd2902de1fde5fd2b362de7a8fd3f524"
   }
 }

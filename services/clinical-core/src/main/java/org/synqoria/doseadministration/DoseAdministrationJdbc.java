@@ -143,9 +143,10 @@ public final class DoseAdministrationJdbc {
   if(route!=null&&!p.routeSystems().contains(route.system()))throw new SafetyRefused("terminology_system_not_allowed");
   if(site!=null&&!p.siteSystems().contains(site.system()))throw new SafetyRefused("terminology_system_not_allowed");
  }
- private void content(TrustedAccessContext a,DoseOrder o){
-  switch(ports.formulary().status(a,o.medication(),o.medicationVersion())){
-   case APPROVED->{}
+ private List<ContentPin> content(TrustedAccessContext a,DoseOrder o){
+  var d=ports.formulary().decide(a,o.medication(),o.medicationVersion());
+  switch(d.status()){
+   case APPROVED->{return d.pins();}
    case WITHDRAWN->throw new SafetyRefused("medication_withdrawn");
    default->throw new SafetyRefused("content_unavailable");
   }
@@ -203,7 +204,7 @@ public final class DoseAdministrationJdbc {
    if(!DoseAdministrationPorts.ORDER_ACTIVE.equals(o.orderStatus()))throw new SafetyRefused("order_not_active");
    if(PatientSafetyState.orderReviewRequired(o.assessedPostRevision(),s.safetyRevision()))throw new SafetyRefused("order_review_required");   // the same condition M08 applies to issuance and release
    if(!s.complete())throw new SafetyRefused("safety_inputs_incomplete");
-   privilege(c,a,p,now);content(a,o);systems(p,in.unit(),in.route(),null);
+   privilege(c,a,p,now);List<ContentPin> pins=content(a,o);systems(p,in.unit(),in.route(),null);
    rights(o,in.medication(),in.doseValue(),in.unit(),in.route());rightTime(o,p,now);
    boolean witness=witnessRequired(o,p);
    if(!p.identityMethods().contains(in.identityMethod()))throw new SafetyRefused("invalid_check");
@@ -211,7 +212,8 @@ public final class DoseAdministrationJdbc {
    if(manual&&in.scanRef()!=null)throw new SafetyRefused("invalid_check");
    if(!manual){
     if(in.scanRef()==null)throw new SafetyRefused("bedside_verification_unavailable");
-    switch(ports.bedside().verify(a,in.doseId(),in.patientId(),in.scanRef(),in.medication())){
+    if(ports.bedside().scanIsSingleUse()&&SafetySql.one(c,"SELECT 1 FROM medication_dose_checks WHERE tenant_id=? AND facility_id=? AND attestation_ref=? AND dose_id<>? LIMIT 1",r->1,a.tenantId(),a.facilityId(),in.scanRef(),in.doseId()).isPresent())throw new SafetyRefused("bedside_verification_unavailable");
+    switch(ports.bedside().verify(a,o,in.scanRef())){
      case MATCH->{}
      case PATIENT_MISMATCH->throw new SafetyRefused("wrong_patient");
      case PRODUCT_MISMATCH->throw new SafetyRefused("wrong_medication");
@@ -221,6 +223,7 @@ public final class DoseAdministrationJdbc {
    UUID id=UUID.randomUUID();Instant until=now.plusSeconds(p.checkValidSeconds());
    SafetySql.exec(c,"INSERT INTO medication_dose_checks (tenant_id,facility_id,check_id,command_id,request_hash,dose_id,patient_id,order_id,order_version,safety_revision,safety_inputs,policy_version,verification_source,identity_method,attestation_ref,right_patient,right_medication,right_dose,right_route,right_time,witness_required,checked_by,checked_at,valid_until,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?::jsonb,?,?,?,?,true,true,true,true,true,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),id,command,h,in.doseId(),in.patientId(),o.orderId(),o.orderVersion(),s.safetyRevision(),inputsJson(s),p.version(),manual?"MANUAL":"DEVICE",in.identityMethod(),in.scanRef(),witness,a.actorId(),now,until,auth);
+   ContentPin.record(c,a,ContentPin.DOSE_CHECK,id,pins,now,auth);
    SafetyAudit.record(c,a,in.patientId(),DoseAdministrationModel.MODULE,"medication.check",command,auth,"OK",null);
    return new CheckResult(id,o.orderVersion(),s.safetyRevision(),until,witness,false);
   });
@@ -296,7 +299,7 @@ public final class DoseAdministrationJdbc {
    if(in.safetyRevision()!=l.revision())throw new SafetyRefused("stale_revision");
    if(s!=null&&!s.complete())throw new SafetyRefused("safety_inputs_incomplete");
    privilege(c,a,p,now);
-   if(!downtime)content(a,o);
+   List<ContentPin> pins=downtime?List.of():content(a,o);
    systems(p,in.unit(),in.route(),in.site());
    rights(o,in.medication(),in.doseValue(),in.unit(),in.route());
    rightTime(o,p,in.occurredAt());
@@ -320,6 +323,7 @@ public final class DoseAdministrationJdbc {
    SafetySql.exec(c,"INSERT INTO medication_dose_records (tenant_id,facility_id,dose_id,command_id,request_hash,patient_id,order_id,order_version,outcome,check_id,entry_mode,medication_system,medication_code,medication_version,medication_display,dose_value,dose_unit_system,dose_unit_code,route_system,route_code,site_system,site_code,occurred_at,late_reason_code,downtime_ref,witness_attestation_id,witness_id,actor_id,recorded_at,safety_snapshot_state,safety_inputs,checked_safety_revision,committed_safety_revision,policy_version,authorization_ref) VALUES (?,?,?,?,?,?,?,?,'ADMINISTERED',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb,?,?,?,?)",
     a.tenantId(),a.facilityId(),in.doseId(),command,h,in.patientId(),o.orderId(),o.orderVersion(),in.checkId(),in.entryMode(),o.medication().system(),o.medication().code(),o.medicationVersion(),o.medicationDisplay(),in.doseValue(),in.unit().system(),in.unit().code(),in.route().system(),in.route().code(),
     in.site()==null?null:in.site().system(),in.site()==null?null:in.site().code(),in.occurredAt(),in.lateReasonCode(),in.downtimeRef(),in.witnessAttestationId(),witnessId,a.actorId(),now,downtime?"NOT_EVALUATED":"COMPLETE",downtime?"[]":inputsJson(s),l.revision(),committed,p.version(),auth);
+   ContentPin.record(c,a,ContentPin.DOSE_RECORD,in.doseId(),pins,now,auth);
    fault.at("after_effect");
    Map<String,Object> ev=new LinkedHashMap<>();ev.put("doseId",in.doseId().toString());ev.put("patientId",in.patientId().toString());ev.put("orderId",o.orderId().toString());ev.put("orderVersion",o.orderVersion());ev.put("entryMode",in.entryMode());ev.put("safetyRevision",committed);
    outbox(c,a,in.doseId(),1,DoseAdministrationModel.EVENT_GIVEN,command,ev);

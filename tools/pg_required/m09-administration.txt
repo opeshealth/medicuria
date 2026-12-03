@@ -3,3 +3,4 @@
 DoseAdministrationPgIntegrationTest
 M08IssuanceToM09RecordPgIntegrationTest
 DoseAdministrationHttpPgIntegrationTest
+MedicationContentBindingPgIntegrationTest
