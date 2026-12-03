@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {OBSERVATION_REASONS,observationReason} from "../apps/web/lib/observations/source-reasons.mjs";
 import {readFileSync} from "node:fs";
 import {randomBytes} from "node:crypto";
 import {sealStaffSession,STAFF_COOKIE} from "../apps/web/lib/clinical-session.mjs";
@@ -85,6 +86,19 @@ test("a valid capture is forwarded with only the whitelisted body; quarantine/re
  }
  const bad=await writeObservationCommand(mk(obsUrl,{body:obs(),caps:ocaps}),patient,encounter,{env,fetcher:upstream([],()=>json({revision:0,auditDigest:"zz",replay:false}))});
  assert.equal(bad.status,503);
+});
+
+test("a listed source reason reaches the browser with its status; an unlisted, oversized or malformed one does not",async()=>{
+ const send=reply=>writeObservationCommand(mk(obsUrl,{body:obs(),caps:ocaps}),patient,encounter,{env,fetcher:upstream([],reply)});
+ for(const [status,code] of [[422,"device_not_associated_with_patient"],[422,"terminology_unavailable"],[422,"receiving_clinician_required"],[409,"observation_quarantined"],[503,"critical_escalation_unavailable"]]){
+  const r=await send(()=>json({status,code},status));
+  assert.equal(r.status,status);assert.deepEqual(await r.json(),{status,code});
+ }
+ const big=await send(()=>json({code:"unknown_code",pad:"x".repeat(2000)},422));assert.equal((await big.json()).code,"refused");
+ const broken=await send(()=>new Response("{",{status:503,headers:{"content-type":"application/json","cache-control":"no-store"}}));assert.equal((await broken.json()).code,"clinical_command_unavailable");
+ for(const r of Object.values(OBSERVATION_REASONS))assert.ok(r.en&&r.fr&&r.en!==r.fr);
+ assert.match(await observationReason(json({code:"unknown_unit"},422),"fr"),/unité/);
+ assert.equal(await observationReason(json({code:"toString"},422),"en"),"");
 });
 
 const pUrl=web+"/api/clinical/observation-governance/policies";

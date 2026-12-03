@@ -26,7 +26,15 @@ export function configuredCellOrigin(env=process.env){
   return u.origin;
  }catch{return null;}
 }
-export async function safeFetch(origin,path,bearer,fetcher,{method="GET",body=null,maxBytes=8192,requireNoStore=process.env.SYNQORIA_REQUIRE_UPSTREAM_NO_STORE==="1",acceptStatus=[200],acceptStatuses=acceptStatus,passthroughStatuses=[],noContentType=false}={}){
+/** The upstream refusal code when it is on the caller's list. Anything else, or a body over 1 KiB, gives null. */
+async function refusalCode(r,allowed){
+ if(!r.body||!r.headers.get("content-type")?.toLowerCase().startsWith("application/json"))return null;
+ const reader=r.body.getReader(),decoder=new TextDecoder();let text="",size=0;
+ try{for(;;){const n=await reader.read();if(n.done)break;size+=n.value.byteLength;if(size>1024){await reader.cancel();return null;}text+=decoder.decode(n.value,{stream:true});}
+  const code=JSON.parse(text)?.code;return allowed.includes(code)?code:null;
+ }catch{return null;}finally{reader.releaseLock();}
+}
+export async function safeFetch(origin,path,bearer,fetcher,{method="GET",body=null,maxBytes=8192,requireNoStore=process.env.SYNQORIA_REQUIRE_UPSTREAM_NO_STORE==="1",acceptStatus=[200],acceptStatuses=acceptStatus,passthroughStatuses=[],refusalCodes=[],noContentType=false}={}){
  const controller=new AbortController();
  const timeout=setTimeout(()=>controller.abort(),7000);
  try{
@@ -38,6 +46,8 @@ export async function safeFetch(origin,path,bearer,fetcher,{method="GET",body=nu
   if(requireNoStore&&!r.headers.get("cache-control")?.toLowerCase().includes("no-store"))return {status:503};
   if(r.status===401)return {status:401};
   if(r.status===403||r.status===404)return {status:404};
+  const code=refusalCodes.length&&[409,422,503].includes(r.status)?await refusalCode(r,refusalCodes):null;
+  if(code)return {status:r.status,code};
   if(r.status===503)return {status:503};
   if(passthroughStatuses.includes(r.status))return {status:r.status};
   if(!acceptStatuses.includes(r.status)||!r.headers.get("content-type")?.toLowerCase().startsWith("application/json"))return {status:503};

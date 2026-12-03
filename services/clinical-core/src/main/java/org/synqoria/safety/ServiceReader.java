@@ -11,12 +11,16 @@ import java.util.*;
 import org.synqoria.security.OidcCompactEnvelope;
 import org.synqoria.security.TrustedAccessContext;
 
-/** One facility-scoped read of a peer service. Empty means the peer answered 404. Every other failure refuses, so a caller can never mistake an outage for an answer. */
+/** One facility-scoped call to a peer service. An empty read means the peer answered 404. Every other failure refuses, so a caller can never mistake an outage for an answer. */
 @FunctionalInterface public interface ServiceReader {
  Optional<Object> get(TrustedAccessContext actor,String path);
+ /** The peer's answer to a create command: 201, or 409 when it refuses because of its current state. */
+ record Reply(int status,Object body){}
+ /** Sends one idempotent create command. Anything but a JSON 201 or 409 refuses. A reader without a write path refuses. */
+ default Reply post(TrustedAccessContext actor,String path,Map<String,Object> body){throw new SafetyRefused("unavailable");}
 
  /**
-  * HTTPS reader with a short-lived, least-privilege service token per facility, read from a mounted directory on every call (the M24 published roster pattern).
+  * HTTPS client with a short-lived, least-privilege service token per facility, read from a mounted directory on every call (the M24 published roster pattern).
   * Settings are PREFIX + ORIGIN, ISSUER, AUDIENCE, SERVICE_ACTOR_ID and TOKEN_DIR. The token must carry exactly the stated permissions.
   */
  final class Https implements ServiceReader {
@@ -64,15 +68,22 @@ import org.synqoria.security.TrustedAccessContext;
    return token;
   }
   @Override public Optional<Object> get(TrustedAccessContext actor,String path){
+   var reply=send(actor,path,null,Set.of(200,404));
+   return reply.status()==404?Optional.empty():Optional.of(reply.body());
+  }
+  @Override public Reply post(TrustedAccessContext actor,String path,Map<String,Object> body){return send(actor,path,ContentJson.canonical(body),Set.of(201,409));}
+  private Reply send(TrustedAccessContext actor,String path,String body,Set<Integer> answers){
    // Clinical admission already bound the tenant to this cell.
    if(actor==null||!tenant.equals(actor.tenantId())||!path.startsWith("/api/v1/"))throw unavailable();
    try{
     var request=HttpRequest.newBuilder(origin.resolve(path)).timeout(TIMEOUT).header("Authorization","Bearer "+token(actor.facilityId(),clock.instant().getEpochSecond()))
-     .header("Accept","application/json").header("Cache-Control","no-store").GET().build();
-    var response=http.send(request,HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofByteArray(),MAX_BODY));
-    if(response.statusCode()==404)return Optional.empty();
-    if(response.statusCode()!=200||!"application/json".equalsIgnoreCase(response.headers().firstValue("Content-Type").orElse("").split(";",2)[0].strip()))throw unavailable();
-    return Optional.of(ContentJson.parse(response.body()));
+     .header("Accept","application/json").header("Cache-Control","no-store");
+    if(body!=null)request.header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(body));
+    var response=http.send(request.build(),HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofByteArray(),MAX_BODY));
+    if(!answers.contains(response.statusCode()))throw unavailable();
+    if(response.statusCode()==404)return new Reply(404,null);
+    if(!"application/json".equalsIgnoreCase(response.headers().firstValue("Content-Type").orElse("").split(";",2)[0].strip()))throw unavailable();
+    return new Reply(response.statusCode(),ContentJson.parse(response.body()));
    }catch(InterruptedException e){Thread.currentThread().interrupt();throw unavailable();}
    catch(IOException|RuntimeException e){throw unavailable();}
   }

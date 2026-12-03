@@ -10,6 +10,7 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.synqoria.observation.ObservationAdmissionGuard;
+import org.synqoria.observation.ObservationPorts.DeviceClaim;
 import org.synqoria.observation.ObservationPorts.DeviceStatus;
 import org.synqoria.security.TrustedAccessContext;
 import org.synqoria.security.TrustedClinicalAccessEvidence;
@@ -55,7 +56,8 @@ final class ObservationSourceTypingPgIntegrationTest {
  }
  private Command cmd()throws SQLException{return new Command(UUID.randomUUID(),revision(),Instant.parse("2026-10-31T09:00:00Z").plusSeconds(++tick));}
  private void enc(String op,Map<String,String> arg)throws SQLException{EncounterActions.run(core,scope,nurse,cmd(),op,arg);}
- private void obs(Actor who,String op,Map<String,String> arg)throws SQLException{ObservationActions.run(core,scope,who,cmd(),op,arg,guard,in->{});}
+ private void obs(Actor who,String op,Map<String,String> arg)throws SQLException{ObservationActions.run(core,scope,who,cmd(),op,arg,
+   o->guard.requireVerifiedDevice(new DeviceClaim(scope.tenant(),scope.facility(),scope.patient(),o.device,o.code,o.unit,o.measuredAt)),in->{});}
  private State load(){State[] out=new State[1];new LongitudinalJdbcPersistence(source(),KEYS).transaction(scope,tx->{out[0]=tx.loadLocked();return null;});return out[0];}
  private void capture(UUID id)throws SQLException{
   obs(nurse,"observation.capture_numeric",Map.of("observationId",id.toString(),"code","local:pulse","value","82","unit","/min","measuredAt",MEASURED));
