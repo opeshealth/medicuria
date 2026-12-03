@@ -138,20 +138,23 @@ class AuditRelayHttpIntegrationTest {
   apply("../operations-core/db/migration/V200__facility_settings.sql");
   String v194=Files.readString(Path.of("../operations-core/db/migration/V194__m37_settings_audit_and_sweep_scopes.sql"));
   exec(v194.substring(v194.indexOf("CREATE TABLE"),v194.indexOf("CREATE INDEX"))+"ALTER TABLE medicuria_operations.notification_settings_audit ENABLE ROW LEVEL SECURITY;ALTER TABLE medicuria_operations.notification_settings_audit FORCE ROW LEVEL SECURITY;");
-  var chosen=Registry.load(Path.of("config","sources.json")).sources().stream().filter(s->Set.of("ops.facility-settings","m37.settings").contains(s.key())).toList();
-  assertEquals(2,chosen.size());
+  String v181=Files.readString(Path.of("../operations-core/db/migration/V181__m31_native_signatures.sql"));int at=v181.indexOf("CREATE TABLE medicuria_operations.m31_signing_audit_events");
+  exec(v181.substring(at,v181.indexOf("CREATE TABLE medicuria_operations.m31_signing_outbox"))+"ALTER TABLE medicuria_operations.m31_signing_audit_events ENABLE ROW LEVEL SECURITY;ALTER TABLE medicuria_operations.m31_signing_audit_events FORCE ROW LEVEL SECURITY;");
+  var chosen=Registry.load(Path.of("config","sources.json")).sources().stream().filter(s->Set.of("ops.facility-settings","m37.settings","m31.signing").contains(s.key())).toList();
+  assertEquals(3,chosen.size());
   for(var s:chosen)exec(Registry.authoritySql(s,"medicuria_audit_relay_reader"));
   for(UUID f:List.of(FAC,OTHER_FAC)){
    exec("INSERT INTO medicuria_operations.facility_setting_history(change_id,cell_id,facility_id,module_id,setting_key,version,value,reason,actor_id,command_id) VALUES(gen_random_uuid(),'"+CELL+"','"+f+"','M22','expiry_warning_days',1,'60','Synthetic reason','"+SOURCE_ACTOR+"',gen_random_uuid())");
    exec("INSERT INTO medicuria_operations.notification_settings_audit(audit_id,cell_id,facility_id,event,revision,settings,content_digest,actor_id) VALUES(gen_random_uuid(),'"+CELL+"','"+f+"','M37_LIMITS_CHANGED',1,'{}','"+"a".repeat(64)+"','"+SOURCE_ACTOR+"')");
+   exec("INSERT INTO medicuria_operations.m31_signing_audit_events(event_id,cell_id,facility_id,subject_id,action,actor_id,command_id,detail) VALUES(gen_random_uuid(),'"+CELL+"','"+f+"','"+f+"','SIGNING_SETTINGS_APPROVED','"+SOURCE_ACTOR+"',gen_random_uuid(),'{}')");
   }
   Relay.Connections reader=()->as("medicuria_audit_relay_reader",READER_PW);
-  var both=new Relay(()->as("medicuria_audit_relay_runtime",RUNTIME_PW),Map.of("ops.facility-settings",reader,"m37.settings",reader),chosen,List.of(scope),
+  var both=new Relay(()->as("medicuria_audit_relay_runtime",RUNTIME_PW),Map.of("ops.facility-settings",reader,"m37.settings",reader,"m31.signing",reader),chosen,List.of(scope),
    new Http.AuditClient(base,this::token),new Evidence.Signer("synthetic-relay-key",signing.getPrivate()),
    new Relay.Policy(Duration.ofMinutes(5),200,60,100,Duration.ofMillis(1),Duration.ofMillis(1)),Clock.systemUTC());
-  assertEquals(2,both.runOnce().captured());attestAll();Thread.sleep(5);
-  assertEquals(2,both.runOnce().delivered());assertEquals(2,evidence());
-  for(String a:List.of("FACILITY_SETTING_CHANGED","M37_LIMITS_CHANGED"))
+  assertEquals(3,both.runOnce().captured());attestAll();Thread.sleep(5);
+  assertEquals(3,both.runOnce().delivered());assertEquals(3,evidence());
+  for(String a:List.of("FACILITY_SETTING_CHANGED","M37_LIMITS_CHANGED","SIGNING_SETTINGS_APPROVED"))
    assertEquals(1,count("SELECT count(*) FROM medicuria_audit_relay.deliveries WHERE facility_id='"+FAC+"' AND source_actor='"+SOURCE_ACTOR+"' AND action='"+a+"'"),a);
   exec("DROP SCHEMA medicuria_operations CASCADE");
  }
