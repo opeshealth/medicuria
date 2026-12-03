@@ -36,6 +36,22 @@ Fault found by the #517 audit: a retried merge request answered with a new reque
 Tests, PostgreSQL 18.6, restricted NOBYPASSRLS role, synthetic data. Before the fix: 19 run, 5 failures, 1 error, all six in the new tests. After: the same two classes 19/19. Whole clinical-core suite: 454 run, 0 failures, 8 errors, from the local setup. Seven came from a missing dispatcher password and passed when their classes were rerun with it. `NursingHttpPgIntegrationTest.realPublishedRosterIsScopedAndRecheckedOnEveryHandover` was not run, because it needs the packaged M24 service.
 
 Still open:
-* After a rejected merge, a second request for the same source patient is refused with 409 `conflict` until that patient's revision changes, because the outbox accepts one event of a type per revision.
+* After a rejected merge, a second request for the same source patient is refused with 409 `conflict` until that patient's revision changes, because the outbox accepts one event of a type per revision. Fixed on 2026-12-03, see the next section.
 * The web screens create a new command id for every submit, so a person who submits again after a lost response sees 409 `conflict`, not a replay.
 * `PatientAttributeService` replays return stored ids and states, but a code proposal does not compare labels, and retire and code-decision replays do not compare the reason.
+
+## Proposing a rejected merge again (2026-12-03, commit `ad9e5d4055f5e8ea8f98b519598dacc515fc663a`)
+Fault: after a rejected merge, a new proposal for the same pair was refused with 409 `conflict` until the source patient's revision changed. `clinical_outbox` accepted one event of a type per patient revision (V002), and a rejection does not change the patient. Two proposals for one pair in opposite directions could also be open together, and submitting them at the same time could deadlock.
+
+* A new command after a rejection creates a new request with its own id, audit event and outbox event. A different person must review it. The rejected request is unchanged, and the runtime role can neither change nor delete it.
+* `V153__m01_merge_reproposal.sql` makes `patient.merge.requested` and `patient.merge.rejected` unique per command. Every other outbox event keeps the V002 rule.
+* V153 allows one open proposal per pair, in either direction. A second one is refused with 409 `conflict` and leaves no audit or outbox row.
+* Both records are locked in one fixed order. Audit, request and outbox are still written in one transaction.
+* V153 stops and changes nothing while one pair has an open proposal in both directions. A person must reject one of them before the upgrade.
+* Rollback SQL is in the V153 header. It is refused, and changes nothing, once a pair has two requests or two rejections at one revision.
+
+Tests, PostgreSQL 18.6, restricted NOBYPASSRLS role, Java 25, synthetic data. Before the fix `PatientIdentityPgIntegrationTest` had 17 run, 2 failures, 1 error, all in the three new tests. After: 13 clinical-core classes that use the registry or the outbox, 123 run, 0 failures, 0 skipped. V153 was also applied, rolled back and applied again, refused with a reversed open pair, and its rollback refused after a pair was proposed again. Not run: the whole clinical-core suite, the web screens and hosted CI.
+
+Still open:
+* Merge reversal has the same limit. After a rejected unmerge, a new unmerge request is refused until the patient's revision changes.
+* The web screens still create a new command id for every submit.
