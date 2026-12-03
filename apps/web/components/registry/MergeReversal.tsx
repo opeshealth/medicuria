@@ -1,0 +1,77 @@
+"use client";
+import {useCallback,useEffect,useState} from "react";
+import {bff,evidence,reason} from "../../lib/clinical-bff";
+import styles from "../../app/workforce/referrals/referrals.module.css";
+
+/** M01-S06. What a merge reversal would do, and the records written after the merge that a person must attribute. One person proposes, another confirms. No record is moved. */
+type Locale="en"|"fr";
+type Count={recordType:string;count:number};
+export type ReversalPreview={sourcePatientId:string;targetPatientId:string;mergedAt:string;restoreStatus:string;returning:Count[];ambiguous:Count[];ambiguousTotal:number;otherServices:string[];impactDigest:string};
+type Item={itemId:string;recordType:string;recordRef:string;recordedAt:string;filedPatientId:string;sourcePatientId:string;targetPatientId:string;status:"OPEN"|"PROPOSED";version:number;assignedPatientId:string|null;evidenceRef:string|null};
+/** Record names. A type missing here is shown by its table name, so a new one is never hidden. */
+export const RECORD_TYPES:Record<string,[string,string]>={
+ admission_consents:["Admission consent","Consentement d'admission"],allergy_assessments:["Allergy assessment","Évaluation d'allergie"],allergy_intolerance_versions:["Allergy or intolerance","Allergie ou intolérance"],
+ allergy_reconciliations:["Allergy reconciliation","Rapprochement des allergies"],bed_assignments:["Bed assignment","Attribution de lit"],encounter_diagnoses:["Diagnosis","Diagnostic"],encounter_outcomes:["Encounter outcome","Issue de la prise en charge"],
+ imaging_requests:["Imaging request","Demande d'imagerie"],lab_orders:["Laboratory order","Demande de laboratoire"],lab_specimens:["Laboratory specimen","Échantillon de laboratoire"],lab_results:["Laboratory result","Résultat de laboratoire"],
+ lab_reports:["Laboratory report","Compte rendu de laboratoire"],lab_critical_notifications:["Critical result notification","Notification de résultat critique"],m03_emergency_intakes:["Emergency intake","Admission aux urgences"],
+ medication_orders:["Medication order","Prescription"],medication_order_doses:["Scheduled dose","Dose planifiée"],medication_dose_records:["Administered dose","Dose administrée"],medication_dose_corrections:["Dose correction","Correction de dose"],
+ medication_dose_witness_attestations:["Dose witness","Témoin de dose"],medication_reconciliations:["Medication reconciliation","Conciliation médicamenteuse"],medication_safety_assessments:["Medication safety check","Contrôle de sécurité médicamenteuse"],
+ note_attachment_refs:["Note attachment","Pièce jointe de note"],nursing_care_plans:["Nursing care plan","Plan de soins infirmiers"],nursing_tasks:["Nursing task","Tâche infirmière"],nursing_handovers:["Nursing handover","Transmission infirmière"],
+ observation_quarantine:["Observation in review","Observation en examen"],patient_identity_attributes:["Identity attribute","Attribut d'identité"],safety_input_state:["Clinical safety value","Valeur de sécurité clinique"],
+ medicuria_triage_secure_events_quarantine:["Triage entry","Entrée de triage"],medicuria_longitudinal_events_quarantine:["Note or encounter entry","Note ou entrée de prise en charge"]};
+const SERVICES:Record<string,[string,string]>={scheduling:["appointments","rendez-vous"],operations:["operations","opérations"],pharmacy:["pharmacy","pharmacie"],referrals:["referrals","orientations"],insurance:["insurance","assurance"],specialty:["specialty care","soins spécialisés"],nutrition:["nutrition","nutrition"],portal:["patient portal","portail patient"],privacy:["privacy","confidentialité"]};
+const label=(map:Record<string,[string,string]>,key:string,lang:Locale)=>map[key]?.[lang==="fr"?1:0]??key.replaceAll("_"," ");
+const dict={
+ en:{preview:"Effect of the reversal",returning:"Records from before the merge, which return to their original patient",ambiguous:"Records written after the merge, which a person must attribute",none:"None",restores:"Identity status after reversal",merged:"Merged",
+  others:"Not checked here. Ask these services to check their own records for both patients:",list:"Records to attribute after a reversal",listNote:"Each record stays as signed. Say which patient it is about, with evidence. Another person confirms.",empty:"No record is waiting.",denied:"Your role cannot view this list.",fail:"The list is unavailable.",
+  refresh:"Refresh",record:"Record",when:"Recorded",filed:"Filed under",status:"Status",open:"To attribute",proposed:"Proposed: ",choose:"Choose",about:"This record is about",original:"Restored patient",survivor:"Surviving patient",evidence:"Evidence reference",propose:"Propose",
+  why:"Decision reason code",confirm:"Confirm",back:"Return to the list",invalid:"Choose the patient and enter a valid evidence reference.",needWhy:"Enter a decision reason code.",done:"The server accepted the action.",refused:"Refused: ",shown:"Shown",of:"of"},
+ fr:{preview:"Effet de l'annulation",returning:"Éléments antérieurs à la fusion, qui reviennent à leur patient d'origine",ambiguous:"Éléments postérieurs à la fusion, qu'une personne doit attribuer",none:"Aucun",restores:"Statut d'identité après annulation",merged:"Fusionné",
+  others:"Non contrôlé ici. Demandez à ces services de vérifier leurs propres dossiers pour les deux patients :",list:"Éléments à attribuer après une annulation",listNote:"Chaque élément reste tel qu'il a été signé. Indiquez le patient concerné, avec une preuve. Une autre personne confirme.",empty:"Aucun élément en attente.",denied:"Votre rôle ne permet pas de voir cette liste.",fail:"Liste indisponible.",
+  refresh:"Actualiser",record:"Élément",when:"Enregistré",filed:"Classé sous",status:"Statut",open:"À attribuer",proposed:"Proposé : ",choose:"Choisir",about:"Cet élément concerne",original:"Patient rétabli",survivor:"Patient conservé",evidence:"Référence de la preuve",propose:"Proposer",
+  why:"Code du motif de décision",confirm:"Confirmer",back:"Remettre dans la liste",invalid:"Choisissez le patient et saisissez une référence de preuve valide.",needWhy:"Saisissez un code de motif de décision.",done:"Le serveur a accepté l'action.",refused:"Refusé : ",shown:"Affichés",of:"sur"}
+} as const;
+const at=(v:string,lang:Locale)=>new Date(v).toLocaleString(lang==="fr"?"fr-FR":"en-GB");
+export function ReversalImpact({lang,preview}:{lang:Locale;preview:ReversalPreview}){
+ const t=dict[lang];
+ const list=(rows:Count[])=>rows.length?<ul>{rows.map(r=><li key={r.recordType}>{label(RECORD_TYPES,r.recordType,lang)}: {r.count}</li>)}</ul>:<p className={styles.muted}>{t.none}</p>;
+ return <section data-reversal-preview={preview.impactDigest}><h3>{t.preview}</h3>
+  <p>{t.merged}: {at(preview.mergedAt,lang)} · <code>{preview.sourcePatientId.slice(0,8)}</code> → <code>{preview.targetPatientId.slice(0,8)}</code> · {t.restores}: {preview.restoreStatus}</p>
+  <h4>{t.returning}</h4>{list(preview.returning)}<h4>{t.ambiguous} ({preview.ambiguousTotal})</h4>{list(preview.ambiguous)}
+  <p role="note">{t.others} {preview.otherServices.map(s=>label(SERVICES,s,lang)).join(", ")}.</p></section>;
+}
+export function ReversalItems({lang,turn}:{lang:Locale;turn:number}){
+ const t=dict[lang];
+ const [data,setData]=useState<{total:number;items:Item[]}|null>(null),[error,setError]=useState(""),[pick,setPick]=useState(""),[about,setAbout]=useState(""),[proof,setProof]=useState(""),[why,setWhy]=useState(""),[note,setNote]=useState(""),[busy,setBusy]=useState(false);
+ const load=useCallback(async()=>{
+  const r=await bff<{total:number;items:Item[]}>("registry","GET","reversal-items");
+  if(r.ok){setData(r.data);setError("");}else{setData(null);setError(r.status===403?t.denied:t.fail);}
+ },[t]);
+ useEffect(()=>{void load();},[load,turn]);
+ const item=data?.items.find(i=>i.itemId===pick);
+ const send=async(route:string,body:object)=>{
+  if(busy||!item)return;setBusy(true);setNote("");
+  try{
+   const r=await bff("registry","POST",route+"/"+item.itemId,{body:{commandId:crypto.randomUUID(),expectedVersion:item.version,...body}});
+   setNote(r.ok?t.done:t.refused+r.error.replaceAll("_"," "));
+   if(r.ok){setPick("");setAbout("");setProof("");setWhy("");}
+   await load();
+  }finally{setBusy(false);}
+ };
+ const decide=(approve:boolean)=>{if(!reason.test(why)){setNote(t.needWhy);return;}void send("reversal-decision",{approve,reasonCode:why});};
+ const who=(i:Item,id:string)=><>{id===i.sourcePatientId?t.original:t.survivor} <code>{id.slice(0,8)}</code></>;
+ return <section aria-labelledby="ri-title"><div className={styles.head}><h2 id="ri-title">{t.list}</h2><button type="button" onClick={()=>void load()}>{t.refresh}</button></div><p className={styles.muted}>{t.listNote}</p>
+  {error&&<p role="alert">{error}</p>}
+  {data&&!data.items.length&&<p role="status">{t.empty}</p>}
+  {data&&data.items.length>0&&<><p>{t.shown} {data.items.length} {t.of} {data.total}</p><div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.choose}</th><th>{t.record}</th><th>{t.when}</th><th>{t.filed}</th><th>{t.status}</th></tr></thead>
+   <tbody>{data.items.map(i=><tr key={i.itemId}><td><button type="button" aria-pressed={pick===i.itemId} onClick={()=>{setPick(i.itemId);setAbout("");setProof("");setWhy("");setNote("");}}>{t.choose}</button></td>
+    <td>{label(RECORD_TYPES,i.recordType,lang)} <code>{i.recordRef.slice(0,8)}</code></td><td>{at(i.recordedAt,lang)}</td><td>{who(i,i.filedPatientId)}</td><td>{i.status==="OPEN"?t.open:<>{t.proposed}{i.assignedPatientId&&who(i,i.assignedPatientId)} · {i.evidenceRef}</>}</td></tr>)}</tbody></table></div></>}
+  {item?.status==="OPEN"&&<><div className={styles.grid}>
+   <label className={styles.field} htmlFor="ri-about">{t.about}<select id="ri-about" value={about} onChange={e=>setAbout(e.target.value)}><option value="">{t.choose}</option><option value={item.sourcePatientId}>{t.original} {item.sourcePatientId.slice(0,8)}</option><option value={item.targetPatientId}>{t.survivor} {item.targetPatientId.slice(0,8)}</option></select></label>
+   <label className={styles.field} htmlFor="ri-proof">{t.evidence}<input id="ri-proof" value={proof} maxLength={200} autoComplete="off" spellCheck={false} onChange={e=>setProof(e.target.value)}/></label></div>
+   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>{if(!about||!evidence.test(proof)){setNote(t.invalid);return;}void send("reversal-proposal",{patientId:about,evidenceRef:proof});}}>{t.propose}</button></div></>}
+  {item?.status==="PROPOSED"&&<><div className={styles.grid}><label className={styles.field} htmlFor="ri-why">{t.why}<input id="ri-why" value={why} maxLength={64} autoComplete="off" onChange={e=>setWhy(e.target.value)}/></label></div>
+   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>decide(true)}>{t.confirm}</button><button type="button" disabled={busy} onClick={()=>decide(false)}>{t.back}</button></div></>}
+  <p role="status" aria-live="polite">{note}</p>
+ </section>;
+}

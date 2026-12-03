@@ -34,6 +34,11 @@
 {{- $_ := set $secrets "MEDICURIA_OUTBOX_DB_PASSWORD" "outbox-db-password" }}
 {{- $items = append $items (dict "key" "outbox-db-password" "remote" "clinical-core/outbox-db-password") }}
 {{- end }}
+{{- $proof := .Values.identityProof }}
+{{- if $proof.enabled }}
+{{- if not $m02.enabled }}{{ fail "identityProof requires scheduling-core to be enabled" }}{{ end }}
+{{- $items = append $items (dict "key" "identity-proof-key" "remote" "clinical-core/identity-proof-key") }}
+{{- end }}
 {{- range $sk := $k.providerSecretKeys }}{{ $items = append $items (dict "key" (lower $sk) "remote" (printf "clinical-core/kms/%s" (lower $sk))) }}{{ end }}
 {{- $fileNames := dict }}
 {{- $environmentNames := dict }}
@@ -216,6 +221,10 @@ spec:
             - {name: MEDICURIA_M12_PACS_LAUNCH_AUDIENCE, value: {{ $img.pacs.launchAudience | quote }}}
             - {name: MEDICURIA_M12_PACS_LAUNCH_SECONDS, value: {{ $img.pacs.launchSeconds | toString | quote }}}
             {{- end }}
+            {{- if $proof.enabled }}
+            - {name: MEDICURIA_IDENTITY_PROOF_KEY_ID, value: {{ $proof.keyId | quote }}}
+            - {name: MEDICURIA_IDENTITY_PROOF_KEY_FILE, value: /run/medicuria/identity-proof/key.pem}
+            {{- end }}
             {{- with $v.noteSigningCodes }}
             - {name: MEDICURIA_NOTE_SIGNING_CODES, value: {{ . | quote }}}
             {{- end }}
@@ -244,6 +253,9 @@ spec:
           resources: {{- toYaml $v.resources | nindent 12 }}
           volumeMounts:
             - {name: trust, mountPath: /run/medicuria/trust, readOnly: true}
+            {{- if $proof.enabled }}
+            - {name: identity-proof, mountPath: /run/medicuria/identity-proof, readOnly: true}
+            {{- end }}
             {{- if $k.providerFiles }}
             - {name: kms-provider-files, mountPath: /run/medicuria/kms, readOnly: true}
             {{- end }}
@@ -298,6 +310,14 @@ spec:
                   items:
                     - {key: token, path: {{ printf "%s.jwt" $facility | quote }}}
               {{- end }}
+        {{- end }}
+        {{- if $proof.enabled }}
+        - name: identity-proof
+          secret:
+            secretName: {{ $secretName }}
+            defaultMode: 0440
+            items:
+              - {key: identity-proof-key, path: key.pem}
         {{- end }}
         {{- if $k.providerFiles }}
         - name: kms-provider-files

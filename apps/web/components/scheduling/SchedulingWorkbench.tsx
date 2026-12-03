@@ -6,6 +6,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {api,uuid,code,type Row} from "../../lib/scheduling/client";
+import {IdentityProofIssue} from "../registry/IdentityProofIssue";
 import styles from "../../app/workforce/scheduling/scheduling.module.css";
 
 export type Screen="M02-S01"|"M02-S02"|"M02-S03"|"M02-S04"|"M02-S05";
@@ -142,10 +143,12 @@ function PatientProofPicker({id,lang,purpose,proofId,patientRef,onChange}:{id:st
   }
  };
  return <div className={styles.field}>
+  <IdentityProofIssue id={id+"-proof"} lang={lang} purpose={purpose} onProof={(proof,patient)=>{generation.current++;onChange(proof,patient);setStatus("idle");}}/>
+  <details><summary>{lang==="fr"?"J'ai déjà une preuve":"I already have a proof"}</summary>
   <Field label={t.proof} value={proofId} onChange={value=>{generation.current++;onChange(value,"");setStatus("idle");}}/>
   <button type="button" disabled={!uuid.test(proofId)||status==="checking"} onClick={()=>void verify()}>
    {lang==="fr"?"Vérifier le patient":"Verify patient"}
-  </button>
+  </button></details>
   <output id={id} aria-live="polite">{patientRef?t.subject+" · "+patientRef:
    status==="checking"?(lang==="fr"?"Vérification en cours…":"Verifying…"):
    status==="denied"?(lang==="fr"?"Cette preuve ne permet pas de sélectionner le patient pour cette action.":"This proof could not be used to select a patient for this action."):
@@ -459,6 +462,9 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
     {booked&&<p><Link href="/workforce/clinical/M02-S03">{t.openDetail} — {booked.slice(0,8)}</Link></p>}</form>}
    {screen==="M02-S03"&&selected&&<div>
     <h2>{t.actions}</h2><p>{t.selected}: {selected.id} ({selected.status})</p>
+    {["REQUESTED","CONFIRMED"].includes(selected.status)&&<details key={selected.id}><summary>{lang==="fr"?"La preuve de ce rendez-vous a expiré":"The proof of this appointment has expired"}</summary>
+     <p className={styles.muted}>{lang==="fr"?"Contrôlez de nouveau l'identité du même patient, puis marquez l'arrivée.":"Check the same patient's identity again, then mark the arrival."}</p>
+     <IdentityProofIssue id="ar-proof" lang={lang} purpose="ARRIVAL" onProof={()=>{}}/></details>}
     <div className={styles.grid}><Field label={t.closureReason} value={form.closureReason} onChange={change("closureReason")}/></div>
     <div className={styles.actions}>
      {selected.status==="REQUESTED"&&<button type="button" disabled={locked}

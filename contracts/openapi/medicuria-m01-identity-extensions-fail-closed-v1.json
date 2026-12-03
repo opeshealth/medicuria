@@ -1,130 +1,264 @@
 {
- "openapi": "3.1.0",
- "info": {
-  "title": "Medicuria M01 identity extensions (fail-closed interface stubs)",
-  "version": "0.1.0",
-  "description": "Specification-only stubs for identity unmerge, guardian/proxy relationships, Health ID/MPI exchange and consent-gated cross-facility lookup. NO handler implements these routes. Every operation is documented as fail-closed: a conforming server answers 501 not_implemented_fail_closed (after authentication and authorization) and performs no read, write, outbound call, issuance or approval. Tenant, cell, facility and actor come only from the verified bearer; no request field may carry them. See docs/program/mega600/M01_IDENTITY_EXTENSIONS_FAIL_CLOSED_2026-11-08.md."
- },
- "components": {
-  "securitySchemes": {"bearerAuth": {"type": "http", "scheme": "bearer"}},
-  "schemas": {
-   "FailClosed": {
-    "type": "object",
-    "additionalProperties": false,
-    "required": ["status", "code", "gate"],
-    "properties": {
-     "status": {"const": 501},
-     "code": {"const": "not_implemented_fail_closed"},
-     "gate": {"type": "string", "enum": ["UNMERGE_POLICY_APPROVAL", "GUARDIANSHIP_LEGAL_BASIS", "HEALTH_ID_MPI_PROVIDER_CREDENTIALS", "CROSS_FACILITY_CONSENT_AND_LEGAL_BASIS"]}
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Medicuria M01 identity extensions (fail-closed interface stubs)",
+    "version": "0.2.0",
+    "description": "Specification-only stubs for guardian/proxy relationships, Health ID/MPI exchange and consent-gated cross-facility lookup. Merge reversal is implemented in medicuria-m01-patient-registry-v1.json (owner decision 7). NO handler implements these routes. Every operation is documented as fail-closed: a conforming server answers 501 not_implemented_fail_closed (after authentication and authorization) and performs no read, write, outbound call, issuance or approval. Tenant, cell, facility and actor come only from the verified bearer; no request field may carry them. See docs/program/mega600/M01_IDENTITY_EXTENSIONS_FAIL_CLOSED_2026-11-08.md."
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "FailClosed": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "code",
+          "gate"
+        ],
+        "properties": {
+          "status": {
+            "const": 501
+          },
+          "code": {
+            "const": "not_implemented_fail_closed"
+          },
+          "gate": {
+            "type": "string",
+            "enum": [
+              "GUARDIANSHIP_LEGAL_BASIS",
+              "HEALTH_ID_MPI_PROVIDER_CREDENTIALS",
+              "CROSS_FACILITY_CONSENT_AND_LEGAL_BASIS"
+            ]
+          }
+        }
+      },
+      "GuardianRelationship": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "commandId",
+          "guardianPatientId",
+          "relationshipCode",
+          "evidenceRef"
+        ],
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "guardianPatientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "relationshipCode": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+          },
+          "evidenceRef": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9:._/-]{8,200}$"
+          }
+        }
+      },
+      "HealthIdLink": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "commandId",
+          "providerCode"
+        ],
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "providerCode": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+          }
+        }
+      },
+      "CrossFacilityLookup": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "commandId",
+          "patientId",
+          "consentRef",
+          "purposeCode"
+        ],
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "patientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "consentRef": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9:._/-]{8,200}$"
+          },
+          "purposeCode": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+          }
+        }
+      }
     }
-   },
-   "UnmergeRequest": {
-    "type": "object",
-    "additionalProperties": false,
-    "required": ["commandId", "mergeRequestId", "evidenceRef", "reasonCode"],
-    "properties": {
-     "commandId": {"type": "string", "format": "uuid"},
-     "mergeRequestId": {"type": "string", "format": "uuid"},
-     "evidenceRef": {"type": "string", "pattern": "^[A-Za-z0-9:._/-]{8,200}$"},
-     "reasonCode": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]{2,63}$"}
+  },
+  "paths": {
+    "/api/v1/clinical/patients/{patientId}/guardian-relationships": {
+      "post": {
+        "operationId": "recordGuardianRelationship",
+        "x-fail-closed": true,
+        "x-gate": "GUARDIANSHIP_LEGAL_BASIS",
+        "summary": "Record a guardian/proxy relationship. Not implemented: legal basis per jurisdiction is not defined; no relationship ever grants record access implicitly.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuardianRelationship"
+              }
+            }
+          }
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Role not permitted"
+          },
+          "501": {
+            "description": "Fail closed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailClosed"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clinical/patients/{patientId}/health-id-link": {
+      "post": {
+        "operationId": "linkHealthId",
+        "x-fail-closed": true,
+        "x-gate": "HEALTH_ID_MPI_PROVIDER_CREDENTIALS",
+        "summary": "Link a national Health ID / MPI identifier. Not implemented: no provider, credentials or certified exchange profile exists; an identifier is never issued or invented locally.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HealthIdLink"
+              }
+            }
+          }
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Role not permitted"
+          },
+          "501": {
+            "description": "Fail closed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailClosed"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clinical/cross-facility/patient-lookups": {
+      "post": {
+        "operationId": "requestCrossFacilityLookup",
+        "x-fail-closed": true,
+        "x-gate": "CROSS_FACILITY_CONSENT_AND_LEGAL_BASIS",
+        "summary": "Consent-gated lookup of a patient identity held by another facility. Not implemented: requires a verifiable consent record (M32), a legal basis and a federation trust agreement; the audit trail would record requester, consent and purpose. Absence of a match is indistinguishable from refusal.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrossFacilityLookup"
+              }
+            }
+          }
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Role or consent not permitted"
+          },
+          "501": {
+            "description": "Fail closed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailClosed"
+                }
+              }
+            }
+          }
+        }
+      }
     }
-   },
-   "GuardianRelationship": {
-    "type": "object",
-    "additionalProperties": false,
-    "required": ["commandId", "guardianPatientId", "relationshipCode", "evidenceRef"],
-    "properties": {
-     "commandId": {"type": "string", "format": "uuid"},
-     "guardianPatientId": {"type": "string", "format": "uuid"},
-     "relationshipCode": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]{2,63}$"},
-     "evidenceRef": {"type": "string", "pattern": "^[A-Za-z0-9:._/-]{8,200}$"}
-    }
-   },
-   "HealthIdLink": {
-    "type": "object",
-    "additionalProperties": false,
-    "required": ["commandId", "providerCode"],
-    "properties": {
-     "commandId": {"type": "string", "format": "uuid"},
-     "providerCode": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]{2,63}$"}
-    }
-   },
-   "CrossFacilityLookup": {
-    "type": "object",
-    "additionalProperties": false,
-    "required": ["commandId", "patientId", "consentRef", "purposeCode"],
-    "properties": {
-     "commandId": {"type": "string", "format": "uuid"},
-     "patientId": {"type": "string", "format": "uuid"},
-     "consentRef": {"type": "string", "pattern": "^[A-Za-z0-9:._/-]{8,200}$"},
-     "purposeCode": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]{2,63}$"}
-    }
-   }
   }
- },
- "paths": {
-  "/api/v1/clinical/patients/merge-requests/{mergeRequestId}/unmerge": {
-   "post": {
-    "operationId": "requestIdentityUnmerge",
-    "x-fail-closed": true,
-    "x-gate": "UNMERGE_POLICY_APPROVAL",
-    "summary": "Request reversal of an approved merge (maker-checker, evidence required). Not implemented: needs an approved clinical-governance unmerge policy; merged-state lineage is never rewritten.",
-    "security": [{"bearerAuth": []}],
-    "parameters": [{"name": "mergeRequestId", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
-    "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/UnmergeRequest"}}}},
-    "responses": {
-     "401": {"description": "Unauthenticated"},
-     "403": {"description": "Role not permitted"},
-     "501": {"description": "Fail closed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FailClosed"}}}}
-    }
-   }
-  },
-  "/api/v1/clinical/patients/{patientId}/guardian-relationships": {
-   "post": {
-    "operationId": "recordGuardianRelationship",
-    "x-fail-closed": true,
-    "x-gate": "GUARDIANSHIP_LEGAL_BASIS",
-    "summary": "Record a guardian/proxy relationship. Not implemented: legal basis per jurisdiction is not defined; no relationship ever grants record access implicitly.",
-    "security": [{"bearerAuth": []}],
-    "parameters": [{"name": "patientId", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
-    "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/GuardianRelationship"}}}},
-    "responses": {
-     "401": {"description": "Unauthenticated"},
-     "403": {"description": "Role not permitted"},
-     "501": {"description": "Fail closed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FailClosed"}}}}
-    }
-   }
-  },
-  "/api/v1/clinical/patients/{patientId}/health-id-link": {
-   "post": {
-    "operationId": "linkHealthId",
-    "x-fail-closed": true,
-    "x-gate": "HEALTH_ID_MPI_PROVIDER_CREDENTIALS",
-    "summary": "Link a national Health ID / MPI identifier. Not implemented: no provider, credentials or certified exchange profile exists; an identifier is never issued or invented locally.",
-    "security": [{"bearerAuth": []}],
-    "parameters": [{"name": "patientId", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
-    "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HealthIdLink"}}}},
-    "responses": {
-     "401": {"description": "Unauthenticated"},
-     "403": {"description": "Role not permitted"},
-     "501": {"description": "Fail closed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FailClosed"}}}}
-    }
-   }
-  },
-  "/api/v1/clinical/cross-facility/patient-lookups": {
-   "post": {
-    "operationId": "requestCrossFacilityLookup",
-    "x-fail-closed": true,
-    "x-gate": "CROSS_FACILITY_CONSENT_AND_LEGAL_BASIS",
-    "summary": "Consent-gated lookup of a patient identity held by another facility. Not implemented: requires a verifiable consent record (M32), a legal basis and a federation trust agreement; the audit trail would record requester, consent and purpose. Absence of a match is indistinguishable from refusal.",
-    "security": [{"bearerAuth": []}],
-    "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CrossFacilityLookup"}}}},
-    "responses": {
-     "401": {"description": "Unauthenticated"},
-     "403": {"description": "Role or consent not permitted"},
-     "501": {"description": "Fail closed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FailClosed"}}}}
-    }
-   }
-  }
- }
 }

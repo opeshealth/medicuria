@@ -590,7 +590,7 @@
     "/api/v1/clinical/patients/unmerge-requests": {
       "post": {
         "operationId": "requestPatientUnmerge",
-        "summary": "Propose reversing a merge, with evidence. Nothing changes until a different person approves.",
+        "summary": "Propose reversing the merge in force, with evidence and the digest of the impact preview. A rejected reversal can be proposed again.",
         "responses": {
           "201": {
             "description": "See the handler contract",
@@ -629,7 +629,8 @@
                 "required": [
                   "commandId",
                   "sourcePatientId",
-                  "evidenceRef"
+                  "evidenceRef",
+                  "impactDigest"
                 ],
                 "properties": {
                   "commandId": {
@@ -640,6 +641,10 @@
                   },
                   "evidenceRef": {
                     "type": "string"
+                  },
+                  "impactDigest": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
                   }
                 }
               }
@@ -656,7 +661,7 @@
     "/api/v1/clinical/patients/unmerge-requests/{requestId}/decision": {
       "post": {
         "operationId": "decidePatientUnmerge",
-        "summary": "A different person approves or rejects an unmerge.",
+        "summary": "A different person approves or rejects an unmerge. An approval needs the digest of a fresh impact preview; a changed record answers stale_impact_preview.",
         "responses": {
           "200": {
             "description": "See the handler contract",
@@ -717,6 +722,10 @@
                   },
                   "reasonCode": {
                     "type": "string"
+                  },
+                  "impactDigest": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
                   }
                 }
               }
@@ -810,6 +819,651 @@
           },
           "503": {
             "description": "unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/clinical/patients/{patientId}/unmerge-preview": {
+      "get": {
+        "operationId": "previewPatientUnmerge",
+        "summary": "What a reversal would do: records returning by provenance, ambiguous later records, services to check by hand, and the impact digest. Changes nothing.",
+        "responses": {
+          "200": {
+            "description": "See the handler contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "authentication_required"
+          },
+          "403": {
+            "description": "permission_denied"
+          },
+          "404": {
+            "description": "not_found"
+          },
+          "409": {
+            "description": "conflict"
+          },
+          "503": {
+            "description": "unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/clinical/patients/reversal-items": {
+      "get": {
+        "operationId": "listReversalItems",
+        "summary": "Records written after a reversed merge that a person must still attribute.",
+        "responses": {
+          "200": {
+            "description": "See the handler contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "authentication_required"
+          },
+          "403": {
+            "description": "permission_denied"
+          },
+          "404": {
+            "description": "not_found"
+          },
+          "409": {
+            "description": "conflict"
+          },
+          "503": {
+            "description": "unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/clinical/patients/reversal-items/{itemId}/proposal": {
+      "post": {
+        "operationId": "proposeReversalAttribution",
+        "summary": "Propose which of the two patients one record is about. The record is not moved.",
+        "responses": {
+          "200": {
+            "description": "See the handler contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "authentication_required"
+          },
+          "403": {
+            "description": "permission_denied"
+          },
+          "404": {
+            "description": "not_found"
+          },
+          "409": {
+            "description": "conflict"
+          },
+          "503": {
+            "description": "unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "commandId",
+                  "expectedVersion",
+                  "patientId",
+                  "evidenceRef"
+                ],
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "patientId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "evidenceRef": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9:._/-]{8,200}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/clinical/patients/reversal-items/{itemId}/decision": {
+      "post": {
+        "operationId": "decideReversalAttribution",
+        "summary": "A different person confirms the attribution or returns the record to the list.",
+        "responses": {
+          "200": {
+            "description": "See the handler contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "authentication_required"
+          },
+          "403": {
+            "description": "permission_denied"
+          },
+          "404": {
+            "description": "not_found"
+          },
+          "409": {
+            "description": "conflict"
+          },
+          "503": {
+            "description": "unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "commandId",
+                  "expectedVersion",
+                  "approve",
+                  "reasonCode"
+                ],
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "approve": {
+                    "type": "boolean"
+                  },
+                  "reasonCode": {
+                    "type": "string",
+                    "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/clinical/patients/{patientId}/identity-proofs": {
+      "post": {
+        "operationId": "issuePatientIdentityProof",
+        "summary": "Issue a signed local identity proof for one purpose after a check of the person. The service decides the assurance level. Present it to scheduling within 10 minutes.",
+        "responses": {
+          "201": {
+            "description": "See the handler contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "authentication_required"
+          },
+          "403": {
+            "description": "permission_denied"
+          },
+          "404": {
+            "description": "not_found"
+          },
+          "409": {
+            "description": "conflict"
+          },
+          "503": {
+            "description": "unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "commandId",
+                  "purpose",
+                  "evidenceKind"
+                ],
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "purpose": {
+                    "type": "string",
+                    "enum": [
+                      "BOOK",
+                      "WAITLIST",
+                      "ARRIVAL"
+                    ]
+                  },
+                  "evidenceKind": {
+                    "type": "string",
+                    "enum": [
+                      "DEMOGRAPHICS",
+                      "MRN",
+                      "DOCUMENT",
+                      "GUARDIAN",
+                      "PROVISIONAL_RECORD"
+                    ]
+                  },
+                  "evidenceRef": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9:._/-]{8,200}$"
+                  },
+                  "legalName": {
+                    "type": "string"
+                  },
+                  "dateOfBirth": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "identifierCode": {
+                    "type": "string"
+                  },
+                  "identifierValue": {
+                    "type": "string"
+                  },
+                  "guardianRelation": {
+                    "type": "string",
+                    "enum": [
+                      "MOTHER",
+                      "FATHER",
+                      "LEGAL_GUARDIAN",
+                      "NEXT_OF_KIN"
+                    ]
+                  },
+                  "documentType": {
+                    "type": "string",
+                    "pattern": "^[A-Z][A-Z0-9_]{1,39}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/clinical/patients/{patientId}/provisional-reason": {
+      "post": {
+        "operationId": "recordProvisionalReason",
+        "summary": "Record once why an identity is provisional.",
+        "responses": {
+          "201": {
+            "description": "See the handler contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "authentication_required"
+          },
+          "403": {
+            "description": "permission_denied"
+          },
+          "404": {
+            "description": "not_found"
+          },
+          "409": {
+            "description": "conflict"
+          },
+          "503": {
+            "description": "unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "commandId",
+                  "reason"
+                ],
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "NEWBORN",
+                      "UNIDENTIFIED",
+                      "UNDOCUMENTED"
+                    ]
+                  },
+                  "motherPatientId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "noteRef": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9:._/-]{8,200}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/clinical/patients/provisional-worklist": {
+      "get": {
+        "operationId": "listProvisionalIdentities",
+        "summary": "Provisional identities with a recorded reason that are not verified or merged yet.",
+        "responses": {
+          "200": {
+            "description": "See the handler contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "authentication_required"
+          },
+          "403": {
+            "description": "permission_denied"
+          },
+          "404": {
+            "description": "not_found"
+          },
+          "409": {
+            "description": "conflict"
+          },
+          "503": {
+            "description": "unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/clinical/patients/identity-proof-settings": {
+      "get": {
+        "operationId": "readIdentityProofSettings",
+        "summary": "Facility settings for identity proofs; version 0 means the documented defaults.",
+        "responses": {
+          "200": {
+            "description": "See the handler contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "authentication_required"
+          },
+          "403": {
+            "description": "permission_denied"
+          },
+          "404": {
+            "description": "not_found"
+          },
+          "409": {
+            "description": "conflict"
+          },
+          "503": {
+            "description": "unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "changeIdentityProofSettings",
+        "summary": "Store a new version of the settings. It applies to the next proof. Needs patient:identity-settings.",
+        "responses": {
+          "200": {
+            "description": "See the handler contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "authentication_required"
+          },
+          "403": {
+            "description": "permission_denied"
+          },
+          "404": {
+            "description": "not_found"
+          },
+          "409": {
+            "description": "conflict"
+          },
+          "503": {
+            "description": "unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "commandId",
+                  "expectedVersion",
+                  "verifiedDays",
+                  "provisionalDays",
+                  "presentMinutes",
+                  "intakeMinutes",
+                  "evidenceKinds",
+                  "reasonCode"
+                ],
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "verifiedDays": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 365
+                  },
+                  "provisionalDays": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 30
+                  },
+                  "presentMinutes": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 15
+                  },
+                  "intakeMinutes": {
+                    "type": "integer",
+                    "minimum": 5,
+                    "maximum": 60
+                  },
+                  "verifiedPurposes": {
+                    "type": "string"
+                  },
+                  "evidenceKinds": {
+                    "type": "string"
+                  },
+                  "documentTypes": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "reasonCode": {
+                    "type": "string",
+                    "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+                  }
+                }
+              }
+            }
           }
         },
         "security": [

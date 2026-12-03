@@ -57,7 +57,9 @@ test("no persona holds every capability and new personas carry no approval or co
  const all=new Set([...personas.values()].flatMap(held));
  for(const [k,p] of personas){
   assert.ok(held(p).length<all.size,k);assert.ok(!held(p).includes("*"),k);
-  assert.equal(p.ents.length,1,k+": one audience per persona");
+  // Only the booking clerk may call two services: scheduling, and clinical to issue the identity proof. The clinical entry carries no permission; the clinical roster decides.
+  if(k==="scheduler")assert.deepEqual(p.ents.map(e=>e.split("=")[0]),["medicuria-synthetic-scheduling","$CLIN"]);
+  else assert.equal(p.ents.length,1,k+": one audience per persona");
  }
  for(const k of ["billing","hrmanager","storekeeper","facilities","driver","dietitian","mortuary","itadmin","auditor","patient"])
   assert.doesNotMatch(held(personas.get(k)).join(","),/approve|config|authorize|manage|activate/,k);

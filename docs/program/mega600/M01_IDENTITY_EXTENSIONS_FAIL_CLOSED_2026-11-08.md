@@ -11,9 +11,7 @@ Common rules for every interface here:
 
 ## 1. Identity unmerge
 
-Route: `POST /api/v1/clinical/patients/merge-requests/{mergeRequestId}/unmerge`. Gate: `UNMERGE_POLICY_APPROVAL`.
-
-Intended behaviour once governance approves a policy: a requester (not the original merge requester or approver) supplies evidence and a reason code; a second person approves; the merged source revision is restored from the immutable superseded-state lineage while the merge record and audit stay append-only (history is never rewritten). Blocked now because no clinical-governance policy defines who may unmerge, the time window, or how records created against the surviving identity after the merge are re-attributed. Re-attribution of clinical content is explicitly out of scope until that policy exists.
+Implemented on 2026-12-03 after owner decision 7. The route is `POST /api/v1/clinical/patients/unmerge-requests`; the rules are in `M01_PRODUCTION_2026-11-08.md`. The gate is removed.
 
 ## 2. Guardian and proxy relationships
 

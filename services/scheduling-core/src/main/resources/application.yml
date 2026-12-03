@@ -20,4 +20,5 @@ medicuria:
   scheduling:
     issuer: ${MEDICURIA_SCHEDULING_OIDC_ISSUER}
     audience: ${MEDICURIA_SCHEDULING_OIDC_AUDIENCE}
+    identity-proof-keys-dir: ${MEDICURIA_SCHEDULING_IDENTITY_PROOF_KEYS_DIR:}
     db-role: ${MEDICURIA_SCHEDULING_DB_ROLE:medicuria_schedule_runtime}

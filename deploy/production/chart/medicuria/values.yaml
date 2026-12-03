@@ -62,6 +62,13 @@ laboratoryAlerts:
   facilityIds: []
   refreshSeconds: 30
 
+# Local identity proofs (M01 signs, M02 checks). Both services are needed. Keep the previous public key in publicKeys while its proofs can still be presented.
+identityProof:
+  enabled: false
+  keyId: ""
+  # - {keyId: "", pem: ""}
+  publicKeys: []
+
 # Optional M12 connections: the native M02 appointment reader and the facility PACS (DICOMweb QIDO-RS and IHE Invoke Image Display).
 # Module activation is governed separately by gatedModules.M12. Tokens and signing keys stay in the external store, one set per facility.
 imaging:

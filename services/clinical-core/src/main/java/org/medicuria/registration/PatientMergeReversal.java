@@ -1,0 +1,305 @@
+package org.medicuria.registration;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.sql.*;
+import java.time.Instant;
+import java.util.*;
+import org.medicuria.registration.PatientIdentityJdbc.*;
+import org.medicuria.security.TrustedAccessContext;
+import static org.medicuria.registration.PatientIdentityJdbc.*;
+
+/**
+ * M01 controlled merge reversal (owner decision 7). A merge only sets a pointer, so every record keeps the patient it was written for: records from before the merge return
+ * to their original identity by that preserved provenance. Records written after the merge may be about either person. They stay where they are and go to a worklist, where
+ * one person proposes and a different person approves which patient each one is about. No clinical or signed record is moved, rewritten or deleted.
+ */
+public final class PatientMergeReversal {
+ /** {@code ref} names the record and {@code at} is when it was recorded. A test compares this list with every table of the schema that names a patient. */
+ record Source(String table,String ref,String at){}
+ static final List<Source> RECORDS=List.of(
+  new Source("admission_consents","consent_id::text","recorded_at"),new Source("allergy_assessments","assessment_id::text","recorded_at"),
+  new Source("allergy_intolerance_versions","allergy_id::text||':'||version","recorded_at"),new Source("allergy_reconciliations","reconciliation_id::text","prepared_at"),
+  new Source("bed_assignments","assignment_id::text","assigned_at"),new Source("encounter_diagnoses","diagnosis_id::text","recorded_at"),
+  new Source("encounter_outcomes","outcome_id::text","proposed_at"),new Source("imaging_requests","request_id::text","created_at"),
+  new Source("lab_orders","order_id::text","requested_at"),new Source("lab_specimens","specimen_id::text","created_at"),
+  new Source("lab_results","result_id::text","entered_at"),new Source("lab_reports","report_id::text","released_at"),
+  new Source("lab_critical_notifications","notification_id::text","created_at"),new Source("m03_emergency_intakes","command_id::text","created_at"),
+  new Source("medication_orders","order_id::text","created_at"),new Source("medication_order_doses","dose_id::text","issued_at"),
+  new Source("medication_dose_records","dose_id::text","recorded_at"),new Source("medication_dose_corrections","correction_id::text","recorded_at"),
+  new Source("medication_dose_witness_attestations","attestation_id::text","attested_at"),new Source("medication_reconciliations","reconciliation_id::text","prepared_at"),
+  new Source("medication_safety_assessments","assessment_id::text","recorded_at"),new Source("note_attachment_refs","attachment_id::text","registered_at"),
+  new Source("nursing_care_plans","plan_id::text","created_at"),new Source("nursing_tasks","task_id::text","created_at"),new Source("nursing_handovers","handover_id::text","submitted_at"),
+  new Source("observation_quarantine","quarantine_id::text","quarantined_at"),new Source("patient_identity_attributes","attribute_id::text","created_at"),
+  new Source("safety_input_state","input_id::text","recorded_at"),
+  new Source("medicuria_triage_secure_events_quarantine","case_id::text||':'||revision","occurred_at"));
+ /** Notes and encounter events are visible one encounter at a time, so they are read per encounter of the patient. */
+ static final Source ENCOUNTER=new Source("medicuria_longitudinal_events_quarantine","encounter_id::text||':'||revision","occurred_at");
+ /** Tables that name a patient but hold no separate record of care: identity rows, audit and command logs, outboxes, receipts, projections and expiring technical checks. */
+ static final Set<String> NOT_RECORDS=Set.of("allergy_list_state","encounter_worklist_index","medication_dose_checks","medication_release_tickets",
+  "medicuria_longitudinal_cases_quarantine","medicuria_longitudinal_outbox_quarantine","medicuria_longitudinal_receipts_quarantine","medicuria_triage_secure_cases_quarantine",
+  "medicuria_triage_secure_outbox_quarantine","medicuria_triage_secure_receipts_quarantine","patient_attribute_events","patient_demographic_history","patient_identity_events",
+  "patient_identity_lookup","patient_identity_proofs","patient_master_index","patient_provisional_reasons","patient_registration_audit","patient_registration_command_claim",
+  "patient_registration_demographics","patient_safety_state","safety_command_audit","safety_revision_log");
+ /** Services with their own database. Their records cannot be read here, so the preview names them and a person checks them. */
+ static final List<String> OTHER_SERVICES=List.of("scheduling","operations","pharmacy","referrals","insurance","specialty","nutrition","portal","privacy");
+
+ public record Requested(boolean replayed,UUID requestId){}
+ private record Item(String type,String ref,UUID filed,Timestamp at){}
+ private record Basis(UUID merge,Timestamp mergedAt,UUID source,UUID target){}
+ private record Impact(List<Item> ambiguous,String digest){}
+ private final PatientIdentityJdbc db;
+ public PatientMergeReversal(RegistrationJdbc.Connections connections){db=new PatientIdentityJdbc(connections);}
+
+ private static Refused no(String code){return new Refused(code);}
+ private static void scope(Connection c,UUID patient,UUID encounter) throws SQLException {
+  try(PreparedStatement s=c.prepareStatement("SELECT set_config('app.patient_id',?,true),set_config('app.encounter_id',?,true)")){
+   s.setQueryTimeout(5);s.setString(1,patient.toString());s.setString(2,encounter==null?"":encounter.toString());s.executeQuery().close();
+  }
+ }
+ private static List<UUID> encounters(Connection c,UUID patient) throws SQLException {
+  List<UUID> out=new ArrayList<>();
+  try(PreparedStatement s=c.prepareStatement("SELECT encounter_id FROM encounter_worklist_index WHERE patient_id=? UNION SELECT encounter_id FROM bed_assignments WHERE patient_id=?"
+    +" UNION SELECT encounter_id FROM encounter_diagnoses WHERE patient_id=? UNION SELECT encounter_id FROM encounter_outcomes WHERE patient_id=?"
+    +" UNION SELECT encounter_id FROM admission_consents WHERE patient_id=? UNION SELECT encounter_id FROM medication_orders WHERE patient_id=?"
+    +" UNION SELECT encounter_id FROM lab_orders WHERE patient_id=? UNION SELECT encounter_id FROM imaging_requests WHERE patient_id=?")){
+   s.setQueryTimeout(5);bind(s,patient,patient,patient,patient,patient,patient,patient,patient);
+   try(ResultSet r=s.executeQuery()){while(r.next())if(r.getObject(1)!=null)out.add(r.getObject(1,UUID.class));}
+  }
+  return out;
+ }
+ private static void read(Connection c,Source x,UUID patient,Timestamp from,Timestamp until,List<Item> out) throws SQLException {
+  // Table and column names come only from the constant list above.
+  try(PreparedStatement s=c.prepareStatement("SELECT "+x.ref()+","+x.at()+" FROM "+x.table()+" WHERE patient_id=?"+(from==null?"":" AND "+x.at()+">=?")+(until==null?"":" AND "+x.at()+"<?"))){
+   s.setQueryTimeout(10);int i=1;s.setObject(i++,patient);if(from!=null)s.setTimestamp(i++,from);if(until!=null)s.setTimestamp(i,until);
+   try(ResultSet r=s.executeQuery()){while(r.next())out.add(new Item(x.table(),r.getString(1),patient,r.getTimestamp(2)));}
+  }
+ }
+ private static List<Item> collect(Connection c,UUID patient,Timestamp from,Timestamp until) throws SQLException {
+  List<Item> out=new ArrayList<>();
+  scope(c,patient,null);
+  for(Source x:RECORDS)read(c,x,patient,from,until,out);
+  for(UUID e:encounters(c,patient)){scope(c,patient,e);read(c,ENCOUNTER,patient,from,until,out);}
+  return out;
+ }
+ private static Impact impact(Connection c,Basis b,Master s,Master t) throws SQLException {
+  List<Item> items=collect(c,b.source(),b.mergedAt(),null);items.addAll(collect(c,b.target(),b.mergedAt(),null));
+  TreeSet<String> lines=new TreeSet<>();for(Item i:items)lines.add(i.type()+"|"+i.ref()+"|"+i.filed());
+  try{
+   MessageDigest d=MessageDigest.getInstance("SHA-256");
+   d.update((b.merge()+"|"+b.source()+"|"+s.revision()+"|"+b.target()+"|"+t.revision()).getBytes(StandardCharsets.UTF_8));
+   for(String l:lines)d.update(("\n"+l).getBytes(StandardCharsets.UTF_8));
+   return new Impact(items,HexFormat.of().formatHex(d.digest()));
+  }catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
+ }
+ /** The approved merge that is in force for this patient. A later merge of the surviving record has to be reversed first. */
+ private Basis basis(Connection c,UUID source,Master s,Master t,UUID target) throws SQLException {
+  if(!"MERGED".equals(s.status())||!target.equals(s.mergedInto()))throw no("not_merged");
+  if("MERGED".equals(t.status()))throw no("survivor_merged_elsewhere");
+  try(PreparedStatement q=c.prepareStatement("SELECT m.request_id,m.decided_at FROM patient_merge_requests m WHERE m.source_patient_id=? AND m.target_patient_id=? AND m.status='APPROVED'"
+    +" AND NOT EXISTS(SELECT 1 FROM patient_unmerge_requests u WHERE u.tenant_id=m.tenant_id AND u.merge_request_id=m.request_id AND u.status='APPROVED')")){
+   q.setQueryTimeout(5);bind(q,source,target);
+   try(ResultSet r=q.executeQuery()){
+    if(!r.next())throw no("not_merged");
+    Basis b=new Basis(r.getObject(1,UUID.class),r.getTimestamp(2),source,target);
+    if(r.next())throw no("unavailable"); // never guess between two merges
+    return b;
+   }
+  }
+ }
+ private UUID survivor(Connection c,UUID source) throws SQLException {
+  try(PreparedStatement q=c.prepareStatement("SELECT merged_into_patient_id FROM patient_master_index WHERE patient_id=?")){
+   q.setQueryTimeout(5);q.setObject(1,source);
+   try(ResultSet r=q.executeQuery()){if(!r.next())throw no("not_found");UUID t=r.getObject(1,UUID.class);if(t==null)throw no("not_merged");return t;}
+  }
+ }
+ /** VERIFIED never downgrades and is only reached through a recorded verification, so that event decides what the patient returns to. */
+ private static String restores(Connection c,UUID source) throws SQLException {
+  try(PreparedStatement q=c.prepareStatement("SELECT 1 FROM patient_identity_events WHERE patient_id=? AND event_kind='IDENTITY_VERIFIED' LIMIT 1")){
+   q.setQueryTimeout(5);q.setObject(1,source);try(ResultSet r=q.executeQuery()){return r.next()?"VERIFIED":"PROVISIONAL";}
+  }
+ }
+ private static List<Map<String,Object>> counts(List<Item> items){
+  Map<String,Integer> n=new TreeMap<>();for(Item i:items)n.merge(i.type(),1,Integer::sum);
+  List<Map<String,Object>> out=new ArrayList<>();n.forEach((k,v)->{Map<String,Object> m=new LinkedHashMap<>();m.put("recordType",k);m.put("count",v);out.add(m);});return out;
+ }
+
+ /** What a reversal would do, read now. Nothing changes. The digest must be sent with the proposal and, after a fresh preview, with the approval. */
+ public Map<String,Object> preview(TrustedAccessContext a,UUID source){
+  if(!a.capabilities().contains("patient:merge-decide"))need(a,"patient:merge-request");
+  return db.tx(c->{
+   UUID target=survivor(c,source);Master[] pair=db.lockPair(c,source,target);
+   Basis b=basis(c,source,pair[0],pair[1],target);Impact i=impact(c,b,pair[0],pair[1]);
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("sourcePatientId",source);out.put("targetPatientId",target);out.put("mergeRequestId",b.merge());out.put("mergedAt",b.mergedAt().toInstant());
+   out.put("sourceRevision",pair[0].revision());out.put("targetRevision",pair[1].revision());out.put("restoreStatus",restores(c,source));
+   out.put("returning",counts(collect(c,source,null,b.mergedAt())));out.put("ambiguous",counts(i.ambiguous()));out.put("ambiguousTotal",i.ambiguous().size());
+   out.put("otherServices",OTHER_SERVICES);out.put("impactDigest",i.digest());
+   return out;
+  });
+ }
+
+ /** Proposes reversing the current merge, with evidence and the previewed impact. A rejected reversal can be proposed again; the rejected request stays as it is. */
+ public Requested request(TrustedAccessContext a,UUID command,UUID requestId,UUID source,String evidenceRef,String impactDigest,Instant now){
+  need(a,"patient:merge-request");evidence(evidenceRef);digest(impactDigest);
+  return db.tx(c->{
+   UUID target=null;Recorded done=null;
+   // The earlier command names its own survivor: the patient may have been restored since.
+   try(PreparedStatement q=c.prepareStatement("SELECT related_patient_id FROM patient_identity_events WHERE command_id=?")){
+    q.setQueryTimeout(5);q.setObject(1,command);try(ResultSet r=q.executeQuery()){if(r.next())target=r.getObject(1,UUID.class);}
+   }
+   if(target==null)target=survivor(c,source);
+   done=db.recorded(c,a,command,source,"UNMERGE_REQUESTED",null,evidenceRef,target);
+   if(done!=null){
+    try(PreparedStatement q=c.prepareStatement("SELECT request_id FROM patient_unmerge_requests WHERE source_patient_id=? AND target_patient_id=? AND requested_by=? AND evidence_ref=? AND impact_digest=? AND requested_at=?")){
+     q.setQueryTimeout(5);bind(q,source,target,a.actorId(),evidenceRef,impactDigest);q.setTimestamp(6,done.at());
+     try(ResultSet r=q.executeQuery()){if(!r.next())throw no("command_id_reused");UUID id=r.getObject(1,UUID.class);if(r.next())throw no("unavailable");return new Requested(true,id);}
+    }
+   }
+   Master[] pair=db.lockPair(c,source,target);Basis b=basis(c,source,pair[0],pair[1],target);
+   if(!impact(c,b,pair[0],pair[1]).digest().equals(impactDigest))throw no("stale_impact_preview");
+   exec(c,"INSERT INTO patient_unmerge_requests (tenant_id,facility_id,request_id,merge_request_id,source_patient_id,target_patient_id,merged_revision,target_revision,impact_digest,restore_status,evidence_ref,requested_by,requested_at,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'PENDING')",
+    a.tenantId(),a.facilityId(),requestId,b.merge(),source,target,pair[0].revision(),pair[1].revision(),impactDigest,restores(c,source),evidenceRef,a.actorId(),now);
+   db.event(c,a,command,source,pair[0].revision(),"UNMERGE_REQUESTED",null,evidenceRef,target,now);
+   db.outbox(c,a,source,pair[0].revision(),"patient.unmerge.requested",command);
+   return new Requested(false,requestId);
+  });
+ }
+ private static String digest(String d){if(d==null||!d.matches("[0-9a-f]{64}"))throw no("invalid_impact_digest");return d;}
+
+ /** A different person decides. An approval needs the impact digest of a preview that still holds, and both patients at the versions of the proposal. */
+ public Outcome decide(TrustedAccessContext a,UUID command,UUID requestId,boolean approve,String reasonCode,String impactDigest,Instant now){
+  need(a,"patient:merge-decide");reason(reasonCode);if(approve)digest(impactDigest);
+  return db.tx(c->{
+   UUID source,target,requester;long mergedRev;Long targetRev;String restore;
+   try(PreparedStatement q=c.prepareStatement("SELECT source_patient_id,target_patient_id,merged_revision,target_revision,requested_by,restore_status FROM patient_unmerge_requests WHERE request_id=?")){
+    q.setQueryTimeout(5);q.setObject(1,requestId);
+    try(ResultSet r=q.executeQuery()){
+     if(!r.next())throw no("not_found");
+     source=r.getObject(1,UUID.class);target=r.getObject(2,UUID.class);mergedRev=r.getLong(3);targetRev=(Long)r.getObject(4);requester=r.getObject(5,UUID.class);restore=r.getString(6);
+    }
+   }
+   String kind=approve?"UNMERGE_APPROVED":"UNMERGE_REJECTED",status;Timestamp decidedAt;
+   Recorded done=db.recorded(c,a,command,source,kind,reasonCode,null,target);
+   try(PreparedStatement q=c.prepareStatement("SELECT status,decided_at FROM patient_unmerge_requests WHERE request_id=?")){
+    q.setQueryTimeout(5);q.setObject(1,requestId);try(ResultSet r=q.executeQuery()){if(!r.next())throw no("not_found");status=r.getString(1);decidedAt=r.getTimestamp(2);}
+   }
+   if(done!=null){if(!done.at().equals(decidedAt))throw no("command_id_reused");return new Outcome(true,done.revision());}
+   if(!"PENDING".equals(status))throw no("already_decided");
+   if(requester.equals(a.actorId()))throw no("maker_checker_same_person");
+   Master[] pair=db.lockPair(c,source,target);Master s=pair[0],t=pair[1];Impact impact=null;
+   if(approve){
+    if(s.revision()!=mergedRev||targetRev==null||t.revision()!=targetRev)throw no("stale_merge_basis");
+    impact=impact(c,basis(c,source,s,t,target),s,t);
+    if(!impact.digest().equals(impactDigest))throw no("stale_impact_preview");
+   }
+   if(exec(c,"UPDATE patient_unmerge_requests SET status=?,decided_by=?,decided_at=?,decision_reason=?,approved_impact_digest=? WHERE request_id=? AND status='PENDING'",approve?"APPROVED":"REJECTED",a.actorId(),now,reasonCode,approve?impactDigest:null,requestId)!=1)throw no("already_decided");
+   long rev=s.revision()+(approve?1:0);
+   db.event(c,a,command,source,rev,kind,reasonCode,null,target,now);
+   if(approve){
+    if(exec(c,"UPDATE patient_master_index SET identity_status=?,merged_into_patient_id=NULL,revision=? WHERE patient_id=? AND revision=?",restore,rev,source,s.revision())!=1)throw no("stale_merge_basis");
+    store(c,a,requestId,source,target,impact.ambiguous());
+   }
+   db.outbox(c,a,source,rev,approve?"patient.unmerged":"patient.unmerge.rejected",command);
+   return new Outcome(false,rev);
+  });
+ }
+ private static void store(Connection c,TrustedAccessContext a,UUID request,UUID source,UUID target,List<Item> items) throws SQLException {
+  try(PreparedStatement s=c.prepareStatement("INSERT INTO patient_reversal_items(tenant_id,facility_id,item_id,unmerge_request_id,record_type,record_ref,filed_patient_id,recorded_at,source_patient_id,target_patient_id,status,version)"
+    +" VALUES(?,?,?,?,?,?,?,?,?,?,'OPEN',1) ON CONFLICT (tenant_id,facility_id,unmerge_request_id,record_type,record_ref) DO NOTHING")){
+   s.setQueryTimeout(30);
+   for(Item i:items){bind(s,a.tenantId(),a.facilityId(),UUID.randomUUID(),request,i.type(),i.ref(),i.filed());s.setTimestamp(8,i.at());s.setObject(9,source);s.setObject(10,target);s.addBatch();}
+   if(!items.isEmpty())s.executeBatch();
+  }
+ }
+
+ static List<Map<String,Object>> items(Connection c,String where,Object... args) throws SQLException {
+  List<Map<String,Object>> out=new ArrayList<>();
+  try(PreparedStatement s=c.prepareStatement("SELECT item_id,record_type,record_ref,recorded_at,filed_patient_id,source_patient_id,target_patient_id,status,version,assigned_patient_id,evidence_ref,proposed_by,decided_at"
+    +" FROM patient_reversal_items WHERE "+where+" ORDER BY recorded_at,item_id LIMIT 200")){
+   s.setQueryTimeout(5);bind(s,args);
+   try(ResultSet r=s.executeQuery()){while(r.next()){
+    Map<String,Object> m=new LinkedHashMap<>();m.put("itemId",r.getString(1));m.put("recordType",r.getString(2));m.put("recordRef",r.getString(3));m.put("recordedAt",instant(r,4));
+    m.put("filedPatientId",r.getString(5));m.put("sourcePatientId",r.getString(6));m.put("targetPatientId",r.getString(7));m.put("status",r.getString(8));m.put("version",r.getLong(9));
+    m.put("assignedPatientId",r.getString(10));m.put("evidenceRef",r.getString(11));m.put("proposedBy",r.getString(12));m.put("decidedAt",instant(r,13));out.add(m);
+   }}
+  }
+  return out;
+ }
+ /** Records that still need a person to say who they are about, oldest first. A write that was in progress during the approval is picked up here. */
+ public Map<String,Object> worklist(TrustedAccessContext a){
+  if(!a.capabilities().contains("patient:merge-decide"))need(a,"patient:merge-request");
+  return db.tx(c->{
+   record Late(UUID request,UUID source,UUID target,Timestamp from,Timestamp until){}
+   List<Late> recent=new ArrayList<>();
+   try(PreparedStatement q=c.prepareStatement("SELECT u.request_id,u.source_patient_id,u.target_patient_id,m.decided_at,u.decided_at FROM patient_unmerge_requests u JOIN patient_merge_requests m ON m.tenant_id=u.tenant_id AND m.facility_id=u.facility_id AND m.request_id=u.merge_request_id"
+     +" WHERE u.status='APPROVED' AND u.approved_impact_digest IS NOT NULL AND u.decided_at>clock_timestamp()-interval '1 hour' ORDER BY u.decided_at DESC LIMIT 20")){
+    q.setQueryTimeout(5);try(ResultSet r=q.executeQuery()){while(r.next())recent.add(new Late(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getTimestamp(4),r.getTimestamp(5)));}
+   }
+   for(Late l:recent){List<Item> found=collect(c,l.source(),l.from(),l.until());found.addAll(collect(c,l.target(),l.from(),l.until()));store(c,a,l.request(),l.source(),l.target(),found);}
+   Map<String,Object> out=new LinkedHashMap<>();
+   try(PreparedStatement q=c.prepareStatement("SELECT count(*) FROM patient_reversal_items WHERE status<>'ASSIGNED'");ResultSet r=q.executeQuery()){r.next();out.put("total",r.getLong(1));}
+   out.put("items",items(c,"status<>'ASSIGNED'"));return out;
+  });
+ }
+ private record Row(UUID filed,UUID source,UUID target,String status,long version,UUID assigned,String evidence,UUID proposer){}
+ private static Row row(Connection c,UUID item) throws SQLException {
+  // Not FOR UPDATE: an assigned item is readable but no longer updatable, and the version in the UPDATE decides between two people.
+  try(PreparedStatement s=c.prepareStatement("SELECT filed_patient_id,source_patient_id,target_patient_id,status,version,assigned_patient_id,evidence_ref,proposed_by FROM patient_reversal_items WHERE item_id=?")){
+   s.setQueryTimeout(5);s.setObject(1,item);
+   try(ResultSet r=s.executeQuery()){if(!r.next())throw no("not_found");
+    return new Row(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getString(4),r.getLong(5),r.getObject(6,UUID.class),r.getString(7),r.getObject(8,UUID.class));}
+  }
+ }
+ /** The event id names the item and its version, so a command id reused for another item is refused. */
+ private static UUID eventId(UUID command,UUID item,long version){return UUID.nameUUIDFromBytes((command+"|"+item+"|"+version).getBytes(StandardCharsets.UTF_8));}
+ private static Outcome replayed(Connection c,UUID command,UUID item,long version) throws SQLException {
+  try(PreparedStatement q=c.prepareStatement("SELECT 1 FROM patient_identity_events WHERE command_id=? AND event_id=?")){
+   q.setQueryTimeout(5);bind(q,command,eventId(command,item,version));try(ResultSet r=q.executeQuery()){if(!r.next())throw no("command_id_reused");}
+  }
+  return new Outcome(true,version+1);
+ }
+ /** Proposes which of the two patients one record is about. */
+ public Outcome propose(TrustedAccessContext a,UUID command,UUID item,long expectedVersion,UUID patient,String evidenceRef,Instant now){
+  need(a,"patient:merge-request");evidence(evidenceRef);Objects.requireNonNull(patient);
+  return db.tx(c->{
+   Row r=row(c,item);
+   if(!patient.equals(r.source())&&!patient.equals(r.target()))throw no("not_a_party");
+   if(db.recorded(c,a,command,r.filed(),"ATTRIBUTION_PROPOSED",null,evidenceRef,patient)!=null)return replayed(c,command,item,expectedVersion);
+   r=row(c,item);
+   if(!"OPEN".equals(r.status())||r.version()!=expectedVersion)throw no("stale_revision");
+   Master m=db.lock(c,r.filed());
+   if(exec(c,"UPDATE patient_reversal_items SET status='PROPOSED',version=version+1,assigned_patient_id=?,evidence_ref=?,proposed_by=?,proposed_at=? WHERE item_id=? AND version=? AND status='OPEN'",patient,evidenceRef,a.actorId(),now,item,expectedVersion)!=1)throw no("stale_revision");
+   db.event(c,a,eventId(command,item,expectedVersion),command,r.filed(),m.revision(),"ATTRIBUTION_PROPOSED",null,evidenceRef,patient,now);
+   db.outbox(c,a,r.filed(),m.revision(),"patient.record.attribution_proposed",command);
+   return new Outcome(false,expectedVersion+1);
+  });
+ }
+ /** A different person confirms the attribution, or returns the record to the open list. */
+ public Outcome confirm(TrustedAccessContext a,UUID command,UUID item,long expectedVersion,boolean approve,String reasonCode,Instant now){
+  need(a,"patient:merge-decide");reason(reasonCode);
+  return db.tx(c->{
+   Row r=row(c,item);String kind=approve?"ATTRIBUTION_APPROVED":"ATTRIBUTION_REJECTED";
+   Recorded done=prior(c,a,command,r,kind,reasonCode);
+   if(done!=null)return replayed(c,command,item,expectedVersion);
+   r=row(c,item);
+   if(!"PROPOSED".equals(r.status())||r.version()!=expectedVersion)throw no("stale_revision");
+   if(a.actorId().equals(r.proposer()))throw no("maker_checker_same_person");
+   Master m=db.lock(c,r.filed());
+   int n=approve?exec(c,"UPDATE patient_reversal_items SET status='ASSIGNED',version=version+1,decided_by=?,decided_at=? WHERE item_id=? AND version=? AND status='PROPOSED'",a.actorId(),now,item,expectedVersion)
+    :exec(c,"UPDATE patient_reversal_items SET status='OPEN',version=version+1,assigned_patient_id=NULL,evidence_ref=NULL,proposed_by=NULL,proposed_at=NULL WHERE item_id=? AND version=? AND status='PROPOSED'",item,expectedVersion);
+   if(n!=1)throw no("stale_revision");
+   db.event(c,a,eventId(command,item,expectedVersion),command,r.filed(),m.revision(),kind,reasonCode,null,r.assigned(),now);
+   db.outbox(c,a,r.filed(),m.revision(),approve?"patient.record.attribution_approved":"patient.record.attribution_rejected",command);
+   return new Outcome(false,expectedVersion+1);
+  });
+ }
+ /** After a rejection the item no longer names the proposed patient, so the retry takes it from its own recorded event. */
+ private Recorded prior(Connection c,TrustedAccessContext a,UUID command,Row r,String kind,String reasonCode) throws SQLException {
+  UUID related=r.assigned();
+  try(PreparedStatement q=c.prepareStatement("SELECT related_patient_id FROM patient_identity_events WHERE command_id=?")){
+   q.setQueryTimeout(5);q.setObject(1,command);try(ResultSet x=q.executeQuery()){if(x.next())related=x.getObject(1,UUID.class);}
+  }
+  return db.recorded(c,a,command,r.filed(),kind,reasonCode,null,related);
+ }
+}

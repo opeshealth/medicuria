@@ -63,29 +63,32 @@ final class ClinicalWiringPgIntegrationTest {
   return req;
  }
  private static String refused(Runnable r){return assertThrows(PatientIdentityJdbc.Refused.class,r::run).code();}
- private UUID requestUnmerge(UUID source){return svc(maker).requestUnmerge(maker,UUID.randomUUID(),UUID.randomUUID(),source,"evidence-ref-unmerge",now);}
+ private PatientMergeReversal rev(TrustedAccessContext a){return new PatientMergeReversal(scoped(a));}
+ private String digest(UUID source){return (String)rev(maker).preview(maker,source).get("impactDigest");}
+ private UUID requestUnmerge(UUID source){return rev(maker).request(maker,UUID.randomUUID(),UUID.randomUUID(),source,"evidence-ref-unmerge",digest(source),now).requestId();}
 
  @Test void aReviewedUnmergeRestoresTheIdentityAndKeepsTheLineage()throws Exception{
   ready();fixtures();
   UUID src=register(maker,"Unmerge Source"),tgt=register(maker,"Unmerge Target");
   assertEquals("not_merged",refused(()->requestUnmerge(src)),"only a merged patient can be unmerged");
   UUID merge=merged(src,tgt);
-  assertEquals("invalid_evidence",refused(()->svc(maker).requestUnmerge(maker,UUID.randomUUID(),UUID.randomUUID(),src,"x",now)));
+  assertEquals("invalid_evidence",refused(()->rev(maker).request(maker,UUID.randomUUID(),UUID.randomUUID(),src,"x","0".repeat(64),now)));
   var reader=new TrustedAccessContext(tenant,fac,UUID.randomUUID(),Set.of("patient:read"),Set.of());
-  assertEquals("permission_denied",refused(()->svc(reader).requestUnmerge(reader,UUID.randomUUID(),UUID.randomUUID(),src,"evidence-ref-unmerge",now)));
-  UUID command=UUID.randomUUID();
-  UUID request=svc(maker).requestUnmerge(maker,command,UUID.randomUUID(),src,"evidence-ref-unmerge",now);
-  assertEquals(request,svc(maker).requestUnmerge(maker,command,UUID.randomUUID(),src,"evidence-ref-unmerge",now),"a replay returns the original request");
+  assertEquals("permission_denied",refused(()->rev(reader).request(reader,UUID.randomUUID(),UUID.randomUUID(),src,"evidence-ref-unmerge","0".repeat(64),now)));
+  UUID command=UUID.randomUUID();String impact=digest(src);
+  UUID request=rev(maker).request(maker,command,UUID.randomUUID(),src,"evidence-ref-unmerge",impact,now).requestId();
+  assertEquals(request,rev(maker).request(maker,command,UUID.randomUUID(),src,"evidence-ref-unmerge",impact,now).requestId(),"a replay returns the original request");
   assertEquals(1L,count("SELECT count(*) FROM patient_unmerge_requests WHERE source_patient_id=?",src));
   assertEquals("MERGED",text("SELECT identity_status FROM patient_master_index WHERE patient_id=?",src),"a request changes nothing");
   var queue=svc(checker).mergeQueue(checker);
   assertEquals(1,((List<?>)queue.get("unmerges")).size(),"a decider sees the request in the queue");
-  assertEquals("maker_checker_same_person",refused(()->svc(maker).decideUnmerge(maker,UUID.randomUUID(),request,true,"WRONG_PERSON",now)));
-  var out=svc(checker).decideUnmerge(checker,UUID.randomUUID(),request,true,"WRONG_PERSON",now);
+  assertEquals("maker_checker_same_person",refused(()->rev(maker).decide(maker,UUID.randomUUID(),request,true,"WRONG_PERSON","0".repeat(64),now)));
+  assertEquals("stale_impact_preview",refused(()->rev(checker).decide(checker,UUID.randomUUID(),request,true,"WRONG_PERSON","0".repeat(64),now)));
+  var out=rev(checker).decide(checker,UUID.randomUUID(),request,true,"WRONG_PERSON",impact,now);
   assertFalse(out.replayed());
   assertEquals("PROVISIONAL",text("SELECT identity_status FROM patient_master_index WHERE patient_id=?",src));
   assertNull(text("SELECT merged_into_patient_id FROM patient_master_index WHERE patient_id=?",src));
-  assertEquals("already_decided",refused(()->svc(checker).decideUnmerge(checker,UUID.randomUUID(),request,true,"WRONG_PERSON",now)));
+  assertEquals("already_decided",refused(()->rev(checker).decide(checker,UUID.randomUUID(),request,true,"WRONG_PERSON","0".repeat(64),now)));
   assertEquals(1L,count("SELECT count(*) FROM patient_identity_events WHERE patient_id=? AND event_kind='UNMERGE_APPROVED'",src));
   assertEquals(1L,count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='patient.unmerged'",src));
   var lineage=svc(checker).lineage(checker,src);
@@ -101,7 +104,7 @@ final class ClinicalWiringPgIntegrationTest {
   ready();fixtures();
   UUID src=register(maker,"Reject Source"),tgt=register(maker,"Reject Target");merged(src,tgt);
   UUID request=requestUnmerge(src);
-  svc(checker).decideUnmerge(checker,UUID.randomUUID(),request,false,"EVIDENCE_INSUFFICIENT",now);
+  rev(checker).decide(checker,UUID.randomUUID(),request,false,"EVIDENCE_INSUFFICIENT",null,now);
   assertEquals("MERGED",text("SELECT identity_status FROM patient_master_index WHERE patient_id=?",src));
   assertEquals(tgt.toString(),text("SELECT merged_into_patient_id::text FROM patient_master_index WHERE patient_id=?",src));
  }
@@ -118,7 +121,7 @@ final class ClinicalWiringPgIntegrationTest {
  @Test void anApprovedMergeThatWasUnmergedCannotAuthorizeAnotherMerge()throws Exception{
   ready();fixtures();
   UUID src=register(maker,"Reuse Source"),tgt=register(maker,"Reuse Target");merged(src,tgt);
-  svc(checker).decideUnmerge(checker,UUID.randomUUID(),requestUnmerge(src),true,"WRONG_PERSON",now);
+  rev(checker).decide(checker,UUID.randomUUID(),requestUnmerge(src),true,"WRONG_PERSON",digest(src),now);
   var denied=assertThrows(SQLException.class,()->{try(Connection c=admin()){exec(c,"UPDATE patient_master_index SET identity_status='MERGED',merged_into_patient_id=?,revision=revision+1 WHERE patient_id=?",tgt,src);}});
   assertEquals("23514",denied.getSQLState());
  }
@@ -128,7 +131,7 @@ final class ClinicalWiringPgIntegrationTest {
   UUID src=register(maker,"Scope Source"),tgt=register(maker,"Scope Target");merged(src,tgt);
   UUID request=requestUnmerge(src);
   var outsider=who(fac2);
-  assertEquals("not_found",refused(()->svc(outsider).decideUnmerge(outsider,UUID.randomUUID(),request,true,"WRONG_PERSON",now)),"RLS hides another facility's request");
+  assertEquals("not_found",refused(()->rev(outsider).decide(outsider,UUID.randomUUID(),request,true,"WRONG_PERSON","0".repeat(64),now)),"RLS hides another facility's request");
   assertEquals("not_found",refused(()->svc(outsider).lineage(outsider,src)));
   assertEquals(0,((List<?>)svc(outsider).mergeQueue(outsider).get("unmerges")).size());
  }

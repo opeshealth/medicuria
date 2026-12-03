@@ -105,7 +105,7 @@ synthetic=true
 grant.1.actor=$ACTOR
 grant.1.tenant=$TENANT
 grant.1.facility=$FACILITY
-grant.1.capabilities=encounter.provision,patient:register,patient:read,patient:update,patient:identity-review
+grant.1.capabilities=encounter.provision,patient:register,patient:read,patient:update,patient:identity-review,patient:identity-proof
 grant.1.patients=$PATIENT
 grant.1.facilityActive=true
 grant.1.shiftActive=true
@@ -119,6 +119,12 @@ export MEDICURIA_TEST_DATA_KEY_B64='$(head -c32 /dev/urandom | base64 -w0)'
 export JAVA_OPTS='-XX:+UseSerialGC -Xmx96m -XX:TieredStopAtLevel=1 -XX:+ExitOnOutOfMemoryError -Djavax.net.ssl.trustStore=/run/medicuria/truststore.p12 -Djavax.net.ssl.trustStoreType=PKCS12 -Djavax.net.ssl.trustStorePassword=$TRUST_PASS'
 EOF
 cp "$TMP/truststore.p12" "$OUT/clinical-core/truststore.p12"
+# M01 signs local identity proofs; M02 holds only the public key. The settings live in service.env, so a stack with older secrets keeps running without proofs.
+openssl genpkey -algorithm ed25519 -out "$OUT/clinical-core/identity-proof.pk8"
+mkdir -p "$OUT/scheduling-core/identity-proof-keys"
+openssl pkey -in "$OUT/clinical-core/identity-proof.pk8" -pubout -out "$OUT/scheduling-core/identity-proof-keys/synthetic-proof-1.pem"
+printf "export MEDICURIA_IDENTITY_PROOF_KEY_FILE='/run/medicuria/identity-proof.pk8'\nexport MEDICURIA_IDENTITY_PROOF_KEY_ID='synthetic-proof-1'\n" >> "$OUT/clinical-core/service.env"
+printf "export MEDICURIA_SCHEDULING_IDENTITY_PROOF_KEYS_DIR='/run/medicuria/identity-proof-keys'\n" >> "$OUT/scheduling-core/service.env"
 # SYNTHETIC policy lines for the M32 port (capability|purpose|recipient|operation). A real deployment supplies its own governed mapping.
 for R in patient.demographics encounter.summary encounter.audit note.read observation.read; do
   printf '%s|SYNTHETIC_E2E_CARE|SYNTHETIC_CARE_TEAM|READ\n' "$R"
@@ -146,7 +152,7 @@ printf 'medicuria-synthetic-m20-ledger|%s|medicuria-synthetic-operations|%s|%s|m
 printf '%s' "$BILLING_CLIENT_SECRET" > "$OUT/insurance-core/ledger_client_secret"
 printf '%s' "$M32_CLIENT_SECRET" > "$OUT/clinical-core/m32_client_secret"
 printf 'https://web-synthetic.test:%s/api/operations/auth/callback' "$WEB_PORT" > "$OUT/issuer/redirect_uri"
-SCHEDULER=$(uuid); WARD=$(uuid); STORES=$(uuid); TRIAGE=$(uuid); CLINICIAN=$(uuid); WARDMGR=$(uuid); ADMITAPPROVER=$(uuid); DIRMAKER=$(uuid); DIRCHECKER=$(uuid); DIRACTIVATOR=$(uuid)
+IDENTITYADMIN=$(uuid); SCHEDULER=$(uuid); WARD=$(uuid); STORES=$(uuid); TRIAGE=$(uuid); CLINICIAN=$(uuid); WARDMGR=$(uuid); ADMITAPPROVER=$(uuid); DIRMAKER=$(uuid); DIRCHECKER=$(uuid); DIRACTIVATOR=$(uuid)
 # M07-M13 personas: one role per persona, no all-capability persona, and every maker and checker is a separate user.
 ALLERGYREC=$(uuid); ALLERGYCHK=$(uuid); PRESCRIBER=$(uuid); MEDAUTH=$(uuid); MEDCFGMAKER=$(uuid); MEDCFGCHECK=$(uuid); MARNURSE=$(uuid); MARWITNESS=$(uuid)
 NURSEPLAN=$(uuid); NURSECHECK=$(uuid); LABORDER=$(uuid); LABTECH=$(uuid); LABVERIFIER=$(uuid); LABCFGMAKER=$(uuid); LABCFGCHECK=$(uuid)
@@ -210,7 +216,8 @@ directiveactivator|SYNTHETIC M32 directive activator|$DIRACTIVATOR|$TENANT|$FACI
 privacyclerk|SYNTHETIC M32 consent clerk|$(cat /proc/sys/kernel/random/uuid)|$TENANT|$FACILITY|$CELL|$PRIV=m32:directive_create,m32:read
 reportdesigner|SYNTHETIC M28 report designer|$(cat /proc/sys/kernel/random/uuid)|$TENANT|$FACILITY|$CELL|medicuria-synthetic-analytics=m28:report_manage,m28:report_read
 contractauthor|SYNTHETIC M38 contract author|$(cat /proc/sys/kernel/random/uuid)|$TENANT|$FACILITY|$CELL|medicuria-synthetic-offline=m38:contract_manage,m38:sync_read
-scheduler|SYNTHETIC scheduler|$SCHEDULER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-scheduling=m02:read,m02:resource_write,m02:slot_publish,m02:book,m02:confirm,m02:arrive,m02:read_patient,m02:facility_settings,m02:cancel,m02:waitlist,m02:waitlist_accept,m02:offer
+identityadmin|SYNTHETIC M01 identity administrator|$IDENTITYADMIN|$TENANT|$FACILITY|$CELL|$CLIN=
+scheduler|SYNTHETIC scheduler|$SCHEDULER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-scheduling=m02:read,m02:resource_write,m02:slot_publish,m02:book,m02:confirm,m02:arrive,m02:read_patient,m02:facility_settings,m02:cancel,m02:waitlist,m02:waitlist_accept,m02:offer;$CLIN=
 procurement|SYNTHETIC procurement officer|$STORES|$TENANT|$FACILITY|$CELL|medicuria-synthetic-operations=m21:read,m21:create,m21:submit
 allergyrecorder|SYNTHETIC M07 allergy recorder|$ALLERGYREC|$TENANT|$FACILITY|$CELL|$CLIN=
 allergychecker|SYNTHETIC M07 reconciliation checker|$ALLERGYCHK|$TENANT|$FACILITY|$CELL|$CLIN=
@@ -349,6 +356,8 @@ while IFS='|' read -r who scope caps; do
   } >> "$OUT/clinical-core/roster.txt"
   n=$((n+1))
 done <<EOF3
+$SCHEDULER||patient:identity-proof
+$IDENTITYADMIN||patient:identity-settings
 $ALLERGYREC|P|allergy:read,allergy:record,allergy:assess,allergy:correct,allergy:reconcile
 $ALLERGYCHK|P|allergy:read,allergy:reconcile:check
 $PRESCRIBER|P|medication:read,medication:prescribe,medication:assess,medication:reconcile,medication:lifecycle

@@ -133,18 +133,36 @@ public class SchedulingStore {
  private Reply result(int status,UUID id,String state,long version){
   return new Reply(status,Map.of("id",id.toString(),"status",state,"version",version));
  }
- private UUID verifiedPatient(Actor a,UUID proof){
+ /** First use of a proof for a booking or waitlist entry (V013 proof_intake). */
+ private UUID verifiedPatient(Actor a,UUID proof,String purpose){
   if(proof==null)throw new Denied("evidence_unavailable");
   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?::text,2))",proof.toString());
-  var matches=jdbc.queryForList("SELECT patient_ref FROM medicuria_schedule.patient_proofs "+
-   "WHERE cell_id=? AND facility_id=? AND proof_id=? AND approved_by<>? "+
-   "AND valid_from<=clock_timestamp() AND valid_until>clock_timestamp() AND revoked_at IS NULL",
-   UUID.class,a.cell(),a.facility(),proof,a.id());
-  if(matches.size()!=1)throw new Denied("evidence_unavailable");
-  return matches.get(0);
+  UUID patient=jdbc.queryForObject("SELECT medicuria_schedule.proof_intake(?,?,?,?,?)",UUID.class,a.cell(),a.facility(),proof,a.id(),purpose);
+  if(patient==null)throw new Denied("evidence_unavailable");
+  return patient;
  }
+ private void intake(Actor a,UUID proof,UUID ref,String purpose){
+  if(ref==null||!verifiedPatient(a,proof,purpose).equals(ref))throw new Denied("evidence_unavailable");
+ }
+ /** A later step on an existing appointment or waitlist entry (V013 proof_holds). */
  private void patient(Actor a,UUID proof,UUID ref){
-  if(ref==null||!verifiedPatient(a,proof).equals(ref))throw new Denied("evidence_unavailable");
+  jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?::text,2))",String.valueOf(proof));
+  if(!Boolean.TRUE.equals(jdbc.queryForObject("SELECT medicuria_schedule.proof_holds(?,?,?,?,?)",Boolean.class,a.cell(),a.facility(),proof,ref,a.id())))throw new Denied("evidence_unavailable");
+ }
+ /** Stores a proof whose M01 signature was already checked. It is accepted once; a retry with the same idempotency key returns the first answer. */
+ public Reply redeem(Actor a,UUID key,IdentityProofVerifier.Verified p){
+  a.require("m02:read_patient");
+  a.require(switch(p.purpose()){case "BOOK"->"m02:book";case "WAITLIST"->"m02:waitlist";case "ARRIVAL"->"m02:arrive";default->throw new Denied("invalid_purpose");});
+  return command(a,key,"redeem_patient_proof",p,()->{
+   int stored=jdbc.update("INSERT INTO medicuria_schedule.patient_proofs(proof_id,cell_id,facility_id,patient_ref,issuer,approved_by,co_approved_by,valid_from,valid_until,purpose,presented_by,assurance,intake_until) "+
+    "VALUES(?,?,?,?,'medicuria-m01-local',?,?,now(),?,?,?,?,now()+make_interval(mins=>?)) ON CONFLICT DO NOTHING",
+    p.proofId(),a.cell(),a.facility(),p.patient(),p.approvedBy(),p.coApprovedBy(),Timestamp.from(p.validUntil()),p.purpose(),a.id(),p.assurance(),p.intakeMinutes());
+   if(stored!=1)throw new Denied("identity_proof_replayed");
+   // As for a patient selection, the proof reference stays in the restricted audit. M01 already published the issue event.
+   jdbc.update("INSERT INTO medicuria_schedule.audit_events(id,cell_id,facility_id,aggregate_type,aggregate_id,action,version,actor_id,command_id) VALUES(?,?,?,'patient_proof',?,?,1,?,?)",
+    UUID.randomUUID(),a.cell(),a.facility(),p.proofId(),"REDEEM_"+p.purpose(),a.id(),key);
+   return new Reply(201,Map.of("proofId",p.proofId().toString(),"patientRef",p.patient().toString(),"purpose",p.purpose(),"assurance",p.assurance(),"validUntil",p.validUntil().toString()));
+  });
  }
  public record PatientSelection(UUID proofId,String purpose){}
  public Map<String,UUID> selectPatient(Actor a,PatientSelection request){
@@ -156,7 +174,7 @@ public class SchedulingStore {
    default->throw new Denied("invalid_purpose");
   });
   return scoped(a,()->{
-   UUID patient=verifiedPatient(a,request.proofId());
+   UUID patient=verifiedPatient(a,request.proofId(),request.purpose());
    // Keep the proof reference within the restricted access audit. It does not belong in an integration event.
    jdbc.update("INSERT INTO medicuria_schedule.audit_events(id,cell_id,facility_id,aggregate_type,aggregate_id,action,version,actor_id,command_id) VALUES(?,?,?,'patient_selection',?,?,1,?,?)",
     UUID.randomUUID(),a.cell(),a.facility(),request.proofId(),request.purpose(),a.id(),UUID.randomUUID());
@@ -365,7 +383,7 @@ public class SchedulingStore {
   a.require("m02:book");
   if(req==null||req.slotId()==null)throw new Denied("invalid_booking");
   return command(a,key,"BOOK",req,()->{
-   patient(a,req.proofId(),req.patientRef());
+   intake(a,req.proofId(),req.patientRef(),"BOOK");
    if(req.proxyRef()!=null)consent.requireProxyConsent(a,req.patientRef(),req.proxyRef());
    List<UUID> extra=req.additionalSlotIds()==null?List.of():req.additionalSlotIds();
    for(UUID e:extra)if(e==null)throw new Denied("invalid_booking");
@@ -493,7 +511,7 @@ public class SchedulingStore {
   a.require("m02:waitlist");
   if(req==null||req.resourceId()==null)throw new Denied("invalid_waitlist");
   return command(a,key,"WAITLIST",req,()->{
-   patient(a,req.proofId(),req.patientRef());
+   intake(a,req.proofId(),req.patientRef(),"WAITLIST");
    if(!"ACTIVE".equals(row(a,"resources",req.resourceId()).get("status")))
     throw new Denied("resource_not_active");
    UUID uid=UUID.randomUUID();

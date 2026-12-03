@@ -25,7 +25,7 @@ States: **Merged** · **PR open** (reviewed by the integration session, waiting 
 | M28 feed scan resume | Merged | #485 |
 | M01 merge retry receipt | Merged | branch `claude/m01-merge-retry`; on `main` through #527 |
 | M01 new merge proposal refused after a rejection (found during repair) | Merged | branch `claude/m01-merge-retry` at `85e3d3ef`, V153. The upgrade stops if two patients have open merge proposals in both directions: reject one first; on `main` through #527 |
-| M01 rejected merge reversal cannot be proposed again (found during repair) | Queued | reversal is not open to users until owner decision 7 |
+| M01 rejected merge reversal cannot be proposed again (found during repair) | In progress | built on branch `claude/dec-identity`, V172, not merged. Reversal is open with an impact preview, a second approver and a reconciliation worklist |
 | M02 scoped booking and rescheduling | Merged | #511 |
 | M02/M04 browser sign-in and journeys | Merged | #500 |
 | M03 routine payment settlement policy | Blocked | owner decision 1 |

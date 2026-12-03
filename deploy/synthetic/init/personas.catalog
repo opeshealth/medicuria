@@ -4,6 +4,7 @@
 # Otherwise a persona is minted by secrets.sh with this one audience. operations-audience personas also get a workforce_grants row from seed.sh.
 # Rules enforced by deploy/synthetic/e2e/persona-table.cjs: no all-capability persona; no persona holds both halves of a maker-checker pair; root/superuser grants never appear.
 M01|registrar|SYNTHETIC registration clerk|existing|
+M01|identityadmin|SYNTHETIC M01 identity administrator|existing|
 M02|scheduler|SYNTHETIC scheduler|existing|
 M02|waitlistcoordinator|SYNTHETIC M02 waitlist coordinator|scheduling|m02:read,m02:read_patient,m02:waitlist,m02:waitlist_accept,m02:offer,m02:cancel,m02:no_show,m02:remind,m02:fulfil
 M02|schedulingsupervisor|SYNTHETIC M02 scheduling supervisor|scheduling|m02:read,m02:slot_block,m02:override_request,m02:link

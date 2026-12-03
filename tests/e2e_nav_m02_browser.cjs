@@ -149,6 +149,7 @@ async function registerPatient(page, lang) {
 
 // S05 -> S02 -> S03 -> S01: resource, slot, open-slot hand-off, booking, detail with context carried, confirm, return.
 async function verifyProof(page,lang,purpose,proof,patient){
+  await page.locator("summary",{hasText:lang==="fr"?"J'ai déjà une preuve":"I already have a proof"}).first().click();
   await page.getByLabel(T[lang].proof).fill(proof);
   const selected=awaitResponse(page,r=>new URL(r.url()).pathname==="/api/scheduling/proxy/patient-selection"&&r.request().method()==="POST");
   await page.getByRole("button",{name:lang==="fr"?"Vérifier le patient":"Verify patient",exact:true}).click();
