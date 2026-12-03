@@ -1,0 +1,82 @@
+"use client";
+import {useCallback,useEffect,useRef,useState} from "react";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import styles from "../../app/workforce/operations/operations.module.css";
+import {STRINGS,reason,uncertainOutcome} from "../../lib/m31/document-print";
+import type {ArchiveRow} from "../../lib/m31/document-print";
+import type {Definition} from "../../lib/m31/template-designer";
+import {PreviewField} from "./TemplatePreview";
+import {OperationsError,call} from "./TemplateFrame";
+
+type Content={itemId:string;itemVersion:number;status:string;definition:Definition;values:Record<string,string>;language:"en"|"fr";
+ contentDigest?:string;storageRef?:string;html?:string};
+type Attempt={key:string;commandId:string};
+/**
+ * M31-S04: fills a document from its published template. The server renders and stores the exact document, and derives the
+ * digest that is later signed (M31-S05) and the rendition that is later printed (M31-S06).
+ */
+export function DocumentContentPanel(){
+ const [locale]=useShellLanguage();
+ const t=STRINGS[locale];
+ const [rows,setRows]=useState<ArchiveRow[]>([]);
+ const [content,setContent]=useState<Content|null>(null);
+ const [selected,setSelected]=useState("");
+ const [values,setValues]=useState<Record<string,string>>({});
+ const [language,setLanguage]=useState<"en"|"fr">("en");
+ const [busy,setBusy]=useState(false);
+ const [notice,setNotice]=useState("");
+ const attempt=useRef<Attempt|null>(null);
+ const epoch=useRef(0);
+ const list=useCallback(async()=>{
+  try{setRows((await call<ArchiveRow[]>("M31/documents?limit=100")).filter(r=>r.status!=="DOCUMENT_AMENDED"));}
+  catch{setRows([]);} // the workbench above already reports sign-in, permission and outage states
+ },[]);
+ useEffect(()=>{list();},[list]);
+ const show=(c:Content)=>{setContent(c);setValues(c.values);setLanguage(c.language);};
+ const open=async(id:string)=>{
+  const mine=++epoch.current;
+  setSelected(id);setContent(null);setNotice("");attempt.current=null;
+  if(!id)return;
+  try{const c=await call<Content>("M31/documents/"+id+"/content");if(mine===epoch.current)show(c);}
+  catch(e){if(mine===epoch.current)setNotice(reason(e instanceof Error?e.message:"",t));}
+ };
+ const save=async()=>{
+  if(!content)return;
+  const mine=epoch.current,body={values,language,expectedVersion:content.itemVersion},key=JSON.stringify(body);
+  if(attempt.current?.key!==key)attempt.current={key,commandId:crypto.randomUUID()};
+  setBusy(true);setNotice("");
+  try{
+   const saved=await call<Content>("M31/documents/"+content.itemId+"/content",{method:"POST",body:{...body,commandId:attempt.current.commandId}});
+   if(mine!==epoch.current)return;
+   attempt.current=null;show(saved);setNotice(t.saved);
+  }catch(e){
+   if(mine!==epoch.current)return;
+   setNotice(uncertainOutcome(e instanceof OperationsError?e.status:0)?t.contentUncertain:t.contentFailed+reason(e instanceof Error?e.message:"",t));
+  }finally{setBusy(false);}
+ };
+ return <section className={styles.opsPanel} aria-labelledby="m31-content-heading" lang={locale}>
+  <h2 id="m31-content-heading">{t.content}</h2>
+  <p>{t.contentIntro}</p>
+  <div className={styles.opsToolbar}>
+   <label className={styles.opsField}><span>{t.contentDocuments}</span>
+    <select value={selected} disabled={busy} onFocus={list} onChange={e=>open(e.target.value)}><option value="">{t.select}</option>
+     {rows.map(r=><option key={r.itemId} value={r.itemId}>{r.title} · {t[r.status]||r.status}</option>)}</select></label>
+  </div>
+  <div role="status" aria-live="polite">{notice&&<p className={styles.opsAlert}>{notice}</p>}</div>
+  {content&&<form onSubmit={e=>{e.preventDefault();save();}}>
+   {content.status==="DOCUMENT_SIGNED"&&<p>{t.amendIntro}</p>}
+   <fieldset disabled={busy}>
+    <label className={styles.opsField}><span>{t.language}</span>
+     <select value={language} disabled={content.status==="DOCUMENT_SIGNED"} onChange={e=>setLanguage(e.target.value as "en"|"fr")}>
+      <option value="en">English</option><option value="fr">Français</option></select></label>
+    {content.definition.sections.map(s=><section key={s.key} aria-label={s.title[language]} lang={language}><h3>{s.title[language]}</h3>
+     <div className={styles.opsFields}>{s.fields.map(f=><PreviewField key={f.key} field={f} lang={language} idPrefix="document-" value={values[f.key]||""}
+      onChange={v=>setValues(old=>({...old,[f.key]:v}))}/>)}</div></section>)}
+    <button type="submit" className={styles.opsPrimary}>{busy?t.busy:t.save}</button>
+   </fieldset>
+  </form>}
+  {content?.html&&<div><h3>{t.stored}</h3>
+   <dl><dt>{t.digest}</dt><dd style={{overflowWrap:"anywhere"}}>{content.contentDigest}</dd><dt>{t.storageRef}</dt><dd style={{overflowWrap:"anywhere"}}>{content.storageRef}</dd></dl>
+   <iframe title={t.stored} srcDoc={content.html} sandbox="" style={{width:"100%",height:"40vh",border:"1px solid currentColor",background:"#fff"}}/></div>}
+ </section>;
+}

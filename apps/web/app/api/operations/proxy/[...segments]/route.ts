@@ -153,6 +153,18 @@ const m31Definition=new RegExp("^M31/templates/"+uuid+"/definition$");
 const m31SignatureRequest=new RegExp("^M31/items/"+uuid+"/signature-requests$");
 extraGet.push(m31Definition);
 extraPost.push(m31Definition,m31SignatureRequest);
+// M31-S04 document content and M31-S06 archive/print release; only paging and status reach the query string.
+const m31Archive=/^M31\/documents$/;
+const m31Content=new RegExp("^M31/documents/"+uuid+"/content$");
+extraGet.push(m31Archive,m31Content,new RegExp("^M31/documents/"+uuid+"$"));
+extraPost.push(m31Content,new RegExp("^M31/documents/"+uuid+"/print-releases$"));
+extraLimited.push(m31Archive);
+extraQuery.push({test:p=>m31Archive.test(p),keys:["status","offset"],validate:(sp,url)=>{
+ const status=sp.get("status"),offset=sp.get("offset");
+ if(status!==null){if(!/^DOCUMENT_[A-Z]{1,20}$/.test(status))return "invalid_state";url.searchParams.set("status",status);}
+ if(offset!==null){if(!/^\d{1,6}$/.test(offset))return "invalid_limit";url.searchParams.set("offset",offset);}
+ return null;
+}});
 // ===== proxy slot M31 end =====
 // ===== proxy slot M27 begin =====
 // M27 mortuary: P17 custody/release record data model (SAMPLE_ONLY) and the counts-only register summary. Both are read-only; no issue, print-confirm or signing route is proxied.

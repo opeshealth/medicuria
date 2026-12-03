@@ -7,7 +7,7 @@ import {PREVIEW_MODES,accessibilityChecks,canApprove,nextAction,previewWidth} fr
 import type {Item,PreviewMode,Strings,StoredDefinition,TemplateField} from "../../lib/m31/template-designer";
 import {OperationsError,TemplateFrame,TemplateList,call,message,useLocale,useTemplates} from "./TemplateFrame";
 
-function PreviewField({field,lang,value,onChange,idPrefix}:{field:TemplateField;lang:"en"|"fr";value:string;onChange:(v:string)=>void;idPrefix:string}){
+export function PreviewField({field,lang,value,onChange,idPrefix}:{field:TemplateField;lang:"en"|"fr";value:string;onChange:(v:string)=>void;idPrefix:string}){
  const id=idPrefix+field.key;
  const label=field.label[lang]+(field.required?" *":"");
  if(field.type==="checkbox")return <label htmlFor={id}><input id={id} type="checkbox" checked={value==="true"} onChange={e=>onChange(String(e.target.checked))}/> {label}</label>;

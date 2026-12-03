@@ -79,6 +79,9 @@ on:
       - 'apps/web/components/hr/Employment.tsx'
       - 'apps/web/components/hr/Attendance.tsx'
       - 'apps/web/components/m31/TemplateDesigner.tsx'
+      - 'apps/web/components/m31/Document*.tsx'
+      - 'apps/web/lib/m31/document-print.ts'
+      - 'tests/m31_document_print*'
       - 'apps/web/lib/app-shell/lang-sync.ts'
       - 'apps/web/lib/m05/note-editor-state.ts'
       - 'apps/web/lib/m31/template-editor-state.ts'
@@ -192,6 +195,7 @@ jobs:
           node tests/clinical_workstation_headings.browser.mjs
           node tests/structured_staff_detail.browser.mjs
           node tests/m31_template_editor_persistence.browser.mjs
+          node tests/m31_document_print.browser.mjs
           node tests/m01_attribute_editor_persistence.browser.mjs
           node tests/m05_diagnosis_editor_persistence.browser.mjs
           node --test tests/hr_employment_persistence.test.mjs

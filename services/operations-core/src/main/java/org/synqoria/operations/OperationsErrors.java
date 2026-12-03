@@ -19,8 +19,12 @@ public class OperationsErrors {
         "planner_lease_held","planner_lease_lost","asset_already_under_service","plan_exists_use_new_version",
         "policy_decision_pending","plan_decision_pending","decision_already_made","evidence_already_used",
         "reference_already_recorded","cost_already_recorded","evidence_request_already_decided",
-        "evidence_request_already_pending","evidence_item_version_changed"->HttpStatus.CONFLICT;
-   case "invalid_template_definition","invalid_mortuary_action","invalid_mortuary_reference",
+        "evidence_request_already_pending","evidence_item_version_changed",
+        "document_not_signed","document_version_superseded","document_not_printable","document_signature_revoked",
+        "document_signature_unverified","document_rendition_not_stored","document_print_release_required",
+        "document_print_kind_invalid","document_content_frozen","document_template_definition_missing"->HttpStatus.CONFLICT;
+   case "invalid_document_content","required_document_field_missing","invalid_print_request",
+        "invalid_template_definition","invalid_mortuary_action","invalid_mortuary_reference",
         "missing_required_identifier","invalid_mortuary_intake","invalid_limit","invalid_range","invalid_horizon",
         "invalid_interval","invalid_calibration_interval","invalid_schedule","invalid_timezone","invalid_service_type",
         "invalid_calendar_rule","invalid_calibration_time","invalid_amount","invalid_currency","invalid_reference_kind",
