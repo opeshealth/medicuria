@@ -34,11 +34,15 @@ public final class ImagingPorts {
  /** Scope C seam (M35 interface layer): launch the external, authorized PACS viewer. The outcome never carries image data. */
  public interface PacsViewerPort {
   record StudyReference(String accessionNumber,String studyInstanceUid,UUID patientId){}
-  /** @param launchReference opaque, short-lived reference minted by the PACS interface layer; empty unless available */
-  record Outcome(boolean available,String reason,Optional<String> launchReference){
+  /**
+   * @param launchReference opaque, short-lived reference minted by the PACS interface layer; present exactly when available
+   * @param launchId the id of that launch (the token's jti), never the token; it goes into the audit event so the PACS log can be matched
+   */
+  record Outcome(boolean available,String reason,Optional<String> launchReference,Optional<String> launchId){
+   public Outcome{if(launchReference.isPresent()!=available||launchId.isPresent()!=available)throw new IllegalArgumentException("a launch carries a reference and its id");}
    /** The launch reference is a bearer address: it never reaches a log through this object. */
    @Override public String toString(){return "PACS outcome "+reason;}
-   public static Outcome unavailable(String reason){return new Outcome(false,reason,Optional.empty());}
+   public static Outcome unavailable(String reason){return new Outcome(false,reason,Optional.empty(),Optional.empty());}
   }
   Outcome launch(TrustedAccessContext actor,StudyReference study);
  }

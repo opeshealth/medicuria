@@ -489,11 +489,18 @@ public final class ImagingJdbc {
 
  // ---- S05 viewer launch. The PACS is called between two short transactions, so a slow PACS never holds the request row. Every outcome is audited, and the
  // study metadata is returned whether or not the PACS answers.
+ // Every address handed out has its own committed event: a command that already opened the viewer is refused and no address is stored or replayed. Two concurrent calls with one
+ // command meet at the request row and the loser's address is discarded. A refused command may be retried once the PACS is available; a second refusal cannot be audited under
+ // the same command (imaging_events_command_once), so it is refused as well.
+ private void unusedLaunch(Connection c,TrustedAccessContext a,UUID command,String type,UUID requestId) throws SQLException {
+  if(seen(c,a,command,type,requestId)!=null)throw new ImagingRefusal("viewer_launch_already_used");
+ }
  private record Study(PacsViewerPort.StudyReference reference,Map<String,Object> metadata){}
  public Map<String,Object> launchViewer(TrustedAccessContext a,UUID command,UUID requestId,Instant now){
   need(a,"imaging:pacs-launch");
   Study study=tx((c,ref)->{
    Req r=lockRequest(c,requestId);
+   unusedLaunch(c,a,command,"PACS_LAUNCHED",requestId);
    var acq=one(c,"SELECT study_instance_uid,number_of_series,number_of_instances,outcome FROM imaging_acquisitions WHERE request_id=?",requestId);
    if(acq==null)throw new ImagingRefusal("study_not_acquired");
    return new Study(new PacsViewerPort.StudyReference(r.accession(),str(acq.get("studyInstanceUid")),r.patientId()),
@@ -503,7 +510,11 @@ public final class ImagingJdbc {
   return tx((c,ref)->{
    lockRequest(c,requestId);
    String type=outcome.available()?"PACS_LAUNCHED":"PACS_LAUNCH_REFUSED";
-   if(seen(c,a,command,type,requestId)==null)event(c,a,ref,requestId,command,type,now,m("reason",outcome.reason()));
+   unusedLaunch(c,a,command,"PACS_LAUNCHED",requestId);
+   if(!outcome.available())unusedLaunch(c,a,command,type,requestId);
+   Map<String,Object> audit=m("reason",outcome.reason());
+   outcome.launchId().ifPresent(id->audit.put("jti",id));
+   event(c,a,ref,requestId,command,type,now,audit);
    Map<String,Object> pac=m("available",outcome.available(),"reason",outcome.reason());
    outcome.launchReference().ifPresent(l->pac.put("launchReference",l));
    return m("pacs",pac,"study",study.metadata());

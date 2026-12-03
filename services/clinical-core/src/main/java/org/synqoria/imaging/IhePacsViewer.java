@@ -90,7 +90,8 @@ public final class IhePacsViewer implements ImagingPorts.PacsViewerPort {
   try{
    String refusal=verifyStudy(bearer,study);
    if(refusal!=null)return Outcome.unavailable(refusal);
-   return new Outcome(true,"pacs_launch_ready",Optional.of(viewer+"?requestType=STUDY&studyUID="+study.studyInstanceUid()+"&access_token="+token(actor,study,key)));
+   String jti=UUID.randomUUID().toString();
+   return new Outcome(true,"pacs_launch_ready",Optional.of(viewer+"?requestType=STUDY&studyUID="+study.studyInstanceUid()+"&access_token="+token(actor,study,key,jti)),Optional.of(jti));
   }catch(InterruptedException e){Thread.currentThread().interrupt();return Outcome.unavailable("pacs_unavailable");}
   catch(IOException|GeneralSecurityException|RuntimeException e){return Outcome.unavailable("pacs_unavailable");}
  }
@@ -115,11 +116,11 @@ public final class IhePacsViewer implements ImagingPorts.PacsViewerPort {
   return dataset.get(tag) instanceof Map<?,?> element&&element.get("Value") instanceof List<?> values&&values.size()==1&&values.get(0) instanceof String s?s.strip():"";
  }
 
- private String token(TrustedAccessContext actor,StudyReference study,RSAPrivateKey key)throws GeneralSecurityException{
+ private String token(TrustedAccessContext actor,StudyReference study,RSAPrivateKey key,String jti)throws GeneralSecurityException{
   long now=clock.instant().getEpochSecond();
   Map<String,Object> header=new LinkedHashMap<>(),claims=new LinkedHashMap<>();
   header.put("alg","RS256");header.put("typ","JWT");header.put("kid",actor.facilityId().toString());
-  claims.put("iss",issuer);claims.put("aud",audience);claims.put("sub",actor.actorId().toString());claims.put("jti",UUID.randomUUID().toString());
+  claims.put("iss",issuer);claims.put("aud",audience);claims.put("sub",actor.actorId().toString());claims.put("jti",jti);
   claims.put("iat",now);claims.put("nbf",now);claims.put("exp",now+launchSeconds);claims.put("scope","invoke-image-display");claims.put("study_uid",study.studyInstanceUid());
   String input=b64(ImagingJson.render(header).getBytes(StandardCharsets.UTF_8))+"."+b64(ImagingJson.render(claims).getBytes(StandardCharsets.UTF_8));
   var signature=Signature.getInstance("SHA256withRSA");signature.initSign(key);signature.update(input.getBytes(StandardCharsets.US_ASCII));

@@ -78,7 +78,7 @@ public final class ImagingHttpHandler implements HttpHandler {
    case "permission_denied","forbidden","separation_of_duties"->403;
    case "not_found"->404;
    case "stale_version","command_id_reused","conflict","illegal_state","patient_merged","request_cancelled","appointment_already_linked","report_already_open","report_already_decided",
-        "study_already_recorded","screening_pending","screening_declined","study_not_acquired"->409;
+        "study_already_recorded","viewer_launch_already_used","screening_pending","screening_declined","study_not_acquired"->409;
    case "invalid_request","invalid_review","invalid_booking","invalid_acquisition","invalid_reason","invalid_report","invalid_configuration","report_incomplete","constraint_violation",
         "configuration_not_active","screening_protocol_not_configured","report_template_not_configured","appointment_not_found","appointment_not_active","appointment_patient_mismatch","appointment_not_usable","appointment_procedure_mismatch","imaging_resource_not_configured"->422;
    default->503; // module_not_authorized, scheduling_unavailable, worklist/pacs unavailable, unavailable

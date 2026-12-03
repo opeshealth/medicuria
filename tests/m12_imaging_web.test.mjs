@@ -45,6 +45,14 @@ test("the browser only receives a viewer address on the configured https origin,
  assert.ok(proxy.indexOf("pinnedViewer(value,")<proxy.lastIndexOf("NextResponse.json(value"));
 });
 
+test("every viewer launch click sends a new command id and an already used launch is explained in both languages", () => {
+ const ui=read(root+"components/imaging/ImagingWorkbench.tsx");
+ const launch=ui.slice(ui.indexOf("const launch=async"),ui.indexOf("const reportBody="));
+ assert.ok(launch.includes('"/viewer-launch",{commandId:crypto.randomUUID()}')&&launch.includes('r.error==="viewer_launch_already_used"?t.launchUsed'));
+ assert.equal([...ui.matchAll(/launchUsed:"/g)].length,2);
+ assert.ok(ui.includes("already issued")&&ui.includes("déjà été émis"));
+});
+
 test("a verified or amended result needs the requester's receipt after the report was opened", () => {
  const ui=read(root+"components/imaging/ImagingWorkbench.tsx");
  for (const marker of ['"worklists/results"','"/acknowledge"','x.versionId===v.versionId&&x.status==="VERIFIED"','target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"']) assert.ok(ui.includes(marker),marker);

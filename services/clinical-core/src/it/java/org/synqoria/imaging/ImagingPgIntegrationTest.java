@@ -341,10 +341,10 @@ final class ImagingPgIntegrationTest {
   assertEquals(Boolean.FALSE,pacs.get("available"));assertEquals("pacs_adapter_not_configured",pacs.get("reason"));assertFalse(pacs.containsKey("launchReference"));
   @SuppressWarnings("unchecked") var study=(Map<String,Object>)out.get("study");
   assertEquals(2,((Number)study.get("numberOfSeries")).intValue());assertNotNull(study.get("studyInstanceUid"));assertNotNull(study.get("accessionNumber"));
-  s.svc(rg()).launchViewer(rg(),cmd,req,s.now);
+  refused("viewer_launch_already_used",()->s.svc(rg()).launchViewer(rg(),cmd,req,s.now));
   assertEquals(1L,s.count("SELECT count(*) FROM imaging_events WHERE request_id=? AND event_type='PACS_LAUNCH_REFUSED'",req),"the same command is audited once");
   // a hypothetical working adapter returns only an opaque reference and the launch is audited
-  PacsViewerPort fake=(actor,ref)->new PacsViewerPort.Outcome(true,"ok",Optional.of("opaque-ref-1"));
+  PacsViewerPort fake=(actor,ref)->new PacsViewerPort.Outcome(true,"ok",Optional.of("opaque-ref-1"),Optional.of("jti-1"));
   var ok=new ImagingJdbc(s.scoped(rg()),OPEN,s.scheduling,fake).launchViewer(rg(),UUID.randomUUID(),req,s.now);
   @SuppressWarnings("unchecked") var okPacs=(Map<String,Object>)ok.get("pacs");assertEquals("opaque-ref-1",okPacs.get("launchReference"));
   assertEquals(1L,s.count("SELECT count(*) FROM imaging_events WHERE request_id=? AND event_type='PACS_LAUNCHED'",req));

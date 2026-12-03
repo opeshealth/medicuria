@@ -31,6 +31,7 @@ const dict={
   appointment:"M02 appointment UUID",book:"Book examination",cancel:"Cancel request",cancelReason:"Cancellation reason code",
   study:"Study Instance UID (reference only)",outcome:"Outcome",series:"Number of series",instances:"Number of instances",performed:"Performed at",identity:"Patient identity confirmed at the modality",
   launch:"Open authorized PACS viewer",pacsUnavailable:"PACS unavailable. The study metadata below is preserved; no image data is held or shown by SYNQORIA.",pacsNote:"The external PACS viewer is an integration surface; SYNQORIA makes no claim of certified image interpretation.",
+  launchUsed:"This viewer link was already issued and cannot be issued again. Select Open authorized PACS viewer once more to get a new link.",
   viewerReady:"Open the study in the PACS viewer (new tab)",viewerShort:"The link is for you and this study only and expires within minutes. Request it again if it has expired.",
   results:"My verified results awaiting receipt",amended:"Amended",openResult:"Open report",acknowledge:"Confirm receipt",readFirst:"Open the report before confirming receipt. An amended report needs a new receipt.",
   findings:"Findings",impression:"Impression",comparison:"Comparison",critical:"Critical finding (clinician decision)",criticalDef:"Critical-finding definition UUID (optional, governed)",saveDraft:"Save as new draft",submit:"Submit report for verification",
@@ -48,6 +49,7 @@ const dict={
   appointment:"UUID du rendez-vous M02",book:"Réserver l'examen",cancel:"Annuler la demande",cancelReason:"Code du motif d'annulation",
   study:"UID de l'étude (référence uniquement)",outcome:"Résultat",series:"Nombre de séries",instances:"Nombre d'instances",performed:"Réalisé le",identity:"Identité du patient confirmée sur la modalité",
   launch:"Ouvrir le visualiseur PACS autorisé",pacsUnavailable:"PACS indisponible. Les métadonnées de l'étude ci-dessous sont conservées ; SYNQORIA ne détient ni n'affiche aucune image.",pacsNote:"Le visualiseur PACS externe est une surface d'intégration ; SYNQORIA ne revendique aucune interprétation d'image certifiée.",
+  launchUsed:"Ce lien du visualiseur a déjà été émis et ne peut pas l'être de nouveau. Sélectionnez encore Ouvrir le visualiseur PACS autorisé pour obtenir un nouveau lien.",
   viewerReady:"Ouvrir l'étude dans le visualiseur PACS (nouvel onglet)",viewerShort:"Le lien est réservé à vous et à cette étude et expire en quelques minutes. Redemandez-le s'il a expiré.",
   results:"Mes résultats vérifiés en attente d'accusé de réception",amended:"Rectifié",openResult:"Ouvrir le compte rendu",acknowledge:"Confirmer la réception",readFirst:"Ouvrez le compte rendu avant de confirmer la réception. Un compte rendu rectifié exige un nouvel accusé.",
   findings:"Constatations",impression:"Conclusion",comparison:"Comparaison",critical:"Découverte critique (décision du clinicien)",criticalDef:"UUID de la définition de découverte critique (facultatif, gouverné)",saveDraft:"Enregistrer comme nouveau brouillon",submit:"Soumettre le compte rendu pour vérification",
@@ -161,7 +163,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   try{
    const r=await imaging<ViewerAnswer>("POST","requests/"+detail.requestId+"/viewer-launch",{commandId:crypto.randomUUID()});
    if(!live.current||generation!==scopeEpoch.current||selected.current!==requested)return;
-   if(!r.ok){if([401,403,404].includes(r.status)||r.error==="module_not_authorized"||r.error==="cell_not_integrated")fail(r.error,r.status);else setNotice(t.denied+r.error.replaceAll("_"," "));return;}
+   if(!r.ok){if([401,403,404].includes(r.status)||r.error==="module_not_authorized"||r.error==="cell_not_integrated")fail(r.error,r.status);else setNotice(r.error==="viewer_launch_already_used"?t.launchUsed:t.denied+r.error.replaceAll("_"," "));return;}
    setViewer(r.data);
   }finally{pending.current=false;if(live.current)setBusy(false);}
  };

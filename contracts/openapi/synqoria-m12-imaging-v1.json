@@ -707,7 +707,7 @@
   "/api/v1/imaging/requests/{requestId}/viewer-launch": {
    "post": {
     "operationId": "launchViewer",
-    "summary": "S05 PACS launch: checks the study in the configured PACS and answers a short-lived IHE Invoke Image Display address; unconfigured or unavailable keeps the study metadata and audits the refusal",
+    "summary": "S05 PACS launch: checks the study in the configured PACS and answers a short-lived IHE Invoke Image Display address; unconfigured or unavailable keeps the study metadata and audits the refusal. Each address has its own audit event; a commandId that already opened the viewer, or was refused twice, answers 409 viewer_launch_already_used",
     "security": [
      {
       "bearerAuth": []

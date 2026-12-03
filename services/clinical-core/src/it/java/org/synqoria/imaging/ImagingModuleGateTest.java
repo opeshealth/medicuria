@@ -80,7 +80,7 @@ final class ImagingModuleGateTest {
   for(var unsafe:List.of(Map.entry("VIEWER_URL","http://pacs.render.invalid"),Map.entry("VIEWER_URL","https://pacs.render.invalid/v?x=1"),Map.entry("DICOMWEB_URL","http://pacs.render.invalid"),
     Map.entry("CREDENTIAL_DIR","relative"),Map.entry("LAUNCH_SECONDS","3600"),Map.entry("LAUNCH_SECONDS","soon"))){
    var changed=new HashMap<>(viewer);changed.put("SYNQORIA_M12_PACS_"+unsafe.getKey(),unsafe.getValue());assertInstanceOf(RefusingPacsViewerPort.class,IhePacsViewer.configured(changed::get,tenant,Clock.systemUTC()),unsafe.toString());}
-  assertFalse(new PacsViewerPort.Outcome(true,"pacs_launch_ready",Optional.of("https://pacs.render.invalid/?access_token=x")).toString().contains("access_token"));
+  assertFalse(new PacsViewerPort.Outcome(true,"pacs_launch_ready",Optional.of("https://pacs.render.invalid/?access_token=x"),Optional.of("jti-1")).toString().contains("access_token"));
  }
 
  @Test void jsonIsStrictClosedAndBounded(){

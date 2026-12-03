@@ -166,6 +166,64 @@ final class ImagingConnectedPgIntegrationTest {
   assertNotNull(svc(rg()).detail(rg(),req).get("acquisition"),"stored study metadata stays readable during the outage");
  }
 
+ private static final String LAUNCHED="SELECT count(*) FROM imaging_events WHERE event_type='PACS_LAUNCHED' AND request_id=?";
+ private static String jti(Map<String,Object> answer)throws Exception{
+  String address=(String)part(answer,"pacs").get("launchReference");
+  return (String)ImagingJson.parseObject(Base64.getUrlDecoder().decode(address.substring(address.indexOf("access_token=")+13).split("\\.")[1])).get("jti");
+ }
+ private void pacsHolds(ImagingTestPeers peers,UUID patient,UUID req)throws Exception{
+  peers.start();peers.pacsCredentials(s.fac);
+  peers.pacsBody="["+ImagingTestPeers.study(s.str("SELECT study_instance_uid FROM imaging_acquisitions WHERE request_id=?",req),s.str("SELECT accession_number FROM imaging_requests WHERE request_id=?",req),patient.toString())+"]";
+  pacs=new IhePacsViewer(peers.pacsSettings()::get,s.tenant,Clock.systemUTC(),peers.client);
+ }
+ @Test void aRepeatedLaunchCommandNeverHandsOutASecondToken()throws Exception{
+  UUID p=s.patient(),req=s.acquiredRequest("CT",p),command=UUID.randomUUID();
+  try(var peers=new ImagingTestPeers(temp)){
+   pacsHolds(peers,p,req);
+   String id=jti(svc(rg()).launchViewer(rg(),command,req,s.now));
+   int asked=peers.pacsRequests.size();
+   for(int i=0;i<3;i++)refused("viewer_launch_already_used",()->svc(rg()).launchViewer(rg(),command,req,s.now));
+   assertEquals(asked,peers.pacsRequests.size(),"refused before the PACS is contacted");
+   assertEquals(1L,s.count(LAUNCHED,req));
+   assertEquals(id,s.str("SELECT detail->>'jti' FROM imaging_events WHERE event_type='PACS_LAUNCHED' AND request_id=?",req),"the PACS log can be matched");
+   String next=jti(svc(rg()).launchViewer(rg(),UUID.randomUUID(),req,s.now));
+   assertNotEquals(id,next);assertEquals(2L,s.count(LAUNCHED,req),"a new command is a new audited launch");
+   assertEquals(0L,s.count("SELECT count(*) FROM imaging_events WHERE request_id=? AND detail::text LIKE '%eyJ%'",req),"never the token");
+  }
+ }
+ @Test void concurrentCallsWithOneCommandHandOutAtMostOneToken()throws Exception{
+  UUID p=s.patient(),req=s.acquiredRequest("CT",p),command=UUID.randomUUID();
+  try(var peers=new ImagingTestPeers(temp);var pool=java.util.concurrent.Executors.newFixedThreadPool(2)){
+   pacsHolds(peers,p,req);
+   var live=pacs;var both=new java.util.concurrent.CyclicBarrier(2);
+   // both calls hold a signed address before either may record it
+   pacs=(actor,study)->{var out=live.launch(actor,study);try{both.await(30,java.util.concurrent.TimeUnit.SECONDS);}catch(Exception e){throw new IllegalStateException(e);}return out;};
+   java.util.concurrent.Callable<String> call=()->{try{return jti(svc(rg()).launchViewer(rg(),command,req,s.now));}catch(ImagingRefusal e){return e.code();}};
+   var first=pool.submit(call);var second=pool.submit(call);
+   var answers=new ArrayList<>(List.of(first.get(),second.get()));
+   assertTrue(answers.remove("viewer_launch_already_used"),()->"the loser is refused: "+answers);
+   assertEquals(answers.get(0),s.str("SELECT detail->>'jti' FROM imaging_events WHERE event_type='PACS_LAUNCHED' AND request_id=?",req));
+   assertEquals(1L,s.count(LAUNCHED,req));
+  }
+ }
+ @Test void aRefusedLaunchCommandMaySucceedOnceAndEveryOutcomeIsAudited()throws Exception{
+  UUID p=s.patient(),req=s.acquiredRequest("CT",p),command=UUID.randomUUID();
+  try(var peers=new ImagingTestPeers(temp)){
+   pacsHolds(peers,p,req);
+   peers.pacsStatus=503;
+   assertEquals("pacs_unavailable",part(svc(rg()).launchViewer(rg(),command,req,s.now),"pacs").get("reason"));
+   refused("viewer_launch_already_used",()->svc(rg()).launchViewer(rg(),command,req,s.now));
+   peers.pacsStatus=200;
+   String id=jti(svc(rg()).launchViewer(rg(),command,req,s.now));
+   assertEquals(id,s.str("SELECT detail->>'jti' FROM imaging_events WHERE event_type='PACS_LAUNCHED' AND request_id=?",req));
+   refused("viewer_launch_already_used",()->svc(rg()).launchViewer(rg(),command,req,s.now));
+   peers.pacsStatus=503;
+   refused("viewer_launch_already_used",()->svc(rg()).launchViewer(rg(),command,req,s.now));
+   assertEquals(1L,s.count(LAUNCHED,req));
+   assertEquals(1L,s.count("SELECT count(*) FROM imaging_events WHERE event_type='PACS_LAUNCH_REFUSED' AND request_id=?",req));
+  }
+ }
+
  private UUID verified(UUID req,UUID amends){
   UUID v=svc(rl()).draftReport(rl(),UUID.randomUUID(),req,report(false),amends,amends==null?null:"SYN_ADDENDUM",s.now).id();
   svc(rl()).submitReport(rl(),UUID.randomUUID(),v,1,s.now);svc(rl2()).verifyReport(rl2(),UUID.randomUUID(),v,2,s.now);return v;
