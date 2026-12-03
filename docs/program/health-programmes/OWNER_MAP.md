@@ -124,10 +124,10 @@ Nothing here is approved for clinical, financial or legal use. Gates G1 to G8 ar
 | W-S02 Outbreak incident and response | SUR-F-P07 | SUR-N-P06, SUR-N-P07, SUR-N-P08, SUR-N-P11, SUR-N-P13 | not-built | Facility pages listed; network steps belong to OHN. |
 | W-S03 Community and One Health signals/contact follow-up | SUR-F-P06, SUR-F-P08 | SUR-N-P10, SUR-N-P09 | not-built | Facility pages listed; network steps belong to OHN. |
 | W-S04 Weekly/periodic zero, missing and revised reports | SUR-F-P10, SUR-F-P11 | SUR-N-P05, SUR-N-P12, SUR-N-P13 | not-built | Facility pages listed; network steps belong to OHN. |
-| W-X01 Facility onboarding and policy distribution | X-F-P01, X-F-P02, X-F-P03 | X-N-P01, X-N-P02, X-N-P03 | not-built | X-F-P01 to X-F-P03 are built. The OHN side does not exist yet. |
-| W-X02 Durable delivery, retry and reconciliation | X-F-P04, X-F-P05, X-F-P06, X-F-P07 | X-N-P04, X-N-P05, X-N-P07 | not-built | Facility side built and tested with an in-test peer. |
-| W-X03 Identity and authority cutover | X-F-P08, X-F-P07 | X-N-P02, X-N-P07 | not-built | Identity links and route epoch built. The OHN cutover is not. |
-| W-X04 Privacy request and incident handling | X-F-P02, X-F-P05 | X-N-P08, X-N-P07 | not-built | Facility side: policy withdrawal stops sending. Privacy requests stay in M32. |
+| W-X01 Facility onboarding and policy distribution | X-F-P01, X-F-P02, X-F-P03 | X-N-P01, X-N-P02, X-N-P03 | facility-side-built | X-F-P01 to X-F-P03 are built. The OHN side does not exist yet. |
+| W-X02 Durable delivery, retry and reconciliation | X-F-P04, X-F-P05, X-F-P06, X-F-P07 | X-N-P04, X-N-P05, X-N-P07 | facility-side-built | Facility side built and tested with an in-test peer. |
+| W-X03 Identity and authority cutover | X-F-P08, X-F-P07 | X-N-P02, X-N-P07 | facility-side-built | Identity links and route epoch built. The OHN cutover is not. |
+| W-X04 Privacy request and incident handling | X-F-P02, X-F-P05 | X-N-P08, X-N-P07 | facility-side-partial | Facility side: policy withdrawal stops sending. Privacy requests stay in M32. |
 
 ### Earlier audit findings
 
@@ -158,22 +158,22 @@ Nothing here is approved for clinical, financial or legal use. Gates G1 to G8 ar
 
 | Control | State | Note |
 |---|---|---|
-| C01 Single authority and deployment composition | not-built | capability binding: local service starts and works without OHN |
-| C02 Identity and geographic scope | not-built | issuer-qualified links, two people, no automatic merge |
+| C01 Single authority and deployment composition | facility-foundation | capability binding: local service starts and works without OHN |
+| C02 Identity and geographic scope | facility-foundation | issuer-qualified links, two people, no automatic merge |
 | C03 Clinical safety and governed policies | not-built | for MAL and SUR packs |
-| C04 Revision-aware cases and reporting | not-built | operation, aggregate version and supersedes in the envelope; stale versions refused |
-| C05 Reporting completeness and publication | not-built | reconciliation refuses unequal counts; explicit states |
-| C06 Access, consent and privacy | not-built | own permissions, forced row security, policy check at send and receive, field allow-list |
-| C07 Retention, rights and incident response | not-built | retention reference on each policy; erasure replay not built |
-| C08 Offline and downtime | not-built | queue survives restart; no remote action offline |
-| C09 Durable exchange and reconciliation | not-built | outbox, inbox, receipts, backoff, quarantine, redrive, reconciliation |
-| C10 Reporting route and cutover | not-built | one route per dataset, recipient, unit and period with epoch |
+| C04 Revision-aware cases and reporting | facility-foundation | operation, aggregate version and supersedes in the envelope; stale versions refused |
+| C05 Reporting completeness and publication | facility-foundation | reconciliation refuses unequal counts; explicit states |
+| C06 Access, consent and privacy | facility-foundation | own permissions, forced row security, policy check at send and receive, field allow-list |
+| C07 Retention, rights and incident response | partial | retention reference on each policy; erasure replay not built |
+| C08 Offline and downtime | facility-foundation | queue survives restart; no remote action offline |
+| C09 Durable exchange and reconciliation | facility-foundation | outbox, inbox, receipts, backoff, quarantine, redrive, reconciliation |
+| C10 Reporting route and cutover | facility-foundation | one route per dataset, recipient, unit and period with epoch |
 | C11 UHC policy and concurrent entitlement | not-built | for UHC |
-| C12 Care access and emergency | not-built | no care path calls this service |
+| C12 Care access and emergency | partial | no care path calls this service |
 | C13 Accounting and payment separation | not-built | for FIN |
 | C14 Budget and financial controls | not-built | for FIN |
 | C15 Operational performance and recovery | not-built | not measured |
-| C16 Release gating and regression | not-built | real mode needs signed gate evidence and is off; validator in CI |
+| C16 Release gating and regression | facility-foundation | real mode needs signed gate evidence and is off; validator in CI |
 <!-- end generated -->
 
 ## Gate evidence still needed

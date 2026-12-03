@@ -1919,7 +1919,7 @@
     "medicuria_programmes.connections"
    ],
    "missing": "M35 governs other partners. The OHN connection has its own keys, epoch and receipts, so it is not a second M35 partner record.",
-   "status": "not-built"
+   "status": "built-unverified"
   },
   {
    "id": "X-F-P02",
@@ -1959,7 +1959,7 @@
     "medicuria_programmes.sharing_policies"
    ],
    "missing": "Patient consent stays in M32. This page holds dataset policy and the M32 reference.",
-   "status": "not-built"
+   "status": "built-unverified"
   },
   {
    "id": "X-F-P03",
@@ -2000,7 +2000,7 @@
     "medicuria_programmes.mapping_versions"
    ],
    "missing": "M35 holds mapping metadata without codes. Here are the code lines for OHN and DHIS2.",
-   "status": "not-built"
+   "status": "built-unverified"
   },
   {
    "id": "X-F-P04",
@@ -2034,7 +2034,7 @@
     "medicuria_programmes.outbox_messages"
    ],
    "missing": "Built.",
-   "status": "not-built"
+   "status": "built-unverified"
   },
   {
    "id": "X-F-P05",
@@ -2068,7 +2068,7 @@
     "medicuria_programmes.exchange_exceptions"
    ],
    "missing": "Built.",
-   "status": "not-built"
+   "status": "built-unverified"
   },
   {
    "id": "X-F-P06",
@@ -2108,7 +2108,7 @@
     "medicuria_programmes.inbox_messages"
    ],
    "missing": "Built. Local owners read routed feedback; nothing is written to a chart or a ledger.",
-   "status": "not-built"
+   "status": "built-unverified"
   },
   {
    "id": "X-F-P07",
@@ -2143,7 +2143,7 @@
     "medicuria_programmes.report_routes"
    ],
    "missing": "Built.",
-   "status": "not-built"
+   "status": "built-unverified"
   },
   {
    "id": "X-F-P08",
@@ -2184,7 +2184,7 @@
     "medicuria_programmes.identity_links"
    ],
    "missing": "Duplicate review, merge and unmerge of local patients stay in M01.",
-   "status": "not-built"
+   "status": "built-unverified"
   }
  ],
  "workflows": [
@@ -2504,7 +2504,7 @@
     "X-N-P02",
     "X-N-P03"
    ],
-   "status": "not-built",
+   "status": "facility-side-built",
    "note": "X-F-P01 to X-F-P03 are built. The OHN side does not exist yet."
   },
   {
@@ -2521,7 +2521,7 @@
     "X-N-P05",
     "X-N-P07"
    ],
-   "status": "not-built",
+   "status": "facility-side-built",
    "note": "Facility side built and tested with an in-test peer."
   },
   {
@@ -2535,7 +2535,7 @@
     "X-N-P02",
     "X-N-P07"
    ],
-   "status": "not-built",
+   "status": "facility-side-built",
    "note": "Identity links and route epoch built. The OHN cutover is not."
   },
   {
@@ -2549,7 +2549,7 @@
     "X-N-P08",
     "X-N-P07"
    ],
-   "status": "not-built",
+   "status": "facility-side-partial",
    "note": "Facility side: policy withdrawal stops sending. Privacy requests stay in M32."
   }
  ],
@@ -2699,13 +2699,13 @@
   {
    "id": "C01",
    "title": "Single authority and deployment composition",
-   "state": "not-built",
+   "state": "facility-foundation",
    "note": "capability binding: local service starts and works without OHN"
   },
   {
    "id": "C02",
    "title": "Identity and geographic scope",
-   "state": "not-built",
+   "state": "facility-foundation",
    "note": "issuer-qualified links, two people, no automatic merge"
   },
   {
@@ -2717,43 +2717,43 @@
   {
    "id": "C04",
    "title": "Revision-aware cases and reporting",
-   "state": "not-built",
+   "state": "facility-foundation",
    "note": "operation, aggregate version and supersedes in the envelope; stale versions refused"
   },
   {
    "id": "C05",
    "title": "Reporting completeness and publication",
-   "state": "not-built",
+   "state": "facility-foundation",
    "note": "reconciliation refuses unequal counts; explicit states"
   },
   {
    "id": "C06",
    "title": "Access, consent and privacy",
-   "state": "not-built",
+   "state": "facility-foundation",
    "note": "own permissions, forced row security, policy check at send and receive, field allow-list"
   },
   {
    "id": "C07",
    "title": "Retention, rights and incident response",
-   "state": "not-built",
+   "state": "partial",
    "note": "retention reference on each policy; erasure replay not built"
   },
   {
    "id": "C08",
    "title": "Offline and downtime",
-   "state": "not-built",
+   "state": "facility-foundation",
    "note": "queue survives restart; no remote action offline"
   },
   {
    "id": "C09",
    "title": "Durable exchange and reconciliation",
-   "state": "not-built",
+   "state": "facility-foundation",
    "note": "outbox, inbox, receipts, backoff, quarantine, redrive, reconciliation"
   },
   {
    "id": "C10",
    "title": "Reporting route and cutover",
-   "state": "not-built",
+   "state": "facility-foundation",
    "note": "one route per dataset, recipient, unit and period with epoch"
   },
   {
@@ -2765,7 +2765,7 @@
   {
    "id": "C12",
    "title": "Care access and emergency",
-   "state": "not-built",
+   "state": "partial",
    "note": "no care path calls this service"
   },
   {
@@ -2789,7 +2789,7 @@
   {
    "id": "C16",
    "title": "Release gating and regression",
-   "state": "not-built",
+   "state": "facility-foundation",
    "note": "real mode needs signed gate evidence and is off; validator in CI"
   }
  ]
