@@ -366,17 +366,15 @@
   "default": null,
   "scope": "facility",
   "ownerService": "clinical-core",
-  "readApi": "",
+  "readApi": "GET /api/v1/medication/config",
   "writeApi": "POST /api/v1/medication/config",
   "screenId": "M08-S04",
-  "permission": "medication:config:propose",
+  "permission": "medication:config:propose; approve medication:config:approve (another person)",
   "effect": "immediate",
-  "basis": "Clinical content approved by a second person.",
+  "basis": "Clinical content approved by a second person. A proposal stays inactive until approved. Form on M08-S04 (gaps-forms).",
   "table": "medication_governed_config",
-  "state": "gap",
+  "state": "working",
   "clinical": true,
-  "gapEn": "The service can propose and approve. There is no read API and no screen.",
-  "gapFr": "Le service peut proposer et approuver. Il n'y a ni API de lecture ni écran.",
   "web": {
    "read": ""
   }
@@ -1168,16 +1166,34 @@
   "readApi": "GET /api/v1/pharmacy/config/{kind}",
   "writeApi": "POST /api/v1/pharmacy/config/{kind}",
   "screenId": "M13-S03",
-  "permission": "see pharmacy-core Api",
+  "permission": "pharmacy CONFIG_PROPOSE; review CONFIG_REVIEW (another person)",
   "effect": "immediate",
-  "basis": "Controlled medicine content approved by a second person.",
+  "basis": "Controlled medicine content approved by a second person. Form on M13-S03 (gaps-forms); the BFF now forwards propose, review and retire.",
   "table": "medicuria_pharmacy.governed_config_versions",
-  "state": "gap",
+  "state": "working",
   "clinical": true,
-  "gapEn": "The API works, but the browser proxy deliberately refuses configuration writes (tests/m13_pharmacy_web.test.mjs). No form.",
-  "gapFr": "L'API fonctionne, mais le proxy web refuse volontairement les écritures de configuration. Aucun formulaire.",
   "web": {
    "read": ""
+  }
+ },
+ {
+  "key": "m13.facilityTimeZone",
+  "module": "M13",
+  "labelEn": "Pharmacy time zone (from M02)",
+  "labelFr": "Fuseau horaire de la pharmacie (depuis M02)",
+  "type": "string",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "scheduling (M02)",
+  "readApi": "GET /api/v1/scheduling/facility/settings",
+  "writeApi": "POST /api/v1/scheduling/facility/settings",
+  "screenId": "M02-S05",
+  "permission": "m02:facility_settings",
+  "effect": "immediate",
+  "state": "working",
+  "basis": "pharmacy-core reads the M02 zone (cached one minute); MEDICURIA_PHARMACY_FACILITY_ZONE is only the fallback when M02 is not connected.",
+  "web": {
+   "read": "/api/scheduling/proxy/facility/settings"
   }
  },
  {
@@ -1274,19 +1290,17 @@
   "default": null,
   "scope": "facility",
   "ownerService": "operations-core",
-  "readApi": "GET /api/v1/operations/M15/policy-status",
-  "writeApi": "",
+  "readApi": "GET /api/v1/operations/M15/policy-proposals",
+  "writeApi": "POST /api/v1/operations/M15/policy-proposals",
   "screenId": "M15-S03",
-  "permission": "none",
+  "permission": "m15:policy_propose; decide m15:policy_approve (another person)",
   "effect": "immediate",
-  "basis": "Blood bank content. No API may write it.",
-  "table": "medicuria_operations.blood_compat_policy",
-  "state": "gap",
+  "basis": "Blood bank content. A proposal changes nothing until another person approves it; approval writes the row (operations V210).",
+  "table": "medicuria_operations.blood_policy_proposals -> blood_compat_policy",
+  "state": "working",
   "clinical": true,
-  "gapEn": "The API reports only how many rules exist. The database owner loads the content. There is no write API or form.",
-  "gapFr": "L'API indique seulement le nombre de règles. Le propriétaire de la base charge le contenu. Ni API d'écriture ni formulaire.",
   "web": {
-   "read": "/api/m15/proxy/policy"
+   "read": "/api/m15/proxy/policy-proposals"
   }
  },
  {
@@ -1298,19 +1312,39 @@
   "default": null,
   "scope": "facility",
   "ownerService": "operations-core",
-  "readApi": "GET /api/v1/operations/M15/policy-status",
-  "writeApi": "",
+  "readApi": "GET /api/v1/operations/M15/policy-proposals",
+  "writeApi": "POST /api/v1/operations/M15/policy-proposals",
   "screenId": "M15-S02",
-  "permission": "none",
+  "permission": "m15:policy_propose; decide m15:policy_approve (another person)",
   "effect": "immediate",
-  "basis": "Blood bank content. No API may write it.",
-  "table": "medicuria_operations.blood_screening_policy",
-  "state": "gap",
+  "basis": "Blood bank content. A proposal changes nothing until another person approves it; approval writes the row (operations V210).",
+  "table": "medicuria_operations.blood_policy_proposals -> blood_screening_policy",
+  "state": "working",
   "clinical": true,
-  "gapEn": "The API reports only how many rules exist. The database owner loads the content. There is no write API or form.",
-  "gapFr": "L'API indique seulement le nombre de règles. Le propriétaire de la base charge le contenu. Ni API d'écriture ni formulaire.",
   "web": {
-   "read": "/api/m15/proxy/policy"
+   "read": "/api/m15/proxy/policy-proposals"
+  }
+ },
+ {
+  "key": "m15.storage",
+  "module": "M15",
+  "labelEn": "Approved blood storage locations",
+  "labelFr": "Lieux de stockage du sang approuvés",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M15/policies",
+  "writeApi": "POST /api/v1/operations/M15/policy-proposals",
+  "screenId": "M15-S02",
+  "permission": "m15:policy_propose; decide m15:policy_approve (another person)",
+  "effect": "immediate",
+  "clinical": true,
+  "state": "working",
+  "basis": "Ships empty. A proposal changes nothing until another person approves it (operations V210).",
+  "table": "medicuria_operations.blood_storage_locations",
+  "web": {
+   "read": "/api/m15/proxy/policies"
   }
  },
  {
@@ -1820,14 +1854,12 @@
   "readApi": "GET /api/v1/insurance/payers/{id}/rules",
   "writeApi": "POST /api/v1/insurance/payers/{id}/rules",
   "screenId": "M20-S01",
-  "permission": "m20:configure",
+  "permission": "m20:configure; put in use m20:payer_activate (another person)",
   "effect": "immediate",
-  "basis": "Contract rules of each payer. Ships empty.",
+  "basis": "Contract rules of each payer. Ships empty. Changed only while the payer is suspended; a person who did not change them puts the payer back in use.",
   "table": "medicuria_insurance.payer_rules",
-  "state": "gap",
+  "state": "working",
   "clinical": false,
-  "gapEn": "The API works, but the browser proxy deliberately refuses payer configuration (tests/m20_insurance_web.test.mjs). No form.",
-  "gapFr": "L'API fonctionne, mais le proxy web refuse volontairement la configuration des payeurs. Aucun formulaire.",
   "web": {
    "read": ""
   }
@@ -2083,14 +2115,12 @@
   "readApi": "GET /api/v1/operations/M23/maintenance/policies",
   "writeApi": "POST /api/v1/operations/M23/maintenance/policies",
   "screenId": "M23-S03",
-  "permission": "m23:pm_propose",
+  "permission": "m23:pm_propose; decide m23:pm_approve (another person)",
   "effect": "immediate",
-  "basis": "A safe default per safety class applies until the facility approves its own policy.",
+  "basis": "A safe default per safety class applies until the facility approves its own, shorter policy. Form on M23-S03 (gaps-forms).",
   "table": "medicuria_operations.pm_policy_versions",
-  "state": "gap",
+  "state": "working",
   "clinical": false,
-  "gapEn": "The API works and needs a second person, but the browser proxy deliberately refuses this write. No form.",
-  "gapFr": "L'API fonctionne et exige une seconde personne, mais le proxy web refuse volontairement cette écriture. Aucun formulaire.",
   "web": {
    "read": "/api/operations/proxy/M23/maintenance/policies"
   }
@@ -2369,6 +2399,26 @@
   "clinical": false,
   "web": {
    "read": "/api/hr/proxy/rule-sets"
+  }
+ },
+ {
+  "key": "m24.facilityTimeZone",
+  "module": "M24",
+  "labelEn": "HR time zone (from M02)",
+  "labelFr": "Fuseau horaire RH (depuis M02)",
+  "type": "string",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "scheduling (M02)",
+  "readApi": "GET /api/v1/scheduling/facility/settings",
+  "writeApi": "POST /api/v1/scheduling/facility/settings",
+  "screenId": "M02-S05",
+  "permission": "m02:facility_settings",
+  "effect": "immediate",
+  "state": "working",
+  "basis": "hr-payroll-core reads the M02 zone (cached one minute); MEDICURIA_HR_FACILITY_ZONE is only the fallback when M02 is not connected.",
+  "web": {
+   "read": "/api/scheduling/proxy/facility/settings"
   }
  },
  {
@@ -2978,16 +3028,14 @@
   "scope": "facility",
   "ownerService": "operations-core",
   "readApi": "GET /api/v1/operations/M31/retention/catalogue",
-  "writeApi": "",
+  "writeApi": "POST /api/v1/operations/M31/items (RETENTION_CODE) and /items/{id}/transitions",
   "screenId": "M31-S06",
-  "permission": "m31:read",
+  "permission": "m31:create; approve m31:approve (another person); m31:publish; m31:retire",
   "effect": "immediate",
-  "basis": "The database owner loads the retention classes.",
+  "basis": "Retention codes are M31 RETENTION_CODE items: draft, independent approval, publication into the catalogue. Form on M31-S06 (gaps-forms).",
   "table": "medicuria_operations.document_retention_catalogue",
-  "state": "gap",
+  "state": "working",
   "clinical": false,
-  "gapEn": "Read only. There is no write API or form.",
-  "gapFr": "Lecture seule. Ni API d'écriture ni formulaire.",
   "web": {
    "read": "/api/operations/proxy/M31/retention/catalogue"
   }
@@ -3505,19 +3553,17 @@
   "default": null,
   "scope": "facility",
   "ownerService": "operations-core",
-  "readApi": "",
+  "readApi": "GET /api/v1/operations/connectors/M37/receipt-keys",
   "writeApi": "",
-  "screenId": "M37-S04",
-  "permission": "deployment administrator",
+  "screenId": "M37-S03",
+  "permission": "m37:approve",
   "effect": "immediate",
-  "basis": "Secret, kept in the secret store.",
+  "basis": "Secret, kept in the secret store. The screen shows only whether keys are set and how many.",
   "table": "secret store",
-  "state": "gap",
+  "state": "working",
   "clinical": false,
-  "gapEn": "No API reports whether it is set.",
-  "gapFr": "Aucune API n'indique s'il est défini.",
   "web": {
-   "read": ""
+   "read": "/api/operations/proxy/connectors/M37/receipt-keys"
   }
  },
  {

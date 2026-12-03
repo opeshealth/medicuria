@@ -1258,6 +1258,38 @@
    "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
   },
   {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(3)",
+   "count": 2,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(60)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
    "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/StaffService.java",
    "kind": "duration",
    "text": "minusDays(1)",
@@ -1730,6 +1762,14 @@
    "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
   },
   {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/blood/BloodStore.java",
+   "kind": "duration",
+   "text": "Duration.ofDays(3660)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Upper bound (about ten years) for the validity window of one proposed blood bank authority row; the hospital enters the actual window."
+  },
+  {
    "file": "services/operations-core/src/main/java/org/medicuria/operations/devices/M36Service.java",
    "kind": "duration",
    "text": "${medicuria.ops.m36.diagnostic-timeout-seconds:300}",
@@ -1784,6 +1824,38 @@
    "count": 1,
    "category": "security_ceiling",
    "reason": "Freshness limit of an identity or diagnostic proof with a fixed ceiling."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(3)",
+   "count": 2,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(60)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
   },
   {
    "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/FeedRelay.java",
