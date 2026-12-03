@@ -45,3 +45,20 @@ test("M05-S03 renders the live bilingual diagnosis workstation with clinician-on
  // closed rows cannot be selected for correction
  assert.ok(ui.includes('disabled={busy||r.status!=="ACTIVE"}'));
 });
+
+test("the BFF maps the practitioner registry and nothing else, and the registry and signing panels are bilingual", async () => {
+ const U="11111111-1111-4111-8111-111111111111",base="/api/v1/clinical";
+ for (const [method,route,path] of [["GET","practitioners/all","/practitioners"],["GET","practitioner/"+U,"/practitioners/"+U],["POST","register/new","/practitioners"],["POST","credential/"+U,"/practitioners/"+U+"/credentials"],
+  ["POST","verify/"+U,"/practitioner-credentials/"+U+"/verification"],["POST","credential-revoke/"+U,"/practitioner-credentials/"+U+"/revocation"],["POST","privilege/new","/authority-grants"],
+  ["POST","privilege-revoke/"+U,"/authority-grants/"+U+"/revocation"],["POST","attestation/self","/signing-attestation"]]) {
+  assert.equal(dx.upstreamRoute(route),base+path);assert.equal(dx.policy(method,route),true,route);assert.equal(dx.policy(method==="GET"?"POST":"GET",route),false,route);
+ }
+ for (const route of ["practitioners/"+U,"attestation/"+U,"constructor/all","register/"+U]) assert.equal(dx.upstreamRoute(route),null,route);
+ const {STRINGS,KEY_REASONS,SIGNATURE_REASONS}=await import("../apps/web/lib/signing/strings.ts");
+ assert.deepEqual(Object.keys(STRINGS.en),Object.keys(STRINGS.fr));
+ for (const k of [...KEY_REASONS,...SIGNATURE_REASONS]) assert.ok(STRINGS.en[k]&&STRINGS.fr[k],k);
+ for (const f of ["Signatures","OperativeSummary","PractitionerRegistry","SigningSettings"]) {
+  const source=read(root+"components/signing/"+f+".tsx");
+  for (const [,k] of source.matchAll(/t\.(\w+)/g)) assert.ok(STRINGS.en[k],f+" "+k);
+ }
+});

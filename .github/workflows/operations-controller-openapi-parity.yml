@@ -14,8 +14,12 @@ on:
       - 'contracts/openapi/medicuria-operations-m25-transport-v1.json'
       - 'services/operations-core/src/main/java/org/medicuria/operations/Transport*.java'
       - 'tests/test_m31_documents_openapi_parity.py'
+      - 'tests/test_native_signing_openapi_parity.py'
       - 'contracts/openapi/medicuria-operations-m31-documents-v1.json'
       - 'services/operations-core/src/main/java/org/medicuria/operations/Document*.java'
+      - 'services/operations-core/src/main/java/org/medicuria/operations/NativeSigning*.java'
+      - 'services/operations-core/src/main/java/org/medicuria/operations/M14OperativeSummary*.java'
+      - 'contracts/openapi/medicuria-operations-native-signing-v1.json'
       - 'services/operations-core/src/main/java/org/medicuria/operations/OperationsErrors.java'
       - '.github/workflows/operations-controller-openapi-parity.yml'
   push:
@@ -33,8 +37,12 @@ on:
       - 'contracts/openapi/medicuria-operations-m25-transport-v1.json'
       - 'services/operations-core/src/main/java/org/medicuria/operations/Transport*.java'
       - 'tests/test_m31_documents_openapi_parity.py'
+      - 'tests/test_native_signing_openapi_parity.py'
       - 'contracts/openapi/medicuria-operations-m31-documents-v1.json'
       - 'services/operations-core/src/main/java/org/medicuria/operations/Document*.java'
+      - 'services/operations-core/src/main/java/org/medicuria/operations/NativeSigning*.java'
+      - 'services/operations-core/src/main/java/org/medicuria/operations/M14OperativeSummary*.java'
+      - 'contracts/openapi/medicuria-operations-native-signing-v1.json'
       - 'services/operations-core/src/main/java/org/medicuria/operations/OperationsErrors.java'
       - '.github/workflows/operations-controller-openapi-parity.yml'
 permissions:
@@ -52,6 +60,6 @@ jobs:
         with:
           python-version: '3.13'
       - name: Assert Java controller route/method and OpenAPI metadata parity
-        run: python -m unittest tests.test_operations_controller_openapi_parity tests.test_m25_transport_openapi_parity tests.test_operations_evidence_issuance_contract tests.test_m31_documents_openapi_parity -v
+        run: python -m unittest tests.test_operations_controller_openapi_parity tests.test_m25_transport_openapi_parity tests.test_operations_evidence_issuance_contract tests.test_m31_documents_openapi_parity tests.test_native_signing_openapi_parity -v
       - name: Scope boundary
         run: echo 'Route/method parity only. Full DTO schema parity, real PostgreSQL18.6 RLS, OIDC, provider integrations and operational acceptance remain separate gates.'

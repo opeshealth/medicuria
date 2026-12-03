@@ -82,6 +82,21 @@ public final class DocumentPrintService {
   requireAuthor(actor);
   return store.scoped(actor,()->contentView(actor,openDocument(actor,id,false),null));
  }
+ /** The stored bytes with this digest, for an author of the open document or for a signer who opened this version for signature. */
+ public Map<String,Object> rendition(OperationWorkflow.Actor actor,UUID id,String digest){
+  if(digest==null||!digest.matches("[a-f0-9]{64}"))throw new WorkflowViolation("not_found");
+  boolean signer=actor.permissions().contains("m31:sign");
+  if(!signer)requireAuthor(actor);
+  return store.scoped(actor,()->{
+   var item=store.getLocked("M31",id,false);
+   if(!"DOCUMENT".equals(item.recordType()))throw new WorkflowViolation("record_type_denied");
+   if(!(signer&&digest.equals(item.fields().get("contentDigest"))&&(store.reviewed(actor,item)||store.reviewed(actor,item,NativeSigningService.COUNTERSIGN_REVIEW))))openDocument(actor,id,false);
+   var rows=jdbc.queryForList("SELECT language,body_html FROM medicuria_operations.document_renditions WHERE cell_id=? AND facility_id=? "+
+    "AND item_id=? AND content_digest=? ORDER BY item_version DESC LIMIT 1",actor.cell(),actor.facility(),id,digest);
+   if(rows.isEmpty()||!digest.equals(store.sha((String)rows.getFirst().get("body_html"))))throw new WorkflowViolation("not_found");
+   return Map.of("itemId",id.toString(),"contentDigest",digest,"language",rows.getFirst().get("language"),"html",rows.getFirst().get("body_html"));
+  });
+ }
  /**
   * Stores the rendition that will be signed. The digest and storage reference are derived here, never taken from the client.
   * On a signed document this only prepares the amended content; the signed version stays in force until AMEND.
@@ -128,7 +143,8 @@ public final class DocumentPrintService {
   "v.retention_code,v.render_version,v.content_digest,v.signature_ref,v.actor_id signed_by,v.occurred_at signed_at,"+
   "c.retention_period_months,c.status retention_status,c.review_basis_ref,"+
   "v.occurred_at+make_interval(months=>c.retention_period_months) retention_review_at,"+
-  "r.item_version rendition_version,p.prints,p.last_printed_at,e.known,e.live "+
+  "r.item_version rendition_version,p.prints,p.last_printed_at,e.known,e.live,g.given,"+
+  "medicuria_operations.m31_countersignatures_needed(i.cell_id,i.facility_id,v.template_ref::text) needed "+
   "FROM medicuria_operations.items i "+
   "LEFT JOIN LATERAL(SELECT * FROM medicuria_operations.document_versions x WHERE x.cell_id=i.cell_id AND x.facility_id=i.facility_id "+
   " AND x.item_id=i.id AND x.disposition IN('SIGNED','RESIGNED') ORDER BY x.document_version DESC LIMIT 1) v ON true "+
@@ -138,10 +154,20 @@ public final class DocumentPrintService {
   " AND x.field_schema_digest=v.field_schema_digest ORDER BY x.item_version DESC LIMIT 1) r ON true "+
   "LEFT JOIN LATERAL(SELECT count(*) prints,max(x.printed_at) last_printed_at FROM medicuria_operations.document_print_events x "+
   " WHERE x.cell_id=i.cell_id AND x.facility_id=i.facility_id AND x.item_id=i.id AND x.document_version=v.document_version) p ON true "+
-  // the independent signature evidence this version was signed with; a lapsed issuance window is not a revocation
-  "LEFT JOIN LATERAL(SELECT count(*) known,count(*) FILTER(WHERE x.revoked_at IS NULL) live FROM medicuria_operations.external_evidence x "+
+  // the independent evidence or the native signature this version was signed with; a lapsed issuance window or key is not a revocation, a leaked key is
+  "LEFT JOIN LATERAL(SELECT count(*) known,count(*) FILTER(WHERE q.ok) live FROM(SELECT x.revoked_at IS NULL ok FROM medicuria_operations.external_evidence x "+
   " WHERE x.cell_id=i.cell_id AND x.facility_id=i.facility_id AND x.item_id=i.id AND x.evidence_kind='verified_signature' "+
-  " AND x.for_action IN('SIGN','RESIGN') AND x.expected_version=v.document_version-1 AND x.external_ref=v.signature_ref) e ON true "+
+  " AND x.for_action IN('SIGN','RESIGN') AND x.expected_version=v.document_version-1 AND x.external_ref=v.signature_ref "+
+  " UNION ALL SELECT c.revoke_reason IS DISTINCT FROM 'KEY_COMPROMISE' AND NOT EXISTS(SELECT 1 FROM medicuria_operations.m31_signature_revocations w "+
+  "  WHERE w.signature_id=s.signature_id) FROM medicuria_operations.m31_signatures s JOIN medicuria_operations.m31_signer_credentials c "+
+  "  ON c.cell_id=s.cell_id AND c.facility_id=s.facility_id AND c.credential_id=s.credential_id WHERE s.cell_id=i.cell_id AND s.facility_id=i.facility_id "+
+  "  AND s.subject_type='M31_DOCUMENT' AND s.subject_id=i.id AND s.subject_version=v.document_version AND s.signature_role='AUTHOR' "+
+  "  AND s.content_digest=v.content_digest AND 'native:'||s.signature_id=v.signature_ref) q) e ON true "+
+  "LEFT JOIN LATERAL(SELECT count(DISTINCT s.signer_id) given FROM medicuria_operations.m31_signatures s JOIN medicuria_operations.m31_signer_credentials c "+
+  "  ON c.cell_id=s.cell_id AND c.facility_id=s.facility_id AND c.credential_id=s.credential_id WHERE s.cell_id=i.cell_id AND s.facility_id=i.facility_id "+
+  "  AND s.subject_type='M31_DOCUMENT' AND s.subject_id=i.id AND s.subject_version=v.document_version AND s.signature_role='COUNTERSIGN' "+
+  "  AND s.content_digest=v.content_digest AND c.revoke_reason IS DISTINCT FROM 'KEY_COMPROMISE' "+
+  "  AND NOT EXISTS(SELECT 1 FROM medicuria_operations.m31_signature_revocations w WHERE w.signature_id=s.signature_id)) g ON true "+
   "WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M31' AND i.record_type='DOCUMENT' ";
  /** The stable reason a document cannot be printed, or null. The release and the archive listing share this one decision. */
  private static String refusal(Map<String,Object> r){
@@ -150,6 +176,7 @@ public final class DocumentPrintService {
   if(r.get("language")==null||r.get("render_version")==null)return "document_not_printable";
   if(number(r.get("known"))==0)return "document_signature_unverified";
   if(number(r.get("live"))==0)return "document_signature_revoked";
+  if(number(r.get("given"))<number(r.get("needed")))return "document_countersignature_missing";
   return r.get("rendition_version")==null?"document_rendition_not_stored":null;
  }
  private static Map<String,Object> view(OperationWorkflow.Actor a,Map<String,Object> r){
@@ -231,6 +258,18 @@ public final class DocumentPrintService {
    return released(actor,id,printId,false);
   });
  }
+ /** The page of a print this person has just recorded, while it is still printable. It records nothing and gives no further copy number. */
+ public Map<String,Object> printed(OperationWorkflow.Actor actor,UUID id,UUID printId){
+  actor.require("m31:print");
+  return store.scoped(actor,()->{
+   String refused=refusal(row(actor,id));
+   if(refused!=null)throw new WorkflowViolation(refused);
+   if(Objects.requireNonNull(jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.document_print_releases WHERE cell_id=? AND facility_id=? "+
+     "AND item_id=? AND print_id=? AND actor_id=? AND released_at>clock_timestamp()-make_interval(mins=>?)",Long.class,actor.cell(),actor.facility(),
+     id,printId,actor.actor(),store.printSettings(actor,null).reopenMinutes()))<1)throw new WorkflowViolation("not_found");
+   return released(actor,id,printId,true);
+  });
+ }
  private Map<String,Object> released(OperationWorkflow.Actor actor,UUID id,UUID printId,boolean replayed){
   var r=jdbc.queryForMap("SELECT l.print_kind,l.copy_number,l.document_version,l.content_digest,e.print_sequence,e.purpose,e.actor_id,e.printed_at,"+
    "v.language,v.signature_ref,v.actor_id signed_by,v.occurred_at signed_at,v.retention_code,d.body_html,i.version item_version "+
@@ -250,7 +289,7 @@ public final class DocumentPrintService {
   out.put("html",M31DocumentRenderer.page(body,new M31DocumentRenderer.Issue(id,printId,number(r.get("document_version")),
    (String)r.get("language"),(String)r.get("print_kind"),number(r.get("copy_number")),number(r.get("print_sequence")),(String)r.get("purpose"),
    (UUID)r.get("actor_id"),stamp(r.get("printed_at")),(String)r.get("signature_ref"),(UUID)r.get("signed_by"),stamp(r.get("signed_at")),
-   digest,(String)r.get("retention_code"))));
+   digest,(String)r.get("retention_code")),store.printSettings(actor,(java.sql.Timestamp)r.get("printed_at")).branding()));
   return out;
  }
 }

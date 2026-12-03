@@ -91,14 +91,17 @@ export async function load(code:BoundCode,reference:string|null,read:Read):Promi
    if(texts.some(n=>n.cosignPending!==false))throw new Refusal("cosign");
    texts.sort((x,y)=>Date.parse(s(x.signedAt))-Date.parse(s(y.signedAt)));
    const [diagnoses,person]=await Promise.all([maybe("/api/diagnoses/proxy/lineage/"+ref),patient(outcome.patientId)]);
-   return {records:{outcome,summary,texts,diagnoses,patient:person}};
+   // Optional structured sources: the list of laboratory orders and the confirmed medication reconciliation. The signed text stays the content in force.
+   const [lab,medication]=await Promise.all([maybe("/api/lab/proxy/patients/"+outcome.patientId.toLowerCase()+"/orders"),maybe("/api/medication/proxy/reconciliations/"+outcome.patientId.toLowerCase())]);
+   return {records:{outcome,summary,texts,diagnoses,lab,medication,patient:person}};
   }
   if(code==="P09")return {records:{referral:await must("/api/referrals/proxy/detail/"+ref)}};
   if(code==="P13"){
    const details=obj(await must("/api/operations/proxy/M14/cases/"+ref)),c=obj(details.case);
    if(s(c.caseId).toLowerCase()!==ref)throw new Refusal("unavailable");
    if(!s(obj(details.outcome).summary)||!["RECOVERY","COMPLETED"].includes(s(c.state)))throw new Refusal("noOutcome");
-   return {records:{details,patient:await patient(c.patientRef)}};
+   const [person,signing]=await Promise.all([patient(c.patientRef),maybe("/api/operations/proxy/M14/cases/"+ref+"/operative-summary")]);
+   return {records:{details,signing,patient:person}};
   }
   return {records:{unit:await must("/api/m15/proxy/unit/"+ref),events:await must("/api/m15/proxy/transfusion/"+ref)}};
  }catch(e){return {reason:e instanceof Refusal?e.reason:"unavailable"};}
@@ -148,6 +151,16 @@ export function present(code:BoundCode,records:Record<string,unknown>,locale:Loc
   fields.discharge_2="body" in dx?cell(list(Array.isArray(dx.body)?dx.body:obj(dx.body).diagnoses).filter(d=>d.status==="ACTIVE")
    .map(d=>s(d.display)+" ("+[s(d.codeSystem)+" "+s(d.code),word(d.certainty),word(d.role)].join(", ")+")").join("; ")):{gap:dx.gap};
   for(const n of [3,4,5,6])fields["discharge_"+n]={gap:"seeSummary"};
+  const lab=(records.lab??{gap:"noSource"}) as Optional,medication=(records.medication??{gap:"noSource"}) as Optional;
+  if("body" in lab){
+   const all=list(obj(lab.body).orders),open=all.filter(x=>s(x.encounterId)===s(e.encounterId)&&!["VERIFIED","CANCELLED"].includes(s(x.status)));
+   // the list is limited to 100 orders: a full page cannot prove that nothing else is pending
+   if(Array.isArray(obj(lab.body).orders)&&all.length<100)fields.discharge_4={value:open.length?open.map(x=>t.labOrder+" "+s(x.orderId)+" ("+word("lab_"+s(x.status))+") / "+t.resultOwner+" "+(s(x.orderingClinicianId)||t.notRecorded)).join("; "):t.noPending};
+  }
+  if("body" in medication){
+   const r=list(obj(medication.body).items).find(x=>s(x.encounterId)===s(e.encounterId));
+   if(r)fields.discharge_5={value:[t.reconciliation+" "+word("recon_"+s(r.status)),...(r.status==="CONFIRMED"?list(r.lines).map(l=>(s(l.reportedText)||t.formulary+" "+s(l.formularyEntryId))+(s(l.doseText)?" "+s(l.doseText):"")+": "+word("line_"+s(l.disposition))):[])].join("\n")};
+  }
   fields.discharge_7=cell(join(word(o.outcome),at(o.confirmedAt)));
   fields.signature_1=cell(last.signer);fields.signature_4=cell(at(last.signedAt));fields.signature_5=cell(last.id);
   fact("encounter",e.encounterId);fact("revision",e.revision);fact("status",word(o.outcome));fact("confirmed",join(at(o.confirmedAt),o.confirmedBy));
@@ -168,6 +181,14 @@ export function present(code:BoundCode,records:Record<string,unknown>,locale:Loc
   fields.procedure_6=cell([s(o.summary),...intraop("EVENT").map(x=>join(x.value,x.note))].filter(Boolean).join("\n"));
   fields.procedure_7=cell(intraop("SPECIMEN").map(x=>join(x.value,x.note)).join("; "));
   for(const n of [1,2,3,4,5,6])fields["signature_"+n]={gap:"notSigned"};
+  // Only a signature of the current version that the server verified again at this read counts as signed.
+  const signing=(records.signing??{gap:"noSource"}) as Optional,now=obj(obj("body" in signing?signing.body:null).current);
+  const mark=list(obj("body" in signing?signing.body:null).signatures).find(x=>x.version===now.version&&x.status==="VALID"&&x.contentDigest===now.contentDigest&&x.signerId===c.surgeonId);
+  if(mark&&s(now.text)){
+   fields.signature_1={value:t.surgeon+" "+s(mark.signerId)};fields.signature_2=cell(mark.privilege);fields.signature_3={gap:"policy"};fields.signature_4=cell(at(mark.signedAt));
+   fields.signature_5={value:s(mark.signatureId)+" / SHA-256 "+s(mark.contentDigest)};fields.signature_6={value:t.verifiedInternal};
+   texts.push({heading:t.signedText+" / "+t.version+" "+s(now.version)+" / "+at(mark.signedAt),body:s(now.text)});
+  }
   fact("operation",c.caseId);fact("status",word(c.state));fact("version",c.version);fact("recordedBy",o.recordedBy);
   fact("handover",h.completedAt?join(h.receiverName,h.acknowledgedBy,at(h.completedAt)):"","notRecorded");
  }
@@ -196,6 +217,10 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   is_CLINIC:"Clinic",is_ROOM:"Room",is_PROVIDER:"Professional",is_EQUIPMENT:"Equipment",is_IMAGING:"Imaging",
   is_DISCHARGED:"Discharged",is_LEFT_AGAINST_ADVICE:"Left against medical advice",is_DECEASED:"Deceased",is_SUSPECTED:"Suspected",is_RULED_OUT:"Ruled out",is_PRIMARY:"Primary",is_SECONDARY:"Secondary",is_COMPLICATION:"Complication",
   is_note_SIGNED:"Signed",is_note_AMENDED:"Amended: read with the later text",is_LEFT:"Left",is_RIGHT:"Right",is_BILATERAL:"Both sides",is_MIDLINE:"Midline",is_NOT_APPLICABLE:"Side not applicable",is_RECOVERY:"In recovery",is_COMPLETED:"Completed",
+  labOrder:"Laboratory order",resultOwner:"result followed by",noPending:"No laboratory order of this encounter is open",reconciliation:"Medication reconciliation:",formulary:"Formulary entry",
+  verifiedInternal:"Internal signature verified at this read. Hospital approval of the document is still missing.",
+  is_lab_REQUESTED:"requested",is_lab_ACCEPTED:"accepted",is_lab_COLLECTED:"specimen collected",is_lab_RECEIVED:"specimen received",is_lab_PROCESSED:"result not verified",is_lab_RECOLLECT_REQUIRED:"new specimen required",
+  is_recon_SUBMITTED:"waiting for confirmation",is_recon_CONFIRMED:"confirmed",is_recon_REJECTED:"rejected",is_line_CONTINUE:"continue",is_line_CHANGE:"change",is_line_STOP:"stop",is_line_UNRESOLVED:"unresolved",
   print:"Print preview",lang:"Français"},
  fr:{ribbon:"APERÇU - NON DÉLIVRÉ NI VALIDE",note:"Aperçu en lecture seule du dossier. Il n'est ni signé ni délivré et ne peut pas être publié depuis cet écran.",gate:"Statut de délivrance : bloqué",blockers:"Conditions de délivrance non remplies",
   loading:"Chargement du dossier",badRef:"Ouvrez ce document depuis un dossier : sa référence est absente ou invalide.",
@@ -213,5 +238,9 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   is_CLINIC:"Consultation",is_ROOM:"Salle",is_PROVIDER:"Professionnel",is_EQUIPMENT:"Équipement",is_IMAGING:"Imagerie",
   is_DISCHARGED:"Sorti",is_LEFT_AGAINST_ADVICE:"Sorti contre avis médical",is_DECEASED:"Décédé",is_SUSPECTED:"Suspecté",is_RULED_OUT:"Écarté",is_PRIMARY:"Principal",is_SECONDARY:"Secondaire",is_COMPLICATION:"Complication",
   is_note_SIGNED:"Signé",is_note_AMENDED:"Modifié : à lire avec le texte ultérieur",is_LEFT:"Gauche",is_RIGHT:"Droite",is_BILATERAL:"Deux côtés",is_MIDLINE:"Ligne médiane",is_NOT_APPLICABLE:"Côté sans objet",is_RECOVERY:"En salle de réveil",is_COMPLETED:"Terminé",
+  labOrder:"Demande de laboratoire",resultOwner:"résultat suivi par",noPending:"Aucune demande de laboratoire de ce séjour n'est en cours",reconciliation:"Conciliation médicamenteuse :",formulary:"Entrée du formulaire",
+  verifiedInternal:"Signature interne vérifiée à cette lecture. L'approbation du document par l'hôpital manque encore.",
+  is_lab_REQUESTED:"demandée",is_lab_ACCEPTED:"acceptée",is_lab_COLLECTED:"échantillon prélevé",is_lab_RECEIVED:"échantillon reçu",is_lab_PROCESSED:"résultat non vérifié",is_lab_RECOLLECT_REQUIRED:"nouvel échantillon requis",
+  is_recon_SUBMITTED:"en attente de confirmation",is_recon_CONFIRMED:"confirmée",is_recon_REJECTED:"rejetée",is_line_CONTINUE:"poursuivre",is_line_CHANGE:"modifier",is_line_STOP:"arrêter",is_line_UNRESOLVED:"non résolu",
   print:"Imprimer l'aperçu",lang:"English"}
 };

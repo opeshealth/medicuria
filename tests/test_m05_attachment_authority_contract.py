@@ -12,7 +12,7 @@ FIELDS = {
     'registerAttachmentReference': {'commandId', 'patientId', 'noteRef', 'storageRef', 'contentSha256', 'mediaType', 'sizeBytes', 'consentRef'},
     'recordAttachmentScanResult': {'status', 'engine', 'reportSha256'},
     'withdrawAttachmentConsent': set(),
-    'grantProfessionalAuthority': {'commandId', 'practitionerId', 'privilegeCode', 'evidenceRef', 'validFrom', 'validUntil'},
+    'grantProfessionalAuthority': {'commandId', 'practitionerId', 'credentialId', 'privilegeCode', 'evidenceRef', 'validFrom', 'validUntil'},
     'revokeProfessionalAuthority': {'reasonCode'},
 }
 FORBIDDEN = {'tenantId', 'facilityId', 'actorId', 'scanStatus', 'scannedBy', 'registeredBy', 'grantedBy', 'status_override'}

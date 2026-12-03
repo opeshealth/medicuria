@@ -164,3 +164,25 @@ test("the renderer keeps the preview mark and the blocked gate, reads again befo
  assert.equal(doc.match(/window\.print\(/g).length,1);
  assert.equal(at("not a date"),"");assert.equal(at("2026-12-10T08:00:00Z","No/Zone"),"2026-12-10 08:00 UTC");
 });
+
+test("P13 shows the internal signature of the responsible surgeon only for the current, verified version, with the exact signed text",async()=>{
+ const D="d".repeat(64),sig=(over={})=>({signatureId:N,version:2,role:"AUTHOR",status:"VALID",signerId:STAFF,privilege:"SURGEON",signedAt:"2026-12-01T12:00:00Z",contentDigest:D,...over});
+ const signed=(...signatures)=>({...operation(),[C+"/operative-summary"]:ok({current:{version:2,language:"en",text:"Exact signed text",contentDigest:D},signatures})});
+ const d=await show("P13",signed(sig()));
+ assert.deepEqual(d.fields.signature_1,{value:"Surgeon "+STAFF});assert.deepEqual(d.fields.signature_2,{value:"SURGEON"});assert.deepEqual(d.fields.signature_4,{value:"2026-12-01 12:00 UTC"});
+ assert.deepEqual(d.fields.signature_5,{value:N+" / SHA-256 "+D});assert.deepEqual(d.fields.signature_3,{gap:"policy"});assert.equal(d.texts.at(-1).body,"Exact signed text");
+ for(const bad of [sig({version:1}),sig({status:"REVOKED"}),sig({status:"INVALID"}),sig({status:"KEY_COMPROMISED"}),sig({contentDigest:"e".repeat(64)}),sig({signerId:A})]){
+  const x=await show("P13",signed(bad));assert.deepEqual(x.fields.signature_1,{gap:"notSigned"});assert.ok(!x.texts.some(t=>t.body==="Exact signed text"));
+ }
+});
+test("P08 lists open laboratory orders with their owner and the confirmed medicines, and never turns an unread or full list into none",async()=>{
+ const LAB="/api/lab/proxy/patients/"+P+"/orders",MED="/api/medication/proxy/reconciliations/"+P;
+ const order=(over={})=>({orderId:N,encounterId:R,orderingClinicianId:STAFF,status:"RECEIVED",...over});
+ const med=status=>ok({items:[{encounterId:A,status:"CONFIRMED",lines:[]},{encounterId:R,status,lines:[{reportedText:"Synthetic medicine",doseText:"as recorded",disposition:"CONTINUE"}]}]});
+ const d=await show("P08",stay({[LAB]:ok({orders:[order(),order({status:"VERIFIED"}),order({encounterId:A})]}),[MED]:med("CONFIRMED")}));
+ assert.deepEqual(d.fields.discharge_4,{value:"Laboratory order "+N+" (specimen received) / result followed by "+STAFF});
+ assert.deepEqual(d.fields.discharge_5,{value:"Medication reconciliation: confirmed\nSynthetic medicine as recorded: continue"});
+ const none=await show("P08",stay({[LAB]:ok({orders:[order({status:"CANCELLED"})]}),[MED]:med("SUBMITTED")}));
+ assert.deepEqual(none.fields.discharge_4,{value:"No laboratory order of this encounter is open"});assert.deepEqual(none.fields.discharge_5,{value:"Medication reconciliation: waiting for confirmation"});
+ for(const lab of [no(403),no(503),ok({}),ok({orders:Array.from({length:100},()=>order({status:"VERIFIED"}))})])assert.deepEqual((await show("P08",stay({[LAB]:lab,[MED]:no(403)}))).fields.discharge_4,{gap:"seeSummary"});
+});

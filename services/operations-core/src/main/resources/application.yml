@@ -26,6 +26,11 @@ medicuria:
     issuer: ${MEDICURIA_OPS_OIDC_ISSUER}
     audience: ${MEDICURIA_OPS_OIDC_AUDIENCE}
     db-runtime-role: ${MEDICURIA_OPS_DB_RUNTIME_ROLE:medicuria_operations_runtime}
+    # native document signatures (decision 23); refused while any of these is empty
+    signing:
+      kek-directory: ${MEDICURIA_OPS_SIGNING_KEK_DIRECTORY:}
+      kek-id: ${MEDICURIA_OPS_SIGNING_KEK_ID:}
+      attestation-directory: ${MEDICURIA_OPS_SIGNING_ATTESTATION_DIRECTORY:}
     evidence-issuer:
       jdbc-url: ${MEDICURIA_OPS_EVIDENCE_ISSUER_JDBC_URL:}
       username: ${MEDICURIA_OPS_EVIDENCE_ISSUER_USERNAME:}

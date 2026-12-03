@@ -51,6 +51,7 @@ jobs:
             tests/m23_no_duplicate_transitions.test.mjs \
             tests/m29_hierarchy_screens.test.mjs \
             tests/m31_template_designer.test.mjs \
+            tests/m31_stored_document_view.test.mjs \
             tests/m32_privacy_governance_web.test.mjs \
             tests/m34_audit_governance_web.test.mjs \
             tests/m34_proxy_policy_wiring.test.mjs \

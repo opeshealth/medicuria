@@ -119,6 +119,16 @@ final class M31DocumentPrintPgTest {
   var view=service.document(checker,d.id());
   assertEquals(List.of("REPRINT","COPY","ORIGINAL"),((List<?>)view.get("prints")).stream().map(x->((Map<?,?>)x).get("printKind")).toList());
  }
+ @Test void theRecordedPrintPageIsShownOnlyToItsPrinterForAShortTime(){
+  ready();var d=signed("en");
+  var a=service.release(checker,d.id(),req(d,d.version(),"ORIGINAL"));UUID print=UUID.fromString((String)a.get("printId"));
+  assertEquals(a.get("html"),service.printed(checker,d.id(),print).get("html"));
+  assertEquals(1,count("document_print_events",d.id()),"showing the page records no print");
+  assertEquals("not_found",code(()->service.printed(actor(fac,UUID.randomUUID(),"m31:print"),d.id(),print)));
+  assertEquals("capability_denied",code(()->service.printed(maker,d.id(),print)));
+  assertEquals("not_found",code(()->service.printed(actor(UUID.randomUUID(),B,"m31:print"),d.id(),print)));
+  assertEquals("not_found",code(()->service.printed(checker,d.id(),UUID.randomUUID())));
+ }
  @Test void concurrentRepeatsOfOneCommandRecordOnePrint()throws Exception{
   ready();var d=signed("en");var r=req(d,d.version(),"ORIGINAL");
   try(var pool=Executors.newFixedThreadPool(4)){

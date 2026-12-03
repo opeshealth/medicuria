@@ -2766,6 +2766,281 @@
   }
  },
  {
+  "key": "m31.nativeProvider",
+  "module": "M31",
+  "labelEn": "Allow internal signatures",
+  "labelFr": "Autoriser les signatures internes",
+  "type": "boolean",
+  "default": true,
+  "allowed": [
+   true,
+   false
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/signing-settings",
+  "writeApi": "POST /api/v1/operations/M31/signing-settings",
+  "screenId": "M31-S05",
+  "permission": "m31:approve",
+  "effect": "immediate",
+  "basis": "Four eyes: applies once a different m31:approve holder approves the exact version",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M31/signing-settings"
+  }
+ },
+ {
+  "key": "m31.externalProvider",
+  "module": "M31",
+  "labelEn": "Allow independently issued signature evidence",
+  "labelFr": "Autoriser les preuves de signature émises de façon indépendante",
+  "type": "boolean",
+  "default": true,
+  "allowed": [
+   true,
+   false
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/signing-settings",
+  "writeApi": "POST /api/v1/operations/M31/signing-settings",
+  "screenId": "M31-S05",
+  "permission": "m31:approve",
+  "effect": "immediate",
+  "basis": "Four eyes: applies once a different m31:approve holder approves the exact version",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M31/signing-settings"
+  }
+ },
+ {
+  "key": "m31.keyDaysMax",
+  "module": "M31",
+  "labelEn": "Longest validity of a signing key (days)",
+  "labelFr": "Validité maximale d'une clé de signature (jours)",
+  "type": "integer",
+  "default": 365,
+  "min": 1,
+  "max": 365,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/signing-settings",
+  "writeApi": "POST /api/v1/operations/M31/signing-settings",
+  "screenId": "M31-S05",
+  "permission": "m31:approve",
+  "effect": "immediate",
+  "basis": "Four eyes: applies once a different m31:approve holder approves the exact version; yearly renewal",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M31/signing-settings"
+  }
+ },
+ {
+  "key": "m31.operativePrivileges",
+  "module": "M31",
+  "labelEn": "Privileges that sign an operative summary",
+  "labelFr": "Privilèges qui signent un compte rendu opératoire",
+  "type": "list",
+  "default": [],
+  "min": 0,
+  "max": 20,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/signing-settings",
+  "writeApi": "POST /api/v1/operations/M31/signing-settings",
+  "screenId": "M31-S05",
+  "permission": "m31:approve",
+  "effect": "immediate",
+  "basis": "Four eyes: applies once a different m31:approve holder approves the exact version; M05 privilege codes, none invented",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M31/signing-settings"
+  }
+ },
+ {
+  "key": "m31.documentRules",
+  "module": "M31",
+  "labelEn": "Who signs and countersigns which document",
+  "labelFr": "Qui signe et contresigne quel document",
+  "type": "list",
+  "default": [
+   {
+    "templateRef": null,
+    "authorPrivileges": [],
+    "countersignPrivileges": [],
+    "countersignatures": 0
+   }
+  ],
+  "min": 0,
+  "max": 100,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/signing-settings",
+  "writeApi": "POST /api/v1/operations/M31/signing-settings",
+  "screenId": "M31-S05",
+  "permission": "m31:approve",
+  "effect": "immediate",
+  "basis": "Four eyes: applies once a different m31:approve holder approves the exact version; 0 to 5 countersignatures per rule",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M31/signing-settings"
+  }
+ },
+ {
+  "key": "m31.branding.nameEn",
+  "module": "M31",
+  "labelEn": "Hospital name (English)",
+  "labelFr": "Nom de l'hôpital (anglais)",
+  "type": "string",
+  "default": "",
+  "min": 0,
+  "max": 300,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/signing-settings",
+  "writeApi": "POST /api/v1/operations/M31/print-settings",
+  "screenId": "M31-S05",
+  "permission": "m31:approve",
+  "effect": "immediate",
+  "basis": "Letterhead outside the signed bytes; empty shows nothing",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M31/signing-settings"
+  }
+ },
+ {
+  "key": "m31.branding.nameFr",
+  "module": "M31",
+  "labelEn": "Hospital name (French)",
+  "labelFr": "Nom de l'hôpital (français)",
+  "type": "string",
+  "default": "",
+  "min": 0,
+  "max": 300,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/signing-settings",
+  "writeApi": "POST /api/v1/operations/M31/print-settings",
+  "screenId": "M31-S05",
+  "permission": "m31:approve",
+  "effect": "immediate",
+  "basis": "Letterhead outside the signed bytes; empty shows nothing",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M31/signing-settings"
+  }
+ },
+ {
+  "key": "m31.branding.address",
+  "module": "M31",
+  "labelEn": "Address",
+  "labelFr": "Adresse",
+  "type": "string",
+  "default": "",
+  "min": 0,
+  "max": 300,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/signing-settings",
+  "writeApi": "POST /api/v1/operations/M31/print-settings",
+  "screenId": "M31-S05",
+  "permission": "m31:approve",
+  "effect": "immediate",
+  "basis": "Letterhead outside the signed bytes; empty shows nothing",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M31/signing-settings"
+  }
+ },
+ {
+  "key": "m31.branding.contact",
+  "module": "M31",
+  "labelEn": "Contact",
+  "labelFr": "Contact",
+  "type": "string",
+  "default": "",
+  "min": 0,
+  "max": 300,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/signing-settings",
+  "writeApi": "POST /api/v1/operations/M31/print-settings",
+  "screenId": "M31-S05",
+  "permission": "m31:approve",
+  "effect": "immediate",
+  "basis": "Letterhead outside the signed bytes; empty shows nothing",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M31/signing-settings"
+  }
+ },
+ {
+  "key": "m31.branding.footerEn",
+  "module": "M31",
+  "labelEn": "Footer (English)",
+  "labelFr": "Pied de page (anglais)",
+  "type": "string",
+  "default": "",
+  "min": 0,
+  "max": 300,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/signing-settings",
+  "writeApi": "POST /api/v1/operations/M31/print-settings",
+  "screenId": "M31-S05",
+  "permission": "m31:approve",
+  "effect": "immediate",
+  "basis": "Letterhead outside the signed bytes; empty shows nothing",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M31/signing-settings"
+  }
+ },
+ {
+  "key": "m31.branding.footerFr",
+  "module": "M31",
+  "labelEn": "Footer (French)",
+  "labelFr": "Pied de page (français)",
+  "type": "string",
+  "default": "",
+  "min": 0,
+  "max": 300,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/signing-settings",
+  "writeApi": "POST /api/v1/operations/M31/print-settings",
+  "screenId": "M31-S05",
+  "permission": "m31:approve",
+  "effect": "immediate",
+  "basis": "Letterhead outside the signed bytes; empty shows nothing",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M31/signing-settings"
+  }
+ },
+ {
+  "key": "m31.printReopenMinutes",
+  "module": "M31",
+  "labelEn": "Minutes in which a recorded print can be shown again",
+  "labelFr": "Minutes pendant lesquelles une impression enregistrée peut être réaffichée",
+  "type": "integer",
+  "default": 10,
+  "min": 1,
+  "max": 60,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/signing-settings",
+  "writeApi": "POST /api/v1/operations/M31/print-settings",
+  "screenId": "M31-S05",
+  "permission": "m31:approve",
+  "effect": "immediate",
+  "basis": "Value used before the setting; operational default",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M31/signing-settings"
+  }
+ },
+ {
   "key": "m32.retentionPolicies",
   "module": "M32",
   "labelEn": "Record retention policies",

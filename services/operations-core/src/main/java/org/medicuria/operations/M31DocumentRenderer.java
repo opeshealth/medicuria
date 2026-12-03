@@ -107,7 +107,13 @@ final class M31DocumentRenderer {
  private static void row(StringBuilder h,String name,Object value){
   h.append("<div><dt>").append(esc(name)).append("</dt><dd>").append(esc(value)).append("</dd></div>");
  }
- static String page(String storedBody,Issue i){
+ /** Letterhead of the facility. It stands outside the signed bytes and names nothing the hospital did not enter. */
+ private static String brand(String...lines){
+  var h=new StringBuilder();
+  for(String l:lines)if(!l.isBlank())h.append("<p class=\"strip\" style=\"white-space:pre-wrap\">").append(esc(l)).append("</p>");
+  return h.toString();
+ }
+ static String page(String storedBody,Issue i,SigningSettings.Branding b){
   boolean fr=i.language().equals("fr");
   String kind=switch(i.kind()){
    case "ORIGINAL" -> fr?"PREMIER EXEMPLAIRE":"FIRST PRINT";
@@ -118,10 +124,11 @@ final class M31DocumentRenderer {
   String strip="<p class=\"strip\">"+esc("Document "+i.document()+" – version "+i.version()+" – "+mark)+"</p>";
   var h=new StringBuilder("<!doctype html><html lang=\"").append(i.language()).append("\"><head><meta charset=\"utf-8\"><title>")
    .append(esc(mark)).append("</title><style>").append(CSS).append("</style></head><body data-print-release=\"").append(i.printId())
-   .append("\"><table role=\"presentation\"><thead><tr><td>").append(strip).append("</td></tr></thead><tfoot><tr><td>")
-   .append(strip).append("</td></tr></tfoot><tbody><tr><td>").append(storedBody).append("<section class=\"control\"><h2>")
+   .append("\"><table role=\"presentation\"><thead><tr><td>").append(brand(fr?b.nameFr():b.nameEn(),b.address(),b.contact())).append(strip).append("</td></tr></thead><tfoot><tr><td>")
+   .append(strip).append(brand(fr?b.footerFr():b.footerEn())).append("</td></tr></tfoot><tbody><tr><td>").append(storedBody).append("<section class=\"control\"><h2>")
    .append(fr?"Signature et contrôle d&#39;impression":"Signature and print control").append("</h2><dl>");
-  row(h,fr?"Référence de signature vérifiée indépendamment":"Independently verified signature reference",i.signatureRef());
+  if(i.signatureRef().startsWith(OperationsStore.NATIVE_SIGNATURE))row(h,fr?"Signature numérique interne":"Internal digital signature",i.signatureRef());
+  else row(h,fr?"Référence de signature vérifiée indépendamment":"Independently verified signature reference",i.signatureRef());
   row(h,fr?"Signature enregistrée par":"Signature recorded by",i.signedBy());
   row(h,fr?"Signature enregistrée le":"Signature recorded at",i.signedAt());
   row(h,fr?"Empreinte SHA-256 du contenu signé":"SHA-256 of the signed content",i.digest());

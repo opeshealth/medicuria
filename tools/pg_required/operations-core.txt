@@ -15,6 +15,7 @@ M29HierarchyImpactPgTest
 M31ControlsPgTest
 M31DocumentPrintPgTest
 M31DocumentSigningPgTest
+M31NativeSigningPgTest
 M31TemplateDesignerPgTest
 M36ApiPgTest
 M36PgIntegrationTest

@@ -41,8 +41,10 @@ public final class ProfessionalAuthorityJdbc implements SigningAuthorityGate {
  private static boolean lockGrant(Connection writing,TrustedAccessContext a,UUID practitioner,String code,Instant at){
   if(writing==null||a==null||practitioner==null||at==null||code==null||!CODE.matcher(code).matches())return false;
   try(PreparedStatement s=writing.prepareStatement("SELECT 1 FROM professional_authority_grants WHERE tenant_id=? AND facility_id=? AND practitioner_id=? AND privilege_code=? "
-    +"AND revoked_at IS NULL AND valid_from<=? AND (valid_until IS NULL OR valid_until>?) ORDER BY grant_id LIMIT 1 FOR SHARE")){
-   s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,practitioner);s.setString(4,code);s.setTimestamp(5,Timestamp.from(at));s.setTimestamp(6,Timestamp.from(at));
+    +"AND revoked_at IS NULL AND valid_from<=? AND (valid_until IS NULL OR valid_until>?) "
+    // trusted time: a signature time that differs from the database clock by more than five minutes is a clock fault and refuses
+    +"AND ? BETWEEN clock_timestamp()-interval '5 minutes' AND clock_timestamp()+interval '5 minutes' ORDER BY grant_id LIMIT 1 FOR SHARE")){
+   s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,practitioner);s.setString(4,code);s.setTimestamp(5,Timestamp.from(at));s.setTimestamp(6,Timestamp.from(at));s.setTimestamp(7,Timestamp.from(at));
    try(ResultSet rs=s.executeQuery()){return rs.next();}
   }catch(SQLException e){return false;}
  }
@@ -51,7 +53,8 @@ public final class ProfessionalAuthorityJdbc implements SigningAuthorityGate {
   public Refused(String code){super(code);this.code=code;}
   public String code(){return code;}
  }
- public record Grant(UUID practitionerId,String privilegeCode,String evidenceRef,Instant validFrom,Instant validUntil){}
+ /** {@code credentialId} is the verified V177 credential the privilege rests on. The database refuses a privilege without one, or one that outlasts it. */
+ public record Grant(UUID practitionerId,String privilegeCode,String evidenceRef,Instant validFrom,Instant validUntil,UUID credentialId){}
  public record Result(UUID grantId,boolean replayed){}
  private static final Pattern CODE=Pattern.compile("^[A-Z][A-Z0-9_]{2,63}$");
  private static final Pattern EVIDENCE=Pattern.compile("^[A-Za-z0-9][A-Za-z0-9:/_.\\-]{5,255}$");
@@ -68,7 +71,8 @@ public final class ProfessionalAuthorityJdbc implements SigningAuthorityGate {
   }catch(SQLException e){throw new Refused("unavailable");}
  }
  private static String map(SQLException e){
-  String state=e.getSQLState()==null?"":e.getSQLState();
+  String state=e.getSQLState()==null?"":e.getSQLState(),text=String.valueOf(e.getMessage());
+  if(text.contains("credential_not_")||text.contains("privilege_outlasts_credential"))return "credential_not_usable";
   return switch(state){case "23505"->"conflict";case "42501"->"forbidden";case "23514","23503","23502"->"constraint_violation";default->"unavailable";};
  }
  private static void need(TrustedAccessContext a,String capability){if(!a.capabilities().contains(capability))throw new Refused("permission_denied");}
@@ -90,19 +94,20 @@ public final class ProfessionalAuthorityJdbc implements SigningAuthorityGate {
   if(g==null||g.practitionerId()==null||g.privilegeCode()==null||!CODE.matcher(g.privilegeCode()).matches()||g.evidenceRef()==null||!EVIDENCE.matcher(g.evidenceRef()).matches()
      ||g.validFrom()==null||(g.validUntil()!=null&&!g.validUntil().isAfter(g.validFrom())))throw new Refused("invalid_grant");
   if(a.actorId().equals(g.practitionerId()))throw new Refused("self_grant_refused");
+  if(g.credentialId()==null)throw new Refused("credential_required");
   return tx(c->{
-   try(PreparedStatement s=c.prepareStatement("SELECT grant_id,practitioner_id,privilege_code FROM professional_authority_grants WHERE command_id=?")){
+   try(PreparedStatement s=c.prepareStatement("SELECT grant_id,practitioner_id,privilege_code,credential_id FROM professional_authority_grants WHERE command_id=?")){
     s.setQueryTimeout(5);s.setObject(1,command);
     try(ResultSet rs=s.executeQuery()){
      if(rs.next()){
-      if(!g.practitionerId().equals(rs.getObject(2,UUID.class))||!g.privilegeCode().equals(rs.getString(3)))throw new Refused("command_id_reused");
+      if(!g.practitionerId().equals(rs.getObject(2,UUID.class))||!g.privilegeCode().equals(rs.getString(3))||!g.credentialId().equals(rs.getObject(4,UUID.class)))throw new Refused("command_id_reused");
       return new Result(rs.getObject(1,UUID.class),true);
      }
     }
    }
    UUID id=UUID.randomUUID();
-   exec(c,"INSERT INTO professional_authority_grants (tenant_id,facility_id,grant_id,command_id,practitioner_id,privilege_code,evidence_ref,valid_from,valid_until,granted_by,granted_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-    a.tenantId(),a.facilityId(),id,command,g.practitionerId(),g.privilegeCode(),g.evidenceRef(),g.validFrom(),g.validUntil(),a.actorId(),now);
+   exec(c,"INSERT INTO professional_authority_grants (tenant_id,facility_id,grant_id,command_id,practitioner_id,privilege_code,evidence_ref,valid_from,valid_until,granted_by,granted_at,credential_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),id,command,g.practitionerId(),g.privilegeCode(),g.evidenceRef(),g.validFrom(),g.validUntil(),a.actorId(),now,g.credentialId());
    outbox(c,a,id,"authority.granted",command);
    return new Result(id,false);
   });

@@ -47,3 +47,10 @@ Lock order: the case row first (`FOR UPDATE`), then one current grant row (`FOR 
 This is pessimistic two-phase locking, the standard way to keep an authorization decision valid until the write it authorizes commits (OWASP ASVS: check authorization where the action is performed; CWE-367). A replay of an already committed command writes nothing. No migration was needed: the runtime role already holds the column privileges that `FOR SHARE` requires.
 
 Tests run locally on PostgreSQL 18.6 and Java 25: `NoteSigningAuthorityPgIntegrationTest`, including the three bracketed cases. The signed original keeps its text, signer, diagnosis code and attachment reference after the amendment is signed. The diagnosis and attachment services and the browser were not exercised by this change.
+
+## Practitioner registry and verified privileges (3 December 2026)
+V177 and R177 add practitioners and their credentials. A person other than the practitioner and the one who entered the data verifies a credential. The runtime role cannot grant a privilege without a verified credential, or for longer than the credential lasts. Revoking a credential closes its privileges in the same transaction. Basis: primary source verification and four eyes.
+
+`POST /api/v1/clinical/signing-attestation` states the current privileges of the caller in an Ed25519 token of at most 60 seconds, for the signature service of M31 and M14. It refuses when the application and database clocks differ.
+
+The registry is on M33-S04. Practitioners, credential types and privilege codes are facility data entered there. None is in code. Privileges written before V177 keep working until they end or are revoked.

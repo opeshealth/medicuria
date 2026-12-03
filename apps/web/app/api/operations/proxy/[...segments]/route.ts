@@ -165,7 +165,11 @@ extraPost.push(m31Definition,m31SignatureRequest);
 const m31Archive=/^M31\/documents$/;
 const m31Content=new RegExp("^M31/documents/"+uuid+"/content$");
 extraGet.push(m31Archive,m31Content,new RegExp("^M31/documents/"+uuid+"$"));
-extraPost.push(m31Content,new RegExp("^M31/documents/"+uuid+"/(?:print-releases|signing-reviews|signatures|amendments)$"));
+extraPost.push(m31Content,new RegExp("^M31/documents/"+uuid+"/(?:print-releases|signing-reviews|signatures|amendments|native-signatures|countersigning-reviews|countersignatures)$"));
+// Internal signatures: keys of signers, verification and revocation.
+const m31Keys=/^M31\/(?:signer-credentials|signing-settings)$/;
+extraGet.push(m31Keys,/^M31\/print-branding$/,new RegExp("^M31/documents/"+uuid+"/signatures$"));
+extraPost.push(m31Keys,/^M31\/(?:print-settings|signing-settings\/[1-9][0-9]{0,8}\/decision)$/,new RegExp("^M31/signer-credentials/"+uuid+"/(?:decision|revocation)$"),new RegExp("^M31/signatures/"+uuid+"/revocation$"));
 extraLimited.push(m31Archive);
 extraQuery.push({test:p=>m31Archive.test(p),keys:["status","offset"],validate:(sp,url)=>{
  const status=sp.get("status"),offset=sp.get("offset");
@@ -186,7 +190,8 @@ const m14Case="^M14/cases/"+uuid;
 const m14Reads=new RegExp("^M14/(?:config|config/status|cases|handovers/incoming|handovers/receivers)$|"+m14Case+"$");
 const m14Writes=new RegExp("^M14/(?:config|config/decision|cases)$|"+m14Case+"/(?:schedule|cancel|checklist|exceptions|exception-approvals|readiness|start|anaesthesia|intraop|outcome|recovery|handover(?:/acknowledge)?)$");
 extraGet.push(m14Reads);
-extraPost.push(m14Writes);
+extraPost.push(m14Writes,new RegExp(m14Case.replace(/^\^?/,"^")+"/operative-summary(?:/signatures)?$"));
+extraGet.push(new RegExp(m14Case.replace(/^\^?/,"^")+"/operative-summary$"));
 extraLimited.push(/^M14\/cases$/);
 extraQuery.push({test:p=>p==="M14/config",keys:["kind"],validate:(sp,url)=>{
  const kind=sp.get("kind");

@@ -38,7 +38,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
-      - run: python -m unittest tests.test_mega600_registers tests.test_m05_diagnosis_contract tests.test_m05_attachment_authority_contract -v
+      - run: python -m unittest tests.test_mega600_registers tests.test_m05_diagnosis_contract tests.test_m05_attachment_authority_contract tests.test_m05_practitioner_registry_contract -v
   java25-pg18:
     name: M05 Java25 + PostgreSQL18.6 longitudinal case store (restricted runtime role, FORCE RLS)
     runs-on: ubuntu-latest

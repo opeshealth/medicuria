@@ -8,6 +8,7 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {createServer} from "node:http";
 import {once} from "node:events";
+import {viewHeaders} from "../apps/web/lib/m31/stored-view.mjs";
 
 const require=createRequire(import.meta.url);
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
@@ -38,6 +39,8 @@ try{
   const url=new URL(req.url,"http://localhost"),p=url.pathname.replace("/api/operations/proxy/","");
   if(url.pathname==="/"){res.setHeader("content-type","text/html");res.end('<!doctype html><html lang="en"><meta charset="utf-8"><title>Synthetic M31-S06</title><body><div id="root"></div><script src="/bundle.js"></script></body></html>');return;}
   if(url.pathname==="/bundle.js"){res.setHeader("content-type","application/javascript");res.end(await readFile(path.join(temporary,"bundle.js")));return;}
+  const v=/^\/api\/operations\/m31\/documents\/[0-9a-f-]{36}\/print-releases\/([a-z0-9-]+)$/.exec(url.pathname);
+  if(v){res.writeHead(200,viewHeaders("print-releases"));res.end([...releases.values()].find(r=>r.printId===v[1]).html);return;}
   if(p==="M31/documents"){reply(res,200,url.searchParams.get("status")?[row(ID)]:[row(ID),row(DRAFT)]);return;}
   const m=/^M31\/documents\/([0-9a-f-]{36})(\/print-releases)?$/.exec(p);
   if(m&&!m[2]){reply(res,200,detail(m[1]));return;}

@@ -78,12 +78,13 @@ final class AttachmentAuthorityHttpPgIntegrationTest {
 
  @Test void authorityGrantsAreScopedAndRevocableAndTheBoundaryFailsClosed()throws Exception{
   ready();start();try{
-   String g="{\"commandId\":\""+UUID.randomUUID()+"\",\"practitionerId\":\""+prac+"\",\"privilegeCode\":\"NOTE_SIGN_GENERAL\",\"evidenceRef\":\"credential-check/synthetic-0002\",\"validFrom\":\""+Instant.now().minusSeconds(60)+"\"}";
+   UUID credential;try(Connection c=admin()){credential=CredentialSeed.verified(c,tenant,fac,prac);}
+   String g="{\"commandId\":\""+UUID.randomUUID()+"\",\"practitionerId\":\""+prac+"\",\"credentialId\":\""+credential+"\",\"privilegeCode\":\"NOTE_SIGN_GENERAL\",\"evidenceRef\":\"credential-check/synthetic-0002\",\"validFrom\":\""+Instant.now().minusSeconds(60)+"\"}";
    assertEquals(403,call("POST","/api/v1/clinical/authority-grants",tok("CLERK"),g).statusCode(),"no authority:grant capability");
    var r=call("POST","/api/v1/clinical/authority-grants",tok("CRED"),g);assertEquals(201,r.statusCode(),r.body());String id=field(r.body(),"grantId");
    assertEquals(200,call("POST","/api/v1/clinical/authority-grants",tok("CRED"),g).statusCode(),"replay");
    assertEquals(400,call("POST","/api/v1/clinical/authority-grants",tok("CRED"),g.replace("}",",\"grantedBy\":\"x\"}")).statusCode());
-   assertEquals(400,call("POST","/api/v1/clinical/authority-grants",tok("CRED"),"{\"commandId\":\""+UUID.randomUUID()+"\",\"practitionerId\":\""+prac+"\",\"privilegeCode\":\"NOTE_SIGN_GENERAL\",\"evidenceRef\":\"credential-check/synthetic-0002\",\"validFrom\":\"yesterday\"}").statusCode(),"unparseable time");
+   assertEquals(400,call("POST","/api/v1/clinical/authority-grants",tok("CRED"),"{\"commandId\":\""+UUID.randomUUID()+"\",\"practitionerId\":\""+prac+"\",\"credentialId\":\""+credential+"\",\"privilegeCode\":\"NOTE_SIGN_GENERAL\",\"evidenceRef\":\"credential-check/synthetic-0002\",\"validFrom\":\"yesterday\"}").statusCode(),"unparseable time");
    assertEquals(403,call("POST","/api/v1/clinical/authority-grants/"+id+"/revocation",tok("ELSE"),"{\"reasonCode\":\"CREDENTIAL_LAPSED\"}").statusCode(),"no authority:grant capability");
    assertEquals(403,call("POST","/api/v1/clinical/authority-grants/"+id+"/revocation",tok("CLERK"),"{\"reasonCode\":\"CREDENTIAL_LAPSED\"}").statusCode());
    assertEquals(422,call("POST","/api/v1/clinical/authority-grants/"+id+"/revocation",tok("CRED"),"{\"reasonCode\":\"lapsed\"}").statusCode());
