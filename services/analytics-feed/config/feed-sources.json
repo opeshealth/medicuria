@@ -22,6 +22,7 @@
   {"key": "m02.schedule", "table": "medicuria_schedule.outbox", "eventId": "id", "eventType": "event_type", "occurredAt": "created_at"}
  ],
  "excluded": {
+  "medicuria_operations.m31_signing_outbox": "M31 document signing events are signature evidence, already relayed to M34 audit; not an operational measure",
   "medicuria_pharmacy.outbox": "M13 is a dark gated build (Issue #71): no analytics feed is authorized for pharmacy events until enablement review decides one",
   "medicuria_analytics.outbox": "M28 itself; feeding it back would loop",
   "medicuria_audit.outbox": "M34 events are evidence bookkeeping, not an operational measure",

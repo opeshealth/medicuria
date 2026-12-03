@@ -60,7 +60,7 @@ jobs:
             sleep 1
           done
           docker exec medicuria-m23-pg psql -U postgres -d ops_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE medicuria_operations_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'ops-ci-only'"
-          for migration in services/operations-core/db/migration/V0*.sql services/operations-core/db/migration/V200__facility_settings.sql; do
+          for migration in $(ls services/operations-core/db/migration/V*.sql | sort) $(ls services/operations-core/db/runtime-authority/R*.sql | sort); do
             docker exec -i medicuria-m23-pg psql -U postgres -d ops_ci -v ON_ERROR_STOP=1 < "$migration"
           done
           # No hard-coded table count: EVERY medicuria_operations table must be FORCE RLS, and the pm_ family must exist.
