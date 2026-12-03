@@ -108,6 +108,8 @@ jobs:
           python3 tools/verify_lock_integrity.py
       - name: Install exact locked dependencies
         run: npm ci --ignore-scripts
+      - name: Metro uses the patched image-size
+        run: node --test tests/image_size_adapter.test.mjs
       - name: Execute and record real Next/Expo build attempts (NOT clinical release)
         run: python3 tools/run_app_builds.py
       - name: Inspect links in compiled artifacts after failure

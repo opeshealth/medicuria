@@ -7,7 +7,8 @@
     "apps/web",
     "apps/staff-mobile",
     "apps/patient-mobile",
-    "packages/ux-core"
+    "packages/ux-core",
+    "packages/image-size-adapter"
   ],
   "scripts": {
     "check:ux": "tsc -p packages/ux-core/tsconfig.json && node --test packages/ux-core/tests/*.test.cjs",
@@ -22,6 +23,9 @@
     "test:fixture:m31-definition": "node tests/m31_isolated_definition_edit_20261129.cjs"
   },
   "overrides": {
-    "postcss": "^8.5.23"
+    "postcss": "^8.5.23",
+    "metro": {
+      "image-size": "2.3.0-medicuria.1"
+    }
   }
 }
