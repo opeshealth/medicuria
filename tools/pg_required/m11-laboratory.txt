@@ -1,4 +1,5 @@
 # M11 laboratory (GATED BUILD, Issue #71): classes that must EXECUTE (tests>0, skipped=0) in .github/workflows/m11-laboratory-gated-ci.yml
 LabHttpPgIntegrationTest
+LabNotificationRelayPgIntegrationTest
 LabOrderingDoctorPgIntegrationTest
 LabPgIntegrationTest

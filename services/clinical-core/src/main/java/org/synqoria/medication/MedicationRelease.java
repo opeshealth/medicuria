@@ -143,7 +143,7 @@ public final class MedicationRelease extends MedicationSupport {
  public Map<String,Object> byDispense(TrustedAccessContext a,UUID dispense){
   gate.authorizationRef();need(a,"medication:release:read");
   return tx(c->{
-   Ticket t=SafetySql.one(c,TICKET+"facility_id=? AND dispense_id=?",MedicationRelease::ticket,a.tenantId(),a.facilityId(),dispense).orElseThrow(()->new SafetyRefused("not_found"));
+   Ticket t=SafetySql.one(c,TICKET+"facility_id=? AND dispense_id=?",MedicationRelease::ticket,a.tenantId(),a.facilityId(),dispense).filter(x->MedicationModel.inScope(a,x.patientId())).orElseThrow(()->new SafetyRefused("not_found"));
    Map<String,Object> out=new LinkedHashMap<>();out.put("ticket",ticketJson(t));
    out.put("decision",SafetySql.one(c,"SELECT decision_id,decision,denial_code,safety_revision,decided_at FROM medication_release_decisions WHERE tenant_id=? AND ticket_id=?",r->map("decisionId",r.getObject(1,UUID.class).toString(),"ticketId",t.ticketId().toString(),"dispenseId",t.dispenseId().toString(),"decision",r.getString(2),"denialCode",r.getString(3),"safetyRevision",r.getLong(4),"decidedAt",r.getTimestamp(5).toInstant().toString()),a.tenantId(),t.ticketId()).orElse(null));
    out.put("handover",SafetySql.one(c,"SELECT handed_over_by,occurred_at FROM medication_release_handovers WHERE tenant_id=? AND ticket_id=?",r->map("handedOverBy",r.getObject(1,UUID.class).toString(),"occurredAt",r.getTimestamp(2).toInstant().toString()),a.tenantId(),t.ticketId()).orElse(null));

@@ -25,6 +25,8 @@ M13 never takes the safety lock itself. Architecture section 22.2 steps 3 and 4 
 | `medication:release:confirm` | handover confirmation, stop resolution |
 | `medication:release:read` | query by dispense |
 
+Each route also needs the patient in the care list of the session, or `medication:facility`. Outside both, the answer is `404 not_found` and nothing is written. Pharmacy and release staff work without a care list, so grant them `medication:facility` with the release capabilities. An actor can always replay its own committed `commandId`.
+
 ## 3. Shared value shapes
 ```
 Quantity = { "value": "<decimal string>", "unitSystem": "<terminology system>", "unitCode": "<code>" }

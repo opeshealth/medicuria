@@ -27,11 +27,17 @@ abstract class MedicationSupport {
  final <T> T guarded(TrustedAccessContext a,UUID patient,String op,UUID command,String auth,String capability,Work<T> w){
   try{
    need(a,capability);
+   scope(a,patient,command);
    for(int attempt=0;;attempt++){
     try{return tx(w);}
     catch(SafetyRefused r){if(attempt>=2||!(r.code().equals("lock_timeout")||r.code().equals("serialization_conflict")))throw r;}
    }
   }catch(SafetyRefused r){SafetyAudit.recordRefusal(connections,a,patient,MedicationModel.MODULE,op,command,auth,r.code());throw r;}
+ }
+ /** Every command is limited to the session's patients, before any lock. An actor may still replay its OWN committed command after the patient left its list: replay() then returns the stored result or refuses, and never writes. */
+ private void scope(TrustedAccessContext a,UUID patient,UUID command){
+  if(patient==null||MedicationModel.inScope(a,patient))return;
+  if(command==null||!tx(c->SafetySql.one(c,"SELECT 1 FROM medication_commands WHERE tenant_id=? AND facility_id=? AND command_id=? AND actor_id=?",r->1,a.tenantId(),a.facilityId(),command,a.actorId()).isPresent()))throw new SafetyRefused("not_found");
  }
  static void need(TrustedAccessContext a,String capability){if(!a.capabilities().contains(capability))throw new SafetyRefused("permission_denied");}
 

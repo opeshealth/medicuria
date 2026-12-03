@@ -20,6 +20,8 @@ const m23Limited=/^M23\/maintenance\/(?:plans|calendar|inspections\/pending)$/;
 const isoInstant=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/;
 // M37 notification delivery: only the documented connector routes (queue/attempts/receipts reads; acknowledge, template, sweeps and dispatch writes; preferences by PUT).
 const m37Queue=/^connectors\/M37\/queue$/;
+// Messages addressed to the signed-in person only; the server takes the recipient from the verified token.
+const m37Inbox=/^connectors\/M37\/inbox$/;
 const m37Item=new RegExp("^connectors/M37/"+uuid+"/(?:attempts|receipts)$");
 const m37Ack=new RegExp("^connectors/M37/"+uuid+"/acknowledge$");
 const m37Writes=/^connectors\/M37\/(?:templates|templates\/activate|escalations\/sweep|unconfirmed\/sweep|dispatch)$/;
@@ -186,7 +188,7 @@ extraQuery.push({test:p=>p==="M14/cases",keys:["state","from","to"],validate:(sp
 // ===== proxy slot M14 end =====
 function allow(path:string,method:"GET"|"POST"|"PUT"){
  if(method==="PUT")return m37Preferences.test(path)||m37Settings.test(path);
- if(method==="GET")return path==="catalog"||m37Queue.test(path)||m37Settings.test(path)||m37Item.test(path)||listing.test(path)||record.test(path)||stockBalances.test(path)||domainDetails.test(path)||mortuaryList.test(path)||mortuaryCase.test(path)||mortuaryCustody.test(path)||mortuaryApprovals.test(path)||mortuaryHolds.test(path)||mortuaryAudit.test(path)||m23Reads.test(path)||extraGet.some(r=>r.test(path));
+ if(method==="GET")return path==="catalog"||m37Queue.test(path)||m37Inbox.test(path)||m37Settings.test(path)||m37Item.test(path)||listing.test(path)||record.test(path)||stockBalances.test(path)||domainDetails.test(path)||mortuaryList.test(path)||mortuaryCase.test(path)||mortuaryCustody.test(path)||mortuaryApprovals.test(path)||mortuaryHolds.test(path)||mortuaryAudit.test(path)||m23Reads.test(path)||extraGet.some(r=>r.test(path));
  return listing.test(path)||transitions.test(path)||stockMovement.test(path)||mortuaryList.test(path)||mortuaryActions.test(path)||m37Ack.test(path)||m37Redrive.test(path)||m37Schedule.test(path)||m37Writes.test(path)||extraPost.some(r=>r.test(path));
 }
 // Upper bound only; allow() stays the exact gate. The longest allow-listed route is the M21 code-set activation: M21/procurement/code-sets/{set}/codes/{code}/versions/{n}/activate (9).
@@ -211,17 +213,25 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
  if(method==="GET"){
   const limit=request.nextUrl.searchParams.get("limit");
   if(limit!==null){
-   if((!listing.test(path)&&!mortuaryList.test(path)&&!m23Limited.test(path)&&!m37Queue.test(path)&&!m37Item.test(path)&&!extraLimited.some(r=>r.test(path)))||!/^\d{1,3}$/.test(limit)||Number(limit)>100||Number(limit)<1)
+   if((!listing.test(path)&&!mortuaryList.test(path)&&!m23Limited.test(path)&&!m37Queue.test(path)&&!m37Inbox.test(path)&&!m37Item.test(path)&&!extraLimited.some(r=>r.test(path)))||!/^\d{1,3}$/.test(limit)||Number(limit)>100||Number(limit)<1)
     return send("invalid_limit",400);
    url.searchParams.set("limit",limit);
   }
-  const extra=path==="M23/maintenance/calendar"?["from","to"]:path==="M23/maintenance/planner/health"?["staleAfterMinutes"]:m37Queue.test(path)?["state","afterAt","afterId"]:(extraQuery.find(q=>q.test(path))?.keys??[]);
+  const extra=path==="M23/maintenance/calendar"?["from","to"]:path==="M23/maintenance/planner/health"?["staleAfterMinutes"]:m37Queue.test(path)?["state","afterAt","afterId"]:m37Inbox.test(path)?["beforeAt","beforeId"]:(extraQuery.find(q=>q.test(path))?.keys??[]);
   if([...request.nextUrl.searchParams.keys()].some(k=>k!=="limit"&&!extra.includes(k)))
    return send("unsupported_filter",400);
   if(path==="M23/maintenance/calendar"){
    const from=request.nextUrl.searchParams.get("from"),to=request.nextUrl.searchParams.get("to");
    if(!from||!to||!isoInstant.test(from)||!isoInstant.test(to))return send("invalid_range",400);
    url.searchParams.set("from",from);url.searchParams.set("to",to);
+  }
+  if(m37Inbox.test(path)){
+   const beforeAt=request.nextUrl.searchParams.get("beforeAt"),beforeId=request.nextUrl.searchParams.get("beforeId");
+   if((beforeAt===null)!==(beforeId===null))return send("invalid_cursor",400);
+   if(beforeAt!==null&&beforeId!==null){
+    if(!isoInstant.test(beforeAt)||!new RegExp("^"+uuid+"$").test(beforeId))return send("invalid_cursor",400);
+    url.searchParams.set("beforeAt",beforeAt);url.searchParams.set("beforeId",beforeId);
+   }
   }
   if(m37Queue.test(path)){
    const state=request.nextUrl.searchParams.get("state"),afterAt=request.nextUrl.searchParams.get("afterAt"),afterId=request.nextUrl.searchParams.get("afterId");

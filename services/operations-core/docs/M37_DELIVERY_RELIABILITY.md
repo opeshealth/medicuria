@@ -79,3 +79,18 @@ V001–V014 applied in order; 39 tables report FORCE RLS.
 * `items.status` can still be driven by the generic operations API independently of `notification_jobs.state` (pre-existing coupling).
 * Callback body is now read with a hard 16 KiB+1 cap and a Content-Length pre-check.
 * Hospital acceptance of templates, consent wording, escalation timings and ack windows.
+
+## 2026-12-03: personal staff inbox
+`GET /api/v1/operations/connectors/M37/inbox` returns the messages addressed to the signed-in person, newest first. The recipient comes from the verified token (`<actor uuid>` or `staff:<actor uuid>`). No parameter names another person. It needs `m37:inbox` or `m37:acknowledge`. `m37:inbox` is new and opens nothing else: the delivery queue, attempts and receipts still need `m37:deliver`.
+
+A person with `m37:inbox` can acknowledge an own message once it is DELIVERED or ESCALATED. A message of another person answers `not_found`. `m37:acknowledge` keeps its meaning, so an accountable holder can still take an escalated message. The `staff:` address form is now accepted for the person it names.
+
+M37-S01 and M37-S02 show "Messages to you" in English and French above the staff delivery queue. A laboratory message links to M11-S08 or M11-S09, where the care scope applies.
+
+Before use, give each clinician the operations audience at the identity provider and a current workforce grant that holds `m37:inbox`. Without them the answer stays 403.
+
+Limits:
+* Without a delivery provider an internal message stays QUEUED. The person reads it but cannot acknowledge it.
+* The synthetic Doctor persona is unchanged and still gets 403. `tests/demo_login.test.mjs` allows one audience per persona and the Doctor already holds the clinical one. The synthetic `notificationrecipient` persona holds `m37:acknowledge` and can open its inbox.
+
+Standard used as the default: least privilege (NIST SP 800-53 AC-6). Tests: `NotificationInboxPgTest`, `tests/m37_notifications_web.test.mjs`, `tests/ops_proxy_route_execution.test.mjs`, `tests/test_m37_notification_openapi_parity.py`.

@@ -78,7 +78,7 @@ public final class MedicationJdbc extends MedicationSupport {
  public Map<String,Object> draft(TrustedAccessContext a,UUID command,OrderInput raw,Instant now){
   String auth=gate.authorizationRef();need(a,"medication:prescribe");
   OrderInput o=MedicationModel.validate(raw);Objects.requireNonNull(command);
-  OrderContent x=resolve(a,o);String hash=orderHash(o);
+  OrderContent x=MedicationModel.inScope(a,o.patientId())?resolve(a,o):null;String hash=orderHash(o);   // outside the scope guarded refuses, or replays without the content
   return guarded(a,o.patientId(),"medication.draft",command,auth,"medication:prescribe",c->{
    PatientSafetyState.lock(c,a,o.patientId());
    var prior=replay(c,a,command,"medication.draft",hash);if(prior.isPresent())return prior.get();
@@ -92,8 +92,8 @@ public final class MedicationJdbc extends MedicationSupport {
  public Map<String,Object> revise(TrustedAccessContext a,UUID command,UUID order,int ifVersion,OrderInput raw,Instant now){
   String auth=gate.authorizationRef();need(a,"medication:prescribe");
   OrderInput o=MedicationModel.validate(raw);Objects.requireNonNull(command);
-  OrderContent x=resolve(a,o);String hash=MedicationModel.fingerprint(order,ifVersion,orderHash(o));
-  UUID patient=patientOf(a,order);
+  UUID patient=patientOf(a,order);String hash=MedicationModel.fingerprint(order,ifVersion,orderHash(o));
+  OrderContent x=MedicationModel.inScope(a,patient)?resolve(a,o):null;
   return guarded(a,patient,"medication.revise",command,auth,"medication:prescribe",c->{
    PatientSafetyState.lock(c,a,patient);
    var prior=replay(c,a,command,"medication.revise",hash);if(prior.isPresent())return prior.get();
@@ -114,12 +114,12 @@ public final class MedicationJdbc extends MedicationSupport {
   boolean complete(){return snapshot.complete();}
  }
  private record Target(UUID patient,RuleEvaluator evaluator){}
- /** The patient to lock, and the rule content for this order's medicine, fetched before that lock. */
+ /** The patient to lock, and the rule content for this order's medicine, fetched before that lock. Not fetched outside the patient scope: there guarded refuses, or replays without it, and an M30 refusal must not confirm the order. */
  private Target target(TrustedAccessContext a,UUID order){
   record Row(UUID patient,UUID entry,long version){}
   Row r=tx(c->SafetySql.one(c,"SELECT o.patient_id,v.formulary_entry_id,v.formulary_version FROM medication_orders o JOIN medication_order_versions v ON v.tenant_id=o.tenant_id AND v.order_id=o.order_id AND v.version=o.current_version WHERE o.tenant_id=? AND o.order_id=?",
    x->new Row(x.getObject(1,UUID.class),x.getObject(2,UUID.class),x.getLong(3)),a.tenantId(),order).orElseThrow(()->new SafetyRefused("not_found")));
-  return new Target(r.patient(),evaluator.forDecision(a,r.entry(),r.version()));
+  return new Target(r.patient(),MedicationModel.inScope(a,r.patient())?evaluator.forDecision(a,r.entry(),r.version()):null);
  }
  private static PatientFacts patientFacts(Connection c,TrustedAccessContext a,UUID patient,UUID order) throws SQLException {
   List<String> codes=new ArrayList<>();boolean uncoded=false;
@@ -349,20 +349,20 @@ public final class MedicationJdbc extends MedicationSupport {
   return map("orderId",r.getObject(1,UUID.class).toString(),"patientId",r.getObject(2,UUID.class).toString(),"status",r.getString(3),"version",(long)r.getInt(4),"prescriberId",r.getObject(5,UUID.class).toString(),"updatedAt",r.getTimestamp(6).toInstant().toString(),
    "medication",r.getString(7),"priority",r.getString(8),"reviewRequired",r.getBoolean(9),"currentRevision",r.getLong(10),"assessedRevision",a,"openStop",r.getBoolean(12));
  }
- /** Every read is limited to the patients of the session, before any LIMIT; an empty list means no patient (PatientCareScopePort). */
+ /** Every read is limited to the patients of the session, before any LIMIT; an empty list means no patient (PatientCareScopePort) unless the session also holds medication:facility. */
  private static Array scope(Connection c,TrustedAccessContext a) throws SQLException{return c.createArrayOf("uuid",a.permittedPatientIds().toArray());}
- private static boolean outside(TrustedAccessContext a,UUID patient){return !a.permittedPatientIds().contains(patient);}
+ private static boolean outside(TrustedAccessContext a,UUID patient){return !MedicationModel.inScope(a,patient);}
  public List<Map<String,Object>> worklist(TrustedAccessContext a,UUID patient){
   gate.authorizationRef();need(a,"medication:read");
   if(patient!=null&&outside(a,patient))return List.of();
-  return tx(c->patient==null?SafetySql.query(c,"SELECT "+WORK_COLS+WORK_FROM+" AND o.patient_id=ANY(?) AND o.status IN ('DRAFT','AUTHORIZED','HELD') ORDER BY o.updated_at DESC LIMIT 200",MedicationJdbc::workRow,a.tenantId(),a.facilityId(),scope(c,a))
+  return tx(c->patient==null?SafetySql.query(c,"SELECT "+WORK_COLS+WORK_FROM+" AND (? OR o.patient_id=ANY(?)) AND o.status IN ('DRAFT','AUTHORIZED','HELD') ORDER BY o.updated_at DESC LIMIT 200",MedicationJdbc::workRow,a.tenantId(),a.facilityId(),a.capabilities().contains(MedicationModel.FACILITY),scope(c,a))
    :SafetySql.query(c,"SELECT "+WORK_COLS+WORK_FROM+" AND o.patient_id=? ORDER BY o.updated_at DESC LIMIT 200",MedicationJdbc::workRow,a.tenantId(),a.facilityId(),patient));
  }
  /** S07. Which inputs changed comes from the revision log, so nothing can be queued without a recorded change. */
  public List<Map<String,Object>> reassessmentQueue(TrustedAccessContext a){
   gate.authorizationRef();need(a,"medication:read");
   return tx(c->{
-   var rows=SafetySql.query(c,"SELECT "+WORK_COLS+WORK_FROM+" AND o.patient_id=ANY(?) AND "+REVIEW+" ORDER BY o.updated_at LIMIT 200",MedicationJdbc::workRow,a.tenantId(),a.facilityId(),scope(c,a));
+   var rows=SafetySql.query(c,"SELECT "+WORK_COLS+WORK_FROM+" AND (? OR o.patient_id=ANY(?)) AND "+REVIEW+" ORDER BY o.updated_at LIMIT 200",MedicationJdbc::workRow,a.tenantId(),a.facilityId(),a.capabilities().contains(MedicationModel.FACILITY),scope(c,a));
    List<Map<String,Object>> out=new ArrayList<>();
    for(var row:rows){
     Map<String,Object> m=new LinkedHashMap<>(row);

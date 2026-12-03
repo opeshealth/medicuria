@@ -96,3 +96,14 @@ M09 checks open only when the M30 connection (see the M08 document) and every `S
 * M30 and M36 are read just before the patient lock, as in M08, and again for each retry. Under the lock the order is read again. The early answers are used only if the dose, patient, order version, medicine and formulary version are the same; otherwise `stale_version`. A withdrawal in M30 that lands during the wait for the lock (500 ms budget per attempt) is seen by the next read, not by this one. Holding the lock did not prevent that either, because M30 does not take it.
 
 Limits: M36 supplies a verified patient-device association and numeric readings. It has no wristband text, lot or expiry. The journeys use in-memory peers with the published JSON shapes; no live M36 scanner or service run exists. The production chart mounts these settings and tokens when `bedsideDevices` is enabled, off by default (`deploy/production/CLINICAL_OPTIONAL_CONNECTIONS.md`). Rendering is tested; no cluster has run it.
+
+## 2026-12-03: commands stay inside the session's patients
+Check, witness, administer, not-given and correct now apply the patient scope of the reads, on the server and before any lock. A nurse needs the patient in the care list, or `medication:facility` (the capability M08 uses). An empty list is no patient. Outside the scope the answer is `not_found`, nothing is written and the refusal is audited. Naming an own patient with a dose or check of a patient outside the scope also answers `not_found`; for a patient inside the scope `wrong_patient` is kept as the bedside safety message.
+
+The scope is decided before M30 or M36 is asked, so an outage or a withdrawn medicine never answers for a patient outside it.
+
+An actor can replay its own committed command after the patient left its list. Policy commands name no patient and are unchanged. The synthetic nurse and witness already hold a care list, so no persona changes.
+
+**Before enabling M09:** make sure the care list of ward staff covers the patients they give medicines to, or grant `medication:facility` where policy allows ward-wide cover.
+
+Test: `DoseAdministrationPgIntegrationTest.everyCommandStaysInsideTheCareScopeOfTheSession`.

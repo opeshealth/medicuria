@@ -3,6 +3,7 @@ import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
+import {PersonalInbox} from "./PersonalInbox";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 export type Screen="M37-S01"|"M37-S02"|"M37-S03"|"M37-S04";
 type Locale="en"|"fr";
@@ -65,12 +66,13 @@ async function api<T>(method:"GET"|"POST"|"PUT",path:string,body?:unknown,query?
   return {ok:false,error:typeof e?.error==="string"?e.error:typeof e?.code==="string"?e.code:"request_failed",status:res.status};
  }catch{return {ok:false,error:"operations_unavailable",status:0};}
 }
+export type NotificationApi=typeof api;
 function Field({id,label,value,onChange}:{id:string;label:string;value:string;onChange:(v:string)=>void}){
  return <label className={styles.field} htmlFor={id}>{label}<input id={id} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
 }
 export function NotificationWorkbench({screen}:{screen:Screen}){
  const [lang,setLang]=useShellLanguage();const t=dict[lang];
- const failuresView=screen==="M37-S04";
+ const failuresView=screen==="M37-S04",personal=screen==="M37-S01"||screen==="M37-S02";const [inbox,setInbox]=useState(false);
  const [rows,setRows]=useState<Job[]>([]),[state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
  const [filter,setFilter]=useState(""),[sel,setSel]=useState<Job|null>(null),[attempts,setAttempts]=useState<Attempt[]>([]),[receipts,setReceipts]=useState<Receipt[]>([]);
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[when,setWhen]=useState("");
@@ -155,7 +157,8 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {state==="loading"&&<p role="status">{t.loading}</p>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
-  {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
+  {personal&&<PersonalInbox api={api} lang={lang} onAvailable={setInbox}/>}
+  {state==="forbidden"&&!(personal&&inbox)&&<div role="alert"><RefusalState kind="role"/></div>}
   {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}
   {state==="ready"&&screen!=="M37-S03"&&<div className={styles.panel}>
    <div className={styles.head}><h2>{failuresView?t.failuresTitle:current[lang]}</h2><button type="button" disabled={busy} onClick={()=>void load()}>{t.refresh}</button></div>

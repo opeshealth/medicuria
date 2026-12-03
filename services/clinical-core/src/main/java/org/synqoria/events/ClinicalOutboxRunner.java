@@ -16,17 +16,21 @@ import java.util.concurrent.TimeUnit;
 public final class ClinicalOutboxRunner {
  private static final int BATCH=50,LEASE_SECONDS=60;
  private final ClinicalOutboxDispatcher dispatcher;private final Set<String> aggregateTypes;private final ClinicalOutboxDispatcher.Sink sink;private final Clock clock;
+ private final String orderKey;
  private final UUID worker=UUID.randomUUID();
  /** A loop without a completed round for this long no longer counts as running. */
  public static final Duration STALL=Duration.ofSeconds(60);
  public enum State {NOT_RUNNING,STALLED,RUNNING}
  private volatile Instant startedAt,lastRoundAt;private volatile ClinicalOutboxDispatcher.Backlog backlog;
- public ClinicalOutboxRunner(ClinicalOutboxDispatcher dispatcher,Set<String> aggregateTypes,ClinicalOutboxDispatcher.Sink sink,Clock clock){
+ public ClinicalOutboxRunner(ClinicalOutboxDispatcher dispatcher,Set<String> aggregateTypes,ClinicalOutboxDispatcher.Sink sink,Clock clock){this(dispatcher,aggregateTypes,null,sink,clock);}
+ /** {@code orderKey}: the payload field whose events go out in revision order, or null. */
+ public ClinicalOutboxRunner(ClinicalOutboxDispatcher dispatcher,Set<String> aggregateTypes,String orderKey,ClinicalOutboxDispatcher.Sink sink,Clock clock){
+  this.orderKey=orderKey;
   this.dispatcher=Objects.requireNonNull(dispatcher);this.aggregateTypes=Set.copyOf(aggregateTypes);this.sink=Objects.requireNonNull(sink);this.clock=Objects.requireNonNull(clock);
   if(this.aggregateTypes.isEmpty())throw new IllegalArgumentException("aggregate types");
  }
  public ClinicalOutboxDispatcher.RunResult runOnce(){
-  var result=dispatcher.runOnce(worker,clock.instant(),BATCH,LEASE_SECONDS,aggregateTypes,sink);
+  var result=dispatcher.runOnce(worker,clock.instant(),BATCH,LEASE_SECONDS,aggregateTypes,orderKey,sink);
   backlog=dispatcher.backlog(aggregateTypes);lastRoundAt=clock.instant();
   return result;
  }

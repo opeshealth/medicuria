@@ -76,3 +76,31 @@ Each fault below was reproduced on PostgreSQL 18.6 with the restricted runtime r
 **Not included:** a preliminary report document. Verified results are readable individually before the final report, and critical results notify at verification.
 
 The change to V143 was made before that migration was merged or released. A database that already applied an earlier draft of V143 must be rebuilt.
+
+## 2026-12-03: reports and critical alerts reach M37
+`LabNotificationRelay` hands M11 outbox events to M37's MESSAGE workflow. It reuses the fenced outbox dispatcher of the bed projection and the M37 message path of M06 and M14.
+
+| Event | Recipient | Template |
+| --- | --- | --- |
+| `lab.report.released` | ordering clinician | `M11_REPORT_RELEASED` |
+| `lab.report.amended` | ordering clinician | `M11_REPORT_AMENDED` |
+| `lab.critical.created` | recipient of the alert | `M11_CRITICAL_RESULT` |
+| `lab.critical.escalated` | `role:<escalation role>` | `M11_CRITICAL_ESCALATED` |
+| `lab.critical.attempted`, `lab.critical.acknowledged` | nobody | none |
+
+* A message carries a fixed title and record identifiers. It has no patient, test, value or interpretation.
+* The outbox event id is the M37 command id, so a repeat finds the same message.
+* An amendment waits until the earlier report of the same order is handed over, so the newest message is the newest report.
+* An M37 outage keeps the event pending with `last_error_class` `M37_UNAVAILABLE` and an ERROR log line. It is never dead-lettered for that. A refusal by M37 is dead-lettered after 10 attempts.
+* The relay uses the restricted outbox dispatcher role. That role cannot read a laboratory table.
+
+Settings: `SYNQORIA_OUTBOX_DB_*` and `SYNQORIA_M11_ALERTS_` + `ORIGIN`, `ISSUER`, `AUDIENCE`, `SERVICE_ACTOR_ID`, `TOKEN_DIR`. The service token carries `m37:create` only, one file per facility. When a setting is missing or invalid, startup warns, nothing is claimed and the events stay pending.
+
+Limits:
+* An escalation names a role, not a person, so it is in nobody's personal inbox. Every holder of `lab:critical_ack` sees the escalated alert on M11-S08.
+* Acknowledging an M37 message does not acknowledge the critical result. M11 stays the record of that.
+* M37 sends a message only after the hospital registers and activates the four templates. The personal inbox shows it before that.
+* The production chart mounts these settings and tokens when `laboratoryAlerts` is enabled, off by default (`deploy/production/CLINICAL_OPTIONAL_CONNECTIONS.md`). Rendering is tested; no cluster has run it. The synthetic deployment has no HTTPS service-token peer, so the relay is closed there.
+* The relay journeys use an in-memory M37 with the published answer shapes. `contracts/m11-alerts-m37.json` ties both services to the same message. No live M11 to M37 run exists.
+
+Standards used as the default: transactional outbox with at-least-once delivery and an idempotent receiver, ISO 15189 (amended reports and critical results), and data minimisation (GDPR Article 5). Tests: `LabNotificationRelayPgIntegrationTest`, `ServiceReaderTest`, `M11AlertContractTest`.

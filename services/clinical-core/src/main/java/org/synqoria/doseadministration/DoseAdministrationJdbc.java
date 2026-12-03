@@ -12,6 +12,7 @@ import java.util.function.Supplier;
 import org.synqoria.facility.BedOccupancyJdbc;
 import org.synqoria.doseadministration.DoseAdministrationModel.*;
 import org.synqoria.doseadministration.DoseAdministrationPorts.*;
+import org.synqoria.medication.MedicationModel;
 import org.synqoria.safety.*;
 import org.synqoria.safety.PatientSafetyState.Locked;
 import org.synqoria.safety.PatientSafetyState.Snapshot;
@@ -55,11 +56,22 @@ public final class DoseAdministrationJdbc {
  private <E,T> T guarded(TrustedAccessContext a,UUID patient,String op,UUID command,String auth,String capability,Supplier<E> early,Function<E,Work<T>> w){
   try{
    need(a,capability);
+   scope(a,patient,command);
    for(int attempt=0;;attempt++){   // architecture s7: at most two whole-transaction retries; commands are idempotent by id
     try{return tx(w.apply(early.get()));}
     catch(SafetyRefused r){if(attempt>=2||!(r.code().equals("lock_timeout")||r.code().equals("serialization_conflict")))throw r;}
    }
   }catch(SafetyRefused r){SafetyAudit.recordRefusal(connections,a,patient,DoseAdministrationModel.MODULE,op,command,auth,r.code());throw r;}
+ }
+ /** The same rule as M08 (MedicationSupport.scope): not_found outside the session's patients, except for the replay of a command this actor already committed. */
+ private void scope(TrustedAccessContext a,UUID patient,UUID command){
+  if(patient==null||MedicationModel.inScope(a,patient))return;
+  if(command==null||!tx(c->ownCommand(c,a,command),NONE))throw new SafetyRefused("not_found");
+ }
+ private static boolean ownCommand(Connection c,TrustedAccessContext a,UUID command) throws SQLException {
+  for(var t:Map.of("medication_dose_records","actor_id","medication_dose_checks","checked_by","medication_dose_witness_attestations","witness_id","medication_dose_corrections","actor_id").entrySet())
+   if(SafetySql.one(c,"SELECT 1 FROM "+t.getKey()+" WHERE tenant_id=? AND facility_id=? AND command_id=? AND "+t.getValue()+"=?",r->1,a.tenantId(),a.facilityId(),command,a.actorId()).isPresent())return true;
+  return false;
  }
  private static void need(TrustedAccessContext a,String capability){if(!a.capabilities().contains(capability))throw new SafetyRefused("permission_denied");}
  private static String hash(Object input){
@@ -129,7 +141,7 @@ public final class DoseAdministrationJdbc {
  private DoseOrder order(Connection c,TrustedAccessContext a,UUID doseId,UUID patient,long expectedVersion) throws SQLException {
   DoseOrder o=ports.orders().lockDose(c,a,doseId).orElseThrow(()->new SafetyRefused("not_found"));
   if(!doseId.equals(o.doseId()))throw new SafetyRefused("dose_source_unavailable");
-  if(!patient.equals(o.patientId()))throw new SafetyRefused("wrong_patient");
+  if(!patient.equals(o.patientId()))throw new SafetyRefused(MedicationModel.inScope(a,o.patientId())?"wrong_patient":"not_found");   // a dose of a patient outside the session is not confirmed to exist
   if(o.orderVersion()!=expectedVersion)throw new SafetyRefused("stale_version");
   return o;
  }
@@ -155,7 +167,7 @@ public final class DoseAdministrationJdbc {
   DoseOrder o;
   try{o=tx(c->ports.orders().readDose(c,a,doseId).orElse(null),NONE);}
   catch(SafetyRefused r){o=null;}   // the locked read below gives the real refusal, and a replay needs no content
-  if(o==null)return new Early(null,null,Verdict.UNKNOWN);
+  if(o==null||!MedicationModel.inScope(a,o.patientId()))return new Early(null,null,Verdict.UNKNOWN);   // M30 and M36 are not asked about a patient outside the session; order() refuses
   return new Early(o,ports.formulary().decide(a,o.medication(),o.medicationVersion()),scanRef==null?Verdict.UNKNOWN:ports.bedside().verify(a,o,scanRef));
  }
  /** The early answers count only for the same dose, patient, order version and medicine version as the locked order. */
@@ -180,7 +192,9 @@ public final class DoseAdministrationJdbc {
   return SafetyJson.render(out);
  }
  private static boolean exists(Connection c,TrustedAccessContext a,UUID dose) throws SQLException {
-  return SafetySql.one(c,"SELECT 1 FROM medication_dose_records WHERE tenant_id=? AND dose_id=?",r->1,a.tenantId(),dose).isPresent();
+  var patient=SafetySql.one(c,"SELECT patient_id FROM medication_dose_records WHERE tenant_id=? AND dose_id=?",r->r.getObject(1,UUID.class),a.tenantId(),dose);
+  if(patient.isPresent()&&!MedicationModel.inScope(a,patient.get()))throw new SafetyRefused("not_found");
+  return patient.isPresent();
  }
  private static String priorTable(Connection c,TrustedAccessContext a,UUID command) throws SQLException {
   for(String t:List.of("medication_dose_records","medication_dose_checks","medication_dose_witness_attestations","medication_dose_corrections"))
@@ -265,6 +279,7 @@ public final class DoseAdministrationJdbc {
    privilege(c,a,p,now);
    if(in.checkId()!=null){
     var ck=SafetySql.one(c,"SELECT dose_id,patient_id,checked_by FROM medication_dose_checks WHERE tenant_id=? AND facility_id=? AND check_id=?",r->new Object[]{r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class)},a.tenantId(),a.facilityId(),in.checkId()).orElseThrow(()->new SafetyRefused("not_found"));
+    if(!MedicationModel.inScope(a,(UUID)ck[1]))throw new SafetyRefused("not_found");
     if(!in.doseId().equals(ck[0])||!in.patientId().equals(ck[1]))throw new SafetyRefused("witness_invalid");
     if(a.actorId().equals(ck[2]))throw new SafetyRefused("witness_same_as_actor");
    }else if("ADMINISTRATION".equals(in.purpose())&&p.downtimeProcedureRef()==null)throw new SafetyRefused("check_required");
@@ -449,7 +464,6 @@ public final class DoseAdministrationJdbc {
  public Map<String,Object> administrationRecord(TrustedAccessContext a,UUID patient,Instant now){
   String auth=gate.authorizationRef();
   return guarded(a,patient,"medication.read.mar",null,auth,DoseAdministrationModel.CAP_READ,c->{
-   if(!a.permittedPatientIds().contains(patient))throw new SafetyRefused("not_found");   // an empty list means no patient (PatientCareScopePort)
    patientVisible(c,a,patient);
    Policy p=policy(c,a);
    List<DoseOrder> doses=ports.orders().dueDoses(c,a,patient);
@@ -478,7 +492,7 @@ public final class DoseAdministrationJdbc {
 
  private UUID patientOf(TrustedAccessContext a,UUID dose){
   UUID p=tx(c->SafetySql.one(c,"SELECT patient_id FROM medication_dose_records WHERE tenant_id=? AND dose_id=?",r->r.getObject(1,UUID.class),a.tenantId(),dose).orElse(null));
-  if(p==null||!a.permittedPatientIds().contains(p))throw new SafetyRefused("not_found");
+  if(p==null||!MedicationModel.inScope(a,p))throw new SafetyRefused("not_found");
   return p;
  }
 

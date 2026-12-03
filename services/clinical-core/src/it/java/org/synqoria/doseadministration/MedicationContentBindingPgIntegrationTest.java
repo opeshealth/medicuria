@@ -23,8 +23,8 @@ import static org.synqoria.safety.SafetyPgFixture.*;
  */
 final class MedicationContentBindingPgIntegrationTest {
  private static void ready(){Assumptions.assumeTrue("1".equals(System.getenv("SYNQORIA_CC_PG_TEST")));}
- private static final Set<String> PRESCRIBER=Set.of("medication:read","medication:prescribe","medication:assess","medication:authorize","medication:override","medication:lifecycle","medication:config:propose","medication:config:approve","medication:dose:issue");
- private static final Set<String> PHARMACY=Set.of("medication:release:request","medication:release:consume","medication:release:confirm","medication:release:read","medication:read");
+ private static final Set<String> PRESCRIBER=Set.of("medication:facility","medication:read","medication:prescribe","medication:assess","medication:authorize","medication:override","medication:lifecycle","medication:config:propose","medication:config:approve","medication:dose:issue");
+ private static final Set<String> PHARMACY=Set.of("medication:facility","medication:release:request","medication:release:consume","medication:release:confirm","medication:release:read","medication:read");
  private final DoseAdministrationPgFixture m=new DoseAdministrationPgFixture();
  private final SafetyPgFixture fx=m.fx;
  private final ModuleGate m08=new ModuleGate("M08",Map.of("SYNQORIA_M08_ENABLED","true","SYNQORIA_M08_AUTHORIZATION_REF",AUTH)::get);
@@ -236,6 +236,26 @@ final class MedicationContentBindingPgIntegrationTest {
    @Override public Optional<DoseOrder> lockDose(Connection c,TrustedAccessContext a,UUID id)throws SQLException{return real.lockDose(c,a,id);}
    @Override public List<DoseOrder> dueDoses(Connection c,TrustedAccessContext a,UUID p)throws SQLException{return real.dueDoses(c,a,p);}
   };
+ }
+ @Test void outsideThePatientScopeTheAnswerIsNotFoundAndNoPeerIsAsked()throws Exception{
+  ready();setup();var d=dose();UUID open=draft(d.patient()),own=assessed();var nurse=m.nurse();var ck=m09(nurse).check(nurse,UUID.randomUUID(),check(d,goodScan(d)),fx.now);String scan=goodScan(d);
+  UUID done=UUID.randomUUID();var sent=input(d.patient(),"7","R1","routine");var first=orders(prescriber).draft(prescriber,done,sent,fx.now);
+  var calls=new java.util.concurrent.atomic.AtomicInteger();peers.onCall=calls::incrementAndGet;peers.entryStatus="WITHDRAWN";
+  var doctor=limited(prescriber,own);var ward=limited(nurse,own);long basis=rev(d.patient());
+  refused("not_found",()->orders(doctor).draft(doctor,UUID.randomUUID(),input(d.patient(),"7","R1","routine"),fx.now));
+  refused("not_found",()->orders(doctor).revise(doctor,UUID.randomUUID(),open,1,input(d.patient(),"7","R1","routine"),fx.now));
+  refused("not_found",()->orders(doctor).requestAssessment(doctor,UUID.randomUUID(),open,1,fx.now));
+  refused("not_found",()->orders(doctor).authorize(doctor,UUID.randomUUID(),open,1,basis,null,fx.now));
+  refused("not_found",()->orders(doctor).reassess(doctor,UUID.randomUUID(),d.order(),fx.now));
+  refused("not_found",()->m09(ward).check(ward,UUID.randomUUID(),check(d,scan),fx.now));
+  refused("not_found",()->m09(ward).administer(ward,UUID.randomUUID(),give(d,ck),fx.now));
+  refused("not_found",()->m09(ward).check(ward,UUID.randomUUID(),check(new Dose(d.order(),d.version(),own,d.dose()),scan),fx.now));   // an own patient named with a dose of another one
+  assertEquals(first.get("orderId"),orders(doctor).draft(doctor,done,sent,fx.now).get("orderId"),"the actor's own replay needs no content");
+  assertEquals(0,calls.get(),"M30 and M36 are not asked");assertEquals(0L,records(d.dose()));
+ }
+ private static TrustedAccessContext limited(TrustedAccessContext a,UUID patient){
+  var caps=new HashSet<>(a.capabilities());caps.remove("medication:facility");
+  return new TrustedAccessContext(a.tenantId(),a.facilityId(),a.actorId(),caps,Set.of(patient));
  }
  @Test void approvedDowntimeLateEntryIsAvailableOnlyWithBothConnections()throws Exception{
   ready();setup();var d=dose();var a=m.nurse();

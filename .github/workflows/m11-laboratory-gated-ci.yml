@@ -4,6 +4,7 @@ on:
     paths:
       - 'services/clinical-core/**'
       - 'contracts/openapi/synqoria-m11-laboratory-v1.json'
+      - 'contracts/m11-alerts-m37.json'
       - 'tools/gen_m11_openapi.py'
       - 'tools/pg_required/**'
       - 'tests/test_m11_laboratory_contract.py'
@@ -18,6 +19,7 @@ on:
     paths:
       - 'services/clinical-core/**'
       - 'contracts/openapi/synqoria-m11-laboratory-v1.json'
+      - 'contracts/m11-alerts-m37.json'
       - '.github/workflows/m11-laboratory-gated-ci.yml'
 permissions:
   contents: read

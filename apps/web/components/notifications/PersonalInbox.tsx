@@ -1,0 +1,44 @@
+"use client";
+import {useCallback,useEffect,useState} from "react";
+import Link from "next/link";
+import styles from "../../app/workforce/referrals/referrals.module.css";
+import type {NotificationApi} from "./NotificationWorkbench";
+type Row={item_id:string;title:string|null;severity:string|null;reference:string|null;template_ref:string|null;channel:string;state:string;ack_deadline_at:string|null;created_at:string};
+const PAGE=25;
+const dict={
+ en:{heading:"Messages to you",message:"Message",severity:"Priority",state:"State",received:"Received",deadline:"Acknowledge by",action:"Action",open:"Open laboratory record",ack:"Acknowledge",more:"Load more",empty:"No messages are addressed to you.",ok:"The message is acknowledged.",refused:"Action refused: ",failed:"Your messages could not be read: ",waiting:"Not delivered yet",refresh:"Refresh",note:"Acknowledging a message does not acknowledge a critical result. Do that on the laboratory record."},
+ fr:{heading:"Messages pour vous",message:"Message",severity:"Priorité",state:"État",received:"Reçu",deadline:"À acquitter avant",action:"Action",open:"Ouvrir le dossier de laboratoire",ack:"Acquitter",more:"Charger la suite",empty:"Aucun message ne vous est adressé.",ok:"Le message est acquitté.",refused:"Action refusée : ",failed:"Vos messages n'ont pas pu être lus : ",waiting:"Pas encore livré",refresh:"Actualiser",note:"Acquitter un message n'acquitte pas un résultat critique. Faites-le dans le dossier de laboratoire."}
+} as const;
+/** The M11 screen that owns the referenced record. The record itself is read there, inside the reader's own care scope. */
+const target=(reference:string|null)=>reference?.startsWith("m11:critical/")?"/workforce/clinical/M11-S08":reference?.startsWith("m11:order/")?"/workforce/clinical/M11-S09":null;
+/** Messages the server addressed to the signed-in person. Shown only to a person whose role holds an inbox; the delivery queue below is a separate staff duty. */
+export function PersonalInbox({api,lang,onAvailable}:{api:NotificationApi;lang:"en"|"fr";onAvailable:(v:boolean)=>void}){
+ const t=dict[lang];
+ const [rows,setRows]=useState<Row[]|null>(null),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[more,setMore]=useState(false);
+ const load=useCallback(async(before?:Row)=>{
+  const q:Record<string,string|number>={limit:PAGE};
+  if(before){q.beforeAt=new Date(before.created_at).toISOString();q.beforeId=before.item_id;}
+  const r=await api<Row[]>("GET","connectors/M37/inbox",undefined,q);
+  if(r.ok){setRows(p=>before&&p?[...p,...r.data]:r.data);setMore(r.data.length===PAGE);setError("");onAvailable(true);}
+  else{const none=r.status===401||r.status===403;setRows(null);setError(none?"":r.error);onAvailable(!none);}
+ },[api,onAvailable]);
+ useEffect(()=>{void load();},[load]);
+ const acknowledge=async(id:string)=>{
+  if(busy)return;setBusy(true);setNotice("");
+  try{const r=await api("POST","connectors/M37/"+id+"/acknowledge");setNotice(r.ok?t.ok:t.refused+r.error.replaceAll("_"," "));if(r.ok)await load();}
+  finally{setBusy(false);}
+ };
+ if(error)return <div className={styles.panel} role="alert"><h2>{t.heading}</h2><p>{t.failed}{error.replaceAll("_"," ")}</p><div className={styles.actions}><button type="button" onClick={()=>void load()}>{t.refresh}</button></div></div>;
+ if(!rows)return null;
+ return <div className={styles.panel}>
+  <div className={styles.head}><h2>{t.heading}</h2><button type="button" disabled={busy} onClick={()=>void load()}>{t.refresh}</button></div>
+  <p className={styles.muted}>{t.note}</p>
+  <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
+  {!rows.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
+   <thead><tr><th>{t.message}</th><th>{t.severity}</th><th>{t.state}</th><th>{t.received}</th><th>{t.deadline}</th><th>{t.action}</th></tr></thead>
+   <tbody>{rows.map(m=>{const href=target(m.reference);return <tr key={m.item_id}><td>{m.title||m.template_ref||"—"}</td><td>{m.severity||"—"}</td><td>{m.state.replaceAll("_"," ")}</td><td>{new Date(m.created_at).toLocaleString(lang)}</td>
+    <td>{m.ack_deadline_at?new Date(m.ack_deadline_at).toLocaleString(lang):"—"}</td>
+    <td>{href&&<Link href={href}>{t.open}</Link>} {m.state==="DELIVERED"||m.state==="ESCALATED"?<button type="button" disabled={busy} onClick={()=>void acknowledge(m.item_id)}>{t.ack}</button>:m.state!=="ACKNOWLEDGED"&&<span className={styles.muted}>{t.waiting}</span>}</td></tr>;})}</tbody></table></div>}
+  {more&&<div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load(rows[rows.length-1])}>{t.more}</button></div>}
+ </div>;
+}
