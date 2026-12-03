@@ -65,7 +65,8 @@ public class Platform {
    List<String> scope=jwt.getClaimAsStringList("medicuria_tenant_scope");     // absent = platform-wide operator; present = only these tenants
    Set<UUID> tenants=new HashSet<>();
    if(scope!=null){if(scope.isEmpty()||scope.size()>200)throw new Violation("grant_denied");for(String ts:scope)tenants.add(UUID.fromString(ts));}
-   return new Actor(id,cell,facility,distinct,tenants);
+   String fenceCell=jwt.getClaimAsString("medicuria_fence_cell");             // the one hospital cell of an epoch worker token
+   return new Actor(id,cell,facility,distinct,tenants,fenceCell==null?null:UUID.fromString(fenceCell));
   }catch(IllegalArgumentException|NullPointerException e){throw new Violation("identity_denied");}
  }
 
@@ -102,7 +103,7 @@ public class Platform {
     case "route_unavailable"->HttpStatus.SERVICE_UNAVAILABLE;
     case "database_role_denied"->HttpStatus.SERVICE_UNAVAILABLE;
     case "identity_denied","grant_expired"->HttpStatus.UNAUTHORIZED;
-    case "permission_denied","grant_denied","approver_must_be_independent","completer_must_be_independent","tenant_scope_denied"->HttpStatus.FORBIDDEN;
+    case "permission_denied","grant_denied","approver_must_be_independent","completer_must_be_independent","tenant_scope_denied","cell_scope_denied"->HttpStatus.FORBIDDEN;
     default->HttpStatus.UNPROCESSABLE_ENTITY;
    };
   }

@@ -1,6 +1,10 @@
 # Medicuria production values. Every empty value is a required deployer input (see deploy/production/REQUIRED_INPUTS.md); the chart refuses to render without it.
 # Nothing here is a real endpoint, key, or credential. Resource figures are engineering starting points, not load-tested.
 
+# "standalone" is an ordinary hospital and never runs M39. Only "distributed" allows the cell fleet: cell-lifecycle-core and clinicalCore.cellPlacements.
+# Read the M39 fleet runbook first: each cell needs its own certificate, workload token and database logins.
+deploymentProfile: standalone
+
 # Optional feed for nursing shift-bound commands. Module activation is governed separately by gatedModules.M10.
 # Use only UUIDs here. Each site-issued service token stays in the external store.
 nursingRoster:
@@ -9,15 +13,19 @@ nursingRoster:
   facilityIds: []
   refreshSeconds: 30
 
+# M07 allergy list changes to M26. The worker asks the issuer (oidc.tokenEndpoint) for its M26 writer token as this client and renews it; a token lives 900 seconds at most.
 nutritionDelivery:
   enabled: false
+  writerClientId: ""
   configMap: ""
   policyConfigMap: ""
 
-# Optional M04 bed projection worker inside clinical-core. The provision job turns medicuria_outbox_dispatcher into a login.
-# Its password comes from <pathPrefix>/clinical-core/outbox-db-password.
+# M04 bed projection worker inside clinical-core, on by default. The provision job turns medicuria_outbox_dispatcher into a restricted login.
+# Its password is at <pathPrefix>/clinical-core/outbox-db-password. generatePassword lets External Secrets create it once; set false when the store is read-only
+# and put the value there yourself.
 bedProjection:
-  enabled: false
+  enabled: true
+  generatePassword: true
 
 # Optional M08 reader of reviewed M30 content, and the M09 reader of M36 bedside scans. See CLINICAL_OPTIONAL_CONNECTIONS.md.
 # M09 needs both. They supply no clinical content, and gatedModules.M08 and M09 stay a separate decision.
@@ -56,8 +64,10 @@ observationAlerts:
   refreshSeconds: 30
 
 # Optional relay of M11 report and critical alert events to M37. Needs bedProjection, which supplies the outbox login. See CLINICAL_OPTIONAL_CONNECTIONS.md.
+# With clientId the relay asks the issuer (oidc.tokenEndpoint) for its token and renews it; without it the site stores a token per facility.
 laboratoryAlerts:
   enabled: false
+  clientId: ""
   serviceActorId: ""
   facilityIds: []
   refreshSeconds: 30
@@ -98,6 +108,8 @@ database:
 
 oidc:
   issuer: ""
+  # Token endpoint under the issuer, for workers that ask for their own tokens. Required by nutritionDelivery and laboratoryAlerts.clientId.
+  tokenEndpoint: ""
   jwksUri: ""
   jwksPins: ""
   maxLoginAgeSeconds: ""
@@ -211,7 +223,7 @@ services:
       requests: {cpu: 100m, memory: 512Mi}
       limits: {cpu: "1", memory: 768Mi}
   cell-lifecycle-core:
-    enabled: true
+    enabled: false
     host: ""
     oidcAudience: ""
     replicas: 2

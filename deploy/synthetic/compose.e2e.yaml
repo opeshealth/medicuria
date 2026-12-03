@@ -21,6 +21,13 @@ services:
       MEDICURIA_M32_CLIENT_SECRET_FILE: /run/medicuria/m32_client_secret
       MEDICURIA_M32_AUDIENCE: medicuria-synthetic-privacy
       MEDICURIA_M32_POLICY_FILE: /run/medicuria/m32_policy.txt
+      # Laboratory alerts go to M37 with a token the relay asks from the issuer.
+      MEDICURIA_M11_ALERTS_ORIGIN: https://ops-api-synthetic.test:8443
+      MEDICURIA_M11_ALERTS_ISSUER: https://oidc-synthetic.test
+      MEDICURIA_M11_ALERTS_AUDIENCE: medicuria-synthetic-operations
+      MEDICURIA_M11_ALERTS_TOKEN_ENDPOINT: https://oidc-synthetic.test/token
+      MEDICURIA_M11_ALERTS_CLIENT_ID: medicuria-synthetic-m11-alerts
+      MEDICURIA_M11_ALERTS_CLIENT_SECRET_FILE: /run/medicuria/m11_alerts_client_secret
       MEDICURIA_M07_ENABLED: "true"
       MEDICURIA_M07_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
       MEDICURIA_M08_ENABLED: "true"
@@ -118,6 +125,45 @@ services:
       - ./e2e:/app/deploy/synthetic/e2e:ro
     depends_on:
       secrets-init: { condition: service_completed_successfully }
+
+  # M07 allergy list changes to M26 nutrition. It asks the issuer for its M26 writer token and renews it. Until seed.sh wrote the facility binding, and for a patient
+  # without an active M32 directive, deliveries stay pending and are retried.
+  m07-nutrition-delivery:
+    image: medicuria-synthetic/clinical-core
+    networks: [backend]
+    restart: "on-failure:10"
+    read_only: true
+    tmpfs: ["/tmp"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    healthcheck: { disable: true }
+    entrypoint: ["sh", "-c", ". /run/medicuria/service.env && exec java $$JAVA_OPTS -cp '/app/app.jar:/app/lib/*' org.medicuria.events.nutrition.NutritionDeliveryMain run"]
+    environment:
+      MEDICURIA_NUTRITION_RELAY_DB_HOST: postgres
+      MEDICURIA_NUTRITION_RELAY_DB_PORT: "5432"
+      MEDICURIA_NUTRITION_RELAY_DB_NAME: clinical_synthetic_test
+      MEDICURIA_NUTRITION_RELAY_DB_LOGIN: medicuria_nutrition_relay
+      MEDICURIA_NUTRITION_RELAY_DB_PASSWORD_FILE: /run/medicuria/db_password
+      MEDICURIA_NUTRITION_RELAY_DB_CA_FILE: /run/medicuria/ca.pem
+      MEDICURIA_NUTRITION_RELAY_ORIGIN: https://nutrition-api-synthetic.test:8443
+      MEDICURIA_NUTRITION_RELAY_AUDIENCE: medicuria-synthetic-nutrition
+      MEDICURIA_NUTRITION_RELAY_ISSUER: https://oidc-synthetic.test
+      MEDICURIA_NUTRITION_RELAY_CONSENT_ORIGIN: https://privacy-api-synthetic.test:8443
+      MEDICURIA_NUTRITION_RELAY_RECIPIENT: SYNTHETIC_CARE_TEAM
+      MEDICURIA_NUTRITION_RELAY_WRITER_TOKEN_ENDPOINT: https://oidc-synthetic.test/token
+      MEDICURIA_NUTRITION_RELAY_WRITER_CLIENT_ID: medicuria-synthetic-m07-writer
+      MEDICURIA_NUTRITION_RELAY_WRITER_CLIENT_SECRET_FILE: /run/medicuria/writer_client_secret
+      MEDICURIA_M32_BASE_URL: https://privacy-api-synthetic.test:8443
+      MEDICURIA_M32_TOKEN_ENDPOINT: https://oidc-synthetic.test/token
+      MEDICURIA_M32_CLIENT_ID: medicuria-synthetic-m07-m32
+      MEDICURIA_M32_CLIENT_SECRET_FILE: /run/medicuria/m32_client_secret
+      MEDICURIA_M32_AUDIENCE: medicuria-synthetic-privacy
+      MEDICURIA_M32_POLICY_FILE: /run/medicuria/m32_policy.txt
+    volumes:
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: m07-nutrition-delivery } }
+    depends_on:
+      db-init: { condition: service_completed_successfully }
+      tls-edge: { condition: service_healthy }
 
   # M13 feed relay (M08 orders to M13). Same image as pharmacy-core; idles with no effect while the M13 gate is closed.
   m13-feed-relay:

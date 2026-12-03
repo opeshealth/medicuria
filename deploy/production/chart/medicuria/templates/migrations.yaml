@@ -25,6 +25,38 @@
 {{- $manifest = printf "%smedicuria_clinical|medicuria_clinical_migrator|medicuria_outbox_dispatcher\n" $manifest -}}
 {{- $adminItems = append $adminItems (dict "key" "medicuria_outbox_dispatcher" "remote" "clinical-core/outbox-db-password") -}}
 {{- end -}}
+{{- if and .Values.bedProjection.enabled .Values.bedProjection.generatePassword }}
+{{- $once := dict "helm.sh/hook" "pre-install,pre-upgrade" "helm.sh/hook-weight" "-40" "helm.sh/hook-delete-policy" "before-hook-creation" }}
+---
+# The password of this installation is created once, inside the cluster, and goes straight to the secret store. It is in no values file and no Helm release.
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: {{ $prefix }}-outbox-db-password
+  labels: {{- include "medicuria.labels" $labels | nindent 4 }}
+  annotations: {{- toYaml $once | nindent 4 }}
+spec: {length: 48, digits: 12, symbols: 0, noUpper: false, allowRepeat: true}
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: {{ $prefix }}-outbox-db-password
+  labels: {{- include "medicuria.labels" $labels | nindent 4 }}
+  annotations: {{- toYaml $once | nindent 4 }}
+spec:
+  # A value that is already in the store is never replaced.
+  updatePolicy: IfNotExists
+  deletionPolicy: None
+  refreshInterval: 1h
+  secretStoreRefs:
+    - {kind: {{ .Values.secretStore.kind }}, name: {{ required "secretStore.name is required" .Values.secretStore.name }}}
+  selector:
+    generatorRef: {apiVersion: generators.external-secrets.io/v1alpha1, kind: Password, name: {{ $prefix }}-outbox-db-password}
+  data:
+    - match:
+        secretKey: password
+        remoteRef: {remoteKey: {{ required "secretStore.pathPrefix is required" .Values.secretStore.pathPrefix }}/clinical-core/outbox-db-password}
+{{- end }}
 ---
 {{ include "medicuria.externalSecret" (dict "root" $root "name" $admin "annotations" $hookSetup "items" $adminItems) }}
 ---

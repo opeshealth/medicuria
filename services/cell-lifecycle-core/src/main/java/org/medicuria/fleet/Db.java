@@ -52,6 +52,7 @@ public class Db {
    jdbc.queryForObject("SELECT set_config('medicuria.cell',?,true)",String.class,actor.cell().toString());
    jdbc.queryForObject("SELECT set_config('medicuria.facility',?,true)",String.class,actor.facility().toString());
    jdbc.queryForObject("SELECT set_config('medicuria.tenants',?,true)",String.class,actor.tenants().isEmpty()?"*":String.join(",",actor.tenants().stream().map(Object::toString).sorted().toList()));
+   jdbc.queryForObject("SELECT set_config('medicuria.fence_cell',?,true)",String.class,actor.fenceCell()==null?"":actor.fenceCell().toString());
    return op.get();
   }));
  }

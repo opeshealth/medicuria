@@ -23,7 +23,8 @@ ALERTS = {"enabled": True, "serviceActorId": ACTOR, "facilityIds": FACILITIES[:1
 RELAY = {"bedProjection": {"enabled": True}, "laboratoryAlerts": ALERTS}
 PEER = {"enabled": True, "serviceActorId": ACTOR, "facilityIds": FACILITIES}
 M06 = {"observationContent": {**PEER, "packageKey": "RENDER-ONLY"}, "observationDevices": PEER, "observationAlerts": PEER}
-OPTIONAL = ("MEDICURIA_OUTBOX_DB_", "MEDICURIA_M08_CONTENT_", "MEDICURIA_M09_DEVICES_", "MEDICURIA_M06_", "MEDICURIA_M11_ALERTS_")
+OUTBOX = {"MEDICURIA_OUTBOX_DB_URL", "MEDICURIA_OUTBOX_DB_USER", "MEDICURIA_OUTBOX_DB_PASSWORD"}
+OPTIONAL = ("MEDICURIA_M08_CONTENT_", "MEDICURIA_M09_DEVICES_", "MEDICURIA_M06_", "MEDICURIA_M11_ALERTS_")
 
 
 def render(values):
@@ -56,19 +57,28 @@ class OptionalClinicalConnections(unittest.TestCase):
         _, _, env = clinical(docs)
         self.assertEqual([name for name in env if name.startswith(OPTIONAL)], [])
         text = json.dumps(docs)
-        for trace in ("outbox-db-password", "m08-content", "m09-devices", "m06-", "m11-alerts"):
+        for trace in ("m08-content", "m09-devices", "m06-", "m11-alerts"):
             self.assertNotIn(trace, text)
-        self.assertNotIn("|medicuria_outbox_dispatcher", text)
-        off = {"bedProjection": {"enabled": False}, "medicationContent": {**CONTENT, "enabled": False},
+        off = {"medicationContent": {**CONTENT, "enabled": False},
                "bedsideDevices": {**DEVICES, "enabled": False}, "laboratoryAlerts": {**ALERTS, "enabled": False},
                **{key: {**value, "enabled": False} for key, value in M06.items()}}
         self.assertEqual(documents(off), docs, "a filled in but disabled connection changes nothing")
 
-    def test_bed_projection_login_is_provisioned_and_its_password_stays_in_the_store(self):
-        docs = documents({"bedProjection": {"enabled": True}})
+    def test_bed_projection_login_is_provisioned_by_default_and_its_password_stays_in_the_store(self):
+        docs = documents({})
         _, _, env = clinical(docs)
-        self.assertEqual({name for name in env if name.startswith(OPTIONAL)},
-                         {"MEDICURIA_OUTBOX_DB_URL", "MEDICURIA_OUTBOX_DB_USER", "MEDICURIA_OUTBOX_DB_PASSWORD"})
+        self.assertEqual({name for name in env if name.startswith("MEDICURIA_OUTBOX_DB_")}, OUTBOX)
+        push = resource(docs, "PushSecret", "commission-outbox-db-password")
+        self.assertEqual((push["spec"]["updatePolicy"], push["spec"]["deletionPolicy"]), ("IfNotExists", "None"), "an existing password is never replaced")
+        self.assertEqual(push["spec"]["data"], [{"match": {"secretKey": "password", "remoteRef": {"remoteKey": "render/only/clinical-core/outbox-db-password"}}}])
+        self.assertEqual(push["spec"]["selector"]["generatorRef"]["name"], resource(docs, "Password", "commission-outbox-db-password")["metadata"]["name"])
+        weight = lambda kind, name: int(resource(docs, kind, name)["metadata"]["annotations"]["helm.sh/hook-weight"])
+        self.assertLess(weight("PushSecret", "commission-outbox-db-password"), weight("ExternalSecret", "commission-db-admin"))
+        stored = documents({"bedProjection": {"generatePassword": False}})
+        self.assertFalse([d for d in stored if d["kind"] in ("PushSecret", "Password")])
+        self.assertEqual({name for name in clinical(stored)[2] if name.startswith("MEDICURIA_OUTBOX_DB_")}, OUTBOX)
+        off = documents({"bedProjection": {"enabled": False}})
+        self.assertNotIn("outbox", json.dumps(off).replace("medicuria_outbox_dispatcher ", "").lower())
         self.assertEqual(env["MEDICURIA_OUTBOX_DB_URL"]["value"], env["MEDICURIA_CLINICAL_DB_URL"]["value"])
         self.assertIn("sslmode=verify-full", env["MEDICURIA_OUTBOX_DB_URL"]["value"])
         self.assertEqual(env["MEDICURIA_OUTBOX_DB_USER"]["value"], "medicuria_outbox_dispatcher")
@@ -120,6 +130,50 @@ class OptionalClinicalConnections(unittest.TestCase):
             self.assertNotIn(f"MEDICURIA_{module}_ENABLED", env)
         self.assertFalse(any(doc["kind"] == "Secret" for doc in docs))
 
+    def test_the_alert_relay_can_ask_the_issuer_for_its_own_token(self):
+        issuer = {"oidc": {"tokenEndpoint": "https://idp.render.invalid/realms/render/token"}}
+        docs = documents({**RELAY, **issuer, "laboratoryAlerts": {**ALERTS, "clientId": "m11-alerts"}})
+        pod, _, env = clinical(docs)
+        settings = {name[len("MEDICURIA_M11_ALERTS_"):]: entry["value"] for name, entry in env.items() if name.startswith("MEDICURIA_M11_ALERTS_")}
+        self.assertNotIn("TOKEN_DIR", settings)
+        self.assertEqual((settings["TOKEN_ENDPOINT"], settings["CLIENT_ID"], settings["CLIENT_SECRET_FILE"]),
+                         (issuer["oidc"]["tokenEndpoint"], "m11-alerts", "/run/medicuria/m11-alerts/client-secret"))
+        self.assertEqual(next(v for v in pod["volumes"] if v["name"] == "m11-alerts")["secret"], {"secretName": "commission-m11-alerts-client", "defaultMode": 0o440})
+        self.assertEqual(resource(docs, "ExternalSecret", "commission-m11-alerts-client")["spec"]["data"],
+                         [{"secretKey": "client-secret", "remoteRef": {"key": "render/only/clinical-core/m11-alerts/client-secret"}}])
+        for endpoint in ("", "https://elsewhere.invalid/token", "http://idp.render.invalid/token"):
+            result = render({**RELAY, "laboratoryAlerts": {**ALERTS, "clientId": "m11-alerts"}, "oidc": {"tokenEndpoint": endpoint}})
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("oidc.tokenEndpoint on the issuer host", result.stderr)
+
+    def test_nutrition_delivery_renews_its_writer_token_itself(self):
+        values = {"nutritionDelivery": {"enabled": True, "writerClientId": "m07-writer", "configMap": "relay", "policyConfigMap": "relay-policy"},
+                  "gatedModules": {"M07": {"enabled": True, "authorizationRef": "RENDER-ONLY-REF"}},
+                  "services": {"nutrition-core": {"enabled": True, "host": "nutrition-core.render.invalid", "oidcAudience": "render-nutrition-core",
+                                                  "governed": {"allergyMaxAgeHours": "24", "mealWindowMinutes": "60"},
+                                                  "image": {"repository": "render.invalid/nutrition-core", "digest": "sha256:" + "0" * 64}}},
+                  "oidc": {"tokenEndpoint": "https://idp.render.invalid/realms/render/token"}}
+        docs = documents(values)
+        spec = resource(docs, "CronJob", "m07-nutrition-delivery")["spec"]["jobTemplate"]["spec"]["template"]["spec"]
+        env = {entry["name"]: entry["value"] for entry in spec["containers"][0]["env"]}
+        self.assertEqual(env["MEDICURIA_NUTRITION_RELAY_WRITER_CLIENT_ID"], "m07-writer")
+        self.assertNotIn("MEDICURIA_NUTRITION_RELAY_WRITER_TOKEN_FILE", env)
+        self.assertNotIn("writer-token", json.dumps(docs))
+        refused = render({**values, "nutritionDelivery": {**values["nutritionDelivery"], "writerClientId": ""}})
+        self.assertIn("writerClientId", refused.stderr)
+
+    def test_the_cell_fleet_needs_the_distributed_profile(self):
+        docs = documents({})
+        self.assertNotIn("cell-lifecycle", json.dumps(docs))
+        self.assertNotIn("MEDICURIA_CELL_PLACEMENTS", json.dumps(docs))
+        for values in ({"services": {"cell-lifecycle-core": {"enabled": True}}}, {"clinicalCore": {"cellPlacements": "route-a=1"}}):
+            refused = render(values)
+            self.assertNotEqual(refused.returncode, 0)
+            self.assertIn("requires deploymentProfile: distributed", refused.stderr)
+            self.assertEqual(render({**values, "deploymentProfile": "distributed"}).returncode, 0)
+        self.assertNotEqual(render({"deploymentProfile": "fleet"}).returncode, 0)
+        self.assertFalse([d for d in documents({"deploymentProfile": "distributed"}) if d["metadata"]["name"] == "cell-lifecycle-core"], "the profile alone starts nothing")
+
     def test_pod_security_and_network_policies_do_not_change(self):
         before, after = documents({}), documents({**BOTH, **M06, **RELAY})
         self.assertEqual([d for d in before if d["kind"] == "NetworkPolicy"], [d for d in after if d["kind"] == "NetworkPolicy"],
@@ -156,7 +210,7 @@ class OptionalClinicalConnections(unittest.TestCase):
                  ({"medicationContent": CONTENT, "clinicalCore": {"enabled": False}}, "requires clinicalCore"),
                  ({"bedProjection": {"enabled": True}, "clinicalCore": {"enabled": False}}, "bedProjection requires clinicalCore"),
                  ({"bedProjection": {"enabled": True, "password": "inline-value"}}, "bedProjection"),
-                 ({"laboratoryAlerts": ALERTS}, "laboratoryAlerts requires bedProjection"),
+                 ({"laboratoryAlerts": ALERTS, "bedProjection": {"enabled": False}}, "laboratoryAlerts requires bedProjection"),
                  ({**RELAY, "services": {"operations-core": {"enabled": False}}}, "laboratoryAlerts requires clinicalCore and operations-core"),
                  ({**BOTH, "oidc": {"issuer": "http://issuer.render.invalid"}}, "HTTPS issuer")]
         cases += [({**BOTH, "medicationContent": {**CONTENT, **change}}, next(iter(change))) for change in (

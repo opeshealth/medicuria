@@ -31,8 +31,14 @@ public final class Domain {
    RELEASE_MANAGE,RELEASE_APPROVE,ROLLOUT_OPERATE,MIGRATION_PLAN,MIGRATION_OPERATE,MIGRATION_APPROVE,CONFIG_MANAGE,CONFIG_APPROVE,FENCE_REPORT);
  }
  /** tenants empty = platform-wide operator; otherwise the operator is confined to those tenants (the database enforces it too). */
- public record Actor(UUID id,UUID cell,UUID facility,Set<String> grants,Set<UUID> tenants){
-  public Actor{grants=Set.copyOf(grants);tenants=Set.copyOf(tenants);}
+ public record Actor(UUID id,UUID cell,UUID facility,Set<String> grants,Set<UUID> tenants,UUID fenceCell){
+  /** fenceCell is the one hospital cell whose fence orders this token may read and confirm. It exists only with the permission, and the permission stands alone. */
+  public Actor{
+   grants=Set.copyOf(grants);tenants=Set.copyOf(tenants);
+   if(grants.contains(Perm.FENCE_REPORT)?grants.size()!=1||fenceCell==null:fenceCell!=null)throw new Violation("grant_denied");
+  }
+  public Actor(UUID id,UUID cell,UUID facility,Set<String> grants,Set<UUID> tenants){this(id,cell,facility,grants,tenants,null);}
+  public void requireFenceCell(UUID target){require(Perm.FENCE_REPORT);if(target==null||!target.equals(fenceCell))throw new Violation("cell_scope_denied");}
   public void require(String p){if(!grants.contains(p))throw new Violation("permission_denied");}
   public boolean has(String p){return grants.contains(p);}
   public boolean platformWide(){return tenants.isEmpty();}

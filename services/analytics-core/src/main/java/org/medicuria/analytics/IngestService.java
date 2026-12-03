@@ -22,6 +22,12 @@ public class IngestService {
  public record EventIn(String sourceEventId,String entityKey,long sourceVersion,Instant occurredAt,Map<String,Object> payload){}
  public record IngestRequest(List<EventIn> events){}
  public record DiscardRequest(String reason){}
+ /** source is null to ask again with the same contract. The key and the domain of a source never change. */
+ public record Resubmission(long expectedVersion,String note,SourceRequest source){}
+ /** expectedVersion 0 stands for the defaults, which have no row yet. */
+ public record FeedSettingsRequest(long expectedVersion,int runIntervalSeconds,int overlapMinutes,int batchSize,int maxPages){}
+ static final long CREDENTIAL_SECONDS=3600;
+ private static final java.security.SecureRandom RANDOM=new java.security.SecureRandom();
 
  private Map<String,Object> lockSource(UUID id,long expected){
   List<Map<String,Object>> r=db.rows("SELECT * FROM medicuria_analytics.sources WHERE id=? FOR UPDATE",id);
@@ -31,18 +37,27 @@ public class IngestService {
  }
  private Map<String,Object> source(UUID id){return db.one("SELECT * FROM medicuria_analytics.sources WHERE id=?",id);}
 
+ private static void validate(SourceRequest r){
+  if(r==null||!Domain.validKey(r.sourceKey())||r.name()==null||r.name().isBlank()||r.name().length()>160||r.ownerRef()==null||r.ownerRef().isBlank()||r.ownerRef().length()>120||
+     r.contractVersion()<1||r.maxLatenessMinutes()<1||r.maxLatenessMinutes()>43200||r.maxStalenessMinutes()<1||r.maxStalenessMinutes()>43200||
+     r.requiredFields()==null||r.requiredFields().isEmpty()||r.requiredFields().size()>40||r.requiredFields().stream().anyMatch(f->!Domain.validField(f)))throw new Violation("invalid_source");
+  Perm.readFor(r.domain());
+ }
+ /** The whole contract goes into the audit record, so every approved version can be read back. */
+ private static Map<String,Object> contract(SourceRequest r){
+  return m("key",r.sourceKey(),"domain",r.domain(),"name",r.name().strip(),"ownerRef",r.ownerRef().strip(),"contractVersion",r.contractVersion(),"requiredFields",r.requiredFields(),
+   "maxLatenessMinutes",r.maxLatenessMinutes(),"maxStalenessMinutes",r.maxStalenessMinutes());
+ }
+
  public Reply register(Actor a,UUID cmd,SourceRequest r){
   a.require(Perm.SOURCE_MANAGE);
   return db.command(a,cmd,"SOURCE_REGISTER",r,()->{
-   if(r==null||!Domain.validKey(r.sourceKey())||r.name()==null||r.name().isBlank()||r.name().length()>160||r.ownerRef()==null||r.ownerRef().isBlank()||r.ownerRef().length()>120||
-      r.contractVersion()<1||r.maxLatenessMinutes()<1||r.maxLatenessMinutes()>43200||r.maxStalenessMinutes()<1||r.maxStalenessMinutes()>43200||
-      r.requiredFields()==null||r.requiredFields().isEmpty()||r.requiredFields().size()>40||r.requiredFields().stream().anyMatch(f->!Domain.validField(f)))throw new Violation("invalid_source");
-   Perm.readFor(r.domain());
+   validate(r);
    if(!db.rows("SELECT 1 FROM medicuria_analytics.sources WHERE source_key=?",r.sourceKey()).isEmpty())throw new Violation("duplicate_record");
    UUID id=UUID.randomUUID();
    db.jdbc.update("INSERT INTO medicuria_analytics.sources(id,cell_id,facility_id,source_key,name,domain,owner_ref,contract_version,required_fields,max_lateness_minutes,max_staleness_minutes,status,registered_by,version) "+
     "VALUES (?,?,?,?,?,?,?,?,?,?,?,'PENDING',?,1)",id,a.cell(),a.facility(),r.sourceKey(),r.name().strip(),r.domain(),r.ownerRef().strip(),r.contractVersion(),r.requiredFields().toArray(new String[0]),r.maxLatenessMinutes(),r.maxStalenessMinutes(),a.id());
-   db.audit(a,cmd,"SOURCE",id,"REGISTER",null,"PENDING",1,m("key",r.sourceKey(),"domain",r.domain()));
+   db.audit(a,cmd,"SOURCE",id,"REGISTER",null,"PENDING",1,contract(r));
    return new Reply(201,source(id));
   });
  }
@@ -70,9 +85,91 @@ public class IngestService {
    return new Reply(200,source(id));
   });
  }
+ /** Puts a suspended or rejected source back to PENDING. The person who asks becomes the maker, so someone else has to approve it again. */
+ public Reply resubmit(Actor a,UUID cmd,UUID id,Resubmission r){
+  a.require(Perm.SOURCE_MANAGE);
+  return db.command(a,cmd,"SOURCE_RESUBMIT|"+id,r,()->{
+   Map<String,Object> s=lockSource(id,r.expectedVersion());
+   if(!"SUSPENDED".equals(s.get("status")))throw new Violation("invalid_transition");
+   if(r.note()==null||r.note().isBlank()||r.note().length()>300)throw new Violation("reason_required");
+   @SuppressWarnings("unchecked") List<String> fields=(List<String>)s.get("requiredFields");
+   SourceRequest n=r.source()!=null?r.source():new SourceRequest((String)s.get("sourceKey"),(String)s.get("name"),(String)s.get("domain"),(String)s.get("ownerRef"),
+    ((Number)s.get("contractVersion")).intValue(),fields,((Number)s.get("maxLatenessMinutes")).intValue(),((Number)s.get("maxStalenessMinutes")).intValue());
+   validate(n);
+   if(!n.sourceKey().equals(s.get("sourceKey"))||!n.domain().equals(s.get("domain"))||n.contractVersion()<((Number)s.get("contractVersion")).intValue())throw new Violation("invalid_source");
+   db.jdbc.update("UPDATE medicuria_analytics.sources SET status='PENDING',registered_by=?,verified_by=NULL,verified_at=NULL,name=?,owner_ref=?,contract_version=?,required_fields=?,max_lateness_minutes=?,max_staleness_minutes=?,version=version+1 WHERE id=?",
+    a.id(),n.name().strip(),n.ownerRef().strip(),n.contractVersion(),n.requiredFields().toArray(new String[0]),n.maxLatenessMinutes(),n.maxStalenessMinutes(),id);
+   Map<String,Object> details=contract(n);details.put("note",r.note().strip());
+   db.audit(a,cmd,"SOURCE",id,"RESUBMIT","SUSPENDED","PENDING",r.expectedVersion()+1,details);
+   return new Reply(200,source(id));
+  });
+ }
  public List<Map<String,Object>> sources(Actor a){
   a.require(Perm.REPORT_READ);
-  return db.scoped(a,()->db.rows("SELECT id,source_key,name,domain,owner_ref,contract_version,required_fields,max_lateness_minutes,max_staleness_minutes,status,registered_by,verified_by,version FROM medicuria_analytics.sources ORDER BY source_key"));
+  boolean steward=a.has(Perm.SOURCE_MANAGE)||a.has(Perm.SOURCE_VERIFY);
+  return db.scoped(a,()->db.rows("SELECT id,source_key,name,domain,owner_ref,contract_version,required_fields,max_lateness_minutes,max_staleness_minutes,status,registered_by,verified_by,version"+
+   (steward?",(SELECT max(f.occurred_at) FROM medicuria_analytics.facts f WHERE f.source_id=s.id) AS watermark,"+
+    "(SELECT max(c.expires_at) FROM medicuria_analytics.source_credentials c WHERE c.source_id=s.id AND c.revoked_at IS NULL) AS credential_expires_at":"")+
+   " FROM medicuria_analytics.sources s ORDER BY source_key"));
+ }
+
+ // ---------------------------------------------------------------- feed workers
+ /** What the feed worker reads before every pass. Approval and suspension take effect without a configuration file or a restart. */
+ public Map<String,Object> feedSources(Actor a){
+  a.require(Perm.INGEST);
+  return db.scoped(a,()->m("sources",db.rows("SELECT id,source_key,status,version FROM medicuria_analytics.sources ORDER BY source_key"),"settings",settings()));
+ }
+ private Map<String,Object> settings(){
+  List<Map<String,Object>> r=db.rows("SELECT run_interval_seconds,overlap_minutes,batch_size,max_pages,version,updated_by,updated_at FROM medicuria_analytics.feed_settings");
+  return r.isEmpty()?m("runIntervalSeconds",30,"overlapMinutes",5,"batchSize",200,"maxPages",100,"version",0L,"updatedBy",null,"updatedAt",null):r.getFirst();
+ }
+ public Map<String,Object> feedSettings(Actor a){
+  a.require(Perm.REPORT_READ);
+  return db.scoped(a,this::settings);
+ }
+ /** The worker reads the new values before its next pass. */
+ public Reply saveFeedSettings(Actor a,UUID cmd,FeedSettingsRequest r){
+  a.require(Perm.SOURCE_MANAGE);
+  return db.command(a,cmd,"FEED_SETTINGS",r,()->{
+   if(r.runIntervalSeconds()<10||r.runIntervalSeconds()>3600||r.overlapMinutes()<1||r.overlapMinutes()>1440||r.batchSize()<1||r.batchSize()>500||r.maxPages()<1||r.maxPages()>1000)throw new Violation("invalid_feed_settings");
+   int changed=r.expectedVersion()==0
+    ?db.jdbc.update("INSERT INTO medicuria_analytics.feed_settings(cell_id,facility_id,run_interval_seconds,overlap_minutes,batch_size,max_pages,version,updated_by) VALUES (?,?,?,?,?,?,1,?) ON CONFLICT DO NOTHING",
+     a.cell(),a.facility(),r.runIntervalSeconds(),r.overlapMinutes(),r.batchSize(),r.maxPages(),a.id())
+    :db.jdbc.update("UPDATE medicuria_analytics.feed_settings SET run_interval_seconds=?,overlap_minutes=?,batch_size=?,max_pages=?,version=version+1,updated_by=?,updated_at=clock_timestamp() WHERE version=?",
+     r.runIntervalSeconds(),r.overlapMinutes(),r.batchSize(),r.maxPages(),a.id(),r.expectedVersion());
+   if(changed!=1)throw new Violation("stale_version");
+   db.audit(a,cmd,"FEED_SETTINGS",a.facility(),"CHANGE","ACTIVE","ACTIVE",r.expectedVersion()+1,
+    m("runIntervalSeconds",r.runIntervalSeconds(),"overlapMinutes",r.overlapMinutes(),"batchSize",r.batchSize(),"maxPages",r.maxPages()));
+   return new Reply(200,settings());
+  });
+ }
+ /** The secret leaves in this one answer. The stored reply holds no secret, so a repeated key is refused instead of replayed. */
+ public Reply issueCredential(Actor a,UUID cmd,UUID id){
+  a.require(Perm.INGEST);
+  byte[] raw=new byte[32];RANDOM.nextBytes(raw);
+  String secret=Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
+  boolean[] issued=new boolean[1];
+  Reply stored=db.command(a,cmd,"SOURCE_CREDENTIAL|"+id,m("id",id.toString()),()->{
+   List<Map<String,Object>> s=db.rows("SELECT status,version FROM medicuria_analytics.sources WHERE id=? FOR NO KEY UPDATE",id);
+   if(s.isEmpty())throw new Violation("not_found");
+   if(!"VERIFIED".equals(s.getFirst().get("status")))throw new Violation("source_not_verified");
+   UUID credential=UUID.randomUUID();
+   Instant now=db.clock.instant(),until=now.plusSeconds(CREDENTIAL_SECONDS);
+   db.jdbc.update("INSERT INTO medicuria_analytics.source_credentials(id,cell_id,facility_id,source_id,secret_hash,issued_to,issued_at,expires_at) VALUES (?,?,?,?,?,?,?,?)",
+    credential,a.cell(),a.facility(),id,Domain.sha256(secret),a.id(),Timestamp.from(now),Timestamp.from(until));
+   db.audit(a,cmd,"SOURCE",id,"CREDENTIAL_ISSUE","VERIFIED","VERIFIED",((Number)s.getFirst().get("version")).longValue(),m("credentialId",credential.toString(),"expiresAt",until.toString()));
+   issued[0]=true;
+   return new Reply(201,m("credentialId",credential.toString(),"expiresAt",until.toString()));
+  });
+  if(!issued[0])throw new Violation("credential_already_issued");
+  Map<String,Object> body=new LinkedHashMap<>();
+  ((Map<?,?>)stored.body()).forEach((k,v)->body.put((String)k,v));body.put("credential",secret);
+  return new Reply(201,body);
+ }
+ private void requireCredential(Actor a,UUID sourceId,String credential){
+  if(credential==null||credential.length()>100||!Boolean.TRUE.equals(db.jdbc.queryForObject(
+    "SELECT EXISTS(SELECT 1 FROM medicuria_analytics.source_credentials WHERE source_id=? AND secret_hash=? AND issued_to=? AND revoked_at IS NULL AND expires_at>?)",
+    Boolean.class,sourceId,Domain.sha256(credential),a.id(),Timestamp.from(db.clock.instant()))))throw new Violation("feed_credential_denied");
  }
 
  // ---------------------------------------------------------------- ingestion
@@ -103,7 +200,7 @@ public class IngestService {
   return "SUPERSEDED";                                                  // older than the current state: kept as evidence, not applied
  }
 
- public Reply ingest(Actor a,UUID cmd,UUID sourceId,IngestRequest r){
+ public Reply ingest(Actor a,UUID cmd,UUID sourceId,String credential,IngestRequest r){
   a.require(Perm.INGEST);
   return db.command(a,cmd,"INGEST|"+sourceId,r,()->{
    if(r==null||r.events()==null||r.events().isEmpty()||r.events().size()>500)throw new Violation("invalid_batch");
@@ -111,6 +208,7 @@ public class IngestService {
    if(sr.isEmpty())throw new Violation("not_found");
    Map<String,Object> src=sr.getFirst();
    if(!"VERIFIED".equals(src.get("status")))throw new Violation("source_not_verified");
+   requireCredential(a,sourceId,credential);
    @SuppressWarnings("unchecked") List<String> required=(List<String>)src.get("requiredFields");
    long late=((Number)src.get("maxLatenessMinutes")).longValue();
    Instant now=db.clock.instant();

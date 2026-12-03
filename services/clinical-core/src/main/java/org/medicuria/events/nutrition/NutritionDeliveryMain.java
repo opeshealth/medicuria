@@ -3,11 +3,14 @@ package org.medicuria.events.nutrition;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.DriverManager;
+import java.time.Clock;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 import java.util.UUID;
+import org.medicuria.safety.IssuedServiceToken;
 
-/** One bounded delivery pass for an independently commissioned facility. No credentials in logs. */
+/** Delivery for an independently commissioned facility: "run" keeps going, "once" does one bounded pass, "status" only reports. No credentials in logs. */
 public final class NutritionDeliveryMain {
     private NutritionDeliveryMain() {}
     private static String required(Map<String,String> env, String key) {
@@ -29,7 +32,12 @@ public final class NutritionDeliveryMain {
             UUID.fromString(required(env,"FACILITY")), UUID.fromString(required(env,"WRITER_ACTOR")),
             required(env,"ORIGIN"),required(env,"AUDIENCE"),required(env,"ISSUER"),
             required(env,"CONSENT_ORIGIN"),required(env,"RECIPIENT"));
-        var http=NutritionDeliveryHttp.fromConfig(scope,Path.of(required(env,"WRITER_TOKEN_FILE")),env);
+        boolean issued=env.containsKey("MEDICURIA_NUTRITION_RELAY_WRITER_TOKEN_ENDPOINT");
+        if (issued==env.containsKey("MEDICURIA_NUTRITION_RELAY_WRITER_TOKEN_FILE")) throw new IllegalArgumentException("one_writer_token_source");
+        var http=issued
+            ? NutritionDeliveryHttp.fromConfig(scope,new IssuedServiceToken(scope.issuer(),required(env,"WRITER_TOKEN_ENDPOINT"),
+                required(env,"WRITER_CLIENT_ID"),Path.of(required(env,"WRITER_CLIENT_SECRET_FILE")),scope.audience(),Clock.systemUTC()),env)
+            : NutritionDeliveryHttp.fromConfig(scope,Path.of(required(env,"WRITER_TOKEN_FILE")),env);
         String dbUrl=databaseUrl(env);
         var options=new Properties();
         options.setProperty("user",required(env,"DB_LOGIN"));
@@ -41,17 +49,30 @@ public final class NutritionDeliveryMain {
         if (options.getProperty("password").isEmpty()) throw new IllegalArgumentException("missing_database_credential");
         return new AllergyDelivery(scope,()->DriverManager.getConnection(dbUrl,options),http);
     }
+    private static boolean pass(AllergyDelivery relay) throws Exception {
+        relay.capture();
+        for (int i=0;i<100 && relay.deliverOne();i++) { /* each receipt is claimed on its own */ }
+        return relay.caughtUp();
+    }
+    /** A failed pass is reported and tried again. Only a change of state is printed, never a credential or a patient. */
+    private static void run(AllergyDelivery relay) throws InterruptedException {
+        String last="";
+        while (true) {
+            String now;
+            try { now=pass(relay) ? "nutrition_delivery_current" : "nutrition_delivery_pending"; }
+            catch (Exception e) { now="nutrition_delivery_unavailable"; }
+            if (!now.equals(last)) System.out.println(last=now);
+            Thread.sleep(10_000);
+        }
+    }
     public static void main(String[] args) {
         int code=1;
         try {
-            if (args.length!=1 || !(args[0].equals("once") || args[0].equals("status")))
+            if (args.length!=1 || !(Set.of("run","once","status").contains(args[0])))
                 throw new IllegalArgumentException("invalid_mode");
             var relay=create(System.getenv());
-            if (args[0].equals("once")) {
-                relay.capture();
-                for (int i=0;i<100 && relay.deliverOne();i++) { /* locks each receipt independently */ }
-            }
-            boolean caughtUp=relay.caughtUp();
+            if (args[0].equals("run")) run(relay);
+            boolean caughtUp=args[0].equals("once") ? pass(relay) : relay.caughtUp();
             System.out.println(caughtUp ? "nutrition_delivery_current" : "nutrition_delivery_pending");
             code=caughtUp ? 0 : 2;
         } catch (Exception e) {

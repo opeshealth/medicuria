@@ -47,6 +47,16 @@ export function parseSubmit(body,key){
  return out;
 }
 
+const AUDIENCES=["clinical","operations","pharmacy","nutrition","audit","integration","offline","reliability"];
+export function parseProfile(body){
+ const b=strictBody(body,["code","expectedVersion","category","nameEn","nameFr","audiences","permissions","active"]);
+ const text=v=>typeof v==="string"&&v.trim().length>0&&v.length<=120;
+ const list=(v,max,ok)=>Array.isArray(v)&&v.length>0&&v.length<=max&&v.every(ok)&&new Set(v).size===v.length;
+ if(typeof b.code!=="string"||!/^[A-Z][A-Z0-9_]{2,47}$/.test(b.code)||!Number.isSafeInteger(b.expectedVersion)||b.expectedVersion<0||
+  !["CLINICAL","OPERATIONS","ADMINISTRATION"].includes(b.category)||!text(b.nameEn)||!text(b.nameFr)||typeof b.active!=="boolean"||
+  !list(b.audiences,8,a=>AUDIENCES.includes(a))||!list(b.permissions,128,p=>typeof p==="string"&&PERM.test(p)))throw bad();
+ return {...b,nameEn:b.nameEn.trim(),nameFr:b.nameFr.trim()};
+}
 /** @returns {Promise<{status:number,body:object}>} */
 export async function handleGrantAdmin({method,segments,search,body,idempotencyKey,identity,service}){
  try{
@@ -60,6 +70,7 @@ export async function handleGrantAdmin({method,segments,search,body,idempotencyK
     return {status:200,body:{items:await service.listRequests(identity,{status})}};
    }
    if(route==="grants")return {status:200,body:{items:await service.listGrants(identity)}};
+   if(route==="profiles")return {status:200,body:{items:await service.listProfiles(identity)}};
    if(route==="audit")return {status:200,body:{items:await service.listAudit(identity)}};
    throw new GrantAdminError("route_denied",404);
   }
@@ -73,6 +84,8 @@ export async function handleGrantAdmin({method,segments,search,body,idempotencyK
     if(b.decision!=="approve"&&b.decision!=="reject")throw bad();
     return {status:200,body:await service.decide(identity,m[1].toLowerCase(),b.decision==="approve")};
    }
+   if(route==="profiles")return {status:200,body:await service.saveProfile(identity,parseProfile(body))};
+   if(route==="profiles/standard"){strictBody(body,[]);return {status:200,body:await service.installProfiles(identity)};}
    if(route==="grants/revoke"){
     const b=strictBody(body,["actorId","reason"]);
     if(!UUID.test(b.actorId||"")||typeof b.reason!=="string"||b.reason.trim().length<5||b.reason.length>500)throw bad("reason_required");

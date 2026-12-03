@@ -74,7 +74,7 @@ class GeneratedFeedConfigTest {
   Run r=feed(json,"run-once");
   assertEquals(78,r.exit());assertTrue(r.stderr().contains("feed_config_missing_endpoint"),r.stderr());
  }
- /** Real analytics-core and PostgreSQL. The registered M28 id replaces the generated placeholder, the step an operator performs after independent approval. */
+ /** Real analytics-core and PostgreSQL. The generated file is used as it is: the worker gets the source id and credential from M28. */
  @Test void aLateIssuerDelaysDeliveryAndEachRestartIsAcknowledgedOnce()throws Exception{
   Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_ANALYTICS_FEED_PG_TEST")));
   var it=new AnalyticsFeedHttpIntegrationTest();var available=new AtomicBoolean();
@@ -91,12 +91,11 @@ class GeneratedFeedConfigTest {
   issuer.start();
   try{
    it.start();it.schema();
-   UUID source=it.register(true);String key=it.source.key();
+   it.register(true);String key=it.source.key();
    String json=generate("http://127.0.0.1:"+issuer.getAddress().getPort())
     .replaceAll("jdbc:postgresql://postgres:5432/[a-z_]+",Matcher.quoteReplacement(AnalyticsFeedHttpIntegrationTest.url()))
-    .replace("http://analytics-core:8098",it.base)
-    .replaceFirst("(\"key\":\""+Pattern.quote(key)+"\"[^}]*\"analyticsSourceId\":\")[^\"]*","$1"+source);
-   assertTrue(json.contains(source.toString()));
+    .replace("http://analytics-core:8098",it.base);
+   assertFalse(json.contains("analyticsSourceId"),"M28 issues the id and the worker asks for it");
    it.outbox(AnalyticsFeedHttpIntegrationTest.FAC,"m32.directive.CREATE");
    Run late=feed(json,"run-once");
    assertEquals(0,late.exit(),late.stderr());assertEquals(0,it.facts(),"nothing is delivered without a token");

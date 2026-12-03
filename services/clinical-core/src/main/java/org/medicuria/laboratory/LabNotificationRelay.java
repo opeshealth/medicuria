@@ -13,6 +13,7 @@ import org.medicuria.security.TrustedAccessContext;
 /**
  * Relays released and amended reports and critical alerts from the clinical outbox to M37's governed MESSAGE workflow, the path M06 and M14 use. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
  * A message carries a fixed title and record identifiers only: no patient, test, value or interpretation. The reader opens the record in M11, where the care scope applies.
+ * An unacknowledged critical alert is retried until M37 takes it; LabAlertBacklog handles what was waiting before the relay first started.
  * The outbox event id is the M37 command id, so a retry after a lost answer finds the same message. An M37 outage keeps the event pending for as long as it lasts.
  */
 public final class LabNotificationRelay implements ClinicalOutboxDispatcher.Sink {
@@ -20,8 +21,9 @@ public final class LabNotificationRelay implements ClinicalOutboxDispatcher.Sink
  static final Set<String> PERMISSIONS=Set.of("m37:create"),AGGREGATES=Set.of("lab_report","lab_critical");
  private static final UUID SENDER=UUID.fromString("00000000-0000-4000-8000-0000000011a2");
  private static final System.Logger LOG=System.getLogger(LabNotificationRelay.class.getName());
- private final ServiceReader writer;
- LabNotificationRelay(ServiceReader writer){this.writer=Objects.requireNonNull(writer);}
+ private static final Set<String> CRITICAL=Set.of("lab.critical.created","lab.critical.escalated");
+ private final ServiceReader writer;private final LabAlertBacklog backlog;
+ LabNotificationRelay(ServiceReader writer,LabAlertBacklog backlog){this.writer=Objects.requireNonNull(writer);this.backlog=Objects.requireNonNull(backlog);}
 
  /** Null, with a warning, when the settings are absent or invalid: the events then stay pending and nothing is claimed. */
  public static ClinicalOutboxRunner configured(Map<String,String> env,ClinicalOutboxDispatcher.Connections dispatcher,UUID cell,UUID tenant,Clock clock,List<String> warnings){
@@ -32,7 +34,8 @@ public final class LabNotificationRelay implements ClinicalOutboxDispatcher.Sink
   return null;
  }
  static ClinicalOutboxRunner runner(ServiceReader writer,ClinicalOutboxDispatcher.Connections dispatcher,Clock clock){
-  return new ClinicalOutboxRunner(new ClinicalOutboxDispatcher(dispatcher,10,Duration.ofSeconds(5),Duration.ofMinutes(2)),AGGREGATES,"orderId",new LabNotificationRelay(writer),clock);
+  var backlog=new LabAlertBacklog(dispatcher);
+  return new ClinicalOutboxRunner(new ClinicalOutboxDispatcher(dispatcher,10,Duration.ofSeconds(5),Duration.ofMinutes(2)),AGGREGATES,"orderId",new LabNotificationRelay(writer,backlog),clock,"lab_critical",backlog::reconcile);
  }
 
  /** Empty for an event that addresses nobody. An unknown event type fails, so it is never marked delivered. */
@@ -58,6 +61,11 @@ public final class LabNotificationRelay implements ClinicalOutboxDispatcher.Sink
  @Override public void publish(Event e) throws Exception {
   try{send(e);}
   catch(Exception x){
+   // A refusal is no reason to give up on a critical result that nobody has acknowledged.
+   if(!(x instanceof ClinicalOutboxDispatcher.Unavailable)&&CRITICAL.contains(e.eventType())&&!backlog.acknowledged(e)){
+    LOG.log(System.Logger.Level.ERROR,"M37 refuses an unacknowledged critical laboratory alert (event "+e.eventId()+", attempt "+e.attempt()+"); it is retried until M37 takes it or the result is acknowledged");
+    throw new ClinicalOutboxDispatcher.Unavailable("M37_REFUSED");
+   }
    LOG.log(System.Logger.Level.ERROR,"M11 notification not handed to M37 (event "+e.eventId()+", "+e.eventType()+", attempt "+e.attempt()+"): "+(x instanceof ClinicalOutboxDispatcher.Unavailable?"M37 unavailable, it is retried":"refused, it is dead-lettered after 10 attempts"));
    throw x;
   }

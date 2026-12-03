@@ -3,7 +3,7 @@ import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
-import {call,uuid,type RequestRow,type GrantRow,type AuditRow} from "../../lib/m33/client";
+import {call,uuid,type RequestRow,type GrantRow,type AuditRow,type ProfileRow} from "../../lib/m33/client";
 import {M33_NAV} from "./ScreensWorkbench";
 import styles from "../../app/workforce/access-admin/access-admin.module.css";
 
@@ -19,7 +19,12 @@ const T={
   signIn:"Sign in with hospital identity",forbidden:"You are not authorized for this action or scope.",
   failed:"The administration service is unavailable or returned an error.",none:"No records.",
   requests:"Permission requests",newRequest:"New permission request",actor:"Staff member (UUID)",
-  perms:"Permissions (comma separated codes)",from:"Shift start",until:"Shift end",valid:"Valid until",
+  perms:"Permissions (comma separated codes)",profile:"Hospital role profile",noProfile:"No profile (enter permissions)",
+  manage:"Role profiles of this facility",install:"Add the standard profiles",editProfile:"Edit",newProfile:"New profile",saveProfile:"Save profile",code:"Code (capital letters, digits, _)",
+  nameEn:"English name",nameFr:"French name",category:"Category",services:"Services (comma separated)",inUse:"In use",off:"Switched off",version:"Version",
+  manageNote:"Only an administrator with approval authority can change a profile. A change applies to new requests; access already granted stays as approved.",
+  profileNote:"A profile fills in the permissions of a standard hospital role. It grants nothing until another administrator approves. Administrator profiles carry no clinical access.",
+  audiences:"Services the person signs in to: ",categories:{CLINICAL:"Clinical",OPERATIONS:"Operations",ADMINISTRATION:"Administration"},from:"Shift start",until:"Shift end",valid:"Valid until",
   submit:"Submit request",status:"Status",requestedBy:"Requested by",approve:"Approve",reject:"Reject",
   confirmApprove:"Confirm approval. You must not be the requester or the grantee.",
   confirmReject:"Confirm rejection.",confirm:"Confirm",cancel:"Cancel",
@@ -32,7 +37,12 @@ const T={
   signIn:"Connexion avec l'identité hospitalière",forbidden:"Vous n'êtes pas autorisé pour cette action ou ce périmètre.",
   failed:"Le service d'administration est indisponible ou a renvoyé une erreur.",none:"Aucun enregistrement.",
   requests:"Demandes de permissions",newRequest:"Nouvelle demande de permissions",actor:"Membre du personnel (UUID)",
-  perms:"Permissions (codes séparés par des virgules)",from:"Début de quart",until:"Fin de quart",valid:"Valide jusqu'au",
+  perms:"Permissions (codes séparés par des virgules)",profile:"Profil de rôle hospitalier",noProfile:"Aucun profil (saisir les permissions)",
+  manage:"Profils de rôle de cet établissement",install:"Ajouter les profils standard",editProfile:"Modifier",newProfile:"Nouveau profil",saveProfile:"Enregistrer le profil",code:"Code (majuscules, chiffres, _)",
+  nameEn:"Nom anglais",nameFr:"Nom français",category:"Catégorie",services:"Services (séparés par des virgules)",inUse:"Utilisé",off:"Désactivé",version:"Version",
+  manageNote:"Seul un administrateur habilité à approuver peut modifier un profil. Une modification s'applique aux nouvelles demandes ; les accès déjà accordés restent tels qu'approuvés.",
+  profileNote:"Un profil remplit les permissions d'un rôle hospitalier standard. Il n'accorde rien avant l'approbation d'un autre administrateur. Les profils d'administration ne donnent aucun accès clinique.",
+  audiences:"Services auxquels la personne se connecte : ",categories:{CLINICAL:"Clinique",OPERATIONS:"Opérations",ADMINISTRATION:"Administration"},from:"Début de quart",until:"Fin de quart",valid:"Valide jusqu'au",
   submit:"Soumettre la demande",status:"Statut",requestedBy:"Demandé par",approve:"Approuver",reject:"Rejeter",
   confirmApprove:"Confirmer l'approbation. Vous ne pouvez être ni le demandeur ni le bénéficiaire.",
   confirmReject:"Confirmer le rejet.",confirm:"Confirmer",cancel:"Annuler",
@@ -44,7 +54,7 @@ const T={
 } as const;
 const ERR_FR:Record<string,string>={authority_denied:"autorisation refusée",maker_checker_violation:"séparation des tâches",
  self_grant_forbidden:"auto-attribution interdite",unknown_permission:"permission inconnue",invalid_transition:"transition invalide",
- request_expired:"demande expirée",scope_denied:"périmètre refusé"};
+ request_expired:"demande expirée",stale_version:"le profil a changé entre-temps, actualisez",administration_no_clinical:"un profil d'administration ne peut pas contenir d'accès clinique",invalid_request:"données non valides",scope_denied:"périmètre refusé"};
 export function GrantAdminWorkbench({screen}:{screen:Screen}){
  const [lang,setLang]=useShellLanguage();
  const t=T[lang];
@@ -54,6 +64,9 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
  const [requests,setRequests]=useState<RequestRow[]>([]);
  const [grants,setGrants]=useState<GrantRow[]>([]);
  const [audit,setAudit]=useState<AuditRow[]>([]);
+ const [profiles,setProfiles]=useState<ProfileRow[]>([]);
+ const [profile,setProfile]=useState("");
+ const [edit,setEdit]=useState<{code:string;expectedVersion:number;category:ProfileRow["category"];nameEn:string;nameFr:string;audiences:string;permissions:string;active:boolean}|null>(null);
  const [f,setF]=useState({actor:"",perms:"",from:"",until:"",valid:""});
  const [deciding,setDeciding]=useState<{id:string;approve:boolean}|null>(null);
  const [revoking,setRevoking]=useState<string|null>(null);
@@ -63,6 +76,8 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
   setState("loading");
   const reqs=screen==="M33-S03"?[call<{items:RequestRow[]}>("GET","requests")]:[];
   const rest=screen==="M33-S05"?[call<{items:GrantRow[]}>("GET","grants"),call<{items:AuditRow[]}>("GET","audit")]:[];
+  // A hospital that has not installed the profiles can still type the permissions.
+  if(screen==="M33-S03"){const p=await call<{items:ProfileRow[]}>("GET","profiles");setProfiles(p.ok?p.data.items:[]);}
   const results=await Promise.all([...reqs,...rest]);
   const bad=results.find(r=>!r.ok);
   if(bad&&!bad.ok){setState(bad.status===401?"signin":bad.status===403?"forbidden":"error");setNotice(bad.code);return;}
@@ -88,6 +103,15 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
    setNotice(t.ok);await refresh();
   }finally{setBusy(false);}
  };
+ const send=async(path:string,body:unknown)=>{
+  setBusy(true);setNotice("");
+  try{
+   const r=await call("POST",path,{body});
+   if(!r.ok){setNotice(explain(r.code));return;}
+   setEdit(null);setNotice(t.ok);await refresh();
+  }finally{setBusy(false);}
+ };
+ const split=(v:string)=>v.split(",").map(x=>x.trim()).filter(Boolean);
  const decide=async()=>{
   if(!deciding)return;
   setBusy(true);setNotice("");
@@ -130,13 +154,41 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
     <form onSubmit={e=>{e.preventDefault();void submit();}}>
      <div className={styles.fields}>
       <label className={styles.field}>{t.actor}<input value={f.actor} onChange={e=>setF({...f,actor:e.target.value})} autoComplete="off" spellCheck={false}/></label>
+      {profiles.some(p=>p.active&&p.usable)&&<label className={styles.field}>{t.profile}
+       <select value={profile} aria-describedby="profile-note" onChange={e=>{const p=profiles.find(x=>x.profile_code===e.target.value);
+        setProfile(p?.profile_code??"");setF({...f,perms:p?p.permissions.join(", "):""});}}>
+        <option value="">{t.noProfile}</option>
+        {(["CLINICAL","OPERATIONS","ADMINISTRATION"] as const).map(c=><optgroup key={c} label={t.categories[c]}>
+         {profiles.filter(p=>p.category===c&&p.active&&p.usable).map(p=><option key={p.profile_code} value={p.profile_code}>{lang==="fr"?p.name_fr:p.name_en}</option>)}</optgroup>)}
+       </select></label>}
       <label className={styles.field}>{t.perms}<input value={f.perms} onChange={e=>setF({...f,perms:e.target.value})} autoComplete="off" spellCheck={false}/></label>
       <label className={styles.field}>{t.from}<input type="datetime-local" value={f.from} onChange={e=>setF({...f,from:e.target.value})}/></label>
       <label className={styles.field}>{t.until}<input type="datetime-local" value={f.until} onChange={e=>setF({...f,until:e.target.value})}/></label>
       <label className={styles.field}>{t.valid}<input type="datetime-local" value={f.valid} onChange={e=>setF({...f,valid:e.target.value})}/></label>
      </div>
+     {profiles.length>0&&<p id="profile-note" className={styles.notice}>{t.profileNote}{profile&&<> {t.audiences}{profiles.find(p=>p.profile_code===profile)?.audiences.join(", ")}.</>}</p>}
      <button type="submit" disabled={busy}>{t.submit}</button>
     </form></section>
+   <section className={styles.panel} aria-labelledby="profs"><h2 id="profs">{t.manage}</h2><p className={styles.notice}>{t.manageNote}</p>
+    <button type="button" disabled={busy} onClick={()=>void send("profiles/standard",{})}>{t.install}</button>{" "}
+    <button type="button" disabled={busy} onClick={()=>setEdit({code:"",expectedVersion:0,category:"CLINICAL",nameEn:"",nameFr:"",audiences:"",permissions:"",active:true})}>{t.newProfile}</button>
+    {profiles.length>0&&<div className={styles.tableWrap}><table className={styles.table}>
+     <thead><tr><th scope="col">{t.profile}</th><th scope="col">{t.category}</th><th scope="col">{t.perms}</th><th scope="col">{t.version}</th><th scope="col">{t.status}</th><th scope="col"></th></tr></thead>
+     <tbody>{profiles.map(p=><tr key={p.profile_code}><td>{lang==="fr"?p.name_fr:p.name_en}</td><td>{t.categories[p.category]}</td><td>{p.permissions.join(", ")}</td><td>{p.version}</td><td>{p.active&&p.usable?t.inUse:t.off}</td>
+      <td><button type="button" disabled={busy} onClick={()=>setEdit({code:p.profile_code,expectedVersion:p.version,category:p.category,nameEn:p.name_en,nameFr:p.name_fr,audiences:p.audiences.join(", "),permissions:p.permissions.join(", "),active:p.active})}>{t.editProfile}</button></td></tr>)}</tbody></table></div>}
+    {edit&&<form aria-label={t.saveProfile} onSubmit={e=>{e.preventDefault();void send("profiles",{...edit,audiences:split(edit.audiences),permissions:split(edit.permissions)});}}>
+     <div className={styles.fields}>
+      <label className={styles.field}>{t.code}<input value={edit.code} readOnly={edit.expectedVersion>0} maxLength={48} onChange={e=>setEdit({...edit,code:e.target.value})}/></label>
+      <label className={styles.field}>{t.category}<select value={edit.category} onChange={e=>setEdit({...edit,category:e.target.value as ProfileRow["category"]})}>
+       {(["CLINICAL","OPERATIONS","ADMINISTRATION"] as const).map(c=><option key={c} value={c}>{t.categories[c]}</option>)}</select></label>
+      <label className={styles.field}>{t.nameEn}<input value={edit.nameEn} maxLength={120} onChange={e=>setEdit({...edit,nameEn:e.target.value})}/></label>
+      <label className={styles.field}>{t.nameFr}<input value={edit.nameFr} maxLength={120} onChange={e=>setEdit({...edit,nameFr:e.target.value})}/></label>
+      <label className={styles.field}>{t.services}<input value={edit.audiences} onChange={e=>setEdit({...edit,audiences:e.target.value})}/></label>
+      <label className={styles.field}>{t.perms}<input value={edit.permissions} onChange={e=>setEdit({...edit,permissions:e.target.value})}/></label>
+      <label className={styles.field}>{t.inUse}<input type="checkbox" checked={edit.active} onChange={e=>setEdit({...edit,active:e.target.checked})}/></label>
+     </div>
+     <button type="submit" disabled={busy}>{t.saveProfile}</button>{" "}<button type="button" onClick={()=>setEdit(null)}>{t.cancel}</button></form>}
+   </section>
    <section className={styles.panel} aria-labelledby="reqs"><h2 id="reqs">{t.requests}</h2>
     {requests.length===0?<p>{t.none}</p>:
      <div className={styles.tableWrap}><table className={styles.table}>

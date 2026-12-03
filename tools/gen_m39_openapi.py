@@ -128,7 +128,7 @@ doc = {
             "ROUTING: decisions are HMAC-signed, short-lived, carry the placement epoch and directory version, and FAIL CLOSED (only ACTIVE cells with a recent HEALTHY/DEGRADED observation are routable). Placement epochs only rise. "
             "RELEASES: approved manifests (maker-checker), schema-compatibility gate, canary stages, deployment evidence whose digest must equal the manifest, health gate between stages, automatic stop on failure or unhealthy cells. "
             "MIGRATION: prepare, copy, catch up, freeze, fence, verify, switch, observe, retire; verification must match digests; the switch needs an independent approver and the expected epoch; rollback until retirement, irreversible after. "
-            "FENCE orders one fence per database of the source cell and answers 202; the step completes only when every database returned its receipt (cell_fence_pending until then). The cell epoch worker fetches and confirms the orders. "
+            "FENCE orders one fence per database of the source cell and answers 202; the step completes only when every database returned its receipt (cell_fence_pending until then). The cell epoch worker fetches and confirms the orders; its token carries only m39:fence_report and the claim medicuria_fence_cell, and any other cell answers 403 cell_scope_denied. "
             "IDEMPOTENCY: every POST needs Idempotency-Key (replays return the stored response); transitions carry expectedVersion (mismatch is 409 stale_version)."),
     },
     "servers": [{"url": "/api/v1/fleet"}], "security": [{"oidc": []}],

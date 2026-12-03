@@ -1,14 +1,16 @@
 // Allow-list for the M28 browser-to-service proxy. Pure functions (no Next imports) so they are unit-tested.
-// Ingestion, source management, rebuild, quarantine and metric computation are service-to-service concerns and are NOT reachable from a browser.
+// Ingestion, source credentials, rebuild, quarantine and metric computation are service-to-service concerns and are NOT reachable from a browser.
+// Source registration, approval, pause and the worker settings are forwarded like the definitions below.
 // Definition authoring and approval are forwarded; the service enforces m28 permissions and that a different person approves.
 const uuid = "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 const re = (p: string) => new RegExp("^" + p + "$");
 const GET_ROUTES = [
- "freshness", "metrics", "metric-values", "dashboard", "cell-aggregates", "reports", "runs", `runs/${uuid}`, "exports", "suppression-policies"
+ "freshness", "metrics", "metric-values", "dashboard", "cell-aggregates", "reports", "runs", `runs/${uuid}`, "exports", "suppression-policies", "sources", "feed-settings"
 ].map(re);
 const POST_ROUTES = [
  `reports/${uuid}/runs`, `runs/${uuid}/exports`, `exports/${uuid}/decision`, `exports/${uuid}/download`, "runs/process", "suppression-policies", `suppression-policies/${uuid}/decision`,
- "metrics", `metrics/${uuid}/decision`, "reports", `reports/${uuid}/decision`, `reports/${uuid}/schedule`
+ "metrics", `metrics/${uuid}/decision`, "reports", `reports/${uuid}/decision`, `reports/${uuid}/schedule`,
+ "sources", `sources/${uuid}/verification`, `sources/${uuid}/suspension`, `sources/${uuid}/resubmission`, "feed-settings"
 ].map(re);
 export function isAllowed(method: string, path: string): boolean {
  if (method === "GET") return GET_ROUTES.some(r => r.test(path));

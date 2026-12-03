@@ -34,6 +34,7 @@
 {{- $_ := set $secrets "MEDICURIA_OUTBOX_DB_PASSWORD" "outbox-db-password" }}
 {{- $items = append $items (dict "key" "outbox-db-password" "remote" "clinical-core/outbox-db-password") }}
 {{- end }}
+{{- $alertClient := and .Values.laboratoryAlerts.enabled .Values.laboratoryAlerts.clientId }}
 {{- range $sk := $k.providerSecretKeys }}{{ $items = append $items (dict "key" (lower $sk) "remote" (printf "clinical-core/kms/%s" (lower $sk))) }}{{ end }}
 {{- $fileNames := dict }}
 {{- $environmentNames := dict }}
@@ -55,9 +56,14 @@
 {{- end }}
 {{- range $key, $reader := $readers }}
 {{- $s := index $root.Values $key }}
+{{- if and (eq $key "laboratoryAlerts") $alertClient }}
+---
+{{ include "medicuria.externalSecret" (dict "root" $root "name" (printf "%s-m11-alerts-client" (include "medicuria.name" $root)) "items" (list (dict "key" "client-secret" "remote" "clinical-core/m11-alerts/client-secret"))) }}
+{{- else }}
 {{- range $facility := $s.facilityIds }}
 ---
 {{ include "medicuria.externalSecret" (dict "root" $root "name" (printf "%s-%s-%s" (include "medicuria.name" $root) $reader.slug $facility) "refreshInterval" (printf "%ds" (int $s.refreshSeconds)) "deletionPolicy" "Delete" "items" (list (dict "key" "token" "remote" (printf "clinical-core/%s/%s/token" $reader.slug $facility)))) }}
+{{- end }}
 {{- end }}
 {{- end }}
 {{- range $source := $imgSources }}
@@ -189,7 +195,13 @@ spec:
             - {name: {{ $reader.prefix }}ISSUER, value: {{ $root.Values.oidc.issuer | quote }}}
             - {name: {{ $reader.prefix }}AUDIENCE, value: {{ $reader.audience | quote }}}
             - {name: {{ $reader.prefix }}SERVICE_ACTOR_ID, value: {{ $s.serviceActorId | quote }}}
+            {{- if and (eq $key "laboratoryAlerts") $alertClient }}
+            - {name: {{ $reader.prefix }}TOKEN_ENDPOINT, value: {{ include "medicuria.tokenEndpoint" (dict "root" $root "for" "laboratoryAlerts") | quote }}}
+            - {name: {{ $reader.prefix }}CLIENT_ID, value: {{ $s.clientId | quote }}}
+            - {name: {{ $reader.prefix }}CLIENT_SECRET_FILE, value: /run/medicuria/{{ $reader.slug }}/client-secret}
+            {{- else }}
             - {name: {{ $reader.prefix }}TOKEN_DIR, value: /run/medicuria/{{ $reader.slug }}}
+            {{- end }}
             {{- end }}
             {{- if $root.Values.medicationContent.enabled }}
             - {name: MEDICURIA_M08_CONTENT_PACKAGE_KEY, value: {{ $root.Values.medicationContent.packageKey | quote }}}
@@ -288,6 +300,9 @@ spec:
         {{- end }}
         {{- range $key, $reader := $readers }}
         - name: {{ $reader.slug }}
+          {{- if and (eq $key "laboratoryAlerts") $alertClient }}
+          secret: {secretName: {{ include "medicuria.name" $root }}-m11-alerts-client, defaultMode: 0440}
+          {{- else }}
           projected:
             defaultMode: 0440
             sources:
@@ -298,6 +313,7 @@ spec:
                   items:
                     - {key: token, path: {{ printf "%s.jwt" $facility | quote }}}
               {{- end }}
+          {{- end }}
         {{- end }}
         {{- if $k.providerFiles }}
         - name: kms-provider-files

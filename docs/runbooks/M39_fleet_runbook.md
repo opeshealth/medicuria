@@ -16,7 +16,7 @@ Rollback: before the switch it restores the source to ACTIVE. After the switch i
 
 ## Deliver the fence to the cell
 1. In every fenced database of the cell create the login `medicuria_cell_epoch_worker` (LOGIN NOINHERIT, no other attribute) and apply `services/cell-lifecycle-core/db/cell-ingress/R001__cell_epoch_worker_authority.sql` as the migration owner.
-2. Give the worker a workload token with only `m39:fence_report` and the tenant scope of the cell.
+2. Give the worker a workload token with only `m39:fence_report`, the tenant scope of the cell and the claim `medicuria_fence_cell` set to the ID of this exact hospital cell. The token of another cell, also of the same tenant, is refused with `cell_scope_denied`, by the service and by the database. A token with a second permission or without the claim is refused with `grant_denied`.
 3. Start the cell-lifecycle-core image in the cell with `MEDICURIA_FLEET_PROCESS_MODE=cell-epoch-worker` and `MEDICURIA_M39_EPOCH_WORKER_CONFIG`, a JSON file with `cellId`, `controlPlaneUrl`, `controlPlaneHost`, `workloadTokenFile`, `clientP12`, `clientPassFile`, `trustP12`, `trustPassFile` and `databases` (`name`, `jdbcUrl`, `passwordFile`).
 4. If the cell does not run all 18 databases, approve a cell configuration with `fence.databases` before the freeze. It cannot change during a migration. Name every database the cell runs, because a database that is not named is not fenced.
 5. Run *Fence* once to send the orders and again when the page shows no waiting database. The worker log names a database that did not confirm (`database_refused_55P03` means a long write transaction blocks the fence).

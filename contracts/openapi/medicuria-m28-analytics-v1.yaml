@@ -148,6 +148,146 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Decision'
+  /sources/{id}/resubmission:
+    post:
+      operationId: resubmitSource
+      summary: Resubmit source
+      description: Requires `m28:source_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m28:source_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Resubmission'
+  /feed-sources:
+    get:
+      operationId: feedSources
+      summary: Feed sources
+      description: Requires `m28:ingest`.
+      x-permission: m28:ingest
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /feed-settings:
+    get:
+      operationId: feedSettings
+      summary: Feed settings
+      description: Requires `m28:report_read`.
+      x-permission: m28:report_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    post:
+      operationId: saveFeedSettings
+      summary: Save feed settings
+      description: Requires `m28:source_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-permission: m28:source_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeedSettingsRequest'
+  /sources/{id}/credentials:
+    post:
+      operationId: issueSourceCredential
+      summary: Issue source credential
+      description: Requires `m28:ingest`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m28:ingest
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '201':
+          $ref: '#/components/responses/Result'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /freshness:
     get:
       operationId: freshness
@@ -182,6 +322,14 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: X-Feed-Credential
+        in: header
+        required: true
+        schema:
+          type: string
+          maxLength: 100
+        description: Credential issued for this source by POST /sources/{id}/credentials. It lasts at most one hour and ends when the source is
+          suspended.
       x-permission: m28:ingest
       responses:
         '401':
@@ -1272,7 +1420,7 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
     Forbidden:
-      description: permission_denied, grant_denied or an independence rule (*_must_be_independent)
+      description: permission_denied, grant_denied or an independence rule (*_must_be_independent), or feed_credential_denied
       content:
         application/json:
           schema:
@@ -1388,6 +1536,38 @@ components:
       properties:
         reason:
           type: string
+    Resubmission:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        note:
+          type: string
+        source:
+          $ref: '#/components/schemas/SourceRequest'
+      required:
+      - expectedVersion
+    FeedSettingsRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        runIntervalSeconds:
+          type: integer
+        overlapMinutes:
+          type: integer
+        batchSize:
+          type: integer
+        maxPages:
+          type: integer
+      required:
+      - expectedVersion
+      - runIntervalSeconds
+      - overlapMinutes
+      - batchSize
+      - maxPages
     MetricRequest:
       type: object
       additionalProperties: false

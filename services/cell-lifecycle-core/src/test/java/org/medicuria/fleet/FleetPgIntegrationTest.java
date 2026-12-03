@@ -30,7 +30,8 @@ class FleetPgIntegrationTest {
  }
  MutableClock clock;Db db;ReleaseService releases;FleetService fleet;RoutingService routing;MigrationService migrations;CellFenceService fences;JdbcTemplate admin;DataSource runtimeDs;
  final UUID plane=UUID.randomUUID(),unit=UUID.randomUUID();
- Actor ops,approver,gateway,worker;
+ Actor ops,approver,gateway;final UUID workerId=UUID.randomUUID();
+ Actor worker(UUID cell){return new Actor(workerId,plane,unit,Set.of(Perm.FENCE_REPORT),Set.of(),cell);}
 
  static Actor actor(UUID plane,UUID unit,Set<UUID> tenants,String... p){return new Actor(UUID.randomUUID(),plane,unit,Set.of(p),tenants);}
  @BeforeAll static void env(){
@@ -42,12 +43,11 @@ class FleetPgIntegrationTest {
   DriverManagerDataSource ads=new DriverManagerDataSource(adminUrl,adminUser,adminPassword);admin=new JdbcTemplate(ads);
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_fleet_runtime') THEN CREATE ROLE medicuria_fleet_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD '"+runtimePassword+"'; END IF; END $$");
   admin.execute("DROP SCHEMA IF EXISTS medicuria_fleet CASCADE");
-  try(Connection c=ads.getConnection();Statement s=c.createStatement()){for(String f:List.of("V001__m39_fleet.sql","V002__cell_config_versions.sql","V003__cell_fence_orders.sql"))s.execute(Files.readString(Path.of("db","migration",f)));}
+  try(Connection c=ads.getConnection();Statement s=c.createStatement()){for(String f:List.of("V001__m39_fleet.sql","V002__cell_config_versions.sql","V003__cell_fence_orders.sql","V004__fence_report_exact_cell.sql"))s.execute(Files.readString(Path.of("db","migration",f)));}
   DriverManagerDataSource rds=new DriverManagerDataSource(url,runtimeUser,runtimePassword);runtimeDs=rds;
   clock=new MutableClock();
   db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"medicuria_fleet_runtime","UTC");
   releases=new ReleaseService(db);fleet=new FleetService(db,releases);routing=new RoutingService(db,ROUTING_KEY);fences=new CellFenceService(db);migrations=new MigrationService(db,routing,fences);
-  worker=actor(plane,unit,Set.of(),Perm.FENCE_REPORT);
   ops=actor(plane,unit,Set.of(),Perm.TENANT_REQUEST,Perm.CELL_OPERATE,Perm.QUALIFY_RECORD,Perm.HEALTH_REPORT,Perm.ROUTE_MANAGE,Perm.FLEET_READ,Perm.RELEASE_MANAGE,Perm.ROLLOUT_OPERATE,Perm.MIGRATION_PLAN,Perm.MIGRATION_OPERATE);
   approver=actor(plane,unit,Set.of(),Perm.TENANT_APPROVE,Perm.QUALIFY_COMPLETE,Perm.RELEASE_APPROVE,Perm.MIGRATION_APPROVE,Perm.FLEET_READ,Perm.ROUTE_READ);
   gateway=actor(plane,unit,Set.of(),Perm.ROUTE_READ);
@@ -308,11 +308,11 @@ class FleetPgIntegrationTest {
   return body(ok(migrations.step(who,k(),id(g),new MigrationService.StepRequest(ver(g),step,evidence,sd,td,lag,epoch))));
  }
  /** The worker side of one cell: confirms every order that is offered to it. */
- @SuppressWarnings("unchecked") List<Map<String,Object>> offered(UUID cell){return (List<Map<String,Object>>)fences.orders(worker,cell).get("items");}
+ @SuppressWarnings("unchecked") List<Map<String,Object>> offered(UUID cell){return (List<Map<String,Object>>)fences.orders(worker(cell),cell).get("items");}
  static CellFenceService.FenceReceipt receipt(Map<String,Object> o,String state){
   return new CellFenceService.FenceReceipt(((Number)o.get("orderNo")).longValue(),(String)o.get("routeKey"),(UUID)o.get("targetCell"),((Number)o.get("placementEpoch")).longValue(),((Number)o.get("directoryVersion")).longValue(),state,7,"medicuria_cell_epoch_worker","2026-11-07T06:00:00+00:00");
  }
- void confirmAll(UUID cell){for(var o:offered(cell))ok(fences.confirm(worker,k(),id(o),receipt(o,(String)o.get("desiredState"))));}
+ void confirmAll(UUID cell){for(var o:offered(cell))ok(fences.confirm(worker(cell),k(),id(o),receipt(o,(String)o.get("desiredState"))));}
  static final String DG="a".repeat(64);
  Map<String,Object> upTo(Map<String,Object> g,String last){
   for(String s:List.of("COPY","CATCH_UP","FREEZE","FENCE","VERIFY")){
@@ -397,10 +397,20 @@ class FleetPgIntegrationTest {
   assertEquals("cell_fence_pending",code(()->migrations.step(ops,k(),id(g),fence(g))));
   assertEquals("DRAINING",state(f[1]));
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_fleet.migrations SET state='FENCED' WHERE id=?",id(g)),"the database refuses it too");
-  List<Map<String,Object>> orders=offered(f[1]);Map<String,Object> o=orders.getFirst();
+  List<Map<String,Object>> orders=offered(f[1]);Map<String,Object> o=orders.getFirst();Actor worker=worker(f[1]);
+  // the target cell belongs to the same tenant, so only the exact-cell limit separates the two workers
+  Actor other=worker(f[2]);
+  assertEquals("cell_scope_denied",code(()->fences.orders(other,f[1])));
+  assertEquals("cell_scope_denied",code(()->fences.confirm(other,k(),id(o),receipt(o,"FENCED"))));
+  assertEquals(403,Platform.Errors.status("cell_scope_denied").value());
+  assertEquals("PENDING",admin.queryForObject("SELECT status FROM medicuria_fleet.cell_fence_orders WHERE id=?",String.class,id(o)));
+  assertEquals("grant_denied",code(()->actor(plane,unit,Set.of(),Perm.FENCE_REPORT)),"no cell named");
+  assertEquals("grant_denied",code(()->new Actor(k(),plane,unit,Set.of(Perm.FENCE_REPORT,Perm.ROUTE_READ),Set.of(),f[1])),"nothing beside it");
+  assertEquals("grant_denied",code(()->new Actor(k(),plane,unit,Set.of(Perm.ROUTE_READ),Set.of(),f[1])),"a cell without the permission");
+  assertThrows(DataAccessException.class,()->db.scoped(other,()->db.jdbc.update("UPDATE medicuria_fleet.cell_fence_orders SET status='CONFIRMED',confirmed_by=?,confirmed_at=now(),receipt='{}'::jsonb WHERE id=?",other.id(),id(o))),"the database refuses it too");
   assertEquals("permission_denied",code(()->fences.orders(ops,f[1])));
-  assertEquals("completer_must_be_independent",code(()->fences.confirm(new Actor(ops.id(),plane,unit,Set.of(Perm.FENCE_REPORT),Set.of()),k(),id(o),receipt(o,"FENCED"))));
-  Actor foreign=actor(plane,unit,Set.of(UUID.randomUUID()),Perm.FENCE_REPORT);
+  assertEquals("completer_must_be_independent",code(()->fences.confirm(new Actor(ops.id(),plane,unit,Set.of(Perm.FENCE_REPORT),Set.of(),f[1]),k(),id(o),receipt(o,"FENCED"))));
+  Actor foreign=new Actor(k(),plane,unit,Set.of(Perm.FENCE_REPORT),Set.of(UUID.randomUUID()),f[1]);
   assertEquals("not_found",code(()->fences.confirm(foreign,k(),id(o),receipt(o,"FENCED"))));
   assertEquals(0,((List<?>)fences.orders(foreign,f[1]).get("items")).size());
   assertEquals("evidence_mismatch",code(()->fences.confirm(worker,k(),id(o),receipt(o,"ACTIVE"))));
@@ -487,8 +497,8 @@ class FleetPgIntegrationTest {
   Map<String,String> reach=new TreeMap<>(urls);if(reach.containsKey(unreachable))reach.put(unreachable,"jdbc:postgresql://127.0.0.1:1/none");
   JsonMapper json=JsonMapper.builder().build();
   return org.medicuria.fleet.edge.CellEpochWorkerAccess.worker(cell,reach,password,
-   path->{assertEquals("cells/"+cell+"/fence-orders",path);return json.readValue(json.writeValueAsString(fences.orders(worker,cell)),Map.class);},
-   (path,key,b)->ok(fences.confirm(worker,key,UUID.fromString(path.split("/")[1]),json.readValue(json.writeValueAsString(b),CellFenceService.FenceReceipt.class))));
+   path->{assertEquals("cells/"+cell+"/fence-orders",path);return json.readValue(json.writeValueAsString(fences.orders(worker(cell),cell)),Map.class);},
+   (path,key,b)->ok(fences.confirm(worker(cell),key,UUID.fromString(path.split("/")[1]),json.readValue(json.writeValueAsString(b),CellFenceService.FenceReceipt.class))));
  }
 
  // ------------------------------------------------------------------ B10 concurrency, privilege, audit
