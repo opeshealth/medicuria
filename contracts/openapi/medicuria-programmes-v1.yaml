@@ -1486,6 +1486,10 @@ components:
           type: string
         tokenUrl:
           type: string
+        exchangeTokenUrl:
+          type: string
+        tokenAudience:
+          type: string
         privateNetworkApproved:
           type: boolean
         clientRef:

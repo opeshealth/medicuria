@@ -22,6 +22,8 @@ Machine form of the specification paths: `contracts/openapi/medicuria-ohn-exchan
 
 ## 2. Identity
 
+**OHN platform clients (the OHN receiving side, `health_exchange_v1`).** When the connection names an exchange address and an audience, Medicuria signs an ES256 client assertion (RFC 7523 `private_key_jwt`: `iss` and `sub` the client id, `aud` the token address, a fresh `jti`, 60 seconds of life) with the key named by the client secret setting, sends it to the identity provider, then exchanges that token at `POST /api/ohn/v1/platform/external-tokens` with `{"audience","purpose"}`. The answer must name the configured role (`health_exchange_sender`), purpose (`health_exchange`) and, as `organization_id`, the OHN facility id of the connection; otherwise nothing is sent (`token_scope_mismatch`). The client credentials form below stays for a token service without the exchange.
+
 Medicuria uses the client credentials grant at the token address of the connection. The client authenticates with HTTP Basic.
 The form also carries `role`, `purpose`, `jurisdiction` and `organization`. **To confirm by OHN:** the token service must accept these four values or fix them for the client. The OHN token service was not in the copied files.
 
@@ -53,7 +55,7 @@ Medicuria builds the section 11 envelope once and freezes its bytes at the first
 | `supersedes_event_id` | needed for `correct` and `retract` |
 | `operation` | `upsert`, `correct` or `retract` |
 | `tenant_ref`, `jurisdiction_ref`, `facility_ref` | ids given by OHN |
-| `authority_epoch` | epoch of the connection; for a report, epoch of the reporting route |
+| `authority_epoch` | epoch of the connection. OHN keeps one epoch per sender. The reporting route epoch is a local fence: a message of a fenced route never leaves Medicuria. |
 | `purpose`, `legal_basis_ref`, `policy_version` | from the approved sharing policy |
 | `observed_at`, `recorded_at` | RFC 3339 in UTC |
 | `correlation_id`, `causation_id` | UUID; causation is optional |
@@ -96,7 +98,11 @@ The body is at most 512 KiB and has no other key. OHN-24 must treat `source_syst
 A received envelope must come from the issuer code of the connection (`{issuer}` or `{issuer}/{module}`), name the same tenant, jurisdiction, facility and epoch, carry a correct digest and signature, and follow the order 1, 2, 3 for each record. Otherwise it is quarantined.
 On OHN-24 the acknowledgement means stored in the Medicuria inbox. The decision of the local owner cannot be returned there.
 
-**Reconciliation.** OHN-24 has no comparison. Medicuria offers the same events again and counts the duplicates. The result is `STORED_ONLY`, never `RECONCILED`. An event that OHN had lost is stored again by this and raised as an exception.
+**Feedback pages.** On the specification path the answer may carry `next_cursor`; Medicuria sends it back as `?cursor=` until it is absent, at most 10 pages for each poll.
+**Refusals.** Medicuria reads `code`, or `error` when there is no `code`. Its own refusals carry `error` and `details`.
+**Duplicates.** A `duplicate` receipt with the `applied_version` of the event counts as applied.
+
+**Reconciliation.** Periods are compared on the envelope `recorded_at`. OHN-24 has no comparison. Medicuria offers the same events again and counts the duplicates. The result is `STORED_ONLY`, never `RECONCILED`. An event that OHN had lost is stored again by this and raised as an exception.
 
 ## 5. Datasets
 
@@ -106,7 +112,12 @@ Inbound: `claims.claim.adjudicated.v1`, `coverage.eligibility.decided.v1`, `cove
 
 The exact fields are in `Domain.java` of `services/programmes-core` and come from section 11. The specification names the task events `surveillance.task.assigned.v1 / feedback.v1`; Medicuria reads the second as `surveillance.task.feedback.v1`. OHN-24 event names allow this form.
 
-## 6. What OHN must add
+## 6. Alignment with the OHN receiving side (branch `claude/health-exchange-receiving`, 888e6cda)
+
+Taken from OHN: platform tokens (`private_key_jwt` and exchange), one epoch per sender, `next_cursor`, `recorded_at` periods, semantic `schema_version` (already required), `error` as a fallback refusal code, `applied_version` on duplicates.
+Kept by Medicuria, for OHN to correct in its OpenAPI file: the envelope names are `source_system` and `payload_digest` (specification section 11, and what OHN's `Envelopes.java` checks); its OpenAPI lists `source_namespace` and `digest`, which are receipt names. Medicuria sends one event per request and does not use the batch form (207).
+
+## 7. What OHN must add
 
 1. Confirm the token request, the classification values and the pull answer (sections 2 to 4).
 2. Register the outbound schemas and give each hospital its client, ids, subscription and public key.

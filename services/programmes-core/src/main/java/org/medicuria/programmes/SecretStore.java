@@ -48,6 +48,19 @@ public class SecretStore {
    return ref+";ed25519;"+Base64.getEncoder().encodeToString(s.sign());
   }catch(GeneralSecurityException|IllegalArgumentException e){throw new Violation("signing_key_invalid");}
  }
+ /** ES256 client assertion of RFC 7523: iss and sub are the client id, aud the token address, a fresh jti, at most 60 seconds of life. */
+ String assertion(UUID facility,String ref,String client,String audience,java.time.Instant now){
+  try{
+   var b64=Base64.getUrlEncoder().withoutPadding();
+   String head=b64.encodeToString(Domain.canonical(java.util.Map.of("alg","ES256","typ","JWT","kid",ref)).getBytes(StandardCharsets.UTF_8));
+   long t=now.getEpochSecond();
+   String body=b64.encodeToString(Domain.canonical(java.util.Map.of("iss",client,"sub",client,"aud",audience,"jti",java.util.UUID.randomUUID().toString(),"iat",t,"exp",t+60)).getBytes(StandardCharsets.UTF_8));
+   Signature s=Signature.getInstance("SHA256withECDSAinP1363Format");
+   s.initSign(KeyFactory.getInstance("EC").generatePrivate(new PKCS8EncodedKeySpec(pem(text(facility,ref)))));
+   s.update((head+"."+body).getBytes(StandardCharsets.UTF_8));
+   return head+"."+body+"."+b64.encodeToString(s.sign());
+  }catch(GeneralSecurityException|IllegalArgumentException e){throw new Violation("signing_key_invalid");}
+ }
  boolean verify(UUID facility,String ref,String canonical,String signature){
   try{
    String[] p=signature==null?new String[0]:signature.split(";",-1);

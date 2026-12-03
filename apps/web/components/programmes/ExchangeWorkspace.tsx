@@ -78,11 +78,11 @@ function Decide({c,path,version,after,buttons}:{c:Ctx;path:string;version:unknow
 // ---- X-F-P01
 type Conn={state:string;realDataAuthorized:boolean;revisions:Row[];datasets:Row[]};
 const CONN_FIELDS:[string,string,string,string?][]=[
- ["baseUrl","OHN base address","Adresse de base OHN","url"],["tokenUrl","Token address","Adresse du jeton","url"],["issuer","OHN issuer code","Code émetteur OHN"],["clientRef","Client id","Identifiant client"],
+ ["baseUrl","OHN base address","Adresse de base OHN","url"],["tokenUrl","Token address","Adresse du jeton","url"],["exchangeTokenUrl","OHN token exchange address (platform clients)","Adresse d'échange de jeton OHN (clients de la plateforme)","url"],["tokenAudience","Token audience (platform clients)","Audience du jeton (clients de la plateforme)"],["issuer","OHN issuer code","Code émetteur OHN"],["clientRef","Client id","Identifiant client"],
  ["jurisdictionRef","Jurisdiction id","Identifiant de juridiction"],["organizationRef","Organisation id","Identifiant d'organisation"],["ohnFacilityRef","OHN facility id","Identifiant OHN de l'établissement"],
  ["sourceSystemRef","Source system id","Identifiant du système source"],["role","Publishing role","Rôle de publication"],["purpose","Publishing purpose","Finalité de publication"],
  ["feedbackRole","Feedback role (optional)","Rôle de retour (facultatif)"],["feedbackPurpose","Feedback purpose (optional)","Finalité de retour (facultative)"],["feedbackSubscriptionRef","Subscription id (optional)","Identifiant d'abonnement (facultatif)"],
- ["secretRef","Client secret name","Nom du secret client"],["signingKeyRef","Signing key name","Nom de la clé de signature"],["peerKeyRef","OHN public key name (optional)","Nom de la clé publique OHN (facultatif)"],
+ ["secretRef","Client secret or assertion key name","Nom du secret client ou de la clé d'assertion"],["signingKeyRef","Signing key name","Nom de la clé de signature"],["peerKeyRef","OHN public key name (optional)","Nom de la clé publique OHN (facultatif)"],
  ["certificateRef","Client certificate name (optional)","Nom du certificat client (facultatif)"],["authorityRef","Authority reference","Référence d'autorité"],["authorityEpoch","Authority epoch","Époque d'autorité","number"],
  ["gateEvidenceRef","Gate evidence reference (real mode)","Référence de preuve de validation (mode réel)"]];
 function Connection({c}:{c:Ctx}){

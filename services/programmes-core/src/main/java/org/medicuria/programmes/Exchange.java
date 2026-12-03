@@ -139,7 +139,8 @@ public class Exchange {
   e.put("aggregate_type",r.get("aggregateType"));e.put("aggregate_ref",r.get("aggregateRef"));e.put("aggregate_version",r.get("aggregateVersion"));
   if(r.get("supersedesEventId")!=null)e.put("supersedes_event_id",r.get("supersedesEventId").toString());
   e.put("operation",r.get("operation"));e.put("tenant_ref",c.get("organizationRef").toString());e.put("jurisdiction_ref",c.get("jurisdictionRef").toString());e.put("facility_ref",c.get("ohnFacilityRef").toString());
-  e.put("authority_epoch",r.get("routeEpoch")==null?c.get("authorityEpoch"):r.get("routeEpoch"));
+  // OHN keeps one authority epoch per sender, so the envelope carries the connection epoch. The route epoch stays a local fence checked before sending.
+  e.put("authority_epoch",c.get("authorityEpoch"));
   e.put("purpose",p.get("purpose"));e.put("legal_basis_ref",p.get("legalBasis"));e.put("policy_version",p.get("dataset")+"@"+p.get("revision"));
   e.put("observed_at",r.get("observedAt"));e.put("recorded_at",r.get("recordedAt"));e.put("correlation_id",r.get("correlationId").toString());
   if(r.get("causationId")!=null)e.put("causation_id",r.get("causationId").toString());
@@ -408,13 +409,18 @@ public class Exchange {
   record Work(Map<String,Object> c,long timeout){}
   Work w=db.scoped(a,()->new Work(Governance.active(db),FacilitySettings.current(db).get("request_timeout_ms")));
   if(w.c()==null||!ohn.feedbackConfigured(w.c()))return 0;
-  var x=ohn.pull(a.facility(),w.c(),w.timeout());
-  if(x.kind()!=OhnClient.Kind.OK)return 0;
-  List<OhnClient.Delivery> all;
-  try{all=ohn.deliveries(w.c(),x.body());}
-  catch(Violation v){db.scoped(a,()->{raise(a,"INBOUND",(UUID)w.c().get("id"),"-","unreadable_feedback",null);return 0;});return 0;}
-  for(var d:all)db.scoped(a,()->{store(a,w.c(),d);return 0;});
-  return all.size();
+  int n=0;String cursor=null;
+  for(int page=0;page<10;page++){
+   var x=ohn.pull(a.facility(),w.c(),cursor,w.timeout());
+   if(x.kind()!=OhnClient.Kind.OK)return n;
+   List<OhnClient.Delivery> all;
+   try{all=ohn.deliveries(w.c(),x.body());cursor=OhnClient.nextCursor(w.c(),x.body());}
+   catch(Violation v){db.scoped(a,()->{raise(a,"INBOUND",(UUID)w.c().get("id"),"-","unreadable_feedback",null);return 0;});return n;}
+   for(var d:all)db.scoped(a,()->{store(a,w.c(),d);return 0;});
+   n+=all.size();
+   if(cursor==null)break;
+  }
+  return n;
  }
  private void store(Actor a,Map<String,Object> c,OhnClient.Delivery d){
   var e=d.envelope();
@@ -511,7 +517,7 @@ public class Exchange {
   compare(a,id);
   return new Reply(200,db.scoped(a,()->db.one("SELECT * FROM "+S+"reconciliation_runs WHERE id=?",id)));
  }
- private static final String PERIOD=" FROM "+S+"outbox_messages WHERE dataset=? AND created_at>=? AND created_at<? ";
+ private static final String PERIOD=" FROM "+S+"outbox_messages WHERE dataset=? AND recorded_at>=? AND recorded_at<? ";
  private UUID open(Actor a,UUID cmd,RunRequest q,boolean automatic){
   Timestamp s=Timestamp.from(q.periodStart()),e=Timestamp.from(q.periodEnd());
   var t=db.one("SELECT count(*)::int AS n,coalesce(max(seq),0) AS top"+PERIOD,q.dataset(),s,e);
@@ -595,7 +601,7 @@ public class Exchange {
     if(!d.outbound())continue;
     db.jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,45))::text",a.facility()+d.code());
     if(db.jdbc.queryForObject("SELECT count(*) FROM "+S+"reconciliation_runs WHERE dataset=? AND automatic AND created_at>?",Integer.class,d.code(),in(-3600*set.get("reconcile_interval_hours")))>0)continue;
-    var w=db.one("SELECT (SELECT max(period_end) FROM "+S+"reconciliation_runs WHERE dataset=? AND automatic AND status IN('RECONCILED','STORED_ONLY')) AS done,(SELECT min(created_at) FROM "+S+"outbox_messages WHERE dataset=?) AS first",d.code(),d.code());
+    var w=db.one("SELECT (SELECT max(period_end) FROM "+S+"reconciliation_runs WHERE dataset=? AND automatic AND status IN('RECONCILED','STORED_ONLY')) AS done,(SELECT min(recorded_at) FROM "+S+"outbox_messages WHERE dataset=?) AS first",d.code(),d.code());
     String start=w.get("done")!=null?(String)w.get("done"):(String)w.get("first");
     if(start==null)continue;
     Instant s=Instant.parse(start),e=db.clock.instant().minusSeconds(60*set.get("receipt_overdue_minutes"));

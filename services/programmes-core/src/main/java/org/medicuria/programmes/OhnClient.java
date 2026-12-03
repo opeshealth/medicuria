@@ -90,7 +90,7 @@ public class OhnClient {
    Map<String,Object> parsed=Map.of();boolean readable=b.length<=MAX_RESPONSE;
    if(readable&&b.length>0)try{parsed=json.readValue(b,json.getTypeFactory().constructMapType(LinkedHashMap.class,String.class,Object.class));}catch(JacksonException e){readable=false;}
    if(st>=200&&st<300)return readable?new Result(Kind.OK,st,"ok",parsed,0):new Result(Kind.UNKNOWN,st,"unreadable_response",Map.of(),0);
-   Object code=parsed.get("code");
+   Object code=parsed.get("code") instanceof String t?t:parsed.get("error");
    String reason=code instanceof String t&&t.matches("[a-z][a-z0-9_]{1,60}")?t:"http_"+st;
    boolean again=st==408||st==425||st==429||st==401||st>=500;
    long wait=x.headers().firstValue("Retry-After").filter(v->v.matches("\\d{1,5}")).map(Long::parseLong).orElse(0L);
@@ -106,10 +106,28 @@ public class OhnClient {
   Token t=tokens.get(key);
   if(t!=null&&t.until().isAfter(clock.instant()))return t.value();
   String client=s(c,"clientRef");
+  if(c.get("exchangeTokenUrl")!=null)return exchanged(facility,c,key,client,role,purpose,timeout);
   String basic=Base64.getEncoder().encodeToString((enc(client)+":"+enc(secrets.text(facility,s(c,"secretRef")))).getBytes(StandardCharsets.UTF_8));
   String form="grant_type=client_credentials&role="+enc(role)+"&purpose="+enc(purpose)+"&jurisdiction="+enc(s(c,"jurisdictionRef"))+"&organization="+enc(s(c,"organizationRef"));
   Result r=call(facility,c,"POST",s(c,"tokenUrl"),"application/x-www-form-urlencoded",form,null,basic,timeout);
   if(r.kind()!=Kind.OK||!(r.body().get("access_token") instanceof String v)||v.isBlank())throw new Violation(r.kind()==Kind.REJECTED||r.status()==401?"token_refused":"token_unavailable");
+  long life=r.body().get("expires_in") instanceof Number n?n.longValue():60;
+  tokens.values().removeIf(x->!x.until().isAfter(clock.instant()));
+  tokens.put(key,new Token(v,clock.instant().plusSeconds(Math.max(0,Math.min(life,3600)-30))));
+  return v;
+ }
+ /**
+  * OHN platform style: a private_key_jwt client assertion (RFC 7523) at the identity provider, then the exchange at the OHN external-token
+  * endpoint for one audience and purpose. The answer must name the configured role and the OHN facility id of this hospital.
+  */
+ private String exchanged(UUID facility,Map<String,Object> c,String key,String client,String role,String purpose,long timeout){
+  String assertion=secrets.assertion(facility,s(c,"secretRef"),client,s(c,"tokenUrl"),clock.instant());
+  String form="grant_type=client_credentials&client_assertion_type="+enc("urn:ietf:params:oauth:client-assertion-type:jwt-bearer")+"&client_assertion="+enc(assertion);
+  Result idp=call(facility,c,"POST",s(c,"tokenUrl"),"application/x-www-form-urlencoded",form,null,null,timeout);
+  if(idp.kind()!=Kind.OK||!(idp.body().get("access_token") instanceof String first)||first.isBlank())throw new Violation(idp.kind()==Kind.REJECTED||idp.status()==401?"token_refused":"token_unavailable");
+  Result r=call(facility,c,"POST",s(c,"exchangeTokenUrl"),"application/json",Domain.canonical(Map.of("audience",s(c,"tokenAudience"),"purpose",purpose)),first,null,timeout);
+  if(r.kind()!=Kind.OK||!(r.body().get("access_token") instanceof String v)||v.isBlank())throw new Violation(r.kind()==Kind.REJECTED||r.status()==401?"token_refused":"token_unavailable");
+  if(!role.equals(r.body().get("role"))||!purpose.equals(r.body().get("purpose"))||!s(c,"ohnFacilityRef").equals(r.body().get("organization_id")))throw new Violation("token_scope_mismatch");
   long life=r.body().get("expires_in") instanceof Number n?n.longValue():60;
   tokens.values().removeIf(x->!x.until().isAfter(clock.instant()));
   tokens.put(key,new Token(v,clock.instant().plusSeconds(Math.max(0,Math.min(life,3600)-30))));
@@ -152,8 +170,16 @@ public class OhnClient {
  }
 
  boolean feedbackConfigured(Map<String,Object> c){return !ohnEvent(c)||c.get("feedbackSubscriptionRef")!=null;}
- Result pull(UUID facility,Map<String,Object> c,long timeout){
-  return ohnEvent(c)?api(facility,c,true,"POST","/subscriptions/"+s(c,"feedbackSubscriptionRef")+"/pull","{\"limit\":50}",timeout):api(facility,c,false,"GET","/feedback",null,timeout);
+ /** One page of feedback. The specification path pages with next_cursor, which is sent back unchanged for the next page. */
+ Result pull(UUID facility,Map<String,Object> c,String cursor,long timeout){
+  if(ohnEvent(c))return api(facility,c,true,"POST","/subscriptions/"+s(c,"feedbackSubscriptionRef")+"/pull","{\"limit\":50}",timeout);
+  return api(facility,c,false,"GET","/feedback"+(cursor==null?"":"?cursor="+enc(cursor)),null,timeout);
+ }
+ /** The next page, or null. A cursor that is not a short opaque token is refused so it cannot change the address. */
+ static String nextCursor(Map<String,Object> c,Map<String,Object> body){
+  if(ohnEvent(c)||!(body.get("next_cursor") instanceof String n)||n.isEmpty())return null;
+  if(n.length()>500||!n.matches("[A-Za-z0-9._~=-]+"))throw new Violation("unreadable_feedback");
+  return n;
  }
  /** One received item: the delivery reference to acknowledge and the specification envelope. Any other shape is refused and nothing is acknowledged. */
  record Delivery(String ref,Map<String,Object> envelope){}

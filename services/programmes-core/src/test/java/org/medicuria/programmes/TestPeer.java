@@ -20,7 +20,9 @@ final class TestPeer implements AutoCloseable {
  final HttpServer server;final JsonMapper json=JsonMapper.builder().build();final boolean spec;
  final Map<String,String> stored=new ConcurrentHashMap<>();final List<String> bodies=Collections.synchronizedList(new ArrayList<>()),acks=Collections.synchronizedList(new ArrayList<>());
  volatile int failWith=0;volatile boolean dropAnswer=false,redirect=false;volatile String publisherRole="event_publisher";
- volatile List<Map<String,Object>> feedback=List.of();volatile String specStatus="applied";
+ volatile List<Map<String,Object>> feedback=List.of();volatile List<Map<String,Object>> secondPage=List.of();
+ /** OHN platform tokens: the ES256 key that must sign the client assertion, and the OHN facility id the exchange names. */
+ volatile java.security.PublicKey assertionKey;volatile String organization;final Set<String> jtis=ConcurrentHashMap.newKeySet();final List<String> cursors=Collections.synchronizedList(new ArrayList<>());volatile String specStatus="applied";
  TestPeer(boolean spec)throws IOException{
   this.spec=spec;server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
   server.createContext("/",this::handle);server.setExecutor(java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor());server.start();
@@ -33,6 +35,17 @@ final class TestPeer implements AutoCloseable {
  @SuppressWarnings("unchecked")
  private void handle(HttpExchange x)throws IOException{
   String path=x.getRequestURI().getPath(),body=new String(x.getRequestBody().readAllBytes(),StandardCharsets.UTF_8),auth=x.getRequestHeaders().getFirst("Authorization");
+  if(path.equals("/idp-token")){
+   String a=java.net.URLDecoder.decode(body.replaceAll(".*client_assertion=([^&]+).*","$1"),StandardCharsets.UTF_8);
+   if(!body.contains("client_assertion_type=urn%3Aietf%3Aparams%3Aoauth%3Aclient-assertion-type%3Ajwt-bearer")||!validAssertion(a)){answer(x,401,Map.of("error","invalid_client"));return;}
+   answer(x,200,Map.of("access_token","idp."+UUID.randomUUID(),"expires_in",300));return;
+  }
+  if(path.equals("/external-tokens")){
+   if(auth==null||!auth.startsWith("Bearer idp.")){answer(x,401,Map.of("error","identity_denied","code","identity_denied"));return;}
+   Map<String,Object> q=json.readValue(body,Map.class);String purpose=(String)q.get("purpose");
+   String role="health_exchange".equals(purpose)?"health_exchange_sender":"none";
+   answer(x,200,Map.of("access_token",role+"."+purpose,"token_type","Bearer","expires_in",300,"audience",q.get("audience"),"role",role,"purpose",purpose,"organization_id",organization));return;
+  }
   if(path.equals("/token")){
    String basic=auth==null?"":new String(Base64.getDecoder().decode(auth.substring(6)),StandardCharsets.UTF_8);
    if(!basic.equals("medicuria-test:synthetic-secret")){answer(x,401,Map.of("error","invalid_client"));return;}
@@ -71,13 +84,31 @@ final class TestPeer implements AutoCloseable {
    List<Map<String,Object>> items=new ArrayList<>();
    for(String s:stored.values()){Map<String,Object> e=json.readValue(s,Map.class);items.add(Map.of("event_id",e.get("event_id"),"digest",e.get("payload_digest"),"applied_version",e.get("aggregate_version")));}
    answer(x,200,Map.of("watermark","peer-1","items",items));
-  }else if(path.equals("/feedback"))answer(x,200,Map.of("messages",feedback));
+  }else if(path.equals("/feedback")){
+   String q=x.getRequestURI().getRawQuery();cursors.add(q==null?"":q);
+   if(q==null&&!secondPage.isEmpty())answer(x,200,Map.of("messages",feedback,"next_cursor","page-2"));
+   else if("cursor=page-2".equals(q))answer(x,200,Map.of("messages",secondPage));
+   else answer(x,200,Map.of("messages",feedback));
+  }
   else if(path.endsWith("/ack")){acks.add(body);answer(x,200,Map.of());}
   else answer(x,404,Map.of("code","not_found"));
  }
+ @SuppressWarnings("unchecked")
+ private boolean validAssertion(String jwt){
+  try{
+   String[] p=jwt.split("\.");if(p.length!=3)return false;
+   var d=Base64.getUrlDecoder();
+   var s=java.security.Signature.getInstance("SHA256withECDSAinP1363Format");s.initVerify(assertionKey);s.update((p[0]+"."+p[1]).getBytes(StandardCharsets.UTF_8));
+   if(!s.verify(d.decode(p[2])))return false;
+   Map<String,Object> h=json.readValue(d.decode(p[0]),Map.class),b=json.readValue(d.decode(p[1]),Map.class);
+   long exp=((Number)b.get("exp")).longValue();
+   return "ES256".equals(h.get("alg"))&&"medicuria-test".equals(b.get("iss"))&&"medicuria-test".equals(b.get("sub"))&&(base()+"/idp-token").equals(b.get("aud"))
+    &&jtis.add((String)b.get("jti"))&&exp-((Number)b.get("iat")).longValue()<=60;
+  }catch(Exception e){return false;}
+ }
  private static Map<String,Object> receipt(Map<String,Object> e,String status){
   Map<String,Object> r=new HashMap<>();r.put("event_id",e.get("event_id"));r.put("digest",e.get("payload_digest"));r.put("receipt_id",UUID.randomUUID().toString());r.put("status",status);
-  if("applied".equals(status))r.put("applied_version",e.get("aggregate_version"));
+  if("applied".equals(status)||"duplicate".equals(status))r.put("applied_version",e.get("aggregate_version"));
   r.put("receiver_watermark","peer-1");return r;
  }
 }

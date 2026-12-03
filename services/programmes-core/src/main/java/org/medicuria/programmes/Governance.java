@@ -64,7 +64,7 @@ public class Governance {
  }
 
  // ---- X-F-P01 connection
- public record ConnectionRequest(String mode,String profile,String issuer,String baseUrl,String tokenUrl,Boolean privateNetworkApproved,String clientRef,UUID jurisdictionRef,UUID organizationRef,
+ public record ConnectionRequest(String mode,String profile,String issuer,String baseUrl,String tokenUrl,String exchangeTokenUrl,String tokenAudience,Boolean privateNetworkApproved,String clientRef,UUID jurisdictionRef,UUID organizationRef,
   UUID ohnFacilityRef,UUID sourceSystemRef,String role,String purpose,String feedbackRole,String feedbackPurpose,UUID feedbackSubscriptionRef,String secretRef,String signingKeyRef,String peerKeyRef,
   String certificateRef,String authorityRef,Integer authorityEpoch,String gateEvidenceRef,List<String> datasetScope,String reason){}
  public record Step(Long expectedVersion){}
@@ -98,9 +98,10 @@ public class Governance {
   a.require(Perm.CONNECTION_COMMAND);
   oneOf(q.mode(),"mode","SYNTHETIC","REAL");oneOf(q.profile(),"profile","disabled","ohn_event","health_exchange_v1");
   boolean priv=Boolean.TRUE.equals(q.privateNetworkApproved());
-  for(String[] u:new String[][]{{"baseUrl",q.baseUrl()},{"tokenUrl",q.tokenUrl()}})
+  for(String[] u:new String[][]{{"baseUrl",q.baseUrl()},{"tokenUrl",q.tokenUrl()},{"exchangeTokenUrl",q.exchangeTokenUrl()}})
+   if(u[1]!=null||!"exchangeTokenUrl".equals(u[0]))
    try{ohn.address(u[1],priv);}catch(Violation v){throw new Violation(v.code(),List.of(u[0]));}
-  code(q.issuer(),"issuer");code(q.clientRef(),"clientRef");code(q.authorityRef(),"authorityRef");
+  code(q.issuer(),"issuer");code(q.clientRef(),"clientRef");if((q.exchangeTokenUrl()==null)!=(q.tokenAudience()==null))throw new Violation("invalid_field",List.of("tokenAudience"));if(q.tokenAudience()!=null)code(q.tokenAudience(),"tokenAudience");code(q.authorityRef(),"authorityRef");
   need(q.jurisdictionRef(),"jurisdictionRef");need(q.organizationRef(),"organizationRef");need(q.ohnFacilityRef(),"ohnFacilityRef");need(q.sourceSystemRef(),"sourceSystemRef");
   if(!need(q.role(),"role").matches("[a-z][a-z0-9_]{1,63}"))throw new Violation("invalid_field",List.of("role"));
   if(!need(q.purpose(),"purpose").matches("[a-z][a-z0-9_]{1,127}"))throw new Violation("invalid_field",List.of("purpose"));
@@ -117,10 +118,10 @@ public class Governance {
    UUID id=UUID.randomUUID();int rev=revision("connections","true");
    Integer epoch=db.jdbc.queryForObject("SELECT coalesce(max(authority_epoch),0) FROM "+S+"connections WHERE status IN('ACTIVE','RETIRED')",Integer.class);
    if(q.authorityEpoch()<epoch)throw new Violation("authority_epoch_conflict");
-   db.jdbc.update("INSERT INTO "+S+"connections(id,cell_id,facility_id,revision,status,mode,profile,issuer,base_url,token_url,private_network_approved,client_ref,jurisdiction_ref,organization_ref,"+
+   db.jdbc.update("INSERT INTO "+S+"connections(id,cell_id,facility_id,revision,status,mode,profile,issuer,base_url,token_url,exchange_token_url,token_audience,private_network_approved,client_ref,jurisdiction_ref,organization_ref,"+
     "ohn_facility_ref,source_system_ref,role,purpose,feedback_role,feedback_purpose,feedback_subscription_ref,secret_ref,signing_key_ref,peer_key_ref,certificate_ref,authority_ref,authority_epoch,"+
-    "gate_evidence_ref,dataset_scope,created_by,reason) VALUES(?,?,?,?,'DRAFT',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-    id,a.cell(),a.facility(),rev,q.mode(),q.profile(),q.issuer(),q.baseUrl(),q.tokenUrl(),priv,q.clientRef(),q.jurisdictionRef(),q.organizationRef(),q.ohnFacilityRef(),q.sourceSystemRef(),q.role(),q.purpose(),
+    "gate_evidence_ref,dataset_scope,created_by,reason) VALUES(?,?,?,?,'DRAFT',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    id,a.cell(),a.facility(),rev,q.mode(),q.profile(),q.issuer(),q.baseUrl(),q.tokenUrl(),q.exchangeTokenUrl(),q.tokenAudience(),priv,q.clientRef(),q.jurisdictionRef(),q.organizationRef(),q.ohnFacilityRef(),q.sourceSystemRef(),q.role(),q.purpose(),
     q.feedbackRole(),q.feedbackPurpose(),q.feedbackSubscriptionRef(),q.secretRef(),q.signingKeyRef(),q.peerKeyRef(),q.certificateRef(),q.authorityRef(),q.authorityEpoch(),q.gateEvidenceRef(),
     array(q.datasetScope()),a.id(),why);
    db.jdbc.update("INSERT INTO "+S+"worker_scopes VALUES(?,?) ON CONFLICT DO NOTHING",a.cell(),a.facility());

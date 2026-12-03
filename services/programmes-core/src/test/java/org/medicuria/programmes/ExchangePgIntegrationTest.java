@@ -50,6 +50,7 @@ class ExchangePgIntegrationTest {
   peer=new TestPeer(false);
  }
  @AfterEach void tearDown(){if(peer!=null)peer.close();}
+ boolean platform;
  void build(String authorization){
   ohn=new OhnClient(secrets,JsonMapper.builder().build(),clock,true);g=new Governance(db,secrets,ohn,authorization);settings=new FacilitySettings(db);
   x=new Exchange(db,ohn,secrets,g,(a,s,d,p)->consent,authorization);
@@ -67,7 +68,9 @@ class ExchangePgIntegrationTest {
  static Decision yes(Map<String,Object> m){return new Decision(v(m),true,"Synthetic approval");}
 
  ConnectionRequest request(String mode,String profile,String gate,String... scope){
-  return new ConnectionRequest(mode,profile,OHN,peer.base(),peer.base()+"/token",false,"medicuria-test",juris,org,ohnFacility,system,"event_publisher","event_publication",
+  if(platform)return new ConnectionRequest(mode,profile,OHN,peer.base(),peer.base()+"/idp-token",peer.base()+"/external-tokens","ohn-24",false,"medicuria-test",juris,org,ohnFacility,system,"health_exchange_sender","health_exchange",
+   null,null,null,"ohn-assert","ohn-sign","ohn-peer",null,"AGREEMENT-SYN-1",1,gate,List.of(scope),"Synthetic connection");
+  return new ConnectionRequest(mode,profile,OHN,peer.base(),peer.base()+"/token",null,null,false,"medicuria-test",juris,org,ohnFacility,system,"event_publisher","event_publication",
    "event_subscriber","event_consumption",subscription,"ohn-client","ohn-sign","ohn-peer",null,"AGREEMENT-SYN-1",1,gate,List.of(scope),"Synthetic connection");
  }
  Map<String,Object> connect(String profile,String... scope){
@@ -285,6 +288,20 @@ class ExchangePgIntegrationTest {
   peer.feedback=List.of(delivery(feedback(k(),"T1",1,"")));x.receive(worker);x.acknowledge(worker);assertEquals(0,peer.acks.size(),"the decision is acknowledged, not the delivery");
   var row=inbox("ROUTED").getFirst();x.decideFeedback(maker,k(),id(row),new FeedbackDecision(v(row),"REFUSED",null,"Not our unit"));x.acknowledge(worker);assertTrue(peer.acks.getFirst().contains("\"status\":\"rejected\""));
  }
+ /** The OHN receiving side: private_key_jwt at the identity provider, exchange for a gateway token naming this facility, and feedback pages. */
+ @Test void ohnPlatformTokensAndFeedbackPagesAreFollowed()throws Exception{
+  peer.close();peer=new TestPeer(true);
+  var ec=KeyPairGenerator.getInstance("EC");ec.initialize(new java.security.spec.ECGenParameterSpec("secp256r1"));var pair=ec.generateKeyPair();
+  Files.writeString(secretsDir.resolve(facility+".ohn-assert"),Base64.getEncoder().encodeToString(pair.getPrivate().getEncoded()));
+  peer.assertionKey=pair.getPublic();peer.organization=ohnFacility.toString();platform=true;
+  ready("health_exchange_v1");UUID a=enqueue("a",1,null);x.send(worker);assertEquals("received",state(a));
+  assertTrue(peer.jtis.size()>=1,"every token request carries a fresh assertion");
+  peer.feedback=List.of(delivery(feedback(k(),"T1",1,"")));peer.secondPage=List.of(delivery(feedback(k(),"T2",1,"")));
+  assertEquals(2,x.receive(worker));assertEquals(List.of("","cursor=page-2"),peer.cursors);
+  // A gateway token for another facility is refused before anything is sent.
+  peer.organization=k().toString();build("");UUID b=enqueue("b",1,null);x.send(worker);assertNotEquals("received",state(b));
+  assertEquals("token_scope_mismatch",admin.queryForObject("SELECT last_code FROM "+T+"outbox_messages WHERE event_id=?",String.class,b));
+ }
  @Test void automaticRunsCoverEachDatasetOnce(){
   ready("ohn_event");enqueue("a",1,null);x.send(worker);later(7200);x.autoReconcile(worker);x.autoReconcile(worker);
   assertEquals(List.of("STORED_ONLY"),admin.queryForList("SELECT status FROM "+T+"reconciliation_runs WHERE automatic",String.class));
@@ -312,7 +329,7 @@ class ExchangePgIntegrationTest {
   assertEquals(0,count("SELECT count(*) FROM medicuria_programmes_fence.m39_unfenced_tables()"));
  }
  @Test void commandsAreIdempotentAuditedAndNeedTheirOwnPermission(){
-  UUID key=k();var q=request("SYNTHETIC","ohn_event",null,DIAG);var a=g.createConnection(maker,key,q),c=g.createConnection(maker,key,q);assertEquals(id(b(a)),id(b(c)));assertEquals(1,count("SELECT count(*) FROM "+T+"connections"));
+  UUID key=k();var q=request("SYNTHETIC","ohn_event",null,DIAG);var a=g.createConnection(maker,key,q);var c=g.createConnection(maker,key,q);assertEquals(id(b(a)),id(b(c)));assertEquals(1,count("SELECT count(*) FROM "+T+"connections"));
   assertEquals("idempotency_collision",code(()->g.createConnection(maker,key,request("SYNTHETIC","ohn_event",null,TASK))));
   assertEquals(1,count("SELECT count(*) FROM "+T+"audit_events WHERE aggregate_type='CONNECTION'"));assertEquals(1,count("SELECT count(*) FROM "+T+"outbox WHERE event_type='programmes.connection.drafted'"));
   var none=new Actor(k(),cell,facility,Set.of(Perm.OUTBOX_READ));

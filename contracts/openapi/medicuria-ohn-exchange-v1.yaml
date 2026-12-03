@@ -44,7 +44,9 @@ paths:
     get:
       operationId: readFeedback
       summary: Decisions, tasks, corrections and signed policy updates that wait for the caller
-      description: A message returns until it is acknowledged. At most 100 messages, oldest first, in version order for each record.
+      description: A message returns until it is acknowledged. At most 100 messages, oldest first, in version order for each record. next_cursor is sent back as cursor.
+      parameters:
+      - {name: cursor, in: query, required: false, schema: {type: string, maxLength: 500}}
       responses:
         '200':
           description: Waiting messages
@@ -54,6 +56,7 @@ paths:
                 type: object
                 required: [messages]
                 properties:
+                  next_cursor: {type: [string, 'null']}
                   messages:
                     type: array
                     maxItems: 100
@@ -134,7 +137,7 @@ components:
     client:
       type: oauth2
       flows:
-        clientCredentials: {tokenUrl: 'https://ohn.example.org/oauth/token', scopes: {}}
+        clientCredentials: {tokenUrl: 'https://ohn.example.org/auth/token', scopes: {}, x-client-authentication: private_key_jwt, x-token-exchange: /api/ohn/v1/platform/external-tokens}
   responses:
     Receipt:
       description: Durable receipt
@@ -143,7 +146,7 @@ components:
       description: Refused. 409 is version_conflict, idempotency_conflict, authority_epoch_conflict or sequence_gap. 422 is invalid_field, unknown_code or policy_not_configured. 429 carries Retry-After.
       content:
         application/problem+json:
-          schema: {type: object, required: [code], properties: {code: {type: string, pattern: '^[a-z][a-z0-9_]{1,60}$'}}}
+          schema: {type: object, required: [error, code], properties: {error: {type: string}, code: {type: string, pattern: '^[a-z][a-z0-9_]{1,60}$'}}}
   schemas:
     Envelope:
       type: object
