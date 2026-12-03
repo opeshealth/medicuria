@@ -30,7 +30,7 @@ test("calendar range and thresholds are validated before they reach the service"
  for(const bad of ["2026-11-07","2026-11-07T12:00:00+01:00","' OR 1=1","2026-11-07T12:00:00Zx"])assert.ok(!iso.test(bad),bad);
  assert.ok(proxy.includes('return send("invalid_range",400)')&&proxy.includes('return send("invalid_threshold",400)'));
  assert.ok(/k!=="limit"&&!extra\.includes\(k\)/.test(proxy),"unknown query keys are still rejected");
- assert.ok(proxy.includes('url.searchParams.set("from",from)')&&!/searchParams\.set\("(?!limit|from|to|staleAfterMinutes|state|afterAt|afterId)/.test(proxy.split("M23/maintenance/calendar")[2]||""));
+ assert.ok(proxy.includes('url.searchParams.set("from",from)')&&!/searchParams\.set\("(?!limit|from|to|staleAfterMinutes|state|afterAt|afterId|beforeAt|beforeId)/.test(proxy.split("M23/maintenance/calendar")[2]||""));
 });
 test("the panel is read-only, escapes by construction and states loading, denied and unavailable",()=>{
  assert.ok(!/method\s*:\s*["']POST|["']PUT["']|["']PATCH["']|["']DELETE["']/.test(panel),"no mutating fetch");
