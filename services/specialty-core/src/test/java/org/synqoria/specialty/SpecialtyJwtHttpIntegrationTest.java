@@ -91,6 +91,32 @@ class SpecialtyJwtHttpIntegrationTest{
   else b.header("Content-Type","application/json").header("Idempotency-Key",UUID.randomUUID().toString()).method(method,HttpRequest.BodyPublishers.ofString(body));
   return client.send(b.build(),HttpResponse.BodyHandlers.ofString());
  }
+ @Test void specialtyLinkEndpointRequiresTheOwningServiceForPatientAndEpisode()throws Exception{
+  UUID episode=UUID.randomUUID(),patient=UUID.randomUUID(),pathway=UUID.randomUUID(),ref=UUID.randomUUID();
+  admin.update("INSERT INTO synqoria_specialty.pathways(id,cell_id,facility_id,package_code,pathway_code,pathway_version,label_en,label_fr,protocol_ref,proposed_by) VALUES(?,?,?,'CARDIOLOGY','SYNTH_PATH',1,'Test','Essai','SYNTHETIC',?)",pathway,CELL,FAC,MAKER);
+  admin.update("INSERT INTO synqoria_specialty.episodes(id,cell_id,facility_id,patient_ref,package_code,pathway_id,responsible_clinician,episode_start,enrolled_by) VALUES(?,?,?,?,'CARDIOLOGY',?,?,current_date,?)",episode,CELL,FAC,patient,pathway,CHECKER,MAKER);
+  String endpoint="/api/v1/specialty/episodes/"+episode+"/order-links";
+  String body=JsonMapper.builder().build().writeValueAsString(java.util.Map.of("ownerModule","M11","linkKind","RESULT","externalRef",ref));
+  assertEquals(403,call("POST",endpoint,good(CHECKER,"m17:read"),body).statusCode());
+  var unverified=call("POST",endpoint,good(CHECKER,"m17:link"),body);
+  assertEquals(422,unverified.statusCode());assertTrue(unverified.body().contains("record_owner_unverified"));
+  assertEquals(0,admin.queryForObject("SELECT count(*) FROM synqoria_specialty.order_links",Integer.class));
+  // Provision one disposable lab service principal with the same narrow column grants as the owner handoff.
+  String password=UUID.randomUUID().toString();
+  admin.execute("CREATE ROLE m17_http_lab LOGIN NOINHERIT PASSWORD '"+password+"'");
+  try{
+   admin.execute("GRANT USAGE ON SCHEMA synqoria_specialty TO m17_http_lab");
+   admin.execute("GRANT SELECT ON synqoria_specialty.correlation_issuers TO m17_http_lab");
+   admin.execute("GRANT INSERT(cell_id,facility_id,patient_ref,episode_id,owner_module,link_kind,external_ref,source_revision,expires_at) ON synqoria_specialty.record_correlations TO m17_http_lab");
+   admin.update("INSERT INTO synqoria_specialty.correlation_issuers VALUES('m17_http_lab'::regrole,'m17_http_lab',?,?,'M11',true)",CELL,FAC);
+   var lab=new JdbcTemplate(new DriverManagerDataSource(System.getenv("SYNQORIA_M17_TEST_JDBC_URL"),"m17_http_lab",password));
+   lab.update("INSERT INTO synqoria_specialty.record_correlations(cell_id,facility_id,patient_ref,episode_id,owner_module,link_kind,external_ref,source_revision,expires_at) VALUES(?,?,?,?,'M11','RESULT',?,1,now()+interval '2 minutes')",CELL,FAC,patient,episode,ref);
+   assertEquals(201,call("POST",endpoint,good(CHECKER,"m17:link"),body).statusCode());
+   String read=call("GET","/api/v1/specialty/episodes/"+episode,good(CHECKER,"m17:read"),null).body();
+   assertTrue(read.contains("\"owner_verified\":true"),read);
+  }finally{admin.execute("DROP OWNED BY m17_http_lab");admin.execute("DROP ROLE m17_http_lab");}
+ }
+
  @Test void configurationFlowEnforcesEachPermissionAndIndependentApproval()throws Exception{
   String body="{\"packageCode\":\"CARDIOLOGY\",\"protocolRef\":\"SYNTHETIC-PROTOCOL\"}";
   assertEquals(403,call("POST","/api/v1/specialty/config/packages",good(MAKER,"m17:read"),body).statusCode());

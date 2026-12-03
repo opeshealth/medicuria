@@ -6,6 +6,7 @@ on:
     paths:
       - 'deploy/synthetic/**'
       - 'tests/e2e_synthetic_browser.cjs'
+      - 'tests/e2e_nav_m02_browser.cjs'
       - 'tests/e2e_every_screen.cjs'
       - 'tests/demo_login_browser.cjs'
       - 'tests/e2e_wire_platform_browser.cjs'
@@ -15,6 +16,7 @@ on:
     paths:
       - 'deploy/synthetic/**'
       - 'tests/e2e_synthetic_browser.cjs'
+      - 'tests/e2e_nav_m02_browser.cjs'
       - 'tests/e2e_every_screen.cjs'
       - 'tests/demo_login_browser.cjs'
       - 'tests/e2e_wire_platform_browser.cjs'
@@ -38,7 +40,8 @@ jobs:
           node-version: '24'
       - name: Persona catalog rules and table are current
         run: node deploy/synthetic/e2e/persona-table.cjs --check
-      - name: Boot every backend (gated modules stay dark, no governed value is set)
+      - name: Boot every synthetic backend with its fixture configuration
+        id: backend_boot
         env:
           SYNQORIA_E2E_BFF_BACKENDS: '1'
           SYNQORIA_SYNTHETIC_TIMEOUT: '900'
@@ -60,8 +63,17 @@ jobs:
           E2E_WORKFLOW_EVIDENCE: ${{ github.workspace }}/e2e-workflow-evidence
         # Report-only until the shell and wiring PRs land: fail rows stay in the table and raise a warning, not a red check.
         run: |
+          SYNQORIA_E2E_RUNNING_SERVICES=$(docker compose -f deploy/synthetic/compose.yaml -f deploy/synthetic/compose.e2e.yaml --profile needs-governed-config ps --status running --services)
+          export SYNQORIA_E2E_RUNNING_SERVICES
           node tests/e2e_every_screen.cjs --report-only | tee every-screen.log
           echo "::warning title=Every-screen status::$(grep '^SUMMARY' every-screen.log)"
+      - name: Run M28, M32 and M38 wired platform journeys
+        if: ${{ !cancelled() && steps.backend_boot.outcome == 'success' }}
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          PLAYWRIGHT_CORE_PATH: ${{ github.workspace }}/node_modules/playwright-core
+          E2E_OUT: ${{ github.workspace }}/e2e-every-screen-results/wire-platform
+        run: node tests/e2e_wire_platform_browser.cjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -88,6 +100,7 @@ jobs:
       - name: Build and boot synthetic stack with the e2e overlay (gated modules on with SYNTHETIC-CI-NOT-AUTHORIZED; HR and nutrition on SYNTHETIC-DEMO values, not real policy; SYNTHETIC-DEMO seed)
         run: bash deploy/synthetic/e2e/up-e2e.sh
       - name: Install browser driver
+        id: m02driver
         run: npm install --no-save --no-audit --no-fund playwright-core@1.48.2
       - name: Run browser flows
         env:
@@ -95,6 +108,13 @@ jobs:
           PLAYWRIGHT_CORE_PATH: ${{ github.workspace }}/node_modules/playwright-core
           E2E_OUT: ${{ github.workspace }}/e2e-synthetic-results
         run: node tests/e2e_synthetic_browser.cjs --lang both
+      - name: Verify the five scheduling workstations and scoped booking and waitlist journeys in both languages
+        if: ${{ !cancelled() && steps.m02driver.outcome == 'success' }}
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          PLAYWRIGHT_CORE_PATH: ${{ github.workspace }}/node_modules/playwright-core
+          E2E_OUT: ${{ github.workspace }}/e2e-synthetic-results/m02-navigation
+        run: node tests/e2e_nav_m02_browser.cjs --lang both
       - name: Run demo login role cards
         if: always()
         env:
@@ -102,14 +122,6 @@ jobs:
           PLAYWRIGHT_CORE_PATH: ${{ github.workspace }}/node_modules/playwright-core
           E2E_OUT: ${{ github.workspace }}/e2e-synthetic-results/demo-login
         run: node tests/demo_login_browser.cjs
-      - name: Run M28, M32 and M38 wired platform journeys
-        if: always()
-        env:
-          CHROME_PATH: /usr/bin/google-chrome
-          PLAYWRIGHT_CORE_PATH: ${{ github.workspace }}/node_modules/playwright-core
-          E2E_OUT: ${{ github.workspace }}/e2e-synthetic-results/wire-platform
-        run: node tests/e2e_wire_platform_browser.cjs
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

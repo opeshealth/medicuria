@@ -162,11 +162,7 @@ public class AuditStore{
   long seq=0;
   for(var e:rows){
    seq++;
-   var in=new Ingest((UUID)e.get("stream_id"),(UUID)e.get("source_id"),
-    (UUID)e.get("source_event_id"),(UUID)e.get("source_actor"),(UUID)e.get("subject_ref"),
-    asLong(e.get("sequence")),(String)e.get("action"),(String)e.get("outcome"),
-    (String)e.get("payload_sha256"),(UUID)e.get("proof_id"),
-    ((Timestamp)e.get("occurred_at")).toInstant());
+   var in=storedEvent(e);
    String actual=eventHash(actor.cell(),actor.facility(),in,prior);
    if(in.sequence()!=seq||!actual.equals(e.get("event_sha256"))||
      !prior.equals(e.get("previous_sha256")))
@@ -180,6 +176,68 @@ public class AuditStore{
     !prior.equals(h.getFirst().get("last_hash")))
    return Map.of("verified",false,"reason","HEAD_MISMATCH","count",seq);
   return Map.of("verified",true,"count",seq,"headHash",prior);
+ }
+ private Ingest storedEvent(Map<String,Object> e){
+  return new Ingest((UUID)e.get("stream_id"),(UUID)e.get("source_id"),
+    (UUID)e.get("source_event_id"),(UUID)e.get("source_actor"),(UUID)e.get("subject_ref"),
+    asLong(e.get("sequence")),(String)e.get("action"),(String)e.get("outcome"),
+    (String)e.get("payload_sha256"),(UUID)e.get("proof_id"),
+    ((Timestamp)e.get("occurred_at")).toInstant());
+ }
+
+ /** Verify the approved interval against its stored chain links without loading an unbounded stream. */
+ private String exportEndHash(Actor actor,Map<String,Object> request){
+  UUID stream=(UUID)request.get("stream_id");
+  long first=asLong(request.get("from_sequence")),last=asLong(request.get("to_sequence"));
+  // Hold ingest at the head until both adjacent links and the interval have been read.
+  var heads=jdbc.queryForList("SELECT last_sequence,last_hash FROM synqoria_audit.stream_heads "+
+   "WHERE cell_id=? AND facility_id=? AND stream_id=? FOR SHARE",actor.cell(),actor.facility(),stream);
+  if(heads.size()!=1||asLong(heads.getFirst().get("last_sequence"))<last)throw new Problem("audit_chain_invalid");
+  var rows=jdbc.queryForList("SELECT * FROM synqoria_audit.evidence_events WHERE cell_id=? AND facility_id=? "+
+   "AND stream_id=? AND sequence BETWEEN ? AND ? ORDER BY sequence",actor.cell(),actor.facility(),stream,first-1,last);
+  int index=0;
+  String prior="0".repeat(64);
+  if(first>1){
+   if(rows.isEmpty()||asLong(rows.getFirst().get("sequence"))!=first-1)throw new Problem("audit_chain_invalid");
+   prior=(String)rows.getFirst().get("event_sha256");index++;
+  }
+  if(rows.size()-index!=last-first+1)throw new Problem("audit_chain_invalid");
+  for(long sequence=first;index<rows.size();index++,sequence++){
+   var row=rows.get(index);
+   var event=storedEvent(row);
+   String hash=eventHash(actor.cell(),actor.facility(),event,prior);
+   if(event.sequence()!=sequence||!prior.equals(row.get("previous_sha256"))||!hash.equals(row.get("event_sha256")))
+    throw new Problem("audit_chain_invalid");
+   prior=hash;
+  }
+  if(last==asLong(heads.getFirst().get("last_sequence"))){
+   if(!prior.equals(heads.getFirst().get("last_hash")))throw new Problem("audit_chain_invalid");
+  }else{
+   var next=jdbc.queryForList("SELECT previous_sha256 FROM synqoria_audit.evidence_events WHERE cell_id=? "+
+    "AND facility_id=? AND stream_id=? AND sequence=?",String.class,actor.cell(),actor.facility(),stream,last+1);
+   if(next.size()!=1||!prior.equals(next.getFirst()))throw new Problem("audit_chain_invalid");
+  }
+  return prior;
+ }
+ private String manifestDigest(Map<String,Object> request,String anchor){
+  return sha("M34-MANIFEST|"+request.get("stream_id")+"|"+request.get("from_sequence")+"|"+
+   request.get("to_sequence")+"|"+request.get("purpose")+"|"+request.get("recipient")+"|"+anchor);
+ }
+ /** Releases before bounded manifests approved a stream head of at most 10,000 events.
+  * Match that immutable approval only after recomputing every intervening hash. */
+ private boolean matchesEarlierApproval(Actor actor,Map<String,Object> request,String anchor,String approved){
+  long last=asLong(request.get("to_sequence"));
+  if(last>=10000)return false;
+  var tail=jdbc.queryForList("SELECT * FROM synqoria_audit.evidence_events WHERE cell_id=? AND facility_id=? "+
+   "AND stream_id=? AND sequence>? AND sequence<=10000 ORDER BY sequence",actor.cell(),actor.facility(),request.get("stream_id"),last);
+  for(var row:tail){
+   var event=storedEvent(row);
+   String next=eventHash(actor.cell(),actor.facility(),event,anchor);
+   if(event.sequence()!=++last||!anchor.equals(row.get("previous_sha256"))||!next.equals(row.get("event_sha256")))return false;
+   if(manifestDigest(request,next).equals(approved))return true;
+   anchor=next;
+  }
+  return false;
  }
  public Map<String,Object> verify(Actor actor,UUID streamId){
   actor.require("m34:timeline");
@@ -250,10 +308,7 @@ public class AuditStore{
     throw new Problem("export_expired");
    String manifest=null;
    if(decision.approve()){
-    var chain=verifyChain(actor,(UUID)row.get("stream_id"));
-    if(!Boolean.TRUE.equals(chain.get("verified")))throw new Problem("audit_chain_invalid");
-    manifest=sha("M34-MANIFEST|"+row.get("stream_id")+"|"+row.get("from_sequence")+"|"+
-     row.get("to_sequence")+"|"+row.get("purpose")+"|"+row.get("recipient")+"|"+chain.get("headHash"));
+    manifest=manifestDigest(row,exportEndHash(actor,row));
    }
    String result=decision.approve()?"APPROVED":"DENIED";
    jdbc.update("UPDATE synqoria_audit.export_requests SET status=?,version=version+1,"+
@@ -272,15 +327,12 @@ public class AuditStore{
    if(!"APPROVED".equals(x.get("status")))throw new Problem("invalid_transition");
    if(!((Timestamp)x.get("expires_at")).toInstant().isAfter(clock.instant()))
     throw new Problem("export_expired");
-   Map<String,Object> integrity=verifyChain(actor,(UUID)x.get("stream_id"));
-   if(!Boolean.TRUE.equals(integrity.get("verified")))throw new Problem("audit_chain_invalid");
-   String refreshed=sha("M34-MANIFEST|"+x.get("stream_id")+"|"+x.get("from_sequence")+"|"+
-    x.get("to_sequence")+"|"+x.get("purpose")+"|"+x.get("recipient")+"|"+integrity.get("headHash"));
-   // If the stream has moved, the original manifest no longer matches: fail closed.
-   if(!refreshed.equals(x.get("manifest_sha256")))throw new Problem("audit_chain_invalid");
+   String end=exportEndHash(actor,x);
+   String approved=(String)x.get("manifest_sha256");
+   if(!manifestDigest(x,end).equals(approved)&&!matchesEarlierApproval(actor,x,end,approved))throw new Problem("audit_chain_invalid");
    // Every successful manifest read is itself evidence: audit + outbox in this same transaction.
    log(actor,UUID.randomUUID(),"export",id,"MANIFEST_READ",((Number)x.get("version")).longValue());
-   return Map.of("manifestSha256",refreshed,"streamId",x.get("stream_id").toString(),
+   return Map.of("manifestSha256",approved,"streamId",x.get("stream_id").toString(),
     "clinicalDataExported",false,"signedObjectStatus","NOT_CONNECTED",
     "validUntil",((Timestamp)x.get("expires_at")).toInstant().toString());
   });

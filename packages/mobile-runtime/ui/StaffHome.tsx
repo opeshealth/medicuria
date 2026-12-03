@@ -1,15 +1,16 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Text } from 'react-native';
 import type { OfflineView, QueueRow } from '../../offline-device-sdk/src/index.ts';
-import { apiCall } from '../src/enrollment.ts';
 import { MobileController } from '../src/controller.ts';
 import { dict } from '../src/i18n.ts';
 import type { Dict, Locale } from '../src/i18n.ts';
+import { mergeBy, readHeads, readPage } from '../src/paging.ts';
+import type { Head, Part } from '../src/paging.ts';
 import { Btn, Card, Chips, Field, Note, P, Row } from './kit';
 import { useSnapshot } from './SessionCard';
 
 type Tab = 'S01' | 'S02' | 'S03' | 'S04' | 'S05';
-type Head = { recordType: string; recordKey: string; ownershipEpoch: number; headVersion: number; frozen: boolean };
+type Operation = OfflineView['operations'][number];
 type Props = { controller: MobileController; locale: Locale; uuid: () => string };
 
 function useOfflineView(c: MobileController) {
@@ -17,11 +18,11 @@ function useOfflineView(c: MobileController) {
  useEffect(() => {
   const d = c.offlineDevice();
   if (!d) return;
-  let live = true;
-  const load = () => { d.view().then(x => { if (live) setV(x); }).catch(() => { if (live) setV(null); }); };
+  let last = 0;
+  const load = () => { const n = ++last; d.view().then(x => { if (n === last) setV(x); }).catch(() => { if (n === last) setV(null); }); };
   load();
   const off = d.subscribe(load);
-  return () => { live = false; off(); };
+  return () => { last++; off(); };
  }, [c]);
  return v;
 }
@@ -80,57 +81,98 @@ function Queue({ t, locale, v, c, uuid }: { t: Dict; locale: Locale; v: OfflineV
 /** Only contract-approved operations on server-published records can be chosen, and the SDK's admission gate still decides. */
 function NewChange({ t, v, c, uuid }: { t: Dict; v: OfflineView | null; c: MobileController; uuid: () => string }) {
  const ops = v?.operations ?? [];
- const [op, setOp] = useState(0);
- const [heads, setHeads] = useState<Head[]>([]);
- const [rec, setRec] = useState(0);
- const [field, setField] = useState('');
- const [value, setValue] = useState('');
- const [msg, setMsg] = useState<{ text: string; alert: boolean } | null>(null);
- const current = ops[op];
- useEffect(() => {
-  const api = c.offlineApi();
-  if (!api || !current) return;
-  void apiCall<{ items: Head[] }>(api, 'GET', '/heads?size=100').then(r => setHeads(r.ok ? r.value.items.filter(h => h.recordType === current.recordType && !h.frozen) : []));
- }, [c, current]);
- const head = heads[rec];
+ const [op, setOp] = useState('');
+ const current = ops.find(o => o.operationType === op) ?? ops[0];
  if (!current) return <Card title={t.newChange}><P muted>{t.noOperations}</P></Card>;
- const submit = async () => {
-  const d = c.offlineDevice();
-  if (!d || !head) return;
-  const now = Date.now();
-  const r = await d.createCommand({ commandId: uuid(), operationType: current.operationType, recordType: current.recordType, recordKey: head.recordKey, baseVersion: head.headVersion, baseEpoch: head.ownershipEpoch, fields: [field], payload: { [field]: value }, createdLocalAt: new Date(now).toISOString(), expiresAt: new Date(now + current.maxQueueAgeMinutes * 60_000).toISOString() });
-  setMsg(r.ok ? { text: t.queued, alert: false } : { text: t.refused + ': ' + r.code.replace(/_/g, ' '), alert: true });
-  if (r.ok) { setField(''); setValue(''); }
- };
  return <Card title={t.newChange}>
   <Text>{t.operation}</Text>
-  <Chips items={ops.map((o, i) => ({ id: String(i), label: o.operationType }))} active={String(op)} onSelect={x => { setOp(Number(x)); setRec(0); }} />
-  <Text>{t.chooseRecord}</Text>
-  {heads.length ? <Chips items={heads.map((h, i) => ({ id: String(i), label: h.recordKey }))} active={String(rec)} onSelect={x => setRec(Number(x))} /> : <P muted>{t.noRecords}</P>}
-  <Field label={t.field} value={field} onChange={setField} />
-  <Field label={t.value} value={value} onChange={setValue} multiline />
-  <Btn label={t.queue} disabled={!head || !field || !value} onPress={() => { void submit(); }} />
-  {msg ? <Note alert={msg.alert}>{msg.text}</Note> : null}
+  <Chips items={ops.map(o => ({ id: o.operationType, label: o.operationType }))} active={current.operationType} onSelect={setOp} />
+  {/* The key gives each change type its own records, selection, draft and requests, so nothing carries over from the previous one. */}
+  <ChangeForm key={current.operationType + '/' + current.recordType} t={t} c={c} uuid={uuid} current={current} synced={v?.lastSyncAt + '/' + v?.referenceAt} />
  </Card>;
 }
 
-type Item = Record<string, unknown>;
-function ServerList({ t, c, path, render }: { t: Dict; c: MobileController; path: string; render: (x: Item, i: number) => React.ReactNode }) {
- const [state, setState] = useState<{ items: Item[] | null; note: string | null }>({ items: null, note: null });
- const load = useCallback(() => {
+function ChangeForm({ t, c, uuid, current, synced }: { t: Dict; c: MobileController; uuid: () => string; current: Operation; synced: string }) {
+ const type = current.recordType;
+ const [list, setList] = useState<Part<Head> | null>(null);
+ const [failed, setFailed] = useState(false);
+ const [reading, setReading] = useState(false);
+ const [rec, setRec] = useState('');
+ const [field, setField] = useState('');
+ const [value, setValue] = useState('');
+ const [sending, setSending] = useState(false);
+ const [msg, setMsg] = useState<{ text: string; alert: boolean } | null>(null);
+ const request = useRef(0);
+ const pagesRead = useRef(0);
+ /** `more` continues after the pages already shown. Otherwise those pages are read again from the start. A newer request makes an older reply void. */
+ const read = useCallback(async (more: Part<Head> | null) => {
+  const n = ++request.current;
   const api = c.offlineApi();
-  if (!api) { setState({ items: null, note: t.unavailable }); return; }
-  void apiCall<{ items?: Item[] }>(api, 'GET', path).then(r => {
-   if (r.ok) setState({ items: r.value.items ?? [], note: null });
-   else setState({ items: null, note: r.status === 403 ? t.noPermission : t.unavailable + ' (' + r.code.replace(/_/g, ' ') + ')' });
-  });
+  setReading(true);
+  const r = api ? await readHeads(api, type, more?.next ?? 0, more ? 0 : pagesRead.current) : null;
+  if (n !== request.current) return;
+  setReading(false); setFailed(!r?.ok);
+  if (!r?.ok) { setList(null); return; }
+  pagesRead.current = r.value.pages;
+  setList({ ...r.value, items: mergeBy(h => h.recordKey, more?.items ?? [], r.value.items) });
+ }, [c, type]);
+ useEffect(() => { void read(null); return () => { request.current++; }; }, [read, synced]);
+ const heads = (list?.items ?? []).filter(h => !h.frozen);
+ const head = heads.find(h => h.recordKey === rec);
+ const choose = (key: string) => {
+  if (sending || key === rec) return;
+  if (rec) { setField(''); setValue(''); }
+  setRec(key); setMsg(null);
+ };
+ const submit = async () => {
+  const d = c.offlineDevice();
+  if (!d || !head || head.recordType !== type || sending) return;
+  const now = Date.now();
+  setSending(true);
+  try {
+   const r = await d.createCommand({ commandId: uuid(), operationType: current.operationType, recordType: head.recordType, recordKey: head.recordKey, baseVersion: head.headVersion, baseEpoch: head.ownershipEpoch, fields: [field], payload: { [field]: value }, createdLocalAt: new Date(now).toISOString(), expiresAt: new Date(now + current.maxQueueAgeMinutes * 60_000).toISOString() });
+   setMsg(r.ok ? { text: t.queued, alert: false } : { text: t.refused + ': ' + r.code.replace(/_/g, ' '), alert: true });
+   if (r.ok) { setField(''); setValue(''); }
+  } finally { setSending(false); }
+ };
+ return <>
+  <Text>{t.chooseRecord}</Text>
+  {heads.length ? <Chips items={heads.map(h => ({ id: h.recordKey, label: h.recordKey }))} active={rec} onSelect={choose} /> : null}
+  {failed ? <><Note alert>{t.unavailable}</Note><Btn secondary label={t.retry} disabled={reading} onPress={() => { void read(null); }} /></>
+   : !list ? <P muted>{t.loading}</P> : heads.length ? null : <P muted>{list.next === null ? t.noRecords : t.noRecordsYet}</P>}
+  {list && list.next !== null ? <Btn secondary label={t.showMore} disabled={reading} onPress={() => { void read(list); }} /> : null}
+  <Field label={t.field} value={field} onChange={setField} />
+  <Field label={t.value} value={value} onChange={setValue} multiline />
+  <Btn label={t.queue} disabled={!head || !field || !value || sending} onPress={() => { void submit(); }} />
+  {msg ? <Note alert={msg.alert}>{msg.text}</Note> : null}
+ </>;
+}
+
+type Item = Record<string, unknown>;
+const LIST_PAGE = 25;
+function ServerList({ t, c, path, render }: { t: Dict; c: MobileController; path: string; render: (x: Item, i: number) => React.ReactNode }) {
+ const [state, setState] = useState<{ list: Part<Item> | null; note: string | null }>({ list: null, note: null });
+ const [reading, setReading] = useState(false);
+ const request = useRef(0);
+ const read = useCallback(async (more: Part<Item> | null) => {
+  const n = ++request.current;
+  const api = c.offlineApi();
+  if (!api) { setState({ list: null, note: t.unavailable }); return; }
+  setReading(true);
+  const r = await readPage<Item>(api, path, more?.next ?? 0, LIST_PAGE);
+  if (n !== request.current) return;
+  setReading(false);
+  if (r.ok) setState({ list: { ...r.value, items: mergeBy(x => x.id, more?.items ?? [], r.value.items) }, note: null });
+  else setState({ list: null, note: r.status === 403 ? t.noPermission : t.unavailable + ' (' + r.code.replace(/_/g, ' ') + ')' });
  }, [c, path, t]);
- useEffect(load, [load]);
+ useEffect(() => { void read(null); return () => { request.current++; }; }, [read]);
+ const { list } = state;
  return <>
   <Note>{t.readOnly}</Note>
   {state.note ? <Note alert>{state.note}</Note> : null}
-  {state.items && state.items.length === 0 ? <Card><P muted>{t.listEmpty}</P></Card> : null}
-  {state.items?.map(render)}
-  <Btn secondary label={t.refresh} onPress={load} />
+  {list && list.items.length === 0 ? <Card><P muted>{t.listEmpty}</P></Card> : null}
+  {list?.items.map(render)}
+  {list && list.next !== null ? <Btn secondary label={t.showMore} disabled={reading} onPress={() => { void read(list); }} /> : null}
+  <Btn secondary label={t.refresh} onPress={() => { void read(null); }} />
  </>;
 }

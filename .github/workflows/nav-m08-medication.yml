@@ -12,6 +12,8 @@ on:
       - 'apps/web/lib/app-shell/**'
       - 'tests/nav_m08_task_navigation.test.mjs'
       - 'tests/nav_m08_browser.cjs'
+      - 'deploy/synthetic/e2e/compose.m08-dark.yaml'
+      - 'deploy/synthetic/e2e/reveal-account.cjs'
       - '.github/workflows/nav-m08-medication.yml'
 permissions:
   contents: read
@@ -30,7 +32,7 @@ jobs:
           node-version: '26'
       - run: node --test tests/nav_m08_task_navigation.test.mjs tests/m08_medication_web.test.mjs
   browser:
-    name: M08 navigation in a real browser on the synthetic stack, gated (EN, FR, 375px)
+    name: M08 real browser navigation and gated refusal (EN, FR, 375px)
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
@@ -38,16 +40,29 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
-      - name: Build and boot synthetic stack with the e2e overlay (no governed value is set in CI)
+      - name: Build and boot the synthetic stack for read-only prescribing journeys
         run: bash deploy/synthetic/e2e/up-e2e.sh
       - name: Install browser driver
+        id: driver
         run: npm install --no-save --no-audit --no-fund playwright-core@1.48.2
-      - name: Run M08 navigation cases
+      - name: Exercise the enabled synthetic navigation and scoped reads
         env:
           CHROME_PATH: /usr/bin/google-chrome
           PLAYWRIGHT_CORE_PATH: ${{ github.workspace }}/node_modules/playwright-core
-          E2E_OUT: ${{ github.workspace }}/nav-m08-results
-        run: node tests/nav_m08_browser.cjs --lang both
+        run: node tests/nav_m08_browser.cjs --profile enabled --lang both
+      - name: Switch only this runner's M08 services to the dark profile
+        id: dark
+        if: ${{ !cancelled() && steps.driver.outcome == 'success' }}
+        run: >-
+          docker compose -f deploy/synthetic/compose.yaml -f deploy/synthetic/compose.e2e.yaml
+          -f deploy/synthetic/e2e/compose.m08-dark.yaml
+          up --no-build --no-deps -d --wait --wait-timeout 180 clinical-core web
+      - name: Verify scoped reads and task hand-off refuse while M08 is dark
+        if: ${{ !cancelled() && steps.dark.outcome == 'success' }}
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          PLAYWRIGHT_CORE_PATH: ${{ github.workspace }}/node_modules/playwright-core
+        run: node tests/nav_m08_browser.cjs --profile dark --lang both
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

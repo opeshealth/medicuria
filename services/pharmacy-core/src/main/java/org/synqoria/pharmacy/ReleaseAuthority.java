@@ -61,7 +61,7 @@ public interface ReleaseAuthority {
  /** Contract 4.4. Idempotent. */
  void confirmHandover(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,UUID handedOverBy,Instant occurredAt,Quantity quantity);
  /** Contract 4.5. Set once. occurred=true is HANDOVER_OCCURRED. */
- void resolveStop(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,boolean occurred);
+ void resolveStop(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,boolean occurred,UUID resolvedBy);
 
  /** The default when no M08 endpoint is configured: fail closed. */
  final class Unavailable implements ReleaseAuthority {
@@ -70,6 +70,6 @@ public interface ReleaseAuthority {
   @Override public Decision consume(Actor actor,ConsumeRequest request){throw refused();}
   @Override public Lookup lookup(Actor actor,UUID dispenseId){throw refused();}
   @Override public void confirmHandover(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,UUID handedOverBy,Instant occurredAt,Quantity quantity){throw refused();}
-  @Override public void resolveStop(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,boolean occurred){throw refused();}
+  @Override public void resolveStop(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,boolean occurred,UUID resolvedBy){throw refused();}
  }
 }
