@@ -73,6 +73,24 @@ final class LabOrderingDoctorPgIntegrationTest {
   assertEquals("not_found", refusal(() -> new LabReportService(fx.kernel(outside)).forOrder(outside, mine.order())));
  }
 
+ @Test void theDoctorSeesAReceivedSpecimenOfTheirPatientWhileAnotherOfThatOrderIsAwaited() throws Exception {
+  ready(); configured();
+  fx.configure(maker, checker, "TEST", LabFixture.test("SYN-T2", "SYN-URINE"));
+  UUID patient = fx.patient();
+  var oc = fx.ctx(orderer);
+  UUID order = orders(oc).createOrder(oc, UUID.randomUUID(), new LabOrderService.NewOrder(patient, UUID.randomUUID(), "ROUTINE", List.of("SYN-T1", "SYN-T2"), null, null), Instant.now()).id();
+  var ta = fx.ctx(tech);
+  orders(ta).accept(ta, UUID.randomUUID(), order, Instant.now());
+  UUID received = UUID.fromString(scalar("SELECT specimen_id::text FROM lab_specimens WHERE order_id=? AND specimen_type_code='SYN-SPECIMEN'", order));
+  String label = scalar("SELECT accession_no FROM lab_specimens WHERE specimen_id=?", received);
+  orders(ta).collect(ta, UUID.randomUUID(), received, new LabOrderService.Collection(List.of("NAME", "BIRTH_DATE"), label, "SYN-CONTAINER", Instant.now()), Instant.now());
+  orders(ta).receive(ta, UUID.randomUUID(), received, label, true, Instant.now());
+  var d = doctor(UUID.randomUUID(), patient);
+  assertEquals(Set.of(received.toString()), ids(orders(d).worklist(d), "specimenId"));
+  var outside = doctor(UUID.randomUUID(), UUID.randomUUID());
+  assertTrue(orders(outside).worklist(outside).isEmpty());
+ }
+
  /** Hazard H05: the addressed clinician keeps the alert after the patient left the care list; an escalated alert reaches every holder of lab:critical_ack. */
  @Test void theAddressedClinicianAndAnEscalationStillReachTheAlert() throws Exception {
   ready(); configured();
@@ -84,7 +102,7 @@ final class LabOrderingDoctorPgIntegrationTest {
   assertEquals("ACKNOWLEDGED", scalar("SELECT status FROM lab_critical_notifications WHERE notification_id=?", first));
   var covering = doctor(UUID.randomUUID(), UUID.randomUUID());
   assertTrue(critical(covering).list(covering, true).isEmpty());
-  assertTrue(Set.of("not_recipient", "not_found").contains(refusal(() -> critical(covering).acknowledge(covering, UUID.randomUUID(), second, true, null, Instant.now()))));
+  assertEquals("not_found", refusal(() -> critical(covering).acknowledge(covering, UUID.randomUUID(), second, true, null, Instant.now())));
   var s = fx.ctx(tech);
   critical(s).sweep(s, UUID.randomUUID(), Instant.now().plusSeconds(120));
   assertEquals(Set.of(second.toString()), ids(critical(covering).list(covering, true), "notificationId"));
