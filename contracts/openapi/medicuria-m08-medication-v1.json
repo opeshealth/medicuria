@@ -2125,6 +2125,123 @@
      }
     }
    }
+  },
+  "/api/v1/medication/content-review": {
+   "post": {
+    "operationId": "post_content_review",
+    "x-capability": "medication:lifecycle",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "400": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "401": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "403": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "404": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "409": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "412": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "422": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "503": {
+      "$ref": "#/components/responses/Refusal"
+     },
+     "200": {
+      "description": "Review result",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "checked",
+          "notChecked",
+          "more",
+          "held"
+         ],
+         "properties": {
+          "checked": {
+           "type": "integer"
+          },
+          "notChecked": {
+           "type": "integer"
+          },
+          "more": {
+           "type": "boolean"
+          },
+          "held": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": [
+             "orderId",
+             "patientId",
+             "medication",
+             "reasonCode"
+            ],
+            "properties": {
+             "orderId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "patientId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "medication": {
+              "type": "string"
+             },
+             "reasonCode": {
+              "type": "string",
+              "enum": [
+               "FORMULARY_RECALL",
+               "FORMULARY_SERIOUS_RESTRICTION"
+              ]
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         }
+        }
+       }
+      }
+     }
+    },
+    "description": "After a recall or a serious restriction: holds each authorized order of the session whose formulary version is affected. No dose changes. notChecked orders are neither held nor cleared."
+   }
   }
  },
  "components": {

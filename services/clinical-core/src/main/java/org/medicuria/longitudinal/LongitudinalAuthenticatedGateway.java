@@ -6,6 +6,7 @@ import org.medicuria.security.TrustedClinicalAccessEvidence;
 import java.time.Instant;
 import java.util.*;
 import org.medicuria.observation.ObservationAdmissionGuard;
+import org.medicuria.observation.ObservationAlertJdbc;
 import org.medicuria.observation.ObservationPorts.*;
 import static org.medicuria.longitudinal.ClinicalCaseCore.*;
 
@@ -20,8 +21,8 @@ public final class LongitudinalAuthenticatedGateway {
   public record AuditRow(long revision,String operation,Instant at,String digest) {}
  public record NoteView(UUID id,Note.Status status,UUID author,String title,String body,boolean confidential,UUID parent,UUID signer,Instant signedAt,boolean cosignPending,Map<String,String> sections) {}
  /** sourceType is only the typed head (never the free-text detail); device is the staff-attested reference or null, not a registry fact; verifier is null until a second person decides. */
- public record ObservationView(UUID id,String code,String value,String unit,Instant measuredAt,Observation.Status status,UUID replaces,String sourceType,UUID verifier,String device) {
-  static ObservationView of(Observation o){return new ObservationView(o.id,o.code,o.value,o.unit,o.measuredAt,o.status,o.replaces,ObservationActions.sourceType(o),o.verifier,o.device==null||o.device.isEmpty()?null:o.device);}
+ public record ObservationView(UUID id,String code,String value,String unit,Instant measuredAt,Observation.Status status,UUID replaces,String sourceType,UUID verifier,String device,String interpretation) {
+  static ObservationView of(Observation o){return new ObservationView(o.id,o.code,o.value,o.unit,o.measuredAt,o.status,o.replaces,ObservationActions.sourceType(o),o.verifier,o.device==null||o.device.isEmpty()?null:o.device,ObservationActions.interpretation(o));}
  }
   public record NoteIndexRow(UUID id,Note.Status status,String title,boolean confidential,UUID parent) {}
   public record NoteIndexPage(List<NoteIndexRow> rows,UUID nextId) {}
@@ -29,27 +30,27 @@ public final class LongitudinalAuthenticatedGateway {
   private final ClinicalCaseCore core;
   private final ObservationAdmissionGuard guard;
   private final QuarantineSink quarantine;
-  private final CriticalResultEscalation escalation;
+  private final AlertSink alerts;
   private final NoteSigningPolicy signing;
   public LongitudinalAuthenticatedGateway(Persistence persistence){
-    this(persistence,ObservationAdmissionGuard.unconfigured(),null,new UnavailableEscalation());
+    this(persistence,ObservationAdmissionGuard.unconfigured(),null,ObservationAlertJdbc::record);
   }
   /** @param guard terminology / policy / device admission (see ObservationAdmissionGuard); @param quarantine where untrusted measurements are held
-   *  (null: a quarantine decision refuses the command instead); @param escalation M37 port, called BEFORE a critical value is committed so it is never recorded un-escalated */
+   *  (null: a quarantine decision refuses the command instead); @param alerts writes the local alert in the transaction that records the measurement */
   public LongitudinalAuthenticatedGateway(Persistence persistence,ObservationAdmissionGuard guard,QuarantineSink quarantine,
-                                          CriticalResultEscalation escalation){
-    this(persistence,guard,quarantine,escalation,NoteSigningPolicy.denyAll());
+                                          AlertSink alerts){
+    this(persistence,guard,quarantine,alerts,NoteSigningPolicy.denyAll());
   }
   /** Default observation wiring with an explicit M05 signing-authority policy. */
   public LongitudinalAuthenticatedGateway(Persistence persistence,NoteSigningPolicy signing){
-    this(persistence,ObservationAdmissionGuard.unconfigured(),null,new UnavailableEscalation(),signing);
+    this(persistence,ObservationAdmissionGuard.unconfigured(),null,ObservationAlertJdbc::record,signing);
   }
   /** @param signing M05 signing-authority policy; the shorter constructors use {@link NoteSigningPolicy#denyAll()}, so nobody can sign until the hospital configures it */
   public LongitudinalAuthenticatedGateway(Persistence persistence,ObservationAdmissionGuard guard,QuarantineSink quarantine,
-                                          CriticalResultEscalation escalation,NoteSigningPolicy signing){
+                                          AlertSink alerts,NoteSigningPolicy signing){
     this.signing=Objects.requireNonNull(signing);
     this.persistence=Objects.requireNonNull(persistence);this.core=new ClinicalCaseCore(persistence);
-    this.guard=Objects.requireNonNull(guard);this.quarantine=quarantine;this.escalation=Objects.requireNonNull(escalation);
+    this.guard=Objects.requireNonNull(guard);this.quarantine=quarantine;this.alerts=Objects.requireNonNull(alerts);
   }
   private Result observationCommand(TrustedAccessContext identity,Scope scope,Actor actor,Command command,String operation,
                                     Map<String,String> inputs,Instant now){
@@ -69,17 +70,24 @@ public final class LongitudinalAuthenticatedGateway {
       var d=guard.evaluate(scope.tenant(),scope.facility(),operation,in,now,reviewedRelease);
       var kept=new LinkedHashMap<String,String>();
       if(d.terminology()!=null)kept.put("system:terminology",d.terminology());
+      boolean capture=guard.isCapture(operation);
+      if(capture)kept.put("system:interpretation",d.unavailable()==null?d.interpretation():d.interpretation()+":"+d.unavailable());
+      ObservationAlert alert=null;
       switch(d.outcome()){
-        case ADMIT -> {}
+        // The measurement may be critical and nothing could say so. A person has to look at it.
+        case ADMIT -> {if(capture&&d.unavailable()!=null)alert=new ObservationAlert(UUID.randomUUID(),AlertKind.INTERPRETATION_UNAVAILABLE,d.unavailable(),command.id(),
+            scope.patient(),scope.encounter(),subject.id,null,null,null,rehearsed[0].responsible,now);}
         case REJECT -> throw new ObservationAdmissionGuard.Refusal(d.reasonCode());
         case QUARANTINE -> throw new ObservationAdmissionGuard.Quarantined(d,in);
         case ADMIT_AND_ESCALATE -> {
-          var receipt=escalation.raise(new CriticalResultNotice(scope.tenant(),scope.facility(),scope.patient(),scope.encounter(),command.id(),
-              subject.code,subject.unit,d.direction(),d.policy().policyId(),d.policy().version(),now,subject.id,rehearsed[0].responsible));
-          kept.put("system:critical-alert",receipt.reference()+" "+d.direction()+" policy:"+d.policy().policyId()+"/"+d.policy().version());
+          alert=new ObservationAlert(UUID.randomUUID(),AlertKind.CRITICAL,d.unavailable(),command.id(),scope.patient(),scope.encounter(),subject.id,
+              d.direction(),d.policy().policyId(),d.policy().version(),rehearsed[0].responsible,now);
+          kept.put("system:critical-alert","alert:"+alert.alertId()+" "+d.direction()+" policy:"+d.policy().policyId()+"/"+d.policy().version());
         }
       }
+      final ObservationAlert raised=alert;
       boolean claimed=guard.isDeviceClaim(operation)&&ObservationActions.sourceType(subject).equals("DEVICE_VERIFIED");
+      var fresh=org.medicuria.safety.EvidenceFreshness.start();
       String device=claimed?guard.requireVerifiedDevice(new DeviceClaim(scope.tenant(),scope.facility(),scope.patient(),subject.device,subject.code,subject.unit,subject.measuredAt)):null;
       return ObservationActions.run(core,scope,actor,command,operation,inputs,new ObservationActions.SourceProof(){
         @Override public String device(Observation o){
@@ -87,6 +95,11 @@ public final class LongitudinalAuthenticatedGateway {
           return device;
         }
         @Override public Map<String,String> captured(){return kept;}
+        @Override public void commitWith(java.sql.Connection transaction){
+          // Only a device claim rests on M36's answer. A measurement itself is never refused because a peer's answer has aged.
+          try{if(claimed)fresh.use();fresh.require();}catch(org.medicuria.safety.SafetyRefused expired){throw new ObservationAdmissionGuard.Refusal("DEVICE_EVIDENCE_EXPIRED");}
+          if(raised!=null)alerts.record(transaction,identity,raised);
+        }
       },x->{});
     }catch(ObservationAdmissionGuard.Quarantined q){
       if(quarantine==null)throw new ObservationAdmissionGuard.Refusal(q.decision().reasonCode());

@@ -37,7 +37,7 @@ final class ObservationAdmissionTest {
   assertEquals(Outcome.ADMIT,eval(g,"observation.attach_device",Map.of("observationId","o","device","anything")).outcome());
   assertEquals(Outcome.ADMIT,eval(g,"observation.verify",Map.of("observationId","o")).outcome());
  }
- @Test void configuredTerminologyRefusesUnknownCodeAndUnitAndFailsClosedWhenUnavailable(){
+ @Test void configuredTerminologyRefusesUnknownCodeAndUnitAndAdmitsUninterpretedWhenUnavailable(){
   TerminologySource src=new TerminologySource(){
    public Lookup code(String c){return c.equals("known-code")?Lookup.KNOWN:Lookup.UNKNOWN;}
    public Lookup unit(String u){return u.equals("known-unit")?Lookup.KNOWN:Lookup.UNKNOWN;}
@@ -53,7 +53,12 @@ final class ObservationAdmissionTest {
    public Lookup unit(String u){throw new SourceUnavailableException("terminology");}
   };
   var failed=eval(new ObservationAdmissionGuard(down,null,null),"observation.capture_numeric",capture("o","known-code","known-unit","1","2026-11-08T09:59:00Z"));
-  assertEquals(Outcome.REJECT,failed.outcome());assertEquals("TERMINOLOGY_UNAVAILABLE",failed.reasonCode());
+  assertEquals(Outcome.ADMIT,failed.outcome());assertEquals("UNAVAILABLE",failed.interpretation());assertEquals("TERMINOLOGY_UNAVAILABLE",failed.unavailable());
+  // a reviewed local limit still applies, and a value inside it is still not called interpreted
+  var limited=new ObservationAdmissionGuard(down,(t,f,c,u)->List.of(policy(PolicyKind.CRITICAL,null,"20",null,null)),null);
+  var breach=eval(limited,"observation.capture_numeric",capture("o","c","u","21","2026-11-08T09:59:00Z"));
+  assertEquals(Outcome.ADMIT_AND_ESCALATE,breach.outcome());assertEquals("CRITICAL_HIGH",breach.interpretation());assertEquals("TERMINOLOGY_UNAVAILABLE",breach.unavailable());
+  assertEquals("UNAVAILABLE",eval(limited,"observation.capture_numeric",capture("o","c","u","19","2026-11-08T09:59:00Z")).interpretation());
  }
  @Test void stalenessAndFutureDatingQuarantineOnlyAgainstAReviewedPolicy(){
   var g=withPolicies(policy(PolicyKind.STALENESS,null,null,3600,60));
@@ -92,7 +97,7 @@ final class ObservationAdmissionTest {
   TerminologySource nothingKnown=new TerminologySource(){public Lookup code(String c){return Lookup.UNKNOWN;}public Lookup unit(String u){return Lookup.UNKNOWN;}};
   assertEquals("UNKNOWN_CODE",new ObservationAdmissionGuard(nothingKnown,null,null).evaluate(TENANT,FACILITY,"observation.capture_numeric",in,NOW,true).reasonCode(),"terminology is never bypassed");
   var down=new ObservationAdmissionGuard(null,(t,f,c,u)->{throw new SourceUnavailableException("policy store");},null);
-  assertEquals("POLICY_UNAVAILABLE",down.evaluate(TENANT,FACILITY,"observation.capture_numeric",in,NOW,true).reasonCode(),"an unavailable policy store still fails closed");
+  assertEquals("POLICY_UNAVAILABLE",down.evaluate(TENANT,FACILITY,"observation.capture_numeric",in,NOW,true).unavailable());
  }
  @Test void reenterReleasedOnlyAcceptsCapturesWithTheNormalWriteAuthority(){
   var store=new Store(scope);var rec=new Recorder();
@@ -110,10 +115,12 @@ final class ObservationAdmissionTest {
   var again=gw.reenterReleased(who(A),proof(A),scope,cmd,"observation.capture_numeric",in,NOW);
   assertTrue(again.replay());assertEquals(1,store.current.observations.size(),"same original command id replays, never duplicates");
  }
- @Test void aPolicyStoreFailureFailsClosed(){
+ @Test void aPolicyStoreFailureIsNeverReadAsNormal(){
   var g=new ObservationAdmissionGuard(null,(t,f,c,u)->{throw new SourceUnavailableException("policy store");},null);
   var d=eval(g,"observation.capture_numeric",capture("o","c","u","1","2026-11-08T09:59:00Z"));
-  assertEquals(Outcome.REJECT,d.outcome());assertEquals("POLICY_UNAVAILABLE",d.reasonCode());
+  assertEquals(Outcome.ADMIT,d.outcome());assertEquals("UNAVAILABLE",d.interpretation());assertEquals("POLICY_UNAVAILABLE",d.unavailable());
+  assertEquals("NOT_EVALUATED",eval(withPolicies(),"observation.capture_numeric",capture("o","c","u","1","2026-11-08T09:59:00Z")).interpretation());
+  assertEquals("NO_CRITICAL_LIMIT_BREACHED",eval(withPolicies(policy(PolicyKind.CRITICAL,"0",null,null,null)),"observation.capture_numeric",capture("o","c","u","1","2026-11-08T09:59:00Z")).interpretation());
  }
  @Test void deviceReferencesAreCheckedAgainstTheRegistryWhenConfigured(){
   DeviceStatus[] status={DeviceStatus.REGISTERED_ACTIVE};boolean[] down={false};
@@ -139,10 +146,10 @@ final class ObservationAdmissionTest {
    T out=action.apply(tx);if(written[0]!=null)current=written[0];return out;
   }
  }
- static final class Recorder implements QuarantineSink,CriticalResultEscalation {
-  final List<QuarantineRequest> quarantined=new ArrayList<>();final List<CriticalResultNotice> notices=new ArrayList<>();boolean escalationDown;
+ static final class Recorder implements QuarantineSink,AlertSink {
+  final List<QuarantineRequest> quarantined=new ArrayList<>();final List<ObservationAlert> notices=new ArrayList<>();boolean storeDown;
   public void quarantine(TrustedAccessContext a,QuarantineRequest r){quarantined.add(r);}
-  public EscalationReceipt raise(CriticalResultNotice n){if(escalationDown)throw new SourceUnavailableException("m37");notices.add(n);return new EscalationReceipt("ref");}
+  public void record(java.sql.Connection c,TrustedAccessContext a,ObservationAlert n){if(storeDown)throw new SourceUnavailableException("alert store");notices.add(n);}
  }
  private static TrustedAccessContext who(UUID actor){return new TrustedAccessContext(TENANT,FACILITY,actor,CAPS,Set.of(PATIENT));}
  private static TrustedClinicalAccessEvidence proof(UUID actor){
@@ -185,18 +192,19 @@ final class ObservationAdmissionTest {
   assertThrows(ObservationAdmissionGuard.Refusal.class,()->send(gw,store,A,"observation.capture_numeric",capture(UUID.randomUUID().toString(),"zz","banana","1",NOW.toString())));
   assertEquals(before,store.current.revision);assertTrue(rec.quarantined.isEmpty());
  }
- @Test void aCriticalResultIsEscalatedBeforeItIsRecordedAndNeverRecordedWhenEscalationIsDown(){
+ @Test void aCriticalResultAndItsAlertAreRecordedTogetherOrNotAtAll(){
   var store=new Store(scope);var rec=new Recorder();var crit=policy(PolicyKind.CRITICAL,"5",null,null,null);
   var gw=gateway(store,withPolicies(crit),rec);
-  UUID id=UUID.randomUUID();rec.escalationDown=true;
+  UUID id=UUID.randomUUID();rec.storeDown=true;
   assertThrows(SourceUnavailableException.class,()->send(gw,store,A,"observation.capture_numeric",capture(id.toString(),"c","u","4",NOW.minusSeconds(3).toString())));
-  assertTrue(store.current.observations.isEmpty(),"fail closed: a critical value is never recorded un-escalated");
-  rec.escalationDown=false;
+  assertTrue(store.current.observations.isEmpty(),"the value never commits without its alert");
+  rec.storeDown=false;
   send(gw,store,A,"observation.capture_numeric",capture(id.toString(),"c","u","4",NOW.minusSeconds(3).toString()));
   assertEquals(1,store.current.observations.size());assertEquals(1,rec.notices.size());
   var n=rec.notices.get(0);assertEquals("LOW",n.direction());assertEquals(PATIENT,n.patient());assertEquals(ENC,n.encounter());assertEquals(crit.policyId(),n.policyId());
   assertEquals(NOW,n.raisedAt());assertFalse(n.toString().contains("\"value\""),"the notice carries no measured value text");
-  // a normal value is not escalated
+  assertNull(n.recipient(),"nobody is responsible yet: the alert says so and the value is kept");assertEquals("CRITICAL_LOW",store.current.observations.get(id).metadata.get("system:interpretation"));
+  // a value inside the limit raises none
   send(gw,store,A,"observation.capture_numeric",capture(UUID.randomUUID().toString(),"c","u","6",NOW.minusSeconds(3).toString()));
   assertEquals(1,rec.notices.size());
  }

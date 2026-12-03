@@ -50,12 +50,13 @@ const coded=x=>{const c=closed(x,["system","code"]);return !!c&&typeof c.system=
 const opt=(v,k,test)=>v[k]===undefined||test(v[k]);
 const given=b=>coded(b.medication)&&dose(b.doseValue)&&coded(b.unit)&&coded(b.route);
 
+export const SCAN_UNAVAILABLE=Object.freeze(["SCANNER_UNAVAILABLE","WRISTBAND_UNREADABLE","PRODUCT_CODE_UNREADABLE","VERIFICATION_SERVICE_UNAVAILABLE"]);
 /** Closed body per verb. commandId must be a canonical lower-case UUID. doseId is echoed from the order owner's record: the browser and this BFF never create one. */
 export function parseBody(verb,v){
  switch(verb){
   case "check":{
-   const b=closed(v,["commandId","doseId","patientId","orderVersion","identityMethod","medication","doseValue","unit","route"],["scanRef"]);
-   if(!b||!id(b.commandId)||!id(b.doseId)||!id(b.patientId)||!version(b.orderVersion)||typeof b.identityMethod!=="string"||!TOKEN.test(b.identityMethod)||!given(b)||!opt(b,"scanRef",ref))return null;
+   const b=closed(v,["commandId","doseId","patientId","orderVersion","identityMethod","medication","doseValue","unit","route"],["scanRef","scanUnavailableReason"]);
+   if(!b||!id(b.commandId)||!id(b.doseId)||!id(b.patientId)||!version(b.orderVersion)||typeof b.identityMethod!=="string"||!TOKEN.test(b.identityMethod)||!given(b)||!opt(b,"scanRef",ref)||!opt(b,"scanUnavailableReason",x=>SCAN_UNAVAILABLE.includes(x))||(b.scanRef!==undefined&&b.scanUnavailableReason!==undefined))return null;
    return Object.freeze({...b});
   }
   case "witness":{

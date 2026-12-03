@@ -60,6 +60,7 @@ public final class Domain {
     case DRAFT->n==SUBMITTED||n==WITHDRAWN;
     case SUBMITTED->n==APPROVED||n==REJECTED;
     case APPROVED->n==SUPERSEDED||n==WITHDRAWN;
+    case SUPERSEDED->n==WITHDRAWN;   // a recall of an older version that existing orders are still pinned to
     default->false;
    };
   }

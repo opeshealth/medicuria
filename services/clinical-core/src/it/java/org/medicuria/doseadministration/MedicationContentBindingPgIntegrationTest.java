@@ -148,6 +148,64 @@ final class MedicationContentBindingPgIntegrationTest {
   assertEquals(0L,(long)fx.inTx(elsewhere,c->SafetySql.one(c,"SELECT count(*) FROM medication_content_pins",r->r.getLong(1)).orElseThrow()));
  }
 
+ // ---------------------------------------------------------------- decision 17: an order is pinned to its formulary version
+ @Test void aRoutineNewVersionChangesNothingForAnExistingOrder()throws Exception{
+  ready();setup();var d=dose();var a=m.nurse();
+  var next=peers.newer("\"NOT_HIGH_ALERT\"");
+  assertEquals(0,((List<?>)review().get("held")).size());assertEquals("AUTHORIZED",str("SELECT status FROM medication_orders WHERE order_id=?",d.order()));
+  var ck=m09(a).check(a,UUID.randomUUID(),check(d,goodScan(d)),fx.now);
+  assertEquals("ADMINISTERED",m09(a).administer(a,UUID.randomUUID(),give(d,ck),fx.now).outcome());
+  assertEquals(1L,count("SELECT count(*) FROM medication_content_pins WHERE decision_kind='DOSE_RECORD' AND decision_id=? AND subject_id=? AND subject_version=1 AND activation_id=?",d.dose(),peers.entry,peers.entryActivation));
+  refused("formulary_entry_not_active",()->draft(d.patient()));   // a new order needs the version in force
+  assertNotEquals(peers.entry,next.id());
+ }
+ private Map<String,Object> review(){return orders(prescriber).contentReview(prescriber,UUID.randomUUID(),fx.now);}
+ @Test @SuppressWarnings("unchecked") void aRecallOrASeriousRestrictionHoldsTheOrderWithoutChangingIt()throws Exception{
+  ready();setup();
+  for(String[] x:List.of(new String[]{"FORMULARY_RECALL"},new String[]{"FORMULARY_SERIOUS_RESTRICTION"})){
+   peers.later.clear();peers.entryStatus="APPROVED";
+   var d=dose();var a=m.nurse();var ck=m09(a).check(a,UUID.randomUUID(),check(d,goodScan(d)),fx.now);
+   String before=str("SELECT dose_value||'/'||formulary_version||'/'||route_code FROM medication_order_versions WHERE order_id=? AND version=(SELECT max(version) FROM medication_order_versions v WHERE v.order_id=medication_order_versions.order_id)",d.order());
+   if(x[0].equals("FORMULARY_RECALL"))peers.entryStatus="WITHDRAWN";
+   else{peers.newer("\"NOT_HIGH_ALERT\",\"REASSESS_EXISTING_ORDERS\"");peers.newer("\"NOT_HIGH_ALERT\"");}   // a later routine version does not clear it
+   refused("medication_withdrawn",()->m09(a).administer(a,UUID.randomUUID(),give(d,ck),fx.now));   // at once, before anyone ran the review
+   peers.down=true;var out=review();peers.down=false;
+   assertEquals(0L,out.get("checked"));assertTrue((Long)out.get("notChecked")>=1,"no answer is never read as no recall");
+   assertEquals("AUTHORIZED",str("SELECT status FROM medication_orders WHERE order_id=?",d.order()));
+   out=review();
+   var mine=((List<Map<String,Object>>)out.get("held")).stream().filter(h->d.order().toString().equals(h.get("orderId"))).findFirst().orElseThrow();
+   assertEquals(x[0],mine.get("reasonCode"));
+   assertEquals("HELD/"+x[0],str("SELECT o.status||'/'||v.reason_code FROM medication_orders o JOIN medication_order_versions v ON v.order_id=o.order_id AND v.version=o.current_version WHERE o.order_id=?",d.order()));
+   assertEquals(before,str("SELECT dose_value||'/'||formulary_version||'/'||route_code FROM medication_order_versions WHERE order_id=? AND version=(SELECT max(version) FROM medication_order_versions v WHERE v.order_id=medication_order_versions.order_id)",d.order()));
+   int v=(int)count("SELECT current_version FROM medication_orders WHERE order_id=?",d.order());
+   refused("formulary_entry_not_active",()->orders(prescriber).requestAssessment(prescriber,UUID.randomUUID(),d.order(),v,fx.now));   // it cannot be resumed on the stopped version
+   assertTrue(((List<Map<String,Object>>)review().get("held")).stream().noneMatch(h->d.order().toString().equals(h.get("orderId"))),"a second review holds nothing twice");
+  }
+  var reader=fx.who(Set.of("medication:read"));refused("permission_denied",()->orders(reader).contentReview(reader,UUID.randomUUID(),fx.now));
+ }
+
+ // ---------------------------------------------------------------- decision 21: evidence is fresh immediately before the commit
+ @Test void evidenceThatAgedBeforeTheCommitIsReadAgainAndNeverCommittedOld()throws Exception{
+  ready();setup();var d=dose();var a=m.nurse();var nanos=new java.util.concurrent.atomic.AtomicLong();var slow=new java.util.concurrent.atomic.AtomicInteger();
+  DoseAdministrationJdbc.Fault wait=p->{if(p.equals("after_lock")&&slow.getAndDecrement()>0)nanos.addAndGet(Duration.ofSeconds(6).toNanos());};
+  var svc=new DoseAdministrationJdbc(fx.scoped(a),m.on,ports,wait);svc.ticks=nanos::get;
+  slow.set(9);refused("evidence_expired",()->svc.check(a,UUID.randomUUID(),check(d,goodScan(d)),fx.now));
+  assertEquals(6,slow.get(),"three attempts, then a refusal");
+  assertEquals(0L,count("SELECT count(*) FROM medication_dose_checks WHERE dose_id=?",d.dose()));
+  slow.set(1);var ck=svc.check(a,UUID.randomUUID(),check(d,goodScan(d)),fx.now);   // the second attempt reads again and commits
+  slow.set(9);refused("evidence_expired",()->svc.administer(a,UUID.randomUUID(),give(d,ck),fx.now));assertEquals(0L,records(d.dose()));
+  slow.set(0);UUID command=UUID.randomUUID();svc.administer(a,command,give(d,ck),fx.now);assertEquals(1L,records(d.dose()));
+  slow.set(9);assertTrue(svc.administer(a,command,give(d,ck),fx.now).replayed(),"a replay is never refused for the age of evidence it does not use");
+  // the scan itself ends: one second of its 300 is left, and two seconds pass
+  var e=dose();var late=new DoseAdministrationJdbc(fx.scoped(a),m.on,ports,p->{if(p.equals("after_lock"))nanos.addAndGet(Duration.ofSeconds(2).toNanos());});late.ticks=nanos::get;
+  refused("evidence_expired",()->late.check(a,UUID.randomUUID(),check(e,peers.scan(e.patient(),MedicationContentPeers.GTIN,fx.now.minusSeconds(299))),fx.now));
+  late.check(a,UUID.randomUUID(),check(e,goodScan(e)),fx.now);
+  // M08 authorization
+  UUID p=assessed(),o=draft(p);var m08svc=orders(prescriber);m08svc.ticks=()->nanos.getAndAdd(Duration.ofSeconds(6).toNanos());
+  long basis=rev(p);refused("evidence_expired",()->m08svc.authorize(prescriber,UUID.randomUUID(),o,1,basis,null,fx.now));
+  assertEquals("DRAFT",str("SELECT status FROM medication_orders WHERE order_id=?",o));
+ }
+
  // ---------------------------------------------------------------- M09
  @Test void correctDoseIsRecordedOnceAndALostResponseReplays()throws Exception{
   ready();setup();var d=dose();var a=m.nurse();

@@ -107,3 +107,14 @@ An actor can replay its own committed command after the patient left its list. P
 **Before enabling M09:** make sure the care list of ward staff covers the patients they give medicines to, or grant `medication:facility` where policy allows ward-wide cover.
 
 Test: `DoseAdministrationPgIntegrationTest.everyCommandStaysInsideTheCareScopeOfTheSession`.
+
+## Owner decisions 17 and 21 (3 December 2026) [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
+
+* **Controlled manual verification (V161).** A manual check needs a method that the hospital policy lists as manual, one of four reasons why no scan was made, and a second person who confirms the same check under their own sign-in before the dose is recorded. This holds for every medicine, not only flagged ones. Java and the database both enforce it.
+* **Scans.** An old, unreadable, reused or mismatched scan never verifies. A scan and a manual reason cannot be sent together. M09-S02 tells staff not to change to a manual check after a mismatch; the service does not link an earlier mismatch to a later manual check.
+* **Content.** Doses continue on the order's own formulary version after a routine update. A recalled version, or a later version that asks for reassessment, refuses with `medication_withdrawn`.
+* **Freshness.** M30 and M36 are read for each attempt, before the lock. Immediately before the commit the answers must be at most 5 seconds old, the scan must still be inside its configured maximum age, and the check must still be valid. Otherwise the attempt is rolled back and repeated, at most three times, and then refuses with `evidence_expired`. A replay is never refused for this.
+
+**Choices and their basis.** Barcode verification with an independent double-check as the fallback follows common medication-safety practice (ISMP, WHO Medication Without Harm). The 5 seconds are an engineering bound, ten times the lock budget. The scan age is the facility setting `scanMaxAgeSeconds` on M06-S03; when it is empty, `MAX_SCAN_AGE_SECONDS` of the deployment applies. Manual identity methods stay in the M09 administration policy, which two people approve; 30 seconds for the scanner association is a synthetic engineering baseline only.
+
+**Proof.** `DoseAdministrationPgIntegrationTest`, `MedicationContentBindingPgIntegrationTest`, `tests/m09_medication_web.test.mjs`.

@@ -119,3 +119,10 @@ test("T16 EN/FR parity, refusal codes translated, and the five screens are label
  const routes=read("registers/screen-routes.json");for(const id of ["M09-S01","M09-S02","M09-S03","M09-S04","M09-S05"])assert.ok(routes.includes("/workforce/clinical/"+id),id);
  const r=read("apps/web/app/api/dose-administration/proxy/[...segments]/route.ts");assert.ok(r.indexOf("moduleAuthorized()")<r.indexOf("readBoundedBody("));
 });
+
+test("a manual check carries a closed reason, never together with a scan",()=>{
+ const {scanRef,...manual}=check();
+ assert.ok(parseBody("check",{...manual,identityMethod:"SYNTHETIC_MANUAL",scanUnavailableReason:"SCANNER_UNAVAILABLE"}));
+ assert.equal(parseBody("check",{...manual,scanUnavailableReason:"DID_NOT_MATCH"}),null);
+ assert.equal(parseBody("check",{...check(),scanUnavailableReason:"SCANNER_UNAVAILABLE"}),null);
+});

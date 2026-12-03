@@ -46,7 +46,7 @@ final class ObservationSourcesPgIntegrationTest {
  private static final Set<String> CAPS=Set.of("encounter.write","encounter.assign","observation.write","observation.read","observation.verify","observation.invalidate",
    "observation:policy_propose","observation:policy_review","observation:policy_read");
  private final UUID cell=UUID.randomUUID(),tenant=UUID.randomUUID(),fac=UUID.randomUUID(),fac2=UUID.randomUUID(),patient=UUID.randomUUID(),encounter=UUID.randomUUID();
- private final UUID nurse=UUID.randomUUID(),checker=UUID.randomUUID(),doctor=UUID.randomUUID(),doctor2=UUID.randomUUID();
+ private final UUID nurse=UUID.randomUUID(),checker=UUID.randomUUID(),doctor=UUID.randomUUID();
  private final Scope scope=new Scope(tenant,fac,patient,encounter);
  private final Peers peers=new Peers();
  private LongitudinalAuthenticatedGateway gateway;
@@ -117,9 +117,9 @@ final class ObservationSourcesPgIntegrationTest {
  private ObservationGovernanceJdbc governance(TrustedAccessContext a){
   return new ObservationGovernanceJdbc(()->{Connection c=runtime();c.setAutoCommit(false);ScopedDbTransaction.bind(c,a);return c;},x->x,x->x);
  }
- private LongitudinalAuthenticatedGateway gateway(TerminologySource terms,DeviceSourceRegistry devices,CriticalResultEscalation alerts){
+ private LongitudinalAuthenticatedGateway gateway(TerminologySource terms,DeviceSourceRegistry devices){
   PolicySource policies=(t,f,c,u)->{var r=new TrustedAccessContext(t,f,UUID.randomUUID(),Set.of("observation:policy_read"),Set.of());return governance(r).active(t,f,c,u);};
-  return new LongitudinalAuthenticatedGateway(new LongitudinalJdbcPersistence(source(),KEYS),new ObservationAdmissionGuard(terms,policies,devices),(a,q)->governance(a).quarantine(a,q),alerts);
+  return new LongitudinalAuthenticatedGateway(new LongitudinalJdbcPersistence(source(),KEYS),new ObservationAdmissionGuard(terms,policies,devices),(a,q)->governance(a).quarantine(a,q),ObservationAlertJdbc::record);
  }
  private long revision()throws SQLException{return count("SELECT revision FROM medicuria_longitudinal_cases_quarantine WHERE encounter_id=?",encounter);}
  private Result send(UUID who,String op,Map<String,String> in)throws SQLException{return send(who,new Command(UUID.randomUUID(),revision(),now()),op,in);}
@@ -151,9 +151,9 @@ final class ObservationSourcesPgIntegrationTest {
   }
   Instant now=Instant.now();var prov=new TrustedAccessContext(tenant,fac,nurse,Set.of("encounter.provision"),Set.of(patient));
   new LongitudinalJdbcProvisioning(source(),KEYS).initialize(prov,proof(prov,patient,now),scope,now);
-  gateway=gateway(null,null,new UnavailableEscalation());
+  gateway=gateway(null,null);
   send(nurse,"encounter.checkin",Map.of());send(nurse,"encounter.activate",Map.of());
-  gateway=gateway(new M30ObservationTerminology(new M30Content(peers,KEY_NAME,Clock.systemUTC())),new M36DeviceRegistry(peers,Clock.systemUTC()),new M37CriticalEscalation(peers));
+  gateway=gateway(new M30ObservationTerminology(new M30Content(peers,KEY_NAME,Clock.systemUTC())),new M36DeviceRegistry(peers,Clock.systemUTC()));
  }
 
  @Test void onlyReviewedCodesWithTheirReviewedUnitsAreCapturedAndTheVersionIsKept()throws Exception{
@@ -164,10 +164,17 @@ final class ObservationSourcesPgIntegrationTest {
    refused(w[2],()->send(nurse,op,capture(UUID.randomUUID(),w[0],w[1],"50",now())));
   invalidated(id);
   refused("UNKNOWN_UNIT",()->send(nurse,"observation.capture_correction",with(capture(UUID.randomUUID(),CODE,OTHER_UNIT,"51",now()),"priorId",id.toString())));
-  peers.packageStatus="RETIRED";refused("TERMINOLOGY_UNAVAILABLE",()->captured("50"));peers.packageStatus="APPROVED";
-  peers.hash="0".repeat(64);refused("TERMINOLOGY_UNAVAILABLE",()->captured("50"));peers.hash=null;
-  peers.contentDown=true;refused("TERMINOLOGY_UNAVAILABLE",()->captured("50"));peers.contentDown=false;
-  captured("50");
+  // M30 gives no usable answer: the measurement is kept, marked as not interpreted, and listed for a person to look at
+  peers.packageStatus="RETIRED";uninterpreted(captured("50"));peers.packageStatus="APPROVED";
+  peers.hash="0".repeat(64);uninterpreted(captured("50"));peers.hash=null;
+  peers.contentDown=true;uninterpreted(captured("50"));peers.contentDown=false;
+  assertEquals("NOT_EVALUATED",stored(captured("50")).metadata.get("system:interpretation"));assertEquals(3L,count("SELECT count(*) FROM observation_alerts WHERE tenant_id=?",tenant));
+  assertEquals(0L,count("SELECT count(*) FROM clinical_outbox WHERE tenant_id=? AND aggregate_type='observation_alert'",tenant),"no critical message is sent for a value nobody could interpret");
+ }
+
+ private void uninterpreted(UUID id)throws SQLException{
+  var o=stored(id);assertEquals("UNAVAILABLE:TERMINOLOGY_UNAVAILABLE",o.metadata.get("system:interpretation"));assertNull(o.metadata.get("system:terminology"));
+  assertEquals(1L,count("SELECT count(*) FROM observation_alerts WHERE observation_id=? AND kind='INTERPRETATION_UNAVAILABLE' AND reason_code='TERMINOLOGY_UNAVAILABLE' AND handoff_status='NOT_SENT' AND route='ON_DUTY_TEAM'",id));
  }
 
  @Test void aCommandTheRecordRefusesOrHasAlreadyAcceptedNeverReachesAPeer()throws Exception{
@@ -223,37 +230,110 @@ final class ObservationSourcesPgIntegrationTest {
   peers.devicesDown=true;refused("DEVICE_REGISTRY_UNAVAILABLE",step);peers.devicesDown=false;
  }
 
- @Test void aCriticalValueReachesOneAlertForTheResponsibleClinicianOrIsNotRecorded()throws Exception{
-  captured("500");assertTrue(peers.messages.isEmpty(),"without a reviewed active limit nothing is critical");
-  limit(CODE);
-  refused("RECEIVING_CLINICIAN_REQUIRED",()->captured("101"));assertTrue(peers.messages.isEmpty());
+ private static final Set<String> DUTY=Set.of(ObservationAlertJdbc.READ,ObservationAlertJdbc.ACK,ObservationAlertJdbc.ACT,ObservationAlertJdbc.ESCALATE);
+ private TrustedAccessContext duty(UUID who){return new TrustedAccessContext(tenant,fac,who,DUTY,Set.of());}
+ private ObservationAlertJdbc alerts(TrustedAccessContext a){return new ObservationAlertJdbc(()->{Connection c=runtime();c.setAutoCommit(false);ScopedDbTransaction.bind(c,a);return c;});}
+ private ObservationAlertJdbc.Alert alert(UUID observation){return alerts(duty(doctor)).forObservation(duty(doctor),observation).rows().getFirst();}
+ private static final class Ticking extends Clock{Instant now=Instant.now();public Instant instant(){return now;}public ZoneId getZone(){return ZoneOffset.UTC;}public Clock withZone(ZoneId z){return this;}}
+ private final Ticking ticking=new Ticking();
+ /** The real dispatcher role; only this tenant's events matter, and other tenants' pending ones are put out of the way first. */
+ private org.medicuria.events.ClinicalOutboxRunner relay()throws SQLException{
+  try(Connection c=admin()){exec(c,"UPDATE clinical_outbox SET delivered_at=transaction_timestamp() WHERE aggregate_type LIKE 'observation_alert%' AND delivered_at IS NULL AND dead_lettered_at IS NULL AND tenant_id<>?",tenant);}
+  return CriticalAlertRelay.runner(peers,()->{Connection c=DriverManager.getConnection(env("MEDICURIA_CC_TEST_JDBC_URL"),"medicuria_outbox_dispatcher",env("MEDICURIA_HR_TEST_DB_PASSWORD"));c.setAutoCommit(false);return c;},this::alerts,ticking);
+ }
+ private void round(org.medicuria.events.ClinicalOutboxRunner r){ticking.now=(ticking.now.isBefore(Instant.now())?Instant.now():ticking.now).plusSeconds(180);r.runOnce();}
+ private void refusedAlert(String code,Executable e){assertEquals(code,assertThrows(ObservationGovernanceJdbc.Refused.class,e).code());}
+
+ @Test void aCriticalValueIsAlwaysKeptWithItsAlertAndSaysThatNobodyIsAlertedUntilM37Accepts()throws Exception{
+  captured("500");assertEquals(0L,count("SELECT count(*) FROM observation_alerts WHERE tenant_id=?",tenant),"without a reviewed active limit nothing is critical");
+  limit(CODE);var relay=relay();
+  // no responsible clinician and M37 unreachable: the two reasons that used to refuse the value
+  peers.alertsDown=true;UUID id=captured("101");
+  assertEquals("101",stored(id).value);assertEquals("CRITICAL_HIGH",stored(id).metadata.get("system:interpretation"));assertTrue(stored(id).metadata.get("system:critical-alert").startsWith("alert:"+alert(id).alertId()+" HIGH policy:"));
+  assertTrue(peers.messages.isEmpty(),"M37 is not part of the capture");
+  for(int i=0;i<12;i++)round(relay);
+  var a=alert(id);assertEquals("ON_DUTY_TEAM",a.route());assertNull(a.recipient());assertEquals("PENDING",a.handoff(),"nobody is reported as alerted");
+  assertEquals(0L,count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND dead_lettered_at IS NOT NULL",a.alertId()),"an outage never ends the retries");
+  peers.alertsDown=false;peers.loseAnswer=true;round(relay);assertEquals("PENDING",alert(id).handoff());
+  peers.answerOverride=Map.of("id",UUID.randomUUID().toString(),"module","M37","recordType","MESSAGE","facility",fac2.toString(),"fields",Map.of());round(relay);assertEquals("PENDING",alert(id).handoff());peers.answerOverride=null;
+  peers.versions.put(peers.messages.keySet().iterator().next(),2);round(relay);
+  assertEquals("ACCEPTED",alert(id).handoff());assertEquals(1,peers.messages.size(),"every retry found the same message");
+  assertEquals(Map.of("title","Critical observation awaiting acknowledgement","recipientRef","role:M06_ON_DUTY_TEAM","templateRef","M06_CRITICAL_OBSERVATION","channel","internal","severity","CRITICAL",
+    "escalationRef","m06:"+patient+"/"+encounter+"/"+id),peers.messages.values().iterator().next(),"identifiers only: no code, value or name leaves M06");
+  assertFalse(alert(id).resolved(),"accepted by M37 is not acknowledged by a person");
   send(nurse,"encounter.assign_clinician",Map.of("clinicianId",doctor.toString()));
-  captured("100");assertTrue(peers.messages.isEmpty(),"the limit itself is not a breach");
-  UUID id=UUID.randomUUID();var in=capture(id,CODE,UNIT,"101",now().minusSeconds(5));long revision=revision();
-  peers.alertsDown=true;assertThrows(SourceUnavailableException.class,()->send(nurse,"observation.capture_numeric",in));peers.alertsDown=false;
-  peers.answerOverride=Map.of("id",UUID.randomUUID().toString(),"module","M37","recordType","MESSAGE","facility",fac2.toString(),"fields",Map.of());
-  assertThrows(SourceUnavailableException.class,()->send(nurse,"observation.capture_numeric",in));peers.answerOverride=null;
-  peers.loseAnswer=true;assertThrows(SourceUnavailableException.class,()->send(nurse,"observation.capture_numeric",in));
-  assertEquals(revision,revision(),"an alert that is not confirmed leaves the value unrecorded");assertNull(stored(id));
-  // M37 delivered the message before the retry: the same alert is found again
-  String command=peers.messages.keySet().iterator().next();peers.versions.put(command,2);
-  send(nurse,"observation.capture_numeric",in);
-  assertEquals(1,peers.messages.size());
-  assertTrue(stored(id).metadata.get("system:critical-alert").startsWith("m37:command:"+command+" HIGH policy:"));
-  var fields=peers.messages.get(command);
-  assertEquals(Map.of("title","Critical observation awaiting acknowledgement","recipientRef",doctor.toString(),"templateRef","M06_CRITICAL_OBSERVATION","channel","internal","severity","CRITICAL",
-    "escalationRef","m06:"+patient+"/"+encounter+"/"+id),fields,"identifiers only: no code, value or name leaves M06");
-  // after a shift change the next critical value goes to the clinician who is responsible now
-  send(nurse,"encounter.join_team",Map.of("clinicianId",doctor2.toString()));send(nurse,"encounter.change_responsible",Map.of("clinicianId",doctor2.toString()));
-  UUID later=captured("102");
-  assertEquals(2,peers.messages.size());assertTrue(peers.messages.values().stream().anyMatch(f->doctor2.toString().equals(f.get("recipientRef"))&&((String)f.get("escalationRef")).endsWith(later.toString())));
+  captured("100");assertEquals(1L,count("SELECT count(*) FROM observation_alerts WHERE tenant_id=?",tenant),"the limit itself is not a breach");
+  UUID named=captured("102");round(relay);
+  assertEquals("RESPONSIBLE_CLINICIAN",alert(named).route());assertTrue(peers.messages.values().stream().anyMatch(f->doctor.toString().equals(f.get("recipientRef"))&&((String)f.get("escalationRef")).endsWith(named.toString())));
   // a correction that is itself critical raises its own alert and keeps the first one
-  invalidated(later);UUID fixed=UUID.randomUUID();send(nurse,"observation.capture_correction",with(capture(fixed,CODE,UNIT,"103",now().minusSeconds(5)),"priorId",later.toString()));
-  assertEquals(3,peers.messages.size());assertNotNull(stored(later).metadata.get("system:critical-alert"));
+  invalidated(named);UUID fixed=UUID.randomUUID();send(nurse,"observation.capture_correction",with(capture(fixed,CODE,UNIT,"103",now().minusSeconds(5)),"priorId",named.toString()));
+  assertNotEquals(alert(named).alertId(),alert(fixed).alertId());
+ }
+
+ @Test void theFacilitySettingsApplyAtOnceAndAnOpenAlertIsSentAgain()throws Exception{
+  var admin=new TrustedAccessContext(tenant,fac,doctor,Set.of(FacilitySafetySettings.MANAGE),Set.of());var svc=alerts(admin);
+  assertEquals(0,svc.readSettings(admin).version());assertEquals(FacilitySafetySettings.DEFAULTS,svc.readSettings(admin).values());
+  var values=new FacilitySafetySettings.Values("WARD_TEAM_A","WARD_TEMPLATE",6,30,45);UUID command=UUID.randomUUID();
+  assertEquals("permission_denied",assertThrows(SafetyRefused.class,()->alerts(duty(doctor)).changeSettings(duty(doctor),UUID.randomUUID(),0,values,now())).code());
+  var saved=svc.changeSettings(admin,command,0,values,now());assertEquals(1,saved.version());assertEquals(saved,svc.changeSettings(admin,command,0,values,now()));
+  assertEquals("stale_version",assertThrows(SafetyRefused.class,()->svc.changeSettings(admin,UUID.randomUUID(),0,values,now())).code());
+  assertThrows(SafetyRefused.class,()->new FacilitySafetySettings.Values("WARD_TEAM_A","WARD_TEMPLATE",0,30,null));
+  var elsewhere=new TrustedAccessContext(tenant,fac2,doctor,Set.of(FacilitySafetySettings.MANAGE),Set.of());assertEquals(0,alerts(elsewhere).readSettings(elsewhere).version(),"another facility keeps its own");
+  assertThrows(SQLException.class,()->{try(Connection c=admin()){exec(c,"UPDATE clinical_safety_settings SET reminder_minutes=7 WHERE tenant_id=?",tenant);}});
+  assertEquals(1L,count("SELECT count(*) FROM safety_command_audit WHERE tenant_id=? AND operation='settings.change' AND outcome='OK'",tenant));
+  limit(CODE);var relay=relay();UUID id=captured("101");round(relay);
+  assertEquals("ACCEPTED",alert(id).handoff());var first=peers.messages.values().iterator().next();
+  assertEquals("role:WARD_TEAM_A",first.get("recipientRef"));assertEquals("WARD_TEMPLATE",first.get("templateRef"));
+  round(relay);assertEquals(1,peers.messages.size(),"not due yet");
+  round(relay);round(relay);round(relay);assertTrue(peers.messages.size()>=2,"nobody resolved it, so it is sent again");assertNotNull(alert(id).escalatedAt());
+  var a=alert(id);var who=duty(doctor);var acked=alerts(who).acknowledge(who,a.alertId(),UUID.randomUUID(),a.version(),now());
+  alerts(who).act(who,a.alertId(),UUID.randomUUID(),acked.version(),"PATIENT_ASSESSED",null,now());
+  round(relay);round(relay);int sent=peers.messages.size();for(int i=0;i<4;i++)round(relay);assertEquals(sent,peers.messages.size());
+  assertEquals(0L,count("SELECT count(*) FROM clinical_outbox WHERE tenant_id=? AND delivered_at IS NULL",tenant),"a resolved alert ends its reminder");
+ }
+
+ @Test void theValueItsAlertAndTheOutboxEventCommitTogetherOrNotAtAll()throws Exception{
+  limit(CODE);long revision=revision();
+  var broken=new LongitudinalAuthenticatedGateway(new LongitudinalJdbcPersistence(source(),KEYS),new ObservationAdmissionGuard(null,(t,f,c,u)->{var r=new TrustedAccessContext(t,f,UUID.randomUUID(),Set.of("observation:policy_read"),Set.of());return governance(r).active(t,f,c,u);},null),null,
+    (c,a,n)->{ObservationAlertJdbc.record(c,a,n);throw new SourceUnavailableException("synthetic failure after the alert");});
+  var good=gateway;gateway=broken;assertThrows(SourceUnavailableException.class,()->captured("101"));gateway=good;
+  assertEquals(revision,revision());assertEquals(0L,count("SELECT count(*) FROM observation_alerts WHERE tenant_id=?",tenant));assertEquals(0L,count("SELECT count(*) FROM clinical_outbox WHERE tenant_id=? AND aggregate_type='observation_alert'",tenant));
+  var command=new Command(UUID.randomUUID(),revision(),now());var in=capture(UUID.randomUUID(),CODE,UNIT,"101",command.at().minusSeconds(5));
+  send(nurse,command,"observation.capture_numeric",in);assertTrue(send(nurse,command,"observation.capture_numeric",in).replay());
+  assertEquals(1L,count("SELECT count(*) FROM observation_alerts WHERE tenant_id=?",tenant));assertEquals(1L,count("SELECT count(*) FROM clinical_outbox WHERE tenant_id=? AND event_type='observation.alert.raised'",tenant));
+  assertEquals(1L,count("SELECT count(*) FROM safety_command_audit WHERE tenant_id=? AND module='M06' AND operation='observation.alert.raise'",tenant));
+ }
+
+ @Test void anAlertStaysOpenUntilAnAcknowledgementAndADocumentedActionBothExist()throws Exception{
+  limit(CODE);send(nurse,"encounter.assign_clinician",Map.of("clinicianId",doctor.toString()));
+  UUID id=captured("101");var a=alert(id);var who=duty(doctor);var svc=alerts(who);
+  refusedAlert("acknowledger_is_recorder",()->alerts(duty(nurse)).acknowledge(duty(nurse),a.alertId(),UUID.randomUUID(),1,now()));
+  refusedAlert("permission_denied",()->alerts(ctx(doctor)).acknowledge(ctx(doctor),a.alertId(),UUID.randomUUID(),1,now()));
+  var elsewhere=new TrustedAccessContext(tenant,fac2,doctor,DUTY,Set.of(patient));
+  refusedAlert("not_found",()->alerts(elsewhere).acknowledge(elsewhere,a.alertId(),UUID.randomUUID(),1,now()));assertTrue(alerts(elsewhere).open(elsewhere,null,25).rows().isEmpty());
+  UUID ack=UUID.randomUUID();var acked=svc.acknowledge(who,a.alertId(),ack,1,now());
+  assertFalse(acked.resolved());assertEquals(1,svc.open(who,null,25).rows().size(),"acknowledged only: still open");
+  assertEquals(acked,svc.acknowledge(who,a.alertId(),ack,1,now()),"a retry is the same acknowledgement");
+  refusedAlert("stale_version",()->svc.act(who,a.alertId(),UUID.randomUUID(),1,"PATIENT_ASSESSED",null,now()));
+  refusedAlert("invalid_action",()->svc.act(who,a.alertId(),UUID.randomUUID(),2,"NORMAL",null,now()));
+  var sent=svc.escalate(who,a.alertId(),UUID.randomUUID(),2,now());assertEquals("ON_DUTY_TEAM",sent.route());assertEquals("PENDING",sent.handoff());assertNotNull(sent.escalatedAt());
+  var done=svc.act(who,a.alertId(),UUID.randomUUID(),3,"PATIENT_ASSESSED",UUID.randomUUID(),now());
+  assertTrue(done.resolved());assertTrue(svc.open(who,null,25).rows().isEmpty());
+  refusedAlert("alert_resolved",()->svc.escalate(who,a.alertId(),UUID.randomUUID(),4,now()));
+  // the other order works too: an action without an acknowledgement is just as open
+  UUID second=captured("104");var b=alert(second);assertFalse(svc.act(who,b.alertId(),UUID.randomUUID(),1,"CARE_CHANGED",null,now()).resolved());assertEquals(1,svc.open(who,null,25).rows().size());
+  // the recorder sees the alert of the own patient without the worklist capability
+  assertEquals(1,alerts(ctx(nurse)).forObservation(ctx(nurse),second).rows().size());refusedAlert("permission_denied",()->alerts(ctx(nurse)).open(ctx(nurse),null,25));
+  var stranger=new TrustedAccessContext(tenant,fac,nurse,CAPS,Set.of());assertTrue(alerts(stranger).forObservation(stranger,second).rows().isEmpty());
+  assertEquals(5L,count("SELECT count(*) FROM clinical_outbox WHERE tenant_id=? AND aggregate_type='observation_alert' AND event_type<>'observation.alert.raised' OR tenant_id=? AND event_type='observation.alert.raised' AND aggregate_id=?",tenant,tenant,a.alertId()));
+  // the database refuses what the service never sends
+  for(String sql:List.of("UPDATE observation_alerts SET acknowledged_by=NULL,acknowledged_at=NULL,ack_command=NULL,version=version+1 WHERE alert_id=?","UPDATE observation_alerts SET direction='LOW',version=version+1 WHERE alert_id=?","DELETE FROM observation_alerts WHERE alert_id=?",
+    "UPDATE observation_alerts SET recipient_id=NULL WHERE alert_id=?"))
+   assertThrows(SQLException.class,()->{try(Connection c=admin()){exec(c,sql,a.alertId());}},sql);
  }
 
  @Test void manualCaptureStaysAvailableAndTheAttachedEvidenceCannotBeEdited()throws Exception{
-  peers.devicesDown=true;peers.alertsDown=true;
+  peers.devicesDown=true;
   UUID id=captured("50");
   send(nurse,"observation.attach_source",of(id,"source","MANUAL_ENTRY"));send(nurse,"observation.request_verification",of(id));send(checker,"observation.verify",of(id));
   assertEquals(Observation.Status.VERIFIED,stored(id).status);assertNull(stored(id).metadata.get("system:device-verify"));
@@ -261,7 +341,7 @@ final class ObservationSourcesPgIntegrationTest {
   assertThrows(RuntimeException.class,()->send(nurse,"observation.remove_metadata",of(open,"key","system:terminology")));
   assertThrows(RuntimeException.class,()->send(nurse,"observation.add_metadata",of(open,"key","system:critical-alert","metadata","x")));
   // nothing configured: capture works as before and only the device claim is refused
-  gateway=gateway(null,null,new UnavailableEscalation());
+  gateway=gateway(null,null);
   UUID plain=UUID.randomUUID();send(nurse,"observation.capture_numeric",capture(plain,"SYNTH-ANY",UNIT,"50",now()));
   send(nurse,"observation.attach_device",of(plain,"device","SYNTH-SERIAL"));
   refused("DEVICE_REGISTRY_UNAVAILABLE",()->send(nurse,"observation.attach_source",of(plain,"source","DEVICE_VERIFIED")));
@@ -277,10 +357,7 @@ final class ObservationSourcesPgIntegrationTest {
   server.start();
   try{
    answers(server,422,"unknown_code","SYNTH-UNKNOWN","50");
-   answers(server,422,"receiving_clinician_required",CODE,"101");
-   peers.contentDown=true;answers(server,422,"terminology_unavailable",CODE,"50");peers.contentDown=false;
-   send(nurse,"encounter.assign_clinician",Map.of("clinicianId",doctor.toString()));
-   peers.alertsDown=true;answers(server,503,"critical_escalation_unavailable",CODE,"101");peers.alertsDown=false;
+   peers.contentDown=true;answers(server,200,"auditDigest",CODE,"50");peers.contentDown=false;
    answers(server,200,"auditDigest",CODE,"101");
   }finally{server.stop(0);}
  }

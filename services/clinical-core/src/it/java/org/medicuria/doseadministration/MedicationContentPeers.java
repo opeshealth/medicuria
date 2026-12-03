@@ -38,6 +38,18 @@ final class MedicationContentPeers implements ServiceReader {
   try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(ContentJson.canonical(ContentJson.parse(definition.getBytes(StandardCharsets.UTF_8))).getBytes(StandardCharsets.UTF_8)));}
   catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
  }
+ /** Newer versions of the same formulary entry, newest first. The first one is then in force. */
+ record Later(UUID id,int version,UUID activation,String activationStatus,String restrictions){}
+ final List<Later> later=new ArrayList<>();
+ /** M30 approves and activates a newer version of the entry. The ordered version becomes SUPERSEDED, as M30 does. */
+ Later newer(String restrictions){
+  var l=new Later(UUID.randomUUID(),2+later.size(),UUID.randomUUID(),"ACTIVE",restrictions);
+  later.replaceAll(x->new Later(x.id(),x.version(),x.activation(),"SUPERSEDED",x.restrictions()));later.addFirst(l);
+  entryStatus="SUPERSEDED";return l;
+ }
+ private String entryJson(UUID id,int version,String restrictions,String status){
+  return "{\"id\":"+q(id)+",\"entryKey\":\"SYNTH-ENTRY\",\"versionNo\":"+version+",\"productVersionId\":"+q(product)+",\"productCode\":"+q(GTIN)+",\"formulation\":\"synthetic form\",\"route\":\"R1\",\"restrictions\":["+restrictions+"],\"status\":"+q(status)+",\"authorId\":"+q(author)+",\"approverId\":"+q(clinical)+"}";
+ }
  /** M30 activates a later package version. */
  void activate(int version,String def){packagePrevious=packageActivation;packageActivation=UUID.randomUUID();packageId=UUID.randomUUID();packageVersion=version;definition=def;}
  String scan(UUID patient,String gtin,Instant at){
@@ -58,9 +70,18 @@ final class MedicationContentPeers implements ServiceReader {
    List<String> l=new ArrayList<>();
    if(packageStatus.equals("APPROVED"))l.add(activation(packageActivation,"RULE_PACKAGE",KEY,packageId,packagePrevious));
    if(entryStatus.equals("APPROVED"))l.add(activation(entryActivation,"FORMULARY","SYNTH-ENTRY",entry,null));
+   if(!later.isEmpty()&&later.getFirst().activationStatus().equals("ACTIVE"))l.add(activation(later.getFirst().activation(),"FORMULARY","SYNTH-ENTRY",later.getFirst().id(),entryActivation));
    body="{\"items\":["+String.join(",",l)+"]}";
+  }else if(path.equals("/api/v1/content/activations?subjectKey=SYNTH-ENTRY&page=0&size=100")){
+   List<String> l=new ArrayList<>();
+   for(var x:later)l.add(activation(x.activation(),"FORMULARY","SYNTH-ENTRY",x.id(),entryActivation).replace("\"ACTIVE\"",q(x.activationStatus())));
+   l.add(activation(entryActivation,"FORMULARY","SYNTH-ENTRY",entry,null).replace("\"ACTIVE\"",q(entryStatus.equals("APPROVED")?"ACTIVE":entryStatus.equals("SUPERSEDED")?"SUPERSEDED":"RETIRED")));
+   body="{\"items\":["+String.join(",",l)+"],\"page\":0,\"size\":100,\"total\":"+l.size()+"}";
+  }else if(later.stream().anyMatch(x->path.equals("/api/v1/content/formulary/"+x.id()))){
+   var x=later.stream().filter(y->path.endsWith(y.id().toString())).findFirst().orElseThrow();
+   body=entryJson(x.id(),x.version(),x.restrictions(),"APPROVED");
   }else if(path.equals("/api/v1/content/formulary/"+entry))
-   body="{\"id\":"+q(entry)+",\"entryKey\":\"SYNTH-ENTRY\",\"versionNo\":1,\"productVersionId\":"+q(product)+",\"productCode\":"+q(GTIN)+",\"formulation\":\"synthetic form\",\"route\":\"R1\",\"restrictions\":["+flags+"],\"status\":"+q(entryStatus)+",\"authorId\":"+q(author)+",\"approverId\":"+q(clinical)+"}";
+   body=entryJson(entry,1,flags,entryStatus);
   else if(path.equals("/api/v1/content/code-system-versions/"+product+"/concepts/"+GTIN))body="{\"code\":"+q(GTIN)+",\"status\":\"ACTIVE\",\"displayEn\":\"Synthetic product\"}";
   else if(path.equals("/api/v1/content/packages/"+packageId)){
    String h=hashOverride==null?hash(definition):hashOverride;

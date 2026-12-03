@@ -63,9 +63,9 @@ public final class DoseAdministrationHttpHandler implements HttpHandler {
    case "permission_denied","maker_checker_violation","forbidden","no_active_privilege","witness_same_as_actor","check_not_own"->403;
    case "not_found"->404;
    case "stale_version","stale_revision"->412;
-   case "command_id_reused","conflict","dose_already_recorded","patient_merged","wrong_patient","wrong_medication","wrong_dose","wrong_route","outside_time_window","order_not_active","order_review_required","policy_not_draft","check_expired","check_required","safety_inputs_incomplete","medication_withdrawn","record_closed","correction_not_applicable","witness_required","witness_invalid","late_entry_required"->409;
+   case "command_id_reused","conflict","dose_already_recorded","patient_merged","wrong_patient","wrong_medication","wrong_dose","wrong_route","outside_time_window","order_not_active","order_review_required","policy_not_draft","check_expired","check_required","safety_inputs_incomplete","medication_withdrawn","record_closed","correction_not_applicable","witness_required","witness_invalid","scan_reason_required","late_entry_required"->409;
    case "invalid_check","invalid_witness","invalid_administration","invalid_outcome","invalid_correction","invalid_dose_value","reason_not_allowed","terminology_system_not_allowed","escalation_required","downtime_not_approved","invalid_policy","constraint_violation","invalid_safety_change"->422;
-   default->503;   // module_not_authorized, downtime_entry_unavailable, policy_unconfigured, safety_registry_unconfigured, dose_source_unavailable, content_unavailable, bedside_verification_unavailable, alert_flags_unavailable, lock_timeout, unavailable
+   default->503;   // module_not_authorized, downtime_entry_unavailable, policy_unconfigured, safety_registry_unconfigured, dose_source_unavailable, content_unavailable, bedside_verification_unavailable, alert_flags_unavailable, evidence_expired, lock_timeout, unavailable
   };
  }
  private static void send(HttpExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
@@ -128,8 +128,8 @@ public final class DoseAdministrationHttpHandler implements HttpHandler {
       Map<String,Object> o=new LinkedHashMap<>();o.put("policyVersion",(long)v);o.put("status","ACTIVE");
       send(x,200,SafetyJson.render(o),rid);}
      case "medication-dose-checks"->{
-      allow(b,Set.of("commandId","doseId","patientId","orderVersion","identityMethod","medication","doseValue","unit","route"),Set.of("scanRef"));
-      var r=svc.check(a,uuid(b.get("commandId")),new CheckInput(uuid(b.get("doseId")),uuid(b.get("patientId")),num(b,"orderVersion"),req(b,"identityMethod"),opt(b,"scanRef"),coded(b.get("medication")),DoseAdministrationModel.parseDose(req(b,"doseValue")),coded(b.get("unit")),coded(b.get("route"))),now);
+      allow(b,Set.of("commandId","doseId","patientId","orderVersion","identityMethod","medication","doseValue","unit","route"),Set.of("scanRef","scanUnavailableReason"));
+      var r=svc.check(a,uuid(b.get("commandId")),new CheckInput(uuid(b.get("doseId")),uuid(b.get("patientId")),num(b,"orderVersion"),req(b,"identityMethod"),opt(b,"scanRef"),coded(b.get("medication")),DoseAdministrationModel.parseDose(req(b,"doseValue")),coded(b.get("unit")),coded(b.get("route")),opt(b,"scanUnavailableReason")),now);
       Map<String,Object> o=new LinkedHashMap<>();o.put("checkId",r.checkId().toString());o.put("orderVersion",r.orderVersion());o.put("safetyRevision",r.safetyRevision());o.put("validUntil",r.validUntil().toString());o.put("witnessRequired",r.witnessRequired());o.put("replay",r.replayed());
       send(x,r.replayed()?200:201,SafetyJson.render(o),rid);}
      case "medication-dose-witnesses"->{

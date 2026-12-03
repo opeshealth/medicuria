@@ -67,6 +67,7 @@ function Select({id,label:text,value,options,onChange,show}:{id:string;label:str
  return <label className={styles.field} htmlFor={id}>{text}<select id={id} value={value} onChange={e=>onChange(e.target.value)}>{options.map(o=><option key={o} value={o}>{show(o)}</option>)}</select></label>;
 }
 
+type Review={checked:number;notChecked:number;more:boolean;held:{orderId:string;patientId:string;medication:string;reasonCode:string}[]};
 export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  const [lang,setLang]=useShellLanguage();
  const t=useCallback((k:Key)=>dict[lang][k],[lang]);
@@ -99,6 +100,8 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  },[lang]);
  const run=async(work:()=>Promise<unknown>)=>{setBusy(true);setError("");setRefusal("");setStatus(t("loading"));try{await work();}finally{setBusy(false);setStatus(s=>s===t("loading")?"":s);}};
  const loadRows=()=>run(async()=>{const r=await medicationCall<{items:Row[]}>("GET",screen==="M08-S07"?"queue":"worklist");if(r.ok)setRows(r.data.items);else{setRows(null);fail(r.error);}});
+ const [review,setReview]=useState<Review|null>(null);
+ const contentReview=()=>run(async()=>{setReview(null);const r=await send<Review>("content-review","contentReview",{});if(r){setReview(r);const q=await medicationCall<{items:Row[]}>("GET","queue");if(q.ok)setRows(q.data.items);}});
  const loadDetail=async(id=order)=>{if(!uuid.test(id.trim()))return fail("not_found");const r=await medicationCall<Detail>("GET","detail/"+id.trim());if(r.ok)setDetail(r.data);else fail(r.error);};
  const loadRecons=async()=>{if(!uuid.test(patient.trim()))return setError(t("invalid"));const r=await medicationCall<{items:Recon[]}>("GET","reconciliations/"+patient.trim());if(r.ok)setRecons(r.data.items);else fail(r.error);};
  useEffect(()=>{if(screen==="M08-S01"||screen==="M08-S07")void loadRows();/* eslint-disable-next-line react-hooks/exhaustive-deps */},[screen]);
@@ -150,6 +153,9 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
 
   {(screen==="M08-S01"||screen==="M08-S07")&&<section className={styles.panel} aria-labelledby="md-list"><h2 id="md-list">{t(screen==="M08-S01"?"s01":"s07")}</h2>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void loadRows()}>{busy?t("loading"):t("load")}</button></div>
+   {screen==="M08-S07"&&<><p className={styles.muted}>{t("contentReviewHint")}</p><div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void contentReview()}>{t("contentReview")}</button></div>
+    {review&&<div role="status" data-content-review={review.notChecked===0&&!review.more?"complete":"incomplete"}><p>{t("crChecked")}: {review.checked} · {t("crHeld")}: {review.held.length} · {t("crNotChecked")}: {review.notChecked}{review.more?" · "+t("crMore"):""}</p>
+     {review.held.length>0&&<ul>{review.held.map(h=><li key={h.orderId}>{h.medication} · {h.orderId} · {t(("cr_"+h.reasonCode) as Key)}</li>)}</ul>}</div>}</>}
    {!rows?<UnreadList reading={busy} failure={refusal?{code:refusal}:null}/>:rows.length===0?<p role="status" className={styles.muted}>{t("none")}</p>:<div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t(screen==="M08-S07"?"affectedOrder":"medication")}</th><th>{t("status")}</th><th>{t("priority")}</th><th>{t(screen==="M08-S07"?"responsible":"prescriber")}</th><th>{t(screen==="M08-S07"?"changedInputs":"review")}</th><th>{t(screen==="M08-S07"?"reassess":"fulfilment")}</th></tr></thead>
     <tbody>{rows.map(r=><tr key={r.orderId}><td style={wrap}>{r.medication}<br/>{orderLink(r.orderId)}</td><td>{label(lang,"st",r.status)}</td><td>{r.priority}</td><td style={wrap}>{r.prescriberId}</td>
      <td>{screen==="M08-S07"?(r.changedInputs??[]).map(c=><div key={c.safetyRevision} style={wrap}>{c.safetyRevision}: {c.writerModule} {c.inputIds}</div>):(r.reviewRequired?t("yes"):t("no"))}</td>

@@ -8,7 +8,6 @@ import org.medicuria.security.TrustedAccessContext;
 import org.medicuria.security.TrustedClinicalAccessEvidence;
 import org.medicuria.longitudinal.ClinicalCaseCore.*;
 import org.medicuria.observation.ObservationAdmissionGuard;
-import org.medicuria.observation.ObservationPorts.SourceUnavailableException;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLDecoder;
@@ -183,7 +182,7 @@ public final class LongitudinalHttpHandler implements HttpHandler {
          ",\"replaces\":"+(o.replaces()==null?"null":json(o.replaces().toString()))+
          ",\"sourceType\":"+json(o.sourceType())+
          ",\"verifier\":"+(o.verifier()==null?"null":json(o.verifier().toString()))+
-         ",\"device\":"+(o.device()==null?"null":json(o.device()))+"}").toList())+"]}";
+         ",\"device\":"+(o.device()==null?"null":json(o.device()))+",\"interpretation\":"+json(o.interpretation())+"}").toList())+"]}";
       }else if(route.resource.equals("notes")){
         var n=gateway.note(identity.get(),proof.get(),scope,route.member(),now);
         response="{\"id\":"+json(n.id().toString())+",\"status\":"+json(n.status().name())+
@@ -201,13 +200,12 @@ public final class LongitudinalHttpHandler implements HttpHandler {
           ",\"unit\":"+json(o.unit())+",\"measuredAt\":"+json(o.measuredAt().toString())+
           ",\"status\":"+json(o.status().name())+
           ",\"replaces\":"+(o.replaces()==null?"null":json(o.replaces().toString()))+
-          ",\"sourceType\":"+json(o.sourceType())+"}").toList())+"],\"nextCursor\":"+
+          ",\"sourceType\":"+json(o.sourceType())+",\"interpretation\":"+json(o.interpretation())+"}").toList())+"],\"nextCursor\":"+
           (page.nextCursor()==null?"null":json(page.nextCursor().toString()))+"}";
       }
       ClinicalResponse.send(x,200,response,requestId);
     }catch(ObservationAdmissionGuard.Refusal ex){reject(x,422,ex.reason().toLowerCase(Locale.ROOT),requestId);}
      catch(ObservationAdmissionGuard.Quarantined ex){reject(x,409,"observation_quarantined",requestId);}
-     catch(SourceUnavailableException ex){reject(x,503,"critical_escalation_unavailable",requestId);}
      catch(SecurityException ex){reject(x,404,"not_found",requestId);}
      catch(IllegalArgumentException ex){reject(x,422,"invalid_request",requestId);}
      catch(IllegalStateException ex){reject(x,409,"state_conflict",requestId);}

@@ -142,9 +142,9 @@ class OptionalClinicalConnections(unittest.TestCase):
         prefixes = {"observationContent": "MEDICURIA_M06_CONTENT_", "observationDevices": "MEDICURIA_M06_DEVICES_", "observationAlerts": "MEDICURIA_M06_ALERTS_"}
         for key, prefix in prefixes.items():
             with self.subTest(key=key):
-                docs = documents({key: M06[key]})
+                docs = documents({key: M06[key], "bedProjection": {"enabled": key == "observationAlerts"}})   # the alerts are read from the outbox
                 _, _, env = clinical(docs)
-                names = [name for name in env if name.startswith(OPTIONAL)]
+                names = [name for name in env if name.startswith(OPTIONAL) and not name.startswith("MEDICURIA_OUTBOX_DB_")]
                 self.assertEqual(len(names), 6 if key == "observationContent" else 5)
                 self.assertTrue(all(name.startswith(prefix) for name in names))
                 tokens = [d["metadata"]["name"] for d in docs if d["kind"] == "ExternalSecret" and any(f in d["metadata"]["name"] for f in FACILITIES)]
@@ -157,6 +157,7 @@ class OptionalClinicalConnections(unittest.TestCase):
                  ({"bedProjection": {"enabled": True}, "clinicalCore": {"enabled": False}}, "bedProjection requires clinicalCore"),
                  ({"bedProjection": {"enabled": True, "password": "inline-value"}}, "bedProjection"),
                  ({"laboratoryAlerts": ALERTS}, "laboratoryAlerts requires bedProjection"),
+                 ({"observationAlerts": PEER}, "observationAlerts requires bedProjection"),
                  ({**RELAY, "services": {"operations-core": {"enabled": False}}}, "laboratoryAlerts requires clinicalCore and operations-core"),
                  ({**BOTH, "oidc": {"issuer": "http://issuer.render.invalid"}}, "HTTPS issuer")]
         cases += [({**BOTH, "medicationContent": {**CONTENT, **change}}, next(iter(change))) for change in (

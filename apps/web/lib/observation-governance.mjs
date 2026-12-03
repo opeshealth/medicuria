@@ -149,3 +149,73 @@ export async function resolveQuarantine(request,quarantineId,options={}){
  if(Object.keys(r.body).join(",")!=="status"||r.body.status!==want)return reject(503,"invalid_source_record");
  return ok({quarantineId:quarantineId.toLowerCase(),status:want,facilityId:scope.staff.facilityId});
 }
+/** Critical and uninterpreted measurements. Acknowledgement and the documented action are separate, and an item stays open until both exist. */
+export const ALERT_ACTIONS=Object.freeze({acknowledge:"observation:alert_acknowledge",action:"observation:alert_act",escalate:"observation:alert_escalate"});
+export const ALERT_ACTION_CODES=Object.freeze(["PATIENT_ASSESSED","MEASUREMENT_REPEATED","CARE_CHANGED","SENIOR_REVIEW_REQUESTED","MEASUREMENT_ENTERED_IN_ERROR"]);
+export const ALERT_REFUSALS=Object.freeze(["acknowledger_is_recorder","already_acknowledged","action_already_recorded","alert_resolved","alert_not_critical","stale_version"]);
+const ALERT_KEYS="acknowledgedAt,acknowledgedBy,actionAt,actionBy,actionCode,actionNoteId,alertId,direction,encounterId,escalatedAt,handoff,handoffAt,kind,observationId,patientId,raisedAt,reason,recipientId,resolved,route,version";
+const orNull=(v,f)=>v===null||f(v),time=v=>typeof v==="string"&&iso.test(v);
+function verifyAlert(a){
+ return a&&typeof a==="object"&&Object.keys(a).sort().join(",")===ALERT_KEYS&&[a.alertId,a.patientId,a.encounterId,a.observationId].every(validUuid)&&
+  ["CRITICAL","INTERPRETATION_UNAVAILABLE"].includes(a.kind)&&orNull(a.reason,v=>typeof v==="string"&&v.length<=128)&&orNull(a.direction,v=>v==="LOW"||v==="HIGH")&&
+  ["RESPONSIBLE_CLINICIAN","ON_DUTY_TEAM"].includes(a.route)&&["NOT_SENT","PENDING","ACCEPTED"].includes(a.handoff)&&time(a.raisedAt)&&
+  [a.recipientId,a.acknowledgedBy,a.actionBy,a.actionNoteId].every(v=>orNull(v,validUuid))&&[a.handoffAt,a.escalatedAt,a.acknowledgedAt,a.actionAt].every(v=>orNull(v,time))&&
+  orNull(a.actionCode,v=>ALERT_ACTION_CODES.includes(v))&&Number.isSafeInteger(a.version)&&a.version>0&&a.resolved===(a.acknowledgedBy!==null&&a.actionBy!==null);
+}
+export function parseAlertChange(action,v){
+ if(typeof action!=="string"||!Object.hasOwn(ALERT_ACTIONS,action)||!exactKeys(v,["commandId","version",...(action==="action"?["actionCode"]:[])],action==="action"?["noteId"]:[]))return null;
+ if(!validUuid(v.commandId)||!Number.isSafeInteger(v.version)||v.version<1||(action==="action"&&!ALERT_ACTION_CODES.includes(v.actionCode))||("noteId" in v&&!validUuid(v.noteId)))return null;
+ return Object.freeze({commandId:v.commandId.toLowerCase(),version:v.version,...(action==="action"?{actionCode:v.actionCode}:{}),...("noteId" in v?{noteId:v.noteId.toLowerCase()}:{})});
+}
+export async function listAlerts(request,options={}){
+ const u=new URL(request.url),q=u.searchParams;
+ for(const k of q.keys())if(!["afterId","limit","observationId"].includes(k)||q.getAll(k).length!==1)return reject(400,"invalid_request");
+ const after=q.get("afterId"),limit=q.get("limit"),observation=q.get("observationId");
+ if((observation!==null&&(!validUuid(observation)||after!==null||limit!==null))||(after!==null&&!validUuid(after))||(limit!==null&&(!/^[1-9]\d?$/.test(limit)||Number(limit)>50)))return reject(400,"invalid_request");
+ const scope=await scoped(request,options,observation===null?"observation:alert_read":"observation.read");
+ if(scope.error)return scope.error;
+ const p=[];if(after)p.push("afterId="+after.toLowerCase());if(limit)p.push("limit="+limit);if(observation)p.push("observationId="+observation.toLowerCase());
+ const r=await safeFetch(scope.origin,"/api/v1/clinical/observation-alerts"+(p.length?"?"+p.join("&"):""),scope.staff.bearer,scope.fetcher,{maxBytes:65536});
+ if(r.status!==200)return mapRefusal(r.status);
+ const b=r.body;
+ if(Object.keys(b).sort().join(",")!=="items,nextCursor"||!Array.isArray(b.items)||b.items.length>50||!b.items.every(verifyAlert)||(observation!==null&&b.items.some(a=>a.observationId!==observation.toLowerCase()))||(b.nextCursor!==null&&!validUuid(b.nextCursor)))return reject(503,"invalid_source_record");
+ return ok({facilityId:scope.staff.facilityId,items:b.items,nextCursor:b.nextCursor});
+}
+export async function changeAlert(request,alertId,action,options={}){
+ if(!validUuid(alertId)||typeof action!=="string"||!Object.hasOwn(ALERT_ACTIONS,action))return reject(400,"invalid_request");
+ const env=options.env??process.env;
+ const pre=mutationPreflight(request,env);if(pre)return pre;
+ const d=parseAlertChange(action,await readBoundedJson(request,512));
+ if(!d)return reject(400,"invalid_request");
+ const scope=await scoped(request,options,ALERT_ACTIONS[action]);
+ if(scope.error)return scope.error;
+ const r=await safeFetch(scope.origin,"/api/v1/clinical/observation-alerts/"+alertId.toLowerCase()+"/"+action,scope.staff.bearer,scope.fetcher,{method:"POST",body:d,maxBytes:2048,passthroughStatuses:[409,422],refusalCodes:ALERT_REFUSALS});
+ if(r.status!==200)return mapRefusal(r.status,r.code);
+ if(!verifyAlert(r.body)||r.body.alertId!==alertId.toLowerCase())return reject(503,"invalid_source_record");
+ return ok({facilityId:scope.staff.facilityId,alert:r.body});
+}
+
+const SETTING_KEY=/^[A-Z][A-Z0-9_]{2,63}$/,between=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
+const settingValues=v=>SETTING_KEY.test(v.onDutyRole)&&SETTING_KEY.test(v.alertTemplate)&&between(v.reminderMinutes,1,240)&&between(v.retryMaxSeconds,10,900);
+export function parseSettings(v){
+ if(!exactKeys(v,["commandId","version","onDutyRole","alertTemplate","reminderMinutes","retryMaxSeconds"],["scanMaxAgeSeconds"])||!validUuid(v.commandId)||!between(v.version,0,2147483646)||!settingValues(v))return null;
+ if(v.scanMaxAgeSeconds!==undefined&&!between(v.scanMaxAgeSeconds,10,900))return null;
+ return Object.freeze({...v});
+}
+/** GET reads the facility's operational settings; POST saves a new version, which applies at once. */
+export async function facilitySettings(request,options={}){
+ const write=request.method==="POST";let body;
+ if(new URL(request.url).search)return reject(400,"invalid_request");
+ if(write){
+  const pre=mutationPreflight(request,options.env??process.env);if(pre)return pre;
+  body=parseSettings(await readBoundedJson(request,512));
+  if(!body)return reject(400,"invalid_request");
+ }
+ const scope=await scoped(request,options,"observation:settings_manage");
+ if(scope.error)return scope.error;
+ const r=await safeFetch(scope.origin,"/api/v1/clinical/observation-settings",scope.staff.bearer,scope.fetcher,write?{method:"POST",body,maxBytes:1024,passthroughStatuses:[409,422],refusalCodes:["stale_version","command_id_reused","invalid_settings"]}:{maxBytes:1024});
+ if(r.status!==200)return mapRefusal(r.status,r.code);
+ const b=r.body;
+ if(!exactKeys(b,["version","onDutyRole","alertTemplate","reminderMinutes","retryMaxSeconds","scanMaxAgeSeconds","changedBy","changedAt"],[])||!between(b.version,0,2147483647)||!settingValues(b)||(b.scanMaxAgeSeconds!==null&&!between(b.scanMaxAgeSeconds,10,900)))return reject(503,"invalid_source_record");
+ return ok({facilityId:scope.staff.facilityId,settings:b});
+}

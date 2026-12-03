@@ -7,12 +7,15 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import org.medicuria.http.BearerAdmission;
 import org.medicuria.http.ClinicalResponse;
 import org.medicuria.observation.ObservationPorts.PolicyKind;
 import org.medicuria.observation.ObservationPorts.SourceUnavailableException;
 import org.medicuria.registration.PatientRegistryHttpHandler;
+import org.medicuria.safety.FacilitySafetySettings;
+import org.medicuria.safety.SafetyRefused;
 import org.medicuria.security.TrustedAccessContext;
 
 /**
@@ -29,20 +32,29 @@ import org.medicuria.security.TrustedAccessContext;
  *   GET  /api/v1/clinical/observation-quarantine?state=released       released items awaiting re-entry (default state=open)
  *   POST /api/v1/clinical/observation-quarantine/{id}/reenter         {expectedRevision}  records a RELEASED item once under its original command id
  *                                                                     (only when an ObservationReentryService is configured; else 503 reentry_not_configured)
+ *   GET  /api/v1/clinical/observation-alerts[?afterId=&limit=|?observationId=]   unresolved alerts of the facility, or the alert of one measurement
+ *   POST /api/v1/clinical/observation-alerts/{id}/acknowledge         {commandId,version}   (a different person than the recorder)
+ *   POST /api/v1/clinical/observation-alerts/{id}/action              {commandId,version,actionCode[,noteId]}
+ *   POST /api/v1/clinical/observation-alerts/{id}/escalate            {commandId,version}   sends an open critical alert to the on-duty team
+ *   GET  /api/v1/clinical/observation-settings                        the facility's operational alert and scan settings (version 0: defaults)
+ *   POST /api/v1/clinical/observation-settings                        {commandId,version,onDutyRole,alertTemplate,reminderMinutes,retryMaxSeconds[,scanMaxAgeSeconds]}
  * Decimal bounds are JSON strings (for example "36.5") so no binary floating point is ever involved.
  */
 public final class ObservationGovernanceHttpHandler implements HttpHandler {
  public interface Governance { ObservationGovernanceJdbc forActor(TrustedAccessContext actor); }
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final String BASE="/api/v1/clinical/";
- private static final Pattern ROUTE=Pattern.compile("^"+BASE+"(?:(observation-policies)(?:/("+U+")/(activate|reject|retire))?|(observation-quarantine)(?:/("+U+")/(resolve|reenter))?)$");
+ private static final Pattern ROUTE=Pattern.compile("^"+BASE+"(?:(observation-policies)(?:/("+U+")/(activate|reject|retire))?|(observation-quarantine)(?:/("+U+")/(resolve|reenter))?|(observation-alerts)(?:/("+U+")/(acknowledge|action|escalate))?|(observation-settings))$");
  /** True when this handler owns the path; the production router dispatches on it. */
  public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
  private static final Pattern CODE=Pattern.compile("^[A-Za-z0-9._:\\-]{1,128}$");
  private static final Pattern DECIMAL=Pattern.compile("^-?(0|[1-9][0-9]{0,17})(\\.[0-9]{1,12})?$");
- private final BearerAdmission bearer;private final Governance governance;private final Clock clock;private final ObservationReentryService reentry;
- public ObservationGovernanceHttpHandler(BearerAdmission bearer,Governance governance,Clock clock){this(bearer,governance,clock,null);}
- public ObservationGovernanceHttpHandler(BearerAdmission bearer,Governance governance,Clock clock,ObservationReentryService reentry){
+ private final BearerAdmission bearer;private final Governance governance;private final Clock clock;private final ObservationReentryService reentry;private final Function<TrustedAccessContext,ObservationAlertJdbc> alerts;
+ public ObservationGovernanceHttpHandler(BearerAdmission bearer,Governance governance,Clock clock){this(bearer,governance,clock,null,null);}
+ public ObservationGovernanceHttpHandler(BearerAdmission bearer,Governance governance,Clock clock,ObservationReentryService reentry){this(bearer,governance,clock,reentry,null);}
+ /** @param alerts the local alert store; null answers 503 alerts_not_configured on its routes */
+ public ObservationGovernanceHttpHandler(BearerAdmission bearer,Governance governance,Clock clock,ObservationReentryService reentry,Function<TrustedAccessContext,ObservationAlertJdbc> alerts){
+  this.alerts=alerts;
   this.bearer=Objects.requireNonNull(bearer);this.governance=Objects.requireNonNull(governance);this.clock=Objects.requireNonNull(clock);this.reentry=reentry;
  }
  static String json(String s){
@@ -83,8 +95,8 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
  private static int statusFor(String code){
   return switch(code){
    case "permission_denied","forbidden"->403;case "not_found"->404;
-   case "command_id_reused","conflict","proposal_pending","active_exists","maker_checker","policy_not_pending","policy_not_active","quarantine_resolved","patient_merged","quarantine_not_released","already_reentered"->409;
-   case "invalid_policy","invalid_quarantine","invalid_resolution","review_note_required","invalid_page","constraint_violation"->422;
+   case "command_id_reused","conflict","proposal_pending","active_exists","maker_checker","policy_not_pending","policy_not_active","quarantine_resolved","patient_merged","quarantine_not_released","already_reentered","stale_version","acknowledger_is_recorder","already_acknowledged","action_already_recorded","alert_resolved","alert_not_critical"->409;
+   case "invalid_policy","invalid_quarantine","invalid_resolution","review_note_required","invalid_page","invalid_action","invalid_settings","constraint_violation"->422;
    default->503; // unavailable, seal_unavailable and anything unmapped fail closed
   };
  }
@@ -100,6 +112,51 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
  }
  private static void send(HttpExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
 
+ private static String id(UUID v){return json(v==null?null:v.toString());}
+ private static String when(Instant v){return json(v==null?null:v.toString());}
+ private static String alertJson(ObservationAlertJdbc.Alert r){
+  return "{\"alertId\":"+id(r.alertId())+",\"patientId\":"+id(r.patient())+",\"encounterId\":"+id(r.encounter())+",\"observationId\":"+id(r.observation())+",\"kind\":"+json(r.kind())+",\"reason\":"+json(r.reasonCode())
+   +",\"direction\":"+json(r.direction())+",\"recipientId\":"+id(r.recipient())+",\"route\":"+json(r.route())+",\"raisedAt\":"+when(r.raisedAt())+",\"handoff\":"+json(r.handoff())+",\"handoffAt\":"+when(r.handoffAt())
+   +",\"escalatedAt\":"+when(r.escalatedAt())+",\"acknowledgedBy\":"+id(r.acknowledgedBy())+",\"acknowledgedAt\":"+when(r.acknowledgedAt())+",\"actionBy\":"+id(r.actionBy())+",\"actionAt\":"+when(r.actionAt())
+   +",\"actionCode\":"+json(r.actionCode())+",\"actionNoteId\":"+id(r.actionNote())+",\"resolved\":"+r.resolved()+",\"version\":"+r.version()+"}";
+ }
+ private void alerts(HttpExchange x,TrustedAccessContext a,Map<String,String> q,String id,String action,Map<String,Object> body,Instant now,UUID rid)throws IOException{
+  if(alerts==null){send(x,503,ClinicalResponse.problem(503,"alerts_not_configured"),rid);return;}
+  var svc=alerts.apply(a);
+  if(action==null){
+   if(q.containsKey("observationId")&&q.size()>1)throw new IllegalArgumentException("query");
+   var page=q.containsKey("observationId")?svc.forObservation(a,uuid(q.get("observationId")))
+    :svc.open(a,q.get("afterId")==null?null:uuid(q.get("afterId")),q.get("limit")==null?25:Integer.parseInt(q.get("limit")));
+   send(x,200,"{\"items\":["+String.join(",",page.rows().stream().map(ObservationGovernanceHttpHandler::alertJson).toList())+"],\"nextCursor\":"+id(page.nextCursor())+"}",rid);
+   return;
+  }
+  boolean act=action.equals("action");
+  allow(body,act?Set.of("commandId","version","actionCode"):Set.of("commandId","version"),act?Set.of("noteId"):Set.of());
+  if(!(body.get("version") instanceof Long version)||version<1)throw new IllegalArgumentException("version");
+  UUID target=UUID.fromString(id),command=uuid(body.get("commandId"));
+  Instant at=now.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+  send(x,200,alertJson(switch(action){
+   case "acknowledge"->svc.acknowledge(a,target,command,version,at);
+   case "escalate"->svc.escalate(a,target,command,version,at);
+   default->svc.act(a,target,command,version,text(body,"actionCode"),body.get("noteId")==null?null:uuid(body.get("noteId")),at);
+  }),rid);
+ }
+
+ private static int whole(Map<String,Object> b,String k){Integer v=optInt(b,k);if(v==null)throw new IllegalArgumentException(k);return v;}
+ private void settings(HttpExchange x,TrustedAccessContext a,Map<String,Object> body,Instant now,UUID rid)throws IOException{
+  if(alerts==null){send(x,503,ClinicalResponse.problem(503,"alerts_not_configured"),rid);return;}
+  var svc=alerts.apply(a);FacilitySafetySettings.Current s;
+  if(body==null)s=svc.readSettings(a);
+  else{
+   allow(body,Set.of("commandId","version","onDutyRole","alertTemplate","reminderMinutes","retryMaxSeconds"),Set.of("scanMaxAgeSeconds"));
+   s=svc.changeSettings(a,uuid(body.get("commandId")),whole(body,"version"),new FacilitySafetySettings.Values(text(body,"onDutyRole"),text(body,"alertTemplate"),whole(body,"reminderMinutes"),whole(body,"retryMaxSeconds"),optInt(body,"scanMaxAgeSeconds")),
+    now.truncatedTo(java.time.temporal.ChronoUnit.MICROS));
+  }
+  var v=s.values();
+  send(x,200,"{\"version\":"+s.version()+",\"onDutyRole\":"+json(v.onDutyRole())+",\"alertTemplate\":"+json(v.alertTemplate())+",\"reminderMinutes\":"+v.reminderMinutes()+",\"retryMaxSeconds\":"+v.retryMaxSeconds()
+   +",\"scanMaxAgeSeconds\":"+v.scanMaxAgeSeconds()+",\"changedBy\":"+id(s.changedBy())+",\"changedAt\":"+when(s.changedAt())+"}",rid);
+ }
+
  @Override public void handle(HttpExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
   try{
@@ -108,12 +165,13 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
    var m=ROUTE.matcher(uri.getRawPath());
    if(!m.matches()){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
    boolean policies=m.group(1)!=null;
-   String action=policies?m.group(3):m.group(6);
-   String id=policies?m.group(2):m.group(5);
+   boolean alert=m.group(7)!=null,settings=m.group(10)!=null;
+   String action=policies?m.group(3):alert?m.group(9):m.group(6);
+   String id=policies?m.group(2):alert?m.group(8):m.group(5);
    boolean item=action!=null;
    String method=x.getRequestMethod();
    boolean read=!item&&method.equals("GET");
-   boolean writeOk=method.equals("POST")&&(item||policies);
+   boolean writeOk=method.equals("POST")&&(item||policies||settings);
    if(!read&&!writeOk){send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
    var h=x.getRequestHeaders();
    for(String n:List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User"))
@@ -121,7 +179,7 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
    var accept=h.get("Accept");
    if(accept!=null&&(accept.size()!=1||!Set.of("application/json","*/*").contains(accept.get(0).trim().toLowerCase(Locale.ROOT)))){send(x,406,ClinicalResponse.problem(406,"not_acceptable"),rid);return;}
    Map<String,String> q;
-   try{q=query(uri.getRawQuery(),read?(policies?Set.of("code"):Set.of("afterId","limit","state")):Set.of());}
+   try{q=query(uri.getRawQuery(),read?(settings?Set.of():policies?Set.of("code"):alert?Set.of("afterId","limit","observationId"):Set.of("afterId","limit","state")):Set.of());}
    catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
    if(!read){
     var ct=h.get("Content-Type");var len=h.get("Content-Length");
@@ -140,6 +198,8 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
    }
    var svc=governance.forActor(a);
    try{
+    if(settings){settings(x,a,body,now,rid);return;}
+    if(alert){alerts(x,a,q,id,action,body,now,rid);return;}
     if(policies&&read){
      String code=q.get("code");
      if(code==null||!CODE.matcher(code).matches())throw new IllegalArgumentException("code");
@@ -182,12 +242,14 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
      svc.resolve(a,UUID.fromString(id),release,text(body,"resolutionCode"),now);
      send(x,200,"{\"status\":"+json(release?"RELEASED":"DISCARDED")+"}",rid);
     }
+   }catch(SafetyRefused r){
+    int st=statusFor(r.code());send(x,st,ClinicalResponse.problem(st,r.code()),rid);
    }catch(ObservationGovernanceJdbc.Refused r){
     int st=statusFor(r.code());send(x,st,ClinicalResponse.problem(st,r.code()),rid);
    }catch(ObservationAdmissionGuard.Refusal e){
     send(x,422,ClinicalResponse.problem(422,e.reason().toLowerCase(Locale.ROOT)),rid);
    }catch(SourceUnavailableException e){
-    send(x,503,ClinicalResponse.problem(503,"critical_escalation_unavailable"),rid);
+    send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);
    }catch(SecurityException e){
     send(x,404,ClinicalResponse.problem(404,"not_found"),rid);
    }catch(IllegalArgumentException e){

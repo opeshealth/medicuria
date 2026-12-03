@@ -135,3 +135,16 @@ An actor can replay its own committed command after the patient left its list. I
 **Before enabling M08:** grant `medication:facility` to pharmacy and release staff and to any service identity that calls the release routes. Prescribers keep their care list. The synthetic prescriber already holds a care list, so no synthetic persona changes. The synthetic pharmacist has no clinical roster entry.
 
 Standards used as the default: HL7 FHIR R4 patient compartment, and least privilege (NIST SP 800-53 AC-6). Tests: `MedicationPgIntegrationTest.everyCommandStaysInsideTheCareScopeOfTheSession` and `anActorReplaysOnlyItsOwnCommandAfterThePatientLeftItsList`.
+
+## Owner decisions 17 and 21 (3 December 2026) [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
+
+* **Pinned version.** A new order uses the formulary version in force. An authorized or held order stays on its own version when a routine newer version is approved and activated (`M30Content.Session.pinned`).
+* **Recall.** The order's version stops when M30 withdrew it, rolled it back or retired it, when its product is no longer active, or when no version of that entry is in force. M30 can now withdraw a superseded version too, because existing orders may still use it.
+* **Serious restriction.** A formulary editor puts `REASSESS_EXISTING_ORDERS` in the restrictions of the new version, which goes through the usual independent approval. A later routine version does not clear it for older orders.
+* **Hold.** `POST /api/v1/medication/content-review` (M08-S07) holds each affected authorized order through the normal lifecycle, with reason `FORMULARY_RECALL` or `FORMULARY_SERIOUS_RESTRICTION`. Open releases get their stop row. Dose, medicine and version do not change. A stopped order cannot be resumed on that version: the prescriber writes a new one. Orders that M30 did not answer for are counted as not checked, never as clear.
+* **Before anyone runs the review,** M09 already refuses every dose on a stopped version.
+* **Freshness.** Assessment, authorization and reassessment read M30 again for each attempt and refuse with `evidence_expired` when the answer is more than 5 seconds old immediately before the commit. At most three attempts. The 500 ms lock budget is unchanged.
+
+**Choices and their basis.** Versioned content with explicit recall follows the usual formulary and drug-recall practice. The marker is a plain restriction value, so M30 needs no schema change. No scheduler runs the review: a person starts it after a recall. Holding is chosen over stopping because a hold is reversible by the prescriber and loses no record.
+
+**Proof.** `MedicationContentBindingPgIntegrationTest` (pinning, recall, restriction, freshness), `DomainRulesTest` in clinical-content-core, `tests/m08_medication_web.test.mjs`.

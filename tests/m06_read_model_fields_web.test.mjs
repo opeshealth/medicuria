@@ -5,7 +5,7 @@ import { validateLongitudinalSource } from "../apps/web/lib/longitudinal-cell.mj
 
 // Static checks on the additive M06 read-model fields. Synthetic identifiers only.
 const a = "11111111-1111-4111-8111-111111111111", b = "22222222-2222-4222-8222-222222222222";
-const row = { id: a, code: "c", value: "1", unit: "u", measuredAt: "2026-11-05T14:00:00Z", status: "CAPTURED", replaces: null, sourceType: "UNTYPED" };
+const row = { id: a, code: "c", value: "1", unit: "u", measuredAt: "2026-11-05T14:00:00Z", status: "CAPTURED", replaces: null, sourceType: "UNTYPED", interpretation: "NOT_EVALUATED" };
 const line = { ...row, verifier: null, device: null };
 const page = (x) => ({ observations: [x], nextCursor: null });
 const timeline = (x) => validateLongitudinalSource("observations", page(x), { code: "c", limit: 50 }, {});
@@ -15,6 +15,9 @@ const workspace = readFileSync(new URL("../apps/web/app/workforce/clinical/Longi
 test("timeline rows must carry exactly the additive fields and a known source type", () => {
   assert.equal(timeline(row), true);
   assert.equal(timeline({ ...row, replaces: b, sourceType: "DEVICE_VERIFIED" }), true);
+  const { interpretation, ...noAnswer } = row;
+  assert.equal(timeline(noAnswer), false, "a value without a stated interpretation is refused, not shown as normal");
+  assert.equal(timeline({ ...row, interpretation: "NORMAL" }), false);
   const { sourceType, ...noSource } = row;
   assert.equal(timeline(noSource), false);
   assert.equal(timeline({ ...row, sourceType: "DEVICE_VERIFIED:ward-3" }), false, "free-text source detail must never pass");

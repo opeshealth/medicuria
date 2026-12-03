@@ -8,18 +8,25 @@ import org.medicuria.observation.ObservationPorts.*;
 
 /**
  * Pre-admission check for observation commands. It never classifies, interprets or diagnoses: it only
- *  - refuses unknown codes/units WHEN a terminology source is configured (fail closed when that source is unavailable),
+ *  - refuses unknown codes/units WHEN a terminology source is configured. When that source or the policy store cannot answer, the measurement is still admitted and marked
+ *    as not interpreted: a missing answer is never read as a normal one, and never a reason to lose the measurement (decision 22),
  *  - refuses an unregistered/revoked device WHEN a device registry is configured (fail closed when unavailable),
  *  - quarantines stale / future-dated / implausible values against REVIEWED ACTIVE policies,
- *  - flags a breach of a reviewed CRITICAL policy so the gateway escalates it (the value is still recorded).
+ *  - flags a breach of a reviewed CRITICAL policy so the gateway records an alert with the value.
  * Raw device references can be recorded as staff attestations. A DEVICE_VERIFIED claim requires a current registry check. Reference ranges are information for
  * readers and are not evaluated here.
  */
 public final class ObservationAdmissionGuard {
  public enum Outcome { ADMIT, QUARANTINE, REJECT, ADMIT_AND_ESCALATE }
- /** terminology names the reviewed M30 version that answered for an admitted capture; null when none was consulted. */
- public record Decision(Outcome outcome,String reasonCode,ActivePolicy policy,String direction,String terminology){
-  Decision(Outcome outcome,String reasonCode,ActivePolicy policy,String direction){this(outcome,reasonCode,policy,direction,null);}
+ public static final String UNAVAILABLE="UNAVAILABLE",NOT_EVALUATED="NOT_EVALUATED",NO_BREACH="NO_CRITICAL_LIMIT_BREACHED";
+ /**
+  * terminology names the reviewed M30 version that answered for an admitted capture; null when none was consulted. unavailable names the source that did not answer, or is null.
+  * interpretation is what the reviewed critical limits say about an admitted capture: CRITICAL_LOW, CRITICAL_HIGH, NO_CRITICAL_LIMIT_BREACHED (which is not "normal"),
+  * NOT_EVALUATED (no reviewed limit applies) or UNAVAILABLE.
+  */
+ public record Decision(Outcome outcome,String reasonCode,ActivePolicy policy,String direction,String terminology,String unavailable,String interpretation){
+  Decision(Outcome outcome,String reasonCode,ActivePolicy policy,String direction){this(outcome,reasonCode,policy,direction,null,null,NOT_EVALUATED);}
+  private static Decision admit(String terminology,String unavailable,String interpretation){return new Decision(Outcome.ADMIT,null,null,null,terminology,unavailable,unavailable==null?interpretation:UNAVAILABLE);}
   static final Decision ADMIT=new Decision(Outcome.ADMIT,null,null,null);
   static Decision reject(String r){return new Decision(Outcome.REJECT,r,null,null);}
  }
@@ -60,7 +67,7 @@ public final class ObservationAdmissionGuard {
  /**
   * @param reviewedRelease true ONLY when re-entering a measurement that a different person released from quarantine: the staleness / future-date and
   *        plausibility holds are not applied again (that review is exactly what the release was), while terminology, device and critical-result
-  *        handling still are, so a released critical value is still escalated before it is recorded.
+  *        handling still are, so a released critical value still raises its alert.
   */
  public Decision evaluate(UUID tenant,UUID facility,String operation,Map<String,String> in,Instant now,boolean reviewedRelease){
   Objects.requireNonNull(tenant);Objects.requireNonNull(facility);Objects.requireNonNull(operation);Objects.requireNonNull(in);Objects.requireNonNull(now);
@@ -68,18 +75,19 @@ public final class ObservationAdmissionGuard {
   if(!CAPTURES.contains(operation))return Decision.ADMIT;
   String code=in.get("code"),unit=in.get("unit"),value=in.get("value"),measured=in.get("measuredAt");
   if(code==null||unit==null||value==null||measured==null)return Decision.ADMIT; // the aggregate rejects malformed inputs itself
-  Decision admitted=Decision.ADMIT;
+  String reference=null,down=null;
   if(terminology!=null){
    try{
     var content=terminology.forDecision(tenant,facility);
     if(content.code(code)!=Lookup.KNOWN)return Decision.reject("UNKNOWN_CODE");
     if(content.unitFor(code,unit)!=Lookup.KNOWN)return Decision.reject("UNKNOWN_UNIT");
-    admitted=new Decision(Outcome.ADMIT,null,null,null,content.reference(code));
-   }catch(RuntimeException e){return Decision.reject("TERMINOLOGY_UNAVAILABLE");}
+    reference=content.reference(code);
+   }catch(RuntimeException e){down="TERMINOLOGY_UNAVAILABLE";}
   }
+  Decision admitted=Decision.admit(reference,down,NOT_EVALUATED);
   if(policies==null)return admitted;
   List<ActivePolicy> active;
-  try{active=policies.active(tenant,facility,code,unit);}catch(RuntimeException e){return Decision.reject("POLICY_UNAVAILABLE");}
+  try{active=policies.active(tenant,facility,code,unit);}catch(RuntimeException e){return Decision.admit(reference,down==null?"POLICY_UNAVAILABLE":down,UNAVAILABLE);}
   Instant at;
   try{at=Instant.parse(measured);}catch(RuntimeException e){return admitted;}
   for(ActivePolicy p:active){
@@ -95,10 +103,14 @@ public final class ObservationAdmissionGuard {
   for(ActivePolicy p:active){
    if(!reviewedRelease&&p.kind()==PolicyKind.PLAUSIBILITY&&outside(p,n)!=null)return new Decision(Outcome.QUARANTINE,"IMPLAUSIBLE_VALUE",p,null);
   }
+  boolean limited=false;
   for(ActivePolicy p:active){
-   if(p.kind()==PolicyKind.CRITICAL){String d=outside(p,n);if(d!=null)return new Decision(Outcome.ADMIT_AND_ESCALATE,"CRITICAL_RESULT",p,d,admitted.terminology());}
+   if(p.kind()!=PolicyKind.CRITICAL)continue;
+   limited=true;String d=outside(p,n);
+   // With M30 down the reviewed local limit for this exact code and unit still applies, so a breach is still alerted.
+   if(d!=null)return new Decision(Outcome.ADMIT_AND_ESCALATE,"CRITICAL_RESULT",p,d,reference,down,"CRITICAL_"+d);
   }
-  return admitted;
+  return Decision.admit(reference,down,limited?NO_BREACH:NOT_EVALUATED);
  }
  /** Current proof for the device persisted on the observation. Returns the registry's reference, or null when it has none. Refuses everything that is not a positive answer. */
  public String requireVerifiedDevice(DeviceClaim claim){

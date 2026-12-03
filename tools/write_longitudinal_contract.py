@@ -24,7 +24,8 @@ def obj(props,required=None):
  return {'type':'object','additionalProperties':False,'required':required or list(props),'properties':props}
 obs_row={'id':ids,'code':{'type':'string','maxLength':128},'value':{'type':'string','maxLength':256},'unit':{'type':'string','maxLength':64},
  'measuredAt':{'type':'string','format':'date-time'},'status':{'type':'string','enum':OBS_STATUS},
- 'replaces':{**ids,'nullable':True},'sourceType':{'type':'string','enum':['DEVICE_VERIFIED','MANUAL_ENTRY','PATIENT_REPORTED','UNTYPED']}}
+ 'replaces':{**ids,'nullable':True},'sourceType':{'type':'string','enum':['DEVICE_VERIFIED','MANUAL_ENTRY','PATIENT_REPORTED','UNTYPED']},
+ 'interpretation':{'type':'string','enum':['UNAVAILABLE','NOT_EVALUATED','NO_CRITICAL_LIMIT_BREACHED','CRITICAL_LOW','CRITICAL_HIGH']}}
 def ok(description,schema=None):
  r={'description':description}
  if schema:r['content']={'application/json':{'schema':schema}}

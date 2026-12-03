@@ -4,16 +4,19 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SPEC = ROOT / 'contracts/openapi/medicuria-m06-observation-governance-v1.json'
 JAVA = ROOT / 'services/clinical-core/src/main/java/org/medicuria/observation/ObservationGovernanceHttpHandler.java'
+ALERTS = ROOT / 'services/clinical-core/src/main/java/org/medicuria/observation/ObservationAlertJdbc.java'
 JDBC = ROOT / 'services/clinical-core/src/main/java/org/medicuria/observation/ObservationGovernanceJdbc.java'
 
 def handler_routes(java):
-    m = re.search(r'ROUTE=Pattern\.compile\("\^"\+BASE\+"\(\?:\(observation-policies\)\(\?:/\("\+U\+"\)/\(([a-z|]+)\)\)\?\|\(observation-quarantine\)\(\?:/\("\+U\+"\)/\(([a-z|]+)\)\)\?\)\$"\)', java)
+    m = re.search(r'ROUTE=Pattern\.compile\("\^"\+BASE\+"\(\?:\(observation-policies\)\(\?:/\("\+U\+"\)/\(([a-z|]+)\)\)\?\|\(observation-quarantine\)\(\?:/\("\+U\+"\)/\(([a-z|]+)\)\)\?\|\(observation-alerts\)\(\?:/\("\+U\+"\)/\(([a-z|]+)\)\)\?\|\(observation-settings\)\)\$"\)', java)
     assert m, 'route pattern changed; update the parity test'
-    out = {'/api/v1/clinical/observation-policies': {'get', 'post'}, '/api/v1/clinical/observation-quarantine': {'get'}}
+    out = {'/api/v1/clinical/observation-policies': {'get', 'post'}, '/api/v1/clinical/observation-quarantine': {'get'}, '/api/v1/clinical/observation-alerts': {'get'}, '/api/v1/clinical/observation-settings': {'get', 'post'}}
     for a in m.group(1).split('|'):
         out['/api/v1/clinical/observation-policies/{policyId}/' + a] = {'post'}
     for a in m.group(2).split('|'):
         out['/api/v1/clinical/observation-quarantine/{quarantineId}/' + a] = {'post'}
+    for a in m.group(3).split('|'):
+        out['/api/v1/clinical/observation-alerts/{alertId}/' + a] = {'post'}
     return out
 
 class Parity(unittest.TestCase):
@@ -27,9 +30,11 @@ class Parity(unittest.TestCase):
         self.assertEqual(got, want)
     def test_capabilities_match_store(self):
         caps = set(re.findall(r'need\(\w+,"([^"]+)"\)', self.jdbc))
+        caps |= set(re.findall(r'"(observation:alert_\w+)"', ALERTS.read_text(encoding='utf-8')))
+        caps |= set(re.findall(r'MANAGE="([^"]+)"', (ROOT / 'services/clinical-core/src/main/java/org/medicuria/safety/FacilitySafetySettings.java').read_text(encoding='utf-8')))
         used = {op['x-required-capability'] for p in self.spec['paths'].values() for op in p.values()}
         self.assertTrue(used <= caps, used - caps)
-        for c in ('observation:policy_propose', 'observation:policy_review', 'observation:policy_read', 'observation:quarantine_read', 'observation:quarantine_resolve', 'observation:quarantine_reenter'):
+        for c in ('observation:policy_propose', 'observation:policy_review', 'observation:policy_read', 'observation:quarantine_read', 'observation:quarantine_resolve', 'observation:quarantine_reenter', 'observation:alert_read', 'observation:alert_acknowledge', 'observation:alert_act', 'observation:alert_escalate', 'observation:settings_manage'):
             self.assertIn(c, used)
     def test_every_operation_is_bearer_secured_and_fails_closed(self):
         for p in self.spec['paths'].values():

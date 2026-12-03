@@ -41,24 +41,28 @@ final class M36BedsideVerification implements BedsideVerificationPort {
  @Override public boolean scanIsSingleUse(){return true;}
  /** The order's content version is needed to find the product, so this form cannot decide. */
  @Override public Verdict verify(TrustedAccessContext a,UUID doseId,UUID patientId,String attestationRef,Coded medication){return Verdict.UNKNOWN;}
- @Override public Verdict verify(TrustedAccessContext a,DoseOrder order,String attestationRef){
+ @Override public Verdict verify(TrustedAccessContext a,DoseOrder order,String attestationRef){return attest(a,order,attestationRef).verdict();}
+ private static final Attestation UNKNOWN=new Attestation(Verdict.UNKNOWN,null);
+ @Override public Attestation attest(TrustedAccessContext a,DoseOrder order,String attestationRef){return attest(a,order,attestationRef,null);}
+ @Override public Attestation attest(TrustedAccessContext a,DoseOrder order,String attestationRef,Duration facilityAge){
+  Duration maxAge=facilityAge==null?this.maxAge:facilityAge;
   try{
    Matcher m=SCAN.matcher(attestationRef);
-   if(!m.matches())return Verdict.UNKNOWN;
+   if(!m.matches())return UNKNOWN;
    String device=m.group(1),reading=m.group(2);
-   if(!"ACTIVE".equals(ContentJson.object(reader.get(a,API+"devices/"+device).orElseThrow()).get("state")))return Verdict.UNKNOWN;
+   if(!"ACTIVE".equals(ContentJson.object(reader.get(a,API+"devices/"+device).orElseThrow()).get("state")))return UNKNOWN;
    var scan=find(a,"readings?status=ACCEPTED&deviceId="+device+"&limit=200","reading_id",reading);
-   if(!device.equals(scan.get("device_id"))||!"ACCEPTED".equals(scan.get("status"))||!productCode.equals(scan.get("observation_code")))return Verdict.UNKNOWN;
+   if(!device.equals(scan.get("device_id"))||!"ACCEPTED".equals(scan.get("status"))||!productCode.equals(scan.get("observation_code")))return UNKNOWN;
    Instant now=clock.instant(),at=Instant.parse((String)scan.get("device_time"));
-   if(at.isBefore(now.minus(maxAge))||at.isAfter(now.plus(SKEW)))return Verdict.UNKNOWN;
+   if(at.isBefore(now.minus(maxAge))||at.isAfter(now.plus(SKEW)))return UNKNOWN;
    var link=find(a,"associations?deviceId="+device+"&limit=200","association_id",(String)scan.get("association_id"));
-   if(!"ACTIVE".equals(link.get("state"))||link.get("ends_at")!=null||link.get("verified_by")==null||link.get("verified_by").equals(link.get("created_by")))return Verdict.UNKNOWN;
-   if(!order.patientId().toString().equals(link.get("patient_ref")))return Verdict.PATIENT_MISMATCH;
+   if(!"ACTIVE".equals(link.get("state"))||link.get("ends_at")!=null||link.get("verified_by")==null||link.get("verified_by").equals(link.get("created_by")))return UNKNOWN;
+   if(!order.patientId().toString().equals(link.get("patient_ref")))return new Attestation(Verdict.PATIENT_MISMATCH,null);
    String scanned=gtin(((BigDecimal)scan.get("value_num")).toBigIntegerExact().toString());
    String ordered=M30DoseContent.entry(content,a,order.medication(),order.medicationVersion()).map(e->gtin(e.productCode())).orElse(null);
-   if(scanned==null||ordered==null)return Verdict.UNKNOWN;
-   return scanned.equals(ordered)?Verdict.MATCH:Verdict.PRODUCT_MISMATCH;
-  }catch(RuntimeException e){return Verdict.UNKNOWN;}
+   if(scanned==null||ordered==null)return UNKNOWN;
+   return scanned.equals(ordered)?new Attestation(Verdict.MATCH,Duration.between(now,at.plus(maxAge))):new Attestation(Verdict.PRODUCT_MISMATCH,null);
+  }catch(RuntimeException e){return UNKNOWN;}
  }
  private Map<String,Object> find(TrustedAccessContext a,String path,String key,String id){
   Objects.requireNonNull(id);

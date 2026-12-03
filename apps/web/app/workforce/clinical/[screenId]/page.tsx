@@ -59,7 +59,7 @@ import {EmergencyIntakeWorkbench} from "../../../../components/triage/EmergencyI
 import {TriageCommandPanel} from "../../../../components/triage/TriageCommandPanel";
 import NoteWorkbench from "../../../../components/notes/NoteWorkbench";
 import ObservationCapture from "../../../../components/observations/ObservationCapture";
-import {PolicyReview,QuarantineQueue} from "../../../../components/observations/ObservationGovernance";
+import {AlertWorklist,FacilityAlertSettings,PolicyReview,QuarantineQueue} from "../../../../components/observations/ObservationGovernance";
 import ObservationWorkspace from "../../../../components/observations/ObservationWorkspace";
 import type {NoteScreen} from "../../../../components/notes/NoteWorkbench";
 import {IntegrationWorkbench,type Screen as IntegrationScreen} from "../../../../components/integrations/IntegrationWorkbench";
@@ -268,8 +268,8 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  // Preserve the real, independently tested subset rather than replacing it with a generic renderer.
  if(operational.has(screenId)){
   // M06 governance panels coexist with the existing read workspace.
-  if(screenId==="M06-S02")return <><LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/><QuarantineQueue/></>;
-  if(screenId==="M06-S03")return <><ObservationWorkspace screenId="M06-S03"/><PolicyReview/></>;
+  if(screenId==="M06-S02")return <><LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/><AlertWorklist/><QuarantineQueue/></>;
+  if(screenId==="M06-S03")return <><ObservationWorkspace screenId="M06-S03"/><PolicyReview/><FacilityAlertSettings/></>;
   if(screenId==="M06-S05")return <ObservationWorkspace screenId="M06-S05"/>;
   if(screenId==="M04-S02")return <EncounterOverview/>;
   if(longitudinal.has(screenId))return <LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/>;

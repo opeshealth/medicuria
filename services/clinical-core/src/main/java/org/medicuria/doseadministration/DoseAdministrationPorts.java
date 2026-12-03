@@ -35,10 +35,15 @@ public record DoseAdministrationPorts(DoseOrderPort orders,BedsideVerificationPo
   List<DoseOrder> dueDoses(Connection c,TrustedAccessContext a,UUID patientId) throws SQLException;
  }
  public enum Verdict{MATCH,PATIENT_MISMATCH,PRODUCT_MISMATCH,UNKNOWN}
+ public record Attestation(Verdict verdict,java.time.Duration remaining){}
  /** Wristband and product scan attestation (M36). UNKNOWN is never a pass. */
  public interface BedsideVerificationPort {
   Verdict verify(TrustedAccessContext a,UUID doseId,UUID patientId,String attestationRef,Coded medication);
   default Verdict verify(TrustedAccessContext a,DoseOrder order,String attestationRef){return verify(a,order.doseId(),order.patientId(),attestationRef,order.medication());}
+  /** The verdict, and how much longer the scan may be relied on. Null: the port states no end. */
+  default Attestation attest(TrustedAccessContext a,DoseOrder order,String attestationRef){return new Attestation(verify(a,order,attestationRef),null);}
+  /** maxAge: the facility's setting for the age of a scan, or null for the deployment value. */
+  default Attestation attest(TrustedAccessContext a,DoseOrder order,String attestationRef,java.time.Duration maxAge){return attest(a,order,attestationRef);}
   /** True when one scan may verify one dose only. */
   default boolean scanIsSingleUse(){return false;}
  }

@@ -11,6 +11,7 @@ import org.medicuria.security.TrustedAccessContext;
 /**
  * Reads the independently reviewed, currently ACTIVE M30 medication content of the caller's facility. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
  * Nothing is cached between decisions and nothing is defaulted: an outage, an unreviewed or withdrawn version, a lapsed approval or a hash that does not match refuses. M30's own expiry sweep is not relied on.
+ * New orders use the active version only. An existing order stays on the version it was written against ({@link Session#pinned}).
  * Conventions on top of the M30 schema: a formulary entry states HIGH_ALERT or NOT_HIGH_ALERT in its restrictions, and the rule package lists the codes prescribing may use in codeRefs, each with a kind.
  */
 public final class M30Content {
@@ -38,6 +39,11 @@ public final class M30Content {
  public String packageKey(){return packageKey;}
 
  public record Entry(UUID id,String productCode,String route,String display,boolean highAlert,ContentPin pin){}
+ /** Exactly one of entry and stop is present. */
+ public record Pinned(Entry entry,String stop){}
+ public static final String RECALL="FORMULARY_RECALL",RESTRICTION="FORMULARY_SERIOUS_RESTRICTION";
+ /** The marker a formulary editor puts in the restrictions of a new version when existing orders must be looked at again. The version goes through the same independent approval as any other. */
+ public static final String REASSESS="REASSESS_EXISTING_ORDERS";
  public record Rules(Map<String,Object> definition,ContentPin pin){}
  public Session open(TrustedAccessContext a){
   try{return new Session(a,ContentJson.objects(ContentJson.object(reader.get(a,API+"activations/active").orElseThrow()).get("items")));}
@@ -63,21 +69,62 @@ public final class M30Content {
    if(found.size()>1)throw new IllegalStateException("two active versions");
    return found.stream().findFirst();
   }
+  private Entry read(Map<String,Object> e,UUID entryId,long versionNo,Map<String,Object> act){
+   var concept=ContentJson.object(reader.get(a,API+"code-system-versions/"+id(e.get("productVersionId"))+"/concepts/"+e.get("productCode")).orElseThrow());
+   if(!"ACTIVE".equals(concept.get("status")))return null;
+   List<?> restrictions=(List<?>)e.get("restrictions");
+   boolean high=restrictions.contains("HIGH_ALERT");
+   if(high==restrictions.contains("NOT_HIGH_ALERT"))return null;   // not stated, or contradictory: never assume a medicine is not high-alert
+   return new Entry(entryId,(String)e.get("productCode"),(String)e.get("route"),concept.get("displayEn")+" "+e.get("formulation"),high,pin(ContentPin.FORMULARY,(String)e.get("entryKey"),entryId,(int)versionNo,act,null));
+  }
+  private static boolean exactAndIndependent(Map<String,Object> e,UUID entryId,long versionNo){
+   return entryId.toString().equals(e.get("id"))&&version(e.get("versionNo"))==versionNo&&e.get("approverId")!=null&&!e.get("approverId").equals(e.get("authorId"));
+  }
+  /** Every activation of one formulary key, newest first. More than this bound is not a history that can be judged here, so it refuses. */
+  private List<Map<String,Object>> history(String key){
+   List<Map<String,Object>> out=new ArrayList<>();
+   for(int page=0;page<10;page++){
+    var answer=ContentJson.object(reader.get(a,API+"activations?subjectKey="+key+"&page="+page+"&size=100").orElseThrow());
+    for(var x:ContentJson.objects(answer.get("items")))if("FORMULARY".equals(x.get("subjectType"))&&key.equals(x.get("subjectKey")))out.add(x);
+    if((page+1)*100L>=((BigDecimal)answer.get("total")).longValueExact())return out;
+   }
+   throw new IllegalStateException("activation history too long");
+  }
+  /**
+   * The version an EXISTING order is pinned to. A routine newer version changes nothing for that order. It stops when the version was recalled (withdrawn, rolled back, retired, its product ended, or no version of
+   * the entry in force any more), or when a later activated version carries {@link #REASSESS}. A failure to answer refuses; it is never read as "not recalled".
+   */
+  public Pinned pinned(UUID entryId,long versionNo){
+   try{
+    var found=reader.get(a,API+"formulary/"+entryId);
+    if(found.isEmpty())return new Pinned(null,RECALL);
+    var e=ContentJson.object(found.get());String key=(String)e.get("entryKey");
+    if(!key.matches("[A-Za-z0-9._-]{1,64}"))throw new IllegalStateException("entry key");
+    if(!exactAndIndependent(e,entryId,versionNo)||!Set.of("APPROVED","SUPERSEDED").contains(String.valueOf(e.get("status"))))return new Pinned(null,RECALL);
+    var all=history(key);
+    int own=-1;
+    for(int i=0;i<all.size()&&own<0;i++)if(entryId.toString().equals(all.get(i).get("subjectId")))own=i;
+    if(own<0||!Set.of("ACTIVE","SUPERSEDED").contains(String.valueOf(all.get(own).get("status")))||all.stream().noneMatch(x->"ACTIVE".equals(x.get("status"))))return new Pinned(null,RECALL);
+    Set<Object> later=new LinkedHashSet<>();
+    for(var x:all.subList(0,own))if(Set.of("ACTIVE","SUPERSEDED").contains(String.valueOf(x.get("status"))))later.add(x.get("subjectId"));
+    for(Object subject:later){
+     var newer=ContentJson.object(reader.get(a,API+"formulary/"+id(subject)).orElseThrow());
+     if(version(newer.get("versionNo"))>versionNo&&((List<?>)newer.get("restrictions")).contains(REASSESS))return new Pinned(null,RESTRICTION);
+    }
+    Entry entry=read(e,entryId,versionNo,all.get(own));
+    return entry==null?new Pinned(null,RECALL):new Pinned(entry,null);
+   }catch(RuntimeException x){throw new SafetyRefused("formulary_unavailable");}
+  }
   /** Empty: M30 answered, and this exact version is not the approved, activated one with an active product. A failure to answer refuses. */
   public Optional<Entry> entry(UUID entryId,long versionNo){
    try{
     var found=reader.get(a,API+"formulary/"+entryId);
     if(found.isEmpty())return Optional.empty();
     var e=ContentJson.object(found.get());String key=(String)e.get("entryKey");
-    if(!entryId.toString().equals(e.get("id"))||version(e.get("versionNo"))!=versionNo||!"APPROVED".equals(e.get("status"))||e.get("approverId")==null||e.get("approverId").equals(e.get("authorId")))return Optional.empty();
+    if(!exactAndIndependent(e,entryId,versionNo)||!"APPROVED".equals(e.get("status")))return Optional.empty();
     var act=activation("FORMULARY",key).filter(x->entryId.toString().equals(x.get("subjectId")));
     if(act.isEmpty())return Optional.empty();
-    var concept=ContentJson.object(reader.get(a,API+"code-system-versions/"+id(e.get("productVersionId"))+"/concepts/"+e.get("productCode")).orElseThrow());
-    if(!"ACTIVE".equals(concept.get("status")))return Optional.empty();
-    List<?> restrictions=(List<?>)e.get("restrictions");
-    boolean high=restrictions.contains("HIGH_ALERT");
-    if(high==restrictions.contains("NOT_HIGH_ALERT"))return Optional.empty();   // not stated, or contradictory: never assume a medicine is not high-alert
-    return Optional.of(new Entry(entryId,(String)e.get("productCode"),(String)e.get("route"),concept.get("displayEn")+" "+e.get("formulation"),high,pin(ContentPin.FORMULARY,key,entryId,(int)versionNo,act.get(),null)));
+    return Optional.ofNullable(read(e,entryId,versionNo,act.get()));
    }catch(RuntimeException x){throw new SafetyRefused("formulary_unavailable");}
   }
   /** Empty: no version of the configured package is both active and currently approved by an independent CLINICAL and an independent POLICY reviewer. */

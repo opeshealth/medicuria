@@ -149,3 +149,45 @@ Each prefix takes `ORIGIN`, `ISSUER`, `AUDIENCE`, `SERVICE_ACTOR_ID` and `TOKEN_
 No migration was needed: the evidence is kept in the encrypted case record.
 
 No statement here is a production, clinical or security certification.
+
+## Owner decisions 22 and 21 (3 December 2026): a valid measurement is never lost
+
+This section replaces, in the section above, every statement that a capture is refused when M30 or M37 does not answer, or when the encounter names no responsible clinician. Nothing here is clinical approval, and Issue #71 stays open.
+
+| Situation | Now |
+| --- | --- |
+| Value outside a reviewed critical limit | Stored, with its alert and the outbox event in the same transaction (V160, R160). If one of them fails, none is stored |
+| M30 or the reviewed policy store does not answer | Stored with interpretation `UNAVAILABLE` and a local alert. Reviewed limits that can still be read are still applied |
+| No critical limit is active for the code | Stored as `NOT_EVALUATED` |
+| Inside the reviewed limit | Stored as `NO_CRITICAL_LIMIT_BREACHED`, shown as "this does not mean normal" |
+| No responsible clinician on the encounter | The alert belongs to the on-duty team from the start (`M06_ON_DUTY_TEAM`) |
+| M37 does not accept the message | "Nobody alerted yet". The relay tries again without a limit, because giving up would hide the alert |
+| Unknown code or unit, quarantine, device claim | Unchanged: still refused or held |
+
+**Resolution.** Acknowledgement and documented action are separate commands with separate permissions. The alert is resolved only when both exist. The person who recorded the value cannot acknowledge it. M37's acceptance of a message is shown as such and is never an acknowledgement. The database trigger enforces the same rules.
+
+**Choices and their basis.**
+
+* The recorder cannot acknowledge: segregation of duties, as for verification in this module.
+* Read-back and closed-loop handling of critical results follow the usual practice of ISO 15189 and the Joint Commission goal on critical results. No time limit for acknowledgement is set, because that is a hospital decision.
+* Action codes are administrative labels (patient assessed, measurement repeated, care changed, senior review requested, entered in error). The clinical detail belongs in the note that `noteId` names.
+* The worklist is facility-wide for staff who hold `observation:alert_read`, so that an alert without a named clinician is visible to whoever is on duty.
+* Decision 21: the M36 answer behind a device claim must be at most 5 seconds old immediately before the commit (`EvidenceFreshness`). This is an engineering bound. A measurement itself is never refused for the age of a peer's answer. The 30-second scanner association age is a synthetic engineering baseline only and is not set here.
+
+**Facility settings (V162, R162).** An administrator with `observation:settings_manage` edits them on M06-S03. Each save is a new append-only version with an audit row, and the next use applies it without a restart. No row means the defaults.
+
+| Key | Default | Bounds |
+| --- | --- | --- |
+| `onDutyRole` (M37 role that receives unassigned and repeated alerts) | `M06_ON_DUTY_TEAM` | role key |
+| `alertTemplate` (M37 template) | `M06_CRITICAL_OBSERVATION` | template key |
+| `reminderMinutes` (an unresolved alert that M37 accepted is sent again to the on-duty team) | 15 | 1 to 240 |
+| `retryMaxSeconds` (longest wait between delivery attempts) | 120 | 10 to 900 |
+| `scanMaxAgeSeconds` (M09 bedside scan) | empty: deployment value | 10 to 900 |
+
+The defaults are engineering starting values, not clinical standards. The hospital must set its own before use. The reminder is one durable outbox event per critical alert, checked at least every 60 seconds. It ends when the alert is resolved. The 5-second evidence bound, the 500 ms lock budget and the second-person rules are safety ceilings and are not settings.
+
+**Screens.** `AlertWorklist` is a panel on the existing M06-S02. M06-S01 shows the interpretation and the alert state after a capture, and says so when either cannot be read. The lineage and timeline tables show the interpretation.
+
+**Not done here.** The M37 template `M06_CRITICAL_OBSERVATION` and the recipients of `M06_ON_DUTY_TEAM` are hospital content that goes through M37's own approval; no template text is invented. The three M06 service identities are described in `deploy/production/CLINICAL_OPTIONAL_CONNECTIONS.md`; their automatic provisioning belongs to the provisioning work.
+
+**Proof.** `ObservationSourcesPgIntegrationTest`, `ObservationSourcesTest`, `ObservationAdmissionTest`, `ObservationReentryPgIntegrationTest`, `tests/m06_governance_web.test.mjs`, `tests/m06_read_model_fields_web.test.mjs`, `tests/test_m06_governance_contract.py` and `deploy/production/tests/clinical_optional_connections.py`.

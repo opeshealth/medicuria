@@ -21,7 +21,11 @@ public final class DoseAdministrationModel {
  static final Pattern REASON=Pattern.compile("^[A-Z][A-Z0-9_]{2,63}$"),INPUT=Pattern.compile("^[a-z][a-z0-9_.]{2,63}$"),DOSE=Pattern.compile("^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,6})?$");
 
  public record Coded(String system,String code){}
- public record CheckInput(UUID doseId,UUID patientId,long orderVersion,String identityMethod,String scanRef,Coded medication,BigDecimal doseValue,Coded unit,Coded route){}
+ public record CheckInput(UUID doseId,UUID patientId,long orderVersion,String identityMethod,String scanRef,Coded medication,BigDecimal doseValue,Coded unit,Coded route,String scanUnavailableReason){
+  public CheckInput(UUID doseId,UUID patientId,long orderVersion,String identityMethod,String scanRef,Coded medication,BigDecimal doseValue,Coded unit,Coded route){this(doseId,patientId,orderVersion,identityMethod,scanRef,medication,doseValue,unit,route,null);}
+ }
+ /** Why a scan could not be made. A manual check needs one of these, and a second person. A scan that did not match is not a reason. */
+ public static final Set<String> SCAN_UNAVAILABLE=Set.of("SCANNER_UNAVAILABLE","WRISTBAND_UNREADABLE","PRODUCT_CODE_UNREADABLE","VERIFICATION_SERVICE_UNAVAILABLE");
  public record WitnessInput(UUID doseId,UUID patientId,String purpose,UUID checkId){}
  public record AdministerInput(UUID doseId,UUID patientId,UUID checkId,long orderVersion,long safetyRevision,Coded medication,BigDecimal doseValue,Coded unit,Coded route,Coded site,Instant occurredAt,UUID witnessAttestationId,String entryMode,String lateReasonCode,String downtimeRef){}
  public record NotGivenInput(UUID doseId,UUID patientId,long orderVersion,String outcome,String reasonCode,String escalationRef,Instant reviewAt,Instant occurredAt){}

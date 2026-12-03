@@ -12,7 +12,7 @@ import java.util.UUID;
 public final class ObservationPorts {
  private ObservationPorts(){}
 
- /** Raised when a configured external source (terminology, policy store, device registry, escalation) cannot answer. Callers fail closed. */
+ /** Raised when a configured external source (terminology, policy store, device registry) cannot answer. A capture is then recorded as not interpreted; a device claim fails closed. */
  public static final class SourceUnavailableException extends RuntimeException {
   public SourceUnavailableException(String source){super(source+" unavailable");}
  }
@@ -53,19 +53,14 @@ public final class ObservationPorts {
   default DeviceEvidence evidence(DeviceClaim c) throws SourceUnavailableException {return new DeviceEvidence(status(c.tenant(),c.facility(),c.device()),null);}
  }
 
- // ---- M37 critical-result escalation (contract only) ----
- /** What the escalation receives. Deliberately carries no patient name; the reference is the patient/encounter/observation identifiers inside the verified scope.
-  *  recipient is the encounter's responsible clinician, or null when none is assigned. */
- public record CriticalResultNotice(UUID tenant,UUID facility,UUID patient,UUID encounter,UUID commandId,String code,String unit,
-                                    String direction,UUID policyId,int policyVersion,Instant raisedAt,UUID observation,UUID recipient){}
- public record EscalationReceipt(String reference){}
- /** Implemented by the M37 notification/escalation adapter. Must be idempotent per observation and recipient: a retry after a lost answer raises no second alert. */
- public interface CriticalResultEscalation {
-  EscalationReceipt raise(CriticalResultNotice notice) throws SourceUnavailableException;
- }
- /** Default when M37 is not wired: raising always fails, so a critical-flagged capture is never reported as escalated. */
- public static final class UnavailableEscalation implements CriticalResultEscalation {
-  @Override public EscalationReceipt raise(CriticalResultNotice notice){throw new SourceUnavailableException("critical-result escalation");}
+ // ---- local alerts (store: ObservationAlertJdbc) ----
+ public enum AlertKind { CRITICAL, INTERPRETATION_UNAVAILABLE }
+ /** Identifiers only: no value, code or name. policyId and direction are null unless the kind is CRITICAL; reasonCode names the source that did not answer; recipient is the encounter's responsible clinician or null. */
+ public record ObservationAlert(UUID alertId,AlertKind kind,String reasonCode,UUID commandId,UUID patient,UUID encounter,UUID observation,
+                                String direction,UUID policyId,Integer policyVersion,UUID recipient,Instant raisedAt){}
+ /** Writes the alert and its outbox event on the connection that writes the measurement, so both commit or neither does. No network call is allowed here. */
+ @FunctionalInterface public interface AlertSink {
+  void record(java.sql.Connection transaction,org.medicuria.security.TrustedAccessContext actor,ObservationAlert alert);
  }
 
  // ---- quarantine sink ----
