@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-02T22:49:06+00:00",
-  "mainShaInspected": "2c989d6f5cc009c1e0df794db8c4c73423cd0701",
+  "generatedAtUtc": "2026-12-02T23:23:39+00:00",
+  "mainShaInspected": "d4a6361812cff68ea1f053349972991ec637fb9d",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 19
+    "openPrs": 22
   },
   "activeWork": {
     "claude": {
@@ -235,14 +235,6 @@
       "draft": false
     },
     {
-      "number": 483,
-      "title": "M13: recover prescribing stop confirmations after outages",
-      "head": "94f84b01d588bb1b8afdf18a5e7e9cc8ad6b3425",
-      "branch": "codex/m13-stop-confirmation-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 485,
       "title": "Resume bounded M28 outbox scans across restarts",
       "head": "d1a8d3135f86a0d1edf3037baa91dcab548fea56",
@@ -299,14 +291,6 @@
       "draft": false
     },
     {
-      "number": 507,
-      "title": "Show a usable bilingual recovery page when direct staff sign-in fails",
-      "head": "0121adff509940bb75c11240f1fc88d68b95df84",
-      "branch": "codex/login-issuer-outage-recovery-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 508,
       "title": "M34 harden bounded audit manifests and relay poll health",
       "head": "445ea1e6b2eec6e8272f8f4165f10985336e361b",
@@ -357,10 +341,10 @@
     {
       "number": 517,
       "title": "Audit Medicuria workflows, UI and release blockers across all 40 modules",
-      "head": "b3c3177d10e918dfbc3fa821433af24414568c59",
+      "head": "95d60989bebd056cfade573674a18634dfcd898a",
       "branch": "codex/medicuria-platform-audit-2026-12-02",
       "base": "main",
-      "draft": true
+      "draft": false
     },
     {
       "number": 518,
@@ -375,6 +359,46 @@
       "title": "M38: keep mobile record selection current and reach every queued record",
       "head": "c4ad7a4e707e4bde7ba28fa40fee21b1c6a2735c",
       "branch": "claude/m38-mobile-queue",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 522,
+      "title": "M22: quarantine returned stock until an independent disposition",
+      "head": "5d73cd7bb8661d53891b567a6e9fc73b06a980ec",
+      "branch": "claude/m22-damaged-returns",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 523,
+      "title": "M18: bind a patient reply to the displayed conversation and its care team",
+      "head": "f10404191a8aaf5693969a43cfa47cdf444c4a8f",
+      "branch": "claude/m18-thread-reply",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 524,
+      "title": "M40: measure the recovery point from the last recovered transaction",
+      "head": "224229323fa91c33ac8e7e911e9e3249f57c0234",
+      "branch": "claude/m40-rpo",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 525,
+      "title": "M19: settle cash refunds only from an open drawer in the refund currency",
+      "head": "904eea835d90065b012fe4755ce09fbd5c4f0963",
+      "branch": "claude/m19-refund-currency",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 526,
+      "title": "M26: record an escalation time only when an incident was escalated",
+      "head": "9c316caac603a08750384f655a9ceee2bdbc1340",
+      "branch": "claude/m26-escalation-time",
       "base": "main",
       "draft": false
     }
@@ -612,13 +636,14 @@
     },
     {
       "id": "M13",
-      "codeSignals": 7,
+      "codeSignals": 8,
       "exampleSourcePaths": [
         "services/pharmacy-core/db/migration/V001__m13_foundation_governed_configuration_audit.sql",
         "services/pharmacy-core/db/migration/V002__m13_medication_stock_ledger.sql",
         "services/pharmacy-core/db/migration/V003__m13_dispensing_release_handover.sql",
         "services/pharmacy-core/db/migration/V004__m13_dispense_unit_system.sql",
         "services/pharmacy-core/db/migration/V005__m13_feed_relay_and_stop_serialization.sql",
+        "services/pharmacy-core/db/migration/V006__m13_stop_confirmations.sql",
         "services/pharmacy-core/db/runtime-authority/R001__m13_runtime_authority.sql",
         "services/pharmacy-core/db/runtime-authority/R002__m13_feed_relay_authority.sql"
       ],

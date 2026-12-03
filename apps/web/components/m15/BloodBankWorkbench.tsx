@@ -77,6 +77,7 @@ const reasons:Record<string,{en:string;fr:string}>={
  patient_grouping_evidence_required:{en:"Independent laboratory grouping evidence is required.",fr:"Une preuve de groupage du laboratoire est requise."},
  crossmatch_evidence_required:{en:"Independent crossmatch evidence is required.",fr:"Une preuve d'épreuve de compatibilité est requise."},
  crossmatch_incompatible:{en:"Crossmatch result is not compatible.",fr:"Résultat d'épreuve non compatible."},
+ patient_grouping_conflict:{en:"Laboratory grouping results for this patient disagree. The laboratory must resolve them.",fr:"Les résultats de groupage de ce patient se contredisent. Le laboratoire doit trancher."},
  maker_checker_denied:{en:"An independent person must perform this step.",fr:"Une personne indépendante doit réaliser cette étape."},
  bedside_checker_must_be_independent:{en:"A different staff member must perform the second check.",fr:"Un autre membre du personnel doit faire le second contrôle."},
  bedside_checks_incomplete:{en:"Two independent passed checks are required.",fr:"Deux contrôles réussis indépendants sont requis."},
