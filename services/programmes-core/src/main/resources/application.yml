@@ -1,0 +1,39 @@
+server:
+  port: ${MEDICURIA_PROGRAMMES_PORT:8137}
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+  max-http-request-header-size: 16KB
+  tomcat:
+    max-swallow-size: 8MB
+spring:
+  application:
+    name: medicuria-programmes-core
+  servlet:
+    multipart:
+      enabled: false
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+  datasource:
+    url: ${MEDICURIA_PROGRAMMES_JDBC_URL}
+    username: ${MEDICURIA_PROGRAMMES_DB_USERNAME}
+    password: ${MEDICURIA_PROGRAMMES_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 8
+      minimum-idle: 0
+      connection-timeout: 5000
+  sql:
+    init:
+      mode: never
+medicuria:
+  programmes:
+    issuer: ${MEDICURIA_PROGRAMMES_OIDC_ISSUER}
+    audience: ${MEDICURIA_PROGRAMMES_OIDC_AUDIENCE}
+    db-runtime-role: ${MEDICURIA_PROGRAMMES_DB_RUNTIME_ROLE:medicuria_programmes_runtime}
+    # Secret files, named <facility id>.<reference>. The screens show only whether a reference is set.
+    secrets-dir: ${MEDICURIA_PROGRAMMES_SECRETS_DIR:/run/medicuria/ohn-secrets}
+    # Empty: no facility may send real data. A signed deployment authorization reference is required.
+    real-data-authorization: ${MEDICURIA_PROGRAMMES_REAL_DATA_AUTHORIZATION:}
+    worker-enabled: ${MEDICURIA_PROGRAMMES_WORKER_ENABLED:true}

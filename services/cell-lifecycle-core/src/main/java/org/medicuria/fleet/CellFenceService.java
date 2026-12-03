@@ -17,7 +17,7 @@ public class CellFenceService {
  public CellFenceService(Db db){this.db=db;}
  /** Every service database that carries the cell write fence. tests/test_m39_cell_write_fence.py compares it with tools/m39_cell_write_fence/generate.py. */
  static final List<String> DATABASES=List.of("analytics-core","analytics-feed","audit-core","audit-relay","clinical-content-core","clinical-core","hr-payroll-core","insurance-core",
-  "integration-management-core","nutrition-core","offline-sync-core","operations-core","pharmacy-core","portal-core","privacy-core","referrals-core","scheduling-core","specialty-core");
+  "integration-management-core","nutrition-core","offline-sync-core","operations-core","pharmacy-core","portal-core","privacy-core","programmes-core","referrals-core","scheduling-core","specialty-core");
  static final String DATABASES_KEY="fence.databases";
  public record FenceReceipt(long orderNo,String routeKey,UUID cellId,long placementEpoch,long directoryVersion,String appliedState,int coveredTables,String appliedBy,String appliedAt){}
 
