@@ -13,19 +13,19 @@
  "inputs": {
   "anchors": {
    "path": "registers/reconciliation/inputs/capability-anchors.json",
-   "sha256": "e99c817a128307b594461b922c7d3d315d82a7aef593a79a0803e3c88e9272e0"
+   "sha256": "5500fa80938e34dc7fa9de885d6587ba73bde2d63b6a6c6641f4e79da47f85f7"
   },
   "ci": {
    "path": "registers/reconciliation/inputs/ci-runs.json",
-   "sha256": "177851b49a484567cd94b2f2ade9b3b753d2dc71ec64863088d98f964740df17"
+   "sha256": "3c279c7b94e35cced53c7a3a5e97f7f6a307d9510687462b8adef7b995cb6a17"
   },
   "prs": {
    "path": "registers/reconciliation/inputs/pr-snapshot.json",
-   "sha256": "c3b31978c9847f083dd0130b2d28f299363f31501e6d7a341b0cd08755ce46ae"
+   "sha256": "84d60589f500d6ddf735bedeb1961616286e3ba311dc0847ab30067119407a44"
   },
   "refs": {
    "path": "registers/reconciliation/inputs/ref-snapshot.json",
-   "sha256": "43d18994cf855b0b72edc746785b99c6bf35a475b4d5da01f39228d177a3ebc0"
+   "sha256": "c072632441beda98591c07b75bad22db8dd1814d0a6ff6d4eb2664fae28df19c"
   }
  },
  "lineageStatement": "A closed or merged PR head that is reachable from the baseline has its content in main; no unmerged historical branch content was found outside the listed notReachable branches.",

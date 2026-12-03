@@ -11,8 +11,8 @@
       "exit_code": 0,
       "verification": "real_localhost_java",
       "source_files": [
-        "services/clinical-core/src/main/java/org/former-product/http/RequestEnvelopePolicy.java",
-        "services/clinical-core/src/test/java/org/former-product/http/ClinicalGatewayIntegrationTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/http/RequestEnvelopePolicy.java",
+        "services/clinical-core/src/test/java/org/medicuria/http/ClinicalGatewayIntegrationTest.java"
       ],
       "status": "unit_or_source_verified_only",
       "not_clinically_certified": true
@@ -23,8 +23,8 @@
       "exit_code": 0,
       "verification": "real_localhost_java",
       "source_files": [
-        "services/clinical-core/src/main/java/org/former-product/http/ClinicalResponse.java",
-        "services/clinical-core/src/test/java/org/former-product/http/ClinicalGatewayIntegrationTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/http/ClinicalResponse.java",
+        "services/clinical-core/src/test/java/org/medicuria/http/ClinicalGatewayIntegrationTest.java"
       ],
       "status": "unit_or_source_verified_only",
       "not_clinically_certified": true
@@ -85,8 +85,8 @@
       "exit_code": 0,
       "verification": "local_file_java_unit_not_immutable",
       "source_files": [
-        "services/clinical-core/src/main/java/org/former-product/audit/BoundedAuditJournal.java",
-        "services/clinical-core/src/test/java/org/former-product/audit/BoundedAuditJournalTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/audit/BoundedAuditJournal.java",
+        "services/clinical-core/src/test/java/org/medicuria/audit/BoundedAuditJournalTest.java"
       ],
       "status": "unit_or_source_verified_only",
       "not_clinically_certified": true
@@ -97,8 +97,8 @@
       "exit_code": 0,
       "verification": "java_unit_test_claims",
       "source_files": [
-        "services/clinical-core/src/main/java/org/former-product/security/SessionEpochFence.java",
-        "services/clinical-core/src/test/java/org/former-product/security/SessionEpochFenceTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/security/SessionEpochFence.java",
+        "services/clinical-core/src/test/java/org/medicuria/security/SessionEpochFenceTest.java"
       ],
       "status": "unit_or_source_verified_only",
       "not_clinically_certified": true
@@ -109,8 +109,8 @@
       "exit_code": 0,
       "verification": "jdbc_mock_and_ddl_source_static",
       "source_files": [
-        "services/clinical-core/src/main/java/org/former-product/persistence/TenantScopedPatientJdbc.java",
-        "services/clinical-core/src/test/java/org/former-product/persistence/JdbcScopeIntegrationTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/persistence/TenantScopedPatientJdbc.java",
+        "services/clinical-core/src/test/java/org/medicuria/persistence/JdbcScopeIntegrationTest.java",
         "tests/test_v090_jdbc_schema.py"
       ],
       "status": "unit_or_source_verified_only",
@@ -122,8 +122,8 @@
       "exit_code": 0,
       "verification": "jdbc_mock_and_ddl_source_static",
       "source_files": [
-        "services/clinical-core/src/main/java/org/former-product/persistence/TenantScopedFacilityJdbc.java",
-        "services/clinical-core/src/test/java/org/former-product/persistence/JdbcScopeIntegrationTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/persistence/TenantScopedFacilityJdbc.java",
+        "services/clinical-core/src/test/java/org/medicuria/persistence/JdbcScopeIntegrationTest.java",
         "tests/test_v090_jdbc_schema.py"
       ],
       "status": "unit_or_source_verified_only",

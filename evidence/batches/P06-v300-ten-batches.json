@@ -2,8 +2,8 @@
   {
     "batch": "P06-B0010",
     "deliverables": [
-      "services/clinical-core/src/main/java/org/former-product/scheduling/AppointmentRequestIntake.java",
-      "services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentRequestIntakeTest.java"
+      "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentRequestIntake.java",
+      "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentRequestIntakeTest.java"
     ],
     "commands": [
       {
@@ -39,8 +39,8 @@
   {
     "batch": "P06-B0011",
     "deliverables": [
-      "services/clinical-core/src/main/java/org/former-product/scheduling/AppointmentReschedulePreflight.java",
-      "services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentReschedulePreflightTest.java"
+      "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentReschedulePreflight.java",
+      "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentReschedulePreflightTest.java"
     ],
     "commands": [
       {
@@ -76,8 +76,8 @@
   {
     "batch": "P06-B0012",
     "deliverables": [
-      "services/clinical-core/src/main/java/org/former-product/scheduling/AppointmentCancellationPreflight.java",
-      "services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentCancellationPreflightTest.java"
+      "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentCancellationPreflight.java",
+      "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentCancellationPreflightTest.java"
     ],
     "commands": [
       {
@@ -113,8 +113,8 @@
   {
     "batch": "P06-B0013",
     "deliverables": [
-      "services/clinical-core/src/main/java/org/former-product/scheduling/AppointmentAttendancePreflight.java",
-      "services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentAttendancePreflightTest.java"
+      "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentAttendancePreflight.java",
+      "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentAttendancePreflightTest.java"
     ],
     "commands": [
       {
@@ -150,8 +150,8 @@
   {
     "batch": "P06-B0014",
     "deliverables": [
-      "services/clinical-core/src/main/java/org/former-product/scheduling/AppointmentScopedSearch.java",
-      "services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentScopedSearchTest.java"
+      "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentScopedSearch.java",
+      "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentScopedSearchTest.java"
     ],
     "commands": [
       {
@@ -187,8 +187,8 @@
   {
     "batch": "P06-B0015",
     "deliverables": [
-      "services/clinical-core/src/main/java/org/former-product/scheduling/AppointmentAuditChain.java",
-      "services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentAuditChainTest.java"
+      "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentAuditChain.java",
+      "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentAuditChainTest.java"
     ],
     "commands": [
       {
@@ -224,8 +224,8 @@
   {
     "batch": "P06-B0016",
     "deliverables": [
-      "services/clinical-core/src/main/java/org/former-product/scheduling/AppointmentIdempotencyLedger.java",
-      "services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentIdempotencyLedgerTest.java"
+      "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentIdempotencyLedger.java",
+      "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentIdempotencyLedgerTest.java"
     ],
     "commands": [
       {
@@ -281,8 +281,8 @@
   {
     "batch": "P06-B0018",
     "deliverables": [
-      "services/clinical-core/src/main/java/org/former-product/scheduling/AppointmentJdbcSafetyGate.java",
-      "services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentJdbcSafetyGateTest.java"
+      "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentJdbcSafetyGate.java",
+      "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentJdbcSafetyGateTest.java"
     ],
     "commands": [
       {
@@ -318,7 +318,7 @@
   {
     "batch": "P06-B0019",
     "deliverables": [
-      "contracts/openapi/former-product-appointments-quarantine.yaml",
+      "contracts/openapi/medicuria-appointments-quarantine.yaml",
       "tests/test_v300_appointment_contract.py"
     ],
     "commands": [

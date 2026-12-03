@@ -13,7 +13,7 @@
     {
       "batch": "P01-B0014",
       "feature": "Canonical URL admission and rejection of ambiguous patient paths",
-      "artifact": "services/clinical-core/src/main/java/org/former-product/http/CanonicalRequestPath.java",
+      "artifact": "services/clinical-core/src/main/java/org/medicuria/http/CanonicalRequestPath.java",
       "test_group": "java-domain-policy",
       "verification_level": "loopback_http",
       "test_result": "PASS",
@@ -22,7 +22,7 @@
     {
       "batch": "P01-B0015",
       "feature": "No-store, anti-sniff, no-referrer and limited JSON responses",
-      "artifact": "services/clinical-core/src/main/java/org/former-product/http/ClinicalResponse.java",
+      "artifact": "services/clinical-core/src/main/java/org/medicuria/http/ClinicalResponse.java",
       "test_group": "java-domain-policy",
       "verification_level": "loopback_http",
       "test_result": "PASS",
@@ -31,7 +31,7 @@
     {
       "batch": "P01-B0016",
       "feature": "Real loopback read-only HTTP routes and readiness fail-close",
-      "artifact": "services/clinical-core/src/main/java/org/former-product/http/ClinicalHttpGateway.java",
+      "artifact": "services/clinical-core/src/main/java/org/medicuria/http/ClinicalHttpGateway.java",
       "test_group": "java-domain-policy",
       "verification_level": "loopback_http",
       "test_result": "PASS",
@@ -40,7 +40,7 @@
     {
       "batch": "P03-B0009",
       "feature": "Verified-bearer admission seam rejecting forged scopes and duplicate headers",
-      "artifact": "services/clinical-core/src/main/java/org/former-product/http/BearerAdmission.java",
+      "artifact": "services/clinical-core/src/main/java/org/medicuria/http/BearerAdmission.java",
       "test_group": "java-domain-policy",
       "verification_level": "loopback_http",
       "test_result": "PASS",
@@ -49,7 +49,7 @@
     {
       "batch": "P03-B0010",
       "feature": "Audited backend patient-read boundary, no release if audit fails",
-      "artifact": "services/clinical-core/src/main/java/org/former-product/http/AuditedPatientAccess.java",
+      "artifact": "services/clinical-core/src/main/java/org/medicuria/http/AuditedPatientAccess.java",
       "test_group": "java-domain-policy",
       "verification_level": "loopback_http",
       "test_result": "PASS",
@@ -58,7 +58,7 @@
     {
       "batch": "P04-B0007",
       "feature": "Validated hospital-cell active facility directory integration",
-      "artifact": "services/clinical-core/src/main/java/org/former-product/http/CellFacilityGate.java",
+      "artifact": "services/clinical-core/src/main/java/org/medicuria/http/CellFacilityGate.java",
       "test_group": "java-domain-policy",
       "verification_level": "loopback_http",
       "test_result": "PASS",

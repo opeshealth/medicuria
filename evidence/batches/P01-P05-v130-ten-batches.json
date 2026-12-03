@@ -16,7 +16,7 @@
         }
       ],
       "source_files": [
-        "services/clinical-core/src/main/java/org/former-product/registration/RegistrationFingerprint.java"
+        "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationFingerprint.java"
       ],
       "not_clinically_certified": true
     },
@@ -33,7 +33,7 @@
         }
       ],
       "source_files": [
-        "services/clinical-core/src/main/java/org/former-product/registration/RegistrationCommandIssuer.java"
+        "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationCommandIssuer.java"
       ],
       "not_clinically_certified": true
     },
@@ -50,7 +50,7 @@
         }
       ],
       "source_files": [
-        "services/clinical-core/src/main/java/org/former-product/registration/RegistrationReviewPermit.java"
+        "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationReviewPermit.java"
       ],
       "not_clinically_certified": true
     },
@@ -67,7 +67,7 @@
         }
       ],
       "source_files": [
-        "services/clinical-core/src/main/java/org/former-product/registration/RegistrationReplayDecision.java"
+        "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationReplayDecision.java"
       ],
       "not_clinically_certified": true
     },
@@ -90,7 +90,7 @@
         }
       ],
       "source_files": [
-        "services/clinical-core/src/main/java/org/former-product/registration/DuplicateCandidateQuery.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/DuplicateCandidateQuery.java",
         "services/clinical-core/db/migration/V006__identity_lookup_quarantine.sql"
       ],
       "not_clinically_certified": true
@@ -108,7 +108,7 @@
         }
       ],
       "source_files": [
-        "services/clinical-core/src/main/java/org/former-product/facility/ScopedDbTransaction.java"
+        "services/clinical-core/src/main/java/org/medicuria/facility/ScopedDbTransaction.java"
       ],
       "not_clinically_certified": true
     },
@@ -190,7 +190,7 @@
         }
       ],
       "source_files": [
-        "contracts/openapi/former-product-registration-draft.yaml"
+        "contracts/openapi/medicuria-registration-draft.yaml"
       ],
       "not_clinically_certified": true
     }

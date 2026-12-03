@@ -9,8 +9,8 @@
       "exit_code": 0,
       "not_clinically_certified": true,
       "source_files": [
-        "services/clinical-core/src/main/java/org/former-product/http/PatientReadPort.java",
-        "services/clinical-core/src/main/java/org/former-product/http/JdbcPatientReadPort.java"
+        "services/clinical-core/src/main/java/org/medicuria/http/PatientReadPort.java",
+        "services/clinical-core/src/main/java/org/medicuria/http/JdbcPatientReadPort.java"
       ],
       "test_entry": "org.former-product.integration.V110IntegrationTest P01-B0024",
       "verification_scope": "java_mock_jdbc_or_loopback"
@@ -21,8 +21,8 @@
       "exit_code": 0,
       "not_clinically_certified": true,
       "source_files": [
-        "services/clinical-core/src/main/java/org/former-product/http/ClinicalHttpGateway.java",
-        "services/clinical-core/src/main/java/org/former-product/http/ClinicalResponse.java"
+        "services/clinical-core/src/main/java/org/medicuria/http/ClinicalHttpGateway.java",
+        "services/clinical-core/src/main/java/org/medicuria/http/ClinicalResponse.java"
       ],
       "test_entry": "org.former-product.integration.V110IntegrationTest P01-B0025",
       "verification_scope": "java_mock_jdbc_or_loopback"
@@ -33,7 +33,7 @@
       "exit_code": 0,
       "not_clinically_certified": true,
       "source_files": [
-        "services/clinical-core/src/main/java/org/former-product/http/IntegrationReadiness.java"
+        "services/clinical-core/src/main/java/org/medicuria/http/IntegrationReadiness.java"
       ],
       "test_entry": "org.former-product.integration.V110IntegrationTest P01-B0026",
       "verification_scope": "java_mock_jdbc_or_loopback"
@@ -44,7 +44,7 @@
       "exit_code": 0,
       "not_clinically_certified": true,
       "source_files": [
-        "services/clinical-core/src/main/java/org/former-product/http/ClinicalPayload.java"
+        "services/clinical-core/src/main/java/org/medicuria/http/ClinicalPayload.java"
       ],
       "test_entry": "org.former-product.integration.V110IntegrationTest P01-B0027",
       "verification_scope": "java_mock_jdbc_or_loopback"
@@ -90,8 +90,8 @@
       "exit_code": 0,
       "not_clinically_certified": true,
       "source_files": [
-        "services/clinical-core/src/main/java/org/former-product/security/ProductionAdmissionBoundary.java",
-        "services/clinical-core/src/main/java/org/former-product/http/BearerAdmission.java"
+        "services/clinical-core/src/main/java/org/medicuria/security/ProductionAdmissionBoundary.java",
+        "services/clinical-core/src/main/java/org/medicuria/http/BearerAdmission.java"
       ],
       "test_entry": "org.former-product.integration.V110IntegrationTest P03-B0015",
       "verification_scope": "java_mock_jdbc_or_loopback"
@@ -102,7 +102,7 @@
       "exit_code": 0,
       "not_clinically_certified": true,
       "source_files": [
-        "services/clinical-core/src/main/java/org/former-product/security/PatientDisclosureFence.java"
+        "services/clinical-core/src/main/java/org/medicuria/security/PatientDisclosureFence.java"
       ],
       "test_entry": "org.former-product.integration.V110IntegrationTest P03-B0016",
       "verification_scope": "java_mock_jdbc_or_loopback"
@@ -113,9 +113,9 @@
       "exit_code": 0,
       "not_clinically_certified": true,
       "source_files": [
-        "services/clinical-core/src/main/java/org/former-product/facility/JdbcFacilityGate.java",
-        "services/clinical-core/src/main/java/org/former-product/http/FacilityAccessPort.java",
-        "services/clinical-core/src/main/java/org/former-product/http/JdbcFacilityAccessPort.java"
+        "services/clinical-core/src/main/java/org/medicuria/facility/JdbcFacilityGate.java",
+        "services/clinical-core/src/main/java/org/medicuria/http/FacilityAccessPort.java",
+        "services/clinical-core/src/main/java/org/medicuria/http/JdbcFacilityAccessPort.java"
       ],
       "test_entry": "org.former-product.integration.V110IntegrationTest P04-B0011",
       "verification_scope": "java_mock_jdbc_or_loopback"

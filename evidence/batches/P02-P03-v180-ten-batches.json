@@ -7,7 +7,7 @@
     {
       "batch": "P03-B0024",
       "scope": "Trusted operator-pinned RSA JWK and RFC7638 thumbprint checks",
-      "source": "services/clinical-core/src/main/java/org/former-product/security/OidcTrustedRsaJwk.java",
+      "source": "services/clinical-core/src/main/java/org/medicuria/security/OidcTrustedRsaJwk.java",
       "verification_level": "java_crypto_unit",
       "verified": true,
       "exit_code": 0,
@@ -16,7 +16,7 @@
     {
       "batch": "P03-B0025",
       "scope": "JOSE protected-header allowlist rejects algorithm confusion, embedded keys and remote references",
-      "source": "services/clinical-core/src/main/java/org/former-product/security/OidcProtectedHeaderFence.java",
+      "source": "services/clinical-core/src/main/java/org/medicuria/security/OidcProtectedHeaderFence.java",
       "verification_level": "java_unit",
       "verified": true,
       "exit_code": 0,
@@ -25,7 +25,7 @@
     {
       "batch": "P03-B0026",
       "scope": "Signed payload verification binds exact JWS header bytes to signature and trusted rotating key",
-      "source": "services/clinical-core/src/main/java/org/former-product/security/OidcSignedPayload.java",
+      "source": "services/clinical-core/src/main/java/org/medicuria/security/OidcSignedPayload.java",
       "verification_level": "java_crypto_unit",
       "verified": true,
       "exit_code": 0,
@@ -34,7 +34,7 @@
     {
       "batch": "P03-B0027",
       "scope": "Trusted claim structural validation for exact issuer, audience, client, time and opaque IDs",
-      "source": "services/clinical-core/src/main/java/org/former-product/security/OidcTrustedClaimPolicy.java",
+      "source": "services/clinical-core/src/main/java/org/medicuria/security/OidcTrustedClaimPolicy.java",
       "verification_level": "java_unit",
       "verified": true,
       "exit_code": 0,
@@ -43,7 +43,7 @@
     {
       "batch": "P03-B0028",
       "scope": "PHI-free HMAC-pseudonymous security denial audit event format",
-      "source": "services/clinical-core/src/main/java/org/former-product/security/OidcSecurityAuditRecord.java",
+      "source": "services/clinical-core/src/main/java/org/medicuria/security/OidcSecurityAuditRecord.java",
       "verification_level": "java_crypto_unit",
       "verified": true,
       "exit_code": 0,
