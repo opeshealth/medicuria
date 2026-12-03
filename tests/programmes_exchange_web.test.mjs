@@ -1,0 +1,43 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync,existsSync} from "node:fs";
+import {allowed,query,safeSegments} from "../apps/web/lib/programmes/proxy-policy.ts";
+import {PAGES,WORD_KEYS,ERROR_KEYS,word,errorText} from "../apps/web/lib/programmes/pages.ts";
+
+const id="0b6f3c1e-8f1a-4d2b-9c3e-2a1b4c5d6e7f";
+test("the eight exchange pages exist with their own route and EN/FR text",()=>{
+ assert.deepEqual(PAGES.map(p=>p.id),["X-F-P01","X-F-P02","X-F-P03","X-F-P04","X-F-P05","X-F-P06","X-F-P07","X-F-P08"]);
+ for(const p of PAGES){assert.ok(p.en&&p.fr&&p.introEn&&p.introFr&&p.en!==p.fr,p.id);}
+ assert.ok(existsSync("apps/web/app/workforce/programmes/exchange/[page]/page.tsx"));
+ for(const k of WORD_KEYS)assert.ok(word("en",k).length>0&&word("fr",k).length>0,k);
+ for(const k of ERROR_KEYS)assert.notEqual(errorText("en",k),errorText("fr",k),k);
+});
+test("reads and commands are allowlisted; anything else is refused",()=>{
+ assert.ok(allowed("GET","connection"));assert.ok(allowed("GET","outbox/"+id));
+ assert.ok(allowed("POST","connection/"+id+"/handshake"));assert.ok(allowed("POST","datasets/surveillance.case.revised.v1/switch"));
+ assert.ok(allowed("POST","exceptions/"+id+"/resolution"));assert.ok(allowed("POST","identity-links/"+id+"/decision"));
+ assert.ok(!allowed("POST","outbox"),"the browser never submits owner events");
+ assert.ok(!allowed("GET","connection/"+id+"/handshake"));assert.ok(!allowed("POST","connection/"+id+"/delete"));
+ assert.ok(!allowed("GET","../actuator"));
+});
+test("path segments refuse traversal and odd characters",()=>{
+ assert.ok(safeSegments(["datasets","claims.claim.submitted.v1","switch"]));
+ for(const bad of [[".."],["."],["a/b"],["%2e%2e"],[],["a","b","c","d"]])assert.ok(!safeSegments(bad),JSON.stringify(bad));
+});
+test("only known filters with valid values pass",()=>{
+ assert.equal(query("GET","outbox",new URLSearchParams("page=0&size=25&state=queued"))?.toString(),"page=0&size=25&state=queued");
+ assert.equal(query("GET","outbox",new URLSearchParams("evil=1")),null);
+ assert.equal(query("GET","outbox",new URLSearchParams("page=1&page=2")),null);
+ assert.equal(query("GET","identity-links",new URLSearchParams("patient=not-a-uuid")),null);
+ assert.equal(query("POST","connection",new URLSearchParams("x=1")),null);
+});
+test("the proxy keeps the security of the model proxy",()=>{
+ const src=readFileSync("apps/web/app/api/programmes/proxy/[...segments]/route.ts","utf8");
+ for(const s of ["opsCheckCsrf","opsCheckOrigin","readBoundedBody","redirect:\"error\"","idempotency_key_required",'serviceBearer(request.cookies.get(OPS_COOKIE.token)?.value,"programmes")',"u.protocol!==\"https:\""])
+  assert.ok(src.includes(s),s);
+ assert.ok(readFileSync("apps/web/lib/service-token-exchange.mjs","utf8").includes('programmes:"MEDICURIA_PROGRAMMES_OIDC_AUDIENCE"'));
+});
+test("no product address of OHN is written in the web code",()=>{
+ for(const f of ["apps/web/lib/programmes/pages.ts","apps/web/components/programmes/ExchangeWorkspace.tsx"])
+  assert.ok(!/opeshealthnetwork/i.test(readFileSync(f,"utf8")),f);
+});

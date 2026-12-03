@@ -33,6 +33,9 @@ def build(root: Path):
     errors, merged, seen = [], [], set()
     catalog = json.loads((root / "apps/web/lib/app-shell/catalog.json").read_text(encoding="utf-8"))
     screens = set(re.findall(r'"(M\d\d-S\d\d)"', json.dumps(catalog)))
+    programmes = root / "registers/health-programmes.json"
+    if programmes.exists():  # facility pages of the health programmes have their own register, outside the 261 canonical screens
+        screens |= {page["id"] for page in json.loads(programmes.read_text(encoding="utf-8"))["pages"]}
     sources = [(root / "registers/facility-settings.json", True)] + [(p, False) for p in sorted((root / "registers/facility-settings.d").glob("*.json"))]
     for path, main in sources:
         data = json.loads(path.read_text(encoding="utf-8"))

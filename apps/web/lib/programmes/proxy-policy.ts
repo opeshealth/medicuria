@@ -1,5 +1,5 @@
 /** Routes of /api/v1/programmes that a signed-in browser may call. Events of owner modules are posted by their relay, never by the browser. */
-const id="[a-fA-F0-9]{8}-(?:[a-fA-F0-9]{4}-){3}[a-fA-F0-9]{12}",code="[A-Za-z0-9_.:-]{1,80}",whole="\d{1,5}",instant="\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z";
+const id="[a-fA-F0-9]{8}-(?:[a-fA-F0-9]{4}-){3}[a-fA-F0-9]{12}",code="[A-Za-z0-9_.:-]{1,80}",whole="\\d{1,5}",instant="\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(?:\\.\\d{1,3})?Z";
 const reads:Record<string,Record<string,string>>={
  "facility-settings":{},connection:{},policies:{},mappings:{},["mappings/"+id]:{},
  outbox:{from:instant,to:instant,dataset:code,state:code,correlation:id,page:whole,size:whole},["outbox/"+id]:{},
