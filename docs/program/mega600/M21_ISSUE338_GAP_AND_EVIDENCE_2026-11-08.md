@@ -135,3 +135,15 @@ All flows run against synthetic data on a disposable database. Nothing here cont
 8. Hosted CI on the exact PR head.
 
 Shared-file edits (minimal hunks, documented leases): `apps/web/app/api/operations/proxy/[...segments]/route.ts` inside `proxy slot M21` only; `.github/workflows/m21-m22-contract-parity.yml` (one test path appended); `OperationsErrors.java` (one status-code case for 503). Migrations V023 / V024 are inside the reserved M21 range; collision scan against origin/main and all open PRs found no V023 / V024.
+
+## 9. Order and receipt wording (2026-12-03, commit `cdea9fb3391fc482d75310b03b9059ee11f58e08`)
+Fault found by the #517 audit: the P15 and P16 responses called a real order or receipt a `SPECIMEN_DATA_BINDING`, and the screen buttons said "specimen". The word mixed two facts: the content is recorded, and the print template is not approved.
+
+* `contentStatus` (new) says what the content is: `RECORDED_ORDER` or `RECORDED_RECEIPT`.
+* `templateStatus` stays `BLANK_SPECIMEN_UNAPPROVED`. It is the catalog's own status for the template, and the issuance gate still refuses it.
+* `releaseStatus` is `NOT_APPROVED_FOR_RELEASE`, and `validAsOriginal` (new) is always `false`. There is no approval or issuing path that could change them.
+* The screen warning is fixed English and French text. It no longer depends on a server value, so a missing or changed status cannot remove it.
+
+No stored row holds these values, so there is no migration. `contentDigest` covers the status fields, so its value for an unchanged order differs from the value before this change; nothing stores or compares it.
+
+Tests on synthetic data, PostgreSQL 18.6, restricted runtime role, Java 25. Before the fix `ProcurementPgTest` had 1 failure in 6 (`contentStatus` was null) and the new web test failed. After: `mvn -o test -Dtest='Procurement*'` 27 run, 0 failures, 0 skipped; `node --test tests/m21_governance_screens_web.test.mjs tests/ops_lang_parity.test.mjs` 16 pass; `test_m21_procurement_openapi_parity.py` 3 pass; TypeScript check of the two changed components 0 errors; `structured_staff_detail.browser.mjs` in Chrome 24 assertions. Not run: the installed web application, a printed page, and the whole operations-core suite. The changed French text is in the review queue and is not reviewed. Approval of the P15 and P16 templates is still a hospital decision.
