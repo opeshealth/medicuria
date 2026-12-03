@@ -79,4 +79,26 @@ test("printing has real A4/A5/receipt/label proofs, safe page breaks and no glow
  for(const token of ["@page syn-doc-a4","@page syn-doc-landscape","@page syn-doc-a5","@page syn-doc-receipt","@page syn-doc-label","@media print","counter(page)","break-inside:avoid","table-header-group","width:min(210mm,100%)","max-width:360px","focus-visible"])assert.ok(printCss.includes(token),token);
  assert.doesNotMatch(printCss,/box-shadow\s*:|text-shadow\s*:|drop-shadow\s*\(|linear-gradient\s*\(|transform\s*:\s*scale\s*\(/i);
 });
+test("every document that is not validly issued carries the shared repeating page mark",()=>{
+ const shared=read("apps/web/components/print-marks/print-marks.css"),mark=read("apps/web/components/print-marks/PrintMark.tsx");
+ for(const token of ["display:table-header-group","break-inside:avoid",'counter(page) " / " counter(pages)',"color:#000"])assert.ok(shared.includes(token),token);
+ for(const token of ["SAMPLE · NOT VALID","MODÈLE · NON VALIDE","PREVIEW · NOT VALID","APERÇU · NON VALIDE"])assert.ok(mark.includes(token),token);
+ for(const file of ["app/ui/printables/PrintablePreview.tsx","app/documents/DocumentRenderer.tsx","components/print-bound/BoundDocument.tsx","components/m18/M18DocumentView.tsx","components/MortuaryWorkbench.tsx","components/m31/TemplatePreview.tsx"]){
+  assert.match(read("apps/web/"+file),/print-marked"[^\n]*>\r?\n\s*<PrintMark /,file+" must start with the repeating mark");
+ }
+ const pages=[...printCss.matchAll(/@page syn-doc-\w+\{.*/g)].map(m=>m[0]);
+ assert.equal(pages.length,5);
+ for(const rule of pages)assert.ok(rule.includes('counter(page) " / " counter(pages)'),rule);
+ // An unnamed @page mark would follow client-side navigation onto a validly issued document.
+ assert.doesNotMatch(read("apps/web/app/documents/document-print.css"),/@page\s*\{[^}]*@bottom/);
+});
+test("French drafts cover the canonical P01–P18 labels and every signer role, column and safety text",()=>{
+ const fr=JSON.parse(read("apps/web/components/print-marks/print-fr.json"));
+ const missing=new Set();
+ const need=t=>{if(!fr[t]?.trim())missing.add(t);};
+ for(const d of docs.filter(x=>x.canonical))for(const s of d.sections){need(s.heading);s.fields.forEach(need);}
+ const body=profiles.slice(profiles.indexOf("safetyText="),profiles.indexOf("export function profileFor"));
+ for(const [,text] of body.matchAll(/"([^"\n]*)"/g))if(!/^[a-z][a-z0-9-]*$/.test(text))need(text);
+ assert.deepEqual([...missing],[]);
+});
 console.log("All print templates are BLANK UNISSUED SPECIMENS. These source tests do not prove clinical, fiscal, legal or printer certification.");

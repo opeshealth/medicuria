@@ -5,6 +5,7 @@ import fieldLibrary from "../../../../registers/hospital-document-field-library.
 import {resolveTemplate} from "../../app/documents/document-runtime.mjs";
 import type {DocumentTemplate} from "../../app/documents/DocumentRenderer";
 import {DOC_STRINGS,configuredText,m18ReleaseGate,type Locale,type M18DocId} from "../../lib/m18/documents";
+import {PrintMark,PrintText,frenchText} from "../print-marks/PrintMark";
 import "../../app/documents/document-print.css";
 
 /** Server component: read-only, no inputs, no actions. */
@@ -21,17 +22,18 @@ export function M18DocumentView({docId,locale}:{docId:M18DocId;locale:Locale}){
    <div><Link href={"/portal/documents?lang="+locale}>{t.back}</Link> <span aria-hidden="true">/</span> <strong>{tpl.id}</strong></div>
    <div><Link href={"/portal/documents/"+docId+"?lang="+other} hrefLang={other}>{t.lang}: {other.toUpperCase()}</Link>{" "}<Link href={"/portal/patient?lang="+locale}>{t.portal}</Link></div>
   </nav>
-  <main className="syn-doc-paper" data-template-id={tpl.id} aria-label={tpl.title}>
+  <main className="syn-doc-paper print-marked" data-template-id={tpl.id} aria-label={locale==="fr"?frenchText(tpl.title)??tpl.title:tpl.title}>
+   <PrintMark id={tpl.id} title={tpl.title} locale={locale}/>
    <div className="syn-doc-sample-ribbon">{t.sample}</div>
-   <h1>{tpl.title}</h1>
+   <h1><PrintText text={tpl.title} locale={locale}/></h1>
    <p role="note">{t.readonly}</p>
    {intro?<p>{intro}</p>:<p><small>{t.notConfigured}</small></p>}
    <section aria-labelledby="gate-h"><h2 id="gate-h">{t.gate}</h2>
     <p>{t.blockers}:</p>
     <ul>{gate.blockers.map(b=><li key={b}><code>{b}</code></li>)}</ul></section>
    {tpl.sections.map((s,i)=><section className="syn-doc-section" key={s.id} aria-labelledby={"s-"+i}>
-    <h2 id={"s-"+i}>{s.title}</h2>
-    <ul>{s.fields.map(f=><li key={f.id}>{f.label} <span aria-label={t.blank}>______</span></li>)}</ul>
+    <h2 id={"s-"+i}><PrintText text={s.title} locale={locale}/></h2>
+    <ul>{s.fields.map(f=><li key={f.id}><PrintText text={f.label} locale={locale}/> <span aria-label={t.blank}>______</span></li>)}</ul>
    </section>)}
    {footer&&<footer><p>{footer}</p></footer>}
   </main>

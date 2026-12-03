@@ -58,6 +58,10 @@ jobs:
         run: node tests/hospital_document_unified_browser.mjs
       - name: Audit 376 structured forms and all canonical print proofs
         run: node tests/print_browser_audit.mjs
+      - name: Read the sample mark, document identity and page x of y on every printed page
+        run: |
+          command -v pdftotext >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils; }
+          node tests/print_page_marks.mjs
       - name: Audit 304 PDF documents and retain samples
         run: node tests/hospital_documents_browser.mjs
       - name: Generate all 376 structured-form blank sample PDFs with SHA256 manifest
@@ -70,6 +74,7 @@ jobs:
           path: |
             /tmp/synqoria-unified-document-evidence/
             /tmp/synqoria-print-browser/
+            /tmp/synqoria-print-marks/
             /tmp/synqoria-document-evidence/
             /tmp/synqoria-structured-blank-pdfs/
           if-no-files-found: warn

@@ -3,6 +3,7 @@ import {useState} from "react";
 import Link from "next/link";
 import type {ReactNode} from "react";
 import {DOCUMENT_RELEASE} from "./document-runtime.mjs";
+import {PrintMark} from "../../components/print-marks/PrintMark";
 import "./document-print.css";
 
 export type DocumentField={id:string;label:string;type:"table"|"text"|"identifier"|"money"|"date"|"datetime"|"measurement"|"textarea"|"tel"|"email";required:string;source:string;recordValue:boolean;columns?:string[]|null};
@@ -74,7 +75,8 @@ export function DocumentRenderer({template}:{template:DocumentTemplate}){
    </dl>
    <p>Digital signatures, barcodes and QR authenticity certificates are intentionally absent until validated identity, licensed workflow, immutable source version and controlled verification URL are available.</p>
   </section>}
-  <main id="syn-doc-paper" className="syn-doc-paper" data-template-id={template.id} data-intended-media={template.media} aria-label={template.title+" blank printable sample"}>
+  <main id="syn-doc-paper" className="syn-doc-paper print-marked" data-template-id={template.id} data-intended-media={template.media} aria-label={template.title+" blank printable sample"}>
+   <PrintMark id={template.id} title={template.title} locale="en"/>
    <header className="syn-doc-letterhead">
     <div className="syn-doc-brand"><strong>SYNQORIA</strong><small>Africa medical intelligence synchronized.</small></div>
     <div className="syn-doc-facility">

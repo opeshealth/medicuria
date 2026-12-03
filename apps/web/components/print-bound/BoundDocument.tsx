@@ -5,6 +5,7 @@ import {checkPrintGate} from "../../app/ui/printables/issuance-gate";
 import {NO_PRINT_EVIDENCE} from "../../lib/m18/documents";
 import {STRINGS,bind,sources,validRef,type BoundCode,type Locale} from "../../lib/print-bound/bindings";
 import type {DocumentTemplate} from "../../app/documents/DocumentRenderer";
+import {PrintMark,PrintText,frenchText} from "../print-marks/PrintMark";
 import "../../app/documents/document-print.css";
 type Reason="badRef"|"noSource"|"notFound"|"signin"|"forbidden"|"dark"|"unavailable";
 type State={k:"loading"}|{k:"ready";values:Record<string,string>}|{k:"refused";reason:Reason};
@@ -36,20 +37,22 @@ export function BoundDocument({code,tpl,reference}:{code:BoundCode;tpl:DocumentT
   return ()=>{live=false;};
  },[code,reference]);
  const gate=checkPrintGate({kind:"clinical-document",context:"staff",status:"SAMPLE_ONLY"},NO_PRINT_EVIDENCE);
+ const title=lang==="fr"?frenchText(tpl.title)??tpl.title:tpl.title;
  const values=state.k==="ready"?state.values:{};
  return <div className="syn-doc-app" lang={lang}>
-  <nav className="syn-doc-toolbar" aria-label={tpl.title}><div><strong>{tpl.id}</strong> {tpl.title}</div>
+  <nav className="syn-doc-toolbar" aria-label={title}><div><strong>{tpl.id}</strong> {title}</div>
    <div><button type="button" onClick={()=>setLang(lang==="en"?"fr":"en")}>{t.lang}</button>{" "}
     {state.k==="ready"&&<button type="button" onClick={()=>window.print()}>{t.print}</button>}</div></nav>
-  <main className="syn-doc-paper" data-template-id={tpl.id} aria-label={tpl.title}>
+  <main className="syn-doc-paper print-marked" data-template-id={tpl.id} aria-label={title}>
+   <PrintMark id={tpl.id} title={tpl.title} locale={lang} kind="preview" reference={state.k==="ready"?reference:null}/>
    <div className="syn-doc-sample-ribbon">{t.ribbon}</div>
-   <h1>{tpl.title}</h1>
+   <h1><PrintText text={tpl.title} locale={lang}/></h1>
    <p role="note">{t.note}</p>
    {state.k==="loading"&&<p role="status">{t.loading}…</p>}
    {state.k==="refused"&&<p role="alert">{t[state.reason]}</p>}
    {state.k==="ready"&&tpl.sections.map((s,i)=><section className="syn-doc-section" key={s.id} aria-labelledby={"s-"+i}>
-    <h2 id={"s-"+i}>{s.title}</h2>
-    <ul>{s.fields.map(f=><li key={f.id}>{f.label}: {values[f.id]?<strong>{values[f.id]}</strong>:<span aria-label={t.blank}>______</span>}</li>)}</ul>
+    <h2 id={"s-"+i}><PrintText text={s.title} locale={lang}/></h2>
+    <ul>{s.fields.map(f=><li key={f.id}><PrintText text={f.label} locale={lang}/>: {values[f.id]?<strong>{values[f.id]}</strong>:<span aria-label={t.blank}>______</span>}</li>)}</ul>
    </section>)}
    <section aria-labelledby="gate-h"><h2 id="gate-h">{t.gate}</h2><p>{t.blockers}:</p><ul>{gate.blockers.map(b=><li key={b}><code>{b}</code></li>)}</ul></section>
   </main>

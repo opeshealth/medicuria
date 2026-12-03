@@ -105,7 +105,7 @@ test("every workbench field label (SHAPES) has an English and French wbf.<module
  assert.ok(n > 90, "field labels found: " + n);
 });
 
-// The review queue also tracks six clinical strings rendered outside the shared operations table.
+// The review queue also tracks clinical and print strings rendered outside the shared operations table.
 function triageReviewStrings() {
  const values = new Map();
  const intake = "apps/web/components/triage/EmergencyIntakeWorkbench.tsx";
@@ -130,12 +130,24 @@ function triageReviewStrings() {
  return values;
 }
 
+// Printed sample labels live in one table; the print page controls and warnings sit beside their renderer.
+function printStrings() {
+ const table = "apps/web/components/print-marks/print-fr.json", page = "apps/web/app/ui/printables/PrintablePreview.tsx";
+ const values = new Map(Object.entries(JSON.parse(read(table))).map(([en, fr]) => ["print." + en, {en, fr, source: table}]));
+ const ui = read(page).match(/const ui=(\{[\s\S]*?\n\});/)?.[1];
+ assert.ok(ui, "print page text");
+ const text = new Function("return " + ui)();
+ assert.deepEqual(Object.keys(text.fr).sort(), Object.keys(text.en).sort(), "print page text parity");
+ for (const key of Object.keys(text.fr)) if (text.fr[key]) values.set("print.ui." + key, {en: text.en[key], fr: text.fr[key], source: page});
+ return values;
+}
+
 test("FRENCH_REVIEW_QUEUE.json lists every French string written after the switch, unreviewed, and matches the tables", () => {
  const path = "docs/certification/FRENCH_REVIEW_QUEUE.json";
  assert.ok(existsSync(resolve(root, path)), path);
  const queue = JSON.parse(read(path));
  assert.ok(Array.isArray(queue.entries));
- const clinical = triageReviewStrings();
+ const clinical = new Map([...triageReviewStrings(), ...printStrings()]);
  const seen = new Set();
  for (const e of queue.entries) {
   assert.ok(!seen.has(e.key), "duplicate " + e.key); seen.add(e.key);

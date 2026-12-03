@@ -2,6 +2,7 @@
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useEffect,useRef,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
+import {PrintMark} from "../print-marks/PrintMark";
 import {PREVIEW_MODES,accessibilityChecks,canApprove,nextAction,previewWidth} from "../../lib/m31/template-designer";
 import type {Item,PreviewMode,Strings,StoredDefinition,TemplateField} from "../../lib/m31/template-designer";
 import {OperationsError,TemplateFrame,TemplateList,call,message,useLocale,useTemplates} from "./TemplateFrame";
@@ -60,7 +61,8 @@ export function TemplatePreview({name,nameFr}:{name:string;nameFr:string}){
       {mode==="print"&&<button type="button" onClick={()=>window.print()}>{t.printNow}</button>}
      </div>
      <h3>{t.sample}</h3>
-     <div data-preview-mode={mode} style={{width:previewWidth[mode],maxWidth:"100%",background:mode==="print"?"#fff":undefined,color:mode==="print"?"#000":undefined,padding:16,border:"1px solid currentColor"}}>
+     <div data-preview-mode={mode} className="print-marked" style={{width:previewWidth[mode],maxWidth:"100%",background:mode==="print"?"#fff":undefined,color:mode==="print"?"#000":undefined,padding:16,border:"1px solid currentColor"}}>
+      <PrintMark id="M31" title="Template preview" titleFr="Aperçu du modèle" locale={lang} kind="preview" reference={selected.id+" v"+selected.version}/>
       {stored.definition.sections.map(s=><section key={s.key} aria-label={s.title[lang]}>
        <h4>{s.title[lang]}</h4>
        <div style={{display:"grid",gridTemplateColumns:"repeat("+columns+",minmax(0,1fr))",gap:12}}>

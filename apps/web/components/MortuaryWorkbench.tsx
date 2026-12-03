@@ -5,6 +5,7 @@ import Link from "next/link";
 import {workspaceNavigationIntent} from "../lib/app-shell/navigation-intent";
 import {RefusalState} from "./app-shell/RefusalState";
 import styles from "../app/workforce/mortuary/mortuary.module.css";
+import {PrintMark} from "./print-marks/PrintMark";
 import {OpsLangSwitch,useOpsLang} from "./OpsLang";
 import {hasKey,lookup} from "../lib/ops-lang/i18n";
 
@@ -446,7 +447,8 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
         "Le journal est réservé aux agents habilités.")}</p>:
         <ul className={styles.eventList}>{audits.map(x=><li key={x.version}>
          v{x.version} · {x.action} · {readableDate(x.occurredAt)}</li>)}</ul>}
-       {record&&<section className={styles.record} aria-label={say("Custody and release record (sample)","Registre de garde et de remise (exemple)")}>
+       {record&&<section className={styles.record+" print-marked"} aria-label={say("Custody and release record (sample)","Registre de garde et de remise (exemple)")}>
+        <PrintMark id="P17" title="Custody and release record" titleFr="Registre de garde et de remise" locale={language} reference={record.caseId+" v"+record.version}/>
         <p className={styles.watermark} role="note">{say("SAMPLE ONLY - not an issued or signed document","EXEMPLE UNIQUEMENT - document ni émis ni signé")}</p>
         <h3>{say("P17 custody and release record (preview)","P17 Registre de garde et de remise (aperçu)")}</h3>
         <dl className={styles.facts}>
