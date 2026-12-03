@@ -15,7 +15,7 @@ States: **Merged** · **PR open** (reviewed by the integration session, waiting 
 | M33 session revocation and production session binding | PR open | #510, then #504. Sign-in recovery #507 is merged |
 | M19 refund from a drawer in another currency | PR open | #525 |
 | M22 damaged returns issued again | PR open | #522 |
-| M24 overlapping attendance paid twice | In progress | branch `claude/m24-overlap-pay`, after #478 |
+| M24 overlapping attendance paid twice | Held | branch `claude/m24-overlap-pay`, merge after #478 |
 | M26 invented escalation time | PR open | #526 |
 | Sample pages without invalid mark, French print text, cashier versus P11 rules | In progress | branch `claude/print-sample-marks` |
 | M31-S06 authorized print action | In progress | branch `claude/m31-authorized-print` |
@@ -56,6 +56,8 @@ GitHub refuses new jobs with this message: "The job was not started because rece
 - Branches that conflicted or were behind are merged with `main` on the integration computer and are not pushed yet, except the rename (#516), which goes last.
 - After the fix: push the updated branches in small groups, let the checks run, then merge the green ones.
 
+Re-checked on 3 December 2026 at 03:21 UTC: one refused job was run again and got the same refusal.
+
 ## Decisions and inputs needed from people
 
 1. **Routine payment policy (M03/M19).** The hospital must say when a routine patient counts as settled: paid, payer-allocated, disputed, refunded and offline.
@@ -67,6 +69,7 @@ GitHub refuses new jobs with this message: "The job was not started because rece
 7. **M01 merge reversal.** The accountable owner must approve the reattribution policy before reversal is exposed.
 8. **M28 feed sources.** Two different people must register and approve each analytics source. An operator then puts the issued id in the feed configuration and restarts the worker.
 9. **Installed demo.** Its services that stopped on 2 December stay down until it is rebuilt from the cold-start branch.
+10. **M24 payroll review.** Payroll checks `/attendance/overlaps` at each site, corrects periods already paid, and confirms whether authorised overtime shifts are meant to be paid on top of attended hours. Stop the HR service while V005 is applied.
 
 ## Where to resume
 
