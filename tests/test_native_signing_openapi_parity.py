@@ -28,12 +28,12 @@ class NativeSigningContractTest(unittest.TestCase):
             self.assertEqual(len(found), source.count("return noStore("))
             java.update({(m.lower(), base + p): name for m, p in found})
         self.assertEqual(java, {(m, p): o["x-java-controller"] for p, ops in SPEC["paths"].items() for m, o in ops.items()})
-        self.assertEqual(15, len(java))
+        self.assertEqual(17, len(java))
 
     def test_request_fields_match_the_records(self):
         schemas = {n: set(s["properties"]) for n, s in SPEC["components"]["schemas"].items()}
         native, summary = records(read("NativeSigningService")), records(read("M14OperativeSummaryService"))
-        for name in ("CommandRequest", "DecisionRequest", "RevokeRequest", "SignRequest", "SettingsRequest"):
+        for name in ("CommandRequest", "DecisionRequest", "RevokeRequest", "SignRequest", "SettingsRequest", "SettingsDecisionRequest", "PrintSettingsRequest"):
             self.assertEqual(set(native[name]), schemas[name])
         self.assertEqual(set(summary["PrepareRequest"]), schemas["SummaryPrepareRequest"])
         self.assertEqual(set(summary["SignRequest"]), schemas["SummarySignRequest"])

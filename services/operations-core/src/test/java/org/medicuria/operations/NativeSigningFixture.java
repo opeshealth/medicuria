@@ -19,7 +19,13 @@ final class NativeSigningFixture {
  static SigningKeys unconfigured(){return new SigningKeys(Map.of(),"",Map.of(),JSON);}
  static SigningSettings settings(int countersignatures,List<SigningSettings.Rule> more){
   var rules=new ArrayList<>(more);rules.add(new SigningSettings.Rule(null,List.of("SYNTHETIC_SIGN"),List.of("SYNTHETIC_SIGN"),countersignatures));
-  return new SigningSettings(true,true,365,List.of("SYNTHETIC_OPERATE"),rules,new SigningSettings.Branding("Synthetic <Hospital>","Hôpital synthétique","Rue 1","","","Pied de page"));
+  return new SigningSettings(true,true,365,List.of("SYNTHETIC_OPERATE"),rules);
+ }
+ /** One officer proposes, another approves that version. */
+ static void apply(NativeSigningService signing,OperationWorkflow.Actor proposer,SigningSettings v){
+  long next=(Long)signing.settings(proposer).get("version")+1;
+  signing.saveSettings(proposer,new NativeSigningService.SettingsRequest(next-1,v,UUID.randomUUID()));
+  signing.decideSettings(new OperationWorkflow.Actor(UUID.randomUUID(),proposer.cell(),proposer.facility(),Set.of("m31:approve")),next,new NativeSigningService.SettingsDecisionRequest(true,UUID.randomUUID()));
  }
  private static String b64(byte[] v){return Base64.getUrlEncoder().withoutPadding().encodeToString(v);}
  static String attest(KeyPair key,OperationWorkflow.Actor a,Instant at,long life,Map<String,Object> change,String...codes){

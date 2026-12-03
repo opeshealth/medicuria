@@ -24,6 +24,14 @@ public final class NativeSigningApi {
  public ResponseEntity<Map<String,Object>> saveSettings(@RequestBody SettingsRequest request,@AuthenticationPrincipal Jwt jwt){
   return noStore(service.saveSettings(admission.requireAuthoritativeGrant(jwt),request));
  }
+ @PostMapping("/signing-settings/{version}/decision")
+ public ResponseEntity<Map<String,Object>> decideSettings(@PathVariable long version,@RequestBody SettingsDecisionRequest request,@AuthenticationPrincipal Jwt jwt){
+  return noStore(service.decideSettings(admission.requireAuthoritativeGrant(jwt),version,request));
+ }
+ @PostMapping("/print-settings")
+ public ResponseEntity<Map<String,Object>> savePrintSettings(@RequestBody PrintSettingsRequest request,@AuthenticationPrincipal Jwt jwt){
+  return noStore(service.savePrintSettings(admission.requireAuthoritativeGrant(jwt),request));
+ }
  @GetMapping("/print-branding")
  public ResponseEntity<Map<String,Object>> branding(@AuthenticationPrincipal Jwt jwt){
   return noStore(service.branding(admission.requireAuthoritativeGrant(jwt)));

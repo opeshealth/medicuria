@@ -21,7 +21,7 @@ const DRAFT="11111111-1111-4111-8111-111111111111",SIGNED="22222222-2222-4222-82
 const sha=t=>createHash("sha256").update(t,"utf8").digest("hex");
 const bytes={[DRAFT]:'<article lang="fr"><h1>Résumé à signer</h1><script>parent.scriptRan=true</script></article>',[SIGNED]:'<article lang="en"><h1>Amended text</h1></article>'};
 const state={[DRAFT]:"DOCUMENT_DRAFT",[SIGNED]:"DOCUMENT_SIGNED"},version={[DRAFT]:2,[SIGNED]:5};
-const posts=[],views=[];let tamper=false,lose=false,refuse=null,prepared=false,saved=null,server,browser,checks=0;const pass=()=>checks++;
+const posts=[],views=[];let tamper=false,lose=false,refuse=null,prepared=false,saved=null,savedPrint=null,decided=null,server,browser,checks=0;const pass=()=>checks++;
 const row=id=>({itemId:id,title:id===DRAFT?"Synthetic draft":"Synthetic letter",status:state[id],itemVersion:version[id],documentVersion:id===SIGNED?3:null,contentDigest:id===SIGNED?"a".repeat(64):null});
 const versions=id=>id===SIGNED?[{documentVersion:3,disposition:"SIGNED",language:"en",contentDigest:"a".repeat(64),retentionCode:"RC-1",recordedAt:"2026-12-02T08:00:00Z"}]:[];
 const handed=id=>({itemId:id,itemVersion:version[id],status:state[id],contentDigest:sha(bytes[id]),language:id===DRAFT?"fr":"en",title:"t",html:bytes[id]+(tamper?"<p>changed</p>":"")});
@@ -42,10 +42,12 @@ try{
   const v=/^\/api\/operations\/m31\/documents\/([0-9a-f-]{36})\/renditions\/([0-9a-f]{64})$/.exec(url.pathname);
   if(v){if(!req.headers.cookie?.includes("ops=1")){reply(res,401,{error:"identity_denied"});return;}views.push(req.headers["sec-fetch-dest"]);res.writeHead(200,viewHeaders("renditions"));res.end(bytes[v[1]]+(tamper?"<p>changed</p>":""));return;}
   if(url.pathname==="/api/diagnoses/proxy/attestation/self"){reply(res,200,{attestation:"synthetic.attestation"});return;}
+  if(p==="M31/print-settings"){let raw="";for await(const c of req)raw+=c;savedPrint=JSON.parse(raw);reply(res,200,{});return;}
+  if(p==="M31/signing-settings/1/decision"){let raw="";for await(const c of req)raw+=c;decided=JSON.parse(raw);reply(res,200,{});return;}
   if(p==="M31/signing-settings"){
    if(req.method==="POST"){let raw="";for await(const c of req)raw+=c;saved=JSON.parse(raw);}
-   reply(res,200,{version:saved?1:0,canEdit:true,configured:true,templates:[],settings:saved?.settings??{nativeProvider:true,externalProvider:true,keyDaysMax:365,operativePrivileges:[],
-    documentRules:[{templateRef:null,authorPrivileges:[],countersignPrivileges:[],countersignatures:0}],branding:{nameEn:"",nameFr:"",address:"",contact:"",footerEn:"",footerFr:""}}});return;
+   reply(res,200,{version:saved?1:0,canEdit:true,configured:true,templates:[],pending:saved&&!decided?{version:1,settings:saved.settings,mine:false,proposedBy:SIGNED,proposedAt:"2026-12-03T08:00:00Z"}:null,printVersion:0,print:savedPrint?.settings??{reopenMinutes:10,branding:{nameEn:"",nameFr:"",address:"",contact:"",footerEn:"",footerFr:""}},settings:{nativeProvider:true,externalProvider:true,keyDaysMax:365,operativePrivileges:[],
+    documentRules:[{templateRef:null,authorPrivileges:[],countersignPrivileges:[],countersignatures:0}]}});return;
   }
   if(p==="M31/documents"){reply(res,200,[row(DRAFT),row(SIGNED)]);return;}
   const m=/^M31\/documents\/([0-9a-f-]{36})(\/[a-z-]+)?$/.exec(p);
@@ -105,8 +107,12 @@ try{
  await native.press("Enter");await page.getByText("The document is signed with your key.").waitFor();
  const internal=sent("/native-signatures");assert.deepEqual(Object.keys(internal[1].body).sort(),["attestation","commandId","contentDigest","expectedVersion"]);assert.equal(internal[1].body.attestation,"synthetic.attestation");
  // the approving officer edits the settings of the facility; no secret is shown
- await page.getByLabel("Countersignatures needed before printing (0 to 5)").fill("2");await page.getByLabel("Privileges that sign",{exact:true}).fill("SURGEON, CHIEF");await page.getByLabel("Hospital name (English)").fill("Synthetic Hospital");
- await button("Save settings").press("Enter");await page.getByText("The settings are saved and apply now.").waitFor();
- assert.equal(saved.expectedVersion,0);assert.deepEqual(saved.settings.documentRules[0],{templateRef:null,authorPrivileges:["SURGEON","CHIEF"],countersignPrivileges:[],countersignatures:2});assert.equal(saved.settings.branding.nameEn,"Synthetic Hospital");pass();
+ await page.getByLabel("Countersignatures needed before printing (0 to 5)").fill("2");await page.getByLabel("Privileges that sign",{exact:true}).fill("SURGEON, CHIEF");
+ await button("Propose these signing settings").press("Enter");await page.getByText("The proposal is stored. Another person must approve it.").waitFor();
+ assert.equal(saved.expectedVersion,0);assert.deepEqual(saved.settings.documentRules[0],{templateRef:null,authorPrivileges:["SURGEON","CHIEF"],countersignPrivileges:[],countersignatures:2});
+ await button("Approve this version").press("Enter");await page.getByText("The settings are saved and apply now.").waitFor();await button("Approve this version").waitFor({state:"detached"});assert.equal(decided.approve,true);
+ await page.getByLabel("Hospital name (English)").fill("Synthetic Hospital");await page.getByLabel(/can be shown again/).fill("5");await button("Save print settings").press("Enter");
+ for(let i=0;i<50&&!savedPrint;i++)await page.waitForTimeout(100);
+ assert.equal(savedPrint.settings.branding.nameEn,"Synthetic Hospital");assert.equal(savedPrint.settings.reopenMinutes,5);pass();
  console.log(`M31-S05 browser checks passed: ${checks}`);
 }finally{await browser?.close();server?.closeAllConnections?.();server?.close();await rm(temporary,{recursive:true,force:true});}

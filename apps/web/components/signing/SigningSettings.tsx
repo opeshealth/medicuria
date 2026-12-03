@@ -6,8 +6,10 @@ import {useSigning} from "./Signatures";
 
 type Rule={templateRef:string|null;authorPrivileges:string[];countersignPrivileges:string[];countersignatures:number};
 const BRAND=["nameEn","nameFr","address","contact","footerEn","footerFr"] as const;
-type Settings={nativeProvider:boolean;externalProvider:boolean;keyDaysMax:number;operativePrivileges:string[];documentRules:Rule[];branding:Record<typeof BRAND[number],string>};
-type View={version:number;canEdit:boolean;configured:boolean;settings:Settings;templates:{templateRef:string;title:string}[]};
+type Settings={nativeProvider:boolean;externalProvider:boolean;keyDaysMax:number;operativePrivileges:string[];documentRules:Rule[]};
+type Print={branding:Record<typeof BRAND[number],string>;reopenMinutes:number};
+type Pending={version:number;settings:Settings;mine:boolean;proposedBy:string;proposedAt:string};
+type View={version:number;canEdit:boolean;configured:boolean;settings:Settings;pending:Pending|null;printVersion:number;print:Print;templates:{templateRef:string;title:string}[]};
 /** A list of codes typed with commas; the server checks each code. */
 const codes=(v:string)=>v.split(",").map(x=>x.trim()).filter(Boolean);
 function Codes({label,value,onChange}:{label:string;value:string[];onChange:(v:string[])=>void}){
@@ -19,21 +21,37 @@ export function SigningSettings(){
  const {locale,t,busy,notice,run}=useSigning();
  const [view,setView]=useState<View|null>(null);
  const [draft,setDraft]=useState<Settings|null>(null);
+ const [print,setPrint]=useState<Print|null>(null);
  const load=useCallback(async()=>{
-  try{const v=await operations<View>("M31/signing-settings");if(!Array.isArray(v.settings?.documentRules))throw Error();setView(v);setDraft(v.settings);}catch{setView(null);setDraft(null);}
+  try{const v=await operations<View>("M31/signing-settings");if(!Array.isArray(v.settings?.documentRules))throw Error();setView(v);setDraft(v.settings);setPrint(v.print);}catch{setView(null);setDraft(null);setPrint(null);}
  },[]);
  useEffect(()=>{void load();},[load]);
- if(!view||!draft||!view.canEdit)return null;
+ if(!view||!draft||!print||!view.canEdit)return null;
  const set=(x:Partial<Settings>)=>setDraft({...draft,...x});
  const rule=(i:number,x:Partial<Rule>)=>set({documentRules:draft.documentRules.map((r,k)=>k===i?{...r,...x}:r)});
  const unused=view.templates.filter(x=>!draft.documentRules.some(r=>r.templateRef===x.templateRef));
  const name=(r:Rule)=>r.templateRef===null?t.ruleAll:view.templates.find(x=>x.templateRef===r.templateRef)?.title??r.templateRef;
  const save=async()=>{
   const body={expectedVersion:view.version,settings:draft};
-  if(await run("settings"+JSON.stringify(body),commandId=>operations("M31/signing-settings",{...body,commandId}),t.settingsSaved))await load();
+  if(await run("settings"+JSON.stringify(body),commandId=>operations("M31/signing-settings",{...body,commandId}),t.settingsProposed))await load();
  };
+ const savePrint=async()=>{
+  const body={expectedVersion:view.printVersion,settings:print};
+  if(await run("print"+JSON.stringify(body),commandId=>operations("M31/print-settings",{...body,commandId}),t.settingsSaved))await load();
+ };
+ const decide=async(version:number,approve:boolean)=>{
+  await run("decide"+version+approve,commandId=>operations("M31/signing-settings/"+version+"/decision",{approve,commandId}),approve?t.settingsSaved:t.settingsRejected);await load();
+ };
+ const list=(v:string[])=>v.join(", ")||t.nobody,yes=(v:boolean)=>v?t.allowed:t.notAllowed;
+ const facts=(s:Settings):[string,string][]=>[[t.allowNative,yes(s.nativeProvider)],[t.allowExternal,yes(s.externalProvider)],[t.keyDaysMax,String(s.keyDaysMax)],[t.operativeCodes,list(s.operativePrivileges)],
+  ...s.documentRules.map((r):[string,string]=>[name(r),t.authorCodes+": "+list(r.authorPrivileges)+"; "+t.counterCodes+": "+list(r.countersignPrivileges)+"; "+t.counterCount+": "+r.countersignatures])];
  return <section className={styles.opsPanel} aria-labelledby="signing-settings" lang={locale}><h2 id="signing-settings">{t.settings}</h2><p>{t.settingsIntro}</p>
   <p>{t.secretStore}: <strong>{view.configured?t.secretSet:t.secretMissing}</strong> · {t.version} {view.version}</p>
+  {view.pending&&<section aria-labelledby="pending-settings"><h3 id="pending-settings">{t.pending} ({t.version} {view.pending.version})</h3>
+   <p style={{overflowWrap:"anywhere"}}>{t.proposedBy}: {view.pending.mine?t.mine:view.pending.proposedBy} · {new Date(view.pending.proposedAt).toLocaleString(locale)}</p>
+   <dl>{facts(view.pending.settings).map(([k,v],i)=><div key={i}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+   {view.pending.mine?<p>{t.otherApproves}</p>:<><button type="button" disabled={busy} onClick={()=>void decide(view.pending!.version,true)}>{t.approveSettings}</button>{" "}
+    <button type="button" disabled={busy} onClick={()=>void decide(view.pending!.version,false)}>{t.reject}</button></>}</section>}
   <form key={view.version} onSubmit={e=>{e.preventDefault();void save();}}><fieldset disabled={busy}>
    <p><label><input type="checkbox" checked={draft.nativeProvider} onChange={e=>set({nativeProvider:e.target.checked})}/> {t.allowNative}</label></p>
    <p><label><input type="checkbox" checked={draft.externalProvider} onChange={e=>set({externalProvider:e.target.checked})}/> {t.allowExternal}</label></p>
@@ -48,8 +66,11 @@ export function SigningSettings(){
    {(unused.length>0||!draft.documentRules.some(r=>r.templateRef===null))&&<label className={styles.opsField}><span>{t.addRule}</span><select value="" onChange={e=>{if(e.target.value)set({documentRules:[...draft.documentRules,
      {templateRef:e.target.value==="all"?null:e.target.value,authorPrivileges:[],countersignPrivileges:[],countersignatures:0}]});}}><option value="">{t.select}</option>
      {!draft.documentRules.some(r=>r.templateRef===null)&&<option value="all">{t.ruleAll}</option>}{unused.map(x=><option key={x.templateRef} value={x.templateRef}>{x.title}</option>)}</select></label>}
+   <button type="submit" className={styles.opsPrimary}>{busy?t.busy:t.proposeSettings}</button></fieldset></form>
+  <form onSubmit={e=>{e.preventDefault();void savePrint();}}><fieldset disabled={busy}>
    <h3>{t.branding}</h3><p>{t.brandingHelp}</p>
-   <div className={styles.opsFields}>{BRAND.map(k=><label key={k} className={styles.opsField}><span>{t["b_"+k]}</span><textarea rows={2} maxLength={300} value={draft.branding[k]} onChange={e=>set({branding:{...draft.branding,[k]:e.target.value}})}/></label>)}</div>
+   <div className={styles.opsFields}>{BRAND.map(k=><label key={k} className={styles.opsField}><span>{t["b_"+k]}</span><textarea rows={2} maxLength={300} value={print.branding[k]} onChange={e=>setPrint({...print,branding:{...print.branding,[k]:e.target.value}})}/></label>)}</div>
+   <label className={styles.opsField}><span>{t.reopenMinutes}</span><input type="number" required min={1} max={60} value={print.reopenMinutes} onChange={e=>setPrint({...print,reopenMinutes:Number(e.target.value)})}/></label>
    <button type="submit" className={styles.opsPrimary}>{busy?t.busy:t.saveSettings}</button></fieldset></form>
   <div role="status" aria-live="polite">{notice&&<p className={styles.opsAlert}>{notice}</p>}</div>
  </section>;

@@ -25,6 +25,8 @@ public final class NativeSigningService {
  public record DecisionRequest(Boolean approve,Integer validDays,UUID commandId){}
  public record RevokeRequest(String reasonCode,UUID commandId){}
  public record SettingsRequest(Long expectedVersion,SigningSettings settings,UUID commandId){}
+ public record SettingsDecisionRequest(Boolean approve,UUID commandId){}
+ public record PrintSettingsRequest(Long expectedVersion,SigningSettings.Print settings,UUID commandId){}
  public record SignRequest(long expectedVersion,String contentDigest,String attestation,UUID commandId){}
  private final OperationsStore store;private final JdbcTemplate jdbc;private final SigningKeys keys;private final Clock clock;
  @Autowired public NativeSigningService(OperationsStore store,JdbcTemplate jdbc,SigningKeys keys){this(store,jdbc,keys,Clock.systemUTC());}
@@ -78,31 +80,68 @@ public final class NativeSigningService {
    "credentials",jdbc.queryForList(KEY+"AND (? OR signer_id=?) ORDER BY requested_at DESC LIMIT 100",a.cell(),a.facility(),officer,a.actor()).stream().map(r->keyView(a,r)).toList()));
  }
  // ------------------------------------------------------------------ settings of the facility (V183)
- private long settingsVersion(OperationWorkflow.Actor a){
-  return Objects.requireNonNull(jdbc.queryForObject("SELECT COALESCE(max(settings_version),0) FROM medicuria_operations.m31_signing_settings WHERE cell_id=? AND facility_id=?",Long.class,a.cell(),a.facility()));
+ private long latest(OperationWorkflow.Actor a,String table){
+  return Objects.requireNonNull(jdbc.queryForObject("SELECT COALESCE(max(settings_version),0) FROM medicuria_operations."+table+" WHERE cell_id=? AND facility_id=?",Long.class,a.cell(),a.facility()));
  }
  /** Any signer may read who signs what; only whether the key files are mounted is shown, never a secret. */
  public Map<String,Object> settings(OperationWorkflow.Actor a){
   boolean officer=a.permissions().contains("m31:approve");
   if(!officer)requireSigner(a);
-  return store.scoped(a,()->Map.of("version",settingsVersion(a),"canEdit",officer,"configured",keys.configured(),"settings",store.signingSettings(a,null),
-   "templates",jdbc.queryForList("SELECT id::text AS \"templateRef\",fields->>'title' AS title FROM medicuria_operations.items WHERE cell_id=? AND facility_id=? "+
-    "AND module_id='M31' AND record_type='TEMPLATE' AND status='PUBLISHED' ORDER BY 2,1 LIMIT 200",a.cell(),a.facility())));
+  return store.scoped(a,()->{
+   var out=new LinkedHashMap<String,Object>();long version=latest(a,"m31_signing_settings");
+   out.put("version",version);out.put("canEdit",officer);out.put("configured",keys.configured());out.put("settings",store.signingSettings(a));
+   var open=jdbc.queryForList("SELECT settings::text body,changed_by,changed_at FROM medicuria_operations.m31_signing_settings s WHERE cell_id=? AND facility_id=? AND settings_version=? "+
+    "AND NOT EXISTS(SELECT 1 FROM medicuria_operations.m31_signing_settings_decisions d WHERE d.cell_id=s.cell_id AND d.facility_id=s.facility_id AND d.settings_version=s.settings_version)",a.cell(),a.facility(),version);
+   out.put("pending",open.isEmpty()?null:Map.of("version",version,"settings",store.signingSettings((String)open.getFirst().get("body")),"mine",a.actor().equals(open.getFirst().get("changed_by")),
+    "proposedBy",open.getFirst().get("changed_by").toString(),"proposedAt",iso(open.getFirst().get("changed_at"))));
+   out.put("printVersion",latest(a,"m31_print_settings"));out.put("print",store.printSettings(a,null));
+   out.put("templates",jdbc.queryForList("SELECT id::text AS \"templateRef\",fields->>'title' AS title FROM medicuria_operations.items WHERE cell_id=? AND facility_id=? "+
+    "AND module_id='M31' AND record_type='TEMPLATE' AND status='PUBLISHED' ORDER BY 2,1 LIMIT 200",a.cell(),a.facility()));
+   return out;
+  });
  }
+ /** Stores a proposal. It changes nothing until another officer approves this version; a newer proposal replaces it. */
  public Map<String,Object> saveSettings(OperationWorkflow.Actor a,SettingsRequest req){
   a.require("m31:approve");
   if(req==null||req.expectedVersion()==null||req.expectedVersion()<0||req.settings()==null)throw new WorkflowViolation("invalid_signing_settings");
-  var next=req.settings().checked();String body=store.encode(next);
+  String body=store.encode(req.settings().checked());
   command(a,req.commandId(),"SETTINGS",Map.of("expectedVersion",req.expectedVersion(),"settings",body),()->{
-   if(settingsVersion(a)!=req.expectedVersion()||jdbc.update("INSERT INTO medicuria_operations.m31_signing_settings(cell_id,facility_id,settings_version,settings,changed_by) "+
+   if(latest(a,"m31_signing_settings")!=req.expectedVersion()||jdbc.update("INSERT INTO medicuria_operations.m31_signing_settings(cell_id,facility_id,settings_version,settings,changed_by) "+
      "VALUES(?,?,?,?::jsonb,?) ON CONFLICT DO NOTHING",a.cell(),a.facility(),req.expectedVersion()+1,body,a.actor())!=1)throw new WorkflowViolation("stale_version");
-   event(a,req.commandId(),a.facility(),"SIGNING_SETTINGS_CHANGED",Map.of("version",req.expectedVersion()+1,"settings",body));
+   event(a,req.commandId(),a.facility(),"SIGNING_SETTINGS_PROPOSED",Map.of("version",req.expectedVersion()+1,"settings",body));
+   return Map.of("version",req.expectedVersion()+1);
+  });
+  return settings(a);
+ }
+ public Map<String,Object> decideSettings(OperationWorkflow.Actor a,long version,SettingsDecisionRequest req){
+  a.require("m31:approve");
+  if(req==null||req.approve()==null)throw new WorkflowViolation("invalid_signing_settings");
+  command(a,req.commandId(),"SETTINGS_DECISION",Map.of("version",version,"approve",req.approve()),()->{
+   var rows=jdbc.queryForList("SELECT changed_by FROM medicuria_operations.m31_signing_settings WHERE cell_id=? AND facility_id=? AND settings_version=?",UUID.class,a.cell(),a.facility(),version);
+   if(rows.isEmpty())throw new WorkflowViolation("not_found");
+   if(a.actor().equals(rows.getFirst()))throw new WorkflowViolation("second_person_required");
+   if(latest(a,"m31_signing_settings")!=version||jdbc.update("INSERT INTO medicuria_operations.m31_signing_settings_decisions(cell_id,facility_id,settings_version,proposed_by,approved,decided_by) "+
+     "VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING",a.cell(),a.facility(),version,rows.getFirst(),req.approve(),a.actor())!=1)throw new WorkflowViolation("stale_version");
+   event(a,req.commandId(),a.facility(),req.approve()?"SIGNING_SETTINGS_APPROVED":"SIGNING_SETTINGS_REJECTED",Map.of("version",version,"proposedBy",rows.getFirst().toString()));
+   return Map.of("version",version);
+  });
+  return settings(a);
+ }
+ /** Branding and the reopening window apply at once. */
+ public Map<String,Object> savePrintSettings(OperationWorkflow.Actor a,PrintSettingsRequest req){
+  a.require("m31:approve");
+  if(req==null||req.expectedVersion()==null||req.expectedVersion()<0||req.settings()==null)throw new WorkflowViolation("invalid_signing_settings");
+  var next=req.settings().checked();String body=store.encode(next);
+  command(a,req.commandId(),"PRINT_SETTINGS",Map.of("expectedVersion",req.expectedVersion(),"settings",body),()->{
+   if(latest(a,"m31_print_settings")!=req.expectedVersion()||jdbc.update("INSERT INTO medicuria_operations.m31_print_settings(cell_id,facility_id,settings_version,branding,reopen_minutes,changed_by) "+
+     "VALUES(?,?,?,?::jsonb,?,?) ON CONFLICT DO NOTHING",a.cell(),a.facility(),req.expectedVersion()+1,store.encode(next.branding()),next.reopenMinutes(),a.actor())!=1)throw new WorkflowViolation("stale_version");
+   event(a,req.commandId(),a.facility(),"PRINT_SETTINGS_CHANGED",Map.of("version",req.expectedVersion()+1,"settings",body));
    return Map.of("version",req.expectedVersion()+1);
   });
   return settings(a);
  }
  /** Letterhead of every print. Not secret, so any admitted member of staff of the facility reads it. */
- public Map<String,Object> branding(OperationWorkflow.Actor a){return store.scoped(a,()->Map.of("branding",store.signingSettings(a,null).branding()));}
+ public Map<String,Object> branding(OperationWorkflow.Actor a){return store.scoped(a,()->Map.of("branding",store.printSettings(a,null).branding()));}
  private void retire(OperationWorkflow.Actor a,UUID command,UUID id,String reason){
   jdbc.update("UPDATE medicuria_operations.m31_signer_credentials SET status='REVOKED',revoked_by=?,revoked_at=clock_timestamp(),revoke_reason=? WHERE credential_id=?",a.actor(),reason,id);
   event(a,command,id,"SIGNER_KEY_REVOKED",Map.of("reason",reason));
@@ -127,7 +166,7 @@ public final class NativeSigningService {
   if(req==null||req.approve()==null||req.approve()!=(req.validDays()!=null)||req.approve()&&(req.validDays()<1||req.validDays()>365))throw new WorkflowViolation("invalid_signing_request");
   int days=req.approve()?req.validDays():0;
   return command(a,req.commandId(),"KEY_DECISION",Map.of("credential",id.toString(),"approve",req.approve(),"days",days),()->{
-   if(days>store.signingSettings(a,null).keyDaysMax())throw new WorkflowViolation("signer_key_validity_too_long");
+   if(days>store.signingSettings(a).keyDaysMax())throw new WorkflowViolation("signer_key_validity_too_long");
    var k=key(a,id,true);
    if(a.actor().equals(k.get("signer_id")))throw new WorkflowViolation("second_person_required");
    if(!"REQUESTED".equals(k.get("status")))throw new WorkflowViolation("signer_credential_decided");
@@ -162,7 +201,7 @@ public final class NativeSigningService {
  }
  /** Must run inside the scoped transaction that also records what was signed. */
  UUID sign(OperationWorkflow.Actor a,String type,UUID subject,String template,long version,String role,String digest,String attestation,UUID command){
-  var settings=store.signingSettings(a,null);
+  var settings=store.signingSettings(a);
   if(!settings.nativeProvider())throw new WorkflowViolation("signature_provider_disabled");
   // the key row lock comes first, so every check below holds until commit
   var found=jdbc.queryForList(KEY+"AND signer_id=? AND status='ACTIVE' AND valid_until>clock_timestamp() FOR UPDATE",a.cell(),a.facility(),a.actor());

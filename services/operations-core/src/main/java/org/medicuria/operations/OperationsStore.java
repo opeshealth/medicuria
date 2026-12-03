@@ -182,7 +182,7 @@ public final class OperationsStore {
    if(stored==null||stored<1)throw new WorkflowViolation("trusted_evidence_required");
    return new OperationWorkflow.TrustedEvidence(Set.of(step.evidence()));
   }
-  if("verified_signature".equals(step.evidence())&&"M31".equals(current.module())&&!signingSettings(actor,null).externalProvider())throw new WorkflowViolation("signature_provider_disabled");
+  if("verified_signature".equals(step.evidence())&&"M31".equals(current.module())&&!signingSettings(actor).externalProvider())throw new WorkflowViolation("signature_provider_disabled");
   Long count=jdbc.queryForObject(
    "SELECT count(*) FROM medicuria_operations.external_evidence " +
    "WHERE cell_id=? AND facility_id=? AND item_id=? AND for_action=? AND expected_version=? " +
@@ -277,11 +277,18 @@ public final class OperationsStore {
     (String)row.get("field_schema_digest"),(String)row.get("render_version"),templateStorageRef(id,version));
   });
  }
- /** Settings of this facility in force at an instant (null: now). Read in the caller's transaction, so a change applies to the next command without a restart. */
- SigningSettings signingSettings(OperationWorkflow.Actor a,java.sql.Timestamp at){
-  var rows=jdbc.queryForList("SELECT settings::text FROM medicuria_operations.m31_signing_settings WHERE cell_id=? AND facility_id=? AND (?::timestamptz IS NULL OR changed_at<=?) "+
-   "ORDER BY settings_version DESC LIMIT 1",String.class,a.cell(),a.facility(),at,at);
-  return rows.isEmpty()?SigningSettings.DEFAULT:json.convertValue(decode(rows.getFirst()),SigningSettings.class);
+ /** The newest version a second person approved. Read in the caller's transaction, so an approval applies to the next command without a restart. */
+ SigningSettings signingSettings(OperationWorkflow.Actor a){
+  var rows=jdbc.queryForList("SELECT s.settings::text FROM medicuria_operations.m31_signing_settings s JOIN medicuria_operations.m31_signing_settings_decisions d "+
+   "USING(cell_id,facility_id,settings_version) WHERE s.cell_id=? AND s.facility_id=? AND d.approved ORDER BY s.settings_version DESC LIMIT 1",String.class,a.cell(),a.facility());
+  return rows.isEmpty()?SigningSettings.DEFAULT:signingSettings(rows.getFirst());
+ }
+ SigningSettings signingSettings(String body){return json.convertValue(decode(body),SigningSettings.class);}
+ /** Print settings at an instant (null: now). */
+ SigningSettings.Print printSettings(OperationWorkflow.Actor a,java.sql.Timestamp at){
+  var rows=jdbc.queryForList("SELECT branding::text body,reopen_minutes FROM medicuria_operations.m31_print_settings WHERE cell_id=? AND facility_id=? AND (?::timestamptz IS NULL OR changed_at<=?) "+
+   "ORDER BY settings_version DESC LIMIT 1",a.cell(),a.facility(),at,at);
+  return rows.isEmpty()?SigningSettings.Print.DEFAULT:new SigningSettings.Print(json.convertValue(decode((String)rows.getFirst().get("body")),SigningSettings.Branding.class),(Integer)rows.getFirst().get("reopen_minutes"));
  }
  static final String SIGNING_REVIEW="REVIEW_FOR_SIGNATURE",NATIVE_SIGNATURE="native:";
  /** The exact stored bytes a document is signed with. The digest is recomputed; missing or different bytes cannot be signed. */

@@ -126,7 +126,7 @@ final class M14SurgeryPgTest {
   var first=prep.apply(0L,null);var one=svc.prepare(nurse,id,first);assertEquals(one.get("contentDigest"),svc.prepare(nurse,id,first).get("contentDigest"));
   String text=(String)one.get("text");assertTrue(text.contains("synthetic outcome")&&text.contains("CNT1 | 4 | 4")&&text.contains("Chirurgien responsable : "+e.p3),text);
   assertEquals(store.sha(text),one.get("contentDigest"));assertEquals("stale_version",code(()->svc.prepare(nurse,id,prep.apply(0L,null))));
-  signing.saveSettings(officer,new NativeSigningService.SettingsRequest((Long)signing.settings(officer).get("version"),NativeSigningFixture.settings(0,java.util.List.of()),UUID.randomUUID()));
+  NativeSigningFixture.apply(signing,officer,NativeSigningFixture.settings(0,java.util.List.of()));
   UUID key=UUID.fromString((String)signing.request(surgeon,new NativeSigningService.CommandRequest(UUID.randomUUID())).get("credentialId"));
   signing.decide(officer,key,new NativeSigningService.DecisionRequest(true,10,UUID.randomUUID()));
   java.util.function.BiFunction<Actor,Map<String,Object>,M14OperativeSummaryService.SignRequest> sign=(a,v)->new M14OperativeSummaryService.SignRequest(((Number)v.get("version")).longValue(),

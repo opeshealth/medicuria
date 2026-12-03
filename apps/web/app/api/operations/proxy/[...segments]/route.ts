@@ -161,7 +161,7 @@ extraPost.push(m31Content,new RegExp("^M31/documents/"+uuid+"/(?:print-releases|
 // Internal signatures: keys of signers, verification and revocation.
 const m31Keys=/^M31\/(?:signer-credentials|signing-settings)$/;
 extraGet.push(m31Keys,/^M31\/print-branding$/,new RegExp("^M31/documents/"+uuid+"/signatures$"));
-extraPost.push(m31Keys,new RegExp("^M31/signer-credentials/"+uuid+"/(?:decision|revocation)$"),new RegExp("^M31/signatures/"+uuid+"/revocation$"));
+extraPost.push(m31Keys,/^M31\/(?:print-settings|signing-settings\/[1-9][0-9]{0,8}\/decision)$/,new RegExp("^M31/signer-credentials/"+uuid+"/(?:decision|revocation)$"),new RegExp("^M31/signatures/"+uuid+"/revocation$"));
 extraLimited.push(m31Archive);
 extraQuery.push({test:p=>m31Archive.test(p),keys:["status","offset"],validate:(sp,url)=>{
  const status=sp.get("status"),offset=sp.get("offset");

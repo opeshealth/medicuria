@@ -55,7 +55,7 @@ final class M31NativeSigningPgTest {
   service.saveContent(maker,d.id(),new SaveContent(Map.of("reason",text),"fr",d.version(),UUID.randomUUID()));
   return now(d);
  }
- private void save(OperationWorkflow.Actor a,SigningSettings v){signing.saveSettings(a,new SettingsRequest((Long)signing.settings(a).get("version"),v,UUID.randomUUID()));}
+ private void save(OperationWorkflow.Actor a,SigningSettings v){NativeSigningFixture.apply(signing,a,v);}
  private void defaults(){if((Long)signing.settings(approver).get("version")==0)save(approver,NativeSigningFixture.settings(0,List.of()));}
  private UUID key(OperationWorkflow.Actor a){
   defaults();
@@ -203,35 +203,63 @@ final class M31NativeSigningPgTest {
   assertTrue(Set.of("DOCUMENT_SIGNED","stale_version","document_not_signable","signer_credential_missing").containsAll(codes),codes.toString());
  }
  @Test void theFacilityDecidesWhoSignsHowManyCountersignWhichProviderAndTheLetterhead(){
-  ready();var blank=signing.settings(approver);assertEquals(0L,blank.get("version"));
-  // without settings no privilege signs; a change applies at once, to this facility only
+  ready();assertEquals(0L,signing.settings(approver).get("version"));
+  // without settings no privilege signs
   signing.decide(approver,UUID.fromString((String)signing.request(checker,cmd()).get("credentialId")),new DecisionRequest(true,30,UUID.randomUUID()));
   var d=reviewed(stored("Premier"));assertEquals("signing_privilege_missing",code(()->signing.signDocument(checker,d.id(),by(checker,d))));
-  assertEquals("capability_denied",code(()->signing.saveSettings(counter,new SettingsRequest(0L,NativeSigningFixture.settings(0,List.of()),UUID.randomUUID()))));
-  var first=new SettingsRequest(0L,NativeSigningFixture.settings(1,List.of()),UUID.randomUUID());
-  signing.saveSettings(approver,first);assertEquals(1L,signing.saveSettings(approver,first).get("version"),"a repeated command changes once");
-  assertEquals("stale_version",code(()->signing.saveSettings(approver,new SettingsRequest(0L,first.settings(),UUID.randomUUID()))));
-  assertEquals(0L,signing.settings(actor(UUID.randomUUID(),officer,"m31:approve")).get("version"));
+  save(approver,NativeSigningFixture.settings(1,List.of()));assertEquals(0L,signing.settings(actor(UUID.randomUUID(),officer,"m31:approve")).get("version"),"this facility only");
+  var brand=new PrintSettingsRequest(0L,new SigningSettings.Print(new SigningSettings.Branding("Synthetic <Hospital>","Hôpital synthétique","Rue 1","","","Pied de page"),10),UUID.randomUUID());
+  signing.savePrintSettings(approver,brand);assertEquals(1L,signing.savePrintSettings(approver,brand).get("printVersion"),"one person, at once, once");
   signing.signDocument(checker,d.id(),by(checker,d));assertEquals("document_countersignature_missing",service.document(checker,d.id()).get("printRefusal"));
   key(counter);var now=now(d);signing.reviewForCountersignature(counter,d.id(),new DocumentSigningService.ReviewRequest(now.version(),UUID.randomUUID()));
   signing.countersign(counter,d.id(),by(counter,now));assertNull(service.document(checker,d.id()).get("printRefusal"));
   var release=new PrintRequest(now.version(),now.version(),"x","ORIGINAL",UUID.randomUUID());
-  String page=(String)service.release(checker,d.id(),release).get("html");assertTrue(page.contains("Hôpital synthétique")&&page.contains("Pied de page"));
+  var printed=service.release(checker,d.id(),release);String page=(String)printed.get("html");assertTrue(page.contains("Hôpital synthétique")&&page.contains("Pied de page"));
   // the rule of a template goes before the general rule
   var e=reviewed(stored("Autre"));var rule=new SigningSettings.Rule(UUID.fromString((String)e.fields().get("templateRef")),List.of("CHIEF"),List.of(),0);
   save(approver,NativeSigningFixture.settings(0,List.of(rule)));assertEquals("signing_privilege_missing",code(()->signing.signDocument(checker,e.id(),by(checker,e))));
   // provider choice, and the longest validity of a key
-  var b=new SigningSettings.Branding("B","B","","","","");
-  save(approver,new SigningSettings(false,false,10,List.of(),List.of(),b));
+  save(approver,new SigningSettings(false,false,10,List.of(),List.of()));
   assertEquals("signature_provider_disabled",code(()->signing.signDocument(checker,e.id(),by(checker,e))));
   assertEquals("signature_provider_disabled",code(()->reviews.sign(checker,e.id(),new DocumentSigningService.SignRequest(e.version(),(String)e.fields().get("contentDigest"),"EXT-1",UUID.randomUUID()))));
   UUID open=UUID.fromString((String)signing.request(actor(fac,UUID.randomUUID(),"m31:sign"),cmd()).get("credentialId"));
   assertEquals("signer_key_validity_too_long",code(()->signing.decide(approver,open,new DecisionRequest(true,11,UUID.randomUUID()))));
-  assertTrue(((String)service.release(checker,d.id(),release).get("html")).contains("Hôpital synthétique"),"a repeated print keeps its letterhead");
-  for(var bad:List.of(new SigningSettings(true,true,366,List.of(),List.of(),b),new SigningSettings(false,true,9,List.of(),List.of(new SigningSettings.Rule(null,List.of(),List.of("X"),1)),b),
-    new SigningSettings(true,true,9,List.of(),List.of(new SigningSettings.Rule(null,List.of(),List.of(),6)),b),new SigningSettings(true,true,9,List.of("a b"),List.of(),b)))
+  // the reopening window of a print follows the setting; the print keeps its letterhead
+  UUID print=UUID.fromString((String)printed.get("printId"));var plain=new SigningSettings.Branding("B","B","","","","");
+  admin().execute("ALTER TABLE medicuria_operations.document_print_releases DISABLE TRIGGER USER");
+  try{admin().update("UPDATE medicuria_operations.document_print_releases SET released_at=clock_timestamp()-interval '8 minutes' WHERE print_id=?",print);}
+  finally{admin().execute("ALTER TABLE medicuria_operations.document_print_releases ENABLE TRIGGER USER");}
+  assertTrue(((String)service.printed(checker,d.id(),print).get("html")).contains("Hôpital synthétique"));
+  signing.savePrintSettings(approver,new PrintSettingsRequest(1L,new SigningSettings.Print(plain,5),UUID.randomUUID()));assertEquals("not_found",code(()->service.printed(checker,d.id(),print)));
+  assertTrue(((String)service.release(checker,d.id(),release).get("html")).contains("Hôpital synthétique"));
+  for(int minutes:List.of(0,61))assertEquals("invalid_signing_settings",code(()->signing.savePrintSettings(approver,new PrintSettingsRequest(2L,new SigningSettings.Print(plain,minutes),UUID.randomUUID()))));
+  for(var bad:List.of(new SigningSettings(true,true,366,List.of(),List.of()),new SigningSettings(false,true,9,List.of(),List.of(new SigningSettings.Rule(null,List.of(),List.of("X"),1))),
+    new SigningSettings(true,true,9,List.of(),List.of(new SigningSettings.Rule(null,List.of(),List.of(),6))),new SigningSettings(true,true,9,List.of("a b"),List.of())))
    assertEquals("invalid_signing_settings",code(()->save(approver,bad)));
-  assertEquals(3,count("m31_signing_audit_events a JOIN medicuria_operations.m31_signing_outbox o USING(event_id) WHERE a.facility_id=? AND a.action='SIGNING_SETTINGS_CHANGED'",fac));
-  assertThrows(DataAccessException.class,()->admin().execute("UPDATE medicuria_operations.m31_signing_settings SET settings=settings"));
+ }
+ @Test void aChangeOfWhoSignsCountsOnlyAfterADifferentOfficerApprovesThatVersion(){
+  ready();var other=actor(fac,UUID.randomUUID(),"m31:approve");
+  assertEquals("capability_denied",code(()->signing.saveSettings(counter,new SettingsRequest(0L,NativeSigningFixture.settings(0,List.of()),UUID.randomUUID()))));
+  var first=new SettingsRequest(0L,NativeSigningFixture.settings(2,List.of()),UUID.randomUUID());
+  signing.saveSettings(approver,first);var seen=signing.saveSettings(approver,first);
+  assertEquals(1L,seen.get("version"),"a repeated command proposes once");assertEquals(SigningSettings.DEFAULT,seen.get("settings"),"a proposal changes nothing");assertNotNull(seen.get("pending"));
+  assertEquals("stale_version",code(()->signing.saveSettings(approver,new SettingsRequest(0L,first.settings(),UUID.randomUUID()))));
+  java.util.function.Supplier<SettingsDecisionRequest> yes=()->new SettingsDecisionRequest(true,UUID.randomUUID());
+  assertEquals("second_person_required",code(()->signing.decideSettings(approver,1,yes.get())));assertEquals("capability_denied",code(()->signing.decideSettings(counter,1,yes.get())));
+  assertEquals("not_found",code(()->signing.decideSettings(actor(UUID.randomUUID(),second,"m31:approve"),1,yes.get())));
+  // the database refuses the proposer too, under their own name and under a false proposer
+  String sql="INSERT INTO medicuria_operations.m31_signing_settings_decisions(cell_id,facility_id,settings_version,proposed_by,approved,decided_by) VALUES(?,?,1,?,true,?)";
+  for(UUID claimed:List.of(officer,second))assertThrows(DataAccessException.class,()->admin().update(sql,CELL,fac,claimed,officer));
+  // a newer proposal replaces the one that was read: only the exact latest version can be approved
+  signing.saveSettings(other,new SettingsRequest(1L,NativeSigningFixture.settings(1,List.of()),UUID.randomUUID()));assertEquals("stale_version",code(()->signing.decideSettings(other,1,yes.get())));
+  assertThrows(DataAccessException.class,()->admin().update(sql,CELL,fac,officer,other.actor()),"superseded");
+  var approve=yes.get();signing.decideSettings(approver,2,approve);var done=signing.decideSettings(approver,2,approve);
+  assertNull(done.get("pending"));assertEquals(NativeSigningFixture.settings(1,List.of()),done.get("settings"));assertEquals("stale_version",code(()->signing.decideSettings(approver,2,yes.get())));
+  // a rejected proposal never counts
+  signing.saveSettings(approver,new SettingsRequest(2L,SigningSettings.DEFAULT,UUID.randomUUID()));
+  assertEquals(NativeSigningFixture.settings(1,List.of()),signing.decideSettings(other,3,new SettingsDecisionRequest(false,UUID.randomUUID())).get("settings"));
+  assertEquals(5,count("m31_signing_audit_events a JOIN medicuria_operations.m31_signing_outbox o USING(event_id) WHERE a.facility_id=? AND a.action LIKE 'SIGNING_SETTINGS_%'",fac));
+  for(String t:List.of("m31_signing_settings","m31_signing_settings_decisions"))
+   assertThrows(DataAccessException.class,()->admin().execute("DELETE FROM medicuria_operations."+t+" WHERE facility_id='"+fac+"'"),t);
  }
 }

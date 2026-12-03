@@ -1126,7 +1126,7 @@
    },
    "post": {
     "operationId": "NativeSigningApi_post_M_signing_settings",
-    "summary": "Store the next version of the settings. It applies at once.",
+    "summary": "Propose the next version of the signing settings. It counts only after another m31:approve holder approves it.",
     "security": [
      {
       "hospitalWorkforceBearer": []
@@ -1215,6 +1215,179 @@
     ],
     "x-java-controller": "NativeSigningApi",
     "x-required-permission": "any admitted staff member",
+    "responses": {
+     "200": {
+      "description": "Authorized response. Never cached."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "400": {
+      "description": "Invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Missing permission, privilege, valid attestation or second person.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in the caller facility.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "State, version, content, key or idempotency conflict.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Not configured, clock fault or database unavailable (fail closed).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M31/signing-settings/{version}/decision": {
+   "post": {
+    "operationId": "NativeSigningApi_post_M_signing_settings_decision",
+    "summary": "Approve or reject exactly this proposed version, by a different person.",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "NativeSigningApi",
+    "x-required-permission": "m31:approve",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SettingsDecisionRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response. Never cached."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "400": {
+      "description": "Invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Missing permission, privilege, valid attestation or second person.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in the caller facility.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "State, version, content, key or idempotency conflict.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Not configured, clock fault or database unavailable (fail closed).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "version",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/operations/M31/print-settings": {
+   "post": {
+    "operationId": "NativeSigningApi_post_M_print_settings",
+    "summary": "Store branding and the reopening window of prints. Applies at once.",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "NativeSigningApi",
+    "x-required-permission": "m31:approve",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PrintSettingsRequest"
+       }
+      }
+     }
+    },
     "responses": {
      "200": {
       "description": "Authorized response. Never cached."
@@ -1550,8 +1723,7 @@
      "externalProvider",
      "keyDaysMax",
      "operativePrivileges",
-     "documentRules",
-     "branding"
+     "documentRules"
     ],
     "properties": {
      "nativeProvider": {
@@ -1616,44 +1788,95 @@
         }
        }
       }
+     }
+    }
+   },
+   "SettingsDecisionRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "approve",
+     "commandId"
+    ],
+    "properties": {
+     "approve": {
+      "type": "boolean"
      },
-     "branding": {
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   },
+   "PrintSettingsRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "expectedVersion",
+     "settings",
+     "commandId"
+    ],
+    "properties": {
+     "expectedVersion": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "settings": {
       "type": "object",
       "additionalProperties": false,
       "required": [
-       "nameEn",
-       "nameFr",
-       "address",
-       "contact",
-       "footerEn",
-       "footerFr"
+       "branding",
+       "reopenMinutes"
       ],
       "properties": {
-       "nameEn": {
-        "type": "string",
-        "maxLength": 300
+       "branding": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "nameEn",
+         "nameFr",
+         "address",
+         "contact",
+         "footerEn",
+         "footerFr"
+        ],
+        "properties": {
+         "nameEn": {
+          "type": "string",
+          "maxLength": 300
+         },
+         "nameFr": {
+          "type": "string",
+          "maxLength": 300
+         },
+         "address": {
+          "type": "string",
+          "maxLength": 300
+         },
+         "contact": {
+          "type": "string",
+          "maxLength": 300
+         },
+         "footerEn": {
+          "type": "string",
+          "maxLength": 300
+         },
+         "footerFr": {
+          "type": "string",
+          "maxLength": 300
+         }
+        }
        },
-       "nameFr": {
-        "type": "string",
-        "maxLength": 300
-       },
-       "address": {
-        "type": "string",
-        "maxLength": 300
-       },
-       "contact": {
-        "type": "string",
-        "maxLength": 300
-       },
-       "footerEn": {
-        "type": "string",
-        "maxLength": 300
-       },
-       "footerFr": {
-        "type": "string",
-        "maxLength": 300
+       "reopenMinutes": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 60
        }
       }
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
      }
     }
    }

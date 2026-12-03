@@ -265,8 +265,8 @@ public final class DocumentPrintService {
    String refused=refusal(row(actor,id));
    if(refused!=null)throw new WorkflowViolation(refused);
    if(Objects.requireNonNull(jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.document_print_releases WHERE cell_id=? AND facility_id=? "+
-     "AND item_id=? AND print_id=? AND actor_id=? AND released_at>clock_timestamp()-interval '10 minutes'",Long.class,actor.cell(),actor.facility(),
-     id,printId,actor.actor()))<1)throw new WorkflowViolation("not_found");
+     "AND item_id=? AND print_id=? AND actor_id=? AND released_at>clock_timestamp()-make_interval(mins=>?)",Long.class,actor.cell(),actor.facility(),
+     id,printId,actor.actor(),store.printSettings(actor,null).reopenMinutes()))<1)throw new WorkflowViolation("not_found");
    return released(actor,id,printId,true);
   });
  }
@@ -289,7 +289,7 @@ public final class DocumentPrintService {
   out.put("html",M31DocumentRenderer.page(body,new M31DocumentRenderer.Issue(id,printId,number(r.get("document_version")),
    (String)r.get("language"),(String)r.get("print_kind"),number(r.get("copy_number")),number(r.get("print_sequence")),(String)r.get("purpose"),
    (UUID)r.get("actor_id"),stamp(r.get("printed_at")),(String)r.get("signature_ref"),(UUID)r.get("signed_by"),stamp(r.get("signed_at")),
-   digest,(String)r.get("retention_code")),store.signingSettings(actor,(java.sql.Timestamp)r.get("printed_at")).branding()));
+   digest,(String)r.get("retention_code")),store.printSettings(actor,(java.sql.Timestamp)r.get("printed_at")).branding()));
   return out;
  }
 }
