@@ -82,7 +82,7 @@ jobs:
           for role in synqoria_clinical_runtime synqoria_outbox_dispatcher synqoria_lookup_indexer; do
             docker exec synqoria-m13-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE $role LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
           done
-          for migration in services/clinical-core/db/migration/V0*.sql services/clinical-core/db/runtime-authority/R0*.sql; do
+          for migration in services/clinical-core/db/migration/V[0-9]*.sql services/clinical-core/db/runtime-authority/R[0-9]*.sql; do
             docker exec -i synqoria-m13-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -q < "$migration"
           done
           cd services/clinical-core

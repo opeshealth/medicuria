@@ -108,6 +108,19 @@ final class AllergyContractTest {
   assertEquals("UNMAPPED_ENTRY",AllergyFeedProjection.project(tenant,patient,h,List.of(item2,new AllergyFeedProjection.ItemView("allergy","active","confirmed","urn:synthetic:substances","NOMAP",null)),policy,map).reason());
   assertEquals("UNMAPPED_ENTRY",AllergyFeedProjection.project(tenant,patient,h,List.of(new AllergyFeedProjection.ItemView("allergy","active","confirmed",null,null,null)),policy,map).reason());
   assertTrue(AllergyFeedProjection.project(tenant,patient,h,List.of(new AllergyFeedProjection.ItemView("intolerance","active","confirmed","urn:synthetic:substances","NOMAP",null),item2),policy,map).ready(),"entries outside the governed inclusion policy do not block");
+  // every list that cannot be expressed as verified codes still yields a transferable, versioned, empty WITHDRAWN message
+  var many=new ArrayList<AllergyFeedProjection.ItemView>();var mappings=new ArrayList<Object>();
+  for(int i=0;i<=AllergyFeedProjection.M26_MAX_CODES;i++){many.add(new AllergyFeedProjection.ItemView("allergy","active","confirmed","urn:synthetic:substances","N"+i,null));mappings.add(Map.of("system","urn:synthetic:substances","code","N"+i,"feedCode","SYNTH_N"+i));}
+  var blocking=new LinkedHashMap<String,AllergyFeedProjection.Result>();
+  blocking.put("UNMAPPED_ENTRY",AllergyFeedProjection.project(tenant,patient,h,List.of(item2,new AllergyFeedProjection.ItemView("allergy","active","confirmed",null,null,null)),policy,map));
+  blocking.put("REASSESSMENT_REQUIRED",AllergyFeedProjection.project(tenant,patient,h,List.of(),policy,map));
+  blocking.put("FEED_UNCONFIGURED",AllergyFeedProjection.project(tenant,patient,h,List.of(item),policy,null));
+  blocking.put("TOO_MANY_ENTRIES",AllergyFeedProjection.project(tenant,patient,h,many,policy,Map.of("consumer","M26","mappings",mappings)));
+  blocking.forEach((reason,r)->{
+   assertEquals(reason,r.reason());assertTrue(r.ready());assertEquals(List.of("sourceEventId","sourceVersion","allergenCodes","verifiedAt","state"),new ArrayList<>(r.feed().keySet()));
+   assertEquals("WITHDRAWN",r.feed().get("state"));assertEquals(List.of(),r.feed().get("allergenCodes"));assertEquals(8L,r.feed().get("sourceVersion"));
+  });
+  assertEquals("FEED_UNCONFIGURED",AllergyFeedProjection.project(tenant,patient,new AllergyFeedProjection.HeadView("NO_KNOWN_ALLERGIES",9,verified),List.of(),null,null).reason());
   assertEquals("INVALID_STATE",AllergyFeedProjection.project(tenant,patient,new AllergyFeedProjection.HeadView("NONE",1,verified),List.of(),policy,map).reason());
   var nka=AllergyFeedProjection.project(tenant,patient,new AllergyFeedProjection.HeadView("NO_KNOWN_ALLERGIES",9,verified),List.of(),policy,map);
   assertTrue(nka.ready());assertEquals(List.of(),nka.feed().get("allergenCodes"));

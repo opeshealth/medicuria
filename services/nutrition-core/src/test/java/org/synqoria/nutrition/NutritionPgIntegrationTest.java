@@ -601,6 +601,41 @@ class NutritionPgIntegrationTest {
   assertEquals("invalid_transition",code(()->delivery.resolve(nurse,k(),inc,new DeliveryService.ResolveRequest(3,"again"))));
  }
 
+ @Test void withdrawalHoldsOnlyUndeliveredMealsAndCannotBeReplayedAcrossPatients(){
+  baseline();var batch=dispatchedBatch();UUID m1=mealOf(batch,p1),m2=mealOf(batch,p2);
+  var t1=inTransit(m1,"TRAY-WITHDRAWN-1");var t2=inTransit(m2,"TRAY-WITHDRAWN-2");
+  ok(delivery.deliver(porter,k(),id(t2),new DeliveryService.DeliverRequest(ver(t2),p2,"WRISTBAND_SCAN")));
+  UUID ev=k();
+  var withdrawn=new OrderService.Allergies(ev,2,List.of(),clock.instant(),"WITHDRAWN");
+  assertEquals("applied",body(ok(orders.feedAllergies(integrator,k(),p1,withdrawn))).get("status"));
+  assertEquals("HELD",status("meal_services",m1));
+  assertEquals("EXCEPTION",status("trays",id(t1)));
+  assertEquals(List.of(),worklist.detail(clinician,p1).get("allergies"));
+  assertEquals("already_applied",body(ok(orders.feedAllergies(integrator,k(),p1,withdrawn))).get("status"));
+  assertEquals("source_event_conflict",code(()->orders.feedAllergies(integrator,k(),p2,withdrawn)));
+  assertEquals("source_event_conflict",code(()->orders.feedAllergies(integrator,k(),p1,new OrderService.Allergies(ev,2,List.of(),clock.instant()))));
+  assertEquals("DELIVERED",status("meal_services",m2));assertEquals("DELIVERED",status("trays",id(t2)));
+  // A later withdrawal for the patient who has already received a meal preserves that delivery record.
+  ok(orders.feedAllergies(integrator,k(),p2,new OrderService.Allergies(k(),2,List.of(),clock.instant(),"UNKNOWN")));
+  assertEquals("DELIVERED",status("meal_services",m2));assertEquals("DELIVERED",status("trays",id(t2)));
+  assertEquals(1L,admin.queryForObject("SELECT count(*) FROM synqoria_nutrition.audit_events WHERE aggregate_id=? AND action='HOLD'",Long.class,m1));
+ }
+
+ @Test void invalidStateCodeCombinationsCannotCreateOrReplaceAnAssessment(){
+  patient(p1,"SYNTHETIC-PATIENT","W1","B01");UUID event=k();
+  for(var bad:List.of(new OrderService.Allergies(event,1,null,clock.instant()),
+    new OrderService.Allergies(event,1,List.of(),clock.instant(),"LISTED"),
+    new OrderService.Allergies(event,1,List.of("SYNTH_ONE"),clock.instant(),"NO_KNOWN"),
+    new OrderService.Allergies(event,1,List.of("SYNTH_ONE"),clock.instant(),"UNKNOWN"),
+    new OrderService.Allergies(event,1,List.of(),clock.instant(),"UNREVIEWED"))){
+   assertEquals("invalid_allergy_feed",code(()->orders.feedAllergies(integrator,k(),p1,bad)));
+  }
+  assertEquals(0L,admin.queryForObject("SELECT count(*) FROM synqoria_nutrition.consumed_events WHERE source_event_id=?",Long.class,event));
+  ok(orders.feedAllergies(integrator,k(),p1,new OrderService.Allergies(event,1,List.of(),clock.instant(),"UNKNOWN")));
+  var proposal=body(ok(orders.prescribe(clinician,k(),req(p1,"REGULAR","NORMAL",List.of(),List.of("LUNCH")))));
+  assertEquals("allergy_reconciliation_required",code(()->orders.approve(approver,k(),id(proposal),new OrderService.TransitionRequest(ver(proposal),"checked"))));
+ }
+
  @Test void feedRejectsStaleAndUnknownPatients(){
   assertEquals("patient_unknown",code(()->orders.feedAllergies(integrator,k(),UUID.randomUUID(),new OrderService.Allergies(k(),1,List.of(),clock.instant()))));
   patient(p1,"SYNTHETIC-PATIENT-001","W1","B01");

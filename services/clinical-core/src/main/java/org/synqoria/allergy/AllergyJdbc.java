@@ -141,9 +141,12 @@ public final class AllergyJdbc {
   else if(SafetySql.exec(c,"UPDATE allergy_list_state SET list_version=?,assessment_state=?,assessment_id=? WHERE tenant_id=? AND patient_id=? AND list_version=?",newVersion,state,assessmentId,a.tenantId(),patient,old.get().listVersion())!=1)throw new SafetyRefused("stale_revision");
  }
  private static void listEvent(Connection c,TrustedAccessContext a,UUID patient,long listVersion,String state,long revision,UUID command) throws SQLException {
+  UUID eventId=UUID.randomUUID();
   Map<String,Object> p=new LinkedHashMap<>();p.put("patientId",patient.toString());p.put("listVersion",listVersion);p.put("assessmentState",state);p.put("safetyRevision",revision);
   SafetySql.exec(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,'allergy_list',?,?,'allergy.list_changed',1,?,?::jsonb)",
-   a.tenantId(),a.facilityId(),UUID.randomUUID(),patient,listVersion,command,SafetyJson.render(p));
+   a.tenantId(),a.facilityId(),eventId,patient,listVersion,command,SafetyJson.render(p));
+  SafetySql.exec(c,"INSERT INTO public.m07_nutrition_feed_events (tenant_id,facility_id,outbox_event_id,patient_id,list_version,projection) VALUES (?,?,?,?,?,?::jsonb)",
+   a.tenantId(),a.facilityId(),eventId,patient,listVersion,SafetyJson.render(nutritionProjection(c,a,patient)));
  }
  private static PatientSafetyState.SafetyInputChange change(UUID patient,long listVersion,String state,String source,UUID command,String auth,Instant now){
   return new PatientSafetyState.SafetyInputChange(AllergyModel.MODULE,AllergyModel.INPUT_ID,AllergyModel.ENTITY_TYPE,patient,listVersion,state,now,source,command,auth);
@@ -523,11 +526,8 @@ public final class AllergyJdbc {
   });
  }
 
- /** M26 pull projection. Returns {feedStatus: READY, feed:{AllergyFeed}} or {feedStatus: NOT_FEEDABLE, reason}. */
- public Map<String,Object> feed(TrustedAccessContext a,UUID patient,Instant now){
-  String auth=gate.authorizationRef();
-  return guarded(a,patient,"allergy.read.feed",null,auth,"allergy:feed",c->{
-   patientVisible(c,a,patient);
+ /** Render only the recipient-approved fields for a particular clinical list revision. */
+ private static Map<String,Object> nutritionProjection(Connection c,TrustedAccessContext a,UUID patient) throws SQLException {
    Optional<Head> h=head(c,a,patient);List<Item> items=currentItems(c,a,patient);
    var policy=SafetyGovernedConfig.active(c,a.tenantId(),SafetyGovernedConfig.M07_FEED_POLICY).map(SafetyGovernedConfig.Config::payload).orElse(null);
    var map=SafetyGovernedConfig.active(c,a.tenantId(),SafetyGovernedConfig.M07_FEED_CODE_MAP).map(SafetyGovernedConfig.Config::payload).orElse(null);
@@ -535,7 +535,17 @@ public final class AllergyJdbc {
    for(Item i:items)views.add(new AllergyFeedProjection.ItemView(i.e().type(),i.e().clinicalStatus(),i.e().verificationStatus(),i.e().substanceSystem(),i.e().substanceCode(),i.e().substanceVersion()));
    var res=AllergyFeedProjection.project(a.tenantId(),patient,h.map(x->new AllergyFeedProjection.HeadView(x.state(),x.listVersion(),x.updatedAt())).orElse(null),views,policy,map);
    Map<String,Object> m=new LinkedHashMap<>();m.put("feedStatus",res.status());
-   if(res.ready())m.put("feed",res.feed());else m.put("reason",res.reason());
+   if(res.ready())m.put("feed",res.feed());
+   if(res.reason()!=null)m.put("reason",res.reason());
+   return m;
+ }
+
+ /** M26 pull projection. Returns {feedStatus: READY, feed:{AllergyFeed}} (with a reason when the feed is WITHDRAWN) or {feedStatus: NOT_FEEDABLE, reason} for an unassessed patient. */
+ public Map<String,Object> feed(TrustedAccessContext a,UUID patient,Instant now){
+  String auth=gate.authorizationRef();
+  return guarded(a,patient,"allergy.read.feed",null,auth,"allergy:feed",c->{
+   patientVisible(c,a,patient);
+   var m=nutritionProjection(c,a,patient);
    SafetyAudit.record(c,a,patient,AllergyModel.MODULE,"allergy.read.feed",null,auth,"OK",null);
    return m;
   });

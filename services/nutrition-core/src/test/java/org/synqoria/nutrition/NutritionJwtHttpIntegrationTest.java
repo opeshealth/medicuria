@@ -38,7 +38,7 @@ import org.springframework.security.web.SecurityFilterChain;
  WorklistService.class,PrintService.class,NutritionJwtHttpIntegrationTest.Cfg.class},webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,
  properties={"synqoria.nutrition.db-runtime-role=synqoria_nutrition_runtime","synqoria.nutrition.allergy-max-age-hours=24","synqoria.nutrition.meal-window-minutes=120"})
 class NutritionJwtHttpIntegrationTest {
- static final String ISSUER="https://issuer.synthetic.test",AUDIENCE="synqoria-nutrition";
+ static final String ISSUER=System.getProperty("synqoria.fixture.issuer","https://issuer.synthetic.test"),AUDIENCE="synqoria-nutrition";
  static final UUID CELL=UUID.fromString("02600000-0000-4000-8000-000000000001"),FAC=UUID.fromString("02600000-0000-4000-8000-000000000002"),
   USER=UUID.fromString("02600000-0000-4000-8000-000000000003");
  static KeyPair KEYS,OTHER;
@@ -158,18 +158,32 @@ class NutritionJwtHttpIntegrationTest {
    .header("Content-Type","application/json").PUT(HttpRequest.BodyPublishers.ofString(context(5,"W1"))).build();
   assertEquals(422,client.send(noKey,HttpResponse.BodyHandlers.ofString()).statusCode(),"commands without an idempotency key are refused");
  }
- @Test void expirySweepAndPrintRoutesEnforcePermissionsAndNeverIssue()throws Exception{
-  var sweep="/api/v1/nutrition/orders/expiry-sweep";
-  assertEquals(401,call("POST",sweep,null,"{}").statusCode(),"no token");
-  assertEquals(403,call("POST",sweep,good("m26:order_cancel"),"{}").statusCode(),"a clinical cancel grant cannot sweep");
-  assertEquals(403,call("POST",sweep,good("m26:order_approve"),"{}").statusCode(),"approval grant cannot sweep");
-  var ok=call("POST",sweep,good("m26:order_expire"),"{\"limit\":10}");
-  assertEquals(200,ok.statusCode(),ok.body());assertTrue(ok.body().contains("\"expired\":0"),ok.body());
-  assertEquals(422,call("POST",sweep,good("m26:order_expire"),"{\"limit\":9999}").statusCode(),"limit is bounded");
-  UUID id=UUID.randomUUID();
-  assertEquals(403,call("GET","/api/v1/nutrition/print/orders/"+id,good("m26:worklist_read"),null).statusCode());
-  assertEquals(404,call("GET","/api/v1/nutrition/print/orders/"+id,good("m26:order_read"),null).statusCode(),"unknown or foreign order is not disclosed");
-  assertEquals(403,call("GET","/api/v1/nutrition/print/trays/"+id,good("m26:order_read"),null).statusCode());
-  assertEquals(404,call("GET","/api/v1/nutrition/print/trays/"+id,good("m26:delivery_read"),null).statusCode());
- }
+ @Test void expirySweepAndPrintRoutesEnforcePermissionsAndNeverIssue()throws Exception{
+
+  var sweep="/api/v1/nutrition/orders/expiry-sweep";
+
+  assertEquals(401,call("POST",sweep,null,"{}").statusCode(),"no token");
+
+  assertEquals(403,call("POST",sweep,good("m26:order_cancel"),"{}").statusCode(),"a clinical cancel grant cannot sweep");
+
+  assertEquals(403,call("POST",sweep,good("m26:order_approve"),"{}").statusCode(),"approval grant cannot sweep");
+
+  var ok=call("POST",sweep,good("m26:order_expire"),"{\"limit\":10}");
+
+  assertEquals(200,ok.statusCode(),ok.body());assertTrue(ok.body().contains("\"expired\":0"),ok.body());
+
+  assertEquals(422,call("POST",sweep,good("m26:order_expire"),"{\"limit\":9999}").statusCode(),"limit is bounded");
+
+  UUID id=UUID.randomUUID();
+
+  assertEquals(403,call("GET","/api/v1/nutrition/print/orders/"+id,good("m26:worklist_read"),null).statusCode());
+
+  assertEquals(404,call("GET","/api/v1/nutrition/print/orders/"+id,good("m26:order_read"),null).statusCode(),"unknown or foreign order is not disclosed");
+
+  assertEquals(403,call("GET","/api/v1/nutrition/print/trays/"+id,good("m26:order_read"),null).statusCode());
+
+  assertEquals(404,call("GET","/api/v1/nutrition/print/trays/"+id,good("m26:delivery_read"),null).statusCode());
+
+ }
+
 }

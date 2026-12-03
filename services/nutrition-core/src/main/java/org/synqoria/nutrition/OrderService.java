@@ -2,6 +2,7 @@ package org.synqoria.nutrition;
 
 import static org.synqoria.nutrition.Db.m;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.stereotype.Service;
@@ -19,7 +20,12 @@ public class OrderService {
  // ------------------------------------------------------------------ clinical feed (consumed contracts)
  public record PatientContext(UUID sourceEventId,long identityVersion,String patientLabel,String wardCode,String bedCode,
    boolean admitted,Instant verifiedAt){}
- public record Allergies(UUID sourceEventId,long sourceVersion,List<String> allergenCodes,Instant verifiedAt){}
+ public record Allergies(UUID sourceEventId,long sourceVersion,List<String> allergenCodes,Instant verifiedAt,
+                         @JsonInclude(JsonInclude.Include.NON_NULL) String state){
+  public Allergies(UUID sourceEventId,long sourceVersion,List<String> allergenCodes,Instant verifiedAt){
+   this(sourceEventId,sourceVersion,allergenCodes,verifiedAt,null);
+  }
+ }
  public record FastingFeed(UUID sourceEventId,UUID patientRef,long sourceVersion,String status,String reasonCode,
    Instant startsAt,Instant endsAt,Instant verifiedAt){}
 
@@ -63,25 +69,43 @@ public class OrderService {
   a.require(Perm.CLINICAL_FEED);
   return db.command(a,cmd,"FEED_ALLERGY|"+patient,r,()->{
    requireFresh(r.verifiedAt(),db.clock.instant());
+   if(r.sourceEventId()==null||r.allergenCodes()==null)throw new Violation("invalid_allergy_feed");
    List<String> codes=Domain.codes(r.allergenCodes(),64,"allergen_codes");
    if(r.sourceVersion()<1)throw new Violation("invalid_source_version");
-   if(!consume(a,r.sourceEventId(),"ALLERGY"))return new Reply(200,m("status","already_applied"));
-   if(db.rows("SELECT 1 FROM synqoria_nutrition.patient_context WHERE patient_ref=?",patient).isEmpty())throw new Violation("patient_unknown");
-   List<Map<String,Object>> cur=db.rows("SELECT source_version FROM synqoria_nutrition.allergy_snapshots WHERE patient_ref=? FOR UPDATE",patient);
-   String[] arr=codes.toArray(new String[0]);
-   if(cur.isEmpty())
-    db.jdbc.update("INSERT INTO synqoria_nutrition.allergy_snapshots(cell_id,facility_id,patient_ref,allergen_codes,no_known_allergies,"+
-     "source_version,verified_at,source_event_id) VALUES (?,?,?,?,?,?,?,?)",a.cell(),a.facility(),patient,arr,codes.isEmpty(),
-     r.sourceVersion(),Timestamp(r.verifiedAt()),r.sourceEventId());
-   else{
-    if(((Number)cur.getFirst().get("sourceVersion")).longValue()>=r.sourceVersion())throw new Violation("stale_source_version");
-    db.jdbc.update("UPDATE synqoria_nutrition.allergy_snapshots SET allergen_codes=?,no_known_allergies=?,source_version=?,verified_at=?,"+
-     "source_event_id=?,updated_at=clock_timestamp() WHERE patient_ref=?",arr,codes.isEmpty(),r.sourceVersion(),Timestamp(r.verifiedAt()),
-     r.sourceEventId(),patient);
+   String state=r.state()==null?(codes.isEmpty()?"NO_KNOWN":"LISTED"):r.state();
+   if(!Set.of("LISTED","NO_KNOWN","UNKNOWN","WITHDRAWN").contains(state)
+      || ("LISTED".equals(state) == codes.isEmpty()))throw new Violation("invalid_allergy_feed");
+   boolean withdrawn="UNKNOWN".equals(state)||"WITHDRAWN".equals(state);
+   // Serialize initial inserts as well as later updates for this patient in the current RLS scope.
+   if(db.rows("SELECT 1 FROM synqoria_nutrition.patient_context WHERE patient_ref=? FOR UPDATE",patient).isEmpty())throw new Violation("patient_unknown");
+   var current=db.rows("SELECT * FROM synqoria_nutrition.allergy_snapshots WHERE patient_ref=? FOR UPDATE",patient);
+   String fingerprint=Db.sha(db.encode(List.of(patient,r.sourceVersion(),state,codes,r.verifiedAt())));
+   if(db.jdbc.update("INSERT INTO synqoria_nutrition.consumed_events(cell_id,facility_id,source_event_id,kind,allergy_fingerprint) "+
+     "VALUES (?,?,?,'ALLERGY',?) ON CONFLICT DO NOTHING",a.cell(),a.facility(),r.sourceEventId(),fingerprint)==0){
+    var event=db.one("SELECT kind,allergy_fingerprint FROM synqoria_nutrition.consumed_events WHERE source_event_id=?",r.sourceEventId());
+    boolean identical=fingerprint.equals(event.get("allergyFingerprint"));
+    // Pre-1.1 events had no fingerprint. Verify a retry against the stored snapshot when still current.
+    if(!identical && event.get("allergyFingerprint")==null && "ALLERGY".equals(event.get("kind")) && !current.isEmpty()){
+     var old=current.getFirst();
+     identical=r.sourceEventId().equals(old.get("sourceEventId"))
+       && r.sourceVersion()==((Number)old.get("sourceVersion")).longValue()
+       && !withdrawn && codes.equals(old.get("allergenCodes")) && r.verifiedAt().equals(Instant.parse((String)old.get("verifiedAt")));
+    }
+    if(!identical)throw new Violation("source_event_conflict");
+    return new Reply(200,m("status","already_applied"));
    }
-   db.audit(a,cmd,"ALLERGY_SNAPSHOT",patient,"FEED_APPLIED",null,codes.isEmpty()?"NO_KNOWN":"LISTED",r.sourceVersion(),
+   if(!current.isEmpty() && ((Number)current.getFirst().get("sourceVersion")).longValue()>=r.sourceVersion())
+    throw new Violation("stale_source_version");
+   db.jdbc.update("INSERT INTO synqoria_nutrition.allergy_snapshots(cell_id,facility_id,patient_ref,allergen_codes,no_known_allergies,"+
+    "source_version,verified_at,source_event_id,withdrawal_state) VALUES (?,?,?,?,?,?,?,?,?) "+
+    "ON CONFLICT(cell_id,facility_id,patient_ref) DO UPDATE SET allergen_codes=EXCLUDED.allergen_codes, "+
+    "no_known_allergies=EXCLUDED.no_known_allergies, source_version=EXCLUDED.source_version, verified_at=EXCLUDED.verified_at, "+
+    "source_event_id=EXCLUDED.source_event_id, withdrawal_state=EXCLUDED.withdrawal_state,updated_at=clock_timestamp()",
+    a.cell(),a.facility(),patient,codes.toArray(new String[0]),"NO_KNOWN".equals(state),r.sourceVersion(),Timestamp(r.verifiedAt()),
+    r.sourceEventId(),withdrawn?state:null);
+   db.audit(a,cmd,"ALLERGY_SNAPSHOT",patient,"FEED_APPLIED",null,state,r.sourceVersion(),
     m("sourceEventId",r.sourceEventId().toString(),"allergenCount",codes.size()));
-    reviewOpenMeals(a,cmd,patient,null);
+   reviewOpenMeals(a,cmd,patient,withdrawn?"ALLERGY_UNKNOWN":null);
    return new Reply(200,m("status","applied","sourceVersion",r.sourceVersion()));
   });
  }
@@ -178,7 +202,7 @@ public class OrderService {
    if(!"PRESCRIBED".equals(cur.get("status")))throw new Violation("invalid_transition");
    if(a.id().equals(cur.get("prescriberId")))throw new Violation("approver_must_be_independent");
    UUID patient=(UUID)cur.get("patientRef");
-   List<Map<String,Object>> al=db.rows("SELECT * FROM synqoria_nutrition.allergy_snapshots WHERE patient_ref=? FOR SHARE",patient);
+   List<Map<String,Object>> al=db.rows("SELECT * FROM synqoria_nutrition.allergy_snapshots WHERE patient_ref=? AND withdrawal_state IS NULL FOR SHARE",patient);
    if(al.isEmpty())throw new Violation("allergy_reconciliation_required",List.of("ALLERGY_UNKNOWN"));
    if(Instant.parse((String)al.getFirst().get("verifiedAt")).plus(db.maxAllergyAge).isBefore(db.clock.instant()))
     throw new Violation("allergy_reconciliation_required",List.of("ALLERGY_OUTDATED"));

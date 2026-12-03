@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "SYNQORIA M07 allergies, intolerances and reconciliation (GATED BUILD - DO NOT ENABLE until Issue #71 sign-off)",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Dark by default: every operation answers 503 module_not_authorized unless SYNQORIA_M07_ENABLED=true AND SYNQORIA_M07_AUTHORIZATION_REF are configured. Scope (tenant, facility, actor, capabilities) comes only from the verified bearer. Capabilities: allergy:read, allergy:record, allergy:correct, allergy:assess, allergy:reconcile (maker), allergy:reconcile:check (checker), allergy:feed. Shapes follow HL7 FHIR R4 AllergyIntolerance; terminology is by reference only. No clinical content is supplied."
  },
  "components": {
@@ -22,7 +22,7 @@
      "allergenCodes",
      "verifiedAt"
     ],
-    "description": "Identical in shape to the M26 nutrition-core AllergyFeed schema (contracts/openapi/synqoria-m26-nutrition-v1.yaml). An empty allergenCodes list is produced ONLY from an explicit NO_KNOWN_ALLERGIES assessment.",
+    "description": "M26 AllergyFeed 1.1. An absent state retains the verified legacy interpretation (empty codes = NO_KNOWN, otherwise LISTED). A versioned UNKNOWN (the assessment is unknown) or WITHDRAWN (an assessment exists but cannot be expressed as verified codes) carries no codes, voids the earlier snapshot and never asserts absence of allergies.",
     "properties": {
      "sourceEventId": {
       "type": "string",
@@ -43,8 +43,61 @@
      "verifiedAt": {
       "type": "string",
       "format": "date-time"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "LISTED",
+       "NO_KNOWN",
+       "UNKNOWN",
+       "WITHDRAWN"
+      ]
      }
-    }
+    },
+    "allOf": [
+     {
+      "if": {
+       "required": [
+        "state"
+       ],
+       "properties": {
+        "state": {
+         "const": "LISTED"
+        }
+       }
+      },
+      "then": {
+       "properties": {
+        "allergenCodes": {
+         "minItems": 1
+        }
+       }
+      }
+     },
+     {
+      "if": {
+       "required": [
+        "state"
+       ],
+       "properties": {
+        "state": {
+         "enum": [
+          "NO_KNOWN",
+          "UNKNOWN",
+          "WITHDRAWN"
+         ]
+        }
+       }
+      },
+      "then": {
+       "properties": {
+        "allergenCodes": {
+         "maxItems": 0
+        }
+       }
+      }
+     }
+    ]
    },
    "AllergyFeedResponse": {
     "type": "object",
@@ -1166,7 +1219,7 @@
       "description": "Module not authorized (code module_not_authorized: SYNQORIA_M07_ENABLED=true and SYNQORIA_M07_AUTHORIZATION_REF are both required), governed configuration empty, lock budget exhausted or unavailable (fail closed)"
      },
      "200": {
-      "description": "feedStatus READY with feed (AllergyFeed) or NOT_FEEDABLE with reason NOT_ASSESSED, UNKNOWN, FEED_UNCONFIGURED, UNMAPPED_ENTRY, REASSESSMENT_REQUIRED, TOO_MANY_ENTRIES",
+      "description": "feedStatus READY with feed (AllergyFeed). Every committed list version is transferable. A feed in state WITHDRAWN is accompanied by reason FEED_UNCONFIGURED, UNMAPPED_ENTRY, REASSESSMENT_REQUIRED or TOO_MANY_ENTRIES, which stays in M07. NOT_FEEDABLE with reason NOT_ASSESSED only when no assessment exists",
       "content": {
        "application/json": {
         "schema": {

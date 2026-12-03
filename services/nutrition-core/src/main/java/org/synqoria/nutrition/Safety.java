@@ -35,7 +35,7 @@ public class Safety {
   List<UUID> cur=db.jdbc.query("SELECT id FROM synqoria_nutrition.dietary_orders WHERE patient_ref=? AND status='APPROVED'",
    (rs,n)->rs.getObject(1,UUID.class),patient);
   if(!cur.isEmpty())current=cur.getFirst();
-  List<Map<String,Object>> al=db.rows("SELECT * FROM synqoria_nutrition.allergy_snapshots WHERE patient_ref=?",patient);
+  List<Map<String,Object>> al=db.rows("SELECT * FROM synqoria_nutrition.allergy_snapshots WHERE patient_ref=? AND withdrawal_state IS NULL FOR SHARE",patient);
   List<Fasting> fasting=db.jdbc.query("SELECT status,starts_at,ends_at FROM synqoria_nutrition.fasting_instructions WHERE patient_ref=?",
    (rs,n)->new Fasting(rs.getString(1),rs.getObject(2,java.time.OffsetDateTime.class).toInstant(),
     rs.getObject(3,java.time.OffsetDateTime.class)==null?null:rs.getObject(3,java.time.OffsetDateTime.class).toInstant()),patient);

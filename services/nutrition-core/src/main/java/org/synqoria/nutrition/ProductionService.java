@@ -197,7 +197,7 @@ public class ProductionService {
    if(d.note()!=null&&d.note().length()>300)throw new Violation("invalid_note");
    if(d.approve()){
     Map<String,Object> meal=db.one("SELECT * FROM synqoria_nutrition.meal_services WHERE id=? FOR UPDATE",s.get("mealServiceId"));
-    List<Map<String,Object>> al=db.rows("SELECT allergen_codes FROM synqoria_nutrition.allergy_snapshots WHERE patient_ref=?",meal.get("patientRef"));
+    List<Map<String,Object>> al=db.rows("SELECT allergen_codes FROM synqoria_nutrition.allergy_snapshots WHERE patient_ref=? AND withdrawal_state IS NULL FOR SHARE",meal.get("patientRef"));
     if(al.isEmpty())throw new Violation("substitution_allergen_conflict",List.of("ALLERGY_UNKNOWN"));
     @SuppressWarnings("unchecked") List<String> patient=(List<String>)al.getFirst().get("allergenCodes");
     @SuppressWarnings("unchecked") List<String> subst=(List<String>)s.get("substituteAllergens");

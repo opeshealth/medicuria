@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SYNQORIA M26 Catering and Dietary Orders API
-  version: 1.0.0
+  version: 1.1.0
   summary: Dietary orders, meal production planning and meal delivery for one hospital cell and facility.
   description: |
     Versioned contract for canonical screens M26-S01..S04. Implemented by `services/nutrition-core`.
@@ -555,8 +555,14 @@ components:
       properties:
         sourceEventId: {type: string, format: uuid}
         sourceVersion: {type: integer, minimum: 1}
-        allergenCodes: {type: array, maxItems: 64, items: {$ref: '#/components/schemas/Code'}, description: Empty list means verified no known allergies. A patient with no snapshot is UNKNOWN, not allergy-free.}
+        allergenCodes: {type: array, maxItems: 64, items: {$ref: '#/components/schemas/Code'}, description: Omitted state retains legacy verified semantics. UNKNOWN and WITHDRAWN invalidate the previous assessment.}
         verifiedAt: {type: string, format: date-time}
+        state: {type: string, enum: [LISTED, NO_KNOWN, UNKNOWN, WITHDRAWN]}
+      allOf:
+        - if: {required: [state], properties: {state: {const: LISTED}}}
+          then: {properties: {allergenCodes: {minItems: 1}}}
+        - if: {required: [state], properties: {state: {enum: [NO_KNOWN, UNKNOWN, WITHDRAWN]}}}
+          then: {properties: {allergenCodes: {maxItems: 0}}}
     FastingFeed:
       type: object
       additionalProperties: false

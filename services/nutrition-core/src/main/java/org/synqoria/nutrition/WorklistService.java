@@ -26,7 +26,7 @@ public class WorklistService {
  private static final String BASE=
   " FROM synqoria_nutrition.patient_context pc"+
   " LEFT JOIN synqoria_nutrition.dietary_orders o ON o.patient_ref=pc.patient_ref AND o.status='APPROVED'"+
-  " LEFT JOIN synqoria_nutrition.allergy_snapshots al ON al.patient_ref=pc.patient_ref"+
+  " LEFT JOIN synqoria_nutrition.allergy_snapshots al ON al.patient_ref=pc.patient_ref AND al.withdrawal_state IS NULL"+
   " LEFT JOIN LATERAL (SELECT f.ends_at,f.reason_code FROM synqoria_nutrition.fasting_instructions f WHERE f.patient_ref=pc.patient_ref"+
   "  AND f.status='ACTIVE' AND f.starts_at<=? AND (f.ends_at IS NULL OR f.ends_at>?) ORDER BY f.ends_at DESC NULLS FIRST LIMIT 1) fa ON true"+
   " LEFT JOIN LATERAL (SELECT ms.id,ms.status,ms.meal_type,ms.meal_date,ms.hold_reason,ms.updated_at FROM synqoria_nutrition.meal_services ms"+
@@ -105,7 +105,7 @@ public class WorklistService {
    Map<String,Object> pc=db.one("SELECT patient_ref,patient_label,ward_code,bed_code,admitted,identity_version,verified_at FROM synqoria_nutrition.patient_context WHERE patient_ref=?",patient);
    Map<String,Object> out=new LinkedHashMap<>(pc);
    out.put("orders",db.rows("SELECT * FROM synqoria_nutrition.dietary_orders WHERE patient_ref=? ORDER BY created_at DESC,id LIMIT 20",patient));
-   out.put("allergies",db.rows("SELECT allergen_codes,no_known_allergies,source_version,verified_at FROM synqoria_nutrition.allergy_snapshots WHERE patient_ref=?",patient));
+   out.put("allergies",db.rows("SELECT allergen_codes,no_known_allergies,source_version,verified_at FROM synqoria_nutrition.allergy_snapshots WHERE patient_ref=? AND withdrawal_state IS NULL",patient));
    out.put("fasting",db.rows("SELECT instruction_ref,status,reason_code,starts_at,ends_at,source_version FROM synqoria_nutrition.fasting_instructions WHERE patient_ref=? ORDER BY starts_at DESC LIMIT 20",patient));
    out.put("meals",db.rows("SELECT id,meal_date,meal_type,status,hold_reason,diet_category,texture,updated_at,version FROM synqoria_nutrition.meal_services WHERE patient_ref=? ORDER BY meal_date DESC,updated_at DESC LIMIT 30",patient));
    return out;
