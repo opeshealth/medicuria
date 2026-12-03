@@ -80,6 +80,18 @@ public final class ProductionCompositionRoot {
    if(!r.next()||!r.getBoolean(1)||!r.getBoolean(2))throw no("clinical_database_schema_missing");
   }catch(SQLException e){throw no("clinical_database_unavailable");}
  }
+ /**
+  * A process that declares M39 placements starts only where every clinical table carries the cell write fence (V145), so a table added without it cannot bypass
+  * a migration fence. The placement and epoch themselves are checked by the database in every write transaction.
+  */
+ private static void verifyCellFence(ProductionConfig cfg,DataSource ds){
+  if(cfg.cellPlacements()==null)return;
+  try(Connection c=ds.getConnection();Statement s=c.createStatement();
+      ResultSet r=s.executeQuery("SELECT count(*),coalesce(current_setting('app.m39_cell_id',true),''),coalesce(current_setting('app.m39_cell_placements',true),'') FROM public.m39_unfenced_clinical_tables()")){
+   if(!r.next()||r.getLong(1)!=0)throw no("cell_fence_incomplete");
+   if(!cfg.cell().toString().equals(r.getString(2))||!cfg.cellPlacements().equals(r.getString(3)))throw no("cell_placement_not_declared");
+  }catch(SQLException e){throw no("cell_fence_unavailable");}
+ }
  private static boolean ping(DataSource ds){
   try(Connection c=ds.getConnection();Statement s=c.createStatement();ResultSet r=s.executeQuery("SELECT 1")){return r.next();}catch(SQLException e){return false;}
  }
@@ -163,6 +175,7 @@ public final class ProductionCompositionRoot {
 
   verifyRestrictedRole(clinical,"clinical_database");
   verifySchema(clinical);
+  verifyCellFence(cfg,clinical);
   verifyRestrictedRole(rosterDb,"roster_database");
   var roster=new WorkforceGrantRoster(rosterDb,cfg.cell(),cfg.tenant(),care,clock);
   try{roster.probe();}catch(SQLException e){throw no("roster_unavailable");}
@@ -220,7 +233,7 @@ public final class ProductionCompositionRoot {
   final PatientAttributeKeys patientKeys=attributeKeys;
   PatientAttributeHttpHandler.IndexRunners indexRunners=null;
   if(cfg.lookupIndexerDb()!=null&&PatientAttributeKeys.usable(patientKeys)){
-   DataSource indexerDb=driverManager(cfg.lookupIndexerDb());verifyRestrictedRole(indexerDb,"lookup_indexer_database");
+   DataSource indexerDb=driverManager(cfg,cfg.lookupIndexerDb());verifyRestrictedRole(indexerDb,"lookup_indexer_database");
    indexRunners=actor->new PatientLookupIndexRunner(()->{Connection c=indexerDb.getConnection();try{c.setAutoCommit(false);ScopedDbTransaction.bind(c,actor);return c;}catch(SQLException|RuntimeException e){try{c.close();}catch(SQLException ignored){/* the original failure is the one to report */}throw e;}},patientKeys.hmacKey());
   }
   var patientAttributes=new PatientAttributeHttpHandler(bearer,a->new PatientAttributeService(()->scoped.open(a),patientKeys,cfg.patientSearchesPerMinute()),indexRunners,clock);
@@ -298,7 +311,7 @@ public final class ProductionCompositionRoot {
     route("imaging",u->startsWith(u,"/api/v1/imaging/"),imaging));
   org.synqoria.events.ClinicalOutboxRunner outbox=null;
   if(cfg.outboxDb()!=null){
-   DataSource outboxDb=driverManager(cfg.outboxDb());verifyRestrictedRole(outboxDb,"outbox_database");
+   DataSource outboxDb=driverManager(cfg,cfg.outboxDb());verifyRestrictedRole(outboxDb,"outbox_database");
    outbox=org.synqoria.facility.BedProjectionOutbox.runner(clinical,org.synqoria.facility.BedProjectionOutbox.connections(outboxDb),clock);
   }else warnings.add("SYNQORIA_OUTBOX_DB is not configured: clinical outbox events stay pending and the bed-state projection is not updated.");
   return new Assembly(new ProductionRouter(routes),verifier,List.copyOf(warnings),outbox);
@@ -324,9 +337,16 @@ public final class ProductionCompositionRoot {
   return server;
  }
 
- static DataSource driverManager(ProductionConfig.Database db){
+ /**
+  * Every connection declares the cell and placement epochs this process was started for. The V145 triggers compare them with the locally locked placement in
+  * each write transaction. The values come from the process configuration and never from the database, so a process left over from before a switch stays stale.
+  */
+ static DataSource driverManager(ProductionConfig cfg,ProductionConfig.Database db){
+  Properties connect=new Properties();
+  connect.setProperty("user",db.user());connect.setProperty("password",db.password());
+  if(cfg.cellPlacements()!=null)connect.setProperty("options","-c app.m39_cell_id="+cfg.cell()+" -c app.m39_cell_placements="+cfg.cellPlacements());
   return (DataSource)Proxy.newProxyInstance(DataSource.class.getClassLoader(),new Class<?>[]{DataSource.class},(p,m,a)->{
-   if(m.getName().equals("getConnection")&&(a==null||a.length==0))return DriverManager.getConnection(db.url(),db.user(),db.password());
+   if(m.getName().equals("getConnection")&&(a==null||a.length==0))return DriverManager.getConnection(db.url(),connect);
    if(m.getName().equals("toString"))return "ProductionDriverManagerSource";
    throw new UnsupportedOperationException(m.getName());
   });
@@ -337,7 +357,7 @@ public final class ProductionCompositionRoot {
   HttpServer server;
   try{
    ProductionConfig cfg=ProductionConfig.fromEnvironment(System.getenv());
-   server=start(cfg,ProductionPorts.discover(),driverManager(cfg.clinicalDb()),driverManager(cfg.rosterDb()),PinnedJwksVerifier.https(SSLContext.getDefault()),Clock.systemUTC());
+   server=start(cfg,ProductionPorts.discover(),driverManager(cfg,cfg.clinicalDb()),driverManager(cfg,cfg.rosterDb()),PinnedJwksVerifier.https(SSLContext.getDefault()),Clock.systemUTC());
   }catch(ProductionStartupRefused r){System.err.println("clinical-core refused to start: "+r.code());System.exit(78);return;}
   Runtime.getRuntime().addShutdownHook(new Thread(()->server.stop(5)));
   System.err.println("clinical-core listening on "+server.getAddress());

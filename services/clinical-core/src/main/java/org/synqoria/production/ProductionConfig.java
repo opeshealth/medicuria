@@ -30,6 +30,7 @@ public final class ProductionConfig {
  private final String longitudinalKeyId,triageKeyId,fingerprintKeyId,quarantineKeyId;
  private final Set<String> retiredKeyIds;
  private final Map<String,Set<String>> noteSigningCodes;
+ private final String cellPlacements;
 
  private static ProductionStartupRefused no(String code){return new ProductionStartupRefused(code);}
  private static String opt(Map<String,String> env,String k){String v=env.get(k);return v==null||v.isBlank()?null:v.strip();}
@@ -121,6 +122,7 @@ public final class ProductionConfig {
   m32Provider=opt(e,"SYNQORIA_M32_PROVIDER");
   careScopeProvider=opt(e,"SYNQORIA_CARE_SCOPE_PROVIDER");
   noteSigningCodes=signing(opt(e,"SYNQORIA_NOTE_SIGNING_CODES"));
+  cellPlacements=placements(opt(e,"SYNQORIA_CELL_PLACEMENTS"));
  }
 
  /** Hospital-supplied V046 registry codes per signing operation, in the form {@code note.sign=CODE_A|CODE_B;note.cosign=CODE_C}. Empty means nobody can sign. */
@@ -138,6 +140,17 @@ public final class ProductionConfig {
    if(out.putIfAbsent(part.substring(0,eq).strip(),Set.copyOf(codes))!=null)throw no("note_signing_codes_invalid");
   }
   return Map.copyOf(out);
+ }
+
+ /** The M39 placements this process was started for, in the form {@code route-key=epoch,other-route=epoch}. Null means a standalone hospital with no cell fleet. */
+ private static String placements(String raw){
+  if(raw==null)return null;
+  Map<String,String> routes=new TreeMap<>();
+  for(String part:raw.split(",",-1)){
+   String p=part.strip();
+   if(!p.matches("[a-z0-9][a-z0-9.-]{2,119}=[1-9][0-9]{0,17}")||routes.putIfAbsent(p.substring(0,p.indexOf('=')),p)!=null)throw no("cell_placements_invalid");
+  }
+  return String.join(",",routes.values());
  }
 
  public static ProductionConfig fromEnvironment(Map<String,String> env){return new ProductionConfig(Objects.requireNonNull(env));}
@@ -169,5 +182,7 @@ public final class ProductionConfig {
  public String m32Provider(){return m32Provider;}
  public String careScopeProvider(){return careScopeProvider;}
  public Map<String,Set<String>> noteSigningCodes(){return noteSigningCodes;}
+ /** Normalized {@code route-key=epoch} list, or null for a standalone hospital. */
+ public String cellPlacements(){return cellPlacements;}
  @Override public String toString(){return "ProductionConfig[profile="+(production?"production":"nonproduction")+", cell="+cell+", issuer="+issuer+", bind="+bindHost+":"+port+", secrets=redacted]";}
 }

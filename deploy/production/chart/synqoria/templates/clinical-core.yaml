@@ -151,6 +151,9 @@ spec:
             {{- with $v.noteSigningCodes }}
             - {name: SYNQORIA_NOTE_SIGNING_CODES, value: {{ . | quote }}}
             {{- end }}
+            {{- with $v.cellPlacements }}
+            - {name: SYNQORIA_CELL_PLACEMENTS, value: {{ . | quote }}}
+            {{- end }}
             {{- with $v.m32Provider }}
             - {name: SYNQORIA_M32_PROVIDER, value: {{ . | quote }}}
             {{- end }}

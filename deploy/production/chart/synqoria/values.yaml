@@ -100,6 +100,8 @@ clinicalCore:
   # The login may SET ROLE synqoria_identity_grant_feed_reader. The identity database is provisioned by a DBA (REQUIRED_INPUTS.md).
   roster: {jdbcUrl: "", username: ""}
   noteSigningCodes: ""
+  # Only for a hospital that M39 runs as part of a cell fleet: route-key=epoch[,route-key=epoch]. Empty is a standalone hospital. See the M39 fleet runbook.
+  cellPlacements: ""
   m32Provider: ""
   careScopeProvider: ""
   resources:
