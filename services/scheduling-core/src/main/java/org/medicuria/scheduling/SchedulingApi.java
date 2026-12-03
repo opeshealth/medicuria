@@ -70,6 +70,20 @@ public class SchedulingApi {
    @RequestHeader(value="Idempotency-Key",required=false) String key,@RequestBody RosterShift request){
   return reply(store.ingestShift(a(jwt),key(key),request));
  }
+ @PostMapping("/patient-proofs/revocations")
+ public ResponseEntity<Object> revokePatientProofs(@AuthenticationPrincipal Jwt jwt,
+   @RequestHeader(value="Idempotency-Key",required=false) String key,@RequestBody ProofRevocation request){
+  return reply(store.revokePatientProofs(a(jwt),key(key),request));
+ }
+ @GetMapping("/staff-resources")
+ public ResponseEntity<Map<String,Object>> staffResources(@AuthenticationPrincipal Jwt jwt){
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(Map.of("items",store.staffResources(a(jwt))));
+ }
+ @PostMapping("/staff-resources")
+ public ResponseEntity<Object> setStaffResource(@AuthenticationPrincipal Jwt jwt,
+   @RequestHeader(value="Idempotency-Key",required=false) String key,@RequestBody StaffResource request){
+  return reply(store.setStaffResource(a(jwt),key(key),request));
+ }
  @PostMapping("/roster/shifts/{id}/revoke")
  public ResponseEntity<Object> revokeShift(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
    @RequestHeader(value="Idempotency-Key",required=false) String key){

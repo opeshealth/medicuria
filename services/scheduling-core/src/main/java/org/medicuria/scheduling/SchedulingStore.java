@@ -27,6 +27,12 @@ public class SchedulingStore {
  }
  public record FacilitySettings(String timeZone,Long expectedVersion){}
  public record Recurrence(UUID resourceId,String localStart,int durationMinutes,List<Integer> daysOfWeek,java.time.LocalDate validFrom,java.time.LocalDate validUntil){}
+ /** M01 changed who a patient is (merge or merge reversal): every proof of that identity stops counting. sourceEventId is the M01 outbox event. */
+ public record ProofRevocation(UUID patientRef,String reason,UUID sourceEventId){}
+ /** Facility setting: the resource an M24 staff member staffs. expectedVersion 0 creates the entry. */
+ public record StaffResource(UUID staffRef,UUID resourceId,Boolean active,Long expectedVersion){}
+ /** What one roster sync changed. */
+ public record RosterSync(int ingested,int alreadyKnown,int unmapped,int refused,int revoked){}
  public record RosterShift(UUID resourceId,UUID staffRef,Instant startsAt,Instant endsAt,List<String> qualifications,String source,UUID sourceEventId){}
  public record OverrideRequest(String reasonCode,long expectedVersion){}
  public record Wait(UUID patientRef,UUID proofId,UUID resourceId,Integer priority,Instant preferredFrom,Instant preferredUntil){
@@ -746,6 +752,109 @@ public class SchedulingStore {
    audit(a,key,"roster",id,"INGEST",1);
    return result(201,id,"ACTIVE",1);
   });
+ }
+ /**
+  * Inbox for M01 identity changes: revokes every unrevoked proof that names the patient, in this facility, in one transaction with the audit row.
+  * Idempotent twice over: the command key replays its answer, and the M01 event id is recorded once, so a redelivery with a new key revokes nothing more.
+  * Bookings made with a revoked proof keep their history; the next step on them needs a new proof (V013 current_proof).
+  */
+ public Reply revokePatientProofs(Actor a,UUID key,ProofRevocation req){
+  a.require("m02:proof_revoke");
+  if(req==null||req.patientRef()==null||req.sourceEventId()==null||!Set.of("PATIENT_MERGED","MERGE_REVERSED","IDENTITY_CHANGED").contains(req.reason()))throw new Denied("invalid_revocation");
+  return command(a,key,"PROOF_REVOKE",req,()->{
+   if(jdbc.update("INSERT INTO medicuria_schedule.inbox_messages(cell_id,facility_id,source,message_id) VALUES(?,?,'medicuria-m01',?) ON CONFLICT DO NOTHING",
+     a.cell(),a.facility(),req.sourceEventId())==0)return new Reply(200,Map.of("status","DUPLICATE","revoked",0));
+   int revoked=jdbc.update("UPDATE medicuria_schedule.patient_proofs SET revoked_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND patient_ref=? AND revoked_at IS NULL",
+    a.cell(),a.facility(),req.patientRef());
+   audit(a,key,"patient_proof",req.sourceEventId(),"REVOKE_"+req.reason(),1);
+   return new Reply(200,Map.of("status","REVOKED","revoked",revoked));
+  });
+ }
+ public List<Map<String,Object>> staffResources(Actor a){
+  a.require("m02:read");
+  return scoped(a,()->{
+   List<Map<String,Object>> out=new ArrayList<>();
+   for(var r:jdbc.queryForList("SELECT staff_ref,resource_id,active,version,updated_by,updated_at FROM medicuria_schedule.staff_resource_map WHERE cell_id=? AND facility_id=? ORDER BY staff_ref LIMIT 2000",a.cell(),a.facility())){
+    Map<String,Object> m=new LinkedHashMap<>();
+    m.put("staffRef",str(r.get("staff_ref")));m.put("resourceId",str(r.get("resource_id")));m.put("active",r.get("active"));
+    m.put("version",((Number)r.get("version")).longValue());m.put("updatedBy",str(r.get("updated_by")));m.put("updatedAt",((Timestamp)r.get("updated_at")).toInstant().toString());
+    out.add(m);
+   }
+   return out;
+  });
+ }
+ /** Maps (or remaps, or switches off) one M24 staff member to a resource of this facility. Optimistic lock and audit in the same transaction. */
+ public Reply setStaffResource(Actor a,UUID key,StaffResource req){
+  a.require("m02:facility_settings");
+  if(req==null||req.staffRef()==null||req.resourceId()==null||req.expectedVersion()==null||req.expectedVersion()<0)throw new Denied("invalid_staff_mapping");
+  boolean active=req.active()==null||req.active();
+  return command(a,key,"STAFF_RESOURCE",req,()->{
+   row(a,"resources",req.resourceId());
+   var rows=jdbc.queryForList("SELECT version FROM medicuria_schedule.staff_resource_map WHERE cell_id=? AND facility_id=? AND staff_ref=? FOR UPDATE",a.cell(),a.facility(),req.staffRef());
+   if(rows.isEmpty()){
+    if(req.expectedVersion()!=0)throw new Denied("stale_version");
+    if(jdbc.update("INSERT INTO medicuria_schedule.staff_resource_map(cell_id,facility_id,staff_ref,resource_id,active,updated_by) VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+      a.cell(),a.facility(),req.staffRef(),req.resourceId(),active,a.id())!=1)throw new Denied("stale_version");
+    audit(a,key,"staff_map",req.staffRef(),active?"MAPPED":"UNMAPPED",1);
+    return result(201,req.staffRef(),active?"ACTIVE":"INACTIVE",1);
+   }
+   long version=((Number)rows.get(0).get("version")).longValue();
+   if(req.expectedVersion()!=version)throw new Denied("stale_version");
+   jdbc.update("UPDATE medicuria_schedule.staff_resource_map SET resource_id=?,active=?,version=version+1,updated_by=?,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND staff_ref=?",
+    req.resourceId(),active,a.id(),a.cell(),a.facility(),req.staffRef());
+   audit(a,key,"staff_map",req.staffRef(),active?"MAPPED":"UNMAPPED",version+1);
+   return result(200,req.staffRef(),active?"ACTIVE":"INACTIVE",version+1);
+  });
+ }
+ static final String M24_SOURCE="m24-roster";
+ /**
+  * One pass of the M24 published roster (GET /api/v1/hr/shift-authority) into roster_shifts. Fail closed: a feed that is not the published M24 roster,
+  * carries permissions or is older than it says it is valid for changes nothing. A shift reaches a resource only through an active mapping; the
+  * source event id is derived from the M24 shift and the resource, so a repeat pass ingests nothing twice and a remapping gives a new row.
+  * A row this worker ingested earlier inside the feed's window that the feed no longer authorises (withheld, removed, unmapped or remapped) is revoked.
+  */
+ public RosterSync syncPublishedRoster(Actor a,Map<String,Object> feed){
+  a.require("m02:roster_ingest");
+  Instant generated;int horizon,valid;
+  try{
+   if(!"M24_PUBLISHED_ROSTER".equals(feed.get("source"))||!Boolean.FALSE.equals(feed.get("carriesPermissions")))throw new Denied("roster_feed_invalid");
+   generated=Instant.parse((String)feed.get("generatedAt"));horizon=((Number)feed.get("horizonMinutes")).intValue();valid=((Number)feed.get("validForSeconds")).intValue();
+  }catch(RuntimeException e){if(e instanceof Denied d)throw d;throw new Denied("roster_feed_invalid");}
+  Instant now=clock.instant();
+  if(horizon<1||horizon>1440||valid<1||valid>900||generated.isAfter(now.plusSeconds(30))||generated.plusSeconds(valid).isBefore(now))throw new Denied("roster_feed_invalid");
+  Map<UUID,UUID> mapped=new HashMap<>();
+  scoped(a,()->{for(var r:jdbc.queryForList("SELECT staff_ref,resource_id FROM medicuria_schedule.staff_resource_map WHERE cell_id=? AND facility_id=? AND active",a.cell(),a.facility()))
+   mapped.put((UUID)r.get("staff_ref"),(UUID)r.get("resource_id"));return 0;});
+  int ingested=0,known=0,unmapped=0,refused=0,revoked=0;
+  Set<UUID> expected=new HashSet<>();
+  if(!(feed.get("shifts") instanceof List<?> shifts))throw new Denied("roster_feed_invalid");
+  for(Object o:shifts){
+   if(!(o instanceof Map<?,?> s)){refused++;continue;}
+   UUID staff,shift;Instant start,end;
+   try{staff=UUID.fromString((String)s.get("actor_id"));shift=UUID.fromString((String)s.get("shift_id"));start=Instant.parse((String)s.get("starts_at"));end=Instant.parse((String)s.get("ends_at"));}
+   catch(RuntimeException e){refused++;continue;}
+   UUID resource=mapped.get(staff);
+   if(resource==null){unmapped++;continue;}
+   UUID event=UUID.nameUUIDFromBytes(("m24-shift|"+shift+"|"+resource).getBytes(StandardCharsets.UTF_8));expected.add(event);
+   if(scoped(a,()->!jdbc.queryForList("SELECT 1 FROM medicuria_schedule.inbox_messages WHERE cell_id=? AND facility_id=? AND source=? AND message_id=?",
+     a.cell(),a.facility(),M24_SOURCE,event).isEmpty())){known++;continue;}
+   try{
+    var reply=ingestShift(a,UUID.nameUUIDFromBytes(("m24-ingest|"+event).getBytes(StandardCharsets.UTF_8)),new RosterShift(resource,staff,start,end,List.of(),M24_SOURCE,event));
+    if(reply.status()==201)ingested++;else known++;
+   }catch(Denied e){refused++;}
+  }
+  Timestamp lo=Timestamp.from(generated),hi=Timestamp.from(generated.plusSeconds(horizon*60L));
+  List<UUID> stale=scoped(a,()->{
+   List<UUID> out=new ArrayList<>();
+   for(var r:jdbc.queryForList("SELECT id,source_event_id FROM medicuria_schedule.roster_shifts WHERE cell_id=? AND facility_id=? AND source=? AND revoked_at IS NULL AND ends_at>? AND starts_at<?",
+     a.cell(),a.facility(),M24_SOURCE,lo,hi))if(!expected.contains((UUID)r.get("source_event_id")))out.add((UUID)r.get("id"));
+   return out;
+  });
+  for(UUID id:stale){
+   try{revokeShift(a,UUID.nameUUIDFromBytes(("m24-revoke|"+id).getBytes(StandardCharsets.UTF_8)),id);revoked++;}
+   catch(Denied e){if(!"invalid_transition".equals(e.code))throw e;}
+  }
+  return new RosterSync(ingested,known,unmapped,refused,revoked);
  }
  public Reply revokeShift(Actor a,UUID key,UUID id){
   a.require("m02:roster_ingest");

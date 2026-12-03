@@ -49,17 +49,19 @@ public final class ClinicalOutboxDispatcher {
  /** As above, limited to the given aggregate types when {@code aggregateTypes} is not null. */
  public List<Claim> claim(UUID worker,Instant now,int limit,int leaseSeconds,Set<String> aggregateTypes){return claim(worker,now,limit,leaseSeconds,aggregateTypes,null);}
  /** As above. When {@code orderKey} names a payload field, an event waits until every earlier revision of the same aggregate type and field value is delivered or dead-lettered. */
- public List<Claim> claim(UUID worker,Instant now,int limit,int leaseSeconds,Set<String> aggregateTypes,String orderKey){
+ public List<Claim> claim(UUID worker,Instant now,int limit,int leaseSeconds,Set<String> aggregateTypes,String orderKey){return claim(worker,now,limit,leaseSeconds,aggregateTypes,orderKey,null);}
+ /** As above, limited to the given event types when {@code eventTypes} is not null, so a consumer of one event of an aggregate leaves the others pending. */
+ public List<Claim> claim(UUID worker,Instant now,int limit,int leaseSeconds,Set<String> aggregateTypes,String orderKey,Set<String> eventTypes){
   if(worker==null||now==null||limit<1||limit>100||leaseSeconds<1||leaseSeconds>300)throw new IllegalArgumentException("claim policy");
   Instant until=now.plusSeconds(leaseSeconds);
   return tx(c->{
    List<Claim> out=new ArrayList<>();
    try(PreparedStatement s=c.prepareStatement("SELECT tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload::text,delivery_attempts,fence "+
-     "FROM clinical_outbox o WHERE delivered_at IS NULL AND dead_lettered_at IS NULL AND (lease_until IS NULL OR lease_until<=?) AND (next_attempt_at IS NULL OR next_attempt_at<=?) "+(aggregateTypes==null?"":"AND aggregate_type=ANY(?) ")+
+     "FROM clinical_outbox o WHERE delivered_at IS NULL AND dead_lettered_at IS NULL AND (lease_until IS NULL OR lease_until<=?) AND (next_attempt_at IS NULL OR next_attempt_at<=?) "+(aggregateTypes==null?"":"AND aggregate_type=ANY(?) ")+(eventTypes==null?"":"AND event_type=ANY(?) ")+
      (orderKey==null?"":"AND NOT EXISTS(SELECT 1 FROM clinical_outbox e WHERE e.tenant_id=o.tenant_id AND e.facility_id=o.facility_id AND e.aggregate_type=o.aggregate_type AND e.payload->>?=o.payload->>? "+
       "AND e.aggregate_revision<o.aggregate_revision AND e.delivered_at IS NULL AND e.dead_lettered_at IS NULL) ")+
      "ORDER BY created_at,event_id LIMIT ? FOR UPDATE OF o SKIP LOCKED")){
-    s.setQueryTimeout(10);s.setTimestamp(1,ts(now));s.setTimestamp(2,ts(now));int p=3;if(aggregateTypes!=null)s.setArray(p++,c.createArrayOf("text",aggregateTypes.toArray()));if(orderKey!=null){s.setString(p++,orderKey);s.setString(p++,orderKey);}s.setInt(p,limit);
+    s.setQueryTimeout(10);s.setTimestamp(1,ts(now));s.setTimestamp(2,ts(now));int p=3;if(aggregateTypes!=null)s.setArray(p++,c.createArrayOf("text",aggregateTypes.toArray()));if(eventTypes!=null)s.setArray(p++,c.createArrayOf("text",eventTypes.toArray()));if(orderKey!=null){s.setString(p++,orderKey);s.setString(p++,orderKey);}s.setInt(p,limit);
     try(ResultSet r=s.executeQuery()){
      while(r.next()){
       int attempt=r.getInt(11)+1;long fence=r.getLong(12)+1;
@@ -123,9 +125,11 @@ public final class ClinicalOutboxDispatcher {
  /** One round over only the given aggregate types when {@code aggregateTypes} is not null. */
  public RunResult runOnce(UUID worker,Instant now,int limit,int leaseSeconds,Set<String> aggregateTypes,Sink sink){return runOnce(worker,now,limit,leaseSeconds,aggregateTypes,null,sink);}
  /** As above, in revision order per {@code orderKey} when it is not null. */
- public RunResult runOnce(UUID worker,Instant now,int limit,int leaseSeconds,Set<String> aggregateTypes,String orderKey,Sink sink){
+ public RunResult runOnce(UUID worker,Instant now,int limit,int leaseSeconds,Set<String> aggregateTypes,String orderKey,Sink sink){return runOnce(worker,now,limit,leaseSeconds,aggregateTypes,orderKey,null,sink);}
+ /** As above, over only the given event types when {@code eventTypes} is not null. */
+ public RunResult runOnce(UUID worker,Instant now,int limit,int leaseSeconds,Set<String> aggregateTypes,String orderKey,Set<String> eventTypes,Sink sink){
   int ok=0,failed=0,dead=0;
-  for(Claim claim:claim(worker,now,limit,leaseSeconds,aggregateTypes,orderKey)){
+  for(Claim claim:claim(worker,now,limit,leaseSeconds,aggregateTypes,orderKey,eventTypes)){
    try{
     sink.publish(claim.event());
     if(markDelivered(claim,Instant.now().isBefore(now)?now:Instant.now()))ok++;else failed++;

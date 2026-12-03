@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit;
 public final class ClinicalOutboxRunner {
  private static final int BATCH=50,LEASE_SECONDS=60;
  private final ClinicalOutboxDispatcher dispatcher;private final Set<String> aggregateTypes;private final ClinicalOutboxDispatcher.Sink sink;private final Clock clock;
- private final String orderKey;private final List<Set<String>> priority;private final Runnable before;private final String urgent;
+ private final String orderKey;private final List<Set<String>> priority;private final Runnable before;private final String urgent;private final Set<String> eventTypes;
  private final UUID worker=UUID.randomUUID();
  /** A loop without a completed round for this long no longer counts as running. */
  public static final Duration STALL=Duration.ofSeconds(60);
@@ -32,6 +32,11 @@ public final class ClinicalOutboxRunner {
   * A failure in it is logged and the round goes on, so it can never hold an event back.
   */
  public ClinicalOutboxRunner(ClinicalOutboxDispatcher dispatcher,Set<String> aggregateTypes,String orderKey,ClinicalOutboxDispatcher.Sink sink,Clock clock,String urgent,Runnable before){
+  this(dispatcher,aggregateTypes,orderKey,sink,clock,urgent,before,null);
+ }
+ /** As above; {@code eventTypes}, when not null, limits the claim to those event types so the other events of the aggregate stay pending for their own consumer. */
+ public ClinicalOutboxRunner(ClinicalOutboxDispatcher dispatcher,Set<String> aggregateTypes,String orderKey,ClinicalOutboxDispatcher.Sink sink,Clock clock,String urgent,Runnable before,Set<String> eventTypes){
+  this.eventTypes=eventTypes==null?null:Set.copyOf(eventTypes);
   this.orderKey=orderKey;this.before=Objects.requireNonNull(before);
   this.dispatcher=Objects.requireNonNull(dispatcher);this.aggregateTypes=Set.copyOf(aggregateTypes);this.sink=Objects.requireNonNull(sink);this.clock=Objects.requireNonNull(clock);
   if(this.aggregateTypes.isEmpty())throw new IllegalArgumentException("aggregate types");
@@ -45,7 +50,7 @@ public final class ClinicalOutboxRunner {
   catch(RuntimeException e){System.getLogger("org.medicuria.events").log(System.Logger.Level.ERROR,"The step before the outbox round failed; the round goes on",e);}
   int ok=0,failed=0,dead=0;
   for(var types:priority){
-   var r=dispatcher.runOnce(worker,clock.instant(),BATCH,LEASE_SECONDS,types,urgent!=null&&types.contains(urgent)?null:orderKey,sink);
+   var r=dispatcher.runOnce(worker,clock.instant(),BATCH,LEASE_SECONDS,types,urgent!=null&&types.contains(urgent)?null:orderKey,eventTypes,sink);
    ok+=r.delivered();failed+=r.failed();dead+=r.deadLettered();
   }
   var result=new ClinicalOutboxDispatcher.RunResult(ok,failed,dead);

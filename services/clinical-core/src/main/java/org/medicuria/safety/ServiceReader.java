@@ -18,6 +18,8 @@ import org.medicuria.security.TrustedAccessContext;
  record Reply(int status,Object body){}
  /** Sends one idempotent create command. Anything but a JSON 201 or 409 refuses. A reader without a write path refuses. */
  default Reply post(TrustedAccessContext actor,String path,Map<String,Object> body){throw new SafetyRefused("unavailable");}
+ /** Sends one command under an Idempotency-Key header. A JSON 200, 201 or 409 is the answer; anything else refuses. A reader without a write path refuses. */
+ default Reply command(TrustedAccessContext actor,String path,UUID idempotencyKey,Map<String,Object> body){throw new SafetyRefused("unavailable");}
 
  /**
   * HTTPS client with a short-lived, least-privilege service token per facility, read from a mounted directory on every call (the M24 published roster pattern),
@@ -81,13 +83,18 @@ import org.medicuria.security.TrustedAccessContext;
    return reply.status()==404?Optional.empty():Optional.of(reply.body());
   }
   @Override public Reply post(TrustedAccessContext actor,String path,Map<String,Object> body){return send(actor,path,ContentJson.canonical(body),Set.of(201,409));}
-  private Reply send(TrustedAccessContext actor,String path,String body,Set<Integer> answers){
+  @Override public Reply command(TrustedAccessContext actor,String path,UUID idempotencyKey,Map<String,Object> body){
+   return send(actor,path,ContentJson.canonical(body),Set.of(200,201,409),java.util.Objects.requireNonNull(idempotencyKey));
+  }
+  private Reply send(TrustedAccessContext actor,String path,String body,Set<Integer> answers){return send(actor,path,body,answers,null);}
+  private Reply send(TrustedAccessContext actor,String path,String body,Set<Integer> answers,UUID idempotencyKey){
    // Clinical admission already bound the tenant to this cell.
    if(actor==null||!tenant.equals(actor.tenantId())||!path.startsWith("/api/v1/"))throw unavailable();
    try{
     var request=HttpRequest.newBuilder(origin.resolve(path)).timeout(TIMEOUT).header("Authorization","Bearer "+token(actor.facilityId(),clock.instant().getEpochSecond()))
      .header("Accept","application/json").header("Cache-Control","no-store");
     if(body!=null)request.header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(body));
+    if(idempotencyKey!=null)request.header("Idempotency-Key",idempotencyKey.toString());
     var response=http.send(request.build(),HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofByteArray(),MAX_BODY));
     if(issued!=null&&response.statusCode()==401)issued.discard(actor.facilityId());
     if(!answers.contains(response.statusCode()))throw unavailable();
