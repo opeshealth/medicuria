@@ -13,6 +13,8 @@ M04|wardclerk|SYNTHETIC ward clerk|existing|
 M04|wardmanager|SYNTHETIC ward manager|existing|
 M04|admissionapprover|SYNTHETIC admission approver|existing|
 M05|clinician|SYNTHETIC clinician|existing|
+M05|credentialrecorder|SYNTHETIC M05 credentialing clerk|existing|
+M05|credentialverifier|SYNTHETIC M05 credentialing officer|existing|
 M06|clinician|SYNTHETIC clinician|existing|
 M07|allergyrecorder|SYNTHETIC M07 allergy recorder|existing|
 M07|allergychecker|SYNTHETIC M07 reconciliation checker|existing|
@@ -41,7 +43,7 @@ M13|pharmacist|SYNTHETIC M13 pharmacist|existing|
 M13|pharmacistdenied|SYNTHETIC M13 pharmacist without clinical facility access|existing|
 M13|pharmacychecker|SYNTHETIC M13 stock and configuration checker|existing|
 M14|theatrebooker|SYNTHETIC M14 theatre booking clerk|operations|m14:read,m14:book,m14:schedule,m14:cancel
-M14|surgeon|SYNTHETIC M14 surgeon|operations|m14:read,m14:perform,m14:checklist,m14:handover,m14:emergency_record,m14:readiness
+M14|surgeon|SYNTHETIC M14 surgeon|operations|m14:read,m14:perform,m14:checklist,m14:handover,m14:emergency_record,m14:readiness,m14:sign
 M14|anaesthetist|SYNTHETIC M14 anaesthetist|operations|m14:read,m14:anaesthesia,m14:intraop,m14:recovery,m14:handover
 M14|wardreceiver|SYNTHETIC M14 receiving ward nurse|operations|m14:receive
 M14|theatreconfigmaker|SYNTHETIC M14 configuration maker|operations|m14:read,m14:configure

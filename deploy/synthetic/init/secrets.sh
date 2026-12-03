@@ -112,7 +112,7 @@ synthetic=true
 grant.1.actor=$ACTOR
 grant.1.tenant=$TENANT
 grant.1.facility=$FACILITY
-grant.1.capabilities=encounter.provision,patient:register,patient:read,patient:update,patient:identity-review,patient:identity-proof
+grant.1.capabilities=encounter.provision,patient:register,patient:read,patient:update,patient:identity-review,patient:identity-proof,patient:attribute-read,patient:attribute-write,patient:search
 grant.1.patients=$PATIENT
 grant.1.facilityActive=true
 grant.1.shiftActive=true
@@ -179,7 +179,7 @@ printf 'medicuria-synthetic-m03-clearance|%s|medicuria-synthetic-operations|%s|%
 printf '%s' "$BILLING_CLIENT_SECRET" > "$OUT/insurance-core/ledger_client_secret"
 printf '%s' "$M32_CLIENT_SECRET" > "$OUT/clinical-core/m32_client_secret"
 printf 'https://%s:%s/api/operations/auth/callback' "$WEB_HOST" "$WEB_PORT" > "$OUT/issuer/redirect_uri"
-IDENTITYADMIN=$(uuid); SCHEDULER=$(uuid); WARD=$(uuid); STORES=$(uuid); TRIAGE=$(uuid); CLINICIAN=$(uuid); WARDMGR=$(uuid); ADMITAPPROVER=$(uuid); DIRMAKER=$(uuid); DIRCHECKER=$(uuid); DIRACTIVATOR=$(uuid)
+IDENTITYADMIN=$(uuid); CREDREC=$(uuid); CREDVER=$(uuid); SCHEDULER=$(uuid); WARD=$(uuid); STORES=$(uuid); TRIAGE=$(uuid); CLINICIAN=$(uuid); WARDMGR=$(uuid); ADMITAPPROVER=$(uuid); DIRMAKER=$(uuid); DIRCHECKER=$(uuid); DIRACTIVATOR=$(uuid)
 # M07-M13 personas: one role per persona, no all-capability persona, and every maker and checker is a separate user.
 ALLERGYREC=$(uuid); ALLERGYCHK=$(uuid); PRESCRIBER=$(uuid); MEDAUTH=$(uuid); MEDCFGMAKER=$(uuid); MEDCFGCHECK=$(uuid); MARNURSE=$(uuid); MARWITNESS=$(uuid)
 NURSEPLAN=$(uuid); NURSECHECK=$(uuid); LABORDER=$(uuid); LABTECH=$(uuid); LABVERIFIER=$(uuid); LABCFGMAKER=$(uuid); LABCFGCHECK=$(uuid)
@@ -193,7 +193,7 @@ EVREQ=$(uuid); EVISSUE=$(uuid); SURGEON=$(uuid); SURGCFG=$(uuid); BBTECH=$(uuid)
 OPS=medicuria-synthetic-operations
 EVR="m21:read,m21:evidence_request,m22:read,m22:evidence_request,m23:read,m23:evidence_request,m25:read,m25:evidence_request,m29:read,m29:evidence_request,m31:read,m31:evidence_request"
 EVI="m21:read,m21:evidence_issue,m22:read,m22:evidence_issue,m23:read,m23:evidence_issue,m25:read,m25:evidence_issue,m29:read,m29:evidence_issue,m31:read,m31:evidence_issue"
-SURGP="m14:read,m14:book,m14:schedule,m14:checklist,m14:readiness,m14:intraop,m14:anaesthesia,m14:recovery,m14:perform,m14:handover,m14:cancel"
+SURGP="m14:read,m14:book,m14:schedule,m14:checklist,m14:readiness,m14:intraop,m14:anaesthesia,m14:recovery,m14:perform,m14:handover,m14:cancel,m14:sign"
 SURGCP="m14:read,m14:configure,m14:configure_approve,m14:emergency_approve,m14:emergency_record"
 BBP="m15:read,m15:intake,m15:reserve,m15:issue,m15:return,m15:discard,m15:bedside_verify,m15:administer,m15:monitor,m15:custody_receive"
 BBR="m15:read,m15:screen_review,m15:return_review,m15:reaction_review,m15:audit"
@@ -246,6 +246,8 @@ privacyclerk|SYNTHETIC M32 consent clerk|$(cat /proc/sys/kernel/random/uuid)|$TE
 reportdesigner|SYNTHETIC M28 report designer|$(cat /proc/sys/kernel/random/uuid)|$TENANT|$FACILITY|$CELL|medicuria-synthetic-analytics=m28:report_manage,m28:report_read
 contractauthor|SYNTHETIC M38 contract author|$(cat /proc/sys/kernel/random/uuid)|$TENANT|$FACILITY|$CELL|medicuria-synthetic-offline=m38:contract_manage,m38:sync_read
 identityadmin|SYNTHETIC M01 identity administrator|$IDENTITYADMIN|$TENANT|$FACILITY|$CELL|$CLIN=
+credentialrecorder|SYNTHETIC M05 credentialing clerk|$CREDREC|$TENANT|$FACILITY|$CELL|$CLIN=
+credentialverifier|SYNTHETIC M05 credentialing officer|$CREDVER|$TENANT|$FACILITY|$CELL|$CLIN=
 scheduler|SYNTHETIC scheduler|$SCHEDULER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-scheduling=m02:read,m02:resource_write,m02:slot_publish,m02:book,m02:confirm,m02:arrive,m02:read_patient,m02:facility_settings,m02:cancel,m02:waitlist,m02:waitlist_accept,m02:offer;$CLIN=
 procurement|SYNTHETIC procurement officer|$STORES|$TENANT|$FACILITY|$CELL|medicuria-synthetic-operations=m21:read,m21:create,m21:submit
 allergyrecorder|SYNTHETIC M07 allergy recorder|$ALLERGYREC|$TENANT|$FACILITY|$CELL|$CLIN=
@@ -389,6 +391,8 @@ while IFS='|' read -r who scope caps; do
 done <<EOF3
 $SCHEDULER||patient:identity-proof
 $IDENTITYADMIN||patient:identity-settings
+$CREDREC||authority:read,authority:record
+$CREDVER||authority:read,authority:verify
 $ALLERGYREC|P|allergy:read,allergy:record,allergy:assess,allergy:correct,allergy:reconcile
 $ALLERGYCHK|P|allergy:read,allergy:reconcile:check
 $PRESCRIBER|P|medication:read,medication:prescribe,medication:assess,medication:reconcile,medication:lifecycle

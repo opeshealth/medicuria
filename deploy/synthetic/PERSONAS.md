@@ -16,6 +16,8 @@ M24 and M26 need governed values and stay off without them. "existing" personas 
 | M04 | `wardmanager` | ward manager | existing | see init/secrets.sh |
 | M04 | `admissionapprover` | admission approver | existing | see init/secrets.sh |
 | M05 | `clinician` | clinician | existing | see init/secrets.sh |
+| M05 | `credentialrecorder` | M05 credentialing clerk | existing | see init/secrets.sh |
+| M05 | `credentialverifier` | M05 credentialing officer | existing | see init/secrets.sh |
 | M06 | `clinician` | clinician | existing | see init/secrets.sh |
 | M07 | `allergyrecorder` | M07 allergy recorder | existing | see init/secrets.sh |
 | M07 | `allergychecker` | M07 reconciliation checker | existing | see init/secrets.sh |
@@ -44,7 +46,7 @@ M24 and M26 need governed values and stay off without them. "existing" personas 
 | M13 | `pharmacistdenied` | M13 pharmacist without clinical facility access | existing | see init/secrets.sh |
 | M13 | `pharmacychecker` | M13 stock and configuration checker | existing | see init/secrets.sh |
 | M14 | `theatrebooker` | M14 theatre booking clerk | operations | m14:read, m14:book, m14:schedule, m14:cancel |
-| M14 | `surgeon` | M14 surgeon | operations | m14:read, m14:perform, m14:checklist, m14:handover, m14:emergency_record, m14:readiness |
+| M14 | `surgeon` | M14 surgeon | operations | m14:read, m14:perform, m14:checklist, m14:handover, m14:emergency_record, m14:readiness, m14:sign |
 | M14 | `anaesthetist` | M14 anaesthetist | operations | m14:read, m14:anaesthesia, m14:intraop, m14:recovery, m14:handover |
 | M14 | `wardreceiver` | M14 receiving ward nurse | operations | m14:receive |
 | M14 | `theatreconfigmaker` | M14 configuration maker | operations | m14:read, m14:configure |
