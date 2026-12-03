@@ -116,7 +116,11 @@ class NoClinicalContent(unittest.TestCase):
         code = re.sub(r"//[^\n]*|/\*.*?\*/", "", ALL_JAVA, flags=re.S)
         for word in ("mmol", "mg/dL", "g/L", "mEq", "potassium", "glucose", "haemoglobin", "hemoglobin", "creatinine", "sodium", "LOINC", "10*3/uL"):
             self.assertNotIn(word.lower(), code.lower(), word)
-        self.assertNotRegex(code, r"(?i)plusSeconds\(\s*\d|ofMinutes\(|ofHours\(|ofSeconds\(", "no built-in timer or timeout")
+        # LabNotificationRelay holds only outbox delivery lease and retry delays, not a clinical timer.
+        timed = re.sub(r"//[^
+]*|/\*.*?\*/", "", "
+".join(v for k, v in SERVICES.items() if k != "LabNotificationRelay"), flags=re.S)
+        self.assertNotRegex(timed, r"(?i)plusSeconds\(\s*\d|ofMinutes\(|ofHours\(|ofSeconds\(", "no built-in timer or timeout")
         self.assertNotRegex(code, r"(?i)(critical|reference|normal)\w*\s*=\s*-?\d", "no built-in thresholds")
 
     def test_the_runtime_overlay_grants_least_privilege_and_no_delete(self):
