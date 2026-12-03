@@ -37,8 +37,8 @@ for path in ['package.json','packages/ux-core/package.json','apps/web/package.js
              'apps/staff-mobile/package.json','apps/patient-mobile/package.json']:
  d=load(path);d['version']='0.61.0';
  if path.startswith('apps/'):
-  assert d['dependencies']['@synqoria/ux-core']=='0.60.0'
-  d['dependencies']['@synqoria/ux-core']='0.61.0'
+  assert d['dependencies']['@medicuria/ux-core']=='0.60.0'
+  d['dependencies']['@medicuria/ux-core']='0.61.0'
  write(path,d)
 blockers={'checkpoint':'v0.61.0_unmerged_PR4','updated_at_utc':datetime.now(timezone.utc).isoformat(),
  'certification':'DEFERRED_DO_NOT_MARK_AS_PASSED','clinical_release':'DENIED','blockers':[

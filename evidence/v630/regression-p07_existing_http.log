@@ -1,4 +1,5 @@
-command=["java", "-ea", "-cp", ".v630-classes", "org.synqoria.longitudinal.LongitudinalJDBCWireLoopbackTest"]
+Historical transcription. Original Git blob d35297280f2587160d23c3f3172e946fa73f18fc. See evidence/ARCHIVE.md.
+command=["java", "-ea", "-cp", ".v630-classes", "org.former-product.longitudinal.LongitudinalJDBCWireLoopbackTest"]
 exit_code=0
 PASS trusted loopback JDBC protocol wiring (7 assertions; no live DB)
 

@@ -17,12 +17,12 @@ func snapshotRelease(root, destination, trustKey string) error {
 		if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
 			return errors.New("release snapshot destination is not a private directory")
 		}
-		manifest := filepath.Join(destination, "synqoria-deployment-manifest.json")
+		manifest := filepath.Join(destination, "medicuria-deployment-manifest.json")
 		return VerifyRelease(manifest, manifest+".signature", trustKey, destination)
 	} else if !os.IsNotExist(err) {
 		return err
 	}
-	manifestPath := filepath.Join(root, "synqoria-deployment-manifest.json")
+	manifestPath := filepath.Join(root, "medicuria-deployment-manifest.json")
 	if err := VerifyRelease(manifestPath, manifestPath+".signature", trustKey, root); err != nil {
 		return err
 	}
@@ -43,14 +43,14 @@ func snapshotRelease(root, destination, trustKey string) error {
 		return err
 	}
 	defer os.RemoveAll(staging)
-	paths := []string{"synqoria-deployment-manifest.json", "synqoria-deployment-manifest.json.signature"}
+	paths := []string{"medicuria-deployment-manifest.json", "medicuria-deployment-manifest.json.signature"}
 	signatureData, err := boundedFile(manifestPath+".signature", 1024)
 	if err != nil {
 		return err
 	}
 	expected := map[string]Artifact{
-		"synqoria-deployment-manifest.json":           {Path: "synqoria-deployment-manifest.json", Size: int64(len(manifestData)), SHA256: hashBytes(manifestData)},
-		"synqoria-deployment-manifest.json.signature": {Path: "synqoria-deployment-manifest.json.signature", Size: int64(len(signatureData)), SHA256: hashBytes(signatureData)},
+		"medicuria-deployment-manifest.json":           {Path: "medicuria-deployment-manifest.json", Size: int64(len(manifestData)), SHA256: hashBytes(manifestData)},
+		"medicuria-deployment-manifest.json.signature": {Path: "medicuria-deployment-manifest.json.signature", Size: int64(len(signatureData)), SHA256: hashBytes(signatureData)},
 	}
 	for _, artifact := range manifest.Artifacts {
 		paths = append(paths, artifact.Path)
@@ -104,7 +104,7 @@ func snapshotRelease(root, destination, trustKey string) error {
 			return closeErr
 		}
 	}
-	snapshotManifest := filepath.Join(staging, "synqoria-deployment-manifest.json")
+	snapshotManifest := filepath.Join(staging, "medicuria-deployment-manifest.json")
 	if err = VerifyRelease(snapshotManifest, snapshotManifest+".signature", trustKey, staging); err != nil {
 		return err
 	}

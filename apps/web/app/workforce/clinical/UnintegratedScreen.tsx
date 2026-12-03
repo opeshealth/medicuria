@@ -86,7 +86,7 @@ export default function UnintegratedScreen({screen,moduleName,detail,peers,flowP
   <a href="#route-main" className="syn-route-skip">{t.skip}</a>
   <div className="syn-route-shell">
    <aside className="syn-route-aside" aria-label={t.nav}>
-    <Link className="syn-route-brand" href="/workforce/clinical">SYNQORIA <span>{t.home}</span></Link>
+    <Link className="syn-route-brand" href="/workforce/clinical">Medicuria <span>{t.home}</span></Link>
     <div className="syn-route-module-head"><span>{screen.module}</span><strong>{moduleName}</strong></div>
     <label className="syn-route-search">{t.search}<input type="search" maxLength={80} autoComplete="off" value={query} onChange={e=>setQuery(e.target.value)}/></label>
     <nav aria-label={t.nav} className="syn-route-peers">{peerList.map(p=><Link key={p.id} href={"/workforce/clinical/"+p.id} aria-current={p.id===screen.id?"page":undefined}><small>{p.id}</small><span>{p.name}</span></Link>)}</nav>

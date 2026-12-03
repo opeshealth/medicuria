@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0068: explicit deployment-owned identity bootstrap.
+ * Medicuria P03-B0068: explicit deployment-owned identity bootstrap.
  *
  * Never create staff identities from the browser or a fallback cookie.
  * Deployment injects three independently restricted TLS Postgres clients,

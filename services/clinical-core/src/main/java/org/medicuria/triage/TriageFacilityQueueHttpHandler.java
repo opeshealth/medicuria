@@ -1,0 +1,91 @@
+package org.medicuria.triage;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
+import java.io.IOException;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.*;
+import org.medicuria.http.BearerAdmission;
+import org.medicuria.http.ClinicalResponse;
+import org.medicuria.longitudinal.LongitudinalHttpHandler;
+import org.medicuria.security.TrustedAccessContext;
+
+/**
+ * GET /api/v1/triage/facility-queue?view=VIEW[&stationOrClinician=UUID][&after=INSTANT] for M03-S01. Lists the triage cases of the patients in the caller's care scope.
+ * Each patient is read under the existing patient-scoped case policy and needs its own fresh evidence: a patient without evidence is left out, never disclosed.
+ * Scope is bounded, and "truncated" says so when a bound was reached, so a partial queue is never presented as the whole queue.
+ */
+public final class TriageFacilityQueueHttpHandler implements HttpHandler {
+ public static final String PATH="/api/v1/triage/facility-queue";
+ private static final Set<String> VIEWS=Set.of("FACILITY_QUEUE","STATION_QUEUE","PENDING_HANDOVERS","MANUAL_ESCALATIONS","PENDING_REASSESSMENTS","SAFETY_HOLDS","CLINICIAN_WORKLIST","ARRIVALS_SINCE");
+ private static final List<String> FORBIDDEN=List.of("Origin","Cookie","Expect","Transfer-Encoding","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Clinical-Evidence","X-Forwarded-User");
+ private static final int MAX_PATIENTS=200,MAX_CASES_PER_PATIENT=50,MAX_ITEMS=200;
+ @FunctionalInterface public interface CaseIds { List<UUID> of(UUID tenant,UUID facility,UUID patient,int limit); }
+ private final BearerAdmission bearer;private final LongitudinalHttpHandler.ClinicalEvidenceSource evidence;private final CaseIds cases;private final TriageAuthenticatedReadGateway reader;private final Clock clock;
+ public TriageFacilityQueueHttpHandler(BearerAdmission bearer,LongitudinalHttpHandler.ClinicalEvidenceSource evidence,CaseIds cases,TriageAuthenticatedReadGateway reader,Clock clock){
+  this.bearer=Objects.requireNonNull(bearer);this.evidence=Objects.requireNonNull(evidence);this.cases=Objects.requireNonNull(cases);this.reader=Objects.requireNonNull(reader);this.clock=Objects.requireNonNull(clock);
+ }
+ public static boolean handles(String rawPath){return PATH.equals(rawPath);}
+ private static void fail(HttpExchange x,int code,String reason,UUID rid)throws IOException{ClinicalResponse.send(x,code,ClinicalResponse.problem(code,reason),rid);}
+ private record Item(UUID patient,TriageReadService.Summary summary){}
+ private static String quote(String s){return TriageReadHttpHandler.quoteJson(s);}
+ private static String nullable(UUID u){return u==null?"null":quote(u.toString());}
+ private static String render(Item i){
+  var s=i.summary();
+  return "{\"patientId\":"+quote(i.patient().toString())+",\"caseId\":"+quote(s.id().toString())+",\"stage\":"+quote(s.stage().name())+",\"revision\":"+s.revision()+",\"station\":"+nullable(s.station())+
+   ",\"assignee\":"+nullable(s.assignee())+",\"arrivedAt\":"+quote(s.arrivedAt().toString())+",\"paused\":"+s.paused()+",\"safetyHold\":"+s.safetyHold()+",\"manualEscalation\":"+s.manuallyEscalated()+"}";
+ }
+ @Override public void handle(HttpExchange x)throws IOException{
+  UUID rid=UUID.randomUUID();
+  try{
+   var uri=x.getRequestURI();
+   if(!PATH.equals(uri.getRawPath())||uri.getRawFragment()!=null){fail(x,404,"not_found",rid);return;}
+   if(!"GET".equals(x.getRequestMethod())){fail(x,405,"method_not_allowed",rid);return;}
+   var h=x.getRequestHeaders();
+   for(String n:FORBIDDEN)if(h.containsKey(n)){fail(x,400,"invalid_request",rid);return;}
+   String view=null;UUID station=null;Instant after=null;
+   String q=uri.getRawQuery();
+   if(q==null){fail(x,400,"invalid_request",rid);return;}
+   Set<String> seen=new HashSet<>();
+   for(String part:q.split("&",-1)){
+    int e=part.indexOf('=');
+    if(e<1||!seen.add(part.substring(0,e))){fail(x,400,"invalid_request",rid);return;}
+    String k=part.substring(0,e),v=part.substring(e+1);
+    switch(k){
+     case "view"->view=v;
+     case "stationOrClinician"->station=TriageCommandHttpHandler.uuid(v);
+     case "after"->after=Instant.parse(v);
+     default->throw new IllegalArgumentException("query");
+    }
+   }
+   if(view==null||!VIEWS.contains(view)){fail(x,400,"invalid_request",rid);return;}
+   var kind=TriageAuthenticatedReadGateway.View.valueOf(view);
+   boolean needsStation=kind==TriageAuthenticatedReadGateway.View.STATION_QUEUE||kind==TriageAuthenticatedReadGateway.View.CLINICIAN_WORKLIST,needsAfter=kind==TriageAuthenticatedReadGateway.View.ARRIVALS_SINCE;
+   if(needsStation!=(station!=null)||needsAfter!=(after!=null)){fail(x,400,"invalid_request",rid);return;}
+   Instant now=clock.instant();
+   var id=bearer.admit(h,now);
+   if(id.isEmpty()){fail(x,401,"authentication_required",rid);return;}
+   TrustedAccessContext actor=id.get();
+   if(!actor.capabilities().contains("triage:queue")){fail(x,404,"not_found",rid);return;}
+   var patients=new TreeSet<>(actor.permittedPatientIds());
+   boolean truncated=patients.size()>MAX_PATIENTS;
+   List<Item> items=new ArrayList<>();
+   int visited=0;
+   for(UUID patient:patients){
+    if(visited++==MAX_PATIENTS)break;
+    var proof=evidence.resolve(actor,patient,"triage:read",now);
+    if(proof==null||proof.isEmpty())continue;
+    List<UUID> ids=cases.of(actor.tenantId(),actor.facilityId(),patient,MAX_CASES_PER_PATIENT+1);
+    if(ids.isEmpty())continue;
+    if(ids.size()>MAX_CASES_PER_PATIENT){truncated=true;ids=ids.subList(0,MAX_CASES_PER_PATIENT);}
+    try{for(var s:reader.read(actor,proof.get(),patient,ids,kind,now,station,after).summaries())items.add(new Item(patient,s));}
+    catch(SecurityException denied){/* this patient stays undisclosed; the others are unaffected */}
+   }
+   items.sort(Comparator.comparing((Item i)->i.summary().arrivedAt()).thenComparing(i->i.summary().id()));
+   if(items.size()>MAX_ITEMS){truncated=true;items=items.subList(0,MAX_ITEMS);}
+   ClinicalResponse.send(x,200,"{\"items\":["+String.join(",",items.stream().map(TriageFacilityQueueHttpHandler::render).toList())+"],\"truncated\":"+truncated+"}",rid);
+  }catch(IllegalArgumentException|java.time.format.DateTimeParseException e){fail(x,400,"invalid_request",rid);}
+   catch(RuntimeException e){fail(x,503,"service_unavailable",rid);}
+ }
+}

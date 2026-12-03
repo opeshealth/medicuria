@@ -15,7 +15,7 @@ The package matrix is at the end; **29 of 30 verified, package 26 partial; 30/30
 ## 2. What was added (all M23-owned)
 * `db/migration/V013__m23_preventive_maintenance.sql` - 10 tables, all `ENABLE`+`FORCE ROW LEVEL SECURITY` on cell+facility: `pm_policy_versions`, `pm_plans`, `pm_plan_versions`, `pm_occurrences`, `pm_calibrations`, `pm_service_references`, `pm_cost_references`, `pm_escalations`, `pm_planner_state`, `pm_commands`. History tables are insert-only for the runtime role; version rows are immutable by trigger (only the one-way decision columns change); occurrences only move `PLANNED -> WORK_LINKED|CANCELLED`, `WORK_LINKED -> COMPLETED` under trigger-enforced preconditions.
 * `domain/MaintenanceRules.java` (pure rules), `MaintenanceService.java`, `MaintenanceApi.java` (18 operations under `/api/v1/operations/M23/maintenance`), `MaintenanceGuards.java`.
-* `contracts/openapi/synqoria-m23-maintenance-v1.yaml` and `tests/test_m23_openapi_contract.py`.
+* `contracts/openapi/medicuria-m23-maintenance-v1.yaml` and `tests/test_m23_openapi_contract.py`.
 * `apps/web/components/maintenance/MaintenancePanel.tsx` (read-only).
 * CI `m23-preventive-maintenance-ci.yml`.
 
@@ -49,8 +49,8 @@ The package matrix is at the end; **29 of 30 verified, package 26 partial; 30/30
 `m23:pm_propose`, `m23:pm_approve`, `m23:pm_plan_run`, `m23:pm_link`, `m23:pm_complete`, `m23:calibrate`, `m23:pm_record`, `m23:audit_read` (plus existing `m23:read`, `m23:return`). The hospital roster feed must provision them; none is hard-coded.
 
 ## 4. Verification evidence (local, this machine)
-* Java 25 (Temurin 25.0.5), Maven 3.9.16, PostgreSQL **18.6** disposable container, restricted non-owner `synqoria_operations_runtime` (NOBYPASSRLS), migrations V001-V013 applied in order; 35 FORCE-RLS tables.
-* Whole `operations-core` module: **86 tests, 0 failures** (`mvn verify` with `SYNQORIA_OPS_PG_TEST=1`, fresh database, after merging main `be6656d`).
+* Java 25 (Temurin 25.0.5), Maven 3.9.16, PostgreSQL **18.6** disposable container, restricted non-owner `medicuria_operations_runtime` (NOBYPASSRLS), migrations V001-V013 applied in order; 35 FORCE-RLS tables.
+* Whole `operations-core` module: **86 tests, 0 failures** (`mvn verify` with `MEDICURIA_OPS_PG_TEST=1`, fresh database, after merging main `be6656d`).
   * `MaintenancePgIntegrationTest` **28** (real PostgreSQL), `MaintenanceRulesTest` **8**, existing 50 retained (including the adapted M23 business test).
 * `python tests/test_m23_openapi_contract.py` OK (18 operations; negative mutation run fails as intended).
 * `node --test tests/m23_maintenance_frontend.test.mjs tests/operations_screen_catalog.test.mjs` 7 pass.

@@ -1,11 +1,11 @@
--- SYNQORIA V003 (M38 only, additive): two-step device enrolment (maker-checker).
+-- MEDICURIA V003 (M38 only, additive): two-step device enrolment (maker-checker).
 -- A device is registered PENDING with a one-time verification challenge (only its salted SHA-256 is stored) and becomes ACTIVE only when a
 -- DIFFERENT actor presents the code before it expires. Guards live in the database: direct ACTIVE inserts, self-verification, late
 -- verification, status regression and command intake from a PENDING device are all rejected by triggers/constraints.
 -- Devices that were ACTIVE before this migration keep status ACTIVE with verified_by NULL (legacy, unverified) and are surfaced as such.
 BEGIN;
-ALTER TABLE synqoria_offline.devices DROP CONSTRAINT devices_status_check;
-ALTER TABLE synqoria_offline.devices
+ALTER TABLE medicuria_offline.devices DROP CONSTRAINT devices_status_check;
+ALTER TABLE medicuria_offline.devices
  ADD CONSTRAINT devices_status_check CHECK(status IN ('PENDING','ACTIVE','REVOKED')),
  ADD COLUMN session_minutes int CHECK(session_minutes BETWEEN 5 AND 1440),
  ADD COLUMN enrollment_code_hash char(64) CHECK(enrollment_code_hash ~ '^[0-9a-f]{64}$'),
@@ -20,7 +20,7 @@ ALTER TABLE synqoria_offline.devices
  ADD CONSTRAINT verified_by_independent CHECK(verified_by IS NULL OR verified_by<>registered_by),
  ADD CONSTRAINT verified_in_window CHECK(verified_at IS NULL OR (enrollment_expires_at IS NOT NULL AND verified_at<=enrollment_expires_at));
 
-CREATE OR REPLACE FUNCTION synqoria_offline.protect_device() RETURNS trigger LANGUAGE plpgsql AS $t$
+CREATE OR REPLACE FUNCTION medicuria_offline.protect_device() RETURNS trigger LANGUAGE plpgsql AS $t$
 BEGIN
  IF TG_OP='INSERT' THEN
   IF NEW.status<>'PENDING' OR NEW.verified_by IS NOT NULL THEN
@@ -57,16 +57,16 @@ BEGIN
  THEN RAISE EXCEPTION 'm38_immutable_record: verification evidence' USING ERRCODE='integrity_constraint_violation'; END IF;
  RETURN NEW;
 END $t$;
-DROP TRIGGER devices_protect ON synqoria_offline.devices;
-CREATE TRIGGER devices_protect BEFORE INSERT OR UPDATE OR DELETE ON synqoria_offline.devices FOR EACH ROW EXECUTE FUNCTION synqoria_offline.protect_device();
+DROP TRIGGER devices_protect ON medicuria_offline.devices;
+CREATE TRIGGER devices_protect BEFORE INSERT OR UPDATE OR DELETE ON medicuria_offline.devices FOR EACH ROW EXECUTE FUNCTION medicuria_offline.protect_device();
 
 -- a PENDING device can never deliver queued work
-CREATE FUNCTION synqoria_offline.guard_command_device() RETURNS trigger LANGUAGE plpgsql AS $t$
+CREATE FUNCTION medicuria_offline.guard_command_device() RETURNS trigger LANGUAGE plpgsql AS $t$
 BEGIN
- IF EXISTS(SELECT 1 FROM synqoria_offline.devices d WHERE d.cell_id=NEW.cell_id AND d.facility_id=NEW.facility_id AND d.id=NEW.device_id AND d.status='PENDING') THEN
+ IF EXISTS(SELECT 1 FROM medicuria_offline.devices d WHERE d.cell_id=NEW.cell_id AND d.facility_id=NEW.facility_id AND d.id=NEW.device_id AND d.status='PENDING') THEN
   RAISE EXCEPTION 'm38_invalid_transition: device pending verification' USING ERRCODE='integrity_constraint_violation';
  END IF;
  RETURN NEW;
 END $t$;
-CREATE TRIGGER commands_device_active BEFORE INSERT ON synqoria_offline.commands FOR EACH ROW EXECUTE FUNCTION synqoria_offline.guard_command_device();
+CREATE TRIGGER commands_device_active BEFORE INSERT ON medicuria_offline.commands FOR EACH ROW EXECUTE FUNCTION medicuria_offline.guard_command_device();
 COMMIT;

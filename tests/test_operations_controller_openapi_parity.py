@@ -10,9 +10,9 @@ import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-CONTRACT = ROOT / "contracts/openapi/synqoria-operations-controller-routes-v1.json"
+CONTRACT = ROOT / "contracts/openapi/medicuria-operations-controller-routes-v1.json"
 CONTROLLERS = ("OperationsApi", "OperationsIntegrationApi", "OperationsConnectorApi")
-JAVA = ROOT / "services/operations-core/src/main/java/org/synqoria/operations"
+JAVA = ROOT / "services/operations-core/src/main/java/org/medicuria/operations"
 
 
 def java_routes():

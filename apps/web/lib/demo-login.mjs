@@ -1,6 +1,6 @@
 /**
  * Demo sign-in catalogue for the synthetic stack. Each role names one seeded persona of deploy/synthetic; the persona's grants live only in that seed.
- * Off unless SYNQORIA_DEMO_LOGIN is exactly "true" AND the OIDC issuer is exactly the synthetic one AND no production identity issuer is configured.
+ * Off unless MEDICURIA_DEMO_LOGIN is exactly "true" AND the OIDC issuer is exactly the synthetic one AND no production identity issuer is configured.
  */
 export const SYNTHETIC_ISSUER="https://oidc-synthetic.test";
 const role=(id,persona,home,en,fr,portal=false)=>Object.freeze({id,persona,home,portal,en,fr});
@@ -26,8 +26,8 @@ export const DEMO_ROLES=Object.freeze([
  role("auditor","auditor","/workforce/audit","Auditor","Auditeur"),
 ]);
 export function demoLoginEnabled(env){
- return env?.SYNQORIA_DEMO_LOGIN==="true"&&
-  env?.SYNQORIA_OPS_OIDC_ISSUER?.replace(/\/$/,"")===SYNTHETIC_ISSUER&&
-  !env?.SYNQORIA_OIDC_ISSUER;
+ return env?.MEDICURIA_DEMO_LOGIN==="true"&&
+  env?.MEDICURIA_OPS_OIDC_ISSUER?.replace(/\/$/,"")===SYNTHETIC_ISSUER&&
+  !env?.MEDICURIA_OIDC_ISSUER;
 }
 export function demoRole(id){return DEMO_ROLES.find(r=>r.id===id)??null;}

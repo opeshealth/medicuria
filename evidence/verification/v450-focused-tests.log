@@ -1,69 +1,70 @@
-$ java -ea -cp /mnt/data/synqoria_hourly_20261030/classes org.synqoria.scheduling.AppointmentJdbcScopeTest
+Historical transcription. Original Git blob 72623c519e70035b9edb295111ee2faa5d2715e1. See evidence/ARCHIVE.md.
+$ java -ea -cp /mnt/data/former-product_hourly_20261030/classes org.former-product.scheduling.AppointmentJdbcScopeTest
 exit=0
 PASS AppointmentJdbcScopeTest assertions=14
 
 
-$ java -ea -cp /mnt/data/synqoria_hourly_20261030/classes org.synqoria.scheduling.AppointmentSqlBudgetTest
+$ java -ea -cp /mnt/data/former-product_hourly_20261030/classes org.former-product.scheduling.AppointmentSqlBudgetTest
 exit=0
 PASS AppointmentSqlBudgetTest assertions=18
 
 
-$ java -ea -cp /mnt/data/synqoria_hourly_20261030/classes org.synqoria.scheduling.AppointmentEventIntegrityProofTest
+$ java -ea -cp /mnt/data/former-product_hourly_20261030/classes org.former-product.scheduling.AppointmentEventIntegrityProofTest
 exit=0
 PASS AppointmentEventIntegrityProofTest assertions=18
 
 
-$ java -ea -cp /mnt/data/synqoria_hourly_20261030/classes org.synqoria.scheduling.AppointmentCommitProofTest
+$ java -ea -cp /mnt/data/former-product_hourly_20261030/classes org.former-product.scheduling.AppointmentCommitProofTest
 exit=0
 PASS AppointmentCommitProofTest assertions=12
 
 
-$ java -ea -cp /mnt/data/synqoria_hourly_20261030/classes org.synqoria.scheduling.AppointmentReplayProofTest
+$ java -ea -cp /mnt/data/former-product_hourly_20261030/classes org.former-product.scheduling.AppointmentReplayProofTest
 exit=0
 PASS AppointmentReplayProofTest assertions=6
 
 
-$ java -ea -cp /mnt/data/synqoria_hourly_20261030/classes org.synqoria.scheduling.AppointmentAuditIntegrityReaderTest
+$ java -ea -cp /mnt/data/former-product_hourly_20261030/classes org.former-product.scheduling.AppointmentAuditIntegrityReaderTest
 exit=0
 PASS AppointmentAuditIntegrityReaderTest assertions=18
 
 
-$ java -ea -cp /mnt/data/synqoria_hourly_20261030/classes org.synqoria.scheduling.AppointmentAuditIntegrityReaderTest
+$ java -ea -cp /mnt/data/former-product_hourly_20261030/classes org.former-product.scheduling.AppointmentAuditIntegrityReaderTest
 exit=0
 PASS AppointmentAuditIntegrityReaderTest assertions=18
 
 
-$ java -ea -cp /mnt/data/synqoria_hourly_20261030/classes org.synqoria.scheduling.AppointmentReplayProofTest
+$ java -ea -cp /mnt/data/former-product_hourly_20261030/classes org.former-product.scheduling.AppointmentReplayProofTest
 exit=0
 PASS AppointmentReplayProofTest assertions=6
 
 
-$ java -ea -cp /mnt/data/synqoria_hourly_20261030/classes org.synqoria.scheduling.AppointmentCommitProofTest
+$ java -ea -cp /mnt/data/former-product_hourly_20261030/classes org.former-product.scheduling.AppointmentCommitProofTest
 exit=0
 PASS AppointmentCommitProofTest assertions=12
 
 
-$ java -ea -cp /mnt/data/synqoria_hourly_20261030/classes org.synqoria.scheduling.AppointmentAuditStoreTest
+$ java -ea -cp /mnt/data/former-product_hourly_20261030/classes org.former-product.scheduling.AppointmentAuditStoreTest
 exit=0
 PASS AppointmentAuditStoreTest assertions=14
 
 
-$ java -ea -cp /mnt/data/synqoria_hourly_20261030/classes org.synqoria.scheduling.AppointmentIdempotencyStoreTest
+$ java -ea -cp /mnt/data/former-product_hourly_20261030/classes org.former-product.scheduling.AppointmentIdempotencyStoreTest
 exit=0
 PASS AppointmentIdempotencyStoreTest assertions=17
 
 
-$ java -ea -cp /mnt/data/synqoria_hourly_20261030/classes org.synqoria.scheduling.AppointmentTransitionServiceTest
+$ java -ea -cp /mnt/data/former-product_hourly_20261030/classes org.former-product.scheduling.AppointmentTransitionServiceTest
 exit=0
 PASS AppointmentTransitionServiceTest assertions=12
 
 
-$ java -ea -cp /mnt/data/synqoria_hourly_20261030/classes org.synqoria.scheduling.AppointmentTransitionServiceTest
+$ java -ea -cp /mnt/data/former-product_hourly_20261030/classes org.former-product.scheduling.AppointmentTransitionServiceTest
 exit=0
 PASS AppointmentTransitionServiceTest assertions=12
 
 
-$ java -ea -cp /mnt/data/synqoria_hourly_20261030/classes org.synqoria.scheduling.AppointmentTransitionPolicyTest
+$ java -ea -cp /mnt/data/former-product_hourly_20261030/classes org.former-product.scheduling.AppointmentTransitionPolicyTest
 exit=0
 PASS AppointmentTransitionPolicyTest assertions=31
 
@@ -71,7 +72,7 @@ PASS AppointmentTransitionPolicyTest assertions=31
 $ npm run check:registers
 exit=0
 
-> synqoria@0.45.0 check:registers
+> former-product@0.45.0 check:registers
 > python tests/test_baseline.py && python tests/test_navigation_contract.py && python tests/test_v240_checkpoint.py
 
 PASS: planning integrity, 40 unique modules, 261 unique canonical screens, 20 phases, non-fabricated code statuses

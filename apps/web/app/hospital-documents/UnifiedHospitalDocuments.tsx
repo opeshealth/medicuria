@@ -27,7 +27,7 @@ export default function UnifiedHospitalDocuments({items}:Props){
  const canonical=items.filter(x=>x.canonical).length;
  return <main className="syn-unified-docs">
   <header className="syn-unified-hero">
-   <p className="syn-unified-kicker">SYNQORIA · Hospital print and forms</p>
+   <p className="syn-unified-kicker">Medicuria · Hospital print and forms</p>
    <h1>Hospital document catalogue</h1>
    <p>Browse the reconciled blank document library. Structured forms and PDF-oriented samples are preserved together, including shared canonical P01–P18 templates. Every preview remains an unissued, watermarked example.</p>
    <div className="syn-unified-stats"><div><strong>{items.length}</strong><span>Unique template identifiers</span></div><div><strong>{modules.length}</strong><span>Canonical modules</span></div><div><strong>{canonical}</strong><span>Core P01–P18 outputs</span></div></div>

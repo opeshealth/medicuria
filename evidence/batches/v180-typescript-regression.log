@@ -1,9 +1,10 @@
+Historical transcription. Original Git blob 8a91ca9da3db4795f8a7a54b20fedd6c743366da. See evidence/ARCHIVE.md.
 
-> synqoria@0.18.0 check
+> former-product@0.18.0 check
 > npm run check:ux && npm run check:registers
 
 
-> synqoria@0.18.0 check:ux
+> former-product@0.18.0 check:ux
 > tsc -p packages/ux-core/tsconfig.json && node --test packages/ux-core/tests/*.test.cjs
 
 TAP version 13
@@ -527,7 +528,7 @@ ok 85 - P02-B0052 both mobile apps have four distinct disabled accessible bottom
 # todo 0
 # duration_ms 631.760584
 
-> synqoria@0.18.0 check:registers
+> former-product@0.18.0 check:registers
 > python tests/test_baseline.py && python tests/test_navigation_contract.py && python tests/test_v180_checkpoint.py
 
 PASS: planning integrity, 40 unique modules, 261 unique canonical screens, 20 phases, non-fabricated code statuses

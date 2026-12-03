@@ -1,7 +1,7 @@
 // Read-only installed native-task and normal role-card follow-up. No domain writes.
 const fs = require('node:fs'), path = require('node:path'), cp = require('node:child_process'), assert = require('node:assert/strict');
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || 'playwright-core');
-const root = process.env.SYNQORIA_AUDIT_ROOT || path.resolve(__dirname, '../../../../..');
+const root = process.env.former-product_AUDIT_ROOT || path.resolve(__dirname, '../../../../..');
 const web = 'https://web-synthetic.test:13443', expected = process.env.EXPECTED_BUILD;
 const output = process.argv[2] || path.join(__dirname, 'administrator-demo-boundary.json');
 const report = { startedAt: new Date().toISOString(), expectedBuild: expected, strictTLS: true, maximumContexts: 1, blockedDomainMutations: 0, clinicalWrites: 0, cases: [], limits: ["Only normal existing IT administrator card/OIDC and GET navigation, no domain writes, privileges or role changes.", "Seeded IT persona has four M40 read capabilities; it is not blanket hospital administration.", "Public task links and200HTML do not prove permission for their actions. Native M40 health/incidents actual API reads are recorded separately.", "Other admin-named personas are source-catalogue findings only; not independently signed in or authorized by this pass."] };
@@ -11,7 +11,7 @@ if (fs.existsSync(output)) {
 }
 const save = () => fs.writeFileSync(output, JSON.stringify(report, null, 2) + '\n');
 const safePath = raw => new URL(raw).pathname.replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi, ':id');
-const build = () => cp.execFileSync('docker', ['exec', 'synqoria-local-web-1', 'node', '-e', "console.log(require('fs').readFileSync('/app/apps/web/.next/BUILD_ID','utf8').trim())"], { encoding: 'utf8', timeout: 15000 }).trim();
+const build = () => cp.execFileSync('docker', ['exec', 'former-product-local-web-1', 'node', '-e', "console.log(require('fs').readFileSync('/app/apps/web/.next/BUILD_ID','utf8').trim())"], { encoding: 'utf8', timeout: 15000 }).trim();
 async function disclose(locator) {
     if (!await locator.isVisible()) {
         const details = locator.locator('xpath=ancestor::details[1]');

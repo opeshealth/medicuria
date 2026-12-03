@@ -2,9 +2,9 @@
 services:
   clinical-core:
     environment:
-      SYNQORIA_M08_ENABLED: "false"
-      SYNQORIA_M08_AUTHORIZATION_REF: ""
+      MEDICURIA_M08_ENABLED: "false"
+      MEDICURIA_M08_AUTHORIZATION_REF: ""
   web:
     environment:
-      SYNQORIA_M08_ENABLED: "false"
-      SYNQORIA_M08_AUTHORIZATION_REF: ""
+      MEDICURIA_M08_ENABLED: "false"
+      MEDICURIA_M08_AUTHORIZATION_REF: ""

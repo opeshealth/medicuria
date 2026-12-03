@@ -30,13 +30,13 @@ def command(*args, **kwargs):
 def execute(image: str) -> dict:
     if "@sha256:" not in image:
         raise ValueError("A supplier digest-pinned OpenBao image is required")
-    name = "synqoria-sedm-kms-" + uuid.uuid4().hex[:12]
+    name = "medicuria-sedm-kms-" + uuid.uuid4().hex[:12]
     network = name + "-network"
     volume = name + "-credentials"
     container_created = False
     network_created = False
     volume_created = False
-    with tempfile.TemporaryDirectory(prefix="synqoria-transit-managed-") as temp:
+    with tempfile.TemporaryDirectory(prefix="medicuria-transit-managed-") as temp:
         directory = Path(temp)
         build = directory / "build"
         jar = builder.build(build)
@@ -51,7 +51,7 @@ def execute(image: str) -> dict:
         testclasses.mkdir()
         command(home / "bin/javac", "--release", "25", "-cp", build / "classes", "-d", testclasses, HERE / "tests/KeyMaterialExport.java", HERE / "tests/ManagedResolveProbe.java")
         classpath = os.pathsep.join(map(str, [testclasses, build / "classes", jar]))
-        command(home / "bin/java", "-cp", classpath, "org.synqoria.sedm.kms.KeyMaterialExport", fixture)
+        command(home / "bin/java", "-cp", classpath, "org.medicuria.sedm.kms.KeyMaterialExport", fixture)
         configuration = '''disable_mlock = true
 api_addr = "https://127.0.0.1:8200"
 storage "inmem" {}
@@ -85,9 +85,9 @@ listener "tcp" {
             return response["body"]
 
         try:
-            command("docker", "network", "create", "--internal", "--label", "synqoria.sedm-test=true", network)
+            command("docker", "network", "create", "--internal", "--label", "medicuria.sedm-test=true", network)
             network_created = True
-            command("docker", "volume", "create", "--label", "synqoria.sedm-test=true", volume)
+            command("docker", "volume", "create", "--label", "medicuria.sedm-test=true", volume)
             volume_created = True
             private_files({"copy": ["password.txt", "client.p12", "ca.pem", "client-key.pem", "server.hcl"]})
             command("docker", "run", "--detach", "--name", name, "--network", network, "--network-alias", "kms-provider", "--memory", "512m", "--cpus", "1", "--user", "0:0", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-v", f"{volume}:/fixture:ro", "--entrypoint", "bao", image, "server", "-config=/fixture/server.hcl")
@@ -126,17 +126,17 @@ listener "tcp" {
             private_files({"write": {"token.txt": workload_token, "receipts.txt": "clinical/longitudinal/v1=clinical-key|" + data_key["ciphertext"] + "\n"}})
             environment = {}
             environment.update({
-                "SYNQORIA_KMS_TRANSIT_ENDPOINT": endpoint,
-                "SYNQORIA_KMS_TRANSIT_CA_FILE": "/fixture/ca.pem",
-                "SYNQORIA_KMS_TRANSIT_CLIENT_KEYSTORE_FILE": "/fixture/client.p12",
-                "SYNQORIA_KMS_TRANSIT_CLIENT_PASSWORD_FILE": "/fixture/password.txt",
-                "SYNQORIA_KMS_TRANSIT_TOKEN_FILE": "/fixture/token.txt",
-                "SYNQORIA_KMS_TRANSIT_RECEIPTS_FILE": "/fixture/receipts.txt",
-                "SYNQORIA_TEST_EXPECTED_SHA256": expected_digest,
+                "MEDICURIA_KMS_TRANSIT_ENDPOINT": endpoint,
+                "MEDICURIA_KMS_TRANSIT_CA_FILE": "/fixture/ca.pem",
+                "MEDICURIA_KMS_TRANSIT_CLIENT_KEYSTORE_FILE": "/fixture/client.p12",
+                "MEDICURIA_KMS_TRANSIT_CLIENT_PASSWORD_FILE": "/fixture/password.txt",
+                "MEDICURIA_KMS_TRANSIT_TOKEN_FILE": "/fixture/token.txt",
+                "MEDICURIA_KMS_TRANSIT_RECEIPTS_FILE": "/fixture/receipts.txt",
+                "MEDICURIA_TEST_EXPECTED_SHA256": expected_digest,
             })
             probe = ["docker", "run", "--rm", "--network", network, "--read-only", "--log-driver", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-v", f"{directory}:/work:ro", "-v", f"{volume}:/fixture:ro"]
             for setting, value in environment.items(): probe.extend(["--env", setting + "=" + value])
-            probe.extend(["--entrypoint", "java", JAVA_IMAGE, "-cp", "/work/testclasses:/work/build/classes:/work/build/synqoria-transit-kms-adapter.jar", "org.synqoria.sedm.kms.ManagedResolveProbe"])
+            probe.extend(["--entrypoint", "java", JAVA_IMAGE, "-cp", "/work/testclasses:/work/build/classes:/work/build/medicuria-transit-kms-adapter.jar", "org.medicuria.sedm.kms.ManagedResolveProbe"])
             success = subprocess.run(probe, capture_output=True, text=True, timeout=30)
             if success.returncode != 0 or not json.loads(success.stdout)["keyResolutionVerified"]: raise RuntimeError("managed provider resolution failed")
             api("/v1/auth/token/revoke", {"token": workload_token})

@@ -1,5 +1,5 @@
 {
   "platforms": ["apple", "android"],
   "apple": { "modules": ["GateWitnessModule"] },
-  "android": { "modules": ["org.synqoria.staff.gate.GateWitnessModule"] }
+  "android": { "modules": ["org.medicuria.staff.gate.GateWitnessModule"] }
 }

@@ -1,5 +1,5 @@
 {
-  "apiVersion": "synqoria.sedm.packaging-evidence.v1",
+  "apiVersion": "medicuria.sedm.packaging-evidence.v1",
   "baselineCommit": "215ba422aeb5a4d447d33738c3e06004d33f5bfd",
   "productionAuthorized": false,
   "sourceDirtyAtCandidateBuild": true,
@@ -29,7 +29,7 @@
       "scope": "standalone lock resolution, metadata audit reported zero vulnerabilities; this is not artifact qualification"
     },
     {
-      "command": "python tools/deployment-manager/packaging/assemble.py --root . --binary tools/deployment-manager/bin/synqoria-deployment-manager-linux-amd64 --ui-dist apps/deployment-manager/dist --output <new-temporary-candidate> --release engineering-215ba422 --go <verified-Go1.27.4>/bin/go.exe",
+      "command": "python tools/deployment-manager/packaging/assemble.py --root . --binary tools/deployment-manager/bin/medicuria-deployment-manager-linux-amd64 --ui-dist apps/deployment-manager/dist --output <new-temporary-candidate> --release engineering-215ba422 --go <verified-Go1.27.4>/bin/go.exe",
       "exitCode": 0,
       "scope": "actual built Linux amd64 ELF plus actual built UI, current source inventory and SQL"
     }
@@ -43,7 +43,7 @@
     "signed": false,
     "offlineInstallationDemonstrated": false,
     "binary": {
-      "path": "synqoria-deployment-manager-linux-amd64",
+      "path": "medicuria-deployment-manager-linux-amd64",
       "sha256": "4d5179d7bb775354496a6f86564c3509028bf6052975014ebe395f79730a152f",
       "size": 8794236,
       "executable": true
@@ -65,7 +65,7 @@
     "docs/deployment-manager/releases/ZSTD.md": "fc2bbc35734ed4cbdd03b61139c1e7ec0184694560d227aeebda256b40b8695b"
   },
   "syntheticSignedCandidateSmoke": {
-    "command": "python tools/deployment-manager/packaging/signed_candidate_smoke.py --execute-synthetic-signing --root . --go <verified-Go1.27.4>/bin/go.exe --cli tools/deployment-manager/bin/synqoriactl.exe --binary tools/deployment-manager/bin/synqoria-deployment-manager-linux-amd64 --ui-dist apps/deployment-manager/dist",
+    "command": "python tools/deployment-manager/packaging/signed_candidate_smoke.py --execute-synthetic-signing --root . --go <verified-Go1.27.4>/bin/go.exe --cli tools/deployment-manager/bin/medicuriactl.exe --binary tools/deployment-manager/bin/medicuria-deployment-manager-linux-amd64 --ui-dist apps/deployment-manager/dist",
     "exitCode": 0,
     "environment": "Windows, Go1.27.4, real rebuilt Windows signer/importer and Linux amd64 binary, actual built UI; source tree dirty at baseline commit",
     "result": {

@@ -10,99 +10,99 @@
    "declaresBearerSecurity": false,
    "declaresOidc": false
   },
-  "contracts/openapi/synqoria-appointments-quarantine.yaml": {
+  "contracts/openapi/medicuria-appointments-quarantine.yaml": {
    "declaresBearerSecurity": false,
    "declaresOidc": true
   },
-  "contracts/openapi/synqoria-foundation.yaml": {
+  "contracts/openapi/medicuria-foundation.yaml": {
    "declaresBearerSecurity": false,
    "declaresOidc": true
   },
-  "contracts/openapi/synqoria-loopback-read-boundary.yaml": {
+  "contracts/openapi/medicuria-loopback-read-boundary.yaml": {
    "declaresBearerSecurity": true,
    "declaresOidc": true
   },
-  "contracts/openapi/synqoria-m02-scheduling-v1.yaml": {
+  "contracts/openapi/medicuria-m02-scheduling-v1.yaml": {
    "declaresBearerSecurity": true,
    "declaresOidc": false
   },
-  "contracts/openapi/synqoria-m03-triage-restricted-v1.yaml": {
+  "contracts/openapi/medicuria-m03-triage-restricted-v1.yaml": {
    "declaresBearerSecurity": true,
    "declaresOidc": true
   },
-  "contracts/openapi/synqoria-m040506-restricted-v1.json": {
+  "contracts/openapi/medicuria-m040506-restricted-v1.json": {
    "declaresBearerSecurity": true,
    "declaresOidc": true
   },
-  "contracts/openapi/synqoria-m16-referrals-v1.yaml": {
-   "declaresBearerSecurity": true,
-   "declaresOidc": false
-  },
-  "contracts/openapi/synqoria-m24-hr-v1.yaml": {
-   "declaresBearerSecurity": false,
-   "declaresOidc": true
-  },
-  "contracts/openapi/synqoria-m26-nutrition-v1.yaml": {
-   "declaresBearerSecurity": true,
-   "declaresOidc": true
-  },
-  "contracts/openapi/synqoria-m27-mortuary-v1.yaml": {
-   "declaresBearerSecurity": true,
-   "declaresOidc": true
-  },
-  "contracts/openapi/synqoria-m28-analytics-v1.yaml": {
-   "declaresBearerSecurity": false,
-   "declaresOidc": true
-  },
-  "contracts/openapi/synqoria-m30-content-v1.yaml": {
-   "declaresBearerSecurity": false,
-   "declaresOidc": true
-  },
-  "contracts/openapi/synqoria-m32-privacy-v1.yaml": {
+  "contracts/openapi/medicuria-m16-referrals-v1.yaml": {
    "declaresBearerSecurity": true,
    "declaresOidc": false
   },
-  "contracts/openapi/synqoria-m34-audit-v1.yaml": {
+  "contracts/openapi/medicuria-m24-hr-v1.yaml": {
+   "declaresBearerSecurity": false,
+   "declaresOidc": true
+  },
+  "contracts/openapi/medicuria-m26-nutrition-v1.yaml": {
+   "declaresBearerSecurity": true,
+   "declaresOidc": true
+  },
+  "contracts/openapi/medicuria-m27-mortuary-v1.yaml": {
+   "declaresBearerSecurity": true,
+   "declaresOidc": true
+  },
+  "contracts/openapi/medicuria-m28-analytics-v1.yaml": {
+   "declaresBearerSecurity": false,
+   "declaresOidc": true
+  },
+  "contracts/openapi/medicuria-m30-content-v1.yaml": {
+   "declaresBearerSecurity": false,
+   "declaresOidc": true
+  },
+  "contracts/openapi/medicuria-m32-privacy-v1.yaml": {
    "declaresBearerSecurity": true,
    "declaresOidc": false
   },
-  "contracts/openapi/synqoria-m35-integrations-v1.yaml": {
+  "contracts/openapi/medicuria-m34-audit-v1.yaml": {
    "declaresBearerSecurity": true,
    "declaresOidc": false
   },
-  "contracts/openapi/synqoria-m38-offline-v1.yaml": {
+  "contracts/openapi/medicuria-m35-integrations-v1.yaml": {
+   "declaresBearerSecurity": true,
+   "declaresOidc": false
+  },
+  "contracts/openapi/medicuria-m38-offline-v1.yaml": {
    "declaresBearerSecurity": false,
    "declaresOidc": true
   },
-  "contracts/openapi/synqoria-m39-fleet-v1.yaml": {
+  "contracts/openapi/medicuria-m39-fleet-v1.yaml": {
    "declaresBearerSecurity": false,
    "declaresOidc": true
   },
-  "contracts/openapi/synqoria-m40-reliability-v1.yaml": {
+  "contracts/openapi/medicuria-m40-reliability-v1.yaml": {
    "declaresBearerSecurity": false,
    "declaresOidc": true
   },
-  "contracts/openapi/synqoria-registration-draft.yaml": {
+  "contracts/openapi/medicuria-registration-draft.yaml": {
    "declaresBearerSecurity": false,
    "declaresOidc": false
   },
-  "contracts/openapi/synqoria-registration-release-gate.yaml": {
+  "contracts/openapi/medicuria-registration-release-gate.yaml": {
    "declaresBearerSecurity": false,
    "declaresOidc": false
   }
  },
- "schemaVersion": "synqoria.reconciliation.contracts.v1",
+ "schemaVersion": "medicuria.reconciliation.contracts.v1",
  "services": {
   "services/analytics-core": {
    "auditTables": [
-    "synqoria_analytics.audit_events"
+    "medicuria_analytics.audit_events"
    ],
    "inboxJavaFiles": 0,
    "inboxTables": [],
    "migrationFiles": 1,
    "outboxJavaFiles": 0,
    "outboxTables": [
-    "synqoria_analytics.outbox"
+    "medicuria_analytics.outbox"
    ],
    "permissionStringCount": 20,
    "permissionStrings": [
@@ -137,22 +137,22 @@
   },
   "services/audit-core": {
    "auditTables": [
-    "synqoria_audit.audit_actions",
-    "synqoria_audit.commands",
-    "synqoria_audit.evidence_events",
-    "synqoria_audit.export_requests",
-    "synqoria_audit.ingest_attestations",
-    "synqoria_audit.outbox",
-    "synqoria_audit.retention_holds",
-    "synqoria_audit.retention_reviews",
-    "synqoria_audit.stream_heads"
+    "medicuria_audit.audit_actions",
+    "medicuria_audit.commands",
+    "medicuria_audit.evidence_events",
+    "medicuria_audit.export_requests",
+    "medicuria_audit.ingest_attestations",
+    "medicuria_audit.outbox",
+    "medicuria_audit.retention_holds",
+    "medicuria_audit.retention_reviews",
+    "medicuria_audit.stream_heads"
    ],
    "inboxJavaFiles": 0,
    "inboxTables": [],
    "migrationFiles": 3,
    "outboxJavaFiles": 0,
    "outboxTables": [
-    "synqoria_audit.outbox"
+    "medicuria_audit.outbox"
    ],
    "permissionStringCount": 10,
    "permissionStrings": [
@@ -177,14 +177,14 @@
   },
   "services/cell-lifecycle-core": {
    "auditTables": [
-    "synqoria_fleet.audit_events"
+    "medicuria_fleet.audit_events"
    ],
    "inboxJavaFiles": 0,
    "inboxTables": [],
    "migrationFiles": 1,
    "outboxJavaFiles": 0,
    "outboxTables": [
-    "synqoria_fleet.outbox"
+    "medicuria_fleet.outbox"
    ],
    "permissionStringCount": 15,
    "permissionStrings": [
@@ -214,14 +214,14 @@
   },
   "services/clinical-content-core": {
    "auditTables": [
-    "synqoria_content.audit_events"
+    "medicuria_content.audit_events"
    ],
    "inboxJavaFiles": 0,
    "inboxTables": [],
    "migrationFiles": 1,
    "outboxJavaFiles": 0,
    "outboxTables": [
-    "synqoria_content.outbox"
+    "medicuria_content.outbox"
    ],
    "permissionStringCount": 16,
    "permissionStrings": [
@@ -255,22 +255,22 @@
     "clinical_read_audit",
     "patient_registration_audit",
     "patient_registration_review_audit",
-    "synqoria_appointment_command_audit_quarantine"
+    "medicuria_appointment_command_audit_quarantine"
    ],
    "inboxJavaFiles": 46,
    "inboxTables": [
     "clinical_inbox",
-    "synqoria_longitudinal_inbox_cursor_quarantine",
-    "synqoria_longitudinal_inbox_quarantine"
+    "medicuria_longitudinal_inbox_cursor_quarantine",
+    "medicuria_longitudinal_inbox_quarantine"
    ],
    "migrationFiles": 22,
    "outboxJavaFiles": 13,
    "outboxTables": [
     "clinical_outbox",
-    "synqoria_appointment_outbox_quarantine",
-    "synqoria_longitudinal_outbox_quarantine",
-    "synqoria_triage_outbox_quarantine",
-    "synqoria_triage_secure_outbox_quarantine"
+    "medicuria_appointment_outbox_quarantine",
+    "medicuria_longitudinal_outbox_quarantine",
+    "medicuria_triage_outbox_quarantine",
+    "medicuria_triage_secure_outbox_quarantine"
    ],
    "permissionStringCount": 16,
    "permissionStrings": [
@@ -301,14 +301,14 @@
   },
   "services/hr-payroll-core": {
    "auditTables": [
-    "synqoria_hr.audit_events"
+    "medicuria_hr.audit_events"
    ],
    "inboxJavaFiles": 0,
    "inboxTables": [],
    "migrationFiles": 1,
    "outboxJavaFiles": 0,
    "outboxTables": [
-    "synqoria_hr.outbox"
+    "medicuria_hr.outbox"
    ],
    "permissionStringCount": 25,
    "permissionStrings": [
@@ -348,7 +348,7 @@
   },
   "services/identity": {
    "auditTables": [
-    "synqoria_identity.staff_security_audit"
+    "medicuria_identity.staff_security_audit"
    ],
    "inboxJavaFiles": 0,
    "inboxTables": [],
@@ -384,14 +384,14 @@
   },
   "services/integration-management-core": {
    "auditTables": [
-    "synqoria_integration.audit_events"
+    "medicuria_integration.audit_events"
    ],
    "inboxJavaFiles": 0,
    "inboxTables": [],
    "migrationFiles": 4,
    "outboxJavaFiles": 0,
    "outboxTables": [
-    "synqoria_integration.outbox"
+    "medicuria_integration.outbox"
    ],
    "permissionStringCount": 16,
    "permissionStrings": [
@@ -422,14 +422,14 @@
   },
   "services/nutrition-core": {
    "auditTables": [
-    "synqoria_nutrition.audit_events"
+    "medicuria_nutrition.audit_events"
    ],
    "inboxJavaFiles": 0,
    "inboxTables": [],
    "migrationFiles": 1,
    "outboxJavaFiles": 0,
    "outboxTables": [
-    "synqoria_nutrition.outbox"
+    "medicuria_nutrition.outbox"
    ],
    "permissionStringCount": 19,
    "permissionStrings": [
@@ -463,14 +463,14 @@
   },
   "services/offline-sync-core": {
    "auditTables": [
-    "synqoria_offline.audit_events"
+    "medicuria_offline.audit_events"
    ],
    "inboxJavaFiles": 0,
    "inboxTables": [],
    "migrationFiles": 1,
    "outboxJavaFiles": 0,
    "outboxTables": [
-    "synqoria_offline.outbox"
+    "medicuria_offline.outbox"
    ],
    "permissionStringCount": 11,
    "permissionStrings": [
@@ -496,16 +496,16 @@
   },
   "services/operations-core": {
    "auditTables": [
-    "synqoria_operations.audit_events",
-    "synqoria_operations.mortuary_audit_events"
+    "medicuria_operations.audit_events",
+    "medicuria_operations.mortuary_audit_events"
    ],
    "inboxJavaFiles": 0,
    "inboxTables": [],
    "migrationFiles": 10,
    "outboxJavaFiles": 0,
    "outboxTables": [
-    "synqoria_operations.mortuary_outbox",
-    "synqoria_operations.outbox"
+    "medicuria_operations.mortuary_outbox",
+    "medicuria_operations.outbox"
    ],
    "permissionStringCount": 53,
    "permissionStrings": [
@@ -560,14 +560,14 @@
   },
   "services/privacy-core": {
    "auditTables": [
-    "synqoria_privacy.audit_events"
+    "medicuria_privacy.audit_events"
    ],
    "inboxJavaFiles": 0,
    "inboxTables": [],
    "migrationFiles": 2,
    "outboxJavaFiles": 0,
    "outboxTables": [
-    "synqoria_privacy.outbox"
+    "medicuria_privacy.outbox"
    ],
    "permissionStringCount": 10,
    "permissionStrings": [
@@ -592,14 +592,14 @@
   },
   "services/referrals-core": {
    "auditTables": [
-    "synqoria_referral.audit_events"
+    "medicuria_referral.audit_events"
    ],
    "inboxJavaFiles": 0,
    "inboxTables": [],
    "migrationFiles": 2,
    "outboxJavaFiles": 0,
    "outboxTables": [
-    "synqoria_referral.outbox"
+    "medicuria_referral.outbox"
    ],
    "permissionStringCount": 9,
    "permissionStrings": [
@@ -623,14 +623,14 @@
   },
   "services/reliability-core": {
    "auditTables": [
-    "synqoria_reliability.audit_events"
+    "medicuria_reliability.audit_events"
    ],
    "inboxJavaFiles": 0,
    "inboxTables": [],
    "migrationFiles": 1,
    "outboxJavaFiles": 0,
    "outboxTables": [
-    "synqoria_reliability.outbox"
+    "medicuria_reliability.outbox"
    ],
    "permissionStringCount": 16,
    "permissionStrings": [
@@ -661,14 +661,14 @@
   },
   "services/scheduling-core": {
    "auditTables": [
-    "synqoria_schedule.audit_events"
+    "medicuria_schedule.audit_events"
    ],
    "inboxJavaFiles": 0,
    "inboxTables": [],
    "migrationFiles": 3,
    "outboxJavaFiles": 0,
    "outboxTables": [
-    "synqoria_schedule.outbox"
+    "medicuria_schedule.outbox"
    ],
    "permissionStringCount": 12,
    "permissionStrings": [

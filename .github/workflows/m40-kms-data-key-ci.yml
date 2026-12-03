@@ -1,4 +1,4 @@
-name: SYNQORIA M40 per-backup KMS DEK issuance and recovery (emulated KMS, real AES-GCM)
+name: Medicuria M40 per-backup KMS DEK issuance and recovery (emulated KMS, real AES-GCM)
 on:
   pull_request:
     paths:

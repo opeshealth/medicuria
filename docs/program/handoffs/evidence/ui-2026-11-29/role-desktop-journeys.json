@@ -27,7 +27,7 @@
         }
       },
       "loginFingerprint": {
-        "title": "Sign in · SYNQORIA",
+        "title": "Sign in · former-product",
         "scripts": [
           "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
           "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
@@ -78,7 +78,7 @@
         }
       },
       "loginFingerprint": {
-        "title": "Sign in · SYNQORIA",
+        "title": "Sign in · former-product",
         "scripts": [
           "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
           "/_next/static/chunks/5587-a8dc538170243aab.js",
@@ -130,7 +130,7 @@
         }
       },
       "loginFingerprint": {
-        "title": "Sign in · SYNQORIA",
+        "title": "Sign in · former-product",
         "scripts": [
           "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
           "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
@@ -180,7 +180,7 @@
         }
       },
       "loginFingerprint": {
-        "title": "Sign in · SYNQORIA",
+        "title": "Sign in · former-product",
         "scripts": [
           "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
           "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
@@ -255,7 +255,7 @@
         }
       },
       "loginFingerprint": {
-        "title": "Sign in · SYNQORIA",
+        "title": "Sign in · former-product",
         "scripts": [
           "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
           "/_next/static/chunks/5587-a8dc538170243aab.js",
@@ -307,7 +307,7 @@
         }
       },
       "loginFingerprint": {
-        "title": "Sign in · SYNQORIA",
+        "title": "Sign in · former-product",
         "scripts": [
           "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
           "/_next/static/chunks/5587-a8dc538170243aab.js",
@@ -341,7 +341,7 @@
   "certificateContext": {
     "hostUserApprovedExecution": "All six role journeys used normal host-user Chrome trust, no ignoreHTTPSErrors or certificate bypass flags.",
     "restrictedExecutionPreflight": "Separate restricted-process preflight failed ERR_CERT_AUTHORITY_INVALID; actual host-user execution succeeded.",
-    "publicCaSubject": "CN=SYNQORIA LOCAL TEST CA 2026-11-28",
+    "publicCaSubject": "CN=former-product LOCAL TEST CA 2026-11-28",
     "publicCaCertificateThumbprintSha1": "CAAAEA0E7B6CA8A700663588BAABC23D544FBD28",
     "matchesTlsRepairEvidence": true,
     "windowsHttpHeadLogin": {

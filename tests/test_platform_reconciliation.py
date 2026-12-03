@@ -18,8 +18,8 @@ class ReconciliationTests(unittest.TestCase):
         paths = [
             "docs/engineering/M38_THREAT_MODEL.md",
             "registers/M38-design.json",
-            "services/offline-sync-core/src/main/java/org/synqoria/offline/Api.java",
-            "services/reliability-core/src/main/java/org/synqoria/reliability/Api.java",
+            "services/offline-sync-core/src/main/java/org/medicuria/offline/Api.java",
+            "services/reliability-core/src/main/java/org/medicuria/reliability/Api.java",
             "apps/web/components/offline/DevicePanel.tsx",
             "tools/m40_verify_backup_artifact.py",
         ]

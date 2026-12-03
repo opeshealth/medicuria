@@ -9,7 +9,7 @@ import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-CONTRACT = ROOT / "contracts/openapi/synqoria-operations-record-dtos-v1.json"
+CONTRACT = ROOT / "contracts/openapi/medicuria-operations-record-dtos-v1.json"
 EXPECTED = {
     "NewItem", "TransitionItem", "Review", "StockMovementRequest", "StockBalanceView",
     "ProcurementStatus", "StockCount", "CountRequest", "ProcurementExport",

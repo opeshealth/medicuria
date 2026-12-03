@@ -1,4 +1,5 @@
-COMMAND ["java", "-ea", "-cp", "/tmp/synqoria-v280-classes", "org.synqoria.scheduling.AppointmentAggregateTest"]
+Historical transcription. Original Git blob d9040a84e2e7dfd5aa596d486cd4e60df0b87515. See evidence/ARCHIVE.md.
+COMMAND ["java", "-ea", "-cp", "/tmp/former-product-v280-classes", "org.former-product.scheduling.AppointmentAggregateTest"]
 EXIT_CODE 0
 PASS P06-B0002 8 state/revision/terminal safety assertions (unit)
 

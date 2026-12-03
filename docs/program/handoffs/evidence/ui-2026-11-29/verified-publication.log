@@ -1,6 +1,7 @@
-(node:20748) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Flex%20Network/.codex/worktrees/synqoria-platform-ui/repo/apps/web/components/encounters/encounter-context.ts is not specified and it doesn't parse as CommonJS.
+Historical transcription. Original Git blob 1bb0a00ce2c7e7fa61e5092528181c6c1fa96436. See evidence/ARCHIVE.md.
+(node:20748) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Flex%20Network/.codex/worktrees/former-product-platform-ui/repo/apps/web/components/encounters/encounter-context.ts is not specified and it doesn't parse as CommonJS.
 Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
-To eliminate this warning, add "type": "module" to \\?\C:\Users\Flex Network\.codex\worktrees\synqoria-platform-ui\repo\apps\web\package.json.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\Flex Network\.codex\worktrees\former-product-platform-ui\repo\apps\web\package.json.
 (Use `node --trace-warnings ...` to show where the warning was created)
 ✔ encounter handoff validates and copies both identifiers once (4.4306ms)
 ✔ stale and malformed context is not restored (0.2752ms)
@@ -9,9 +10,9 @@ To eliminate this warning, add "type": "module" to \\?\C:\Users\Flex Network\.co
 ✔ nurse layout has readable labels and one responsive work surface (2.156ms)
 ✔ nursing context changes invalidate old details and unsaved transitions require a choice (0.4771ms)
 ﹣ real React nurse workflow carries context, protects drafts, returns to worklist and fails closed (0.73ms) # SKIP
-(node:3892) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Flex%20Network/.codex/worktrees/synqoria-platform-ui/repo/apps/web/components/lab/lab-workflow.ts is not specified and it doesn't parse as CommonJS.
+(node:3892) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Flex%20Network/.codex/worktrees/former-product-platform-ui/repo/apps/web/components/lab/lab-workflow.ts is not specified and it doesn't parse as CommonJS.
 Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
-To eliminate this warning, add "type": "module" to \\?\C:\Users\Flex Network\.codex\worktrees\synqoria-platform-ui\repo\apps\web\package.json.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\Flex Network\.codex\worktrees\former-product-platform-ui\repo\apps\web\package.json.
 (Use `node --trace-warnings ...` to show where the warning was created)
 ✔ workflow carries only validated order/specimen identifiers once (4.7849ms)
 ✔ a different task cannot consume the selected order (0.3436ms)
@@ -60,11 +61,11 @@ To eliminate this warning, add "type": "module" to \\?\C:\Users\Flex Network\.co
 ℹ todo 0
 ℹ duration_ms 3868.6265
 
-> @synqoria/ux-core@0.63.0 build
+> @former-product/ux-core@0.63.0 build
 > tsc -p tsconfig.json
 
 
-> @synqoria/web@0.63.0 build
+> @former-product/web@0.63.0 build
 > next build --webpack
 
 ▲ Next.js 16.4.5 (webpack)
@@ -276,8 +277,8 @@ Route (app)
 ●  (SSG)      prerendered as static HTML (uses generateStaticParams)
 ƒ  (Dynamic)  server-rendered on demand
 
- Container synqoria-local-web-1 Recreate 
- Container synqoria-local-web-1 Recreated 
- Container synqoria-local-web-1 Starting 
- Container synqoria-local-web-1 Started 
+ Container former-product-local-web-1 Recreate
+ Container former-product-local-web-1 Recreated
+ Container former-product-local-web-1 Starting
+ Container former-product-local-web-1 Started
 Verified local web preview publication. No other service was initialized or restarted.

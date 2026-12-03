@@ -4,7 +4,7 @@ COPY Issuer.java .
 RUN javac -d /out Issuer.java
 
 FROM eclipse-temurin:25.0.5_8-jre-noble@sha256:a98128a57de944a72bd31fbc79b898edd5a5864d3652071d5bbd2160ab7d7dce
-RUN groupadd --gid 10001 synqoria && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin synqoria
+RUN groupadd --gid 10001 medicuria && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin medicuria
 COPY --from=build --chown=10001:10001 /out /app
 USER 10001:10001
 EXPOSE 443

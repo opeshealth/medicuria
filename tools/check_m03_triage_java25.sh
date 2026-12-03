@@ -4,12 +4,12 @@
 # hospital deployment, or clinical acceptance.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-classes="$(mktemp -d -t synqoria-m03-java25-XXXXXX)"
+classes="$(mktemp -d -t medicuria-m03-java25-XXXXXX)"
 trap 'rm -rf "$classes"' EXIT
 mapfile -d '' sources < <(find services/clinical-core/src/main/java services/clinical-core/src/test/java -type f -name '*.java' -print0)
 if (( ${#sources[@]} == 0 )); then echo "ERROR: no clinical Java sources" >&2; exit 1; fi
 javac --release 25 -d "$classes" "${sources[@]}"
-run() { java -ea -cp "$classes" "org.synqoria.triage.$1" "${@:2}"; }
+run() { java -ea -cp "$classes" "org.medicuria.triage.$1" "${@:2}"; }
 # Historical M03 clinical workflow state machine (60 batch scenarios).
 run TriageWorkflowBatchesTest
 # Deterministic security, immutable arrival audit and patient-scoped HTTP history.

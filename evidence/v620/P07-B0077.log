@@ -1,4 +1,5 @@
-command=["java", "-ea", "-cp", "/mnt/data/synqoria_v62_work/.v620-classes", "org.synqoria.longitudinal.LongitudinalDurabilityTest", "snapshot-tampering"]
+Historical transcription. Original Git blob 2f40cfccd869da8b699211254d8b716bb188e00c. See evidence/ARCHIVE.md.
+command=["java", "-ea", "-cp", "/mnt/data/former-product_v62_work/.v620-classes", "org.former-product.longitudinal.LongitudinalDurabilityTest", "snapshot-tampering"]
 exit_code=0
 stdout:
 PASS snapshot-tampering 9 assertions

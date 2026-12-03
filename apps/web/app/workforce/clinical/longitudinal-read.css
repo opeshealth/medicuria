@@ -20,7 +20,7 @@
 .syn-long-form input,.syn-long-search input{font:inherit;color:#172B4D;background:#fff;border:1px solid #70829a;border-radius:8px;min-height:48px;padding:10px 12px;width:100%;font-size:16px}
 .syn-long-actions{grid-column:1/-1;display:flex;gap:12px;flex-wrap:wrap}
 .syn-long-actions button{display:inline-flex;align-items:center;justify-content:center;gap:8px}
-.syn-long-actions button:first-child{background:#1664D4;color:#fff;border-color:#1664D4;font-weight:750}
+.syn-long-actions button:first-child{background:var(--button-fill);color:var(--button-label);border-color:var(--button-fill);font-weight:750}
 .syn-long-status{background:#EAF2FF;color:#073656;font-weight:750;border:1px solid #B9C9D6;border-radius:8px;padding:14px 16px;margin:16px 0}
 .syn-long-facility{font-size:13px;color:#475569}
 .syn-long-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}

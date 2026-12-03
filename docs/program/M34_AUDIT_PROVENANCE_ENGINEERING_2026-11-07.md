@@ -1,4 +1,4 @@
-# SYNQORIA M34 — Audit, provenance and evidence-retention engineering
+# MEDICURIA M34 — Audit, provenance and evidence-retention engineering
 
 Branch: `work/chatgpt-m34-audit-provenance-2026-11-07`
 Stack base: PR #36 / `work/seven-operations-real-workflows-2026-11-06`
@@ -9,7 +9,7 @@ opaque record references, source revision digest and independently attested even
 No raw clinical documents or narrative are stored in the M34 evidence chain/outbox.
 
 - `services/audit-core`: Java25 Spring Boot4.1.2 + JDBC with expected restricted role
-  `synqoria_audit_runtime`, verified scoped transaction GUCs, OAuth2/OIDC issuer, audience and 15-minute staff grant expiry.
+  `medicuria_audit_runtime`, verified scoped transaction GUCs, OAuth2/OIDC issuer, audience and 15-minute staff grant expiry.
 - `db/migration/V001__m34_audit_provenance_evidence.sql`, `V002__m34_attested_envelope_and_chain_guards.sql`:
   nine PostgreSQL FORCE RLS tables, immutable evidence and administrative action logs,
   immutable source attestations and legal holds, non-owner role and SQL-reviewed approval scope.

@@ -566,5 +566,5 @@
  ],
  "note": "confirmed=false items are audit work, not proven gaps. No item instructs rebuilding a module from a naming signal.",
  "ranking": "severity (high>medium>low), then confirmed before unconfirmed, then id",
- "schemaVersion": "synqoria.reconciliation.backlog.v1"
+ "schemaVersion": "medicuria.reconciliation.backlog.v1"
 }

@@ -73,7 +73,7 @@ test("accessibility: labelled controls, live regions for results, table regions 
 });
 
 test("Issue #338: supplier, installation, warranty (S02) and work-order severity (S03) are wired end to end with the server field whitelist", () => {
- const catalog=read("services/operations-core/src/main/java/org/synqoria/operations/domain/ModuleCatalog.java");
+ const catalog=read("services/operations-core/src/main/java/org/medicuria/operations/domain/ModuleCatalog.java");
  const m23=catalog.slice(catalog.indexOf('new Module("M23"'),catalog.indexOf('new Module("M25"'));
  for (const k of ["supplierName","installedOn","warrantyExpiresOn","severity"]) {
   assert.ok(m23.includes('"'+k+'"'),"server whitelist "+k);

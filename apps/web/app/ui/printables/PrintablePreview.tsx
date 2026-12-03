@@ -46,7 +46,7 @@ export default function PrintablePreview({template}:{template:PrintTemplate}){
   <aside className="syn-doc-screen-warning" role="status"><strong>{t.notIssued}</strong><p>{t.notAForm} {t.printHelp}</p></aside>
   <div className="syn-doc-paper-wrap"><article className="syn-doc-sheet print-marked" lang={locale} data-media={p.media} aria-label={locale==="fr"?template.fr:template.en}>
    <PrintMark id={template.id} title={template.en} titleFr={template.fr} locale={locale}/>
-   <header className="syn-doc-letterhead"><div className="syn-doc-brand"><strong>SYNQORIA</strong><small>Africa medical intelligence synchronized.</small><span>{t.facility}: —</span><span>{t.location}: —</span></div><div className="syn-doc-head-meta"><strong>{t.sample}</strong><span>{t.template}: {template.id}</span><span>{t.version}: TEMPLATE 0.1</span><span>{t.status}: {t.notIssued}</span></div></header>
+   <header className="syn-doc-letterhead"><div className="syn-doc-brand"><strong>Medicuria</strong><small>Africa medical intelligence synchronized.</small><span>{t.facility}: —</span><span>{t.location}: —</span></div><div className="syn-doc-head-meta"><strong>{t.sample}</strong><span>{t.template}: {template.id}</span><span>{t.version}: TEMPLATE 0.1</span><span>{t.status}: {t.notIssued}</span></div></header>
    <section className="syn-doc-heading"><span className="syn-doc-category">{locale==="fr"?template.domainFr:template.domainEn} · {template.module}</span><h1>{locale==="fr"?template.fr:template.en}</h1><p>{locale==="fr"?template.en:template.fr}</p><span className="syn-doc-status-badge">{t.sample}</span></section>
    <section className="syn-doc-context" aria-label={t.context}><h2>{t.context}</h2><dl>{contextFields(template.context,t).map(([label],i)=><div key={i}><dt>{label}</dt><dd aria-label={t.noValue||"Blank"}>____________________</dd></div>)}</dl><p className="syn-doc-proof-hint">{t.patientWarning}</p></section>
    {template.sections.map(section=><section className="syn-doc-content-section" id={section.id} key={section.id}>
@@ -58,7 +58,7 @@ export default function PrintablePreview({template}:{template:PrintTemplate}){
    {p.media==="label-proof"&&<div className="syn-doc-notice-strong" role="note">{t.labelText}</div>}
    <section className="syn-doc-content-section syn-doc-signatures"><h2>{t.signatures}</h2><div className="syn-doc-signature-grid">{p.signers.map((role,i)=><div className="syn-doc-signer" key={i}><strong><PrintText text={role} locale={locale}/></strong><span className="syn-doc-signature-line" aria-hidden="true"/><small>{t.signed}</small><span className="syn-doc-date-line">Date/time / Date/heure: ______________</span></div>)}</div><p>{t.signerNote}</p></section>
    <section className="syn-doc-release-notice"><strong>{t.notSuitable}</strong><p><PrintText text={p.safetyText} locale={locale}/></p><p>{t.fieldWarning} {t.sourceNote}</p></section>
-   <footer className="syn-doc-footer"><span>{template.id} · SYNQORIA · TEMPLATE 0.1</span><span>{t.sample}</span><span>{t.generated}</span></footer>
+   <footer className="syn-doc-footer"><span>{template.id} · Medicuria · TEMPLATE 0.1</span><span>{t.sample}</span><span>{t.generated}</span></footer>
   </article></div>
   <p className="syn-doc-after-note">Document <code>{template.id}</code> {t.afterNote}</p>
  </div>;

@@ -4,7 +4,7 @@ from pathlib import Path
 import subprocess,json,datetime
 r=Path(__file__).resolve().parents[1]
 out=r/'evidence/batches';out.mkdir(parents=True,exist_ok=True)
-java=['java','-ea','-cp','/mnt/data/synqoria_v20_build/classes','org.synqoria.security.V200OidcFoundationsTest']
+java=['java','-ea','-cp','/mnt/data/medicuria_v20_build/classes','org.medicuria.security.V200OidcFoundationsTest']
 node=['node','--test']
 checks=[
  ('P02-B0058',['python','tests/test_v200_native_sources.py','P02-B0058'],'native_safe_area_keyboard_source'),

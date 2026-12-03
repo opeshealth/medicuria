@@ -4,7 +4,7 @@ Engineering evidence only. No clinical, security, operational or production acce
 
 * Worker: M25 (operations-core). Branch `w11/m25-issue338`, cut from origin/main `97632500`.
 * PR / head SHA: filled in the PR body (a document cannot contain the SHA of the commit that contains it).
-* Recovered, not rebuilt: M25 telemetry (#167/V017), event/cost/dispatch response (V019), transfer proofs + dispatch board (#214, V035), exceptions/escalation/cancel after dispatch (#263, V036), `TransportActionsPanel`/`TransportBoardPanel`, `synqoria-operations-m25-transport-v1.json`, `ShiftAuthorityFeed`, `GpsProviderAdapter.unconfigured()`.
+* Recovered, not rebuilt: M25 telemetry (#167/V017), event/cost/dispatch response (V019), transfer proofs + dispatch board (#214, V035), exceptions/escalation/cancel after dispatch (#263, V036), `TransportActionsPanel`/`TransportBoardPanel`, `medicuria-operations-m25-transport-v1.json`, `ShiftAuthorityFeed`, `GpsProviderAdapter.unconfigured()`.
 
 ## (a) Requirement map (registers/acceptance/specifications/M25.json, 23 items)
 
@@ -26,7 +26,7 @@ Status meaning: `engineering-evidenced` = implemented and covered by a passing t
 | M25-S05-FIELDS trip timeline, delays, cancellations, vehicle issues, escalations | `GET .../trips/{id}/timeline`, `transport_exceptions` kinds | `TransportExceptionPgTest` (5), `TransportHandoverPgTest.timeline...` | engineering-evidenced |
 | M25-S05-ACTION Record exception resolution | `POST .../exceptions/{id}/resolve` (maker-checker in service and DB trigger), `TransportActionsPanel` | `TransportExceptionPgTest` incl. two simultaneous resolvers | engineering-evidenced |
 | M25-UX01 scope (screen IDs, fields, transitions) | five canonical screens mounted on existing routes | `tests/m25_dispatch_board_frontend.test.mjs`, `tests/ops_proxy_extension_slots.test.mjs` | partial |
-| M25-UX02 contracts | `contracts/openapi/synqoria-operations-m25-transport-v1.json` (now 12 operations incl. telemetry seam) | `tests/test_m25_transport_openapi_parity.py` (6) | partial: no clinically reviewed field dictionary / code systems |
+| M25-UX02 contracts | `contracts/openapi/medicuria-operations-m25-transport-v1.json` (now 12 operations incl. telemetry seam) | `tests/test_m25_transport_openapi_parity.py` (6) | partial: no clinically reviewed field dictionary / code systems |
 | M25-UX03 visual, UX04 responsive | shared workbench; WCAG audit states at 320/768/1280 | `docs/certification/WCAG_AUDIT_2026-11-08.md` (M25-S01..S05, 0 findings, automated) | partial: no designer review |
 | M25-UX05 accessibility | same audit (axe-core + keyboard probes) | same | partial: no assistive-technology testing |
 | M25-UX06 localization | workbench EN/FR switch; M25 board/action panels have EN text only | none for panel text | partial / open: PR #332 (EN/FR for ops panels) is the owner of this; not duplicated here |
@@ -46,7 +46,7 @@ Denominator: 23 items. Engineering-evidenced 8 (LIFECYCLE, WORKFLOW, S01-ACTION,
 
 ## (b) Tests and results
 
-Environment: Windows, JDK 25.0.5+8, Maven 3.9.16, PostgreSQL 18.6 (container `m26-pg`), own database `w11_m25` (all V0*.sql migrations applied in CI order), runtime role `synqoria_operations_runtime` (LOGIN NOSUPERUSER NOBYPASSRLS, non-owner, FORCE RLS on every `synqoria_operations` table), env vars as in `.github/workflows/five-operational-integrations-ci.yml`.
+Environment: Windows, JDK 25.0.5+8, Maven 3.9.16, PostgreSQL 18.6 (container `m26-pg`), own database `w11_m25` (all V0*.sql migrations applied in CI order), runtime role `medicuria_operations_runtime` (LOGIN NOSUPERUSER NOBYPASSRLS, non-owner, FORCE RLS on every `medicuria_operations` table), env vars as in `.github/workflows/five-operational-integrations-ci.yml`.
 
 | Command | Result |
 |---|---|

@@ -1,18 +1,18 @@
 // Normal trusted synthetic sign-in only. Domain mutations are blocked. Run from repository root.
 const assert=require('node:assert/strict');
 const fs=require('node:fs');const path=require('node:path');const {execFileSync}=require('node:child_process');
-const repo=path.resolve(process.env.SYNQORIA_REPO||process.cwd());
+const repo=path.resolve(process.env.former-product_REPO||process.cwd());
 const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
 const {DEMO_ROLES}=require(path.join(repo,'apps/web/lib/demo-login.mjs'));
 const catalog=require(path.join(repo,'apps/web/lib/app-shell/catalog.json'));
-const origin=process.env.SYNQORIA_REVIEW_ORIGIN||'https://web-synthetic.test:13443';const roles=['doctor','nurse','pharmacist','lab-technician'];
+const origin=process.env.former-product_REVIEW_ORIGIN||'https://web-synthetic.test:13443';const roles=['doctor','nurse','pharmacist','lab-technician'];
 const screens=catalog.groups.flatMap(group=>group.modules.flatMap(module=>module.screens));
 const byRoute=new Map(screens.map(screen=>[screen.route,screen]));
 const phase=process.argv[2],expectedBuild=process.argv[3];assert.ok(['before','after'].includes(phase));assert.ok(expectedBuild);
-const mounted=()=>execFileSync('docker',['exec',process.env.SYNQORIA_WEB_CONTAINER||'synqoria-local-web-1','cat','/app/apps/web/.next/BUILD_ID'],{timeout:20000}).toString().trim();
-const report={schemaVersion:'synqoria.workspace-home-review.v1',phase,installedBuild:mounted(),startedUTC:new Date().toISOString(),cases:[],failures:[],unexpectedMutations:[],pageErrors:[],boundary:'Normal synthetic demo sign-in only; layout/curated task labels/icons only. No record values, screenshots, cookies, storage exports or sessions captured.'};
+const mounted=()=>execFileSync('docker',['exec',process.env.former-product_WEB_CONTAINER||'former-product-local-web-1','cat','/app/apps/web/.next/BUILD_ID'],{timeout:20000}).toString().trim();
+const report={schemaVersion:'former-product.workspace-home-review.v1',phase,installedBuild:mounted(),startedUTC:new Date().toISOString(),cases:[],failures:[],unexpectedMutations:[],pageErrors:[],boundary:'Normal synthetic demo sign-in only; layout/curated task labels/icons only. No record values, screenshots, cookies, storage exports or sessions captured.'};
 assert.equal(report.installedBuild,expectedBuild);
-const output=path.resolve(process.env.SYNQORIA_REVIEW_OUTPUT||path.join(require('node:os').tmpdir(),'synqoria-home-review-'+phase+'-'+Date.now()+'.json'));const persist=()=>fs.writeFileSync(output,JSON.stringify(report,null,2)+'\n');
+const output=path.resolve(process.env.former-product_REVIEW_OUTPUT||path.join(require('node:os').tmpdir(),'former-product-home-review-'+phase+'-'+Date.now()+'.json'));const persist=()=>fs.writeFileSync(output,JSON.stringify(report,null,2)+'\n');
 async function signIn(page,role,language){
  const account=DEMO_ROLES.find(item=>item.id===role);assert.ok(account);
  await page.goto(origin+'/login?lang='+language,{waitUntil:'domcontentloaded'});

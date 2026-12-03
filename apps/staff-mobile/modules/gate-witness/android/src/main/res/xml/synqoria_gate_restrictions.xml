@@ -1,4 +1,0 @@
-<restrictions xmlns:android="http://schemas.android.com/apk/res/android">
-  <restriction android:key="SynqoriaGateOrigin" android:restrictionType="string" android:title="@string/synqoria_gate_origin" />
-  <restriction android:key="SynqoriaGateIdentityAlias" android:restrictionType="string" android:title="@string/synqoria_gate_alias" />
-</restrictions>

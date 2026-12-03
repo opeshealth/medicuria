@@ -40,7 +40,7 @@ class IssuerConcurrencyTest(unittest.TestCase):
         if not javac or not Path(javac).is_file():
             raise RuntimeError("JDK 25 is required; set JAVA_HOME")
         tool = lambda name: str(Path(javac).parent / (name + exe))
-        with tempfile.TemporaryDirectory(prefix="synqoria-issuer-tls-") as work:
+        with tempfile.TemporaryDirectory(prefix="medicuria-issuer-tls-") as work:
             store = str(Path(work) / "tls.p12")
             subprocess.run([tool("keytool"), "-genkeypair", "-alias", "t", "-keyalg", "RSA", "-keysize", "2048", "-dname", "CN=localhost",
                             "-ext", "san=dns:localhost", "-ext", "bc:c", "-keystore", store, "-storetype", "PKCS12", "-storepass", "throwaway"],

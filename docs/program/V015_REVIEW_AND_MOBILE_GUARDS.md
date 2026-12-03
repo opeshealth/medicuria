@@ -1,4 +1,4 @@
-# SYNQORIA v0.15.0 — Reviewer boundary and staff mobile navigation review
+# MEDICURIA v0.15.0 — Reviewer boundary and staff mobile navigation review
 
 This checkpoint contains **10 independently invoked, testable engineering increments**, not ten accepted clinical screens.
 

@@ -1,4 +1,4 @@
-/* SYNQORIA hospital print specimens. Static, watermarked, no patient data. Warm Clinical tokens; no shadows, gradients or glow. */
+/* Medicuria hospital print specimens. Static, watermarked, no patient data. Warm Clinical tokens; no shadows, gradients or glow. */
 .syn-doc-view{--doc-navy:#073656;--doc-blue:#1664d4;--doc-text:#172b4d;--doc-muted:#475569;--doc-border:#cbd5e1;--doc-cream:#f7f5f0;color:var(--doc-text);font-family:Inter,system-ui,"Segoe UI",sans-serif;font-size:16px;line-height:1.5;max-width:100%;min-width:0}
 .syn-doc-view *{box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
 .syn-doc-toolbar{background:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between;padding:14px clamp(12px,2vw,22px);border:1px solid var(--doc-border);border-radius:10px;margin-bottom:14px}
@@ -8,9 +8,9 @@
 .syn-doc-toolbar fieldset legend{font-size:12px;font-weight:700;color:var(--doc-muted);margin-bottom:4px}
 .syn-doc-toolbar button{min-height:44px;min-width:72px;max-width:100%;padding:10px 14px;border:1px solid #70829a;border-radius:8px;color:var(--doc-navy);background:#fff;font:inherit;font-size:14px;font-weight:650;cursor:pointer}
 .syn-doc-toolbar button[aria-pressed=true]{border-color:#174ea6;color:#174ea6;background:#eaf2ff}
-.syn-doc-toolbar button.syn-doc-print-button{border-color:var(--doc-blue);background:var(--doc-blue);color:#fff}
-.syn-doc-toolbar button.syn-doc-print-button:hover{background:#1253b1;border-color:#1253b1}
-.syn-doc-toolbar button:not([aria-pressed]):hover{background:#1253b1;color:#fff}
+.syn-doc-toolbar button.syn-doc-print-button{border-color:var(--button-fill);background:var(--button-fill);color:var(--button-label)}
+.syn-doc-toolbar button.syn-doc-print-button:hover{background:var(--button-fill);border-color:var(--button-fill);color:var(--button-label)}
+
 .syn-doc-toolbar button:focus-visible,.syn-doc-toolbar a:focus-visible{outline:3px solid #1664d4;outline-offset:3px}
 .syn-doc-screen-warning{background:#fff5e9;color:#663c0c;border:1px solid #a85d12;border-radius:10px;padding:16px 20px;margin:0 0 20px}
 .syn-doc-screen-warning p{font-size:14px;margin:6px 0 0;color:#663c0c}

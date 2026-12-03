@@ -3,9 +3,9 @@ $ErrorActionPreference='Stop';Set-StrictMode -Version Latest
 $folder=$PSScriptRoot;$candidate=Join-Path $folder 'watch-local-ui-preview-volume.ps1'
 $tokens=$null;$errors=$null;$ast=[Management.Automation.Language.Parser]::ParseFile($candidate,[ref]$tokens,[ref]$errors)
 if($errors.Count){throw 'Candidate PowerShell parse failure'}
-$testMutex='Local\SynqoriaPreviewFixture'+[guid]::NewGuid().ToString('N')
+$testMutex='Local\MedicuriaPreviewFixture'+[guid]::NewGuid().ToString('N')
 foreach($definition in $ast.FindAll({param($node)$node -is [Management.Automation.Language.FunctionDefinitionAst]},$true)){
- Invoke-Expression ($definition.Extent.Text.Replace('Local\SynqoriaUiPreviewPublisher',$testMutex))
+ Invoke-Expression ($definition.Extent.Text.Replace('Local\MedicuriaUiPreviewPublisher',$testMutex))
 }
 $fixture=Join-Path $folder ('ps-fixtures-'+[guid]::NewGuid().ToString('N'));New-Item -ItemType Directory -Path $fixture|Out-Null
 $RunRoot=$fixture;$RepositoryRoot=$fixture;$buildRoot=Join-Path $fixture 'preview-builds';$manifestRoot=Join-Path $fixture 'preview-manifests';$nextSource=Join-Path $fixture '.next';$tsconfig=Join-Path $fixture 'tsconfig.json';$OverlayFile=Join-Path $fixture 'overlay.json';$volumeHelper=Join-Path $folder 'preview-volume-helper.cjs';$WebContainer='fixture-web';$PreviewUri=[uri]'https://fixture.invalid/workforce';$watchRoots=@();$RepublishBuildId='Fz_fixture'

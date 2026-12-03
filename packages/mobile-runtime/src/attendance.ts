@@ -9,7 +9,7 @@ type Outcome = { ok: true; receipt: GateReceipt } | { ok: false; reason: "denied
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export function scanKind(raw: string): ScanKind | null {
  const [product, kind, version, id, ...rest] = raw.split(":");
- return product === "SYNQORIA" && (kind === "GATE" || kind === "BADGE") && version === "1" && uuid.test(id ?? "") && !rest.length ? kind : null;
+ return product === "Medicuria" && (kind === "GATE" || kind === "BADGE") && version === "1" && uuid.test(id ?? "") && !rest.length ? kind : null;
 }
 export function isCrossing(value: unknown): value is Crossing {
  const c = value as Partial<Crossing> | null;

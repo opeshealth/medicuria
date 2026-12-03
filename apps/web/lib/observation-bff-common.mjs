@@ -15,7 +15,7 @@ export async function readBoundedJson(request,max){
 export function mutationPreflight(request,env){
  let web;
  try{
-  const u=new URL(env.SYNQORIA_WEB_PUBLIC_ORIGIN??new URL(request.url).origin);
+  const u=new URL(env.MEDICURIA_WEB_PUBLIC_ORIGIN??new URL(request.url).origin);
   if(u.username||u.password||u.search||u.hash||u.pathname!=="/"||(u.protocol!=="https:"&&!(u.protocol==="http:"&&["localhost","127.0.0.1"].includes(u.hostname))))return reject(503,"web_origin_not_configured");
   web=u.origin;
  }catch{return reject(503,"web_origin_not_configured");}

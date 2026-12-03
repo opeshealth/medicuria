@@ -1,4 +1,4 @@
-/* SYNQORIA Warm Clinical v1.1: no gradients, glow, shadows, clipping, scaling. Design preview only. */
+/* Medicuria Warm Clinical v1.1: no gradients, glow, shadows, clipping, scaling. Design preview only. */
 .syn-ui-preview{--syn-content:#172b4d;--syn-muted:#475569;--syn-border:#d7dce1;--syn-navy:#073656;--syn-action:#1664d4;--syn-selected:#174ea6;color:var(--syn-content);min-width:0;overflow-wrap:anywhere;font-size:16px;line-height:1.55}
 .syn-ui-preview *{box-sizing:border-box;min-width:0}
 .syn-ui-preview button,.syn-ui-preview input,.syn-ui-preview select,.syn-ui-preview textarea{font:inherit;line-height:1.45}
@@ -26,8 +26,8 @@
 .syn-span{grid-column:1/-1}
 .syn-help{font-size:14px;color:#475569}
 .syn-buttons{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
-.syn-ui-preview button.syn-preview-primary{background:#1664d4;color:white;border-color:#1664d4;font-weight:700}
-.syn-ui-preview button.syn-preview-primary:hover{background:#1253b1;border-color:#1253b1}
+.syn-ui-preview button.syn-preview-primary{background:var(--button-fill);color:var(--button-label);border-color:var(--button-fill);font-weight:700}
+.syn-ui-preview button.syn-preview-primary:hover{background:var(--button-fill);border-color:var(--button-fill);color:var(--button-label)}
 .syn-ui-preview button.syn-preview-secondary{background:#fff;color:#073656;border-color:#70829a}
 .syn-ui-preview button.syn-preview-secondary[aria-pressed=true]{border-color:#174ea6;background:#eaf2ff;color:#174ea6;font-weight:700}
 .syn-safety-actions{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;margin:22px 0}

@@ -12,7 +12,7 @@
 | Blocked | 6 |
 | **Total** | **32** |
 
-Paths are under `services/clinical-core` unless they start with `apps/`, `tests/` or `contracts/`. `PG` = `src/it/java/org/synqoria/medication/MedicationPgIntegrationTest.java`, `HTTP` = `MedicationHttpPgIntegrationTest.java`, `WEB` = `tests/m08_medication_web.test.mjs`.
+Paths are under `services/clinical-core` unless they start with `apps/`, `tests/` or `contracts/`. `PG` = `src/it/java/org/medicuria/medication/MedicationPgIntegrationTest.java`, `HTTP` = `MedicationHttpPgIntegrationTest.java`, `WEB` = `tests/m08_medication_web.test.mjs`.
 
 | Requirement | Source | Test | Status |
 |---|---|---|---|
@@ -25,7 +25,7 @@ Paths are under `services/clinical-core` unless they start with `apps/`, `tests/
 | M08-FLOW-W05 | M08 side of the journey | PG, HTTP | Partial: M13 and M09 are not connected |
 | M08-S01..S07 FIELDS and ACTION (14) | `apps/web/components/medication/`, BFF, handler | WEB, `tsc`, PG/HTTP for the server side | Partial: no browser run and no trusted cell; S05 administrations are "not available" until M09 |
 | M08-UX01 scope | seven canonical screen ids | WEB | Partial: whole-spec review pending |
-| M08-UX02 contracts | `contracts/openapi/synqoria-m08-medication-v1.json` | `tests/test_m08_medication_contract.py` | Partial: field dictionary and code systems need review |
+| M08-UX02 contracts | `contracts/openapi/medicuria-m08-medication-v1.json` | `tests/test_m08_medication_contract.py` | Partial: field dictionary and code systems need review |
 | M08-UX06 localization | `medication-i18n.ts` | WEB key parity | Partial: no long-label or rendered checks |
 | M08-UX07 workflow paths | handler, screens | PG, HTTP | Partial: offline and browser paths not run |
 | M08-UX08 security | RLS, bearer-only scope | PG, HTTP | Partial: telemetry and proxy expiry not covered |
@@ -35,7 +35,7 @@ Paths are under `services/clinical-core` unless they start with `apps/`, `tests/
 | M08-UX10 operations | none | none | Blocked: no production wiring |
 
 ## (b) Test commands and results
-Environment: Windows, JDK 25.0.5, PostgreSQL 18.6 (container `m26-pg`), own database `w_m08_build` dropped afterwards, runtime role `synqoria_clinical_runtime` (NOSUPERUSER, NOBYPASSRLS, non-owner), every V0xx/V1xx migration then every R overlay.
+Environment: Windows, JDK 25.0.5, PostgreSQL 18.6 (container `m26-pg`), own database `w_m08_build` dropped afterwards, runtime role `medicuria_clinical_runtime` (NOSUPERUSER, NOBYPASSRLS, non-owner), every V0xx/V1xx migration then every R overlay.
 
 | Suite | Command | Result |
 |---|---|---|
@@ -72,7 +72,7 @@ Blocked in the shipped configuration: every workflow, by design. The module gate
 
 ### SAFE TO ENABLE IN SYNTHETIC-DATA TESTING ONLY
 Nothing is enableable from configuration alone. A synthetic-data deployment would need all of these, none of which this PR supplies:
-* `SYNQORIA_M08_ENABLED=true` and `SYNQORIA_M08_AUTHORIZATION_REF=<written authorization reference>`
+* `MEDICURIA_M08_ENABLED=true` and `MEDICURIA_M08_AUTHORIZATION_REF=<written authorization reference>`
 * a composition root that supplies synthetic `DrugReferencePort` and `RuleEvaluator` adapters
 * synthetic, maker-checker-activated `SAFETY_INPUT_REGISTRY` (with sourceModule M08 entries for `medication.active_orders` and `medication.reconciled_history`), `M08_RULE_PACKAGE` and `M08_RELEASE_POLICY`
 
@@ -105,7 +105,7 @@ Nothing is enableable from configuration alone. A synthetic-data deployment woul
 ## 2026-12-03: M30 content binding (dark, no clinical content)
 `ProductionCompositionRoot` uses the M30 adapter when every setting below is present. With any setting absent or malformed, the refusing adapters stay in place. The Issue #71 gate is checked first, as before.
 
-| Setting (`SYNQORIA_M08_CONTENT_` prefix) | Meaning |
+| Setting (`MEDICURIA_M08_CONTENT_` prefix) | Meaning |
 |---|---|
 | `ORIGIN` | HTTPS origin of clinical-content-core |
 | `ISSUER`, `AUDIENCE`, `SERVICE_ACTOR_ID` | expected claims of the dedicated read-only service identity |

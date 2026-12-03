@@ -24,13 +24,13 @@
     ".github/workflows/engineering-checks.yml",
     "apps/web/app/workforce/patients/new/page.tsx",
     "apps/web/lib/ops001-patient-lookup.mjs",
-    "contracts/openapi/synqoria-registration-draft.yaml",
-    "contracts/openapi/synqoria-registration-release-gate.yaml",
+    "contracts/openapi/medicuria-registration-draft.yaml",
+    "contracts/openapi/medicuria-registration-release-gate.yaml",
     "services/clinical-core/db/migration/V003__patient_identity_consent_foundation.sql",
     "services/clinical-core/db/migration/V005__patient_registration_foundation.sql",
     "services/clinical-core/db/migration/V006__identity_lookup_quarantine.sql",
     "services/clinical-core/db/migration/V007__registration_review_quarantine.sql",
-    "services/clinical-core/src/main/java/org/synqoria/registration/DuplicateCandidateQuery.java"
+    "services/clinical-core/src/main/java/org/medicuria/registration/DuplicateCandidateQuery.java"
    ],
    "humanReviewed": false,
    "id": "M01",
@@ -72,7 +72,7 @@
     "apps/web/components/scheduling/SchedulingWorkbench.tsx",
     "apps/web/lib/scheduling/client.ts",
     "apps/web/lib/scheduling/proxy-policy.ts",
-    "contracts/openapi/synqoria-appointments-quarantine.yaml"
+    "contracts/openapi/medicuria-appointments-quarantine.yaml"
    ],
    "humanReviewed": false,
    "id": "M02",
@@ -105,13 +105,13 @@
     "apps/web/app/workforce/clinical/TriageQueueWorkspace.tsx",
     "apps/web/app/workforce/clinical/TriageReassessmentReview.tsx",
     "apps/web/components/TriageCaseWorkspace.tsx",
-    "contracts/openapi/synqoria-m03-triage-restricted-v1.yaml",
+    "contracts/openapi/medicuria-m03-triage-restricted-v1.yaml",
     "services/clinical-core/db/migration/V015__triage_workflow_quarantine.sql",
     "services/clinical-core/db/migration/V016__triage_encrypted_snapshot_quarantine.sql",
     "services/clinical-core/db/migration/V017__triage_secure_receipts_quarantine.sql",
     "services/clinical-core/db/migration/V018__triage_secure_genesis_quarantine.sql",
     "services/clinical-core/db/migration/V019__triage_secure_correlated_evidence_quarantine.sql",
-    "services/clinical-core/src/main/java/org/synqoria/triage/TriageAssessmentService.java"
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageAssessmentService.java"
    ],
    "humanReviewed": false,
    "id": "M03",
@@ -151,12 +151,12 @@
     ".github/workflows/v067-inbox-policy.yml",
     "apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx",
     "apps/web/lib/longitudinal-cell.mjs",
-    "contracts/openapi/synqoria-m040506-restricted-v1.json",
+    "contracts/openapi/medicuria-m040506-restricted-v1.json",
     "services/clinical-core/db/migration/V020__longitudinal_secure_quarantine.sql",
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/ClinicalActionInput.java",
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/ClinicalCaseCore.java",
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterActions.java",
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalAuthenticatedGateway.java"
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalAuthenticatedGateway.java"
    ],
    "humanReviewed": false,
    "id": "M04",
@@ -194,12 +194,12 @@
     ".github/workflows/v067-inbox-policy.yml",
     "apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx",
     "apps/web/lib/longitudinal-cell.mjs",
-    "contracts/openapi/synqoria-m040506-restricted-v1.json",
+    "contracts/openapi/medicuria-m040506-restricted-v1.json",
     "services/clinical-core/db/migration/V020__longitudinal_secure_quarantine.sql",
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/ClinicalActionInput.java",
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/ClinicalCaseCore.java",
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterActions.java",
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalAuthenticatedGateway.java"
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalAuthenticatedGateway.java"
    ],
    "humanReviewed": false,
    "id": "M05",
@@ -237,12 +237,12 @@
     ".github/workflows/v067-inbox-policy.yml",
     "apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx",
     "apps/web/lib/longitudinal-cell.mjs",
-    "contracts/openapi/synqoria-m040506-restricted-v1.json",
+    "contracts/openapi/medicuria-m040506-restricted-v1.json",
     "services/clinical-core/db/migration/V020__longitudinal_secure_quarantine.sql",
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/ClinicalActionInput.java",
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/ClinicalCaseCore.java",
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterActions.java",
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalAuthenticatedGateway.java"
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalAuthenticatedGateway.java"
    ],
    "humanReviewed": false,
    "id": "M06",
@@ -572,7 +572,7 @@
     "apps/web/components/referrals/ReferralWorkbench.tsx",
     "apps/web/lib/referrals/client.ts",
     "apps/web/lib/referrals/proxy-policy.ts",
-    "contracts/openapi/synqoria-m16-referrals-v1.yaml"
+    "contracts/openapi/medicuria-m16-referrals-v1.yaml"
    ],
    "humanReviewed": false,
    "id": "M16",
@@ -849,7 +849,7 @@
     "failure"
    ],
    "ciWorkflows": [
-    "SYNQORIA M24 HR and payroll CI (engineering evidence, not legal or payroll compliance sign-off)"
+    "MEDICURIA M24 HR and payroll CI (engineering evidence, not legal or payroll compliance sign-off)"
    ],
    "claimedBy": null,
    "classification": "implemented_requiring_integration",
@@ -933,7 +933,7 @@
     "failure"
    ],
    "ciWorkflows": [
-    "SYNQORIA M26 nutrition CI (engineering evidence, not clinical certification)"
+    "MEDICURIA M26 nutrition CI (engineering evidence, not clinical certification)"
    ],
    "claimedBy": null,
    "classification": "implemented_requiring_integration",
@@ -994,7 +994,7 @@
     "apps/web/app/workforce/mortuary/page.tsx",
     "apps/web/components/MortuaryWorkbench.tsx",
     "apps/web/lib/mortuary-screen-catalog.json",
-    "contracts/openapi/synqoria-m27-mortuary-v1.yaml",
+    "contracts/openapi/medicuria-m27-mortuary-v1.yaml",
     "services/operations-core/db/migration/V001__seven_operations_cells.sql",
     "services/operations-core/db/migration/V002__workforce_and_operational_evidence.sql"
    ],
@@ -1022,7 +1022,7 @@
     "failure"
    ],
    "ciWorkflows": [
-    "SYNQORIA M28 analytics and BI CI (engineering evidence, not clinical, financial or governance sign-off)"
+    "MEDICURIA M28 analytics and BI CI (engineering evidence, not clinical, financial or governance sign-off)"
    ],
    "claimedBy": null,
    "classification": "implemented_requiring_integration",
@@ -1106,7 +1106,7 @@
     "failure"
    ],
    "ciWorkflows": [
-    "SYNQORIA M30 clinical content CI (engineering evidence, not clinical approval)"
+    "MEDICURIA M30 clinical content CI (engineering evidence, not clinical approval)"
    ],
    "claimedBy": null,
    "classification": "implemented_requiring_integration",
@@ -1208,7 +1208,7 @@
     "apps/web/components/privacy/PrivacyWorkbench.tsx",
     "apps/web/lib/privacy/client.ts",
     "apps/web/lib/privacy/proxy-policy.ts",
-    "contracts/openapi/synqoria-m32-privacy-v1.yaml"
+    "contracts/openapi/medicuria-m32-privacy-v1.yaml"
    ],
    "humanReviewed": false,
    "id": "M32",
@@ -1235,8 +1235,8 @@
     "success"
    ],
    "ciWorkflows": [
-    "SYNQORIA P03 pinned OIDC staff verification",
-    "SYNQORIA P03 verified OIDC session boundary (synthetic signed tokens)"
+    "MEDICURIA P03 pinned OIDC staff verification",
+    "MEDICURIA P03 verified OIDC session boundary (synthetic signed tokens)"
    ],
    "claimedBy": null,
    "classification": "partially_implemented",
@@ -1296,7 +1296,7 @@
     "apps/web/components/audit/AuditWorkbench.tsx",
     "apps/web/lib/audit/client.ts",
     "apps/web/lib/audit/proxy-policy.ts",
-    "contracts/openapi/synqoria-m34-audit-v1.yaml"
+    "contracts/openapi/medicuria-m34-audit-v1.yaml"
    ],
    "humanReviewed": false,
    "id": "M34",
@@ -1340,7 +1340,7 @@
     "apps/web/components/integrations/IntegrationWorkbench.tsx",
     "apps/web/lib/integrations/client.ts",
     "apps/web/lib/integrations/proxy-policy.ts",
-    "contracts/openapi/synqoria-m35-integrations-v1.yaml"
+    "contracts/openapi/medicuria-m35-integrations-v1.yaml"
    ],
    "humanReviewed": false,
    "id": "M35",
@@ -1439,8 +1439,8 @@
     "success"
    ],
    "ciWorkflows": [
-    "SYNQORIA M38 offline synchronization CI (engineering evidence, not clinical approval or security certification)",
-    "SYNQORIA P03 verified OIDC session boundary (synthetic signed tokens)"
+    "MEDICURIA M38 offline synchronization CI (engineering evidence, not clinical approval or security certification)",
+    "MEDICURIA P03 verified OIDC session boundary (synthetic signed tokens)"
    ],
    "claimedBy": "PR #50 (server) / #56 (device client)",
    "classification": "implemented_requiring_integration",
@@ -1483,8 +1483,8 @@
     "success"
    ],
    "ciWorkflows": [
-    "SYNQORIA M39 cell health observer (synthetic)",
-    "SYNQORIA M39 fleet lifecycle CI (engineering evidence, not operational acceptance; no real cell is touched)"
+    "MEDICURIA M39 cell health observer (synthetic)",
+    "MEDICURIA M39 fleet lifecycle CI (engineering evidence, not operational acceptance; no real cell is touched)"
    ],
    "claimedBy": "PR #51 and follow-ups",
    "classification": "implemented_requiring_integration",
@@ -1527,9 +1527,9 @@
     "success"
    ],
    "ciWorkflows": [
-    "SYNQORIA M40 artifact integrity utility (synthetic only)",
-    "SYNQORIA M40 catalogue-bound backup integrity (synthetic)",
-    "SYNQORIA M40 reliability CI (engineering evidence, not operational acceptance; no recovery guarantee)"
+    "MEDICURIA M40 artifact integrity utility (synthetic only)",
+    "MEDICURIA M40 catalogue-bound backup integrity (synthetic)",
+    "MEDICURIA M40 reliability CI (engineering evidence, not operational acceptance; no recovery guarantee)"
    ],
    "claimedBy": "PR #52 and follow-ups",
    "classification": "implemented_requiring_integration",
@@ -1569,7 +1569,7 @@
   }
  ],
  "productionReadyPercent": null,
- "schemaVersion": "synqoria.reconciliation.inventory.v1",
+ "schemaVersion": "medicuria.reconciliation.inventory.v1",
  "stateCounts": {
   "engineering_slice_service_db_contract_tests": 18,
   "partial_source_located": 8,

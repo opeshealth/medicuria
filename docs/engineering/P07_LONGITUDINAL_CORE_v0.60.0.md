@@ -1,4 +1,4 @@
-# SYNQORIA P07 — M04, M05, M06 internal clinical domain v0.60.0
+# MEDICURIA P07 — M04, M05, M06 internal clinical domain v0.60.0
 
 ## Scope and truthful implementation status
 This code implements 60 independent *domain operations* with executable tests, **not 60 completed clinical screens, operational services or certified hospital modules**. Cross-phase foundational implementation is allowed without advancing P06 certification. Source branch is stacked on GitHub PR #2. The local ZIP descends from v0.59.0 and may omit later main-only recovery/project memory files: **do not replace Library CURRENT or overwrite main from this ZIP**.

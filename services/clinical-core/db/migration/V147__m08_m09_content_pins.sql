@@ -1,4 +1,4 @@
--- SYNQORIA V147 - the M30 content version each M08 assessment, M09 dose check and M09 dose record used (architecture v2.1; hazard H04). [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
+-- Medicuria V147 - the M30 content version each M08 assessment, M09 dose check and M09 dose record used (architecture v2.1; hazard H04). [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
 -- Holds references only: no drug, dose, limit or rule is stored here. Append-only, so an M30 withdrawal or rollback never rewrites what an earlier decision relied on. Additive; authority-free (see R147).
 CREATE TABLE medication_content_pins (
  tenant_id uuid NOT NULL,

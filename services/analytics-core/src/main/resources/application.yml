@@ -1,5 +1,5 @@
 server:
-  port: ${SYNQORIA_ANALYTICS_PORT:8098}
+  port: ${MEDICURIA_ANALYTICS_PORT:8098}
   error:
     include-message: never
     include-stacktrace: never
@@ -9,7 +9,7 @@ server:
     max-swallow-size: 8MB
 spring:
   application:
-    name: synqoria-analytics-core
+    name: medicuria-analytics-core
   servlet:
     multipart:
       enabled: false
@@ -17,9 +17,9 @@ spring:
     deserialization:
       fail-on-unknown-properties: true
   datasource:
-    url: ${SYNQORIA_ANALYTICS_JDBC_URL}
-    username: ${SYNQORIA_ANALYTICS_DB_USERNAME}
-    password: ${SYNQORIA_ANALYTICS_DB_PASSWORD}
+    url: ${MEDICURIA_ANALYTICS_JDBC_URL}
+    username: ${MEDICURIA_ANALYTICS_DB_USERNAME}
+    password: ${MEDICURIA_ANALYTICS_DB_PASSWORD}
     hikari:
       maximum-pool-size: 8
       minimum-idle: 0
@@ -27,9 +27,9 @@ spring:
   sql:
     init:
       mode: never
-synqoria:
+medicuria:
   analytics:
-    issuer: ${SYNQORIA_ANALYTICS_OIDC_ISSUER}
-    audience: ${SYNQORIA_ANALYTICS_OIDC_AUDIENCE}
-    db-runtime-role: ${SYNQORIA_ANALYTICS_DB_RUNTIME_ROLE:synqoria_analytics_runtime}
-    facility-zone: ${SYNQORIA_ANALYTICS_FACILITY_ZONE:UTC}
+    issuer: ${MEDICURIA_ANALYTICS_OIDC_ISSUER}
+    audience: ${MEDICURIA_ANALYTICS_OIDC_AUDIENCE}
+    db-runtime-role: ${MEDICURIA_ANALYTICS_DB_RUNTIME_ROLE:medicuria_analytics_runtime}
+    facility-zone: ${MEDICURIA_ANALYTICS_FACILITY_ZONE:UTC}

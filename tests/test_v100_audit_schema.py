@@ -2,7 +2,7 @@ from pathlib import Path
 import re
 root=Path(__file__).resolve().parents[1]
 sql=(root/'services/clinical-core/db/migration/V004__clinical_read_audit_foundation.sql').read_text()
-java=(root/'services/clinical-core/src/main/java/org/synqoria/persistence/AuditWriteJdbc.java').read_text()
+java=(root/'services/clinical-core/src/main/java/org/medicuria/persistence/AuditWriteJdbc.java').read_text()
 assert 'CREATE TABLE clinical_read_audit' in sql
 for name in ['tenant_id','facility_id','event_id','actor_id','patient_id','operation','occurred_at','correlation_id']:
  assert re.search(r'\b'+name+r'\b',sql), name

@@ -1,6 +1,6 @@
 export const STAFF_COOKIE:string;
 export interface VerifiedStaffClaims{
- issuer:"SYNQORIA_OIDC_VERIFIED_V1";
+ issuer:"MEDICURIA_OIDC_VERIFIED_V1";
  actorId:string;tenantId:string;facilityId:string;
  bearer:string;issuedAt:number;expiresAt:number;capabilities:string[];
 }

@@ -17,7 +17,7 @@ test("workbench: EN/FR, loading/empty/error/forbidden/signin, confirmations, no 
  assert.ok(!/onClick=\{\(\)=>\{\}\}/.test(ui));
 });
 test("route is server-side, CSRF/origin guarded, identity only from the verified session, no secrets",()=>{
- for(const s of ["opsCheckOrigin","opsCheckCsrf","resolveAdminIdentity","m33_not_configured","rejectUnauthorized:true","SYNQORIA_IDENTITY_M33_SCREENS_DATABASE_URL"])
+ for(const s of ["opsCheckOrigin","opsCheckCsrf","resolveAdminIdentity","m33_not_configured","rejectUnauthorized:true","MEDICURIA_IDENTITY_M33_SCREENS_DATABASE_URL"])
   assert.ok(route.includes(s),s);
  assert.ok(!/adminId\s*:\s*body|body\.adminId/.test(route));
 });

@@ -16,7 +16,7 @@ test("P03 run accounts for individually verified source increments, no fabricate
  assert.equal(new Set(register.batches.map(x=>x.verifiedBy.runId)).size,register.batches.length);
  for(const item of register.batches){
   assert.equal(item.verifiedBy.conclusion,"success");
-  assert.match(item.verifiedBy.url,/^https:\/\/github\.com\/exerateanalytical\/synqoria\/actions\/runs\/[0-9]+$/);
+  assert.match(item.verifiedBy.url,/^https:\/\/github\.com\/Opesware-Technologies\/medicuria\/actions\/runs\/[0-9]+$/);
   assert.ok(existsSync(new URL(item.source,root)),item.source);
   assert.ok(existsSync(new URL(item.test,root)),item.test);
   assert.equal(item.clinicalScreenAccepted,false);

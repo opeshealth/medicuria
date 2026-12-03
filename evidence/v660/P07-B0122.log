@@ -1,4 +1,5 @@
+Historical transcription. Original Git blob 6de5bf86021a3092505cc3780e61087c243993e2. See evidence/ARCHIVE.md.
 javac --release 21: exit=0
-java -ea org.synqoria.longitudinal.LongitudinalInboxEpochFenceTest: exit=0
+java -ea org.former-product.longitudinal.LongitudinalInboxEpochFenceTest: exit=0
 PASS P07-B0122 6 checks
 No live Kafka or PostgreSQL runtime.

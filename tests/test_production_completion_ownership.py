@@ -1,4 +1,4 @@
-"""SYNQORIA: guard complete 40-module exclusive ownership and review-gated source.
+"""Medicuria: guard complete 40-module exclusive ownership and review-gated source.
 
 This checks the programme plan only. It does NOT assert that any module has been built,
 tested in production, or clinically accepted.
@@ -96,8 +96,8 @@ class CompletionOwnershipTest(unittest.TestCase):
 
     def test_canonical_architecture_and_ui_are_required_for_every_module(self):
         for m in self.modules:
-            self.assertIn("docs/authority/SYNQORIA_Platform_Architecture_v2.1.md", m["requirementsAuthority"], m["id"])
-            self.assertIn("docs/authority/SYNQORIA_UIUX_Master_v1.1.md", m["requirementsAuthority"], m["id"])
+            self.assertIn("docs/authority/MEDICURIA_Platform_Architecture_v2.1.md", m["requirementsAuthority"], m["id"])
+            self.assertIn("docs/authority/MEDICURIA_UIUX_Master_v1.1.md", m["requirementsAuthority"], m["id"])
 
 if __name__ == "__main__":
     unittest.main()

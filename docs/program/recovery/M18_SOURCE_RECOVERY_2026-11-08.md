@@ -77,6 +77,6 @@ Sections 1 to 8 describe 2026-11-08, before the portal service and screens were 
 
 **Tests run**
 * `node --test packages/mobile-runtime/tests/patient-messages.test.mjs`: 9 of 9 failed before, 9 of 9 pass after.
-* `PatientScreensPgTest` on PostgreSQL 18.6 with the team check absent: 12 run, 1 failed (the new test). With the check, `mvn verify`: 28 run, 0 failed, 0 errors, 0 skipped. All tables in `synqoria_portal` have FORCE RLS.
+* `PatientScreensPgTest` on PostgreSQL 18.6 with the team check absent: 12 run, 1 failed (the new test). With the check, `mvn verify`: 28 run, 0 failed, 0 errors, 0 skipped. All tables in `medicuria_portal` have FORCE RLS.
 
 **Not covered.** No device or emulator run. A staff reply is checked by permission and facility, not by care-team membership, because M18 holds no team roster. In the mobile appointment screen (M18-S04) the cancellation-reason text still carries over when another appointment is opened; the cancel action itself uses the appointment on screen.

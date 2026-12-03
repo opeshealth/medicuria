@@ -13,9 +13,11 @@
 .field input{padding:.4rem;font:inherit}
 .danger{border:2px solid currentColor;font-weight:700}
 .workbench button{min-height:2.5rem;padding:0 .9rem;font:inherit;cursor:pointer}
-.workbench button:disabled{cursor:not-allowed;opacity:.55}
-.workbench button:focus-visible,.workbench input:focus-visible,.workbench select:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+.workbench button:disabled{cursor:not-allowed;background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border,#64748b)}
+.workbench button:focus-visible,.workbench input:focus-visible,.workbench select:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 
 .nav{display:flex;flex-wrap:wrap;gap:.5rem;list-style:none;padding:0;margin:0}
-.nav button[aria-current="page"]{font-weight:700;text-decoration:underline}
+.nav button{background:var(--surface);color:var(--navy)}
+.nav button[aria-current="page"]{background:var(--selected-bg);color:var(--selected-fg);font-weight:700;text-decoration:underline}
+.workbench button.danger:enabled{background:#b42318;color:#fff;border-color:#b42318}
 .field textarea{padding:.4rem;font:inherit}

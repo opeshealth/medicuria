@@ -4,13 +4,13 @@ import {readPatient,admission} from "../apps/web/lib/clinical-cell.mjs";
 const actor="11111111-1111-4111-8111-111111111111",tenant="22222222-2222-4222-8222-222222222222",
  facility="33333333-3333-4333-8333-333333333333",patient="44444444-4444-4444-8444-444444444444";
 const bearer="TrustedIssuerToken1234567890123456";
-const env={SYNQORIA_TRUSTED_CELL_ORIGIN:"https://cell.synqoria-clinical.org/",
- SYNQORIA_REQUIRE_OPAQUE_STAFF_SESSION:"1"};
+const env={MEDICURIA_TRUSTED_CELL_ORIGIN:"https://cell.medicuria-clinical.org/",
+ MEDICURIA_REQUIRE_OPAQUE_STAFF_SESSION:"1"};
 const staff=Object.freeze({actorId:actor,tenantId:tenant,facilityId:facility,
  bearer,capabilities:["patient:view","facility:view"],
  sessionExpiresAt:Date.now()+300000});
-const req=new Request("https://staff.synqoria.org/api/clinical/patients/"+patient,{headers:{
- Cookie:"__Host-synqoria-session=opaqueTicketRef0123456789012345678901234567"
+const req=new Request("https://staff.medicuria.org/api/clinical/patients/"+patient,{headers:{
+ Cookie:"__Host-medicuria-session=opaqueTicketRef0123456789012345678901234567"
 }});
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json","cache-control":"no-store"}});
 function fetcher(out={},calls=[]){

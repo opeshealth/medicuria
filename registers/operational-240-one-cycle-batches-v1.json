@@ -1,7 +1,7 @@
 {
-  "schemaVersion": "synqoria.operational-240-single-cycle-plan.v1",
+  "schemaVersion": "medicuria.operational-240-single-cycle-plan.v1",
   "createdOn": "2026-11-05",
-  "sourceRepository": "exerateanalytical/synqoria",
+  "sourceRepository": "Opesware-Technologies/medicuria",
   "baseline": {
     "branch": "work/m04-m06-read-operations-consolidation-2026-11-05",
     "commit": "31ddc403d92046ab94326e649c150c94ecc26a63",

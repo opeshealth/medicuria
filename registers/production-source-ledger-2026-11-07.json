@@ -1,8 +1,8 @@
 {
   "version": "2026-11-07-production-source-reconciliation",
-  "repository": "exerateanalytical/synqoria",
+  "repository": "Opesware-Technologies/medicuria",
   "baselineMain": "96d45960e2b7ad0039818de259b2782d2cbca86f",
-  "integrationBranch": "integration/synqoria-production-reconciliation-2026-11-07",
+  "integrationBranch": "integration/medicuria-production-reconciliation-2026-11-07",
   "canonical": {
     "moduleCount": 40,
     "screenCount": 261,
@@ -101,11 +101,11 @@
       "chosen": "M27 enhanced shared custody guards"
     },
     {
-      "path": "services/operations-core/src/main/java/org/synqoria/operations/**",
+      "path": "services/operations-core/src/main/java/org/medicuria/operations/**",
       "chosen": "M27 enhanced shared custody guards"
     },
     {
-      "path": "docs/program/SYNQORIA_MULTI_CHAT_HANDOFF.md",
+      "path": "docs/program/MEDICURIA_MULTI_CHAT_HANDOFF.md",
       "chosen": "historical original retained; this production ledger is cumulative"
     }
   ],

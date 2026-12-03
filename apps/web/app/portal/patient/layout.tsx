@@ -1,7 +1,7 @@
 import type {Metadata} from "next";
 
 export const metadata: Metadata = {
- title: "SYNQORIA patient portal",
+ title: "Medicuria patient portal",
  description: "Patient portal (sign-in through the verified patient session is required)",
  robots: {index: false, follow: false}
 };

@@ -60,7 +60,7 @@ export async function writeLifecycleCommand(request,patientId,encounterId,option
  const extra=LIFECYCLE_COMMANDS[cmd.operation].extra;
  const scope=await admission(request,{...options,capability:"observation.write",additionalCapabilities:extra?["patient:view",extra]:["patient:view"]});
  if(scope.error)return scope.error;
- if(env.SYNQORIA_REQUIRE_ENCOUNTER_DISCLOSURE==="1"){
+ if(env.MEDICURIA_REQUIRE_ENCOUNTER_DISCLOSURE==="1"){
   try{await authorizeEncounterDisclosure(scope.staff,patientId,encounterId,"observation",{origin:scope.origin,fetcher:scope.fetcher,nowMs:options.nowMs??Date.now()});}
   catch{return reject(404,"not_found");}
  }

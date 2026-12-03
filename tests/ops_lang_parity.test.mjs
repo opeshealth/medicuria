@@ -82,7 +82,7 @@ test("server codes (statuses, actions, record types, movements, gates) all have 
  const flows = JSON.parse(read("apps/web/lib/operations-screen-flows.json")).flows;
  const codes = new Set();
  for (const f of Object.values(flows)) { f.actions.forEach(a => codes.add(a)); f.recordTypes.forEach(a => codes.add(a)); f.movements.forEach(a => codes.add(a)); }
- const catalog = read("services/operations-core/src/main/java/org/synqoria/operations/domain/ModuleCatalog.java");
+ const catalog = read("services/operations-core/src/main/java/org/medicuria/operations/domain/ModuleCatalog.java");
  for (const m of catalog.matchAll(/"([A-Z][A-Z_]{2,})"/g)) if (m[1] !== "RETENTION_CODE") codes.add(m[1]);
  for (const c of codes) assert.ok(i18n.hasKey("code." + c) && i18n.fr["code." + c].trim(), "no French for server code " + c);
  for (const f of Object.values(flows)) assert.ok(i18n.hasKey("gate." + f.safety) && i18n.fr["gate." + f.safety].trim(), "no French for gate " + f.safety);
@@ -202,6 +202,6 @@ test("workbench panels receive the language through the shared context, not thei
 test("root routes export a specific title", () => {
  for (const [f, t] of [["clinical/page.tsx", "Clinical workspace"], ["mortuary/page.tsx", "Mortuary"], ["nutrition/page.tsx", "Nutrition"], ["operations/page.tsx", "Operations modules"], ["patients/new/layout.tsx", "New patient registration"]]) {
   const src = read("apps/web/app/workforce/" + f);
-  assert.match(src, new RegExp(`export const metadata=\\{title:"${t}[^"]* · SYNQORIA"\\}`), f);
+  assert.match(src, new RegExp(`export const metadata=\\{title:"${t}[^"]* · Medicuria"\\}`), f);
  }
 });

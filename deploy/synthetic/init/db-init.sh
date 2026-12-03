@@ -2,7 +2,7 @@
 # Applies, per service: one database, a restricted NON-OWNER NOBYPASSRLS runtime role, migrations, then runtime-authority overlays.
 # Migrations run as the admin role (as in CI); services only ever connect as the restricted role.
 set -eu
-export PGHOST=postgres PGUSER=postgres PGPASSWORD="$(cat /run/synqoria/postgres_password)"
+export PGHOST=postgres PGUSER=postgres PGPASSWORD="$(cat /run/medicuria/postgres_password)"
 PSQL="psql -v ON_ERROR_STOP=1 -q"
 ATTRS="LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS"
 
@@ -10,7 +10,7 @@ until pg_isready -q; do sleep 1; done
 
 while read -r role pw; do
   $PSQL -d postgres -c "CREATE ROLE $role $ATTRS PASSWORD '$pw'"
-done < /run/synqoria/helper_roles
+done < /run/medicuria/helper_roles
 
 dir_for() {
   case "$1" in
@@ -32,8 +32,6 @@ dir_for() {
     reliability_synthetic_test) echo reliability-core ;;
     scheduling_synthetic_test) echo scheduling-core ;;
     clinical_synthetic_test) echo clinical-core ;;
-    insurance_synthetic_test) echo insurance-core ;;
-    specialty_synthetic_test) echo specialty-core ;;
     audit_relay_synthetic_test) echo audit-relay ;;
     analytics_feed_synthetic_test) echo analytics-feed ;;
     *) echo "unknown database $1" >&2; exit 1 ;;
@@ -59,10 +57,10 @@ while read -r db role pw; do
   # The restricted posture is asserted, not assumed.
   bad=$(psql -d "$db" -Atc "SELECT count(*) FROM pg_roles WHERE rolname='$role' AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolinherit)")
   owned=$(psql -d "$db" -Atc "SELECT count(*) FROM pg_class c JOIN pg_roles r ON r.oid=c.relowner WHERE r.rolname='$role'")
-  norls=$(psql -d "$db" -Atc "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','p') AND n.nspname LIKE 'synqoria%' AND NOT (c.relrowsecurity AND c.relforcerowsecurity)")
+  norls=$(psql -d "$db" -Atc "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','p') AND n.nspname LIKE 'medicuria%' AND NOT (c.relrowsecurity AND c.relforcerowsecurity)")
   if [ "$bad" != 0 ] || [ "$owned" != 0 ]; then echo "FAIL $svc: runtime role not restricted (bad=$bad owned=$owned)"; ok=no; rc=1; fi
   echo "$svc: migrations_applied=$count ok=$ok tables_without_force_rls=$norls"
-done < /run/synqoria/role_passwords
+done < /run/medicuria/role_passwords
 
 # Worker source grants, printed by the worker images (see gen-authority.sh). Absent when the workers profile is not used.
 for f in /authority/*.sql; do
@@ -70,7 +68,7 @@ for f in /authority/*.sql; do
   filename=$(basename "$f")
   db=${filename%%__*}
   # An empty database name makes psql fall back to the current user's database.
-  dir_for "$db" >/dev/null
+  dir_for "$db" >/dev/null || exit 1
   if ! $PSQL -d "$db" -f "$f" >/tmp/out 2>&1; then echo "FAIL authority $(basename "$f"): $(grep -m1 ERROR /tmp/out)"; rc=1; fi
 done
 exit $rc

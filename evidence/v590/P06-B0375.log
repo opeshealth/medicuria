@@ -1,4 +1,5 @@
-COMMAND: node --test --test-name-pattern=B0375: /mnt/data/synqoria_v59_work/packages/ux-core/tests/triage-v59-typed-tasks.test.cjs
+Historical transcription. Original Git blob b1ff7ece636c528069b90e902d34cf387780d9bc. See evidence/ARCHIVE.md.
+COMMAND: node --test --test-name-pattern=B0375: /mnt/data/former-product_v59_work/packages/ux-core/tests/triage-v59-typed-tasks.test.cjs
 EXIT_CODE: 0
 TAP version 13
 # Subtest: B0375: queue movement is recorded as a reference, not a station name inferred from UI

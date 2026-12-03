@@ -15,7 +15,7 @@ Engineering evidence only, synthetic data only. No clinical, security, operation
 | Issue destination and return condition custody (#236) | V026, `recordCustody`, `returnsNeedingReview` | `StockControlPgTest.issueDestinationAndReturnCondition...` |
 | Medication boundary guard and closed class list (#270/#273) | V027, `domain/StockClassGuard.java`, `lib/m22-stock-classes.json`, `docs/M22_MEDICATION_BOUNDARY_GUARD.md` | `StockControlPgTest` guard tests, `tests/m22_stock_class_parity.test.mjs` |
 | M22 screens S01..S05 | `OperationsWorkbench.tsx` + `StoresControlPanel.tsx` (no new routes) | tsc only in this PR |
-| OpenAPI contract and parity | `contracts/openapi/synqoria-operations-m22-stores-v1.json` | `tests/test_m22_stores_openapi_parity.py` |
+| OpenAPI contract and parity | `contracts/openapi/medicuria-operations-m22-stores-v1.json` | `tests/test_m22_stores_openapi_parity.py` |
 
 ## 2. Genuine gaps closed in this PR
 
@@ -66,7 +66,7 @@ Denominators: verified 6 / partial 16 / blocked 4 / total 26.
 
 ## 5. Tests run (exact)
 
-* Environment: Windows, JDK 25.0.5+8, Maven 3.9.16, Docker container `m26-pg` PostgreSQL 18.6, own database `w8_m22_338` (all `services/operations-core/db/migration/V0*.sql` applied in order with ON_ERROR_STOP; dropped afterwards), runtime role `synqoria_operations_runtime` (NOSUPERUSER NOBYPASSRLS, non-owner), `SYNQORIA_OPS_PG_TEST=1`.
+* Environment: Windows, JDK 25.0.5+8, Maven 3.9.16, Docker container `m26-pg` PostgreSQL 18.6, own database `w8_m22_338` (all `services/operations-core/db/migration/V0*.sql` applied in order with ON_ERROR_STOP; dropped afterwards), runtime role `medicuria_operations_runtime` (NOSUPERUSER NOBYPASSRLS, non-owner), `MEDICURIA_OPS_PG_TEST=1`.
 * `mvn -B -ntp -q test` in `services/operations-core`: 201 tests, 0 failures, 0 errors, 0 skipped (surefire XML summed). `StockControlPgTest` 15/15 (14 existing + 1 new `classificationReview...`), `StockLedgerTest` 4/4.
 * `python -m pytest tests/test_m22_stores_openapi_parity.py`: 4 passed, 14 subtests passed.
 * `node --test tests/ops_proxy_extension_slots.test.mjs tests/m22_stock_class_parity.test.mjs`: 6 passed.
@@ -76,7 +76,7 @@ Denominators: verified 6 / partial 16 / blocked 4 / total 26.
 
 ## 6. Dependencies
 
-M21 verified goods receipt (`receiptRef`) gates RECEIVE; M29 owns the future authoritative class list; M13 owns all medication stock; operations-core needs OIDC (`SYNQORIA_OPS_OIDC_ISSUER`, `SYNQORIA_OPS_OIDC_AUDIENCE`), DB (`SYNQORIA_OPS_JDBC_URL`, `SYNQORIA_OPS_DB_USERNAME`, `SYNQORIA_OPS_DB_PASSWORD`, `SYNQORIA_OPS_DB_RUNTIME_ROLE`) and live workforce grants.
+M21 verified goods receipt (`receiptRef`) gates RECEIVE; M29 owns the future authoritative class list; M13 owns all medication stock; operations-core needs OIDC (`MEDICURIA_OPS_OIDC_ISSUER`, `MEDICURIA_OPS_OIDC_AUDIENCE`), DB (`MEDICURIA_OPS_JDBC_URL`, `MEDICURIA_OPS_DB_USERNAME`, `MEDICURIA_OPS_DB_PASSWORD`, `MEDICURIA_OPS_DB_RUNTIME_ROLE`) and live workforce grants.
 
 ## 7. Blocked vs unblocked workflows
 

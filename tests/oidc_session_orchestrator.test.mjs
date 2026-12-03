@@ -5,21 +5,21 @@ import {beginOneUseOidcAuthorization} from "../apps/web/lib/oidc-one-use.mjs";
 import {finishStaffOidcLogin,StaffLoginPipelineError} from "../apps/web/lib/oidc-session-orchestrator.mjs";
 
 const nowMs=Date.parse("2026-11-05T21:50:00Z"),nowSec=Math.floor(nowMs/1000);
-const issuer="https://auth.synqoria.org/realms/hospital",clientId="synqoria-staff",
- audience="synqoria-clinical-core",subject="staff-identity-001";
+const issuer="https://auth.medicuria.org/realms/hospital",clientId="medicuria-staff",
+ audience="medicuria-clinical-core",subject="staff-identity-001";
 const actor="11111111-1111-4111-8111-111111111111",tenant="22222222-2222-4222-8222-222222222222",
  facility="33333333-3333-4333-8333-333333333333",shift="44444444-4444-4444-8444-444444444444";
 const {privateKey,publicKey}=generateKeyPairSync("rsa",{modulusLength:2048});
-const jwks={keys:[{...publicKey.export({format:"jwk"}),kid:"synqoria-oidc-signing",alg:"RS256",use:"sig"}]};
+const jwks={keys:[{...publicKey.export({format:"jwk"}),kid:"medicuria-oidc-signing",alg:"RS256",use:"sig"}]};
 const config={
  oidc:{issuer,authorizationEndpoint:issuer+"/protocol/openid-connect/auth",
-  clientId,redirectUri:"https://staff.synqoria.org/api/auth/oidc/callback",
+  clientId,redirectUri:"https://staff.medicuria.org/api/auth/oidc/callback",
   flowKey:randomBytes(32).toString("hex")},
  token:{issuer,tokenEndpoint:issuer+"/protocol/openid-connect/token",clientId,
-  redirectUri:"https://staff.synqoria.org/api/auth/oidc/callback"},
+  redirectUri:"https://staff.medicuria.org/api/auth/oidc/callback"},
  introspection:{issuer,clientId,clientSecret:"Mock-Vault-Secret-"+ "x".repeat(40),
   apiAudience:audience,introspectionEndpoint:issuer+"/protocol/openid-connect/token/introspect"},
- workforce:{issuer,workforceOrigin:"https://workforce.synqoria-clinical.org/",
+ workforce:{issuer,workforceOrigin:"https://workforce.medicuria-clinical.org/",
   expectedTenantId:tenant,expectedFacilityId:facility},jwks,apiAudience:audience
 };
 const baseGrant={actorId:actor,tenantId:tenant,facilityId:facility,shiftId:shift,
@@ -29,7 +29,7 @@ const baseGrant={actorId:actor,tenantId:tenant,facilityId:facility,shiftId:shift
 const json=(x)=>new Response(JSON.stringify(x),{status:200,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
 const jwt=claims=>{
  const b64=x=>Buffer.from(JSON.stringify(x)).toString("base64url");
- const data=b64({alg:"RS256",kid:"synqoria-oidc-signing",typ:"JWT"})+"."+b64(claims);
+ const data=b64({alg:"RS256",kid:"medicuria-oidc-signing",typ:"JWT"})+"."+b64(claims);
  return data+"."+sign("sha256",Buffer.from(data),privateKey).toString("base64url");
 };
 function newStore(){
@@ -60,7 +60,7 @@ function simulation(nonce,{introspection={},grant={},idClaims={},accessClaims={}
    active:true,sub:subject,client_id:clientId,exp:nowSec+300,iss:issuer,aud:audience,
    token_type:"Bearer",...introspection
   });
-  if(url==="https://workforce.synqoria-clinical.org/internal/v1/staff/grants/active")
+  if(url==="https://workforce.medicuria-clinical.org/internal/v1/staff/grants/active")
    return json({...baseGrant,...grant});
   throw Error("unexpected upstream URL");
  };
@@ -77,7 +77,7 @@ test("P03-B0035 login pipeline consumes state then checks crypto, revocation, ro
  assert.deepEqual(result,{sessionReference:ref,expiresAt:(nowSec+300)*1000});
  assert.deepEqual(p.store.events,["reserve","consume"]);
  assert.deepEqual(s.endpoints,[config.token.tokenEndpoint,config.introspection.introspectionEndpoint,
-  "https://workforce.synqoria-clinical.org/internal/v1/staff/grants/active"]);
+  "https://workforce.medicuria-clinical.org/internal/v1/staff/grants/active"]);
  assert.equal(issued.length,1);
  assert.equal(issued[0].bearer,s.signedAccess);
  assert.equal(issued[0].tenantId,tenant);assert.equal(issued[0].facilityId,facility);

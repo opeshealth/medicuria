@@ -10,8 +10,8 @@
         "java",
         "-ea",
         "-cp",
-        "/mnt/data/synqoria_v62_work/.v620-classes",
-        "org.synqoria.longitudinal.ClinicalVerticalBatchTest",
+        "/mnt/data/former-product_v62_work/.v620-classes",
+        "org.former-product.longitudinal.ClinicalVerticalBatchTest",
         "all"
       ],
       "exit_code": 0,
@@ -24,8 +24,8 @@
         "java",
         "-ea",
         "-cp",
-        "/mnt/data/synqoria_v62_work/.v620-classes",
-        "org.synqoria.longitudinal.ClinicalBoundaryAdversarialTest"
+        "/mnt/data/former-product_v62_work/.v620-classes",
+        "org.former-product.longitudinal.ClinicalBoundaryAdversarialTest"
       ],
       "exit_code": 0,
       "passed": true,
@@ -37,8 +37,8 @@
         "java",
         "-ea",
         "-cp",
-        "/mnt/data/synqoria_v62_work/.v620-classes",
-        "org.synqoria.longitudinal.LongitudinalJdbcContractTest",
+        "/mnt/data/former-product_v62_work/.v620-classes",
+        "org.former-product.longitudinal.LongitudinalJdbcContractTest",
         "all"
       ],
       "exit_code": 0,
@@ -51,8 +51,8 @@
         "java",
         "-ea",
         "-cp",
-        "/mnt/data/synqoria_v62_work/.v620-classes",
-        "org.synqoria.longitudinal.LongitudinalDurabilityTest",
+        "/mnt/data/former-product_v62_work/.v620-classes",
+        "org.former-product.longitudinal.LongitudinalDurabilityTest",
         "all"
       ],
       "exit_code": 0,
@@ -65,8 +65,8 @@
         "java",
         "-ea",
         "-cp",
-        "/mnt/data/synqoria_v62_work/.v620-classes",
-        "org.synqoria.longitudinal.LongitudinalJDBCWireLoopbackTest"
+        "/mnt/data/former-product_v62_work/.v620-classes",
+        "org.former-product.longitudinal.LongitudinalJDBCWireLoopbackTest"
       ],
       "exit_code": 0,
       "passed": true,
@@ -78,8 +78,8 @@
         "java",
         "-ea",
         "-cp",
-        "/mnt/data/synqoria_v62_work/.v620-classes",
-        "org.synqoria.longitudinal.LongitudinalSupplementalReadsTest",
+        "/mnt/data/former-product_v62_work/.v620-classes",
+        "org.former-product.longitudinal.LongitudinalSupplementalReadsTest",
         "all"
       ],
       "exit_code": 0,
@@ -184,8 +184,8 @@
         "java",
         "-ea",
         "-cp",
-        "/mnt/data/synqoria_v62_work/.v620-classes",
-        "org.synqoria.longitudinal.LongitudinalHttpBoundaryTest",
+        "/mnt/data/former-product_v62_work/.v620-classes",
+        "org.former-product.longitudinal.LongitudinalHttpBoundaryTest",
         "P07-B0061"
       ],
       "exit_code": 0,
@@ -198,8 +198,8 @@
         "java",
         "-ea",
         "-cp",
-        "/mnt/data/synqoria_v62_work/.v620-classes",
-        "org.synqoria.longitudinal.LongitudinalHttpBoundaryTest",
+        "/mnt/data/former-product_v62_work/.v620-classes",
+        "org.former-product.longitudinal.LongitudinalHttpBoundaryTest",
         "P07-B0062"
       ],
       "exit_code": 0,
@@ -212,8 +212,8 @@
         "java",
         "-ea",
         "-cp",
-        "/mnt/data/synqoria_v62_work/.v620-classes",
-        "org.synqoria.longitudinal.LongitudinalHttpBoundaryTest",
+        "/mnt/data/former-product_v62_work/.v620-classes",
+        "org.former-product.longitudinal.LongitudinalHttpBoundaryTest",
         "P07-B0063"
       ],
       "exit_code": 0,
@@ -226,8 +226,8 @@
         "java",
         "-ea",
         "-cp",
-        "/mnt/data/synqoria_v62_work/.v620-classes",
-        "org.synqoria.longitudinal.LongitudinalHttpBoundaryTest",
+        "/mnt/data/former-product_v62_work/.v620-classes",
+        "org.former-product.longitudinal.LongitudinalHttpBoundaryTest",
         "P07-B0064"
       ],
       "exit_code": 0,
@@ -240,8 +240,8 @@
         "java",
         "-ea",
         "-cp",
-        "/mnt/data/synqoria_v62_work/.v620-classes",
-        "org.synqoria.longitudinal.LongitudinalHttpBoundaryTest",
+        "/mnt/data/former-product_v62_work/.v620-classes",
+        "org.former-product.longitudinal.LongitudinalHttpBoundaryTest",
         "P07-B0065"
       ],
       "exit_code": 0,
@@ -254,8 +254,8 @@
         "java",
         "-ea",
         "-cp",
-        "/mnt/data/synqoria_v62_work/.v620-classes",
-        "org.synqoria.longitudinal.LongitudinalHttpBoundaryTest",
+        "/mnt/data/former-product_v62_work/.v620-classes",
+        "org.former-product.longitudinal.LongitudinalHttpBoundaryTest",
         "P07-B0066"
       ],
       "exit_code": 0,
@@ -268,8 +268,8 @@
         "java",
         "-ea",
         "-cp",
-        "/mnt/data/synqoria_v62_work/.v620-classes",
-        "org.synqoria.longitudinal.LongitudinalHttpBoundaryTest",
+        "/mnt/data/former-product_v62_work/.v620-classes",
+        "org.former-product.longitudinal.LongitudinalHttpBoundaryTest",
         "P07-B0067"
       ],
       "exit_code": 0,
@@ -282,8 +282,8 @@
         "java",
         "-ea",
         "-cp",
-        "/mnt/data/synqoria_v62_work/.v620-classes",
-        "org.synqoria.longitudinal.LongitudinalHttpBoundaryTest",
+        "/mnt/data/former-product_v62_work/.v620-classes",
+        "org.former-product.longitudinal.LongitudinalHttpBoundaryTest",
         "P07-B0068"
       ],
       "exit_code": 0,

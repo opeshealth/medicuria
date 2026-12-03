@@ -4,9 +4,9 @@
  * TTL_MS. The destination screen still loads everything through its BFF, which re-checks session, role, consent and cell scope:
  * a stale or foreign identifier only produces the destination's own denied state.
  */
-export const M05_CONTEXT_KEY="synqoria.m05.taskContext";
+export const M05_CONTEXT_KEY="medicuria.m05.taskContext";
 /** Written by the M05-S01 "Start clinical note" link (shared LongitudinalReadWorkspace); still honoured. */
-export const LEGACY_START_NOTE_KEY="synqoria.m05.startNote";
+export const LEGACY_START_NOTE_KEY="medicuria.m05.startNote";
 export const TTL_MS=15*60*1000;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 export type M05Screen="M05-S01"|"M05-S02"|"M05-S03"|"M05-S04"|"M05-S05";

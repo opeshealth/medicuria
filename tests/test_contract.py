@@ -1,7 +1,7 @@
 from pathlib import Path
 import yaml
 root=Path(__file__).resolve().parents[1]
-contract=yaml.safe_load((root/'contracts/openapi/synqoria-foundation.yaml').read_text())
+contract=yaml.safe_load((root/'contracts/openapi/medicuria-foundation.yaml').read_text())
 assert contract['openapi']=='3.1.0'
 assert 'security' in contract
 assert '/patients/{patientId}' in contract['paths']

@@ -1,8 +1,8 @@
 /**
  * M13 pharmacy browser BFF policy (GATED BUILD, Issue #71: DO NOT ENABLE until the independent sign-off).
  * Documented routes only, canonical lower-case ids, no query parameters, no scope from the browser. DARK by default: 503 module_not_authorized unless BOTH
- * SYNQORIA_M13_ENABLED=true and a well-formed SYNQORIA_M13_AUTHORIZATION_REF are set, and 503 cell_not_integrated until a trusted pharmacy origin is configured.
- * Routes mirror contracts/openapi/synqoria-m13-pharmacy-v1.json under /api/v1/pharmacy. Service-to-service feeds, the sweep and configuration authoring are not browser routes.
+ * MEDICURIA_M13_ENABLED=true and a well-formed MEDICURIA_M13_AUTHORIZATION_REF are set, and 503 cell_not_integrated until a trusted pharmacy origin is configured.
+ * Routes mirror contracts/openapi/medicuria-m13-pharmacy-v1.json under /api/v1/pharmacy. Service-to-service feeds, the sweep and configuration authoring are not browser routes.
  */
 const U="[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}";
 const K="[A-Z_]{4,30}";
@@ -34,7 +34,7 @@ const REF=/^[A-Za-z0-9][A-Za-z0-9:/_.-]{5,255}$/;
 export type PharmacyModuleState="enabled"|"module_not_authorized";
 /** Both settings are required; the literal string "true" only. Read on every request so revoking the reference closes the module without a restart. */
 export function pharmacyModuleState(env:Record<string,string|undefined>):PharmacyModuleState{
- return env.SYNQORIA_M13_ENABLED==="true"&&typeof env.SYNQORIA_M13_AUTHORIZATION_REF==="string"&&REF.test(env.SYNQORIA_M13_AUTHORIZATION_REF)?"enabled":"module_not_authorized";
+ return env.MEDICURIA_M13_ENABLED==="true"&&typeof env.MEDICURIA_M13_AUTHORIZATION_REF==="string"&&REF.test(env.MEDICURIA_M13_AUTHORIZATION_REF)?"enabled":"module_not_authorized";
 }
 export function validSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=4&&

@@ -4,10 +4,10 @@ import {createRestrictedIdentityTransport,IdentityTransportError}
  from "../apps/web/lib/identity-restricted-transport.mjs";
 const issuer="https://id.hospital.org/realms/a",secret="VaultSecret"+"x".repeat(50);
 const config={
- oidc:{issuer,clientId:"synqoria-staff"},
- token:{tokenEndpoint:issuer+"/protocol/openid-connect/token",clientId:"synqoria-staff",redirectUri:"https://staff.hospital.org/api/auth/oidc/callback"},
+ oidc:{issuer,clientId:"medicuria-staff"},
+ token:{tokenEndpoint:issuer+"/protocol/openid-connect/token",clientId:"medicuria-staff",redirectUri:"https://staff.hospital.org/api/auth/oidc/callback"},
  introspection:{introspectionEndpoint:issuer+"/protocol/openid-connect/token/introspect",
-  clientId:"synqoria-staff",clientSecret:secret},
+  clientId:"medicuria-staff",clientSecret:secret},
  workforce:{workforceOrigin:"https://staffing.hospital.org/",issuer}
 };
 const jwt="eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJzdGFmZiJ9."+"A".repeat(43);
@@ -15,13 +15,13 @@ const urls=[
  config.token.tokenEndpoint,config.introspection.introspectionEndpoint,
  "https://staffing.hospital.org/internal/v1/staff/grants/active"
 ];
-const basic="Basic "+Buffer.from("synqoria-staff:"+secret,"ascii").toString("base64");
+const basic="Basic "+Buffer.from("medicuria-staff:"+secret,"ascii").toString("base64");
 const valid=()=>{
  const base={method:"POST",redirect:"error",cache:"no-store",
   credentials:"omit",signal:new AbortController().signal};
  return [
   {...base,headers:{Accept:"application/json","Content-Type":"application/x-www-form-urlencoded"},
-   body:new URLSearchParams({grant_type:"authorization_code",client_id:"synqoria-staff",
+   body:new URLSearchParams({grant_type:"authorization_code",client_id:"medicuria-staff",
     code:"OpaqueCode0123456",redirect_uri:config.token.redirectUri,code_verifier:"A".repeat(64)}).toString()},
   {...base,headers:{Accept:"application/json","Content-Type":"application/x-www-form-urlencoded",
     Authorization:basic},

@@ -1,11 +1,11 @@
 #!/bin/sh
 # Idempotently creates per-service databases and login roles. Runs once per release with the cluster admin credential; services never receive it.
-# Input: SYNQORIA_PROVISION_MANIFEST, lines of database|migrator role|runtime role. Passwords are files named after the role under SYNQORIA_SECRET_DIR.
+# Input: MEDICURIA_PROVISION_MANIFEST, lines of database|migrator role|runtime role. Passwords are files named after the role under MEDICURIA_SECRET_DIR.
 # Keep log_statement below ddl on the server while this runs: ALTER ROLE ... PASSWORD would otherwise reach the server log.
 set -eu
-: "${PGHOST:?}" "${PGUSER:?}" "${SYNQORIA_SECRET_DIR:?}" "${SYNQORIA_PROVISION_MANIFEST:?}"
-PGPASSWORD=$(cat "$SYNQORIA_SECRET_DIR/admin-password"); export PGPASSWORD
-PSQL="psql -X -q -v ON_ERROR_STOP=1 -d ${SYNQORIA_ADMIN_DATABASE:-postgres}"
+: "${PGHOST:?}" "${PGUSER:?}" "${MEDICURIA_SECRET_DIR:?}" "${MEDICURIA_PROVISION_MANIFEST:?}"
+PGPASSWORD=$(cat "$MEDICURIA_SECRET_DIR/admin-password"); export PGPASSWORD
+PSQL="psql -X -q -v ON_ERROR_STOP=1 -d ${MEDICURIA_ADMIN_DATABASE:-postgres}"
 RUNTIME_ATTRS="LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS"
 # FORCE RLS applies to table owners, so a non-superuser migrator needs BYPASSRLS for data-changing migrations. It never serves traffic.
 MIGRATOR_ATTRS="LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION BYPASSRLS"
@@ -26,12 +26,12 @@ SQL
 }
 
 # Roles the migrations grant to across service boundaries. Nobody can log in as them; a deployment that needs one as a login provisions it separately.
-for r in ${SYNQORIA_HELPER_ROLES:-}; do ensure_role "$r" "$HELPER_ATTRS"; done
+for r in ${MEDICURIA_HELPER_ROLES:-}; do ensure_role "$r" "$HELPER_ATTRS"; done
 
-printf '%s\n' "$SYNQORIA_PROVISION_MANIFEST" | while IFS='|' read -r db migrator runtime; do
+printf '%s\n' "$MEDICURIA_PROVISION_MANIFEST" | while IFS='|' read -r db migrator runtime; do
   [ -n "$db" ] || continue
-  ensure_role "$migrator" "$MIGRATOR_ATTRS" "$SYNQORIA_SECRET_DIR/$migrator"
-  ensure_role "$runtime" "$RUNTIME_ATTRS" "$SYNQORIA_SECRET_DIR/$runtime"
+  ensure_role "$migrator" "$MIGRATOR_ATTRS" "$MEDICURIA_SECRET_DIR/$migrator"
+  ensure_role "$runtime" "$RUNTIME_ATTRS" "$MEDICURIA_SECRET_DIR/$runtime"
   $PSQL -v db="$db" -v owner="$migrator" <<'SQL'
 SELECT format('CREATE DATABASE %I OWNER %I', :'db', :'owner') WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = :'db') \gexec
 SELECT format('REVOKE ALL ON DATABASE %I FROM PUBLIC', :'db') \gexec

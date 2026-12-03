@@ -1,4 +1,4 @@
-name: SYNQORIA Next 16.4 React 19.3 stable-web upgrade candidate
+name: Medicuria Next 16.4 React 19.3 stable-web upgrade candidate
 on:
   push:
     branches:
@@ -46,8 +46,8 @@ jobs:
           npm ci --no-audit --no-fund
       - name: Actually compile new-generation UX and Next 16.4.5/React 19.3.1
         run: |
-          npm run build --workspace @synqoria/ux-core
-          npm run build --workspace @synqoria/web
+          npm run build --workspace @medicuria/ux-core
+          npm run build --workspace @medicuria/web
           node --test tests/operations_screen_catalog.test.mjs tests/stack_stable_policy.test.mjs
       - name: Show latest stable candidate status, never deploy from this CI overlay
         if: always()

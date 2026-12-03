@@ -1,0 +1,2061 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "definitions": {
+  "optionalUuid": {
+   "anyOf": [
+    {
+     "const": ""
+    },
+    {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    }
+   ]
+  },
+  "facilityIds": {
+   "type": "array",
+   "maxItems": 128,
+   "uniqueItems": true,
+   "items": {
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+   }
+  }
+ },
+ "properties": {
+  "nutritionDelivery": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["enabled","configMap","policyConfigMap"],
+   "properties": {
+    "enabled": {"type":"boolean"},
+    "configMap": {"type":"string"},
+    "policyConfigMap": {"type":"string"}
+   }
+  },
+  "bedProjection": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "enabled"
+   ],
+   "properties": {
+    "enabled": {
+     "type": "boolean"
+    }
+   }
+  },
+  "medicationContent": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "enabled",
+    "serviceActorId",
+    "facilityIds",
+    "refreshSeconds",
+    "packageKey"
+   ],
+   "properties": {
+    "enabled": {
+     "type": "boolean"
+    },
+    "serviceActorId": {
+     "$ref": "#/definitions/optionalUuid"
+    },
+    "facilityIds": {
+     "$ref": "#/definitions/facilityIds"
+    },
+    "refreshSeconds": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 60
+    },
+    "packageKey": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9._-]{0,64}$"
+    }
+   },
+   "if": {
+    "properties": {
+     "enabled": {
+      "const": true
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "serviceActorId": {
+      "minLength": 36
+     },
+     "facilityIds": {
+      "minItems": 1
+     },
+     "packageKey": {
+      "minLength": 1
+     }
+    }
+   }
+  },
+  "bedsideDevices": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "enabled",
+    "serviceActorId",
+    "facilityIds",
+    "refreshSeconds",
+    "productObservationCode",
+    "maxScanAgeSeconds"
+   ],
+   "properties": {
+    "enabled": {
+     "type": "boolean"
+    },
+    "serviceActorId": {
+     "$ref": "#/definitions/optionalUuid"
+    },
+    "facilityIds": {
+     "$ref": "#/definitions/facilityIds"
+    },
+    "refreshSeconds": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 60
+    },
+    "productObservationCode": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_.:/-]{0,80}$"
+    },
+    "maxScanAgeSeconds": {
+     "type": [
+      "integer",
+      "null"
+     ],
+     "minimum": 1,
+     "maximum": 900
+    }
+   },
+   "if": {
+    "properties": {
+     "enabled": {
+      "const": true
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "serviceActorId": {
+      "minLength": 36
+     },
+     "facilityIds": {
+      "minItems": 1
+     },
+     "productObservationCode": {
+      "minLength": 1
+     },
+     "maxScanAgeSeconds": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  "observationContent": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "enabled",
+    "serviceActorId",
+    "facilityIds",
+    "refreshSeconds",
+    "packageKey"
+   ],
+   "properties": {
+    "enabled": {
+     "type": "boolean"
+    },
+    "serviceActorId": {
+     "$ref": "#/definitions/optionalUuid"
+    },
+    "facilityIds": {
+     "$ref": "#/definitions/facilityIds"
+    },
+    "refreshSeconds": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 60
+    },
+    "packageKey": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9._-]{0,64}$"
+    }
+   },
+   "if": {
+    "properties": {
+     "enabled": {
+      "const": true
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "serviceActorId": {
+      "minLength": 36
+     },
+     "facilityIds": {
+      "minItems": 1
+     },
+     "packageKey": {
+      "minLength": 1
+     }
+    }
+   }
+  },
+  "observationDevices": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "enabled",
+    "serviceActorId",
+    "facilityIds",
+    "refreshSeconds"
+   ],
+   "properties": {
+    "enabled": {
+     "type": "boolean"
+    },
+    "serviceActorId": {
+     "$ref": "#/definitions/optionalUuid"
+    },
+    "facilityIds": {
+     "$ref": "#/definitions/facilityIds"
+    },
+    "refreshSeconds": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 60
+    }
+   },
+   "if": {
+    "properties": {
+     "enabled": {
+      "const": true
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "serviceActorId": {
+      "minLength": 36
+     },
+     "facilityIds": {
+      "minItems": 1
+     }
+    }
+   }
+  },
+  "observationAlerts": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "enabled",
+    "serviceActorId",
+    "facilityIds",
+    "refreshSeconds"
+   ],
+   "properties": {
+    "enabled": {
+     "type": "boolean"
+    },
+    "serviceActorId": {
+     "$ref": "#/definitions/optionalUuid"
+    },
+    "facilityIds": {
+     "$ref": "#/definitions/facilityIds"
+    },
+    "refreshSeconds": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 60
+    }
+   },
+   "if": {
+    "properties": {
+     "enabled": {
+      "const": true
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "serviceActorId": {
+      "minLength": 36
+     },
+     "facilityIds": {
+      "minItems": 1
+     }
+    }
+   }
+  },
+  "laboratoryAlerts": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "enabled",
+    "serviceActorId",
+    "facilityIds",
+    "refreshSeconds"
+   ],
+   "properties": {
+    "enabled": {
+     "type": "boolean"
+    },
+    "serviceActorId": {
+     "$ref": "#/definitions/optionalUuid"
+    },
+    "facilityIds": {
+     "$ref": "#/definitions/facilityIds"
+    },
+    "refreshSeconds": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 60
+    }
+   },
+   "if": {
+    "properties": {
+     "enabled": {
+      "const": true
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "serviceActorId": {
+      "minLength": 36
+     },
+     "facilityIds": {
+      "minItems": 1
+     }
+    }
+   }
+  },
+  "nursingRoster": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "enabled",
+    "serviceActorId",
+    "facilityIds",
+    "refreshSeconds"
+   ],
+   "properties": {
+    "enabled": {
+     "type": "boolean"
+    },
+    "serviceActorId": {
+     "anyOf": [
+      {
+       "const": ""
+      },
+      {
+       "type": "string",
+       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+     ]
+    },
+    "facilityIds": {
+     "type": "array",
+     "maxItems": 128,
+     "uniqueItems": true,
+     "items": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+     }
+    },
+    "refreshSeconds": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 60
+    }
+   },
+   "if": {
+    "properties": {
+     "enabled": {
+      "const": true
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "serviceActorId": {
+      "minLength": 36
+     },
+     "facilityIds": {
+      "minItems": 1
+     }
+    }
+   }
+  },
+  "imaging": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["facilityIds", "scheduling", "pacs"],
+   "properties": {
+    "facilityIds": {"type": "array", "maxItems": 128, "uniqueItems": true, "items": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}},
+    "scheduling": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": ["enabled", "serviceActorId"],
+     "properties": {"enabled": {"type": "boolean"}, "serviceActorId": {"type": "string"}},
+     "if": {"properties": {"enabled": {"const": true}}},
+     "then": {"properties": {"serviceActorId": {"pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}}}
+    },
+    "pacs": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": ["enabled", "viewerUrl", "dicomwebUrl", "launchAudience", "launchSeconds", "cidrs", "port"],
+     "properties": {
+      "enabled": {"type": "boolean"},
+      "viewerUrl": {"type": "string"},
+      "dicomwebUrl": {"type": "string"},
+      "launchAudience": {"type": "string"},
+      "launchSeconds": {"type": "integer", "minimum": 30, "maximum": 300},
+      "cidrs": {"type": "array", "items": {"type": "string"}},
+      "port": {"type": "integer", "minimum": 1, "maximum": 65535}
+     },
+     "if": {"properties": {"enabled": {"const": true}}},
+     "then": {
+      "properties": {
+       "viewerUrl": {"pattern": "^https://[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?(:[0-9]{1,5})?(/[a-zA-Z0-9._~/-]*)?$"},
+       "dicomwebUrl": {"pattern": "^https://[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?(:[0-9]{1,5})?(/[a-zA-Z0-9._~/-]*)?$"},
+       "launchAudience": {"pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,179}$"},
+       "cidrs": {"minItems": 1}
+      }
+     }
+    }
+   },
+   "if": {"anyOf": [
+    {"properties": {"scheduling": {"properties": {"enabled": {"const": true}}}}},
+    {"properties": {"pacs": {"properties": {"enabled": {"const": true}}}}}
+   ]},
+   "then": {"properties": {"facilityIds": {"minItems": 1}}}
+  },
+  "secretStore": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "enum": [
+      "ClusterSecretStore",
+      "SecretStore"
+     ]
+    },
+    "name": {
+     "type": "string"
+    },
+    "pathPrefix": {
+     "type": "string"
+    },
+    "refreshInterval": {
+     "type": "string"
+    }
+   }
+  },
+  "cell": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "tenantId": {
+     "type": "string"
+    },
+    "facilityId": {
+     "type": "string"
+    },
+    "facilityZone": {
+     "type": "string"
+    }
+   }
+  },
+  "database": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "host": {
+     "type": "string"
+    },
+    "port": {
+     "type": "integer"
+    },
+    "adminUser": {
+     "type": "string"
+    },
+    "cidrs": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "oidc": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "issuer": {
+     "type": "string"
+    },
+    "jwksUri": {
+     "type": "string"
+    },
+    "jwksPins": {
+     "type": "string"
+    },
+    "maxLoginAgeSeconds": {
+     "type": [
+      "string",
+      "integer"
+     ]
+    },
+    "cidrs": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "edge": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "ingressClassName": {
+     "type": "string"
+    },
+    "namespaceLabels": {
+     "type": "object"
+    },
+    "podLabels": {
+     "type": "object"
+    }
+   }
+  },
+  "network": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "dnsNamespaceLabels": {
+     "type": "object"
+    },
+    "dnsPodLabels": {
+     "type": "object"
+    }
+   }
+  },
+  "kms": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "provider": {
+     "type": "string"
+    },
+    "longitudinalKeyId": {
+     "type": "string"
+    },
+    "triageKeyId": {
+     "type": "string"
+    },
+    "fingerprintKeyId": {
+     "type": "string"
+    },
+    "quarantineKeyId": {
+     "type": "string"
+    },
+    "retiredKeyIds": {
+     "type": "string"
+    },
+    "providerSettings": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "name": {
+        "type": "string",
+        "pattern": "^MEDICURIA_KMS_[A-Z0-9_]+$"
+       },
+       "value": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "name",
+       "value"
+      ]
+     }
+    },
+    "providerSecretKeys": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^MEDICURIA_KMS_[A-Z0-9_]+$"
+     }
+    },
+    "cidrs": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "port": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "providerFiles": {
+     "type": "array",
+     "maxItems": 32,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "name",
+       "fileName"
+      ],
+      "properties": {
+       "name": {
+        "type": "string",
+        "pattern": "^MEDICURIA_KMS_[A-Z0-9_]+_FILE$",
+        "maxLength": 100
+       },
+       "fileName": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]{0,62}$"
+       },
+       "binary": {
+        "type": "boolean"
+       }
+      }
+     }
+    }
+   }
+  },
+  "gatedModules": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "M07": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "authorizationRef": {
+       "type": "string"
+      }
+     }
+    },
+    "M08": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "authorizationRef": {
+       "type": "string"
+      }
+     }
+    },
+    "M09": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "authorizationRef": {
+       "type": "string"
+      }
+     }
+    },
+    "M10": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "authorizationRef": {
+       "type": "string"
+      }
+     }
+    },
+    "M11": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "authorizationRef": {
+       "type": "string"
+      }
+     }
+    },
+    "M12": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "authorizationRef": {
+       "type": "string"
+      }
+     }
+    },
+    "M13": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "authorizationRef": {
+       "type": "string"
+      }
+     }
+    },
+    "M14": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "authorizationRef": {
+       "type": "string"
+      }
+     }
+    },
+    "M15": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "authorizationRef": {
+       "type": "string"
+      }
+     }
+    },
+    "M17": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "authorizationRef": {
+       "type": "string"
+      }
+     }
+    },
+    "M18": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "authorizationRef": {
+       "type": "string"
+      }
+     }
+    },
+    "M19": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "authorizationRef": {
+       "type": "string"
+      }
+     }
+    },
+    "M20": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "authorizationRef": {
+       "type": "string"
+      }
+     }
+    },
+    "M36": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "authorizationRef": {
+       "type": "string"
+      }
+     }
+    }
+   },
+   "required": [
+    "M07",
+    "M08",
+    "M09",
+    "M10",
+    "M11",
+    "M12",
+    "M13",
+    "M14",
+    "M15",
+    "M17",
+    "M18",
+    "M19",
+    "M20",
+    "M36"
+   ]
+  },
+  "migrator": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "image": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "repository": {
+       "type": "string"
+      },
+      "digest": {
+       "type": "string"
+      }
+     }
+    },
+    "resources": {
+     "type": "object"
+    }
+   }
+  },
+  "clinicalCore": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "enabled": {
+     "type": "boolean"
+    },
+    "host": {
+     "type": "string"
+    },
+    "oidcAudience": {
+     "type": "string"
+    },
+    "replicas": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "image": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "repository": {
+       "type": "string"
+      },
+      "digest": {
+       "type": "string"
+      }
+     }
+    },
+    "roster": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "jdbcUrl": {
+       "type": "string"
+      },
+      "username": {
+       "type": "string"
+      }
+     }
+    },
+    "noteSigningCodes": {
+     "type": "string"
+    },
+    "cellPlacements": {
+     "type": "string",
+     "pattern": "^$|^[a-z0-9][a-z0-9.-]{2,119}=[1-9][0-9]{0,17}(,[a-z0-9][a-z0-9.-]{2,119}=[1-9][0-9]{0,17})*$"
+    },
+    "m32Provider": {
+     "type": "string"
+    },
+    "careScopeProvider": {
+     "type": "string"
+    },
+    "resources": {
+     "type": "object"
+    }
+   }
+  },
+  "web": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "host": {
+     "type": "string"
+    },
+    "replicas": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "image": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "repository": {
+       "type": "string"
+      },
+      "digest": {
+       "type": "string"
+      }
+     }
+    },
+    "opsOidc": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "clientId": {
+       "type": "string"
+      }
+     }
+    },
+    "resources": {
+     "type": "object"
+    },
+    "identity": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "trustedCellOrigin": {
+       "type": "string"
+      },
+      "authorizationEndpoint": {
+       "type": "string"
+      },
+      "tokenEndpoint": {
+       "type": "string"
+      },
+      "introspectionEndpoint": {
+       "type": "string"
+      },
+      "clientId": {
+       "type": "string"
+      },
+      "apiAudience": {
+       "type": "string"
+      },
+      "redirectUri": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  },
+  "services": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "analytics-core": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "host": {
+       "type": "string"
+      },
+      "oidcAudience": {
+       "type": "string"
+      },
+      "replicas": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "image": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "repository": {
+         "type": "string"
+        },
+        "digest": {
+         "type": "string"
+        }
+       }
+      },
+      "resources": {
+       "type": "object"
+      },
+      "governed": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "minRestHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "allergyMaxAgeHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "mealWindowMinutes": {
+         "type": [
+          "string",
+          "number"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "audit-core": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "host": {
+       "type": "string"
+      },
+      "oidcAudience": {
+       "type": "string"
+      },
+      "replicas": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "image": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "repository": {
+         "type": "string"
+        },
+        "digest": {
+         "type": "string"
+        }
+       }
+      },
+      "resources": {
+       "type": "object"
+      },
+      "governed": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "minRestHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "allergyMaxAgeHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "mealWindowMinutes": {
+         "type": [
+          "string",
+          "number"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "cell-lifecycle-core": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "host": {
+       "type": "string"
+      },
+      "oidcAudience": {
+       "type": "string"
+      },
+      "replicas": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "image": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "repository": {
+         "type": "string"
+        },
+        "digest": {
+         "type": "string"
+        }
+       }
+      },
+      "resources": {
+       "type": "object"
+      },
+      "governed": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "minRestHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "allergyMaxAgeHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "mealWindowMinutes": {
+         "type": [
+          "string",
+          "number"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "clinical-content-core": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "host": {
+       "type": "string"
+      },
+      "oidcAudience": {
+       "type": "string"
+      },
+      "replicas": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "image": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "repository": {
+         "type": "string"
+        },
+        "digest": {
+         "type": "string"
+        }
+       }
+      },
+      "resources": {
+       "type": "object"
+      },
+      "governed": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "minRestHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "allergyMaxAgeHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "mealWindowMinutes": {
+         "type": [
+          "string",
+          "number"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "hr-payroll-core": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "host": {
+       "type": "string"
+      },
+      "oidcAudience": {
+       "type": "string"
+      },
+      "replicas": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "image": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "repository": {
+         "type": "string"
+        },
+        "digest": {
+         "type": "string"
+        }
+       }
+      },
+      "resources": {
+       "type": "object"
+      },
+      "governed": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "minRestHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "allergyMaxAgeHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "mealWindowMinutes": {
+         "type": [
+          "string",
+          "number"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "insurance-core": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "host": {
+       "type": "string"
+      },
+      "oidcAudience": {
+       "type": "string"
+      },
+      "replicas": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "image": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "repository": {
+         "type": "string"
+        },
+        "digest": {
+         "type": "string"
+        }
+       }
+      },
+      "resources": {
+       "type": "object"
+      },
+      "governed": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "minRestHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "allergyMaxAgeHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "mealWindowMinutes": {
+         "type": [
+          "string",
+          "number"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "integration-management-core": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "host": {
+       "type": "string"
+      },
+      "oidcAudience": {
+       "type": "string"
+      },
+      "replicas": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "image": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "repository": {
+         "type": "string"
+        },
+        "digest": {
+         "type": "string"
+        }
+       }
+      },
+      "resources": {
+       "type": "object"
+      },
+      "governed": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "minRestHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "allergyMaxAgeHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "mealWindowMinutes": {
+         "type": [
+          "string",
+          "number"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "nutrition-core": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "host": {
+       "type": "string"
+      },
+      "oidcAudience": {
+       "type": "string"
+      },
+      "replicas": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "image": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "repository": {
+         "type": "string"
+        },
+        "digest": {
+         "type": "string"
+        }
+       }
+      },
+      "resources": {
+       "type": "object"
+      },
+      "governed": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "minRestHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "allergyMaxAgeHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "mealWindowMinutes": {
+         "type": [
+          "string",
+          "number"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "offline-sync-core": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "host": {
+       "type": "string"
+      },
+      "oidcAudience": {
+       "type": "string"
+      },
+      "replicas": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "image": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "repository": {
+         "type": "string"
+        },
+        "digest": {
+         "type": "string"
+        }
+       }
+      },
+      "resources": {
+       "type": "object"
+      },
+      "governed": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "minRestHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "allergyMaxAgeHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "mealWindowMinutes": {
+         "type": [
+          "string",
+          "number"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "operations-core": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "host": {
+       "type": "string"
+      },
+      "oidcAudience": {
+       "type": "string"
+      },
+      "replicas": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "image": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "repository": {
+         "type": "string"
+        },
+        "digest": {
+         "type": "string"
+        }
+       }
+      },
+      "resources": {
+       "type": "object"
+      },
+      "governed": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "minRestHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "allergyMaxAgeHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "mealWindowMinutes": {
+         "type": [
+          "string",
+          "number"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "pharmacy-core": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "host": {
+       "type": "string"
+      },
+      "oidcAudience": {
+       "type": "string"
+      },
+      "replicas": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "image": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "repository": {
+         "type": "string"
+        },
+        "digest": {
+         "type": "string"
+        }
+       }
+      },
+      "resources": {
+       "type": "object"
+      },
+      "governed": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "minRestHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "allergyMaxAgeHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "mealWindowMinutes": {
+         "type": [
+          "string",
+          "number"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "portal-core": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "host": {
+       "type": "string"
+      },
+      "oidcAudience": {
+       "type": "string"
+      },
+      "replicas": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "image": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "repository": {
+         "type": "string"
+        },
+        "digest": {
+         "type": "string"
+        }
+       }
+      },
+      "resources": {
+       "type": "object"
+      },
+      "governed": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "minRestHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "allergyMaxAgeHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "mealWindowMinutes": {
+         "type": [
+          "string",
+          "number"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "privacy-core": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "host": {
+       "type": "string"
+      },
+      "oidcAudience": {
+       "type": "string"
+      },
+      "replicas": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "image": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "repository": {
+         "type": "string"
+        },
+        "digest": {
+         "type": "string"
+        }
+       }
+      },
+      "resources": {
+       "type": "object"
+      },
+      "governed": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "minRestHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "allergyMaxAgeHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "mealWindowMinutes": {
+         "type": [
+          "string",
+          "number"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "referrals-core": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "host": {
+       "type": "string"
+      },
+      "oidcAudience": {
+       "type": "string"
+      },
+      "replicas": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "image": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "repository": {
+         "type": "string"
+        },
+        "digest": {
+         "type": "string"
+        }
+       }
+      },
+      "resources": {
+       "type": "object"
+      },
+      "governed": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "minRestHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "allergyMaxAgeHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "mealWindowMinutes": {
+         "type": [
+          "string",
+          "number"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "reliability-core": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "host": {
+       "type": "string"
+      },
+      "oidcAudience": {
+       "type": "string"
+      },
+      "replicas": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "image": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "repository": {
+         "type": "string"
+        },
+        "digest": {
+         "type": "string"
+        }
+       }
+      },
+      "resources": {
+       "type": "object"
+      },
+      "governed": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "minRestHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "allergyMaxAgeHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "mealWindowMinutes": {
+         "type": [
+          "string",
+          "number"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "scheduling-core": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "host": {
+       "type": "string"
+      },
+      "oidcAudience": {
+       "type": "string"
+      },
+      "replicas": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "image": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "repository": {
+         "type": "string"
+        },
+        "digest": {
+         "type": "string"
+        }
+       }
+      },
+      "resources": {
+       "type": "object"
+      },
+      "governed": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "minRestHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "allergyMaxAgeHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "mealWindowMinutes": {
+         "type": [
+          "string",
+          "number"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "specialty-core": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "host": {
+       "type": "string"
+      },
+      "oidcAudience": {
+       "type": "string"
+      },
+      "replicas": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "image": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "repository": {
+         "type": "string"
+        },
+        "digest": {
+         "type": "string"
+        }
+       }
+      },
+      "resources": {
+       "type": "object"
+      },
+      "governed": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "minRestHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "allergyMaxAgeHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "mealWindowMinutes": {
+         "type": [
+          "string",
+          "number"
+         ]
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "workers": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "analytics-feed": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "sourcesPath": {
+       "type": "string"
+      },
+      "image": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "repository": {
+         "type": "string"
+        },
+        "digest": {
+         "type": "string"
+        }
+       }
+      },
+      "resources": {
+       "type": "object"
+      },
+      "sourceReaders": {
+       "type": "array",
+       "uniqueItems": true,
+       "maxItems": 128,
+       "items": {
+        "type": "string",
+        "maxLength": 80,
+        "pattern": "^[a-z0-9][a-z0-9-]*$"
+       }
+      }
+     }
+    },
+    "audit-relay": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "enabled": {
+       "type": "boolean"
+      },
+      "sourcesPath": {
+       "type": "string"
+      },
+      "image": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "repository": {
+         "type": "string"
+        },
+        "digest": {
+         "type": "string"
+        }
+       }
+      },
+      "resources": {
+       "type": "object"
+      },
+      "sourceReaders": {
+       "type": "array",
+       "uniqueItems": true,
+       "maxItems": 128,
+       "items": {
+        "type": "string",
+        "maxLength": 80,
+        "pattern": "^[a-z0-9][a-z0-9-]*$"
+       }
+      }
+     }
+    }
+   }
+  },
+  "global": {
+   "type": "object"
+  }
+ },
+ "$schema": "https://json-schema.org/draft-07/schema#"
+}

@@ -1,0 +1,321 @@
+package org.medicuria.operations;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.util.*;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.medicuria.operations.domain.OperationWorkflow;
+import org.medicuria.operations.domain.WorkflowViolation;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * M21 procurement against real PostgreSQL 18.6 as the restricted NOBYPASSRLS runtime role:
+ * lines, budget commitment, goods receipt, invoice, exact three-way match, segregation,
+ * append-only evidence, tenant isolation and printable data models. Synthetic fixtures only.
+ */
+final class ProcurementPgTest {
+ private final UUID cell=UUID.randomUUID(),facility=UUID.randomUUID();
+ private final UUID officer=UUID.randomUUID(),approver=UUID.randomUUID(),clerk=UUID.randomUUID(),
+  outsider=UUID.randomUUID();
+ private static void ready(){Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_OPS_PG_TEST")));}
+ private DataSource runtime(){return new DriverManagerDataSource(System.getenv("MEDICURIA_OPS_TEST_JDBC_URL"),
+  System.getenv("MEDICURIA_OPS_TEST_DB_USER"),System.getenv("MEDICURIA_OPS_TEST_DB_PASSWORD"));}
+ private JdbcTemplate admin(){return new JdbcTemplate(new DriverManagerDataSource(
+  System.getenv("MEDICURIA_OPS_TEST_ADMIN_JDBC_URL"),System.getenv("MEDICURIA_OPS_TEST_ADMIN_USER"),
+  System.getenv("MEDICURIA_OPS_TEST_ADMIN_PASSWORD")));}
+ private final DataSource ds=runtime();
+ private OperationsStore store(){
+  return new OperationsStore(new JdbcTemplate(ds),JsonMapper.builder().build(),
+   new DataSourceTransactionManager(ds),"medicuria_operations_runtime");
+ }
+ private ProcurementService procurement(OperationsStore s){return new ProcurementService(s,new JdbcTemplate(ds));}
+ private OperationWorkflow.Actor actor(UUID id,String...perms){return new OperationWorkflow.Actor(id,cell,facility,Set.of(perms));}
+ private OperationWorkflow.Actor officer(){return actor(officer,"m21:create","m21:submit","m21:order","m21:receive","m21:close","m21:read");}
+ private OperationWorkflow.Actor approver(){return actor(approver,"m21:qualify","m21:approve","m21:match","m21:read");}
+ private OperationWorkflow.Actor clerk(){return actor(clerk,"m21:order","m21:match","m21:read");}
+ private static Map<String,Object> data(Object...kv){
+  Map<String,Object> m=new LinkedHashMap<>();
+  for(int i=0;i<kv.length;i+=2)m.put((String)kv[i],kv[i+1]);
+  return m;
+ }
+ private OperationWorkflow.Item create(OperationsStore s,String type,OperationWorkflow.Actor a,Map<String,Object> f){
+  return s.create(a,"M21",new OperationsApi.NewItem(type,f,UUID.randomUUID()));
+ }
+ private OperationWorkflow.Item next(OperationsStore s,OperationWorkflow.Item i,String action,
+                                     OperationWorkflow.Actor a,Map<String,Object> f){
+  return s.transition(a,"M21",i.id(),new OperationsApi.TransitionItem(action,i.version(),f,UUID.randomUUID()));
+ }
+ private void evidence(UUID item,String action,long version,String kind,String ref){
+  admin().update("INSERT INTO medicuria_operations.external_evidence "+
+   "(evidence_id,cell_id,facility_id,item_id,for_action,expected_version,evidence_kind,external_ref,issuer_ref,"+
+   "approver_id,valid_from,valid_until,digest_sha256) VALUES(?,?,?,?,?,?,?,?,?,?,"+
+   "clock_timestamp()-interval '1 minute',clock_timestamp()+interval '1 hour',repeat('c',64))",
+   UUID.randomUUID(),cell,facility,item,action,version,kind,ref,"external-protocol-synthetic",approver);
+ }
+ private void budget(String centre,long limit){
+  admin().update("INSERT INTO medicuria_operations.procurement_budgets (cell_id,facility_id,cost_centre,currency,limit_minor) "+
+   "VALUES(?,?,?,?,?)",cell,facility,centre,"XAF",limit);
+ }
+ private OperationWorkflow.Item supplier(OperationsStore s){
+  String q="QUAL-"+UUID.randomUUID().toString().substring(0,8);
+  var sup=create(s,"SUPPLIER",officer(),data("title","Synthetic supplier","registrationRef","RC-1","taxRef","NIU-1","qualificationRef",q));
+  evidence(sup.id(),"QUALIFY",1,"supplier_qualified",q);
+  return next(s,sup,"QUALIFY",approver(),Map.of());
+ }
+ private OperationWorkflow.Item requisition(OperationsStore s,OperationWorkflow.Item supplier,String centre,long amount){
+  return create(s,"REQUISITION",officer(),data("title","Synthetic non-clinical purchase","supplierRef",supplier.id().toString(),
+   "amountMinor",amount,"currency","XAF","costCentre",centre));
+ }
+ private void lines(ProcurementService p,UUID id,int...qtyPrice){
+  List<ProcurementService.LineInput> in=new ArrayList<>();
+  for(int i=0;i<qtyPrice.length;i+=2)in.add(new ProcurementService.LineInput(i/2+1,"Item "+(i/2+1),qtyPrice[i],qtyPrice[i+1]));
+  p.recordLines(officer(),id,new ProcurementService.LinesRequest(in,UUID.randomUUID()));
+ }
+ private static void denied(String code,Runnable r){
+  var e=assertThrows(WorkflowViolation.class,r::run);
+  assertEquals(code,e.getMessage());
+ }
+ private OperationWorkflow.Item orderedPo(OperationsStore s,ProcurementService p,String centre,long budget,int...qp){
+  budget(centre,budget);
+  var sup=supplier(s);
+  long total=0;for(int i=0;i<qp.length;i+=2)total+=(long)qp[i]*qp[i+1];
+  var r=requisition(s,sup,centre,total);
+  lines(p,r.id(),qp);
+  r=next(s,r,"SUBMIT",officer(),Map.of());
+  r=next(s,r,"APPROVE",approver(),Map.of());
+  return next(s,r,"ORDER",officer(),Map.of("purchaseRef","PO-"+UUID.randomUUID().toString().substring(0,8)));
+ }
+
+ @Test void linesRequireRequesterDraftAndMustReconcileToAmountAtSubmit(){
+  ready();var s=store();var p=procurement(s);
+  var sup=supplier(s);
+  var r=requisition(s,sup,"cc-"+UUID.randomUUID(),1000);
+  denied("order_lines_required",()->next(s,r,"SUBMIT",officer(),Map.of()));
+  // someone else (even with the same permissions) cannot edit another requester's lines
+  var other=actor(clerk,"m21:create","m21:read");
+  denied("requester_only",()->p.recordLines(other,r.id(),new ProcurementService.LinesRequest(
+   List.of(new ProcurementService.LineInput(1,"x",1,1000)),UUID.randomUUID())));
+  denied("invalid_lines",()->p.recordLines(officer(),r.id(),new ProcurementService.LinesRequest(
+   List.of(new ProcurementService.LineInput(1,"x",0,1000)),UUID.randomUUID())));
+  lines(p,r.id(),2,300);
+  lines(p,r.id(),2,300); // identical replay is idempotent
+  assertEquals(1,p.read(officer(),r.id()).get("lines") instanceof List<?> l?l.size():-1);
+  denied("line_conflict",()->p.recordLines(officer(),r.id(),new ProcurementService.LinesRequest(
+   List.of(new ProcurementService.LineInput(1,"Item 1",3,300)),UUID.randomUUID())));
+  denied("requisition_total_mismatch",()->next(s,r,"SUBMIT",officer(),Map.of()));
+  p.recordLines(officer(),r.id(),new ProcurementService.LinesRequest(
+   List.of(new ProcurementService.LineInput(2,"Item 2",1,400)),UUID.randomUUID()));
+  var submitted=next(s,r,"SUBMIT",officer(),Map.of());
+  assertEquals("SUBMITTED",submitted.status());
+  denied("lines_frozen",()->p.recordLines(officer(),r.id(),new ProcurementService.LinesRequest(
+   List.of(new ProcurementService.LineInput(3,"late",1,1)),UUID.randomUUID())));
+  // requester cannot approve own purchase
+  denied("maker_checker_denied",()->next(s,submitted,"APPROVE",actor(officer,"m21:approve"),Map.of()));
+ }
+
+ @Test void budgetIsCommittedAtomicallyFailsClosedWhenMissingOrExceededAndRuntimeCannotReleaseIt(){
+  ready();var s=store();var p=procurement(s);
+  String centre="cc-"+UUID.randomUUID();
+  var sup=supplier(s);
+  var r=requisition(s,sup,centre,600);
+  lines(p,r.id(),3,200);
+  r=next(s,r,"SUBMIT",officer(),Map.of());
+  var approved=next(s,r,"APPROVE",approver(),Map.of());
+  var noBudget=approved;
+  denied("budget_not_provisioned",()->next(s,noBudget,"ORDER",officer(),Map.of("purchaseRef","PO-"+UUID.randomUUID().toString().substring(0,8))));
+  budget(centre,1000);
+  var ordered=next(s,approved,"ORDER",officer(),Map.of("purchaseRef","PO-"+UUID.randomUUID().toString().substring(0,8)));
+  assertEquals("ORDERED",ordered.status());
+  assertEquals(600L,admin().queryForObject("SELECT committed_minor FROM medicuria_operations.procurement_budgets WHERE cell_id=? AND cost_centre=?",Long.class,cell,centre));
+  // a second requisition of 500 exceeds the remaining 400; nothing is committed and the order is not created
+  var r2=requisition(s,sup,centre,500);
+  lines(p,r2.id(),5,100);
+  r2=next(s,r2,"SUBMIT",officer(),Map.of());
+  var ap2=next(s,r2,"APPROVE",approver(),Map.of());
+  denied("budget_exceeded",()->next(s,ap2,"ORDER",officer(),Map.of("purchaseRef","PO-"+UUID.randomUUID().toString().substring(0,8))));
+  assertEquals(600L,admin().queryForObject("SELECT committed_minor FROM medicuria_operations.procurement_budgets WHERE cell_id=? AND cost_centre=?",Long.class,cell,centre));
+  assertEquals("APPROVED",s.one(officer(),"M21",ap2.id()).status());
+  // restricted runtime role: cannot provision budgets, change limits or release committed amounts
+  try(Connection c=DriverManager.getConnection(System.getenv("MEDICURIA_OPS_TEST_JDBC_URL"),
+      System.getenv("MEDICURIA_OPS_TEST_DB_USER"),System.getenv("MEDICURIA_OPS_TEST_DB_PASSWORD"))){
+   c.setAutoCommit(false);
+   try(var st=c.createStatement()){
+    st.execute("SELECT set_config('medicuria.cell','"+cell+"',true)");
+    st.execute("SELECT set_config('medicuria.facility','"+facility+"',true)");
+    assertThrows(java.sql.SQLException.class,()->st.execute("INSERT INTO medicuria_operations.procurement_budgets "+
+     "(cell_id,facility_id,cost_centre,currency,limit_minor) VALUES('"+cell+"','"+facility+"','self','XAF',999999)"));
+   }
+   c.rollback();
+   try(var st=c.createStatement()){
+    st.execute("SELECT set_config('medicuria.cell','"+cell+"',true)");
+    st.execute("SELECT set_config('medicuria.facility','"+facility+"',true)");
+    assertThrows(java.sql.SQLException.class,()->st.execute("UPDATE medicuria_operations.procurement_budgets SET limit_minor=limit_minor+1000000"));
+   }
+   c.rollback();
+   try(var st=c.createStatement()){
+    st.execute("SELECT set_config('medicuria.cell','"+cell+"',true)");
+    st.execute("SELECT set_config('medicuria.facility','"+facility+"',true)");
+    assertThrows(java.sql.SQLException.class,()->st.execute("UPDATE medicuria_operations.procurement_budgets SET committed_minor=0"));
+   }
+   c.rollback();
+  }catch(java.sql.SQLException e){fail(e);}
+ }
+
+ @Test void goodsReceiptBlocksOverReceiptIsIdempotentAndGatesReceive(){
+  ready();var s=store();var p=procurement(s);
+  var po=orderedPo(s,p,"cc-"+UUID.randomUUID(),10_000_000,10,1000);
+  var order=po;
+  evidence(order.id(),"RECEIVE",4,"purchase_receipt","GRN-NOTRECORDED");
+  denied("goods_receipt_not_recorded",()->next(s,order,"RECEIVE",officer(),Map.of("receiptRef","GRN-NOTRECORDED")));
+  denied("over_receipt",()->p.recordReceipt(officer(),order.id(),new ProcurementService.ReceiptRequest("GRN-OVER-"+order.id().toString().substring(0,6),
+   List.of(new ProcurementService.ReceiptLineInput(1,11,11,"GOOD")),UUID.randomUUID())));
+  denied("receipt_line_unknown",()->p.recordReceipt(officer(),order.id(),new ProcurementService.ReceiptRequest("GRN-UNK-"+order.id().toString().substring(0,6),
+   List.of(new ProcurementService.ReceiptLineInput(9,1,1,"GOOD")),UUID.randomUUID())));
+  denied("invalid_receipt",()->p.recordReceipt(officer(),order.id(),new ProcurementService.ReceiptRequest("GRN-BAD",
+   List.of(new ProcurementService.ReceiptLineInput(1,5,5,"DAMAGED")),UUID.randomUUID())));
+  String ref="GRN-A-"+order.id().toString().substring(0,6);
+  var req=new ProcurementService.ReceiptRequest(ref,List.of(new ProcurementService.ReceiptLineInput(1,6,4,"DAMAGED")),UUID.randomUUID());
+  var first=p.recordReceipt(officer(),order.id(),req);
+  assertEquals("4000",first.get("acceptedMinor"));
+  assertEquals(first.get("acceptedMinor"),p.recordReceipt(officer(),order.id(),req).get("acceptedMinor"));
+  assertEquals(1L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.procurement_receipts WHERE item_id=?",Long.class,order.id()));
+  denied("receipt_ref_conflict",()->p.recordReceipt(officer(),order.id(),new ProcurementService.ReceiptRequest(ref,
+   List.of(new ProcurementService.ReceiptLineInput(1,6,6,"GOOD")),UUID.randomUUID())));
+  // the 4 remaining units may still be received; a 5th would be over-receipt in total
+  denied("over_receipt",()->p.recordReceipt(officer(),order.id(),new ProcurementService.ReceiptRequest(ref+"-2",
+   List.of(new ProcurementService.ReceiptLineInput(1,5,5,"GOOD")),UUID.randomUUID())));
+  // another facility sees nothing (RLS) and cannot record
+  var foreign=new OperationWorkflow.Actor(officer,cell,UUID.randomUUID(),Set.of("m21:receive","m21:read"));
+  denied("not_found",()->p.read(foreign,order.id()));
+  denied("not_found",()->p.recordReceipt(foreign,order.id(),req));
+  denied("capability_denied",()->p.recordReceipt(actor(clerk,"m21:read"),order.id(),req));
+  // receive transition now allowed with the recorded GRN
+  evidence(order.id(),"RECEIVE",4,"purchase_receipt",ref);
+  var received=next(s,order,"RECEIVE",officer(),Map.of("receiptRef",ref));
+  assertEquals("RECEIVED",received.status());
+  denied("order_not_open_for_receipt",()->p.recordReceipt(officer(),order.id(),new ProcurementService.ReceiptRequest(ref+"-3",
+   List.of(new ProcurementService.ReceiptLineInput(1,1,1,"GOOD")),UUID.randomUUID())));
+ }
+
+ @Test void threeWayMatchIsExactSegregatedAndRecordedThenExportCarriesMatchedAmount(){
+  ready();var s=store();var p=procurement(s);
+  var po=orderedPo(s,p,"cc-"+UUID.randomUUID(),10_000_000,10,1000);
+  String grn="GRN-B-"+po.id().toString().substring(0,6);
+  denied("goods_not_received",()->p.recordInvoice(clerk(),po.id(),new ProcurementService.InvoiceRequest("INV-EARLY",10000,"XAF",UUID.randomUUID())));
+  p.recordReceipt(officer(),po.id(),new ProcurementService.ReceiptRequest(grn,
+   List.of(new ProcurementService.ReceiptLineInput(1,10,8,"DAMAGED")),UUID.randomUUID()));
+  evidence(po.id(),"RECEIVE",4,"purchase_receipt",grn);
+  var received=next(s,po,"RECEIVE",officer(),Map.of("receiptRef",grn));
+  String inv="INV-B-"+po.id().toString().substring(0,6);
+  denied("three_way_mismatch",()->p.recordInvoice(clerk(),received.id(),new ProcurementService.InvoiceRequest(inv,10000,"USD",UUID.randomUUID())));
+  var view=p.recordInvoice(clerk(),received.id(),new ProcurementService.InvoiceRequest(inv,10000,"XAF",UUID.randomUUID()));
+  assertEquals(false,view.get("threeWayAgrees")); // invoice bills the full order but only 8 units were accepted
+  assertEquals("8000",view.get("acceptedMinor"));
+  p.recordInvoice(clerk(),received.id(),new ProcurementService.InvoiceRequest(inv,10000,"XAF",UUID.randomUUID())); // replay
+  denied("duplicate_invoice",()->p.recordInvoice(clerk(),received.id(),new ProcurementService.InvoiceRequest(inv,8000,"XAF",UUID.randomUUID())));
+  evidence(received.id(),"MATCH",5,"invoice_matched",inv);
+  denied("three_way_mismatch",()->next(s,received,"MATCH",approver(),Map.of("invoiceRef",inv)));
+  assertEquals("RECEIVED",s.one(officer(),"M21",received.id()).status());
+  // a corrected supplier invoice is a different order record in this model: use a fresh PO for the exact case
+  var po2=orderedPo(s,p,"cc-"+UUID.randomUUID(),10_000_000,10,1000);
+  String grn2="GRN-C-"+po2.id().toString().substring(0,6),inv2="INV-C-"+po2.id().toString().substring(0,6);
+  p.recordReceipt(officer(),po2.id(),new ProcurementService.ReceiptRequest(grn2,
+   List.of(new ProcurementService.ReceiptLineInput(1,10,8,"DAMAGED")),UUID.randomUUID()));
+  evidence(po2.id(),"RECEIVE",4,"purchase_receipt",grn2);
+  var rec2=next(s,po2,"RECEIVE",officer(),Map.of("receiptRef",grn2));
+  var exact=p.recordInvoice(clerk(),rec2.id(),new ProcurementService.InvoiceRequest(inv2,8000,"XAF",UUID.randomUUID()));
+  assertEquals(true,exact.get("threeWayAgrees"));
+  evidence(rec2.id(),"MATCH",5,"invoice_matched",inv2);
+  // invoice clerk may not also be the matcher; the receiving officer may not match either; wrong invoice ref denied
+  denied("match_segregation_denied",()->next(s,rec2,"MATCH",clerk(),Map.of("invoiceRef",inv2)));
+  denied("maker_checker_denied",()->next(s,rec2,"MATCH",actor(officer,"m21:match"),Map.of("invoiceRef",inv2)));
+  evidence(rec2.id(),"MATCH",5,"invoice_matched","INV-OTHER");
+  denied("invoice_reference_mismatch",()->next(s,rec2,"MATCH",approver(),Map.of("invoiceRef","INV-OTHER")));
+  var matched=next(s,rec2,"MATCH",approver(),Map.of("invoiceRef",inv2));
+  assertEquals("MATCHED",matched.status());
+  var row=admin().queryForMap("SELECT ordered_minor,accepted_minor,invoice_minor FROM medicuria_operations.procurement_matches WHERE item_id=?",matched.id());
+  assertEquals(10000L,((Number)row.get("ordered_minor")).longValue());
+  assertEquals(8000L,((Number)row.get("accepted_minor")).longValue());
+  assertEquals(8000L,((Number)row.get("invoice_minor")).longValue());
+  // export queue carries the matched amount, never the ordered amount
+  var connector=new OperationsConnectorService(s,new JdbcTemplate(ds));
+  var export=connector.enqueueProcurement(actor(officer,"m21:close"),matched.id());
+  assertEquals(8000L,export.amountMinor());assertEquals("PENDING",export.state());
+  denied("invoice_not_matched",()->connector.enqueueProcurement(actor(officer,"m21:close"),received.id()));
+  assertEquals("CLOSED",next(s,matched,"CLOSE",officer(),Map.of()).status());
+ }
+
+ @Test void evidenceRowsAreAppendOnlyForTheRuntimeRole(){
+  ready();var s=store();var p=procurement(s);
+  var po=orderedPo(s,p,"cc-"+UUID.randomUUID(),10_000_000,1,500);
+  p.recordReceipt(officer(),po.id(),new ProcurementService.ReceiptRequest("GRN-D-"+po.id().toString().substring(0,6),
+   List.of(new ProcurementService.ReceiptLineInput(1,1,1,"GOOD")),UUID.randomUUID()));
+  try(Connection c=DriverManager.getConnection(System.getenv("MEDICURIA_OPS_TEST_JDBC_URL"),
+      System.getenv("MEDICURIA_OPS_TEST_DB_USER"),System.getenv("MEDICURIA_OPS_TEST_DB_PASSWORD"))){
+   for(String sql:List.of("UPDATE medicuria_operations.procurement_receipts SET received_by=gen_random_uuid()",
+     "DELETE FROM medicuria_operations.procurement_receipts",
+     "UPDATE medicuria_operations.procurement_receipt_lines SET quantity_accepted=0",
+     "DELETE FROM medicuria_operations.procurement_lines",
+     "UPDATE medicuria_operations.procurement_lines SET unit_price_minor=1",
+     "DELETE FROM medicuria_operations.procurement_matches",
+     "UPDATE medicuria_operations.procurement_invoices SET amount_minor=1",
+     "DELETE FROM medicuria_operations.procurement_budget_commitments")){
+    c.setAutoCommit(false);
+    try(var st=c.createStatement()){
+     st.execute("SELECT set_config('medicuria.cell','"+cell+"',true)");
+     st.execute("SELECT set_config('medicuria.facility','"+facility+"',true)");
+     assertThrows(java.sql.SQLException.class,()->st.execute(sql),sql);
+    }
+    c.rollback();
+   }
+  }catch(java.sql.SQLException e){fail(e);}
+  // lines are also frozen at the database level once the PO exists
+  assertThrows(Exception.class,()->admin().update("INSERT INTO medicuria_operations.procurement_lines "+
+   "(line_id,cell_id,facility_id,item_id,line_no,description,quantity,unit_price_minor,recorded_by) VALUES(?,?,?,?,?,?,?,?,?)",
+   UUID.randomUUID(),cell,facility,po.id(),50,"late",1,1,officer));
+ }
+
+ /** The template is the unapproved blank; the content is the recorded order or receipt. Neither may pass as an original. */
+ private static void recordedButNotAnOriginal(Map<String,Object> doc,String content){
+  assertEquals("BLANK_SPECIMEN_UNAPPROVED",doc.get("templateStatus"));
+  assertEquals(content,doc.get("contentStatus"));
+  assertEquals("NOT_APPROVED_FOR_RELEASE",doc.get("releaseStatus"));
+  assertEquals(false,doc.get("validAsOriginal"));
+ }
+
+ @Test void printablePurchaseOrderAndGrnAreBoundToAuthoritativeRowsAndMarkedUnapproved(){
+  ready();var s=store();var p=procurement(s);
+  var sup=supplier(s);String centre="cc-"+UUID.randomUUID();budget(centre,1_000_000);
+  var r=requisition(s,sup,centre,1500);
+  lines(p,r.id(),3,500);
+  final UUID draftId=r.id();
+  denied("purchase_order_not_issued",()->p.document(officer(),draftId,"PO",null));
+  r=next(s,r,"SUBMIT",officer(),Map.of());
+  r=next(s,r,"APPROVE",approver(),Map.of());
+  var po=next(s,r,"ORDER",officer(),Map.of("purchaseRef","PO-PRINT-"+r.id().toString().substring(0,6)));
+  var doc=p.document(officer(),po.id(),"PO",null);
+  assertEquals("P15",doc.get("code"));
+  recordedButNotAnOriginal(doc,"RECORDED_ORDER");
+  assertEquals("1500",doc.get("totalMinor"));
+  assertEquals(approver.toString(),doc.get("approverId"));
+  assertEquals(doc.get("contentDigest"),p.document(officer(),po.id(),"PO",null).get("contentDigest"));
+  denied("not_found",()->p.document(officer(),po.id(),"GRN","GRN-NONE"));
+  String grn="GRN-PRINT-"+po.id().toString().substring(0,6);
+  p.recordReceipt(officer(),po.id(),new ProcurementService.ReceiptRequest(grn,
+   List.of(new ProcurementService.ReceiptLineInput(1,3,3,"GOOD")),UUID.randomUUID()));
+  var g=p.document(officer(),po.id(),"GRN",grn);
+  assertEquals("P16",g.get("code"));assertEquals(grn,g.get("receiptRef"));
+  recordedButNotAnOriginal(g,"RECORDED_RECEIPT");
+  denied("unknown_document",()->p.document(officer(),po.id(),"INVOICE",null));
+  var foreign=new OperationWorkflow.Actor(officer,cell,UUID.randomUUID(),Set.of("m21:read"));
+  denied("not_found",()->p.document(foreign,po.id(),"PO",null));
+  denied("capability_denied",()->p.document(actor(outsider,"m22:read"),po.id(),"PO",null));
+ }
+}

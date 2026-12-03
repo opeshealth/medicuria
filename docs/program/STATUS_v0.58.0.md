@@ -1,4 +1,4 @@
-# SYNQORIA v0.58.0 — M03 scoped workflows (engineering only)
+# MEDICURIA v0.58.0 — M03 scoped workflows (engineering only)
 
 **3 meaningful batches completed out of requested 60 (5%); 57 uncompleted (95%).** Next unreserved candidate P06-B0372.
 

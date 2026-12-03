@@ -36,7 +36,7 @@
  color:#475569}
 .ops001-locales button{min-width:48px;padding:8px 12px}
 .ops001-locales button[aria-pressed="true"]{background:#073656;color:#fff;border-color:#073656}
-.ops001-primary,.ops001-page .ops001-primary{background:#1664D4;color:#fff;border-color:#1664D4}
+.ops001-primary,.ops001-page .ops001-primary{background:var(--button-fill);color:var(--button-label);border-color:var(--button-fill)}
 .ops001-primary:disabled,.ops001-page .ops001-primary:disabled{
  background:#EDF2F7;color:#475569;border-color:#64748B}
 .ops001-page a{color:#0B4AA2;text-underline-offset:3px}

@@ -6,8 +6,8 @@ on:
       - work/longitudinal-inbox-admission-v067
   pull_request:
     paths:
-      - 'services/clinical-core/src/main/java/org/synqoria/longitudinal/inboxops/**'
-      - 'services/clinical-core/src/test/java/org/synqoria/longitudinal/inboxops/**'
+      - 'services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/**'
+      - 'services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/**'
       - 'tools/check_v067_inboxops.sh'
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}

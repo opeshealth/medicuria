@@ -1,19 +1,19 @@
--- SYNQORIA M02 V008 - waitlist priority and preferred window, offer expiry with release back to WAITING, and slot block reasons (availability exceptions).
+-- MEDICURIA M02 V008 - waitlist priority and preferred window, offer expiry with release back to WAITING, and slot block reasons (availability exceptions).
 -- Additive and authority-free: the runtime role already holds INSERT/UPDATE on waitlist and slots (V001); no grant or policy changes.
 -- Priority is an ordering rank chosen by the caller (1 = served first); it carries no clinical meaning and no threshold is defined here.
 BEGIN;
-ALTER TABLE synqoria_schedule.waitlist
+ALTER TABLE medicuria_schedule.waitlist
  ADD COLUMN priority smallint NOT NULL DEFAULT 5 CHECK(priority BETWEEN 1 AND 9),
  ADD COLUMN preferred_from timestamptz,
  ADD COLUMN preferred_until timestamptz,
  ADD COLUMN offer_expires_at timestamptz,
  ADD CONSTRAINT m02_waitlist_preferred_window CHECK(preferred_from IS NULL OR preferred_until IS NULL OR preferred_until>preferred_from),
  ADD CONSTRAINT m02_waitlist_expiry_only_when_offered CHECK(offer_expires_at IS NULL OR status IN('OFFERED','BOOKED'));
-ALTER TABLE synqoria_schedule.slots
+ALTER TABLE medicuria_schedule.slots
  ADD COLUMN block_reason varchar(64) CHECK(block_reason IS NULL OR block_reason ~ '^[A-Z][A-Z0-9_]{1,63}$'),
  ADD CONSTRAINT m02_slot_block_reason CHECK(status='BLOCKED' OR block_reason IS NULL);
-CREATE INDEX m02_waitlist_queue ON synqoria_schedule.waitlist(cell_id,facility_id,resource_id,priority,created_at) WHERE status='WAITING';
-CREATE OR REPLACE FUNCTION synqoria_schedule.waitlist_state_guard()
+CREATE INDEX m02_waitlist_queue ON medicuria_schedule.waitlist(cell_id,facility_id,resource_id,priority,created_at) WHERE status='WAITING';
+CREATE OR REPLACE FUNCTION medicuria_schedule.waitlist_state_guard()
 RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'm02_waitlist_delete_denied' USING ERRCODE='23514';END IF;

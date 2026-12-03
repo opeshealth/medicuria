@@ -1,4 +1,4 @@
-name: SYNQORIA M40 complete encrypted backup chain (KMS and S3 APIs emulated)
+name: Medicuria M40 complete encrypted backup chain (KMS and S3 APIs emulated)
 on:
   pull_request:
     paths:

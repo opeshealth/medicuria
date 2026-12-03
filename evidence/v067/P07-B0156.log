@@ -1,5 +1,6 @@
+Historical transcription. Original Git blob 278ef68bdc44afa3908450905b39c2f07abd5dbb. See evidence/ARCHIVE.md.
 P07-B0156 | DependencyCircuitBreaker
-INDIVIDUAL_TEST_CMD: java -cp .classes/156 org.synqoria.longitudinal.inboxops.InboxDependencyCircuitBreakerTest
+INDIVIDUAL_TEST_CMD: java -cp .classes/156 org.former-product.longitudinal.inboxops.InboxDependencyCircuitBreakerTest
 EXIT_CODE: 0
 PASS P07-B0156 DependencyCircuitBreaker assertions=6
 TEST_ENV: Java 21, isolated pure policy boundary; NO live PostgreSQL, Kafka, OIDC, KMS or production clinical verification

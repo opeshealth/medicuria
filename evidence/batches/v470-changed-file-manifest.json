@@ -261,133 +261,133 @@
       "change": "added"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentAuditIntegrityReader.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/scheduling/AppointmentAuditIntegrityReader.java",
       "before": "5a0247093855f3591a65993b857241ab007009253fe2e5edfc2b98dcca37380a",
       "after": "451063179c20cd4073d2f704db1d3ba3fba643353f9bb5adbecf92fea73aec58",
       "change": "modified"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentAuditStore.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/scheduling/AppointmentAuditStore.java",
       "before": "5cee9d7b32c10b2a82f07fcd9b9d9ca7daf4cc69d88e366c04360162f0ff493e",
       "after": "3b1f2c37c663e90db58895cb5641523528491c33f3dbe26548dac59a94420bbb",
       "change": "modified"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentCommitProof.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/scheduling/AppointmentCommitProof.java",
       "before": "593f9ca895705081525473526d9725f948e3df67864ffddb3d788cc3b62ac47b",
       "after": "ff852edde1706bc9e1c29deabeee91017bbfe28e2bb5daebc77f26b78f5084e4",
       "change": "modified"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentEventIntegrityProof.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/scheduling/AppointmentEventIntegrityProof.java",
       "before": null,
       "after": "f7aba4d713433c0cbad194444d57d0bfa0d65d6b67be2e5d80cd21b26826a49c",
       "change": "added"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentIdempotencyStore.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/scheduling/AppointmentIdempotencyStore.java",
       "before": "4d7d18d720b90de92029dccf3b9e262a30a7d7d16ccf13bc1dd53d958e53ba80",
       "after": "d06311005719fc8da51bd7b74a14d1c149785af33fca3d5ed7206bd0da8896c9",
       "change": "modified"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentJdbcScope.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/scheduling/AppointmentJdbcScope.java",
       "before": "2d3a96cd754978675ea49ee56909905249e96f1c72ce94ac0b15d80b667a31a6",
       "after": "78dfb72049bb3eaed3d620d69fe16613960ee09dea67f738ef1b25a8c19d0632",
       "change": "modified"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentReplayProof.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/scheduling/AppointmentReplayProof.java",
       "before": "9a5eca7d2145cf70fda813f845a8d5bb5e810acf88c0ca5034fbac74fdea8401",
       "after": "29e90988c8183e3f321bfb46907ffd917c35a3dafc0d1959b14955dc7a0aaf34",
       "change": "modified"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentSqlBudget.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/scheduling/AppointmentSqlBudget.java",
       "before": "27fb095a81366fa8ec7860de4f192aa6f6e0dc443eb1700739d640a2a225045b",
       "after": "fa540b6534ad4d3d722d9c06369d250de82794e6277f4fcedfeac3e1bbf1114a",
       "change": "modified"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentTransitionService.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/scheduling/AppointmentTransitionService.java",
       "before": "f795aa1ca061c0dd23460d9a313b7dec642e8a208d9db248e61173d6823e8873",
       "after": "900f55be23b17c6ab8fa586269341d1f36a6441d454c39656ebfeb802d21c6d2",
       "change": "modified"
     },
     {
-      "path": "services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentAuditIntegrityReaderTest.java",
+      "path": "services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentAuditIntegrityReaderTest.java",
       "before": "ab7247a651684596e48b646d655b8730bff3411c5d110245651ea964258b5c79",
       "after": "4df2882698bccdbed5fb71761ef4ea9556a9a40d08ff74db0d346b9abcdef813",
       "change": "modified"
     },
     {
-      "path": "services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentAuditStoreTest.java",
+      "path": "services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentAuditStoreTest.java",
       "before": "cc9a94997ae18905c9d2ffa4137ff494cf0e32bd612d488ee560f3cafc2dc6ab",
       "after": "a22ce7ca824af23ae90c8cec077b4ec46bf0a9758cce45879d7fe8b73b8ef308",
       "change": "modified"
     },
     {
-      "path": "services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentCommitProofTest.java",
+      "path": "services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentCommitProofTest.java",
       "before": "f95c9939bc5db5df71b23669940b35e58f0681b784b7a9c0c374fab2842cc22a",
       "after": "aa994f56457b50a830324d12d37d4aa0a2d03541e8910e5ee806b2d6a82e2bfc",
       "change": "modified"
     },
     {
-      "path": "services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentEventIntegrityProofTest.java",
+      "path": "services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentEventIntegrityProofTest.java",
       "before": null,
       "after": "4ce1a3be00c680122a350e707a990a2ec068fb84c78276431725288ddbdcbe0a",
       "change": "added"
     },
     {
-      "path": "services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentIdempotencyStoreTest.java",
+      "path": "services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentIdempotencyStoreTest.java",
       "before": "5dc3588c04b427bdcf8aa333037072f46a247e123533e3ab3c81078099c2eeb0",
       "after": "e188ba1c0a344fcb40b24e56135b3d539bcd7a77d977c88253e09d5472760368",
       "change": "modified"
     },
     {
-      "path": "services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentJdbcScopeTest.java",
+      "path": "services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentJdbcScopeTest.java",
       "before": "72d18d8a4896fccaf133b523550a83a385a83cb8b4cc6a782f2eff3083830c5b",
       "after": "72e45bacf316d120da922aacbcef936e5948921cbedbe88c54b829af0f1beb51",
       "change": "modified"
     },
     {
-      "path": "services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentReplayProofTest.java",
+      "path": "services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentReplayProofTest.java",
       "before": "c54aacc29cdc7d343841b3c430074644665c16b86a87006fb5c7de848795eab2",
       "after": "821a8b6a29ba7b322c4ac711063d5b742335a80f03777285fbb56459992d5297",
       "change": "modified"
     },
     {
-      "path": "services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentRestrictedTransactionTest.java",
+      "path": "services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentRestrictedTransactionTest.java",
       "before": "6281297da3902f6344a2c35883b762ea0f33d900bf658faea216cd099b717021",
       "after": "f3292567b41248847e6de211f8879c822a6c00069bd86e1874cca39e4d373663",
       "change": "modified"
     },
     {
-      "path": "services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentSqlBudgetTest.java",
+      "path": "services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentSqlBudgetTest.java",
       "before": "0f17c88948840768ece9b7b334621b71f5b843259cbc38441d9019e40b525153",
       "after": "3bfcb1a1460c4bd6bc27c63296d436eee0a72efbcbceee5aed2cbb3c41d14a55",
       "change": "modified"
     },
     {
-      "path": "services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentStatusReadServiceTest.java",
+      "path": "services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentStatusReadServiceTest.java",
       "before": "8152b2a610f645d3b27c621510ed7d99f0238684eac11a59140f394512c7b83e",
       "after": "cb8a07e85aa12b41fa9d672b782feaf4d49fefb1bb8d47d83682cbf555500c28",
       "change": "modified"
     },
     {
-      "path": "services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentTransactionExecutorTest.java",
+      "path": "services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentTransactionExecutorTest.java",
       "before": "5a4e7592b7053afb039829184cb35f8eb203e95ce5bc763f9bef513cc0122aab",
       "after": "465d0f6dba5bb2f34cf26b76ed99807258bbd73771e02bd54f2110832fbd7975",
       "change": "modified"
     },
     {
-      "path": "services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentTransitionPolicyTest.java",
+      "path": "services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentTransitionPolicyTest.java",
       "before": "aad3b73dc54f4d90c0eae7a1673af4dd75916785de83d583c93544656c6f5846",
       "after": "1598ebb5e59e24330ec93fa934c9f5d4ad06f591263dd34341a0d5fce6cdec3f",
       "change": "modified"
     },
     {
-      "path": "services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentTransitionServiceTest.java",
+      "path": "services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentTransitionServiceTest.java",
       "before": "f83b71bef95a12431692e0379f8763388a12c28a2640f7b84681d8403d576717",
       "after": "554480db5412249867a16e6bd32981a81b272b650edd5a9315fc06260d06dc31",
       "change": "modified"

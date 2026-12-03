@@ -27,7 +27,7 @@ test("all navigation labels are bilingual and all destinations are local paths",
  }
  for(const screen of screens){
   assert.match(screen.route,/^\/(?!\/)[^#]*$/,`invalid local route for ${screen.id}`);
-  const url=new URL(screen.route,"https://synqoria.invalid");
+  const url=new URL(screen.route,"https://medicuria.invalid");
   if(url.searchParams.has("screen")) assert.equal(url.searchParams.get("screen"),screen.id,`route screen selector mismatch for ${screen.id}`);
  }
 });

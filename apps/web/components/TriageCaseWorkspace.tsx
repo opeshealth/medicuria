@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useMemo,useState} from 'react';
-import {TriageCaseSession,TriageAuditPager,triageAction,type CaseSessionView,type TriageAuditRecord} from '@synqoria/ux-core';
+import {TriageCaseSession,TriageAuditPager,triageAction,type CaseSessionView,type TriageAuditRecord} from '@medicuria/ux-core';
 
 /** Opt-in M03 staff case workspace. Parent must supply an already-verified volatile session and scoped patient/case IDs.
  * No session source is invented here; the app's unverified shell remains locked.

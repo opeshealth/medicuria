@@ -32,7 +32,7 @@ export default async function ScreenCatalogueDetail({params}:{params:Promise<{sc
  return <div className="syn-ui">
   <a className="syn-skip" href="#screen-content">Skip to screen content</a>
   <aside className="syn-rail" aria-label="Canonical module catalogue">
-   <Link className="syn-brand" href="/ui/catalog">SYNQORIA <small>Africa medical intelligence synchronized</small></Link>
+   <Link className="syn-brand" href="/ui/catalog">Medicuria <small>Africa medical intelligence synchronized</small></Link>
    <nav className="syn-modules">{modules.map(m=><a key={m} href={"/ui/catalog#"+m.toLowerCase()} aria-current={m===s.module?"page":undefined}>{m==="SHARED"?"Shared":m}<span>{screens.filter(x=>x.module===m).length}</span></a>)}</nav>
   </aside>
   <div className="syn-body">

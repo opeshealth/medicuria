@@ -36,7 +36,7 @@ blockers['blockers'].append({'id':'BLK-V180-OIDC-BINDING','severity':'security',
 write('registers/blockers.json',blockers)
 pkg=read('package.json');pkg['version']='0.18.0';write('package.json',pkg)
 (r/'README.md').write_text((r/'README.md').read_text().replace('v0.17.0','v0.18.0').replace('0.17.0','0.18.0'))
-(r/'docs/program/STATUS.md').write_text('''# SYNQORIA — Engineering checkpoint v0.18.0
+(r/'docs/program/STATUS.md').write_text('''# MEDICURIA — Engineering checkpoint v0.18.0
 
 **Base:** SHA-256 verified v0.17.0 cumulative ZIP `6dd49db507e2483d0abcb52bda7b08c8a131122e045bf7d0c33fd7c21d3b9113`, 450/450 cumulative manifest entries matched and 19/19 immutable baseline seed entries matched.
 
@@ -50,7 +50,7 @@ pkg=read('package.json');pkg['version']='0.18.0';write('package.json',pkg)
 - **Database:** PostgreSQL executable/service unavailable; P05-B0027 is BLOCKED and not counted. No real RLS or reviewer transactions.
 - **Security:** signed payload bytes are verified against a pinned RSA key; no vetted JSON/JWT parser or claims-to-signed-bytes binding, production IdP, JWKS rotation service or grant authority. No production OIDC admission.
 - **Clinical:** 40/40 canonical module IDs and 261/261 canonical screen IDs preserved; **0/261 clinical screens implemented, independently reviewed, clinically approved or accepted.** No phase certified. Registration writes remain locked.
-- **GitHub:** no verified SYNQORIA repository or push; Library ZIP is authoritative.
+- **GitHub:** no verified MEDICURIA repository or push; Library ZIP is authoritative.
 
 ## Exact next batch
 

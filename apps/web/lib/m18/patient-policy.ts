@@ -1,6 +1,6 @@
 /** Browser-reachable patient self-service routes of the portal service (/api/v1/portal/me/**).
  * The patient session is never created here: it must come from the P03-owned session cookie named by
- * SYNQORIA_PATIENT_SESSION_COOKIE. With no such configuration every call fails closed. */
+ * MEDICURIA_PATIENT_SESSION_COOKIE. With no such configuration every call fails closed. */
 const id="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89abAB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 const GET_ROUTES=[
  /^home$/,/^record$/,/^record\/open$/,/^appointments$/,/^appointments\/slots$/,
@@ -33,7 +33,7 @@ export function safeQuery(search:URLSearchParams):URLSearchParams|null{
 }
 /** Name of the P03 patient session cookie; unset => patient access is refused. */
 export function patientCookieName():string|null{
- const n=process.env.SYNQORIA_PATIENT_SESSION_COOKIE;
+ const n=process.env.MEDICURIA_PATIENT_SESSION_COOKIE;
  return n&&/^[A-Za-z0-9_-]{1,64}$/.test(n)?n:null;
 }
 export function sameOrigin(origin:string|null,host:string|null):boolean{

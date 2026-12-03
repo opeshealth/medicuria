@@ -1,9 +1,10 @@
+Historical transcription. Original Git blob b603eb69ce25849403b7a55d17fb3dcdee2f251e. See evidence/ARCHIVE.md.
 
-> synqoria@0.56.0 check
+> former-product@0.56.0 check
 > npm run check:ux && npm run check:registers
 
 
-> synqoria@0.56.0 check:ux
+> former-product@0.56.0 check:ux
 > tsc -p packages/ux-core/tsconfig.json && node --test packages/ux-core/tests/*.test.cjs
 
 TAP version 13
@@ -1121,7 +1122,7 @@ ok 184 - P02-B0086: native More is local-only, role/locale constrained
 # todo 0
 # duration_ms 1573.907844
 
-> synqoria@0.56.0 check:registers
+> former-product@0.56.0 check:registers
 > python tests/test_baseline.py && python tests/test_navigation_contract.py && python tests/test_v240_checkpoint.py
 
 PASS: planning integrity, 40 unique modules, 261 unique canonical screens, 20 phases, non-fabricated code statuses

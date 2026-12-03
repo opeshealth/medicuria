@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "synqoria.operations-directory-navigation.v1",
+  "schemaVersion": "former-product.operations-directory-navigation.v1",
   "status": "FINAL_INSTALLED_RETURN_NAVIGATION_AND_FOCUS_VERIFIED",
   "sourceBase": "038d10cf",
   "repositoryHeadAtEvidence": "038d10cf69271d971b52aac096e0a82cf2f9cb29",
@@ -2161,7 +2161,7 @@
       "boundedFocus": "4f3c33c86524149b55a0e326ec07473e792edcb9dc8f99fdd8efb80362973f06"
     },
     "observations": {
-      "schemaVersion": "synqoria.operations-directory-navigation.postpublication.v1",
+      "schemaVersion": "former-product.operations-directory-navigation.postpublication.v1",
       "startedAt": "2026-11-29T06:24:25.333Z",
       "sourceHeadAtStart": "30389c4e816aba26c7a4af34099f168f2f639978",
       "buildStart": "3Pose_HWeWRG4HEHHRCBM",
@@ -4760,7 +4760,7 @@
       },
       "initialColdFailuresPreserved": true,
       "observations": {
-        "schemaVersion": "synqoria.operations-directory-navigation.postpublication.v1",
+        "schemaVersion": "former-product.operations-directory-navigation.postpublication.v1",
         "startedAt": "2026-11-29T06:55:28.481Z",
         "sourceHeadAtStart": "2e6ba90c33f7193e66d08582149cd58792b4d2ed",
         "buildStart": "JuO72l0JP37_lIuHHD5SZ",
@@ -5206,7 +5206,7 @@
         "completedAt": "2026-11-29T06:58:00.878Z"
       },
       "diagnosis": {
-        "schemaVersion": "synqoria.operations-directory-navigation.postpublication.v1",
+        "schemaVersion": "former-product.operations-directory-navigation.postpublication.v1",
         "startedAt": "2026-11-29T06:59:17.648Z",
         "sourceHeadAtStart": "2e6ba90c33f7193e66d08582149cd58792b4d2ed",
         "buildStart": "JuO72l0JP37_lIuHHD5SZ",
@@ -6037,7 +6037,7 @@
         }
       ],
       "actualReturns": {
-        "schemaVersion": "synqoria.operations-directory-navigation.postpublication.v1",
+        "schemaVersion": "former-product.operations-directory-navigation.postpublication.v1",
         "startedAt": "2026-11-29T07:14:33.982Z",
         "sourceHeadAtStart": "04ce43272308f9b2f93bc99f1427c281c001f621",
         "buildStart": "UydKKuzkpzWl9tVYEPMgc",
@@ -6510,7 +6510,7 @@
         "completedAt": "2026-11-29T07:16:10.966Z"
       },
       "coldNativeDiagnostics": {
-        "schemaVersion": "synqoria.operations-directory-navigation.postpublication.v1",
+        "schemaVersion": "former-product.operations-directory-navigation.postpublication.v1",
         "startedAt": "2026-11-29T07:16:32.183Z",
         "sourceHeadAtStart": "04ce43272308f9b2f93bc99f1427c281c001f621",
         "buildStart": "UydKKuzkpzWl9tVYEPMgc",

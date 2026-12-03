@@ -1,6 +1,6 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');
 const {ClinicalApiClient,createSensitiveStateClear,PatientSwitchCoordinator,mobileTaskDecision,clinicalSidebar,safeClinicalDeepLink}=require('../dist');
-const ID='123e4567-e89b-42d3-a456-426614174000',TOKEN='SYNQORIA_MOCK_BEARER_TOKEN';
+const ID='123e4567-e89b-42d3-a456-426614174000',TOKEN='MEDICURIA_MOCK_BEARER_TOKEN';
 test('P01-B0019 bounded HTTP streaming rejects oversized content without content-length',async()=>{
  const payload=JSON.stringify({patientId:ID,identityStatus:'verified',revision:1});
  const response=()=>new Response(payload,{status:200,headers:{'Content-Type':'application/json'}});

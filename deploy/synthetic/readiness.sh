@@ -6,7 +6,7 @@
 set -uo pipefail
 cd "$(dirname "$0")" || exit 2
 export MSYS_NO_PATHCONV=1
-PROJECT=${SYNQORIA_SYNTHETIC_PROJECT:-synqoria-synthetic}
+PROJECT=${MEDICURIA_SYNTHETIC_PROJECT:-medicuria-synthetic}
 WAIT=0
 if [ "${1:-}" = "--wait" ]; then WAIT=${2:?seconds}; shift 2; fi
 if [ $# -eq 0 ]; then

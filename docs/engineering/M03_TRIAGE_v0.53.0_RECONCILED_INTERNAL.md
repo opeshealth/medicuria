@@ -1,8 +1,8 @@
-# SYNQORIA v0.53.0 — concurrent source reconciliation and authenticated M03 command integrations
+# MEDICURIA v0.53.0 — concurrent source reconciliation and authenticated M03 command integrations
 
 ## Source authority
 
-The verified persistent `/SYNQORIA/SYNQORIA_CURRENT.zip` was concurrently updated during this execution to a v0.52.0 archive (SHA-256 `d141df9e50caf8ca16d68acd9877a48ebf6f68b6058cddc2744af9035939d9ce`, 1,661 internal manifest hashes). This branch already contained 15 M03 restricted-JDBC batches P06-B0154–B0168. A separate independently verified v0.52.0 local branch (SHA-256 `b607813a7ecd3cb78181810d728c01b72f3772bf186ab46daf0205dc21ded106`) contained 60 distinct command/read/schema integration feature tests but reused overlapping IDs. **The versioned Library branch is retained as authority, and the new work is renumbered to P06-B0169–B0228.** No duplicate batch IDs or claims of two simultaneous B0154 completions.
+The verified persistent `/MEDICURIA/MEDICURIA_CURRENT.zip` was concurrently updated during this execution to a v0.52.0 archive (SHA-256 `d141df9e50caf8ca16d68acd9877a48ebf6f68b6058cddc2744af9035939d9ce`, 1,661 internal manifest hashes). This branch already contained 15 M03 restricted-JDBC batches P06-B0154–B0168. A separate independently verified v0.52.0 local branch (SHA-256 `b607813a7ecd3cb78181810d728c01b72f3772bf186ab46daf0205dc21ded106`) contained 60 distinct command/read/schema integration feature tests but reused overlapping IDs. **The versioned Library branch is retained as authority, and the new work is renumbered to P06-B0169–B0228.** No duplicate batch IDs or claims of two simultaneous B0154 completions.
 
 ## New implementation
 

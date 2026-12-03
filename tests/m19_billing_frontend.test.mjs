@@ -95,7 +95,7 @@ test("client classifies failures, including the fail-closed 422", () => {
 test("a drawer in another currency is explained in both languages, not shown as a raw code", () => {
  const ui = readFileSync(join(web, "components/m19/ui.tsx"), "utf8");
  assert.ok(ui.includes('failure.code==="shift_currency_mismatch"') && ui.includes('"conflict.shift_currency_mismatch"'));
- const svc = readFileSync(join(root, "services/operations-core/src/main/java/org/synqoria/operations/billing/CashierService.java"), "utf8");
+ const svc = readFileSync(join(root, "services/operations-core/src/main/java/org/medicuria/operations/billing/CashierService.java"), "utf8");
  assert.ok(svc.includes('conflict("shift_currency_mismatch")'), "the service still sends this code");
  assert.match(i18n.translate("en", "conflict.shift_currency_mismatch"), /same currency/);
  assert.match(i18n.translate("fr", "conflict.shift_currency_mismatch"), /même devise/);
@@ -119,7 +119,7 @@ test("static UX rules: dangerous actions confirm, controls are native, no inert 
 });
 
 test("the proxy forwards only to routes the M19 service really serves", () => {
- const api = readFileSync(join(root, "services/operations-core/src/main/java/org/synqoria/operations/billing/BillingApi.java"), "utf8");
+ const api = readFileSync(join(root, "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingApi.java"), "utf8");
  const mapped = [...api.matchAll(/@(Get|Post)Mapping\("([^"]+)"\)/g)].map(m => [m[1].toUpperCase(), m[2]]);
  const concretize = p => p.replace(/\{kind\}/g, "currencies").replace(/\{key\}/g, "CC1").replace(/\{id\}/g, U);
  const browserFacing = mapped.filter(([, p]) => !p.startsWith("/ledger/invoices") && !p.startsWith("/ledger/accounts") && !p.startsWith("/ledger/allocations") && !p.startsWith("/ledger/encounters") && !p.startsWith("/ledger/claims"));

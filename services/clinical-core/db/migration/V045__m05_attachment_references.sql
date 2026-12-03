@@ -1,4 +1,4 @@
--- SYNQORIA V045 - M05 note attachment REFERENCES. This is a fail-closed contract, not a file store: the bytes live in an external object store and are
+-- MEDICURIA V045 - M05 note attachment REFERENCES. This is a fail-closed contract, not a file store: the bytes live in an external object store and are
 -- scanned by an external scanner (both are open platform decisions). A row is born PENDING and stays unreleasable until an INDEPENDENT scanner identity
 -- records a result with its engine and report digest; the registering actor can never mark their own upload clean. SCAN_FAILED, INFECTED and PENDING are never
 -- released. Consent is a required opaque reference (its meaning belongs to M32); withdrawal permanently blocks release. Additive; authority-free (grants and

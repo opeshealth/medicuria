@@ -11,12 +11,12 @@ Settings groups in the chart for M04, M06, M08, M09 and M11. All are off by defa
 Steps:
 
 1. Store a new random password at `<secretStore.pathPrefix>/clinical-core/outbox-db-password`. Never put it in values.
-2. Set `bedProjection.enabled: true` and upgrade. The provision job sets the existing role `synqoria_outbox_dispatcher` to LOGIN with the restricted runtime attributes, sets this password and grants CONNECT on `synqoria_clinical`. clinical-core receives `SYNQORIA_OUTBOX_DB_URL`, `_USER` and `_PASSWORD`. The URL is the clinical database URL with `sslmode=verify-full`.
+2. Set `bedProjection.enabled: true` and upgrade. The provision job sets the existing role `medicuria_outbox_dispatcher` to LOGIN with the restricted runtime attributes, sets this password and grants CONNECT on `medicuria_clinical`. clinical-core receives `MEDICURIA_OUTBOX_DB_URL`, `_USER` and `_PASSWORD`. The URL is the clinical database URL with `sslmode=verify-full`.
 3. Check `/health/ready`: `bedProjection.state` becomes `CURRENT` or `CATCHING_UP`. Alert when it is anything else for more than one minute.
 
 To rotate the password, change the stored value, wait for the External Secrets refresh, then run an upgrade and restart clinical-core. The pod reads the password only at start. Between the provision job and the restart, new dispatcher connections from old pods fail and the state becomes stale. Bed placement is not affected.
 
-To withdraw it, set `enabled: false`, upgrade, then have a DBA run `ALTER ROLE synqoria_outbox_dispatcher NOLOGIN PASSWORD NULL` and `REVOKE CONNECT ON DATABASE synqoria_clinical FROM synqoria_outbox_dispatcher`. The chart does not take the login away.
+To withdraw it, set `enabled: false`, upgrade, then have a DBA run `ALTER ROLE medicuria_outbox_dispatcher NOLOGIN PASSWORD NULL` and `REVOKE CONNECT ON DATABASE medicuria_clinical FROM medicuria_outbox_dispatcher`. The chart does not take the login away.
 
 ## M08 medication content and M09 bedside devices
 
@@ -33,11 +33,11 @@ To withdraw it, set `enabled: false`, upgrade, then have a DBA run `ALTER ROLE s
 
 The chart takes the origin, issuer and audience from `services.<peer>.host`, `oidc.issuer` and `services.<peer>.oidcAudience`, so they cannot differ from the peer's own settings.
 
-| Environment input | `medicationContent` (`SYNQORIA_M08_CONTENT_`) | `bedsideDevices` (`SYNQORIA_M09_DEVICES_`) |
+| Environment input | `medicationContent` (`MEDICURIA_M08_CONTENT_`) | `bedsideDevices` (`MEDICURIA_M09_DEVICES_`) |
 | --- | --- | --- |
 | `ORIGIN`, `ISSUER`, `AUDIENCE` | clinical-content-core | operations-core |
 | `SERVICE_ACTOR_ID` | `medicationContent.serviceActorId` | `bedsideDevices.serviceActorId` |
-| `TOKEN_DIR` | `/run/synqoria/m08-content` | `/run/synqoria/m09-devices` |
+| `TOKEN_DIR` | `/run/medicuria/m08-content` | `/run/medicuria/m09-devices` |
 | Other | `PACKAGE_KEY` | `PRODUCT_OBSERVATION_CODE`, `MAX_SCAN_AGE_SECONDS` |
 
 ## M06 observation connections
@@ -46,9 +46,9 @@ M06 is not a gated module. These connections act on real captures as soon as the
 
 | Value | Peer | Environment prefix and token directory | Off | On, but invalid or unreachable |
 | --- | --- | --- | --- | --- |
-| `observationContent` (also `packageKey`) | M30 in clinical-content-core | `SYNQORIA_M06_CONTENT_`, `/run/synqoria/m06-content` | Codes and units are not checked | Every capture is refused |
-| `observationDevices` | M36 in operations-core | `SYNQORIA_M06_DEVICES_`, `/run/synqoria/m06-devices` | `DEVICE_VERIFIED` is refused | Device references and `DEVICE_VERIFIED` are refused |
-| `observationAlerts` | M37 in operations-core | `SYNQORIA_M06_ALERTS_`, `/run/synqoria/m06-alerts` | A value outside a reviewed critical limit is refused | The same |
+| `observationContent` (also `packageKey`) | M30 in clinical-content-core | `MEDICURIA_M06_CONTENT_`, `/run/medicuria/m06-content` | Codes and units are not checked | Every capture is refused |
+| `observationDevices` | M36 in operations-core | `MEDICURIA_M06_DEVICES_`, `/run/medicuria/m06-devices` | `DEVICE_VERIFIED` is refused | Device references and `DEVICE_VERIFIED` are refused |
+| `observationAlerts` | M37 in operations-core | `MEDICURIA_M06_ALERTS_`, `/run/medicuria/m06-alerts` | A value outside a reviewed critical limit is refused | The same |
 
 `observationContent.packageKey` names the M30 rule package that lists the `OBSERVATION_CODE` entries. List every facility that records observations. A facility without a token is treated as unreachable.
 
@@ -56,7 +56,7 @@ M06 is not a gated module. These connections act on real captures as soon as the
 
 ## Service tokens for M06, M08 and M09
 
-1. The site's credential provider issues one short-lived JWT per facility and connection. Claims: `iss`, `aud`, `sub` (the service actor), `synqoria_cell`, `synqoria_facility`, `exp`, `synqoria_grant_expires` (at most 900 seconds ahead) and `synqoria_permissions`.
+1. The site's credential provider issues one short-lived JWT per facility and connection. Claims: `iss`, `aud`, `sub` (the service actor), `medicuria_cell`, `medicuria_facility`, `exp`, `medicuria_grant_expires` (at most 900 seconds ahead) and `medicuria_permissions`.
 2. The permission list must be exact. M08: `m30:activation_read`, `m30:formulary_read`, `m30:package_read`, `m30:terminology_read`. M09: `m36:read`. M06 content: `m30:activation_read`, `m30:package_read`. M06 devices: `m36:read`. M06 alerts: `m37:create`.
 3. Store the raw JWT at `<secretStore.pathPrefix>/clinical-core/m08-content/<facility UUID>/token` or `.../<directory>/<facility UUID>/token`, where the directory is `m09-devices`, `m06-content`, `m06-devices` or `m06-alerts`. Each has its own ExternalSecret. Only clinical-core mounts them, read-only, mode 0440, as `<facility UUID>.jwt`.
 4. Rotate before expiry, with time for the issuer, the External Secrets refresh and the kubelet. clinical-core reads the file on every call, so no restart is needed.
@@ -71,7 +71,7 @@ A missing or expired token does not stop clinical-core. M08 answers `formulary_u
 | `laboratoryAlerts.enabled` | clinical-core hands M11 report and critical alert events to M37 in operations-core. Requires `bedProjection`, which supplies the outbox login |
 | `laboratoryAlerts.serviceActorId`, `.facilityIds`, `.refreshSeconds` | As above, with a dedicated identity |
 
-1. clinical-core receives `SYNQORIA_M11_ALERTS_` + `ORIGIN`, `ISSUER`, `AUDIENCE`, `SERVICE_ACTOR_ID` and `TOKEN_DIR` (`/run/synqoria/m11-alerts`).
+1. clinical-core receives `MEDICURIA_M11_ALERTS_` + `ORIGIN`, `ISSUER`, `AUDIENCE`, `SERVICE_ACTOR_ID` and `TOKEN_DIR` (`/run/medicuria/m11-alerts`).
 2. Tokens follow the steps above. The store path is `clinical-core/m11-alerts/<facility UUID>/token`. The permission list is exactly `m37:create`.
 3. In M37, register, approve and activate the templates `M11_REPORT_RELEASED`, `M11_REPORT_AMENDED`, `M11_CRITICAL_RESULT` and `M11_CRITICAL_ESCALATED`.
 4. Before the first start, decide what happens to M11 events that are already pending. The relay sends all of them.

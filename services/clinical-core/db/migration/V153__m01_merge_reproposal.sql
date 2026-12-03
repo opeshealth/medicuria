@@ -1,4 +1,4 @@
--- SYNQORIA V153 - M01 a merge can be proposed again after a rejection. Forward-only: V002 and V023 are not edited. No GRANT or CREATE POLICY: R003 already covers both tables.
+-- Medicuria V153 - M01 a merge can be proposed again after a rejection. Forward-only: V002 and V023 are not edited. No GRANT or CREATE POLICY: R003 already covers both tables.
 -- A merge proposal and its rejection do not change the patient, so its revision stays the same. V002 accepts one outbox event of a type per patient revision,
 -- so it refused every later proposal (and rejection) at that revision. These two event types are now unique per command. Every other event keeps the V002 rule.
 -- The second index allows one open proposal per pair of patients in either direction. It cannot be built while both directions are pending: the migration then stops

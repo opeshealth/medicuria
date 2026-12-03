@@ -2,8 +2,8 @@
 import json, re, unittest
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
-SPEC = json.loads((ROOT / 'contracts/openapi/synqoria-m04-adt-workflow-v1.json').read_text(encoding='utf-8'))
-JAVA = (ROOT / 'services/clinical-core/src/main/java/org/synqoria/facility/AdtWorkflowHttpHandler.java').read_text(encoding='utf-8')
+SPEC = json.loads((ROOT / 'contracts/openapi/medicuria-m04-adt-workflow-v1.json').read_text(encoding='utf-8'))
+JAVA = (ROOT / 'services/clinical-core/src/main/java/org/medicuria/facility/AdtWorkflowHttpHandler.java').read_text(encoding='utf-8')
 CORE = ROOT / 'services/clinical-core/db'
 
 P = '/api/v1/clinical/adt'

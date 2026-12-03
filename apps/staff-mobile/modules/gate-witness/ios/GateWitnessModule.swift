@@ -44,13 +44,13 @@ private final class ManagedIdentity: NSObject, URLSessionTaskDelegate {
 
 public class GateWitnessModule: Module {
   public func definition() -> ModuleDefinition {
-    Name("SynqoriaGateWitness")
+    Name("MedicuriaGateWitness")
     AsyncFunction("attest") { (origin: String, challenge: String) async throws -> String in
       let settings = UserDefaults.standard.dictionary(forKey: "com.apple.configuration.managed")
-      guard settings?["SynqoriaGateOrigin"] as? String == origin,
+      guard settings?["MedicuriaGateOrigin"] as? String == origin,
             let endpoint = URLComponents(string: origin), endpoint.scheme == "https", let host = endpoint.host,
             endpoint.user == nil, endpoint.password == nil, endpoint.path.isEmpty, endpoint.query == nil, endpoint.fragment == nil,
-            let url = URL(string: origin + "/attest"), let fingerprint = settings?["SynqoriaGateIdentitySHA256"] as? String,
+            let url = URL(string: origin + "/attest"), let fingerprint = settings?["MedicuriaGateIdentitySHA256"] as? String,
             challenge.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil else { throw WitnessFailure() }
       let delegate = try ManagedIdentity(fingerprint: fingerprint, host: host, port: endpoint.port ?? 443)
       let config = URLSessionConfiguration.ephemeral

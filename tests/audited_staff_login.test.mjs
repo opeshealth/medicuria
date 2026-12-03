@@ -6,9 +6,9 @@ import {requireAuditedStaffLogin,AuditedStaffLoginError} from "../apps/web/lib/a
 const actor="11111111-1111-4111-8111-111111111111";
 const tenant="22222222-2222-4222-8222-222222222222";
 const ticket="T".repeat(43);
-const cookie={sessionCookie:{name:"__Host-synqoria-session",value:ticket,options:{secure:true,httpOnly:true}}};
+const cookie={sessionCookie:{name:"__Host-medicuria-session",value:ticket,options:{secure:true,httpOnly:true}}};
 const ctx={actorId:actor,tenantId:tenant,expiresAt:Date.now()+300000,bearer:"private.jwt.token"};
-const request={url:"https://staff.synqoria.org/api/auth/oidc/callback"};
+const request={url:"https://staff.medicuria.org/api/auth/oidc/callback"};
 const denial=fn=>assert.rejects(fn,AuditedStaffLoginError);
 const setup=({read=async()=>ctx,append=async()=>({eventId:randomUUID()}),
  revoke=async()=>true,complete=async()=>cookie,correlation=randomUUID}={})=>{

@@ -36,7 +36,7 @@ export async function bindDevice(deviceId:string,session:Session):Promise<{ok:tr
 export function forgetBinding(){try{window.localStorage.removeItem(BINDING_KEY);}catch{/* ignore */}}
 
 export async function openDevice(binding:DeviceBinding,session:()=>Session|null,onLog?:(l:string)=>void):Promise<Device>{
- const name="synqoria-device-"+binding.deviceId;
+ const name="medicuria-device-"+binding.deviceId;
  const plain=new IdbStore(name);
  const km=new KeyManager(new IdbKeyVault(name));
  const enc=new EncryptedStore(plain,km);

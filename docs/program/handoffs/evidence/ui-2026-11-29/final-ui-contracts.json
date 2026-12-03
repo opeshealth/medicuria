@@ -22,9 +22,9 @@
     "chrome": "158.0.8127.88",
     "playwrightCore": "1.48.2",
     "embeddedBrowserSwitches": [
-      "SYNQORIA_HR_BROWSER_TESTS=1",
-      "SYNQORIA_M10_BROWSER_TESTS=1",
-      "SYNQORIA_LOGIN_UI_BROWSER=1"
+      "former-product_HR_BROWSER_TESTS=1",
+      "former-product_M10_BROWSER_TESTS=1",
+      "former-product_LOGIN_UI_BROWSER=1"
     ],
     "bothDriverEnvironmentVariantsSet": true,
     "freshTemporaryArtifacts": true,
@@ -68,7 +68,7 @@
       "beforeExitCode": 0,
       "afterExitCode": 0,
       "changedPathsOutsideProtectedSource": [
-        "docs/program/SYNQORIA_MULTI_CHAT_HANDOFF.md",
+        "docs/program/former-product_MULTI_CHAT_HANDOFF.md",
         "docs/program/handoffs/UNIFIED_WORKFLOW_UI_2026-11-28.json",
         "registers/acceptance/modules/M04.json",
         "registers/acceptance/modules/M05.json",
@@ -105,9 +105,9 @@
       "chrome": "158.0.8127.88",
       "playwrightCore": "1.48.2",
       "embeddedBrowserSwitches": [
-        "SYNQORIA_HR_BROWSER_TESTS=1",
-        "SYNQORIA_M10_BROWSER_TESTS=1",
-        "SYNQORIA_LOGIN_UI_BROWSER=1"
+        "former-product_HR_BROWSER_TESTS=1",
+        "former-product_M10_BROWSER_TESTS=1",
+        "former-product_LOGIN_UI_BROWSER=1"
       ],
       "bothDriverEnvironmentVariantsSet": true,
       "freshTemporaryArtifacts": true,

@@ -22,7 +22,7 @@ checks=[
  ('live-postgres-probe-expected-block', ['python','tools/probe_postgres_readiness.py']),
  ('app-build-prerequisite-expected-block', ['python','tools/probe_application_builds.py']),
 ]
-part=os.getenv('SYNQORIA_REGRESSION_PART','all')
+part=os.getenv('MEDICURIA_REGRESSION_PART','all')
 if part=='core':checks=checks[:14]
 elif part=='browser':checks=checks[14:]
 results=[]

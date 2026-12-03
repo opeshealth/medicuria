@@ -5,7 +5,7 @@
 Builds on `docs/program/recovery/M19_SOURCE_RECOVERY_2026-11-08.md` (no prior M19 source existed). Spec: Architecture v2.1 line 336 (lifecycle `calculated -> posted -> invoiced -> settled`, refund/reversal/dispute branches, balanced ledger), H03 (idempotent payment, response-loss and crash-position proof), UI/UX Master v1.1 lines 784-798 and W07.
 
 ## Where it lives
-* Service: `services/operations-core`, package `org.synqoria.operations.billing` (own package; no shared operations class was edited). Migrations `V120`-`V123` (24 `m19_*` tables at that point; the module now has 30 `m19_*` tables after `V124` print templates/documents (+2) and `V125` outbox relay (+4), counted by `CREATE TABLE` per migration and on a freshly migrated database; V126-V129 add none; all FORCE RLS, runtime role has no ownership and no `BYPASSRLS`).
+* Service: `services/operations-core`, package `org.medicuria.operations.billing` (own package; no shared operations class was edited). Migrations `V120`-`V123` (24 `m19_*` tables at that point; the module now has 30 `m19_*` tables after `V124` print templates/documents (+2) and `V125` outbox relay (+4), counted by `CREATE TABLE` per migration and on a freshly migrated database; V126-V129 add none; all FORCE RLS, runtime role has no ownership and no `BYPASSRLS`).
 * HTTP: `/api/v1/operations/M19/billing/**`. Every POST needs `Idempotency-Key` (UUID). Admission is the same revocable, shift-bounded workforce grant model as the other operations modules, restricted to `m19:*` grants (`BillingAdmission`). No identity provider or patient-identity contract is invented: `patientRef` / `encounterRef` are opaque UUIDs supplied by the verified caller.
 * Web: `apps/web/components/m19`, `apps/web/lib/m19`, own proxy `apps/web/app/api/m19/proxy/[...segments]`, page `/workforce/revenue/billing` (screens M19-S01..S07 as tabs plus Setup). EN/FR, loading/empty/error/forbidden/not-configured states, native `<dialog>` confirmations for dangerous actions.
 
@@ -25,7 +25,7 @@ Currencies, chart of accounts, posting-account roles (`PATIENT_RECEIVABLE`, `PAY
 Real payment-provider adapter and sandbox acceptance (external); provider-side refunds; refund approval thresholds, cash-handling policy, rounding/currency policy and variance ledger posting (finance policy, not invented); printable invoice/receipt generators P10/P11 and DOC-M19-03..09 (print templates belong to M31); claims (M20); patient portal bills M18-S08 (consumes the interface below).
 
 ## Published ledger interface for M20
-`org.synqoria.operations.billing.BillingLedgerPort` (Java, in-process) and the same operations over HTTP under `/api/v1/operations/M19/billing/ledger/**`.
+`org.medicuria.operations.billing.BillingLedgerPort` (Java, in-process) and the same operations over HTTP under `/api/v1/operations/M19/billing/ledger/**`.
 
 | Operation | Java | HTTP | Grant |
 |---|---|---|---|
@@ -50,7 +50,7 @@ Fault: `settleRefund` checked only that the cashier had an open shift, so an XTS
 
 `V150__m19_cash_drawer_currency.sql` refuses, for the runtime role too, cash against a missing, closed, other cashier's or other-currency drawer. It does not rewrite existing rows. Close-out and DOC-M19-03 count only refunds in the drawer's currency. A shift already closed with a mismatched refund keeps its stored figures (closed shifts are immutable); find such rows for finance review with:
 
-    SELECT r.refund_id,r.currency,s.shift_id,s.currency,s.status FROM synqoria_operations.m19_refunds r JOIN synqoria_operations.m19_shifts s USING(cell_id,facility_id,shift_id) WHERE r.currency<>s.currency;
+    SELECT r.refund_id,r.currency,s.shift_id,s.currency,s.status FROM medicuria_operations.m19_refunds r JOIN medicuria_operations.m19_shifts s USING(cell_id,facility_id,shift_id) WHERE r.currency<>s.currency;
 
 Basis: ISO 4217 currency codes; per-currency cash count and segregation of duties are general internal-control practice (COSO). The finance owner must confirm them as site policy.
 

@@ -109,7 +109,7 @@ test("every https-only staff BFF proxy has a TLS edge route, certificate name an
  const secrets=readFileSync("deploy/synthetic/init/secrets.sh","utf8");
  for(const [name,env] of [["analytics","ANALYTICS"],["audit","AUDIT"],["content","CONTENT"],["fleet","FLEET"],["integrations","INTEGRATION_MANAGEMENT"],["offline","OFFLINE"],["reliability","RELIABILITY"]]){
   const host=name+"-api-synthetic.test";
-  assert.ok(overlay.includes(`SYNQORIA_${env}_API_ORIGIN: https://${host}:8443`),env);
+  assert.ok(overlay.includes(`MEDICURIA_${env}_API_ORIGIN: https://${host}:8443`),env);
   assert.match(overlay,new RegExp("aliases: \\[[^\\]]*"+host.replaceAll(".","\\.")),host);
   assert.ok(edge.includes(`"${host}":`),host);
   assert.ok(secrets.includes("dns:"+host),host);

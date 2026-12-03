@@ -27,17 +27,17 @@ def check(command, *, env, content=None):
 
 def make_tls_fixture(tmp, env):
     check(["keytool", "-genkeypair", "-keystore", str(tmp / "relay.p12"), "-storetype", "PKCS12",
-               "-storepass:env", "SYNQORIA_FIXTURE_KEY_PASSWORD", "-alias", "relay", "-keyalg", "RSA",
+               "-storepass:env", "MEDICURIA_FIXTURE_KEY_PASSWORD", "-alias", "relay", "-keyalg", "RSA",
                "-keysize", "2048", "-validity", "1", "-dname", "CN=localhost",
                "-ext", "SAN=DNS:localhost,IP:127.0.0.1"], env=env)
-    check(["keytool", "-exportcert", "-keystore", str(tmp / "relay.p12"), "-storepass:env", "SYNQORIA_FIXTURE_KEY_PASSWORD",
+    check(["keytool", "-exportcert", "-keystore", str(tmp / "relay.p12"), "-storepass:env", "MEDICURIA_FIXTURE_KEY_PASSWORD",
            "-alias", "relay", "-file", str(tmp / "relay.cer")], env=env)
     check(["keytool", "-importcert", "-noprompt", "-keystore", str(tmp / "trust.p12"), "-storetype", "PKCS12",
-           "-storepass:env", "SYNQORIA_FIXTURE_KEY_PASSWORD", "-alias", "relay", "-file", str(tmp / "relay.cer")], env=env)
+           "-storepass:env", "MEDICURIA_FIXTURE_KEY_PASSWORD", "-alias", "relay", "-file", str(tmp / "relay.cer")], env=env)
 
 
 def execute(tmp, module_suites=False):
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("PG", "SYNQORIA_"))}
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("PG", "MEDICURIA_"))}
     version = subprocess.check_output(["postgres", "--version"], text=True, env=env).split()
     if len(version) < 3 or version[2] != "18.6":
         raise ValueError("PostgreSQL 18.6 binaries required")
@@ -72,7 +72,7 @@ def execute(tmp, module_suites=False):
             check(["psql", "-X", "-w", "-q", "-v", "ON_ERROR_STOP=1", "-d", database],
                   env=pg, content=statements)
         sql("postgres", "CREATE DATABASE m07_test;\nCREATE DATABASE m26_test;")
-        for role in ("synqoria_clinical_runtime", "synqoria_outbox_dispatcher", "synqoria_lookup_indexer"):
+        for role in ("medicuria_clinical_runtime", "medicuria_outbox_dispatcher", "medicuria_lookup_indexer"):
             sql("m07_test", f"CREATE ROLE {role} LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB "
                             f"NOREPLICATION NOBYPASSRLS PASSWORD '{clinical_pass}'")
         migrations = sorted((CLINICAL / "db/migration").glob("V[0-9]*.sql"))
@@ -84,18 +84,18 @@ def execute(tmp, module_suites=False):
             except subprocess.CalledProcessError as error:
                 raise RuntimeError("Could not apply " + path.name) from error
         endpoint = f"jdbc:postgresql://127.0.0.1:{port}"
-        runtime = {**env, "SYNQORIA_CC_PG_TEST": "1", "SYNQORIA_NUTRITION_PG_TEST": "1",
-                   "SYNQORIA_CC_TEST_JDBC_URL": endpoint + "/m07_test",
-                   "SYNQORIA_CC_TEST_DB_USER": "synqoria_clinical_runtime",
-                   "SYNQORIA_CC_TEST_DB_PASSWORD": clinical_pass,
-                   "SYNQORIA_CC_TEST_ADMIN_JDBC_URL": endpoint + "/m07_test",
-                   "SYNQORIA_CC_TEST_ADMIN_USER": "fixture_admin", "SYNQORIA_CC_TEST_ADMIN_PASSWORD": admin_pass,
-                   "SYNQORIA_NUTRITION_TEST_JDBC_URL": endpoint + "/m26_test",
-                   "SYNQORIA_NUTRITION_TEST_ADMIN_USER": "fixture_admin",
-                   "SYNQORIA_NUTRITION_TEST_ADMIN_PASSWORD": admin_pass,
-                   "SYNQORIA_NUTRITION_TEST_DB_PASSWORD": nutrition_pass}
+        runtime = {**env, "MEDICURIA_CC_PG_TEST": "1", "MEDICURIA_NUTRITION_PG_TEST": "1",
+                   "MEDICURIA_CC_TEST_JDBC_URL": endpoint + "/m07_test",
+                   "MEDICURIA_CC_TEST_DB_USER": "medicuria_clinical_runtime",
+                   "MEDICURIA_CC_TEST_DB_PASSWORD": clinical_pass,
+                   "MEDICURIA_CC_TEST_ADMIN_JDBC_URL": endpoint + "/m07_test",
+                   "MEDICURIA_CC_TEST_ADMIN_USER": "fixture_admin", "MEDICURIA_CC_TEST_ADMIN_PASSWORD": admin_pass,
+                   "MEDICURIA_NUTRITION_TEST_JDBC_URL": endpoint + "/m26_test",
+                   "MEDICURIA_NUTRITION_TEST_ADMIN_USER": "fixture_admin",
+                   "MEDICURIA_NUTRITION_TEST_ADMIN_PASSWORD": admin_pass,
+                   "MEDICURIA_NUTRITION_TEST_DB_PASSWORD": nutrition_pass}
         for phase in ("prepare", "resume"):
-            result = subprocess.run(["java", "@" + str(cp_args), "org.synqoria.nutrition.M07M26Withdrawal", phase, str(tmp / "test-state.json")],
+            result = subprocess.run(["java", "@" + str(cp_args), "org.medicuria.nutrition.M07M26Withdrawal", phase, str(tmp / "test-state.json")],
                                     cwd=NUTRITION, env=runtime, text=True, encoding="utf-8", errors="replace",
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
             evidence = [line for line in result.stdout.splitlines() if line.startswith(("PASS:", "GAP:"))]
@@ -106,14 +106,14 @@ def execute(tmp, module_suites=False):
                         return 2
                     continue
             for line in result.stdout.splitlines():
-                if line.startswith(("Exception in thread", "Caused by:", "\tat org.synqoria.")):
+                if line.startswith(("Exception in thread", "Caused by:", "\tat org.medicuria.")):
                     print(line.replace(admin_pass, "[redacted]").replace(clinical_pass, "[redacted]")
                           .replace(nutrition_pass, "[redacted]"), file=sys.stderr)
             raise RuntimeError("Cross-module assertions or fixture failed; no acceptance result")
         fixture_key = secrets.token_hex(24)
-        cert_env = {**runtime, "SYNQORIA_FIXTURE_KEY_PASSWORD": fixture_key}
+        cert_env = {**runtime, "MEDICURIA_FIXTURE_KEY_PASSWORD": fixture_key}
         make_tls_fixture(tmp, cert_env)
-        subprocess.run(["java", "@" + str(cp_args), "org.synqoria.nutrition.M07M26Delivery", str(tmp / "test-state.json")],
+        subprocess.run(["java", "@" + str(cp_args), "org.medicuria.nutrition.M07M26Delivery", str(tmp / "test-state.json")],
                        cwd=NUTRITION, env=cert_env, check=True, timeout=180)
         if module_suites:
             maven = shutil.which("mvn")

@@ -9,5 +9,5 @@ const workstationRedirects = catalog.groups.flatMap(group => group.modules.flatM
   module.screens.flatMap(screen => 'legacyRoute' in screen && typeof screen.legacyRoute === 'string'
     ? [{source: screen.legacyRoute, destination: screen.route, permanent: false}] : [])
 ));
-const nextConfig: NextConfig = { transpilePackages: ['@synqoria/ux-core'], reactStrictMode: true, serverExternalPackages: ['pg'], redirects: async () => workstationRedirects };
+const nextConfig: NextConfig = { transpilePackages: ['@medicuria/ux-core'], reactStrictMode: true, serverExternalPackages: ['pg'], redirects: async () => workstationRedirects };
 export default nextConfig;

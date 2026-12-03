@@ -9,7 +9,7 @@ export function MortuaryDirectory(){
  return <main className={styles.root} id="main" lang={lang}>
   <a href="#mortuary-screens" className={styles.skip}><Tx lang={lang} k="mor.skip"/></a>
   <header className={styles.header}>
-   <p className={styles.eyebrow}>SYNQORIA · M27</p>
+   <p className={styles.eyebrow}>Medicuria · M27</p>
    <OpsLangSwitch lang={lang} change={change}/>
    <h1>{lang==="fr"?<span lang="fr">{mortuary.nameFr}</span>:mortuary.name}</h1>
    {lang==="fr"?<p>{mortuary.name}</p>:<p lang="fr">{mortuary.nameFr}</p>}

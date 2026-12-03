@@ -1,4 +1,5 @@
-command=["java", "-ea", "-cp", "/mnt/data/synqoria_v63_work/.v630-classes", "org.synqoria.longitudinal.LongitudinalOutboxDeliveryTest", "ack-uncertain"]
+Historical transcription. Original Git blob 0db21f90793ae667462358e6cd70edc462e04b83. See evidence/ARCHIVE.md.
+command=["java", "-ea", "-cp", "/mnt/data/former-product_v63_work/.v630-classes", "org.former-product.longitudinal.LongitudinalOutboxDeliveryTest", "ack-uncertain"]
 exit_code=0
 PASS outbox ack-uncertain 4 assertions (synthetic store)
 

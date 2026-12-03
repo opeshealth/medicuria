@@ -2,8 +2,8 @@
 import pathlib, re, unittest
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 MIG=(ROOT/'services/clinical-core/db/migration/V021__longitudinal_outbox_delivery_quarantine.sql').read_text()
-JDBC=(ROOT/'services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalOutboxJdbc.java').read_text()
-WORKER=(ROOT/'services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalOutboxDelivery.java').read_text()
+JDBC=(ROOT/'services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalOutboxJdbc.java').read_text()
+WORKER=(ROOT/'services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalOutboxDelivery.java').read_text()
 
 class OutboxQuarantineTests(unittest.TestCase):
  def test_table_scoped_and_keyed(self):
@@ -13,7 +13,7 @@ class OutboxQuarantineTests(unittest.TestCase):
  def test_forced_rls_without_runtime_grants(self):
   self.assertIn('ENABLE ROW LEVEL SECURITY',MIG)
   self.assertIn('FORCE ROW LEVEL SECURITY',MIG)
-  self.assertIn('REVOKE ALL ON synqoria_longitudinal_delivery_quarantine FROM PUBLIC',MIG)
+  self.assertIn('REVOKE ALL ON medicuria_longitudinal_delivery_quarantine FROM PUBLIC',MIG)
   for pattern in (r'(?im)^\s*CREATE\s+POLICY',r'(?im)^\s*GRANT\s',r'(?im)^\s*ALTER\s+ROLE\s.*BYPASSRLS',r'(?im)^\s*SET\s+row_security\s*=\s*off'):
    self.assertNotRegex(MIG,pattern)
  def test_database_serial_order(self):

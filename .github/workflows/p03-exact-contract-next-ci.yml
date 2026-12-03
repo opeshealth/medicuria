@@ -36,9 +36,9 @@ jobs:
           node -e "if(typeof require('pg').Pool!=='function')process.exit(1)"
           node tools/p03_verify_runtime_lock.cjs
       - name: Compile UX core dependency
-        run: npm run build --workspace @synqoria/ux-core
+        run: npm run build --workspace @medicuria/ux-core
       - name: Compile real Next.js app with identity instrumentation
-        run: npm run build --workspace @synqoria/web
+        run: npm run build --workspace @medicuria/web
       - name: Execute full P03 source and trusted startup regression
         run: |
           node --test tests/identity_sql_contracts.test.mjs tests/identity_production_sql.test.mjs tests/identity_attested_db_query.test.mjs tests/identity_login_principals_migration.test.mjs tests/identity_restricted_transport.test.mjs tests/identity_production_startup.test.mjs tests/identity_production_integration.test.mjs tests/identity_next_instrumentation.test.mjs tests/identity_http_response_policy.test.mjs tests/p03_route_runtime_ledger.test.mjs

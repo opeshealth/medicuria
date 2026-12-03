@@ -2,14 +2,14 @@
 const assert = require("node:assert/strict");
 const {chromium} = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright");
 const catalog = require("../apps/web/lib/app-shell/catalog.json");
-const origin = new URL(process.env.SYNQORIA_UI_BASE_URL || "http://127.0.0.1:3000");
+const origin = new URL(process.env.MEDICURIA_UI_BASE_URL || "http://127.0.0.1:3000");
 assert.equal(origin.hostname, "127.0.0.1");
 const screens = catalog.groups.flatMap(group => group.modules.flatMap(module => module.screens)).filter(screen => screen.legacyRoute);
 assert.equal(screens.length, 44);
 const api = ["/api/m15/proxy/units", "/api/specialty/proxy/list", "/api/insurance/proxy/claims", "/api/m36/proxy/devices", "/api/m33/screens/audit", "/api/offline/proxy/status", "/api/fleet/proxy/cells", "/api/reliability/proxy/health-board"];
 
 async function run() {
-  const executablePath = process.env.SYNQORIA_CHROMIUM_EXECUTABLE;
+  const executablePath = process.env.MEDICURIA_CHROMIUM_EXECUTABLE;
   const browser = await chromium.launch({headless: true, ...(executablePath ? {executablePath} : {})});
   const titles = new Map();
   try {

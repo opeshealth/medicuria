@@ -1,4 +1,5 @@
-command=["java", "-ea", "-cp", "/mnt/data/synqoria_v62_work/.v620-classes", "org.synqoria.longitudinal.LongitudinalHttpBoundaryTest", "P07-B0068"]
+Historical transcription. Original Git blob e1b1b0e04c8e003a5f6546a6af945f98f20e8e1a. See evidence/ARCHIVE.md.
+command=["java", "-ea", "-cp", "/mnt/data/former-product_v62_work/.v620-classes", "org.former-product.longitudinal.LongitudinalHttpBoundaryTest", "P07-B0068"]
 exit_code=0
 STDOUT:
 PASS P07-B0068

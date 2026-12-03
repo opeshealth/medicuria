@@ -1,5 +1,5 @@
 {
-  "apiVersion": "deployment.synqoria.io/v1",
+  "apiVersion": "deployment.medicuria.io/v1",
   "status": "engineering_candidates_not_infrastructure_qualified",
   "profiles": {
     "standalone-standard": {

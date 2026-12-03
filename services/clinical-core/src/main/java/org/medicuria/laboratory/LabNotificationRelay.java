@@ -1,0 +1,77 @@
+package org.medicuria.laboratory;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.*;
+import org.medicuria.events.ClinicalOutboxDispatcher;
+import org.medicuria.events.ClinicalOutboxDispatcher.Event;
+import org.medicuria.events.ClinicalOutboxRunner;
+import org.medicuria.safety.*;
+import org.medicuria.security.TrustedAccessContext;
+
+/**
+ * Relays released and amended reports and critical alerts from the clinical outbox to M37's governed MESSAGE workflow, the path M06 and M14 use. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
+ * A message carries a fixed title and record identifiers only: no patient, test, value or interpretation. The reader opens the record in M11, where the care scope applies.
+ * The outbox event id is the M37 command id, so a retry after a lost answer finds the same message. An M37 outage keeps the event pending for as long as it lasts.
+ */
+public final class LabNotificationRelay implements ClinicalOutboxDispatcher.Sink {
+ public static final String PREFIX="MEDICURIA_M11_ALERTS_";
+ static final Set<String> PERMISSIONS=Set.of("m37:create"),AGGREGATES=Set.of("lab_report","lab_critical");
+ private static final UUID SENDER=UUID.fromString("00000000-0000-4000-8000-0000000011a2");
+ private static final System.Logger LOG=System.getLogger(LabNotificationRelay.class.getName());
+ private final ServiceReader writer;
+ LabNotificationRelay(ServiceReader writer){this.writer=Objects.requireNonNull(writer);}
+
+ /** Null, with a warning, when the settings are absent or invalid: the events then stay pending and nothing is claimed. */
+ public static ClinicalOutboxRunner configured(Map<String,String> env,ClinicalOutboxDispatcher.Connections dispatcher,UUID cell,UUID tenant,Clock clock,List<String> warnings){
+  try{
+   if(env.keySet().stream().anyMatch(k->k.startsWith(PREFIX)))return runner(new ServiceReader.Https(env,PREFIX,PERMISSIONS,cell,tenant,clock),dispatcher,clock);
+   warnings.add(PREFIX+"* is not configured: laboratory report and critical alert events stay pending and no M37 message is sent.");
+  }catch(IllegalArgumentException e){warnings.add(PREFIX+"* is invalid: laboratory report and critical alert events stay pending and no M37 message is sent.");}
+  return null;
+ }
+ static ClinicalOutboxRunner runner(ServiceReader writer,ClinicalOutboxDispatcher.Connections dispatcher,Clock clock){
+  return new ClinicalOutboxRunner(new ClinicalOutboxDispatcher(dispatcher,10,Duration.ofSeconds(5),Duration.ofMinutes(2)),AGGREGATES,"orderId",new LabNotificationRelay(writer),clock);
+ }
+
+ /** Empty for an event that addresses nobody. An unknown event type fails, so it is never marked delivered. */
+ static Optional<Map<String,Object>> request(Event e){
+  var p=ContentJson.object(ContentJson.parse(e.payload().getBytes(StandardCharsets.UTF_8)));
+  String order="m11:order/"+p.get("orderId");
+  return switch(e.eventType()){
+   case "lab.report.released"->message(e,"Laboratory report released",id(p,"recipientId"),"M11_REPORT_RELEASED","NORMAL",order+"/report/"+id(p,"reportId")+"/v"+e.aggregateRevision());
+   case "lab.report.amended"->message(e,"Laboratory report amended",id(p,"recipientId"),"M11_REPORT_AMENDED","HIGH",order+"/report/"+id(p,"reportId")+"/v"+e.aggregateRevision());
+   case "lab.critical.created"->message(e,"Critical laboratory result awaiting acknowledgement",id(p,"recipientId"),"M11_CRITICAL_RESULT","CRITICAL","m11:critical/"+id(p,"notificationId"));
+   // The escalation names a role, not a person. M37 staff see it on the delivery queue; every holder of lab:critical_ack already sees the escalated alert on M11-S08.
+   case "lab.critical.escalated"->message(e,"Critical laboratory result escalated","role:"+Objects.requireNonNull(p.get("escalateToRoleCode")),"M11_CRITICAL_ESCALATED","CRITICAL","m11:critical/"+id(p,"notificationId"));
+   case "lab.critical.attempted","lab.critical.acknowledged"->Optional.empty();
+   default->throw new IllegalStateException("unmapped laboratory event");
+  };
+ }
+ private static String id(Map<String,Object> p,String key){return UUID.fromString(String.valueOf(p.get(key))).toString();}
+ private static Optional<Map<String,Object>> message(Event e,String title,String recipient,String template,String severity,String reference){
+  return Optional.of(Map.of("recordType","MESSAGE","commandId",e.eventId().toString(),
+   "fields",Map.of("title",title,"recipientRef",recipient,"templateRef",template,"channel","internal","severity",severity,"escalationRef",reference)));
+ }
+
+ @Override public void publish(Event e) throws Exception {
+  try{send(e);}
+  catch(Exception x){
+   LOG.log(System.Logger.Level.ERROR,"M11 notification not handed to M37 (event "+e.eventId()+", "+e.eventType()+", attempt "+e.attempt()+"): "+(x instanceof ClinicalOutboxDispatcher.Unavailable?"M37 unavailable, it is retried":"refused, it is dead-lettered after 10 attempts"));
+   throw x;
+  }
+ }
+ private void send(Event e) throws Exception {
+  var body=request(e);
+  if(body.isEmpty())return;
+  ServiceReader.Reply reply;
+  try{reply=writer.post(new TrustedAccessContext(e.tenantId(),e.facilityId(),SENDER,Set.of(),Set.of()),"/api/v1/operations/M37/items",body.get());}
+  catch(SafetyRefused r){throw new ClinicalOutboxDispatcher.Unavailable("M37_UNAVAILABLE");}
+  var answer=ContentJson.object(reply.body());
+  // M37 answers this only for the same command whose message has since moved on.
+  if(reply.status()==409&&"idempotency_result_superseded".equals(answer.get("error")))return;
+  if(reply.status()!=201||!"M37".equals(answer.get("module"))||!"MESSAGE".equals(answer.get("recordType"))||!e.facilityId().toString().equals(answer.get("facility"))||!body.get().get("fields").equals(answer.get("fields")))
+   throw new IllegalStateException("M37 refused the message");
+ }
+}

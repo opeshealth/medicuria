@@ -29,7 +29,7 @@ const copy = {
 } as const;
 type Msg = 'permission'|'invalid'|'busy'|'retry'|'witness'|'conflict'|'denied'|'saved'|'storage';
 type Workday = { staffNumber:string; timeZone:string; lastGate?:{ enteredAt:string; exitedAt:string|null }; shifts:{ startsAt:string; endsAt:string }[]; witnessOrigin?:string };
-const managed = requireOptionalNativeModule<{attest:(origin:string,challenge:string)=>Promise<string>}>('SynqoriaGateWitness');
+const managed = requireOptionalNativeModule<{attest:(origin:string,challenge:string)=>Promise<string>}>('MedicuriaGateWitness');
 
 async function gatePost(origin:string, path:'attest'|'network', body:string):Promise<string> {
  if(new URL(origin).protocol !== 'https:' || new URL(origin).origin !== origin) throw new Error('gate_origin');

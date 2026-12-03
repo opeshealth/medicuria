@@ -1,4 +1,4 @@
-name: SYNQORIA all 304 printable hospital document samples
+name: Medicuria all 304 printable hospital document samples
 on:
   workflow_dispatch:
   push:
@@ -38,12 +38,12 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Start local production server
         run: |
-          (cd apps/web && ../../node_modules/.bin/next start --port 3000) > /tmp/synqoria-documents-server.log 2>&1 &
+          (cd apps/web && ../../node_modules/.bin/next start --port 3000) > /tmp/medicuria-documents-server.log 2>&1 &
           for i in $(seq 1 60); do
             if curl -fsS http://127.0.0.1:3000/documents >/dev/null; then exit 0; fi
             sleep 2
           done
-          cat /tmp/synqoria-documents-server.log
+          cat /tmp/medicuria-documents-server.log
           exit 1
       - name: Audit 304 routes and 608 viewports, generate 304 sample PDFs
         run: node tests/hospital_documents_browser.mjs
@@ -51,8 +51,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: synqoria-304-hospital-document-sample-pdfs-and-audit
-          path: /tmp/synqoria-document-evidence/
+          name: medicuria-304-hospital-document-sample-pdfs-and-audit
+          path: /tmp/medicuria-document-evidence/
           if-no-files-found: warn
           retention-days: 7
       - name: Clinical and legal status

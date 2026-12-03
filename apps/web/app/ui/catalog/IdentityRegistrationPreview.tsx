@@ -6,7 +6,7 @@ import Link from "next/link";
 import {
  blankRegistrationDraft, duplicateStatus, registrationSubmissionLocked,
  validateRegistrationDraft
-} from "@synqoria/ux-core";
+} from "@medicuria/ux-core";
 import {IDENTITY_SCREEN_SPECS} from "./identity-contracts";
 import type {IdentityField,IdentityScreenId} from "./identity-contracts";
 import "./identity-preview.css";

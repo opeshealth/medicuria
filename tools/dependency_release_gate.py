@@ -23,7 +23,7 @@ def audit(root):
   if m.get('version')!=version:issues.append('workspace_version_mismatch:'+w)
   for kind in ('dependencies','devDependencies'):
    for name,pin in m.get(kind,{}).items():
-    if name.startswith('@synqoria/'):
+    if name.startswith('@medicuria/'):
      if pin!=version:issues.append('internal_workspace_pin_mismatch:'+w+':'+name)
     elif not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?',pin):
      issues.append('unfixed_external_dependency:'+w+':'+name)

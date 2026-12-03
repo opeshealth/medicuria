@@ -12,19 +12,19 @@
   },
   "noExistingDemoRecordsTouched": true,
   "sourceHashes": {
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/ObservationPgIntegrationTest.java": "e47ab23c8a5e856b46e42904ff19a87b0f096c0ec116bccddf634a0d9565e103",
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java": "76a3bf8231951a9a844d7093d64b3161f9d5e98f89274fef8130374a80c74172"
+    "services/clinical-core/src/it/java/org/former-product/longitudinal/ObservationPgIntegrationTest.java": "e47ab23c8a5e856b46e42904ff19a87b0f096c0ec116bccddf634a0d9565e103",
+    "services/clinical-core/src/it/java/org/former-product/longitudinal/LongitudinalPgIntegrationTest.java": "76a3bf8231951a9a844d7093d64b3161f9d5e98f89274fef8130374a80c74172"
   },
   "migrationCount": 63,
   "runtimeOverlayCount": 45,
   "databaseVersion": "PostgreSQL 18.6 (Debian 18.6-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
-  "runtimeRoleMetadata": "synqoria_clinical_runtime|f|f",
-  "longitudinalRLSMetadata": "synqoria_longitudinal_cases_quarantine|t|t|f\nsynqoria_longitudinal_events_quarantine|t|t|f\nsynqoria_longitudinal_outbox_quarantine|t|t|f\nsynqoria_longitudinal_receipts_quarantine|t|t|f",
+  "runtimeRoleMetadata": "former-product_clinical_runtime|f|f",
+  "longitudinalRLSMetadata": "former-product_longitudinal_cases_quarantine|t|t|f\nformer-product_longitudinal_events_quarantine|t|t|f\nformer-product_longitudinal_outbox_quarantine|t|t|f\nformer-product_longitudinal_receipts_quarantine|t|t|f",
   "exitCode": 0,
   "outputSHA256": "3f31a7a2aab489d81eb2469eeaab9cd873e85050794973392d177e2f0daf6f8f",
   "reports": [
     {
-      "name": "org.synqoria.longitudinal.LongitudinalPgIntegrationTest",
+      "name": "org.former-product.longitudinal.LongitudinalPgIntegrationTest",
       "tests": 9,
       "failures": 0,
       "errors": 0,
@@ -43,7 +43,7 @@
       "artifactSHA256": "01962d18b4c0519a70ae96385b15ee5c0b5defb99bdc15574aa604ba9d48d751"
     },
     {
-      "name": "org.synqoria.longitudinal.ObservationPgIntegrationTest",
+      "name": "org.former-product.longitudinal.ObservationPgIntegrationTest",
       "tests": 8,
       "failures": 0,
       "errors": 0,

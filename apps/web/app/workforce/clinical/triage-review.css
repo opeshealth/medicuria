@@ -22,7 +22,7 @@
 .syn-audit-form [data-triage-case-picker],.syn-audit-form [data-triage-case-picker] label{width:100%;max-width:100%;min-width:0}
 .syn-audit-form select{width:100%;max-width:100%;min-width:0;min-height:48px;border:1px solid #70829a;padding:10px 12px;border-radius:8px;background:#fff;color:#172B4D;font:inherit}
 .syn-audit-actions{grid-column:1/-1;display:flex;gap:12px;flex-wrap:wrap}
-.syn-audit-actions button:first-child{display:inline-flex;align-items:center;gap:8px;background:#1664D4;color:#fff;border-color:#1664D4;font-weight:750}
+.syn-audit-actions button:first-child{display:inline-flex;align-items:center;gap:8px;background:var(--button-fill);color:var(--button-label);border-color:var(--button-fill);font-weight:750}
 .syn-audit-status{background:#EAF2FF;border:1px solid #B9C9D6;color:#073656;font-weight:750;padding:14px 18px;border-radius:8px;margin:18px 0}
 .syn-audit-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:20px 0}
 .syn-audit-summary>div{display:grid;gap:4px;border:1px solid #D7DCE1;background:#F7F5F0;border-radius:10px;padding:14px}

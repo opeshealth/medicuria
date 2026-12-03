@@ -11,5 +11,5 @@ for app in ('staff-mobile','patient-mobile'):
 for app in ('staff-mobile','patient-mobile','web'):
  import json
  p=json.loads((r/'apps'/app/'package.json').read_text())
- assert p['dependencies']['@synqoria/ux-core']==json.loads((r/'packages/ux-core/package.json').read_text())['version']
+ assert p['dependencies']['@medicuria/ux-core']==json.loads((r/'packages/ux-core/package.json').read_text())['version']
 print('PASS v0.22.0 native source: both app integrations and workspace version alignment; NOT compiled or device-tested')

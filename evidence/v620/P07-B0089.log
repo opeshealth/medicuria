@@ -1,4 +1,5 @@
-command=["java", "-ea", "-cp", "/mnt/data/synqoria_v62_work/.v620-classes", "org.synqoria.longitudinal.LongitudinalSupplementalReadsTest", "note-index"]
+Historical transcription. Original Git blob bddb9b4b450c2acb54b262e735a6752ec6a1eb65. See evidence/ARCHIVE.md.
+command=["java", "-ea", "-cp", "/mnt/data/former-product_v62_work/.v620-classes", "org.former-product.longitudinal.LongitudinalSupplementalReadsTest", "note-index"]
 exit_code=0
 stdout:
 PASS supplemental reads note-index (4 focused assertions)

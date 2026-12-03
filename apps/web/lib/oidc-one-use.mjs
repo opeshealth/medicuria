@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03 one-use OIDC authorization state coordinator.
+ * Medicuria P03 one-use OIDC authorization state coordinator.
  *
  * Storage is an injected durable, shared, atomic TTL adapter, NOT this module's
  * memory. Required adapter semantics: reserve(key, expiresAt) atomically inserts
@@ -15,7 +15,7 @@ import {beginOidcAuthorization,inspectOidcAuthorizationCallback,OidcFlowError} f
 const deny=()=>{throw new OidcFlowError();};
 const MAX_STATE_LENGTH=128;
 const STATE_PATTERN=/^[A-Za-z0-9_-]{32,128}$/;
-const DIGEST_PREFIX="synqoria:oidc:state:v1:";
+const DIGEST_PREFIX="medicuria:oidc:state:v1:";
 const isInteger=x=>Number.isSafeInteger(x)&&x>0;
 const hasAdapter=store=>store!==null&&typeof store==="object"&&
  typeof store.reserve==="function"&&typeof store.consume==="function";

@@ -1,4 +1,5 @@
-command=["java", "-ea", "-cp", "/mnt/data/synqoria_v62_work/.v620-classes", "org.synqoria.longitudinal.LongitudinalSupplementalReadsTest", "lineage"]
+Historical transcription. Original Git blob e416c6179b4bd86680eede063d219748243dc141. See evidence/ARCHIVE.md.
+command=["java", "-ea", "-cp", "/mnt/data/former-product_v62_work/.v620-classes", "org.former-product.longitudinal.LongitudinalSupplementalReadsTest", "lineage"]
 exit_code=0
 stdout:
 PASS supplemental reads lineage (4 focused assertions)

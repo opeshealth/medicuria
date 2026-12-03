@@ -10,7 +10,7 @@ on:
       - 'apps/web/app/api/audit/**'
       - 'tests/m34_audit_frontend.test.mjs'
       - 'tests/test_m34_audit_openapi.py'
-      - 'contracts/openapi/synqoria-m34-audit-v1.yaml'
+      - 'contracts/openapi/medicuria-m34-audit-v1.yaml'
       - 'services/audit-core/src/main/java/**'
       - '.github/workflows/m34-audit-web.yml'
   pull_request:
@@ -21,7 +21,7 @@ on:
       - 'apps/web/app/api/audit/**'
       - 'tests/m34_audit_frontend.test.mjs'
       - 'tests/test_m34_audit_openapi.py'
-      - 'contracts/openapi/synqoria-m34-audit-v1.yaml'
+      - 'contracts/openapi/medicuria-m34-audit-v1.yaml'
       - 'services/audit-core/src/main/java/**'
       - '.github/workflows/m34-audit-web.yml'
 permissions:
@@ -48,8 +48,8 @@ jobs:
         run: node --test tests/m34_audit_frontend.test.mjs
       - name: Build UX core and M34 canonical workstations
         run: |
-          npm run build --workspace @synqoria/ux-core
-          npm run build --workspace @synqoria/web
+          npm run build --workspace @medicuria/ux-core
+          npm run build --workspace @medicuria/web
       - name: Preserve hospital acceptance boundary
         if: always()
         run: echo "M34 SHA256 metadata-only source and synthetic builds. No legal, hospital or clinical certification."

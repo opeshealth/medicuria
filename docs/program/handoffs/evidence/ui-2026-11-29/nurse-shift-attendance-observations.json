@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "synqoria.nurse-shift-attendance-observations.v1",
+  "schemaVersion": "former-product.nurse-shift-attendance-observations.v1",
   "sourceHead": "8897fed43c1110bccedd638e5f71bb1220711bbe",
   "headAtEvidence": "8897fed43c1110bccedd638e5f71bb1220711bbe",
   "buildID": "-MZN8abCWHHhINyF94d8t",
@@ -21,7 +21,7 @@
     "apps/web/components/nursing/NursingWorkbench.tsx": "cf7bbfc5954658ccbdca3fe072d8564b7e186bde70d0185ee157edcd04b1e428",
     "apps/web/components/hr/Attendance.tsx": "717999092c57838d0e965cce5b93d367e33dc4c0a4877829d3d56539ab9d23d4",
     "apps/web/lib/hr/proxy-policy.ts": "d90c6576f399bd0449be4b0d89a60211b32e2d0cbdea69ecb854726539350182",
-    "services/hr-payroll-core/src/main/java/org/synqoria/hr/TimeService.java": "7992c8f8cdfa87f95ff21bda66296006af2439a845e9d2a126ab9ccadf7aae5c"
+    "services/hr-payroll-core/src/main/java/org/former-product/hr/TimeService.java": "7992c8f8cdfa87f95ff21bda66296006af2439a845e9d2a126ab9ccadf7aae5c"
   },
   "summary": {
     "accountFlows": 3,

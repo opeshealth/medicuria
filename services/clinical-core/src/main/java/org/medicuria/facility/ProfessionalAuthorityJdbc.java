@@ -1,0 +1,142 @@
+package org.medicuria.facility;
+
+import java.sql.*;
+import java.time.Instant;
+import java.util.*;
+import java.util.regex.Pattern;
+import org.medicuria.security.TrustedAccessContext;
+
+/**
+ * M05 professional-authority registry and the fail-closed signing gate. The registry is EMPTY by default and this code defines no profession,
+ * credential or privilege vocabulary: privilege codes are supplied by the hospital's credentialing process and only shape-checked. The gate
+ * ({@link SigningAuthorityGate}) answers true only when an unrevoked, in-validity grant for exactly that practitioner and privilege exists in the
+ * caller's scope; no row, expiry, revocation, a database error and an unconfigured gate all answer false.
+ */
+public final class ProfessionalAuthorityJdbc implements SigningAuthorityGate {
+ /**
+  * Production seam: a gate that, for every question, opens a connection from the restricted-role pool and binds it to the CALLER's verified tenant/facility/actor
+  * (so RLS limits the answer to that facility's registry) before asking the registry. Any failure answers false.
+  */
+ public static SigningAuthorityGate scopedRegistryGate(javax.sql.DataSource dataSource){
+  Objects.requireNonNull(dataSource);
+  return new SigningAuthorityGate(){
+   @Override public boolean maySign(TrustedAccessContext a,UUID p,String c,Instant t){
+    if(a==null)return false;
+    try{
+     return new ProfessionalAuthorityJdbc(()->{
+      Connection k=dataSource.getConnection();
+      try{k.setAutoCommit(false);ScopedDbTransaction.bind(k,a);return k;}
+      catch(SQLException|RuntimeException e){try{k.close();}catch(SQLException ignored){}throw e;}
+     }).maySign(a,p,c,t);
+    }catch(RuntimeException e){return false;}
+   }
+   @Override public boolean maySignInTransaction(Connection writing,TrustedAccessContext a,UUID p,String c,Instant t){return lockGrant(writing,a,p,c,t);}
+  };
+ }
+ /**
+  * Lock order for a signature: the case row first (FOR UPDATE, LongitudinalJdbcPersistence), then one grant row (FOR SHARE, here). A revocation locks only the
+  * grant row, so the two cannot deadlock. Whoever locks the grant first wins: a revocation waits for a signature already being written and is then recorded
+  * after it; a signature waits for a revocation in progress, sees it once committed, and is refused (or uses another current grant). A lock timeout refuses.
+  */
+ private static boolean lockGrant(Connection writing,TrustedAccessContext a,UUID practitioner,String code,Instant at){
+  if(writing==null||a==null||practitioner==null||at==null||code==null||!CODE.matcher(code).matches())return false;
+  try(PreparedStatement s=writing.prepareStatement("SELECT 1 FROM professional_authority_grants WHERE tenant_id=? AND facility_id=? AND practitioner_id=? AND privilege_code=? "
+    +"AND revoked_at IS NULL AND valid_from<=? AND (valid_until IS NULL OR valid_until>?) ORDER BY grant_id LIMIT 1 FOR SHARE")){
+   s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,practitioner);s.setString(4,code);s.setTimestamp(5,Timestamp.from(at));s.setTimestamp(6,Timestamp.from(at));
+   try(ResultSet rs=s.executeQuery()){return rs.next();}
+  }catch(SQLException e){return false;}
+ }
+ public static final class Refused extends RuntimeException {
+  private final String code;
+  public Refused(String code){super(code);this.code=code;}
+  public String code(){return code;}
+ }
+ public record Grant(UUID practitionerId,String privilegeCode,String evidenceRef,Instant validFrom,Instant validUntil){}
+ public record Result(UUID grantId,boolean replayed){}
+ private static final Pattern CODE=Pattern.compile("^[A-Z][A-Z0-9_]{2,63}$");
+ private static final Pattern EVIDENCE=Pattern.compile("^[A-Za-z0-9][A-Za-z0-9:/_.\\-]{5,255}$");
+ private final BedOccupancyJdbc.Connections connections;
+ public ProfessionalAuthorityJdbc(BedOccupancyJdbc.Connections connections){this.connections=Objects.requireNonNull(connections);}
+
+ private interface Work<T> { T run(Connection c) throws SQLException; }
+ private <T> T tx(Work<T> work){
+  try(Connection c=connections.open()){
+   if(c.getAutoCommit()||c.isReadOnly())throw new Refused("unavailable");
+   try{T out=work.run(c);c.commit();return out;}
+   catch(Refused r){try{c.rollback();}catch(SQLException ignored){}throw r;}
+   catch(SQLException e){try{c.rollback();}catch(SQLException ignored){}throw new Refused(map(e));}
+  }catch(SQLException e){throw new Refused("unavailable");}
+ }
+ private static String map(SQLException e){
+  String state=e.getSQLState()==null?"":e.getSQLState();
+  return switch(state){case "23505"->"conflict";case "42501"->"forbidden";case "23514","23503","23502"->"constraint_violation";default->"unavailable";};
+ }
+ private static void need(TrustedAccessContext a,String capability){if(!a.capabilities().contains(capability))throw new Refused("permission_denied");}
+ private static int exec(Connection c,String sql,Object... binds) throws SQLException {
+  try(PreparedStatement s=c.prepareStatement(sql)){
+   s.setQueryTimeout(5);
+   for(int i=0;i<binds.length;i++){Object b=binds[i];if(b instanceof Instant t)s.setTimestamp(i+1,Timestamp.from(t));else s.setObject(i+1,b);}
+   return s.executeUpdate();
+  }
+ }
+ private void outbox(Connection c,TrustedAccessContext a,UUID id,String type,UUID correlation) throws SQLException {
+  exec(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,'professional_authority',?,1,?,1,?,'{}'::jsonb)",
+   a.tenantId(),a.facilityId(),UUID.randomUUID(),id,type,correlation);
+ }
+
+ /** Records a verified grant. The granter must hold authority:grant and cannot be the practitioner (self-grant refused). Idempotent by command id. */
+ public Result grant(TrustedAccessContext a,UUID command,Grant g,Instant now){
+  need(a,"authority:grant");
+  if(g==null||g.practitionerId()==null||g.privilegeCode()==null||!CODE.matcher(g.privilegeCode()).matches()||g.evidenceRef()==null||!EVIDENCE.matcher(g.evidenceRef()).matches()
+     ||g.validFrom()==null||(g.validUntil()!=null&&!g.validUntil().isAfter(g.validFrom())))throw new Refused("invalid_grant");
+  if(a.actorId().equals(g.practitionerId()))throw new Refused("self_grant_refused");
+  return tx(c->{
+   try(PreparedStatement s=c.prepareStatement("SELECT grant_id,practitioner_id,privilege_code FROM professional_authority_grants WHERE command_id=?")){
+    s.setQueryTimeout(5);s.setObject(1,command);
+    try(ResultSet rs=s.executeQuery()){
+     if(rs.next()){
+      if(!g.practitionerId().equals(rs.getObject(2,UUID.class))||!g.privilegeCode().equals(rs.getString(3)))throw new Refused("command_id_reused");
+      return new Result(rs.getObject(1,UUID.class),true);
+     }
+    }
+   }
+   UUID id=UUID.randomUUID();
+   exec(c,"INSERT INTO professional_authority_grants (tenant_id,facility_id,grant_id,command_id,practitioner_id,privilege_code,evidence_ref,valid_from,valid_until,granted_by,granted_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),id,command,g.practitionerId(),g.privilegeCode(),g.evidenceRef(),g.validFrom(),g.validUntil(),a.actorId(),now);
+   outbox(c,a,id,"authority.granted",command);
+   return new Result(id,false);
+  });
+ }
+
+ public void revoke(TrustedAccessContext a,UUID grantId,String reasonCode,Instant now){
+  need(a,"authority:grant");
+  if(reasonCode==null||!CODE.matcher(reasonCode).matches())throw new Refused("invalid_reason");
+  tx(c->{
+   try(PreparedStatement s=c.prepareStatement("SELECT revoked_at FROM professional_authority_grants WHERE grant_id=?")){
+    s.setQueryTimeout(5);s.setObject(1,grantId);
+    try(ResultSet rs=s.executeQuery()){if(!rs.next())throw new Refused("not_found");if(rs.getTimestamp(1)!=null)throw new Refused("already_revoked");}
+   }
+   // Waits for a signature that holds this grant (see lockGrant).
+   try(PreparedStatement s=c.prepareStatement("SELECT 1 FROM professional_authority_grants WHERE grant_id=? AND revoked_at IS NULL FOR NO KEY UPDATE")){
+    s.setQueryTimeout(5);s.setObject(1,grantId);try(ResultSet rs=s.executeQuery()){if(!rs.next())throw new Refused("already_revoked");}
+   }
+   // Stamped after the row lock: a signature this revocation had to wait for is never dated later than the revocation.
+   if(exec(c,"UPDATE professional_authority_grants SET revoked_by=?,revoked_at=GREATEST(?,clock_timestamp()),revoke_reason=? WHERE grant_id=? AND revoked_at IS NULL",a.actorId(),now,reasonCode,grantId)!=1)throw new Refused("already_revoked");
+   outbox(c,a,grantId,"authority.revoked",UUID.randomUUID());
+   return null;
+  });
+ }
+
+ /** Fail closed. The caller's own scope decides (RLS); a practitioner id is only ever compared, never trusted to widen scope. */
+ @Override public boolean maySign(TrustedAccessContext a,UUID practitionerId,String privilegeCode,Instant at){
+  if(a==null||practitionerId==null||at==null||privilegeCode==null||!CODE.matcher(privilegeCode).matches())return false;
+  try{
+   return tx(c->{
+    try(PreparedStatement s=c.prepareStatement("SELECT 1 FROM professional_authority_grants WHERE practitioner_id=? AND privilege_code=? AND revoked_at IS NULL AND valid_from<=? AND (valid_until IS NULL OR valid_until>?) LIMIT 1")){
+     s.setQueryTimeout(5);s.setObject(1,practitionerId);s.setString(2,privilegeCode);s.setTimestamp(3,Timestamp.from(at));s.setTimestamp(4,Timestamp.from(at));
+     try(ResultSet rs=s.executeQuery()){return rs.next();}
+    }
+   });
+  }catch(RuntimeException e){return false;}
+ }
+}

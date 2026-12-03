@@ -1,11 +1,12 @@
+Historical transcription. Original Git blob f8a38f0de1b0239c6eb7948d095707b4fd91ca79. See evidence/ARCHIVE.md.
 
-> synqoria@0.48.0 check:registers
+> former-product@0.48.0 check:registers
 > python tests/test_baseline.py && python tests/test_navigation_contract.py && python tests/test_v240_checkpoint.py
 
 PASS: planning integrity, 40 unique modules, 261 unique canonical screens, 20 phases, non-fabricated code statuses
 PASS: 261 honest screen route records, 3 shell roots, 40 module IDs; no false canonical screen implementation claims
 Traceback (most recent call last):
-  File "/mnt/data/synqoria_v51_work/tests/test_v240_checkpoint.py", line 21, in <module>
+  File "/mnt/data/former-product_v51_work/tests/test_v240_checkpoint.py", line 21, in <module>
     assert phase['batches_completed']==sum(x['id'].startswith(phase['id']+'-') and not x['status'].startswith('blocked') for x in ledger['batches'])
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError

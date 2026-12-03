@@ -1,13 +1,13 @@
-/* M26 — Warm Clinical tokens from SYNQORIA UI/UX Master v1.1 §5. No glow, no transform scaling,
+/* M26 — Warm Clinical tokens from Medicuria UI/UX Master v1.1 §5. No glow, no transform scaling,
    no fixed-height text clipping; grids use minmax(0,1fr); forms collapse to one column before labels collide. */
-.root{--navy:#073656;--primary:#1664d4;--primary-hover:#1253b1;--primary-pressed:#0e438f;--link:#0b4aa2;
+.root{--navy:#073656;--link:#0b4aa2;
  --canvas:#f7f5f0;--surface:#fff;--subtle:#f0eee7;--text:#172b4d;--muted:#475569;--border:#64748b;--decor:#dedcd5;
  --hover:#f5f7fa;--pressed:#e2e8f0;--selected-bg:#e8f0fe;--selected-fg:#0b4aa2;
  --info-bg:#eaf2ff;--info-fg:#174ea6;--ok-bg:#e8f5ec;--ok-fg:#166534;--warn-bg:#fff4d6;--warn-fg:#854d0e;
  --danger-bg:#fdecec;--danger-fg:#b42318;--danger-hover:#912018;--neutral-bg:#edf2f7;--neutral-fg:#475569;
  background:var(--canvas);color:var(--text);min-height:100vh;font-size:16px;line-height:1.5;overflow-wrap:anywhere}
 .shell{max-width:1440px;margin:0 auto;padding:clamp(14px,2.5vw,32px)}
-.skip{position:absolute;left:-9999px;top:0;background:var(--surface);color:var(--link);padding:12px;z-index:30;border:2px solid var(--primary)}
+.skip{position:absolute;left:-9999px;top:0;background:var(--surface);color:var(--link);padding:12px;z-index:30;border:2px solid var(--action)}
 .skip:focus{left:12px;top:12px}
 .header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-start;justify-content:space-between;margin-bottom:16px}
 .headerText{flex:1 1 320px;min-width:0}
@@ -20,7 +20,7 @@
  background:var(--surface);color:var(--link);text-decoration:underline;font-weight:600}
 .nav a:hover{background:var(--hover)}
 .nav a[aria-current="page"]{background:var(--selected-bg);color:var(--selected-fg);border-color:var(--selected-fg);text-decoration:none}
-.nav a:focus-visible,.btn:focus-visible,.input:focus-visible,.link:focus-visible,.row:focus-visible,.tab:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+.nav a:focus-visible,.btn:focus-visible,.input:focus-visible,.link:focus-visible,.row:focus-visible,.tab:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .banner{border:1px solid;border-left-width:4px;border-radius:8px;padding:12px 16px;margin:0 0 16px}
 .bannerWarn{background:var(--warn-bg);color:var(--warn-fg);border-color:var(--warn-fg)}
 .bannerDanger{background:var(--danger-bg);color:var(--danger-fg);border-color:var(--danger-fg)}
@@ -37,16 +37,15 @@
 .input{min-height:44px;width:100%;min-width:0;padding:8px 10px;font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:8px}
 textarea.input{min-height:88px;resize:vertical}
 .check{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:600;font-size:14px}
-.check input{width:20px;height:20px;accent-color:var(--primary)}
+.check input{width:20px;height:20px;accent-color:var(--action)}
 .fieldset{border:1px solid var(--decor);border-radius:8px;padding:10px 12px;min-width:0;margin:0}
 .fieldset legend{font-weight:600;font-size:14px;padding:0 6px}
 .checkRow{display:flex;flex-wrap:wrap;gap:4px 16px}
 .formGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .formGrid .wide{grid-column:1/-1}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 16px;border-radius:8px;font:inherit;font-weight:650;cursor:pointer;
- border:1px solid var(--primary);background:var(--primary);color:#fff}
-.btn:hover{background:var(--primary-hover)}.btn:active{background:var(--primary-pressed)}
-.btnSecondary{background:var(--surface);color:var(--link);border-color:var(--border)}
+ border:1px solid var(--button-fill);background:var(--button-fill);color:var(--button-label)}
+.btnSecondary{background:var(--surface);color:var(--navy);border-color:var(--border)}
 .btnSecondary:hover{background:var(--hover)}.btnSecondary:active{background:var(--pressed)}
 .btnDanger{background:var(--danger-fg);border-color:var(--danger-fg);color:#fff}
 .btnDanger:hover{background:var(--danger-hover)}

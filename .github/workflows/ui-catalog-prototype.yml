@@ -1,4 +1,4 @@
-name: SYNQORIA UI prototype contract checks
+name: Medicuria UI prototype contract checks
 on:
   push:
     branches:

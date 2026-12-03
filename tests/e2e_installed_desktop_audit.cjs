@@ -6,7 +6,7 @@ const fs = require("node:fs"), path = require("node:path"), crypto = require("no
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
 const ROOT = path.join(__dirname, ".."), installed = process.argv.includes("--installed-desktop") || process.env.E2E_INSTALLED_DESKTOP === "1";
 if (!installed) throw Error("Run through e2e_every_screen.cjs --installed-desktop.");
-const WEB_PORT = process.env.SYNQORIA_SYNTHETIC_WEB_PORT || "13443";
+const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
 const target = new URL(process.env.E2E_WEB_ORIGIN || `https://web-synthetic.test:${WEB_PORT}`);
 if (target.protocol !== "https:" || target.hostname !== "web-synthetic.test" || target.username || target.password || target.search || target.hash || target.pathname !== "/")
     throw Error("Use the installed HTTPS synthetic web origin.");
@@ -41,10 +41,10 @@ for (const line of fs.readFileSync(path.join(ROOT, "deploy/synthetic/init/person
         modulePersonas.set(module, []);
     modulePersonas.get(module).push({ key, evidence: "deploy/synthetic/init/personas.catalog" });
 }
-const serviceAudienceNames = new Map([...fs.readFileSync(path.join(ROOT, "apps/web/lib/service-token-exchange.mjs"), "utf8").matchAll(/(\w+):"(SYNQORIA_[A-Z_]+_AUDIENCE)"/g)].map(m => [m[1], m[2]]));
-const fixtureAudienceValues = new Map([...fs.readFileSync(path.join(ROOT, "deploy/synthetic/compose.e2e.yaml"), "utf8").matchAll(/^\s*(SYNQORIA_[A-Z_]+_AUDIENCE):\s*["']?([A-Za-z0-9_.:-]+)/gm)].map(m => [m[1], m[2]]));
+const serviceAudienceNames = new Map([...fs.readFileSync(path.join(ROOT, "apps/web/lib/service-token-exchange.mjs"), "utf8").matchAll(/(\w+):"(MEDICURIA_[A-Z_]+_AUDIENCE)"/g)].map(m => [m[1], m[2]]));
+const fixtureAudienceValues = new Map([...fs.readFileSync(path.join(ROOT, "deploy/synthetic/compose.e2e.yaml"), "utf8").matchAll(/^\s*(MEDICURIA_[A-Z_]+_AUDIENCE):\s*["']?([A-Za-z0-9_.:-]+)/gm)].map(m => [m[1], m[2]]));
 const expectedAudience = new Map(catalog.groups.flatMap(g => g.modules).map(module => [module.id, fixtureAudienceValues.get(serviceAudienceNames.get(module.service))]));
-const seedSource = process.env.E2E_INSTALLED_SEED_SOURCE || "C:/synqoria/local/deploy/synthetic/init/secrets.sh";
+const seedSource = process.env.E2E_INSTALLED_SEED_SOURCE || "C:/medicuria/local/deploy/synthetic/init/secrets.sh";
 if (installed && fs.existsSync(seedSource)) {
     const source = fs.readFileSync(seedSource, "utf8"), variables = new Map();
     for (const line of source.split("\n")) {

@@ -71,12 +71,12 @@ def metadata(cell: str, facility: str, backup: str, digest: str, size: int) -> d
         "backup": require_uuid(backup),
         "sha256": require_digest(digest),
         "size": str(size),
-        "envelope": "synqoria-m40-aead-v1",
+        "envelope": "medicuria-m40-aead-v1",
     }
 
 
 def archive_key(identity: dict[str, str]) -> str:
-    return ("synqoria/m40/v1/" + identity["cell"] + "/" + identity["facility"]
+    return ("medicuria/m40/v1/" + identity["cell"] + "/" + identity["facility"]
             + "/" + identity["backup"] + "/" + identity["sha256"] + ".aead")
 
 

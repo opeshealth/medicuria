@@ -2,7 +2,7 @@ from pathlib import Path
 import re
 p=Path(__file__).resolve().parents[1]/'services/clinical-core/db/migration/V022__longitudinal_inbox_consumer_quarantine.sql'
 s=p.read_text()
-for table in ['synqoria_longitudinal_inbox_quarantine','synqoria_longitudinal_inbox_cursor_quarantine']:
+for table in ['medicuria_longitudinal_inbox_quarantine','medicuria_longitudinal_inbox_cursor_quarantine']:
     assert f'CREATE TABLE {table}' in s
     assert f'ALTER TABLE {table} ENABLE ROW LEVEL SECURITY;' in s
     assert f'ALTER TABLE {table} FORCE ROW LEVEL SECURITY;' in s

@@ -4,108 +4,108 @@
  ],
  "method": "paths from git ls-tree at the baseline; tables from CREATE TABLE statements; HTTP entrypoints from handler/mapping annotations; operations counted from OpenAPI method keys. Counts are structural, not behavioural.",
  "openapiContracts": {
-  "contracts/openapi/synqoria-appointments-quarantine.yaml": {
+  "contracts/openapi/medicuria-appointments-quarantine.yaml": {
    "blob": "2d29d0ebba2685a7435b894666f0332c59f4ae85",
    "operations": 1,
    "paths": 1
   },
-  "contracts/openapi/synqoria-foundation.yaml": {
+  "contracts/openapi/medicuria-foundation.yaml": {
    "blob": "c3c2700b326ea3261d0d4053ba1161dce61fb9f5",
    "operations": 2,
    "paths": 2
   },
-  "contracts/openapi/synqoria-loopback-read-boundary.yaml": {
+  "contracts/openapi/medicuria-loopback-read-boundary.yaml": {
    "blob": "71d2f7bc4e80fb99070879fbc423c2893413f82f",
    "operations": 4,
    "paths": 4
   },
-  "contracts/openapi/synqoria-m02-scheduling-v1.yaml": {
+  "contracts/openapi/medicuria-m02-scheduling-v1.yaml": {
    "blob": "82f52c6e7beb230aa98c0049bdc0fc6ce10a2778",
    "operations": 9,
    "paths": 9
   },
-  "contracts/openapi/synqoria-m03-triage-restricted-v1.yaml": {
+  "contracts/openapi/medicuria-m03-triage-restricted-v1.yaml": {
    "blob": "57b927c02781ea7ac89d35e447a32ee362afc49e",
    "operations": 5,
    "paths": 5
   },
-  "contracts/openapi/synqoria-m040506-restricted-v1.json": {
+  "contracts/openapi/medicuria-m040506-restricted-v1.json": {
    "blob": "6434e40a0cc4037072b947ca3eb3e4f9025f7010",
    "operations": 7,
    "paths": 7
   },
-  "contracts/openapi/synqoria-m16-referrals-v1.yaml": {
+  "contracts/openapi/medicuria-m16-referrals-v1.yaml": {
    "blob": "7b77c986184e0c95a0374f52560bc68785ae5121",
    "operations": 4,
    "paths": 3
   },
-  "contracts/openapi/synqoria-m24-hr-v1.yaml": {
+  "contracts/openapi/medicuria-m24-hr-v1.yaml": {
    "blob": "f5d1b0eeb18968ff0269126f737b1709c3c7da9e",
    "operations": 58,
    "paths": 50
   },
-  "contracts/openapi/synqoria-m26-nutrition-v1.yaml": {
+  "contracts/openapi/medicuria-m26-nutrition-v1.yaml": {
    "blob": "3a5e3c2f72a6f52df875d1de18369cbd01eec42e",
    "operations": 34,
    "paths": 31
   },
-  "contracts/openapi/synqoria-m27-mortuary-v1.yaml": {
+  "contracts/openapi/medicuria-m27-mortuary-v1.yaml": {
    "blob": "b7c440db9ab7f305335bbccc83a406ce96a1273b",
    "operations": 8,
    "paths": 7
   },
-  "contracts/openapi/synqoria-m28-analytics-v1.yaml": {
+  "contracts/openapi/medicuria-m28-analytics-v1.yaml": {
    "blob": "2b5605b19e4d0d1a6accc9d71a63570e4192e582",
    "operations": 31,
    "paths": 28
   },
-  "contracts/openapi/synqoria-m30-content-v1.yaml": {
+  "contracts/openapi/medicuria-m30-content-v1.yaml": {
    "blob": "8df5d69008b5f62adc5b82cec1ca40d458d3aa7f",
    "operations": 30,
    "paths": 25
   },
-  "contracts/openapi/synqoria-m32-privacy-v1.yaml": {
+  "contracts/openapi/medicuria-m32-privacy-v1.yaml": {
    "blob": "5e6ffd464c4f699872b6d7f469d083b0cc139151",
    "operations": 12,
    "paths": 9
   },
-  "contracts/openapi/synqoria-m34-audit-v1.yaml": {
+  "contracts/openapi/medicuria-m34-audit-v1.yaml": {
    "blob": "7432185c00aaf62d4797ba3a42cec84b10ed5c09",
    "operations": 13,
    "paths": 11
   },
-  "contracts/openapi/synqoria-m35-integrations-v1.yaml": {
+  "contracts/openapi/medicuria-m35-integrations-v1.yaml": {
    "blob": "21fb8c6dd9b1139ea0b35f0854697b94f4d649bb",
    "operations": 13,
    "paths": 13
   },
-  "contracts/openapi/synqoria-m38-offline-v1.yaml": {
+  "contracts/openapi/medicuria-m38-offline-v1.yaml": {
    "blob": "ad062d9525ed1c325910a6b8ecd8031d4ecbac50",
    "operations": 25,
    "paths": 21
   },
-  "contracts/openapi/synqoria-m39-fleet-v1.yaml": {
+  "contracts/openapi/medicuria-m39-fleet-v1.yaml": {
    "blob": "2a1c4276a4070201ade5b9fa4002a7046119d548",
    "operations": 33,
    "paths": 27
   },
-  "contracts/openapi/synqoria-m40-reliability-v1.yaml": {
+  "contracts/openapi/medicuria-m40-reliability-v1.yaml": {
    "blob": "1d34eb5abdec9b89246e6e6c3d797bff84f01f1f",
    "operations": 29,
    "paths": 25
   },
-  "contracts/openapi/synqoria-registration-draft.yaml": {
+  "contracts/openapi/medicuria-registration-draft.yaml": {
    "blob": "cd96f168b6ff44e73fac2dda83f8f713389c008d",
    "operations": 0,
    "paths": 0
   },
-  "contracts/openapi/synqoria-registration-release-gate.yaml": {
+  "contracts/openapi/medicuria-registration-release-gate.yaml": {
    "blob": "952029dd0ad0cd9534e8af53df6d79a473759d1f",
    "operations": 0,
    "paths": 0
   }
  },
- "schemaVersion": "synqoria.reconciliation.provenance.v1",
+ "schemaVersion": "medicuria.reconciliation.provenance.v1",
  "services": {
   "services/analytics-core": {
    "classCount": 7,
@@ -116,19 +116,19 @@
     "services/analytics-core/db/migration/V001__m28_analytics.sql"
    ],
    "tables": [
-    "synqoria_analytics.audit_events",
-    "synqoria_analytics.command_idempotency",
-    "synqoria_analytics.export_downloads",
-    "synqoria_analytics.exports",
-    "synqoria_analytics.facts",
-    "synqoria_analytics.ingest_events",
-    "synqoria_analytics.metric_definitions",
-    "synqoria_analytics.metric_values",
-    "synqoria_analytics.outbox",
-    "synqoria_analytics.report_definitions",
-    "synqoria_analytics.report_runs",
-    "synqoria_analytics.schedules",
-    "synqoria_analytics.sources"
+    "medicuria_analytics.audit_events",
+    "medicuria_analytics.command_idempotency",
+    "medicuria_analytics.export_downloads",
+    "medicuria_analytics.exports",
+    "medicuria_analytics.facts",
+    "medicuria_analytics.ingest_events",
+    "medicuria_analytics.metric_definitions",
+    "medicuria_analytics.metric_values",
+    "medicuria_analytics.outbox",
+    "medicuria_analytics.report_definitions",
+    "medicuria_analytics.report_runs",
+    "medicuria_analytics.schedules",
+    "medicuria_analytics.sources"
    ]
   },
   "services/audit-core": {
@@ -142,15 +142,15 @@
     "services/audit-core/db/migration/V003__m34_evidence_admission_integrity.sql"
    ],
    "tables": [
-    "synqoria_audit.audit_actions",
-    "synqoria_audit.commands",
-    "synqoria_audit.evidence_events",
-    "synqoria_audit.export_requests",
-    "synqoria_audit.ingest_attestations",
-    "synqoria_audit.outbox",
-    "synqoria_audit.retention_holds",
-    "synqoria_audit.retention_reviews",
-    "synqoria_audit.stream_heads"
+    "medicuria_audit.audit_actions",
+    "medicuria_audit.commands",
+    "medicuria_audit.evidence_events",
+    "medicuria_audit.export_requests",
+    "medicuria_audit.ingest_attestations",
+    "medicuria_audit.outbox",
+    "medicuria_audit.retention_holds",
+    "medicuria_audit.retention_reviews",
+    "medicuria_audit.stream_heads"
    ]
   },
   "services/cell-lifecycle-core": {
@@ -162,21 +162,21 @@
     "services/cell-lifecycle-core/db/migration/V001__m39_fleet.sql"
    ],
    "tables": [
-    "synqoria_fleet.audit_events",
-    "synqoria_fleet.cell_health",
-    "synqoria_fleet.cells",
-    "synqoria_fleet.command_idempotency",
-    "synqoria_fleet.directory_state",
-    "synqoria_fleet.migrations",
-    "synqoria_fleet.outbox",
-    "synqoria_fleet.provisioning_requests",
-    "synqoria_fleet.qualification_checks",
-    "synqoria_fleet.qualifications",
-    "synqoria_fleet.release_manifests",
-    "synqoria_fleet.rollout_cells",
-    "synqoria_fleet.rollouts",
-    "synqoria_fleet.routes",
-    "synqoria_fleet.tenants"
+    "medicuria_fleet.audit_events",
+    "medicuria_fleet.cell_health",
+    "medicuria_fleet.cells",
+    "medicuria_fleet.command_idempotency",
+    "medicuria_fleet.directory_state",
+    "medicuria_fleet.migrations",
+    "medicuria_fleet.outbox",
+    "medicuria_fleet.provisioning_requests",
+    "medicuria_fleet.qualification_checks",
+    "medicuria_fleet.qualifications",
+    "medicuria_fleet.release_manifests",
+    "medicuria_fleet.rollout_cells",
+    "medicuria_fleet.rollouts",
+    "medicuria_fleet.routes",
+    "medicuria_fleet.tenants"
    ]
   },
   "services/clinical-content-core": {
@@ -188,20 +188,20 @@
     "services/clinical-content-core/db/migration/V001__m30_clinical_content.sql"
    ],
    "tables": [
-    "synqoria_content.activations",
-    "synqoria_content.approvals",
-    "synqoria_content.audit_events",
-    "synqoria_content.code_system_versions",
-    "synqoria_content.code_systems",
-    "synqoria_content.command_idempotency",
-    "synqoria_content.concept_mappings",
-    "synqoria_content.concept_synonyms",
-    "synqoria_content.concepts",
-    "synqoria_content.formulary_entries",
-    "synqoria_content.golden_cases",
-    "synqoria_content.outbox",
-    "synqoria_content.rule_packages",
-    "synqoria_content.validation_runs"
+    "medicuria_content.activations",
+    "medicuria_content.approvals",
+    "medicuria_content.audit_events",
+    "medicuria_content.code_system_versions",
+    "medicuria_content.code_systems",
+    "medicuria_content.command_idempotency",
+    "medicuria_content.concept_mappings",
+    "medicuria_content.concept_synonyms",
+    "medicuria_content.concepts",
+    "medicuria_content.formulary_entries",
+    "medicuria_content.golden_cases",
+    "medicuria_content.outbox",
+    "medicuria_content.rule_packages",
+    "medicuria_content.validation_runs"
    ]
   },
   "services/clinical-core": {
@@ -252,24 +252,24 @@
     "patient_registration_review_audit",
     "patient_registration_review_decisions",
     "patient_registration_review_events",
-    "synqoria_appointment_command_audit_quarantine",
-    "synqoria_appointment_idempotency_quarantine",
-    "synqoria_appointment_outbox_quarantine",
-    "synqoria_appointment_reservations_quarantine",
-    "synqoria_longitudinal_cases_quarantine",
-    "synqoria_longitudinal_delivery_quarantine",
-    "synqoria_longitudinal_events_quarantine",
-    "synqoria_longitudinal_inbox_cursor_quarantine",
-    "synqoria_longitudinal_inbox_quarantine",
-    "synqoria_longitudinal_outbox_quarantine",
-    "synqoria_longitudinal_receipts_quarantine",
-    "synqoria_triage_cases_quarantine",
-    "synqoria_triage_events_quarantine",
-    "synqoria_triage_outbox_quarantine",
-    "synqoria_triage_secure_cases_quarantine",
-    "synqoria_triage_secure_events_quarantine",
-    "synqoria_triage_secure_outbox_quarantine",
-    "synqoria_triage_secure_receipts_quarantine"
+    "medicuria_appointment_command_audit_quarantine",
+    "medicuria_appointment_idempotency_quarantine",
+    "medicuria_appointment_outbox_quarantine",
+    "medicuria_appointment_reservations_quarantine",
+    "medicuria_longitudinal_cases_quarantine",
+    "medicuria_longitudinal_delivery_quarantine",
+    "medicuria_longitudinal_events_quarantine",
+    "medicuria_longitudinal_inbox_cursor_quarantine",
+    "medicuria_longitudinal_inbox_quarantine",
+    "medicuria_longitudinal_outbox_quarantine",
+    "medicuria_longitudinal_receipts_quarantine",
+    "medicuria_triage_cases_quarantine",
+    "medicuria_triage_events_quarantine",
+    "medicuria_triage_outbox_quarantine",
+    "medicuria_triage_secure_cases_quarantine",
+    "medicuria_triage_secure_events_quarantine",
+    "medicuria_triage_secure_outbox_quarantine",
+    "medicuria_triage_secure_receipts_quarantine"
    ]
   },
   "services/hr-payroll-core": {
@@ -281,29 +281,29 @@
     "services/hr-payroll-core/db/migration/V001__m24_hr_payroll.sql"
    ],
    "tables": [
-    "synqoria_hr.attendance_records",
-    "synqoria_hr.audit_events",
-    "synqoria_hr.command_idempotency",
-    "synqoria_hr.contracts",
-    "synqoria_hr.coverage_requirements",
-    "synqoria_hr.departments",
-    "synqoria_hr.holidays",
-    "synqoria_hr.leave_requests",
-    "synqoria_hr.leave_types",
-    "synqoria_hr.outbox",
-    "synqoria_hr.pay_adjustments",
-    "synqoria_hr.pay_periods",
-    "synqoria_hr.payment_accounts",
-    "synqoria_hr.payment_instructions",
-    "synqoria_hr.payroll_lines",
-    "synqoria_hr.payroll_runs",
-    "synqoria_hr.positions",
-    "synqoria_hr.roster_shifts",
-    "synqoria_hr.rosters",
-    "synqoria_hr.rule_sets",
-    "synqoria_hr.shift_templates",
-    "synqoria_hr.staff",
-    "synqoria_hr.staff_changes"
+    "medicuria_hr.attendance_records",
+    "medicuria_hr.audit_events",
+    "medicuria_hr.command_idempotency",
+    "medicuria_hr.contracts",
+    "medicuria_hr.coverage_requirements",
+    "medicuria_hr.departments",
+    "medicuria_hr.holidays",
+    "medicuria_hr.leave_requests",
+    "medicuria_hr.leave_types",
+    "medicuria_hr.outbox",
+    "medicuria_hr.pay_adjustments",
+    "medicuria_hr.pay_periods",
+    "medicuria_hr.payment_accounts",
+    "medicuria_hr.payment_instructions",
+    "medicuria_hr.payroll_lines",
+    "medicuria_hr.payroll_runs",
+    "medicuria_hr.positions",
+    "medicuria_hr.roster_shifts",
+    "medicuria_hr.rosters",
+    "medicuria_hr.rule_sets",
+    "medicuria_hr.shift_templates",
+    "medicuria_hr.staff",
+    "medicuria_hr.staff_changes"
    ]
   },
   "services/identity": {
@@ -320,9 +320,9 @@
     "services/identity/db/staff_sessions_v1.sql"
    ],
    "tables": [
-    "synqoria_identity.oidc_replay_state",
-    "synqoria_identity.staff_security_audit",
-    "synqoria_identity.staff_sessions"
+    "medicuria_identity.oidc_replay_state",
+    "medicuria_identity.staff_security_audit",
+    "medicuria_identity.staff_sessions"
    ]
   },
   "services/integration": {
@@ -345,16 +345,16 @@
     "services/integration-management-core/db/migration/V004__m35_source_event_type_integrity.sql"
    ],
    "tables": [
-    "synqoria_integration.api_products",
-    "synqoria_integration.audit_events",
-    "synqoria_integration.commands",
-    "synqoria_integration.developer_apps",
-    "synqoria_integration.mapping_versions",
-    "synqoria_integration.messages",
-    "synqoria_integration.outbox",
-    "synqoria_integration.partner_proofs",
-    "synqoria_integration.partners",
-    "synqoria_integration.replay_requests"
+    "medicuria_integration.api_products",
+    "medicuria_integration.audit_events",
+    "medicuria_integration.commands",
+    "medicuria_integration.developer_apps",
+    "medicuria_integration.mapping_versions",
+    "medicuria_integration.messages",
+    "medicuria_integration.outbox",
+    "medicuria_integration.partner_proofs",
+    "medicuria_integration.partners",
+    "medicuria_integration.replay_requests"
    ]
   },
   "services/nutrition-core": {
@@ -366,19 +366,19 @@
     "services/nutrition-core/db/migration/V001__m26_nutrition_core.sql"
    ],
    "tables": [
-    "synqoria_nutrition.allergy_snapshots",
-    "synqoria_nutrition.audit_events",
-    "synqoria_nutrition.command_idempotency",
-    "synqoria_nutrition.consumed_events",
-    "synqoria_nutrition.delivery_incidents",
-    "synqoria_nutrition.dietary_orders",
-    "synqoria_nutrition.fasting_instructions",
-    "synqoria_nutrition.meal_services",
-    "synqoria_nutrition.outbox",
-    "synqoria_nutrition.patient_context",
-    "synqoria_nutrition.production_batches",
-    "synqoria_nutrition.substitutions",
-    "synqoria_nutrition.trays"
+    "medicuria_nutrition.allergy_snapshots",
+    "medicuria_nutrition.audit_events",
+    "medicuria_nutrition.command_idempotency",
+    "medicuria_nutrition.consumed_events",
+    "medicuria_nutrition.delivery_incidents",
+    "medicuria_nutrition.dietary_orders",
+    "medicuria_nutrition.fasting_instructions",
+    "medicuria_nutrition.meal_services",
+    "medicuria_nutrition.outbox",
+    "medicuria_nutrition.patient_context",
+    "medicuria_nutrition.production_batches",
+    "medicuria_nutrition.substitutions",
+    "medicuria_nutrition.trays"
    ]
   },
   "services/offline-sync-core": {
@@ -390,17 +390,17 @@
     "services/offline-sync-core/db/migration/V001__m38_offline_sync.sql"
    ],
    "tables": [
-    "synqoria_offline.audit_events",
-    "synqoria_offline.command_idempotency",
-    "synqoria_offline.commands",
-    "synqoria_offline.conflicts",
-    "synqoria_offline.contracts",
-    "synqoria_offline.devices",
-    "synqoria_offline.outbox",
-    "synqoria_offline.ownership_transfers",
-    "synqoria_offline.reconciliations",
-    "synqoria_offline.record_heads",
-    "synqoria_offline.record_revisions"
+    "medicuria_offline.audit_events",
+    "medicuria_offline.command_idempotency",
+    "medicuria_offline.commands",
+    "medicuria_offline.conflicts",
+    "medicuria_offline.contracts",
+    "medicuria_offline.devices",
+    "medicuria_offline.outbox",
+    "medicuria_offline.ownership_transfers",
+    "medicuria_offline.reconciliations",
+    "medicuria_offline.record_heads",
+    "medicuria_offline.record_revisions"
    ]
   },
   "services/operations-core": {
@@ -421,28 +421,28 @@
     "services/operations-core/db/migration/V010__mortuary_case_immutable_lifecycle.sql"
    ],
    "tables": [
-    "synqoria_operations.audit_events",
-    "synqoria_operations.command_idempotency",
-    "synqoria_operations.document_versions",
-    "synqoria_operations.external_evidence",
-    "synqoria_operations.facility_publications",
-    "synqoria_operations.items",
-    "synqoria_operations.maintenance_orders",
-    "synqoria_operations.mortuary_audit_events",
-    "synqoria_operations.mortuary_authority_evidence",
-    "synqoria_operations.mortuary_cases",
-    "synqoria_operations.mortuary_commands",
-    "synqoria_operations.mortuary_custody_events",
-    "synqoria_operations.mortuary_legal_holds",
-    "synqoria_operations.mortuary_outbox",
-    "synqoria_operations.mortuary_release_reviews",
-    "synqoria_operations.notification_jobs",
-    "synqoria_operations.outbox",
-    "synqoria_operations.procurement_orders",
-    "synqoria_operations.stock_balances",
-    "synqoria_operations.stock_movements",
-    "synqoria_operations.transport_assignments",
-    "synqoria_operations.workforce_grants"
+    "medicuria_operations.audit_events",
+    "medicuria_operations.command_idempotency",
+    "medicuria_operations.document_versions",
+    "medicuria_operations.external_evidence",
+    "medicuria_operations.facility_publications",
+    "medicuria_operations.items",
+    "medicuria_operations.maintenance_orders",
+    "medicuria_operations.mortuary_audit_events",
+    "medicuria_operations.mortuary_authority_evidence",
+    "medicuria_operations.mortuary_cases",
+    "medicuria_operations.mortuary_commands",
+    "medicuria_operations.mortuary_custody_events",
+    "medicuria_operations.mortuary_legal_holds",
+    "medicuria_operations.mortuary_outbox",
+    "medicuria_operations.mortuary_release_reviews",
+    "medicuria_operations.notification_jobs",
+    "medicuria_operations.outbox",
+    "medicuria_operations.procurement_orders",
+    "medicuria_operations.stock_balances",
+    "medicuria_operations.stock_movements",
+    "medicuria_operations.transport_assignments",
+    "medicuria_operations.workforce_grants"
    ]
   },
   "services/privacy-core": {
@@ -455,13 +455,13 @@
     "services/privacy-core/db/migration/V002__m32_evidence_revocation_advisory_fence.sql"
    ],
    "tables": [
-    "synqoria_privacy.audit_events",
-    "synqoria_privacy.authority_evidence",
-    "synqoria_privacy.commands",
-    "synqoria_privacy.directives",
-    "synqoria_privacy.disclosures",
-    "synqoria_privacy.outbox",
-    "synqoria_privacy.privacy_cases"
+    "medicuria_privacy.audit_events",
+    "medicuria_privacy.authority_evidence",
+    "medicuria_privacy.commands",
+    "medicuria_privacy.directives",
+    "medicuria_privacy.disclosures",
+    "medicuria_privacy.outbox",
+    "medicuria_privacy.privacy_cases"
    ]
   },
   "services/referrals-core": {
@@ -474,12 +474,12 @@
     "services/referrals-core/db/migration/V002__m16_recorded_lifecycle_guards.sql"
    ],
    "tables": [
-    "synqoria_referral.audit_events",
-    "synqoria_referral.authority_proofs",
-    "synqoria_referral.commands",
-    "synqoria_referral.outbox",
-    "synqoria_referral.referrals",
-    "synqoria_referral.transition_events"
+    "medicuria_referral.audit_events",
+    "medicuria_referral.authority_proofs",
+    "medicuria_referral.commands",
+    "medicuria_referral.outbox",
+    "medicuria_referral.referrals",
+    "medicuria_referral.transition_events"
    ]
   },
   "services/reliability-core": {
@@ -491,22 +491,22 @@
     "services/reliability-core/db/migration/V001__m40_reliability.sql"
    ],
    "tables": [
-    "synqoria_reliability.audit_events",
-    "synqoria_reliability.backup_verifications",
-    "synqoria_reliability.backups",
-    "synqoria_reliability.command_idempotency",
-    "synqoria_reliability.health_signals",
-    "synqoria_reliability.incident_timeline",
-    "synqoria_reliability.incidents",
-    "synqoria_reliability.outbox",
-    "synqoria_reliability.recoveries",
-    "synqoria_reliability.recovery_steps",
-    "synqoria_reliability.recovery_validations",
-    "synqoria_reliability.rpo_rto_measurements",
-    "synqoria_reliability.service_dependencies",
-    "synqoria_reliability.services",
-    "synqoria_reliability.telemetry_access_log",
-    "synqoria_reliability.telemetry_events"
+    "medicuria_reliability.audit_events",
+    "medicuria_reliability.backup_verifications",
+    "medicuria_reliability.backups",
+    "medicuria_reliability.command_idempotency",
+    "medicuria_reliability.health_signals",
+    "medicuria_reliability.incident_timeline",
+    "medicuria_reliability.incidents",
+    "medicuria_reliability.outbox",
+    "medicuria_reliability.recoveries",
+    "medicuria_reliability.recovery_steps",
+    "medicuria_reliability.recovery_validations",
+    "medicuria_reliability.rpo_rto_measurements",
+    "medicuria_reliability.service_dependencies",
+    "medicuria_reliability.services",
+    "medicuria_reliability.telemetry_access_log",
+    "medicuria_reliability.telemetry_events"
    ]
   },
   "services/scheduling-core": {
@@ -520,14 +520,14 @@
     "services/scheduling-core/db/migration/V003__m02_appointment_safety_and_audit.sql"
    ],
    "tables": [
-    "synqoria_schedule.appointments",
-    "synqoria_schedule.audit_events",
-    "synqoria_schedule.commands",
-    "synqoria_schedule.outbox",
-    "synqoria_schedule.patient_proofs",
-    "synqoria_schedule.resources",
-    "synqoria_schedule.slots",
-    "synqoria_schedule.waitlist"
+    "medicuria_schedule.appointments",
+    "medicuria_schedule.audit_events",
+    "medicuria_schedule.commands",
+    "medicuria_schedule.outbox",
+    "medicuria_schedule.patient_proofs",
+    "medicuria_schedule.resources",
+    "medicuria_schedule.slots",
+    "medicuria_schedule.waitlist"
    ]
   }
  }

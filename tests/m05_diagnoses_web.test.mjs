@@ -23,7 +23,7 @@ test("the diagnosis BFF allows exactly the documented routes and nothing else", 
 
 test("the diagnosis proxy is authenticated, CSRF protected, origin pinned and bounded", () => {
  const proxy=read(root+"app/api/diagnoses/proxy/[...segments]/route.ts");
- for (const required of ["opsConfig","opsCheckCsrf","opsCheckOrigin","Idempotency-Key","Cache-Control",'redirect:"error"',"SYNQORIA_CLINICAL_API_ORIGIN","8192",'parsed.protocol!=="https:"',"lib/diagnoses/proxy-policy"]) assert.ok(proxy.includes(required), required);
+ for (const required of ["opsConfig","opsCheckCsrf","opsCheckOrigin","Idempotency-Key","Cache-Control",'redirect:"error"',"MEDICURIA_CLINICAL_API_ORIGIN","8192",'parsed.protocol!=="https:"',"lib/diagnoses/proxy-policy"]) assert.ok(proxy.includes(required), required);
  assert.ok(!proxy.includes("localStorage")&&!proxy.includes("PASSWORD"));
 });
 

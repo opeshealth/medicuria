@@ -88,67 +88,67 @@
       "sha256": "922522003fb3df41423fd12fea5e4d29a7714849879a0d6b7b93c6c966f0fe2a"
     },
     {
-      "file": "services/clinical-core/src/main/java/org/synqoria/triage/TriageReadService.java",
+      "file": "services/clinical-core/src/main/java/org/former-product/triage/TriageReadService.java",
       "change": "created",
       "sha256": "f47b2190dab87f7d7fd920645443e084bae603666790adf318fef3bdf9534d52"
     },
     {
-      "file": "services/clinical-core/src/main/java/org/synqoria/triage/TriageAudit.java",
+      "file": "services/clinical-core/src/main/java/org/former-product/triage/TriageAudit.java",
       "change": "created",
       "sha256": "f3560d8bc20a29b6c377c370c0bb0e4a57afbef99230b9acc7cea35e186643a3"
     },
     {
-      "file": "services/clinical-core/src/main/java/org/synqoria/triage/TriageHandoverService.java",
+      "file": "services/clinical-core/src/main/java/org/former-product/triage/TriageHandoverService.java",
       "change": "created",
       "sha256": "1dbc59507a569f19d969c881cea293cc251ef1fd6fabd9777c27869c57f22e4a"
     },
     {
-      "file": "services/clinical-core/src/main/java/org/synqoria/triage/TriageQueueService.java",
+      "file": "services/clinical-core/src/main/java/org/former-product/triage/TriageQueueService.java",
       "change": "created",
       "sha256": "97547c8fb4bea1350afd88c077ee5467c84b0d4edcbec3ccbfc805629b7e1763"
     },
     {
-      "file": "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
+      "file": "services/clinical-core/src/main/java/org/former-product/triage/TriageMutation.java",
       "change": "created",
       "sha256": "ac6fa0c5288f126b2788da1e2e4b288423cd758cf1591a9928bf19df3235f1fd"
     },
     {
-      "file": "services/clinical-core/src/main/java/org/synqoria/triage/TriageAssessmentService.java",
+      "file": "services/clinical-core/src/main/java/org/former-product/triage/TriageAssessmentService.java",
       "change": "created",
       "sha256": "ef988fabff3eb33d11d118659877fdaf48f5382da7ccdffca0bae9bbcf057b69"
     },
     {
-      "file": "services/clinical-core/src/main/java/org/synqoria/triage/TriageCase.java",
+      "file": "services/clinical-core/src/main/java/org/former-product/triage/TriageCase.java",
       "change": "created",
       "sha256": "d1cb754e8e0b1865798661312d3fa57f7aaadbb446227b281a408f53dd9de372"
     },
     {
-      "file": "services/clinical-core/src/main/java/org/synqoria/triage/TriagePriorityService.java",
+      "file": "services/clinical-core/src/main/java/org/former-product/triage/TriagePriorityService.java",
       "change": "created",
       "sha256": "b6b2dd8a78f35daf1e50a257d556af06db8a885133ececec34584eaa367f6271"
     },
     {
-      "file": "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java",
+      "file": "services/clinical-core/src/main/java/org/former-product/triage/TriageAuthorization.java",
       "change": "created",
       "sha256": "0b25d888c9a5a9bf1c45f8e502632852066e18ed4a09494414a115532bfa8144"
     },
     {
-      "file": "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommand.java",
+      "file": "services/clinical-core/src/main/java/org/former-product/triage/TriageCommand.java",
       "change": "created",
       "sha256": "495c7eb09a5f65a4f29c422fa80febd1a43416e2922e81d6c307af57b78ff576"
     },
     {
-      "file": "services/clinical-core/src/main/java/org/synqoria/triage/TriageIntakeService.java",
+      "file": "services/clinical-core/src/main/java/org/former-product/triage/TriageIntakeService.java",
       "change": "created",
       "sha256": "95a4ff8c76ca224276c2ff003af90b1264f1f5ae8103fe68987f45aae02c7096"
     },
     {
-      "file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageWorkflowBatchesTest.java",
+      "file": "services/clinical-core/src/test/java/org/former-product/triage/TriageWorkflowBatchesTest.java",
       "change": "created",
       "sha256": "bf1b783d81a66839d2f7fdd8de0518f3811d6c6830544ef8e6b610dc87383447"
     },
     {
-      "file": "services/clinical-core/src/test/java/org/synqoria/triage/TriageJourneyIntegrationTest.java",
+      "file": "services/clinical-core/src/test/java/org/former-product/triage/TriageJourneyIntegrationTest.java",
       "change": "created",
       "sha256": "698715e89ed879eac8baf91dc4a0cffa0cf16a9a4d9247d9a56d2c17217ef8bb"
     },

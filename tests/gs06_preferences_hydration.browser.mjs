@@ -6,7 +6,7 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 const require=createRequire(import.meta.url),root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const playwright=require(process.env.PLAYWRIGHT_CORE_PATH||"playwright-core"),webpack=require("next/dist/compiled/webpack/webpack").webpack;
-const temporary=await mkdtemp(path.join(tmpdir(),"synqoria-gs06-hydration-"));
+const temporary=await mkdtemp(path.join(tmpdir(),"medicuria-gs06-hydration-"));
 const reactRoot=path.dirname(require.resolve("react/package.json",{paths:[path.join(root,"apps/web")]})),reactDomRoot=path.dirname(require.resolve("react-dom/package.json",{paths:[path.join(root,"apps/web")]}));
 const originalTimezone=process.env.TZ;let browser,assertions=0;
 try{
@@ -26,7 +26,7 @@ try{
    if(testCase.blocked){
     for(const method of ["getItem","setItem"])Object.defineProperty(Storage.prototype,method,{configurable:true,value(){throw new DOMException("Synthetic storage denial","SecurityError");}});
    }else{
-    localStorage.setItem("synqoria.ui.preferences.v1",JSON.stringify({language:testCase.storedLanguage??testCase.lang,timeFormat:testCase.format,density:"compact",contrast:"high",motion:"reduced"}));
+    localStorage.setItem("medicuria.ui.preferences.v1",JSON.stringify({language:testCase.storedLanguage??testCase.lang,timeFormat:testCase.format,density:"compact",contrast:"high",motion:"reduced"}));
     if(testCase.shellLanguage)localStorage.setItem("synq_lang",testCase.shellLanguage);
    }
   },{testCase});
@@ -34,7 +34,7 @@ try{
   const expected=await page.evaluate(({lang,format})=>new Date("2026-11-05T14:15:00.000Z").toLocaleTimeString(lang==="fr"?"fr-CM":"en-CM",{hour:"2-digit",minute:"2-digit",hour12:format==="12h"}),testCase);
   assert.equal(await page.locator(".syn-settings-note > p").first().textContent(),expected);assert.equal(await page.locator("main").getAttribute("lang"),testCase.lang);assert.deepEqual(await page.evaluate(()=>window.__hydrationErrors),[]);assert.deepEqual(errors,[]);assertions++;
   if(testCase.blocked){await page.getByRole("button",{name:"Save preferences",exact:true}).click();await page.getByText("Browser storage unavailable; changes remain in memory",{exact:true}).waitFor();assertions++;}
-  else {const save=testCase.lang==="fr"?"Enregistrer les préférences":"Save preferences";await page.getByRole("button",{name:save,exact:true}).click();const stored=await page.evaluate(()=>JSON.parse(localStorage.getItem("synqoria.ui.preferences.v1")));assert.equal(stored.language,testCase.lang);assert.equal(stored.timeFormat,testCase.format);assert.equal(stored.density,"compact");assert.equal(stored.contrast,"high");assert.equal(stored.motion,"reduced");assertions++;}
+  else {const save=testCase.lang==="fr"?"Enregistrer les préférences":"Save preferences";await page.getByRole("button",{name:save,exact:true}).click();const stored=await page.evaluate(()=>JSON.parse(localStorage.getItem("medicuria.ui.preferences.v1")));assert.equal(stored.language,testCase.lang);assert.equal(stored.timeFormat,testCase.format);assert.equal(stored.density,"compact");assert.equal(stored.contrast,"high");assert.equal(stored.motion,"reduced");assertions++;}
   if(testCase.shellLanguage){
    await page.getByRole("option",{name:"24 heures"}).count().then(count=>assert.equal(count,1));
    await page.evaluate(()=>{

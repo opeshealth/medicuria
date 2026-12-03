@@ -1,5 +1,6 @@
+Historical transcription. Original Git blob 7d31ed69e180f6bb2d0c211acc849131a0506e37. See evidence/ARCHIVE.md.
 P07-B0142 | PayloadDigestProof
-INDIVIDUAL_TEST_CMD: java -cp .classes/142 org.synqoria.longitudinal.inboxops.InboxPayloadDigestProofTest
+INDIVIDUAL_TEST_CMD: java -cp .classes/142 org.former-product.longitudinal.inboxops.InboxPayloadDigestProofTest
 EXIT_CODE: 0
 PASS P07-B0142 PayloadDigestProof assertions=6
 TEST_ENV: Java 21, isolated pure policy boundary; NO live PostgreSQL, Kafka, OIDC, KMS or production clinical verification

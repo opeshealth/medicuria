@@ -17,11 +17,11 @@ test("both apps share native identity and encryption wiring, and only staff read
  const envStart="const env = {\n";
  // Expo statically inlines these two public deployment settings only in the staff bundle.
  const staffConfig=envStart+[
-  "  EXPO_PUBLIC_SYNQORIA_HR_API: process.env.EXPO_PUBLIC_SYNQORIA_HR_API,",
-  "  EXPO_PUBLIC_SYNQORIA_HR_AUDIENCE: process.env.EXPO_PUBLIC_SYNQORIA_HR_AUDIENCE,"
+  "  EXPO_PUBLIC_MEDICURIA_HR_API: process.env.EXPO_PUBLIC_MEDICURIA_HR_API,",
+  "  EXPO_PUBLIC_MEDICURIA_HR_AUDIENCE: process.env.EXPO_PUBLIC_MEDICURIA_HR_AUDIENCE,"
  ].join("\n")+"\n";
  assert.ok(staff.includes(staffConfig),"staff reads the HR endpoint and audience in its environment projection");
- assert.doesNotMatch(patient,/EXPO_PUBLIC_SYNQORIA_HR_/);
+ assert.doesNotMatch(patient,/EXPO_PUBLIC_MEDICURIA_HR_/);
  assert.equal(staff.replace(staffConfig,envStart),patient,"all remaining adapter and controller wiring must match");
  for(const m of ["expo-secure-store","@react-native-async-storage/async-storage","expo-crypto","@noble/ciphers/aes"])assert.ok(staff.includes(`'${m}'`),m);
 });

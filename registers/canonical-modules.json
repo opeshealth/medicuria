@@ -1,6 +1,6 @@
 {
   "version": "2.1",
-  "source": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+  "source": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
   "status": "specified_only",
   "total_modules": 40,
   "module_register": [

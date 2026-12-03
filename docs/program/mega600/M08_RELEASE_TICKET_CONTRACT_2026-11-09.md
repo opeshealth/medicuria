@@ -2,7 +2,7 @@
 
 **[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]** Contract version `1`. Published ahead of the M08 implementation so the M13 pharmacy-core worker and other consumers can build against a fixed definition. It is an engineering interface. It is not clinical approval, and it supplies no clinical value: every expiry, rule and threshold below is governed configuration that ships empty and refuses.
 
-Authority: architecture v2.1 section 22.2 (pharmacy release/cancellation), section 22.1 (safety revision), tests R01/R02, hazards H02/H03. Safety read side: `docs/program/mega600/M07_SAFETY_STATE_CONTRACT_AND_TEST_PLAN_2026-11-08.md`, implemented by `org.synqoria.safety.PatientSafetyState`.
+Authority: architecture v2.1 section 22.2 (pharmacy release/cancellation), section 22.1 (safety revision), tests R01/R02, hazards H02/H03. Safety read side: `docs/program/mega600/M07_SAFETY_STATE_CONTRACT_AND_TEST_PLAN_2026-11-08.md`, implemented by `org.medicuria.safety.PatientSafetyState`.
 
 ## 1. Who owns what
 | Owner | Owns | Must not |

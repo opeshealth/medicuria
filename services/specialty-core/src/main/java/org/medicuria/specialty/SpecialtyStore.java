@@ -1,0 +1,437 @@
+package org.medicuria.specialty;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.LocalDate;
+import java.util.*;
+import java.util.function.Supplier;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.json.JsonMapper;
+import static org.medicuria.specialty.SpecialtyApplication.*;
+
+/**
+ * M17 episode lifecycle: REGISTERED -> ASSESSED -> TREATMENT_FOLLOWUP -> CLOSED (REGISTERED -> CANCELLED).
+ * No clinical rule lives here. Packages, pathways and closure reasons are configured data (empty by default,
+ * packages and pathways need an independent approver); assessments are clinician-authored and never scored.
+ */
+@Component
+public class SpecialtyStore{
+ public record Reply(int status,Object body){}
+ public record EnrolRequest(UUID patientRef,String packageCode,UUID pathwayId,UUID referralRef,
+   UUID responsibleClinician,String teamNote,LocalDate episodeStart){}
+ public record AssessRequest(String kindCode,Map<String,Object> content,UUID supersedesId){}
+ public record Action(long expectedVersion){}
+ public record CloseRequest(long expectedVersion,String closureReasonCode,UUID transferFacility,Map<String,Object> outcome){}
+ public record CancelRequest(long expectedVersion,String reasonCode){}
+ public record FollowupRequest(LocalDate dueOn,String purposeCode){}
+ public record ResolveRequest(String result){}
+ public record LinkRequest(String linkKind,String ownerModule,UUID externalRef){}
+ public record ActivationRequest(String packageCode,String protocolRef){}
+ public record PathwayRequest(String packageCode,String pathwayCode,int pathwayVersion,String labelEn,String labelFr,String protocolRef){}
+ public record ReasonRequest(String code,String labelEn,String labelFr){}
+ public static final Set<String> PACKAGES=Set.of("OBGYN","PEDIATRICS_NEONATOLOGY","CARDIOLOGY","DENTISTRY",
+  "DERMATOLOGY","ENDOCRINOLOGY_CHRONIC","ONCOLOGY","REHABILITATION");
+ public static final Set<String> STATUSES=Set.of("REGISTERED","ASSESSED","TREATMENT_FOLLOWUP","CLOSED","CANCELLED");
+ private static final int MAX_CONTENT=16384;
+ private final JdbcTemplate jdbc;private final JsonMapper json;private final TransactionTemplate transaction;
+ private final String expectedRole;private final PatientVerifier verifier;
+ public SpecialtyStore(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,
+   PatientVerifier verifier,@Value("${medicuria.specialty.role}")String role){
+  if(!"medicuria_specialty_runtime".equals(role))throw new IllegalStateException("m17_restricted_role_required");
+  this.jdbc=jdbc;this.json=json;this.verifier=Objects.requireNonNull(verifier);
+  this.expectedRole=role;this.transaction=new TransactionTemplate(manager);
+ }
+ public static String sha(String text){
+  try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));}
+  catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
+ }
+ public <T>T scoped(Actor actor,Supplier<T> supplier){
+  return Objects.requireNonNull(transaction.execute(t->{
+   String current=jdbc.queryForObject("SELECT current_user",String.class);
+   Boolean restricted=jdbc.queryForObject("SELECT rolcanlogin AND NOT rolsuper AND NOT rolbypassrls "+
+    "AND NOT rolinherit AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication "+
+    "FROM pg_roles WHERE rolname=current_user",Boolean.class);
+   if(!expectedRole.equals(current)||!Boolean.TRUE.equals(restricted))throw new Problem("db_role_denied");
+   jdbc.queryForObject("SELECT set_config('medicuria.cell',?,true)",String.class,actor.cell().toString());
+   jdbc.queryForObject("SELECT set_config('medicuria.facility',?,true)",String.class,actor.facility().toString());
+   return supplier.get();
+  }));
+ }
+ private String encode(Object x){return json.writeValueAsString(x);}
+ private Object decode(String x){return json.readValue(x,Object.class);}
+ private Reply command(Actor actor,UUID key,String name,Object payload,Supplier<Reply> work){
+  if(key==null)throw new Problem("idempotency_key_required");
+  String digest=sha(name+"|"+encode(payload));
+  return scoped(actor,()->{
+   jdbc.update("INSERT INTO medicuria_specialty.commands(cell_id,facility_id,actor_id,command_id,request_hash) "+
+    "VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING",actor.cell(),actor.facility(),actor.id(),key,digest);
+   var prior=jdbc.queryForMap("SELECT request_hash,response::text AS response,http_status "+
+    "FROM medicuria_specialty.commands WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=? FOR UPDATE",
+    actor.cell(),actor.facility(),actor.id(),key);
+   if(!digest.equals(prior.get("request_hash")))throw new Problem("idempotency_collision");
+   if(prior.get("http_status")!=null)
+    return new Reply(((Number)prior.get("http_status")).intValue(),decode((String)prior.get("response")));
+   Reply response;
+   try {
+    response=work.get();
+   } catch(org.springframework.dao.DataAccessException failure) {
+    if(failure.getMostSpecificCause() instanceof java.sql.SQLException sql){
+     if("P1701".equals(sql.getSQLState()))throw new Problem("record_owner_unverified");
+     if("23505".equals(sql.getSQLState())&&String.valueOf(sql.getMessage()).contains("m17_enrolment_referral_once"))
+      throw new Problem("referral_already_used");
+    }
+    throw failure;
+   }
+   jdbc.update("UPDATE medicuria_specialty.commands SET response=?::jsonb,http_status=? "+
+    "WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=?",
+    encode(response.body()),response.status(),actor.cell(),actor.facility(),actor.id(),key);
+   return response;
+  });
+ }
+ private static String code(String v){
+  if(v==null||!v.matches("[A-Z][A-Z0-9_]{1,63}"))throw new Problem("invalid_code");
+  return v;
+ }
+ private static String pkg(String v){
+  if(v==null||!PACKAGES.contains(v))throw new Problem("invalid_package");
+  return v;
+ }
+ private static String text(String v,int max,String err){
+  if(v==null||v.trim().length()<3||v.length()>max)throw new Problem(err);
+  return v.trim();
+ }
+ private static long version(long v){if(v<1)throw new Problem("invalid_version");return v;}
+ private void audit(Actor a,UUID key,UUID aggregate,String action,long version,String event,Map<String,Object> payload){
+  UUID id=UUID.randomUUID();
+  jdbc.update("INSERT INTO medicuria_specialty.audit_events(id,cell_id,facility_id,aggregate_id,action,version,actor_id,command_id) "+
+   "VALUES(?,?,?,?,?,?,?,?)",id,a.cell(),a.facility(),aggregate,action,version,a.id(),key);
+  jdbc.update("INSERT INTO medicuria_specialty.outbox(id,cell_id,facility_id,aggregate_id,event_type,payload) VALUES(?,?,?,?,?,?::jsonb)",
+   id,a.cell(),a.facility(),aggregate,event,encode(payload));
+ }
+ private void history(Actor a,UUID key,UUID episode,String from,String to,long version,String reason){
+  jdbc.update("INSERT INTO medicuria_specialty.transition_events(id,cell_id,facility_id,episode_id,from_status,to_status,actor_id,version,reason_code) "+
+   "VALUES(?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),episode,from,to,a.id(),version,reason);
+  audit(a,key,episode,to,version,"m17.episode."+to,Map.of("id",episode.toString(),"status",to,"version",version));
+ }
+ private Map<String,Object> episode(Actor a,UUID id){
+  try{return jdbc.queryForMap("SELECT * FROM medicuria_specialty.episodes WHERE cell_id=? AND facility_id=? AND id=? FOR UPDATE",
+   a.cell(),a.facility(),id);
+  }catch(EmptyResultDataAccessException e){throw new Problem("not_found");}
+ }
+ private Reply result(int status,UUID id,String state,long version){
+  return new Reply(status,Map.of("id",id.toString(),"status",state,"version",version));
+ }
+ private void bump(Actor a,UUID id,String set,Object...args){
+  Object[] all=new Object[args.length+3];
+  System.arraycopy(args,0,all,0,args.length);
+  all[args.length]=a.cell();all[args.length+1]=a.facility();all[args.length+2]=id;
+  jdbc.update("UPDATE medicuria_specialty.episodes SET "+set+",version=version+1,updated_at=clock_timestamp() "+
+   "WHERE cell_id=? AND facility_id=? AND id=?",all);
+ }
+ private String contentJson(Map<String,Object> m,String err){
+  if(m==null||m.isEmpty()||m.size()>64)throw new Problem(err);
+  String s=encode(m);
+  if(s.length()>MAX_CONTENT)throw new Problem("content_too_large");
+  return s;
+ }
+
+ // ---------------------------------------------------------------- configuration (maker-checker, ships empty)
+ public Reply proposeActivation(Actor a,UUID key,ActivationRequest r){
+  a.require("m17:configure");
+  if(r==null)throw new Problem("invalid_request");
+  pkg(r.packageCode());text(r.protocolRef(),240,"protocol_ref_required");
+  return command(a,key,"PROPOSE_ACTIVATION",r,()->{
+   if(!jdbc.queryForList("SELECT 1 FROM medicuria_specialty.package_activations WHERE cell_id=? AND facility_id=? AND package_code=?",
+     a.cell(),a.facility(),r.packageCode()).isEmpty())throw new Problem("duplicate_configuration");
+   UUID id=UUID.randomUUID();
+   jdbc.update("INSERT INTO medicuria_specialty.package_activations(id,cell_id,facility_id,package_code,protocol_ref,proposed_by) VALUES(?,?,?,?,?,?)",
+    id,a.cell(),a.facility(),r.packageCode(),r.protocolRef().trim(),a.id());
+   audit(a,key,id,"ACTIVATION_PROPOSED",1,"m17.package.proposed",Map.of("id",id.toString(),"package",r.packageCode()));
+   return result(201,id,"PROPOSED",1);
+  });
+ }
+ /** operation: approve (PROPOSED or SUSPENDED -> ACTIVE) or suspend (ACTIVE -> SUSPENDED); always by an approver who did not propose it. */
+ public Reply actOnActivation(Actor a,UUID key,UUID id,String operation,Action act){
+  a.require("m17:approve_config");
+  if(act==null)throw new Problem("invalid_request");version(act.expectedVersion());
+  if(!Set.of("approve","suspend").contains(operation))throw new Problem("invalid_action");
+  return command(a,key,"ACTIVATION_"+operation,List.of(id,act),()->{
+   Map<String,Object> r;
+   try{r=jdbc.queryForMap("SELECT * FROM medicuria_specialty.package_activations WHERE cell_id=? AND facility_id=? AND id=? FOR UPDATE",a.cell(),a.facility(),id);}
+   catch(EmptyResultDataAccessException e){throw new Problem("not_found");}
+   if(((Number)r.get("version")).longValue()!=act.expectedVersion())throw new Problem("stale_version");
+   String cur=(String)r.get("status");
+   String target="approve".equals(operation)?"ACTIVE":"SUSPENDED";
+   boolean ok="approve".equals(operation)?Set.of("PROPOSED","SUSPENDED").contains(cur):"ACTIVE".equals(cur);
+   if(!ok)throw new Problem("invalid_transition");
+   if(a.id().equals(r.get("proposed_by")))throw new Problem("independent_approver_required");
+   long next=act.expectedVersion()+1;
+   jdbc.update("UPDATE medicuria_specialty.package_activations SET status=?,approved_by=?,version=?,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",
+    target,a.id(),next,a.cell(),a.facility(),id);
+   audit(a,key,id,"ACTIVATION_"+target,next,"m17.package."+target.toLowerCase(),Map.of("id",id.toString(),"status",target));
+   return result(200,id,target,next);
+  });
+ }
+ public Reply proposePathway(Actor a,UUID key,PathwayRequest r){
+  a.require("m17:configure");
+  if(r==null||r.pathwayVersion()<1)throw new Problem("invalid_request");
+  pkg(r.packageCode());code(r.pathwayCode());text(r.labelEn(),160,"label_required");
+  text(r.labelFr(),160,"label_required");text(r.protocolRef(),240,"protocol_ref_required");
+  return command(a,key,"PROPOSE_PATHWAY",r,()->{
+   if(!jdbc.queryForList("SELECT 1 FROM medicuria_specialty.pathways WHERE cell_id=? AND facility_id=? AND package_code=? AND pathway_code=? AND pathway_version=?",
+     a.cell(),a.facility(),r.packageCode(),r.pathwayCode(),r.pathwayVersion()).isEmpty())throw new Problem("duplicate_configuration");
+   UUID id=UUID.randomUUID();
+   jdbc.update("INSERT INTO medicuria_specialty.pathways(id,cell_id,facility_id,package_code,pathway_code,pathway_version,label_en,label_fr,protocol_ref,proposed_by) VALUES(?,?,?,?,?,?,?,?,?,?)",
+    id,a.cell(),a.facility(),r.packageCode(),r.pathwayCode(),r.pathwayVersion(),r.labelEn().trim(),r.labelFr().trim(),r.protocolRef().trim(),a.id());
+   audit(a,key,id,"PATHWAY_PROPOSED",1,"m17.pathway.proposed",Map.of("id",id.toString(),"package",r.packageCode()));
+   return result(201,id,"PROPOSED",1);
+  });
+ }
+ /** operation: approve (PROPOSED -> APPROVED, independent approver) or retire (APPROVED -> RETIRED). */
+ public Reply actOnPathway(Actor a,UUID key,UUID id,String operation,Action act){
+  a.require("m17:approve_config");
+  if(act==null)throw new Problem("invalid_request");version(act.expectedVersion());
+  if(!Set.of("approve","retire").contains(operation))throw new Problem("invalid_action");
+  return command(a,key,"PATHWAY_"+operation,List.of(id,act),()->{
+   Map<String,Object> r;
+   try{r=jdbc.queryForMap("SELECT * FROM medicuria_specialty.pathways WHERE cell_id=? AND facility_id=? AND id=? FOR UPDATE",a.cell(),a.facility(),id);}
+   catch(EmptyResultDataAccessException e){throw new Problem("not_found");}
+   if(((Number)r.get("version")).longValue()!=act.expectedVersion())throw new Problem("stale_version");
+   String cur=(String)r.get("status");
+   String target="approve".equals(operation)?"APPROVED":"RETIRED";
+   if(!("approve".equals(operation)?"PROPOSED":"APPROVED").equals(cur))throw new Problem("invalid_transition");
+   if(a.id().equals(r.get("proposed_by")))throw new Problem("independent_approver_required");
+   long next=act.expectedVersion()+1;
+   jdbc.update("UPDATE medicuria_specialty.pathways SET status=?,approved_by=?,version=?,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",
+    target,a.id(),next,a.cell(),a.facility(),id);
+   audit(a,key,id,"PATHWAY_"+target,next,"m17.pathway."+target.toLowerCase(),Map.of("id",id.toString(),"status",target));
+   return result(200,id,target,next);
+  });
+ }
+ public Reply addClosureReason(Actor a,UUID key,ReasonRequest r){
+  a.require("m17:configure");
+  if(r==null)throw new Problem("invalid_request");
+  code(r.code());text(r.labelEn(),160,"label_required");text(r.labelFr(),160,"label_required");
+  return command(a,key,"ADD_REASON",r,()->{
+   if(!jdbc.queryForList("SELECT 1 FROM medicuria_specialty.closure_reasons WHERE cell_id=? AND facility_id=? AND code=?",
+     a.cell(),a.facility(),r.code()).isEmpty())throw new Problem("duplicate_configuration");
+   jdbc.update("INSERT INTO medicuria_specialty.closure_reasons(cell_id,facility_id,code,label_en,label_fr,configured_by) VALUES(?,?,?,?,?,?)",
+    a.cell(),a.facility(),r.code(),r.labelEn().trim(),r.labelFr().trim(),a.id());
+   UUID agg=UUID.nameUUIDFromBytes((a.cell()+"|"+a.facility()+"|"+r.code()).getBytes(StandardCharsets.UTF_8));
+   audit(a,key,agg,"REASON_ADDED",1,"m17.closure_reason.added",Map.of("code",r.code()));
+   return new Reply(201,Map.of("code",r.code()));
+  });
+ }
+ public Map<String,Object> configuration(Actor a){
+  a.require("m17:read");
+  return scoped(a,()->{
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("packages",jdbc.queryForList("SELECT id,package_code,protocol_ref,status,version,proposed_by,approved_by FROM medicuria_specialty.package_activations WHERE cell_id=? AND facility_id=? ORDER BY package_code",a.cell(),a.facility()));
+   out.put("pathways",jdbc.queryForList("SELECT id,package_code,pathway_code,pathway_version,label_en,label_fr,protocol_ref,status,version,proposed_by,approved_by FROM medicuria_specialty.pathways WHERE cell_id=? AND facility_id=? ORDER BY package_code,pathway_code,pathway_version",a.cell(),a.facility()));
+   out.put("closureReasons",jdbc.queryForList("SELECT code,label_en,label_fr,active FROM medicuria_specialty.closure_reasons WHERE cell_id=? AND facility_id=? ORDER BY code",a.cell(),a.facility()));
+   return out;
+  });
+ }
+
+ // ---------------------------------------------------------------- episode lifecycle
+ public Reply enrol(Actor a,UUID key,EnrolRequest r){
+  a.require("m17:enrol");
+  if(r==null||r.patientRef()==null||r.pathwayId()==null||r.responsibleClinician()==null||r.episodeStart()==null)
+   throw new Problem("invalid_episode");
+  pkg(r.packageCode());
+  if(r.teamNote()!=null&&r.teamNote().length()>240)throw new Problem("invalid_episode");
+  return command(a,key,"ENROL",r,()->{
+   if(!verifier.verified(a,r.patientRef()))throw new Problem("patient_identity_unverified");
+   var act=jdbc.queryForList("SELECT 1 FROM medicuria_specialty.package_activations WHERE cell_id=? AND facility_id=? AND package_code=? AND status='ACTIVE'",
+    a.cell(),a.facility(),r.packageCode());
+   if(act.isEmpty())throw new Problem("package_not_activated");
+   var path=jdbc.queryForList("SELECT 1 FROM medicuria_specialty.pathways WHERE cell_id=? AND facility_id=? AND id=? AND package_code=? AND status='APPROVED'",
+    a.cell(),a.facility(),r.pathwayId(),r.packageCode());
+   if(path.isEmpty())throw new Problem("pathway_not_approved");
+   UUID id=UUID.randomUUID();
+   jdbc.update("INSERT INTO medicuria_specialty.episodes(id,cell_id,facility_id,patient_ref,package_code,pathway_id,referral_ref,responsible_clinician,team_note,episode_start,enrolled_by) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+    id,a.cell(),a.facility(),r.patientRef(),r.packageCode(),r.pathwayId(),r.referralRef(),r.responsibleClinician(),r.teamNote(),r.episodeStart(),a.id());
+   history(a,key,id,"NONE","REGISTERED",1,null);
+   return result(201,id,"REGISTERED",1);
+  });
+ }
+ /** Records a clinician-authored assessment (append-only; corrections supersede). The first one moves REGISTERED to ASSESSED. */
+ public Reply assess(Actor a,UUID key,UUID id,AssessRequest r){
+  a.require("m17:assess");
+  if(r==null)throw new Problem("invalid_request");
+  code(r.kindCode());String content=contentJson(r.content(),"assessment_content_required");
+  return command(a,key,"ASSESS",List.of(id,r),()->{
+   var e=episode(a,id);
+   String st=(String)e.get("status");long v=((Number)e.get("version")).longValue();
+   if(!Set.of("REGISTERED","ASSESSED","TREATMENT_FOLLOWUP").contains(st))throw new Problem("invalid_transition");
+   UUID aid=UUID.randomUUID();
+   jdbc.update("INSERT INTO medicuria_specialty.assessments(id,cell_id,facility_id,episode_id,kind_code,content,content_sha256,supersedes_id,recorded_by) VALUES(?,?,?,?,?,?::jsonb,?,?,?)",
+    aid,a.cell(),a.facility(),id,r.kindCode(),content,sha(content),r.supersedesId(),a.id());
+   audit(a,key,aid,"ASSESSMENT_RECORDED",v,"m17.assessment.recorded",Map.of("id",aid.toString(),"episode",id.toString()));
+   if("REGISTERED".equals(st)){
+    bump(a,id,"status='ASSESSED',assessed_at=clock_timestamp()");
+    history(a,key,id,"REGISTERED","ASSESSED",v+1,null);
+    return new Reply(201,Map.of("id",aid.toString(),"episodeStatus","ASSESSED","episodeVersion",v+1));
+   }
+   return new Reply(201,Map.of("id",aid.toString(),"episodeStatus",st,"episodeVersion",v));
+  });
+ }
+ public Reply startTreatment(Actor a,UUID key,UUID id,Action act){
+  a.require("m17:advance");
+  if(act==null)throw new Problem("invalid_request");version(act.expectedVersion());
+  return command(a,key,"START_TREATMENT",List.of(id,act),()->{
+   var e=episode(a,id);
+   if(((Number)e.get("version")).longValue()!=act.expectedVersion())throw new Problem("stale_version");
+   if(!"ASSESSED".equals(e.get("status")))throw new Problem("invalid_transition");
+   long next=act.expectedVersion()+1;
+   bump(a,id,"status='TREATMENT_FOLLOWUP',treatment_started_at=clock_timestamp()");
+   history(a,key,id,"ASSESSED","TREATMENT_FOLLOWUP",next,null);
+   return result(200,id,"TREATMENT_FOLLOWUP",next);
+  });
+ }
+ public Reply scheduleFollowup(Actor a,UUID key,UUID id,FollowupRequest r){
+  a.require("m17:followup");
+  if(r==null||r.dueOn()==null)throw new Problem("invalid_request");
+  code(r.purposeCode());
+  return command(a,key,"SCHEDULE_FOLLOWUP",List.of(id,r),()->{
+   var e=episode(a,id);
+   if(!"TREATMENT_FOLLOWUP".equals(e.get("status")))throw new Problem("invalid_transition");
+   if(r.dueOn().isBefore(((java.sql.Date)e.get("episode_start")).toLocalDate()))throw new Problem("followup_before_episode");
+   UUID fid=UUID.randomUUID();
+   jdbc.update("INSERT INTO medicuria_specialty.followups(id,cell_id,facility_id,episode_id,due_on,purpose_code,scheduled_by) VALUES(?,?,?,?,?,?,?)",
+    fid,a.cell(),a.facility(),id,r.dueOn(),r.purposeCode(),a.id());
+   audit(a,key,fid,"FOLLOWUP_SCHEDULED",1,"m17.followup.scheduled",Map.of("id",fid.toString(),"episode",id.toString()));
+   return new Reply(201,Map.of("id",fid.toString(),"status","SCHEDULED"));
+  });
+ }
+ public Reply resolveFollowup(Actor a,UUID key,UUID followupId,ResolveRequest r){
+  a.require("m17:followup");
+  if(r==null||!Set.of("COMPLETED","MISSED").contains(r.result()))throw new Problem("invalid_request");
+  return command(a,key,"RESOLVE_FOLLOWUP",List.of(followupId,r),()->{
+   int n=jdbc.update("UPDATE medicuria_specialty.followups SET status=?,resolved_by=?,resolved_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=? AND status='SCHEDULED'",
+    r.result(),a.id(),a.cell(),a.facility(),followupId);
+   if(n!=1){
+    if(jdbc.queryForList("SELECT 1 FROM medicuria_specialty.followups WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),followupId).isEmpty())
+     throw new Problem("not_found");
+    throw new Problem("invalid_transition");
+   }
+   audit(a,key,followupId,"FOLLOWUP_"+r.result(),1,"m17.followup."+r.result().toLowerCase(),Map.of("id",followupId.toString()));
+   return new Reply(200,Map.of("id",followupId.toString(),"status",r.result()));
+  });
+ }
+ /** Shared orders/results stay owned by their modules: only an opaque reference is recorded here. */
+ public Reply linkOrder(Actor a,UUID key,UUID id,LinkRequest r){
+  a.require("m17:link");
+  if(r==null||r.externalRef()==null||r.linkKind()==null||!Set.of("ORDER","RESULT","REFERRAL").contains(r.linkKind())
+    ||r.ownerModule()==null||!r.ownerModule().matches("M[0-9]{2}")||"M17".equals(r.ownerModule()))
+   throw new Problem("invalid_link");
+  return command(a,key,"LINK",List.of(id,r),()->{
+   var e=episode(a,id);
+   if(Set.of("CLOSED","CANCELLED").contains(e.get("status")))throw new Problem("invalid_transition");
+   if(!jdbc.queryForList("SELECT 1 FROM medicuria_specialty.order_links WHERE cell_id=? AND facility_id=? AND episode_id=? AND link_kind=? AND external_ref=?",
+     a.cell(),a.facility(),id,r.linkKind(),r.externalRef()).isEmpty())throw new Problem("already_linked");
+   UUID lid=UUID.randomUUID();
+   jdbc.update("INSERT INTO medicuria_specialty.order_links(id,cell_id,facility_id,episode_id,link_kind,owner_module,external_ref,linked_by) VALUES(?,?,?,?,?,?,?,?)",
+    lid,a.cell(),a.facility(),id,r.linkKind(),r.ownerModule(),r.externalRef(),a.id());
+   audit(a,key,lid,"ORDER_LINKED",1,"m17.order.linked",Map.of("id",lid.toString(),"episode",id.toString(),"kind",r.linkKind()));
+   return new Reply(201,Map.of("id",lid.toString()));
+  });
+ }
+ private void requireReason(Actor a,String reason){
+  code(reason);
+  if(jdbc.queryForList("SELECT 1 FROM medicuria_specialty.closure_reasons WHERE cell_id=? AND facility_id=? AND code=? AND active",
+    a.cell(),a.facility(),reason).isEmpty())throw new Problem("closure_reason_not_configured");
+ }
+ public Reply close(Actor a,UUID key,UUID id,CloseRequest r){
+  a.require("m17:close");
+  if(r==null)throw new Problem("invalid_request");version(r.expectedVersion());code(r.closureReasonCode());
+  String outcome=contentJson(r.outcome(),"outcome_required");
+  return command(a,key,"CLOSE",List.of(id,r),()->{
+   var e=episode(a,id);
+   if(((Number)e.get("version")).longValue()!=r.expectedVersion())throw new Problem("stale_version");
+   if(!"TREATMENT_FOLLOWUP".equals(e.get("status")))throw new Problem("invalid_transition");
+   requireReason(a,r.closureReasonCode());
+   if(r.transferFacility()!=null&&r.transferFacility().equals(a.facility()))throw new Problem("invalid_transfer");
+   Long open=jdbc.queryForObject("SELECT count(*) FROM medicuria_specialty.followups WHERE cell_id=? AND facility_id=? AND episode_id=? AND status='SCHEDULED'",
+    Long.class,a.cell(),a.facility(),id);
+   if(open!=null&&open>0)throw new Problem("open_followups");
+   long next=r.expectedVersion()+1;
+   bump(a,id,"status='CLOSED',closed_by=?,closed_at=clock_timestamp(),closure_reason_code=?,transfer_facility=?,outcome=?::jsonb",
+    a.id(),r.closureReasonCode(),r.transferFacility(),outcome);
+   history(a,key,id,"TREATMENT_FOLLOWUP","CLOSED",next,r.closureReasonCode());
+   return result(200,id,"CLOSED",next);
+  });
+ }
+ public Reply cancel(Actor a,UUID key,UUID id,CancelRequest r){
+  a.require("m17:cancel");
+  if(r==null)throw new Problem("invalid_request");version(r.expectedVersion());code(r.reasonCode());
+  return command(a,key,"CANCEL",List.of(id,r),()->{
+   var e=episode(a,id);
+   if(((Number)e.get("version")).longValue()!=r.expectedVersion())throw new Problem("stale_version");
+   if(!"REGISTERED".equals(e.get("status")))throw new Problem("invalid_transition");
+   requireReason(a,r.reasonCode());
+   long next=r.expectedVersion()+1;
+   bump(a,id,"status='CANCELLED',closed_by=?,closed_at=clock_timestamp(),closure_reason_code=?",a.id(),r.reasonCode());
+   history(a,key,id,"REGISTERED","CANCELLED",next,r.reasonCode());
+   return result(200,id,"CANCELLED",next);
+  });
+ }
+
+ // ---------------------------------------------------------------- reads
+ public List<Map<String,Object>> worklist(Actor a,int limit,String status,String packageCode,Boolean followupDue){
+  a.require("m17:read");
+  if(limit<1||limit>100)throw new Problem("invalid_limit");
+  if(status!=null&&!STATUSES.contains(status))throw new Problem("invalid_status");
+  if(packageCode!=null)pkg(packageCode);
+  return scoped(a,()->jdbc.queryForList(
+   "SELECT e.id,e.patient_ref,e.package_code,e.status,e.version,e.responsible_clinician,e.episode_start,e.created_at,"+
+   "(SELECT min(f.due_on) FROM medicuria_specialty.followups f WHERE f.cell_id=e.cell_id AND f.facility_id=e.facility_id AND f.episode_id=e.id AND f.status='SCHEDULED') AS next_followup_due,"+
+   "(SELECT count(*) FROM medicuria_specialty.followups f WHERE f.cell_id=e.cell_id AND f.facility_id=e.facility_id AND f.episode_id=e.id AND f.status='SCHEDULED' AND f.due_on<=current_date) AS followups_due "+
+   "FROM medicuria_specialty.episodes e WHERE e.cell_id=? AND e.facility_id=? AND (?::text IS NULL OR e.status=?) AND (?::text IS NULL OR e.package_code=?) "+
+   "AND (?::boolean IS NOT TRUE OR EXISTS(SELECT 1 FROM medicuria_specialty.followups f WHERE f.cell_id=e.cell_id AND f.facility_id=e.facility_id AND f.episode_id=e.id AND f.status='SCHEDULED' AND f.due_on<=current_date)) "+
+   "ORDER BY e.created_at DESC,e.id LIMIT ?",a.cell(),a.facility(),status,status,packageCode,packageCode,followupDue,limit));
+ }
+ /**
+  * Current standing of a record the owner attested when it was saved. The highest source revision decides: a withdrawal,
+  * or a move to another patient or episode, turns a saved link WITHDRAWN. Expiry only limits new links. HISTORICAL rows
+  * were never attested.
+  */
+ private static String ownerStatus(String proof,String module,String kind,String ref){
+  return "CASE WHEN "+proof+" IS NULL THEN 'HISTORICAL' WHEN (SELECT c.confirmed AND c.patient_ref=e.patient_ref "+
+   "AND (c.episode_id IS NULL OR c.episode_id=e.id) FROM medicuria_specialty.record_correlations c "+
+   "WHERE c.cell_id=e.cell_id AND c.facility_id=e.facility_id AND c.owner_module="+module+" AND c.link_kind="+kind+
+   " AND c.external_ref="+ref+" ORDER BY c.source_revision DESC LIMIT 1) THEN 'CONFIRMED' ELSE 'WITHDRAWN' END";
+ }
+ public Map<String,Object> detail(Actor a,UUID id){
+  a.require("m17:read");
+  return scoped(a,()->{
+   var rows=jdbc.queryForList("SELECT id,patient_ref,package_code,pathway_id,referral_ref,CASE WHEN referral_ref IS NOT NULL THEN "+ownerStatus("referral_proof","'M16'","'REFERRAL'","e.referral_ref")+" END AS referral_owner_status,responsible_clinician,team_note,episode_start,status,version,"+
+    "enrolled_by,assessed_at,treatment_started_at,closed_by,closed_at,closure_reason_code,transfer_facility,outcome::text AS outcome,created_at,updated_at "+
+    "FROM medicuria_specialty.episodes e WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),id);
+   if(rows.isEmpty())throw new Problem("not_found");
+   Map<String,Object> out=new LinkedHashMap<>(rows.get(0));
+   out.put("assessments",jdbc.queryForList("SELECT id,kind_code,content::text AS content,content_sha256,supersedes_id,recorded_by,recorded_at FROM medicuria_specialty.assessments WHERE cell_id=? AND facility_id=? AND episode_id=? ORDER BY recorded_at,id",a.cell(),a.facility(),id));
+   out.put("followups",jdbc.queryForList("SELECT id,due_on,purpose_code,status,resolved_at FROM medicuria_specialty.followups WHERE cell_id=? AND facility_id=? AND episode_id=? ORDER BY due_on,id",a.cell(),a.facility(),id));
+   out.put("orderLinks",jdbc.queryForList("SELECT s.*,(s.owner_status='CONFIRMED') AS owner_verified FROM (SELECT l.id,l.link_kind,l.owner_module,l.external_ref,l.linked_at,"+
+    ownerStatus("l.owner_proof","l.owner_module","l.link_kind","l.external_ref")+" AS owner_status FROM medicuria_specialty.order_links l "+
+    "JOIN medicuria_specialty.episodes e ON e.cell_id=l.cell_id AND e.facility_id=l.facility_id AND e.id=l.episode_id "+
+    "WHERE l.cell_id=? AND l.facility_id=? AND l.episode_id=?) s ORDER BY s.linked_at,s.id",a.cell(),a.facility(),id));
+   return out;
+  });
+ }
+ public List<Map<String,Object>> transitions(Actor a,UUID id,int limit){
+  a.require("m17:read");
+  if(limit<1||limit>100)throw new Problem("invalid_limit");
+  return scoped(a,()->{
+   if(jdbc.queryForList("SELECT 1 FROM medicuria_specialty.episodes WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),id).isEmpty())
+    throw new Problem("not_found");
+   return jdbc.queryForList("SELECT from_status,to_status,actor_id,version,occurred_at,reason_code FROM medicuria_specialty.transition_events WHERE cell_id=? AND facility_id=? AND episode_id=? ORDER BY version DESC LIMIT ?",
+    a.cell(),a.facility(),id,limit);
+  });
+ }
+}

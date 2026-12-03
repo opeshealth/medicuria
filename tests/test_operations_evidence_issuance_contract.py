@@ -6,8 +6,8 @@ import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-CONTRACT = json.loads((ROOT / "contracts/openapi/synqoria-operations-evidence-issuance-v1.json").read_text(encoding="utf-8"))
-JAVA = ROOT / "services/operations-core/src/main/java/org/synqoria/operations"
+CONTRACT = json.loads((ROOT / "contracts/openapi/medicuria-operations-evidence-issuance-v1.json").read_text(encoding="utf-8"))
+JAVA = ROOT / "services/operations-core/src/main/java/org/medicuria/operations"
 API = (JAVA / "EvidenceIssuanceApi.java").read_text(encoding="utf-8")
 SERVICE = (JAVA / "EvidenceIssuanceService.java").read_text(encoding="utf-8")
 DB = ROOT / "services/operations-core/db"
@@ -31,15 +31,15 @@ class EvidenceIssuanceContractTest(unittest.TestCase):
             self.assertEqual(names, set(schemas[schema]["properties"]), record)
 
     def test_negative_runtime_role_gains_nothing(self):
-        self.assertNotIn("TO synqoria_operations_runtime", OVERLAY)
-        self.assertNotIn("TO synqoria_operations_runtime", MIGRATION)
+        self.assertNotIn("TO medicuria_operations_runtime", OVERLAY)
+        self.assertNotIn("TO medicuria_operations_runtime", MIGRATION)
 
     def test_negative_migration_stays_authority_free_and_issuer_has_no_password(self):
         self.assertIsNone(re.search(r"\bGRANT\s+\w+|\bCREATE\s+POLICY\b", MIGRATION, re.I))
         self.assertNotIn("PASSWORD", OVERLAY.upper().replace("HOLDS NO PASSWORD", ""))
 
     def test_negative_issuer_cannot_change_workflow_records(self):
-        grants = " ".join(re.findall(r"GRANT\s+([A-Z,]+(?:\([^)]*\))?)\s+ON\s+synqoria_operations\.items", OVERLAY))
+        grants = " ".join(re.findall(r"GRANT\s+([A-Z,]+(?:\([^)]*\))?)\s+ON\s+medicuria_operations\.items", OVERLAY))
         self.assertEqual("SELECT", grants)
 
 

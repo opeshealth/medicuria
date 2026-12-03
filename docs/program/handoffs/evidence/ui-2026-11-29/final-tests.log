@@ -1,3 +1,4 @@
+Historical transcription. Original Git blob 6631976b84b55429cc9650ab96d7fbc9d7434a4b. See evidence/ARCHIVE.md.
 ✔ navigation covers all 40 modules and 261 canonical screens exactly once, in EN and FR (7.0796ms)
 ✔ every navigation entry resolves to a route that exists (61.6333ms)
 ✔ entry routes resolve to the real pages and sign-in lands on the workforce home (13.7148ms)
@@ -27,18 +28,18 @@
 ✔ real React HR forms preserve drafts, staff scope, retry keys and denial privacy (10379.0527ms)
 ✔ existing sign-in gate and all18 exact role POST contracts are preserved in EN/FR (80.7186ms)
 ✔ featured role order uses existing catalogue and accessible disclosure preserves all other accounts (21.3859ms)
-{"loginUiChecks":6,"artifactDirectory":"C:\\Users\\FLEXNE~1\\AppData\\Local\\Temp\\synqoria-login-ui-EC6Mro","qualification":"actual_page_SSR_real_Chrome_no_auth_requests_or_session"}
+{"loginUiChecks":6,"artifactDirectory":"C:\\Users\\FLEXNE~1\\AppData\\Local\\Temp\\former-product-login-ui-EC6Mro","qualification":"actual_page_SSR_real_Chrome_no_auth_requests_or_session"}
 ✔ actual SSR login HTML remains readable in Chrome EN/FR320/768/1440 (4371.4602ms)
-(node:19452) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Flex%20Network/.codex/worktrees/synqoria-platform-ui/repo/apps/web/components/encounters/encounter-context.ts is not specified and it doesn't parse as CommonJS.
+(node:19452) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Flex%20Network/.codex/worktrees/former-product-platform-ui/repo/apps/web/components/encounters/encounter-context.ts is not specified and it doesn't parse as CommonJS.
 Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
-To eliminate this warning, add "type": "module" to \\?\C:\Users\Flex Network\.codex\worktrees\synqoria-platform-ui\repo\apps\web\package.json.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\Flex Network\.codex\worktrees\former-product-platform-ui\repo\apps\web\package.json.
 (Use `node --trace-warnings ...` to show where the warning was created)
 ✔ encounter handoff validates and copies both identifiers once (2.6519ms)
 ✔ stale and malformed context is not restored (0.316ms)
 ✔ modified clicks cannot update the current tab record context (0.3613ms)
-(node:18992) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Flex%20Network/.codex/worktrees/synqoria-platform-ui/repo/apps/web/lib/diagnoses/proxy-policy.ts is not specified and it doesn't parse as CommonJS.
+(node:18992) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Flex%20Network/.codex/worktrees/former-product-platform-ui/repo/apps/web/lib/diagnoses/proxy-policy.ts is not specified and it doesn't parse as CommonJS.
 Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
-To eliminate this warning, add "type": "module" to \\?\C:\Users\Flex Network\.codex\worktrees\synqoria-platform-ui\repo\apps\web\package.json.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\Flex Network\.codex\worktrees\former-product-platform-ui\repo\apps\web\package.json.
 (Use `node --trace-warnings ...` to show where the warning was created)
 ✔ the diagnosis BFF allows exactly the documented routes and nothing else (3.1292ms)
 ✔ the diagnosis proxy is authenticated, CSRF protected, origin pinned and bounded (2.2477ms)
@@ -54,9 +55,9 @@ To eliminate this warning, add "type": "module" to \\?\C:\Users\Flex Network\.co
 ✔ M05-S01 hands off to the note editor without identifiers in the URL (4.6208ms)
 ✔ M05-S02 edits the four specified sections through set_section and remove_section and can start a draft (1.9519ms)
 ✔ M05-S04 shows active diagnoses and never reports none for a failed read (1.8007ms)
-(node:3216) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Flex%20Network/.codex/worktrees/synqoria-platform-ui/repo/apps/web/lib/m05/note-editor-state.ts is not specified and it doesn't parse as CommonJS.
+(node:3216) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Flex%20Network/.codex/worktrees/former-product-platform-ui/repo/apps/web/lib/m05/note-editor-state.ts is not specified and it doesn't parse as CommonJS.
 Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
-To eliminate this warning, add "type": "module" to \\?\C:\Users\Flex Network\.codex\worktrees\synqoria-platform-ui\repo\apps\web\package.json.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\Flex Network\.codex\worktrees\former-product-platform-ui\repo\apps\web\package.json.
 (Use `node --trace-warnings ...` to show where the warning was created)
 ✔ a title-only save preserves unsent body and every other section (2.7348ms)
 ✔ a body-only save preserves the unrelated title and sections (0.6169ms)
@@ -87,11 +88,11 @@ To eliminate this warning, add "type": "module" to \\?\C:\Users\Flex Network\.co
 ✔ nursing workflow retains approved routes, actions and safety boundaries (419.3199ms)
 ✔ nurse layout has readable labels and one responsive work surface (1.8692ms)
 ✔ nursing context changes invalidate old details and unsaved transitions require a choice (0.3397ms)
-{"nurseUiArtifacts":"C:\\Users\\FLEXNE~1\\AppData\\Local\\Temp\\synqoria-nurse-ui-evidence-xDBrQS"}
+{"nurseUiArtifacts":"C:\\Users\\FLEXNE~1\\AppData\\Local\\Temp\\former-product-nurse-ui-evidence-xDBrQS"}
 ✔ real React nurse workflow carries context, protects drafts, returns to worklist and fails closed (11234.5657ms)
-(node:17644) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Flex%20Network/.codex/worktrees/synqoria-platform-ui/repo/apps/web/components/lab/lab-workflow.ts is not specified and it doesn't parse as CommonJS.
+(node:17644) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Flex%20Network/.codex/worktrees/former-product-platform-ui/repo/apps/web/components/lab/lab-workflow.ts is not specified and it doesn't parse as CommonJS.
 Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
-To eliminate this warning, add "type": "module" to \\?\C:\Users\Flex Network\.codex\worktrees\synqoria-platform-ui\repo\apps\web\package.json.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\Flex Network\.codex\worktrees\former-product-platform-ui\repo\apps\web\package.json.
 (Use `node --trace-warnings ...` to show where the warning was created)
 ✔ workflow carries only validated order/specimen identifiers once (3.0997ms)
 ✔ a different task cannot consume the selected order (0.3287ms)
@@ -103,16 +104,16 @@ To eliminate this warning, add "type": "module" to \\?\C:\Users\Flex Network\.co
 ✔ record reads and refusal rendering have explicit scope and pending protections (0.7469ms)
 ✔ release uncertainty and backend authorisation remain the action authority (0.7498ms)
 ✔ pharmacy typography and responsive controls use flat20px styling (0.6078ms)
-(node:20204) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Flex%20Network/.codex/worktrees/synqoria-platform-ui/repo/apps/web/lib/insurance/proxy-policy.ts is not specified and it doesn't parse as CommonJS.
+(node:20204) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Flex%20Network/.codex/worktrees/former-product-platform-ui/repo/apps/web/lib/insurance/proxy-policy.ts is not specified and it doesn't parse as CommonJS.
 Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
-To eliminate this warning, add "type": "module" to \\?\C:\Users\Flex Network\.codex\worktrees\synqoria-platform-ui\repo\apps\web\package.json.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\Flex Network\.codex\worktrees\former-product-platform-ui\repo\apps\web\package.json.
 (Use `node --trace-warnings ...` to show where the warning was created)
 ✔ M20 workbench covers all six canonical screens bilingually with states and confirmations (7.4838ms)
 ✔ M20 BFF is authenticated, CSRF protected, origin pinned and never reaches payer configuration (98.5963ms)
 ✔ M20 client parsers refuse malformed services and evidence instead of guessing (11.5442ms)
-(node:5752) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Flex%20Network/.codex/worktrees/synqoria-platform-ui/repo/apps/web/lib/m31/template-designer.ts is not specified and it doesn't parse as CommonJS.
+(node:5752) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Flex%20Network/.codex/worktrees/former-product-platform-ui/repo/apps/web/lib/m31/template-designer.ts is not specified and it doesn't parse as CommonJS.
 Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
-To eliminate this warning, add "type": "module" to \\?\C:\Users\Flex Network\.codex\worktrees\synqoria-platform-ui\repo\apps\web\package.json.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\Flex Network\.codex\worktrees\former-product-platform-ui\repo\apps\web\package.json.
 (Use `node --trace-warnings ...` to show where the warning was created)
 ✔ a valid definition has no problems (7.4204ms)
 ✔ problems name the failing rule (1.4267ms)
@@ -125,9 +126,9 @@ To eliminate this warning, add "type": "module" to \\?\C:\Users\Flex Network\.co
 ✔ no e-signature provider ships (2.476ms)
 ✔ M31 document print: French text is written with its accents (no unaccented forms of common words) (33.9259ms)
 ✔ the M31 back link and its menu label are localized, one language at a time (1.6656ms)
-(node:6380) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Flex%20Network/.codex/worktrees/synqoria-platform-ui/repo/apps/web/lib/m31/template-editor-state.ts is not specified and it doesn't parse as CommonJS.
+(node:6380) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Flex%20Network/.codex/worktrees/former-product-platform-ui/repo/apps/web/lib/m31/template-editor-state.ts is not specified and it doesn't parse as CommonJS.
 Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
-To eliminate this warning, add "type": "module" to \\?\C:\Users\Flex Network\.codex\worktrees\synqoria-platform-ui\repo\apps\web\package.json.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\Flex Network\.codex\worktrees\former-product-platform-ui\repo\apps\web\package.json.
 (Use `node --trace-warnings ...` to show where the warning was created)
 ✔ late loads and invalidated commands cannot affect the selected context (1.7018ms)
 ✔ same id reopened receives a new generation (0.7672ms)
@@ -135,9 +136,9 @@ To eliminate this warning, add "type": "module" to \\?\C:\Users\Flex Network\.co
 ✔ readback binds identity, immutable storage receipt and version (2.9627ms)
 ✔ partial language lines and duplicate keys stay unsaved (0.965ms)
 ✔ comparison preserves array order and ignores object property insertion order (144.3078ms)
-(node:10464) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Flex%20Network/.codex/worktrees/synqoria-platform-ui/repo/apps/web/lib/m05/task-context.ts is not specified and it doesn't parse as CommonJS.
+(node:10464) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Flex%20Network/.codex/worktrees/former-product-platform-ui/repo/apps/web/lib/m05/task-context.ts is not specified and it doesn't parse as CommonJS.
 Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
-To eliminate this warning, add "type": "module" to \\?\C:\Users\Flex Network\.codex\worktrees\synqoria-platform-ui\repo\apps\web\package.json.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\Flex Network\.codex\worktrees\former-product-platform-ui\repo\apps\web\package.json.
 (Use `node --trace-warnings ...` to show where the warning was created)
 ✔ a fresh, well-formed hand-off is accepted and lower-cased (10.6283ms)
 ✔ expired, future-dated, untimed or malformed hand-offs are refused (0.9116ms)

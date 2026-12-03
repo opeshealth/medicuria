@@ -1,4 +1,5 @@
-COMMAND ["java", "-ea", "-cp", "/tmp/synqoria-v280-classes", "org.synqoria.scheduling.AppointmentWorkflowPreflightTest"]
+Historical transcription. Original Git blob 871c2f9b768803fef5387980ec7e5b819fd7a48c. See evidence/ARCHIVE.md.
+COMMAND ["java", "-ea", "-cp", "/tmp/former-product-v280-classes", "org.former-product.scheduling.AppointmentWorkflowPreflightTest"]
 EXIT_CODE 0
 PASS P06-B0006 11 preflight authorization/transition/conflict/outbox assertions (no DB write)
 

@@ -2,7 +2,7 @@
   "checkpoint": "v0.61.0",
   "base_zip_sha256": "c6b4e73cc4f0234ee175d9c87dc17850f0a65dba675c47040a4ec6146b71470a",
   "changed": {
-    "SYNQORIA_STATUS_v0.61.0.md": {
+    "former-product_STATUS_v0.61.0.md": {
       "previous_sha256": null,
       "new_sha256": "924ba08d99f0b2b4e5f073a59ea6bf28aeb405307127e3f94af79f48f85e0a54"
     },
@@ -182,7 +182,7 @@
       "previous_sha256": "b2c4c0e2d7f534511e43305cf1d4199c54305f9b674b48c79466bf6afd0c7b47",
       "new_sha256": "86a33ef158d054e872bf93c7db709850cfc6f47647167f4e1a6df3ca1385cc79"
     },
-    "contracts/openapi/synqoria-m040506-restricted-v1.json": {
+    "contracts/openapi/former-product-m040506-restricted-v1.json": {
       "previous_sha256": null,
       "new_sha256": "f5406c39102a1214caa7f13fb09143f7e63a6ee5b2984e5980d50e4933b3a6e2"
     },
@@ -198,19 +198,19 @@
       "previous_sha256": "29c3b61178773ddf280f494ec8645c377cd6a01e01c71cac856c5869293502d5",
       "new_sha256": "4146bed47024eec910d36c4f541017a3350b145663e7867cdd9ffc7baf07747f"
     },
-    "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalHttpBoundaryTest.java": {
+    "services/clinical-core/src/test/java/org/former-product/longitudinal/LongitudinalHttpBoundaryTest.java": {
       "previous_sha256": null,
       "new_sha256": "c88b8a41b7caf11c5f48eb8c0d1294d376af074fefd89b8d5b1dc0442ea2423d"
     },
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalStrictJson.java": {
+    "services/clinical-core/src/main/java/org/former-product/longitudinal/LongitudinalStrictJson.java": {
       "previous_sha256": null,
       "new_sha256": "daa73d16a75ef415361fc0e115f75cbe33cef8381f726f49826e8c732465cc0a"
     },
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalAuthenticatedGateway.java": {
+    "services/clinical-core/src/main/java/org/former-product/longitudinal/LongitudinalAuthenticatedGateway.java": {
       "previous_sha256": null,
       "new_sha256": "56f318be99609aaec4a00b58d95619bf69d54f94c70aba201560f3eea9872ff1"
     },
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalHttpHandler.java": {
+    "services/clinical-core/src/main/java/org/former-product/longitudinal/LongitudinalHttpHandler.java": {
       "previous_sha256": null,
       "new_sha256": "e08f93fd35e149ac3ef9f3c054d9d683e0203261a88f7de7c3b1711c48ec2247"
     },

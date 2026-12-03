@@ -4,7 +4,7 @@ import { recordCrossing, scanKind } from '../src/attendance.ts';
 import { readConfig } from '../src/controller.ts';
 
 const id='d665283f-1d66-4a12-8860-bdfb46bfa8b7', key='f185d7ed-d2c5-49ed-8fe6-e4bb4a085093';
-const gate='SYNQORIA:GATE:1:'+id, badge='SYNQORIA:BADGE:1:'+id;
+const gate='Medicuria:GATE:1:'+id, badge='Medicuria:BADGE:1:'+id;
 const challenge='a'.repeat(64), proof='NORTH.1795940701.'+'A'.repeat(86), origin='https://gate.test';
 const receipt={visitId:id,commandId:key,staffNumber:'SYNTH01',direction:'IN',at:'2026-11-29T13:00:00Z',gate:'NORTH'};
 const reply=(status,j)=>({ok:status<300,status,json:async()=>j});
@@ -74,9 +74,9 @@ test('a receipt for another command or without the recorded staff ID cannot ackn
  }
 });
 test('HR audience exchange is restricted to the staff app and an HTTPS HR endpoint',()=>{
- const config={EXPO_PUBLIC_SYNQORIA_OIDC_ISSUER:'https://issuer.test',EXPO_PUBLIC_SYNQORIA_STAFF_CLIENT_ID:'staff',
-  EXPO_PUBLIC_SYNQORIA_PATIENT_CLIENT_ID:'patient',EXPO_PUBLIC_SYNQORIA_OFFLINE_API:'https://offline.test',EXPO_PUBLIC_SYNQORIA_OFFLINE_AUDIENCE:'offline',
-  EXPO_PUBLIC_SYNQORIA_HR_API:'https://hr.test/api/v1/hr',EXPO_PUBLIC_SYNQORIA_HR_AUDIENCE:'hr'};
+ const config={EXPO_PUBLIC_MEDICURIA_OIDC_ISSUER:'https://issuer.test',EXPO_PUBLIC_MEDICURIA_STAFF_CLIENT_ID:'staff',
+  EXPO_PUBLIC_MEDICURIA_PATIENT_CLIENT_ID:'patient',EXPO_PUBLIC_MEDICURIA_OFFLINE_API:'https://offline.test',EXPO_PUBLIC_MEDICURIA_OFFLINE_AUDIENCE:'offline',
+  EXPO_PUBLIC_MEDICURIA_HR_API:'https://hr.test/api/v1/hr',EXPO_PUBLIC_MEDICURIA_HR_AUDIENCE:'hr'};
  assert.equal(readConfig(config,'staff').hrAudience,'hr');assert.equal(readConfig(config,'patient').hrApi,null);
- assert.equal(readConfig({...config,EXPO_PUBLIC_SYNQORIA_HR_API:'http://hr.test/api/v1/hr'},'staff').hrApi,null);
+ assert.equal(readConfig({...config,EXPO_PUBLIC_MEDICURIA_HR_API:'http://hr.test/api/v1/hr'},'staff').hrApi,null);
 });

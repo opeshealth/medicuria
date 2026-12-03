@@ -8,7 +8,7 @@ const P='00000000-0000-0000-0000-000000000003',C='00000000-0000-0000-0000-000000
   CMD='11111111-1111-1111-1111-111111111111',OBSID='22222222-2222-2222-2222-222222222222';
 const scope={patientId:P,caseId:C,expectedRevision:1};
 function data(a){switch(a.kind){case 'text':return {text:'clinician-provided evidence'};case 'reference':return {reference:ST};case 'observation':return {observation:{id:OBSID,code:'clinician-source-code',value:'37.2',unit:'recorded-unit',takenAt:'2026-10-30T14:30:00Z',...(a.action==='OBSERVATION_CORRECTION'?{replaces:ST}:{})}};default:return {};}}
-const backend=fs.readFileSync(path.join(__dirname,'../../../services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java'),'utf8');
+const backend=fs.readFileSync(path.join(__dirname,'../../../services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java'),'utf8');
 const actionBranch=backend.split('UnaryOperator<TriageCase> action=switch(input.action()) {')[1].split('   default ->')[0];
 const backendActions=[...actionBranch.matchAll(/case "([A-Z_]+)"/g)].map(m=>m[1]).sort();
 test('catalog aligns exactly with 49 actual Java M03 mutation handlers',()=>{
@@ -44,7 +44,7 @@ test('observation correction requires lineage, not pseudo-medical inference',()=
 });
 test('client rejects offline clinical writes and never invokes network',async()=>{
  let calls=0;const t={token:async()=>{calls++;return 'syntheticVerifiedToken_12345'},fetch:async()=>{calls++;throw Error('network was called')},isOnline:()=>false};
- const client=triageClient('https://synqoria.example/',t);
+ const client=triageClient('https://medicuria.example/',t);
  await assert.rejects(client.command(scope,CMD,'ASSESSMENT_BEGIN'),e=>e instanceof TriageTransportError&&e.category==='unavailable');assert.equal(calls,0);
 });
 test('network transport uses volatile bearer, no credentials, no-store, redirect denial',async()=>{

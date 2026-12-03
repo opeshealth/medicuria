@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03 — server-only authorization-code + PKCE handshake boundary.
+ * Medicuria P03 — server-only authorization-code + PKCE handshake boundary.
  *
  * Source-only until integrated with a TRUSTED OIDC token endpoint, one-time
  * replay store, IdP revocation and scoped workforce/tenant-cell authorization.
@@ -8,8 +8,8 @@
  */
 import {createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual} from "node:crypto";
 
-export const OIDC_FLOW_COOKIE="__Host-synqoria-oidc-flow";
-const AAD=Buffer.from("synqoria-oidc-pkce-handshake-v1","utf8");
+export const OIDC_FLOW_COOKIE="__Host-medicuria-oidc-flow";
+const AAD=Buffer.from("medicuria-oidc-pkce-handshake-v1","utf8");
 const FLOW_MS=300000;
 const b64=b=>Buffer.from(b).toString("base64url");
 const tokenPattern=/^[A-Za-z0-9_-]{32,128}$/;

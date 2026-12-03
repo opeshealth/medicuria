@@ -17,14 +17,14 @@ function exchangerFor(fetcher){
 }
 
 export function exchangeSessionConfigured(env){
- return ["SYNQORIA_OPS_OIDC_ISSUER","SYNQORIA_OPS_OIDC_CLIENT_ID","SYNQORIA_OPS_OIDC_CLIENT_SECRET","SYNQORIA_CLINICAL_OIDC_AUDIENCE"].every(n=>typeof env?.[n]==="string"&&env[n].length>0);
+ return ["MEDICURIA_OPS_OIDC_ISSUER","MEDICURIA_OPS_OIDC_CLIENT_ID","MEDICURIA_OPS_OIDC_CLIENT_SECRET","MEDICURIA_CLINICAL_OIDC_AUDIENCE"].every(n=>typeof env?.[n]==="string"&&env[n].length>0);
 }
 function sessionToken(request){
  const parts=(request.headers.get("cookie")||"").split(";").map(x=>x.trim()).filter(x=>x.startsWith(COOKIE+"="));
  return parts.length===1?parts[0].slice(COOKIE.length+1):null;
 }
 async function tokenEndpoint(env,fetcher){
- const issuer=env.SYNQORIA_OPS_OIDC_ISSUER.replace(/\/$/,"");
+ const issuer=env.MEDICURIA_OPS_OIDC_ISSUER.replace(/\/$/,"");
  if(!issuer.startsWith("https://"))throw new Error("issuer");
  const r=await fetcher(issuer+"/.well-known/openid-configuration",{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(6000)});
  if(r.status!==200)throw new Error("discovery");
@@ -49,7 +49,7 @@ export function createExchangedSessionResolver({env,origin,fetcher=fetch,now=Dat
   const subject=sessionToken(request);
   if(!subject)throw new Error("no session");
   const endpoint=await tokenEndpoint(env,fetcher);
-  const result=await exchange(subject,"clinical",{audiences:env,clientId:env.SYNQORIA_OPS_OIDC_CLIENT_ID,clientSecret:env.SYNQORIA_OPS_OIDC_CLIENT_SECRET,tokenEndpoint:endpoint,maxLoginAgeSeconds:env.SYNQORIA_OIDC_MAX_LOGIN_AGE_SECONDS});
+  const result=await exchange(subject,"clinical",{audiences:env,clientId:env.MEDICURIA_OPS_OIDC_CLIENT_ID,clientSecret:env.MEDICURIA_OPS_OIDC_CLIENT_SECRET,tokenEndpoint:endpoint,maxLoginAgeSeconds:env.MEDICURIA_OIDC_MAX_LOGIN_AGE_SECONDS});
   if(!result.ok)throw new Error(result.error);
   const r=await fetcher(origin+"/api/v1/security/session",{headers:{Accept:"application/json",Authorization:"Bearer "+result.token},cache:"no-store",credentials:"omit",redirect:"error",signal:AbortSignal.timeout(7000)});
   if(r.status!==200)throw new Error("session refused");

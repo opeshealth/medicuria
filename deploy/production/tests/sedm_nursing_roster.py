@@ -11,7 +11,7 @@ import unittest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
-CHART = ROOT / "deploy/production/chart/synqoria"
+CHART = ROOT / "deploy/production/chart/medicuria"
 HELM = "helm"
 ACTOR = "10000000-0000-4000-8000-000000000001"
 FACILITIES = ["20000000-0000-4000-8000-000000000001", "20000000-0000-4000-8000-000000000002"]
@@ -43,7 +43,7 @@ class NursingRosterChart(unittest.TestCase):
     def test_default_does_not_provision_tokens_or_enable_nursing(self):
         docs = documents({})
         container = resource(docs, "Deployment", "clinical-core")["spec"]["template"]["spec"]["containers"][0]
-        self.assertFalse(any(entry["name"].startswith("SYNQORIA_M10_") for entry in container["env"]))
+        self.assertFalse(any(entry["name"].startswith("MEDICURIA_M10_") for entry in container["env"]))
         self.assertFalse(any("m10-roster" in doc["metadata"]["name"] for doc in docs))
 
     def test_live_facility_files_are_private_rotating_and_isolated(self):
@@ -53,13 +53,13 @@ class NursingRosterChart(unittest.TestCase):
         env = {e["name"]: e.get("value") for e in container["env"]}
         hr = resource(docs, "Deployment", "hr-payroll-core")["spec"]["template"]["spec"]["containers"][0]
         hr_env = {e["name"]: e.get("value") for e in hr["env"]}
-        self.assertEqual(env["SYNQORIA_M10_ROSTER_ORIGIN"], "https://hr.render.invalid")
-        self.assertEqual(env["SYNQORIA_M10_ROSTER_AUDIENCE"], hr_env["SYNQORIA_HR_OIDC_AUDIENCE"])
-        self.assertEqual(env["SYNQORIA_M10_ROSTER_ISSUER"], hr_env["SYNQORIA_HR_OIDC_ISSUER"])
-        self.assertEqual(env["SYNQORIA_M10_ROSTER_SERVICE_ACTOR_ID"], ACTOR)
-        self.assertNotIn("SYNQORIA_M10_ENABLED", env)
+        self.assertEqual(env["MEDICURIA_M10_ROSTER_ORIGIN"], "https://hr.render.invalid")
+        self.assertEqual(env["MEDICURIA_M10_ROSTER_AUDIENCE"], hr_env["MEDICURIA_HR_OIDC_AUDIENCE"])
+        self.assertEqual(env["MEDICURIA_M10_ROSTER_ISSUER"], hr_env["MEDICURIA_HR_OIDC_ISSUER"])
+        self.assertEqual(env["MEDICURIA_M10_ROSTER_SERVICE_ACTOR_ID"], ACTOR)
+        self.assertNotIn("MEDICURIA_M10_ENABLED", env)
         mount = next(v for v in container["volumeMounts"] if v["name"] == "nursing-roster")
-        self.assertEqual(mount, {"name": "nursing-roster", "mountPath": env["SYNQORIA_M10_ROSTER_TOKEN_DIR"], "readOnly": True})
+        self.assertEqual(mount, {"name": "nursing-roster", "mountPath": env["MEDICURIA_M10_ROSTER_TOKEN_DIR"], "readOnly": True})
         p = next(v for v in pod["volumes"] if v["name"] == "nursing-roster")["projected"]
         self.assertEqual(p["defaultMode"], 0o440)
         self.assertEqual(len(p["sources"]), len(FACILITIES))

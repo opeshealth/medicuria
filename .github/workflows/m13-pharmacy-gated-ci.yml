@@ -3,12 +3,12 @@ on:
   pull_request:
     paths:
       - 'services/pharmacy-core/**'
-      - 'services/clinical-core/src/main/java/org/synqoria/medication/**'
-      - 'services/clinical-core/src/main/java/org/synqoria/production/**'
-      - 'services/clinical-core/src/it/java/org/synqoria/medication/**'
+      - 'services/clinical-core/src/main/java/org/medicuria/medication/**'
+      - 'services/clinical-core/src/main/java/org/medicuria/production/**'
+      - 'services/clinical-core/src/it/java/org/medicuria/medication/**'
       - 'services/clinical-core/db/**'
       - 'docs/program/mega600/M08_RELEASE_TICKET_CONTRACT_2026-11-09.md'
-      - 'contracts/openapi/synqoria-m13-pharmacy-v1.json'
+      - 'contracts/openapi/medicuria-m13-pharmacy-v1.json'
       - 'tools/gen_m13_openapi.py'
       - 'tools/pg_required/**'
       - 'tests/test_m13_pharmacy_contract.py'
@@ -25,7 +25,7 @@ on:
       - main
     paths:
       - 'services/pharmacy-core/**'
-      - 'contracts/openapi/synqoria-m13-pharmacy-v1.json'
+      - 'contracts/openapi/medicuria-m13-pharmacy-v1.json'
       - '.github/workflows/m13-pharmacy-gated-ci.yml'
 permissions:
   contents: read
@@ -48,7 +48,7 @@ jobs:
       - name: Contract is generated from the service and must not drift
         run: |
           python tools/gen_m13_openapi.py
-          git diff --exit-code contracts/openapi/synqoria-m13-pharmacy-v1.json
+          git diff --exit-code contracts/openapi/medicuria-m13-pharmacy-v1.json
       - run: python -m unittest tests.test_m13_pharmacy_contract tests.test_pg_skip_inventory tests.test_mega600_registers -v
       - run: python tools/verify_module_acceptance.py
       - name: BFF policy, dark-by-default gate and screen contracts
@@ -70,39 +70,39 @@ jobs:
       - name: Disposable PostgreSQL 18.6
         run: |
           set -euo pipefail
-          docker run -d --name synqoria-m13-pg -e POSTGRES_PASSWORD=m13-ci-admin -e POSTGRES_DB=m13_ci -p 127.0.0.1:5432:5432 postgres:18.6
+          docker run -d --name medicuria-m13-pg -e POSTGRES_PASSWORD=m13-ci-admin -e POSTGRES_DB=m13_ci -p 127.0.0.1:5432:5432 postgres:18.6
           for i in $(seq 1 60); do
-            docker exec synqoria-m13-pg psql -U postgres -d m13_ci -Atc 'SELECT 1' 2>/dev/null | grep -qx 1 && break
+            docker exec medicuria-m13-pg psql -U postgres -d m13_ci -Atc 'SELECT 1' 2>/dev/null | grep -qx 1 && break
             sleep 1
           done
       - name: Real clinical-core M08 for the adapter test - its own database, restricted roles, every migration then every overlay, harness classpath
         run: |
           set -euo pipefail
-          docker exec synqoria-m13-pg psql -U postgres -d m13_ci -v ON_ERROR_STOP=1 -c 'CREATE DATABASE cc_ci'
-          for role in synqoria_clinical_runtime synqoria_outbox_dispatcher synqoria_lookup_indexer; do
-            docker exec synqoria-m13-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE $role LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
+          docker exec medicuria-m13-pg psql -U postgres -d m13_ci -v ON_ERROR_STOP=1 -c 'CREATE DATABASE cc_ci'
+          for role in medicuria_clinical_runtime medicuria_outbox_dispatcher medicuria_lookup_indexer; do
+            docker exec medicuria-m13-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE $role LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
           done
           for migration in services/clinical-core/db/migration/V[0-9]*.sql services/clinical-core/db/runtime-authority/R[0-9]*.sql; do
-            docker exec -i synqoria-m13-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -q < "$migration"
+            docker exec -i medicuria-m13-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -q < "$migration"
           done
           cd services/clinical-core
           mvn -B -ntp -q test-compile dependency:build-classpath -Dmdep.outputFile=target/it.cp -Dmdep.includeScope=test
-          echo "SYNQORIA_M13_M08_HARNESS_CP=$PWD/target/test-classes:$PWD/target/classes:$(cat target/it.cp)" >> "$GITHUB_ENV"
+          echo "MEDICURIA_M13_M08_HARNESS_CP=$PWD/target/test-classes:$PWD/target/classes:$(cat target/it.cp)" >> "$GITHUB_ENV"
       - name: M13 tests against the real database (the fixture applies V001+ then the R overlay), adapter against real M08 over HTTP
         working-directory: services/pharmacy-core
         env:
-          SYNQORIA_PHARMACY_PG_TEST: '1'
-          SYNQORIA_PHARMACY_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m13_ci
-          SYNQORIA_PHARMACY_TEST_ADMIN_USER: postgres
-          SYNQORIA_PHARMACY_TEST_ADMIN_PASSWORD: m13-ci-admin
-          SYNQORIA_CC_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
-          SYNQORIA_CC_TEST_DB_USER: synqoria_clinical_runtime
-          SYNQORIA_CC_TEST_DB_PASSWORD: cc-ci-only
-          SYNQORIA_CC_TEST_ADMIN_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
-          SYNQORIA_CC_TEST_ADMIN_USER: postgres
-          SYNQORIA_CC_TEST_ADMIN_PASSWORD: m13-ci-admin
-          SYNQORIA_CC_TEST_INDEXER_USER: synqoria_lookup_indexer
-          SYNQORIA_CC_TEST_INDEXER_PASSWORD: cc-ci-only
+          MEDICURIA_PHARMACY_PG_TEST: '1'
+          MEDICURIA_PHARMACY_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m13_ci
+          MEDICURIA_PHARMACY_TEST_ADMIN_USER: postgres
+          MEDICURIA_PHARMACY_TEST_ADMIN_PASSWORD: m13-ci-admin
+          MEDICURIA_CC_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
+          MEDICURIA_CC_TEST_DB_USER: medicuria_clinical_runtime
+          MEDICURIA_CC_TEST_DB_PASSWORD: cc-ci-only
+          MEDICURIA_CC_TEST_ADMIN_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
+          MEDICURIA_CC_TEST_ADMIN_USER: postgres
+          MEDICURIA_CC_TEST_ADMIN_PASSWORD: m13-ci-admin
+          MEDICURIA_CC_TEST_INDEXER_USER: medicuria_lookup_indexer
+          MEDICURIA_CC_TEST_INDEXER_PASSWORD: cc-ci-only
         run: mvn -B -ntp test
       - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
         run: python3 tools/assert_surefire_ran.py services/pharmacy-core/target/surefire-reports --required tools/pg_required/pharmacy-core.txt --allow tools/pg_skip_allowlist.txt

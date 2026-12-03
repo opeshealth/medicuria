@@ -1,4 +1,4 @@
-# SYNQORIA v0.34.0 checkpoint
+# MEDICURIA v0.34.0 checkpoint
 
 3/10 targeted batches completed: P06-B0029 to P06-B0031. 17 new assertions passed after correcting the initial overly broad Java compilation command. No live PostgreSQL integration.
 

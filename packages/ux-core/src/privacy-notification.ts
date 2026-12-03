@@ -8,5 +8,5 @@ const copy:Readonly<Record<SafeNoticeKind,{en:string;fr:string}>>={
 };
 export function privacyNotification(kind:unknown,locale:'en'|'fr'):{title:string;body:string;data:Record<string,never>;containsClinicalData:false}|null{
  if(typeof kind!=='string'||!Object.prototype.hasOwnProperty.call(copy,kind)||!['en','fr'].includes(locale))return null;
- return {title:'SYNQORIA',body:copy[kind as SafeNoticeKind][locale],data:{},containsClinicalData:false};
+ return {title:'Medicuria',body:copy[kind as SafeNoticeKind][locale],data:{},containsClinicalData:false};
 }

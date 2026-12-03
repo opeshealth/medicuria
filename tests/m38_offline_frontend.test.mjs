@@ -14,7 +14,7 @@ const policy = await imp("lib/offline/proxy-policy.ts");
 const client = await imp("lib/offline/client.ts");
 const read = p => readFileSync(join(web, p), "utf8");
 const U = "123e4567-e89b-42d3-a456-426614174000";
-const javaDir = join(root, "services/offline-sync-core/src/main/java/org/synqoria/offline");
+const javaDir = join(root, "services/offline-sync-core/src/main/java/org/medicuria/offline");
 const compDir = join(web, "components/offline");
 const tsx = () => readdirSync(compDir).filter(x => x.endsWith(".tsx"));
 
@@ -103,7 +103,7 @@ test("the five canonical routes, hub and guarded proxy exist", () => {
  }
  assert.ok(existsSync(join(web, "app/workforce/offline/page.tsx")));
  const proxy = read("app/api/offline/proxy/[...segments]/route.ts");
- for (const needle of ["isAllowed", "opsCheckCsrf", "opsCheckOrigin", "Idempotency-Key", 'redirect:"error"', "no-store", "SYNQORIA_OFFLINE_API_ORIGIN", "/api/v1/offline/"]) assert.ok(proxy.includes(needle), needle);
+ for (const needle of ["isAllowed", "opsCheckCsrf", "opsCheckOrigin", "Idempotency-Key", 'redirect:"error"', "no-store", "MEDICURIA_OFFLINE_API_ORIGIN", "/api/v1/offline/"]) assert.ok(proxy.includes(needle), needle);
 });
 
 test("safety rules: no silent overwrite, independent decisions, evidence required, browser cannot upload commands", () => {

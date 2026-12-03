@@ -264,9 +264,9 @@
   "registers/v660-B0129-verified.json",
   "registers/v660-inbox-operations-batches.json"
  ],
- "binaryArchiveNote": "SYNQORIA_Baseline_v0.1.0.zip is a seed archive; its contents were not unpacked or attributed (unknown, not unbuilt)",
+ "binaryArchiveNote": "MEDICURIA_Baseline_v0.1.0.zip is a seed archive; its contents were not unpacked or attributed (unknown, not unbuilt)",
  "binaryArchivesInRepository": [
-  "evidence/seed/SYNQORIA_Baseline_v0.1.0.zip"
+  "evidence/seed/MEDICURIA_Baseline_v0.1.0.zip"
  ],
  "engineeringAndHandoffDocuments": [
   "docs/program/CONTINUOUS_RECONCILIATION_AND_NEXT_EXECUTION_2026-11-07.md",
@@ -278,7 +278,7 @@
   "docs/program/M35_INTEGRATIONS_ENGINEERING_2026-11-07.md",
   "docs/program/P03_VERIFIED_OIDC_OFFLINE_SESSION_HANDOFF_2026-11-07.md",
   "docs/program/PRODUCTION_SOURCE_RECONCILIATION_2026-11-07.md",
-  "docs/program/SYNQORIA_MULTI_CHAT_HANDOFF.md",
+  "docs/program/MEDICURIA_MULTI_CHAT_HANDOFF.md",
   "docs/program/V010_TRANSACTION_AND_MOBILE_REVIEW.md",
   "docs/program/V011_INTEGRATION_AND_SAFETY_REVIEW.md",
   "docs/program/V012_REGISTRATION_IMPLEMENTATION_REVIEW.md",
@@ -318,7 +318,7 @@
   "docs/program/handoffs/P07_B0120_B0129_v066.md",
   "docs/program/handoffs/P07_B0130_B0159_v067.md",
   "docs/program/handoffs/P07_B0130_B0159_v067_RESERVATION.txt",
-  "docs/program/handoffs/SYNQORIA_CROSS_CHAT_RECONCILIATION_2026-11-04.md"
+  "docs/program/handoffs/MEDICURIA_CROSS_CHAT_RECONCILIATION_2026-11-04.md"
  ],
  "engineeringNotes": [
   "docs/engineering/M03_TRIAGE_AUDIT_CONTINUITY_v0.55.0.md",
@@ -408,18 +408,18 @@
   "docs/recovery/v0271/run_v0271_regression.py",
   "docs/recovery/v0271/test_v0271_scheduling_ddl.py"
  ],
- "schemaVersion": "synqoria.reconciliation.historical.v1",
+ "schemaVersion": "medicuria.reconciliation.historical.v1",
  "statusCheckpointDocuments": [
-  "SYNQORIA_STATUS_v0.52.0.md",
-  "SYNQORIA_STATUS_v0.54.0.md",
-  "SYNQORIA_STATUS_v0.55.0.md",
-  "SYNQORIA_STATUS_v0.56.0.md",
-  "SYNQORIA_STATUS_v0.57.0.md",
-  "SYNQORIA_STATUS_v0.59.0.md",
-  "SYNQORIA_STATUS_v0.60.0.md",
-  "SYNQORIA_STATUS_v0.61.0.md",
-  "SYNQORIA_STATUS_v0.62.0.md",
-  "SYNQORIA_STATUS_v0.63.0.md",
+  "MEDICURIA_STATUS_v0.52.0.md",
+  "MEDICURIA_STATUS_v0.54.0.md",
+  "MEDICURIA_STATUS_v0.55.0.md",
+  "MEDICURIA_STATUS_v0.56.0.md",
+  "MEDICURIA_STATUS_v0.57.0.md",
+  "MEDICURIA_STATUS_v0.59.0.md",
+  "MEDICURIA_STATUS_v0.60.0.md",
+  "MEDICURIA_STATUS_v0.61.0.md",
+  "MEDICURIA_STATUS_v0.62.0.md",
+  "MEDICURIA_STATUS_v0.63.0.md",
   "docs/program/STATUS_v0.33.0.md",
   "docs/program/STATUS_v0.34.0.md",
   "docs/program/STATUS_v0.35.0.md",

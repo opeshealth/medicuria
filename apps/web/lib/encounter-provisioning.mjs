@@ -8,7 +8,7 @@ import {csrfMatches} from "./clinical-csrf.mjs";
 export async function writeEncounterProvisioning(request,patientId,encounterId,options={}){
  const env=options.env??process.env;
  if(!validUuid(patientId)||!validUuid(encounterId)||patientId!==patientId.toLowerCase()||encounterId!==encounterId.toLowerCase())return reject(400,"invalid_request");
- const expected=env.SYNQORIA_WEB_PUBLIC_ORIGIN;
+ const expected=env.MEDICURIA_WEB_PUBLIC_ORIGIN;
  if(typeof expected!=="string"||!expected)return reject(503,"web_origin_not_configured");
  if(request.headers.get("origin")!==expected)return reject(403,"origin_denied");
  if(!csrfMatches(request))return reject(403,"csrf_denied");

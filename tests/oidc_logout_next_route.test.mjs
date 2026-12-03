@@ -13,8 +13,8 @@ test("B0067 Next logout route delegates POST only to audited verified server run
 });
 test("B0067 unprovisioned logout denies without misleading 204 or leaking tokens",async()=>{
  const r=await dispatchVerifiedStaffAuthRoute("logout",new Request(
-  "https://staff.synqoria.org/api/auth/logout",{method:"POST",
-  headers:{origin:"https://staff.synqoria.org"}}));
+  "https://staff.medicuria.org/api/auth/logout",{method:"POST",
+  headers:{origin:"https://staff.medicuria.org"}}));
  assert.equal(r.status,503);
  assert.equal(r.headers.get("cache-control"),"no-store, private");
  assert.equal(r.headers.get("location"),null);

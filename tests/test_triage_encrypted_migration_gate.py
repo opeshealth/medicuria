@@ -9,11 +9,11 @@ class QuarantineEncryptedMigrationTests(unittest.TestCase):
    p=pathlib.Path(d)/'V016.sql';p.write_text(changed);return audit(p)
  def test_source_is_quarantined(self):self.assertEqual(audit(SOURCE)['append_only_triggers'],2)
  def test_public_grant_rejected(self):
-  with self.assertRaises(ValueError):self.audit_change(SOURCE.read_text()+'\nGRANT SELECT ON synqoria_triage_cases_quarantine TO PUBLIC;')
+  with self.assertRaises(ValueError):self.audit_change(SOURCE.read_text()+'\nGRANT SELECT ON medicuria_triage_cases_quarantine TO PUBLIC;')
  def test_policy_rejected(self):
-  with self.assertRaises(ValueError):self.audit_change(SOURCE.read_text()+'\nCREATE POLICY allow_all ON synqoria_triage_cases_quarantine USING (true);')
+  with self.assertRaises(ValueError):self.audit_change(SOURCE.read_text()+'\nCREATE POLICY allow_all ON medicuria_triage_cases_quarantine USING (true);')
  def test_missing_force_rls_rejected(self):
-  with self.assertRaises(ValueError):self.audit_change(SOURCE.read_text().replace('ALTER TABLE synqoria_triage_cases_quarantine FORCE ROW LEVEL SECURITY;',''))
+  with self.assertRaises(ValueError):self.audit_change(SOURCE.read_text().replace('ALTER TABLE medicuria_triage_cases_quarantine FORCE ROW LEVEL SECURITY;',''))
  def test_missing_encryption_column_rejected(self):
   with self.assertRaises(ValueError):self.audit_change(SOURCE.read_text().replace('snapshot_ciphertext bytea','snapshot_plaintext text'))
  def test_missing_event_trigger_rejected(self):

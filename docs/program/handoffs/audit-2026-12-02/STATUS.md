@@ -85,7 +85,7 @@ Re-checked on 3 December 2026 at 03:21, 03:36, 03:56 and 05:18 UTC: one refused 
     - an M02 reader identity whose grant lasts at most 15 minutes
     - clinical approval of which examinations each imaging resource performs; until then no examination can be booked
     - the M37 notification rules
-14. **M04 bed projection worker.** Production reports NOT_RUNNING until the site creates the `synqoria_outbox_dispatcher` login and the Helm chart passes `SYNQORIA_OUTBOX_DB_URL`, `_USER` and `_PASSWORD`. The chart change is still to be written.
+14. **M04 bed projection worker.** Production reports NOT_RUNNING until the site creates the `medicuria_outbox_dispatcher` login and the Helm chart passes `MEDICURIA_OUTBOX_DB_URL`, `_USER` and `_PASSWORD`. The chart change is still to be written.
 15. **M05 signing.** The site supplies its real credentialing registry and signing codes, and keeps application and database clocks synchronized.
 16. **M07 to M26 delivery.** The hospital provides a service that issues and renews the M26 writer token (15 minutes at most); delivery stops without it. It also commissions the delivery login, consent policy and terminology.
 17. **M08/M09 medicine content and scanning.** Pharmacy supplies a licensed, reviewed M30 formulary, rules and codes, and approves GTIN coding and the M36 scanner association procedure. The hospital issues the M30 and M36 service identities and facility tokens. Pharmacy also decides whether a newer formulary version should stop doses already ordered on the older one; today it does.

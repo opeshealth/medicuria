@@ -3,7 +3,7 @@ import test from "node:test";
 import {createServiceTokenExchanger} from "../apps/web/lib/service-token-exchange.mjs";
 
 const SESSION="s".repeat(40);
-const config={audiences:{SYNQORIA_SCHEDULING_OIDC_AUDIENCE:"aud-scheduling",SYNQORIA_CLINICAL_OIDC_AUDIENCE:"aud-clinical"},clientId:"web",clientSecret:"x".repeat(32),tokenEndpoint:"https://issuer.example/token"};
+const config={audiences:{MEDICURIA_SCHEDULING_OIDC_AUDIENCE:"aud-scheduling",MEDICURIA_CLINICAL_OIDC_AUDIENCE:"aud-clinical"},clientId:"web",clientSecret:"x".repeat(32),tokenEndpoint:"https://issuer.example/token"};
 const reply=(status,body)=>new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json"}});
 const issued=(token,expires=900)=>reply(200,{access_token:token,issued_token_type:"urn:ietf:params:oauth:token-type:access_token",token_type:"Bearer",expires_in:expires});
 
@@ -31,7 +31,7 @@ test("tokens are cached per audience and refreshed after expiry",async()=>{
 test("the pharmacy service exchanges to its own audience, fails closed without it, and is not capped by the clinical login limit",async()=>{
  const calls=[];
  const exchange=createServiceTokenExchanger({fetcher:async(url,init)=>{calls.push(new URLSearchParams(init.body));return issued("t".repeat(40));}});
- const withPharmacy={...config,audiences:{...config.audiences,SYNQORIA_PHARMACY_OIDC_AUDIENCE:"aud-pharmacy"}};
+ const withPharmacy={...config,audiences:{...config.audiences,MEDICURIA_PHARMACY_OIDC_AUDIENCE:"aud-pharmacy"}};
  const r=await exchange(SESSION,"pharmacy",withPharmacy);
  assert.equal(r.ok,true);assert.notEqual(r.token,SESSION);
  assert.equal(calls[0].get("audience"),"aud-pharmacy");

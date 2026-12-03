@@ -2,8 +2,8 @@
 import json, re, unittest
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
-SPEC_PATH = ROOT / 'contracts/openapi/synqoria-m040506-restricted-v1.json'
-JAVA_PATH = ROOT / 'services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalHttpHandler.java'
+SPEC_PATH = ROOT / 'contracts/openapi/medicuria-m040506-restricted-v1.json'
+JAVA_PATH = ROOT / 'services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalHttpHandler.java'
 
 def handler_suffixes(java):
     marker = '/encounters/([0-9a-f-]{36})/('

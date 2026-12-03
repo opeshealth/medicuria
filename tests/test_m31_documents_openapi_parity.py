@@ -6,7 +6,7 @@ import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-JAVA = ROOT / "services/operations-core/src/main/java/org/synqoria/operations"
+JAVA = ROOT / "services/operations-core/src/main/java/org/medicuria/operations"
 BASE = "/api/v1/operations/M31/documents"
 TYPES = {"UUID": "uuid", "String": "string", "long": "integer", "Map<String,Object>": "object"}
 
@@ -17,7 +17,7 @@ def read(name):
 
 class M31DocumentsContractTest(unittest.TestCase):
     def setUp(self):
-        self.doc = json.loads((ROOT / "contracts/openapi/synqoria-operations-m31-documents-v1.json").read_text(encoding="utf-8"))
+        self.doc = json.loads((ROOT / "contracts/openapi/medicuria-operations-m31-documents-v1.json").read_text(encoding="utf-8"))
         self.schemas = self.doc["components"]["schemas"]
         self.apis = {name: read(name) for name in ("DocumentPrintApi", "DocumentSigningApi")}
         self.print = read("DocumentPrintService")

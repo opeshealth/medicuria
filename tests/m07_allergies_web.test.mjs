@@ -6,14 +6,14 @@ import {sealStaffSession,STAFF_COOKIE} from "../apps/web/lib/clinical-session.mj
 import {handleAllergyRequest,moduleAuthorized,parseBody,parseEntry,VERBS,VOCABULARY} from "../apps/web/lib/allergies/allergy-bff.mjs";
 import {dict,errorText,label,detectLang} from "../apps/web/components/allergies/allergy-i18n.ts";
 const read=p=>readFileSync(p,"utf8");
-const SPEC=JSON.parse(read("contracts/openapi/synqoria-m07-allergies-v1.json"));
+const SPEC=JSON.parse(read("contracts/openapi/medicuria-m07-allergies-v1.json"));
 const actor="11111111-1111-4111-8111-111111111111",tenant="22222222-2222-4222-8222-222222222222",facility="33333333-3333-4333-8333-333333333333",
  patient="44444444-4444-4444-8444-444444444444",allergy="55555555-5555-4555-8555-555555555555",recon="66666666-6666-4666-8666-666666666666",cmd="a7777777-7777-4777-a777-777777777777";
 const REF="SYNTHETIC-AUTH-REF-0001";
-const env={SYNQORIA_STAFF_COOKIE_KEY:randomBytes(32).toString("hex"),SYNQORIA_TRUSTED_CELL_ORIGIN:"https://clinical.examplehospital.cm/",SYNQORIA_WEB_PUBLIC_ORIGIN:"https://staff.examplehospital.cm",SYNQORIA_M07_ENABLED:"true",SYNQORIA_M07_AUTHORIZATION_REF:REF};
+const env={MEDICURIA_STAFF_COOKIE_KEY:randomBytes(32).toString("hex"),MEDICURIA_TRUSTED_CELL_ORIGIN:"https://clinical.examplehospital.cm/",MEDICURIA_WEB_PUBLIC_ORIGIN:"https://staff.examplehospital.cm",MEDICURIA_M07_ENABLED:"true",MEDICURIA_M07_AUTHORIZATION_REF:REF};
 const stamp=Date.now(),token="VerifiedOpaqueToken1234567890";
 const ALL=["patient:view","allergy:read","allergy:record","allergy:correct","allergy:assess","allergy:reconcile","allergy:reconcile:check"];
-const cookie=(caps,e=env)=>sealStaffSession({issuer:"SYNQORIA_OIDC_VERIFIED_V1",actorId:actor,tenantId:tenant,facilityId:facility,bearer:token,issuedAt:stamp-2000,expiresAt:stamp+600000,capabilities:caps},{env:e,now:stamp});
+const cookie=(caps,e=env)=>sealStaffSession({issuer:"MEDICURIA_OIDC_VERIFIED_V1",actorId:actor,tenantId:tenant,facilityId:facility,bearer:token,issuedAt:stamp-2000,expiresAt:stamp+600000,capabilities:caps},{env:e,now:stamp});
 const json=(v,s=200)=>new Response(JSON.stringify(v),{status:s,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
 const entry=()=>({type:"allergy",verificationStatus:"confirmed",substance:{system:"urn:synthetic:substances",code:"S1",display:"Synthetic S1"},reactions:[{system:"urn:synthetic:manifestations",code:"R1",severity:"mild"}],sourceType:"PATIENT"});
 function req(method,verb,id,{body,caps=ALL,origin="https://staff.examplehospital.cm",headers={},e=env,search=""}={}){
@@ -31,7 +31,7 @@ function cell(calls,result={ok:true},status=200){
 const call=(r,verb,id,body,opts={})=>handleAllergyRequest(r,verb,id,body===undefined?null:(typeof body==="string"?body:JSON.stringify(body)),{env:opts.env??env,fetcher:opts.fetcher??cell([])});
 
 test("dark by default: every verb and method answers 503 module_not_authorized before anything else",async()=>{
- const off=[{},{SYNQORIA_M07_ENABLED:"true"},{SYNQORIA_M07_AUTHORIZATION_REF:REF},{...env,SYNQORIA_M07_ENABLED:"TRUE"},{...env,SYNQORIA_M07_ENABLED:"1"},{...env,SYNQORIA_M07_AUTHORIZATION_REF:"  "},{...env,SYNQORIA_M07_AUTHORIZATION_REF:"x"},{...env,SYNQORIA_M07_ENABLED:"false"}];
+ const off=[{},{MEDICURIA_M07_ENABLED:"true"},{MEDICURIA_M07_AUTHORIZATION_REF:REF},{...env,MEDICURIA_M07_ENABLED:"TRUE"},{...env,MEDICURIA_M07_ENABLED:"1"},{...env,MEDICURIA_M07_AUTHORIZATION_REF:"  "},{...env,MEDICURIA_M07_AUTHORIZATION_REF:"x"},{...env,MEDICURIA_M07_ENABLED:"false"}];
  for(const e of off){
   assert.equal(moduleAuthorized(e),false);
   for(const verb of [...Object.keys(VERBS),"nonsense"]){
@@ -45,7 +45,7 @@ test("dark by default: every verb and method answers 503 module_not_authorized b
 });
 
 test("enabled but with no trusted cell: 503 cell_not_integrated, and no session: 401",async()=>{
- const noCell={...env};delete noCell.SYNQORIA_TRUSTED_CELL_ORIGIN;
+ const noCell={...env};delete noCell.MEDICURIA_TRUSTED_CELL_ORIGIN;
  const r=await call(req("GET","summary",patient,{e:noCell}),"summary",patient,undefined,{env:noCell});
  assert.equal(r.status,503);assert.equal((await r.json()).code,"cell_not_integrated");
  const anon=await handleAllergyRequest(new Request("https://staff.examplehospital.cm/x",{method:"GET"}),"summary",patient,null,{env,fetcher:cell([])});
@@ -162,7 +162,7 @@ test("EN and FR cover exactly the same keys, every refusal code has text, and st
   assert.match(dict[lang].stateText_NOT_ASSESSED,lang==="en"?/NOT the same as no known allergies/:/PAS équivalent/);
   assert.match(dict[lang].stateText_UNKNOWN,lang==="en"?/NOT the same/:/PAS équivalent/);
  }
- const codes=new Set([...read("services/clinical-core/src/main/java/org/synqoria/allergy/AllergyHttpHandler.java").matchAll(/case "([a-z_]+)"(?:,"[a-z_]+")*->(?:403|404|409|412|422)/g)].flatMap(m=>[m[0].match(/"([a-z_]+)"/g)].flat()).flat().map(x=>x.replaceAll('"',"")));
+ const codes=new Set([...read("services/clinical-core/src/main/java/org/medicuria/allergy/AllergyHttpHandler.java").matchAll(/case "([a-z_]+)"(?:,"[a-z_]+")*->(?:403|404|409|412|422)/g)].flatMap(m=>[m[0].match(/"([a-z_]+)"/g)].flat()).flat().map(x=>x.replaceAll('"',"")));
  const must=["module_not_authorized","permission_denied","maker_checker_violation","not_found","duplicate_active_entry","stale_version","stale_basis","entry_closed","active_entries_exist","unreviewed_entries","terminology_unconfigured","terminology_system_not_allowed","invalid_entry","reason_required","declared_state_conflict","reconciliation_closed","cell_not_integrated"];
  for(const c of must){assert.notEqual(errorText("en",c),c.replaceAll("_"," "),"en "+c);assert.notEqual(errorText("fr",c),c.replaceAll("_"," "),"fr "+c);}
  assert.equal(errorText("en","something_unknown"),"something unknown","unknown codes degrade to the code, never to server detail");

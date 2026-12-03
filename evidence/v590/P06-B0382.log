@@ -1,4 +1,5 @@
-COMMAND: node --test --test-name-pattern=B0382: /mnt/data/synqoria_v59_work/packages/ux-core/tests/triage-v59-patient-scope-review.test.cjs
+Historical transcription. Original Git blob 61a524e2d4225a37053cb6bf1cf196b38420478f. See evidence/ARCHIVE.md.
+COMMAND: node --test --test-name-pattern=B0382: /mnt/data/former-product_v59_work/packages/ux-core/tests/triage-v59-patient-scope-review.test.cjs
 EXIT_CODE: 0
 TAP version 13
 # Subtest: B0382: intake evidence types remain explicit human-entered, not auto-filled consent

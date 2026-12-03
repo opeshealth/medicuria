@@ -2,15 +2,15 @@
 from pathlib import Path
 import subprocess,datetime,json,sys,shlex
 ROOT=Path(__file__).resolve().parents[1]
-TEST='org.synqoria.registration.V250ReviewTransactionTest'
-JAVA=['java','-ea','-cp','/tmp/synqoria-v25-classes',TEST]
+TEST='org.medicuria.registration.V250ReviewTransactionTest'
+JAVA=['java','-ea','-cp','/tmp/medicuria-v25-classes',TEST]
 BATCHES=[
  ('P01-B0033',['python','tests/test_v250_engineering_probes.py','Checks.test_migrations','-v'],'migration static safety and negative mutation tests'),
  ('P01-B0034',['python','tests/test_v250_engineering_probes.py','Checks.test_pg_probe','-v'],'restricted-role PostgreSQL diagnostic probe with mocked psql; live probe blocked'),
  ('P01-B0035',['python','tests/test_v250_engineering_probes.py','Checks.test_build_probe','-v'],'Next/Expo build readiness diagnosis and synthetic installed dependency fixture'),
  ('P02-B0084',['python','tests/test_v250_web_shell.py','P02-B0084'],'accessible nonclinical More menu, locale and Escape focus restoration'),
  ('P02-B0085',['python','tests/test_v250_web_shell.py','P02-B0085'],'nine widths and French 200% reflow including More panel'),
- ('P05-B0053',['bash','-lc','python tests/test_v250_review_audit_ddl.py && java -ea -cp /tmp/synqoria-v25-classes '+TEST+' P05-B0053'],'unapplied audit/outbox relational schema, FORCE RLS and public revoke'),
+ ('P05-B0053',['bash','-lc','python tests/test_v250_review_audit_ddl.py && java -ea -cp /tmp/medicuria-v25-classes '+TEST+' P05-B0053'],'unapplied audit/outbox relational schema, FORCE RLS and public revoke'),
  ('P05-B0054',JAVA+['P05-B0054'],'restricted PostgreSQL role and FORCE-RLS JDBC metadata guard'),
  ('P05-B0055',JAVA+['P05-B0055'],'scoped serializable reviewer decision row lock and history read'),
  ('P05-B0056',JAVA+['P05-B0056'],'atomic three-statement event/outbox/audit append and rollback tests'),

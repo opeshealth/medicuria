@@ -9,7 +9,7 @@
 -- that replaces a result in one transaction must insert the new row before it revokes the old one, for the same reason.
 -- No clinical rule, validity period, grant or row value is added or changed here.
 BEGIN;
-CREATE FUNCTION synqoria_operations.blood_compat_authority_fence()
+CREATE FUNCTION medicuria_operations.blood_compat_authority_fence()
 RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $fence$
 DECLARE k text;
 BEGIN
@@ -20,11 +20,11 @@ BEGIN
  IF TG_OP='DELETE' THEN RETURN OLD; END IF;
  RETURN NEW;
 END $fence$;
-REVOKE ALL ON FUNCTION synqoria_operations.blood_compat_authority_fence() FROM PUBLIC;
-CREATE TRIGGER blood_patient_evidence_fence BEFORE UPDATE OR DELETE ON synqoria_operations.blood_patient_evidence
- FOR EACH ROW EXECUTE FUNCTION synqoria_operations.blood_compat_authority_fence('patient_ref');
-CREATE TRIGGER blood_patient_evidence_fence_new AFTER INSERT ON synqoria_operations.blood_patient_evidence
- FOR EACH ROW EXECUTE FUNCTION synqoria_operations.blood_compat_authority_fence('patient_ref');
-CREATE TRIGGER blood_compat_policy_fence BEFORE UPDATE OR DELETE ON synqoria_operations.blood_compat_policy
- FOR EACH ROW EXECUTE FUNCTION synqoria_operations.blood_compat_authority_fence('policy_id');
+REVOKE ALL ON FUNCTION medicuria_operations.blood_compat_authority_fence() FROM PUBLIC;
+CREATE TRIGGER blood_patient_evidence_fence BEFORE UPDATE OR DELETE ON medicuria_operations.blood_patient_evidence
+ FOR EACH ROW EXECUTE FUNCTION medicuria_operations.blood_compat_authority_fence('patient_ref');
+CREATE TRIGGER blood_patient_evidence_fence_new AFTER INSERT ON medicuria_operations.blood_patient_evidence
+ FOR EACH ROW EXECUTE FUNCTION medicuria_operations.blood_compat_authority_fence('patient_ref');
+CREATE TRIGGER blood_compat_policy_fence BEFORE UPDATE OR DELETE ON medicuria_operations.blood_compat_policy
+ FOR EACH ROW EXECUTE FUNCTION medicuria_operations.blood_compat_authority_fence('policy_id');
 COMMIT;

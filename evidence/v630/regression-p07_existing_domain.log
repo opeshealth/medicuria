@@ -1,4 +1,5 @@
-command=["java", "-ea", "-cp", ".v630-classes", "org.synqoria.longitudinal.ClinicalVerticalBatchTest", "all"]
+Historical transcription. Original Git blob a6e0bfc9ba625ae1649c98d15bfdb3b912e7017e. See evidence/ARCHIVE.md.
+command=["java", "-ea", "-cp", ".v630-classes", "org.former-product.longitudinal.ClinicalVerticalBatchTest", "all"]
 exit_code=0
 PASS P07-B0001 encounter.checkin
 PASS P07-B0002 encounter.activate

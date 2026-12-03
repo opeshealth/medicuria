@@ -32,7 +32,7 @@ These are not `verified` in `registers/acceptance`: every status there stays `un
 
 ## (b) Commands and results
 
-Local, PostgreSQL 18.6 (`m26-pg`), own database `w_m09_admin` (dropped afterwards), JDK 25.0.5, all migrations then all overlays. The runtime connection was a throwaway `NOBYPASSRLS` login role that inherits `synqoria_clinical_runtime`, because the shared role's password is not available and must not be changed. CI uses the role itself.
+Local, PostgreSQL 18.6 (`m26-pg`), own database `w_m09_admin` (dropped afterwards), JDK 25.0.5, all migrations then all overlays. The runtime connection was a throwaway `NOBYPASSRLS` login role that inherits `medicuria_clinical_runtime`, because the shared role's password is not available and must not be changed. CI uses the role itself.
 
 See the PR body for exact counts and the head they ran on.
 
@@ -57,7 +57,7 @@ Nothing is usable end to end today: every dose flow needs M08. With a test doubl
 
 ## (f) SAFE TO ENABLE IN SYNTHETIC-DATA TESTING ONLY
 
-None of the flows can run on a deployed system yet, because no production `DoseOrderPort` exists and `DoseAdministrationHttpHandler` is not mounted by a service entry point. Once M08 is integrated, a synthetic-data environment would need: `SYNQORIA_M09_ENABLED=true`, a non-empty `SYNQORIA_M09_AUTHORIZATION_REF`, an ACTIVE `medication_admin_policy`, an ACTIVE safety registry, privilege grants, and a trusted cell origin for the BFF.
+None of the flows can run on a deployed system yet, because no production `DoseOrderPort` exists and `DoseAdministrationHttpHandler` is not mounted by a service entry point. Once M08 is integrated, a synthetic-data environment would need: `MEDICURIA_M09_ENABLED=true`, a non-empty `MEDICURIA_M09_AUTHORIZATION_REF`, an ACTIVE `medication_admin_policy`, an ACTIVE safety registry, privilege grants, and a trusted cell origin for the BFF.
 
 ### DISABLED / NOT ENABLEABLE
 
@@ -87,7 +87,7 @@ None of the flows can run on a deployed system yet, because no production `DoseO
 Identity methods; unit, route and site terminology systems; check validity and time windows; late-entry threshold; witness flags; correction witness rule; privilege codes; omission, refusal, hold, correction and late reason sets; escalation rules; downtime procedure; safety input registry and freshness rules. Policy ships empty and refuses.
 
 ## 2026-12-03: M30 content and M36 bedside binding (dark, no clinical content)
-M09 checks open only when the M30 connection (see the M08 document) and every `SYNQORIA_M09_DEVICES_` setting are present: `ORIGIN`, `ISSUER`, `AUDIENCE`, `SERVICE_ACTOR_ID`, `TOKEN_DIR`, `PRODUCT_OBSERVATION_CODE` and `MAX_SCAN_AGE_SECONDS` (900 at most). The M36 token carries `m36:read` only. Otherwise the module refuses exactly as before.
+M09 checks open only when the M30 connection (see the M08 document) and every `MEDICURIA_M09_DEVICES_` setting are present: `ORIGIN`, `ISSUER`, `AUDIENCE`, `SERVICE_ACTOR_ID`, `TOKEN_DIR`, `PRODUCT_OBSERVATION_CODE` and `MAX_SCAN_AGE_SECONDS` (900 at most). The M36 token carries `m36:read` only. Otherwise the module refuses exactly as before.
 
 * A check names a scan as `m36:<device>:<reading>`. The reading must be ACCEPTED, recent, carry the configured product observation code, and come from an active device with an active patient association verified by a second person.
 * The scanned value is compared as a check-digit-valid 14-digit GTIN with the product code of the ordered M30 formulary version. One scan can verify one dose only.

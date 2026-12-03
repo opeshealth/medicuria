@@ -8,8 +8,8 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-OPS = ROOT / "services/operations-core/src/main/java/org/synqoria/operations"
-spec = yaml.safe_load((ROOT / "contracts/openapi/synqoria-m23-maintenance-v1.yaml").read_text(encoding="utf-8"))
+OPS = ROOT / "services/operations-core/src/main/java/org/medicuria/operations"
+spec = yaml.safe_load((ROOT / "contracts/openapi/medicuria-m23-maintenance-v1.yaml").read_text(encoding="utf-8"))
 api = (OPS / "MaintenanceApi.java").read_text(encoding="utf-8")
 svc = (OPS / "MaintenanceService.java").read_text(encoding="utf-8")
 errors = []
@@ -33,7 +33,7 @@ if len(doc) != 25:
 
 # 2. permission vocabulary: contract == permissions enforced in Java ---------------------------------
 enforced = set(re.findall(r'a\.require\("(m23:[a-z_]+)"\)', svc)) | set(re.findall(r'a\.permissions\(\)\.contains\("(m23:[a-z_]+)"\)', svc))
-declared = {op["x-synqoria-permission"] for ops in spec["paths"].values() for v, op in ops.items() if v in ("get", "post")}
+declared = {op["x-medicuria-permission"] for ops in spec["paths"].values() for v, op in ops.items() if v in ("get", "post")}
 if not declared <= enforced:
     errors.append(f"contract declares permissions the service never enforces: {sorted(declared - enforced)}")
 if not {"m23:pm_propose", "m23:pm_approve", "m23:pm_plan_run", "m23:pm_link", "m23:pm_complete", "m23:calibrate", "m23:pm_record", "m23:read", "m23:return"} <= declared:
@@ -97,7 +97,7 @@ walk(spec)
 for banned in ("notification_jobs", "JavaMailSender", "RestClient", "HttpClient", "WebClient"):
     if banned in svc:
         errors.append(f"MaintenanceService must not create its own notification sender ({banned})")
-if "M23_" not in svc or "INSERT INTO synqoria_operations.outbox" not in svc:
+if "M23_" not in svc or "INSERT INTO medicuria_operations.outbox" not in svc:
     errors.append("escalation events must be emitted through the outbox")
 
 def test_contract_parity():

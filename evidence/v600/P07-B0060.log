@@ -1,4 +1,5 @@
-command: java -ea -cp /mnt/data/synqoria_v60_work/.v600-classes org.synqoria.longitudinal.ClinicalVerticalBatchTest P07-B0060
+Historical transcription. Original Git blob 597a1fa63353e11c5c417bce3d94ba0de4d71564. See evidence/ARCHIVE.md.
+command: java -ea -cp /mnt/data/former-product_v60_work/.v600-classes org.former-product.longitudinal.ClinicalVerticalBatchTest P07-B0060
 exit_code: 0
 STDOUT:
 PASS P07-B0060 observation.correction_lineage

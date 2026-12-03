@@ -2,7 +2,7 @@
  * The worklist passes an opaque episode UUID to the longitudinal view through a one-use, 15-minute sessionStorage entry instead of the URL.
  * The destination still reads the episode through /api/specialty/proxy, which re-checks session, role, cell scope and the Issue #71 gate.
  */
-export const EPISODE_KEY="synqoria.m17.episode";
+export const EPISODE_KEY="medicuria.m17.episode";
 export const TTL_MS=15*60*1000;
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export function parseEpisode(raw:string|null,now:number):string|null{

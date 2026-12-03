@@ -6,7 +6,7 @@ from verify_lock_integrity import audit as lock_audit
 from probe_application_builds import audit as installed_audit
 from attest_app_builds import attest
 ROOT=pathlib.Path(__file__).resolve().parents[1]
-COMMANDS=[('ux-core-build',['npm','run','build','--workspace','@synqoria/ux-core'],'.'),('next-build',['npm','run','build','--workspace','@synqoria/web'],'.'),('staff-expo-export',['npx','--no-install','expo','export','--platform','all'],'apps/staff-mobile'),('patient-expo-export',['npx','--no-install','expo','export','--platform','all'],'apps/patient-mobile')]
+COMMANDS=[('ux-core-build',['npm','run','build','--workspace','@medicuria/ux-core'],'.'),('next-build',['npm','run','build','--workspace','@medicuria/web'],'.'),('staff-expo-export',['npx','--no-install','expo','export','--platform','all'],'apps/staff-mobile'),('patient-expo-export',['npx','--no-install','expo','export','--platform','all'],'apps/patient-mobile')]
 def execute(root=ROOT,timeout=240,commands=COMMANDS):
  root=pathlib.Path(root); blockers=pin_audit(root)+lock_audit(root)+installed_audit(root)['issues'];checks=[]
  if blockers:return {'status':'BLOCKED','blockers':sorted(set(blockers)),'checks':[],'builds_passed':0,'clinical_release':False}

@@ -1,5 +1,5 @@
 {
-  "apiVersion": "synqoria.platform-ui.source-audit.v1",
+  "apiVersion": "medicuria.platform-ui.source-audit.v1",
   "baselineCommit": "215ba422aeb5a4d447d33738c3e06004d33f5bfd",
   "scope": [
     "apps/web",

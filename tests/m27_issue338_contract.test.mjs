@@ -27,7 +27,7 @@ test("P17 remains SAMPLE_ONLY in the template catalogue, which is what the recor
  assert.equal(p17.release.signatures,"UNVERIFIED");
  assert.equal(p17.release.legal,"UNREVIEWED");
  assert.equal(p17.release.retention,"POLICY_REQUIRED");
- const model=read("services/operations-core/src/main/java/org/synqoria/operations/mortuary/MortuaryStore.java");
+ const model=read("services/operations-core/src/main/java/org/medicuria/operations/mortuary/MortuaryStore.java");
  for(const b of ["TEMPLATE_SAMPLE_ONLY","LEGAL_REVIEW_PENDING","SIGNATURES_UNVERIFIED","RETENTION_POLICY_REQUIRED"])assert.ok(model.includes(b),b);
  assert.ok(model.includes('"P17","SAMPLE_ONLY","SAMPLE_ONLY",false'),"never issuable");
 });

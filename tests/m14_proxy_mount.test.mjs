@@ -15,8 +15,8 @@ test("M14 mounts its workbench on the canonical routes",()=>{
  assert.ok(page.includes('if(screen.module==="M14")return <M14Workbench screen={screenId as M14ScreenId}/>;'));
 });
 test("the recovery handover contract covers both authenticated Spring and browser commands",()=>{
- const contract=JSON.parse(readFileSync("contracts/openapi/synqoria-m14-recovery-handover-v1.json","utf8"));
- const api=readFileSync("services/operations-core/src/main/java/org/synqoria/operations/M14Api.java","utf8");
+ const contract=JSON.parse(readFileSync("contracts/openapi/medicuria-m14-recovery-handover-v1.json","utf8"));
+ const api=readFileSync("services/operations-core/src/main/java/org/medicuria/operations/M14Api.java","utf8");
  const writes=pattern("m14Writes");
  const reads=pattern("m14Reads");
  for(const [path,item] of Object.entries(contract.paths)){

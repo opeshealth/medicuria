@@ -15,11 +15,11 @@
   },
   "command": {
     "runner": "node --loader <TEMP>/driver-loader.mjs tests/real_clinical_screen_browser.mjs",
-    "server": "SYNQORIA_WEB_PUBLIC_ORIGIN=http://127.0.0.1:3197 node ../../node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3197",
+    "server": "former-product_WEB_PUBLIC_ORIGIN=http://127.0.0.1:3197 node ../../node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3197",
     "environment": {
-      "SYNQORIA_UI_BASE_URL": "http://127.0.0.1:3197",
-      "SYNQORIA_REAL_UI_EVIDENCE": "<TEMP>/final-published-evidence",
-      "SYNQORIA_CHROMIUM_EXECUTABLE": "system Chrome",
+      "former-product_UI_BASE_URL": "http://127.0.0.1:3197",
+      "former-product_REAL_UI_EVIDENCE": "<TEMP>/final-published-evidence",
+      "former-product_CHROMIUM_EXECUTABLE": "system Chrome",
       "SHARED_RUNNER_TEMP": "<TEMP>"
     },
     "driverResolution": "Temporary ESM loader maps only bare playwright to isolated npm playwright@1.56.1; no repository dependency edits"

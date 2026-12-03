@@ -12,7 +12,7 @@ import unittest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
-CHART = ROOT / "deploy/production/chart/synqoria"
+CHART = ROOT / "deploy/production/chart/medicuria"
 HELM = "helm"
 ACTOR = "10000000-0000-4000-8000-000000000001"
 FACILITIES = ["20000000-0000-4000-8000-000000000001", "20000000-0000-4000-8000-000000000002"]
@@ -23,7 +23,7 @@ ALERTS = {"enabled": True, "serviceActorId": ACTOR, "facilityIds": FACILITIES[:1
 RELAY = {"bedProjection": {"enabled": True}, "laboratoryAlerts": ALERTS}
 PEER = {"enabled": True, "serviceActorId": ACTOR, "facilityIds": FACILITIES}
 M06 = {"observationContent": {**PEER, "packageKey": "RENDER-ONLY"}, "observationDevices": PEER, "observationAlerts": PEER}
-OPTIONAL = ("SYNQORIA_OUTBOX_DB_", "SYNQORIA_M08_CONTENT_", "SYNQORIA_M09_DEVICES_", "SYNQORIA_M06_", "SYNQORIA_M11_ALERTS_")
+OPTIONAL = ("MEDICURIA_OUTBOX_DB_", "MEDICURIA_M08_CONTENT_", "MEDICURIA_M09_DEVICES_", "MEDICURIA_M06_", "MEDICURIA_M11_ALERTS_")
 
 
 def render(values):
@@ -58,7 +58,7 @@ class OptionalClinicalConnections(unittest.TestCase):
         text = json.dumps(docs)
         for trace in ("outbox-db-password", "m08-content", "m09-devices", "m06-", "m11-alerts"):
             self.assertNotIn(trace, text)
-        self.assertNotIn("|synqoria_outbox_dispatcher", text)
+        self.assertNotIn("|medicuria_outbox_dispatcher", text)
         off = {"bedProjection": {"enabled": False}, "medicationContent": {**CONTENT, "enabled": False},
                "bedsideDevices": {**DEVICES, "enabled": False}, "laboratoryAlerts": {**ALERTS, "enabled": False},
                **{key: {**value, "enabled": False} for key, value in M06.items()}}
@@ -68,40 +68,40 @@ class OptionalClinicalConnections(unittest.TestCase):
         docs = documents({"bedProjection": {"enabled": True}})
         _, _, env = clinical(docs)
         self.assertEqual({name for name in env if name.startswith(OPTIONAL)},
-                         {"SYNQORIA_OUTBOX_DB_URL", "SYNQORIA_OUTBOX_DB_USER", "SYNQORIA_OUTBOX_DB_PASSWORD"})
-        self.assertEqual(env["SYNQORIA_OUTBOX_DB_URL"]["value"], env["SYNQORIA_CLINICAL_DB_URL"]["value"])
-        self.assertIn("sslmode=verify-full", env["SYNQORIA_OUTBOX_DB_URL"]["value"])
-        self.assertEqual(env["SYNQORIA_OUTBOX_DB_USER"]["value"], "synqoria_outbox_dispatcher")
-        self.assertEqual(env["SYNQORIA_OUTBOX_DB_PASSWORD"],
-                         {"name": "SYNQORIA_OUTBOX_DB_PASSWORD",
+                         {"MEDICURIA_OUTBOX_DB_URL", "MEDICURIA_OUTBOX_DB_USER", "MEDICURIA_OUTBOX_DB_PASSWORD"})
+        self.assertEqual(env["MEDICURIA_OUTBOX_DB_URL"]["value"], env["MEDICURIA_CLINICAL_DB_URL"]["value"])
+        self.assertIn("sslmode=verify-full", env["MEDICURIA_OUTBOX_DB_URL"]["value"])
+        self.assertEqual(env["MEDICURIA_OUTBOX_DB_USER"]["value"], "medicuria_outbox_dispatcher")
+        self.assertEqual(env["MEDICURIA_OUTBOX_DB_PASSWORD"],
+                         {"name": "MEDICURIA_OUTBOX_DB_PASSWORD",
                           "valueFrom": {"secretKeyRef": {"name": "commission-clinical-core", "key": "outbox-db-password"}}})
         remote = {"key": "render/only/clinical-core/outbox-db-password"}
         self.assertIn({"secretKey": "outbox-db-password", "remoteRef": remote},
                       resource(docs, "ExternalSecret", "commission-clinical-core")["spec"]["data"])
-        self.assertIn({"secretKey": "synqoria_outbox_dispatcher", "remoteRef": remote},
+        self.assertIn({"secretKey": "medicuria_outbox_dispatcher", "remoteRef": remote},
                       resource(docs, "ExternalSecret", "commission-db-admin")["spec"]["data"])
         job = resource(docs, "Job", "commission-db-provision")["spec"]["template"]["spec"]["containers"][0]
-        manifest = next(entry["value"] for entry in job["env"] if entry["name"] == "SYNQORIA_PROVISION_MANIFEST")
-        self.assertEqual(manifest.splitlines().count("synqoria_clinical|synqoria_clinical_migrator|synqoria_outbox_dispatcher"), 1)
-        self.assertEqual(manifest.splitlines().count("synqoria_clinical|synqoria_clinical_migrator|synqoria_clinical_runtime"), 1)
+        manifest = next(entry["value"] for entry in job["env"] if entry["name"] == "MEDICURIA_PROVISION_MANIFEST")
+        self.assertEqual(manifest.splitlines().count("medicuria_clinical|medicuria_clinical_migrator|medicuria_outbox_dispatcher"), 1)
+        self.assertEqual(manifest.splitlines().count("medicuria_clinical|medicuria_clinical_migrator|medicuria_clinical_runtime"), 1)
 
     def test_peer_settings_follow_the_peer_and_tokens_are_private_files(self):
         docs = documents({**BOTH, **M06, **RELAY})
         pod, container, env = clinical(docs)
-        peers = {"SYNQORIA_M08_CONTENT_": ("clinical-content-core", "CONTENT", "m08-content", FACILITIES, {"PACKAGE_KEY": "RENDER-ONLY"}),
-                 "SYNQORIA_M09_DEVICES_": ("operations-core", "OPS", "m09-devices", FACILITIES[:1],
+        peers = {"MEDICURIA_M08_CONTENT_": ("clinical-content-core", "CONTENT", "m08-content", FACILITIES, {"PACKAGE_KEY": "RENDER-ONLY"}),
+                 "MEDICURIA_M09_DEVICES_": ("operations-core", "OPS", "m09-devices", FACILITIES[:1],
                                            {"PRODUCT_OBSERVATION_CODE": "RENDER-ONLY", "MAX_SCAN_AGE_SECONDS": "120"}),
-                 "SYNQORIA_M06_CONTENT_": ("clinical-content-core", "CONTENT", "m06-content", FACILITIES, {"PACKAGE_KEY": "RENDER-ONLY"}),
-                 "SYNQORIA_M06_DEVICES_": ("operations-core", "OPS", "m06-devices", FACILITIES, {}),
-                 "SYNQORIA_M06_ALERTS_": ("operations-core", "OPS", "m06-alerts", FACILITIES, {}),
-                 "SYNQORIA_M11_ALERTS_": ("operations-core", "OPS", "m11-alerts", FACILITIES[:1], {})}
+                 "MEDICURIA_M06_CONTENT_": ("clinical-content-core", "CONTENT", "m06-content", FACILITIES, {"PACKAGE_KEY": "RENDER-ONLY"}),
+                 "MEDICURIA_M06_DEVICES_": ("operations-core", "OPS", "m06-devices", FACILITIES, {}),
+                 "MEDICURIA_M06_ALERTS_": ("operations-core", "OPS", "m06-alerts", FACILITIES, {}),
+                 "MEDICURIA_M11_ALERTS_": ("operations-core", "OPS", "m11-alerts", FACILITIES[:1], {})}
         for prefix, (service, peer_prefix, slug, facilities, extra) in peers.items():
             peer = resource(docs, "Deployment", service)["spec"]["template"]["spec"]["containers"][0]
             peer_env = {entry["name"]: entry.get("value") for entry in peer["env"]}
             settings = {name[len(prefix):]: entry["value"] for name, entry in env.items() if name.startswith(prefix)}
-            self.assertEqual(settings, {"ORIGIN": f"https://{service}.render.invalid", "ISSUER": peer_env[f"SYNQORIA_{peer_prefix}_OIDC_ISSUER"],
-                                        "AUDIENCE": peer_env[f"SYNQORIA_{peer_prefix}_OIDC_AUDIENCE"], "SERVICE_ACTOR_ID": ACTOR,
-                                        "TOKEN_DIR": f"/run/synqoria/{slug}", **extra})
+            self.assertEqual(settings, {"ORIGIN": f"https://{service}.render.invalid", "ISSUER": peer_env[f"MEDICURIA_{peer_prefix}_OIDC_ISSUER"],
+                                        "AUDIENCE": peer_env[f"MEDICURIA_{peer_prefix}_OIDC_AUDIENCE"], "SERVICE_ACTOR_ID": ACTOR,
+                                        "TOKEN_DIR": f"/run/medicuria/{slug}", **extra})
             mount = next(item for item in container["volumeMounts"] if item["name"] == slug)
             self.assertEqual(mount, {"name": slug, "mountPath": settings["TOKEN_DIR"], "readOnly": True})
             volume = next(item for item in pod["volumes"] if item["name"] == slug)["projected"]
@@ -117,7 +117,7 @@ class OptionalClinicalConnections(unittest.TestCase):
                 if doc["kind"] in ("Deployment", "Job") and doc["metadata"]["name"] != "clinical-core":
                     self.assertNotIn(slug, json.dumps(doc))
         for module in ("M08", "M09", "M11", "M36"):
-            self.assertNotIn(f"SYNQORIA_{module}_ENABLED", env)
+            self.assertNotIn(f"MEDICURIA_{module}_ENABLED", env)
         self.assertFalse(any(doc["kind"] == "Secret" for doc in docs))
 
     def test_pod_security_and_network_policies_do_not_change(self):
@@ -135,11 +135,11 @@ class OptionalClinicalConnections(unittest.TestCase):
 
     def test_medication_content_can_be_commissioned_before_the_devices(self):
         _, _, env = clinical(documents({"medicationContent": CONTENT}))
-        self.assertIn("SYNQORIA_M08_CONTENT_ORIGIN", env)
-        self.assertFalse(any(name.startswith("SYNQORIA_M09_DEVICES_") for name in env))
+        self.assertIn("MEDICURIA_M08_CONTENT_ORIGIN", env)
+        self.assertFalse(any(name.startswith("MEDICURIA_M09_DEVICES_") for name in env))
 
     def test_each_observation_connection_is_independent(self):
-        prefixes = {"observationContent": "SYNQORIA_M06_CONTENT_", "observationDevices": "SYNQORIA_M06_DEVICES_", "observationAlerts": "SYNQORIA_M06_ALERTS_"}
+        prefixes = {"observationContent": "MEDICURIA_M06_CONTENT_", "observationDevices": "MEDICURIA_M06_DEVICES_", "observationAlerts": "MEDICURIA_M06_ALERTS_"}
         for key, prefix in prefixes.items():
             with self.subTest(key=key):
                 docs = documents({key: M06[key]})

@@ -62,7 +62,7 @@
     },
     {
       "batch": "P05-B0053",
-      "command": "bash -lc 'python tests/test_v250_review_audit_ddl.py && java -ea -cp /tmp/synqoria-v25-classes org.synqoria.registration.V250ReviewTransactionTest P05-B0053'",
+      "command": "bash -lc 'python tests/test_v250_review_audit_ddl.py && java -ea -cp /tmp/former-product-v25-classes org.former-product.registration.V250ReviewTransactionTest P05-B0053'",
       "exit_code": 0,
       "verified": true,
       "stdout": "PASS P05-B0053 9 DDL static checks; migration UNAPPLIED\nPASS P05-B0053 2 mock-JDBC assertions; no live PostgreSQL/clinical authorization\n",
@@ -73,7 +73,7 @@
     },
     {
       "batch": "P05-B0054",
-      "command": "java -ea -cp /tmp/synqoria-v25-classes org.synqoria.registration.V250ReviewTransactionTest P05-B0054",
+      "command": "java -ea -cp /tmp/former-product-v25-classes org.former-product.registration.V250ReviewTransactionTest P05-B0054",
       "exit_code": 0,
       "verified": true,
       "stdout": "PASS P05-B0054 7 mock-JDBC assertions; no live PostgreSQL/clinical authorization\n",
@@ -84,7 +84,7 @@
     },
     {
       "batch": "P05-B0055",
-      "command": "java -ea -cp /tmp/synqoria-v25-classes org.synqoria.registration.V250ReviewTransactionTest P05-B0055",
+      "command": "java -ea -cp /tmp/former-product-v25-classes org.former-product.registration.V250ReviewTransactionTest P05-B0055",
       "exit_code": 0,
       "verified": true,
       "stdout": "PASS P05-B0055 7 mock-JDBC assertions; no live PostgreSQL/clinical authorization\n",
@@ -95,7 +95,7 @@
     },
     {
       "batch": "P05-B0056",
-      "command": "java -ea -cp /tmp/synqoria-v25-classes org.synqoria.registration.V250ReviewTransactionTest P05-B0056",
+      "command": "java -ea -cp /tmp/former-product-v25-classes org.former-product.registration.V250ReviewTransactionTest P05-B0056",
       "exit_code": 0,
       "verified": true,
       "stdout": "PASS P05-B0056 13 mock-JDBC assertions; no live PostgreSQL/clinical authorization\n",
@@ -106,7 +106,7 @@
     },
     {
       "batch": "P05-B0057",
-      "command": "java -ea -cp /tmp/synqoria-v25-classes org.synqoria.registration.V250ReviewTransactionTest P05-B0057",
+      "command": "java -ea -cp /tmp/former-product-v25-classes org.former-product.registration.V250ReviewTransactionTest P05-B0057",
       "exit_code": 0,
       "verified": true,
       "stdout": "PASS P05-B0057 14 mock-JDBC assertions; no live PostgreSQL/clinical authorization\n",

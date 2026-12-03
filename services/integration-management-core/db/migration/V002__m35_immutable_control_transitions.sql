@@ -1,6 +1,6 @@
 -- M35: mutable control-plane state is protected against direct SQL forgery.
 BEGIN;
-CREATE FUNCTION synqoria_integration.state_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
+CREATE FUNCTION medicuria_integration.state_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
 DECLARE allowed_columns text[]; allowed_state boolean; stage text;
 BEGIN
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'm35_record_delete_denied' USING ERRCODE='23514';END IF;
@@ -51,8 +51,8 @@ END $f$;
 DO $tr$ DECLARE name text;BEGIN
  FOREACH name IN ARRAY ARRAY['partners','api_products','developer_apps',
   'mapping_versions','messages','replay_requests'] LOOP
-  EXECUTE format('CREATE TRIGGER m35_%I_guard BEFORE INSERT OR UPDATE OR DELETE ON synqoria_integration.%I FOR EACH ROW EXECUTE FUNCTION synqoria_integration.state_guard()',name,name);
+  EXECUTE format('CREATE TRIGGER m35_%I_guard BEFORE INSERT OR UPDATE OR DELETE ON medicuria_integration.%I FOR EACH ROW EXECUTE FUNCTION medicuria_integration.state_guard()',name,name);
  END LOOP;
 END $tr$;
-REVOKE ALL ON FUNCTION synqoria_integration.state_guard() FROM PUBLIC;
+REVOKE ALL ON FUNCTION medicuria_integration.state_guard() FROM PUBLIC;
 COMMIT;

@@ -10,7 +10,7 @@
       "exit_code": 0,
       "scope": "RS256 signature primitive with 2048-bit key minimum, signature tamper and algorithm-confusion refusal",
       "verification_level": "java_crypto_unit",
-      "source": "services/clinical-core/src/main/java/org/synqoria/security/OidcRs256Primitive.java",
+      "source": "services/clinical-core/src/main/java/org/former-product/security/OidcRs256Primitive.java",
       "evidence_log": "evidence/batches/v170-P03-B0018.log"
     },
     {
@@ -19,7 +19,7 @@
       "exit_code": 0,
       "scope": "Strict compact-JWS envelope size/canonical base64url validation; decoded content remains untrusted",
       "verification_level": "java_unit",
-      "source": "services/clinical-core/src/main/java/org/synqoria/security/OidcCompactEnvelope.java",
+      "source": "services/clinical-core/src/main/java/org/former-product/security/OidcCompactEnvelope.java",
       "evidence_log": "evidence/batches/v170-P03-B0019.log"
     },
     {
@@ -28,7 +28,7 @@
       "exit_code": 0,
       "scope": "Exact HTTPS issuer/audience/authorized-party trust pins for externally verified claims",
       "verification_level": "java_unit",
-      "source": "services/clinical-core/src/main/java/org/synqoria/security/OidcTrustPins.java",
+      "source": "services/clinical-core/src/main/java/org/former-product/security/OidcTrustPins.java",
       "evidence_log": "evidence/batches/v170-P03-B0020.log"
     },
     {
@@ -37,7 +37,7 @@
       "exit_code": 0,
       "scope": "Bounded token issuance/not-before/expiry and recent MFA temporal fence",
       "verification_level": "java_unit",
-      "source": "services/clinical-core/src/main/java/org/synqoria/security/OidcTemporalFence.java",
+      "source": "services/clinical-core/src/main/java/org/former-product/security/OidcTemporalFence.java",
       "evidence_log": "evidence/batches/v170-P03-B0021.log"
     },
     {
@@ -46,7 +46,7 @@
       "exit_code": 0,
       "scope": "Pinned key-rotation metadata, revoked-key and duplicate key ID refusal",
       "verification_level": "java_unit",
-      "source": "services/clinical-core/src/main/java/org/synqoria/security/OidcKeyRotationFence.java",
+      "source": "services/clinical-core/src/main/java/org/former-product/security/OidcKeyRotationFence.java",
       "evidence_log": "evidence/batches/v170-P03-B0022.log"
     },
     {
@@ -55,7 +55,7 @@
       "exit_code": 0,
       "scope": "Fresh authoritative tenant/facility/actor/session/capability/shift grant comparison",
       "verification_level": "java_unit",
-      "source": "services/clinical-core/src/main/java/org/synqoria/security/FacilitySessionGrantFence.java",
+      "source": "services/clinical-core/src/main/java/org/former-product/security/FacilitySessionGrantFence.java",
       "evidence_log": "evidence/batches/v170-P03-B0023.log"
     },
     {

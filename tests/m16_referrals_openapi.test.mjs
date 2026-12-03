@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-const read=x=>readFileSync(x,"utf8");
-const contract=read("contracts/openapi/synqoria-m16-referrals-v1.yaml");
-const java=read("services/referrals-core/src/main/java/org/synqoria/referrals/ReferralApi.java");
+const read=x=>readFileSync(x,"utf8").replace(/\r\n/g,"\n");
+const contract=read("contracts/openapi/medicuria-m16-referrals-v1.yaml");
+const java=read("services/referrals-core/src/main/java/org/medicuria/referrals/ReferralApi.java");
 const ids=["listScopedReferrals","pageScopedReferrals","createReferral","getImmutableReferralHistory","transitionReferral","linkReferralEncounterAppointment","getReferralLinks","raiseReferralEscalation","listReferralEscalations","acknowledgeReferralEscalation"];
 test("M16 versioned API-first contract and operation uniqueness",()=>{
  assert.match(contract,/openapi: 3\.1\.0/);

@@ -102,8 +102,8 @@ test("every failed operations callback expires its one-use flow cookies and issu
   try {
     const { GET } = await import("../apps/web/app/api/operations/auth/callback/route.ts");
     const issuer = "https://identity.hospital.internal", state = "s".repeat(43);
-    const configured = { SYNQORIA_OPS_OIDC_ISSUER: issuer, SYNQORIA_OPS_OIDC_CLIENT_ID: "staff-web",
-      SYNQORIA_OPS_WEB_ORIGIN: "https://staff.hospital.internal", SYNQORIA_OPS_API_ORIGIN: "https://api.hospital.internal" };
+    const configured = { MEDICURIA_OPS_OIDC_ISSUER: issuer, MEDICURIA_OPS_OIDC_CLIENT_ID: "staff-web",
+      MEDICURIA_OPS_WEB_ORIGIN: "https://staff.hospital.internal", MEDICURIA_OPS_API_ORIGIN: "https://api.hospital.internal" };
     const attempt = async (query, token, accept = "text/html") => {
       globalThis.fetch = async url => String(url).endsWith("openid-configuration")
         ? Response.json({ issuer, authorization_endpoint: issuer + "/authorize", token_endpoint: issuer + "/token" }) : token();
@@ -125,7 +125,7 @@ test("every failed operations callback expires its one-use flow cookies and issu
       [401, await attempt(good, () => Response.json({ token_type: "Bearer", access_token: "short", expires_in: 900 }))],
       [503, await attempt(good, () => { throw new Error("private-detail"); })],
     ];
-    delete process.env.SYNQORIA_OPS_OIDC_ISSUER;
+    delete process.env.MEDICURIA_OPS_OIDC_ISSUER;
     failures.push([503, await attempt(good, reject)]);
     for (const [status, response] of failures) {
       assert.equal(response.status, status);

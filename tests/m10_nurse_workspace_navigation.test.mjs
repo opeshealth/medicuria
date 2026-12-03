@@ -17,7 +17,7 @@ test("nursing workflow retains approved routes, actions and safety boundaries",(
  const compiled=ts.transpileModule(source,{fileName:"NursingWorkbench.tsx",reportDiagnostics:true,compilerOptions:{jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}});
  assert.deepEqual((compiled.diagnostics||[]).filter(d=>d.category===ts.DiagnosticCategory.Error),[]);
  for(const route of ["my-tasks","tasks-to-verify","my-handovers","/api/nursing/proxy/","/perform","/not-done","/acknowledge"])assert.ok(source.includes(route));
- assert.ok(source.includes("synqoria:navigation-change")&&source.includes('window.addEventListener("popstate"'));
+ assert.ok(source.includes("medicuria:navigation-change")&&source.includes('window.addEventListener("popstate"'));
  assert.ok(source.includes('state==="signin"||state==="forbidden"'));
  assert.ok(!source.includes("window.location.href="));
  assert.doesNotMatch(source,/\uFFFD|\u00c3/);
@@ -25,7 +25,7 @@ test("nursing workflow retains approved routes, actions and safety boundaries",(
 test("nurse layout has readable labels and one responsive work surface",()=>{
  const css=readFileSync(path.join(root,"apps/web/components/nursing/nursing-workspace.module.css"),"utf8");
  assert.ok(source.includes('./nursing-workspace.module.css'));
- assert.doesNotMatch(source,/SYNQORIA · M10|<pre>|label=.*UUID/);
+ assert.doesNotMatch(source,/MEDICURIA · M10|<pre>|label=.*UUID/);
  assert.doesNotMatch(css,/font-size:21px/);assert.match(css,/font-size:20px/);assert.match(css,/@media\(max-width:700px\)/);
  assert.doesNotMatch(css,/box-shadow|text-shadow|linear-gradient|transform\s*:\s*scale|text-overflow\s*:\s*ellipsis/);
 });
@@ -35,11 +35,11 @@ test("nursing context changes invalidate old details and unsaved transitions req
  assert.ok(source.includes('disabled={dirty} id="nw-task"'));
  assert.ok(source.includes('commandId(key+JSON.stringify(body))'));
 });
-test("real React nurse workflow carries context, protects drafts, returns to worklist and fails closed",{skip:process.env.SYNQORIA_M10_BROWSER_TESTS!=="1",timeout:180000},async()=>{
- const {chromium}=require(process.env.SYNQORIA_PLAYWRIGHT_CORE||"playwright-core");
+test("real React nurse workflow carries context, protects drafts, returns to worklist and fails closed",{skip:process.env.MEDICURIA_M10_BROWSER_TESTS!=="1",timeout:180000},async()=>{
+ const {chromium}=require(process.env.MEDICURIA_PLAYWRIGHT_CORE||"playwright-core");
  const workspace=createRequire(path.join(root,"apps/web/package.json"));
  const webpack=workspace("next/dist/compiled/webpack/webpack").webpack;
- const directory=await mkdtemp(path.join(tmpdir(),"synqoria-nurse-workflow-"));
+ const directory=await mkdtemp(path.join(tmpdir(),"medicuria-nurse-workflow-"));
  const bundleDirectory=path.join(directory,"dist");
  await mkdir(bundleDirectory);
  const loader=path.join(directory,"typescript-loader.cjs");
@@ -55,7 +55,7 @@ test("real React nurse workflow carries context, protects drafts, returns to wor
  const PATIENT="11111111-1111-4111-8111-111111111111",ENCOUNTER="22222222-2222-4222-8222-222222222222",TASK="33333333-3333-4333-8333-333333333333",PLAN="44444444-4444-4444-8444-444444444444";
  const row={taskId:TASK,patientId:PATIENT,encounterId:ENCOUNTER,categoryDisplay:"Synthetic care task",description:"Synthetic task description",status:"ASSIGNED",priority:"ROUTINE",dueAt:"2026-11-28T09:00:00Z",overdue:true,assignedTo:""};
  const fixture={deny:0,posts:[],failSave:false,malformed:false,wrongTask:false,hold:false,complete:null};
- const artifactDirectory=await mkdtemp(path.join(tmpdir(),"synqoria-nurse-ui-evidence-"));
+ const artifactDirectory=await mkdtemp(path.join(tmpdir(),"medicuria-nurse-ui-evidence-"));
  const send=(response,status,data)=>{response.writeHead(status,{"Content-Type":"application/json","Cache-Control":"no-store"});response.end(JSON.stringify(data));};
  const server=createServer(async(request,response)=>{
   const url=new URL(request.url,"http://fixture.invalid");
@@ -83,8 +83,8 @@ test("real React nurse workflow carries context, protects drafts, returns to wor
  await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
  const origin=`http://127.0.0.1:${server.address().port}`;let browser;
  try{
-  browser=await chromium.launch({headless:true,...(process.env.SYNQORIA_CHROME_EXECUTABLE?{executablePath:process.env.SYNQORIA_CHROME_EXECUTABLE}:{})});
-  const context=await browser.newContext({viewport:{width:1440,height:1000}});const page=await context.newPage();const errors=[];page.on("pageerror",error=>errors.push(error.message));
+  browser=await chromium.launch({headless:true,...(process.env.MEDICURIA_CHROME_EXECUTABLE?{executablePath:process.env.MEDICURIA_CHROME_EXECUTABLE}:{})});
+  const context=await browser.newContext({locale:"en-US",viewport:{width:1440,height:1000}});const page=await context.newPage();const errors=[];page.on("pageerror",error=>errors.push(error.message));
   await page.goto(origin+"/workforce/clinical/M10-S01");
   await page.getByText("My shifts and attendance",{exact:true}).click();
   await page.getByText(/Clock-out pending/).waitFor();

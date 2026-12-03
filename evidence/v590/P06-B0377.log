@@ -1,4 +1,5 @@
-COMMAND: node --test --test-name-pattern=B0377: /mnt/data/synqoria_v59_work/packages/ux-core/tests/triage-v59-typed-tasks.test.cjs
+Historical transcription. Original Git blob 0fadcfbc1d6e73f179ab4b647eec83a00fe76c59. See evidence/ARCHIVE.md.
+COMMAND: node --test --test-name-pattern=B0377: /mnt/data/former-product_v59_work/packages/ux-core/tests/triage-v59-typed-tasks.test.cjs
 EXIT_CODE: 0
 TAP version 13
 # Subtest: B0377: escalation documents explicit human rationale, acknowledgement and resolution

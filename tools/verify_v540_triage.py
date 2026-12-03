@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess,json,sys,time
 ROOT=Path(__file__).resolve().parents[1]
 EVIDENCE=ROOT/'evidence/v540';EVIDENCE.mkdir(parents=True,exist_ok=True)
-CLASSES=Path('/mnt/data/synqoria_v54_classes')
+CLASSES=Path('/mnt/data/medicuria_v54_classes')
 MAIN=ROOT/'services/clinical-core/src/main/java'
 TEST=ROOT/'services/clinical-core/src/test/java'
 DB=ROOT/'services/clinical-core/db/migration'
@@ -35,8 +35,8 @@ if not compile['passed']:
 
 for n in range(229,289):
  id=f'P06-B{n:04d}'
- if n<=240:cmd=['java','-cp',str(CLASSES),'org.synqoria.triage.TriageGenesisBatchesTest',id]
- elif n<=268 or n>=279:cmd=['java','-cp',str(CLASSES),'org.synqoria.triage.TriageHttpBoundaryBatchesTest',id]
+ if n<=240:cmd=['java','-cp',str(CLASSES),'org.medicuria.triage.TriageGenesisBatchesTest',id]
+ elif n<=268 or n>=279:cmd=['java','-cp',str(CLASSES),'org.medicuria.triage.TriageHttpBoundaryBatchesTest',id]
  else:cmd=['python','tools/triage_genesis_migration_gate.py','--batch',id]
  r=run(id,cmd,25)
  log=(EVIDENCE/(id+'.log')).read_text()
@@ -46,11 +46,11 @@ for n in range(229,289):
  elif n%10==8:print('VERIFIED',n-228,'of 60',flush=True)
 
 suites={
- 'triage_domain_60':['java','-cp',str(CLASSES),'org.synqoria.triage.TriageWorkflowBatchesTest'],
- 'triage_transaction':['java','-cp',str(CLASSES),'org.synqoria.triage.TriagePersistenceIntegrationTest'],
- 'triage_journey':['java','-cp',str(CLASSES),'org.synqoria.triage.TriageJourneyIntegrationTest'],
- 'triage_49_auth_gateway':['java','-cp',str(CLASSES),'org.synqoria.triage.TriageAuthenticatedFeatureBatchesTest','P06-B0169'],
- 'triage_10_read_gateway':['java','-cp',str(CLASSES),'org.synqoria.triage.TriageAuthenticatedReadBatchesTest','P06-B0218'],
+ 'triage_domain_60':['java','-cp',str(CLASSES),'org.medicuria.triage.TriageWorkflowBatchesTest'],
+ 'triage_transaction':['java','-cp',str(CLASSES),'org.medicuria.triage.TriagePersistenceIntegrationTest'],
+ 'triage_journey':['java','-cp',str(CLASSES),'org.medicuria.triage.TriageJourneyIntegrationTest'],
+ 'triage_49_auth_gateway':['java','-cp',str(CLASSES),'org.medicuria.triage.TriageAuthenticatedFeatureBatchesTest','P06-B0169'],
+ 'triage_10_read_gateway':['java','-cp',str(CLASSES),'org.medicuria.triage.TriageAuthenticatedReadBatchesTest','P06-B0218'],
  'triage_v015_sql':['python','-m','unittest','discover','-s','tests','-p','test_triage_migration_gate.py','-v'],
  'triage_v016_sql':['python','-m','unittest','discover','-s','tests','-p','test_triage_encrypted_migration_gate.py','-v'],
  'triage_v017_sql':['python','-m','unittest','discover','-s','tests','-p','test_triage_secure_migration_v520.py','-v'],

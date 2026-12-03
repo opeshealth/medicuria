@@ -1,4 +1,5 @@
-command=["java", "-ea", "-cp", "/mnt/data/synqoria_v62_work/.v620-classes", "org.synqoria.longitudinal.LongitudinalJdbcContractTest", "missing-receipt"]
+Historical transcription. Original Git blob 5f718b3a72695878a369c6fc170f84d367d573fc. See evidence/ARCHIVE.md.
+command=["java", "-ea", "-cp", "/mnt/data/former-product_v62_work/.v620-classes", "org.former-product.longitudinal.LongitudinalJdbcContractTest", "missing-receipt"]
 exit_code=0
 stdout:
 PASS JDBC missing-receipt (13 assertions, simulated PostgreSQL protocol only)

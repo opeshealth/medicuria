@@ -13,7 +13,7 @@
     },
     {
      "citation": "docs/program/V012_REGISTRATION_IMPLEMENTATION_REVIEW.md",
-     "scope": "engineering-checks runs tools/check_java_security.sh which executes the registration unit tests (8 org.synqoria.registration entries)"
+     "scope": "engineering-checks runs tools/check_java_security.sh which executes the registration unit tests (8 org.medicuria.registration entries)"
     }
    ],
    "ci": [
@@ -22,7 +22,7 @@
      "headBranch": "work/claude-m38-device-client-integration-2026-11-07",
      "headSha": "20fcf06f10a07ca4f7fe87eeb006856dcc56fb86",
      "latestRunConclusion": "success",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42375026369",
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42375026369",
      "workflow": "Engineering checks (not clinical certification)"
     }
    ],
@@ -44,9 +44,9 @@
     "docs/program/CONTINUOUS_RECONCILIATION_AND_NEXT_EXECUTION_2026-11-07.md",
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
-    "docs/program/SYNQORIA_MULTI_CHAT_HANDOFF.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md",
-    "docs/program/SYNQORIA_SPECIFICATIONS_PUSH_REGISTER.md",
+    "docs/program/MEDICURIA_MULTI_CHAT_HANDOFF.md",
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md",
+    "docs/program/MEDICURIA_SPECIFICATIONS_PUSH_REGISTER.md",
     "docs/program/V012_REGISTRATION_IMPLEMENTATION_REVIEW.md",
     "docs/program/V014_REVIEW_AND_INTAKE_BOUNDARY.md",
     "docs/program/V015_REVIEW_AND_MOBILE_GUARDS.md",
@@ -86,15 +86,15 @@
      ".github/workflows/engineering-checks.yml",
      "apps/web/app/workforce/patients/new/page.tsx",
      "apps/web/lib/ops001-patient-lookup.mjs",
-     "contracts/openapi/synqoria-registration-draft.yaml",
-     "contracts/openapi/synqoria-registration-release-gate.yaml",
+     "contracts/openapi/medicuria-registration-draft.yaml",
+     "contracts/openapi/medicuria-registration-release-gate.yaml",
      "services/clinical-core/db/migration/V003__patient_identity_consent_foundation.sql",
      "services/clinical-core/db/migration/V005__patient_registration_foundation.sql",
      "services/clinical-core/db/migration/V006__identity_lookup_quarantine.sql",
      "services/clinical-core/db/migration/V007__registration_review_quarantine.sql",
-     "services/clinical-core/src/main/java/org/synqoria/registration/DuplicateCandidateQuery.java",
-     "services/clinical-core/src/main/java/org/synqoria/registration/DuplicateReviewGate.java",
-     "services/clinical-core/src/main/java/org/synqoria/registration/RegistrationAuthorization.java"
+     "services/clinical-core/src/main/java/org/medicuria/registration/DuplicateCandidateQuery.java",
+     "services/clinical-core/src/main/java/org/medicuria/registration/DuplicateReviewGate.java",
+     "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationAuthorization.java"
     ],
     "byCategory": {
      "contract": 2,
@@ -107,20 +107,20 @@
      "workflow": 1
     },
     "contracts": [
-     "contracts/openapi/synqoria-registration-draft.yaml",
-     "contracts/openapi/synqoria-registration-release-gate.yaml"
+     "contracts/openapi/medicuria-registration-draft.yaml",
+     "contracts/openapi/medicuria-registration-release-gate.yaml"
     ],
     "exemplars": [
      ".github/workflows/engineering-checks.yml",
      "apps/web/app/workforce/patients/new/page.tsx",
      "apps/web/lib/ops001-patient-lookup.mjs",
-     "contracts/openapi/synqoria-registration-draft.yaml",
-     "contracts/openapi/synqoria-registration-release-gate.yaml",
+     "contracts/openapi/medicuria-registration-draft.yaml",
+     "contracts/openapi/medicuria-registration-release-gate.yaml",
      "services/clinical-core/db/migration/V003__patient_identity_consent_foundation.sql",
      "services/clinical-core/db/migration/V005__patient_registration_foundation.sql",
      "services/clinical-core/db/migration/V006__identity_lookup_quarantine.sql",
      "services/clinical-core/db/migration/V007__registration_review_quarantine.sql",
-     "services/clinical-core/src/main/java/org/synqoria/registration/DuplicateCandidateQuery.java"
+     "services/clinical-core/src/main/java/org/medicuria/registration/DuplicateCandidateQuery.java"
     ],
     "migrations": [
      "services/clinical-core/db/migration/V003__patient_identity_consent_foundation.sql",
@@ -131,18 +131,18 @@
     "pathCount": 87,
     "services": [],
     "tests": [
-     "services/clinical-core/src/test/java/org/synqoria/registration/V120RegistrationTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/registration/V130RegistrationSafetyTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/registration/V140ReviewBoundaryTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/registration/V150ReviewGuardTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/registration/V160ReviewSafetyTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/registration/V190ChainVerifierTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/registration/V190FreshnessTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/registration/V190IdempotencyTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/registration/V190OutboxDescriptorTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/registration/V190ReviewScopeTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/registration/V210ReviewIntegrityTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/registration/V220ReviewIntegrationTest.java"
+     "services/clinical-core/src/test/java/org/medicuria/registration/V120RegistrationTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/registration/V130RegistrationSafetyTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/registration/V140ReviewBoundaryTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/registration/V150ReviewGuardTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/registration/V160ReviewSafetyTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/registration/V190ChainVerifierTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/registration/V190FreshnessTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/registration/V190IdempotencyTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/registration/V190OutboxDescriptorTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/registration/V190ReviewScopeTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/registration/V210ReviewIntegrityTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/registration/V220ReviewIntegrationTest.java"
     ],
     "webPaths": [
      "apps/web/app/workforce/patients/new/page.tsx",
@@ -252,18 +252,18 @@
    "ci": [
     {
      "file": ".github/workflows/m02-scheduling-pg18.yml",
-     "headBranch": "integration/synqoria-production-reconciliation-2026-11-07",
+     "headBranch": "integration/medicuria-production-reconciliation-2026-11-07",
      "headSha": "9ba6ba5cf94685535736a4b10695dccce71b50bf",
      "latestRunConclusion": "failure",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42330456534",
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42330456534",
      "workflow": "M02 booking Java25/27 PostgreSQL18.6 integration"
     },
     {
      "file": ".github/workflows/m02-scheduling-web.yml",
-     "headBranch": "integration/synqoria-production-reconciliation-2026-11-07",
+     "headBranch": "integration/medicuria-production-reconciliation-2026-11-07",
      "headSha": "9ba6ba5cf94685535736a4b10695dccce71b50bf",
      "latestRunConclusion": "failure",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42330456590",
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42330456590",
      "workflow": "M02 5-screen Next16 React19 verified build"
     }
    ],
@@ -289,8 +289,8 @@
     "docs/program/STATUS_v0.42.0.md",
     "docs/program/STATUS_v0.43.0.md",
     "docs/program/STATUS_v0.49.0.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md",
-    "docs/program/SYNQORIA_SPECIFICATIONS_PUSH_REGISTER.md",
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md",
+    "docs/program/MEDICURIA_SPECIFICATIONS_PUSH_REGISTER.md",
     "docs/program/V030_APPOINTMENT_DOMAIN_REVIEW.md",
     "docs/program/hospital-documents/README.md"
    ],
@@ -326,11 +326,11 @@
      "apps/web/components/scheduling/SchedulingWorkbench.tsx",
      "apps/web/lib/scheduling/client.ts",
      "apps/web/lib/scheduling/proxy-policy.ts",
-     "contracts/openapi/synqoria-appointments-quarantine.yaml",
+     "contracts/openapi/medicuria-appointments-quarantine.yaml",
      "services/clinical-core/db/migration/V012__appointment_reservation_quarantine.sql",
      "services/clinical-core/db/migration/V013__appointment_restricted_audit_quarantine.sql",
      "services/clinical-core/db/migration/V014__appointment_idempotency_quarantine.sql",
-     "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentAccessPolicy.java"
+     "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentAccessPolicy.java"
     ],
     "byCategory": {
      "contract": 2,
@@ -346,8 +346,8 @@
      "workflow": 2
     },
     "contracts": [
-     "contracts/openapi/synqoria-appointments-quarantine.yaml",
-     "contracts/openapi/synqoria-m02-scheduling-v1.yaml"
+     "contracts/openapi/medicuria-appointments-quarantine.yaml",
+     "contracts/openapi/medicuria-m02-scheduling-v1.yaml"
     ],
     "exemplars": [
      ".github/workflows/m02-scheduling-pg18.yml",
@@ -359,7 +359,7 @@
      "apps/web/components/scheduling/SchedulingWorkbench.tsx",
      "apps/web/lib/scheduling/client.ts",
      "apps/web/lib/scheduling/proxy-policy.ts",
-     "contracts/openapi/synqoria-appointments-quarantine.yaml"
+     "contracts/openapi/medicuria-appointments-quarantine.yaml"
     ],
     "migrations": [
      "services/clinical-core/db/migration/V012__appointment_reservation_quarantine.sql",
@@ -374,7 +374,7 @@
      "services/scheduling-core"
     ],
     "tests": [
-     "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingPgIntegrationTest.java",
+     "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingPgIntegrationTest.java",
      "tests/m02_scheduling_openapi.test.mjs",
      "tests/m02_scheduling_web.test.mjs"
     ],
@@ -472,14 +472,14 @@
    },
    "state": "engineering_slice_service_db_contract_tests",
    "tables": [
-    "synqoria_schedule.appointments",
-    "synqoria_schedule.audit_events",
-    "synqoria_schedule.commands",
-    "synqoria_schedule.outbox",
-    "synqoria_schedule.patient_proofs",
-    "synqoria_schedule.resources",
-    "synqoria_schedule.slots",
-    "synqoria_schedule.waitlist"
+    "medicuria_schedule.appointments",
+    "medicuria_schedule.audit_events",
+    "medicuria_schedule.commands",
+    "medicuria_schedule.outbox",
+    "medicuria_schedule.patient_proofs",
+    "medicuria_schedule.resources",
+    "medicuria_schedule.slots",
+    "medicuria_schedule.waitlist"
    ],
    "wave": "A"
   },
@@ -521,14 +521,14 @@
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
     "docs/program/STATUS_v0.58.0.md",
-    "docs/program/SYNQORIA_EXECUTION_POLICY_30_BATCHES_2026-11-04.md",
-    "docs/program/SYNQORIA_MULTI_CHAT_HANDOFF.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md",
-    "docs/program/SYNQORIA_SPECIFICATIONS_PUSH_REGISTER.md",
+    "docs/program/MEDICURIA_EXECUTION_POLICY_30_BATCHES_2026-11-04.md",
+    "docs/program/MEDICURIA_MULTI_CHAT_HANDOFF.md",
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md",
+    "docs/program/MEDICURIA_SPECIFICATIONS_PUSH_REGISTER.md",
     "docs/program/handoffs/P06_B0369_B0371_v058_PR1.md",
     "docs/program/handoffs/P06_B0372_B0391_v059_PR2.md",
     "docs/program/handoffs/P07_B0071_B0093_v062.md",
-    "docs/program/handoffs/SYNQORIA_CROSS_CHAT_RECONCILIATION_2026-11-04.md"
+    "docs/program/handoffs/MEDICURIA_CROSS_CHAT_RECONCILIATION_2026-11-04.md"
    ],
    "formsAndTemplates": {
     "hospitalDocumentTemplates": 7
@@ -562,15 +562,15 @@
      "apps/web/app/workforce/clinical/TriageQueueWorkspace.tsx",
      "apps/web/app/workforce/clinical/TriageReassessmentReview.tsx",
      "apps/web/components/TriageCaseWorkspace.tsx",
-     "contracts/openapi/synqoria-m03-triage-restricted-v1.yaml",
+     "contracts/openapi/medicuria-m03-triage-restricted-v1.yaml",
      "services/clinical-core/db/migration/V015__triage_workflow_quarantine.sql",
      "services/clinical-core/db/migration/V016__triage_encrypted_snapshot_quarantine.sql",
      "services/clinical-core/db/migration/V017__triage_secure_receipts_quarantine.sql",
      "services/clinical-core/db/migration/V018__triage_secure_genesis_quarantine.sql",
      "services/clinical-core/db/migration/V019__triage_secure_correlated_evidence_quarantine.sql",
-     "services/clinical-core/src/main/java/org/synqoria/triage/TriageAssessmentService.java",
-     "services/clinical-core/src/main/java/org/synqoria/triage/TriageAudit.java",
-     "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuditEvidence.java"
+     "services/clinical-core/src/main/java/org/medicuria/triage/TriageAssessmentService.java",
+     "services/clinical-core/src/main/java/org/medicuria/triage/TriageAudit.java",
+     "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuditEvidence.java"
     ],
     "byCategory": {
      "contract": 1,
@@ -581,19 +581,19 @@
      "web-route": 2
     },
     "contracts": [
-     "contracts/openapi/synqoria-m03-triage-restricted-v1.yaml"
+     "contracts/openapi/medicuria-m03-triage-restricted-v1.yaml"
     ],
     "exemplars": [
      "apps/web/app/workforce/clinical/TriageQueueWorkspace.tsx",
      "apps/web/app/workforce/clinical/TriageReassessmentReview.tsx",
      "apps/web/components/TriageCaseWorkspace.tsx",
-     "contracts/openapi/synqoria-m03-triage-restricted-v1.yaml",
+     "contracts/openapi/medicuria-m03-triage-restricted-v1.yaml",
      "services/clinical-core/db/migration/V015__triage_workflow_quarantine.sql",
      "services/clinical-core/db/migration/V016__triage_encrypted_snapshot_quarantine.sql",
      "services/clinical-core/db/migration/V017__triage_secure_receipts_quarantine.sql",
      "services/clinical-core/db/migration/V018__triage_secure_genesis_quarantine.sql",
      "services/clinical-core/db/migration/V019__triage_secure_correlated_evidence_quarantine.sql",
-     "services/clinical-core/src/main/java/org/synqoria/triage/TriageAssessmentService.java"
+     "services/clinical-core/src/main/java/org/medicuria/triage/TriageAssessmentService.java"
     ],
     "migrations": [
      "services/clinical-core/db/migration/V015__triage_workflow_quarantine.sql",
@@ -605,18 +605,18 @@
     "pathCount": 51,
     "services": [],
     "tests": [
-     "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuditContinuityTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedReadBatchesTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/triage/TriageFakeAtomicStore.java",
-     "services/clinical-core/src/test/java/org/synqoria/triage/TriageGenesisBatchesTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/triage/TriageHttpBoundaryBatchesTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/triage/TriageJourneyIntegrationTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/triage/TriagePersistenceContractTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/triage/TriagePersistenceIntegrationTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/triage/TriageReadHttpIntegrationTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/triage/TriageV56CommandHttpBatchesTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/triage/TriageV56HttpIntegrationTest.java"
+     "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuditContinuityTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedReadBatchesTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/triage/TriageFakeAtomicStore.java",
+     "services/clinical-core/src/test/java/org/medicuria/triage/TriageGenesisBatchesTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/triage/TriageHttpBoundaryBatchesTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/triage/TriageJourneyIntegrationTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/triage/TriagePersistenceContractTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/triage/TriagePersistenceIntegrationTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/triage/TriageReadHttpIntegrationTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/triage/TriageV56CommandHttpBatchesTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/triage/TriageV56HttpIntegrationTest.java"
     ],
     "webPaths": [
      "apps/web/app/workforce/clinical/TriageQueueWorkspace.tsx",
@@ -732,15 +732,15 @@
      "headBranch": "work/chatgpt-m39-authoritative-routing-fence-2026-11-07",
      "headSha": "e82ccefe318777b96e6006d946260e83142b1b62",
      "latestRunConclusion": "success",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42374250431",
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42374250431",
      "workflow": "P07 M04-M06 internal domain regression (not certification)"
     },
     {
      "file": ".github/workflows/v067-inbox-policy.yml",
-     "headBranch": "integration/synqoria-production-reconciliation-2026-11-07",
+     "headBranch": "integration/medicuria-production-reconciliation-2026-11-07",
      "headSha": "9ba6ba5cf94685535736a4b10695dccce71b50bf",
      "latestRunConclusion": "failure",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42330456371",
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42330456371",
      "workflow": "P07 v0.67.0 Inbox admission and recovery checks (not certification)"
     }
    ],
@@ -765,14 +765,14 @@
     "docs/engineering/P07_LONGITUDINAL_SECURE_PERSISTENCE_v0.62.0.md",
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
-    "docs/program/SYNQORIA_EXECUTION_POLICY_30_BATCHES_2026-11-04.md",
-    "docs/program/SYNQORIA_MULTI_CHAT_HANDOFF.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md",
-    "docs/program/SYNQORIA_SPECIFICATIONS_PUSH_REGISTER.md",
+    "docs/program/MEDICURIA_EXECUTION_POLICY_30_BATCHES_2026-11-04.md",
+    "docs/program/MEDICURIA_MULTI_CHAT_HANDOFF.md",
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md",
+    "docs/program/MEDICURIA_SPECIFICATIONS_PUSH_REGISTER.md",
     "docs/program/handoffs/P07_B0001_B0060_v060.md",
     "docs/program/handoffs/P07_B0061_B0070_v061_PR4.md",
     "docs/program/handoffs/P07_B0130_B0159_v067.md",
-    "docs/program/handoffs/SYNQORIA_CROSS_CHAT_RECONCILIATION_2026-11-04.md",
+    "docs/program/handoffs/MEDICURIA_CROSS_CHAT_RECONCILIATION_2026-11-04.md",
     "docs/program/hospital-documents/README.md"
    ],
    "formsAndTemplates": {
@@ -803,14 +803,14 @@
      ".github/workflows/v067-inbox-policy.yml",
      "apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx",
      "apps/web/lib/longitudinal-cell.mjs",
-     "contracts/openapi/synqoria-m040506-restricted-v1.json",
+     "contracts/openapi/medicuria-m040506-restricted-v1.json",
      "services/clinical-core/db/migration/V020__longitudinal_secure_quarantine.sql",
-     "services/clinical-core/src/main/java/org/synqoria/longitudinal/ClinicalActionInput.java",
-     "services/clinical-core/src/main/java/org/synqoria/longitudinal/ClinicalCaseCore.java",
-     "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterActions.java",
-     "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalAuthenticatedGateway.java",
-     "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalClinicalWiring.java",
-     "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalEnvelopeCrypto.java"
+     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
+     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
+     "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalAuthenticatedGateway.java",
+     "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalClinicalWiring.java",
+     "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalEnvelopeCrypto.java"
     ],
     "byCategory": {
      "contract": 1,
@@ -822,19 +822,19 @@
      "workflow": 2
     },
     "contracts": [
-     "contracts/openapi/synqoria-m040506-restricted-v1.json"
+     "contracts/openapi/medicuria-m040506-restricted-v1.json"
     ],
     "exemplars": [
      ".github/workflows/longitudinal-core.yml",
      ".github/workflows/v067-inbox-policy.yml",
      "apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx",
      "apps/web/lib/longitudinal-cell.mjs",
-     "contracts/openapi/synqoria-m040506-restricted-v1.json",
+     "contracts/openapi/medicuria-m040506-restricted-v1.json",
      "services/clinical-core/db/migration/V020__longitudinal_secure_quarantine.sql",
-     "services/clinical-core/src/main/java/org/synqoria/longitudinal/ClinicalActionInput.java",
-     "services/clinical-core/src/main/java/org/synqoria/longitudinal/ClinicalCaseCore.java",
-     "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterActions.java",
-     "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalAuthenticatedGateway.java"
+     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
+     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
+     "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalAuthenticatedGateway.java"
     ],
     "migrations": [
      "services/clinical-core/db/migration/V020__longitudinal_secure_quarantine.sql"
@@ -842,18 +842,18 @@
     "pathCount": 122,
     "services": [],
     "tests": [
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/ClinicalBoundaryAdversarialTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/ClinicalVerticalBatchTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalDurabilityTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalHttpBoundaryTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalInboxBackpressureTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalInboxBrokerAckTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalInboxBrokerRecordTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalInboxCheckpointReconcileTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalInboxClockFenceTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalInboxEpochFenceTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalInboxFailureClassTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalInboxJdbcBoundaryTest.java"
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/ClinicalBoundaryAdversarialTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/ClinicalVerticalBatchTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalDurabilityTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalHttpBoundaryTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxBackpressureTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxBrokerAckTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxBrokerRecordTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxCheckpointReconcileTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxClockFenceTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxEpochFenceTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxFailureClassTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxJdbcBoundaryTest.java"
     ],
     "webPaths": [
      "apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx",
@@ -968,15 +968,15 @@
      "headBranch": "work/chatgpt-m39-authoritative-routing-fence-2026-11-07",
      "headSha": "e82ccefe318777b96e6006d946260e83142b1b62",
      "latestRunConclusion": "success",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42374250431",
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42374250431",
      "workflow": "P07 M04-M06 internal domain regression (not certification)"
     },
     {
      "file": ".github/workflows/v067-inbox-policy.yml",
-     "headBranch": "integration/synqoria-production-reconciliation-2026-11-07",
+     "headBranch": "integration/medicuria-production-reconciliation-2026-11-07",
      "headSha": "9ba6ba5cf94685535736a4b10695dccce71b50bf",
      "latestRunConclusion": "failure",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42330456371",
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42330456371",
      "workflow": "P07 v0.67.0 Inbox admission and recovery checks (not certification)"
     }
    ],
@@ -994,9 +994,9 @@
     "docs/engineering/P07_LONGITUDINAL_OUTBOX_v0.63.0.md",
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
-    "docs/program/SYNQORIA_MULTI_CHAT_HANDOFF.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md",
-    "docs/program/SYNQORIA_SPECIFICATIONS_PUSH_REGISTER.md",
+    "docs/program/MEDICURIA_MULTI_CHAT_HANDOFF.md",
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md",
+    "docs/program/MEDICURIA_SPECIFICATIONS_PUSH_REGISTER.md",
     "docs/program/handoffs/P07_B0001_B0060_v060.md"
    ],
    "formsAndTemplates": {
@@ -1026,14 +1026,14 @@
      ".github/workflows/v067-inbox-policy.yml",
      "apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx",
      "apps/web/lib/longitudinal-cell.mjs",
-     "contracts/openapi/synqoria-m040506-restricted-v1.json",
+     "contracts/openapi/medicuria-m040506-restricted-v1.json",
      "services/clinical-core/db/migration/V020__longitudinal_secure_quarantine.sql",
-     "services/clinical-core/src/main/java/org/synqoria/longitudinal/ClinicalActionInput.java",
-     "services/clinical-core/src/main/java/org/synqoria/longitudinal/ClinicalCaseCore.java",
-     "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterActions.java",
-     "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalAuthenticatedGateway.java",
-     "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalClinicalWiring.java",
-     "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalEnvelopeCrypto.java"
+     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
+     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
+     "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalAuthenticatedGateway.java",
+     "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalClinicalWiring.java",
+     "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalEnvelopeCrypto.java"
     ],
     "byCategory": {
      "contract": 1,
@@ -1045,19 +1045,19 @@
      "workflow": 2
     },
     "contracts": [
-     "contracts/openapi/synqoria-m040506-restricted-v1.json"
+     "contracts/openapi/medicuria-m040506-restricted-v1.json"
     ],
     "exemplars": [
      ".github/workflows/longitudinal-core.yml",
      ".github/workflows/v067-inbox-policy.yml",
      "apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx",
      "apps/web/lib/longitudinal-cell.mjs",
-     "contracts/openapi/synqoria-m040506-restricted-v1.json",
+     "contracts/openapi/medicuria-m040506-restricted-v1.json",
      "services/clinical-core/db/migration/V020__longitudinal_secure_quarantine.sql",
-     "services/clinical-core/src/main/java/org/synqoria/longitudinal/ClinicalActionInput.java",
-     "services/clinical-core/src/main/java/org/synqoria/longitudinal/ClinicalCaseCore.java",
-     "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterActions.java",
-     "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalAuthenticatedGateway.java"
+     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
+     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
+     "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalAuthenticatedGateway.java"
     ],
     "migrations": [
      "services/clinical-core/db/migration/V020__longitudinal_secure_quarantine.sql"
@@ -1065,18 +1065,18 @@
     "pathCount": 122,
     "services": [],
     "tests": [
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/ClinicalBoundaryAdversarialTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/ClinicalVerticalBatchTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalDurabilityTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalHttpBoundaryTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalInboxBackpressureTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalInboxBrokerAckTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalInboxBrokerRecordTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalInboxCheckpointReconcileTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalInboxClockFenceTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalInboxEpochFenceTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalInboxFailureClassTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalInboxJdbcBoundaryTest.java"
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/ClinicalBoundaryAdversarialTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/ClinicalVerticalBatchTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalDurabilityTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalHttpBoundaryTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxBackpressureTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxBrokerAckTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxBrokerRecordTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxCheckpointReconcileTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxClockFenceTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxEpochFenceTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxFailureClassTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxJdbcBoundaryTest.java"
     ],
     "webPaths": [
      "apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx",
@@ -1184,15 +1184,15 @@
      "headBranch": "work/chatgpt-m39-authoritative-routing-fence-2026-11-07",
      "headSha": "e82ccefe318777b96e6006d946260e83142b1b62",
      "latestRunConclusion": "success",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42374250431",
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42374250431",
      "workflow": "P07 M04-M06 internal domain regression (not certification)"
     },
     {
      "file": ".github/workflows/v067-inbox-policy.yml",
-     "headBranch": "integration/synqoria-production-reconciliation-2026-11-07",
+     "headBranch": "integration/medicuria-production-reconciliation-2026-11-07",
      "headSha": "9ba6ba5cf94685535736a4b10695dccce71b50bf",
      "latestRunConclusion": "failure",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42330456371",
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42330456371",
      "workflow": "P07 v0.67.0 Inbox admission and recovery checks (not certification)"
     }
    ],
@@ -1217,14 +1217,14 @@
     "docs/engineering/P07_LONGITUDINAL_SECURE_PERSISTENCE_v0.62.0.md",
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
-    "docs/program/SYNQORIA_EXECUTION_POLICY_30_BATCHES_2026-11-04.md",
-    "docs/program/SYNQORIA_MULTI_CHAT_HANDOFF.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md",
-    "docs/program/SYNQORIA_SPECIFICATIONS_PUSH_REGISTER.md",
+    "docs/program/MEDICURIA_EXECUTION_POLICY_30_BATCHES_2026-11-04.md",
+    "docs/program/MEDICURIA_MULTI_CHAT_HANDOFF.md",
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md",
+    "docs/program/MEDICURIA_SPECIFICATIONS_PUSH_REGISTER.md",
     "docs/program/handoffs/P07_B0001_B0060_v060.md",
     "docs/program/handoffs/P07_B0061_B0070_v061_PR4.md",
     "docs/program/handoffs/P07_B0130_B0159_v067.md",
-    "docs/program/handoffs/SYNQORIA_CROSS_CHAT_RECONCILIATION_2026-11-04.md"
+    "docs/program/handoffs/MEDICURIA_CROSS_CHAT_RECONCILIATION_2026-11-04.md"
    ],
    "formsAndTemplates": {
     "hospitalDocumentTemplates": 7
@@ -1255,14 +1255,14 @@
      ".github/workflows/v067-inbox-policy.yml",
      "apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx",
      "apps/web/lib/longitudinal-cell.mjs",
-     "contracts/openapi/synqoria-m040506-restricted-v1.json",
+     "contracts/openapi/medicuria-m040506-restricted-v1.json",
      "services/clinical-core/db/migration/V020__longitudinal_secure_quarantine.sql",
-     "services/clinical-core/src/main/java/org/synqoria/longitudinal/ClinicalActionInput.java",
-     "services/clinical-core/src/main/java/org/synqoria/longitudinal/ClinicalCaseCore.java",
-     "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterActions.java",
-     "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalAuthenticatedGateway.java",
-     "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalClinicalWiring.java",
-     "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalEnvelopeCrypto.java"
+     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
+     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
+     "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalAuthenticatedGateway.java",
+     "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalClinicalWiring.java",
+     "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalEnvelopeCrypto.java"
     ],
     "byCategory": {
      "contract": 1,
@@ -1274,19 +1274,19 @@
      "workflow": 2
     },
     "contracts": [
-     "contracts/openapi/synqoria-m040506-restricted-v1.json"
+     "contracts/openapi/medicuria-m040506-restricted-v1.json"
     ],
     "exemplars": [
      ".github/workflows/longitudinal-core.yml",
      ".github/workflows/v067-inbox-policy.yml",
      "apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx",
      "apps/web/lib/longitudinal-cell.mjs",
-     "contracts/openapi/synqoria-m040506-restricted-v1.json",
+     "contracts/openapi/medicuria-m040506-restricted-v1.json",
      "services/clinical-core/db/migration/V020__longitudinal_secure_quarantine.sql",
-     "services/clinical-core/src/main/java/org/synqoria/longitudinal/ClinicalActionInput.java",
-     "services/clinical-core/src/main/java/org/synqoria/longitudinal/ClinicalCaseCore.java",
-     "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterActions.java",
-     "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalAuthenticatedGateway.java"
+     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
+     "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+     "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
+     "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalAuthenticatedGateway.java"
     ],
     "migrations": [
      "services/clinical-core/db/migration/V020__longitudinal_secure_quarantine.sql"
@@ -1294,18 +1294,18 @@
     "pathCount": 122,
     "services": [],
     "tests": [
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/ClinicalBoundaryAdversarialTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/ClinicalVerticalBatchTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalDurabilityTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalHttpBoundaryTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalInboxBackpressureTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalInboxBrokerAckTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalInboxBrokerRecordTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalInboxCheckpointReconcileTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalInboxClockFenceTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalInboxEpochFenceTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalInboxFailureClassTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalInboxJdbcBoundaryTest.java"
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/ClinicalBoundaryAdversarialTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/ClinicalVerticalBatchTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalDurabilityTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalHttpBoundaryTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxBackpressureTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxBrokerAckTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxBrokerRecordTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxCheckpointReconcileTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxClockFenceTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxEpochFenceTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxFailureClassTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/longitudinal/LongitudinalInboxJdbcBoundaryTest.java"
     ],
     "webPaths": [
      "apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx",
@@ -1411,7 +1411,7 @@
    "docs": [
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md"
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md"
    ],
    "formsAndTemplates": {
     "hospitalDocumentTemplates": 5
@@ -1529,7 +1529,7 @@
    "docs": [
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md",
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md",
     "docs/program/hospital-documents/README.md"
    ],
    "formsAndTemplates": {
@@ -1660,7 +1660,7 @@
    "docs": [
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md",
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md",
     "docs/program/hospital-documents/README.md"
    ],
    "formsAndTemplates": {
@@ -1777,7 +1777,7 @@
    "docs": [
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md"
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md"
    ],
    "formsAndTemplates": {
     "hospitalDocumentTemplates": 7
@@ -1894,7 +1894,7 @@
    "docs": [
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md",
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md",
     "docs/program/hospital-documents/README.md"
    ],
    "formsAndTemplates": {
@@ -2035,7 +2035,7 @@
    "docs": [
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md",
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md",
     "docs/program/hospital-documents/README.md"
    ],
    "formsAndTemplates": {
@@ -2165,7 +2165,7 @@
    "docs": [
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md"
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md"
    ],
    "formsAndTemplates": {
     "hospitalDocumentTemplates": 9
@@ -2294,7 +2294,7 @@
    "docs": [
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md",
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md",
     "docs/program/hospital-documents/README.md"
    ],
    "formsAndTemplates": {
@@ -2418,7 +2418,7 @@
    "docs": [
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md",
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md",
     "docs/program/hospital-documents/README.md"
    ],
    "formsAndTemplates": {
@@ -2538,18 +2538,18 @@
    "ci": [
     {
      "file": ".github/workflows/m16-referrals-pg18.yml",
-     "headBranch": "integration/synqoria-production-reconciliation-2026-11-07",
+     "headBranch": "integration/medicuria-production-reconciliation-2026-11-07",
      "headSha": "9ba6ba5cf94685535736a4b10695dccce71b50bf",
      "latestRunConclusion": "failure",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42330456662",
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42330456662",
      "workflow": "M16 referral Java25/27 PostgreSQL18.6 evidence lifecycle"
     },
     {
      "file": ".github/workflows/m16-referrals-web.yml",
-     "headBranch": "integration/synqoria-production-reconciliation-2026-11-07",
+     "headBranch": "integration/medicuria-production-reconciliation-2026-11-07",
      "headSha": "9ba6ba5cf94685535736a4b10695dccce71b50bf",
      "latestRunConclusion": "failure",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42330456504",
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42330456504",
      "workflow": "M16 5-screen Next16 React19 verified build"
     }
    ],
@@ -2570,7 +2570,7 @@
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
     "docs/program/PRODUCTION_SOURCE_RECONCILIATION_2026-11-07.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md",
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md",
     "docs/program/hospital-documents/README.md"
    ],
    "formsAndTemplates": {
@@ -2616,7 +2616,7 @@
      "workflow": 2
     },
     "contracts": [
-     "contracts/openapi/synqoria-m16-referrals-v1.yaml"
+     "contracts/openapi/medicuria-m16-referrals-v1.yaml"
     ],
     "exemplars": [
      ".github/workflows/m16-referrals-pg18.yml",
@@ -2628,7 +2628,7 @@
      "apps/web/components/referrals/ReferralWorkbench.tsx",
      "apps/web/lib/referrals/client.ts",
      "apps/web/lib/referrals/proxy-policy.ts",
-     "contracts/openapi/synqoria-m16-referrals-v1.yaml"
+     "contracts/openapi/medicuria-m16-referrals-v1.yaml"
     ],
     "migrations": [
      "services/referrals-core/db/migration/V001__m16_referral_transition_evidence.sql",
@@ -2639,7 +2639,7 @@
      "services/referrals-core"
     ],
     "tests": [
-     "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralPgIntegrationTest.java",
+     "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralPgIntegrationTest.java",
      "tests/m16_referrals_openapi.test.mjs",
      "tests/m16_referrals_web.test.mjs"
     ],
@@ -2737,12 +2737,12 @@
    },
    "state": "engineering_slice_service_db_contract_tests",
    "tables": [
-    "synqoria_referral.audit_events",
-    "synqoria_referral.authority_proofs",
-    "synqoria_referral.commands",
-    "synqoria_referral.outbox",
-    "synqoria_referral.referrals",
-    "synqoria_referral.transition_events"
+    "medicuria_referral.audit_events",
+    "medicuria_referral.authority_proofs",
+    "medicuria_referral.commands",
+    "medicuria_referral.outbox",
+    "medicuria_referral.referrals",
+    "medicuria_referral.transition_events"
    ],
    "wave": "A"
   },
@@ -2760,7 +2760,7 @@
    "docs": [
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md"
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md"
    ],
    "formsAndTemplates": {
     "hospitalDocumentTemplates": 23
@@ -3014,7 +3014,7 @@
    "docs": [
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md"
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md"
    ],
    "formsAndTemplates": {
     "hospitalDocumentTemplates": 6
@@ -3155,7 +3155,7 @@
    "docs": [
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md",
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md",
     "docs/program/hospital-documents/README.md"
    ],
    "formsAndTemplates": {
@@ -3284,7 +3284,7 @@
    "docs": [
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md"
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md"
    ],
    "formsAndTemplates": {
     "hospitalDocumentTemplates": 7
@@ -3416,7 +3416,7 @@
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
     "docs/program/SEVEN_OPERATIONS_MODULES_PLAN_2026-11-06.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md",
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md",
     "docs/program/handoffs/M26_NUTRITION_2026-11-07.md",
     "docs/program/hospital-documents/README.md"
    ],
@@ -3497,13 +3497,13 @@
      "services/operations-core"
     ],
     "tests": [
-     "services/operations-core/src/test/java/org/synqoria/operations/OperationsAuthorityPgIntegrationTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/OperationsBusinessPgIntegrationTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/OperationsStorePgIntegrationTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/domain/SevenModuleWorkflowTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/domain/StockLedgerTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/mortuary/MortuaryStorePgIntegrationTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/mortuary/MortuaryWorkflowTest.java"
+     "services/operations-core/src/test/java/org/medicuria/operations/OperationsAuthorityPgIntegrationTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/OperationsBusinessPgIntegrationTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/OperationsStorePgIntegrationTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/domain/SevenModuleWorkflowTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/domain/StockLedgerTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/mortuary/MortuaryStorePgIntegrationTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/mortuary/MortuaryWorkflowTest.java"
     ],
     "webPaths": [
      "apps/web/app/api/operations/auth/callback/route.ts",
@@ -3614,28 +3614,28 @@
    },
    "state": "partial_source_located",
    "tables": [
-    "synqoria_operations.audit_events",
-    "synqoria_operations.command_idempotency",
-    "synqoria_operations.document_versions",
-    "synqoria_operations.external_evidence",
-    "synqoria_operations.facility_publications",
-    "synqoria_operations.items",
-    "synqoria_operations.maintenance_orders",
-    "synqoria_operations.mortuary_audit_events",
-    "synqoria_operations.mortuary_authority_evidence",
-    "synqoria_operations.mortuary_cases",
-    "synqoria_operations.mortuary_commands",
-    "synqoria_operations.mortuary_custody_events",
-    "synqoria_operations.mortuary_legal_holds",
-    "synqoria_operations.mortuary_outbox",
-    "synqoria_operations.mortuary_release_reviews",
-    "synqoria_operations.notification_jobs",
-    "synqoria_operations.outbox",
-    "synqoria_operations.procurement_orders",
-    "synqoria_operations.stock_balances",
-    "synqoria_operations.stock_movements",
-    "synqoria_operations.transport_assignments",
-    "synqoria_operations.workforce_grants"
+    "medicuria_operations.audit_events",
+    "medicuria_operations.command_idempotency",
+    "medicuria_operations.document_versions",
+    "medicuria_operations.external_evidence",
+    "medicuria_operations.facility_publications",
+    "medicuria_operations.items",
+    "medicuria_operations.maintenance_orders",
+    "medicuria_operations.mortuary_audit_events",
+    "medicuria_operations.mortuary_authority_evidence",
+    "medicuria_operations.mortuary_cases",
+    "medicuria_operations.mortuary_commands",
+    "medicuria_operations.mortuary_custody_events",
+    "medicuria_operations.mortuary_legal_holds",
+    "medicuria_operations.mortuary_outbox",
+    "medicuria_operations.mortuary_release_reviews",
+    "medicuria_operations.notification_jobs",
+    "medicuria_operations.outbox",
+    "medicuria_operations.procurement_orders",
+    "medicuria_operations.stock_balances",
+    "medicuria_operations.stock_movements",
+    "medicuria_operations.transport_assignments",
+    "medicuria_operations.workforce_grants"
    ],
    "wave": "C"
   },
@@ -3666,7 +3666,7 @@
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
     "docs/program/SEVEN_OPERATIONS_MODULES_PLAN_2026-11-06.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md",
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md",
     "docs/program/handoffs/M26_NUTRITION_2026-11-07.md",
     "docs/program/hospital-documents/README.md"
    ],
@@ -3747,13 +3747,13 @@
      "services/operations-core"
     ],
     "tests": [
-     "services/operations-core/src/test/java/org/synqoria/operations/OperationsAuthorityPgIntegrationTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/OperationsBusinessPgIntegrationTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/OperationsStorePgIntegrationTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/domain/SevenModuleWorkflowTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/domain/StockLedgerTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/mortuary/MortuaryStorePgIntegrationTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/mortuary/MortuaryWorkflowTest.java"
+     "services/operations-core/src/test/java/org/medicuria/operations/OperationsAuthorityPgIntegrationTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/OperationsBusinessPgIntegrationTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/OperationsStorePgIntegrationTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/domain/SevenModuleWorkflowTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/domain/StockLedgerTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/mortuary/MortuaryStorePgIntegrationTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/mortuary/MortuaryWorkflowTest.java"
     ],
     "webPaths": [
      "apps/web/app/api/operations/auth/callback/route.ts",
@@ -3855,28 +3855,28 @@
    },
    "state": "partial_source_located",
    "tables": [
-    "synqoria_operations.audit_events",
-    "synqoria_operations.command_idempotency",
-    "synqoria_operations.document_versions",
-    "synqoria_operations.external_evidence",
-    "synqoria_operations.facility_publications",
-    "synqoria_operations.items",
-    "synqoria_operations.maintenance_orders",
-    "synqoria_operations.mortuary_audit_events",
-    "synqoria_operations.mortuary_authority_evidence",
-    "synqoria_operations.mortuary_cases",
-    "synqoria_operations.mortuary_commands",
-    "synqoria_operations.mortuary_custody_events",
-    "synqoria_operations.mortuary_legal_holds",
-    "synqoria_operations.mortuary_outbox",
-    "synqoria_operations.mortuary_release_reviews",
-    "synqoria_operations.notification_jobs",
-    "synqoria_operations.outbox",
-    "synqoria_operations.procurement_orders",
-    "synqoria_operations.stock_balances",
-    "synqoria_operations.stock_movements",
-    "synqoria_operations.transport_assignments",
-    "synqoria_operations.workforce_grants"
+    "medicuria_operations.audit_events",
+    "medicuria_operations.command_idempotency",
+    "medicuria_operations.document_versions",
+    "medicuria_operations.external_evidence",
+    "medicuria_operations.facility_publications",
+    "medicuria_operations.items",
+    "medicuria_operations.maintenance_orders",
+    "medicuria_operations.mortuary_audit_events",
+    "medicuria_operations.mortuary_authority_evidence",
+    "medicuria_operations.mortuary_cases",
+    "medicuria_operations.mortuary_commands",
+    "medicuria_operations.mortuary_custody_events",
+    "medicuria_operations.mortuary_legal_holds",
+    "medicuria_operations.mortuary_outbox",
+    "medicuria_operations.mortuary_release_reviews",
+    "medicuria_operations.notification_jobs",
+    "medicuria_operations.outbox",
+    "medicuria_operations.procurement_orders",
+    "medicuria_operations.stock_balances",
+    "medicuria_operations.stock_movements",
+    "medicuria_operations.transport_assignments",
+    "medicuria_operations.workforce_grants"
    ],
    "wave": "B"
   },
@@ -3904,7 +3904,7 @@
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
     "docs/program/SEVEN_OPERATIONS_MODULES_PLAN_2026-11-06.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md"
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md"
    ],
    "formsAndTemplates": {
     "hospitalDocumentTemplates": 7
@@ -3983,13 +3983,13 @@
      "services/operations-core"
     ],
     "tests": [
-     "services/operations-core/src/test/java/org/synqoria/operations/OperationsAuthorityPgIntegrationTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/OperationsBusinessPgIntegrationTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/OperationsStorePgIntegrationTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/domain/SevenModuleWorkflowTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/domain/StockLedgerTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/mortuary/MortuaryStorePgIntegrationTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/mortuary/MortuaryWorkflowTest.java"
+     "services/operations-core/src/test/java/org/medicuria/operations/OperationsAuthorityPgIntegrationTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/OperationsBusinessPgIntegrationTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/OperationsStorePgIntegrationTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/domain/SevenModuleWorkflowTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/domain/StockLedgerTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/mortuary/MortuaryStorePgIntegrationTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/mortuary/MortuaryWorkflowTest.java"
     ],
     "webPaths": [
      "apps/web/app/api/operations/auth/callback/route.ts",
@@ -4090,28 +4090,28 @@
    },
    "state": "partial_source_located",
    "tables": [
-    "synqoria_operations.audit_events",
-    "synqoria_operations.command_idempotency",
-    "synqoria_operations.document_versions",
-    "synqoria_operations.external_evidence",
-    "synqoria_operations.facility_publications",
-    "synqoria_operations.items",
-    "synqoria_operations.maintenance_orders",
-    "synqoria_operations.mortuary_audit_events",
-    "synqoria_operations.mortuary_authority_evidence",
-    "synqoria_operations.mortuary_cases",
-    "synqoria_operations.mortuary_commands",
-    "synqoria_operations.mortuary_custody_events",
-    "synqoria_operations.mortuary_legal_holds",
-    "synqoria_operations.mortuary_outbox",
-    "synqoria_operations.mortuary_release_reviews",
-    "synqoria_operations.notification_jobs",
-    "synqoria_operations.outbox",
-    "synqoria_operations.procurement_orders",
-    "synqoria_operations.stock_balances",
-    "synqoria_operations.stock_movements",
-    "synqoria_operations.transport_assignments",
-    "synqoria_operations.workforce_grants"
+    "medicuria_operations.audit_events",
+    "medicuria_operations.command_idempotency",
+    "medicuria_operations.document_versions",
+    "medicuria_operations.external_evidence",
+    "medicuria_operations.facility_publications",
+    "medicuria_operations.items",
+    "medicuria_operations.maintenance_orders",
+    "medicuria_operations.mortuary_audit_events",
+    "medicuria_operations.mortuary_authority_evidence",
+    "medicuria_operations.mortuary_cases",
+    "medicuria_operations.mortuary_commands",
+    "medicuria_operations.mortuary_custody_events",
+    "medicuria_operations.mortuary_legal_holds",
+    "medicuria_operations.mortuary_outbox",
+    "medicuria_operations.mortuary_release_reviews",
+    "medicuria_operations.notification_jobs",
+    "medicuria_operations.outbox",
+    "medicuria_operations.procurement_orders",
+    "medicuria_operations.stock_balances",
+    "medicuria_operations.stock_movements",
+    "medicuria_operations.transport_assignments",
+    "medicuria_operations.workforce_grants"
    ],
    "wave": "B"
   },
@@ -4125,11 +4125,11 @@
    "ci": [
     {
      "file": ".github/workflows/m24-hr-ci.yml",
-     "headBranch": "integration/synqoria-production-reconciliation-2026-11-07",
+     "headBranch": "integration/medicuria-production-reconciliation-2026-11-07",
      "headSha": "9ba6ba5cf94685535736a4b10695dccce71b50bf",
      "latestRunConclusion": "failure",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42330456469",
-     "workflow": "SYNQORIA M24 HR and payroll CI (engineering evidence, not legal or payroll compliance sign-off)"
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42330456469",
+     "workflow": "MEDICURIA M24 HR and payroll CI (engineering evidence, not legal or payroll compliance sign-off)"
     }
    ],
    "classification": "implemented_requiring_integration",
@@ -4150,7 +4150,7 @@
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
     "docs/program/PRODUCTION_SOURCE_RECONCILIATION_2026-11-07.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md",
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md",
     "docs/program/handoffs/M24_HR_PAYROLL_2026-11-07.md",
     "docs/program/handoffs/M38_OFFLINE_SYNC_2026-11-07.md",
     "docs/program/handoffs/M39_CELL_LIFECYCLE_2026-11-07.md",
@@ -4205,7 +4205,7 @@
      "workflow": 1
     },
     "contracts": [
-     "contracts/openapi/synqoria-m24-hr-v1.yaml"
+     "contracts/openapi/medicuria-m24-hr-v1.yaml"
     ],
     "exemplars": [
      ".github/workflows/m24-hr-ci.yml",
@@ -4227,8 +4227,8 @@
      "services/hr-payroll-core"
     ],
     "tests": [
-     "services/hr-payroll-core/src/test/java/org/synqoria/hr/DomainRulesTest.java",
-     "services/hr-payroll-core/src/test/java/org/synqoria/hr/HrPgIntegrationTest.java",
+     "services/hr-payroll-core/src/test/java/org/medicuria/hr/DomainRulesTest.java",
+     "services/hr-payroll-core/src/test/java/org/medicuria/hr/HrPgIntegrationTest.java",
      "tests/m24_hr_frontend.test.mjs",
      "tests/test_m24_openapi_contract.py"
     ],
@@ -4288,7 +4288,7 @@
        "apps/web/app/workforce/hr/directory/page.tsx",
        "apps/web/components/hr/Hub.tsx",
        "apps/web/components/hr/ui.tsx",
-       "services/hr-payroll-core/src/main/java/org/synqoria/hr/StaffService.java"
+       "services/hr-payroll-core/src/main/java/org/medicuria/hr/StaffService.java"
       ],
       "referenceCount": 6,
       "routeStatus": "existing_module_source_integrated_unaccepted"
@@ -4311,7 +4311,7 @@
        "apps/web/app/workforce/hr/roster/page.tsx",
        "apps/web/components/hr/Hub.tsx",
        "apps/web/components/hr/ui.tsx",
-       "services/hr-payroll-core/src/main/java/org/synqoria/hr/TimeService.java"
+       "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java"
       ],
       "referenceCount": 6,
       "routeStatus": "existing_module_source_integrated_unaccepted"
@@ -4334,7 +4334,7 @@
        "apps/web/app/workforce/hr/preparation/page.tsx",
        "apps/web/components/hr/Hub.tsx",
        "apps/web/components/hr/ui.tsx",
-       "services/hr-payroll-core/src/main/java/org/synqoria/hr/PayrollService.java"
+       "services/hr-payroll-core/src/main/java/org/medicuria/hr/PayrollService.java"
       ],
       "referenceCount": 6,
       "routeStatus": "existing_module_source_integrated_unaccepted"
@@ -4354,29 +4354,29 @@
    },
    "state": "engineering_slice_service_db_contract_tests",
    "tables": [
-    "synqoria_hr.attendance_records",
-    "synqoria_hr.audit_events",
-    "synqoria_hr.command_idempotency",
-    "synqoria_hr.contracts",
-    "synqoria_hr.coverage_requirements",
-    "synqoria_hr.departments",
-    "synqoria_hr.holidays",
-    "synqoria_hr.leave_requests",
-    "synqoria_hr.leave_types",
-    "synqoria_hr.outbox",
-    "synqoria_hr.pay_adjustments",
-    "synqoria_hr.pay_periods",
-    "synqoria_hr.payment_accounts",
-    "synqoria_hr.payment_instructions",
-    "synqoria_hr.payroll_lines",
-    "synqoria_hr.payroll_runs",
-    "synqoria_hr.positions",
-    "synqoria_hr.roster_shifts",
-    "synqoria_hr.rosters",
-    "synqoria_hr.rule_sets",
-    "synqoria_hr.shift_templates",
-    "synqoria_hr.staff",
-    "synqoria_hr.staff_changes"
+    "medicuria_hr.attendance_records",
+    "medicuria_hr.audit_events",
+    "medicuria_hr.command_idempotency",
+    "medicuria_hr.contracts",
+    "medicuria_hr.coverage_requirements",
+    "medicuria_hr.departments",
+    "medicuria_hr.holidays",
+    "medicuria_hr.leave_requests",
+    "medicuria_hr.leave_types",
+    "medicuria_hr.outbox",
+    "medicuria_hr.pay_adjustments",
+    "medicuria_hr.pay_periods",
+    "medicuria_hr.payment_accounts",
+    "medicuria_hr.payment_instructions",
+    "medicuria_hr.payroll_lines",
+    "medicuria_hr.payroll_runs",
+    "medicuria_hr.positions",
+    "medicuria_hr.roster_shifts",
+    "medicuria_hr.rosters",
+    "medicuria_hr.rule_sets",
+    "medicuria_hr.shift_templates",
+    "medicuria_hr.staff",
+    "medicuria_hr.staff_changes"
    ],
    "wave": "C"
   },
@@ -4404,7 +4404,7 @@
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
     "docs/program/SEVEN_OPERATIONS_MODULES_PLAN_2026-11-06.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md"
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md"
    ],
    "formsAndTemplates": {
     "hospitalDocumentTemplates": 6
@@ -4483,13 +4483,13 @@
      "services/operations-core"
     ],
     "tests": [
-     "services/operations-core/src/test/java/org/synqoria/operations/OperationsAuthorityPgIntegrationTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/OperationsBusinessPgIntegrationTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/OperationsStorePgIntegrationTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/domain/SevenModuleWorkflowTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/domain/StockLedgerTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/mortuary/MortuaryStorePgIntegrationTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/mortuary/MortuaryWorkflowTest.java"
+     "services/operations-core/src/test/java/org/medicuria/operations/OperationsAuthorityPgIntegrationTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/OperationsBusinessPgIntegrationTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/OperationsStorePgIntegrationTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/domain/SevenModuleWorkflowTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/domain/StockLedgerTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/mortuary/MortuaryStorePgIntegrationTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/mortuary/MortuaryWorkflowTest.java"
     ],
     "webPaths": [
      "apps/web/app/api/operations/auth/callback/route.ts",
@@ -4590,28 +4590,28 @@
    },
    "state": "partial_source_located",
    "tables": [
-    "synqoria_operations.audit_events",
-    "synqoria_operations.command_idempotency",
-    "synqoria_operations.document_versions",
-    "synqoria_operations.external_evidence",
-    "synqoria_operations.facility_publications",
-    "synqoria_operations.items",
-    "synqoria_operations.maintenance_orders",
-    "synqoria_operations.mortuary_audit_events",
-    "synqoria_operations.mortuary_authority_evidence",
-    "synqoria_operations.mortuary_cases",
-    "synqoria_operations.mortuary_commands",
-    "synqoria_operations.mortuary_custody_events",
-    "synqoria_operations.mortuary_legal_holds",
-    "synqoria_operations.mortuary_outbox",
-    "synqoria_operations.mortuary_release_reviews",
-    "synqoria_operations.notification_jobs",
-    "synqoria_operations.outbox",
-    "synqoria_operations.procurement_orders",
-    "synqoria_operations.stock_balances",
-    "synqoria_operations.stock_movements",
-    "synqoria_operations.transport_assignments",
-    "synqoria_operations.workforce_grants"
+    "medicuria_operations.audit_events",
+    "medicuria_operations.command_idempotency",
+    "medicuria_operations.document_versions",
+    "medicuria_operations.external_evidence",
+    "medicuria_operations.facility_publications",
+    "medicuria_operations.items",
+    "medicuria_operations.maintenance_orders",
+    "medicuria_operations.mortuary_audit_events",
+    "medicuria_operations.mortuary_authority_evidence",
+    "medicuria_operations.mortuary_cases",
+    "medicuria_operations.mortuary_commands",
+    "medicuria_operations.mortuary_custody_events",
+    "medicuria_operations.mortuary_legal_holds",
+    "medicuria_operations.mortuary_outbox",
+    "medicuria_operations.mortuary_release_reviews",
+    "medicuria_operations.notification_jobs",
+    "medicuria_operations.outbox",
+    "medicuria_operations.procurement_orders",
+    "medicuria_operations.stock_balances",
+    "medicuria_operations.stock_movements",
+    "medicuria_operations.transport_assignments",
+    "medicuria_operations.workforce_grants"
    ],
    "wave": "B"
   },
@@ -4625,11 +4625,11 @@
    "ci": [
     {
      "file": ".github/workflows/m26-nutrition-ci.yml",
-     "headBranch": "integration/synqoria-production-reconciliation-2026-11-07",
+     "headBranch": "integration/medicuria-production-reconciliation-2026-11-07",
      "headSha": "9ba6ba5cf94685535736a4b10695dccce71b50bf",
      "latestRunConclusion": "failure",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42330456324",
-     "workflow": "SYNQORIA M26 nutrition CI (engineering evidence, not clinical certification)"
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42330456324",
+     "workflow": "MEDICURIA M26 nutrition CI (engineering evidence, not clinical certification)"
     }
    ],
    "classification": "implemented_requiring_integration",
@@ -4648,7 +4648,7 @@
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
     "docs/program/PRODUCTION_SOURCE_RECONCILIATION_2026-11-07.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md",
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md",
     "docs/program/handoffs/M26_NUTRITION_2026-11-07.md",
     "docs/program/handoffs/M38_OFFLINE_SYNC_2026-11-07.md",
     "docs/program/handoffs/M39_CELL_LIFECYCLE_2026-11-07.md",
@@ -4705,7 +4705,7 @@
      "workflow": 1
     },
     "contracts": [
-     "contracts/openapi/synqoria-m26-nutrition-v1.yaml"
+     "contracts/openapi/medicuria-m26-nutrition-v1.yaml"
     ],
     "exemplars": [
      ".github/workflows/m26-nutrition-ci.yml",
@@ -4727,9 +4727,9 @@
      "services/nutrition-core"
     ],
     "tests": [
-     "services/nutrition-core/src/test/java/org/synqoria/nutrition/ApiAdmissionTest.java",
-     "services/nutrition-core/src/test/java/org/synqoria/nutrition/DomainRulesTest.java",
-     "services/nutrition-core/src/test/java/org/synqoria/nutrition/NutritionPgIntegrationTest.java",
+     "services/nutrition-core/src/test/java/org/medicuria/nutrition/ApiAdmissionTest.java",
+     "services/nutrition-core/src/test/java/org/medicuria/nutrition/DomainRulesTest.java",
+     "services/nutrition-core/src/test/java/org/medicuria/nutrition/NutritionPgIntegrationTest.java",
      "tests/m26_nutrition_frontend.test.mjs",
      "tests/test_m26_openapi_contract.py"
     ],
@@ -4789,8 +4789,8 @@
        "apps/web/app/workforce/nutrition/worklist/page.tsx",
        "apps/web/components/nutrition/Hub.tsx",
        "apps/web/components/nutrition/ui.tsx",
-       "contracts/openapi/synqoria-m26-nutrition-v1.yaml",
-       "services/nutrition-core/src/main/java/org/synqoria/nutrition/Api.java"
+       "contracts/openapi/medicuria-m26-nutrition-v1.yaml",
+       "services/nutrition-core/src/main/java/org/medicuria/nutrition/Api.java"
       ],
       "referenceCount": 8,
       "routeStatus": "existing_module_source_integrated_unaccepted"
@@ -4802,8 +4802,8 @@
        "apps/web/app/workforce/nutrition/orders/page.tsx",
        "apps/web/components/nutrition/Hub.tsx",
        "apps/web/components/nutrition/ui.tsx",
-       "contracts/openapi/synqoria-m26-nutrition-v1.yaml",
-       "services/nutrition-core/src/main/java/org/synqoria/nutrition/Api.java"
+       "contracts/openapi/medicuria-m26-nutrition-v1.yaml",
+       "services/nutrition-core/src/main/java/org/medicuria/nutrition/Api.java"
       ],
       "referenceCount": 8,
       "routeStatus": "existing_module_source_integrated_unaccepted"
@@ -4815,8 +4815,8 @@
        "apps/web/app/workforce/nutrition/production/page.tsx",
        "apps/web/components/nutrition/Hub.tsx",
        "apps/web/components/nutrition/ui.tsx",
-       "contracts/openapi/synqoria-m26-nutrition-v1.yaml",
-       "services/nutrition-core/src/main/java/org/synqoria/nutrition/Api.java"
+       "contracts/openapi/medicuria-m26-nutrition-v1.yaml",
+       "services/nutrition-core/src/main/java/org/medicuria/nutrition/Api.java"
       ],
       "referenceCount": 8,
       "routeStatus": "existing_module_source_integrated_unaccepted"
@@ -4828,8 +4828,8 @@
        "apps/web/app/workforce/nutrition/delivery/page.tsx",
        "apps/web/components/nutrition/Hub.tsx",
        "apps/web/components/nutrition/ui.tsx",
-       "contracts/openapi/synqoria-m26-nutrition-v1.yaml",
-       "services/nutrition-core/src/main/java/org/synqoria/nutrition/Api.java"
+       "contracts/openapi/medicuria-m26-nutrition-v1.yaml",
+       "services/nutrition-core/src/main/java/org/medicuria/nutrition/Api.java"
       ],
       "referenceCount": 8,
       "routeStatus": "existing_module_source_integrated_unaccepted"
@@ -4838,19 +4838,19 @@
    },
    "state": "engineering_slice_service_db_contract_tests",
    "tables": [
-    "synqoria_nutrition.allergy_snapshots",
-    "synqoria_nutrition.audit_events",
-    "synqoria_nutrition.command_idempotency",
-    "synqoria_nutrition.consumed_events",
-    "synqoria_nutrition.delivery_incidents",
-    "synqoria_nutrition.dietary_orders",
-    "synqoria_nutrition.fasting_instructions",
-    "synqoria_nutrition.meal_services",
-    "synqoria_nutrition.outbox",
-    "synqoria_nutrition.patient_context",
-    "synqoria_nutrition.production_batches",
-    "synqoria_nutrition.substitutions",
-    "synqoria_nutrition.trays"
+    "medicuria_nutrition.allergy_snapshots",
+    "medicuria_nutrition.audit_events",
+    "medicuria_nutrition.command_idempotency",
+    "medicuria_nutrition.consumed_events",
+    "medicuria_nutrition.delivery_incidents",
+    "medicuria_nutrition.dietary_orders",
+    "medicuria_nutrition.fasting_instructions",
+    "medicuria_nutrition.meal_services",
+    "medicuria_nutrition.outbox",
+    "medicuria_nutrition.patient_context",
+    "medicuria_nutrition.production_batches",
+    "medicuria_nutrition.substitutions",
+    "medicuria_nutrition.trays"
    ],
    "wave": "C"
   },
@@ -4864,18 +4864,18 @@
    "ci": [
     {
      "file": ".github/workflows/m27-java25-java27.yml",
-     "headBranch": "integration/synqoria-production-reconciliation-2026-11-07",
+     "headBranch": "integration/medicuria-production-reconciliation-2026-11-07",
      "headSha": "9ba6ba5cf94685535736a4b10695dccce71b50bf",
      "latestRunConclusion": "failure",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42330456572",
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42330456572",
      "workflow": "M27 mortuary domain Java25 LTS and Java27 verification"
     },
     {
      "file": ".github/workflows/m27-pg18-rls-integration.yml",
-     "headBranch": "integration/synqoria-production-reconciliation-2026-11-07",
+     "headBranch": "integration/medicuria-production-reconciliation-2026-11-07",
      "headSha": "9ba6ba5cf94685535736a4b10695dccce71b50bf",
      "latestRunConclusion": "failure",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42330456509",
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42330456509",
      "workflow": "M27 mortuary PostgreSQL18.6 FORCE RLS and custody evidence"
     },
     {
@@ -4883,7 +4883,7 @@
      "headBranch": "work/claude-m38-device-client-integration-2026-11-07",
      "headSha": "20fcf06f10a07ca4f7fe87eeb006856dcc56fb86",
      "latestRunConclusion": "success",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42375026251",
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42375026251",
      "workflow": "M27 canonical 5-screen React/Next latest-stable build"
     }
    ],
@@ -4909,7 +4909,7 @@
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
     "docs/program/PRODUCTION_SOURCE_RECONCILIATION_2026-11-07.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md",
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md",
     "docs/program/handoffs/M38_OFFLINE_SYNC_2026-11-07.md",
     "docs/program/handoffs/M39_CELL_LIFECYCLE_2026-11-07.md",
     "docs/program/handoffs/M40_RELIABILITY_2026-11-07.md",
@@ -4955,7 +4955,7 @@
      "workflow": 3
     },
     "contracts": [
-     "contracts/openapi/synqoria-m27-mortuary-v1.yaml"
+     "contracts/openapi/medicuria-m27-mortuary-v1.yaml"
     ],
     "exemplars": [
      ".github/workflows/m27-java25-java27.yml",
@@ -4965,7 +4965,7 @@
      "apps/web/app/workforce/mortuary/page.tsx",
      "apps/web/components/MortuaryWorkbench.tsx",
      "apps/web/lib/mortuary-screen-catalog.json",
-     "contracts/openapi/synqoria-m27-mortuary-v1.yaml",
+     "contracts/openapi/medicuria-m27-mortuary-v1.yaml",
      "services/operations-core/db/migration/V001__seven_operations_cells.sql",
      "services/operations-core/db/migration/V002__workforce_and_operational_evidence.sql"
     ],
@@ -4986,13 +4986,13 @@
      "services/operations-core"
     ],
     "tests": [
-     "services/operations-core/src/test/java/org/synqoria/operations/OperationsAuthorityPgIntegrationTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/OperationsBusinessPgIntegrationTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/OperationsStorePgIntegrationTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/domain/SevenModuleWorkflowTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/domain/StockLedgerTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/mortuary/MortuaryStorePgIntegrationTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/mortuary/MortuaryWorkflowTest.java"
+     "services/operations-core/src/test/java/org/medicuria/operations/OperationsAuthorityPgIntegrationTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/OperationsBusinessPgIntegrationTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/OperationsStorePgIntegrationTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/domain/SevenModuleWorkflowTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/domain/StockLedgerTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/mortuary/MortuaryStorePgIntegrationTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/mortuary/MortuaryWorkflowTest.java"
     ],
     "webPaths": [
      "apps/web/app/workforce/mortuary/mortuary.module.css",
@@ -5085,28 +5085,28 @@
    },
    "state": "engineering_slice_service_db_contract_tests",
    "tables": [
-    "synqoria_operations.audit_events",
-    "synqoria_operations.command_idempotency",
-    "synqoria_operations.document_versions",
-    "synqoria_operations.external_evidence",
-    "synqoria_operations.facility_publications",
-    "synqoria_operations.items",
-    "synqoria_operations.maintenance_orders",
-    "synqoria_operations.mortuary_audit_events",
-    "synqoria_operations.mortuary_authority_evidence",
-    "synqoria_operations.mortuary_cases",
-    "synqoria_operations.mortuary_commands",
-    "synqoria_operations.mortuary_custody_events",
-    "synqoria_operations.mortuary_legal_holds",
-    "synqoria_operations.mortuary_outbox",
-    "synqoria_operations.mortuary_release_reviews",
-    "synqoria_operations.notification_jobs",
-    "synqoria_operations.outbox",
-    "synqoria_operations.procurement_orders",
-    "synqoria_operations.stock_balances",
-    "synqoria_operations.stock_movements",
-    "synqoria_operations.transport_assignments",
-    "synqoria_operations.workforce_grants"
+    "medicuria_operations.audit_events",
+    "medicuria_operations.command_idempotency",
+    "medicuria_operations.document_versions",
+    "medicuria_operations.external_evidence",
+    "medicuria_operations.facility_publications",
+    "medicuria_operations.items",
+    "medicuria_operations.maintenance_orders",
+    "medicuria_operations.mortuary_audit_events",
+    "medicuria_operations.mortuary_authority_evidence",
+    "medicuria_operations.mortuary_cases",
+    "medicuria_operations.mortuary_commands",
+    "medicuria_operations.mortuary_custody_events",
+    "medicuria_operations.mortuary_legal_holds",
+    "medicuria_operations.mortuary_outbox",
+    "medicuria_operations.mortuary_release_reviews",
+    "medicuria_operations.notification_jobs",
+    "medicuria_operations.outbox",
+    "medicuria_operations.procurement_orders",
+    "medicuria_operations.stock_balances",
+    "medicuria_operations.stock_movements",
+    "medicuria_operations.transport_assignments",
+    "medicuria_operations.workforce_grants"
    ],
    "wave": "C"
   },
@@ -5120,11 +5120,11 @@
    "ci": [
     {
      "file": ".github/workflows/m28-analytics-ci.yml",
-     "headBranch": "integration/synqoria-production-reconciliation-2026-11-07",
+     "headBranch": "integration/medicuria-production-reconciliation-2026-11-07",
      "headSha": "9ba6ba5cf94685535736a4b10695dccce71b50bf",
      "latestRunConclusion": "failure",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42330456466",
-     "workflow": "SYNQORIA M28 analytics and BI CI (engineering evidence, not clinical, financial or governance sign-off)"
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42330456466",
+     "workflow": "MEDICURIA M28 analytics and BI CI (engineering evidence, not clinical, financial or governance sign-off)"
     }
    ],
    "classification": "implemented_requiring_integration",
@@ -5146,7 +5146,7 @@
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
     "docs/program/PRODUCTION_SOURCE_RECONCILIATION_2026-11-07.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md",
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md",
     "docs/program/handoffs/M28_ANALYTICS_2026-11-07.md",
     "docs/program/handoffs/M38_OFFLINE_SYNC_2026-11-07.md",
     "docs/program/handoffs/M39_CELL_LIFECYCLE_2026-11-07.md",
@@ -5201,7 +5201,7 @@
      "workflow": 1
     },
     "contracts": [
-     "contracts/openapi/synqoria-m28-analytics-v1.yaml"
+     "contracts/openapi/medicuria-m28-analytics-v1.yaml"
     ],
     "exemplars": [
      ".github/workflows/m28-analytics-ci.yml",
@@ -5223,8 +5223,8 @@
      "services/analytics-core"
     ],
     "tests": [
-     "services/analytics-core/src/test/java/org/synqoria/analytics/AnalyticsPgIntegrationTest.java",
-     "services/analytics-core/src/test/java/org/synqoria/analytics/DomainRulesTest.java",
+     "services/analytics-core/src/test/java/org/medicuria/analytics/AnalyticsPgIntegrationTest.java",
+     "services/analytics-core/src/test/java/org/medicuria/analytics/DomainRulesTest.java",
      "tests/m28_analytics_frontend.test.mjs",
      "tests/test_m28_openapi_contract.py"
     ],
@@ -5331,19 +5331,19 @@
    },
    "state": "engineering_slice_service_db_contract_tests",
    "tables": [
-    "synqoria_analytics.audit_events",
-    "synqoria_analytics.command_idempotency",
-    "synqoria_analytics.export_downloads",
-    "synqoria_analytics.exports",
-    "synqoria_analytics.facts",
-    "synqoria_analytics.ingest_events",
-    "synqoria_analytics.metric_definitions",
-    "synqoria_analytics.metric_values",
-    "synqoria_analytics.outbox",
-    "synqoria_analytics.report_definitions",
-    "synqoria_analytics.report_runs",
-    "synqoria_analytics.schedules",
-    "synqoria_analytics.sources"
+    "medicuria_analytics.audit_events",
+    "medicuria_analytics.command_idempotency",
+    "medicuria_analytics.export_downloads",
+    "medicuria_analytics.exports",
+    "medicuria_analytics.facts",
+    "medicuria_analytics.ingest_events",
+    "medicuria_analytics.metric_definitions",
+    "medicuria_analytics.metric_values",
+    "medicuria_analytics.outbox",
+    "medicuria_analytics.report_definitions",
+    "medicuria_analytics.report_runs",
+    "medicuria_analytics.schedules",
+    "medicuria_analytics.sources"
    ],
    "wave": "A"
   },
@@ -5371,7 +5371,7 @@
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
     "docs/program/SEVEN_OPERATIONS_MODULES_PLAN_2026-11-06.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md"
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md"
    ],
    "formsAndTemplates": {
     "hospitalDocumentTemplates": 6
@@ -5449,13 +5449,13 @@
      "services/operations-core"
     ],
     "tests": [
-     "services/operations-core/src/test/java/org/synqoria/operations/OperationsAuthorityPgIntegrationTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/OperationsBusinessPgIntegrationTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/OperationsStorePgIntegrationTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/domain/SevenModuleWorkflowTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/domain/StockLedgerTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/mortuary/MortuaryStorePgIntegrationTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/mortuary/MortuaryWorkflowTest.java"
+     "services/operations-core/src/test/java/org/medicuria/operations/OperationsAuthorityPgIntegrationTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/OperationsBusinessPgIntegrationTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/OperationsStorePgIntegrationTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/domain/SevenModuleWorkflowTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/domain/StockLedgerTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/mortuary/MortuaryStorePgIntegrationTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/mortuary/MortuaryWorkflowTest.java"
     ],
     "webPaths": [
      "apps/web/app/api/operations/auth/callback/route.ts",
@@ -5546,28 +5546,28 @@
    },
    "state": "partial_source_located",
    "tables": [
-    "synqoria_operations.audit_events",
-    "synqoria_operations.command_idempotency",
-    "synqoria_operations.document_versions",
-    "synqoria_operations.external_evidence",
-    "synqoria_operations.facility_publications",
-    "synqoria_operations.items",
-    "synqoria_operations.maintenance_orders",
-    "synqoria_operations.mortuary_audit_events",
-    "synqoria_operations.mortuary_authority_evidence",
-    "synqoria_operations.mortuary_cases",
-    "synqoria_operations.mortuary_commands",
-    "synqoria_operations.mortuary_custody_events",
-    "synqoria_operations.mortuary_legal_holds",
-    "synqoria_operations.mortuary_outbox",
-    "synqoria_operations.mortuary_release_reviews",
-    "synqoria_operations.notification_jobs",
-    "synqoria_operations.outbox",
-    "synqoria_operations.procurement_orders",
-    "synqoria_operations.stock_balances",
-    "synqoria_operations.stock_movements",
-    "synqoria_operations.transport_assignments",
-    "synqoria_operations.workforce_grants"
+    "medicuria_operations.audit_events",
+    "medicuria_operations.command_idempotency",
+    "medicuria_operations.document_versions",
+    "medicuria_operations.external_evidence",
+    "medicuria_operations.facility_publications",
+    "medicuria_operations.items",
+    "medicuria_operations.maintenance_orders",
+    "medicuria_operations.mortuary_audit_events",
+    "medicuria_operations.mortuary_authority_evidence",
+    "medicuria_operations.mortuary_cases",
+    "medicuria_operations.mortuary_commands",
+    "medicuria_operations.mortuary_custody_events",
+    "medicuria_operations.mortuary_legal_holds",
+    "medicuria_operations.mortuary_outbox",
+    "medicuria_operations.mortuary_release_reviews",
+    "medicuria_operations.notification_jobs",
+    "medicuria_operations.outbox",
+    "medicuria_operations.procurement_orders",
+    "medicuria_operations.stock_balances",
+    "medicuria_operations.stock_movements",
+    "medicuria_operations.transport_assignments",
+    "medicuria_operations.workforce_grants"
    ],
    "wave": "A"
   },
@@ -5581,11 +5581,11 @@
    "ci": [
     {
      "file": ".github/workflows/m30-content-ci.yml",
-     "headBranch": "integration/synqoria-production-reconciliation-2026-11-07",
+     "headBranch": "integration/medicuria-production-reconciliation-2026-11-07",
      "headSha": "9ba6ba5cf94685535736a4b10695dccce71b50bf",
      "latestRunConclusion": "failure",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42330456441",
-     "workflow": "SYNQORIA M30 clinical content CI (engineering evidence, not clinical approval)"
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42330456441",
+     "workflow": "MEDICURIA M30 clinical content CI (engineering evidence, not clinical approval)"
     }
    ],
    "classification": "implemented_requiring_integration",
@@ -5606,7 +5606,7 @@
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
     "docs/program/PRODUCTION_SOURCE_RECONCILIATION_2026-11-07.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md",
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md",
     "docs/program/handoffs/M30_CLINICAL_CONTENT_2026-11-07.md",
     "docs/program/handoffs/M38_OFFLINE_SYNC_2026-11-07.md",
     "docs/program/handoffs/M39_CELL_LIFECYCLE_2026-11-07.md",
@@ -5660,7 +5660,7 @@
      "workflow": 1
     },
     "contracts": [
-     "contracts/openapi/synqoria-m30-content-v1.yaml"
+     "contracts/openapi/medicuria-m30-content-v1.yaml"
     ],
     "exemplars": [
      ".github/workflows/m30-content-ci.yml",
@@ -5682,8 +5682,8 @@
      "services/clinical-content-core"
     ],
     "tests": [
-     "services/clinical-content-core/src/test/java/org/synqoria/content/ContentPgIntegrationTest.java",
-     "services/clinical-content-core/src/test/java/org/synqoria/content/DomainRulesTest.java",
+     "services/clinical-content-core/src/test/java/org/medicuria/content/ContentPgIntegrationTest.java",
+     "services/clinical-content-core/src/test/java/org/medicuria/content/DomainRulesTest.java",
      "tests/m30_content_frontend.test.mjs",
      "tests/test_m30_openapi_contract.py"
     ],
@@ -5743,8 +5743,8 @@
        "apps/web/app/workforce/content/terminology/page.tsx",
        "apps/web/components/content/Hub.tsx",
        "apps/web/components/content/ui.tsx",
-       "contracts/openapi/synqoria-m30-content-v1.yaml",
-       "services/clinical-content-core/src/main/java/org/synqoria/content/Api.java"
+       "contracts/openapi/medicuria-m30-content-v1.yaml",
+       "services/clinical-content-core/src/main/java/org/medicuria/content/Api.java"
       ],
       "referenceCount": 8,
       "routeStatus": "existing_module_source_integrated_unaccepted"
@@ -5756,8 +5756,8 @@
        "apps/web/app/workforce/content/formulary/page.tsx",
        "apps/web/components/content/Hub.tsx",
        "apps/web/components/content/ui.tsx",
-       "contracts/openapi/synqoria-m30-content-v1.yaml",
-       "services/clinical-content-core/src/main/java/org/synqoria/content/Api.java"
+       "contracts/openapi/medicuria-m30-content-v1.yaml",
+       "services/clinical-content-core/src/main/java/org/medicuria/content/Api.java"
       ],
       "referenceCount": 8,
       "routeStatus": "existing_module_source_integrated_unaccepted"
@@ -5769,8 +5769,8 @@
        "apps/web/app/workforce/content/packages/page.tsx",
        "apps/web/components/content/Hub.tsx",
        "apps/web/components/content/ui.tsx",
-       "contracts/openapi/synqoria-m30-content-v1.yaml",
-       "services/clinical-content-core/src/main/java/org/synqoria/content/Api.java"
+       "contracts/openapi/medicuria-m30-content-v1.yaml",
+       "services/clinical-content-core/src/main/java/org/medicuria/content/Api.java"
       ],
       "referenceCount": 8,
       "routeStatus": "existing_module_source_integrated_unaccepted"
@@ -5793,8 +5793,8 @@
        "apps/web/app/workforce/content/activation/page.tsx",
        "apps/web/components/content/Hub.tsx",
        "apps/web/components/content/ui.tsx",
-       "contracts/openapi/synqoria-m30-content-v1.yaml",
-       "services/clinical-content-core/src/main/java/org/synqoria/content/ActivationService.java"
+       "contracts/openapi/medicuria-m30-content-v1.yaml",
+       "services/clinical-content-core/src/main/java/org/medicuria/content/ActivationService.java"
       ],
       "referenceCount": 8,
       "routeStatus": "existing_module_source_integrated_unaccepted"
@@ -5803,20 +5803,20 @@
    },
    "state": "engineering_slice_service_db_contract_tests",
    "tables": [
-    "synqoria_content.activations",
-    "synqoria_content.approvals",
-    "synqoria_content.audit_events",
-    "synqoria_content.code_system_versions",
-    "synqoria_content.code_systems",
-    "synqoria_content.command_idempotency",
-    "synqoria_content.concept_mappings",
-    "synqoria_content.concept_synonyms",
-    "synqoria_content.concepts",
-    "synqoria_content.formulary_entries",
-    "synqoria_content.golden_cases",
-    "synqoria_content.outbox",
-    "synqoria_content.rule_packages",
-    "synqoria_content.validation_runs"
+    "medicuria_content.activations",
+    "medicuria_content.approvals",
+    "medicuria_content.audit_events",
+    "medicuria_content.code_system_versions",
+    "medicuria_content.code_systems",
+    "medicuria_content.command_idempotency",
+    "medicuria_content.concept_mappings",
+    "medicuria_content.concept_synonyms",
+    "medicuria_content.concepts",
+    "medicuria_content.formulary_entries",
+    "medicuria_content.golden_cases",
+    "medicuria_content.outbox",
+    "medicuria_content.rule_packages",
+    "medicuria_content.validation_runs"
    ],
    "wave": "A"
   },
@@ -5845,7 +5845,7 @@
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
     "docs/program/SEVEN_OPERATIONS_MODULES_PLAN_2026-11-06.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md"
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md"
    ],
    "formsAndTemplates": {
     "hospitalDocumentTemplates": 7
@@ -5927,13 +5927,13 @@
      "services/operations-core"
     ],
     "tests": [
-     "services/operations-core/src/test/java/org/synqoria/operations/OperationsAuthorityPgIntegrationTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/OperationsBusinessPgIntegrationTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/OperationsStorePgIntegrationTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/domain/SevenModuleWorkflowTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/domain/StockLedgerTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/mortuary/MortuaryStorePgIntegrationTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/mortuary/MortuaryWorkflowTest.java"
+     "services/operations-core/src/test/java/org/medicuria/operations/OperationsAuthorityPgIntegrationTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/OperationsBusinessPgIntegrationTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/OperationsStorePgIntegrationTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/domain/SevenModuleWorkflowTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/domain/StockLedgerTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/mortuary/MortuaryStorePgIntegrationTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/mortuary/MortuaryWorkflowTest.java"
     ],
     "webPaths": [
      "apps/web/app/api/operations/auth/callback/route.ts",
@@ -6045,28 +6045,28 @@
    },
    "state": "partial_source_located",
    "tables": [
-    "synqoria_operations.audit_events",
-    "synqoria_operations.command_idempotency",
-    "synqoria_operations.document_versions",
-    "synqoria_operations.external_evidence",
-    "synqoria_operations.facility_publications",
-    "synqoria_operations.items",
-    "synqoria_operations.maintenance_orders",
-    "synqoria_operations.mortuary_audit_events",
-    "synqoria_operations.mortuary_authority_evidence",
-    "synqoria_operations.mortuary_cases",
-    "synqoria_operations.mortuary_commands",
-    "synqoria_operations.mortuary_custody_events",
-    "synqoria_operations.mortuary_legal_holds",
-    "synqoria_operations.mortuary_outbox",
-    "synqoria_operations.mortuary_release_reviews",
-    "synqoria_operations.notification_jobs",
-    "synqoria_operations.outbox",
-    "synqoria_operations.procurement_orders",
-    "synqoria_operations.stock_balances",
-    "synqoria_operations.stock_movements",
-    "synqoria_operations.transport_assignments",
-    "synqoria_operations.workforce_grants"
+    "medicuria_operations.audit_events",
+    "medicuria_operations.command_idempotency",
+    "medicuria_operations.document_versions",
+    "medicuria_operations.external_evidence",
+    "medicuria_operations.facility_publications",
+    "medicuria_operations.items",
+    "medicuria_operations.maintenance_orders",
+    "medicuria_operations.mortuary_audit_events",
+    "medicuria_operations.mortuary_authority_evidence",
+    "medicuria_operations.mortuary_cases",
+    "medicuria_operations.mortuary_commands",
+    "medicuria_operations.mortuary_custody_events",
+    "medicuria_operations.mortuary_legal_holds",
+    "medicuria_operations.mortuary_outbox",
+    "medicuria_operations.mortuary_release_reviews",
+    "medicuria_operations.notification_jobs",
+    "medicuria_operations.outbox",
+    "medicuria_operations.procurement_orders",
+    "medicuria_operations.stock_balances",
+    "medicuria_operations.stock_movements",
+    "medicuria_operations.transport_assignments",
+    "medicuria_operations.workforce_grants"
    ],
    "wave": "A"
   },
@@ -6080,18 +6080,18 @@
    "ci": [
     {
      "file": ".github/workflows/m32-privacy-pg18.yml",
-     "headBranch": "integration/synqoria-production-reconciliation-2026-11-07",
+     "headBranch": "integration/medicuria-production-reconciliation-2026-11-07",
      "headSha": "9ba6ba5cf94685535736a4b10695dccce71b50bf",
      "latestRunConclusion": "failure",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42330456431",
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42330456431",
      "workflow": "M32 consent privacy Java25/27 and PostgreSQL18.6 isolation tests"
     },
     {
      "file": ".github/workflows/m32-privacy-web.yml",
-     "headBranch": "integration/synqoria-production-reconciliation-2026-11-07",
+     "headBranch": "integration/medicuria-production-reconciliation-2026-11-07",
      "headSha": "9ba6ba5cf94685535736a4b10695dccce71b50bf",
      "latestRunConclusion": "failure",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42330456436",
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42330456436",
      "workflow": "M32 privacy five-screen Next16 React19 verified build"
     }
    ],
@@ -6114,7 +6114,7 @@
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
     "docs/program/PRODUCTION_SOURCE_RECONCILIATION_2026-11-07.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md",
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md",
     "docs/program/hospital-documents/README.md"
    ],
    "formsAndTemplates": {
@@ -6160,7 +6160,7 @@
      "workflow": 2
     },
     "contracts": [
-     "contracts/openapi/synqoria-m32-privacy-v1.yaml"
+     "contracts/openapi/medicuria-m32-privacy-v1.yaml"
     ],
     "exemplars": [
      ".github/workflows/m32-privacy-pg18.yml",
@@ -6172,7 +6172,7 @@
      "apps/web/components/privacy/PrivacyWorkbench.tsx",
      "apps/web/lib/privacy/client.ts",
      "apps/web/lib/privacy/proxy-policy.ts",
-     "contracts/openapi/synqoria-m32-privacy-v1.yaml"
+     "contracts/openapi/medicuria-m32-privacy-v1.yaml"
     ],
     "migrations": [
      "services/privacy-core/db/migration/V001__m32_consent_privacy_governance.sql",
@@ -6183,8 +6183,8 @@
      "services/privacy-core"
     ],
     "tests": [
-     "services/privacy-core/src/test/java/org/synqoria/privacy/PrivacyPgIntegrationTest.java",
-     "services/privacy-core/src/test/java/org/synqoria/privacy/RulesTest.java",
+     "services/privacy-core/src/test/java/org/medicuria/privacy/PrivacyPgIntegrationTest.java",
+     "services/privacy-core/src/test/java/org/medicuria/privacy/RulesTest.java",
      "tests/m32_privacy_frontend.test.mjs"
     ],
     "webPaths": [
@@ -6285,13 +6285,13 @@
    },
    "state": "engineering_slice_service_db_contract_tests",
    "tables": [
-    "synqoria_privacy.audit_events",
-    "synqoria_privacy.authority_evidence",
-    "synqoria_privacy.commands",
-    "synqoria_privacy.directives",
-    "synqoria_privacy.disclosures",
-    "synqoria_privacy.outbox",
-    "synqoria_privacy.privacy_cases"
+    "medicuria_privacy.audit_events",
+    "medicuria_privacy.authority_evidence",
+    "medicuria_privacy.commands",
+    "medicuria_privacy.directives",
+    "medicuria_privacy.disclosures",
+    "medicuria_privacy.outbox",
+    "medicuria_privacy.privacy_cases"
    ],
    "wave": "A"
   },
@@ -6309,19 +6309,19 @@
    "ci": [
     {
      "file": ".github/workflows/p03-oidc-verification.yml",
-     "headBranch": "integration/synqoria-production-reconciliation-2026-11-07",
+     "headBranch": "integration/medicuria-production-reconciliation-2026-11-07",
      "headSha": "9ba6ba5cf94685535736a4b10695dccce71b50bf",
      "latestRunConclusion": "failure",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42330456379",
-     "workflow": "SYNQORIA P03 pinned OIDC staff verification"
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42330456379",
+     "workflow": "MEDICURIA P03 pinned OIDC staff verification"
     },
     {
      "file": ".github/workflows/p03-verified-session-ci.yml",
      "headBranch": "work/claude-m38-device-client-integration-2026-11-07",
      "headSha": "20fcf06f10a07ca4f7fe87eeb006856dcc56fb86",
      "latestRunConclusion": "success",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42375021232",
-     "workflow": "SYNQORIA P03 verified OIDC session boundary (synthetic signed tokens)"
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42375021232",
+     "workflow": "MEDICURIA P03 verified OIDC session boundary (synthetic signed tokens)"
     }
    ],
    "classification": "partially_implemented",
@@ -6335,7 +6335,7 @@
    "docs": [
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md"
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md"
    ],
    "formsAndTemplates": {
     "hospitalDocumentTemplates": 8
@@ -6402,18 +6402,18 @@
     "pathCount": 69,
     "services": [],
     "tests": [
-     "services/clinical-core/src/test/java/org/synqoria/security/ClinicalAccessPolicyTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/security/EmergencyAccessPolicyTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/security/PatientReadServiceTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/security/PatientScopePolicyTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/security/PurposeOfUseDecisionTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/security/SafeApiProblemTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/security/SessionEpochFenceTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/security/SessionFreshnessPolicyTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/security/TrustedSessionAdmissionTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/security/V170IdentityFoundationTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/security/V180OidcBoundaryTest.java",
-     "services/clinical-core/src/test/java/org/synqoria/security/V200OidcFoundationsTest.java"
+     "services/clinical-core/src/test/java/org/medicuria/security/ClinicalAccessPolicyTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/security/EmergencyAccessPolicyTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/security/PatientReadServiceTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/security/PatientScopePolicyTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/security/PurposeOfUseDecisionTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/security/SafeApiProblemTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/security/SessionEpochFenceTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/security/SessionFreshnessPolicyTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/security/TrustedSessionAdmissionTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/security/V170IdentityFoundationTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/security/V180OidcBoundaryTest.java",
+     "services/clinical-core/src/test/java/org/medicuria/security/V200OidcFoundationsTest.java"
     ],
     "webPaths": [
      "apps/web/app/api/auth/logout/route.ts",
@@ -6519,18 +6519,18 @@
    "ci": [
     {
      "file": ".github/workflows/m34-audit-pg18.yml",
-     "headBranch": "integration/synqoria-production-reconciliation-2026-11-07",
+     "headBranch": "integration/medicuria-production-reconciliation-2026-11-07",
      "headSha": "9ba6ba5cf94685535736a4b10695dccce71b50bf",
      "latestRunConclusion": "failure",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42330456544",
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42330456544",
      "workflow": "M34 audit Java25/27 and PostgreSQL18.6 evidence integrity"
     },
     {
      "file": ".github/workflows/m34-audit-web.yml",
-     "headBranch": "integration/synqoria-production-reconciliation-2026-11-07",
+     "headBranch": "integration/medicuria-production-reconciliation-2026-11-07",
      "headSha": "9ba6ba5cf94685535736a4b10695dccce71b50bf",
      "latestRunConclusion": "failure",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42330456533",
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42330456533",
      "workflow": "M34 audit five-screen Next16 React19 build"
     }
    ],
@@ -6553,7 +6553,7 @@
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
     "docs/program/PRODUCTION_SOURCE_RECONCILIATION_2026-11-07.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md",
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md",
     "docs/program/hospital-documents/README.md"
    ],
    "formsAndTemplates": {
@@ -6599,7 +6599,7 @@
      "workflow": 2
     },
     "contracts": [
-     "contracts/openapi/synqoria-m34-audit-v1.yaml"
+     "contracts/openapi/medicuria-m34-audit-v1.yaml"
     ],
     "exemplars": [
      ".github/workflows/m34-audit-pg18.yml",
@@ -6611,7 +6611,7 @@
      "apps/web/components/audit/AuditWorkbench.tsx",
      "apps/web/lib/audit/client.ts",
      "apps/web/lib/audit/proxy-policy.ts",
-     "contracts/openapi/synqoria-m34-audit-v1.yaml"
+     "contracts/openapi/medicuria-m34-audit-v1.yaml"
     ],
     "migrations": [
      "services/audit-core/db/migration/V001__m34_audit_provenance_evidence.sql",
@@ -6623,8 +6623,8 @@
      "services/audit-core"
     ],
     "tests": [
-     "services/audit-core/src/test/java/org/synqoria/auditcore/AuditPgIntegrationTest.java",
-     "services/audit-core/src/test/java/org/synqoria/auditcore/RulesTest.java",
+     "services/audit-core/src/test/java/org/medicuria/auditcore/AuditPgIntegrationTest.java",
+     "services/audit-core/src/test/java/org/medicuria/auditcore/RulesTest.java",
      "tests/m34_audit_frontend.test.mjs"
     ],
     "webPaths": [
@@ -6725,15 +6725,15 @@
    },
    "state": "engineering_slice_service_db_contract_tests",
    "tables": [
-    "synqoria_audit.audit_actions",
-    "synqoria_audit.commands",
-    "synqoria_audit.evidence_events",
-    "synqoria_audit.export_requests",
-    "synqoria_audit.ingest_attestations",
-    "synqoria_audit.outbox",
-    "synqoria_audit.retention_holds",
-    "synqoria_audit.retention_reviews",
-    "synqoria_audit.stream_heads"
+    "medicuria_audit.audit_actions",
+    "medicuria_audit.commands",
+    "medicuria_audit.evidence_events",
+    "medicuria_audit.export_requests",
+    "medicuria_audit.ingest_attestations",
+    "medicuria_audit.outbox",
+    "medicuria_audit.retention_holds",
+    "medicuria_audit.retention_reviews",
+    "medicuria_audit.stream_heads"
    ],
    "wave": "A"
   },
@@ -6747,18 +6747,18 @@
    "ci": [
     {
      "file": ".github/workflows/m35-integration-pg18.yml",
-     "headBranch": "integration/synqoria-production-reconciliation-2026-11-07",
+     "headBranch": "integration/medicuria-production-reconciliation-2026-11-07",
      "headSha": "9ba6ba5cf94685535736a4b10695dccce71b50bf",
      "latestRunConclusion": "failure",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42330456370",
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42330456370",
      "workflow": "M35 integration governance Java25/27 PostgreSQL18.6"
     },
     {
      "file": ".github/workflows/m35-integrations-web.yml",
-     "headBranch": "integration/synqoria-production-reconciliation-2026-11-07",
+     "headBranch": "integration/medicuria-production-reconciliation-2026-11-07",
      "headSha": "9ba6ba5cf94685535736a4b10695dccce71b50bf",
      "latestRunConclusion": "failure",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42330456414",
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42330456414",
      "workflow": "M35 6-screen Next16 React19 verified build"
     }
    ],
@@ -6778,7 +6778,7 @@
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
     "docs/program/PRODUCTION_SOURCE_RECONCILIATION_2026-11-07.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md"
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md"
    ],
    "formsAndTemplates": {
     "hospitalDocumentTemplates": 6
@@ -6823,7 +6823,7 @@
      "workflow": 2
     },
     "contracts": [
-     "contracts/openapi/synqoria-m35-integrations-v1.yaml"
+     "contracts/openapi/medicuria-m35-integrations-v1.yaml"
     ],
     "exemplars": [
      ".github/workflows/m35-integration-pg18.yml",
@@ -6835,7 +6835,7 @@
      "apps/web/components/integrations/IntegrationWorkbench.tsx",
      "apps/web/lib/integrations/client.ts",
      "apps/web/lib/integrations/proxy-policy.ts",
-     "contracts/openapi/synqoria-m35-integrations-v1.yaml"
+     "contracts/openapi/medicuria-m35-integrations-v1.yaml"
     ],
     "migrations": [
      "services/integration-management-core/db/migration/V001__m35_partner_integration_control.sql",
@@ -6848,7 +6848,7 @@
      "services/integration-management-core"
     ],
     "tests": [
-     "services/integration-management-core/src/test/java/org/synqoria/integrationmanagement/IntegrationPgTest.java",
+     "services/integration-management-core/src/test/java/org/medicuria/integrationmanagement/IntegrationPgTest.java",
      "tests/m35_integrations_openapi.test.mjs",
      "tests/m35_integrations_web.test.mjs"
     ],
@@ -6955,16 +6955,16 @@
    },
    "state": "engineering_slice_service_db_contract_tests",
    "tables": [
-    "synqoria_integration.api_products",
-    "synqoria_integration.audit_events",
-    "synqoria_integration.commands",
-    "synqoria_integration.developer_apps",
-    "synqoria_integration.mapping_versions",
-    "synqoria_integration.messages",
-    "synqoria_integration.outbox",
-    "synqoria_integration.partner_proofs",
-    "synqoria_integration.partners",
-    "synqoria_integration.replay_requests"
+    "medicuria_integration.api_products",
+    "medicuria_integration.audit_events",
+    "medicuria_integration.commands",
+    "medicuria_integration.developer_apps",
+    "medicuria_integration.mapping_versions",
+    "medicuria_integration.messages",
+    "medicuria_integration.outbox",
+    "medicuria_integration.partner_proofs",
+    "medicuria_integration.partners",
+    "medicuria_integration.replay_requests"
    ],
    "wave": "A"
   },
@@ -6982,7 +6982,7 @@
    "docs": [
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md"
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md"
    ],
    "formsAndTemplates": {
     "hospitalDocumentTemplates": 6
@@ -7109,7 +7109,7 @@
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
     "docs/program/SEVEN_OPERATIONS_MODULES_PLAN_2026-11-06.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md"
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md"
    ],
    "formsAndTemplates": {
     "hospitalDocumentTemplates": 6
@@ -7188,13 +7188,13 @@
      "services/operations-core"
     ],
     "tests": [
-     "services/operations-core/src/test/java/org/synqoria/operations/OperationsAuthorityPgIntegrationTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/OperationsBusinessPgIntegrationTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/OperationsStorePgIntegrationTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/domain/SevenModuleWorkflowTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/domain/StockLedgerTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/mortuary/MortuaryStorePgIntegrationTest.java",
-     "services/operations-core/src/test/java/org/synqoria/operations/mortuary/MortuaryWorkflowTest.java"
+     "services/operations-core/src/test/java/org/medicuria/operations/OperationsAuthorityPgIntegrationTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/OperationsBusinessPgIntegrationTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/OperationsStorePgIntegrationTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/domain/SevenModuleWorkflowTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/domain/StockLedgerTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/mortuary/MortuaryStorePgIntegrationTest.java",
+     "services/operations-core/src/test/java/org/medicuria/operations/mortuary/MortuaryWorkflowTest.java"
     ],
     "webPaths": [
      "apps/web/app/api/operations/auth/callback/route.ts",
@@ -7286,28 +7286,28 @@
    },
    "state": "partial_source_located",
    "tables": [
-    "synqoria_operations.audit_events",
-    "synqoria_operations.command_idempotency",
-    "synqoria_operations.document_versions",
-    "synqoria_operations.external_evidence",
-    "synqoria_operations.facility_publications",
-    "synqoria_operations.items",
-    "synqoria_operations.maintenance_orders",
-    "synqoria_operations.mortuary_audit_events",
-    "synqoria_operations.mortuary_authority_evidence",
-    "synqoria_operations.mortuary_cases",
-    "synqoria_operations.mortuary_commands",
-    "synqoria_operations.mortuary_custody_events",
-    "synqoria_operations.mortuary_legal_holds",
-    "synqoria_operations.mortuary_outbox",
-    "synqoria_operations.mortuary_release_reviews",
-    "synqoria_operations.notification_jobs",
-    "synqoria_operations.outbox",
-    "synqoria_operations.procurement_orders",
-    "synqoria_operations.stock_balances",
-    "synqoria_operations.stock_movements",
-    "synqoria_operations.transport_assignments",
-    "synqoria_operations.workforce_grants"
+    "medicuria_operations.audit_events",
+    "medicuria_operations.command_idempotency",
+    "medicuria_operations.document_versions",
+    "medicuria_operations.external_evidence",
+    "medicuria_operations.facility_publications",
+    "medicuria_operations.items",
+    "medicuria_operations.maintenance_orders",
+    "medicuria_operations.mortuary_audit_events",
+    "medicuria_operations.mortuary_authority_evidence",
+    "medicuria_operations.mortuary_cases",
+    "medicuria_operations.mortuary_commands",
+    "medicuria_operations.mortuary_custody_events",
+    "medicuria_operations.mortuary_legal_holds",
+    "medicuria_operations.mortuary_outbox",
+    "medicuria_operations.mortuary_release_reviews",
+    "medicuria_operations.notification_jobs",
+    "medicuria_operations.outbox",
+    "medicuria_operations.procurement_orders",
+    "medicuria_operations.stock_balances",
+    "medicuria_operations.stock_movements",
+    "medicuria_operations.transport_assignments",
+    "medicuria_operations.workforce_grants"
    ],
    "wave": "A"
   },
@@ -7324,16 +7324,16 @@
      "headBranch": "work/claude-m38-device-client-integration-2026-11-07",
      "headSha": "20fcf06f10a07ca4f7fe87eeb006856dcc56fb86",
      "latestRunConclusion": "success",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42375026147",
-     "workflow": "SYNQORIA M38 offline synchronization CI (engineering evidence, not clinical approval or security certification)"
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42375026147",
+     "workflow": "MEDICURIA M38 offline synchronization CI (engineering evidence, not clinical approval or security certification)"
     },
     {
      "file": ".github/workflows/p03-verified-session-ci.yml",
      "headBranch": "work/claude-m38-device-client-integration-2026-11-07",
      "headSha": "20fcf06f10a07ca4f7fe87eeb006856dcc56fb86",
      "latestRunConclusion": "success",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42375021232",
-     "workflow": "SYNQORIA P03 verified OIDC session boundary (synthetic signed tokens)"
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42375021232",
+     "workflow": "MEDICURIA P03 verified OIDC session boundary (synthetic signed tokens)"
     }
    ],
    "classification": "implemented_requiring_integration",
@@ -7360,7 +7360,7 @@
     "docs/program/P03_VERIFIED_OIDC_OFFLINE_SESSION_HANDOFF_2026-11-07.md",
     "docs/program/P03_VERIFIED_SESSION_ENDPOINT_2026-11-07.md",
     "docs/program/PHASES.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md",
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md",
     "docs/program/handoffs/M38_OFFLINE_SYNC_2026-11-07.md",
     "docs/program/handoffs/M39_CELL_LIFECYCLE_2026-11-07.md",
     "docs/program/handoffs/M40_RELIABILITY_2026-11-07.md"
@@ -7416,7 +7416,7 @@
      "workflow": 1
     },
     "contracts": [
-     "contracts/openapi/synqoria-m38-offline-v1.yaml"
+     "contracts/openapi/medicuria-m38-offline-v1.yaml"
     ],
     "exemplars": [
      ".github/workflows/m38-offline-ci.yml",
@@ -7438,8 +7438,8 @@
      "services/offline-sync-core"
     ],
     "tests": [
-     "services/offline-sync-core/src/test/java/org/synqoria/offline/DomainRulesTest.java",
-     "services/offline-sync-core/src/test/java/org/synqoria/offline/OfflinePgIntegrationTest.java",
+     "services/offline-sync-core/src/test/java/org/medicuria/offline/DomainRulesTest.java",
+     "services/offline-sync-core/src/test/java/org/medicuria/offline/OfflinePgIntegrationTest.java",
      "tests/m38_offline_frontend.test.mjs",
      "tests/test_m38_openapi_contract.py"
     ],
@@ -7539,17 +7539,17 @@
    },
    "state": "engineering_slice_service_db_contract_tests",
    "tables": [
-    "synqoria_offline.audit_events",
-    "synqoria_offline.command_idempotency",
-    "synqoria_offline.commands",
-    "synqoria_offline.conflicts",
-    "synqoria_offline.contracts",
-    "synqoria_offline.devices",
-    "synqoria_offline.outbox",
-    "synqoria_offline.ownership_transfers",
-    "synqoria_offline.reconciliations",
-    "synqoria_offline.record_heads",
-    "synqoria_offline.record_revisions"
+    "medicuria_offline.audit_events",
+    "medicuria_offline.command_idempotency",
+    "medicuria_offline.commands",
+    "medicuria_offline.conflicts",
+    "medicuria_offline.contracts",
+    "medicuria_offline.devices",
+    "medicuria_offline.outbox",
+    "medicuria_offline.ownership_transfers",
+    "medicuria_offline.reconciliations",
+    "medicuria_offline.record_heads",
+    "medicuria_offline.record_revisions"
    ],
    "wave": "A"
   },
@@ -7566,16 +7566,16 @@
      "headBranch": "work/claude-m38-device-client-integration-2026-11-07",
      "headSha": "41751410bb5e353ab8a0d61ab6841c9a573e48b7",
      "latestRunConclusion": "success",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42373844230",
-     "workflow": "SYNQORIA M39 cell health observer (synthetic)"
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42373844230",
+     "workflow": "MEDICURIA M39 cell health observer (synthetic)"
     },
     {
      "file": ".github/workflows/m39-fleet-ci.yml",
      "headBranch": "work/chatgpt-m39-authoritative-routing-fence-2026-11-07",
      "headSha": "e82ccefe318777b96e6006d946260e83142b1b62",
      "latestRunConclusion": "success",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42374250482",
-     "workflow": "SYNQORIA M39 fleet lifecycle CI (engineering evidence, not operational acceptance; no real cell is touched)"
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42374250482",
+     "workflow": "MEDICURIA M39 fleet lifecycle CI (engineering evidence, not operational acceptance; no real cell is touched)"
     }
    ],
    "classification": "implemented_requiring_integration",
@@ -7600,7 +7600,7 @@
     "docs/program/M35_INTEGRATIONS_ENGINEERING_2026-11-07.md",
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md",
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md",
     "docs/program/handoffs/M38_OFFLINE_SYNC_2026-11-07.md",
     "docs/program/handoffs/M39_CELL_LIFECYCLE_2026-11-07.md",
     "docs/program/handoffs/M40_RELIABILITY_2026-11-07.md"
@@ -7654,7 +7654,7 @@
      "workflow": 2
     },
     "contracts": [
-     "contracts/openapi/synqoria-m39-fleet-v1.yaml"
+     "contracts/openapi/medicuria-m39-fleet-v1.yaml"
     ],
     "exemplars": [
      ".github/workflows/m39-cell-health-observer-ci.yml",
@@ -7676,10 +7676,10 @@
      "services/cell-lifecycle-core"
     ],
     "tests": [
-     "services/cell-lifecycle-core/src/test/java/org/synqoria/fleet/DomainRulesTest.java",
-     "services/cell-lifecycle-core/src/test/java/org/synqoria/fleet/FleetPgIntegrationTest.java",
-     "services/cell-lifecycle-core/src/test/java/org/synqoria/fleet/domain/GatewayRouteAdmissionTest.java",
-     "services/cell-lifecycle-core/src/test/java/org/synqoria/fleet/domain/RoutingDecisionGateTest.java",
+     "services/cell-lifecycle-core/src/test/java/org/medicuria/fleet/DomainRulesTest.java",
+     "services/cell-lifecycle-core/src/test/java/org/medicuria/fleet/FleetPgIntegrationTest.java",
+     "services/cell-lifecycle-core/src/test/java/org/medicuria/fleet/domain/GatewayRouteAdmissionTest.java",
+     "services/cell-lifecycle-core/src/test/java/org/medicuria/fleet/domain/RoutingDecisionGateTest.java",
      "tests/m39_fleet_frontend.test.mjs",
      "tests/test_m39_cell_health_observer.py",
      "tests/test_m39_openapi_contract.py"
@@ -7780,21 +7780,21 @@
    },
    "state": "engineering_slice_service_db_contract_tests",
    "tables": [
-    "synqoria_fleet.audit_events",
-    "synqoria_fleet.cell_health",
-    "synqoria_fleet.cells",
-    "synqoria_fleet.command_idempotency",
-    "synqoria_fleet.directory_state",
-    "synqoria_fleet.migrations",
-    "synqoria_fleet.outbox",
-    "synqoria_fleet.provisioning_requests",
-    "synqoria_fleet.qualification_checks",
-    "synqoria_fleet.qualifications",
-    "synqoria_fleet.release_manifests",
-    "synqoria_fleet.rollout_cells",
-    "synqoria_fleet.rollouts",
-    "synqoria_fleet.routes",
-    "synqoria_fleet.tenants"
+    "medicuria_fleet.audit_events",
+    "medicuria_fleet.cell_health",
+    "medicuria_fleet.cells",
+    "medicuria_fleet.command_idempotency",
+    "medicuria_fleet.directory_state",
+    "medicuria_fleet.migrations",
+    "medicuria_fleet.outbox",
+    "medicuria_fleet.provisioning_requests",
+    "medicuria_fleet.qualification_checks",
+    "medicuria_fleet.qualifications",
+    "medicuria_fleet.release_manifests",
+    "medicuria_fleet.rollout_cells",
+    "medicuria_fleet.rollouts",
+    "medicuria_fleet.routes",
+    "medicuria_fleet.tenants"
    ],
    "wave": "A"
   },
@@ -7811,24 +7811,24 @@
      "headBranch": "work/claude-m38-device-client-integration-2026-11-07",
      "headSha": "41751410bb5e353ab8a0d61ab6841c9a573e48b7",
      "latestRunConclusion": "success",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42373844236",
-     "workflow": "SYNQORIA M40 artifact integrity utility (synthetic only)"
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42373844236",
+     "workflow": "MEDICURIA M40 artifact integrity utility (synthetic only)"
     },
     {
      "file": ".github/workflows/m40-catalogue-inspection-ci.yml",
      "headBranch": "work/claude-m38-device-client-integration-2026-11-07",
      "headSha": "41751410bb5e353ab8a0d61ab6841c9a573e48b7",
      "latestRunConclusion": "success",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42373844231",
-     "workflow": "SYNQORIA M40 catalogue-bound backup integrity (synthetic)"
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42373844231",
+     "workflow": "MEDICURIA M40 catalogue-bound backup integrity (synthetic)"
     },
     {
      "file": ".github/workflows/m40-reliability-ci.yml",
      "headBranch": "work/claude-m40-reliability-recovery-2026-11-07",
      "headSha": "b5cdc2e182fd9e2156de4ec70f5249477fc99b41",
      "latestRunConclusion": "success",
-     "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42336041036",
-     "workflow": "SYNQORIA M40 reliability CI (engineering evidence, not operational acceptance; no recovery guarantee)"
+     "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42336041036",
+     "workflow": "MEDICURIA M40 reliability CI (engineering evidence, not operational acceptance; no recovery guarantee)"
     }
    ],
    "classification": "implemented_requiring_integration",
@@ -7850,9 +7850,9 @@
     "docs/program/M35_INTEGRATIONS_ENGINEERING_2026-11-07.md",
     "docs/program/OPERATIONAL_240_ONE_CYCLE_EXECUTION_PLAN_2026-11-05.md",
     "docs/program/PHASES.md",
-    "docs/program/SYNQORIA_MULTI_CHAT_HANDOFF.md",
-    "docs/program/SYNQORIA_PROJECT_MEMORY_AND_VISION.md",
-    "docs/program/SYNQORIA_SPECIFICATIONS_PUSH_REGISTER.md",
+    "docs/program/MEDICURIA_MULTI_CHAT_HANDOFF.md",
+    "docs/program/MEDICURIA_PROJECT_MEMORY_AND_VISION.md",
+    "docs/program/MEDICURIA_SPECIFICATIONS_PUSH_REGISTER.md",
     "docs/program/handoffs/M38_OFFLINE_SYNC_2026-11-07.md",
     "docs/program/handoffs/M39_CELL_LIFECYCLE_2026-11-07.md",
     "docs/program/handoffs/M40_RELIABILITY_2026-11-07.md",
@@ -7908,7 +7908,7 @@
      "workflow": 3
     },
     "contracts": [
-     "contracts/openapi/synqoria-m40-reliability-v1.yaml"
+     "contracts/openapi/medicuria-m40-reliability-v1.yaml"
     ],
     "exemplars": [
      ".github/workflows/m40-artifact-integrity-ci.yml",
@@ -7930,8 +7930,8 @@
      "services/reliability-core"
     ],
     "tests": [
-     "services/reliability-core/src/test/java/org/synqoria/reliability/DomainRulesTest.java",
-     "services/reliability-core/src/test/java/org/synqoria/reliability/ReliabilityPgIntegrationTest.java",
+     "services/reliability-core/src/test/java/org/medicuria/reliability/DomainRulesTest.java",
+     "services/reliability-core/src/test/java/org/medicuria/reliability/ReliabilityPgIntegrationTest.java",
      "tests/m40_reliability_frontend.test.mjs",
      "tests/test_m40_backup_artifact.py",
      "tests/test_m40_catalogue_backup_inspector.py",
@@ -8040,25 +8040,25 @@
    },
    "state": "engineering_slice_service_db_contract_tests",
    "tables": [
-    "synqoria_reliability.audit_events",
-    "synqoria_reliability.backup_verifications",
-    "synqoria_reliability.backups",
-    "synqoria_reliability.command_idempotency",
-    "synqoria_reliability.health_signals",
-    "synqoria_reliability.incident_timeline",
-    "synqoria_reliability.incidents",
-    "synqoria_reliability.outbox",
-    "synqoria_reliability.recoveries",
-    "synqoria_reliability.recovery_steps",
-    "synqoria_reliability.recovery_validations",
-    "synqoria_reliability.rpo_rto_measurements",
-    "synqoria_reliability.service_dependencies",
-    "synqoria_reliability.services",
-    "synqoria_reliability.telemetry_access_log",
-    "synqoria_reliability.telemetry_events"
+    "medicuria_reliability.audit_events",
+    "medicuria_reliability.backup_verifications",
+    "medicuria_reliability.backups",
+    "medicuria_reliability.command_idempotency",
+    "medicuria_reliability.health_signals",
+    "medicuria_reliability.incident_timeline",
+    "medicuria_reliability.incidents",
+    "medicuria_reliability.outbox",
+    "medicuria_reliability.recoveries",
+    "medicuria_reliability.recovery_steps",
+    "medicuria_reliability.recovery_validations",
+    "medicuria_reliability.rpo_rto_measurements",
+    "medicuria_reliability.service_dependencies",
+    "medicuria_reliability.services",
+    "medicuria_reliability.telemetry_access_log",
+    "medicuria_reliability.telemetry_events"
    ],
    "wave": "A"
   }
  ],
- "schemaVersion": "synqoria.reconciliation.modules.v1"
+ "schemaVersion": "medicuria.reconciliation.modules.v1"
 }

@@ -14,7 +14,7 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const webpack=require("next/dist/compiled/webpack/webpack").webpack;
 const playwright=require(process.env.PLAYWRIGHT_CORE_PATH||"playwright-core");
 const reactRoot=path.dirname(require.resolve("react/package.json")),reactDomRoot=path.dirname(require.resolve("react-dom/package.json"));
-const temporary=await mkdtemp(path.join(tmpdir(),"synqoria-m31-print-"));
+const temporary=await mkdtemp(path.join(tmpdir(),"medicuria-m31-print-"));
 const ID="11111111-1111-4111-8111-111111111111",DRAFT="22222222-2222-4222-8222-222222222222",digest="a".repeat(64);
 const releases=new Map(),commands=[];let lose=false,refuse=null,canPrint=true,server,browser,checks=0;
 const pass=()=>checks++;

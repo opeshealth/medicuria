@@ -9,11 +9,11 @@ On the configured demo computer, open the [workforce login](https://web-syntheti
 To verify the running web build on that desktop, use the following read-only commands.
 
 ```sh
-docker ps -a --filter name=synqoria-local --format "{{.Names}} {{.Status}}"
-docker exec synqoria-local-web-1 cat /app/apps/web/.next/BUILD_ID
+docker ps -a --filter name=medicuria-local --format "{{.Names}} {{.Status}}"
+docker exec medicuria-local-web-1 cat /app/apps/web/.next/BUILD_ID
 ```
 
-Compare the build ID to the [readiness report](../docs/program/STATUS.md) before presenting recent changes. Health checks and a successful sign-in cover different parts of the system. A healthy web container can hide services that have stopped. The following read-only command checks every required service and initializer, and exits 0 only when all are ready. Set `SYNQORIA_SYNTHETIC_PROJECT` if the Compose project has another name.
+Compare the build ID to the [readiness report](../docs/program/STATUS.md) before presenting recent changes. Health checks and a successful sign-in cover different parts of the system. A healthy web container can hide services that have stopped. The following read-only command checks every required service and initializer, and exits 0 only when all are ready. Set `MEDICURIA_SYNTHETIC_PROJECT` if the Compose project has another name.
 
 ```sh
 bash deploy/synthetic/readiness.sh
@@ -36,7 +36,7 @@ A service that starts before its issuer is reachable exits and Docker retries it
 | [production/README.md](production/README.md) | Production image build contexts, Helm validation and known integration gaps |
 | [production/REQUIRED_INPUTS.md](production/REQUIRED_INPUTS.md) | Required real infrastructure and operator inputs |
 | [production/BACKUP_RESTORE_RUNBOOK.md](production/BACKUP_RESTORE_RUNBOOK.md) | Backup and restore procedure |
-| [production/chart/synqoria/](production/chart/synqoria/) | Existing hospital-cell Helm chart |
+| [production/chart/medicuria/](production/chart/medicuria/) | Existing hospital-cell Helm chart |
 | [production/images/migrator/](production/images/migrator/) | Existing restricted migration image and scripts |
 | [synthetic/up.sh](synthetic/up.sh) | Synthetic stack entry script |
 | [synthetic/PERSONAS.md](synthetic/PERSONAS.md) | Synthetic persona documentation |

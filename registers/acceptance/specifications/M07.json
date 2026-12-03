@@ -1,11 +1,11 @@
 {
-  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "schemaVersion": "medicuria.extracted-module-spec.v1",
   "moduleId": "M07",
   "name": "Allergies, intolerances and reconciliation",
   "owner": "claude_original",
   "originalRequirementsSource": [
-    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+    "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+    "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
   ],
   "screenIds": [
     "M07-S01",
@@ -20,7 +20,7 @@
       "kind": "domain_lifecycle",
       "description": "unassessed → assessed; item statuses independently tracked; no unknown-to-negative inference",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 324,
         "verbatim": "| M07 | Allergies, intolerances and reconciliation | Allergy management / core | A | unassessed → assessed; item statuses independently tracked; no unknown-to-negative inference |"
       },
@@ -32,7 +32,7 @@
       "kind": "role_scope",
       "description": "Eligible personas: **Clinician; authorized nurse; pharmacist reviewer**. Navigation icon: **ShieldAlert**. Screens: **5**.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 579,
         "verbatim": "Eligible personas: **Clinician; authorized nurse; pharmacist reviewer**. Navigation icon: **ShieldAlert**. Screens: **5**."
       },
@@ -44,7 +44,7 @@
       "kind": "workflow",
       "description": "Workflow: Distinguish not assessed, patient reports none, and known allergies; review each entry and source; reconcile through authoritative commands.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 581,
         "verbatim": "Workflow: Distinguish not assessed, patient reports none, and known allergies; review each entry and source; reconcile through authoritative commands."
       },
@@ -56,7 +56,7 @@
       "kind": "screen_fields",
       "description": "Allergy summary: Assessment status, substances, reactions, severity, verification, source and latest review",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 585,
         "verbatim": "| M07-S01 | Allergy summary | D | Assessment status, substances, reactions, severity, verification, source and latest review | Start reconciliation |"
       },
@@ -69,7 +69,7 @@
       "kind": "screen_primary_action",
       "description": "Allergy summary: Start reconciliation",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 585,
         "verbatim": "| M07-S01 | Allergy summary | D | Assessment status, substances, reactions, severity, verification, source and latest review | Start reconciliation |"
       },
@@ -82,7 +82,7 @@
       "kind": "screen_fields",
       "description": "Allergy entry: Terminology system and code, substance, reaction, severity, onset, source and verification",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 586,
         "verbatim": "| M07-S02 | Allergy entry | F | Terminology system and code, substance, reaction, severity, onset, source and verification | Record allergy |"
       },
@@ -95,7 +95,7 @@
       "kind": "screen_primary_action",
       "description": "Allergy entry: Record allergy",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 586,
         "verbatim": "| M07-S02 | Allergy entry | F | Terminology system and code, substance, reaction, severity, onset, source and verification | Record allergy |"
       },
@@ -108,7 +108,7 @@
       "kind": "screen_fields",
       "description": "Allergy reconciliation: Existing and incoming entries, duplicates, discrepancies, reviewed source",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 587,
         "verbatim": "| M07-S03 | Allergy reconciliation | X | Existing and incoming entries, duplicates, discrepancies, reviewed source | Confirm reconciliation |"
       },
@@ -121,7 +121,7 @@
       "kind": "screen_primary_action",
       "description": "Allergy reconciliation: Confirm reconciliation",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 587,
         "verbatim": "| M07-S03 | Allergy reconciliation | X | Existing and incoming entries, duplicates, discrepancies, reviewed source | Confirm reconciliation |"
       },
@@ -134,7 +134,7 @@
       "kind": "screen_fields",
       "description": "Allergy detail and history: Clinical and verification status, prior revisions, author and reason",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 588,
         "verbatim": "| M07-S04 | Allergy detail and history | D | Clinical and verification status, prior revisions, author and reason | Request status correction |"
       },
@@ -147,7 +147,7 @@
       "kind": "screen_primary_action",
       "description": "Allergy detail and history: Request status correction",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 588,
         "verbatim": "| M07-S04 | Allergy detail and history | D | Clinical and verification status, prior revisions, author and reason | Request status correction |"
       },
@@ -160,7 +160,7 @@
       "kind": "screen_fields",
       "description": "Allergy status correction: Existing status, proposed status, entered-in-error reason and source",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 589,
         "verbatim": "| M07-S05 | Allergy status correction | F | Existing status, proposed status, entered-in-error reason and source | Submit correction |"
       },
@@ -173,7 +173,7 @@
       "kind": "screen_primary_action",
       "description": "Allergy status correction: Submit correction",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 589,
         "verbatim": "| M07-S05 | Allergy status correction | F | Existing status, proposed status, entered-in-error reason and source | Submit correction |"
       },
@@ -186,7 +186,7 @@
       "kind": "hazard_control",
       "description": "Stale allergy/order: M07/M08 shared guard and versioned release; prescribing lead; required evidence: Concurrent change/release cancellation traces",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 409,
         "verbatim": "| H02 Stale allergy/order | M07/M08 shared guard and versioned release; prescribing lead | Concurrent change/release cancellation traces | Facts not yet recorded cannot be checked |"
       },
@@ -199,7 +199,7 @@
       "kind": "ux_acceptance",
       "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1193,
         "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
       },
@@ -212,7 +212,7 @@
       "kind": "ux_acceptance",
       "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1194,
         "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
       },
@@ -225,7 +225,7 @@
       "kind": "ux_acceptance",
       "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1195,
         "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
       },
@@ -238,7 +238,7 @@
       "kind": "ux_acceptance",
       "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1196,
         "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
       },
@@ -251,7 +251,7 @@
       "kind": "ux_acceptance",
       "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1197,
         "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
       },
@@ -264,7 +264,7 @@
       "kind": "ux_acceptance",
       "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1198,
         "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
       },
@@ -277,7 +277,7 @@
       "kind": "ux_acceptance",
       "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1199,
         "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
       },
@@ -290,7 +290,7 @@
       "kind": "ux_acceptance",
       "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1200,
         "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
       },
@@ -303,7 +303,7 @@
       "kind": "ux_acceptance",
       "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1201,
         "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
       },
@@ -316,7 +316,7 @@
       "kind": "ux_acceptance",
       "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1202,
         "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
       },
@@ -329,7 +329,7 @@
       "kind": "architecture_rule",
       "description": "Writers are named: M01 demographic corrections; M06 observations; M07 allergy commands; M08 medication commands; M09 administration; and the core ingress handlers accepting verified M11/M12 data. Integration adapters call these handlers; they never write safety tables directly. Waveform/raw device samples do not each acquire a patient lock: M36 validates and aggregates where the approved protocol allows, then publishes selected observations with source-time and freshness metadata.",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 381,
         "verbatim": "Writers are named: M01 demographic corrections; M06 observations; M07 allergy commands; M08 medication commands; M09 administration; and the core ingress handlers accepting verified M11/M12 data. Integration adapters call these handlers; they never write safety tables directly. Waveform/raw device samples do not each acquire a patient lock: M36 validates and aggregates where the approved protocol allows, then publishes selected observations with source-time and freshness metadata."
       },

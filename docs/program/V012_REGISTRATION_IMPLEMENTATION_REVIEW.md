@@ -1,4 +1,4 @@
-# SYNQORIA v0.12.0 — first provisional registration slice
+# MEDICURIA v0.12.0 — first provisional registration slice
 
 ## Source and test outcomes
 Ten distinct source/unit/static verification batches: P01-B0028, P03-B0017, P05-B0001 through B0005, and P02-B0027 through B0029. This is NOT a deployable M01 workflow, nor a clinical sign-off.

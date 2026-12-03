@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate structural integrity of SYNQORIA acceptance claims; does not certify hospital readiness."""
+"""Validate structural integrity of MEDICURIA acceptance claims; does not certify hospital readiness."""
 import argparse
 import json
 import re
@@ -143,6 +143,6 @@ if __name__ == "__main__":
         self_test()
     else:
         errors, report = audit()
-        print(json.dumps({"schemaVersion":"synqoria.acceptance-audit.v1","moduleCount":len(report),"accepted":sum(x["engineeringAccepted"] for x in report),"modules":report,"errors":errors},indent=2))
+        print(json.dumps({"schemaVersion":"medicuria.acceptance-audit.v1","moduleCount":len(report),"accepted":sum(x["engineeringAccepted"] for x in report),"modules":report,"errors":errors},indent=2))
         if errors:
             raise SystemExit(1)

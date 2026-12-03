@@ -11,7 +11,7 @@
       "comparison": "diverged",
       "distinct": [
         {
-          "path": "contracts/openapi/synqoria-m02-scheduling-v1.yaml",
+          "path": "contracts/openapi/medicuria-m02-scheduling-v1.yaml",
           "status": "modified",
           "branchBlob": "7906d72cb06212462046071192adf6adb38146dc",
           "mainBlob": "25d1932b9270dcd2fe612d2f33e768ad78870d9b"
@@ -23,13 +23,13 @@
           "mainBlob": "d3ef8231dccffc08156808fb7d86c9f9157a4eb4"
         },
         {
-          "path": "services/scheduling-core/src/main/java/org/synqoria/scheduling/SchedulingApi.java",
+          "path": "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingApi.java",
           "status": "modified",
           "branchBlob": "9cbb8a59786dfed5207690363013796b84aa9c3e",
           "mainBlob": "9b433b2c6a980f4094b58f73bba8e77dc4ec6544"
         },
         {
-          "path": "services/scheduling-core/src/main/java/org/synqoria/scheduling/SchedulingStore.java",
+          "path": "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingStore.java",
           "status": "modified",
           "branchBlob": "f1b0ea49b8c6bc4e648153029c358ab5f88e2be1",
           "mainBlob": "60b0040237d180aefdb8d58b4184a7942ead6239"

@@ -1,4 +1,4 @@
-name: SYNQORIA P03 OIDC one-use callback replay
+name: Medicuria P03 OIDC one-use callback replay
 on:
   push:
     branches:

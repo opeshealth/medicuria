@@ -35,7 +35,7 @@ class Foundation(unittest.TestCase):
   for x in ['application-builds-not-clinical-release','tools/dependency_release_gate.py','npm ci --ignore-scripts','tools/run_app_builds.py']:
    self.assertIn(x,s)
   runner=(ROOT/'tools/run_app_builds.py').read_text()
-  self.assertIn("'npm','run','build','--workspace','@synqoria/web'",runner)
+  self.assertIn("'npm','run','build','--workspace','@medicuria/web'",runner)
   self.assertEqual(runner.count("'expo','export','--platform','all'"),2)
   self.assertIn('apps/staff-mobile',runner)
   self.assertIn('apps/patient-mobile',runner)

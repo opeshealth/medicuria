@@ -48,7 +48,7 @@ test("every source-record has a non-submittable clinical command and explicit ac
   assert.equal(s.runtime.sessionPersistence,"none",s.id);
   assert.ok(s.eligibilityNote&&s.authorityWorkflow,s.id);
   assert.ok(s.modalContracts.includes("Session expired"),s.id);
-  assert.ok(s.fields.every(f=>f.source.includes("SYNQORIA_UIUX_Master_v1.1.md")),s.id);
+  assert.ok(s.fields.every(f=>f.source.includes("MEDICURIA_UIUX_Master_v1.1.md")),s.id);
   assert.ok(s.fields.every(f=>f.requiredness.includes("awaiting")),s.id);
  }
  for(const needle of ['disabled className="syn-specific-locked"','if(document.visibilityState==="hidden")','onSubmit={e=>{e.preventDefault();onReview();}}','No hospital query was sent','No authorized','role="tablist"','role="tabpanel"'])assert.ok(render.includes(needle),needle);

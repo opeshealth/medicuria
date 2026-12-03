@@ -6,14 +6,14 @@ import json, subprocess, sys, hashlib, os, tempfile
 root=Path(__file__).resolve().parent.parent
 out=root/'evidence/v600'
 out.mkdir(parents=True,exist_ok=True)
-classes=Path(os.environ.get('SYNQORIA_TEST_CLASSES',str(root/'.v600-classes')))
+classes=Path(os.environ.get('MEDICURIA_TEST_CLASSES',str(root/'.v600-classes')))
 classes.mkdir(parents=True,exist_ok=True)
-sources=sorted((root/'services/clinical-core/src/main/java/org/synqoria/longitudinal').glob('*.java')) + sorted((root/'services/clinical-core/src/test/java/org/synqoria/longitudinal').glob('*.java'))
+sources=sorted((root/'services/clinical-core/src/main/java/org/medicuria/longitudinal').glob('*.java')) + sorted((root/'services/clinical-core/src/test/java/org/medicuria/longitudinal').glob('*.java'))
 compiled=subprocess.run(['javac','-d',str(classes),*[str(x) for x in sources]],capture_output=True,text=True,cwd=root,timeout=90)
 (out/'compile.log').write_text(f'exit_code: {compiled.returncode}\nSTDOUT:\n{compiled.stdout}\nSTDERR:\n{compiled.stderr}\n')
 if compiled.returncode: print('compilation failed:',compiled.stderr,file=sys.stderr);sys.exit(2)
 
-java='org.synqoria.longitudinal.ClinicalVerticalBatchTest'
+java='org.medicuria.longitudinal.ClinicalVerticalBatchTest'
 results=[]
 for index in range(1,61):
     batch=f'P07-B{index:04d}'

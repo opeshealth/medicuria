@@ -8,25 +8,25 @@ import {IDENTITY_AUDIT_INSERT_SQL} from "../apps/web/lib/identity-security-audit
 
 const at=Date.now(),seconds=Math.floor(at/1000);
 const {privateKey,publicKey}=generateKeyPairSync("rsa",{modulusLength:2048});
-const issuer="https://identity.synqoria.org/realms/hospital",publicOrigin="https://staff.synqoria.org/";
+const issuer="https://identity.medicuria.org/realms/hospital",publicOrigin="https://staff.medicuria.org/";
 const actor="11111111-1111-4111-8111-111111111111",tenant="22222222-2222-4222-8222-222222222222",
  facility="33333333-3333-4333-8333-333333333333",shift="44444444-4444-4444-8444-444444444444";
 const env={
- SYNQORIA_OIDC_ISSUER:issuer,
- SYNQORIA_OIDC_AUTHORIZATION_ENDPOINT:issuer+"/protocol/openid-connect/auth",
- SYNQORIA_OIDC_TOKEN_ENDPOINT:issuer+"/protocol/openid-connect/token",
- SYNQORIA_OIDC_INTROSPECTION_ENDPOINT:issuer+"/protocol/openid-connect/token/introspect",
- SYNQORIA_PUBLIC_ORIGIN:publicOrigin,SYNQORIA_WORKFORCE_ORIGIN:"https://workforce.synqoria-clinical.org/",
- SYNQORIA_OIDC_CLIENT_ID:"synqoria-staff",
- SYNQORIA_OIDC_REDIRECT_URI:"https://staff.synqoria.org/api/auth/oidc/callback",
- SYNQORIA_OIDC_CLIENT_SECRET:"VaultSecret"+ "x".repeat(50),
- SYNQORIA_OIDC_FLOW_KEY:"a".repeat(64),
- SYNQORIA_STAFF_TOKEN_WRAP_KEY:"b".repeat(64),
- SYNQORIA_IDENTITY_AUDIT_PEPPER:"c".repeat(64),
- SYNQORIA_OIDC_API_AUDIENCE:"synqoria-clinical-core",
- SYNQORIA_CELL_ID:"55555555-5555-4555-8555-555555555555",
- SYNQORIA_EXPECTED_TENANT_ID:tenant,SYNQORIA_EXPECTED_FACILITY_ID:facility,
- SYNQORIA_OIDC_JWKS_JSON:JSON.stringify({keys:[
+ MEDICURIA_OIDC_ISSUER:issuer,
+ MEDICURIA_OIDC_AUTHORIZATION_ENDPOINT:issuer+"/protocol/openid-connect/auth",
+ MEDICURIA_OIDC_TOKEN_ENDPOINT:issuer+"/protocol/openid-connect/token",
+ MEDICURIA_OIDC_INTROSPECTION_ENDPOINT:issuer+"/protocol/openid-connect/token/introspect",
+ MEDICURIA_PUBLIC_ORIGIN:publicOrigin,MEDICURIA_WORKFORCE_ORIGIN:"https://workforce.medicuria-clinical.org/",
+ MEDICURIA_OIDC_CLIENT_ID:"medicuria-staff",
+ MEDICURIA_OIDC_REDIRECT_URI:"https://staff.medicuria.org/api/auth/oidc/callback",
+ MEDICURIA_OIDC_CLIENT_SECRET:"VaultSecret"+ "x".repeat(50),
+ MEDICURIA_OIDC_FLOW_KEY:"a".repeat(64),
+ MEDICURIA_STAFF_TOKEN_WRAP_KEY:"b".repeat(64),
+ MEDICURIA_IDENTITY_AUDIT_PEPPER:"c".repeat(64),
+ MEDICURIA_OIDC_API_AUDIENCE:"medicuria-clinical-core",
+ MEDICURIA_CELL_ID:"55555555-5555-4555-8555-555555555555",
+ MEDICURIA_EXPECTED_TENANT_ID:tenant,MEDICURIA_EXPECTED_FACILITY_ID:facility,
+ MEDICURIA_OIDC_JWKS_JSON:JSON.stringify({keys:[
   {...publicKey.export({format:"jwk"}),kid:"signing-key",alg:"RS256",use:"sig"}
  ]})
 };
@@ -39,7 +39,7 @@ const fmt=x=>new Date(Math.floor(x/1000)*1000).toISOString().replace(".000Z","Z"
 const json=x=>new Response(JSON.stringify(x),{status:200,headers:{
  "Content-Type":"application/json","Cache-Control":"no-store"
 }});
-const host="https://staff.synqoria.org";
+const host="https://staff.medicuria.org";
 function harness({active=true,workforceFacility=facility,missingAudit=false}={}){
  const replay=new Map(),sessions=new Map(),auditRows=[],network=[],dbEvents=[];
  let nonce="";
@@ -78,20 +78,20 @@ function harness({active=true,workforceFacility=facility,missingAudit=false}={})
  }};
  const fetcher=async(url,init)=>{
   network.push(url);
-  if(url===env.SYNQORIA_OIDC_TOKEN_ENDPOINT){
+  if(url===env.MEDICURIA_OIDC_TOKEN_ENDPOINT){
    return json({token_type:"Bearer",expires_in:300,
-    id_token:bearer({iss:issuer,sub:"staff-identity-001",aud:"synqoria-staff",
+    id_token:bearer({iss:issuer,sub:"staff-identity-001",aud:"medicuria-staff",
      iat:seconds-5,exp:seconds+300,auth_time:seconds-20,amr:["pwd","otp"],nonce}),
-    access_token:bearer({iss:issuer,sub:"staff-identity-001",aud:"synqoria-clinical-core",
-     client_id:"synqoria-staff",iat:seconds-5,exp:seconds+300,
+    access_token:bearer({iss:issuer,sub:"staff-identity-001",aud:"medicuria-clinical-core",
+     client_id:"medicuria-staff",iat:seconds-5,exp:seconds+300,
      scope:"openid facility:view patient:view"})
    });
   }
-  if(url===env.SYNQORIA_OIDC_INTROSPECTION_ENDPOINT){
-   return json({active,iss:issuer,sub:"staff-identity-001",aud:"synqoria-clinical-core",
-    client_id:"synqoria-staff",exp:seconds+300,token_type:"Bearer"});
+  if(url===env.MEDICURIA_OIDC_INTROSPECTION_ENDPOINT){
+   return json({active,iss:issuer,sub:"staff-identity-001",aud:"medicuria-clinical-core",
+    client_id:"medicuria-staff",exp:seconds+300,token_type:"Bearer"});
   }
-  if(url==="https://workforce.synqoria-clinical.org/internal/v1/staff/grants/active"){
+  if(url==="https://workforce.medicuria-clinical.org/internal/v1/staff/grants/active"){
    return json({actorId:actor,tenantId:tenant,facilityId:workforceFacility,
     shiftId:shift,role:"nurse",status:"ACTIVE",issuer,subject:"staff-identity-001",
     revision:17,shiftStartsAt:fmt(at-3600000),shiftEndsAt:fmt(at+10800000),
@@ -120,7 +120,7 @@ test("P03-B0052 trusted runtime composes replay, signed IdP, roster, encrypted s
  assert.equal(h.auditRows.length,1);
  assert.equal(h.auditRows[0][3],"LOGIN_GRANTED");
  assert.equal(h.auditRows[0][4],"PERMITTED");
- const s=done.headers.getSetCookie().find(x=>x.startsWith("__Host-synqoria-session="));
+ const s=done.headers.getSetCookie().find(x=>x.startsWith("__Host-medicuria-session="));
  assert.ok(s);
  assert.ok(!s.includes("Bearer "));
  assert.ok(!s.includes(tenant));

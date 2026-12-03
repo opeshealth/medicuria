@@ -11,8 +11,8 @@ const ISSUER = "https://issuer.test", OFFLINE = "https://api.test/api/v1/offline
 const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
 const jwt = claims => "h." + b64(claims) + ".s";
 const FUTURE = () => Math.floor(Date.now() / 1000) + 900;
-const offlineToken = (sub = "user-1") => jwt({ iss: ISSUER, aud: ["offline-aud"], sub, exp: FUTURE(), synqoria_cell: "cell-1", synqoria_facility: "fac-1", synqoria_permissions: ["m38:sync_read"] });
-const env = { EXPO_PUBLIC_SYNQORIA_OIDC_ISSUER: ISSUER, EXPO_PUBLIC_SYNQORIA_STAFF_CLIENT_ID: "staff-client", EXPO_PUBLIC_SYNQORIA_OFFLINE_API: OFFLINE, EXPO_PUBLIC_SYNQORIA_OFFLINE_AUDIENCE: "offline-aud" };
+const offlineToken = (sub = "user-1") => jwt({ iss: ISSUER, aud: ["offline-aud"], sub, exp: FUTURE(), medicuria_cell: "cell-1", medicuria_facility: "fac-1", medicuria_permissions: ["m38:sync_read"] });
+const env = { EXPO_PUBLIC_MEDICURIA_OIDC_ISSUER: ISSUER, EXPO_PUBLIC_MEDICURIA_STAFF_CLIENT_ID: "staff-client", EXPO_PUBLIC_MEDICURIA_OFFLINE_API: OFFLINE, EXPO_PUBLIC_MEDICURIA_OFFLINE_AUDIENCE: "offline-aud" };
 const reply = (status, body) => ({ ok: status < 400, status, json: async () => body });
 
 function harness({ sub = "user-1", devices = () => reply(200, []), register = () => reply(201, { id: "dev-1", enrollment: { verificationCode: "ABCDE-FGHJK", expiresAt: "2099-01-01T00:00:00Z" } }), secure = new Map(), token = () => offlineToken(sub), tamperState = false, unlock = { ok: true }, hrToken, clock = Date.now } = {}) {
@@ -29,9 +29,9 @@ function harness({ sub = "user-1", devices = () => reply(200, []), register = ()
   return reply(404, { error: "not_found" });
  };
  const controller = new MobileController({
-  config: readConfig(hrToken ? {...env,EXPO_PUBLIC_SYNQORIA_HR_API:"https://hr.test/api/v1/hr",EXPO_PUBLIC_SYNQORIA_HR_AUDIENCE:"hr-aud"} : env, "staff"), http, crypto: prim, clock, uuid: () => "11111111-1111-4111-8111-111111111111",
+  config: readConfig(hrToken ? {...env,EXPO_PUBLIC_MEDICURIA_HR_API:"https://hr.test/api/v1/hr",EXPO_PUBLIC_MEDICURIA_HR_AUDIENCE:"hr-aud"} : env, "staff"), http, crypto: prim, clock, uuid: () => "11111111-1111-4111-8111-111111111111",
   secure: { get: async k => secure.get(k) ?? null, set: async (k, v) => { secure.set(k, v); }, delete: async k => { secure.delete(k); } },
-  openAuth: async url => { state = new URL(url).searchParams.get("state"); return "org.synqoria.staff://oauth/callback?code=abc&state=" + (tamperState ? "other" : state); },
+  openAuth: async url => { state = new URL(url).searchParams.get("state"); return "org.medicuria.staff://oauth/callback?code=abc&state=" + (tamperState ? "other" : state); },
   createDevice: async () => ({ ok: true, device }), attachRuntime: d => attached.push(d)
  });
  return { controller, calls, attached, device, secure };
@@ -50,10 +50,10 @@ test("PKCE: challenge is the S256 of the verifier, and values are unique per sig
 test("attendance requires a READY device and its own unexpired, matching subject and facility token",async()=>{
  let now=Date.now();
  const hr={iss:ISSUER,aud:"hr-aud",sub:"user-1",exp:Math.floor(now/1000)+30,
-  synqoria_cell:"cell-1",synqoria_facility:"fac-1",synqoria_permissions:["m24:self_gate_scan"]};
+  medicuria_cell:"cell-1",medicuria_facility:"fac-1",medicuria_permissions:["m24:self_gate_scan"]};
  const secure=new Map([["device_enrollment_v1",JSON.stringify({userId:"user-1",deviceKey:"synq-x",deviceId:"dev-1",registerKey:"k"})]]);
  const devices=()=>reply(200,[{id:"dev-1",status:"ACTIVE",boundUser:"user-1",version:1,sessionExpiresAt:"2099-01-01T00:00:00Z"}]);
- for(const invalid of [{sub:"someone"},{aud:"other"},{synqoria_cell:"other"},{synqoria_facility:"other"},{exp:1}]){
+ for(const invalid of [{sub:"someone"},{aud:"other"},{medicuria_cell:"other"},{medicuria_facility:"other"},{exp:1}]){
   const h=harness({secure,devices,hrToken:jwt({...hr,...invalid})});await h.controller.signIn();assert.equal(h.controller.attendance(),null);
  }
  const pending=harness({hrToken:jwt(hr)});await pending.controller.signIn();assert.equal(pending.controller.attendance(),null);

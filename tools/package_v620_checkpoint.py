@@ -3,10 +3,10 @@
 from pathlib import Path
 import hashlib,json,zipfile
 ROOT=Path(__file__).resolve().parents[1]
-PARENT=Path('/mnt/data/SYNQORIA_v0.61.0_P07_10BATCH_cumulative.zip')
-DEST=Path('/mnt/data/SYNQORIA_v0.62.0_P07_23BATCH_cumulative.zip')
-PROOF=Path('/mnt/data/SYNQORIA_v0.62.0_PACKAGE_VERIFICATION.json')
-SUM=Path('/mnt/data/SYNQORIA_v0.62.0_SHA256.txt')
+PARENT=Path('/mnt/data/MEDICURIA_v0.61.0_P07_10BATCH_cumulative.zip')
+DEST=Path('/mnt/data/MEDICURIA_v0.62.0_P07_23BATCH_cumulative.zip')
+PROOF=Path('/mnt/data/MEDICURIA_v0.62.0_PACKAGE_VERIFICATION.json')
+SUM=Path('/mnt/data/MEDICURIA_v0.62.0_SHA256.txt')
 assert PARENT.is_file()
 with zipfile.ZipFile(PARENT) as z:
  old=set(x for x in z.namelist() if not x.endswith('/'))

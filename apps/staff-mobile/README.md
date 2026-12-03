@@ -2,7 +2,7 @@
 
 Expo app. M38 offline synchronization for staff: status, pending queue (created only through approved contracts), and read-only conflicts, transfers and history.
 
-Sign-in is OIDC authorization code with PKCE against the issuer in `EXPO_PUBLIC_SYNQORIA_OIDC_ISSUER`. With no configuration the app stays on its locked shell.
+Sign-in is OIDC authorization code with PKCE against the issuer in `EXPO_PUBLIC_MEDICURIA_OIDC_ISSUER`. With no configuration the app stays on its locked shell.
 
 ## Configuration
 
@@ -10,36 +10,36 @@ Set before `expo start` or `expo export`:
 
 | Variable | Synthetic stack value |
 | --- | --- |
-| `EXPO_PUBLIC_SYNQORIA_OIDC_ISSUER` | `https://oidc-synthetic.test` |
-| `EXPO_PUBLIC_SYNQORIA_STAFF_CLIENT_ID` | `synqoria-synthetic-staff-mobile` |
-| `EXPO_PUBLIC_SYNQORIA_OFFLINE_API` | `https://offline-api-synthetic.test:13443/api/v1/offline` |
-| `EXPO_PUBLIC_SYNQORIA_OFFLINE_AUDIENCE` | `synqoria-synthetic-offline` |
-| `EXPO_PUBLIC_SYNQORIA_PORTAL_API` | `https://portal-api-synthetic.test:13443/api/v1/portal` (patient app) |
-| `EXPO_PUBLIC_SYNQORIA_PORTAL_AUDIENCE` | `synqoria-synthetic-portal` (patient app) |
+| `EXPO_PUBLIC_MEDICURIA_OIDC_ISSUER` | `https://oidc-synthetic.test` |
+| `EXPO_PUBLIC_MEDICURIA_STAFF_CLIENT_ID` | `medicuria-synthetic-staff-mobile` |
+| `EXPO_PUBLIC_MEDICURIA_OFFLINE_API` | `https://offline-api-synthetic.test:13443/api/v1/offline` |
+| `EXPO_PUBLIC_MEDICURIA_OFFLINE_AUDIENCE` | `medicuria-synthetic-offline` |
+| `EXPO_PUBLIC_MEDICURIA_PORTAL_API` | `https://portal-api-synthetic.test:13443/api/v1/portal` (patient app) |
+| `EXPO_PUBLIC_MEDICURIA_PORTAL_AUDIENCE` | `medicuria-synthetic-portal` (patient app) |
 
-The device must resolve those `.test` names, reach the issuer on port 443 and trust the stack's throw-away CA. Start the stack with `SYNQORIA_E2E_BFF_BACKENDS=1 deploy/synthetic/e2e/up-e2e.sh`.
+The device must resolve those `.test` names, reach the issuer on port 443 and trust the stack's throw-away CA. Start the stack with `MEDICURIA_E2E_BFF_BACKENDS=1 deploy/synthetic/e2e/up-e2e.sh`.
 
 ## Gate attendance
 
-Configure `EXPO_PUBLIC_SYNQORIA_HR_API` with the deployed HTTPS M24 base ending in `/api/v1/hr`. Set `EXPO_PUBLIC_SYNQORIA_HR_AUDIENCE` to the issuer's audience for that service. The staff app uses its existing PKCE session to request that audience. Provision a verified staff identity, active device enrollment and the facility role grants. Each staff member using self-service needs one active, linked M24 employment record.
+Configure `EXPO_PUBLIC_MEDICURIA_HR_API` with the deployed HTTPS M24 base ending in `/api/v1/hr`. Set `EXPO_PUBLIC_MEDICURIA_HR_AUDIENCE` to the issuer's audience for that service. The staff app uses its existing PKCE session to request that audience. Provision a verified staff identity, active device enrollment and the facility role grants. Each staff member using self-service needs one active, linked M24 employment record.
 
 The employee selects entry or exit and scans the gate poster. An attendant selects entry or exit on their enrolled handset, checks the printed staff ID, and scans its badge QR. The two modes require `m24:self_gate_scan` and `m24:gate_record` respectively. Grant `m24:self_workday_read` to show the user's staff ID, today's shifts and last recorded crossing. A successful punch displays the server time. The app preserves an unconfirmed scan in device secure storage, scoped to employee, site and handset. Only an explicit retry resubmits it. Losing Wi-Fi leaves the last recorded crossing intact.
 
-Staff self-scans require the configured hospital witness to be reachable. For assisted scans install a build containing the local `SynqoriaGateWitness` module and configure the handset through device management:
+Staff self-scans require the configured hospital witness to be reachable. For assisted scans install a build containing the local `MedicuriaGateWitness` module and configure the handset through device management:
 
-- On Android, deploy the client identity into Android KeyChain and grant the app's package access to its alias. Set the managed application restrictions `SynqoriaGateOrigin` to the exact HTTPS origin and `SynqoriaGateIdentityAlias` to that alias.
-- On iOS, provision a client identity accessible to the signed app's keychain access group. Set the managed app configuration `SynqoriaGateOrigin` and `SynqoriaGateIdentitySHA256` to the exact origin and lowercase SHA-256 fingerprint of the leaf certificate. Confirm identity visibility on the actual installation.
+- On Android, deploy the client identity into Android KeyChain and grant the app's package access to its alias. Set the managed application restrictions `MedicuriaGateOrigin` to the exact HTTPS origin and `MedicuriaGateIdentityAlias` to that alias.
+- On iOS, provision a client identity accessible to the signed app's keychain access group. Set the managed app configuration `MedicuriaGateOrigin` and `MedicuriaGateIdentitySHA256` to the exact origin and lowercase SHA-256 fingerprint of the leaf certificate. Confirm identity visibility on the actual installation.
 - On both platforms, the system must trust the gate HTTPS server. Enrol the handset's certificate with the facility witness. The managed transport sends the opaque challenge only to the configured origin and rejects redirects. Turn off recording access for lost handsets and replace revoked staff badges through the M24 workflow.
 
 Verify the real printed cards and gate poster, camera permissions, off-network denial and entry/exit receipts on each supported device before site rollout. Native certificate access depends on the deployment's device management and signing configuration.
 
 ## Commands
 
-`npm run typecheck` and `npx expo export --platform android`, from this directory. Metro resolves `@synqoria/ux-core` to source, so no build of that package is needed.
+`npm run typecheck` and `npx expo export --platform android`, from this directory. Metro resolves `@medicuria/ux-core` to source, so no build of that package is needed.
 
 ## Not done yet
 
-- `org.synqoria.staff` is a placeholder identifier. Store builds need real Apple and Android signing identities and a registered identifier.
+- `org.medicuria.staff` is a placeholder identifier. Store builds need real Apple and Android signing identities and a registered identifier.
 - Never run on a device or emulator. Bundling is verified; native behaviour is not.
 - Offline changes are shown as received and pending until the owning clinical domain confirms them. No domain publisher exists yet, so none reach confirmed.
 - M18 stays dark (`module_not_authorized`) until Issue #71 authorization, and portal-core has no patient identity resolver (`patient_identity_unverified`). The app reports both instead of showing data.

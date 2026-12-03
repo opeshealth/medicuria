@@ -12,9 +12,9 @@ const bearer="VerifiedOpaqueToken1234567890";
 const staff={actorId:actor,tenantId:tenant,facilityId:facility,bearer,
  capabilities:["patient:view","encounter.read"],sessionExpiresAt:now+300000};
 const origin="https://clinical.examplehospital.cm";
-const env={SYNQORIA_TRUSTED_CELL_ORIGIN:origin+"/",
- SYNQORIA_REQUIRE_OPAQUE_STAFF_SESSION:"1",SYNQORIA_REQUIRE_ENCOUNTER_DISCLOSURE:"1",
- SYNQORIA_AUDIT_DENIED_ENCOUNTER_DISCLOSURE:"1"};
+const env={MEDICURIA_TRUSTED_CELL_ORIGIN:origin+"/",
+ MEDICURIA_REQUIRE_OPAQUE_STAFF_SESSION:"1",MEDICURIA_REQUIRE_ENCOUNTER_DISCLOSURE:"1",
+ MEDICURIA_AUDIT_DENIED_ENCOUNTER_DISCLOSURE:"1"};
 const request=new Request("https://staff.examplehospital.cm/api/clinical/longitudinal/"+patient+"/"+encounter+"/summary");
 const policy={actorId:actor,tenantId:tenant,facilityId:facility,
  patientId:patient,encounterId:encounter,resource:"encounter.summary",decision:"ALLOW",
@@ -67,7 +67,7 @@ test("P03-B0048 failed audit, missing writer or nonexistent encounter policy fai
  assert.equal(missing.calls.length,1);
 });
 test("P03-B0048 audited strict flag without encounter policy must deny even before lookup",async()=>{
- const h=harness(),r=await call(h,{env:{...env,SYNQORIA_REQUIRE_ENCOUNTER_DISCLOSURE:"0"}});
+ const h=harness(),r=await call(h,{env:{...env,MEDICURIA_REQUIRE_ENCOUNTER_DISCLOSURE:"0"}});
  assert.equal(r.status,503);assert.equal(h.calls.length,1);
 });
 test("P03-B0048 invalid correlation or actor fails without logging PHI",async()=>{

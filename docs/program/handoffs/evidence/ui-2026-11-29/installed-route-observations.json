@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "synqoria.redacted-installed-ui-observations.v1",
+  "schemaVersion": "former-product.redacted-installed-ui-observations.v1",
   "date": "2026-11-29",
   "scope": "Read-only installed browser snapshots, not workflow/save/clinical/production acceptance.",
   "productionAuthorized": false,

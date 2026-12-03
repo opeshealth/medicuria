@@ -10,8 +10,8 @@ const { pathToFileURL } = require("node:url");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
 const { revealAccount } = require("../deploy/synthetic/e2e/reveal-account.cjs");
 
-const WEB_PORT = process.env.SYNQORIA_SYNTHETIC_WEB_PORT || "13443";
-const OIDC_PORT = process.env.SYNQORIA_SYNTHETIC_OIDC_PORT || "13444";
+const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
+const OIDC_PORT = process.env.MEDICURIA_SYNTHETIC_OIDC_PORT || "13444";
 const WEB = `https://web-synthetic.test:${WEB_PORT}`;
 const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const arg = (n, d) => { const i = process.argv.indexOf("--" + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -148,7 +148,7 @@ async function handOff(page, lang) {
   await page.goto(WEB + taskRoute("M08-S01"), {waitUntil: "domcontentloaded"});
   const source = await worklist;
   if (source.status() !== (profile === "dark" ? 503 : 200)) throw new Error("unexpected source worklist " + source.status());
-  await page.evaluate(o => sessionStorage.setItem("synqoria.m08.taskContext", JSON.stringify({ order: o, at: Date.now() })), order);
+  await page.evaluate(o => sessionStorage.setItem("medicuria.m08.taskContext", JSON.stringify({ order: o, at: Date.now() })), order);
   const detail = awaitResponse(page, r => new URL(r.url()).pathname === `/api/medication/proxy/detail/${order}`);
   await page.goto(WEB + taskRoute("M08-S05"), {waitUntil: "domcontentloaded"});
   await assertActive(page, "M08-S05", lang);
@@ -158,7 +158,7 @@ async function handOff(page, lang) {
     throw new Error("unknown order returned " + r.status() + " " + code);
   }
   if ((await page.locator("#md-order").inputValue()) !== order) throw new Error("order not carried to S05");
-  if (await page.evaluate(() => sessionStorage.getItem("synqoria.m08.taskContext"))) throw new Error("hand-off not consumed");
+  if (await page.evaluate(() => sessionStorage.getItem("medicuria.m08.taskContext"))) throw new Error("hand-off not consumed");
   if (profile === "dark") await assertOff(page);
   await assertNoOrders(page);
   // Legacy links with ?order= are honoured once and scrubbed from the address bar.

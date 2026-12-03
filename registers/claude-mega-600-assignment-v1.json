@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "program": "SYNQORIA-CLAUDE-MEGA-600-2026-11-07",
-  "masterIssue": "https://github.com/exerateanalytical/synqoria/issues/79",
+  "program": "MEDICURIA-CLAUDE-MEGA-600-2026-11-07",
+  "masterIssue": "https://github.com/Opesware-Technologies/medicuria/issues/79",
   "createdOn": "2026-11-07",
   "status": "assigned_not_started",
   "sourceBaseline": "0ea94307051808994c3d7d06a82b8bbcb7a66ac0",
@@ -24,7 +24,7 @@
     {
       "id": "M01",
       "issue": 80,
-      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/80",
+      "issueUrl": "https://github.com/Opesware-Technologies/medicuria/issues/80",
       "sourceGate": "source_verified_existing_extend_only_proven_gaps",
       "implementationAuthorized": true,
       "owner": "Claude Code",
@@ -186,7 +186,7 @@
     {
       "id": "M02",
       "issue": 81,
-      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/81",
+      "issueUrl": "https://github.com/Opesware-Technologies/medicuria/issues/81",
       "sourceGate": "source_verified_existing_extend_only_proven_gaps",
       "implementationAuthorized": true,
       "owner": "Claude Code",
@@ -348,7 +348,7 @@
     {
       "id": "M04",
       "issue": 82,
-      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/82",
+      "issueUrl": "https://github.com/Opesware-Technologies/medicuria/issues/82",
       "sourceGate": "source_verified_existing_extend_only_proven_gaps",
       "implementationAuthorized": true,
       "owner": "Claude Code",
@@ -510,7 +510,7 @@
     {
       "id": "M05",
       "issue": 83,
-      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/83",
+      "issueUrl": "https://github.com/Opesware-Technologies/medicuria/issues/83",
       "sourceGate": "source_verified_existing_extend_only_proven_gaps",
       "implementationAuthorized": true,
       "owner": "Claude Code",
@@ -672,7 +672,7 @@
     {
       "id": "M06",
       "issue": 84,
-      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/84",
+      "issueUrl": "https://github.com/Opesware-Technologies/medicuria/issues/84",
       "sourceGate": "source_verified_existing_extend_only_proven_gaps",
       "implementationAuthorized": true,
       "owner": "Claude Code",
@@ -834,7 +834,7 @@
     {
       "id": "M16",
       "issue": 85,
-      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/85",
+      "issueUrl": "https://github.com/Opesware-Technologies/medicuria/issues/85",
       "sourceGate": "source_verified_existing_extend_only_proven_gaps",
       "implementationAuthorized": true,
       "owner": "Claude Code",
@@ -996,7 +996,7 @@
     {
       "id": "M07",
       "issue": 86,
-      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/86",
+      "issueUrl": "https://github.com/Opesware-Technologies/medicuria/issues/86",
       "sourceGate": "unknown_requires_independent_issue_71_review",
       "implementationAuthorized": false,
       "owner": "Claude Code",
@@ -1158,7 +1158,7 @@
     {
       "id": "M08",
       "issue": 87,
-      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/87",
+      "issueUrl": "https://github.com/Opesware-Technologies/medicuria/issues/87",
       "sourceGate": "unknown_requires_independent_issue_71_review",
       "implementationAuthorized": false,
       "owner": "Claude Code",
@@ -1320,7 +1320,7 @@
     {
       "id": "M09",
       "issue": 88,
-      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/88",
+      "issueUrl": "https://github.com/Opesware-Technologies/medicuria/issues/88",
       "sourceGate": "unknown_requires_independent_issue_71_review",
       "implementationAuthorized": false,
       "owner": "Claude Code",
@@ -1482,7 +1482,7 @@
     {
       "id": "M10",
       "issue": 89,
-      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/89",
+      "issueUrl": "https://github.com/Opesware-Technologies/medicuria/issues/89",
       "sourceGate": "unknown_requires_independent_issue_71_review",
       "implementationAuthorized": false,
       "owner": "Claude Code",
@@ -1644,7 +1644,7 @@
     {
       "id": "M11",
       "issue": 90,
-      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/90",
+      "issueUrl": "https://github.com/Opesware-Technologies/medicuria/issues/90",
       "sourceGate": "unknown_requires_independent_issue_71_review",
       "implementationAuthorized": false,
       "owner": "Claude Code",
@@ -1806,7 +1806,7 @@
     {
       "id": "M12",
       "issue": 91,
-      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/91",
+      "issueUrl": "https://github.com/Opesware-Technologies/medicuria/issues/91",
       "sourceGate": "unknown_requires_independent_issue_71_review",
       "implementationAuthorized": false,
       "owner": "Claude Code",
@@ -1968,7 +1968,7 @@
     {
       "id": "M13",
       "issue": 92,
-      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/92",
+      "issueUrl": "https://github.com/Opesware-Technologies/medicuria/issues/92",
       "sourceGate": "unknown_requires_independent_issue_71_review",
       "implementationAuthorized": false,
       "owner": "Claude Code",
@@ -2130,7 +2130,7 @@
     {
       "id": "M14",
       "issue": 93,
-      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/93",
+      "issueUrl": "https://github.com/Opesware-Technologies/medicuria/issues/93",
       "sourceGate": "unknown_requires_independent_issue_71_review",
       "implementationAuthorized": false,
       "owner": "Claude Code",
@@ -2292,7 +2292,7 @@
     {
       "id": "M15",
       "issue": 94,
-      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/94",
+      "issueUrl": "https://github.com/Opesware-Technologies/medicuria/issues/94",
       "sourceGate": "unknown_requires_independent_issue_71_review",
       "implementationAuthorized": false,
       "owner": "Claude Code",
@@ -2454,7 +2454,7 @@
     {
       "id": "M17",
       "issue": 95,
-      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/95",
+      "issueUrl": "https://github.com/Opesware-Technologies/medicuria/issues/95",
       "sourceGate": "unknown_requires_independent_issue_71_review",
       "implementationAuthorized": false,
       "owner": "Claude Code",
@@ -2616,7 +2616,7 @@
     {
       "id": "M18",
       "issue": 96,
-      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/96",
+      "issueUrl": "https://github.com/Opesware-Technologies/medicuria/issues/96",
       "sourceGate": "unknown_requires_independent_issue_71_review",
       "implementationAuthorized": false,
       "owner": "Claude Code",
@@ -2778,7 +2778,7 @@
     {
       "id": "M19",
       "issue": 97,
-      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/97",
+      "issueUrl": "https://github.com/Opesware-Technologies/medicuria/issues/97",
       "sourceGate": "unknown_requires_independent_issue_71_review",
       "implementationAuthorized": false,
       "owner": "Claude Code",
@@ -2940,7 +2940,7 @@
     {
       "id": "M20",
       "issue": 98,
-      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/98",
+      "issueUrl": "https://github.com/Opesware-Technologies/medicuria/issues/98",
       "sourceGate": "unknown_requires_independent_issue_71_review",
       "implementationAuthorized": false,
       "owner": "Claude Code",
@@ -3102,7 +3102,7 @@
     {
       "id": "M36",
       "issue": 99,
-      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/99",
+      "issueUrl": "https://github.com/Opesware-Technologies/medicuria/issues/99",
       "sourceGate": "unknown_requires_independent_issue_71_review",
       "implementationAuthorized": false,
       "owner": "Claude Code",

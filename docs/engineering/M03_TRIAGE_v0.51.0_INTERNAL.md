@@ -1,4 +1,4 @@
-# M03 Triage — SYNQORIA v0.51.0 Internal Implementation
+# M03 Triage — MEDICURIA v0.51.0 Internal Implementation
 
 **Source checkpoint:** verified v0.50.0 cumulative source, with no changes to canonical module or screen IDs.
 

@@ -1,5 +1,5 @@
 // P03: canonical task selection; never interprets or grants user permissions.
-const ORIGIN="https://synqoria.invalid";
+const ORIGIN="https://medicuria.invalid";
 const asUrl=value=>new URL(value||"/",ORIGIN);
 export function resolveScreenId(catalog,href){
  const current=asUrl(href);

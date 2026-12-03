@@ -34,7 +34,7 @@
     "Browser save tests use controlled synthetic HTTP responses, not live PostgreSQL/hospital acceptance.",
     "All module acceptance requirement statuses remain unverified.",
     "Full source inventory: 125 editable components, 169 forms, 861 controls; static inventory proves no runtime persistence.",
-    "Existing full database/browser Compose lane fails parsing duplicate SYNQORIA_PHARMACY_API_ORIGIN keys at deploy/synthetic/compose.yaml lines 462/463.",
+    "Existing full database/browser Compose lane fails parsing duplicate MEDICURIA_PHARMACY_API_ORIGIN keys at deploy/synthetic/compose.yaml lines 462/463.",
     "Acceptance crosswalk has 14 pre-existing encoding mismatch errors in seven M03/M05/M32/M34 entries; requirements unchanged by this UI branch.",
     "GitHub Actions budget prevented job execution for the SEDM PR; no green CI claim.",
     "Remaining M06/M12 and M05 gaps recorded in FORM_PERSISTENCE_FINDINGS_2026-11-28.json."

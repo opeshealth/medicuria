@@ -2,23 +2,23 @@
 -- A disclosure authorized under a directive that later ends moves to REVIEW_REQUIRED, so the authorization stops standing on its own.
 -- Nothing already released is undone here; the record shows that the basis ended.
 BEGIN;
-ALTER TABLE synqoria_privacy.directives
+ALTER TABLE medicuria_privacy.directives
  ADD COLUMN evidence_ref varchar(160),
  ADD COLUMN interpreter_ref varchar(160),
  ADD COLUMN withdrawal_ref varchar(160),
  ADD COLUMN expired_at timestamptz,
  ADD COLUMN superseded_by uuid,
- ADD CONSTRAINT m32_superseded_by_fk FOREIGN KEY(cell_id,facility_id,superseded_by) REFERENCES synqoria_privacy.directives(cell_id,facility_id,id),
+ ADD CONSTRAINT m32_superseded_by_fk FOREIGN KEY(cell_id,facility_id,superseded_by) REFERENCES medicuria_privacy.directives(cell_id,facility_id,id),
  ADD CONSTRAINT m32_superseded_by_other CHECK(superseded_by IS NULL OR superseded_by<>id);
-ALTER TABLE synqoria_privacy.directives DROP CONSTRAINT directives_status_check;
-ALTER TABLE synqoria_privacy.directives ADD CONSTRAINT directives_status_check
+ALTER TABLE medicuria_privacy.directives DROP CONSTRAINT directives_status_check;
+ALTER TABLE medicuria_privacy.directives ADD CONSTRAINT directives_status_check
  CHECK(status IN ('DRAFT','VERIFIED','ACTIVE','REVOKED','EXPIRED','SUPERSEDED'));
-ALTER TABLE synqoria_privacy.directives
+ALTER TABLE medicuria_privacy.directives
  ADD CONSTRAINT m32_expired_consistent CHECK((status='EXPIRED')=(expired_at IS NOT NULL)),
  ADD CONSTRAINT m32_superseded_consistent CHECK((status='SUPERSEDED')=(superseded_by IS NOT NULL)),
  ADD CONSTRAINT m32_ended_was_active CHECK(status NOT IN ('EXPIRED','SUPERSEDED') OR activated_by IS NOT NULL);
 
-CREATE OR REPLACE FUNCTION synqoria_privacy.directive_transition_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
+CREATE OR REPLACE FUNCTION medicuria_privacy.directive_transition_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'privacy_directive_no_delete' USING ERRCODE='23514';END IF;
  IF ROW(NEW.id,NEW.cell_id,NEW.facility_id,NEW.subject_ref,NEW.purpose,NEW.recipient,NEW.operation,NEW.effective_at,NEW.expires_at,
@@ -37,13 +37,13 @@ BEGIN
  RETURN NEW;
 END $f$;
 
-ALTER TABLE synqoria_privacy.disclosures ALTER COLUMN status TYPE varchar(16);
-ALTER TABLE synqoria_privacy.disclosures DROP CONSTRAINT disclosures_status_check;
-ALTER TABLE synqoria_privacy.disclosures ADD CONSTRAINT disclosures_status_check
+ALTER TABLE medicuria_privacy.disclosures ALTER COLUMN status TYPE varchar(16);
+ALTER TABLE medicuria_privacy.disclosures DROP CONSTRAINT disclosures_status_check;
+ALTER TABLE medicuria_privacy.disclosures ADD CONSTRAINT disclosures_status_check
  CHECK(status IN ('PENDING','AUTHORIZED','DENIED','REVIEW_REQUIRED'));
-ALTER TABLE synqoria_privacy.disclosures ADD CONSTRAINT m32_review_required_has_reason CHECK(status<>'REVIEW_REQUIRED' OR reason IS NOT NULL);
+ALTER TABLE medicuria_privacy.disclosures ADD CONSTRAINT m32_review_required_has_reason CHECK(status<>'REVIEW_REQUIRED' OR reason IS NOT NULL);
 
-CREATE OR REPLACE FUNCTION synqoria_privacy.disclosure_transition_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
+CREATE OR REPLACE FUNCTION medicuria_privacy.disclosure_transition_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'privacy_disclosure_no_delete' USING ERRCODE='23514';END IF;
  IF NOT ((OLD.status='PENDING' AND NEW.status IN('AUTHORIZED','DENIED')) OR
@@ -58,6 +58,6 @@ BEGIN
  END IF;
  RETURN NEW;
 END $f$;
-REVOKE ALL ON FUNCTION synqoria_privacy.directive_transition_guard() FROM PUBLIC;
-REVOKE ALL ON FUNCTION synqoria_privacy.disclosure_transition_guard() FROM PUBLIC;
+REVOKE ALL ON FUNCTION medicuria_privacy.directive_transition_guard() FROM PUBLIC;
+REVOKE ALL ON FUNCTION medicuria_privacy.disclosure_transition_guard() FROM PUBLIC;
 COMMIT;

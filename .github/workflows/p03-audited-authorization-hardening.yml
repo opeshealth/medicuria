@@ -1,4 +1,4 @@
-name: SYNQORIA P03 audited authorization hardening
+name: Medicuria P03 audited authorization hardening
 on:
   push:
     branches:

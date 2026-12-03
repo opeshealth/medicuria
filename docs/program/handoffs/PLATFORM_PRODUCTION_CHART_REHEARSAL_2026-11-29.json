@@ -113,9 +113,9 @@
       "command": [
         "helm",
         "lint",
-        "deploy/production/chart/synqoria",
+        "deploy/production/chart/medicuria",
         "-f",
-        "deploy/production/chart/synqoria/ci/render-values.yaml",
+        "deploy/production/chart/medicuria/ci/render-values.yaml",
         "--set",
         "workers.analytics-feed.enabled=false,workers.audit-relay.enabled=false"
       ]
@@ -125,9 +125,9 @@
       "command": [
         "helm",
         "lint",
-        "deploy/production/chart/synqoria",
+        "deploy/production/chart/medicuria",
         "-f",
-        "deploy/production/chart/synqoria/ci/render-values.yaml",
+        "deploy/production/chart/medicuria/ci/render-values.yaml",
         "-f",
         "facilities-plus-workers-values.json"
       ]

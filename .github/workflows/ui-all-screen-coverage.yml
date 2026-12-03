@@ -1,4 +1,4 @@
-name: SYNQORIA all-screen source and Next build gate
+name: Medicuria all-screen source and Next build gate
 on:
   push:
     branches: [main, work/ui-all-261-specific-2026-11-05]

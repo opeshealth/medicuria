@@ -9,7 +9,7 @@
  * Both operations are one SQL statement and tolerate app instance concurrency.
  * DB clock (not browser, IdP or application node clock) controls expiry.
  */
-const KEY=/^synqoria:oidc:state:v1:[0-9a-f]{64}$/;
+const KEY=/^medicuria:oidc:state:v1:[0-9a-f]{64}$/;
 const MAX_TTL_MS=300000;
 const MAX_CLOCK_SKEW_MS=60000;
 export class OidcReplayStoreError extends Error {
@@ -17,12 +17,12 @@ export class OidcReplayStoreError extends Error {
 }
 const deny=()=>{throw new OidcReplayStoreError();};
 export const OIDC_REPLAY_RESERVE_SQL=
- "INSERT INTO synqoria_identity.oidc_replay_state(state_key,expires_at) "+
+ "INSERT INTO medicuria_identity.oidc_replay_state(state_key,expires_at) "+
  "SELECT $1,clock_timestamp()+($2 * INTERVAL '1 millisecond') "+
  "WHERE $2 > 0 AND $2 <= 300000 "+
  "ON CONFLICT(state_key) DO NOTHING RETURNING state_key";
 export const OIDC_REPLAY_CONSUME_SQL=
- "DELETE FROM synqoria_identity.oidc_replay_state "+
+ "DELETE FROM medicuria_identity.oidc_replay_state "+
  "WHERE state_key=$1 AND expires_at > clock_timestamp() RETURNING state_key";
 export function postgresOidcReplayStore(client,{now=()=>Date.now()}={}){
  if(!client||typeof client.query!=="function"||typeof now!=="function")deny();

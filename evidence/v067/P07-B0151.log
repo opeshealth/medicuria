@@ -1,5 +1,6 @@
+Historical transcription. Original Git blob 15462241e35ccc03660aad09ace8ebf228d0bace. See evidence/ARCHIVE.md.
 P07-B0151 | RedriveReservationCAS
-INDIVIDUAL_TEST_CMD: java -cp .classes/151 org.synqoria.longitudinal.inboxops.InboxRedriveReservationCASTest
+INDIVIDUAL_TEST_CMD: java -cp .classes/151 org.former-product.longitudinal.inboxops.InboxRedriveReservationCASTest
 EXIT_CODE: 0
 PASS P07-B0151 RedriveReservationCAS assertions=6
 TEST_ENV: Java 21, isolated pure policy boundary; NO live PostgreSQL, Kafka, OIDC, KMS or production clinical verification

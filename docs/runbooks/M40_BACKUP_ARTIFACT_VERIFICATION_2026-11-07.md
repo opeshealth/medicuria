@@ -99,7 +99,7 @@ The tool's JSON output is path/secret-free. It is a local cryptographic executor
 \`\`\`sh
 # A separate workload has already encrypted and independently catalogued this file.
 python tools/m40_object_lock_archive.py upload \
- --bucket synqoria-cell-backup-worm \
+ --bucket medicuria-cell-backup-worm \
  --source /restricted/staging/backup.m40-aead \
  --cell-id '<catalogue hospital cell UUID>' \
  --facility-id '<catalogue facility UUID>' \
@@ -110,7 +110,7 @@ python tools/m40_object_lock_archive.py upload \
 
 # A different verifier principal must independently authenticate this catalogue.
 python tools/m40_object_lock_archive.py verify \
- --bucket synqoria-cell-backup-worm \
+ --bucket medicuria-cell-backup-worm \
  --cell-id '<same cell UUID from authenticated catalogue>' \
  --facility-id '<same facility UUID>' \
  --backup-id '<same backup UUID>' \

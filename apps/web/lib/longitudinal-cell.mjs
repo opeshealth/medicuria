@@ -1,6 +1,6 @@
 /**
- * SYNQORIA M04–M06 restricted longitudinal READ adapter.
- * Contract source: P07's contracts/openapi/synqoria-m040506-restricted-v1.json
+ * Medicuria M04–M06 restricted longitudinal READ adapter.
+ * Contract source: P07's contracts/openapi/medicuria-m040506-restricted-v1.json
  * and LongitudinalHttpHandler.java.  No clinical commands or demo PHI.
  * The P07 backend remains unmerged/unqualified: an absent clinical cell fails closed.
  */
@@ -118,14 +118,14 @@ export async function readLongitudinal(request,patientId,encounterId,resource,me
  const scope=await admission(request,{...options,capability,additionalCapabilities:["patient:view"]},{boundRuntime:true});
  if(scope.error)return scope.error;
  const disclosureEnv=options.env??process.env;
- if(disclosureEnv.SYNQORIA_AUDIT_DENIED_ENCOUNTER_DISCLOSURE==="1"&&
-    disclosureEnv.SYNQORIA_REQUIRE_ENCOUNTER_DISCLOSURE!=="1")
+ if(disclosureEnv.MEDICURIA_AUDIT_DENIED_ENCOUNTER_DISCLOSURE==="1"&&
+    disclosureEnv.MEDICURIA_REQUIRE_ENCOUNTER_DISCLOSURE!=="1")
   return reject(503,"encounter_policy_not_integrated");
- if(disclosureEnv.SYNQORIA_REQUIRE_ENCOUNTER_DISCLOSURE==="1"){
+ if(disclosureEnv.MEDICURIA_REQUIRE_ENCOUNTER_DISCLOSURE==="1"){
   try{
    const args={origin:scope.origin,fetcher:scope.fetcher,
     nowMs:options.nowMs??Date.now()};
-   if(disclosureEnv.SYNQORIA_AUDIT_DENIED_ENCOUNTER_DISCLOSURE==="1")
+   if(disclosureEnv.MEDICURIA_AUDIT_DENIED_ENCOUNTER_DISCLOSURE==="1")
     await authorizeAuditedEncounterDisclosure(scope.staff,patientId,encounterId,resource,{
      ...args,auditWriter:scope.auditWriter
     });

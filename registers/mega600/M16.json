@@ -1,5 +1,5 @@
 {
- "schemaVersion": "synqoria.mega600.module.v1",
+ "schemaVersion": "medicuria.mega600.module.v1",
  "module": "M16",
  "issue": 85,
  "baselineSha": "3eb2894",
@@ -23,7 +23,7 @@
    "evidence": [
     "docs/program/mega600/M16_REFERRALS_2026-11-07.md",
     "registers/reconciliation/manifest.json",
-    "services/referrals-core/src/main/java/org/synqoria/referrals/ReferralStore.java",
+    "services/referrals-core/src/main/java/org/medicuria/referrals/ReferralStore.java",
     "services/referrals-core/db/migration/V001__m16_referral_transition_evidence.sql"
    ]
   },
@@ -45,7 +45,7 @@
    "rationale": "referrals-core is the only referral service; it has no references to M02 appointments, M04 encounters or the M01 master index (patient and facility are opaque UUIDs)",
    "evidence": [
     "docs/program/mega600/M16_REFERRALS_2026-11-07.md",
-    "services/referrals-core/src/main/java/org/synqoria/referrals/ReferralStore.java"
+    "services/referrals-core/src/main/java/org/medicuria/referrals/ReferralStore.java"
    ],
    "remaining": "bounded-context contracts with M01, M02, M04"
   },
@@ -55,9 +55,9 @@
    "status": "verified_new",
    "rationale": "DRAFT, AUTHORIZED, SENT, ACCEPTED, REJECTED, TRANSFERRED, ATTENDED, CLOSED and CANCELLED are mapped; out-of-order, terminal and repeated transitions are refused on PostgreSQL; there is no expiry and no reopen or withdraw (recorded in 12)",
    "evidence": [
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java",
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralPgIntegrationTest.java",
-    "services/referrals-core/src/main/java/org/synqoria/referrals/ReferralStore.java"
+    "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralConcurrencyIsolationIntegrationTest.java",
+    "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralPgIntegrationTest.java",
+    "services/referrals-core/src/main/java/org/medicuria/referrals/ReferralStore.java"
    ]
   },
   {
@@ -66,8 +66,8 @@
    "status": "partial",
    "rationale": "admission validates the OIDC JWT (issuer, audience, 15-minute grant, closed permission vocabulary) and every action needs its own permission (tested); no live workforce grant or shift roster is consulted and P03 wiring is the integration lead's",
    "evidence": [
-    "services/referrals-core/src/main/java/org/synqoria/referrals/ReferralApplication.java",
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
+    "services/referrals-core/src/main/java/org/medicuria/referrals/ReferralApplication.java",
+    "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
    ],
    "remaining": "live roster/shift check and P03 verified-session wiring"
   },
@@ -77,8 +77,8 @@
    "status": "verified_new",
    "rationale": "6 FORCE-RLS tables asserted; no proof-table insert privilege for the runtime role; another facility or cell lists nothing and cannot read history or act (new tests); an unscoped session sees nothing",
    "evidence": [
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralPgIntegrationTest.java",
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
+    "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralPgIntegrationTest.java",
+    "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
    ]
   },
   {
@@ -97,8 +97,8 @@
    "status": "partial",
    "rationale": "replay and payload-bound collision, optimistic versions, 6 concurrent creates with one key -> one referral, 8 concurrent decisions -> one winner, and audit equals outbox are PG-tested; there is no dispatcher or inbox",
    "evidence": [
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralPgIntegrationTest.java",
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
+    "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralPgIntegrationTest.java",
+    "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
    ],
    "remaining": "outbox dispatcher and inbox"
   },
@@ -108,8 +108,8 @@
    "status": "partial",
    "rationale": "authority proofs are external, revocable and checked at each step; authorize, send, transfer and close need a different person than the previous step (tested); transition history is immutable; redaction is not implemented",
    "evidence": [
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralPgIntegrationTest.java",
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
+    "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralPgIntegrationTest.java",
+    "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
    ],
    "remaining": "redaction"
   },
@@ -119,7 +119,7 @@
    "status": "partial",
    "rationale": "the recipient facility must differ from the sender's and every decision proof must name it (tested); individual source and target providers are not modelled",
    "evidence": [
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
+    "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
    ],
    "remaining": "provider directory and authority"
   },
@@ -130,8 +130,8 @@
    "rationale": "WITHDRAWN is implemented (sender retracts an authorized or sent referral before any decision; reason required in the app and enforced by a deferred database trigger; terminal; PG-tested). Accept, reject and cancel existed. Reopen is deliberately not implemented (it needs a governance policy for re-consent and re-authorization) and decisions are bound to external proofs, not cryptographic signatures",
    "evidence": [
     "services/referrals-core/db/migration/V003__m16_links_reasons_withdraw_escalation.sql",
-    "services/referrals-core/src/main/java/org/synqoria/referrals/ReferralStore.java",
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralLifecycleExtensionsIntegrationTest.java"
+    "services/referrals-core/src/main/java/org/medicuria/referrals/ReferralStore.java",
+    "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralLifecycleExtensionsIntegrationTest.java"
    ],
    "remaining": "reopen state (policy needed) and cryptographic signatures"
   },
@@ -141,7 +141,7 @@
    "status": "partial",
    "rationale": "decisions need the receiving-review permission and an external receiving proof bound to the patient and recipient (tested); the referral lives only in the sending facility's scope, so receiving staff have no scope of their own (another facility sees nothing)",
    "evidence": [
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
+    "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
    ],
    "remaining": "receiving-facility scope and provider authority"
   },
@@ -152,8 +152,8 @@
    "rationale": "a set-once, immutable link from the referral to the sender-side encounter and/or appointment is implemented (opaque ids, FORCE RLS, PG-tested incl. concurrency and refusal on terminal referrals); the ids are not verified against M04/M02 (other services) and no consultation result exists",
    "evidence": [
     "services/referrals-core/db/migration/V003__m16_links_reasons_withdraw_escalation.sql",
-    "services/referrals-core/src/main/java/org/synqoria/referrals/ReferralStore.java",
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralLifecycleExtensionsIntegrationTest.java"
+    "services/referrals-core/src/main/java/org/medicuria/referrals/ReferralStore.java",
+    "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralLifecycleExtensionsIntegrationTest.java"
    ],
    "remaining": "existence check against the M04 encounter and a consultation result"
   },
@@ -163,8 +163,8 @@
    "status": "partial",
    "rationale": "a patient-consent proof bound to the recipient is required at creation and re-checked at authorize and send, and revocation fails closed (tested); only a reason code and a summary SHA-256 are stored; no cross-cell transport exists",
    "evidence": [
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralPgIntegrationTest.java",
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
+    "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralPgIntegrationTest.java",
+    "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
    ],
    "remaining": "cross-cell transport"
   },
@@ -174,8 +174,8 @@
    "status": "partial",
    "rationale": "acceptance cannot be recorded without an external receiving proof (tested), so nothing is faked; the outbox is written transactionally but no dispatcher, retry state or delivery acknowledgement exists",
    "evidence": [
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java",
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralPgIntegrationTest.java"
+    "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralConcurrencyIsolationIntegrationTest.java",
+    "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralPgIntegrationTest.java"
    ],
    "remaining": "dispatcher and retry state"
   },
@@ -185,7 +185,7 @@
    "status": "partial",
    "rationale": "concurrent re-acceptance is prevented (one winner of 8); duplicate active referrals for the same patient, recipient and reason are NOT prevented (a test documents it)",
    "evidence": [
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
+    "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
    ],
    "remaining": "duplicate-referral rule after clinical review"
   },
@@ -196,8 +196,8 @@
    "rationale": "an audited escalation (URGENT or EMERGENCY with a closed-form reason code) is implemented: it changes neither status nor version, publishes an outbox event, and needs an independent acknowledgement by a different person (CHECK + app + tests). No safeguard is bypassable by an escalation: a true emergency override that waives maker-checker is intentionally NOT implemented because it needs a clinical-governance decision",
    "evidence": [
     "services/referrals-core/db/migration/V003__m16_links_reasons_withdraw_escalation.sql",
-    "services/referrals-core/src/main/java/org/synqoria/referrals/ReferralStore.java",
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralLifecycleExtensionsIntegrationTest.java"
+    "services/referrals-core/src/main/java/org/medicuria/referrals/ReferralStore.java",
+    "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralLifecycleExtensionsIntegrationTest.java"
    ],
    "remaining": "a governed emergency override that waives a safeguard (clinical-governance decision)"
   },
@@ -207,7 +207,7 @@
    "status": "gap_confirmed",
    "rationale": "the staff list returns raw patient and recipient identifiers; there is no masked or patient-facing view (a test documents it)",
    "evidence": [
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
+    "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
    ],
    "remaining": "patient-safe projection (M18 portal, gated)"
   },
@@ -218,8 +218,8 @@
    "rationale": "referrals can be bound once to an M04 encounter id and an M02 appointment id (see 14); neither side verifies the other and M02/M04 do not yet read the link",
    "evidence": [
     "services/referrals-core/db/migration/V003__m16_links_reasons_withdraw_escalation.sql",
-    "services/referrals-core/src/main/java/org/synqoria/referrals/ReferralStore.java",
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralLifecycleExtensionsIntegrationTest.java"
+    "services/referrals-core/src/main/java/org/medicuria/referrals/ReferralStore.java",
+    "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralLifecycleExtensionsIntegrationTest.java"
    ],
    "remaining": "bidirectional contracts with M02 and M04"
   },
@@ -230,8 +230,8 @@
    "rationale": "transition history now has a reason_code column: optional on reject and cancel, required on withdraw, validated against a closed pattern, immutable (PG-tested); there is no reopen and no free-text reason",
    "evidence": [
     "services/referrals-core/db/migration/V003__m16_links_reasons_withdraw_escalation.sql",
-    "services/referrals-core/src/main/java/org/synqoria/referrals/ReferralStore.java",
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralLifecycleExtensionsIntegrationTest.java"
+    "services/referrals-core/src/main/java/org/medicuria/referrals/ReferralStore.java",
+    "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralLifecycleExtensionsIntegrationTest.java"
    ],
    "remaining": "reopen reasons and lineage once reopen exists"
   },
@@ -251,10 +251,10 @@
    "status": "verified_new",
    "rationale": "GET /api/v1/referrals/page returns keyset pages (newest first, id tie-break) with an opaque nextCursor; a 7-referral walk visits every row exactly once in the same order as the plain list, forged and malformed cursors are refused, a cursor from another cell exposes nothing, permission and bounds are enforced (PostgreSQL tests); the operation is in the contract and its parity test",
    "evidence": [
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java",
-    "services/referrals-core/src/main/java/org/synqoria/referrals/ReferralStore.java",
-    "services/referrals-core/src/main/java/org/synqoria/referrals/ReferralApi.java",
-    "contracts/openapi/synqoria-m16-referrals-v1.yaml"
+    "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralConcurrencyIsolationIntegrationTest.java",
+    "services/referrals-core/src/main/java/org/medicuria/referrals/ReferralStore.java",
+    "services/referrals-core/src/main/java/org/medicuria/referrals/ReferralApi.java",
+    "contracts/openapi/medicuria-m16-referrals-v1.yaml"
    ]
   },
   {
@@ -263,8 +263,8 @@
    "status": "verified_new",
    "rationale": "controller-level tests with REAL RS256-signed JWTs through the Spring resource-server filter, the production issuer/expiry/audience validator (extracted as ReferralApplication.Security.validator and shared with the production decoder), the claim contract and the store on PostgreSQL 18.6 as the restricted role: every write action (create, authorize, withdraw) needs its own permission, a create grant does not read, a read grant does not create, and nothing is written by any refused call (3 tests). Only the key source differs from production (a local public key instead of OIDC discovery)",
    "evidence": [
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralJwtHttpIntegrationTest.java",
-    "services/referrals-core/src/main/java/org/synqoria/referrals/ReferralApplication.java"
+    "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralJwtHttpIntegrationTest.java",
+    "services/referrals-core/src/main/java/org/medicuria/referrals/ReferralApplication.java"
    ]
   },
   {
@@ -274,7 +274,7 @@
    "rationale": "tests/m16_referrals_openapi.test.mjs passes with repository line endings as on CI and now also lists the five new operations in the contract; it is unchanged in kind from the earlier verification",
    "evidence": [
     "tests/m16_referrals_openapi.test.mjs",
-    "contracts/openapi/synqoria-m16-referrals-v1.yaml"
+    "contracts/openapi/medicuria-m16-referrals-v1.yaml"
    ]
   },
   {
@@ -301,9 +301,9 @@
    "status": "verified_new",
    "rationale": "12 PostgreSQL 18.6 integration tests (3 existing, 9 new) plus 5 admission unit tests pass on Java 25 / Spring Boot 4.1.2 as the restricted runtime role; CI evidence is attached to the PR",
    "evidence": [
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java",
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralPgIntegrationTest.java",
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralAdmissionTest.java",
+    "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralConcurrencyIsolationIntegrationTest.java",
+    "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralPgIntegrationTest.java",
+    "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralAdmissionTest.java",
     ".github/workflows/m16-referrals-pg18.yml"
    ]
   },
@@ -313,9 +313,9 @@
    "status": "verified_new",
    "rationale": "cross-facility and cross-cell access, permission substitution, wrong-patient/recipient/kind proofs, missing proofs, invalid inputs, out-of-order and terminal transitions, duplicate/concurrent commands and cursor abuse on PostgreSQL, PLUS at the HTTP layer with real signed tokens: no token, garbage, a token signed by another key, wrong issuer, wrong audience, expired token, expired or over-15-minute grant, unknown or duplicate permissions, malformed scope claims, unsigned (alg none) tokens, and role/scope claims or body fields that must not widen authority are all refused before the store",
    "evidence": [
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralJwtHttpIntegrationTest.java",
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java",
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralAdmissionTest.java"
+    "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralJwtHttpIntegrationTest.java",
+    "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralConcurrencyIsolationIntegrationTest.java",
+    "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralAdmissionTest.java"
    ]
   },
   {

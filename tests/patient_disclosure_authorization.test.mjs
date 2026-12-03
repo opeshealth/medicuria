@@ -9,10 +9,10 @@ const actor="11111111-1111-4111-8111-111111111111",tenant="22222222-2222-4222-82
 const token="VerifiedOpaqueToken0123456789012345";
 const staff={actorId:actor,tenantId:tenant,facilityId:facility,bearer:token,
  capabilities:["patient:view","facility:view"],sessionExpiresAt:now+300000};
-const origin="https://cell.synqoria-clinical.org";
-const env={SYNQORIA_TRUSTED_CELL_ORIGIN:origin+"/",SYNQORIA_REQUIRE_OPAQUE_STAFF_SESSION:"1",
- SYNQORIA_REQUIRE_PATIENT_DISCLOSURE:"1"};
-const req=new Request("https://staff.synqoria.org/api/clinical/patients/"+patient);
+const origin="https://cell.medicuria-clinical.org";
+const env={MEDICURIA_TRUSTED_CELL_ORIGIN:origin+"/",MEDICURIA_REQUIRE_OPAQUE_STAFF_SESSION:"1",
+ MEDICURIA_REQUIRE_PATIENT_DISCLOSURE:"1"};
+const req=new Request("https://staff.medicuria.org/api/clinical/patients/"+patient);
 const policy={actorId:actor,tenantId:tenant,facilityId:facility,patientId:patient,
  resource:"patient.demographics",decision:"ALLOW",revision:11,expiresAt:now+30000};
 const json=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{
@@ -75,7 +75,7 @@ test("P03-B0041 absent policy endpoint or source outage stops patient lookup",as
 });
 test("P03-B0041 untrusted source origin, unknown scope and missing staff capability deny directly",async()=>{
  await rejected(()=>authorizePatientDisclosure(staff,patient,"patient.demographics",{
-  origin:"http://cell.synqoria-clinical.org",nowMs:now,fetcher:source().fetcher
+  origin:"http://cell.medicuria-clinical.org",nowMs:now,fetcher:source().fetcher
  }));
  await rejected(()=>authorizePatientDisclosure(staff,patient,"clinical:write",{
   origin,nowMs:now,fetcher:source().fetcher
@@ -86,7 +86,7 @@ test("P03-B0041 untrusted source origin, unknown scope and missing staff capabil
 });
 test("P03-B0041 legacy deployments remain explicitly feature-gated, not silently patient-authorized",async()=>{
  const s=source(),r=await attempt(s,staff,{
-  SYNQORIA_TRUSTED_CELL_ORIGIN:origin+"/",SYNQORIA_REQUIRE_OPAQUE_STAFF_SESSION:"1"
+  MEDICURIA_TRUSTED_CELL_ORIGIN:origin+"/",MEDICURIA_REQUIRE_OPAQUE_STAFF_SESSION:"1"
  });
  assert.equal(r.status,200);
  assert.deepEqual(s.calls.map(x=>new URL(x.url).pathname),[

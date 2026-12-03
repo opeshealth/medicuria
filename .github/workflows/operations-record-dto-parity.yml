@@ -2,15 +2,15 @@ name: Operations Java record DTO OpenAPI parity (engineering only)
 on:
   pull_request:
     paths:
-      - 'services/operations-core/src/main/java/org/synqoria/operations/**'
-      - 'contracts/openapi/synqoria-operations-record-dtos-v1.json'
+      - 'services/operations-core/src/main/java/org/medicuria/operations/**'
+      - 'contracts/openapi/medicuria-operations-record-dtos-v1.json'
       - 'tests/test_operations_record_dto_parity.py'
       - '.github/workflows/operations-record-dto-parity.yml'
   push:
     branches: [main]
     paths:
-      - 'services/operations-core/src/main/java/org/synqoria/operations/**'
-      - 'contracts/openapi/synqoria-operations-record-dtos-v1.json'
+      - 'services/operations-core/src/main/java/org/medicuria/operations/**'
+      - 'contracts/openapi/medicuria-operations-record-dtos-v1.json'
       - 'tests/test_operations_record_dto_parity.py'
       - '.github/workflows/operations-record-dto-parity.yml'
 permissions:

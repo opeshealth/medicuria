@@ -52,9 +52,9 @@ const ok=permissions=>({operations:{ok:true,permissions}});
 
 test("a gated module is switched off even for a session holding its permission",()=>{
  assert.equal(moduleStatus(gated,env,signed,ok(["m19:read"])),"off");
- const enabled={...env,SYNQORIA_M19_ENABLED:"true",SYNQORIA_M19_AUTHORIZATION_REF:"REF-123456"};
+ const enabled={...env,MEDICURIA_M19_ENABLED:"true",MEDICURIA_M19_AUTHORIZATION_REF:"REF-123456"};
  assert.equal(moduleStatus(gated,enabled,signed,ok(["m19:read"])),"available");
- assert.equal(moduleStatus(gated,{...env,SYNQORIA_M19_ENABLED:"true"},signed,ok(["m19:read"])),"off");
+ assert.equal(moduleStatus(gated,{...env,MEDICURIA_M19_ENABLED:"true"},signed,ok(["m19:read"])),"off");
 });
 
 test("status is never available without a positive grant",()=>{
@@ -112,6 +112,6 @@ test("the shell receives statuses only, never tokens or grants",()=>{
  const load=read("apps/web/lib/app-shell/load-shell-state.ts");
  assert.match(load,/return \{signedIn,identityReady,user:claims\?displayName\(claims\):null,facility,statuses\}/);
  const shell=read("apps/web/components/app-shell/AppShell.tsx");
- assert.ok(!shell.includes("synqoria_permissions"));
+ assert.ok(!shell.includes("medicuria_permissions"));
  assert.ok(shell.includes("csrfHeader()"));
 });

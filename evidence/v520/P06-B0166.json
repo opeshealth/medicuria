@@ -4,7 +4,7 @@
   "phase": "P06",
   "scope": "Atomic commit/rollback failure handling with encrypted state writes",
   "implementation": [
-    "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcStore.java"
+    "services/clinical-core/src/main/java/org/former-product/triage/TriageJdbcStore.java"
   ],
   "focused_tests": [
     "evidence/v520/scenario-jdbc-happy-path.log",

@@ -1,4 +1,4 @@
--- SYNQORIA V101 - M12 imaging requests (FHIR R4 ServiceRequest shape): the request header, the five-state lifecycle, the screening review and the accession counter.
+-- MEDICURIA V101 - M12 imaging requests (FHIR R4 ServiceRequest shape): the request header, the five-state lifecycle, the screening review and the accession counter.
 -- Lifecycle (plan M12): REQUESTED -> SCHEDULED -> ACQUIRED -> REPORTED -> VERIFIED, forward only, plus cancellation history (a request cancelled before acquisition is final;
 -- every change is also in the append-only imaging_events ledger, V104). The legal transitions are enforced HERE, not only in the service: a stage cannot be entered without
 -- its evidence row (active booking V102, acquisition V102, submitted/verified report V103). A request cannot be created without an ACTIVE screening protocol (V100).

@@ -1,4 +1,4 @@
--- SYNQORIA V103 - M12 radiology report versions (FHIR R4 DiagnosticReport shape): authoring -> verification by a DIFFERENT person, amendment as a new version, nothing overwritten.
+-- MEDICURIA V103 - M12 radiology report versions (FHIR R4 DiagnosticReport shape): authoring -> verification by a DIFFERENT person, amendment as a new version, nothing overwritten.
 -- Separation of duties is enforced in the database (CHECK + trigger + RLS WITH CHECK bound to the session actor), not only in the service.
 -- Report text is clinician-authored content; no template wording, terminology or critical-finding rule is supplied here (governed configuration, V100).
 -- The report references the study by the acquisition (V102); it never embeds study bytes. Additive; authority-free (policies/grants: R103).

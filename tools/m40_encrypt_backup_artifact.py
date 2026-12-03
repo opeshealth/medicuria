@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SYNQORIA M40: bounded streaming AES-256-GCM backup envelope.
+"""Medicuria M40: bounded streaming AES-256-GCM backup envelope.
 
 Independent KMS/workload agent supplies a unique 32-byte data-encryption key
 as an absolute, protected, regular file. This program does NOT fetch KMS keys,
@@ -25,7 +25,7 @@ from typing import BinaryIO
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
-MAGIC = b"SYNQORIA-M40-AEAD-V1\n"
+MAGIC = b"MEDICURIA-M40-AEAD-V1\n"
 MAX_HEADER_BYTES = 2048
 CHUNK_BYTES = 1024 * 1024
 MAX_BACKUP_BYTES = 16 * 1024**3  # larger PG backups need individually keyed parts

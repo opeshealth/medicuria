@@ -1,4 +1,4 @@
-name: SYNQORIA M38 offline device client CI (engineering evidence, not hospital acceptance or certification)
+name: Medicuria M38 offline device client CI (engineering evidence, not hospital acceptance or certification)
 on:
   push:
     branches:
@@ -75,10 +75,10 @@ jobs:
       - name: Record real service replies and compare their shape with the committed SDK fixture
         working-directory: services/offline-sync-core
         env:
-          SYNQORIA_OFFLINE_PG_TEST: '1'
-          SYNQORIA_OFFLINE_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m38d_ci
-          SYNQORIA_OFFLINE_TEST_ADMIN_USER: postgres
-          SYNQORIA_OFFLINE_TEST_ADMIN_PASSWORD: m38d-ci-admin
+          MEDICURIA_OFFLINE_PG_TEST: '1'
+          MEDICURIA_OFFLINE_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m38d_ci
+          MEDICURIA_OFFLINE_TEST_ADMIN_USER: postgres
+          MEDICURIA_OFFLINE_TEST_ADMIN_PASSWORD: m38d-ci-admin
         run: mvn -B -ntp test -Dtest=SdkInteropFixtureTest
   live-rig:
     name: Live rig - SDK over HTTP to the real service, real OIDC issuer and PostgreSQL 18.6
@@ -106,7 +106,7 @@ jobs:
           (cd services/offline-sync-core && mvn -B -ntp -q -DskipTests package)
       - name: Live end-to-end tests (synthetic data only)
         env:
-          SYNQORIA_LIVE_RIG: '1'
+          MEDICURIA_LIVE_RIG: '1'
           RIG_PG_CONTAINER: m38live-pg
           RIG_PG_DB: m38_live
           RIG_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m38_live
@@ -142,7 +142,7 @@ jobs:
           (cd services/offline-sync-core && mvn -B -ntp -q -DskipTests package)
       - name: Proxy end-to-end tests (synthetic data only; local test issuer)
         env:
-          SYNQORIA_LIVE_RIG: '1'
+          MEDICURIA_LIVE_RIG: '1'
           RIG_PG_CONTAINER: m38e2e-pg
           RIG_PG_DB: m38_e2e
           RIG_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m38_e2e

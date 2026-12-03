@@ -1,13 +1,13 @@
 // Read-only installed synthetic desktop; ordinary visible role cards/OIDC, no bearer injection.
 const fs=require('fs'),path=require('path'),cp=require('child_process'),assert=require('assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
-const ROOT=process.env.SYNQORIA_AUDIT_ROOT||path.resolve(__dirname,'../../../../..'),WEB='https://web-synthetic.test:13443';
+const ROOT=process.env.former-product_AUDIT_ROOT||path.resolve(__dirname,'../../../../..'),WEB='https://web-synthetic.test:13443';
 const {DEMO_ROLES}=require(ROOT+'/apps/web/lib/demo-login.mjs'),catalog=require(ROOT+'/apps/web/lib/app-shell/catalog.json');
 const roleModules={'nurse':'M09','pharmacist':'M13','lab-technician':'M11','radiographer':'M12','receptionist':'M01','ward-manager':'M04','accountant':'M19','hr-manager':'M24','driver':'M25','mortuary':'M27','it-admin':'M40','auditor':'M34'};
-const build=()=>cp.execFileSync('docker',['exec','synqoria-local-web-1','node','-e',"console.log(require('fs').readFileSync('/app/apps/web/.next/BUILD_ID','utf8').trim())"],{encoding:'utf8'}).trim();
+const build=()=>cp.execFileSync('docker',['exec','former-product-local-web-1','node','-e',"console.log(require('fs').readFileSync('/app/apps/web/.next/BUILD_ID','utf8').trim())"],{encoding:'utf8'}).trim();
 const expected=process.env.EXPECTED_BUILD;if(!expected)throw Error('Target build required');
 const out=process.argv[2];if(!out)throw Error('Output required');
-const report={schemaVersion:'synqoria.staff-navigation-observations.v1',startedAt:new Date().toISOString(),sourceHead:cp.execFileSync('git',['rev-parse','HEAD'],{cwd:ROOT,encoding:'utf8'}).trim(),expectedBuild:expected,strictTLS:true,maximumBrowserContexts:1,clinicalWrites:0,blockedWrites:0,roles:[],limits:['Only issued read responses are classified; HTML 200 alone is not domain authorization.','No save, grant, roster or clinical actions performed.','No response payloads, identities, record identifiers or session values retained.']};
+const report={schemaVersion:'former-product.staff-navigation-observations.v1',startedAt:new Date().toISOString(),sourceHead:cp.execFileSync('git',['rev-parse','HEAD'],{cwd:ROOT,encoding:'utf8'}).trim(),expectedBuild:expected,strictTLS:true,maximumBrowserContexts:1,clinicalWrites:0,blockedWrites:0,roles:[],limits:['Only issued read responses are classified; HTML 200 alone is not domain authorization.','No save, grant, roster or clinical actions performed.','No response payloads, identities, record identifiers or session values retained.']};
 function save(){fs.writeFileSync(out,JSON.stringify(report,null,2));}
 const safePath=raw=>{const p=new URL(raw).pathname;return p.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/gi,':id').replace(/\/[0-9]+(?=\/|$)/g,'/:id');};
 async function settle(page,active){await page.waitForFunction(()=>Object.keys(document.querySelector('header button[aria-controls="app-sidebar"]')||{}).some(k=>k.startsWith('__reactProps$')),undefined,{timeout:15000});const deadline=Date.now()+4000;while(active.size&&Date.now()<deadline){await Promise.race([Promise.allSettled([...active.values()]),new Promise(r=>setTimeout(r,500))]);}}

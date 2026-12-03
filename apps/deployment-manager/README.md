@@ -1,6 +1,6 @@
-# SYNQORIA Enterprise Deployment Manager UI
+# Medicuria Enterprise Deployment Manager UI
 
-Local infrastructure interface for the `synqoriactl` management server. It reuses the Warm Clinical tokens, React, TypeScript, Lucide, and the webpack distribution supplied by the repository-pinned Next.js dependency. This application is separate from the canonical hospital workstation catalogue.
+Local infrastructure interface for the `medicuriactl` management server. It reuses the Warm Clinical tokens, React, TypeScript, Lucide, and the webpack distribution supplied by the repository-pinned Next.js dependency. This application is separate from the canonical hospital workstation catalogue.
 
 Run `node apps/deployment-manager/build.cjs` from the repository root after installing its pinned dependencies. The build performs TypeScript checking and creates `apps/deployment-manager/dist`. Serve that directory with the SEDM server's `--ui-dir` option. Assets are bundled locally with no CDN, remote font, analytics, or browser storage dependency. Run `node --test apps/deployment-manager/tests/*.test.mjs` for client contract and configuration tests.
 

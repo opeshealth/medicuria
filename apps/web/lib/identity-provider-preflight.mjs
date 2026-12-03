@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0078–B0081: live IdP preflight before any route binding.
+ * Medicuria P03-B0078–B0081: live IdP preflight before any route binding.
  * Production OIDC discovery must match the deployment's exact issuer,
  * PKCE/S256, server-owned endpoints and pinned JWK public key material.
  * This does not authorize staff or substitute for token introspection.

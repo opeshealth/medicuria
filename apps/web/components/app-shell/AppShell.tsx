@@ -23,7 +23,7 @@ const AREA_ICONS:Record<string,typeof Home>={"patient-access":Users,clinical:Ste
 
 // One transient, non-sensitive path survives workforce/platform layout remounts.
 // Only registered task paths and the two workspace homes can receive post-route focus.
-const FOCUS_DESTINATIONS=new Set(["/workforce","/platform",...catalog.shared.screens,...catalog.groups.flatMap(group=>group.modules.flatMap(module=>module.screens))].map(entry=>typeof entry==="string"?entry:new URL(entry.route,"https://synqoria.invalid").pathname).filter(path=>/^\/(?:workforce|platform)(?:\/|$)/.test(path)));
+const FOCUS_DESTINATIONS=new Set(["/workforce","/platform",...catalog.shared.screens,...catalog.groups.flatMap(group=>group.modules.flatMap(module=>module.screens))].map(entry=>typeof entry==="string"?entry:new URL(entry.route,"https://medicuria.invalid").pathname).filter(path=>/^\/(?:workforce|platform)(?:\/|$)/.test(path)));
 let nextShellFocus:string|null=null;
 
 type Crumb={label:string;href:string|null};
@@ -96,11 +96,11 @@ const router=useRouter();
   sync();
   window.addEventListener("popstate",sync);
   window.addEventListener("hashchange",sync);
-  window.addEventListener("synqoria:navigation-change",sync);
+  window.addEventListener("medicuria:navigation-change",sync);
   return()=>{
    window.removeEventListener("popstate",sync);
    window.removeEventListener("hashchange",sync);
-   window.removeEventListener("synqoria:navigation-change",sync);
+   window.removeEventListener("medicuria:navigation-change",sync);
   };
  },[pathname]);
  // Move focus out of a closed mobile drawer only after an ordinary shell navigation commits.
@@ -126,21 +126,21 @@ const router=useRouter();
    }catch{/* Invalid or external hints never control focus. */}
   };
   const back=()=>{nextShellFocus=null;};
-  window.addEventListener("synqoria:navigation-intent",mark);
+  window.addEventListener("medicuria:navigation-intent",mark);
   window.addEventListener("popstate",back);
-  return()=>{window.removeEventListener("synqoria:navigation-intent",mark);window.removeEventListener("popstate",back);};
+  return()=>{window.removeEventListener("medicuria:navigation-intent",mark);window.removeEventListener("popstate",back);};
  },[pathname]);
  const navigateIntent=(event:ReactMouseEvent<HTMLAnchorElement>,href:string)=>{
   if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.currentTarget?.target&&event.currentTarget.target!=="_self"||event.currentTarget?.hasAttribute("download"))return;
   setCurrentHref(href);setOpen(false);
-  window.dispatchEvent(new CustomEvent("synqoria:navigation-intent",{detail:href}));
+  window.dispatchEvent(new CustomEvent("medicuria:navigation-intent",{detail:href}));
  };
  const activeScreenId=useMemo(()=>{
   const selected=resolveScreenId(catalog,currentHref);if(selected)return selected;
-  const url=new URL(currentHref,"https://synqoria.invalid");
+  const url=new URL(currentHref,"https://medicuria.invalid");
   if(url.searchParams.has("screen")||url.hash)return null;
   // Existing module landing hubs use the unique parent of their registered task routes.
-  const hubs=catalog.groups.flatMap(group=>group.modules).filter(module=>module.screens.length>0&&module.screens.every(screen=>new URL("legacyRoute" in screen && typeof screen.legacyRoute==="string"?screen.legacyRoute:screen.route,"https://synqoria.invalid").pathname.replace(/\/[^/]+$/,"")===url.pathname));
+  const hubs=catalog.groups.flatMap(group=>group.modules).filter(module=>module.screens.length>0&&module.screens.every(screen=>new URL("legacyRoute" in screen && typeof screen.legacyRoute==="string"?screen.legacyRoute:screen.route,"https://medicuria.invalid").pathname.replace(/\/[^/]+$/,"")===url.pathname));
   return hubs.length===1?hubs[0].screens[0].id:null;
  },[currentHref]);
  useEffect(()=>{
@@ -182,7 +182,7 @@ const router=useRouter();
   <a className={styles.skip} href="#app-content">{t.skip}</a>
   <header ref={headerRef} data-shell-header className={styles.top}>
    <button ref={menuButton} type="button" className={styles.menu} aria-expanded={open} aria-controls="app-sidebar" onClick={()=>setOpen(v=>!v)}>{open?t.closeMenu:t.menu}</button>
-   <Link className={styles.brand} href={home} onClick={event=>navigateIntent(event,home)}>SYNQORIA</Link>
+   <Link className={styles.brand} href={home} onClick={event=>navigateIntent(event,home)}>Medicuria</Link>
    <nav className={styles.spaces} aria-label={lang==="fr"?"Espaces":"Spaces"}>
     <Link href={workforceHome} onClick={event=>navigateIntent(event,workforceHome)} aria-current={shell==="workforce"?"page":undefined}>{t.workforce}</Link>
     <Link href="/platform" onClick={event=>navigateIntent(event,"/platform")} aria-current={shell==="platform"?"page":undefined}>{t.platform}</Link>

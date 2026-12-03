@@ -10,7 +10,7 @@ The 2026-11-07 dossier found no M09 implementation on any of 161 refs, in the ba
 | `apps/web/app/documents/*`, `apps/web/app/ui/printables/catalog-nur.json`, `catalog-emr.json`, `catalog-blo.json`, `catalog-con.json` | Printable/document renderers and template catalogues (the group key `medAdministration`, headings "Administration", "Witness", "Dose and unit") | Layout and field-label catalogue only. The renderer states that values and units must come from a validated source; no data source exists. Not an administration record |
 | `registers/hospital-document-template-catalog-v1.json` | P07 and DOC-M09-02..07 entries | Template metadata; clinical sign-off still required |
 | `services/clinical-core/.../ObservationActions.java`, `ObservationPorts.java` | M06 measurements, device-source typing, policy hooks | Provides the vitals an infusion or side-effect record would cite; not a dose record |
-| `contracts/openapi/synqoria-m39-fleet-v1.yaml`, `cell-lifecycle-core/.../Api.java` | `releaseDecision` is the M39 software-release decision | Unrelated to the pharmacy `ReleaseDecision`; name collision only |
+| `contracts/openapi/medicuria-m39-fleet-v1.yaml`, `cell-lifecycle-core/.../Api.java` | `releaseDecision` is the M39 software-release decision | Unrelated to the pharmacy `ReleaseDecision`; name collision only |
 | `services/nutrition-core/**` | M26 meal/diet service orders | Different domain; not reusable as a dose record |
 
 Domain-code hits for M09: **0**. `patient_safety_state`, `DoseRecord`, `ReleaseDecision` (pharmacy) and `dose_id` appear only in the architecture document. Still unanswered for the integration lead: does any other repository, archive or chat checkpoint hold M09 source to recover and compare before authorisation?

@@ -3,14 +3,14 @@ from pathlib import Path
 import subprocess, json,datetime,hashlib
 R=Path(__file__).resolve().parents[1]
 EV=R/'evidence/batches';EV.mkdir(exist_ok=True,parents=True)
-JAVAC=['java','-ea','-cp','/tmp/synqoria-security-classes','org.synqoria.registration.V150ReviewGuardTest']
+JAVAC=['java','-ea','-cp','/tmp/medicuria-security-classes','org.medicuria.registration.V150ReviewGuardTest']
 BATCHES=[
- ('P05-B0016','Bounded server-side reviewer session scope with distinct actor, policy epoch and revocation checks','java_unit','services/clinical-core/src/main/java/org/synqoria/registration/VerifiedReviewerSession.java'),
- ('P05-B0017','Independent reviewer grant and candidate revision equality fence','java_unit','services/clinical-core/src/main/java/org/synqoria/registration/ReviewerSeparationFence.java'),
- ('P05-B0018','Review decision revocation/freshness and stored-version gate','java_unit','services/clinical-core/src/main/java/org/synqoria/registration/ReviewRevocationFence.java'),
- ('P05-B0019','Domain-separated review audit reference digest, no patient demographics','java_unit','services/clinical-core/src/main/java/org/synqoria/registration/ReviewAuditBinding.java'),
- ('P05-B0020','Clinical registration write release remains locked regardless of caller-provided readiness flags','java_unit','services/clinical-core/src/main/java/org/synqoria/registration/ReviewApprovalReleaseFence.java'),
- ('P05-B0021','Reviewer/candidate/decision freshness preflight; never grants mutation release','java_unit','services/clinical-core/src/main/java/org/synqoria/registration/RegistrationReviewPreflight.java'),
+ ('P05-B0016','Bounded server-side reviewer session scope with distinct actor, policy epoch and revocation checks','java_unit','services/clinical-core/src/main/java/org/medicuria/registration/VerifiedReviewerSession.java'),
+ ('P05-B0017','Independent reviewer grant and candidate revision equality fence','java_unit','services/clinical-core/src/main/java/org/medicuria/registration/ReviewerSeparationFence.java'),
+ ('P05-B0018','Review decision revocation/freshness and stored-version gate','java_unit','services/clinical-core/src/main/java/org/medicuria/registration/ReviewRevocationFence.java'),
+ ('P05-B0019','Domain-separated review audit reference digest, no patient demographics','java_unit','services/clinical-core/src/main/java/org/medicuria/registration/ReviewAuditBinding.java'),
+ ('P05-B0020','Clinical registration write release remains locked regardless of caller-provided readiness flags','java_unit','services/clinical-core/src/main/java/org/medicuria/registration/ReviewApprovalReleaseFence.java'),
+ ('P05-B0021','Reviewer/candidate/decision freshness preflight; never grants mutation release','java_unit','services/clinical-core/src/main/java/org/medicuria/registration/RegistrationReviewPreflight.java'),
  ('P02-B0037','Bilingual non-identifying duplicate-review status and no-save path','ts_node_unit','packages/ux-core/src/registration-duplicate-status.ts'),
  ('P02-B0038','Volatile draft invalidation on facility/actor/session switch and logout','ts_node_unit','packages/ux-core/src/registration-context-fence.ts'),
  ('P02-B0039','Accessible locked registration action and native preview binding','ts_node_and_source_static','packages/ux-core/src/registration-accessible-actions.ts'),

@@ -4,7 +4,7 @@
   "end": 16,
   "results": [
     {
-      "branch": "integration/synqoria-production-reconciliation-2026-11-07",
+      "branch": "integration/medicuria-production-reconciliation-2026-11-07",
       "sha": "9ba6ba5cf94685535736a4b10695dccce71b50bf",
       "ahead": 0,
       "behind": 383,

@@ -1,11 +1,11 @@
 -- Each uninterrupted hold retains its own identity when an appointment returns to a previous slot.
 BEGIN;
-ALTER TABLE synqoria_schedule.appointment_extra_slots
+ALTER TABLE medicuria_schedule.appointment_extra_slots
  ADD COLUMN hold_id uuid NOT NULL DEFAULT gen_random_uuid(),
  DROP CONSTRAINT appointment_extra_slots_pkey,
  ADD PRIMARY KEY(hold_id);
-CREATE INDEX m02_appointment_hold_history ON synqoria_schedule.appointment_extra_slots(cell_id,facility_id,appointment_id,slot_id);
-CREATE OR REPLACE FUNCTION synqoria_schedule.extra_slot_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
+CREATE INDEX m02_appointment_hold_history ON medicuria_schedule.appointment_extra_slots(cell_id,facility_id,appointment_id,slot_id);
+CREATE OR REPLACE FUNCTION medicuria_schedule.extra_slot_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN
  IF TG_OP='DELETE' OR OLD.released_at IS NOT NULL
   OR ROW(NEW.hold_id,NEW.cell_id,NEW.facility_id,NEW.appointment_id,NEW.slot_id,NEW.held_by,NEW.held_at)

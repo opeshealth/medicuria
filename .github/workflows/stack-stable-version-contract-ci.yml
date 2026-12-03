@@ -1,4 +1,4 @@
-name: SYNQORIA latest stable release policy contract gate
+name: Medicuria latest stable release policy contract gate
 on:
   push:
     branches:

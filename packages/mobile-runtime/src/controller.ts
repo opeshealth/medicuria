@@ -15,16 +15,16 @@ const SLOT = "device_enrollment_v1";
 /** Builds the configuration from EXPO_PUBLIC_* values. Any missing required value => null, and the app stays locked. */
 export function readConfig(env: Record<string, string | undefined>, app: "staff" | "patient"): AppConfig | null {
  const p = app === "staff" ? "STAFF" : "PATIENT";
- const issuer = env.EXPO_PUBLIC_SYNQORIA_OIDC_ISSUER, clientId = env[`EXPO_PUBLIC_SYNQORIA_${p}_CLIENT_ID`], offlineApi = env.EXPO_PUBLIC_SYNQORIA_OFFLINE_API, offlineAudience = env.EXPO_PUBLIC_SYNQORIA_OFFLINE_AUDIENCE;
+ const issuer = env.EXPO_PUBLIC_MEDICURIA_OIDC_ISSUER, clientId = env[`EXPO_PUBLIC_MEDICURIA_${p}_CLIENT_ID`], offlineApi = env.EXPO_PUBLIC_MEDICURIA_OFFLINE_API, offlineAudience = env.EXPO_PUBLIC_MEDICURIA_OFFLINE_AUDIENCE;
  if (!issuer || !clientId || !offlineApi || !offlineAudience) return null;
  let hrApi: string | null = null;
- if (app === "staff" && env.EXPO_PUBLIC_SYNQORIA_HR_API) {
+ if (app === "staff" && env.EXPO_PUBLIC_MEDICURIA_HR_API) {
   try {
-   const u = new URL(env.EXPO_PUBLIC_SYNQORIA_HR_API);
+   const u = new URL(env.EXPO_PUBLIC_MEDICURIA_HR_API);
    if (u.protocol === "https:" && !u.username && !u.password && !u.search && !u.hash && u.pathname.replace(/\/$/, "") === "/api/v1/hr") hrApi = u.origin + "/api/v1/hr";
   } catch { /* Incomplete optional configuration disables attendance. */ }
  }
- return { oidc: { issuer, clientId, redirectUri: `org.synqoria.${app}://oauth/callback` }, offlineApi, offlineAudience, portalApi: env.EXPO_PUBLIC_SYNQORIA_PORTAL_API ?? null, portalAudience: env.EXPO_PUBLIC_SYNQORIA_PORTAL_AUDIENCE ?? null, hrApi, hrAudience: hrApi ? env.EXPO_PUBLIC_SYNQORIA_HR_AUDIENCE ?? null : null, deviceLabel: `SYNQORIA ${app} mobile` };
+ return { oidc: { issuer, clientId, redirectUri: `org.medicuria.${app}://oauth/callback` }, offlineApi, offlineAudience, portalApi: env.EXPO_PUBLIC_MEDICURIA_PORTAL_API ?? null, portalAudience: env.EXPO_PUBLIC_MEDICURIA_PORTAL_AUDIENCE ?? null, hrApi, hrAudience: hrApi ? env.EXPO_PUBLIC_MEDICURIA_HR_AUDIENCE ?? null : null, deviceLabel: `Medicuria ${app} mobile` };
 }
 
 export type Deps = {

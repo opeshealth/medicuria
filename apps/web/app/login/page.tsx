@@ -8,7 +8,7 @@ import {Ambulance,Archive,ArrowRight,BedDouble,Boxes,BriefcaseBusiness,ChevronDo
 import styles from "./login.module.css";
 
 export const dynamic="force-dynamic";
-export const metadata:Metadata={title:"Sign in · SYNQORIA",robots:{index:false,follow:false}};
+export const metadata:Metadata={title:"Sign in · Medicuria",robots:{index:false,follow:false}};
 
 const TEXT={
  en:{tagline:"Africa medical intelligence synchronized",heading:"Sign in",intro:"Use your hospital account to open your workspace.",signIn:"Sign in",
@@ -31,7 +31,7 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
  const operations=params.workspace==="operations";
  // Workspaces requiring P03 link directly to G-S01. A mixed installation keeps its
  // existing operations login; a staff-only installation uses its verified entry.
- const verifiedStaff=!operations&&!process.env.SYNQORIA_OPS_OIDC_ISSUER&&Boolean(process.env.SYNQORIA_OIDC_ISSUER);
+ const verifiedStaff=!operations&&!process.env.MEDICURIA_OPS_OIDC_ISSUER&&Boolean(process.env.MEDICURIA_OIDC_ISSUER);
  const loginUrl=(language:"en"|"fr")=>"/login?lang="+language+(operations?"&workspace=operations":"");
  let available=verifiedStaff;
  if(!verifiedStaff){
@@ -51,7 +51,7 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
   {demo&&<p className={styles.banner} role="note" data-testid="demo-banner">{t.banner}</p>}
   <section className={styles.card} aria-labelledby="login-h">
    <div className={styles.top}>
-    <p className={styles.brand}>SYNQORIA</p>
+    <p className={styles.brand}>Medicuria</p>
     <Link className={styles.lang} href={loginUrl(locale==="fr"?"en":"fr")} hrefLang={locale==="fr"?"en":"fr"} aria-label={t.otherLabel}>{t.other}</Link>
    </div>
    <p className={styles.tagline}>{t.tagline}</p>

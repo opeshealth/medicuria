@@ -10,10 +10,10 @@ const actor="11111111-1111-4111-8111-111111111111",
  patient="44444444-4444-4444-8444-444444444444",
  caseId="55555555-5555-4555-8555-555555555555",
  outside="66666666-6666-4666-8666-666666666666";
-const env={SYNQORIA_STAFF_COOKIE_KEY:randomBytes(32).toString("hex"),SYNQORIA_TRUSTED_CELL_ORIGIN:"https://clinical.examplehospital.cm/"};
+const env={MEDICURIA_STAFF_COOKIE_KEY:randomBytes(32).toString("hex"),MEDICURIA_TRUSTED_CELL_ORIGIN:"https://clinical.examplehospital.cm/"};
 const now=Date.now(),bearer="VerifiedOpaqueToken1234567890";
 function makeCookie(capabilities=["triage:assess","patient:view"]){
- return sealStaffSession({issuer:"SYNQORIA_OIDC_VERIFIED_V1",actorId:actor,tenantId:tenant,facilityId:facility,bearer,issuedAt:now-3000,expiresAt:now+720000,capabilities},{env,now});
+ return sealStaffSession({issuer:"MEDICURIA_OIDC_VERIFIED_V1",actorId:actor,tenantId:tenant,facilityId:facility,bearer,issuedAt:now-3000,expiresAt:now+720000,capabilities},{env,now});
 }
 function request({patientId=patient,triageId=caseId,cursor="0",cookie=makeCookie(),extra=""}={}){
  return new Request("https://app.examplehospital.cm/api/clinical/triage/"+patientId+"/"+triageId+"/history?afterRevision="+cursor+extra,{headers:{Cookie:STAFF_COOKIE+"="+cookie,Accept:"application/json"}});
@@ -118,7 +118,7 @@ test("rejects malformed upstream audit payload rather than leaking unknown data"
  assert.ok(!text.includes("sensitiveMedicalNote")&&!text.includes(bearer));
 });
 test("unconfigured upstream cell fails closed, without pretending audit completeness",async()=>{
- const r=await readTriageAudit(request(),patient,caseId,{env:{SYNQORIA_STAFF_COOKIE_KEY:env.SYNQORIA_STAFF_COOKIE_KEY},fetcher:upstream()});
+ const r=await readTriageAudit(request(),patient,caseId,{env:{MEDICURIA_STAFF_COOKIE_KEY:env.MEDICURIA_STAFF_COOKIE_KEY},fetcher:upstream()});
  assert.equal(r.status,503);
  assert.deepEqual(await r.json(),{status:503,code:"cell_not_integrated"});
 });

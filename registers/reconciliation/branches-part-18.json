@@ -38,31 +38,31 @@
       "comparison": "ahead",
       "distinct": [
         {
-          "path": "contracts/openapi/synqoria-m24-hr-v1.yaml",
+          "path": "contracts/openapi/medicuria-m24-hr-v1.yaml",
           "status": "modified",
           "branchBlob": "318da84f7e6c9dcc7750526397bf1c8c0ed65df2",
           "mainBlob": "f5d1b0eeb18968ff0269126f737b1709c3c7da9e"
         },
         {
-          "path": "services/hr-payroll-core/src/main/java/org/synqoria/hr/Api.java",
+          "path": "services/hr-payroll-core/src/main/java/org/medicuria/hr/Api.java",
           "status": "modified",
           "branchBlob": "0540fc560d4fc26871fdcb5355f277223ee9d4b5",
           "mainBlob": "0a1b9fe2e08c19386c961b3855b452c8396a877a"
         },
         {
-          "path": "services/hr-payroll-core/src/main/java/org/synqoria/hr/TimeService.java",
+          "path": "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java",
           "status": "modified",
           "branchBlob": "6a4bbb1ce05415331cee93fd02a1c964f9f1a442",
           "mainBlob": "e0d0cfadf8f002ea10fcb7c6ae338434edb875c7"
         },
         {
-          "path": "services/hr-payroll-core/src/main/java/org/synqoria/hr/domain/Domain.java",
+          "path": "services/hr-payroll-core/src/main/java/org/medicuria/hr/domain/Domain.java",
           "status": "modified",
           "branchBlob": "398c22ae4f175123f739960d8478133a48510848",
           "mainBlob": "e6e750631820dab91dcf1720a8c16de03ce45586"
         },
         {
-          "path": "services/hr-payroll-core/src/test/java/org/synqoria/hr/HrPgIntegrationTest.java",
+          "path": "services/hr-payroll-core/src/test/java/org/medicuria/hr/HrPgIntegrationTest.java",
           "status": "modified",
           "branchBlob": "41c1d240778a0fafff28159f9a8581fc68d13024",
           "mainBlob": "9e82ff90e043c937bcc75eaa14db21a78c96f1f8"

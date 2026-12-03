@@ -1,4 +1,4 @@
-name: SYNQORIA UI Next web build verification
+name: Medicuria UI Next web build verification
 on:
   push:
     branches:

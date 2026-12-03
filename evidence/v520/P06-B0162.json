@@ -4,7 +4,7 @@
   "phase": "P06",
   "scope": "Persisted audit tip and outbox link integrity precondition",
   "implementation": [
-    "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcStore.java"
+    "services/clinical-core/src/main/java/org/former-product/triage/TriageJdbcStore.java"
   ],
   "focused_tests": [
     "evidence/v520/scenario-jdbc-missing-tip.log",

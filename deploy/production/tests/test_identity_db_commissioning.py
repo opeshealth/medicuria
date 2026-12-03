@@ -19,9 +19,9 @@ SCHEMA = ROOT / "services/identity/db"
 PROBE = ROOT / "deploy/production/preflight/identity-db.mjs"
 CELL = "bbe104f2-2db4-499c-bc96-d31b6fc4844f"
 LOGINS = {
-    "replay": "synqoria_oidc_replay_login",
-    "session": "synqoria_staff_session_login",
-    "audit": "synqoria_identity_audit_login",
+    "replay": "medicuria_oidc_replay_login",
+    "session": "medicuria_staff_session_login",
+    "audit": "medicuria_identity_audit_login",
     "roster": "private_test_roster_login",
 }
 SCRIPTS = (
@@ -83,13 +83,13 @@ class IdentityDatabaseCommissioning(unittest.TestCase):
         for name in SCRIPTS:
             cls.sql((SCHEMA / name).read_text(encoding="utf-8"))
         cls.sql("""
-            CREATE ROLE synqoria_identity_m33_screens_runtime NOLOGIN NOINHERIT;
+            CREATE ROLE medicuria_identity_m33_screens_runtime NOLOGIN NOINHERIT;
             CREATE ROLE fixture_m33_owner NOLOGIN NOINHERIT;
-            ALTER SCHEMA synqoria_identity OWNER TO fixture_m33_owner;
-            CREATE ROLE synqoria_identity_admin_runtime NOLOGIN NOINHERIT;
-            CREATE ROLE synqoria_identity_grant_feed_reader NOLOGIN NOINHERIT;
+            ALTER SCHEMA medicuria_identity OWNER TO fixture_m33_owner;
+            CREATE ROLE medicuria_identity_admin_runtime NOLOGIN NOINHERIT;
+            CREATE ROLE medicuria_identity_grant_feed_reader NOLOGIN NOINHERIT;
             CREATE ROLE private_test_roster_login LOGIN NOINHERIT;
-            GRANT synqoria_identity_grant_feed_reader TO private_test_roster_login
+            GRANT medicuria_identity_grant_feed_reader TO private_test_roster_login
                 WITH ADMIN FALSE, INHERIT FALSE, SET TRUE;
         """)
         for name in ("workforce_grant_admin_v1.sql", "workforce_grant_feed_reader_v1.sql", "m33_screens_v1.sql", "m33_p03_session_registry_v1.sql"):
@@ -134,37 +134,37 @@ class IdentityDatabaseCommissioning(unittest.TestCase):
         self.assertEqual(self.probe(True), {key: ["passed"] for key in (*LOGINS, "same_database", "web_roles")})
 
     def test_missing_session_delete(self):
-        table = "synqoria_identity.staff_sessions"
-        role = "synqoria_staff_session_runtime"
+        table = "medicuria_identity.staff_sessions"
+        role = "medicuria_staff_session_runtime"
         with self.change(f"REVOKE DELETE ON {table} FROM {role}", f"GRANT DELETE ON {table} TO {role}"):
             self.assertEqual(self.probe()["session"], ["relation_grants"])
 
     def test_missing_session_registry_authority(self):
-        op = "synqoria_identity.m33_active_p03(text,uuid,uuid)"
-        role = "synqoria_staff_session_runtime"
+        op = "medicuria_identity.m33_active_p03(text,uuid,uuid)"
+        role = "medicuria_staff_session_runtime"
         with self.change(f"REVOKE EXECUTE ON FUNCTION {op} FROM {role}", f"GRANT EXECUTE ON FUNCTION {op} TO {role}"):
             self.assertEqual(self.probe()["session"], ["session_registry_functions"])
 
     def test_missing_feed_select(self):
-        table = "synqoria_identity.workforce_grants_feed"
-        role = "synqoria_identity_grant_feed_reader"
+        table = "medicuria_identity.workforce_grants_feed"
+        role = "medicuria_identity_grant_feed_reader"
         with self.change(f"REVOKE SELECT ON {table} FROM {role}", f"GRANT SELECT ON {table} TO {role}"):
             self.assertEqual(self.probe()["roster"], ["connection_role_or_query_unavailable"])
 
     def test_uncommissioned_audit_membership(self):
-        role, login = "synqoria_identity_audit_writer", LOGINS["audit"]
+        role, login = "medicuria_identity_audit_writer", LOGINS["audit"]
         with self.change(f"REVOKE {role} FROM {login}",
                          f"GRANT {role} TO {login} WITH ADMIN FALSE, INHERIT FALSE, SET TRUE"):
             self.assertEqual(self.probe()["audit"], ["connection_role_or_query_unavailable"])
 
     def test_wrong_force_row_security(self):
-        table = "synqoria_identity.workforce_grants"
+        table = "medicuria_identity.workforce_grants"
         with self.change(f"ALTER TABLE {table} NO FORCE ROW LEVEL SECURITY",
                          f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY"):
             self.assertEqual(self.probe()["roster"], ["feed_policy"])
 
     def test_web_policy_drift(self):
-        table = "synqoria_identity.staff_sessions"
+        table = "medicuria_identity.staff_sessions"
         with self.change(f"ALTER TABLE {table} NO FORCE ROW LEVEL SECURITY",
                          f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY"):
             results = self.probe()
@@ -172,7 +172,7 @@ class IdentityDatabaseCommissioning(unittest.TestCase):
                 self.assertEqual(results[lane], ["web_policies"])
 
     def test_extra_column_grant_on_login(self):
-        table = "synqoria_identity.staff_sessions"
+        table = "medicuria_identity.staff_sessions"
         login = LOGINS["audit"]
         with self.change(f"GRANT SELECT (sealed_record) ON {table} TO {login}",
                          f"REVOKE SELECT (sealed_record) ON {table} FROM {login}"):

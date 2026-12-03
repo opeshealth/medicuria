@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "synqoria.staff-role-navigation-observations.v1",
+  "schemaVersion": "former-product.staff-role-navigation-observations.v1",
   "scope": "READ_ONLY_INSTALLED_SYNTHETIC_NAVIGATION_NOT_SAVE_OR_PRODUCTION_ACCEPTANCE",
   "sourceFrozen": "710d80ed29ecb1e061e3008ee20e4876588408cd",
   "buildID": "hWPfGtlqyVY5SVJa_GHFa",

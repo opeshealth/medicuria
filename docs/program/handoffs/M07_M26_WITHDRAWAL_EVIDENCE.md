@@ -1,6 +1,6 @@
 # Allergy withdrawal between M07 and M26
 
-The original service-boundary regression reproduced stale nutrition safety state at [main commit 0415168d](https://github.com/Opesware-Technologies/synqoria/commit/0415168d314dcd12eda51e83e5be6a4115933307). M07 and M26 ran on separate, newly created PostgreSQL 18.6 databases under restricted, non-owner roles. The test asserted FORCE RLS and NOBYPASSRLS for both tables. The test uses synthetic patients and an isolated M07 gate.
+The original service-boundary regression reproduced stale nutrition safety state at [main commit 0415168d](https://github.com/Opesware-Technologies/medicuria/commit/0415168d314dcd12eda51e83e5be6a4115933307). M07 and M26 ran on separate, newly created PostgreSQL 18.6 databases under restricted, non-owner roles. The test asserted FORCE RLS and NOBYPASSRLS for both tables. The test uses synthetic patients and an isolated M07 gate.
 
 | Step | Observed on the canonical implementation |
 | --- | --- |
@@ -21,7 +21,7 @@ mvn -f services/nutrition-core/pom.xml -B -ntp test-compile dependency:build-cla
 python tools/verify_m07_m26_withdrawal.py
 ```
 
-The historical [baseline probe, 413e20db](https://github.com/Opesware-Technologies/synqoria/commit/413e20dbbee367a97290833cc7a0d49048c045d0), returned **2** and printed
+The historical [baseline probe, 413e20db](https://github.com/Opesware-Technologies/medicuria/commit/413e20dbbee367a97290833cc7a0d49048c045d0), returned **2** and printed
 
 ```text
 GAP: M07 committed UNKNOWN v2 without a transferable event. M26 retains verified no-known v1 and the affected meal remains PLANNED.
@@ -101,6 +101,6 @@ Hosted CI, Helm rendering and `tools/verify_m07_m26_withdrawal.py` end to end we
 1. Apply nutrition V003 and deploy the new M26 application to every reader and writer. Drain old instances before admitting withdrawals. The old API enforces `spring.jackson.deserialization.fail-on-unknown-properties` in `services/nutrition-core/src/main/resources/application.yml` and refuses the added field. Rollback to an older reader after any persisted withdrawal needs separate migration and clinical review.
 2. Apply clinical V141 and V142, then R141 and R142, before deploying the M07 writer. Existing historical outbox events have no recipient projection or newly minted source proof. Reconcile existing deployments through an approved cutover process. This migration preserves their history.
 3. Independently commission recipient-specific event reading, current consent/recipient authorization, target credentials, delivery receipts, outage/retry and monitoring. The local test uses privileged fixture observation for source assertions and the restricted service roles for clinical operations. A separate transport workstream owns authenticated automated delivery and its tests.
-4. Obtain the hospital's approved terminology, feed policy, privileges, deployment verification and independent clinical/source authorization under [Issue #71](https://github.com/Opesware-Technologies/synqoria/issues/71). The module acceptance statuses remain unverified.
+4. Obtain the hospital's approved terminology, feed policy, privileges, deployment verification and independent clinical/source authorization under [Issue #71](https://github.com/Opesware-Technologies/medicuria/issues/71). The module acceptance statuses remain unverified.
 5. The delivery job reads a writer token that may be valid for at most 15 minutes. Nothing in this repository issues or renews it. The hospital's secret store must do so, otherwise delivery stops with `WRITER_UNAVAILABLE`.
 6. The synthetic stack does not run the delivery job. Changes only to `events/nutrition/**` or `tests/integration/M07M26Delivery.java` do not start the M07 workflow.

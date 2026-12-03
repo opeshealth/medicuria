@@ -1,7 +1,7 @@
 from pathlib import Path
 import json,hashlib,zipfile
 root=Path(__file__).resolve().parents[1]
-old=Path('/mnt/data/SYNQORIA_v0.22.0_cumulative.zip')
+old=Path('/mnt/data/MEDICURIA_v0.22.0_cumulative.zip')
 with zipfile.ZipFile(old) as z:
  previous=json.loads(z.read('evidence/CUMULATIVE_FILE_SHA256.json'))['files']
 now={}

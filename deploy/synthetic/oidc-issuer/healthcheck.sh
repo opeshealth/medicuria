@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Healthy only if discovery answers over TLS verified against the stack's throw-away CA and names the configured issuer.
 set -euo pipefail
-dir=/run/synqoria
+dir=/run/medicuria
 issuer=$(cat "$dir/issuer_url")
 host=${issuer#https://}
 ca=$(openssl pkcs12 -in "$dir/tls.p12" -passin "file:$dir/tls.pass" -cacerts -nokeys 2>/dev/null)

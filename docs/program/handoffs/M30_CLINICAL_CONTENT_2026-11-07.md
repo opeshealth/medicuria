@@ -6,9 +6,9 @@ Scope: M30 only. **Not clinical approval of any content; no content is approved 
 ## What exists
 | Area | Path |
 |---|---|
-| Service (Java 25, Spring Boot 4.1.2, JDBC) | `services/clinical-content-core` (port 8096, role `synqoria_content_runtime`) |
-| Migration | `services/clinical-content-core/db/migration/V001__m30_clinical_content.sql` — 14 tables, schema `synqoria_content` |
-| OpenAPI 3.1 | `contracts/openapi/synqoria-m30-content-v1.yaml` — 30 operations, 16 permissions |
+| Service (Java 25, Spring Boot 4.1.2, JDBC) | `services/clinical-content-core` (port 8096, role `medicuria_content_runtime`) |
+| Migration | `services/clinical-content-core/db/migration/V001__m30_clinical_content.sql` — 14 tables, schema `medicuria_content` |
+| OpenAPI 3.1 | `contracts/openapi/medicuria-m30-content-v1.yaml` — 30 operations, 16 permissions |
 | Screens | `/workforce/content/{terminology,formulary,packages,approvals,activation}` (+ hub), EN/FR |
 | Browser proxy | `apps/web/app/api/content/proxy/[...segments]/route.ts` (reuses the operations hospital sign-in session; no IAM change) |
 | Tests | `services/clinical-content-core/src/test`, `tests/test_m30_openapi_contract.py`, `tests/m30_content_frontend.test.mjs` |

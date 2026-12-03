@@ -1,8 +1,8 @@
--- SYNQORIA M19 V121: billing accounts, charge capture (calculated -> posted -> invoiced, reversed) and invoices
+-- MEDICURIA M19 V121: billing accounts, charge capture (calculated -> posted -> invoiced, reversed) and invoices
 -- (draft -> issued -> settled / cancelled). Amounts are bigint minor units; no price, rate or code is seeded.
 BEGIN;
 
-CREATE TABLE synqoria_operations.m19_accounts(
+CREATE TABLE medicuria_operations.m19_accounts(
  cell_id uuid NOT NULL,facility_id uuid NOT NULL,
  account_id uuid NOT NULL,
  patient_ref uuid NOT NULL,           -- opaque reference supplied by the verified caller; M19 does not own patient identity
@@ -13,13 +13,13 @@ CREATE TABLE synqoria_operations.m19_accounts(
  created_by uuid NOT NULL,created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  closed_by uuid,closed_at timestamptz,
  PRIMARY KEY(cell_id,facility_id,account_id),
- FOREIGN KEY(cell_id,facility_id,currency) REFERENCES synqoria_operations.m19_currencies(cell_id,facility_id,code),
+ FOREIGN KEY(cell_id,facility_id,currency) REFERENCES medicuria_operations.m19_currencies(cell_id,facility_id,code),
  CONSTRAINT m19_account_closed_shape CHECK((status='CLOSED')=(closed_at IS NOT NULL))
 );
-CREATE UNIQUE INDEX m19_account_one_open ON synqoria_operations.m19_accounts
+CREATE UNIQUE INDEX m19_account_one_open ON medicuria_operations.m19_accounts
  (cell_id,facility_id,patient_ref,COALESCE(encounter_ref,'00000000-0000-0000-0000-000000000000'::uuid)) WHERE status='OPEN';
 
-CREATE TABLE synqoria_operations.m19_invoices(
+CREATE TABLE medicuria_operations.m19_invoices(
  cell_id uuid NOT NULL,facility_id uuid NOT NULL,
  invoice_id uuid NOT NULL,
  account_id uuid NOT NULL,
@@ -40,8 +40,8 @@ CREATE TABLE synqoria_operations.m19_invoices(
  cancelled_by uuid,cancelled_at timestamptz,cancel_reason varchar(240),
  PRIMARY KEY(cell_id,facility_id,invoice_id),
  UNIQUE(cell_id,facility_id,invoice_number),
- FOREIGN KEY(cell_id,facility_id,account_id) REFERENCES synqoria_operations.m19_accounts(cell_id,facility_id,account_id),
- FOREIGN KEY(cell_id,facility_id,currency) REFERENCES synqoria_operations.m19_currencies(cell_id,facility_id,code),
+ FOREIGN KEY(cell_id,facility_id,account_id) REFERENCES medicuria_operations.m19_accounts(cell_id,facility_id,account_id),
+ FOREIGN KEY(cell_id,facility_id,currency) REFERENCES medicuria_operations.m19_currencies(cell_id,facility_id,code),
  CONSTRAINT m19_inv_issue_shape CHECK((status IN('ISSUED','SETTLED'))=(invoice_number IS NOT NULL AND issued_by IS NOT NULL AND issued_at IS NOT NULL)
    OR status IN('CANCELLED')),
  CONSTRAINT m19_inv_independent_issue CHECK(issued_by IS NULL OR issued_by<>drafted_by),
@@ -50,9 +50,9 @@ CREATE TABLE synqoria_operations.m19_invoices(
  CONSTRAINT m19_inv_settled_shape CHECK((status='SETTLED')=(settled_at IS NOT NULL) OR status='CANCELLED'),
  CONSTRAINT m19_inv_settled_balance CHECK(status<>'SETTLED' OR paid_minor+payer_settled_minor=total_minor)
 );
-CREATE UNIQUE INDEX m19_invoice_one_draft ON synqoria_operations.m19_invoices(cell_id,facility_id,account_id) WHERE status='DRAFT';
+CREATE UNIQUE INDEX m19_invoice_one_draft ON medicuria_operations.m19_invoices(cell_id,facility_id,account_id) WHERE status='DRAFT';
 
-CREATE TABLE synqoria_operations.m19_charges(
+CREATE TABLE medicuria_operations.m19_charges(
  cell_id uuid NOT NULL,facility_id uuid NOT NULL,
  charge_id uuid NOT NULL,
  account_id uuid NOT NULL,
@@ -79,10 +79,10 @@ CREATE TABLE synqoria_operations.m19_charges(
  reversed_by uuid,reversed_at timestamptz,reverse_reason varchar(240),
  PRIMARY KEY(cell_id,facility_id,charge_id),
  UNIQUE(cell_id,facility_id,account_id,source_kind,source_ref,charge_code),   -- stable business id: one charge per source order line
- FOREIGN KEY(cell_id,facility_id,account_id) REFERENCES synqoria_operations.m19_accounts(cell_id,facility_id,account_id),
- FOREIGN KEY(cell_id,facility_id,charge_code) REFERENCES synqoria_operations.m19_charge_codes(cell_id,facility_id,code),
- FOREIGN KEY(cell_id,facility_id,price_id) REFERENCES synqoria_operations.m19_tariff_prices(cell_id,facility_id,price_id),
- FOREIGN KEY(cell_id,facility_id,invoice_id) REFERENCES synqoria_operations.m19_invoices(cell_id,facility_id,invoice_id),
+ FOREIGN KEY(cell_id,facility_id,account_id) REFERENCES medicuria_operations.m19_accounts(cell_id,facility_id,account_id),
+ FOREIGN KEY(cell_id,facility_id,charge_code) REFERENCES medicuria_operations.m19_charge_codes(cell_id,facility_id,code),
+ FOREIGN KEY(cell_id,facility_id,price_id) REFERENCES medicuria_operations.m19_tariff_prices(cell_id,facility_id,price_id),
+ FOREIGN KEY(cell_id,facility_id,invoice_id) REFERENCES medicuria_operations.m19_invoices(cell_id,facility_id,invoice_id),
  CONSTRAINT m19_charge_net CHECK(net_minor=quantity::bigint*unit_price_minor-discount_minor),
  CONSTRAINT m19_charge_tax CHECK(tax_minor=(net_minor*COALESCE(tax_rate_bp,0)+5000)/10000),
  CONSTRAINT m19_charge_discount CHECK(discount_minor=0 OR (discount_basis_ref IS NOT NULL AND length(btrim(discount_basis_ref))>0
@@ -91,9 +91,9 @@ CREATE TABLE synqoria_operations.m19_charges(
  CONSTRAINT m19_charge_invoice_shape CHECK((status='INVOICED')=(invoice_id IS NOT NULL)),
  CONSTRAINT m19_charge_reversed_shape CHECK((status='REVERSED')=(reversed_at IS NOT NULL AND reverse_reason IS NOT NULL))
 );
-CREATE INDEX m19_charge_account ON synqoria_operations.m19_charges(cell_id,facility_id,account_id,status);
+CREATE INDEX m19_charge_account ON medicuria_operations.m19_charges(cell_id,facility_id,account_id,status);
 
-CREATE TABLE synqoria_operations.m19_invoice_lines(
+CREATE TABLE medicuria_operations.m19_invoice_lines(
  cell_id uuid NOT NULL,facility_id uuid NOT NULL,
  invoice_id uuid NOT NULL,line_no smallint NOT NULL CHECK(line_no>=1),
  charge_id uuid NOT NULL,
@@ -103,12 +103,12 @@ CREATE TABLE synqoria_operations.m19_invoice_lines(
  net_minor bigint NOT NULL,tax_minor bigint NOT NULL,
  PRIMARY KEY(cell_id,facility_id,invoice_id,line_no),
  UNIQUE(cell_id,facility_id,invoice_id,charge_id),
- FOREIGN KEY(cell_id,facility_id,invoice_id) REFERENCES synqoria_operations.m19_invoices(cell_id,facility_id,invoice_id),
- FOREIGN KEY(cell_id,facility_id,charge_id) REFERENCES synqoria_operations.m19_charges(cell_id,facility_id,charge_id)
+ FOREIGN KEY(cell_id,facility_id,invoice_id) REFERENCES medicuria_operations.m19_invoices(cell_id,facility_id,invoice_id),
+ FOREIGN KEY(cell_id,facility_id,charge_id) REFERENCES medicuria_operations.m19_charges(cell_id,facility_id,charge_id)
 );
 
 -- Charge guard: only the documented transitions; commercial columns are frozen after creation.
-CREATE FUNCTION synqoria_operations.m19_charge_guard() RETURNS trigger
+CREATE FUNCTION medicuria_operations.m19_charge_guard() RETURNS trigger
 LANGUAGE plpgsql AS $f$
 DECLARE strip text[]:=ARRAY['status','version','invoice_id','posted_by','posted_at','reversed_by','reversed_at','reverse_reason'];
 BEGIN
@@ -126,23 +126,23 @@ BEGIN
  IF (OLD.status,NEW.status) IN(('CALCULATED','POSTED'),('POSTED','INVOICED'),('INVOICED','POSTED'),('POSTED','REVERSED')) THEN RETURN NEW; END IF;
  RAISE EXCEPTION 'm19_charge_invalid_transition' USING ERRCODE='integrity_constraint_violation';
 END $f$;
-CREATE TRIGGER m19_charge_guard BEFORE UPDATE OR DELETE ON synqoria_operations.m19_charges
- FOR EACH ROW EXECUTE FUNCTION synqoria_operations.m19_charge_guard();
+CREATE TRIGGER m19_charge_guard BEFORE UPDATE OR DELETE ON medicuria_operations.m19_charges
+ FOR EACH ROW EXECUTE FUNCTION medicuria_operations.m19_charge_guard();
 -- A POSTED charge must have its ledger journal (CHARGE_POST) in the same transaction as the posting transition.
-CREATE FUNCTION synqoria_operations.m19_charge_posted_has_journal() RETURNS trigger
+CREATE FUNCTION medicuria_operations.m19_charge_posted_has_journal() RETURNS trigger
 LANGUAGE plpgsql AS $f$
 BEGIN
- IF NOT EXISTS(SELECT 1 FROM synqoria_operations.m19_journals j WHERE j.cell_id=NEW.cell_id AND j.facility_id=NEW.facility_id
+ IF NOT EXISTS(SELECT 1 FROM medicuria_operations.m19_journals j WHERE j.cell_id=NEW.cell_id AND j.facility_id=NEW.facility_id
    AND j.source_type='CHARGE' AND j.source_id=NEW.charge_id AND j.kind='CHARGE_POST') THEN
   RAISE EXCEPTION 'm19_charge_posted_without_journal' USING ERRCODE='integrity_constraint_violation'; END IF;
  RETURN NULL;
 END $f$;
-CREATE CONSTRAINT TRIGGER m19_charge_posted_has_journal AFTER UPDATE OF status ON synqoria_operations.m19_charges
+CREATE CONSTRAINT TRIGGER m19_charge_posted_has_journal AFTER UPDATE OF status ON medicuria_operations.m19_charges
  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.status='POSTED' AND OLD.status='CALCULATED')
- EXECUTE FUNCTION synqoria_operations.m19_charge_posted_has_journal();
+ EXECUTE FUNCTION medicuria_operations.m19_charge_posted_has_journal();
 
 -- Invoice guard: lifecycle DRAFT -> ISSUED -> SETTLED (and SETTLED -> ISSUED only when a refund reopens the balance), ISSUED/DRAFT -> CANCELLED.
-CREATE FUNCTION synqoria_operations.m19_invoice_guard() RETURNS trigger
+CREATE FUNCTION medicuria_operations.m19_invoice_guard() RETURNS trigger
 LANGUAGE plpgsql AS $f$
 BEGIN
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'm19_invoice_no_delete' USING ERRCODE='integrity_constraint_violation'; END IF;
@@ -156,25 +156,25 @@ BEGIN
  IF (OLD.status,NEW.status) IN(('DRAFT','ISSUED'),('ISSUED','SETTLED'),('SETTLED','ISSUED'),('DRAFT','CANCELLED'),('ISSUED','CANCELLED')) THEN RETURN NEW; END IF;
  RAISE EXCEPTION 'm19_invoice_invalid_transition' USING ERRCODE='integrity_constraint_violation';
 END $f$;
-CREATE TRIGGER m19_invoice_guard BEFORE UPDATE OR DELETE ON synqoria_operations.m19_invoices
- FOR EACH ROW EXECUTE FUNCTION synqoria_operations.m19_invoice_guard();
-CREATE TRIGGER m19_invoice_lines_append_only BEFORE UPDATE OR DELETE ON synqoria_operations.m19_invoice_lines
- FOR EACH ROW EXECUTE FUNCTION synqoria_operations.m19_forbid_mutation();
-CREATE TRIGGER m19_invoice_lines_notrunc BEFORE TRUNCATE ON synqoria_operations.m19_invoice_lines
- FOR EACH STATEMENT EXECUTE FUNCTION synqoria_operations.m19_forbid_mutation();
+CREATE TRIGGER m19_invoice_guard BEFORE UPDATE OR DELETE ON medicuria_operations.m19_invoices
+ FOR EACH ROW EXECUTE FUNCTION medicuria_operations.m19_invoice_guard();
+CREATE TRIGGER m19_invoice_lines_append_only BEFORE UPDATE OR DELETE ON medicuria_operations.m19_invoice_lines
+ FOR EACH ROW EXECUTE FUNCTION medicuria_operations.m19_forbid_mutation();
+CREATE TRIGGER m19_invoice_lines_notrunc BEFORE TRUNCATE ON medicuria_operations.m19_invoice_lines
+ FOR EACH STATEMENT EXECUTE FUNCTION medicuria_operations.m19_forbid_mutation();
 
 DO $g$
 DECLARE t text;
 BEGIN
  FOREACH t IN ARRAY ARRAY['m19_accounts','m19_invoices','m19_charges','m19_invoice_lines'] LOOP
-  EXECUTE format('ALTER TABLE synqoria_operations.%I ENABLE ROW LEVEL SECURITY',t);
-  EXECUTE format('ALTER TABLE synqoria_operations.%I FORCE ROW LEVEL SECURITY',t);
-  EXECUTE format('REVOKE ALL ON synqoria_operations.%I FROM PUBLIC',t);
-  EXECUTE format($p$CREATE POLICY operations_scoped_domain ON synqoria_operations.%I FOR ALL TO synqoria_operations_runtime
-   USING (cell_id=NULLIF(current_setting('synqoria.cell',true),'')::uuid AND facility_id=NULLIF(current_setting('synqoria.facility',true),'')::uuid)
-   WITH CHECK (cell_id=NULLIF(current_setting('synqoria.cell',true),'')::uuid AND facility_id=NULLIF(current_setting('synqoria.facility',true),'')::uuid)$p$,t);
+  EXECUTE format('ALTER TABLE medicuria_operations.%I ENABLE ROW LEVEL SECURITY',t);
+  EXECUTE format('ALTER TABLE medicuria_operations.%I FORCE ROW LEVEL SECURITY',t);
+  EXECUTE format('REVOKE ALL ON medicuria_operations.%I FROM PUBLIC',t);
+  EXECUTE format($p$CREATE POLICY operations_scoped_domain ON medicuria_operations.%I FOR ALL TO medicuria_operations_runtime
+   USING (cell_id=NULLIF(current_setting('medicuria.cell',true),'')::uuid AND facility_id=NULLIF(current_setting('medicuria.facility',true),'')::uuid)
+   WITH CHECK (cell_id=NULLIF(current_setting('medicuria.cell',true),'')::uuid AND facility_id=NULLIF(current_setting('medicuria.facility',true),'')::uuid)$p$,t);
  END LOOP;
 END $g$;
-GRANT SELECT,INSERT,UPDATE ON synqoria_operations.m19_accounts,synqoria_operations.m19_invoices,synqoria_operations.m19_charges TO synqoria_operations_runtime;
-GRANT SELECT,INSERT ON synqoria_operations.m19_invoice_lines TO synqoria_operations_runtime;
+GRANT SELECT,INSERT,UPDATE ON medicuria_operations.m19_accounts,medicuria_operations.m19_invoices,medicuria_operations.m19_charges TO medicuria_operations_runtime;
+GRANT SELECT,INSERT ON medicuria_operations.m19_invoice_lines TO medicuria_operations_runtime;
 COMMIT;

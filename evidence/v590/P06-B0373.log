@@ -1,4 +1,5 @@
-COMMAND: node --test --test-name-pattern=B0373: /mnt/data/synqoria_v59_work/packages/ux-core/tests/triage-v59-typed-tasks.test.cjs
+Historical transcription. Original Git blob d3aa6c5f94d556fadf07a21cdfa9b5f2d44acf96. See evidence/ARCHIVE.md.
+COMMAND: node --test --test-name-pattern=B0373: /mnt/data/former-product_v59_work/packages/ux-core/tests/triage-v59-typed-tasks.test.cjs
 EXIT_CODE: 0
 TAP version 13
 # Subtest: B0373: verified capability lease permits only explicitly granted actions

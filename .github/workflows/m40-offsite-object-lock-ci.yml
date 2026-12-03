@@ -1,4 +1,4 @@
-name: SYNQORIA M40 S3 Object Lock immutable offsite archive and separate verification (simulated provider)
+name: Medicuria M40 S3 Object Lock immutable offsite archive and separate verification (simulated provider)
 on:
   pull_request:
     paths:

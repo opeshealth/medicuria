@@ -1,11 +1,11 @@
 {
-  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "schemaVersion": "medicuria.extracted-module-spec.v1",
   "moduleId": "M18",
   "name": "Patient portal, mobile access and proxy accounts",
   "owner": "claude_newest",
   "originalRequirementsSource": [
-    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+    "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+    "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
   ],
   "screenIds": [
     "M18-S01",
@@ -24,7 +24,7 @@
       "kind": "domain_lifecycle",
       "description": "invited → verified → active → suspended/closed; independent proxy authorization",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 335,
         "verbatim": "| M18 | Patient portal, mobile access and proxy accounts | Patient engagement / service | A | invited → verified → active → suspended/closed; independent proxy authorization |"
       },
@@ -36,7 +36,7 @@
       "kind": "role_scope",
       "description": "Eligible personas: **Patient; verified proxy**. Navigation icon: **UserRound**. Screens: **9**.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 768,
         "verbatim": "Eligible personas: **Patient; verified proxy**. Navigation icon: **UserRound**. Screens: **9**."
       },
@@ -48,7 +48,7 @@
       "kind": "workflow",
       "description": "Workflow: Authenticate, select self or authorized dependent, access permitted records and services; proxy scope and expiry are checked for each request.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 770,
         "verbatim": "Workflow: Authenticate, select self or authorized dependent, access permitted records and services; proxy scope and expiry are checked for each request."
       },
@@ -60,7 +60,7 @@
       "kind": "screen_fields",
       "description": "Patient home: Upcoming care, pending tasks, released results and communication preferences",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 774,
         "verbatim": "| M18-S01 | Patient home | H | Upcoming care, pending tasks, released results and communication preferences | Open next care task |"
       },
@@ -73,7 +73,7 @@
       "kind": "screen_primary_action",
       "description": "Patient home: Open next care task",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 774,
         "verbatim": "| M18-S01 | Patient home | H | Upcoming care, pending tasks, released results and communication preferences | Open next care task |"
       },
@@ -86,7 +86,7 @@
       "kind": "screen_fields",
       "description": "My health record: Released notes, allergies, medications, reports, provenance and access limits",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 775,
         "verbatim": "| M18-S02 | My health record | D | Released notes, allergies, medications, reports, provenance and access limits | Open released document |"
       },
@@ -99,7 +99,7 @@
       "kind": "screen_primary_action",
       "description": "My health record: Open released document",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 775,
         "verbatim": "| M18-S02 | My health record | D | Released notes, allergies, medications, reports, provenance and access limits | Open released document |"
       },
@@ -112,7 +112,7 @@
       "kind": "screen_fields",
       "description": "Patient appointment booking: Service, location, available slots, contact and preparation information",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 776,
         "verbatim": "| M18-S03 | Patient appointment booking | F | Service, location, available slots, contact and preparation information | Request appointment |"
       },
@@ -125,7 +125,7 @@
       "kind": "screen_primary_action",
       "description": "Patient appointment booking: Request appointment",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 776,
         "verbatim": "| M18-S03 | Patient appointment booking | F | Service, location, available slots, contact and preparation information | Request appointment |"
       },
@@ -138,7 +138,7 @@
       "kind": "screen_fields",
       "description": "Patient appointment detail: Status, location, preparation, cancellation policy and check-in eligibility",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 777,
         "verbatim": "| M18-S04 | Patient appointment detail | D | Status, location, preparation, cancellation policy and check-in eligibility | Check in when eligible |"
       },
@@ -151,7 +151,7 @@
       "kind": "screen_primary_action",
       "description": "Patient appointment detail: Check in when eligible",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 777,
         "verbatim": "| M18-S04 | Patient appointment detail | D | Status, location, preparation, cancellation policy and check-in eligibility | Check in when eligible |"
       },
@@ -164,7 +164,7 @@
       "kind": "screen_fields",
       "description": "Patient messages: Care-team threads, response expectations, unread status and attachments",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 778,
         "verbatim": "| M18-S05 | Patient messages | L | Care-team threads, response expectations, unread status and attachments | Open secure conversation |"
       },
@@ -177,7 +177,7 @@
       "kind": "screen_primary_action",
       "description": "Patient messages: Open secure conversation",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 778,
         "verbatim": "| M18-S05 | Patient messages | L | Care-team threads, response expectations, unread status and attachments | Open secure conversation |"
       },
@@ -190,7 +190,7 @@
       "kind": "screen_fields",
       "description": "Patient message composer: Recipient team, subject, text, attachments and emergency-use notice",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 779,
         "verbatim": "| M18-S06 | Patient message composer | F | Recipient team, subject, text, attachments and emergency-use notice | Send message |"
       },
@@ -203,7 +203,7 @@
       "kind": "screen_primary_action",
       "description": "Patient message composer: Send message",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 779,
         "verbatim": "| M18-S06 | Patient message composer | F | Recipient team, subject, text, attachments and emergency-use notice | Send message |"
       },
@@ -216,7 +216,7 @@
       "kind": "screen_fields",
       "description": "Proxy access management: Dependent, relationship evidence, permitted scope, expiry and revocation",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 780,
         "verbatim": "| M18-S07 | Proxy access management | X | Dependent, relationship evidence, permitted scope, expiry and revocation | Request or revoke proxy grant |"
       },
@@ -229,7 +229,7 @@
       "kind": "screen_primary_action",
       "description": "Proxy access management: Request or revoke proxy grant",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 780,
         "verbatim": "| M18-S07 | Proxy access management | X | Dependent, relationship evidence, permitted scope, expiry and revocation | Request or revoke proxy grant |"
       },
@@ -242,7 +242,7 @@
       "kind": "screen_fields",
       "description": "Patient bills and payments: Invoices, payments, outstanding balance, currency and receipt",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 781,
         "verbatim": "| M18-S08 | Patient bills and payments | D | Invoices, payments, outstanding balance, currency and receipt | Start payment |"
       },
@@ -255,7 +255,7 @@
       "kind": "screen_primary_action",
       "description": "Patient bills and payments: Start payment",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 781,
         "verbatim": "| M18-S08 | Patient bills and payments | D | Invoices, payments, outstanding balance, currency and receipt | Start payment |"
       },
@@ -268,7 +268,7 @@
       "kind": "screen_fields",
       "description": "Patient preferences and correction requests: Language, contact channels, privacy preferences and requested correction",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 782,
         "verbatim": "| M18-S09 | Patient preferences and correction requests | F | Language, contact channels, privacy preferences and requested correction | Submit preference or correction |"
       },
@@ -281,7 +281,7 @@
       "kind": "screen_primary_action",
       "description": "Patient preferences and correction requests: Submit preference or correction",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 782,
         "verbatim": "| M18-S09 | Patient preferences and correction requests | F | Language, contact channels, privacy preferences and requested correction | Submit preference or correction |"
       },
@@ -294,7 +294,7 @@
       "kind": "cross_module_journey",
       "description": "Patient/proxy portal | normal: G-S01/S02 → M18-S01 → M18-S02/S03/S05/S08 | exceptions: Proxy selection visibly changes subject; expired/revoked scope removes access; unreleased results remain inaccessible; payment outcome uses durable lookup",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1113,
         "verbatim": "| W09 Patient/proxy portal | G-S01/S02 → M18-S01 → M18-S02/S03/S05/S08 | Proxy selection visibly changes subject; expired/revoked scope removes access; unreleased results remain inaccessible; payment outcome uses durable lookup |"
       },
@@ -307,7 +307,7 @@
       "kind": "ux_acceptance",
       "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1193,
         "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
       },
@@ -320,7 +320,7 @@
       "kind": "ux_acceptance",
       "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1194,
         "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
       },
@@ -333,7 +333,7 @@
       "kind": "ux_acceptance",
       "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1195,
         "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
       },
@@ -346,7 +346,7 @@
       "kind": "ux_acceptance",
       "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1196,
         "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
       },
@@ -359,7 +359,7 @@
       "kind": "ux_acceptance",
       "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1197,
         "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
       },
@@ -372,7 +372,7 @@
       "kind": "ux_acceptance",
       "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1198,
         "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
       },
@@ -385,7 +385,7 @@
       "kind": "ux_acceptance",
       "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1199,
         "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
       },
@@ -398,7 +398,7 @@
       "kind": "ux_acceptance",
       "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1200,
         "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
       },
@@ -411,7 +411,7 @@
       "kind": "ux_acceptance",
       "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1201,
         "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
       },
@@ -424,7 +424,7 @@
       "kind": "ux_acceptance",
       "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1202,
         "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
       },

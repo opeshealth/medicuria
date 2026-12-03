@@ -1,4 +1,4 @@
-# SYNQORIA Module Acceptance Policy (binding)
+# MEDICURIA Module Acceptance Policy (binding)
 
 This policy supplements architecture v2.1, UI/UX v1.1, Issue #135 and the current exclusive ownership manifest. The acceptance ledger is **a baseline inventory, not a declaration that all requirements have been extracted or tested**.
 
@@ -46,4 +46,4 @@ Newly linked requirements remain **unverified**. Implementation percentages now 
 
 ## Current-HEAD source attribution — independent reviewer input
 
-`python3 tools/audit_acceptance_source_presence.py --out evidence/acceptance/source-presence.json` reads actual tracked source paths at `git rev-parse HEAD`, cross-checks prior forensic anchor paths and current named paths, and writes a SHA-bound candidate map for all 40 modules. Acceptance CI uploads that map as the `synqoria-source-presence-evidence` artifact. Absence of an attributed file is NOT proof the module was never built; existence is NOT proof of compilation, functionality, tests, API/DB/UI integration, clinical authorization, independent review, or acceptance. Shared services and indirect ownership require code-level tracing by a reviewer. These results must not modify `verified` states or clear Issue #71.
+`python3 tools/audit_acceptance_source_presence.py --out evidence/acceptance/source-presence.json` reads actual tracked source paths at `git rev-parse HEAD`, cross-checks prior forensic anchor paths and current named paths, and writes a SHA-bound candidate map for all 40 modules. Acceptance CI uploads that map as the `medicuria-source-presence-evidence` artifact. Absence of an attributed file is NOT proof the module was never built; existence is NOT proof of compilation, functionality, tests, API/DB/UI integration, clinical authorization, independent review, or acceptance. Shared services and indirect ownership require code-level tracing by a reviewer. These results must not modify `verified` states or clear Issue #71.

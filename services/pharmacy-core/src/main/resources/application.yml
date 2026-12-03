@@ -1,5 +1,5 @@
 server:
-  port: ${SYNQORIA_PHARMACY_PORT:8104}
+  port: ${MEDICURIA_PHARMACY_PORT:8104}
   error:
     include-message: never
     include-stacktrace: never
@@ -7,14 +7,14 @@ server:
   max-http-request-header-size: 16KB
 spring:
   application:
-    name: synqoria-pharmacy-core
+    name: medicuria-pharmacy-core
   jackson:
     deserialization:
       fail-on-unknown-properties: true
   datasource:
-    url: ${SYNQORIA_PHARMACY_JDBC_URL}
-    username: ${SYNQORIA_PHARMACY_DB_USERNAME}
-    password: ${SYNQORIA_PHARMACY_DB_PASSWORD}
+    url: ${MEDICURIA_PHARMACY_JDBC_URL}
+    username: ${MEDICURIA_PHARMACY_DB_USERNAME}
+    password: ${MEDICURIA_PHARMACY_DB_PASSWORD}
     hikari:
       maximum-pool-size: 8
       minimum-idle: 0
@@ -22,9 +22,9 @@ spring:
   sql:
     init:
       mode: never
-synqoria:
+medicuria:
   pharmacy:
-    issuer: ${SYNQORIA_PHARMACY_OIDC_ISSUER}
-    audience: ${SYNQORIA_PHARMACY_OIDC_AUDIENCE}
-    db-runtime-role: ${SYNQORIA_PHARMACY_DB_RUNTIME_ROLE:synqoria_pharmacy_runtime}
-    facility-zone: ${SYNQORIA_PHARMACY_FACILITY_ZONE}
+    issuer: ${MEDICURIA_PHARMACY_OIDC_ISSUER}
+    audience: ${MEDICURIA_PHARMACY_OIDC_AUDIENCE}
+    db-runtime-role: ${MEDICURIA_PHARMACY_DB_RUNTIME_ROLE:medicuria_pharmacy_runtime}
+    facility-zone: ${MEDICURIA_PHARMACY_FACILITY_ZONE}

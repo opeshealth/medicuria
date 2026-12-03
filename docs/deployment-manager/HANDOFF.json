@@ -1,5 +1,5 @@
 {
-  "apiVersion": "synqoria.sedm.handoff.v1",
+  "apiVersion": "medicuria.sedm.handoff.v1",
   "baselineCommit": "215ba422aeb5a4d447d33738c3e06004d33f5bfd",
   "branch": "work/codex-sedm-2026-11-28",
   "codeCommit": "a1deffcbdc6f8d269e3acbdd047503391717ff94",
@@ -52,10 +52,10 @@
   "remainingWorkRegister": "docs/deployment-manager/IMPLEMENTATION_STATUS.json",
   "libraryCheckpoint": "not available in this session, no hash claimed",
   "nextWorkstream": "platform UI/navigation and form preservation, after this source delivery",
-  "pullRequest": "https://github.com/exerateanalytical/synqoria/pull/472",
+  "pullRequest": "https://github.com/Opesware-Technologies/medicuria/pull/472",
   "ci": {
     "status": "not_started_external_budget_block",
-    "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46190014234",
+    "run": "https://github.com/Opesware-Technologies/medicuria/actions/runs/46190014234",
     "message": "The job was not started because an Actions budget is preventing further use.",
     "jobStepsStarted": 0
   },

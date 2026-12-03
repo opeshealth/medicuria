@@ -1,13 +1,13 @@
 -- M27 V009: bind independent evidence to actual custody receiver, witness and recipient.
 -- Historical unbound proofs remain revocable but fail closed at the new runtime gate.
 BEGIN;
-ALTER TABLE synqoria_operations.mortuary_authority_evidence
+ALTER TABLE medicuria_operations.mortuary_authority_evidence
  ADD COLUMN receiving_staff_id uuid,
  ADD COLUMN witness_staff_id uuid,
  ADD COLUMN recipient_ref varchar(160)
  CHECK(recipient_ref IS NULL OR recipient_ref ~ '^[A-Za-z0-9_.:/-]{1,160}$');
 
-CREATE FUNCTION synqoria_operations.mortuary_participant_proof_guard()
+CREATE FUNCTION medicuria_operations.mortuary_participant_proof_guard()
 RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER AS $scope$
 DECLARE needs_receiver boolean;
 DECLARE needs_witness boolean;
@@ -37,12 +37,12 @@ BEGIN
 END $scope$;
 
 CREATE TRIGGER mortuary_participant_proof_guard
- BEFORE INSERT OR UPDATE ON synqoria_operations.mortuary_authority_evidence
- FOR EACH ROW EXECUTE FUNCTION synqoria_operations.mortuary_participant_proof_guard();
-REVOKE ALL ON FUNCTION synqoria_operations.mortuary_participant_proof_guard() FROM PUBLIC;
+ BEFORE INSERT OR UPDATE ON medicuria_operations.mortuary_authority_evidence
+ FOR EACH ROW EXECUTE FUNCTION medicuria_operations.mortuary_participant_proof_guard();
+REVOKE ALL ON FUNCTION medicuria_operations.mortuary_participant_proof_guard() FROM PUBLIC;
 
 CREATE INDEX mortuary_participant_proof_lookup
- ON synqoria_operations.mortuary_authority_evidence
+ ON medicuria_operations.mortuary_authority_evidence
  (cell_id,facility_id,case_id,for_action,proof_kind,receiving_staff_id,witness_staff_id,recipient_ref)
  WHERE revoked_at IS NULL;
 COMMIT;

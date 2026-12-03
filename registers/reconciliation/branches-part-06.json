@@ -23,13 +23,13 @@
           "mainBlob": "b0f69b296b8a2f99a6d744047e364c1ca1a3c1b4"
         },
         {
-          "path": "services/operations-core/src/main/java/org/synqoria/operations/TransportService.java",
+          "path": "services/operations-core/src/main/java/org/medicuria/operations/TransportService.java",
           "status": "added",
           "branchBlob": "87687ea573cddd9009bfd3594236e12c3d37e413",
           "mainBlob": "182a6c9ad24d6f4492299d489b70c9ac9cf670ef"
         },
         {
-          "path": "services/operations-core/src/test/java/org/synqoria/operations/TransportPgTest.java",
+          "path": "services/operations-core/src/test/java/org/medicuria/operations/TransportPgTest.java",
           "status": "added",
           "branchBlob": "2ce72e2f3498429d60939865e4e38dc8ad590f70",
           "mainBlob": "39d658db71b8d1e36b001e9e1e0c89c6f7f9e757"
@@ -84,25 +84,25 @@
           "mainBlob": "d3a56884c0f0dbea58eccd334c9c0d99645848a8"
         },
         {
-          "path": "contracts/openapi/synqoria-m16-referrals-v1.yaml",
+          "path": "contracts/openapi/medicuria-m16-referrals-v1.yaml",
           "status": "modified",
           "branchBlob": "4a78c16b6784034d42d60a8cea0427267bafd5c6",
           "mainBlob": "08ead4d3e4664687069243dc05541d08773451f8"
         },
         {
-          "path": "services/referrals-core/src/main/java/org/synqoria/referrals/ReferralApi.java",
+          "path": "services/referrals-core/src/main/java/org/medicuria/referrals/ReferralApi.java",
           "status": "modified",
           "branchBlob": "0ad5d6721c6c36c3f020202e2c1214ea86028a2c",
           "mainBlob": "4d739d0146d0a00ca334548667d9a83ff5d8c4c7"
         },
         {
-          "path": "services/referrals-core/src/main/java/org/synqoria/referrals/ReferralStore.java",
+          "path": "services/referrals-core/src/main/java/org/medicuria/referrals/ReferralStore.java",
           "status": "modified",
           "branchBlob": "b31d2860beb6f0bec4dc5416533808fb2da64928",
           "mainBlob": "7eebda453876e3a7f8e992a2fccc5a548ce5b90b"
         },
         {
-          "path": "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralDetailWorklistIntegrationTest.java",
+          "path": "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralDetailWorklistIntegrationTest.java",
           "status": "added",
           "branchBlob": "bd816fb7538020db32d4d20d63ca78331b2dd641",
           "mainBlob": null
@@ -124,25 +124,25 @@
           "mainBlob": null
         },
         {
-          "path": "services/audit-core/src/main/java/org/synqoria/auditcore/AuditApi.java",
+          "path": "services/audit-core/src/main/java/org/medicuria/auditcore/AuditApi.java",
           "status": "modified",
           "branchBlob": "0fdeb667e2b925b76caa5bcda2917a0d330e8a02",
           "mainBlob": "b04f77200cd6701ed96932c96c4e491050a6fa18"
         },
         {
-          "path": "services/audit-core/src/main/java/org/synqoria/auditcore/AuditStore.java",
+          "path": "services/audit-core/src/main/java/org/medicuria/auditcore/AuditStore.java",
           "status": "modified",
           "branchBlob": "9fb756b8be5e5eeb8762fa4443232f892ecb76cd",
           "mainBlob": "6813997c7bea8efa62d24e1f2a2a1f51cf58ea19"
         },
         {
-          "path": "services/audit-core/src/main/java/org/synqoria/auditcore/Rules.java",
+          "path": "services/audit-core/src/main/java/org/medicuria/auditcore/Rules.java",
           "status": "modified",
           "branchBlob": "cb7aa39809f0e31e9f894105090608eb6ae44237",
           "mainBlob": "dcc282c134b41002fdd30aadd9cc43bdeafc360f"
         },
         {
-          "path": "services/audit-core/src/test/java/org/synqoria/auditcore/AuditPgIntegrationTest.java",
+          "path": "services/audit-core/src/test/java/org/medicuria/auditcore/AuditPgIntegrationTest.java",
           "status": "modified",
           "branchBlob": "c26b4cfcfcb0d267291a306f86454fd2fc1a40f5",
           "mainBlob": "0604151135f31af48ed3fbf6a28cdfb6de229c53"
@@ -196,25 +196,25 @@
           "mainBlob": null
         },
         {
-          "path": "services/audit-core/target/surefire-reports/TEST-org.synqoria.auditcore.AuditPgIntegrationTest.xml",
+          "path": "services/audit-core/target/surefire-reports/TEST-org.medicuria.auditcore.AuditPgIntegrationTest.xml",
           "status": "added",
           "branchBlob": "7dd54ab0cb83962b1a146a131ead41cc7b245be0",
           "mainBlob": null
         },
         {
-          "path": "services/audit-core/target/surefire-reports/TEST-org.synqoria.auditcore.RulesTest.xml",
+          "path": "services/audit-core/target/surefire-reports/TEST-org.medicuria.auditcore.RulesTest.xml",
           "status": "added",
           "branchBlob": "15f1c272ee1b897278857548da6fa35c849664c8",
           "mainBlob": null
         },
         {
-          "path": "services/audit-core/target/surefire-reports/org.synqoria.auditcore.AuditPgIntegrationTest.txt",
+          "path": "services/audit-core/target/surefire-reports/org.medicuria.auditcore.AuditPgIntegrationTest.txt",
           "status": "added",
           "branchBlob": "5dca6af7f0ad30e4a5f68f98a575ec657ae6214d",
           "mainBlob": null
         },
         {
-          "path": "services/audit-core/target/surefire-reports/org.synqoria.auditcore.RulesTest.txt",
+          "path": "services/audit-core/target/surefire-reports/org.medicuria.auditcore.RulesTest.txt",
           "status": "added",
           "branchBlob": "1fada131b44cb3ec24729f5fbfebd24ad272a355",
           "mainBlob": null

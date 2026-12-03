@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SYNQORIA M01-M37 forensic reconciliation scanner (Issue #60).
+"""MEDICURIA M01-M37 forensic reconciliation scanner (Issue #60).
 
 Deterministic and OFFLINE: reads only the git object database at a pinned baseline commit plus the pinned inputs in
 registers/reconciliation/inputs/. It never calls the network and writes no timestamps, so the same baseline always
@@ -186,7 +186,7 @@ def pkg01_manifest(R, inputs):
     ncommits = int(R.git("rev-list", "--count", R.sha).strip())
     files = R.files()
     return {
-        "schemaVersion": "synqoria.reconciliation.manifest.v1",
+        "schemaVersion": "medicuria.reconciliation.manifest.v1",
         "baselineSha": R.sha,
         "baselineCommitCount": ncommits,
         "trackedFileCount": len(files),
@@ -216,7 +216,7 @@ def pkg02_canonical(R):
                         "route": r["route"] if r else None, "routeStatus": r["implementation_status"] if r else None})
     ids = [s["id"] for s in screens]
     return {
-        "schemaVersion": "synqoria.reconciliation.canonical.v1",
+        "schemaVersion": "medicuria.reconciliation.canonical.v1",
         "sources": {"modules": {"path": "registers/canonical-modules.json", "blob": R.files()["registers/canonical-modules.json"][0]},
                     "screens": {"path": "registers/canonical-screens.json", "blob": R.files()["registers/canonical-screens.json"][0]},
                     "routes": {"path": "registers/screen-routes.json", "blob": R.files()["registers/screen-routes.json"][0]}},
@@ -236,17 +236,17 @@ def pkg03_historical(R, manifest):
         if c in ("doc-archive", "evidence"):
             groups[p.split("/")[0] + "/" + p.split("/")[1] if p.count("/") >= 1 else p].append(p)
     arch = {k: {"files": len(v), "bytes": sum(files[x][1] for x in v)} for k, v in sorted(groups.items())}
-    status_docs = sorted(p for p in files if re.search(r"(^|/)(SYNQORIA_)?STATUS_v[0-9.]+.*\.md$", p))
+    status_docs = sorted(p for p in files if re.search(r"(^|/)(MEDICURIA_)?STATUS_v[0-9.]+.*\.md$", p))
     zips = sorted(p for p in files if re.search(r"\.(zip|tar|tgz|gz|7z)$", p))
     handoffs = sorted(p for p in files if p.startswith("docs/program/") and re.search(r"(ENGINEERING|HANDOFF|REVIEW|RECONCILIATION|handoffs/)", p))
     eng = sorted(p for p in files if p.startswith("docs/engineering/"))
     batch_regs = sorted(p for p in files if re.match(r"registers/v\d+.*\.json$", p) or p.startswith("registers/v067/"))
     return {
-        "schemaVersion": "synqoria.reconciliation.historical.v1",
+        "schemaVersion": "medicuria.reconciliation.historical.v1",
         "archiveAndEvidenceGroups": arch,
         "statusCheckpointDocuments": status_docs,
         "binaryArchivesInRepository": zips,
-        "binaryArchiveNote": "SYNQORIA_Baseline_v0.1.0.zip is a seed archive; its contents were not unpacked or attributed (unknown, not unbuilt)" if any("Baseline_v0.1.0" in z for z in zips) else None,
+        "binaryArchiveNote": "MEDICURIA_Baseline_v0.1.0.zip is a seed archive; its contents were not unpacked or attributed (unknown, not unbuilt)" if any("Baseline_v0.1.0" in z for z in zips) else None,
         "engineeringAndHandoffDocuments": handoffs,
         "engineeringNotes": eng,
         "batchRegisters": batch_regs,
@@ -294,7 +294,7 @@ def pkg04_provenance(R):
             paths = len(re.findall(r"(?m)^  /[^\s:]*:\s*$", txt)) if p.endswith(".yaml") else len(re.findall(r'^\s{4}"/[^"]+"\s*:', txt, re.M))
             contracts[p] = {"operations": ops, "paths": paths, "blob": files[p][0]}
     return {
-        "schemaVersion": "synqoria.reconciliation.provenance.v1",
+        "schemaVersion": "medicuria.reconciliation.provenance.v1",
         "services": {k: {"javaMainFiles": v["javaMain"], "javaTestFiles": v["javaTest"], "httpEntrypointFiles": v["httpRouteFiles"], "migrations": v["migrations"],
                          "tables": sorted(v["tables"]), "classCount": len(v["classes"])} for k, v in sorted(svcs.items())},
         "openapiContracts": contracts,
@@ -339,7 +339,7 @@ def pkg05_duplicates(R, prov):
     routes = collections.Counter(s["route"] for s in sr)
     sids = collections.Counter(s["screen_id"] for s in sr)
     return {
-        "schemaVersion": "synqoria.reconciliation.duplicates.v1",
+        "schemaVersion": "medicuria.reconciliation.duplicates.v1",
         "method": {
             "identicalContent": "git blob SHA equality across different paths (files > 200 bytes, evidence/ excluded): PROVEN byte-identical copies",
             "tableNameCollision": "same unqualified CREATE TABLE name in more than one service: CANDIDATE overlap (may be intentional per-service tables)",
@@ -558,7 +558,7 @@ def pkg26_screens(R, canon, mods):
     allp = [i for v in printables.values() for i in v if i]
     pcount = collections.Counter(allp)
     return {
-        "schemaVersion": "synqoria.reconciliation.screens.v1",
+        "schemaVersion": "medicuria.reconciliation.screens.v1",
         "screenCount": len(per),
         "entrypointKinds": dict(sorted(kinds.items())),
         "duplicateStaticEntrypoints": multi_static,
@@ -601,7 +601,7 @@ def pkg27_contracts_security(R, prov):
             "rlsEnabledStatements": len(re.findall(r"ENABLE ROW LEVEL SECURITY", sqlu)),
             "rlsForcedStatements": len(re.findall(r"FORCE ROW LEVEL SECURITY", sqlu)),
             "policies": len(re.findall(r"CREATE POLICY", sqlu)),
-            "usesCellGuc": "synqoria.cell" in sql, "usesFacilityGuc": "synqoria.facility" in sql,
+            "usesCellGuc": "medicuria.cell" in sql, "usesFacilityGuc": "medicuria.facility" in sql,
             "outboxTables": sorted(t for t in d["tables"] if "outbox" in t), "inboxTables": sorted(t for t in d["tables"] if "inbox" in t),
             "auditTables": sorted(t for t in d["tables"] if "audit" in t),
             "outboxJavaFiles": outbox_java, "inboxJavaFiles": inbox_java,
@@ -618,7 +618,7 @@ def pkg27_contracts_security(R, prov):
     for p in sorted(files):
         if p.startswith("contracts/events/"):
             events[p] = {"blob": files[p][0]}
-    return {"schemaVersion": "synqoria.reconciliation.contracts.v1", "services": rows, "openapiSecurity": contracts, "eventContracts": events,
+    return {"schemaVersion": "medicuria.reconciliation.contracts.v1", "services": rows, "openapiSecurity": contracts, "eventContracts": events,
             "nonVerifiedStatement": "Event contracts, OIDC permission grammar and RLS posture are described from source text. No contract is claimed verified at runtime; unknowns remain null.",
             "servicesWithoutOutbox": sorted(s for s, r in rows.items() if not r["outboxTables"]),
             "servicesWithoutForcedRls": sorted(s for s, r in rows.items() if r["rlsForcedStatements"] == 0)}
@@ -635,7 +635,7 @@ def pkg28_inventory(mods, canon):
                      "claimedBy": {"M38": "PR #50 (server) / #56 (device client)", "M39": "PR #51 and follow-ups", "M40": "PR #52 and follow-ups"}.get(m["id"]),
                      "productionIntegrated": "not_verified", "clinicalAccepted": False})
     states = collections.Counter(r["state"] for r in rows)
-    return {"schemaVersion": "synqoria.reconciliation.inventory.v1", "moduleCount": len(rows), "modules": rows, "stateCounts": dict(sorted(states.items())),
+    return {"schemaVersion": "medicuria.reconciliation.inventory.v1", "moduleCount": len(rows), "modules": rows, "stateCounts": dict(sorted(states.items())),
             "confirmedUnbuiltModules": None, "confirmedFullyBuiltModules": None, "productionReadyPercent": None,
             "classificationCounts": dict(sorted(collections.Counter(r["classification"] for r in rows).items())), "unbuiltCountRule": "null until every module has a definitive human audit; routes_registered_no_module_source_located is an UNKNOWN, not an unbuilt count"}
 
@@ -714,7 +714,7 @@ def pkg30_backlog(mods, screens, contracts, dup, canon):
             "any change touching M27 shells depends on the integration lead's ux-core/React fix",
             "audit of the 14 unknown modules depends on the capability-anchors file being extended by a human reviewer"],
     }
-    return {"handoff": handoff, "schemaVersion": "synqoria.reconciliation.backlog.v1", "ranking": "severity (high>medium>low), then confirmed before unconfirmed, then id", "itemCount": len(items),
+    return {"handoff": handoff, "schemaVersion": "medicuria.reconciliation.backlog.v1", "ranking": "severity (high>medium>low), then confirmed before unconfirmed, then id", "itemCount": len(items),
             "confirmedCount": sum(1 for i in items if i["confirmed"]), "items": items,
             "note": "confirmed=false items are audit work, not proven gaps. No item instructs rebuilding a module from a naming signal."}
 
@@ -747,7 +747,7 @@ def main():
     inventory = pkg28_inventory(mods, canon)
     backlog = pkg30_backlog(mods, screens, contracts, dup, canon)
     for name, obj in (("manifest.json", manifest), ("canonical-inventory.json", canon), ("historical-inventory.json", hist), ("provenance.json", prov), ("duplicate-fingerprints.json", dup),
-                      ("module-evidence.json", {"schemaVersion": "synqoria.reconciliation.modules.v1", "baselineSha": R.sha, "modules": mods}), ("screen-coverage.json", screens),
+                      ("module-evidence.json", {"schemaVersion": "medicuria.reconciliation.modules.v1", "baselineSha": R.sha, "modules": mods}), ("screen-coverage.json", screens),
                       ("contracts-events-security.json", contracts), ("module-inventory.json", inventory), ("backlog.json", backlog)):
         jdump(os.path.join(out, name), obj)
     print("baseline", R.sha, "modules", len(mods), "screens", screens["screenCount"], "backlog", backlog["itemCount"])

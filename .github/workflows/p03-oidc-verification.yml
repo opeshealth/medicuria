@@ -1,4 +1,4 @@
-name: SYNQORIA P03 pinned OIDC staff verification
+name: Medicuria P03 pinned OIDC staff verification
 on:
   push:
     branches:

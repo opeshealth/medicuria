@@ -1,0 +1,77 @@
+{{- $v := .Values.nutritionDelivery -}}
+{{- if $v.enabled }}
+{{- if not (and .Values.clinicalCore.enabled .Values.gatedModules.M07.enabled (index .Values.services "nutrition-core").enabled (index .Values.services "privacy-core").enabled) }}{{ fail "nutritionDelivery requires M07, clinical-core, nutrition-core and privacy-core" }}{{ end }}
+{{- $name := "m07-nutrition-delivery" }}
+{{- $selector := dict "root" . "name" $name }}
+{{- $secret := printf "%s-%s" (include "medicuria.name" .) $name }}
+---
+{{ include "medicuria.externalSecret" (dict "root" . "name" $secret "items" (list (dict "key" "db-password" "remote" "nutrition-delivery/db-password") (dict "key" "writer-token" "remote" "nutrition-delivery/writer-token") (dict "key" "m32-secret" "remote" "nutrition-delivery/m32-secret"))) }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $name }}
+  labels: {{- include "medicuria.labels" $selector | nindent 4 }}
+spec:
+  schedule: "*/1 * * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 60
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 240
+      backoffLimit: 0
+      template:
+        metadata:
+          labels: {{- include "medicuria.labels" $selector | nindent 12 }}
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext: {{- include "medicuria.podSecurity" 10001 | nindent 12 }}
+          containers:
+            - name: relay
+              image: {{ include "medicuria.image" (dict "name" "clinical-core" "image" .Values.clinicalCore.image) }}
+              command: ["java", "-Djavax.net.ssl.trustStore=/run/medicuria/trust/truststore.p12", "-Djavax.net.ssl.trustStoreType=PKCS12", "@/run/medicuria/trust/jvm-trust.options", "-cp", "/app/app.jar:/app/lib/*", "org.medicuria.events.nutrition.NutritionDeliveryMain", "once"]
+              securityContext: {{- include "medicuria.containerSecurity" . | nindent 16 }}
+              envFrom:
+                - configMapRef: {name: {{ required "nutritionDelivery.configMap is required" $v.configMap | quote }}}
+              env:
+                - {name: MEDICURIA_NUTRITION_RELAY_DB_PASSWORD_FILE, value: /run/relay/keys/db-password}
+                - {name: MEDICURIA_NUTRITION_RELAY_DB_CA_FILE, value: /run/medicuria/trust/db-ca.pem}
+                - {name: MEDICURIA_NUTRITION_RELAY_WRITER_TOKEN_FILE, value: /run/relay/keys/writer-token}
+                - {name: MEDICURIA_M32_CLIENT_SECRET_FILE, value: /run/relay/keys/m32-secret}
+                - {name: MEDICURIA_M32_POLICY_FILE, value: /run/relay/policy/m32-policy}
+              resources: {{- toYaml .Values.clinicalCore.resources | nindent 16 }}
+              volumeMounts:
+                - {name: credentials, mountPath: /run/relay/keys, readOnly: true}
+                - {name: policy, mountPath: /run/relay/policy, readOnly: true}
+                - {name: trust, mountPath: /run/medicuria/trust, readOnly: true}
+                - {name: tmp, mountPath: /tmp}
+          volumes:
+            - name: credentials
+              secret: {secretName: {{ $secret }}, defaultMode: 0440}
+            - name: policy
+              configMap:
+                name: {{ required "nutritionDelivery.policyConfigMap is required" $v.policyConfigMap | quote }}
+                items: [{key: m32-policy, path: m32-policy}]
+            - name: trust
+              secret: {{- include "medicuria.jvmTrustVolume" (dict "root" .) | nindent 16 }}
+            - name: tmp
+              emptyDir: {sizeLimit: 64Mi}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+spec:
+  podSelector:
+    matchLabels: {{- include "medicuria.selector" $selector | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  egress:
+    {{- include "medicuria.dnsEgress" . | nindent 4 }}
+    {{- include "medicuria.cidrEgress" (dict "cidrs" .Values.database.cidrs "port" .Values.database.port) | nindent 4 }}
+    {{- include "medicuria.cidrEgress" (dict "cidrs" .Values.oidc.cidrs "port" 443) | nindent 4 }}
+    - to: {{- include "medicuria.edgePeer" . | nindent 8 }}
+      ports: [{protocol: TCP, port: 443}]
+{{- end }}

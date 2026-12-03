@@ -15,7 +15,7 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const webpack=require("next/dist/compiled/webpack/webpack").webpack;
 const playwright=require(process.env.PLAYWRIGHT_CORE_PATH||"playwright-core");
 const reactRoot=path.dirname(require.resolve("react/package.json")),reactDomRoot=path.dirname(require.resolve("react-dom/package.json"));
-const temporary=await mkdtemp(path.join(tmpdir(),"synqoria-m31-sign-"));
+const temporary=await mkdtemp(path.join(tmpdir(),"medicuria-m31-sign-"));
 const DRAFT="11111111-1111-4111-8111-111111111111",SIGNED="22222222-2222-4222-8222-222222222222";
 const sha=t=>createHash("sha256").update(t,"utf8").digest("hex");
 const bytes={[DRAFT]:'<article lang="fr"><h1>Résumé à signer</h1><script>parent.scriptRan=true</script></article>',[SIGNED]:'<article lang="en"><h1>Amended text</h1></article>'};

@@ -1,4 +1,4 @@
-name: SYNQORIA all-screen browser verification
+name: Medicuria all-screen browser verification
 on:
   workflow_dispatch:
   push:
@@ -39,12 +39,12 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Start compiled Next on loopback
         run: |
-          (cd apps/web && ../../node_modules/.bin/next start --port 3000) > /tmp/synqoria-ui-all-next.log 2>&1 &
+          (cd apps/web && ../../node_modules/.bin/next start --port 3000) > /tmp/medicuria-ui-all-next.log 2>&1 &
           for i in $(seq 1 60); do
             if curl -fsS http://127.0.0.1:3000/ui/catalog >/dev/null; then exit 0; fi
             sleep 2
           done
-          cat /tmp/synqoria-ui-all-next.log
+          cat /tmp/medicuria-ui-all-next.log
           exit 1
       - name: All 252 specialist screens at mobile and desktop, plus all 261 HTTP routes
         run: node tests/ui_all_specific_browser_audit.mjs
@@ -54,10 +54,10 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: synqoria-all-261-ui-browser-evidence
+          name: medicuria-all-261-ui-browser-evidence
           path: |
-            /tmp/synqoria-ui-all-screen-audit/
-            /tmp/synqoria-ui-identity-audit/
+            /tmp/medicuria-ui-all-screen-audit/
+            /tmp/medicuria-ui-identity-audit/
           if-no-files-found: warn
           retention-days: 7
       - name: Limitations

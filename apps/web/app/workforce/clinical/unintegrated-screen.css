@@ -34,7 +34,7 @@
 .syn-route-status{display:flex;justify-content:space-between;gap:14px;align-items:center}
 .syn-route-status h2{font-size:20px;margin:0;color:var(--syn-navy)}
 .syn-route-status p{font-size:14px;margin:4px 0 0;color:#334155}
-.syn-route-status button{display:flex;align-items:center;justify-content:center;gap:10px;flex:0 0 auto;color:#fff;background:#1664D4;border-color:#1664D4;font-weight:700}
+.syn-route-status button{display:flex;align-items:center;justify-content:center;gap:10px;flex:0 0 auto;color:var(--button-label);background:var(--button-fill);border-color:var(--button-fill);font-weight:700}
 .syn-route-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
 .syn-route-tabs button{display:flex;align-items:center;justify-content:center;gap:8px;flex:0 1 auto}
 .syn-route-panel{min-height:300px}

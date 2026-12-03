@@ -6,10 +6,10 @@ import {OidcFlowError} from "../apps/web/lib/oidc-login-flow.mjs";
 
 const now=Date.parse("2026-11-05T20:00:00Z");
 const config={
- issuer:"https://auth.synqoria.org/realms/hospital",
- authorizationEndpoint:"https://auth.synqoria.org/realms/hospital/protocol/openid-connect/auth",
- redirectUri:"https://staff.synqoria.org/api/auth/oidc/callback",
- clientId:"synqoria-staff",
+ issuer:"https://auth.medicuria.org/realms/hospital",
+ authorizationEndpoint:"https://auth.medicuria.org/realms/hospital/protocol/openid-connect/auth",
+ redirectUri:"https://staff.medicuria.org/api/auth/oidc/callback",
+ clientId:"medicuria-staff",
  flowKey:randomBytes(32).toString("hex")
 };
 const noPhiKeys=s=>!s.includes("patient")&&!s.includes("accessToken")&&!s.includes("codeVerifier");
@@ -47,7 +47,7 @@ test("state is reserved atomically before redirect and consumed once before toke
  assert.ok(prepared.cookieValue.startsWith("v1."));
  assert.equal(store.callLog.length,1);
  assert.equal(store.callLog[0][0],"reserve");
- assert.ok(store.callLog[0][1].startsWith("synqoria:oidc:state:v1:"));
+ assert.ok(store.callLog[0][1].startsWith("medicuria:oidc:state:v1:"));
  assert.ok(noPhiKeys(store.callLog[0][1]));
  const proof=await consumeOneUseOidcAuthorization(callback(prepared),prepared.cookieValue,config,store,{now:now+1000});
  assert.equal(proof.clientId,config.clientId);
@@ -77,7 +77,7 @@ test("hostile state, duplicate state, wrong issuer and callback origin never tou
  const store=atomicStore();
  const p=await beginOneUseOidcAuthorization(config,store,{now});
  const before=store.callLog.length;
- const hostile=callback(p).replace("staff.synqoria.org","attacker.example.org");
+ const hostile=callback(p).replace("staff.medicuria.org","attacker.example.org");
  await denies(()=>consumeOneUseOidcAuthorization(hostile,p.cookieValue,config,store,{now:now+1000}));
  const duplicate=callback(p)+"&state=untrusted";
  await denies(()=>consumeOneUseOidcAuthorization(duplicate,p.cookieValue,config,store,{now:now+1000}));

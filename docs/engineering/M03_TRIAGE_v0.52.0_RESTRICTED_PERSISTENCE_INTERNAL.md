@@ -1,10 +1,10 @@
-# SYNQORIA M03 — v0.52.0 restricted triage persistence checkpoint
+# MEDICURIA M03 — v0.52.0 restricted triage persistence checkpoint
 
 **Status:** Internal source and synthetic JDBC-protocol tests only. **NOT clinically approved, deployed, or tested against live PostgreSQL.**
 
 ## Source authority and preserved contracts
 
-The starting `/SYNQORIA/SYNQORIA_CURRENT.zip` has SHA-256 `310a504a3f6233c3ce579e8c7a39ca5823c5c27b9af5b80a5114ec6b09e15de8`. All 1,460 original manifest entries were independently rehashed before changes. The authoritative architecture/UI documents, 40 modules, 261 screens, and phase sequencing remain in place. No screen is marked clinically accepted.
+The starting `/MEDICURIA/MEDICURIA_CURRENT.zip` has SHA-256 `310a504a3f6233c3ce579e8c7a39ca5823c5c27b9af5b80a5114ec6b09e15de8`. All 1,460 original manifest entries were independently rehashed before changes. The authoritative architecture/UI documents, 40 modules, 261 screens, and phase sequencing remain in place. No screen is marked clinically accepted.
 
 ## Implemented code
 

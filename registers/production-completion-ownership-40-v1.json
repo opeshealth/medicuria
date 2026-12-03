@@ -1,15 +1,15 @@
 {
   "schemaVersion": "2.0",
   "date": "2026-11-08",
-  "repo": "exerateanalytical/synqoria",
+  "repo": "Opesware-Technologies/medicuria",
   "baselineUsedForOwnerPlan": "79f3be8c2c71b0e63b8cd1f9f3a65fd514124132",
   "scope": "EXCLUSIVE two-Clauded 20/20 module completion; each has 10 owned worker slots, each slot completes one module at a time then moves to its next assigned module. No Codex/ChatGPT domain implementation ownership; integration lead performs reviews/merges only.",
   "readBeforeExecution": [
     "AGENTS.md",
     "GitHub Issue #135",
     "GitHub Issue #132",
-    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+    "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+    "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
     "registers/canonical-modules.json",
     "registers/canonical-screens.json",
     "registers/reconciliation/module-evidence.json",
@@ -45,8 +45,8 @@
         ".github/workflows/engineering-checks.yml",
         "apps/web/app/workforce/patients/new/page.tsx",
         "apps/web/lib/ops001-patient-lookup.mjs",
-        "contracts/openapi/synqoria-registration-draft.yaml",
-        "contracts/openapi/synqoria-registration-release-gate.yaml"
+        "contracts/openapi/medicuria-registration-draft.yaml",
+        "contracts/openapi/medicuria-registration-release-gate.yaml"
       ],
       "owner": "claude_original",
       "executionOrder": 1,
@@ -55,8 +55,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -92,8 +92,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -119,7 +119,7 @@
         "apps/web/app/workforce/clinical/TriageQueueWorkspace.tsx",
         "apps/web/app/workforce/clinical/TriageReassessmentReview.tsx",
         "apps/web/components/TriageCaseWorkspace.tsx",
-        "contracts/openapi/synqoria-m03-triage-restricted-v1.yaml",
+        "contracts/openapi/medicuria-m03-triage-restricted-v1.yaml",
         "services/clinical-core/db/migration/V015__triage_workflow_quarantine.sql"
       ],
       "owner": "claude_original",
@@ -129,8 +129,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -157,7 +157,7 @@
         ".github/workflows/v067-inbox-policy.yml",
         "apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx",
         "apps/web/lib/longitudinal-cell.mjs",
-        "contracts/openapi/synqoria-m040506-restricted-v1.json"
+        "contracts/openapi/medicuria-m040506-restricted-v1.json"
       ],
       "owner": "claude_original",
       "executionOrder": 4,
@@ -166,8 +166,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -194,7 +194,7 @@
         ".github/workflows/v067-inbox-policy.yml",
         "apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx",
         "apps/web/lib/longitudinal-cell.mjs",
-        "contracts/openapi/synqoria-m040506-restricted-v1.json"
+        "contracts/openapi/medicuria-m040506-restricted-v1.json"
       ],
       "owner": "claude_original",
       "executionOrder": 5,
@@ -203,8 +203,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -231,7 +231,7 @@
         ".github/workflows/v067-inbox-policy.yml",
         "apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx",
         "apps/web/lib/longitudinal-cell.mjs",
-        "contracts/openapi/synqoria-m040506-restricted-v1.json"
+        "contracts/openapi/medicuria-m040506-restricted-v1.json"
       ],
       "owner": "claude_original",
       "executionOrder": 6,
@@ -240,8 +240,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -271,8 +271,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -302,8 +302,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -333,8 +333,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -364,8 +364,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -395,8 +395,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -426,8 +426,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -457,8 +457,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -488,8 +488,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -519,8 +519,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -556,8 +556,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -587,8 +587,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -618,8 +618,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -649,8 +649,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -680,8 +680,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -717,8 +717,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -754,8 +754,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -791,8 +791,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -828,8 +828,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -865,8 +865,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -902,8 +902,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -939,8 +939,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -976,8 +976,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -1013,8 +1013,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -1050,8 +1050,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -1087,8 +1087,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -1124,8 +1124,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -1161,8 +1161,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -1198,8 +1198,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -1235,8 +1235,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -1266,8 +1266,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -1303,8 +1303,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -1340,8 +1340,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -1377,8 +1377,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",
@@ -1414,8 +1414,8 @@
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
       "requirementsAuthority": [
-        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+        "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+        "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
       ],
       "qualityGates": [
         "full_requirement_traceability",

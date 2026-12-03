@@ -1,11 +1,11 @@
-name: SYNQORIA M24 HR and payroll CI (engineering evidence, not legal or payroll compliance sign-off)
+name: Medicuria M24 HR and payroll CI (engineering evidence, not legal or payroll compliance sign-off)
 on:
   push:
     branches:
       - main
     paths:
       - 'services/hr-payroll-core/**'
-      - 'contracts/openapi/synqoria-m24-hr-v1.yaml'
+      - 'contracts/openapi/medicuria-m24-hr-v1.yaml'
       - 'apps/web/components/hr/**'
       - 'apps/web/lib/hr/**'
       - 'apps/web/app/workforce/hr/**'
@@ -18,7 +18,7 @@ on:
   pull_request:
     paths:
       - 'services/hr-payroll-core/**'
-      - 'contracts/openapi/synqoria-m24-hr-v1.yaml'
+      - 'contracts/openapi/medicuria-m24-hr-v1.yaml'
       - 'apps/web/components/hr/**'
       - 'apps/web/lib/hr/**'
       - 'apps/web/app/workforce/hr/**'
@@ -58,10 +58,10 @@ jobs:
       - name: Domain, admission and real PostgreSQL integration tests
         working-directory: services/hr-payroll-core
         env:
-          SYNQORIA_HR_PG_TEST: '1'
-          SYNQORIA_HR_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m24_ci
-          SYNQORIA_HR_TEST_ADMIN_USER: postgres
-          SYNQORIA_HR_TEST_ADMIN_PASSWORD: m24-ci-admin
+          MEDICURIA_HR_PG_TEST: '1'
+          MEDICURIA_HR_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m24_ci
+          MEDICURIA_HR_TEST_ADMIN_USER: postgres
+          MEDICURIA_HR_TEST_ADMIN_PASSWORD: m24-ci-admin
         run: mvn -B -ntp verify
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:

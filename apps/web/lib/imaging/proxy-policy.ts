@@ -1,6 +1,6 @@
 /**
  * M12 imaging browser BFF policy (GATED BUILD, Issue #71): documented routes only, canonical ids, no query parameters, no scope from the browser.
- * The BFF is DARK: unless SYNQORIA_M12_ENABLED=true AND SYNQORIA_M12_AUTHORIZATION_REF is set, every route answers 503 module_not_authorized.
+ * The BFF is DARK: unless MEDICURIA_M12_ENABLED=true AND MEDICURIA_M12_AUTHORIZATION_REF is set, every route answers 503 module_not_authorized.
  */
 const U="[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}";
 const GET_RES=[
@@ -20,7 +20,7 @@ export const NOT_INTEGRATED="cell_not_integrated";
 const REF=/^[A-Za-z0-9:._/#-]{8,200}$/;
 /** Both the explicit flag (exactly "true") and a well-formed authorization reference are required. */
 export function moduleAuthorized(env:Record<string,string|undefined>):boolean{
- return env.SYNQORIA_M12_ENABLED==="true"&&typeof env.SYNQORIA_M12_AUTHORIZATION_REF==="string"&&REF.test(env.SYNQORIA_M12_AUTHORIZATION_REF);
+ return env.MEDICURIA_M12_ENABLED==="true"&&typeof env.MEDICURIA_M12_AUTHORIZATION_REF==="string"&&REF.test(env.MEDICURIA_M12_AUTHORIZATION_REF);
 }
 export function validSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=3&&

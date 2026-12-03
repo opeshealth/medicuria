@@ -47,10 +47,10 @@ def valid_uuid(raw: str) -> str:
 
 def encryption_context(cell: str, facility: str, backup: str) -> dict[str, str]:
     return {
-        "synqoria:purpose": "M40_BACKUP_DEK_V1",
-        "synqoria:cell_id": valid_uuid(cell),
-        "synqoria:facility_id": valid_uuid(facility),
-        "synqoria:backup_id": valid_uuid(backup),
+        "medicuria:purpose": "M40_BACKUP_DEK_V1",
+        "medicuria:cell_id": valid_uuid(cell),
+        "medicuria:facility_id": valid_uuid(facility),
+        "medicuria:backup_id": valid_uuid(backup),
     }
 
 

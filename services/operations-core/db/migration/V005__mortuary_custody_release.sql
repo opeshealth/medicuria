@@ -1,8 +1,8 @@
--- SYNQORIA M27 | mortality registry & custody. Apply after V004 as migration owner.
+-- MEDICURIA M27 | mortality registry & custody. Apply after V004 as migration owner.
 -- No runtime DDL, case deletion, forged identity/authority evidence or custody rewrite.
 -- All references are to validated hospital records; no free-text decedent names or death narratives.
 BEGIN;
-CREATE TABLE synqoria_operations.mortuary_cases (
+CREATE TABLE medicuria_operations.mortuary_cases (
  case_id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -30,12 +30,12 @@ CREATE TABLE synqoria_operations.mortuary_cases (
  CHECK(intake_ref<>'' AND death_ref<>'' AND originating_unit_ref<>'' AND
        intake_authorization_ref<>'' AND belongings_seal_ref<>'')
 );
-CREATE INDEX mortuary_worklist ON synqoria_operations.mortuary_cases
+CREATE INDEX mortuary_worklist ON medicuria_operations.mortuary_cases
 (cell_id,facility_id,state,updated_at DESC,case_id);
 
 -- External evidence issuer is independently administered. Runtime can SELECT but never
 -- create/alter the legal release, verified death, identity, custody, or recipient proof.
-CREATE TABLE synqoria_operations.mortuary_authority_evidence (
+CREATE TABLE medicuria_operations.mortuary_authority_evidence (
  proof_id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -59,16 +59,16 @@ CREATE TABLE synqoria_operations.mortuary_authority_evidence (
  digest_sha256 char(64) NOT NULL CHECK(digest_sha256 ~ '^[a-f0-9]{64}$'),
  issued_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  FOREIGN KEY(cell_id,facility_id,case_id)
-  REFERENCES synqoria_operations.mortuary_cases(cell_id,facility_id,case_id),
+  REFERENCES medicuria_operations.mortuary_cases(cell_id,facility_id,case_id),
  CHECK(valid_until>valid_from AND external_ref<>'' AND authority_issuer<>''),
  CHECK((case_id IS NULL AND expected_version=0 AND for_action='RECEIVE') OR
        (case_id IS NOT NULL AND expected_version>=1 AND for_action<>'RECEIVE'))
 );
-CREATE INDEX mortuary_valid_evidence ON synqoria_operations.mortuary_authority_evidence
+CREATE INDEX mortuary_valid_evidence ON medicuria_operations.mortuary_authority_evidence
  (cell_id,facility_id,decedent_ref,case_id,for_action,expected_version,proof_kind,external_ref)
  WHERE revoked_at IS NULL;
 
-CREATE TABLE synqoria_operations.mortuary_legal_holds (
+CREATE TABLE medicuria_operations.mortuary_legal_holds (
  hold_id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -80,14 +80,14 @@ CREATE TABLE synqoria_operations.mortuary_legal_holds (
  ordered_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  rescinded_at timestamptz,
  FOREIGN KEY(cell_id,facility_id,case_id)
-  REFERENCES synqoria_operations.mortuary_cases(cell_id,facility_id,case_id),
+  REFERENCES medicuria_operations.mortuary_cases(cell_id,facility_id,case_id),
  CHECK(authority_ref<>'' AND reason_code<>''),
  CHECK((active AND rescinded_at IS NULL) OR (NOT active AND rescinded_at IS NOT NULL))
 );
-CREATE INDEX mortuary_active_hold ON synqoria_operations.mortuary_legal_holds
+CREATE INDEX mortuary_active_hold ON medicuria_operations.mortuary_legal_holds
  (cell_id,facility_id,case_id) WHERE active;
 
-CREATE TABLE synqoria_operations.mortuary_custody_events (
+CREATE TABLE medicuria_operations.mortuary_custody_events (
  event_id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -105,7 +105,7 @@ CREATE TABLE synqoria_operations.mortuary_custody_events (
  evidence_ref varchar(160) NOT NULL,
  occurred_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  FOREIGN KEY(cell_id,facility_id,case_id)
-  REFERENCES synqoria_operations.mortuary_cases(cell_id,facility_id,case_id),
+  REFERENCES medicuria_operations.mortuary_cases(cell_id,facility_id,case_id),
  UNIQUE(cell_id,facility_id,case_id,case_version),
  CHECK(evidence_ref<>''),
  CHECK((event_type IN ('STORE','TRANSFER') AND to_storage IS NOT NULL AND receiving_staff_id IS NOT NULL)
@@ -118,10 +118,10 @@ CREATE TABLE synqoria_operations.mortuary_custody_events (
   (seal_ref IS NOT NULL AND condition_code IS NOT NULL)),
  CHECK(event_type<>'HANDOVER' OR (witness_staff_id IS NOT NULL AND belongings_ref IS NOT NULL))
 );
-CREATE INDEX mortuary_custody_chain ON synqoria_operations.mortuary_custody_events
+CREATE INDEX mortuary_custody_chain ON medicuria_operations.mortuary_custody_events
  (cell_id,facility_id,case_id,case_version DESC);
 
-CREATE TABLE synqoria_operations.mortuary_release_reviews (
+CREATE TABLE medicuria_operations.mortuary_release_reviews (
  approval_id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -133,13 +133,13 @@ CREATE TABLE synqoria_operations.mortuary_release_reviews (
  case_version bigint NOT NULL CHECK(case_version>=1),
  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  FOREIGN KEY(cell_id,facility_id,case_id)
-  REFERENCES synqoria_operations.mortuary_cases(cell_id,facility_id,case_id),
+  REFERENCES medicuria_operations.mortuary_cases(cell_id,facility_id,case_id),
  UNIQUE(cell_id,facility_id,case_id,stage),
  UNIQUE(cell_id,facility_id,case_id,actor_id),
  CHECK(authority_ref<>'' AND recipient_ref<>'')
 );
 
-CREATE TABLE synqoria_operations.mortuary_commands (
+CREATE TABLE medicuria_operations.mortuary_commands (
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
  actor_id uuid NOT NULL,
@@ -150,10 +150,10 @@ CREATE TABLE synqoria_operations.mortuary_commands (
  recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  PRIMARY KEY(cell_id,facility_id,actor_id,command_id),
  FOREIGN KEY(cell_id,facility_id,case_id)
-  REFERENCES synqoria_operations.mortuary_cases(cell_id,facility_id,case_id),
+  REFERENCES medicuria_operations.mortuary_cases(cell_id,facility_id,case_id),
  CHECK((case_id IS NULL)=(result_version IS NULL))
 );
-CREATE TABLE synqoria_operations.mortuary_audit_events (
+CREATE TABLE medicuria_operations.mortuary_audit_events (
  event_id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -167,12 +167,12 @@ CREATE TABLE synqoria_operations.mortuary_audit_events (
  evidence_hash char(64) NOT NULL CHECK(evidence_hash ~ '^[a-f0-9]{64}$'),
  occurred_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  FOREIGN KEY(cell_id,facility_id,case_id)
-  REFERENCES synqoria_operations.mortuary_cases(cell_id,facility_id,case_id),
+  REFERENCES medicuria_operations.mortuary_cases(cell_id,facility_id,case_id),
  UNIQUE(cell_id,facility_id,case_id,case_version)
 );
-ALTER TABLE synqoria_operations.mortuary_audit_events
+ALTER TABLE medicuria_operations.mortuary_audit_events
  ADD UNIQUE(cell_id,facility_id,event_id);
-CREATE TABLE synqoria_operations.mortuary_outbox (
+CREATE TABLE medicuria_operations.mortuary_outbox (
  event_id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -183,10 +183,10 @@ CREATE TABLE synqoria_operations.mortuary_outbox (
  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  published_at timestamptz,
  FOREIGN KEY(cell_id,facility_id,event_id)
-  REFERENCES synqoria_operations.mortuary_audit_events(cell_id,facility_id,event_id),
+  REFERENCES medicuria_operations.mortuary_audit_events(cell_id,facility_id,event_id),
  CHECK(NOT(payload ? 'name') AND NOT(payload ? 'death_ref'))
 );
-CREATE INDEX mortuary_pending_events ON synqoria_operations.mortuary_outbox
+CREATE INDEX mortuary_pending_events ON medicuria_operations.mortuary_outbox
 (created_at,event_id) WHERE published_at IS NULL;
 
 -- Always-on tenant/facility isolation, even when queried by table owner.
@@ -198,24 +198,24 @@ BEGIN
   'mortuary_custody_events','mortuary_release_reviews','mortuary_commands',
   'mortuary_audit_events','mortuary_outbox']
  LOOP
-  EXECUTE format('ALTER TABLE synqoria_operations.%I ENABLE ROW LEVEL SECURITY',rel);
-  EXECUTE format('ALTER TABLE synqoria_operations.%I FORCE ROW LEVEL SECURITY',rel);
-  EXECUTE format('REVOKE ALL ON synqoria_operations.%I FROM PUBLIC',rel);
+  EXECUTE format('ALTER TABLE medicuria_operations.%I ENABLE ROW LEVEL SECURITY',rel);
+  EXECUTE format('ALTER TABLE medicuria_operations.%I FORCE ROW LEVEL SECURITY',rel);
+  EXECUTE format('REVOKE ALL ON medicuria_operations.%I FROM PUBLIC',rel);
   EXECUTE format(
-   'CREATE POLICY mortuary_cell_facility ON synqoria_operations.%I FOR ALL ' ||
-   'TO synqoria_operations_runtime ' ||
-   'USING (cell_id=NULLIF(current_setting(''synqoria.cell'',true),'''')::uuid ' ||
-   'AND facility_id=NULLIF(current_setting(''synqoria.facility'',true),'''')::uuid) ' ||
-   'WITH CHECK (cell_id=NULLIF(current_setting(''synqoria.cell'',true),'''')::uuid ' ||
-   'AND facility_id=NULLIF(current_setting(''synqoria.facility'',true),'''')::uuid)',rel);
+   'CREATE POLICY mortuary_cell_facility ON medicuria_operations.%I FOR ALL ' ||
+   'TO medicuria_operations_runtime ' ||
+   'USING (cell_id=NULLIF(current_setting(''medicuria.cell'',true),'''')::uuid ' ||
+   'AND facility_id=NULLIF(current_setting(''medicuria.facility'',true),'''')::uuid) ' ||
+   'WITH CHECK (cell_id=NULLIF(current_setting(''medicuria.cell'',true),'''')::uuid ' ||
+   'AND facility_id=NULLIF(current_setting(''medicuria.facility'',true),'''')::uuid)',rel);
  END LOOP;
 END $rls$;
-GRANT SELECT,INSERT,UPDATE ON synqoria_operations.mortuary_cases TO synqoria_operations_runtime;
-GRANT SELECT ON synqoria_operations.mortuary_authority_evidence TO synqoria_operations_runtime;
-GRANT SELECT ON synqoria_operations.mortuary_legal_holds TO synqoria_operations_runtime;
-GRANT SELECT,INSERT ON synqoria_operations.mortuary_custody_events TO synqoria_operations_runtime;
-GRANT SELECT,INSERT ON synqoria_operations.mortuary_release_reviews TO synqoria_operations_runtime;
-GRANT SELECT,INSERT,UPDATE ON synqoria_operations.mortuary_commands TO synqoria_operations_runtime;
-GRANT SELECT,INSERT ON synqoria_operations.mortuary_audit_events TO synqoria_operations_runtime;
-GRANT SELECT,INSERT ON synqoria_operations.mortuary_outbox TO synqoria_operations_runtime;
+GRANT SELECT,INSERT,UPDATE ON medicuria_operations.mortuary_cases TO medicuria_operations_runtime;
+GRANT SELECT ON medicuria_operations.mortuary_authority_evidence TO medicuria_operations_runtime;
+GRANT SELECT ON medicuria_operations.mortuary_legal_holds TO medicuria_operations_runtime;
+GRANT SELECT,INSERT ON medicuria_operations.mortuary_custody_events TO medicuria_operations_runtime;
+GRANT SELECT,INSERT ON medicuria_operations.mortuary_release_reviews TO medicuria_operations_runtime;
+GRANT SELECT,INSERT,UPDATE ON medicuria_operations.mortuary_commands TO medicuria_operations_runtime;
+GRANT SELECT,INSERT ON medicuria_operations.mortuary_audit_events TO medicuria_operations_runtime;
+GRANT SELECT,INSERT ON medicuria_operations.mortuary_outbox TO medicuria_operations_runtime;
 COMMIT;

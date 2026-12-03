@@ -25,8 +25,8 @@
         "java",
         "-ea",
         "-cp",
-        "/mnt/data/synqoria_run/v420_classes",
-        "org.synqoria.scheduling.AppointmentLockedSnapshotTest"
+        "/mnt/data/former-product_run/v420_classes",
+        "org.former-product.scheduling.AppointmentLockedSnapshotTest"
       ],
       "exit_code": 0,
       "stdout": "PASS AppointmentLockedSnapshotTest assertions=13\n",
@@ -54,8 +54,8 @@
         "java",
         "-ea",
         "-cp",
-        "/mnt/data/synqoria_run/v420_classes",
-        "org.synqoria.scheduling.AppointmentIdempotencyStoreTest"
+        "/mnt/data/former-product_run/v420_classes",
+        "org.former-product.scheduling.AppointmentIdempotencyStoreTest"
       ],
       "exit_code": 0,
       "stdout": "PASS AppointmentIdempotencyStoreTest assertions=16\n",
@@ -70,8 +70,8 @@
         "java",
         "-ea",
         "-cp",
-        "/mnt/data/synqoria_run/v420_classes",
-        "org.synqoria.scheduling.AppointmentAuditStoreTest"
+        "/mnt/data/former-product_run/v420_classes",
+        "org.former-product.scheduling.AppointmentAuditStoreTest"
       ],
       "exit_code": 0,
       "stdout": "PASS AppointmentAuditStoreTest assertions=13\n",
@@ -86,8 +86,8 @@
         "java",
         "-ea",
         "-cp",
-        "/mnt/data/synqoria_run/v420_classes",
-        "org.synqoria.scheduling.AppointmentOutboxStoreTest"
+        "/mnt/data/former-product_run/v420_classes",
+        "org.former-product.scheduling.AppointmentOutboxStoreTest"
       ],
       "exit_code": 0,
       "stdout": "PASS AppointmentOutboxStoreTest assertions=13\n",
@@ -102,8 +102,8 @@
         "java",
         "-ea",
         "-cp",
-        "/mnt/data/synqoria_run/v420_classes",
-        "org.synqoria.scheduling.AppointmentCommandAdmissionTest"
+        "/mnt/data/former-product_run/v420_classes",
+        "org.former-product.scheduling.AppointmentCommandAdmissionTest"
       ],
       "exit_code": 0,
       "stdout": "PASS AppointmentCommandAdmissionTest assertions=11\n",
@@ -118,8 +118,8 @@
         "java",
         "-ea",
         "-cp",
-        "/mnt/data/synqoria_run/v420_classes",
-        "org.synqoria.scheduling.AppointmentRestrictedTransactionTest"
+        "/mnt/data/former-product_run/v420_classes",
+        "org.former-product.scheduling.AppointmentRestrictedTransactionTest"
       ],
       "exit_code": 0,
       "stdout": "PASS AppointmentRestrictedTransactionTest assertions=10\n",
@@ -134,8 +134,8 @@
         "java",
         "-ea",
         "-cp",
-        "/mnt/data/synqoria_run/v420_classes",
-        "org.synqoria.scheduling.AppointmentTransitionCommandTest"
+        "/mnt/data/former-product_run/v420_classes",
+        "org.former-product.scheduling.AppointmentTransitionCommandTest"
       ],
       "exit_code": 0,
       "stdout": "PASS AppointmentTransitionCommandTest assertions=11\n",
@@ -150,8 +150,8 @@
         "java",
         "-ea",
         "-cp",
-        "/mnt/data/synqoria_run/v420_classes",
-        "org.synqoria.scheduling.AppointmentTransitionServiceTest"
+        "/mnt/data/former-product_run/v420_classes",
+        "org.former-product.scheduling.AppointmentTransitionServiceTest"
       ],
       "exit_code": 0,
       "stdout": "PASS AppointmentTransitionServiceTest assertions=12\n",
@@ -179,8 +179,8 @@
         "java",
         "-ea",
         "-cp",
-        "/mnt/data/synqoria_run/v420_classes",
-        "org.synqoria.scheduling.AppointmentTableRoleFenceTest"
+        "/mnt/data/former-product_run/v420_classes",
+        "org.former-product.scheduling.AppointmentTableRoleFenceTest"
       ],
       "exit_code": 0,
       "stdout": "PASS AppointmentTableRoleFenceTest assertions=12\n",
@@ -195,8 +195,8 @@
         "java",
         "-ea",
         "-cp",
-        "/mnt/data/synqoria_run/v420_classes",
-        "org.synqoria.scheduling.AppointmentActorPseudonymTest"
+        "/mnt/data/former-product_run/v420_classes",
+        "org.former-product.scheduling.AppointmentActorPseudonymTest"
       ],
       "exit_code": 0,
       "stdout": "PASS AppointmentActorPseudonymTest assertions=8\n",
@@ -211,8 +211,8 @@
         "java",
         "-ea",
         "-cp",
-        "/mnt/data/synqoria_run/v420_classes",
-        "org.synqoria.scheduling.AppointmentAuditIntegrityReaderTest"
+        "/mnt/data/former-product_run/v420_classes",
+        "org.former-product.scheduling.AppointmentAuditIntegrityReaderTest"
       ],
       "exit_code": 0,
       "stdout": "PASS AppointmentAuditIntegrityReaderTest assertions=10\n",
@@ -227,8 +227,8 @@
         "java",
         "-ea",
         "-cp",
-        "/mnt/data/synqoria_run/v420_classes",
-        "org.synqoria.scheduling.AppointmentStatusReadServiceTest"
+        "/mnt/data/former-product_run/v420_classes",
+        "org.former-product.scheduling.AppointmentStatusReadServiceTest"
       ],
       "exit_code": 0,
       "stdout": "PASS AppointmentStatusReadServiceTest assertions=11\n",
@@ -243,8 +243,8 @@
         "java",
         "-ea",
         "-cp",
-        "/mnt/data/synqoria_run/v420_classes",
-        "org.synqoria.scheduling.AppointmentTransitionFailureMatrixTest"
+        "/mnt/data/former-product_run/v420_classes",
+        "org.former-product.scheduling.AppointmentTransitionFailureMatrixTest"
       ],
       "exit_code": 0,
       "stdout": "PASS AppointmentTransitionFailureMatrixTest assertions=25\n",
@@ -259,8 +259,8 @@
         "java",
         "-ea",
         "-cp",
-        "/mnt/data/synqoria_run/v420_classes",
-        "org.synqoria.scheduling.AppointmentCommitProofTest"
+        "/mnt/data/former-product_run/v420_classes",
+        "org.former-product.scheduling.AppointmentCommitProofTest"
       ],
       "exit_code": 0,
       "stdout": "PASS AppointmentCommitProofTest assertions=6\n",
@@ -275,8 +275,8 @@
         "java",
         "-ea",
         "-cp",
-        "/mnt/data/synqoria_run/v420_classes",
-        "org.synqoria.scheduling.AppointmentFreshConnectionRetryTest"
+        "/mnt/data/former-product_run/v420_classes",
+        "org.former-product.scheduling.AppointmentFreshConnectionRetryTest"
       ],
       "exit_code": 0,
       "stdout": "PASS AppointmentFreshConnectionRetryTest assertions=17\n",
@@ -291,8 +291,8 @@
         "java",
         "-ea",
         "-cp",
-        "/mnt/data/synqoria_run/v420_classes",
-        "org.synqoria.scheduling.AppointmentSqlBudgetTest"
+        "/mnt/data/former-product_run/v420_classes",
+        "org.former-product.scheduling.AppointmentSqlBudgetTest"
       ],
       "exit_code": 0,
       "stdout": "PASS AppointmentSqlBudgetTest assertions=6\n",
@@ -307,8 +307,8 @@
         "java",
         "-ea",
         "-cp",
-        "/mnt/data/synqoria_run/v420_classes",
-        "org.synqoria.scheduling.AppointmentLifecycleParityTest"
+        "/mnt/data/former-product_run/v420_classes",
+        "org.former-product.scheduling.AppointmentLifecycleParityTest"
       ],
       "exit_code": 0,
       "stdout": "PASS AppointmentLifecycleParityTest assertions=38 (36 transition pairs + 2 denial checks)\n",
@@ -323,8 +323,8 @@
         "java",
         "-ea",
         "-cp",
-        "/mnt/data/synqoria_run/v420_classes",
-        "org.synqoria.scheduling.AppointmentReplayProofTest"
+        "/mnt/data/former-product_run/v420_classes",
+        "org.former-product.scheduling.AppointmentReplayProofTest"
       ],
       "exit_code": 0,
       "stdout": "PASS AppointmentReplayProofTest assertions=4\n",

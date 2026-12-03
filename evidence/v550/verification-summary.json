@@ -19,8 +19,8 @@
         "-encoding",
         "UTF-8",
         "-d",
-        "/mnt/data/synqoria_v55_build/classes",
-        "@/mnt/data/synqoria_v55_build/all-sources.txt"
+        "/mnt/data/former-product_v55_build/classes",
+        "@/mnt/data/former-product_v55_build/all-sources.txt"
       ],
       "log": "evidence/v550/compile.log"
     },
@@ -32,8 +32,8 @@
       "command": [
         "java",
         "-cp",
-        "/mnt/data/synqoria_v55_build/classes",
-        "org.synqoria.triage.TriageAuditContinuityTest"
+        "/mnt/data/former-product_v55_build/classes",
+        "org.former-product.triage.TriageAuditContinuityTest"
       ],
       "log": "evidence/v550/genesis_audit.log"
     },
@@ -45,8 +45,8 @@
       "command": [
         "java",
         "-cp",
-        "/mnt/data/synqoria_v55_build/classes",
-        "org.synqoria.triage.TriageWorkflowBatchesTest"
+        "/mnt/data/former-product_v55_build/classes",
+        "org.former-product.triage.TriageWorkflowBatchesTest"
       ],
       "log": "evidence/v550/triage_domain_60.log"
     },
@@ -58,8 +58,8 @@
       "command": [
         "java",
         "-cp",
-        "/mnt/data/synqoria_v55_build/classes",
-        "org.synqoria.triage.TriagePersistenceIntegrationTest"
+        "/mnt/data/former-product_v55_build/classes",
+        "org.former-product.triage.TriagePersistenceIntegrationTest"
       ],
       "log": "evidence/v550/triage_txn.log"
     },
@@ -71,8 +71,8 @@
       "command": [
         "java",
         "-cp",
-        "/mnt/data/synqoria_v55_build/classes",
-        "org.synqoria.triage.TriageJourneyIntegrationTest"
+        "/mnt/data/former-product_v55_build/classes",
+        "org.former-product.triage.TriageJourneyIntegrationTest"
       ],
       "log": "evidence/v550/triage_journey.log"
     },
@@ -84,8 +84,8 @@
       "command": [
         "java",
         "-cp",
-        "/mnt/data/synqoria_v55_build/classes",
-        "org.synqoria.triage.TriageGenesisBatchesTest",
+        "/mnt/data/former-product_v55_build/classes",
+        "org.former-product.triage.TriageGenesisBatchesTest",
         "P06-B0229"
       ],
       "log": "evidence/v550/genesis_12.log"
@@ -98,8 +98,8 @@
       "command": [
         "java",
         "-cp",
-        "/mnt/data/synqoria_v55_build/classes",
-        "org.synqoria.triage.TriageAuthenticatedFeatureBatchesTest",
+        "/mnt/data/former-product_v55_build/classes",
+        "org.former-product.triage.TriageAuthenticatedFeatureBatchesTest",
         "P06-B0169"
       ],
       "log": "evidence/v550/authenticated_gateway.log"
@@ -112,8 +112,8 @@
       "command": [
         "java",
         "-cp",
-        "/mnt/data/synqoria_v55_build/classes",
-        "org.synqoria.triage.TriageAuthenticatedReadBatchesTest",
+        "/mnt/data/former-product_v55_build/classes",
+        "org.former-product.triage.TriageAuthenticatedReadBatchesTest",
         "P06-B0218"
       ],
       "log": "evidence/v550/authenticated_read.log"
@@ -126,8 +126,8 @@
       "command": [
         "java",
         "-cp",
-        "/mnt/data/synqoria_v55_build/classes",
-        "org.synqoria.triage.TriageHttpBoundaryBatchesTest",
+        "/mnt/data/former-product_v55_build/classes",
+        "org.former-product.triage.TriageHttpBoundaryBatchesTest",
         "P06-B0241"
       ],
       "log": "evidence/v550/http_regression.log"
@@ -233,7 +233,7 @@
       "name": "read_http",
       "passed": true,
       "exit_code": 0,
-      "command": "java -cp /mnt/data/synqoria_v55_build/classes org.synqoria.triage.TriageReadHttpIntegrationTest",
+      "command": "java -cp /mnt/data/former-product_v55_build/classes org.former-product.triage.TriageReadHttpIntegrationTest",
       "log": "evidence/v550/read_http.log",
       "basis": "separately executed actual test"
     },

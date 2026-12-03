@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0060: bind every clinical admission to the deployment's
+ * Medicuria P03-B0060: bind every clinical admission to the deployment's
  * single authoritative hospital tenant and facility.
  *
  * A valid staff cookie from another hospital cannot be replayed into this
@@ -13,10 +13,10 @@ export class ClinicalCellAffinityError extends Error{
 const deny=()=>{throw new ClinicalCellAffinityError();};
 export function requireClinicalCellAffinity(staff,env){
  if(!staff||typeof staff!=="object"||!env||typeof env!=="object"||
-    !UUID.test(env.SYNQORIA_EXPECTED_TENANT_ID)||
-    !UUID.test(env.SYNQORIA_EXPECTED_FACILITY_ID)||
+    !UUID.test(env.MEDICURIA_EXPECTED_TENANT_ID)||
+    !UUID.test(env.MEDICURIA_EXPECTED_FACILITY_ID)||
     !UUID.test(staff.tenantId)||!UUID.test(staff.facilityId)||
-    staff.tenantId!==env.SYNQORIA_EXPECTED_TENANT_ID||
-    staff.facilityId!==env.SYNQORIA_EXPECTED_FACILITY_ID)deny();
+    staff.tenantId!==env.MEDICURIA_EXPECTED_TENANT_ID||
+    staff.facilityId!==env.MEDICURIA_EXPECTED_FACILITY_ID)deny();
  return Object.freeze({tenantId:staff.tenantId,facilityId:staff.facilityId});
 }

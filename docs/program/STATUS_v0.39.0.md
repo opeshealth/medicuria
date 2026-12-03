@@ -1,4 +1,4 @@
-# SYNQORIA v0.39.0 — engineering checkpoint
+# MEDICURIA v0.39.0 — engineering checkpoint
 
 - **version**: 0.39.0
 - **source**: 0.38.0 verified 1201/1201 hashes

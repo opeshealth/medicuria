@@ -39,7 +39,7 @@ jobs:
           node-version: '24'
       - name: Build and boot synthetic stack with the e2e overlay (no governed value is set in CI)
         env:
-          SYNQORIA_M05_TEST_CHARTER: '1'
+          MEDICURIA_M05_TEST_CHARTER: '1'
         run: bash deploy/synthetic/e2e/up-e2e.sh
       - name: Install browser driver
         run: npm install --no-save --no-audit --no-fund playwright-core@1.48.2

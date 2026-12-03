@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0041 — positive patient-by-patient disclosure authority.
+ * Medicuria P03-B0041 — positive patient-by-patient disclosure authority.
  *
  * Staff authentication and facility membership are NOT authorization to read
  * an arbitrary patient record. When enabled by the server, request a fresh,

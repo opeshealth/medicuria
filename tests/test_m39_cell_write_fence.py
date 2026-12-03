@@ -14,18 +14,18 @@ class CellWriteFence(unittest.TestCase):
         self.assertEqual([], generate.problems())
 
     def test_the_management_plane_waits_for_every_fenced_database(self):
-        java = generate.lf(ROOT / "services/cell-lifecycle-core/src/main/java/org/synqoria/fleet/CellFenceService.java")
+        java = generate.lf(ROOT / "services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/CellFenceService.java")
         listed = re.findall(r'"([a-z-]+)"', re.search(r"DATABASES=List\.of\((.*?)\);", java, re.S).group(1))
         self.assertEqual(sorted([*generate.SERVICES, "clinical-core"]), listed)
 
     def test_the_chart_declares_the_placement_to_every_fenced_process(self):
-        chart = ROOT / "deploy/production/chart/synqoria/templates"
+        chart = ROOT / "deploy/production/chart/medicuria/templates"
         services = generate.lf(chart / "services.yaml")
         excluded = re.search(r'not \(has \$name \(list ([^)]*)\)\)', services).group(1)
         self.assertEqual({"cell-lifecycle-core", "reliability-core"}, set(re.findall(r'"([a-z-]+)"', excluded)))
         self.assertTrue(set(re.findall(r'"([a-z-]+)"', excluded)) <= set(generate.NOT_FENCED))
         for text in (services, generate.lf(chart / "workers.yaml")):
-            self.assertEqual(1, text.count('include "synqoria.cellPlacementEnv"'))
+            self.assertEqual(1, text.count('include "medicuria.cellPlacementEnv"'))
 
     def test_every_connection_of_a_fenced_service_declares_the_placement(self):
         for service in generate.SERVICES:

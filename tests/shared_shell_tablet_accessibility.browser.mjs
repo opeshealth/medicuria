@@ -8,7 +8,7 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const require=createRequire(path.join(root,"package.json"));
 const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||"playwright-core");
 const webpack=require("next/dist/compiled/webpack/webpack").webpack;
-const temporary=await mkdtemp(path.join(tmpdir(),"synqoria-shell-tablet-"));
+const temporary=await mkdtemp(path.join(tmpdir(),"medicuria-shell-tablet-"));
 const reactRoot=path.dirname(require.resolve("react/package.json",{paths:[path.join(root,"apps/web")]}));
 const reactDomRoot=path.dirname(require.resolve("react-dom/package.json",{paths:[path.join(root,"apps/web")]}));
 const scenarios=[];let context,assertionGroups=0;
@@ -23,7 +23,7 @@ try{
   'import{AppShell}from '+JSON.stringify(path.join(root,"apps/web/components/app-shell/AppShell.tsx"))+';',
   'function Fixture(){',
   'const[route,setRoute]=useState(location.pathname);',
-  'window.__route=href=>{history.pushState({},"",href);setRoute(href);window.dispatchEvent(new Event("synqoria:navigation-change"));};',
+  'window.__route=href=>{history.pushState({},"",href);setRoute(href);window.dispatchEvent(new Event("medicuria:navigation-change"));};',
   'return <AppShell shell="workforce" state={{signedIn:true,identityReady:true,user:"Synthetic staff",facility:"Synthetic facility",statuses:{M01:"check",M04:"check",M05:"check",M06:"check",M09:"check",M10:"check",M11:"check",M12:"check",M13:"available",M19:"check",M20:"check",M28:"check"}}}><h1>Existing task</h1><button id="primary-action" style={{minHeight:44,padding:8}}>Existing primary action</button></AppShell>;',
   '}createRoot(document.getElementById("root")).render(<React.StrictMode><Fixture/></React.StrictMode>);'
  ].join("\n"));
@@ -144,6 +144,6 @@ try{
  console.log(JSON.stringify({assertionGroups,scenarios,unobscuredFocusWidths:focusResults,clinicalWrites:0,liveHospitalIntegration:false}));
 }finally{
  await context?.close();
- if(!temporary.startsWith(path.join(tmpdir(),"synqoria-shell-tablet-")))throw Error("unsafe_fixture_path");
+ if(!temporary.startsWith(path.join(tmpdir(),"medicuria-shell-tablet-")))throw Error("unsafe_fixture_path");
  await rm(temporary,{recursive:true,force:true,maxRetries:5,retryDelay:100});
 }

@@ -2,7 +2,7 @@
 
 **Status (2026-12-03): two configurable adapters, both refusing until configured.** The M02 appointment reader and the standards-based study viewer launch exist and are wired in the production composition root. The modality worklist port (section 4) still refuses. No PACS vendor code, real endpoint, credential, DICOM stack or image handling exists in this repository. No real PACS, viewer, scanner or image has been exercised: the PACS in the tests is synthetic. Nothing here is a clinical approval or an interoperability claim.
 
-Code: `services/clinical-core/src/main/java/org/synqoria/imaging/ImagingPorts.java`. `M02AppointmentReader.java` and `IhePacsViewer.java` beside it. Schema: `services/clinical-core/db/migration/V100..V104` and `V148`. Behaviour proof: `ImagingPgIntegrationTest` (booking, double-link race, viewer-launch refusal), `ImagingConnectedPgIntegrationTest` (real packaged M02 over HTTPS, synthetic DICOMweb PACS, report delivery), `ImagingModuleGateTest` (refusing defaults; absent, partial or unsafe configuration).
+Code: `services/clinical-core/src/main/java/org/medicuria/imaging/ImagingPorts.java`. `M02AppointmentReader.java` and `IhePacsViewer.java` beside it. Schema: `services/clinical-core/db/migration/V100..V104` and `V148`. Behaviour proof: `ImagingPgIntegrationTest` (booking, double-link race, viewer-launch refusal), `ImagingConnectedPgIntegrationTest` (real packaged M02 over HTTPS, synthetic DICOMweb PACS, report delivery), `ImagingModuleGateTest` (refusing defaults; absent, partial or unsafe configuration).
 
 ## 1. Standards used (shape only, never values)
 HL7 FHIR R4: `ServiceRequest` (the imaging request), `ImagingStudy` (acquisition reference: StudyInstanceUID, numberOfSeries, numberOfInstances), `DiagnosticReport` (report versions, amendment as a new version), `Task`-style hand-offs only through the outbox. DICOM: Accession Number (0008,0050) and Study Instance UID (0020,000D) by REFERENCE; Modality (0008,0060) validated by shape (1-4 upper-case letters), no modality vocabulary is shipped. IHE: SWF/RAD workflow vocabulary for the scheduled-procedure and viewer-launch seams (RAD-4 / RAD-5 style modality worklist, RAD-69 style image availability) - named for orientation, no profile conformance is claimed. Terminology (SNOMED CT, LOINC, RadLex): procedure codes are stored as system + code + display and checked for shape only; their meaning is the M30 terminology service's. ISO 14971 hazard linkage is listed in the PR body (H03/H04/H05 of architecture v2.1).
@@ -17,10 +17,10 @@ Port: `SchedulingReadContract.appointment(actor, appointmentId) -> Optional<Appo
 
 | Setting | Value |
 |---|---|
-| `SYNQORIA_M12_SCHEDULING_ORIGIN` | `https://` origin of scheduling-core, no path |
-| `SYNQORIA_M12_SCHEDULING_ISSUER`, `_AUDIENCE` | Issuer and audience that M02 accepts |
-| `SYNQORIA_M12_SCHEDULING_SERVICE_ACTOR_ID` | UUID of the dedicated reader identity |
-| `SYNQORIA_M12_SCHEDULING_TOKEN_DIR` | Absolute directory with `<facility uuid>.jwt`, permissions exactly `m02:read` and `m02:read_patient` |
+| `MEDICURIA_M12_SCHEDULING_ORIGIN` | `https://` origin of scheduling-core, no path |
+| `MEDICURIA_M12_SCHEDULING_ISSUER`, `_AUDIENCE` | Issuer and audience that M02 accepts |
+| `MEDICURIA_M12_SCHEDULING_SERVICE_ACTOR_ID` | UUID of the dedicated reader identity |
+| `MEDICURIA_M12_SCHEDULING_TOKEN_DIR` | Absolute directory with `<facility uuid>.jwt`, permissions exactly `m02:read` and `m02:read_patient` |
 * Exclusivity: one live M12 link per M02 appointment and one live booking per request are database constraints (`imaging_booking_one_active_per_appointment`, `imaging_booking_one_active_per_request`); a reschedule releases the old link (`BOOKING_RELEASED`, reason `RESCHEDULED`) in the same transaction.
 
 ## 3. M35 PACS viewer launch (scope C seam, fail closed)
@@ -31,19 +31,19 @@ Port: `PacsViewerPort.launch(actor, StudyReference(accessionNumber, studyInstanc
 * RAD-106 defines no authentication. **The viewer must verify the token signature, audience, expiry and `study_uid`, and accept each `jti` once.** A viewer that ignores the token must not be configured here.
 * The PACS Patient ID must be the Medicuria patient UUID. A PACS that files studies under another number answers `pacs_study_mismatch` until a governed identifier mapping is approved and built.
 * Reasons returned: `pacs_launch_ready`, `pacs_adapter_not_configured`, `pacs_credential_unavailable`, `pacs_credential_refused`, `pacs_study_not_found`, `pacs_study_mismatch`, `pacs_unavailable`; from the web tier `viewer_origin_not_configured` and `viewer_origin_mismatch`. The PACS is contacted between two short transactions, so a slow PACS never holds a clinical row.
-* The web tier passes an address to the browser only when its origin equals `SYNQORIA_M12_PACS_VIEWER_ORIGIN`. S05 opens it in a new tab with no opener and no referrer.
+* The web tier passes an address to the browser only when its origin equals `MEDICURIA_M12_PACS_VIEWER_ORIGIN`. S05 opens it in a new tab with no opener and no referrer.
 
 | Setting | Value |
 |---|---|
-| `SYNQORIA_M12_PACS_VIEWER_URL` | `https://` Invoke Image Display endpoint, no query |
-| `SYNQORIA_M12_PACS_DICOMWEB_URL` | `https://` DICOMweb base address |
-| `SYNQORIA_M12_PACS_CREDENTIAL_DIR` | Absolute directory with `<facility uuid>.token` (QIDO-RS bearer) and `<facility uuid>.pem` (PKCS#8 RSA signing key, 2048 bits or more) |
-| `SYNQORIA_M12_PACS_LAUNCH_ISSUER`, `_LAUNCH_AUDIENCE` | Token issuer and audience agreed with the viewer |
-| `SYNQORIA_M12_PACS_LAUNCH_SECONDS` | Optional, 30 to 300 |
-| `SYNQORIA_M12_PACS_VIEWER_ORIGIN` (web) | `https://` origin of the viewer |
+| `MEDICURIA_M12_PACS_VIEWER_URL` | `https://` Invoke Image Display endpoint, no query |
+| `MEDICURIA_M12_PACS_DICOMWEB_URL` | `https://` DICOMweb base address |
+| `MEDICURIA_M12_PACS_CREDENTIAL_DIR` | Absolute directory with `<facility uuid>.token` (QIDO-RS bearer) and `<facility uuid>.pem` (PKCS#8 RSA signing key, 2048 bits or more) |
+| `MEDICURIA_M12_PACS_LAUNCH_ISSUER`, `_LAUNCH_AUDIENCE` | Token issuer and audience agreed with the viewer |
+| `MEDICURIA_M12_PACS_LAUNCH_SECONDS` | Optional, 30 to 300 |
+| `MEDICURIA_M12_PACS_VIEWER_ORIGIN` (web) | `https://` origin of the viewer |
 
 The production chart sets all of these from `imaging.scheduling` and `imaging.pacs`, with one rotating external secret per facility and egress only to `imaging.pacs.cidrs`.
-* Without configuration, `RefusingPacsViewerPort` returns `available=false, reason=pacs_adapter_not_configured`. In this case and in every outage, `POST /api/v1/imaging/requests/{id}/viewer-launch` answers 200 with the unavailable status AND the preserved study metadata (accession, StudyInstanceUID, series/instance counts, outcome), and appends `PACS_LAUNCH_REFUSED` (or `PACS_LAUNCHED`) to the hash-chained ledger with the authorization reference. S05 states that SYNQORIA makes no claim of certified image interpretation.
+* Without configuration, `RefusingPacsViewerPort` returns `available=false, reason=pacs_adapter_not_configured`. In this case and in every outage, `POST /api/v1/imaging/requests/{id}/viewer-launch` answers 200 with the unavailable status AND the preserved study metadata (accession, StudyInstanceUID, series/instance counts, outcome), and appends `PACS_LAUNCH_REFUSED` (or `PACS_LAUNCHED`) to the hash-chained ledger with the authorization reference. S05 states that Medicuria makes no claim of certified image interpretation.
 * Outage behaviour required by architecture v2.1: PACS/object-service outage marks the viewer unavailable, preserves metadata and queues only allowed operations. M12 queues nothing for the PACS today.
 
 ## 4. M35 modality worklist (scope C seam, fail closed)

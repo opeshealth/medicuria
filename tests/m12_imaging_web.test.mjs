@@ -9,11 +9,11 @@ const REF="SYNTH-AUTH-REF-0001";
 
 test("M12 BFF is dark: it needs BOTH the explicit flag and a well-formed authorization reference", () => {
  assert.equal(im.moduleAuthorized({}),false);
- assert.equal(im.moduleAuthorized({SYNQORIA_M12_ENABLED:"true"}),false);
- assert.equal(im.moduleAuthorized({SYNQORIA_M12_AUTHORIZATION_REF:REF}),false);
- for (const flag of ["TRUE","1","yes","True","false",""]) assert.equal(im.moduleAuthorized({SYNQORIA_M12_ENABLED:flag,SYNQORIA_M12_AUTHORIZATION_REF:REF}),false,flag);
- for (const ref of ["","short","has spaces in it 12345","x".repeat(201)]) assert.equal(im.moduleAuthorized({SYNQORIA_M12_ENABLED:"true",SYNQORIA_M12_AUTHORIZATION_REF:ref}),false,ref);
- assert.equal(im.moduleAuthorized({SYNQORIA_M12_ENABLED:"true",SYNQORIA_M12_AUTHORIZATION_REF:REF}),true);
+ assert.equal(im.moduleAuthorized({MEDICURIA_M12_ENABLED:"true"}),false);
+ assert.equal(im.moduleAuthorized({MEDICURIA_M12_AUTHORIZATION_REF:REF}),false);
+ for (const flag of ["TRUE","1","yes","True","false",""]) assert.equal(im.moduleAuthorized({MEDICURIA_M12_ENABLED:flag,MEDICURIA_M12_AUTHORIZATION_REF:REF}),false,flag);
+ for (const ref of ["","short","has spaces in it 12345","x".repeat(201)]) assert.equal(im.moduleAuthorized({MEDICURIA_M12_ENABLED:"true",MEDICURIA_M12_AUTHORIZATION_REF:ref}),false,ref);
+ assert.equal(im.moduleAuthorized({MEDICURIA_M12_ENABLED:"true",MEDICURIA_M12_AUTHORIZATION_REF:REF}),true);
  assert.equal(im.REFUSAL,"module_not_authorized");assert.equal(im.NOT_INTEGRATED,"cell_not_integrated");
 });
 
@@ -41,7 +41,7 @@ test("the browser only receives a viewer address on the configured https origin,
  assert.deepEqual(im.pinnedViewer(outage,undefined),outage);
  assert.deepEqual(im.pinnedViewer({error:"not_found"},undefined),{error:"not_found"});
  const proxy=read(root+"app/api/imaging/proxy/[...segments]/route.ts");
- assert.ok(proxy.includes("pinnedViewer(value,process.env.SYNQORIA_M12_PACS_VIEWER_ORIGIN)"));
+ assert.ok(proxy.includes("pinnedViewer(value,process.env.MEDICURIA_M12_PACS_VIEWER_ORIGIN)"));
  assert.ok(proxy.indexOf("pinnedViewer(value,")<proxy.lastIndexOf("NextResponse.json(value"));
 });
 
@@ -70,7 +70,7 @@ test("the idempotency key must be the command id of the body", () => {
 
 test("the M12 proxy checks the gate FIRST, then is authenticated, CSRF protected, origin pinned and bounded", () => {
  const proxy=read(root+"app/api/imaging/proxy/[...segments]/route.ts");
- for (const required of ["moduleAuthorized(process.env)","REFUSAL","NOT_INTEGRATED","opsConfig","opsCheckCsrf","opsCheckOrigin","Idempotency-Key","keyMatchesCommand","Cache-Control",'redirect:"error"',"SYNQORIA_CLINICAL_API_ORIGIN","65536",'parsed.protocol!=="https:"',"lib/imaging/proxy-policy","readBoundedBody"]) assert.ok(proxy.includes(required), required);
+ for (const required of ["moduleAuthorized(process.env)","REFUSAL","NOT_INTEGRATED","opsConfig","opsCheckCsrf","opsCheckOrigin","Idempotency-Key","keyMatchesCommand","Cache-Control",'redirect:"error"',"MEDICURIA_CLINICAL_API_ORIGIN","65536",'parsed.protocol!=="https:"',"lib/imaging/proxy-policy","readBoundedBody"]) assert.ok(proxy.includes(required), required);
  assert.ok(proxy.indexOf("moduleAuthorized(process.env)")<proxy.indexOf("opsConfig()"),"the gate precedes configuration, identity and body handling");
  assert.ok(proxy.indexOf("moduleAuthorized(process.env)")<proxy.indexOf("context.params"),"the gate precedes routing");
  assert.ok(!proxy.includes("localStorage")&&!proxy.includes("PASSWORD")&&!proxy.includes("pacs.example"));

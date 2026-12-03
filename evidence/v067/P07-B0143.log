@@ -1,5 +1,6 @@
+Historical transcription. Original Git blob 4bd44cfa48e704b9c4a859d894a55bf11e43ef5c. See evidence/ARCHIVE.md.
 P07-B0143 | ReplayReceiptIntegrity
-INDIVIDUAL_TEST_CMD: java -cp .classes/143 org.synqoria.longitudinal.inboxops.InboxReplayReceiptIntegrityTest
+INDIVIDUAL_TEST_CMD: java -cp .classes/143 org.former-product.longitudinal.inboxops.InboxReplayReceiptIntegrityTest
 EXIT_CODE: 0
 PASS P07-B0143 ReplayReceiptIntegrity assertions=5
 TEST_ENV: Java 21, isolated pure policy boundary; NO live PostgreSQL, Kafka, OIDC, KMS or production clinical verification

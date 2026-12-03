@@ -1,4 +1,4 @@
-# SYNQORIA v0.48.0 — reconciled cumulative engineering checkpoint
+# MEDICURIA v0.48.0 — reconciled cumulative engineering checkpoint
 
 **New batches implemented and individually focused-tested in this execution: 15/60 (25.00%). Remaining requested batches: 45/60 (75.00%).** P06-B0070–B0084. These are the only 15 counted toward this run's target.
 

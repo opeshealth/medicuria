@@ -1,6 +1,6 @@
 -- P06 M02 draft. QUARANTINE ONLY: NO APPLICATION GRANTS, NO RLS POLICY, NO DEPLOYMENT AUTHORIZATION.
 -- Idempotency key stored only as SHA-256; command digest excludes raw clinical text.
-CREATE TABLE IF NOT EXISTS synqoria_appointment_idempotency_quarantine (
+CREATE TABLE IF NOT EXISTS medicuria_appointment_idempotency_quarantine (
     tenant_id uuid NOT NULL,
     facility_id uuid NOT NULL,
     actor_id uuid NOT NULL,
@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS synqoria_appointment_idempotency_quarantine (
         (state = 'COMMITTED' AND result_revision IS NOT NULL AND event_id IS NOT NULL)
     )
 );
-ALTER TABLE synqoria_appointment_idempotency_quarantine ENABLE ROW LEVEL SECURITY;
-ALTER TABLE synqoria_appointment_idempotency_quarantine FORCE ROW LEVEL SECURITY;
-REVOKE ALL ON synqoria_appointment_idempotency_quarantine FROM PUBLIC;
+ALTER TABLE medicuria_appointment_idempotency_quarantine ENABLE ROW LEVEL SECURITY;
+ALTER TABLE medicuria_appointment_idempotency_quarantine FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON medicuria_appointment_idempotency_quarantine FROM PUBLIC;
 -- No CREATE POLICY, no BYPASSRLS, no application grants. A restricted-role migration review is mandatory.

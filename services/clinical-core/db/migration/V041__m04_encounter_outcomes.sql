@@ -1,4 +1,4 @@
--- SYNQORIA V041 - M04 encounter outcome model: discharge, leave-against-advice, death and admission cancellation as DISTINCT, maker-checker states.
+-- MEDICURIA V041 - M04 encounter outcome model: discharge, leave-against-advice, death and admission cancellation as DISTINCT, maker-checker states.
 -- Additive only, authority-free (policies/grants in db/runtime-authority/R041). One outcome per encounter; a confirmed outcome is final.
 -- This records the workflow state and who proposed/confirmed it. It does NOT decide clinical eligibility: each outcome is proposed by one actor and
 -- must be confirmed by a different actor holding the matching capability (death needs its own). Synthetic-fixture tested only.

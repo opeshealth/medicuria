@@ -7,7 +7,7 @@
     {
       "batch": "P05-B0028",
       "scope": "Scoped reviewer/registrar separation and exact tenant/facility/command/revision fence",
-      "source": "services/clinical-core/src/main/java/org/synqoria/registration/ReviewScopeFence.java",
+      "source": "services/clinical-core/src/main/java/org/former-product/registration/ReviewScopeFence.java",
       "verification_level": "java_unit",
       "verified": true,
       "exit_code": 0,
@@ -16,7 +16,7 @@
     {
       "batch": "P05-B0029",
       "scope": "Idempotency fingerprint and wrong-scope conflict classification; durable atomicity not yet present",
-      "source": "services/clinical-core/src/main/java/org/synqoria/registration/ReviewIdempotencyFence.java",
+      "source": "services/clinical-core/src/main/java/org/former-product/registration/ReviewIdempotencyFence.java",
       "verification_level": "java_unit",
       "verified": true,
       "exit_code": 0,
@@ -25,7 +25,7 @@
     {
       "batch": "P05-B0030",
       "scope": "PHI-free review decision outbox descriptor and stable partition routing",
-      "source": "services/clinical-core/src/main/java/org/synqoria/registration/ReviewOutboxDescriptor.java",
+      "source": "services/clinical-core/src/main/java/org/former-product/registration/ReviewOutboxDescriptor.java",
       "verification_level": "java_unit",
       "verified": true,
       "exit_code": 0,
@@ -34,7 +34,7 @@
     {
       "batch": "P05-B0031",
       "scope": "Digest chain verification with strictly legal approval/revocation state sequence",
-      "source": "services/clinical-core/src/main/java/org/synqoria/registration/ReviewChainVerifier.java",
+      "source": "services/clinical-core/src/main/java/org/former-product/registration/ReviewChainVerifier.java",
       "verification_level": "java_unit",
       "verified": true,
       "exit_code": 0,
@@ -43,7 +43,7 @@
     {
       "batch": "P05-B0032",
       "scope": "Reviewer evidence freshness and expiry fence with bounded clock skew",
-      "source": "services/clinical-core/src/main/java/org/synqoria/registration/ReviewFreshnessWindow.java",
+      "source": "services/clinical-core/src/main/java/org/former-product/registration/ReviewFreshnessWindow.java",
       "verification_level": "java_unit",
       "verified": true,
       "exit_code": 0,

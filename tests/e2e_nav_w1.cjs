@@ -4,13 +4,13 @@
 // refresh, Back/Forward, single active menu item and breadcrumb, EN/FR, mobile layout, denial and session expiry, offline, and the linked
 // journey into the next module. Every case gets exactly one status: PASS, NOT_VERIFIED, BROKEN or BLOCKED. Nothing is inferred from inventory.
 // Usage: node tests/e2e_nav_w1.cjs --module M01|M25
-// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, SYNQORIA_SYNTHETIC_WEB_PORT (13443), E2E_OUT
+// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, MEDICURIA_SYNTHETIC_WEB_PORT (13443), E2E_OUT
 const path = require("node:path");
 const fs = require("node:fs");
 const { execFileSync } = require("node:child_process");
 
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
-const WEB = `https://web-synthetic.test:${process.env.SYNQORIA_SYNTHETIC_WEB_PORT || "13443"}`;
+const WEB = `https://web-synthetic.test:${process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443"}`;
 const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const arg = (name, fallback) => { const i = process.argv.indexOf("--" + name); return i > 0 ? process.argv[i + 1] : fallback; };
 const MODULE = arg("module", "M01");
@@ -31,7 +31,7 @@ if (!mod) { console.error(MODULE + " is not in the catalog"); process.exit(2); }
 
 function sql(db, query) {
   return execFileSync("docker", [...COMPOSE, "exec", "-T", "postgres", "sh", "-c",
-    `PGPASSWORD=$(cat /run/synqoria/postgres_password) psql -U postgres -d ${db} -At -v ON_ERROR_STOP=1 -c "${query}"`], { encoding: "utf8" }).trim();
+    `PGPASSWORD=$(cat /run/medicuria/postgres_password) psql -U postgres -d ${db} -At -v ON_ERROR_STOP=1 -c "${query}"`], { encoding: "utf8" }).trim();
 }
 
 class Status extends Error { constructor(status, msg) { super(msg); this.status = status; } }
@@ -124,7 +124,7 @@ async function keyboardFocus(page, screen, lang) {
 
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
-  const OIDC_PORT = process.env.SYNQORIA_SYNTHETIC_OIDC_PORT || "13444", WEB_PORT = process.env.SYNQORIA_SYNTHETIC_WEB_PORT || "13443";
+  const OIDC_PORT = process.env.MEDICURIA_SYNTHETIC_OIDC_PORT || "13444", WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
   const browser = await chromium.launch({ headless: true, executablePath: CHROME, args: [`--host-resolver-rules=MAP web-synthetic.test 127.0.0.1:${WEB_PORT}, MAP oidc-synthetic.test 127.0.0.1:${OIDC_PORT}`, "--no-sandbox"] });
   const ctx = async (mobile) => browser.newContext({ ignoreHTTPSErrors: true, ...(mobile ? { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true } : { viewport: { width: 1366, height: 900 } }) });
   try {

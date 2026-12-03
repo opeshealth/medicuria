@@ -4,21 +4,21 @@ import {IDENTITY_SCHEMA_POLICY_SQL,verifyIdentitySchemaPolicies,IdentitySchemaPo
  from "../apps/web/lib/identity-db-schema-policies.mjs";
 const policies={
  oidc_replay_state:[
- ["oidc_replay_runtime_read_live","r","synqoria_oidc_replay_runtime"],
- ["oidc_replay_runtime_create_live","a","synqoria_oidc_replay_runtime"],
- ["oidc_replay_runtime_consume_live","d","synqoria_oidc_replay_runtime"],
- ["oidc_replay_janitor_read_expired","r","synqoria_oidc_replay_janitor"],
- ["oidc_replay_janitor_delete_expired","d","synqoria_oidc_replay_janitor"]
+ ["oidc_replay_runtime_read_live","r","medicuria_oidc_replay_runtime"],
+ ["oidc_replay_runtime_create_live","a","medicuria_oidc_replay_runtime"],
+ ["oidc_replay_runtime_consume_live","d","medicuria_oidc_replay_runtime"],
+ ["oidc_replay_janitor_read_expired","r","medicuria_oidc_replay_janitor"],
+ ["oidc_replay_janitor_delete_expired","d","medicuria_oidc_replay_janitor"]
  ],
  staff_sessions:[
- ["staff_session_active_read","r","synqoria_staff_session_runtime"],
- ["staff_session_new_secure","a","synqoria_staff_session_runtime"],
- ["staff_session_revoke_once","d","synqoria_staff_session_runtime"],
- ["staff_session_janitor_read_expired","r","synqoria_staff_session_janitor"],
- ["staff_session_janitor_delete_expired","d","synqoria_staff_session_janitor"]
+ ["staff_session_active_read","r","medicuria_staff_session_runtime"],
+ ["staff_session_new_secure","a","medicuria_staff_session_runtime"],
+ ["staff_session_revoke_once","d","medicuria_staff_session_runtime"],
+ ["staff_session_janitor_read_expired","r","medicuria_staff_session_janitor"],
+ ["staff_session_janitor_delete_expired","d","medicuria_staff_session_janitor"]
  ],
  staff_security_audit:[
- ["identity_security_audit_append_only","a","synqoria_identity_audit_writer"]
+ ["identity_security_audit_append_only","a","medicuria_identity_audit_writer"]
  ]
 };
 const predicate={

@@ -3,7 +3,7 @@
 -- reader and the independent issuer's revocation trigger serialize by proof UUID.
 -- The advisory lock is transaction-scoped and held until command/audit commit.
 BEGIN;
-CREATE OR REPLACE FUNCTION synqoria_privacy.proof_immutable()
+CREATE OR REPLACE FUNCTION medicuria_privacy.proof_immutable()
 RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN
  PERFORM pg_advisory_xact_lock(hashtextextended(OLD.proof_id::text,32));
@@ -20,5 +20,5 @@ BEGIN
  END IF;
  RETURN NEW;
 END $f$;
-REVOKE ALL ON FUNCTION synqoria_privacy.proof_immutable() FROM PUBLIC;
+REVOKE ALL ON FUNCTION medicuria_privacy.proof_immutable() FROM PUBLIC;
 COMMIT;

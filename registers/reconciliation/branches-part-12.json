@@ -23,7 +23,7 @@
           "mainBlob": "ee9efcf3f4ddb3bd106e82c6a08ab9a5ec5b19b2"
         },
         {
-          "path": "services/referrals-core/src/main/java/org/synqoria/referrals/ReferralApplication.java",
+          "path": "services/referrals-core/src/main/java/org/medicuria/referrals/ReferralApplication.java",
           "status": "modified",
           "branchBlob": "165298c493ec84f7ce8f652dc0504b5b7dbf6a3d",
           "mainBlob": "774edc7dd27993da9150346bbb3ae262e745822d"

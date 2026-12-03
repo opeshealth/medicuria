@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "synqoria.isolated-template-edit-persistence.v1",
+  "schemaVersion": "former-product.isolated-template-edit-persistence.v1",
   "date": "2026-11-29",
   "status": "PASS_SAME_DRAFT_UPDATE_RELOAD_CONFIRMED_REPLAY_CONFLICT_AND_RLS",
   "scope": "One anonymous nonclinical office template in a separately generated disposable synthetic installation; not module or all-form acceptance",
@@ -11,7 +11,7 @@
     "note": "Desktop presentation continued republishing independently; this proof uses the named MRO fixture snapshot."
   },
   "environment": {
-    "project": "synqoria-m31-edit-7998472f7f",
+    "project": "former-product-m31-edit-7998472f7f",
     "postgres": "18.6 (Debian18.6-1.pgdg13+2), actual startup log",
     "java": "25.0.5",
     "springBoot": "4.1.2",
@@ -39,7 +39,7 @@
     "normalizedGitLfSha256": "b7382dc9129612c5e7bbfe64c683310420dfe8f86332e394319bec2dc5722175",
     "lineEndings": "The executed verifier used LF. The tracked file omits its final extra blank line. Appending one LF byte to the tracked LF content reproduces the executed SHA-256.",
     "syntacticCheck": "node --check tests/m31_isolated_definition_edit_20261129.cjs exit0",
-    "browserCommand": "PLAYWRIGHT_CORE_PATH=<pinned1.56.1package> SYNQORIA_ISOLATED_FORM_DIR=<owned private fixture directory> SYNQORIA_ISOLATED_FORM_GO=OWN-DISPOSABLE-M31-DRAFT-ONLY node tests/m31_isolated_definition_edit_20261129.cjs",
+    "browserCommand": "PLAYWRIGHT_CORE_PATH=<pinned1.56.1package> former-product_ISOLATED_FORM_DIR=<owned private fixture directory> former-product_ISOLATED_FORM_GO=OWN-DISPOSABLE-M31-DRAFT-ONLY node tests/m31_isolated_definition_edit_20261129.cjs",
     "sourceContracts": [
       "TemplateDesigner.tsx127 createDRAFT;143 saveDefinition expectedVersion+stablecommandId;148 readback",
       "M31TemplateApi.java23-30 existing GET/POSTdefinition",
@@ -147,7 +147,7 @@
     "groupCount": 4,
     "groups": [
       {
-        "currentRole": "synqoria_operations_runtime",
+        "currentRole": "former-product_operations_runtime",
         "superuser": false,
         "bypassRls": false,
         "ownsCheckedTables": 0,
@@ -200,8 +200,8 @@
   },
   "databaseReproducibility": {
     "sqlSha256": "3e74541ae8315d39fcc64eccb719f42078b27042bd1095678d63ece663ffbc3f",
-    "exactSql": "\\set ON_ERROR_STOP on\nBEGIN READ ONLY;\nSELECT json_build_object('currentRole',current_user,'superuser',r.rolsuper,'bypassRls',r.rolbypassrls,'ownsCheckedTables',(SELECT count(*) FROM pg_class WHERE oid IN ('synqoria_operations.items'::regclass,'synqoria_operations.template_definitions'::regclass) AND relowner=r.oid),'checkedTablesWithoutForceRls',(SELECT count(*) FROM pg_class WHERE oid IN ('synqoria_operations.items'::regclass,'synqoria_operations.template_definitions'::regclass) AND NOT(relrowsecurity AND relforcerowsecurity)),'canUpdateDefinitionRows',has_table_privilege(current_user,'synqoria_operations.template_definitions','UPDATE')) FROM pg_roles r WHERE r.rolname=current_user;\nSELECT set_config('synqoria.cell',:'cell',true) AS scope \\gset\nSELECT set_config('synqoria.facility',:'facility',true) AS scope \\gset\nSELECT json_build_object('scope','authorized','items',(SELECT count(*) FROM synqoria_operations.items WHERE id=:'item'::uuid),'itemVersion',(SELECT version FROM synqoria_operations.items WHERE id=:'item'::uuid),'status',(SELECT status FROM synqoria_operations.items WHERE id=:'item'::uuid),'definitionRows',(SELECT count(*) FROM synqoria_operations.template_definitions WHERE item_id=:'item'::uuid),'definitionVersions',(SELECT json_agg(definition_version ORDER BY definition_version) FROM synqoria_operations.template_definitions WHERE item_id=:'item'::uuid),'latestEnglishLabel',(SELECT definition->'sections'->0->'fields'->0->'label'->>'en' FROM synqoria_operations.template_definitions WHERE item_id=:'item'::uuid AND definition_version=:'final_version'::bigint),'latestDigestMatchesReceipt',(SELECT content_digest=:'digest' FROM synqoria_operations.template_definitions WHERE item_id=:'item'::uuid AND definition_version=:'final_version'::bigint),'auditEvents',(SELECT count(*) FROM synqoria_operations.audit_events WHERE item_id=:'item'::uuid),'createAudit',(SELECT count(*) FROM synqoria_operations.audit_events WHERE item_id=:'item'::uuid AND action='CREATE'),'saveAudit',(SELECT count(*) FROM synqoria_operations.audit_events WHERE item_id=:'item'::uuid AND action='SAVE_DEFINITION'),'outboxEvents',(SELECT count(*) FROM synqoria_operations.outbox WHERE item_id=:'item'::uuid),'completedReceipts',(SELECT count(*) FROM synqoria_operations.command_idempotency WHERE item_id=:'item'::uuid AND result_version IS NOT NULL),'retriedCommandRows',(SELECT count(*) FROM synqoria_operations.command_idempotency WHERE command_id=:'retry'::uuid),'failedConflictCommandRows',(SELECT count(*) FROM synqoria_operations.command_idempotency WHERE command_id=:'conflict'::uuid));\nSELECT set_config('synqoria.cell','00000000-0000-4000-8000-000000000099',true) AS scope \\gset\nSELECT json_build_object('scope','wrong-cell','items',(SELECT count(*) FROM synqoria_operations.items WHERE id=:'item'::uuid),'definitions',(SELECT count(*) FROM synqoria_operations.template_definitions WHERE item_id=:'item'::uuid),'audit',(SELECT count(*) FROM synqoria_operations.audit_events WHERE item_id=:'item'::uuid),'outbox',(SELECT count(*) FROM synqoria_operations.outbox WHERE item_id=:'item'::uuid),'receipts',(SELECT count(*) FROM synqoria_operations.command_idempotency WHERE item_id=:'item'::uuid));\nSELECT set_config('synqoria.cell',:'cell',true) AS scope \\gset\nSELECT set_config('synqoria.facility','00000000-0000-4000-8000-000000000098',true) AS scope \\gset\nSELECT json_build_object('scope','wrong-facility','items',(SELECT count(*) FROM synqoria_operations.items WHERE id=:'item'::uuid),'definitions',(SELECT count(*) FROM synqoria_operations.template_definitions WHERE item_id=:'item'::uuid),'audit',(SELECT count(*) FROM synqoria_operations.audit_events WHERE item_id=:'item'::uuid),'outbox',(SELECT count(*) FROM synqoria_operations.outbox WHERE item_id=:'item'::uuid),'receipts',(SELECT count(*) FROM synqoria_operations.command_idempotency WHERE item_id=:'item'::uuid));\nROLLBACK;\r\n\r\n",
-    "runtimeLoginScriptLf": "#!/bin/sh\nset -eu\nexport PGPASSWORD=\"$(awk '$2==\"synqoria_operations_runtime\" {print $3}' /run/synqoria/role_passwords)\"\nexec psql -h 127.0.0.1 -U synqoria_operations_runtime -d operations_synthetic_test -Atq -v item=\"$1\" -v cell=\"$2\" -v facility=\"$3\" -v digest=\"$4\" -v retry=\"$5\" -v conflict=\"$6\" -v final_version=\"$7\" -f /tmp/verify-m31.sql\n\n",
+    "exactSql": "\\set ON_ERROR_STOP on\nBEGIN READ ONLY;\nSELECT json_build_object('currentRole',current_user,'superuser',r.rolsuper,'bypassRls',r.rolbypassrls,'ownsCheckedTables',(SELECT count(*) FROM pg_class WHERE oid IN ('former-product_operations.items'::regclass,'former-product_operations.template_definitions'::regclass) AND relowner=r.oid),'checkedTablesWithoutForceRls',(SELECT count(*) FROM pg_class WHERE oid IN ('former-product_operations.items'::regclass,'former-product_operations.template_definitions'::regclass) AND NOT(relrowsecurity AND relforcerowsecurity)),'canUpdateDefinitionRows',has_table_privilege(current_user,'former-product_operations.template_definitions','UPDATE')) FROM pg_roles r WHERE r.rolname=current_user;\nSELECT set_config('former-product.cell',:'cell',true) AS scope \\gset\nSELECT set_config('former-product.facility',:'facility',true) AS scope \\gset\nSELECT json_build_object('scope','authorized','items',(SELECT count(*) FROM former-product_operations.items WHERE id=:'item'::uuid),'itemVersion',(SELECT version FROM former-product_operations.items WHERE id=:'item'::uuid),'status',(SELECT status FROM former-product_operations.items WHERE id=:'item'::uuid),'definitionRows',(SELECT count(*) FROM former-product_operations.template_definitions WHERE item_id=:'item'::uuid),'definitionVersions',(SELECT json_agg(definition_version ORDER BY definition_version) FROM former-product_operations.template_definitions WHERE item_id=:'item'::uuid),'latestEnglishLabel',(SELECT definition->'sections'->0->'fields'->0->'label'->>'en' FROM former-product_operations.template_definitions WHERE item_id=:'item'::uuid AND definition_version=:'final_version'::bigint),'latestDigestMatchesReceipt',(SELECT content_digest=:'digest' FROM former-product_operations.template_definitions WHERE item_id=:'item'::uuid AND definition_version=:'final_version'::bigint),'auditEvents',(SELECT count(*) FROM former-product_operations.audit_events WHERE item_id=:'item'::uuid),'createAudit',(SELECT count(*) FROM former-product_operations.audit_events WHERE item_id=:'item'::uuid AND action='CREATE'),'saveAudit',(SELECT count(*) FROM former-product_operations.audit_events WHERE item_id=:'item'::uuid AND action='SAVE_DEFINITION'),'outboxEvents',(SELECT count(*) FROM former-product_operations.outbox WHERE item_id=:'item'::uuid),'completedReceipts',(SELECT count(*) FROM former-product_operations.command_idempotency WHERE item_id=:'item'::uuid AND result_version IS NOT NULL),'retriedCommandRows',(SELECT count(*) FROM former-product_operations.command_idempotency WHERE command_id=:'retry'::uuid),'failedConflictCommandRows',(SELECT count(*) FROM former-product_operations.command_idempotency WHERE command_id=:'conflict'::uuid));\nSELECT set_config('former-product.cell','00000000-0000-4000-8000-000000000099',true) AS scope \\gset\nSELECT json_build_object('scope','wrong-cell','items',(SELECT count(*) FROM former-product_operations.items WHERE id=:'item'::uuid),'definitions',(SELECT count(*) FROM former-product_operations.template_definitions WHERE item_id=:'item'::uuid),'audit',(SELECT count(*) FROM former-product_operations.audit_events WHERE item_id=:'item'::uuid),'outbox',(SELECT count(*) FROM former-product_operations.outbox WHERE item_id=:'item'::uuid),'receipts',(SELECT count(*) FROM former-product_operations.command_idempotency WHERE item_id=:'item'::uuid));\nSELECT set_config('former-product.cell',:'cell',true) AS scope \\gset\nSELECT set_config('former-product.facility','00000000-0000-4000-8000-000000000098',true) AS scope \\gset\nSELECT json_build_object('scope','wrong-facility','items',(SELECT count(*) FROM former-product_operations.items WHERE id=:'item'::uuid),'definitions',(SELECT count(*) FROM former-product_operations.template_definitions WHERE item_id=:'item'::uuid),'audit',(SELECT count(*) FROM former-product_operations.audit_events WHERE item_id=:'item'::uuid),'outbox',(SELECT count(*) FROM former-product_operations.outbox WHERE item_id=:'item'::uuid),'receipts',(SELECT count(*) FROM former-product_operations.command_idempotency WHERE item_id=:'item'::uuid));\nROLLBACK;\r\n\r\n",
+    "runtimeLoginScriptLf": "#!/bin/sh\nset -eu\nexport PGPASSWORD=\"$(awk '$2==\"former-product_operations_runtime\" {print $3}' /run/former-product/role_passwords)\"\nexec psql -h 127.0.0.1 -U former-product_operations_runtime -d operations_synthetic_test -Atq -v item=\"$1\" -v cell=\"$2\" -v facility=\"$3\" -v digest=\"$4\" -v retry=\"$5\" -v conflict=\"$6\" -v final_version=\"$7\" -f /tmp/verify-m31.sql\n\n",
     "credentialHandling": "Script reads only own generated runtime password inside own PG container; never printed or copied outside its generated volume.",
     "parameters": {
       "item": "Validated UUID from known synthetic item receipt/subject.id",
@@ -293,7 +293,7 @@
     }
   },
   "preparationSnapshot": {
-    "schemaVersion": "synqoria.isolated-template-edit-persistence.v1",
+    "schemaVersion": "former-product.isolated-template-edit-persistence.v1",
     "status": "PREPARED_NOT_EXECUTED_WAITING_GO",
     "inventorySource": "remaining-form-inventory-afd18041.json",
     "baseline": "afd180416ecb63a2991a007bf86532e972661e11",
@@ -303,7 +303,7 @@
     "screen": "M31-S02",
     "role": "docauthor",
     "existingPermissions": "Canonical personas.catalog105 m31:read,m31:create,m31:amend,m31:retire,m31:print,m31:sign; test uses only read/create, no permissions added",
-    "project": "synqoria-m31-edit-7998472f7f",
+    "project": "former-product-m31-edit-7998472f7f",
     "servicesStarted": false,
     "browserLaunched": false,
     "plannedBrowserTest": "tests/m31_isolated_definition_edit_20261129.cjs",
@@ -336,7 +336,7 @@
         "runThisPass": false
       },
       {
-        "path": "services/operations-core/src/test/java/org/synqoria/operations/M31TemplateDesignerPgTest.java:85-107",
+        "path": "services/operations-core/src/test/java/org/former-product/operations/M31TemplateDesignerPgTest.java:85-107",
         "scope": "Existing same-command replay, collision, stale version and concurrent-writer assertions; source inspected, not executed in this pass",
         "runThisPass": false
       }

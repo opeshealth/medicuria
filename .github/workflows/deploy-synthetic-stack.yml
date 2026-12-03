@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'deploy/synthetic/**'
+      - 'services/analytics-feed/config/feed-sources.json'
+      - 'tests/test_synthetic_feed_databases.py'
       - 'services/*/Dockerfile'
       - 'services/*/db/**'
       - 'services/*/src/main/resources/application.yml'
@@ -12,6 +14,8 @@ on:
   pull_request:
     paths:
       - 'deploy/synthetic/**'
+      - 'services/analytics-feed/config/feed-sources.json'
+      - 'tests/test_synthetic_feed_databases.py'
       - 'services/*/Dockerfile'
       - 'services/*/db/**'
       - 'services/*/src/main/resources/application.yml'
@@ -37,6 +41,8 @@ jobs:
           ! grep -nE '^USER (root|0)' services/*/Dockerfile apps/web/Dockerfile deploy/synthetic/oidc-issuer/Dockerfile
       - name: Verify the database for every published worker source
         run: python3 deploy/synthetic/tests/worker_source_databases.py
+      - name: Verify synthetic feed database ownership
+        run: python3 tests/test_synthetic_feed_databases.py
       - name: Build, boot, seed and health-check
         run: bash deploy/synthetic/up.sh
       - name: Restart services before their issuer and require recovery

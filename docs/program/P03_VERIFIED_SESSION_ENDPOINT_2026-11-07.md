@@ -7,10 +7,10 @@ This work provides a **server-verified, minimal identity binding** endpoint at:
 The handler extracts the existing **HttpOnly** `__Host-synq_ops_access` cookie and verifies its RSA-SHA256 signature using the trusted issuer's HTTPS OIDC discovery/JWKS, exact issuer and audience, valid expiry and grant window, hospital-cell/facility/user UUID and the `m38:sync_read` permission. It exposes **only** `userId`, `scope` and `expiresAt`, never the bearer token or JWKS. A missing token, untrusted JWKS, invalid signature, missing scope or issuer outage rejects (no fallback). Content uses `Cache-Control: no-store`, `Vary: Cookie` and `nosniff`.
 
 ## Required deployment configuration
-- `SYNQORIA_OPS_OIDC_ISSUER`: same issuer as M38 Spring Resource Server.
-- `SYNQORIA_OPS_OIDC_CLIENT_ID`: existing operations OAuth client.
-- `SYNQORIA_OPS_OIDC_AUDIENCE`: **required** precise audience claimed by the operations access token. Must be validated against the independently configured M38 audience; do not assume the UI client ID is the API audience.
-- `SYNQORIA_OPS_WEB_ORIGIN`, `SYNQORIA_OPS_API_ORIGIN`: existing trusted HTTPS origins.
+- `MEDICURIA_OPS_OIDC_ISSUER`: same issuer as M38 Spring Resource Server.
+- `MEDICURIA_OPS_OIDC_CLIENT_ID`: existing operations OAuth client.
+- `MEDICURIA_OPS_OIDC_AUDIENCE`: **required** precise audience claimed by the operations access token. Must be validated against the independently configured M38 audience; do not assume the UI client ID is the API audience.
+- `MEDICURIA_OPS_WEB_ORIGIN`, `MEDICURIA_OPS_API_ORIGIN`: existing trusted HTTPS origins.
 
 This route is for authenticated identity metadata, **not permission to perform clinical writes**. It is not an OIDC token introspection endpoint, revocation service, session refresh or KMS-backed device attestation. Fail closed until configuration and real issuer are present; the HTTP API still authorizes every request.
 
@@ -23,6 +23,6 @@ This route is for authenticated identity metadata, **not permission to perform c
 ## Engineering verification
 `node --test tests/verified_oidc_session.test.mjs tests/operations_verified_session.test.mjs`
 
-`npm ci && npm run build --workspace @synqoria/ux-core && npm run build --workspace @synqoria/web`
+`npm ci && npm run build --workspace @medicuria/ux-core && npm run build --workspace @medicuria/web`
 
 No production issuer configuration, revocation/introspection, or hospital deployment acceptance is implied.

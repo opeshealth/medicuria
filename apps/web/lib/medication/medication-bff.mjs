@@ -1,7 +1,7 @@
 /**
  * M08 medication BFF. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
  * Same shape as the M05 note-command BFF: strict allow-list of routes and closed request bodies, origin + content-type + size checks, scope NEVER read from the browser, the staff bearer never reaches the browser. Fails closed:
- *   503 module_not_authorized  unless SYNQORIA_M08_ENABLED=true AND SYNQORIA_M08_AUTHORIZATION_REF are both configured (checked first, for every route and method)
+ *   503 module_not_authorized  unless MEDICURIA_M08_ENABLED=true AND MEDICURIA_M08_AUTHORIZATION_REF are both configured (checked first, for every route and method)
  *   503 cell_not_integrated    until a trusted clinical cell origin is configured
  * The backend (MedicationHttpHandler) stays authoritative. No clinical content lives here. The M13 release routes are service-to-service and deliberately not exposed to the browser.
  */
@@ -14,7 +14,7 @@ const REF=/^[A-Za-z0-9][A-Za-z0-9:/_.\-]{5,255}$/;
 export const MAX_BODY=16384;
 
 export function moduleAuthorized(env=process.env){
- return env?.SYNQORIA_M08_ENABLED==="true"&&typeof env?.SYNQORIA_M08_AUTHORIZATION_REF==="string"&&REF.test(env.SYNQORIA_M08_AUTHORIZATION_REF.trim());
+ return env?.MEDICURIA_M08_ENABLED==="true"&&typeof env?.MEDICURIA_M08_AUTHORIZATION_REF==="string"&&REF.test(env.MEDICURIA_M08_AUTHORIZATION_REF.trim());
 }
 
 const P="/api/v1/medication";
@@ -133,7 +133,7 @@ export async function handleMedicationRequest(request,verb,subjectId,bodyText,op
  if(spec.method==="POST"){
   let web;
   try{
-   const u=new URL(env.SYNQORIA_WEB_PUBLIC_ORIGIN??url.origin);
+   const u=new URL(env.MEDICURIA_WEB_PUBLIC_ORIGIN??url.origin);
    if(u.username||u.password||u.search||u.hash||u.pathname!=="/"||(u.protocol!=="https:"&&!(u.protocol==="http:"&&["localhost","127.0.0.1"].includes(u.hostname))))return problem(503,"web_origin_not_configured");
    web=u.origin;
   }catch{return problem(503,"web_origin_not_configured");}

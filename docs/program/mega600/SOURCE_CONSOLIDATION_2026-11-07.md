@@ -1,4 +1,4 @@
-# SYNQORIA MEGA-600 — single source integration, no duplicate clinical code
+# MEDICURIA MEGA-600 — single source integration, no duplicate clinical code
 
 Date: 2026-11-07. Baseline main `27c36da13967f1bc524527059da53acfc7c98926` (after original PR #100 M01 and PR #102 M02 merged). Consolidation source commit `4225ccee062593c4dc5ad31b3b648dd3e05ec940`.
 

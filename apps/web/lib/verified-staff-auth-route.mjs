@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0064: explicit, verified, server-only Next.js identity bridge.
+ * Medicuria P03-B0064: explicit, verified, server-only Next.js identity bridge.
  * This process-local binding does not create credentials, DB connections or
  * authorize users. Deployment must bootstrap a verified runtime from trusted
  * TLS DB clients/IdP configuration before enabling the auth API routes.
@@ -20,7 +20,7 @@ export class StaffRouteBootstrapError extends Error{
 }
 const deny=()=>{throw new StaffRouteBootstrapError();};
 // Next can load instrumentation and route handlers from different bundles in the same Node process.
-const runtimeKey=Symbol.for("org.synqoria.p03.verifiedStaffRouteRuntime");
+const runtimeKey=Symbol.for("org.medicuria.p03.verifiedStaffRouteRuntime");
 
 export function bindVerifiedStaffRouteRuntime(runtime){
  try{assertVerifiedStaffIdentityRuntime(runtime);}catch{deny();}
@@ -35,10 +35,10 @@ export function boundClinicalAuthority(env){
  if(!runtime)return null;
  try{requireClinicalIdentitySafety(env);}catch{return null;}
  const cfg=runtime.configuration;
- if(cfg.publicOrigin!==env.SYNQORIA_PUBLIC_ORIGIN||
-    cfg.trustedCellOrigin!==env.SYNQORIA_TRUSTED_CELL_ORIGIN||
-    cfg.expectedTenantId!==env.SYNQORIA_EXPECTED_TENANT_ID||
-    cfg.expectedFacilityId!==env.SYNQORIA_EXPECTED_FACILITY_ID)return null;
+ if(cfg.publicOrigin!==env.MEDICURIA_PUBLIC_ORIGIN||
+    cfg.trustedCellOrigin!==env.MEDICURIA_TRUSTED_CELL_ORIGIN||
+    cfg.expectedTenantId!==env.MEDICURIA_EXPECTED_TENANT_ID||
+    cfg.expectedFacilityId!==env.MEDICURIA_EXPECTED_FACILITY_ID)return null;
  return {authorize:runtime.authorize,auditWriter:runtime.auditWriter};
 }
 export function staffRouteNotReady(){

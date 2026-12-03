@@ -1,5 +1,5 @@
 {
-  "apiVersion": "synqoria.sedm.review.v1",
+  "apiVersion": "medicuria.sedm.review.v1",
   "reviewType": "independent_agent_source_review",
   "reviewedAt": "2026-11-28",
   "executionEvidence": "Independent Windows Go 1.27.4 regression subset passed 20 tests. Initial sandboxed run failed host ACL operations; authorized retry with disposable host directories passed. These are local engineering tests, not live infrastructure or hospital acceptance.",

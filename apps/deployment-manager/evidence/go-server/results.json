@@ -13,7 +13,7 @@
     "reactDOM": "19.3.1",
     "next": "16.4.5",
     "typescript": "5.8.3",
-    "SEDM_PLAYWRIGHT_CORE": "C:/synqoria/node_modules/playwright-core",
+    "SEDM_PLAYWRIGHT_CORE": "C:/former-product/node_modules/playwright-core",
     "SEDM_BROWSER_EXECUTABLE": "C:/Program Files/Google/Chrome/Application/chrome.exe"
   },
   "exitCode": 0,

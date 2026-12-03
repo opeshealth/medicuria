@@ -14,7 +14,7 @@ const policy = await imp("lib/analytics/proxy-policy.ts");
 const client = await imp("lib/analytics/client.ts");
 const read = p => readFileSync(join(web, p), "utf8");
 const U = "123e4567-e89b-42d3-a456-426614174000";
-const javaDir = join(root, "services/analytics-core/src/main/java/org/synqoria/analytics");
+const javaDir = join(root, "services/analytics-core/src/main/java/org/medicuria/analytics");
 const compDir = join(web, "components/analytics");
 const tsx = () => readdirSync(compDir).filter(x => x.endsWith(".tsx"));
 
@@ -151,7 +151,7 @@ test("the five canonical routes, hub and guarded proxy exist", () => {
  assert.match(proxy,/\[200,201,202,/,"queued reports must keep their HTTP 202 through the proxy");
  assert.match(proxy,/boundedText\(upstream\.body,\(download\?32:2\)\*1024\*1024\)/);
 
- for (const needle of ["isAllowed", "staff.bearerFor", "sec-fetch-site", "staff.publicOrigin", "Idempotency-Key", 'redirect:"error"', "no-store", "SYNQORIA_ANALYTICS_API_ORIGIN", "/api/v1/analytics/"]) assert.ok(proxy.includes(needle), needle);
+ for (const needle of ["isAllowed", "staff.bearerFor", "sec-fetch-site", "staff.publicOrigin", "Idempotency-Key", 'redirect:"error"', "no-store", "MEDICURIA_ANALYTICS_API_ORIGIN", "/api/v1/analytics/"]) assert.ok(proxy.includes(needle), needle);
 });
 
 test("honesty rules: CSV only, no ingestion from the browser, hidden states explained", () => {
@@ -195,9 +195,9 @@ const {reauthorizeOrRevokeStaff} = await imp("lib/oidc-reauthorize-or-revoke.mjs
 const {STAFF_TICKET_COOKIE} = await imp("lib/opaque-staff-session.mjs");
 const {generateKeyPairSync,sign,verify,randomUUID} = await import("node:crypto");
 
-const p03Issuer = "https://fixture-idp.synqoria.example.com/realms/fixture";
-const p03Origin = "https://fixture-staff.synqoria.example.com";
-const p03Workforce = "https://fixture-workforce.synqoria.example.com/";
+const p03Issuer = "https://fixture-idp.medicuria.example.com/realms/fixture";
+const p03Origin = "https://fixture-staff.medicuria.example.com";
+const p03Workforce = "https://fixture-workforce.medicuria.example.com/";
 const {privateKey:p03SigningKey,publicKey:p03PublicKey} = generateKeyPairSync("rsa",{modulusLength:2048});
 const json64 = value => Buffer.from(JSON.stringify(value)).toString("base64url");
 
@@ -206,8 +206,8 @@ function p03Fixture({claims={},introspection={},workforce={},expired=false,outag
  const actorId=randomUUID(),tenantId=randomUUID(),facilityId=randomUUID(),shiftId=randomUUID();
  const capabilities=["m28:read_operations","m28:report_read"];
  const tokenInput=json64({alg:"RS256",typ:"JWT"})+"."+json64({
-  iss:p03Issuer,sub:actorId,aud:"synqoria-analytics",exp:now/1000+120,
-  synqoria_cell:tenantId,synqoria_facility:facilityId,synqoria_permissions:capabilities,...claims
+  iss:p03Issuer,sub:actorId,aud:"medicuria-analytics",exp:now/1000+120,
+  medicuria_cell:tenantId,medicuria_facility:facilityId,medicuria_permissions:capabilities,...claims
  });
  const bearer=tokenInput+"."+sign("RSA-SHA256",Buffer.from(tokenInput),p03SigningKey).toString("base64url");
  const record={bearer,subject:actorId,actorId,tenantId,facilityId,shiftId,role:"analytics_reader",revision:4,
@@ -219,7 +219,7 @@ function p03Fixture({claims={},introspection={},workforce={},expired=false,outag
   nowMs:now,
   sessionStore:{read:async reference=>reference===ticket&&!revoked?record:null,revoke:async()=>{revoked=true;return true;}},
   introspectionConfig:{issuer:p03Issuer,clientId:"fixture-web",clientSecret:"x".repeat(40),
-   apiAudience:"synqoria-analytics",introspectionEndpoint},
+   apiAudience:"medicuria-analytics",introspectionEndpoint},
   workforceConfig:{issuer:p03Issuer,expectedTenantId:tenantId,expectedFacilityId:facilityId,workforceOrigin:p03Workforce},
   fetcher:async (url,options)=>{
    requests++;
@@ -230,7 +230,7 @@ function p03Fixture({claims={},introspection={},workforce={},expired=false,outag
     const [header,payload,signature]=submitted.split(".");
     assert.ok(verify("RSA-SHA256",Buffer.from(header+"."+payload),p03PublicKey,Buffer.from(signature,"base64url")));
     return Response.json({active:true,sub:actorId,client_id:"fixture-web",exp:now/1000+120,
-     iss:p03Issuer,token_type:"Bearer",aud:"synqoria-analytics",...introspection},{headers:{"Cache-Control":"no-store"}});
+     iss:p03Issuer,token_type:"Bearer",aud:"medicuria-analytics",...introspection},{headers:{"Cache-Control":"no-store"}});
    }
    assert.equal(url,new URL("internal/v1/staff/grants/active",p03Workforce).href);
    return Response.json({actorId,tenantId,facilityId,shiftId,subject:actorId,issuer:p03Issuer,revision:4,
@@ -269,8 +269,8 @@ test("M28 denies revoked, expired, changed, mis-scoped and unavailable P03 autho
   assert.ok(fixture.revoked(),label);
  }
  for(const claims of [
-  {synqoria_facility:randomUUID()},{synqoria_cell:randomUUID()},
-  {synqoria_permissions:["m28:export_approve"]}
+  {medicuria_facility:randomUUID()},{medicuria_cell:randomUUID()},
+  {medicuria_permissions:["m28:export_approve"]}
  ]){
   const fixture=p03Fixture({claims});
   await assert.rejects(()=>fixture.staff.bearerFor(fixture.request),/m28_staff_authorization_denied/);

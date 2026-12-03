@@ -98,7 +98,7 @@ Standard used as the default: least privilege (NIST SP 800-53 AC-6). Tests: `Not
 ## Shared delivery limits (V151, 2026-12-03)
 
 **Scope.** Each limit is a one-minute window within one cell and one facility: `provider-per-minute` (120), `tenant-per-minute` (300, the
-facility limit) and `recipient-per-minute` (6), all under `synqoria.ops.notify.`. Facilities that share one provider account each have their own
+facility limit) and `recipient-per-minute` (6), all under `medicuria.ops.notify.`. Facilities that share one provider account each have their own
 provider count, so set the per-facility values to fit inside the account's contract. Deploy the same values to every instance.
 
 **Counting.** `notification_rate_windows` holds one row per limit key under FORCE RLS. The row lock orders concurrent dispatchers and the database

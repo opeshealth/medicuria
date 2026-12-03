@@ -1,4 +1,4 @@
--- SYNQORIA V053 - PLATFORM: create the patient_safety_state row together with the patient (architecture 26.1 "created with patient"). [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
+-- MEDICURIA V053 - PLATFORM: create the patient_safety_state row together with the patient (architecture 26.1 "created with patient"). [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
 -- The only M01 touch point. It is a database trigger, so every registration path (provisional registration, emergency intake, any future writer) is covered without
 -- changing M01 code, and it is GUARDED: it runs with the caller's rights inside a sub-transaction and swallows its own failure, so the dark safety platform can
 -- never block or roll back a registration. The row it creates is inert (revision 1, no writer, no inputs, no clinical content); the writer helper also creates the

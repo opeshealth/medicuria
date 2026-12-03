@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0050: exact server-only trusted IdP and workforce config.
+ * Medicuria P03-B0050: exact server-only trusted IdP and workforce config.
  *
  * A browser must never supply issuer, auth endpoints, tenant/cell context,
  * signing JWKs, OAuth client secret, PKCE flow-key or encryption material.
@@ -56,12 +56,12 @@ function keyset(json){
 }
 export function loadTrustedStaffIdentityConfig(env){
  if(!env||typeof env!=="object")deny();
- const issuer=url(env.SYNQORIA_OIDC_ISSUER),
-  authorize=url(env.SYNQORIA_OIDC_AUTHORIZATION_ENDPOINT),
-  token=url(env.SYNQORIA_OIDC_TOKEN_ENDPOINT),
-  inspect=url(env.SYNQORIA_OIDC_INTROSPECTION_ENDPOINT),
-  publicOrigin=url(env.SYNQORIA_PUBLIC_ORIGIN,{originOnly:true}),
-  workforce=url(env.SYNQORIA_WORKFORCE_ORIGIN,{originOnly:true});
+ const issuer=url(env.MEDICURIA_OIDC_ISSUER),
+  authorize=url(env.MEDICURIA_OIDC_AUTHORIZATION_ENDPOINT),
+  token=url(env.MEDICURIA_OIDC_TOKEN_ENDPOINT),
+  inspect=url(env.MEDICURIA_OIDC_INTROSPECTION_ENDPOINT),
+  publicOrigin=url(env.MEDICURIA_PUBLIC_ORIGIN,{originOnly:true}),
+  workforce=url(env.MEDICURIA_WORKFORCE_ORIGIN,{originOnly:true});
  const realm=issuer.pathname.replace(/\/$/,"");
  if(!realm.startsWith("/realms/")||realm.split("/").length!==3)deny();
  if(authorize.origin!==issuer.origin||token.origin!==issuer.origin||
@@ -69,30 +69,30 @@ export function loadTrustedStaffIdentityConfig(env){
     authorize.pathname!==realm+"/protocol/openid-connect/auth"||
     token.pathname!==realm+"/protocol/openid-connect/token"||
     inspect.pathname!==realm+"/protocol/openid-connect/token/introspect")deny();
- const clientId=env.SYNQORIA_OIDC_CLIENT_ID;
- const redirect=env.SYNQORIA_OIDC_REDIRECT_URI;
+ const clientId=env.MEDICURIA_OIDC_CLIENT_ID;
+ const redirect=env.MEDICURIA_OIDC_REDIRECT_URI;
  if(!client.test(clientId)||redirect!==publicOrigin.origin+"/api/auth/oidc/callback"||
-    !secret.test(env.SYNQORIA_OIDC_CLIENT_SECRET)||
-    !hex.test(env.SYNQORIA_OIDC_FLOW_KEY)||
-    !hex.test(env.SYNQORIA_STAFF_TOKEN_WRAP_KEY)||
-    !hex.test(env.SYNQORIA_IDENTITY_AUDIT_PEPPER)||
-    !client.test(env.SYNQORIA_OIDC_API_AUDIENCE)||
-    typeof env.SYNQORIA_CELL_ID!=="string"||!uuid.test(env.SYNQORIA_CELL_ID)||
-    typeof env.SYNQORIA_EXPECTED_TENANT_ID!=="string"||!uuid.test(env.SYNQORIA_EXPECTED_TENANT_ID)||
-    typeof env.SYNQORIA_EXPECTED_FACILITY_ID!=="string"||!uuid.test(env.SYNQORIA_EXPECTED_FACILITY_ID))deny();
+    !secret.test(env.MEDICURIA_OIDC_CLIENT_SECRET)||
+    !hex.test(env.MEDICURIA_OIDC_FLOW_KEY)||
+    !hex.test(env.MEDICURIA_STAFF_TOKEN_WRAP_KEY)||
+    !hex.test(env.MEDICURIA_IDENTITY_AUDIT_PEPPER)||
+    !client.test(env.MEDICURIA_OIDC_API_AUDIENCE)||
+    typeof env.MEDICURIA_CELL_ID!=="string"||!uuid.test(env.MEDICURIA_CELL_ID)||
+    typeof env.MEDICURIA_EXPECTED_TENANT_ID!=="string"||!uuid.test(env.MEDICURIA_EXPECTED_TENANT_ID)||
+    typeof env.MEDICURIA_EXPECTED_FACILITY_ID!=="string"||!uuid.test(env.MEDICURIA_EXPECTED_FACILITY_ID))deny();
  return Object.freeze({
   publicOrigin:publicOrigin.origin+"/",
   oidc:Object.freeze({issuer:issuer.href,clientId,authorizationEndpoint:authorize.href,
-   redirectUri:redirect,flowKey:env.SYNQORIA_OIDC_FLOW_KEY}),
+   redirectUri:redirect,flowKey:env.MEDICURIA_OIDC_FLOW_KEY}),
   token:Object.freeze({issuer:issuer.href,clientId,tokenEndpoint:token.href,redirectUri:redirect}),
   introspection:Object.freeze({issuer:issuer.href,clientId,
-   introspectionEndpoint:inspect.href,clientSecret:env.SYNQORIA_OIDC_CLIENT_SECRET,
-   apiAudience:env.SYNQORIA_OIDC_API_AUDIENCE}),
+   introspectionEndpoint:inspect.href,clientSecret:env.MEDICURIA_OIDC_CLIENT_SECRET,
+   apiAudience:env.MEDICURIA_OIDC_API_AUDIENCE}),
   workforce:Object.freeze({issuer:issuer.href,workforceOrigin:workforce.href,
-   ...(env.SYNQORIA_ROLE_POLICY_JSON!==undefined?{rolePolicy:parseStaffRolePolicy(env.SYNQORIA_ROLE_POLICY_JSON,env.SYNQORIA_EXPECTED_TENANT_ID)}:{}),
-   expectedTenantId:env.SYNQORIA_EXPECTED_TENANT_ID,
-   expectedFacilityId:env.SYNQORIA_EXPECTED_FACILITY_ID}),
-  jwks:keyset(env.SYNQORIA_OIDC_JWKS_JSON),
-  apiAudience:env.SYNQORIA_OIDC_API_AUDIENCE
+   ...(env.MEDICURIA_ROLE_POLICY_JSON!==undefined?{rolePolicy:parseStaffRolePolicy(env.MEDICURIA_ROLE_POLICY_JSON,env.MEDICURIA_EXPECTED_TENANT_ID)}:{}),
+   expectedTenantId:env.MEDICURIA_EXPECTED_TENANT_ID,
+   expectedFacilityId:env.MEDICURIA_EXPECTED_FACILITY_ID}),
+  jwks:keyset(env.MEDICURIA_OIDC_JWKS_JSON),
+  apiAudience:env.MEDICURIA_OIDC_API_AUDIENCE
  });
 }

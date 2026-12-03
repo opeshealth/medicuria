@@ -15,7 +15,7 @@ for p in ['apps/web/next.config.ts','apps/staff-mobile/app.json','apps/patient-m
  if '0.56.0' in path.read_text():path.write_text(path.read_text().replace('0.56.0','0.57.0'))
 readme=ROOT/'README.md';s=readme.read_text();s=s.replace('v0.56.0','v0.57.0',2)
 s=s.replace('with **0/261 clinically implemented or accepted**','with **0/261 clinically accepted screens** (engineering source work is distinct from acceptance)')
-s='> **Current internally verified source checkpoint: v0.57.0**. Certification work is deferred at user direction; security/clinical release gates stay closed.\n\n'+s[s.find('# SYNQORIA'):]
+s='> **Current internally verified source checkpoint: v0.57.0**. Certification work is deferred at user direction; security/clinical release gates stay closed.\n\n'+s[s.find('# MEDICURIA'):]
 s+='\n## v0.57.0 — Patient-scoped triage read/workspace integration\nSix focused implementation batches P06-B0363–B0368 provide strict summary and paged audit GET transport, volatile case context, scoped worklists, bounded audit pagination, and OpenAPI parity. A staff React component was authored and syntax-reviewed but is not counted as application-build verified. See docs/engineering/M03_TRIAGE_v0.57.0_INTERNAL.md and evidence/v570/.\n'
 readme.write_text(s)
 phases=read('registers/phases.json');phases['version']=version;phases['checkpoint']='v0.57.0';phase=next(p for p in phases['phases'] if p['id']=='P06');phase['batches_completed']=368;phase['status']='in_progress__M03_scoped_read_workflow_implemented__live_integrations_not_tested';phase['certification']='deferred_pending_separate_future_stage__not_waived';phase['evidence'].append('evidence/v570/batch-execution.json');write('registers/phases.json',phases)
@@ -25,14 +25,14 @@ work=[
  ('P06-B0365','Volatile, abortable patient-scoped triage case session with optimistic revisions, replay guard and authoritative refresh','packages/ux-core/src/triage-case-session.ts','packages/ux-core/tests/triage-v57-read-session.test.cjs'),
  ('P06-B0366','Explicit-case scoped staff worklist selection with switching and stale request invalidation','packages/ux-core/src/triage-worklist-session.ts','packages/ux-core/tests/triage-v57-workspace.test.cjs'),
  ('P06-B0367','Bounded read-only audit pager with patient-switch invalidation and no offline storage','packages/ux-core/src/triage-audit-pager.ts','packages/ux-core/tests/triage-v57-workspace.test.cjs'),
- ('P06-B0368','Versioned OpenAPI parity for M03 authorized case and bounded history reads','contracts/openapi/synqoria-m03-triage-restricted-v1.yaml','tests/test_triage_v570_read_contract.py')]
+ ('P06-B0368','Versioned OpenAPI parity for M03 authorized case and bounded history reads','contracts/openapi/medicuria-m03-triage-restricted-v1.yaml','tests/test_triage_v570_read_contract.py')]
 ledger=read('registers/batch-ledger.json');old_ids={b['id'] for b in ledger['batches']};assert all(b[0] not in old_ids for b in work)
 for id,desc,source,test in work:
  ledger['batches'].append({'id':id,'status':'implemented_and_tested_internal','scope':desc,'code':[source], 'evidence':[test,'evidence/v570/batch-execution.json'],'external_certification':False,'clinical_acceptance':False})
 ledger['version']=version;write('registers/batch-ledger.json',ledger)
 write('registers/v570-implementation-batches.json',{'checkpoint':'v0.57.0','parent':'v0.56.0','requested_target':60,'verified_implementation_batches':6,'not_completed':54,'batch_range':[work[0][0],work[-1][0]], 'certification_work':'deferred_not_waived', 'batches':[{'id':id,'scope':desc,'source':src,'test':test,'status':'tested_not_certified'} for id,desc,src,test in work], 'partial_unverified_ui':['apps/web/components/TriageCaseWorkspace.tsx','apps/web/app/globals.css']})
 blockers=read('registers/blockers.json');blockers['checkpoint']='v0.57.0';write('registers/blockers.json',blockers)
-(ROOT/'docs/engineering/M03_TRIAGE_v0.57.0_INTERNAL.md').write_text('''# SYNQORIA M03 v0.57.0 — Staff triage scoped read and workflow integration
+(ROOT/'docs/engineering/M03_TRIAGE_v0.57.0_INTERNAL.md').write_text('''# MEDICURIA M03 v0.57.0 — Staff triage scoped read and workflow integration
 
 **Status:** six internally tested implementation batches; release and formal certification are deferred, not bypassed.
 

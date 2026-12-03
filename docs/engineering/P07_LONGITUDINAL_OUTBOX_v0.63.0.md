@@ -1,4 +1,4 @@
-# SYNQORIA — P07 M04–M06 clinical outbox delivery v0.63.0
+# MEDICURIA — P07 M04–M06 clinical outbox delivery v0.63.0
 
 **Engineering build, NOT production authorization or clinical certification.**
 

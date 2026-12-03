@@ -1,9 +1,10 @@
+Historical transcription. Original Git blob e8c9b7c002cee6e87304e49116f5ef56d48e7ea7. See evidence/ARCHIVE.md.
 {
   "status": "source_quarantine_verified_only",
   "tables": [
-    "synqoria_triage_cases_quarantine",
-    "synqoria_triage_events_quarantine",
-    "synqoria_triage_outbox_quarantine"
+    "former-product_triage_cases_quarantine",
+    "former-product_triage_events_quarantine",
+    "former-product_triage_outbox_quarantine"
   ]
 }
 

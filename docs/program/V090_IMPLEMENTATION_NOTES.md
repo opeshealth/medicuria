@@ -1,4 +1,4 @@
-# SYNQORIA v0.9.0 — Ten-batch integration hardening
+# MEDICURIA v0.9.0 — Ten-batch integration hardening
 
 Parent: v0.8.0. Exactly ten individually scoped, regression-tested foundation increments across P01/P02/P03/P04. This release is **NOT approved for clinical use**.
 

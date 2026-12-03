@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0058: clinical BFF request provenance gate.
+ * Medicuria P03-B0058: clinical BFF request provenance gate.
  *
  * No cross-site embedding, forged browser Host, downgrade to HTTP or
  * cross-origin unsafe requests may enter the hospital cell BFF. Configured

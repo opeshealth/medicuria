@@ -28,7 +28,7 @@ export async function GET(request:NextRequest){
  if(!token)return failure("identity_denied",401);
  let config;
  try{config=opsConfig();}catch{return failure("identity_not_configured",503);}
- const audience=process.env.SYNQORIA_OPS_OIDC_AUDIENCE;
+ const audience=process.env.MEDICURIA_OPS_OIDC_AUDIENCE;
  if(!audience)return failure("identity_not_configured",503);
  try{
   const verified=await verifiedOperationsSession(token,{

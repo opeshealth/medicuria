@@ -33,7 +33,7 @@ jobs:
       worker_startup: ${{ steps.worker_changes.outputs.run }}
     timeout-minutes: 15
     env:
-      CHART: deploy/production/chart/synqoria
+      CHART: deploy/production/chart/medicuria
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,7 +45,7 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           if git rev-parse --verify "$BASE^{commit}" >/dev/null 2>&1 &&
-             git diff --quiet "$BASE" "$HEAD" -- deploy/production/chart/synqoria deploy/production/tests/worker_image_bootstrap.py \
+             git diff --quiet "$BASE" "$HEAD" -- deploy/production/chart/medicuria deploy/production/tests/worker_image_bootstrap.py \
                services/analytics-feed services/audit-relay services/insurance-core/Dockerfile services/specialty-core/Dockerfile \
                services/privacy-core/db .github/workflows/production-deployment-chart.yml; then
             echo "run=false" >> "$GITHUB_OUTPUT"
@@ -65,7 +65,7 @@ jobs:
         run: |
           set -euo pipefail
           ./linux-amd64/helm lint "$CHART" -f "$CHART/ci/render-values.yaml"
-          ./linux-amd64/helm template rel "$CHART" -n synqoria -f "$CHART/ci/render-values.yaml" > out.yaml
+          ./linux-amd64/helm template rel "$CHART" -n medicuria -f "$CHART/ci/render-values.yaml" > out.yaml
       - name: Validate against Kubernetes schemas
         run: ./kubeconform -strict -summary -ignore-missing-schemas -kubernetes-version 1.31.0 out.yaml
       - name: Chart policy
@@ -89,7 +89,7 @@ jobs:
           H=./linux-amd64/helm
           V="$CHART/ci/render-values.yaml"
           ! $H template rel "$CHART" >/dev/null 2>&1
-          ! $H template rel "$CHART" -f "$V" --set web.env.SYNQORIA_ALLOW_DEMO_SESSIONS=1 >/dev/null 2>&1
+          ! $H template rel "$CHART" -f "$V" --set web.env.MEDICURIA_ALLOW_DEMO_SESSIONS=1 >/dev/null 2>&1
           ! $H template rel "$CHART" -f "$V" --set gatedModules.M07.enabled=true >/dev/null 2>&1
           ! $H template rel "$CHART" -f "$V" --set kms.provider=file-nonprod >/dev/null 2>&1
       - name: Explicit denial
@@ -107,7 +107,7 @@ jobs:
           curl -fsSL -o helm.tgz https://get.helm.sh/helm-v3.19.0-linux-amd64.tar.gz
           echo "a7f81ce08007091b86d8bd696eb4d86b8d0f2e1b9f6c714be62f82f96a594496  helm.tgz" | sha256sum -c
           tar xzf helm.tgz linux-amd64/helm
-          chart=deploy/production/chart/synqoria
+          chart=deploy/production/chart/medicuria
           ./linux-amd64/helm template rel "$chart" -f "$chart/ci/render-values.yaml" > workers.yaml
           for worker in analytics-feed audit-relay; do
             if ./linux-amd64/helm template rel "$chart" -f "$chart/ci/render-values.yaml" \
@@ -117,7 +117,7 @@ jobs:
         run: |
           set -euo pipefail
           for service in analytics-feed audit-relay insurance-core specialty-core; do
-            docker build -t "synqoria-review/chart-$service:local" "services/$service"
+            docker build -t "medicuria-review/chart-$service:local" "services/$service"
           done
           pip install --quiet pyyaml==6.0.2
           python3 deploy/production/tests/worker_image_bootstrap.py workers.yaml

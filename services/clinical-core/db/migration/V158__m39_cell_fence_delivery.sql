@@ -2,9 +2,9 @@
 -- The receipts live outside the public schema, so V145 does not count them as clinical tables.
 -- Delivery of one M39 placement order. The cell epoch worker calls this function and reports the returned receipt to the management plane. Nothing else has
 -- to be granted to that worker, and the receipt exists only when the change committed here.
-CREATE SCHEMA IF NOT EXISTS synqoria_clinical_fence;
-REVOKE ALL ON SCHEMA synqoria_clinical_fence FROM PUBLIC;
-CREATE TABLE IF NOT EXISTS synqoria_clinical_fence.m39_cell_fence_receipts (
+CREATE SCHEMA IF NOT EXISTS medicuria_clinical_fence;
+REVOKE ALL ON SCHEMA medicuria_clinical_fence FROM PUBLIC;
+CREATE TABLE IF NOT EXISTS medicuria_clinical_fence.m39_cell_fence_receipts (
  order_id uuid PRIMARY KEY,
  order_no bigint NOT NULL CHECK (order_no > 0),
  route_key varchar(120) NOT NULL,
@@ -20,20 +20,20 @@ CREATE TABLE IF NOT EXISTS synqoria_clinical_fence.m39_cell_fence_receipts (
  applied_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  UNIQUE (route_key, order_no)
 );
-ALTER TABLE synqoria_clinical_fence.m39_cell_fence_receipts ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON synqoria_clinical_fence.m39_cell_fence_receipts FROM PUBLIC;
+ALTER TABLE medicuria_clinical_fence.m39_cell_fence_receipts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON medicuria_clinical_fence.m39_cell_fence_receipts FROM PUBLIC;
 
-CREATE OR REPLACE FUNCTION synqoria_clinical_fence.m39_refuse_receipt_change() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $receipt$
+CREATE OR REPLACE FUNCTION medicuria_clinical_fence.m39_refuse_receipt_change() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $receipt$
 BEGIN
  RAISE EXCEPTION 'cell fence receipts are permanent' USING ERRCODE = '23514';
 END $receipt$;
-CREATE OR REPLACE TRIGGER m39_cell_fence_receipts_permanent BEFORE UPDATE OR DELETE OR TRUNCATE ON synqoria_clinical_fence.m39_cell_fence_receipts
- FOR EACH STATEMENT EXECUTE FUNCTION synqoria_clinical_fence.m39_refuse_receipt_change();
+CREATE OR REPLACE TRIGGER m39_cell_fence_receipts_permanent BEFORE UPDATE OR DELETE OR TRUNCATE ON medicuria_clinical_fence.m39_cell_fence_receipts
+ FOR EACH STATEMENT EXECUTE FUNCTION medicuria_clinical_fence.m39_refuse_receipt_change();
 
-CREATE OR REPLACE FUNCTION synqoria_clinical_fence.m39_deliver_cell_order(p_order uuid, p_order_no bigint, p_route text, p_cell uuid, p_epoch bigint, p_directory bigint, p_state text)
+CREATE OR REPLACE FUNCTION medicuria_clinical_fence.m39_deliver_cell_order(p_order uuid, p_order_no bigint, p_route text, p_cell uuid, p_epoch bigint, p_directory bigint, p_state text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $deliver$
 DECLARE
- prior synqoria_clinical_fence.m39_cell_fence_receipts;
+ prior medicuria_clinical_fence.m39_cell_fence_receipts;
  placement public.m39_cell_route_fence;
  covered integer;
 BEGIN
@@ -45,7 +45,7 @@ BEGIN
  PERFORM public.m39_attach_cell_write_fence();
  -- Waits for every write transaction in flight and orders two deliveries of the same order.
  LOCK TABLE public.m39_cell_write_mode IN EXCLUSIVE MODE;
- SELECT r.* INTO prior FROM synqoria_clinical_fence.m39_cell_fence_receipts r WHERE r.order_id = p_order;
+ SELECT r.* INTO prior FROM medicuria_clinical_fence.m39_cell_fence_receipts r WHERE r.order_id = p_order;
  IF FOUND THEN
   IF (prior.order_no,prior.route_key,prior.cell_id,prior.placement_epoch,prior.directory_version,prior.applied_state)
      IS DISTINCT FROM (p_order_no,p_route::varchar,p_cell,p_epoch,p_directory,p_state::varchar) THEN
@@ -53,7 +53,7 @@ BEGIN
   END IF;
   RETURN to_jsonb(prior);
  END IF;
- IF EXISTS (SELECT 1 FROM synqoria_clinical_fence.m39_cell_fence_receipts r WHERE r.route_key = p_route AND r.order_no >= p_order_no) THEN
+ IF EXISTS (SELECT 1 FROM medicuria_clinical_fence.m39_cell_fence_receipts r WHERE r.route_key = p_route AND r.order_no >= p_order_no) THEN
   RAISE EXCEPTION 'cell_order_superseded' USING ERRCODE = '55000';
  END IF;
  SELECT f.* INTO placement FROM public.m39_cell_route_fence f WHERE f.route_key = p_route FOR UPDATE;
@@ -72,10 +72,10 @@ BEGIN
  IF EXISTS (SELECT 1 FROM public.m39_unfenced_clinical_tables()) THEN
   RAISE EXCEPTION 'cell_fence_incomplete' USING ERRCODE = '55000';
  END IF;
- INSERT INTO synqoria_clinical_fence.m39_cell_fence_receipts(order_id,order_no,route_key,cell_id,placement_epoch,directory_version,applied_state,
+ INSERT INTO medicuria_clinical_fence.m39_cell_fence_receipts(order_id,order_no,route_key,cell_id,placement_epoch,directory_version,applied_state,
    previous_state,previous_cell,previous_epoch,covered_tables,applied_by)
   VALUES (p_order,p_order_no,p_route,p_cell,p_epoch,p_directory,p_state,placement.state,placement.cell_id,placement.placement_epoch,covered,session_user)
   RETURNING * INTO prior;
  RETURN to_jsonb(prior);
 END $deliver$;
-REVOKE ALL ON FUNCTION synqoria_clinical_fence.m39_refuse_receipt_change(), synqoria_clinical_fence.m39_deliver_cell_order(uuid,bigint,text,uuid,bigint,bigint,text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION medicuria_clinical_fence.m39_refuse_receipt_change(), medicuria_clinical_fence.m39_deliver_cell_order(uuid,bigint,text,uuid,bigint,bigint,text) FROM PUBLIC;

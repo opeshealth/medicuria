@@ -23,8 +23,8 @@
       "exit_code": 0,
       "verification": "java_mock_unit",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/persistence/ClinicalAuditEntry.java",
-        "services/clinical-core/src/test/java/org/synqoria/persistence/V100TransactionIntegrationTest.java"
+        "services/clinical-core/src/main/java/org/former-product/persistence/ClinicalAuditEntry.java",
+        "services/clinical-core/src/test/java/org/former-product/persistence/V100TransactionIntegrationTest.java"
       ],
       "not_clinically_certified": true,
       "note": "Validated minimal clinical-read audit envelope without patient names or medical content"
@@ -35,8 +35,8 @@
       "exit_code": 0,
       "verification": "java_mock_jdbc",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/persistence/AuditWriteJdbc.java",
-        "services/clinical-core/src/test/java/org/synqoria/persistence/V100TransactionIntegrationTest.java"
+        "services/clinical-core/src/main/java/org/former-product/persistence/AuditWriteJdbc.java",
+        "services/clinical-core/src/test/java/org/former-product/persistence/V100TransactionIntegrationTest.java"
       ],
       "not_clinically_certified": true,
       "note": "Same-connection parameterized JDBC audit insert enforcing a caller-owned writable transaction"
@@ -47,8 +47,8 @@
       "exit_code": 0,
       "verification": "java_mock_jdbc",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/persistence/TransactionalPatientReadJdbc.java",
-        "services/clinical-core/src/test/java/org/synqoria/persistence/V100TransactionIntegrationTest.java"
+        "services/clinical-core/src/main/java/org/former-product/persistence/TransactionalPatientReadJdbc.java",
+        "services/clinical-core/src/test/java/org/former-product/persistence/V100TransactionIntegrationTest.java"
       ],
       "not_clinically_certified": true,
       "note": "Transactional, authorization-gated JDBC patient read with fail-closed audit insert and commit-before-release"
@@ -95,8 +95,8 @@
       "exit_code": 0,
       "verification": "java_unit",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/security/SessionLifetimeFence.java",
-        "services/clinical-core/src/test/java/org/synqoria/persistence/V100TransactionIntegrationTest.java"
+        "services/clinical-core/src/main/java/org/former-product/security/SessionLifetimeFence.java",
+        "services/clinical-core/src/test/java/org/former-product/persistence/V100TransactionIntegrationTest.java"
       ],
       "not_clinically_certified": true,
       "note": "Time-bounded server session and revocation-check freshness fence"
@@ -107,8 +107,8 @@
       "exit_code": 0,
       "verification": "java_unit",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/security/PatientReadReleaseFence.java",
-        "services/clinical-core/src/test/java/org/synqoria/persistence/V100TransactionIntegrationTest.java"
+        "services/clinical-core/src/main/java/org/former-product/security/PatientReadReleaseFence.java",
+        "services/clinical-core/src/test/java/org/former-product/persistence/V100TransactionIntegrationTest.java"
       ],
       "not_clinically_certified": true,
       "note": "Clinical patient read release guard only maps successfully committed transaction results"
@@ -119,8 +119,8 @@
       "exit_code": 0,
       "verification": "java_unit",
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/facility/FacilityAdmissionFence.java",
-        "services/clinical-core/src/test/java/org/synqoria/persistence/V100TransactionIntegrationTest.java"
+        "services/clinical-core/src/main/java/org/former-product/facility/FacilityAdmissionFence.java",
+        "services/clinical-core/src/test/java/org/former-product/persistence/V100TransactionIntegrationTest.java"
       ],
       "not_clinically_certified": true,
       "note": "Hospital facility/tenant/cell/revision active-state admission predicate"

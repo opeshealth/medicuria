@@ -1,4 +1,5 @@
-COMMAND: node --test --test-name-pattern=B0390: /mnt/data/synqoria_v59_work/packages/ux-core/tests/triage-v59-loopback-journey.test.cjs
+Historical transcription. Original Git blob c4ff2485b3d4b0dd47f9640f5ca8ad005d12aaf8. See evidence/ARCHIVE.md.
+COMMAND: node --test --test-name-pattern=B0390: /mnt/data/former-product_v59_work/packages/ux-core/tests/triage-v59-loopback-journey.test.cjs
 EXIT_CODE: 0
 TAP version 13
 # Subtest: B0390: action presentation is blank until verified session exists

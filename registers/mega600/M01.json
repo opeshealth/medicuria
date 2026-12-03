@@ -1,5 +1,5 @@
 {
- "schemaVersion": "synqoria.mega600.module.v1",
+ "schemaVersion": "medicuria.mega600.module.v1",
  "module": "M01",
  "issue": 80,
  "baselineSha": "3eb2894",
@@ -23,7 +23,7 @@
    "evidence": [
     "docs/program/mega600/M01_REGISTRATION_2026-11-07.md",
     "registers/reconciliation/manifest.json",
-    "services/clinical-core/src/main/java/org/synqoria/registration"
+    "services/clinical-core/src/main/java/org/medicuria/registration"
    ]
   },
   {
@@ -44,9 +44,9 @@
    "rationale": "registration reuses facility.ScopedDbTransaction, security.TrustedAccessContext and the shared clinical_outbox; no duplicate service was created. A scoped PatientExistence check (ACTIVE/MERGED/ABSENT, FORCE-RLS, PG-tested) is now the M01 patient-reference interface for other modules; no module calls it yet and M02 (separate database) still relies on its own patient proofs",
    "evidence": [
     "docs/program/mega600/M01_REGISTRATION_2026-11-07.md",
-    "services/clinical-core/src/main/java/org/synqoria/facility/ScopedDbTransaction.java",
-    "services/clinical-core/src/main/java/org/synqoria/registration/PatientExistence.java",
-    "services/clinical-core/src/it/java/org/synqoria/registration/PatientReferenceIntegrityPgIntegrationTest.java"
+    "services/clinical-core/src/main/java/org/medicuria/facility/ScopedDbTransaction.java",
+    "services/clinical-core/src/main/java/org/medicuria/registration/PatientExistence.java",
+    "services/clinical-core/src/it/java/org/medicuria/registration/PatientReferenceIntegrityPgIntegrationTest.java"
    ],
    "remaining": "adopt PatientExistence in M02/M03/M16 command paths (their owners); cross-service contract for M02"
   },
@@ -57,8 +57,8 @@
    "rationale": "PROVISIONAL -> VERIFIED (evidence, different person), demographic update and correction with superseded lineage, merge request -> approved/rejected, MERGED terminal; illegal transitions are refused by the database itself (V023 guard) and tested on PostgreSQL. Unmerge is not modelled (recorded in 15)",
    "evidence": [
     "services/clinical-core/db/migration/V023__m01_identity_lifecycle.sql",
-    "services/clinical-core/src/it/java/org/synqoria/registration/PatientIdentityPgIntegrationTest.java",
-    "services/clinical-core/src/main/java/org/synqoria/registration/PatientIdentityJdbc.java"
+    "services/clinical-core/src/it/java/org/medicuria/registration/PatientIdentityPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/medicuria/registration/PatientIdentityJdbc.java"
    ]
   },
   {
@@ -67,7 +67,7 @@
    "status": "partial",
    "rationale": "RegistrationAuthorization takes a TrustedAccessContext plus shift and grant booleans supplied by the caller; no registration HTTP endpoint calls the verified-session library (P03 is the integration lead's)",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/registration/RegistrationAuthorization.java"
+    "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationAuthorization.java"
    ],
    "remaining": "endpoint wiring to the P03 verified session and the roster"
   },
@@ -77,7 +77,7 @@
    "status": "verified_new",
    "rationale": "real PostgreSQL 18.6 and a restricted NOBYPASSRLS runtime role: wrong facility, wrong tenant and an unbound session cannot write; another facility or tenant cannot read; an unscoped session sees nothing",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/registration/RegistrationPgIntegrationTest.java",
     "services/clinical-core/db/runtime-authority/R001__m01_registration_runtime_scope.sql"
    ]
   },
@@ -88,7 +88,7 @@
    "rationale": "R001 only adds policies and grants; V001-V022 are untouched; V001-V022 plus R001 apply cleanly on PostgreSQL 18.6 (the earlier DDL had never been executed)",
    "evidence": [
     "services/clinical-core/db/runtime-authority/R001__m01_registration_runtime_scope.sql",
-    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/registration/RegistrationPgIntegrationTest.java"
    ]
   },
   {
@@ -97,12 +97,12 @@
    "status": "verified_new",
    "rationale": "idempotent replay (same command id, same effect), refusal of a reused id with another effect, optimistic revisions and 8-way concurrent updates admitting exactly one are PG-tested, and every lifecycle change writes an event and an outbox row in the same transaction; the shared transactional outbox now has a durable, fenced dispatcher on PostgreSQL (V026, R006, dedicated non-owner dispatcher role that can change dispatch state only): FOR UPDATE SKIP LOCKED claims with leases and fences, 6 concurrent workers deliver 80 events exactly once, a late worker with a stale fence cannot acknowledge, failures back off and dead-letter after a bounded number of attempts without ever faking delivery, event content is immutable and delivery final even for the owner; and an idempotent inbox consumer commits the processed marker and handler effects in one transaction (replays are duplicates, a failing handler rolls back, 6 concurrent deliveries have one effect). No broker adapter ships (the Sink interface is the seam) and no event-specific consumers exist yet",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/registration/PatientIdentityPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/registration/PatientIdentityPgIntegrationTest.java",
     "services/clinical-core/db/migration/V026__clinical_outbox_dispatch_state.sql",
     "services/clinical-core/db/runtime-authority/R006__clinical_outbox_dispatcher_scope.sql",
-    "services/clinical-core/src/main/java/org/synqoria/events/ClinicalOutboxDispatcher.java",
-    "services/clinical-core/src/main/java/org/synqoria/events/ClinicalInboxConsumer.java",
-    "services/clinical-core/src/it/java/org/synqoria/events/OutboxDispatcherPgIntegrationTest.java"
+    "services/clinical-core/src/main/java/org/medicuria/events/ClinicalOutboxDispatcher.java",
+    "services/clinical-core/src/main/java/org/medicuria/events/ClinicalInboxConsumer.java",
+    "services/clinical-core/src/it/java/org/medicuria/events/OutboxDispatcherPgIntegrationTest.java"
    ]
   },
   {
@@ -111,7 +111,7 @@
    "status": "partial",
    "rationale": "registration audit is append-only for the runtime role and names the verified actor (tested); consent table constraints are tested; identity-review maker-checker exists only as unit-tested classes and is not PostgreSQL-verified; no redaction layer",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/registration/RegistrationPgIntegrationTest.java"
    ],
    "remaining": "review-path DB policies and role; consent enforcement"
   },
@@ -121,7 +121,7 @@
    "status": "verified_new",
    "rationale": "known, estimated-age and fully unknown demographics persist faithfully; unknown name and birth stay NULL; invalid combinations are rejected by the database",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/registration/RegistrationPgIntegrationTest.java"
    ]
   },
   {
@@ -130,7 +130,7 @@
    "status": "partial",
    "rationale": "keyed-token uniqueness per tenant and system and token length are enforced by the database (tested as owner); the blind-index issuing service and proof-lineage tables do not exist and the runtime role has no access to the token table",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/registration/RegistrationPgIntegrationTest.java"
    ],
    "remaining": "identifier issuing service; lineage records"
   },
@@ -138,10 +138,10 @@
    "id": "M01-13",
    "title": "Independently reviewed duplicate-candidate queues, never automatic merge",
    "status": "partial",
-   "rationale": "a scoped duplicate-candidate lookup over the keyed-HMAC index exists and is PG-tested (other facility sees nothing); a keyed-HMAC (name+date of birth, NFKD-normalised) index population service (PatientLookupIndexer, separate synqoria_lookup_indexer role via R030, key-gated fail closed) and a reviewer-only GET /patients/{id}/duplicate-candidates queue are PG-tested (scope, authority, stale-token replacement, runtime role cannot write the index); the HTTP route for the indexer, key custody/rotation, a UI queue screen and any retention decision remain open; round 2: the reviewer-only candidate queue is now reachable from the BFF (GET /api/registry/proxy/candidates/{id}, no query) and shown on M01-S05 EN/FR with a use-as-target action that only pre-fills the merge form",
+   "rationale": "a scoped duplicate-candidate lookup over the keyed-HMAC index exists and is PG-tested (other facility sees nothing); a keyed-HMAC (name+date of birth, NFKD-normalised) index population service (PatientLookupIndexer, separate medicuria_lookup_indexer role via R030, key-gated fail closed) and a reviewer-only GET /patients/{id}/duplicate-candidates queue are PG-tested (scope, authority, stale-token replacement, runtime role cannot write the index); the HTTP route for the indexer, key custody/rotation, a UI queue screen and any retention decision remain open; round 2: the reviewer-only candidate queue is now reachable from the BFF (GET /api/registry/proxy/candidates/{id}, no query) and shown on M01-S05 EN/FR with a use-as-target action that only pre-fills the merge form",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/registration/PatientIdentityJdbc.java",
-    "services/clinical-core/src/it/java/org/synqoria/registration/PatientIdentityPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/medicuria/registration/PatientIdentityJdbc.java",
+    "services/clinical-core/src/it/java/org/medicuria/registration/PatientIdentityPgIntegrationTest.java",
     "apps/web/components/registry/RegistryWorkbench.tsx",
     "tests/m01_m04_web.test.mjs"
    ],
@@ -155,8 +155,8 @@
    "evidence": [
     "services/clinical-core/db/migration/V023__m01_identity_lifecycle.sql",
     "services/clinical-core/db/runtime-authority/R003__m01_identity_lifecycle_runtime_scope.sql",
-    "services/clinical-core/src/it/java/org/synqoria/registration/PatientIdentityPgIntegrationTest.java",
-    "services/clinical-core/src/it/java/org/synqoria/registration/PatientRegistryHttpPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/registration/PatientIdentityPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/registration/PatientRegistryHttpPgIntegrationTest.java"
    ]
   },
   {
@@ -175,7 +175,7 @@
    "status": "verified_new",
    "rationale": "an UNKNOWN birth status requires NULL date and age (database CHECK, tested); name and language stay NULL when not supplied",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/registration/RegistrationPgIntegrationTest.java"
    ]
   },
   {
@@ -204,9 +204,9 @@
    "status": "partial",
    "rationale": "M01-side consumer of M27's read-only mortality reference exists (MortalityReferenceClient): server-to-server, service credential only, https/no-redirect, exact-schema, requires a decedentRef already known, every anomaly fails closed, advisory only (never changes identity status); 7 unit tests against a loopback server. No patient-id to decedentRef mapping exists, nothing in M01 calls the client yet, and it was not run against a deployed M27",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/registration/MortalityReferenceClient.java",
-    "services/clinical-core/src/it/java/org/synqoria/registration/MortalityReferenceClientTest.java",
-    "contracts/openapi/synqoria-m27-mortuary-v1.yaml",
+    "services/clinical-core/src/main/java/org/medicuria/registration/MortalityReferenceClient.java",
+    "services/clinical-core/src/it/java/org/medicuria/registration/MortalityReferenceClientTest.java",
+    "contracts/openapi/medicuria-m27-mortuary-v1.yaml",
     "docs/program/mega600/M01_FOLLOWUPS_2026-11-08.md"
    ],
    "remaining": "decide the patient-to-decedent link and its custodian (M27/ADT/records), service credential provisioning, caller wiring, contract test against a running M27"
@@ -219,7 +219,7 @@
    "evidence": [
     "services/clinical-core/db/migration/V003__patient_identity_consent_foundation.sql",
     "services/clinical-core/db/migration/V030__m01_review_decision_patient_fk.sql",
-    "services/clinical-core/src/it/java/org/synqoria/registration/PatientReferenceIntegrityPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/registration/PatientReferenceIntegrityPgIntegrationTest.java",
     "docs/program/mega600/M01_FOLLOWUPS_2026-11-08.md"
    ],
    "remaining": "quarantined M02/M03/longitudinal drafts stay unbound until their owners promote them (FK then, with test fixtures); cross-service M02 check"
@@ -241,7 +241,7 @@
    "status": "partial",
    "rationale": "default deny across facility and tenant is PG-verified; a consent-based cross-facility disclosure path does not exist",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/registration/RegistrationPgIntegrationTest.java"
    ],
    "remaining": "consent-gated disclosure path"
   },
@@ -251,11 +251,11 @@
    "status": "verified_new",
    "rationale": "GET /api/v1/clinical/patients returns keyset pages (patient id order) with an opaque nextCursor; a 7-patient walk visits each exactly once, forged and malformed cursors and bad limits are refused, other facilities and tenants see nothing (PostgreSQL tests, also over HTTP)",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/registration/PatientIdentityJdbc.java",
-    "services/clinical-core/src/main/java/org/synqoria/registration/PatientRegistryHttpHandler.java",
-    "services/clinical-core/src/it/java/org/synqoria/registration/PatientIdentityPgIntegrationTest.java",
-    "services/clinical-core/src/it/java/org/synqoria/registration/PatientRegistryHttpPgIntegrationTest.java",
-    "contracts/openapi/synqoria-m01-patient-registry-v1.json"
+    "services/clinical-core/src/main/java/org/medicuria/registration/PatientIdentityJdbc.java",
+    "services/clinical-core/src/main/java/org/medicuria/registration/PatientRegistryHttpHandler.java",
+    "services/clinical-core/src/it/java/org/medicuria/registration/PatientIdentityPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/registration/PatientRegistryHttpPgIntegrationTest.java",
+    "contracts/openapi/medicuria-m01-patient-registry-v1.json"
    ]
   },
   {
@@ -264,19 +264,19 @@
    "status": "verified_new",
    "rationale": "POST register, demographics (update or correction), identity-verification, merge-requests and merge decision are implemented with per-operation capabilities, strict JSON (closed field set, no scope in the body), envelope checks and typed refusals, and tested over loopback HTTP against the restricted PostgreSQL role. Wiring to the production P03 verified session and roster is the integration lead's (the handler takes the injected BearerAdmission and Posture)",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/registration/PatientRegistryHttpHandler.java",
-    "services/clinical-core/src/it/java/org/synqoria/registration/PatientRegistryHttpPgIntegrationTest.java"
+    "services/clinical-core/src/main/java/org/medicuria/registration/PatientRegistryHttpHandler.java",
+    "services/clinical-core/src/it/java/org/medicuria/registration/PatientRegistryHttpPgIntegrationTest.java"
    ]
   },
   {
    "id": "M01-25",
    "title": "Align OpenAPI/DTOs with Java controller parity tests",
    "status": "verified_new",
-   "rationale": "contracts/openapi/synqoria-m01-patient-registry-v1.json (OpenAPI 3.1) lists exactly the handler routes and request-field sets; tests/test_m01_registry_contract.py checks route parity, allow-list parity, security on every operation and no client scope, and detects drift by mutation",
+   "rationale": "contracts/openapi/medicuria-m01-patient-registry-v1.json (OpenAPI 3.1) lists exactly the handler routes and request-field sets; tests/test_m01_registry_contract.py checks route parity, allow-list parity, security on every operation and no client scope, and detects drift by mutation",
    "evidence": [
-    "contracts/openapi/synqoria-m01-patient-registry-v1.json",
+    "contracts/openapi/medicuria-m01-patient-registry-v1.json",
     "tests/test_m01_registry_contract.py",
-    "services/clinical-core/src/main/java/org/synqoria/registration/PatientRegistryHttpHandler.java"
+    "services/clinical-core/src/main/java/org/medicuria/registration/PatientRegistryHttpHandler.java"
    ]
   },
   {
@@ -307,7 +307,7 @@
    "status": "verified_new",
    "rationale": "12 PostgreSQL 18.6 integration tests pass locally as a restricted runtime role on Java 25; CI evidence is attached to the PR. The module is plain JDK code, not Spring Boot",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/registration/RegistrationPgIntegrationTest.java",
     "services/clinical-core/pom.xml",
     ".github/workflows/m01-registration-ci.yml"
    ]
@@ -318,8 +318,8 @@
    "status": "partial",
    "rationale": "forged scope headers (X-Tenant-Id etc.), scope-bearing and unknown body fields, malformed JSON, wrong content type, unauthenticated and unknown bearers, read-only actors, cross-facility IDOR, stale revisions, reused command ids and same-person maker-checker are refused over HTTP and on PostgreSQL; token signature, issuer and audience checks belong to the injected verifier and were not exercised",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/registration/PatientRegistryHttpPgIntegrationTest.java",
-    "services/clinical-core/src/it/java/org/synqoria/registration/PatientIdentityPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/registration/PatientRegistryHttpPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/registration/PatientIdentityPgIntegrationTest.java"
    ],
    "remaining": "decoder-level signature, issuer and audience tests"
   },

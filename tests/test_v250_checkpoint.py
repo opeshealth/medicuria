@@ -26,7 +26,7 @@ checkpoint_current.assert_release_gates_closed()
 assert len(load('registers/canonical-modules.json')['module_register'])==40
 assert len(load('registers/canonical-screens.json')['screen_register'])==261
 checkpoint_current.assert_workspace_versions_aligned()
-for f in ('docs/authority/SYNQORIA_Platform_Architecture_v2.1.md','docs/authority/SYNQORIA_UIUX_Master_v1.1.md'):
+for f in ('docs/authority/MEDICURIA_Platform_Architecture_v2.1.md','docs/authority/MEDICURIA_UIUX_Master_v1.1.md'):
  assert (r/f).exists()
 for f in ('v250-regression-core.json','v250-regression-browser.json'):
  d=load('evidence/batches/'+f);assert d['expected_gates_met']

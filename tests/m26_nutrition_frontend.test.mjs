@@ -38,10 +38,10 @@ test("every translation key used by a component exists", () => {
 });
 
 test("every server error code and safety code has a translation", () => {
- const platform = readFileSync(join(root, "services/nutrition-core/src/main/java/org/synqoria/nutrition/Platform.java"), "utf8");
+ const platform = readFileSync(join(root, "services/nutrition-core/src/main/java/org/medicuria/nutrition/Platform.java"), "utf8");
  const codes = new Set();
  for (const f of ["OrderService", "ProductionService", "DeliveryService", "WorklistService", "domain/Domain"])
-  for (const m of readFileSync(join(root, `services/nutrition-core/src/main/java/org/synqoria/nutrition/${f}.java`), "utf8").matchAll(/(?:Violation|CommittedRejection)\("([a-z_]+)"/g)) codes.add(m[1]);
+  for (const m of readFileSync(join(root, `services/nutrition-core/src/main/java/org/medicuria/nutrition/${f}.java`), "utf8").matchAll(/(?:Violation|CommittedRejection)\("([a-z_]+)"/g)) codes.add(m[1]);
  for (const m of platform.matchAll(/"([a-z_]+)"->HttpStatus/g)) codes.add(m[1]);
  // codes that users can actually act on must have a specific message (generic fallback is for the rest)
  const mustHave = ["permission_denied", "approver_must_be_independent", "dispatch_must_be_independent", "ack_must_be_independent",
@@ -49,7 +49,7 @@ test("every server error code and safety code has a translation", () => {
   "allergen_not_excluded", "allergy_reconciliation_required", "cutoff_passed", "substitutions_pending", "invalid_transition"];
  for (const c of mustHave) { assert.ok(codes.has(c) || c === "permission_denied", `server no longer emits ${c}`); assert.notEqual(i18n.errorKey(c), "err.generic", c); }
  assert.equal(i18n.errorKey("something_new"), "err.generic");
- const dom = readFileSync(join(root, "services/nutrition-core/src/main/java/org/synqoria/nutrition/domain/Domain.java"), "utf8");
+ const dom = readFileSync(join(root, "services/nutrition-core/src/main/java/org/medicuria/nutrition/domain/Domain.java"), "utf8");
  for (const m of dom.matchAll(/"((?:DIET|ALLERGY|ALLERGEN|FASTING|MEAL)_[A-Z_]+)"/g))
   assert.notEqual(i18n.safetyLabel("en", m[1]), m[1], `no label for ${m[1]}`);
  assert.equal(i18n.translate("fr", "common.page", {page: 2, pages: 5}), "Page 2 sur 5");

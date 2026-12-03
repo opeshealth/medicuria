@@ -1,4 +1,5 @@
-$ java -ea -cp /mnt/data/synqoria_v19/classes org.synqoria.registration.V190FreshnessTest
+Historical transcription. Original Git blob 308eac23b1cef3c0adecb212ff74af601b6fb652. See evidence/ARCHIVE.md.
+$ java -ea -cp /mnt/data/former-product_v19/classes org.former-product.registration.V190FreshnessTest
 PASS P05-B0032 8 freshness checks
 
 exit=0 P05-B0032

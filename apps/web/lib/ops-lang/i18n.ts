@@ -9,7 +9,7 @@ const baseEn = {
  "lang.label": "Language / Langue",
  "lang.fallbackNotice": "French is not yet available for all text on this screen. English text is shown with a dotted underline.",
  // /workforce/operations
- "ops.skip": "Skip to modules", "ops.eyebrow": "SYNQORIA / Hospital operations", "ops.title": "Operations modules",
+ "ops.skip": "Skip to modules", "ops.eyebrow": "Medicuria / Hospital operations", "ops.title": "Operations modules",
  "ops.intro": "Seven canonical modules and 35 functional staff workstations, available only after a verified hospital login, authoritative facility/shift grants and database-backed permissions.",
  "ops.warning": "Hospital records and actions remain inaccessible without configured identity, roster, clinical or supplier evidence and a protected operational service.",
  "ops.modulesLabel": "Seven operations modules", "ops.screenCount": "{n} canonical screens", "ops.screenNav": "screen navigation",
@@ -1862,7 +1862,7 @@ export type Key = keyof typeof en;
 // Only strings whose French text already existed inline in the components/pages/catalogs.
 const baseFr: Record<keyof typeof baseEn, string> = {
  "lang.label": "Language / Langue",
- "ops.skip": "Passer aux modules", "ops.eyebrow": "SYNQORIA / Gestion hospitalière", "ops.title": "Modules opérationnels",
+ "ops.skip": "Passer aux modules", "ops.eyebrow": "Medicuria / Gestion hospitalière", "ops.title": "Modules opérationnels",
  "ops.mortuaryLink": "M27 — Gestion mortuaire",
  "mor.skip": "Aller aux écrans",
  "wb.records": "Dossiers", "wb.selectClass": "Choisir une classe", "wb.stockHint": "Magasins non médicaux uniquement.",

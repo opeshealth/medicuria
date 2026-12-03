@@ -1,4 +1,4 @@
-# SYNQORIA source integration inventory — 7 November 2026
+# MEDICURIA source integration inventory — 7 November 2026
 
 This repository now contains the merged **source** history of P06/P07 clinical code, P03 trusted staff identity,
 the 261 canonical screen routes and document templates, seven hospital operations modules, OPS001 screens,
@@ -17,7 +17,7 @@ defined owner. Other paths are compatibility redirects; a disabled UI shell must
 the already implemented service, not rebuilt with different visual conventions.
 
 ## Verified now
-- Source histories have been combined on `integration/synqoria-production-reconciliation-2026-11-07` and Git parent relationships preserved.
+- Source histories have been combined on `integration/medicuria-production-reconciliation-2026-11-07` and Git parent relationships preserved.
 - Existing 261 canonical routes retained.
 - M02 (5), M16 (5), M35 (6) mapped into 16 existing canonical screen URLs, old URLs redirect.
 - Dedicated domain CI previously green on each source owner branch.

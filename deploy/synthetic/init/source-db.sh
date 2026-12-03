@@ -24,20 +24,20 @@ db_for_service() {
 }
 db_for_schema() {
   case "$1" in
-    synqoria_fleet) echo fleet_synthetic_test ;;
-    synqoria_content) echo content_synthetic_test ;;
-    synqoria_hr) echo hr_synthetic_test ;;
-    synqoria_insurance) db_for_service insurance-core ;;
-    synqoria_specialty) db_for_service specialty-core ;;
-    synqoria_integration) echo integration_synthetic_test ;;
-    synqoria_nutrition) echo nutrition_synthetic_test ;;
-    synqoria_offline) echo offline_synthetic_test ;;
-    synqoria_operations) echo operations_synthetic_test ;;
-    synqoria_portal) echo portal_synthetic_test ;;
-    synqoria_privacy) echo privacy_synthetic_test ;;
-    synqoria_referral) echo referrals_synthetic_test ;;
-    synqoria_reliability) echo reliability_synthetic_test ;;
-    synqoria_schedule) echo scheduling_synthetic_test ;;
+    medicuria_fleet) echo fleet_synthetic_test ;;
+    medicuria_content) echo content_synthetic_test ;;
+    medicuria_hr) echo hr_synthetic_test ;;
+    medicuria_insurance) db_for_service insurance-core ;;
+    medicuria_specialty) db_for_service specialty-core ;;
+    medicuria_integration) echo integration_synthetic_test ;;
+    medicuria_nutrition) echo nutrition_synthetic_test ;;
+    medicuria_offline) echo offline_synthetic_test ;;
+    medicuria_operations) echo operations_synthetic_test ;;
+    medicuria_portal) echo portal_synthetic_test ;;
+    medicuria_privacy) echo privacy_synthetic_test ;;
+    medicuria_referral) echo referrals_synthetic_test ;;
+    medicuria_reliability) echo reliability_synthetic_test ;;
+    medicuria_schedule) echo scheduling_synthetic_test ;;
     *) echo "unknown schema $1" >&2; return 1 ;;
   esac
 }

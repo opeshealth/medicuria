@@ -9,8 +9,8 @@ Give the witness its own DNS hostname. A browser sending the attendant's client 
 1. Apply the M24 migrations, including `V004__m24_gate_attendance.sql`. Configure the workforce identity service to issue facility-scoped HR permissions for staff and attendants. Confirm the staff ID on the HR record before issuing a badge or linking a self-service account.
 2. Select a dedicated gate host on the hospital LAN. Configure internal DNS, trusted HTTPS, reliable time and the actual on-site client subnets. Permit direct connections from those subnets to the listener. Keep WAN, remote-access VPN, guest networks and proxy gateways outside the admitted address ranges. The listener checks the direct peer address. A shared proxy or a NAT that combines off-site and on-site clients removes that distinction.
 3. Issue a server TLS certificate matching the witness DNS name. Store its key and chain in a PKCS12 keystore. Use a separate PKCS12 truststore containing the CA that issues attendant handset certificates. Install a unique client-authentication certificate and its private key using the hospital's managed-device enrollment on each attendant phone. Confirm the selected browser or native build actually presents the certificate to the witness. Staff scanning the posted code need only trust the server certificate.
-4. Generate a dedicated Ed25519 signing key for this facility. Keep the PKCS8 DER private key readable only by the witness service identity. Using the hospital's database provisioning identity, configure that facility's row in `synqoria_hr.gate_authorities` with the exact HTTPS witness origin and the base64 encoding of the signing public key's X.509 SubjectPublicKeyInfo DER. Configure the intended cell and facility together. The HR runtime has read-only access to this table.
-5. Generate a random UUID for each posted gate. Encode the exact text `SYNQORIA:GATE:1:<lowercase-uuid>` as a QR on the poster and enroll the same UUID in the witness configuration. Record which poster belongs to which gate. For each attendant handset, enroll the lowercase SHA-256 fingerprint of its DER leaf certificate and the gate at which it will be used.
+4. Generate a dedicated Ed25519 signing key for this facility. Keep the PKCS8 DER private key readable only by the witness service identity. Using the hospital's database provisioning identity, configure that facility's row in `medicuria_hr.gate_authorities` with the exact HTTPS witness origin and the base64 encoding of the signing public key's X.509 SubjectPublicKeyInfo DER. Configure the intended cell and facility together. The HR runtime has read-only access to this table.
+5. Generate a random UUID for each posted gate. Encode the exact text `Medicuria:GATE:1:<lowercase-uuid>` as a QR on the poster and enroll the same UUID in the witness configuration. Record which poster belongs to which gate. For each attendant handset, enroll the lowercase SHA-256 fingerprint of its DER leaf certificate and the gate at which it will be used.
 
 The service reads a Java properties file. Replace every bracketed value with the facility's assigned value. The web origin and witness origin are independent. Enter origins without a trailing slash.
 
@@ -19,9 +19,9 @@ webOrigin=https://<workforce-web-host>
 bindAddress=<gate-host-LAN-address>
 port=<witness-port>
 allowedClientNetworks=<on-site-CIDR>,<other-on-site-CIDR>
-tlsKeyStore=/etc/synqoria/gate/server.p12
-terminalTrustStore=/etc/synqoria/gate/attendant-ca.p12
-signingKeyDer=/etc/synqoria/gate/signing-key.pk8
+tlsKeyStore=/etc/medicuria/gate/server.p12
+terminalTrustStore=/etc/medicuria/gate/attendant-ca.p12
+signingKeyDer=/etc/medicuria/gate/signing-key.pk8
 gate.<poster-uuid>=NORTH
 terminal.<certificate-sha256-fingerprint>=NORTH
 ```
@@ -33,11 +33,11 @@ Gate labels accept 1–46 ASCII letters, digits, underscores or hyphens. A self 
 From `services/hr-payroll-core`, use the compiled classes from the same Java 25 build that produced the HR service.
 
 ```sh
-jar --create --file m24-gate-witness.jar --main-class org.synqoria.hr.gate.GateWitness -C target/classes org/synqoria/hr/gate
-java -jar m24-gate-witness.jar /etc/synqoria/gate/witness.properties
+jar --create --file m24-gate-witness.jar --main-class org.medicuria.hr.gate.GateWitness -C target/classes org/medicuria/hr/gate
+java -jar m24-gate-witness.jar /etc/medicuria/gate/witness.properties
 ```
 
-Inject `SYNQORIA_GATE_STORE_PASSWORD` through the service manager's secret facility when starting the process. Both PKCS12 stores use that password. Run the process as a dedicated local identity and persist its start command with the site's service manager. Configure handset trust, camera permission and local-network access for the selected app. Keep clocks on the witness and HR service synchronized. Changes to enrollment, TLS stores or signing keys take effect after restarting the witness. For signing-key rotation, coordinate the facility's public-key update with the cutover and repeat the crossing test.
+Inject `MEDICURIA_GATE_STORE_PASSWORD` through the service manager's secret facility when starting the process. Both PKCS12 stores use that password. Run the process as a dedicated local identity and persist its start command with the site's service manager. Configure handset trust, camera permission and local-network access for the selected app. Keep clocks on the witness and HR service synchronized. Changes to enrollment, TLS stores or signing keys take effect after restarting the witness. For signing-key rotation, coordinate the facility's public-key update with the cutover and repeat the crossing test.
 
 ## Handover at the actual gate
 
@@ -58,11 +58,11 @@ Record the HR build revision, handset model and app version, network used, gate,
 
 ## Engineering evidence
 
-Backend revision `8b6c9a54cb6a23127912cabaad13debeb0d8548c` and client revision `ac05e92337a4e0651407a52e95d730c3fc24fb12` are on [PR #478](https://github.com/exerateanalytical/synqoria/pull/478). All test people and certificates were synthetic.
+Backend revision `8b6c9a54cb6a23127912cabaad13debeb0d8548c` and client revision `ac05e92337a4e0651407a52e95d730c3fc24fb12` are on [PR #478](https://github.com/exerateanalytical/medicuria/pull/478). All test people and certificates were synthetic.
 
 | Exercise | Observed result |
 | --- | --- |
-| Java 25, Maven `verify`, isolated PostgreSQL 18.6 with `SYNQORIA_HR_PG_TEST=1` | 53 passed, 0 failed, 0 errors, 0 skipped. Includes 32 database tests, six signed HTTP tests and 15 domain tests. Employee self-entry and assisted exit produced one completed visit. Concurrent assisted and self entry committed once. |
+| Java 25, Maven `verify`, isolated PostgreSQL 18.6 with `MEDICURIA_HR_PG_TEST=1` | 53 passed, 0 failed, 0 errors, 0 skipped. Includes 32 database tests, six signed HTTP tests and 15 domain tests. Employee self-entry and assisted exit produced one completed visit. Concurrent assisted and self entry committed once. |
 | `python -m unittest -v tests.test_m24_gate_witness` | Six real HTTPS tests passed. The witness checked LAN peer address, poster enrollment and the attendant’s client certificate. |
 | `node --test packages/mobile-runtime/tests/attendance.test.mjs packages/mobile-runtime/tests/runtime.test.mjs` | 23 passed, zero skipped. Covered the two scan formats, grants and same-command retry after a lost reply. |
 | `node tests/hr_attendance_capture_persistence.browser.mjs` with Chrome | 21 assertion groups passed with controlled HTTP responses. Chrome decoded the generated poster and badge images, confirmed the employee’s staff ID, tested a lost reply, and checked the French attendant view at 320 px. |
@@ -97,7 +97,7 @@ The desktop demo ran the M24 backend from `8b6c9a54`. Three synthetic staff reco
 
 Chrome decoded generated QR images through a test camera. Requests reached the deployed web proxy, real TLS witness, HR service and PostgreSQL 18.6. Each of four crossings returned HTTP 200 at intent, witness and punch. A database read found the two closed visits, each linked to one `DEVICE` attendance record in `CAPTURED` state with matching clock-in and clock-out times. Each employee’s card and visit were synthetic. Physical cameras, printers, managed handsets and an actual hospital network still require site verification.
 
-The local launchers under `C:\synqoria\local-run\attendance-demo` open separate Chrome sessions for staff and attendants. The `print` subfolder holds the gate poster and the phone-free employee’s badge. These launchers resolve the dedicated demo gate hostname to loopback. The attendant launcher also presents the private demo client certificate. The desktop setup stores the certificate locally and leaves existing staff grants intact. The existing native demo client has a shared audience allowlist, so the demonstration used the workforce web app.
+The local launchers under `C:\medicuria\local-run\attendance-demo` open separate Chrome sessions for staff and attendants. The `print` subfolder holds the gate poster and the phone-free employee’s badge. These launchers resolve the dedicated demo gate hostname to loopback. The attendant launcher also presents the private demo client certificate. The desktop setup stores the certificate locally and leaves existing staff grants intact. The existing native demo client has a shared audience allowlist, so the demonstration used the workforce web app.
 
 ## Overlapping attendance · 3 December 2026
 

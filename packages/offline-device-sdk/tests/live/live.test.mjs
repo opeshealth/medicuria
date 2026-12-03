@@ -1,12 +1,12 @@
 // LIVE end-to-end exercise: SDK -> real HTTP -> real M38 Spring service (JWT validated against a real OIDC issuer) -> real PostgreSQL 18 with FORCE RLS.
-// Synthetic data only. Opt-in: SYNQORIA_LIVE_RIG=1 plus RIG_PG_CONTAINER, RIG_PG_DB, RIG_JDBC_URL (see .github/workflows/m38-device-client-ci.yml).
+// Synthetic data only. Opt-in: MEDICURIA_LIVE_RIG=1 plus RIG_PG_CONTAINER, RIG_PG_DB, RIG_JDBC_URL (see .github/workflows/m38-device-client-ci.yml).
 import test, {before, after} from "node:test";
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
 import {verifyBinding, KeyManager, MemoryKeyVault, EncryptedStore, MemoryStore, DurableQueue, ContractCache, Transport, SyncEngine, LeaderElector, Diagnostics, buildResolution} from "../../src/index.ts";
 import {Rig, BASE} from "./rig.mjs";
 
-const live = process.env.SYNQORIA_LIVE_RIG === "1";
+const live = process.env.MEDICURIA_LIVE_RIG === "1";
 const rig = new Rig();
 const A = {cell: randomUUID(), facility: randomUUID()}, B = {cell: randomUUID(), facility: randomUUID()};
 const scopeA = `${A.cell}/${A.facility}`;
@@ -61,7 +61,7 @@ const headVersion = async key => { const p = await ok(rig.api(maker(), "GET", "/
 
 before(async () => { if (live) { await rig.start(); await setupHospital(); } });
 after(async () => { if (live) await rig.stop(); });
-const T = (name, fn) => test(name, {skip: !live && "set SYNQORIA_LIVE_RIG=1 with the live rig"}, fn);
+const T = (name, fn) => test(name, {skip: !live && "set MEDICURIA_LIVE_RIG=1 with the live rig"}, fn);
 
 T("rig sanity: unauthenticated and foreign-issuer tokens are refused by the real service", async () => {
  assert.equal((await fetch(BASE + "/status")).status, 401);

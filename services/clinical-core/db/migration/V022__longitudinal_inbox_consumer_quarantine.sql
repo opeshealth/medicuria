@@ -1,6 +1,6 @@
 -- Quarantined consumer-inbox persistence. No production role grants or ALLOW policies.
 -- Live PostgreSQL/RLS/concurrency verification is REQUIRED before activating any consumer.
-CREATE TABLE synqoria_longitudinal_inbox_quarantine (
+CREATE TABLE medicuria_longitudinal_inbox_quarantine (
   tenant_id uuid NOT NULL,
   facility_id uuid NOT NULL,
   patient_id uuid NOT NULL,
@@ -30,7 +30,7 @@ CREATE TABLE synqoria_longitudinal_inbox_quarantine (
      OR (state<>'APPLIED' AND applied_at IS NULL AND committed_revision IS NULL
           AND committed_hash IS NULL))
 );
-CREATE TABLE synqoria_longitudinal_inbox_cursor_quarantine (
+CREATE TABLE medicuria_longitudinal_inbox_cursor_quarantine (
   tenant_id uuid NOT NULL,
   facility_id uuid NOT NULL,
   patient_id uuid NOT NULL,
@@ -42,14 +42,14 @@ CREATE TABLE synqoria_longitudinal_inbox_cursor_quarantine (
   PRIMARY KEY(tenant_id,facility_id,patient_id,encounter_id,consumer_id),
   CHECK ((last_revision=0 AND last_hash IS NULL) OR (last_revision>0 AND last_hash IS NOT NULL))
 );
-CREATE INDEX synqoria_longitudinal_inbox_pending_quarantine_idx
-  ON synqoria_longitudinal_inbox_quarantine
+CREATE INDEX medicuria_longitudinal_inbox_pending_quarantine_idx
+  ON medicuria_longitudinal_inbox_quarantine
   (tenant_id,facility_id,patient_id,encounter_id,consumer_id,revision)
   WHERE state IN ('PENDING','CLAIMED');
-ALTER TABLE synqoria_longitudinal_inbox_quarantine ENABLE ROW LEVEL SECURITY;
-ALTER TABLE synqoria_longitudinal_inbox_quarantine FORCE ROW LEVEL SECURITY;
-ALTER TABLE synqoria_longitudinal_inbox_cursor_quarantine ENABLE ROW LEVEL SECURITY;
-ALTER TABLE synqoria_longitudinal_inbox_cursor_quarantine FORCE ROW LEVEL SECURITY;
-REVOKE ALL ON synqoria_longitudinal_inbox_quarantine FROM PUBLIC;
-REVOKE ALL ON synqoria_longitudinal_inbox_cursor_quarantine FROM PUBLIC;
+ALTER TABLE medicuria_longitudinal_inbox_quarantine ENABLE ROW LEVEL SECURITY;
+ALTER TABLE medicuria_longitudinal_inbox_quarantine FORCE ROW LEVEL SECURITY;
+ALTER TABLE medicuria_longitudinal_inbox_cursor_quarantine ENABLE ROW LEVEL SECURITY;
+ALTER TABLE medicuria_longitudinal_inbox_cursor_quarantine FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON medicuria_longitudinal_inbox_quarantine FROM PUBLIC;
+REVOKE ALL ON medicuria_longitudinal_inbox_cursor_quarantine FROM PUBLIC;
 -- Intentionally no CREATE POLICY and no GRANT. A reviewed role migration must precede runtime use.

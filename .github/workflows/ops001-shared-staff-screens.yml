@@ -1,4 +1,4 @@
-name: SYNQORIA OPS001 shared staff screens
+name: Medicuria OPS001 shared staff screens
 on:
   push:
     branches:

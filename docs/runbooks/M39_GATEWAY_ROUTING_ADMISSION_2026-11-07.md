@@ -1,7 +1,7 @@
 # M39 gateway routing admission — integration contract
 
 This change supplies a **gateway-side decision verifier**, not a deployed gateway.
-Source: `services/cell-lifecycle-core/src/main/java/org/synqoria/fleet/domain/RoutingDecisionGate.java`.
+Source: `services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/domain/RoutingDecisionGate.java`.
 
 ## Mandatory deployment integration
 

@@ -1,11 +1,11 @@
 {
-  "source_library": "/SYNQORIA/SYNQORIA_v0.25.0_cumulative.zip",
+  "source_library": "/former-product/former-product_v0.25.0_cumulative.zip",
   "verified_external_sha256": "c991279d667c4321a978638c01e450f347ae0c6eab3828c363f1e8906e5b52ce",
   "baseline_canonical_modules": 40,
   "baseline_canonical_screens": 261,
   "preserved_authority_files": [
-    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+    "docs/authority/former-product_Platform_Architecture_v2.1.md",
+    "docs/authority/former-product_UIUX_Master_v1.1.md"
   ],
   "verified_at_utc": "2026-10-30T12:12:42.493502+00:00"
 }

@@ -8,7 +8,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = yaml.safe_load((ROOT / "contracts/openapi/synqoria-m38-offline-v1.yaml").read_text(encoding="utf-8"))
+spec = yaml.safe_load((ROOT / "contracts/openapi/medicuria-m38-offline-v1.yaml").read_text(encoding="utf-8"))
 types_ts = (ROOT / "packages/offline-device-sdk/src/types.ts").read_text(encoding="utf-8")
 policy_ts = (ROOT / "apps/web/lib/offline/proxy-policy.ts").read_text(encoding="utf-8")
 errors = []

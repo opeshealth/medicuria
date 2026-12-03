@@ -1,5 +1,5 @@
 export type ScanType = "GATE" | "BADGE";
-const qr = /^SYNQORIA:(GATE|BADGE):1:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const qr = /^Medicuria:(GATE|BADGE):1:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export function scanType(value:string):ScanType|null {
  const match=qr.exec(value);

@@ -14,7 +14,7 @@ const require=createRequire(import.meta.url);
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const webpack=require("next/dist/compiled/webpack/webpack").webpack;
 const playwright=require(process.env.PLAYWRIGHT_CORE_PATH||"playwright-core");
-const temporary=await mkdtemp(path.join(tmpdir(),"synqoria-m05-editor-"));
+const temporary=await mkdtemp(path.join(tmpdir(),"medicuria-m05-editor-"));
 const source=path.join(root,"apps/web/components/notes/NoteWorkbench.tsx");
 const reactRoot=path.dirname(require.resolve("react/package.json",{paths:[path.join(root,"apps/web")]}));
 const reactDomRoot=path.dirname(require.resolve("react-dom/package.json",{paths:[path.join(root,"apps/web")]}));
@@ -82,7 +82,7 @@ try{
  const origin=`http://127.0.0.1:${server.address().port}`;
  browser=await playwright.chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:"chrome"})});
  const context=await browser.newContext();
- await context.addInitScript(({P,E,N})=>sessionStorage.setItem("synqoria.m05.taskContext",JSON.stringify({patient:P,encounter:E,note:N,at:Date.now()})),{P,E,N});
+ await context.addInitScript(({P,E,N})=>sessionStorage.setItem("medicuria.m05.taskContext",JSON.stringify({patient:P,encounter:E,note:N,at:Date.now()})),{P,E,N});
  const page=await context.newPage();const clientErrors=[];page.on("pageerror",error=>clientErrors.push(error.name+": "+error.message));let dialogMode="accept",dialogs=0;const navigationMessages=[];
  page.on("dialog",async dialog=>{dialogs++;navigationMessages.push(dialog.message());await(dialogMode==="dismiss"?dialog.dismiss():dialog.accept());});
  const ready=()=>page.locator('[data-clinical-status="ready"]').waitFor();
@@ -150,7 +150,7 @@ try{
   document.querySelector("#navigation-fixture")?.remove();const holder=document.createElement("nav");holder.id="navigation-fixture";
   for(const [id,href,target] of [["spa","/synthetic-spa-target",""],["native","/synthetic-native-target",""],["blank","/synthetic-new-tab","_blank"],["hash","#synthetic-anchor",""]]){
    const anchor=document.createElement("a");anchor.id="navigation-"+id;anchor.href=href;anchor.target=target;anchor.textContent="Synthetic "+id;
-   if(id==="spa"||id==="blank")anchor.addEventListener("click",event=>{if(event.defaultPrevented)return;event.preventDefault();window.__fixtureAllowedActivation=true;if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||target==="_blank")return;window.dispatchEvent(new CustomEvent("synqoria:navigation-intent",{detail:href}));history.pushState({},"",href);});
+   if(id==="spa"||id==="blank")anchor.addEventListener("click",event=>{if(event.defaultPrevented)return;event.preventDefault();window.__fixtureAllowedActivation=true;if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||target==="_blank")return;window.dispatchEvent(new CustomEvent("medicuria:navigation-intent",{detail:href}));history.pushState({},"",href);});
    holder.append(anchor);
   }document.body.prepend(holder);
  });

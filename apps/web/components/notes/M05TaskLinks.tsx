@@ -34,8 +34,8 @@ export function useM05NavigationHandoff(ctx:M05Context|null){
    clearObservationCaptureHandoff();
    if(context&&/^\/workforce\/clinical\/M05-S0[1-5]$/.test(target.pathname))handOff(context);
   };
-  window.addEventListener("synqoria:navigation-intent",intent);
-  return()=>window.removeEventListener("synqoria:navigation-intent",intent);
+  window.addEventListener("medicuria:navigation-intent",intent);
+  return()=>window.removeEventListener("medicuria:navigation-intent",intent);
  },[]);
 }
 

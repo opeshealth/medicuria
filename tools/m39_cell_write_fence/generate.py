@@ -17,23 +17,23 @@ HERE = Path(__file__).resolve().parent
 
 # service: (migration version, schema that holds the hospital data, Java package, Spring service)
 SERVICES = {
-    'analytics-core': ('V007', 'synqoria_analytics', 'org.synqoria.analytics', True),
-    'analytics-feed': ('V003', 'synqoria_analytics_feed', 'org.synqoria.analyticsfeed', False),
-    'audit-core': ('V005', 'synqoria_audit', 'org.synqoria.auditcore', True),
-    'audit-relay': ('V004', 'synqoria_audit_relay', 'org.synqoria.auditrelay', False),
-    'clinical-content-core': ('V003', 'synqoria_content', 'org.synqoria.content', True),
-    'hr-payroll-core': ('V006', 'synqoria_hr', 'org.synqoria.hr', True),
-    'insurance-core': ('V132', 'synqoria_insurance', 'org.synqoria.insurance', True),
-    'integration-management-core': ('V007', 'synqoria_integration', 'org.synqoria.integrationmanagement', True),
-    'nutrition-core': ('V005', 'synqoria_nutrition', 'org.synqoria.nutrition', True),
-    'offline-sync-core': ('V005', 'synqoria_offline', 'org.synqoria.offline', True),
-    'operations-core': ('V159', 'synqoria_operations', 'org.synqoria.operations', True),
-    'pharmacy-core': ('V007', 'synqoria_pharmacy', 'org.synqoria.pharmacy', True),
-    'portal-core': ('V116', 'synqoria_portal', 'org.synqoria.portal', True),
-    'privacy-core': ('V005', 'synqoria_privacy', 'org.synqoria.privacy', True),
-    'referrals-core': ('V005', 'synqoria_referral', 'org.synqoria.referrals', True),
-    'scheduling-core': ('V012', 'synqoria_schedule', 'org.synqoria.scheduling', True),
-    'specialty-core': ('V103', 'synqoria_specialty', 'org.synqoria.specialty', True),
+    'analytics-core': ('V007', 'medicuria_analytics', 'org.medicuria.analytics', True),
+    'analytics-feed': ('V003', 'medicuria_analytics_feed', 'org.medicuria.analyticsfeed', False),
+    'audit-core': ('V005', 'medicuria_audit', 'org.medicuria.auditcore', True),
+    'audit-relay': ('V004', 'medicuria_audit_relay', 'org.medicuria.auditrelay', False),
+    'clinical-content-core': ('V003', 'medicuria_content', 'org.medicuria.content', True),
+    'hr-payroll-core': ('V006', 'medicuria_hr', 'org.medicuria.hr', True),
+    'insurance-core': ('V132', 'medicuria_insurance', 'org.medicuria.insurance', True),
+    'integration-management-core': ('V007', 'medicuria_integration', 'org.medicuria.integrationmanagement', True),
+    'nutrition-core': ('V005', 'medicuria_nutrition', 'org.medicuria.nutrition', True),
+    'offline-sync-core': ('V005', 'medicuria_offline', 'org.medicuria.offline', True),
+    'operations-core': ('V159', 'medicuria_operations', 'org.medicuria.operations', True),
+    'pharmacy-core': ('V007', 'medicuria_pharmacy', 'org.medicuria.pharmacy', True),
+    'portal-core': ('V116', 'medicuria_portal', 'org.medicuria.portal', True),
+    'privacy-core': ('V005', 'medicuria_privacy', 'org.medicuria.privacy', True),
+    'referrals-core': ('V005', 'medicuria_referral', 'org.medicuria.referrals', True),
+    'scheduling-core': ('V012', 'medicuria_schedule', 'org.medicuria.scheduling', True),
+    'specialty-core': ('V103', 'medicuria_specialty', 'org.medicuria.specialty', True),
 }
 CLINICAL_DELIVERY = 'V158'
 # Databases that are not fenced. Each reason is repeated in docs/program/handoffs/M39_CELL_WRITE_FENCE_2026-12-03.md.
@@ -58,7 +58,7 @@ def service_values(service: str) -> dict[str, str]:
     _, data, package, _ = SERVICES[service]
     fence = data + '_fence'
     return dict(SERVICE=service, DATA=data, FENCE=fence, DELIVERY=fence, PACKAGE=package,
-                FACILITY_SETTING='synqoria.facility', UNFENCED='m39_unfenced_tables')
+                FACILITY_SETTING='medicuria.facility', UNFENCED='m39_unfenced_tables')
 
 
 def outputs() -> dict[Path, str]:
@@ -71,7 +71,7 @@ def outputs() -> dict[Path, str]:
         if spring:
             out[java / 'CellPlacementWiring.java'] = render('CellPlacementWiring.java.tmpl', **values)
     if CLINICAL_DELIVERY:
-        values = dict(FENCE='public', DATA='public', DELIVERY='synqoria_clinical_fence', UNFENCED='m39_unfenced_clinical_tables')
+        values = dict(FENCE='public', DATA='public', DELIVERY='medicuria_clinical_fence', UNFENCED='m39_unfenced_clinical_tables')
         out[ROOT / f'services/clinical-core/db/migration/{CLINICAL_DELIVERY}__m39_cell_fence_delivery.sql'] = (
             '-- GENERATED from tools/m39_cell_write_fence/delivery.sql.tmpl for clinical-core. Do not edit. The fence itself is V145.\n'
             '-- The receipts live outside the public schema, so V145 does not count them as clinical tables.' + render('delivery.sql.tmpl', **values))

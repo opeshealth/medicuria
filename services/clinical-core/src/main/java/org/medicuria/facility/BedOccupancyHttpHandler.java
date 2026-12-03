@@ -1,0 +1,137 @@
+package org.medicuria.facility;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
+import java.io.IOException;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.*;
+import java.util.regex.Pattern;
+import org.medicuria.http.BearerAdmission;
+import org.medicuria.http.ClinicalResponse;
+import org.medicuria.registration.PatientRegistryHttpHandler;
+import org.medicuria.security.TrustedAccessContext;
+
+/**
+ * M04 ward/bed/occupancy HTTP adapter (opt-in; production OIDC/DB wiring is the integration lead's). Scope comes only from the verified bearer.
+ *   GET  /api/v1/clinical/wards/occupancy                       POST /api/v1/clinical/wards                     {code,name}
+ *   POST /api/v1/clinical/wards/{id}/beds                       {code}          GET  /api/v1/clinical/wards/{id}/beds
+ *   POST /api/v1/clinical/beds/{id}/assignments                 {commandId,encounterId,patientId}
+ *   POST /api/v1/clinical/beds/{id}/service                     {expectedRevision,inService}
+ *   POST /api/v1/clinical/bed-assignments/{id}/release          {commandId,reason}
+ *   POST /api/v1/clinical/encounters/{id}/bed-transfer          {commandId,toBedId,reason}
+ *   GET  /api/v1/clinical/encounters/{id}/bed
+ */
+public final class BedOccupancyHttpHandler implements HttpHandler {
+ public interface ScopedConnections { BedOccupancyJdbc.Connections forActor(TrustedAccessContext a); }
+ private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+ private static final Pattern ROUTE=Pattern.compile("^/api/v1/clinical/(?:(wards)(?:/(occupancy)|/("+U+")/(beds))?|(beds)/("+U+")/(assignments|service)|(bed-assignments)/("+U+")/(release)|(encounters)/("+U+")/(bed-transfer|bed))$");
+ /** True when this handler owns the path; the production router dispatches on it. */
+ public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
+ private final BearerAdmission bearer;private final ScopedConnections connections;private final Clock clock;private final BedOccupancyJdbc.PlacementGuard guard;private final BedProjectionStatus projection;
+ /** Historical constructor: bed exclusivity only (no ward privilege / consent / encounter-binding checks). Production wiring should use the guarded one. */
+ public BedOccupancyHttpHandler(BearerAdmission bearer,ScopedConnections connections,Clock clock){
+  this(bearer,connections,clock,BedOccupancyJdbc.PlacementGuard.NONE);
+ }
+ public BedOccupancyHttpHandler(BearerAdmission bearer,ScopedConnections connections,Clock clock,BedOccupancyJdbc.PlacementGuard guard){
+  this(bearer,connections,clock,guard,new BedProjectionStatus(clock));
+ }
+ /** @param projection reported with every occupancy and bed-board read; the shorter constructors have no worker, so they report NOT_RUNNING */
+ public BedOccupancyHttpHandler(BearerAdmission bearer,ScopedConnections connections,Clock clock,BedOccupancyJdbc.PlacementGuard guard,BedProjectionStatus projection){
+  this.projection=Objects.requireNonNull(projection);
+  this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.clock=Objects.requireNonNull(clock);this.guard=Objects.requireNonNull(guard);
+ }
+ private static String json(String s){
+  if(s==null)return "null";StringBuilder b=new StringBuilder("\"");
+  for(int k=0;k<s.length();k++){char c=s.charAt(k);switch(c){case '"'->b.append("\\\"");case '\\'->b.append("\\\\");case '\n'->b.append("\\n");case '\r'->b.append("\\r");case '\t'->b.append("\\t");
+   default->{if(c<0x20)b.append(String.format("\\u%04x",(int)c));else b.append(c);}}}
+  return b.append('"').toString();
+ }
+ private static String render(Object o){
+  if(o==null)return "null";
+  if(o instanceof Map<?,?> m){StringBuilder b=new StringBuilder("{");boolean f=true;for(var e:m.entrySet()){if(!f)b.append(',');f=false;b.append(json(String.valueOf(e.getKey()))).append(':').append(render(e.getValue()));}return b.append('}').toString();}
+  if(o instanceof List<?> l){StringBuilder b=new StringBuilder("[");boolean f=true;for(var e:l){if(!f)b.append(',');f=false;b.append(render(e));}return b.append(']').toString();}
+  if(o instanceof Number||o instanceof Boolean)return o.toString();
+  return json(o.toString());
+ }
+ private static UUID uuid(Object v){if(!(v instanceof String s)||!s.matches(U))throw new IllegalArgumentException("uuid");return UUID.fromString(s);}
+ private static String text(Map<String,Object> b,String k){if(!(b.get(k) instanceof String s))throw new IllegalArgumentException(k);return s;}
+ private static void allow(Map<String,Object> b,String... keys){if(!Set.of(keys).equals(b.keySet()))throw new IllegalArgumentException("fields");}
+ private static int statusFor(String code){
+  return switch(code){
+   case "permission_denied","ward_privilege_required"->403;case "not_found","patient_not_found"->404;
+   case "bed_occupied","encounter_already_placed","command_id_reused","conflict","stale_revision","already_released","patient_merged","bed_out_of_service","ward_closed","not_placed","same_bed","no_change","consent_required","encounter_unverified","encounter_patient_mismatch","admission_not_approved","bed_not_proposed","encounter_not_active"->409;
+   case "invalid_input","invalid_reason","constraint_violation"->422;
+   default->503;
+  };
+ }
+ private static void send(HttpExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
+
+ @Override public void handle(HttpExchange x)throws IOException{
+  UUID rid=UUID.randomUUID();
+  try{
+   var uri=x.getRequestURI();
+   if(uri.getRawFragment()!=null||uri.getRawQuery()!=null||uri.getRawPath()==null){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
+   var m=ROUTE.matcher(uri.getRawPath());
+   if(!m.matches()){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
+   String method=x.getRequestMethod();
+   String kind;UUID id=null;
+   if(m.group(1)!=null){ if(m.group(2)!=null)kind="occupancy"; else if(m.group(4)!=null){kind=x.getRequestMethod().equals("GET")?"list-beds":"add-bed";id=UUID.fromString(m.group(3));} else kind="create-ward"; }
+   else if(m.group(5)!=null){kind=m.group(7).equals("assignments")?"assign":"service";id=UUID.fromString(m.group(6));}
+   else if(m.group(8)!=null){kind="release";id=UUID.fromString(m.group(9));}
+   else{kind=m.group(13).equals("bed")?"placement":"transfer";id=UUID.fromString(m.group(12));}
+   boolean read=kind.equals("occupancy")||kind.equals("placement")||kind.equals("list-beds");
+   if(!method.equals(read?"GET":"POST")){send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
+   var h=x.getRequestHeaders();
+   for(String n:List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User"))
+    if(h.containsKey(n)){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+   var accept=h.get("Accept");
+   if(accept!=null&&(accept.size()!=1||!Set.of("application/json","*/*").contains(accept.get(0).trim().toLowerCase(Locale.ROOT)))){send(x,406,ClinicalResponse.problem(406,"not_acceptable"),rid);return;}
+   if(!read){
+    var ct=h.get("Content-Type");var len=h.get("Content-Length");
+    if(ct==null||ct.size()!=1||!"application/json".equals(ct.get(0).trim().toLowerCase(Locale.ROOT))){send(x,415,ClinicalResponse.problem(415,"unsupported_media_type"),rid);return;}
+    if(len==null||len.size()!=1||!len.get(0).matches("[1-9][0-9]{0,3}")){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+   }else if(h.containsKey("Content-Type")||(h.containsKey("Content-Length")&&!"0".equals(h.getFirst("Content-Length")))){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+   Instant now=clock.instant();
+   Optional<TrustedAccessContext> identity=bearer.admit(h,now);
+   if(identity.isEmpty()){send(x,401,ClinicalResponse.problem(401,"authentication_required"),rid);return;}
+   TrustedAccessContext a=identity.get();
+   Map<String,Object> body=null;
+   if(!read){
+    byte[] raw=x.getRequestBody().readNBytes(4097);
+    if(raw.length>4096||raw.length!=Integer.parseInt(h.getFirst("Content-Length"))){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+    try{body=PatientRegistryHttpHandler.parse(raw);}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+   }
+   var svc=new BedOccupancyJdbc(connections.forActor(a),guard);
+   try{
+    switch(kind){
+     case "occupancy"->send(x,200,"{\"wards\":"+render(svc.occupancy(a))+",\"asOf\":"+json(now.toString())+",\"bedProjection\":"+render(projection.facility(a,svc))+"}",rid);
+     case "placement"->send(x,200,render(svc.placementOf(a,id)),rid);
+     case "list-beds"->send(x,200,"{\"beds\":"+render(svc.bedsOfWard(a,id))+",\"asOf\":"+json(now.toString())+",\"bedProjection\":"+render(projection.facility(a,svc))+"}",rid);
+     case "create-ward"->{allow(body,"code","name");UUID w=svc.createWard(a,text(body,"code"),text(body,"name"),now);send(x,201,"{\"wardId\":"+json(w.toString())+"}",rid);}
+     case "add-bed"->{allow(body,"code");UUID b=svc.addBed(a,id,text(body,"code"),now);send(x,201,"{\"bedId\":"+json(b.toString())+"}",rid);}
+     case "assign"->{
+      allow(body,"commandId","encounterId","patientId");
+      var p=svc.assign(a,uuid(body.get("commandId")),id,uuid(body.get("encounterId")),uuid(body.get("patientId")),now);
+      send(x,p.replayed()?200:201,"{\"assignmentId\":"+json(p.assignmentId().toString())+",\"replay\":"+p.replayed()+"}",rid);}
+     case "service"->{
+      allow(body,"expectedRevision","inService");
+      if(!(body.get("expectedRevision") instanceof Long rev)||rev<1||!(body.get("inService") instanceof Boolean in))throw new IllegalArgumentException("fields");
+      send(x,200,"{\"revision\":"+svc.setBedService(a,id,rev,in)+"}",rid);}
+     case "release"->{
+      allow(body,"commandId","reason");
+      boolean replay=svc.release(a,uuid(body.get("commandId")),id,text(body,"reason"),now);
+      send(x,200,"{\"released\":true,\"replay\":"+replay+"}",rid);}
+     default->{
+      allow(body,"commandId","toBedId","reason");
+      var p=svc.transfer(a,uuid(body.get("commandId")),id,uuid(body.get("toBedId")),text(body,"reason"),now);
+      send(x,p.replayed()?200:201,"{\"assignmentId\":"+json(p.assignmentId().toString())+",\"bedId\":"+json(p.bedId().toString())+",\"replay\":"+p.replayed()+"}",rid);}
+    }
+   }catch(BedOccupancyJdbc.Refused r){
+    int st=statusFor(r.code());send(x,st,ClinicalResponse.problem(st,r.code()),rid);
+   }catch(IllegalArgumentException e){
+    send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);
+   }
+  }catch(RuntimeException e){send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
+ }
+}

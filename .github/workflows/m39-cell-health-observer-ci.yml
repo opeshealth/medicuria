@@ -1,4 +1,4 @@
-name: SYNQORIA M39 cell health observer (synthetic)
+name: Medicuria M39 cell health observer (synthetic)
 on:
   pull_request:
     paths:

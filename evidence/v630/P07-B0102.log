@@ -1,4 +1,5 @@
-command=["java", "-ea", "-cp", "/mnt/data/synqoria_v63_work/.v630-classes", "org.synqoria.longitudinal.LongitudinalOutboxJdbcContractTest", "claim"]
+Historical transcription. Original Git blob 1181b68094f0d049379281ddcd7bda1df33f2ce4. See evidence/ARCHIVE.md.
+command=["java", "-ea", "-cp", "/mnt/data/former-product_v63_work/.v630-classes", "org.former-product.longitudinal.LongitudinalOutboxJdbcContractTest", "claim"]
 exit_code=0
 PASS JDBC outbox claim (20 synthetic assertions)
 

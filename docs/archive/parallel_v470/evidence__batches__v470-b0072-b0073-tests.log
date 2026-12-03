@@ -1,4 +1,5 @@
-COMMAND: /opt/pyvenv/bin/python -m unittest discover -s /mnt/data/synqoria_run/v470_work/tests -p *migration*test.py -v
+Historical transcription. Original Git blob 8576895e898d418b69acb5e159290d8d297dd651. See evidence/ARCHIVE.md.
+COMMAND: /opt/pyvenv/bin/python -m unittest discover -s /mnt/data/former-product_run/v470_work/tests -p *migration*test.py -v
 EXIT: 0
 test_b0065_quarantine_and_grants (appointment_migration_gate_test.GateTests.test_b0065_quarantine_and_grants) ... ok
 test_b0066_rls_force_and_public_revoke (appointment_migration_gate_test.GateTests.test_b0066_rls_force_and_public_revoke) ... ok
@@ -21,7 +22,7 @@ Ran 15 tests in 0.032s
 
 OK
 
-COMMAND: /opt/pyvenv/bin/python -m unittest discover -s /mnt/data/synqoria_run/v470_work/tests -p *preflight_test.py -v
+COMMAND: /opt/pyvenv/bin/python -m unittest discover -s /mnt/data/former-product_run/v470_work/tests -p *preflight_test.py -v
 EXIT: 0
 {"appointment_security_audit": "PASS", "clinical_release_approved": false, "database_runtime_verified": false, "immutable_lock_count": 14, "latest_version": 14, "migration_count": 14, "status": "PASS"}
 test_cli_exit_status (appointment_release_preflight_test.PreflightTests.test_cli_exit_status) ... {"status": "FAIL", "reason": "migration checksum lock missing", "database_runtime_verified": false}

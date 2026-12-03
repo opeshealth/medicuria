@@ -2,7 +2,7 @@
  * M07 allergies BFF. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
  * Same shape as the M05 note-command BFF: strict allow-list of routes and closed request bodies, origin + content-type + size checks, scope (tenant, facility,
  * actor, capabilities) NEVER read from the browser, the staff-session bearer never reaches the browser. Fails closed:
- *   503 module_not_authorized  unless SYNQORIA_M07_ENABLED=true AND SYNQORIA_M07_AUTHORIZATION_REF are both configured (checked first, for every route and method)
+ *   503 module_not_authorized  unless MEDICURIA_M07_ENABLED=true AND MEDICURIA_M07_AUTHORIZATION_REF are both configured (checked first, for every route and method)
  *   503 cell_not_integrated    until a trusted clinical cell origin is configured
  * The backend (AllergyHttpHandler) remains authoritative for every rule; nothing here supplies clinical content.
  */
@@ -16,7 +16,7 @@ const REF=/^[A-Za-z0-9][A-Za-z0-9:/_.\-]{5,255}$/;
 
 /** Both an explicit enable flag and a non-empty authorization reference are required. */
 export function moduleAuthorized(env=process.env){
- return env?.SYNQORIA_M07_ENABLED==="true"&&typeof env?.SYNQORIA_M07_AUTHORIZATION_REF==="string"&&REF.test(env.SYNQORIA_M07_AUTHORIZATION_REF.trim());
+ return env?.MEDICURIA_M07_ENABLED==="true"&&typeof env?.MEDICURIA_M07_AUTHORIZATION_REF==="string"&&REF.test(env.MEDICURIA_M07_AUTHORIZATION_REF.trim());
 }
 
 const P="/api/v1/clinical";
@@ -170,7 +170,7 @@ export async function handleAllergyRequest(request,verb,subjectId,bodyText,optio
  if(spec.method==="POST"){
   let web;
   try{
-   const u=new URL(env.SYNQORIA_WEB_PUBLIC_ORIGIN??url.origin);
+   const u=new URL(env.MEDICURIA_WEB_PUBLIC_ORIGIN??url.origin);
    if(u.username||u.password||u.search||u.hash||u.pathname!=="/"||(u.protocol!=="https:"&&!(u.protocol==="http:"&&["localhost","127.0.0.1"].includes(u.hostname))))return problem(503,"web_origin_not_configured");
    web=u.origin;
   }catch{return problem(503,"web_origin_not_configured");}

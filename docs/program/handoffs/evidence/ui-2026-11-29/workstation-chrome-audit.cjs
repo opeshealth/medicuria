@@ -17,7 +17,7 @@ const sample = new Set(modules.map(module => module.screens[0].id));
 for (const id of ["G-S01", "G-S06", "M03-S02", "M04-S03", "M05-S03", "M06-S03",
   "M08-S02", "M12-S05", "M17-P01-S01", "M27-S03", "M29-S03", "M31-S02", "M33-S07"]) sample.add(id);
 if (mode === "--all-screens") for (const screen of screens) sample.add(screen.id);
-const build = () => execFileSync("docker", ["exec", "synqoria-local-web-1", "cat",
+const build = () => execFileSync("docker", ["exec", "former-product-local-web-1", "cat",
   "/app/apps/web/.next/BUILD_ID"], { encoding: "utf8" }).trim();
 
 async function measure(page, screen, language) {

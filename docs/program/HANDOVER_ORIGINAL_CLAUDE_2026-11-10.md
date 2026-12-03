@@ -33,5 +33,5 @@ The owner has stopped this session and is handing over the work. Everything belo
 
 ## Local machine notes
 
-- Local stack: Docker project `synqoria-local`, run by scripts in `C:\synqoria\local-run` (not in git). It pins its own `synqoria-local/*` images, because other builds reuse the `synqoria-synthetic/*` names.
-- A local clone (`C:\synqoria\local`) has one uncommitted edit, to `.github/workflows/canonical-route-261.yml`. Its origin is unknown and it was not pushed.
+- Local stack: Docker project `medicuria-local`, run by scripts in `C:\medicuria\local-run` (not in git). It pins its own `medicuria-local/*` images, because other builds reuse the `medicuria-synthetic/*` names.
+- A local clone (`C:\medicuria\local`) has one uncommitted edit, to `.github/workflows/canonical-route-261.yml`. Its origin is unknown and it was not pushed.

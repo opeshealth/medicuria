@@ -22,24 +22,24 @@ class ImagingConnections(unittest.TestCase):
     def test_default_leaves_imaging_unconnected(self):
         docs = chart.documents({})
         for name in ("clinical-core", "web"):
-            self.assertFalse([k for k in env(docs, name) if k.startswith(("SYNQORIA_M12_SCHEDULING_", "SYNQORIA_M12_PACS_"))])
+            self.assertFalse([k for k in env(docs, name) if k.startswith(("MEDICURIA_M12_SCHEDULING_", "MEDICURIA_M12_PACS_"))])
         self.assertFalse([d for d in docs if "m12-" in d["metadata"]["name"]])
 
     def test_both_connections_are_private_rotating_and_per_facility(self):
         docs = chart.documents({"services": M02, "imaging": IMAGING})
         clinical = env(docs, "clinical-core")
-        self.assertEqual(clinical["SYNQORIA_M12_SCHEDULING_ORIGIN"], "https://scheduling.render.invalid")
-        self.assertEqual(clinical["SYNQORIA_M12_SCHEDULING_AUDIENCE"], env(docs, "scheduling-core")["SYNQORIA_SCHEDULING_OIDC_AUDIENCE"])
-        self.assertEqual(clinical["SYNQORIA_M12_SCHEDULING_ISSUER"], env(docs, "scheduling-core")["SYNQORIA_SCHEDULING_OIDC_ISSUER"])
-        self.assertEqual(clinical["SYNQORIA_M12_SCHEDULING_SERVICE_ACTOR_ID"], ACTOR)
-        self.assertEqual(clinical["SYNQORIA_M12_PACS_VIEWER_URL"], PACS["viewerUrl"])
-        self.assertEqual(clinical["SYNQORIA_M12_PACS_DICOMWEB_URL"], PACS["dicomwebUrl"])
-        self.assertEqual(clinical["SYNQORIA_M12_PACS_LAUNCH_SECONDS"], "120")
-        self.assertEqual(env(docs, "web")["SYNQORIA_M12_PACS_VIEWER_ORIGIN"], "https://pacs.render.invalid:8443")
-        self.assertNotIn("SYNQORIA_M12_ENABLED", clinical)
+        self.assertEqual(clinical["MEDICURIA_M12_SCHEDULING_ORIGIN"], "https://scheduling.render.invalid")
+        self.assertEqual(clinical["MEDICURIA_M12_SCHEDULING_AUDIENCE"], env(docs, "scheduling-core")["MEDICURIA_SCHEDULING_OIDC_AUDIENCE"])
+        self.assertEqual(clinical["MEDICURIA_M12_SCHEDULING_ISSUER"], env(docs, "scheduling-core")["MEDICURIA_SCHEDULING_OIDC_ISSUER"])
+        self.assertEqual(clinical["MEDICURIA_M12_SCHEDULING_SERVICE_ACTOR_ID"], ACTOR)
+        self.assertEqual(clinical["MEDICURIA_M12_PACS_VIEWER_URL"], PACS["viewerUrl"])
+        self.assertEqual(clinical["MEDICURIA_M12_PACS_DICOMWEB_URL"], PACS["dicomwebUrl"])
+        self.assertEqual(clinical["MEDICURIA_M12_PACS_LAUNCH_SECONDS"], "120")
+        self.assertEqual(env(docs, "web")["MEDICURIA_M12_PACS_VIEWER_ORIGIN"], "https://pacs.render.invalid:8443")
+        self.assertNotIn("MEDICURIA_M12_ENABLED", clinical)
         pod = chart.resource(docs, "Deployment", "clinical-core")["spec"]["template"]["spec"]
-        for volume, setting, files in (("m12-scheduling", "SYNQORIA_M12_SCHEDULING_TOKEN_DIR", {"token": "jwt"}),
-                                       ("m12-pacs", "SYNQORIA_M12_PACS_CREDENTIAL_DIR", {"token": "token", "launch-key": "pem"})):
+        for volume, setting, files in (("m12-scheduling", "MEDICURIA_M12_SCHEDULING_TOKEN_DIR", {"token": "jwt"}),
+                                       ("m12-pacs", "MEDICURIA_M12_PACS_CREDENTIAL_DIR", {"token": "token", "launch-key": "pem"})):
             mount = next(m for m in pod["containers"][0]["volumeMounts"] if m["name"] == volume)
             self.assertEqual(mount, {"name": volume, "mountPath": clinical[setting], "readOnly": True})
             projected = next(v for v in pod["volumes"] if v["name"] == volume)["projected"]
@@ -59,10 +59,10 @@ class ImagingConnections(unittest.TestCase):
 
     def test_each_connection_can_be_used_alone(self):
         only_m02 = chart.documents({"services": M02, "imaging": {**IMAGING, "pacs": {"enabled": False}}})
-        self.assertNotIn("SYNQORIA_M12_PACS_VIEWER_URL", env(only_m02, "clinical-core"))
-        self.assertNotIn("SYNQORIA_M12_PACS_VIEWER_ORIGIN", env(only_m02, "web"))
+        self.assertNotIn("MEDICURIA_M12_PACS_VIEWER_URL", env(only_m02, "clinical-core"))
+        self.assertNotIn("MEDICURIA_M12_PACS_VIEWER_ORIGIN", env(only_m02, "web"))
         only_pacs = chart.documents({"services": M02, "imaging": {**IMAGING, "scheduling": {"enabled": False}}})
-        self.assertNotIn("SYNQORIA_M12_SCHEDULING_ORIGIN", env(only_pacs, "clinical-core"))
+        self.assertNotIn("MEDICURIA_M12_SCHEDULING_ORIGIN", env(only_pacs, "clinical-core"))
 
     def test_site_configuration_errors_refuse_the_render(self):
         cases = [{"services": M02, "imaging": {**IMAGING, **change}} for change in (

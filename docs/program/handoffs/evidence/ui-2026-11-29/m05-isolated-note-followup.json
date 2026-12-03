@@ -1,7 +1,7 @@
 {
   "result": "BLOCKED_AT_PATIENT_FILTERED_ENCOUNTER_PICKER_BEFORE_NOTE",
   "scope": "NEW separately named disposable SYNTHETIC-E2E engineering installation only",
-  "project": "synqoria-note-followup-bffc8e37a0",
+  "project": "former-product-note-followup-bffc8e37a0",
   "previousFailedCaseAccessedOrReplayed": false,
   "desktopDatabaseOrAuthChanged": false,
   "strictHttps": true,
@@ -196,35 +196,35 @@
       },
       "clinical-core": {
         "imageId": "sha256:98b50cb249b81659eb3cf5db09c965dbc650eff20e0ba34d94305626359e5877",
-        "configuredImage": "synqoria-synthetic/clinical-core",
+        "configuredImage": "former-product-synthetic/clinical-core",
         "running": true,
         "oomKilled": false,
         "health": "healthy"
       },
       "privacy-core": {
         "imageId": "sha256:7f86ceb173e99e632567570b72e1f82b898140e9ff230afce6aef87292e566ae",
-        "configuredImage": "synqoria-synthetic/privacy-core",
+        "configuredImage": "former-product-synthetic/privacy-core",
         "running": true,
         "oomKilled": false,
         "health": "healthy"
       },
       "oidc-issuer": {
         "imageId": "sha256:56219d96594ef1445c0bd0b95bc0da5c508b3097d0cd9f84459514108bbfb636",
-        "configuredImage": "synqoria-local/oidc-issuer:demo-chooser-20261128",
+        "configuredImage": "former-product-local/oidc-issuer:demo-chooser-20261128",
         "running": true,
         "oomKilled": false,
         "health": "healthy"
       },
       "web": {
         "imageId": "sha256:42223702bc2a2b54ecb9ddfafa2658de1ccfaa68850f8eabd981429b3b5ffda5",
-        "configuredImage": "synqoria-local/web:current",
+        "configuredImage": "former-product-local/web:current",
         "running": true,
         "oomKilled": false,
         "health": "healthy"
       },
       "tls-edge": {
         "imageId": "sha256:42223702bc2a2b54ecb9ddfafa2658de1ccfaa68850f8eabd981429b3b5ffda5",
-        "configuredImage": "synqoria-synthetic/web",
+        "configuredImage": "former-product-synthetic/web",
         "running": true,
         "oomKilled": false,
         "health": "healthy"
@@ -239,7 +239,7 @@
     "sourceReferences": [
       "apps/web/lib/beds/proxy-policy.ts:25",
       "apps/web/components/shared-pickers/pickers.tsx:85",
-      "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterWorklistHttpHandler.java:68",
+      "services/clinical-core/src/main/java/org/former-product/longitudinal/EncounterWorklistHttpHandler.java:68",
       "deploy/synthetic/init/secrets.sh:310"
     ]
   },
@@ -263,7 +263,7 @@
   "fixtureSourceSha256": {
     "deploy/synthetic/init/secrets.sh": "8da558b4441f20ee3c9eead2e44f724fd6d6ead9f4f489124b50d3fda795bd24",
     "deploy/synthetic/init/seed.sh": "7ad05ca2e568705e3dfa627b6b4a32701c46df9acb02c930cb21a0fa113bd786",
-    "services/privacy-core/src/main/java/org/synqoria/privacy/PrivacyStore.java": "259b194fe9d65dde0da6696ec288191da421d041d49e0a56aa8e49b2fe11cc1d",
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterWorklistHttpHandler.java": "aa03f73570091af3cb1172827f91e00b4817535809a00319a5931f074a6aaf65"
+    "services/privacy-core/src/main/java/org/former-product/privacy/PrivacyStore.java": "259b194fe9d65dde0da6696ec288191da421d041d49e0a56aa8e49b2fe11cc1d",
+    "services/clinical-core/src/main/java/org/former-product/longitudinal/EncounterWorklistHttpHandler.java": "aa03f73570091af3cb1172827f91e00b4817535809a00319a5931f074a6aaf65"
   }
 }

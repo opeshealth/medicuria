@@ -1,8 +1,8 @@
 """M03 read contract: schema and source parity; not proof of live OIDC or PostgreSQL."""
 import pathlib,unittest,yaml,re
 ROOT=pathlib.Path(__file__).resolve().parents[1]
-API=ROOT/'contracts/openapi/synqoria-m03-triage-restricted-v1.yaml'
-JAVA=ROOT/'services/clinical-core/src/main/java/org/synqoria/triage/TriageReadHttpHandler.java'
+API=ROOT/'contracts/openapi/medicuria-m03-triage-restricted-v1.yaml'
+JAVA=ROOT/'services/clinical-core/src/main/java/org/medicuria/triage/TriageReadHttpHandler.java'
 CLIENT=ROOT/'packages/ux-core/src/triage-client.ts'
 class TriageReadContractTests(unittest.TestCase):
  @classmethod

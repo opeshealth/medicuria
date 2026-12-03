@@ -1,4 +1,4 @@
-# SYNQORIA v0.42.0
+# MEDICURIA v0.42.0
 
 3/50 requested batches verified (6%); 47/50 not completed (94%).
 

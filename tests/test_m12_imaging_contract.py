@@ -3,8 +3,8 @@ the OpenAPI document must equal it, in both directions, and drift must be detect
 import itertools, json, re, unittest
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
-SPEC = json.loads((ROOT / 'contracts/openapi/synqoria-m12-imaging-v1.json').read_text(encoding='utf-8'))
-JAVA = (ROOT / 'services/clinical-core/src/main/java/org/synqoria/imaging/ImagingHttpHandler.java').read_text(encoding='utf-8')
+SPEC = json.loads((ROOT / 'contracts/openapi/medicuria-m12-imaging-v1.json').read_text(encoding='utf-8'))
+JAVA = (ROOT / 'services/clinical-core/src/main/java/org/medicuria/imaging/ImagingHttpHandler.java').read_text(encoding='utf-8')
 P = '/api/v1/imaging'
 
 
@@ -91,12 +91,12 @@ class Parity(unittest.TestCase):
                     self.assertIn(code, op['responses'], (path, method, code))
                 self.assertIn('module_not_authorized', op['responses']['503']['description'])
         self.assertIn('DARK', SPEC['info']['description'])
-        self.assertIn('SYNQORIA_M12_AUTHORIZATION_REF', SPEC['info']['description'])
+        self.assertIn('MEDICURIA_M12_AUTHORIZATION_REF', SPEC['info']['description'])
 
     def test_handler_checks_the_gate_before_anything_else(self):
         self.assertLess(JAVA.index('if(!gate.open())'), JAVA.index('uri.getRawFragment()'))
         self.assertLess(JAVA.index('if(!gate.open())'), JAVA.index('bearer.admit'))
-        self.assertIn('module_not_authorized', (ROOT / 'services/clinical-core/src/main/java/org/synqoria/imaging/ImagingModuleGate.java').read_text(encoding='utf-8'))
+        self.assertIn('module_not_authorized', (ROOT / 'services/clinical-core/src/main/java/org/medicuria/imaging/ImagingModuleGate.java').read_text(encoding='utf-8'))
 
     def test_drift_is_detected(self):
         mutated = JAVA.replace('Set.of("commandId","reasonCode","expectedVersion"),Set.of()', 'Set.of("commandId","reasonCode","expectedVersion","x"),Set.of()', 1)

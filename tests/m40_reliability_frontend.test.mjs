@@ -14,7 +14,7 @@ const policy = await imp("lib/reliability/proxy-policy.ts");
 const client = await imp("lib/reliability/client.ts");
 const read = p => readFileSync(join(web, p), "utf8");
 const U = "123e4567-e89b-42d3-a456-426614174000";
-const javaDir = join(root, "services/reliability-core/src/main/java/org/synqoria/reliability");
+const javaDir = join(root, "services/reliability-core/src/main/java/org/medicuria/reliability");
 const compDir = join(web, "components/reliability");
 const tsx = () => readdirSync(compDir).filter(x => x.endsWith(".tsx"));
 
@@ -106,7 +106,7 @@ test("the six canonical routes, hub and guarded proxy exist", () => {
  }
  assert.ok(existsSync(join(web, "app/workforce/reliability/page.tsx")));
  const proxy = read("app/api/reliability/proxy/[...segments]/route.ts");
- for (const needle of ["isAllowed", "opsCheckCsrf", "opsCheckOrigin", "Idempotency-Key", 'redirect:"error"', "no-store", "SYNQORIA_RELIABILITY_API_ORIGIN", "/api/v1/reliability/"]) assert.ok(proxy.includes(needle), needle);
+ for (const needle of ["isAllowed", "opsCheckCsrf", "opsCheckOrigin", "Idempotency-Key", 'redirect:"error"', "no-store", "MEDICURIA_RELIABILITY_API_ORIGIN", "/api/v1/reliability/"]) assert.ok(proxy.includes(needle), needle);
 });
 
 test("honesty rules: unknown health, unverified backups, fencing, independent reopening and no guarantees are wired into the screens", () => {

@@ -1,8 +1,9 @@
+Historical transcription. Original Git blob 643080fc91f3e613f2b02c2ba84e1682422f498e. See evidence/ARCHIVE.md.
 command=["npm", "run", "check:registers"]
 exit_code=0
 STDOUT:
 
-> synqoria@0.62.0 check:registers
+> former-product@0.62.0 check:registers
 > python tests/test_baseline.py && python tests/test_navigation_contract.py && python tests/test_v240_checkpoint.py
 
 PASS: planning integrity, 40 unique modules, 261 unique canonical screens, 20 phases, non-fabricated code statuses

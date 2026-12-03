@@ -1,4 +1,5 @@
-command=["java", "-ea", "-cp", "/mnt/data/synqoria_v63_work/.v630-classes", "org.synqoria.longitudinal.LongitudinalOutboxDeliveryTest", "ack-fence"]
+Historical transcription. Original Git blob 3f401d63fec9d1060508db6201d7c99b1d18dd16. See evidence/ARCHIVE.md.
+command=["java", "-ea", "-cp", "/mnt/data/former-product_v63_work/.v630-classes", "org.former-product.longitudinal.LongitudinalOutboxDeliveryTest", "ack-fence"]
 exit_code=0
 PASS outbox ack-fence 4 assertions (synthetic store)
 

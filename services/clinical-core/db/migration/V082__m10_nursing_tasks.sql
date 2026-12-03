@@ -1,4 +1,4 @@
--- SYNQORIA V082 - M10 inpatient nursing tasks (FHIR R4 Task shape), GATED BUILD (Issue #71). Additive, authority-free (R082 holds grants/policies).
+-- MEDICURIA V082 - M10 inpatient nursing tasks (FHIR R4 Task shape), GATED BUILD (Issue #71). Additive, authority-free (R082 holds grants/policies).
 -- Lifecycle: PLANNED -> ASSIGNED (re-assignable) -> PERFORMED -> REVIEWED (independent verification, only where the governed policy marks it)
 -- with the exits NOT_DONE (exception with a machine reason code) and CANCELLED. Overdue is NOT a stored state: it is computed from due_at, the
 -- policy grace that was snapshotted onto the task at creation, and the database clock. The policy values come from V080 (empty by default);

@@ -18,7 +18,7 @@ export const validUuid=id=>typeof id==="string"&&uuid.test(id);
 export const reject=(status,code)=>new Response(JSON.stringify({status,code}),{status,headers:{...privacyHeaders,"Content-Type":"application/json; charset=utf-8"}});
 export const ok=(value)=>new Response(JSON.stringify(value),{status:200,headers:{...privacyHeaders,"Content-Type":"application/json; charset=utf-8"}});
 export function configuredCellOrigin(env=process.env){
- const value=env.SYNQORIA_TRUSTED_CELL_ORIGIN;
+ const value=env.MEDICURIA_TRUSTED_CELL_ORIGIN;
  if(typeof value!=="string"||value.length>260)return null;
  try{
   const u=new URL(value);
@@ -35,7 +35,7 @@ async function refusalCode(r,allowed){
   const code=JSON.parse(text)?.code;return allowed.includes(code)?code:null;
  }catch{return null;}finally{reader.releaseLock();}
 }
-export async function safeFetch(origin,path,bearer,fetcher,{method="GET",body=null,maxBytes=8192,requireNoStore=process.env.SYNQORIA_REQUIRE_UPSTREAM_NO_STORE==="1",acceptStatus=[200],acceptStatuses=acceptStatus,passthroughStatuses=[],refusalCodes=[],noContentType=false}={}){
+export async function safeFetch(origin,path,bearer,fetcher,{method="GET",body=null,maxBytes=8192,requireNoStore=process.env.MEDICURIA_REQUIRE_UPSTREAM_NO_STORE==="1",acceptStatus=[200],acceptStatuses=acceptStatus,passthroughStatuses=[],refusalCodes=[],noContentType=false}={}){
  const controller=new AbortController();
  const timeout=setTimeout(()=>controller.abort(),7000);
  try{
@@ -82,11 +82,11 @@ export function verifyTriageCase(dto,caseId){
   ["paused","safetyHold","manualEscalation"].every(k=>typeof x[k]==="boolean");
 }
 export async function admission(request,{env=process.env,fetcher=fetch,capability="patient:view",additionalCapabilities=[],sessionResolver=null,auditWriter}={},{boundRuntime=false}={}){
- if(env?.SYNQORIA_REQUIRE_CLINICAL_SAME_ORIGIN==="1"){
-  try{requireClinicalRequestProvenance(request,env.SYNQORIA_PUBLIC_ORIGIN);}
+ if(env?.MEDICURIA_REQUIRE_CLINICAL_SAME_ORIGIN==="1"){
+  try{requireClinicalRequestProvenance(request,env.MEDICURIA_PUBLIC_ORIGIN);}
   catch{return {error:reject(403,"request_provenance_denied")};}
  }
- const opaqueRequired=env?.SYNQORIA_REQUIRE_OPAQUE_STAFF_SESSION==="1";
+ const opaqueRequired=env?.MEDICURIA_REQUIRE_OPAQUE_STAFF_SESSION==="1";
  // Only readers that name no patient or run the audited disclosure check opt in to the bound runtime. Every other caller stays closed.
  if(opaqueRequired&&sessionResolver===null){
   const authority=boundRuntime===true?boundClinicalAuthority(env):null;
@@ -117,7 +117,7 @@ export async function admission(request,{env=process.env,fetcher=fetch,capabilit
   if(!validSession)return {error:reject(401,"authentication_required")};
  }else staff=readSessionCookie(request.headers.get("cookie"),{env});
  if(!staff)return {error:reject(401,"authentication_required")};
- if(["production","staging"].includes(env?.SYNQORIA_RUNTIME_MODE)){
+ if(["production","staging"].includes(env?.MEDICURIA_RUNTIME_MODE)){
   try{requireClinicalCellAffinity(staff,env);}
   catch{return {error:reject(404,"not_found")};}
  }
@@ -140,14 +140,14 @@ export async function readPatient(request,patientId,options={}){
  const scope=await admission(request,{...options,capability:"patient:view"},{boundRuntime:true});
  if(scope.error)return scope.error;
  const disclosureEnv=options.env??process.env;
- if(disclosureEnv.SYNQORIA_AUDIT_DENIED_PATIENT_DISCLOSURE==="1"&&
-    disclosureEnv.SYNQORIA_REQUIRE_PATIENT_DISCLOSURE!=="1")
+ if(disclosureEnv.MEDICURIA_AUDIT_DENIED_PATIENT_DISCLOSURE==="1"&&
+    disclosureEnv.MEDICURIA_REQUIRE_PATIENT_DISCLOSURE!=="1")
   return reject(503,"patient_policy_not_integrated");
- if(disclosureEnv.SYNQORIA_REQUIRE_PATIENT_DISCLOSURE==="1"){
+ if(disclosureEnv.MEDICURIA_REQUIRE_PATIENT_DISCLOSURE==="1"){
   try{
    const args={origin:scope.origin,fetcher:scope.fetcher,
     nowMs:options.nowMs??Date.now()};
-   if(disclosureEnv.SYNQORIA_AUDIT_DENIED_PATIENT_DISCLOSURE==="1")
+   if(disclosureEnv.MEDICURIA_AUDIT_DENIED_PATIENT_DISCLOSURE==="1")
     await authorizeAuditedPatientDisclosure(scope.staff,patientId,"patient.demographics",{
      ...args,auditWriter:scope.auditWriter
     });
@@ -217,7 +217,7 @@ export async function readTriageWorklist(request,patientId,options={}){
  // Behind reverse proxies Next's internal request URL may use a different host
  // from the browser-visible origin. Compare against the deployment-owned URL,
  // never the caller-controlled Host/X-Forwarded-Host headers.
- const expectedOrigin=options.env?.SYNQORIA_WEB_PUBLIC_ORIGIN??process.env.SYNQORIA_WEB_PUBLIC_ORIGIN??new URL(request.url).origin;
+ const expectedOrigin=options.env?.MEDICURIA_WEB_PUBLIC_ORIGIN??process.env.MEDICURIA_WEB_PUBLIC_ORIGIN??new URL(request.url).origin;
  let configuredWebOrigin;
  try {
   const u=new URL(expectedOrigin);

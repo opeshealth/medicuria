@@ -7,12 +7,12 @@
     "packages/ux-core/src/patient-transition.ts",
     "packages/ux-core/tests/patient-transition.test.cjs",
     "services/clinical-core/db/migration/V001__hospital_scope_foundation.sql",
-    "services/clinical-core/src/main/java/org/synqoria/facility/FacilityBinding.java",
-    "services/clinical-core/src/main/java/org/synqoria/facility/FacilityDirectory.java",
-    "services/clinical-core/src/main/java/org/synqoria/security/PatientReadService.java",
-    "services/clinical-core/src/main/java/org/synqoria/security/PatientRecordEnvelope.java",
-    "services/clinical-core/src/test/java/org/synqoria/facility/FacilityDirectoryTest.java",
-    "services/clinical-core/src/test/java/org/synqoria/security/PatientReadServiceTest.java",
+    "services/clinical-core/src/main/java/org/former-product/facility/FacilityBinding.java",
+    "services/clinical-core/src/main/java/org/former-product/facility/FacilityDirectory.java",
+    "services/clinical-core/src/main/java/org/former-product/security/PatientReadService.java",
+    "services/clinical-core/src/main/java/org/former-product/security/PatientRecordEnvelope.java",
+    "services/clinical-core/src/test/java/org/former-product/facility/FacilityDirectoryTest.java",
+    "services/clinical-core/src/test/java/org/former-product/security/PatientReadServiceTest.java",
     "tests/test_sql_scope_foundation.py"
   ],
   "changed_files": [

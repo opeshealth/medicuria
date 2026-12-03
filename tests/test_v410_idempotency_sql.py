@@ -1,13 +1,13 @@
 from pathlib import Path
 p=Path(__file__).resolve().parents[1]/'services/clinical-core/db/migration/V014__appointment_idempotency_quarantine.sql'
 s=p.read_text()
-required=['CREATE TABLE IF NOT EXISTS synqoria_appointment_idempotency_quarantine',
+required=['CREATE TABLE IF NOT EXISTS medicuria_appointment_idempotency_quarantine',
  'tenant_id uuid NOT NULL','facility_id uuid NOT NULL','actor_id uuid NOT NULL',
  'patient_id uuid NOT NULL','key_digest text NOT NULL','command_digest text NOT NULL',
  'UNIQUE (tenant_id,facility_id,actor_id,key_digest)',
  "state IN ('PENDING','COMMITTED')",'appointment_id uuid NOT NULL',
  'ENABLE ROW LEVEL SECURITY','FORCE ROW LEVEL SECURITY',
- 'REVOKE ALL ON synqoria_appointment_idempotency_quarantine FROM PUBLIC']
+ 'REVOKE ALL ON medicuria_appointment_idempotency_quarantine FROM PUBLIC']
 for token in required: assert token in s,token
 assert 'CREATE POLICY ' not in s
 assert 'GRANT ' not in s

@@ -4,7 +4,7 @@
 -- An amendment is a NEW template item that names the superseded template (supersedesTemplateRef).
 -- Additive: triggers only, scoped by WHEN to M31 TEMPLATE / RETENTION_CODE rows. No existing row is rewritten.
 BEGIN;
-CREATE FUNCTION synqoria_operations.m31_definition_immutable() RETURNS trigger
+CREATE FUNCTION medicuria_operations.m31_definition_immutable() RETURNS trigger
 LANGUAGE plpgsql AS $f$
 BEGIN
  IF TG_OP='DELETE' THEN
@@ -29,19 +29,19 @@ BEGIN
  END IF;
  RETURN NEW;
 END $f$;
-CREATE TRIGGER m31_definition_immutable BEFORE UPDATE OR DELETE ON synqoria_operations.items
+CREATE TRIGGER m31_definition_immutable BEFORE UPDATE OR DELETE ON medicuria_operations.items
  FOR EACH ROW WHEN (OLD.module_id='M31' AND OLD.record_type IN('TEMPLATE','RETENTION_CODE'))
- EXECUTE FUNCTION synqoria_operations.m31_definition_immutable();
+ EXECUTE FUNCTION medicuria_operations.m31_definition_immutable();
 
-CREATE FUNCTION synqoria_operations.m31_template_supersession() RETURNS trigger
+CREATE FUNCTION medicuria_operations.m31_template_supersession() RETURNS trigger
 LANGUAGE plpgsql AS $f$
-DECLARE sup text; base synqoria_operations.items%ROWTYPE;
+DECLARE sup text; base medicuria_operations.items%ROWTYPE;
 BEGIN
  sup:=NEW.fields->>'supersedesTemplateRef';
  IF sup IS NULL THEN RETURN NEW; END IF;
  IF sup !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' THEN
   RAISE EXCEPTION 'm31_template_supersession_invalid_ref'; END IF;
- SELECT * INTO base FROM synqoria_operations.items
+ SELECT * INTO base FROM medicuria_operations.items
   WHERE cell_id=NEW.cell_id AND facility_id=NEW.facility_id AND id=sup::uuid
   AND module_id='M31' AND record_type='TEMPLATE';
  IF NOT FOUND OR base.id=NEW.id THEN RAISE EXCEPTION 'm31_template_supersession_target_missing'; END IF;
@@ -49,7 +49,7 @@ BEGIN
   RAISE EXCEPTION 'm31_template_supersession_target_not_frozen'; END IF;
  RETURN NEW;
 END $f$;
-CREATE TRIGGER m31_template_supersession BEFORE INSERT ON synqoria_operations.items
+CREATE TRIGGER m31_template_supersession BEFORE INSERT ON medicuria_operations.items
  FOR EACH ROW WHEN (NEW.module_id='M31' AND NEW.record_type='TEMPLATE')
- EXECUTE FUNCTION synqoria_operations.m31_template_supersession();
+ EXECUTE FUNCTION medicuria_operations.m31_template_supersession();
 COMMIT;

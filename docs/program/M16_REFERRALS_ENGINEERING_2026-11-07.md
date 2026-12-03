@@ -1,12 +1,12 @@
-# SYNQORIA M16 — Source engineering handoff (2026-11-07)
+# MEDICURIA M16 — Source engineering handoff (2026-11-07)
 
-Owner: ChatGPT, branch `work/chatgpt-m16-referrals-2026-11-07`, [draft PR #44](https://github.com/exerateanalytical/synqoria/pull/44).
+Owner: ChatGPT, branch `work/chatgpt-m16-referrals-2026-11-07`, [draft PR #44](https://github.com/Opesware-Technologies/medicuria/pull/44).
 
 **Commit at API contract addition:** stacked on PR #36; no merge to main.
 **Implementation:** services/referrals-core (Java25 LTS, Spring Boot 4.1.2, JDBC, OIDC JWT issuer/audience),
 PostgreSQL 18.6 (V001–V002; 6 FORCE RLS relations), browser CSRF/origin
 allowlist, five bilingual responsive screen workstations at `/workforce/referrals/M16-S01..M16-S05`.
-**API contract:** `contracts/openapi/synqoria-m16-referrals-v1.yaml`.
+**API contract:** `contracts/openapi/medicuria-m16-referrals-v1.yaml`.
 
 ## Business/technical authority notes
 - **Business state:** DRAFT → AUTHORIZED → SENT → ACCEPTED → TRANSFERRED → ATTENDED → CLOSED, with reject/cancel branches.

@@ -56,7 +56,7 @@ def get_backup(url: str, token: str) -> dict[str, Any]:
         NoRedirect(), urllib.request.HTTPSHandler(context=ssl.create_default_context()))
     req = urllib.request.Request(url, headers={
         "Authorization": "Bearer " + token, "Accept": "application/json",
-        "Cache-Control": "no-store", "User-Agent": "synqoria-m40-integrity/1",
+        "Cache-Control": "no-store", "User-Agent": "medicuria-m40-integrity/1",
     }, method="GET")
     try:
         with opener.open(req, timeout=10) as response:

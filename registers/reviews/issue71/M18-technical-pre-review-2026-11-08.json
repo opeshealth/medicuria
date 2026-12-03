@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "synqoria.issue71.technical-pre-review.v1",
+  "schemaVersion": "medicuria.issue71.technical-pre-review.v1",
   "moduleId": "M18",
   "assessmentKind": "integration-lead-technical-source-inventory_not_independent_human_acceptance",
   "inspectedMainSha": "0d8df411ecdc203e45be7a31f9a1b3cfd8c3282d",
@@ -11,10 +11,10 @@
   "engineeringAcceptance": false,
   "sourcePresence": {
     "backend": [
-      "services/portal-core/src/main/java/org/synqoria/portal/PortalApi.java",
-      "services/portal-core/src/main/java/org/synqoria/portal/PortalStore.java",
-      "services/portal-core/src/main/java/org/synqoria/portal/Rules.java",
-      "services/portal-core/src/main/java/org/synqoria/portal/PortalPlatform.java"
+      "services/portal-core/src/main/java/org/medicuria/portal/PortalApi.java",
+      "services/portal-core/src/main/java/org/medicuria/portal/PortalStore.java",
+      "services/portal-core/src/main/java/org/medicuria/portal/Rules.java",
+      "services/portal-core/src/main/java/org/medicuria/portal/PortalPlatform.java"
     ],
     "database": [
       "services/portal-core/db/migration/V110__m18_portal_accounts_proxy_grants.sql",
@@ -28,8 +28,8 @@
       "apps/web/lib/m18/proxy-policy.ts"
     ],
     "tests": [
-      "services/portal-core/src/test/java/org/synqoria/portal/PortalPgIntegrationTest.java",
-      "services/portal-core/src/test/java/org/synqoria/portal/RulesTest.java",
+      "services/portal-core/src/test/java/org/medicuria/portal/PortalPgIntegrationTest.java",
+      "services/portal-core/src/test/java/org/medicuria/portal/RulesTest.java",
       "tests/m18_portal_frontend.test.mjs"
     ]
   },
@@ -38,8 +38,8 @@
       "statement": "PortalApi defines account lifecycle, proxy grant, release and correction endpoints; PortalStore has role verification and idempotency paths",
       "type": "source_read_only",
       "evidence": [
-        "services/portal-core/src/main/java/org/synqoria/portal/PortalApi.java",
-        "services/portal-core/src/main/java/org/synqoria/portal/PortalStore.java"
+        "services/portal-core/src/main/java/org/medicuria/portal/PortalApi.java",
+        "services/portal-core/src/main/java/org/medicuria/portal/PortalStore.java"
       ]
     },
     {
@@ -55,7 +55,7 @@
       "statement": "PortalPgIntegrationTest has an Assumptions-based environment skip; CI now explicitly rejects a skipped test class",
       "type": "ci_instrumentation_change_pending",
       "evidence": [
-        "services/portal-core/src/test/java/org/synqoria/portal/PortalPgIntegrationTest.java",
+        "services/portal-core/src/test/java/org/medicuria/portal/PortalPgIntegrationTest.java",
         ".github/workflows/m18-portal-ci.yml",
         "tools/assert_surefire_ran.py"
       ]

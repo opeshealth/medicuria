@@ -1,5 +1,6 @@
+Historical transcription. Original Git blob 70756ebe09f7153ad00c59d9e85e5b307a3c4183. See evidence/ARCHIVE.md.
 P07-B0141 | MetadataAllowlist
-INDIVIDUAL_TEST_CMD: java -cp .classes/141 org.synqoria.longitudinal.inboxops.InboxMetadataAllowlistTest
+INDIVIDUAL_TEST_CMD: java -cp .classes/141 org.former-product.longitudinal.inboxops.InboxMetadataAllowlistTest
 EXIT_CODE: 0
 PASS P07-B0141 MetadataAllowlist assertions=5
 TEST_ENV: Java 21, isolated pure policy boundary; NO live PostgreSQL, Kafka, OIDC, KMS or production clinical verification

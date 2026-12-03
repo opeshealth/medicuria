@@ -27,7 +27,7 @@ export default function CanonicalRouteDirectory({screens,implemented}:{screens:r
  locked:screens.length-implemented.length};
  const labels:Record<string,Key>={"verified-api-read-subset":"dir.stateRead","nonclinical-functional":"dir.stateFunctional","locked":"dir.stateLocked"};
  return <main className="syn-dir" data-route-directory="261" lang={lang}>
-  <header className="syn-dir-head"><p lang="en">SYNQORIA · Africa medical intelligence synchronized</p><OpsLangSwitch lang={lang} change={change}/><h1><Tx lang={lang} k="dir.title"/></h1><p><Tx lang={lang} k="dir.intro"/></p>
+  <header className="syn-dir-head"><p lang="en">Medicuria · Africa medical intelligence synchronized</p><OpsLangSwitch lang={lang} change={change}/><h1><Tx lang={lang} k="dir.title"/></h1><p><Tx lang={lang} k="dir.intro"/></p>
    <div className="syn-dir-quick"><Link href="/workforce">{t("dir.workforce")}</Link><Link href="/hospital-documents">{t("dir.hospitalDocs")}</Link><Link href="/ui/catalog">{t("dir.uiSpecs")}</Link></div>
   </header>
   <section className="syn-dir-metrics" aria-label={t("dir.metricsLabel")}>

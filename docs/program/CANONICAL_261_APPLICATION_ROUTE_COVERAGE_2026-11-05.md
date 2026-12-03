@@ -1,4 +1,4 @@
-# SYNQORIA — 261 canonical application route coverage
+# MEDICURIA — 261 canonical application route coverage
 
 **Status date:** 2026-11-05  
 **Work branch:** `work/canonical-261-route-coverage-2026-11-05`  

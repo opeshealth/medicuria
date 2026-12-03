@@ -1,9 +1,10 @@
+Historical transcription. Original Git blob afe78c6469f2927508e1fbb99f65898deb697133. See evidence/ARCHIVE.md.
 
-> synqoria@0.24.0 check
+> former-product@0.24.0 check
 > npm run check:ux && npm run check:registers
 
 
-> synqoria@0.24.0 check:ux
+> former-product@0.24.0 check:ux
 > tsc -p packages/ux-core/tsconfig.json && node --test packages/ux-core/tests/*.test.cjs
 
 TAP version 13
@@ -665,7 +666,7 @@ ok 108 - P02-B0077: offline queue always rejects clinical writes and cannot repl
 # todo 0
 # duration_ms 817.834943
 
-> synqoria@0.24.0 check:registers
+> former-product@0.24.0 check:registers
 > python tests/test_baseline.py && python tests/test_navigation_contract.py && python tests/test_v240_checkpoint.py
 
 PASS: planning integrity, 40 unique modules, 261 unique canonical screens, 20 phases, non-fabricated code statuses

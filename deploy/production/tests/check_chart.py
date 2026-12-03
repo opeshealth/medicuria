@@ -8,10 +8,10 @@ import sys
 
 import yaml
 
-FORBIDDEN_ENV = re.compile(r"SYNQORIA_(ALLOW_|TEST_|SYNTHETIC|NONPROD)|^SPRING_PROFILES_ACTIVE$")
+FORBIDDEN_ENV = re.compile(r"MEDICURIA_(ALLOW_|TEST_|SYNTHETIC|NONPROD)|^SPRING_PROFILES_ACTIVE$")
 # Rule package identifiers that end in _KEY. They are not credentials.
-NOT_SECRET = {"SYNQORIA_M08_CONTENT_PACKAGE_KEY", "SYNQORIA_M06_CONTENT_PACKAGE_KEY"}
-GATE_ENV = re.compile(r"^SYNQORIA_M\d\d_(ENABLED|AUTHORIZATION_REF)$")
+NOT_SECRET = {"MEDICURIA_M08_CONTENT_PACKAGE_KEY", "MEDICURIA_M06_CONTENT_PACKAGE_KEY"}
+GATE_ENV = re.compile(r"^MEDICURIA_M\d\d_(ENABLED|AUTHORIZATION_REF)$")
 KINDS_WITH_PODS = {"Deployment", "Job"}
 
 
@@ -47,7 +47,7 @@ def check_container(errors, doc, spec, container):
     # The trust-store password reaches Java through the mounted argument file, never through a readable process command line.
     commands = [container.get("command"), container.get("args")]
     commands += [((container.get(p) or {}).get("exec") or {}).get("command") for p in ("startupProbe", "readinessProbe", "livenessProbe")]
-    if any("trustStorePassword" in str(part) or "SYNQORIA_TRUSTSTORE_PASSWORD" in str(part) for c in commands for part in c or []):
+    if any("trustStorePassword" in str(part) or "MEDICURIA_TRUSTSTORE_PASSWORD" in str(part) for c in commands for part in c or []):
         fail(errors, doc, "trust-store password on a process command line")
 
 
@@ -64,7 +64,7 @@ def check_worker(errors, doc, secrets):
     mounts = {item["name"]: item for item in container["volumeMounts"]}
     config = next((v for v in pod.get("volumes", []) if v["name"] == "config"), {})
     secret = secrets.get(config.get("secret", {}).get("secretName"), {})
-    if mounts.get("config", {}).get("mountPath") != "/run/synqoria/worker" or not mounts["config"].get("readOnly"):
+    if mounts.get("config", {}).get("mountPath") != "/run/medicuria/worker" or not mounts["config"].get("readOnly"):
         fail(errors, doc, "worker credential volume missing or writable")
     entries = {item["secretKey"]: item["remoteRef"]["key"] for item in secret.get("data", [])}
     readers = {k for k in entries if k.startswith("source-") and k.endswith("-password")}

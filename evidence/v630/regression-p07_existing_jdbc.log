@@ -1,4 +1,5 @@
-command=["java", "-ea", "-cp", ".v630-classes", "org.synqoria.longitudinal.LongitudinalJdbcContractTest", "all"]
+Historical transcription. Original Git blob ef73192c2b428e1254b1c6432474b3838cc6130d. See evidence/ARCHIVE.md.
+command=["java", "-ea", "-cp", ".v630-classes", "org.former-product.longitudinal.LongitudinalJdbcContractTest", "all"]
 exit_code=0
 PASS JDBC all (245 assertions, simulated PostgreSQL protocol only)
 

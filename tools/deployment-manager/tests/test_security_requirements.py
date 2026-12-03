@@ -20,7 +20,7 @@ class KmsProbeTests(unittest.TestCase):
     def setUpClass(cls):
         suffix = ".exe" if os.name == "nt" else ""
         homes = [os.environ.get("SEDM_JAVA_HOME"), os.environ.get("JAVA_HOME"),
-                 "C:/synqoria/tools/jdk/jdk-25.0.5+8"]
+                 "C:/medicuria/tools/jdk/jdk-25.0.5+8"]
         candidates = [Path(home) / "bin" for home in homes if home]
         if shutil.which("javac"):
             candidates.append(Path(shutil.which("javac")).parent)
@@ -47,7 +47,7 @@ import java.security.SecureRandom;
 import java.util.Map;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
-import org.synqoria.production.ClinicalKmsProvider;
+import org.medicuria.production.ClinicalKmsProvider;
 public final class SyntheticFactory implements ClinicalKmsProvider.Factory {
  public String name() { return "fixture"; }
  public ClinicalKmsProvider create(Map<String,String> environment) {
@@ -69,14 +69,14 @@ public final class SyntheticFactory implements ClinicalKmsProvider.Factory {
 ''', encoding="utf-8")
         completed = subprocess.run([
             cls.javac, "--release", "25", "-d", str(cls.directory),
-            str(ROOT / "services/clinical-core/src/main/java/org/synqoria/production/ClinicalKmsProvider.java"),
+            str(ROOT / "services/clinical-core/src/main/java/org/medicuria/production/ClinicalKmsProvider.java"),
             str(SECURITY / "ProviderConformanceProbe.java"), str(fixture),
         ], capture_output=True, text=True, timeout=45)
         if completed.returncode:
             raise RuntimeError(f"Java probe compilation failed\n{completed.stderr}")
         services = cls.directory / "META-INF/services"
         services.mkdir(parents=True)
-        (services / "org.synqoria.production.ClinicalKmsProvider$Factory").write_text(
+        (services / "org.medicuria.production.ClinicalKmsProvider$Factory").write_text(
             "fixture.SyntheticFactory\n", encoding="utf-8")
 
     @classmethod
@@ -87,7 +87,7 @@ public final class SyntheticFactory implements ClinicalKmsProvider.Factory {
         environment = dict(os.environ, SEDM_TEST_KMS_MODE=mode)
         result = subprocess.run([
             self.java, "-cp", str(self.directory),
-            "org.synqoria.sedm.security.ProviderConformanceProbe", provider, key,
+            "org.medicuria.sedm.security.ProviderConformanceProbe", provider, key,
         ], env=environment, capture_output=True, text=True, timeout=25)
         self.assertEqual(result.stderr, "")
         self.assertNotIn("synthetic-provider-sensitive", result.stdout)

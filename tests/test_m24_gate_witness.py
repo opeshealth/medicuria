@@ -55,7 +55,7 @@ class GateWitnessTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         root = Path(__file__).resolve().parents[1]
-        sources = root / "services/hr-payroll-core/src/main/java/org/synqoria/hr/gate"
+        sources = root / "services/hr-payroll-core/src/main/java/org/medicuria/hr/gate"
         home = os.environ.get("JAVA_HOME")
         java = str(Path(home) / "bin/java") if home else shutil.which("java")
         javac = str(Path(home) / "bin/javac") if home else shutil.which("javac")
@@ -79,7 +79,7 @@ class GateWitnessTest(unittest.TestCase):
             probe.bind(("127.0.0.1", 0))
             cls.port = probe.getsockname()[1]
         cls.gate_id = str(uuid.uuid4())
-        cls.poster = "SYNQORIA:GATE:1:" + cls.gate_id
+        cls.poster = "Medicuria:GATE:1:" + cls.gate_id
         config = work/"witness.properties"
         config.write_text("\n".join([
             f"webOrigin={cls.origin}", "allowedClientNetworks=127.0.0.1/32", "bindAddress=127.0.0.1",
@@ -96,8 +96,8 @@ class GateWitnessTest(unittest.TestCase):
                 ctx.load_cert_chain(work/"client.crt", work/"client.key", password=password)
             cls.contexts[label] = ctx
         subprocess.run([javac, "-d", str(work), *map(str, sources.glob("*.java"))], check=True)
-        proc = subprocess.Popen([java, "-cp", str(work), "org.synqoria.hr.gate.GateWitness", str(config)],
-                                cwd=work, env={**os.environ, "SYNQORIA_GATE_STORE_PASSWORD": password})
+        proc = subprocess.Popen([java, "-cp", str(work), "org.medicuria.hr.gate.GateWitness", str(config)],
+                                cwd=work, env={**os.environ, "MEDICURIA_GATE_STORE_PASSWORD": password})
         def stop():
             proc.terminate()
             proc.wait(timeout=10)
@@ -132,7 +132,7 @@ class GateWitnessTest(unittest.TestCase):
         self.assertEqual(gate, expected_gate)
         self.assertLess(abs(int(time.time())-int(epoch)), 15)
         signature = base64.urlsafe_b64decode(encoded + "==")
-        message = f"SYNQORIA-M24-GATE-V1\n{nonce}\n{gate}\n{epoch}".encode("ascii")
+        message = f"MEDICURIA-M24-GATE-V1\n{nonce}\n{gate}\n{epoch}".encode("ascii")
         self.signer.verify(signature, message)
         with self.assertRaises(InvalidSignature):
             self.signer.verify(signature, message.replace(nonce.encode(), secrets.token_hex(32).encode()))
@@ -151,7 +151,7 @@ class GateWitnessTest(unittest.TestCase):
                 self.assert_proof(self.post("/attest", self.nonce+"."+self.poster, web=web), self.nonce, self.gate_id)
 
     def test_poster_must_be_registered_and_have_exact_format(self):
-        unknown = "SYNQORIA:GATE:1:" + str(uuid.uuid4())
+        unknown = "Medicuria:GATE:1:" + str(uuid.uuid4())
         self.assertEqual(self.post("/attest", self.nonce+"."+unknown)[0], 403)
         for scan in [self.poster[:-1], self.poster+"a", self.poster.replace("GATE", "BADGE"), "https://unused.invalid"]:
             with self.subTest(scan=scan):

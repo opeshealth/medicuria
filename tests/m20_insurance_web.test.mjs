@@ -16,7 +16,7 @@ test("M20 workbench covers all six canonical screens bilingually with states and
 });
 test("M20 BFF is authenticated, CSRF protected, origin pinned and never reaches payer configuration",async()=>{
  const proxy=read(root+"app/api/insurance/proxy/[...segments]/route.ts");
- for(const required of ["opsConfig","opsCheckCsrf","opsCheckOrigin","Idempotency-Key","Cache-Control",'redirect:"error"',"SYNQORIA_INSURANCE_API_ORIGIN"])assert.ok(proxy.includes(required),required);
+ for(const required of ["opsConfig","opsCheckCsrf","opsCheckOrigin","Idempotency-Key","Cache-Control",'redirect:"error"',"MEDICURIA_INSURANCE_API_ORIGIN"])assert.ok(proxy.includes(required),required);
  const {policy,upstreamRoute,validSegments,scopedQuery}=await import("../apps/web/lib/insurance/proxy-policy.ts");
  for(const r of ["payers","coverages","authorizations","claims","eligibility/"+U,"authorization/"+U,"auth-history/"+U,"claim/"+U,"claim-history/"+U])assert.ok(policy("GET",r),r);
  for(const r of ["coverage-create","eligibility-record","auth-create","claim-prepare","auth-submit/"+U,"auth-decision/"+U,"auth-close/"+U+"/expire","auth-close/"+U+"/cancel",

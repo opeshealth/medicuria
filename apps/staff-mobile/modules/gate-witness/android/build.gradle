@@ -3,9 +3,9 @@ plugins {
   id 'expo-module-gradle-plugin'
 }
 
-group = 'org.synqoria.staff.gate'
+group = 'org.medicuria.staff.gate'
 version = '1.0.0'
 
 android {
-  namespace 'org.synqoria.staff.gate'
+  namespace 'org.medicuria.staff.gate'
 }

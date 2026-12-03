@@ -8,7 +8,7 @@ function error(code:string,status:number){
  return NextResponse.json({error:code},{status,headers:{"Cache-Control":"no-store"}});
 }
 function targetOrigin(){
- const raw=process.env.SYNQORIA_INTEGRATION_MANAGEMENT_API_ORIGIN;
+ const raw=process.env.MEDICURIA_INTEGRATION_MANAGEMENT_API_ORIGIN;
  if(!raw)throw Error("missing_origin");
  const u=new URL(raw);
  if(u.protocol!=="https:"||u.username||u.password||u.pathname!=="/"||u.search||u.hash)

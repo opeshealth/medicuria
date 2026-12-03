@@ -33,20 +33,20 @@
  },
  "openapiOperationCollisions": {
   "GET /incidents": [
-   "contracts/openapi/synqoria-m26-nutrition-v1.yaml",
-   "contracts/openapi/synqoria-m40-reliability-v1.yaml"
+   "contracts/openapi/medicuria-m26-nutrition-v1.yaml",
+   "contracts/openapi/medicuria-m40-reliability-v1.yaml"
   ],
   "GET /runs": [
-   "contracts/openapi/synqoria-m24-hr-v1.yaml",
-   "contracts/openapi/synqoria-m28-analytics-v1.yaml"
+   "contracts/openapi/medicuria-m24-hr-v1.yaml",
+   "contracts/openapi/medicuria-m28-analytics-v1.yaml"
   ],
   "GET /runs/{}": [
-   "contracts/openapi/synqoria-m24-hr-v1.yaml",
-   "contracts/openapi/synqoria-m28-analytics-v1.yaml"
+   "contracts/openapi/medicuria-m24-hr-v1.yaml",
+   "contracts/openapi/medicuria-m28-analytics-v1.yaml"
   ],
   "POST /contracts/{}/decision": [
-   "contracts/openapi/synqoria-m24-hr-v1.yaml",
-   "contracts/openapi/synqoria-m38-offline-v1.yaml"
+   "contracts/openapi/medicuria-m24-hr-v1.yaml",
+   "contracts/openapi/medicuria-m38-offline-v1.yaml"
   ]
  },
  "provenOverlap": [
@@ -68,7 +68,7 @@
    "docs/program/handoffs/P07_B0120_B0129_v066.md"
   ]
  ],
- "schemaVersion": "synqoria.reconciliation.duplicates.v1",
+ "schemaVersion": "medicuria.reconciliation.duplicates.v1",
  "screenRegister": {
   "duplicateRoutes": [],
   "duplicateScreenIds": []

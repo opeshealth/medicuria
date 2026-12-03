@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "synqoria.post-fix-installed-desktop-ui-verification.v1",
+  "schemaVersion": "former-product.post-fix-installed-desktop-ui-verification.v1",
   "date": "2026-11-29",
   "scope": "Independent read-only final source-frozen publisher build checks for the requested twenty canonical pages; not workflow/save or production acceptance.",
   "publishedBuild": {

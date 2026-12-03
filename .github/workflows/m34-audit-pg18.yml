@@ -56,10 +56,10 @@ jobs:
       - name: Real RLS issuer proof revocation chain export and retention integration
         working-directory: services/audit-core
         env:
-          SYNQORIA_AUDIT_PG_TEST: '1'
-          SYNQORIA_AUDIT_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m34_ci
-          SYNQORIA_AUDIT_TEST_ADMIN_USER: postgres
-          SYNQORIA_AUDIT_TEST_ADMIN_PASSWORD: m34-admin-ci
+          MEDICURIA_AUDIT_PG_TEST: '1'
+          MEDICURIA_AUDIT_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m34_ci
+          MEDICURIA_AUDIT_TEST_ADMIN_USER: postgres
+          MEDICURIA_AUDIT_TEST_ADMIN_PASSWORD: m34-admin-ci
         run: mvn -B -ntp -Dtest=AuditPgIntegrationTest test
       - name: Prohibit clinical certification inference
         if: always()

@@ -10,7 +10,7 @@ Provisional registration transaction (`RegistrationJdbc`), registration policy/a
 * `R003__m01_identity_lifecycle_runtime_scope.sql`: scoped policies and column-level grants for the restricted runtime role; lineage/events are append-only.
 * `PatientIdentityJdbc`: demographic update and correction (verified names/birth dates change only by correction), identity verification by a different person, merge request/decision (never automatic, stale-basis refusal), duplicate-candidate lookup, scoped read with lineage, keyset page. Idempotent commands, optimistic revisions, outbox in the same transaction.
 * `PatientRegistryHttpHandler`: authenticated HTTP adapter (register, page, read, demographics, identity-verification, merge-requests, decision) with strict JSON, closed field sets and no caller-supplied scope.
-* `contracts/openapi/synqoria-m01-patient-registry-v1.json` + `tests/test_m01_registry_contract.py` (route/field parity, mutation check).
+* `contracts/openapi/medicuria-m01-patient-registry-v1.json` + `tests/test_m01_registry_contract.py` (route/field parity, mutation check).
 
 ## Tests actually run (local, PostgreSQL 18.6, Java 25, restricted NOBYPASSRLS runtime role)
 Whole clinical-core suite 48/48: `PatientIdentityPgIntegrationTest` 11, `PatientRegistryHttpPgIntegrationTest` 2, existing registration 12 (two assertions updated because R003 intentionally supersedes the R001 "no status update" rule), longitudinal 23. Registers validator 11/11, contract parity 4/4. CI runs are linked on the PR.

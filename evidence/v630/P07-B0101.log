@@ -1,4 +1,5 @@
-command=["java", "-ea", "-cp", "/mnt/data/synqoria_v63_work/.v630-classes", "org.synqoria.longitudinal.LongitudinalOutboxDeliveryTest", "park"]
+Historical transcription. Original Git blob 661dceda188e2ebed89e17f6e86e87a148af2de4. See evidence/ARCHIVE.md.
+command=["java", "-ea", "-cp", "/mnt/data/former-product_v63_work/.v630-classes", "org.former-product.longitudinal.LongitudinalOutboxDeliveryTest", "park"]
 exit_code=0
 PASS outbox park 27 assertions (synthetic store)
 

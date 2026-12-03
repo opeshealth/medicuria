@@ -1,4 +1,4 @@
-# SYNQORIA v0.5.0 — Engineering review and evidence boundaries
+# MEDICURIA v0.5.0 — Engineering review and evidence boundaries
 
 Date: 2026-10-29 UTC. All sample identifiers, event types and test inputs are synthetic. No clinical data was accessed.
 

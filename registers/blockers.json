@@ -19,8 +19,8 @@
         "P01",
         "P19"
       ],
-      "issue": "Connected GitHub installation repository search for synqoria returned zero repositories during v0.5.0; no push/CI verified.",
-      "mitigation": "Keep complete checkpoint in persistent Library; create or authorize a SYNQORIA repository and push with verified commit SHA.",
+      "issue": "Connected GitHub installation repository search for medicuria returned zero repositories during v0.5.0; no push/CI verified.",
+      "mitigation": "Keep complete checkpoint in persistent Library; create or authorize a MEDICURIA repository and push with verified commit SHA.",
       "status": "open"
     },
     {
@@ -307,7 +307,7 @@
         "v0.22.0 checkpoint",
         "future hourly continuity"
       ],
-      "issue": "Persistent /SYNQORIA Library rejected all v0.22.0 versioned ZIP, checksum, status and latest-alias uploads: library_storage_limit_exceeded. Existing CURRENT overwrite separately returned container_session_expired. v0.22.0 is available as a generated conversation sandbox artifact, but NOT saved to Library.",
+      "issue": "Persistent /MEDICURIA Library rejected all v0.22.0 versioned ZIP, checksum, status and latest-alias uploads: library_storage_limit_exceeded. Existing CURRENT overwrite separately returned container_session_expired. v0.22.0 is available as a generated conversation sandbox artifact, but NOT saved to Library.",
       "mitigation": "Keep verified cumulative ZIP and SHA-256 as conversation artifacts. In next run prefer v0.22.0 conversation artifact if available; otherwise resume from verified Library v0.21.0 and reconcile. User should free Library space or approve redundant alias cleanup; never overwrite historical versioned checkpoints silently.",
       "status": "open"
     },
@@ -329,7 +329,7 @@
         "P00",
         "P01"
       ],
-      "issue": "v0.23.0 Library versioned ZIP, checksum and status uploads all failed library_storage_limit_exceeded; overwriting SYNQORIA_CURRENT.zip also failed with same error. No persistent Library v0.23.0 checkpoint exists.",
+      "issue": "v0.23.0 Library versioned ZIP, checksum and status uploads all failed library_storage_limit_exceeded; overwriting MEDICURIA_CURRENT.zip also failed with same error. No persistent Library v0.23.0 checkpoint exists.",
       "mitigation": "Preserve complete conversation download artifact. User must free Library space or authorize alternate persistent storage; do not delete prior checkpoints automatically.",
       "status": "open"
     },

@@ -1,6 +1,6 @@
--- SYNQORIA M02 QUARANTINE ONLY: independent DBA review required before deployment.
+-- MEDICURIA M02 QUARANTINE ONLY: independent DBA review required before deployment.
 -- No CREATE POLICY, no BYPASSRLS, no application grants. Clinical writes remain disabled.
-CREATE TABLE IF NOT EXISTS synqoria_appointment_command_audit_quarantine (
+CREATE TABLE IF NOT EXISTS medicuria_appointment_command_audit_quarantine (
  event_id uuid PRIMARY KEY,
  tenant_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS synqoria_appointment_command_audit_quarantine (
  occurred_at timestamptz NOT NULL DEFAULT now(),
  UNIQUE (tenant_id,facility_id,appointment_id,appointment_revision)
 );
-CREATE TABLE IF NOT EXISTS synqoria_appointment_outbox_quarantine (
+CREATE TABLE IF NOT EXISTS medicuria_appointment_outbox_quarantine (
  event_id uuid PRIMARY KEY,
  tenant_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -24,10 +24,10 @@ CREATE TABLE IF NOT EXISTS synqoria_appointment_outbox_quarantine (
  created_at timestamptz NOT NULL DEFAULT now(),
  UNIQUE (tenant_id,facility_id,appointment_id,appointment_revision,event_type)
 );
-ALTER TABLE synqoria_appointment_command_audit_quarantine ENABLE ROW LEVEL SECURITY;
-ALTER TABLE synqoria_appointment_command_audit_quarantine FORCE ROW LEVEL SECURITY;
-ALTER TABLE synqoria_appointment_outbox_quarantine ENABLE ROW LEVEL SECURITY;
-ALTER TABLE synqoria_appointment_outbox_quarantine FORCE ROW LEVEL SECURITY;
-REVOKE ALL ON synqoria_appointment_command_audit_quarantine FROM PUBLIC;
-REVOKE ALL ON synqoria_appointment_outbox_quarantine FROM PUBLIC;
+ALTER TABLE medicuria_appointment_command_audit_quarantine ENABLE ROW LEVEL SECURITY;
+ALTER TABLE medicuria_appointment_command_audit_quarantine FORCE ROW LEVEL SECURITY;
+ALTER TABLE medicuria_appointment_outbox_quarantine ENABLE ROW LEVEL SECURITY;
+ALTER TABLE medicuria_appointment_outbox_quarantine FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON medicuria_appointment_command_audit_quarantine FROM PUBLIC;
+REVOKE ALL ON medicuria_appointment_outbox_quarantine FROM PUBLIC;
 -- The application must not connect using table owner or a BYPASSRLS role.

@@ -60,7 +60,7 @@ export async function call<T>(method: "GET" | "POST", path: string, opts?: {
  }
 }
 
-// ---- response shapes used by the screens (subset of contracts/openapi/synqoria-m26-nutrition-v1.yaml)
+// ---- response shapes used by the screens (subset of contracts/openapi/medicuria-m26-nutrition-v1.yaml)
 export type Page<T> = { items: T[]; page: number; size: number; total: number };
 export type WorklistRow = {
  patientRef: string; patientLabel: string; wardCode: string; bedCode: string; orderId: string | null; orderStatus: string | null;

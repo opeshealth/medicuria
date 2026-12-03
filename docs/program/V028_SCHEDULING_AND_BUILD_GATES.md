@@ -1,10 +1,10 @@
-# SYNQORIA v0.28.0 — engineering, scheduling and security review
+# MEDICURIA v0.28.0 — engineering, scheduling and security review
 
 Date: 30 October 2026. **Status: engineering source and unit tests only; NOT a clinical release.**
 
 ## Verified continuity
 
-Authoritative Library checkpoint: `/SYNQORIA/SYNQORIA_v0.27.0_cumulative.zip`. Retrieved and materialized alongside its SHA-256 file. External SHA-256 matched `90f707182746f7c208a32678b37ef75506f0b4c9ad2568c6f573c55ab0347705`; all 1,020 internal file hashes matched and no unlisted files were present. The original architecture v2.1 and UIUX v1.1 remain present. No prior incomplete work was promoted.
+Authoritative Library checkpoint: `/MEDICURIA/MEDICURIA_v0.27.0_cumulative.zip`. Retrieved and materialized alongside its SHA-256 file. External SHA-256 matched `90f707182746f7c208a32678b37ef75506f0b4c9ad2568c6f573c55ab0347705`; all 1,020 internal file hashes matched and no unlisted files were present. The original architecture v2.1 and UIUX v1.1 remain present. No prior incomplete work was promoted.
 
 ## Ten distinct implementation batches
 

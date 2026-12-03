@@ -1,5 +1,5 @@
 -- P03-B0097 production role reconciliation candidate.
--- Existing synqoria_*_runtime identities deliberately use NOLOGIN and FORCE RLS.
+-- Existing medicuria_*_runtime identities deliberately use NOLOGIN and FORCE RLS.
 -- Client DSNs must authenticate as distinct NOINHERIT login principals which
 -- may SET LOCAL ROLE only to their single matching runtime role.
 -- This SQL does not provision passwords, TLS certificates or a secret vault.
@@ -10,9 +10,9 @@ DECLARE rec record;
 BEGIN
  FOR rec IN
   SELECT * FROM (VALUES
-   ('synqoria_oidc_replay_login','synqoria_oidc_replay_runtime'),
-   ('synqoria_staff_session_login','synqoria_staff_session_runtime'),
-   ('synqoria_identity_audit_login','synqoria_identity_audit_writer')
+   ('medicuria_oidc_replay_login','medicuria_oidc_replay_runtime'),
+   ('medicuria_staff_session_login','medicuria_staff_session_runtime'),
+   ('medicuria_identity_audit_login','medicuria_identity_audit_writer')
   ) AS v(login_name,runtime_role)
  LOOP
   IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname=rec.runtime_role

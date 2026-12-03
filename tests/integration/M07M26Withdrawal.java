@@ -1,4 +1,4 @@
-package org.synqoria.nutrition;
+package org.medicuria.nutrition;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -12,15 +12,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import org.synqoria.allergy.AllergyJdbc;
-import org.synqoria.allergy.AllergyModel;
-import org.synqoria.security.TrustedAccessContext;
+import org.medicuria.allergy.AllergyJdbc;
+import org.medicuria.allergy.AllergyModel;
+import org.medicuria.security.TrustedAccessContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.synqoria.nutrition.domain.Domain.Actor;
-import org.synqoria.safety.ModuleGate;
-import org.synqoria.safety.SafetyPgFixture;
+import org.medicuria.nutrition.domain.Domain.Actor;
+import org.medicuria.safety.ModuleGate;
+import org.medicuria.safety.SafetyPgFixture;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -82,7 +82,7 @@ public final class M07M26Withdrawal {
     private static Map<String, Object> snapshot(NutritionPgIntegrationTest nutrition, UUID patient) {
         return nutrition.db.scoped(nutrition.integrator, () -> nutrition.db.rows("""
                 SELECT no_known_allergies, source_version, withdrawal_state, allergen_codes
-                FROM synqoria_nutrition.allergy_snapshots WHERE patient_ref=?
+                FROM medicuria_nutrition.allergy_snapshots WHERE patient_ref=?
                 """, patient).getFirst());
     }
 
@@ -153,8 +153,8 @@ public final class M07M26Withdrawal {
         source.base();
         source.activateM07Config(true);
         var assessor = source.who(SafetyPgFixture.M07_CAPS);
-        var gate = new ModuleGate("M07", Map.of("SYNQORIA_M07_ENABLED", "true",
-                "SYNQORIA_M07_AUTHORIZATION_REF", SafetyPgFixture.AUTH)::get);
+        var gate = new ModuleGate("M07", Map.of("MEDICURIA_M07_ENABLED", "true",
+                "MEDICURIA_M07_AUTHORIZATION_REF", SafetyPgFixture.AUTH)::get);
         var authority = new AllergyJdbc(source.scoped(assessor), gate);
         var patient = source.patient();
 
@@ -166,8 +166,8 @@ public final class M07M26Withdrawal {
         nutrition.approver = scoped(nutrition.approver, source);
         nutrition.clinician = scoped(nutrition.clinician, source);
         try (var m07 = SafetyPgFixture.runtime(); var m26 = nutrition.runtimeDs.getConnection()) {
-            restricted(m07, "synqoria_clinical_runtime", "public.allergy_list_state");
-            restricted(m26, "synqoria_nutrition_runtime", "synqoria_nutrition.allergy_snapshots");
+            restricted(m07, "medicuria_clinical_runtime", "public.allergy_list_state");
+            restricted(m26, "medicuria_nutrition_runtime", "medicuria_nutrition.allergy_snapshots");
         }
         nutrition.clock.now = Instant.now();
         nutrition.patient(patient, "SYNTHETIC-WITHDRAWAL", "W1", "B01");
@@ -191,7 +191,7 @@ public final class M07M26Withdrawal {
             assertEquals("UNKNOWN", withdrawal.get("reason"));
             assertFalse(withdrawal.containsKey("feed"));
             boolean oldSnapshot = nutrition.db.scoped(nutrition.integrator, () -> nutrition.db.jdbc.queryForObject("""
-                    SELECT source_version = ? AND no_known_allergies FROM synqoria_nutrition.allergy_snapshots
+                    SELECT source_version = ? AND no_known_allergies FROM medicuria_nutrition.allergy_snapshots
                     WHERE patient_ref = ?
                     """, Boolean.class, prior.listVersion(), patient));
             assertTrue(oldSnapshot);
@@ -205,7 +205,7 @@ public final class M07M26Withdrawal {
         assertEquals("already_applied", apply(nutrition, patient, earlier));
         assertEquals("HELD", nutrition.status("meal_services", meal));
         var observed = nutrition.db.scoped(nutrition.integrator, () -> nutrition.db.rows("""
-                SELECT no_known_allergies, source_version FROM synqoria_nutrition.allergy_snapshots
+                SELECT no_known_allergies, source_version FROM medicuria_nutrition.allergy_snapshots
                 WHERE patient_ref=?
                 """, patient).getFirst());
         assertEquals(Boolean.FALSE, observed.get("noKnownAllergies"));
@@ -228,11 +228,11 @@ public final class M07M26Withdrawal {
         UUID meal = UUID.fromString((String)saved.get("meal"));
         var earlier = WIRE.convertValue(saved.get("earlier"), OrderService.Allergies.class);
         var withdrawal = WIRE.convertValue(saved.get("withdrawal"), OrderService.Allergies.class);
-        var runtime = new DriverManagerDataSource(System.getenv("SYNQORIA_NUTRITION_TEST_JDBC_URL"),
-                "synqoria_nutrition_runtime", System.getenv("SYNQORIA_NUTRITION_TEST_DB_PASSWORD"));
+        var runtime = new DriverManagerDataSource(System.getenv("MEDICURIA_NUTRITION_TEST_JDBC_URL"),
+                "medicuria_nutrition_runtime", System.getenv("MEDICURIA_NUTRITION_TEST_DB_PASSWORD"));
         var clock = java.time.Clock.systemUTC();
         var db = new Db(new JdbcTemplate(runtime), WIRE, new DataSourceTransactionManager(runtime), clock,
-                "synqoria_nutrition_runtime", 24, 120, "UTC");
+                "medicuria_nutrition_runtime", 24, 120, "UTC");
         var orders = new OrderService(db);
         var integration = new Actor(UUID.randomUUID(), cell, facility, Set.of("m26:clinical_feed"));
         for (var event : List.of(earlier, withdrawal)) {
@@ -241,22 +241,22 @@ public final class M07M26Withdrawal {
         }
         var delayed = new OrderService.Allergies(UUID.randomUUID(), earlier.sourceVersion(),
                 earlier.allergenCodes(), earlier.verifiedAt());
-        assertEquals("stale_source_version", assertThrows(org.synqoria.nutrition.domain.Domain.Violation.class,
+        assertEquals("stale_source_version", assertThrows(org.medicuria.nutrition.domain.Domain.Violation.class,
                 () -> orders.feedAllergies(integration, UUID.randomUUID(), patient, delayed)).code());
         for (var wrong : List.of(new Actor(integration.id(), cell, UUID.randomUUID(), integration.grants()),
                 new Actor(integration.id(), UUID.randomUUID(), facility, integration.grants()))) {
-            assertEquals("patient_unknown", assertThrows(org.synqoria.nutrition.domain.Domain.Violation.class,
+            assertEquals("patient_unknown", assertThrows(org.medicuria.nutrition.domain.Domain.Violation.class,
                     () -> orders.feedAllergies(wrong, UUID.randomUUID(), patient, withdrawal)).code());
         }
         var current = db.scoped(integration, () -> db.one("SELECT withdrawal_state,source_version FROM " +
-                "synqoria_nutrition.allergy_snapshots WHERE patient_ref=?", patient));
+                "medicuria_nutrition.allergy_snapshots WHERE patient_ref=?", patient));
         assertEquals("UNKNOWN", current.get("withdrawalState"));
         assertEquals(withdrawal.sourceVersion(), ((Number)current.get("sourceVersion")).longValue());
 
         var source = new SafetyPgFixture();
         var assessor = new TrustedAccessContext(tenant, facility, UUID.randomUUID(), SafetyPgFixture.M07_CAPS, Set.of(patient));
-        var gate = new ModuleGate("M07", Map.of("SYNQORIA_M07_ENABLED", "true",
-                "SYNQORIA_M07_AUTHORIZATION_REF", SafetyPgFixture.AUTH)::get);
+        var gate = new ModuleGate("M07", Map.of("MEDICURIA_M07_ENABLED", "true",
+                "MEDICURIA_M07_AUTHORIZATION_REF", SafetyPgFixture.AUTH)::get);
         var authority = new AllergyJdbc(source.scoped(assessor), gate);
         var syntheticEntry = new AllergyModel.Entry("allergy", null, "high", "confirmed", "active",
                 SafetyPgFixture.SUBSTANCES, "S1", null, "Synthetic S1", null,
@@ -268,9 +268,9 @@ public final class M07M26Withdrawal {
         assertEquals(withdrawal.sourceVersion()+1, recovered.sourceVersion());
         assertEquals(List.of("SYNTH_ONE"), recovered.allergenCodes());
         assertEquals(200, orders.feedAllergies(integration, UUID.randomUUID(), patient, recovered).status());
-        assertEquals("HELD", db.scoped(integration, () -> db.one("SELECT status FROM synqoria_nutrition.meal_services WHERE id=?",meal).get("status")));
+        assertEquals("HELD", db.scoped(integration, () -> db.one("SELECT status FROM medicuria_nutrition.meal_services WHERE id=?",meal).get("status")));
         var after = db.scoped(integration, () -> db.one("SELECT withdrawal_state,source_version,allergen_codes FROM " +
-                "synqoria_nutrition.allergy_snapshots WHERE patient_ref=?",patient));
+                "medicuria_nutrition.allergy_snapshots WHERE patient_ref=?",patient));
         assertNull(after.get("withdrawalState"));
         assertEquals(recovered.sourceVersion(), ((Number)after.get("sourceVersion")).longValue());
         assertEquals(recovered.allergenCodes(), after.get("allergenCodes"));

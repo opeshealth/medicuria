@@ -179,8 +179,8 @@
         "java",
         "-ea",
         "-cp",
-        "/tmp/synqoria-v27-classes",
-        "org.synqoria.registration.V270EvidenceReconciliationTest",
+        "/tmp/former-product-v27-classes",
+        "org.former-product.registration.V270EvidenceReconciliationTest",
         "P05-B0062"
       ],
       "exit_code": 0,
@@ -202,8 +202,8 @@
         "java",
         "-ea",
         "-cp",
-        "/tmp/synqoria-v27-classes",
-        "org.synqoria.registration.V270EvidenceReconciliationTest",
+        "/tmp/former-product-v27-classes",
+        "org.former-product.registration.V270EvidenceReconciliationTest",
         "P05-B0063"
       ],
       "exit_code": 0,

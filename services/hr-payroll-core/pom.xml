@@ -3,8 +3,8 @@
  xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
  <modelVersion>4.0.0</modelVersion>
  <parent><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-parent</artifactId><version>4.1.2</version><relativePath/></parent>
- <groupId>org.synqoria</groupId><artifactId>hr-payroll-core</artifactId><version>0.1.0-SNAPSHOT</version>
- <name>SYNQORIA M24 HR staffing and payroll</name>
+ <groupId>org.medicuria</groupId><artifactId>hr-payroll-core</artifactId><version>0.1.0-SNAPSHOT</version>
+ <name>Medicuria M24 HR staffing and payroll</name>
  <properties><java.version>25</java.version></properties>
  <dependencies>
   <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc</artifactId></dependency>
@@ -16,7 +16,7 @@
  </dependencies>
  <build><plugins><plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-enforcer-plugin</artifactId><version>3.6.1</version><executions><execution><id>supply-chain-rules</id><phase>validate</phase><goals><goal>enforce</goal></goals><configuration><rules><dependencyConvergence/><requireUpperBoundDeps/></rules></configuration></execution></executions></plugin>
   <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId>
-   <configuration><mainClass>org.synqoria.hr.Platform</mainClass></configuration></plugin>
+   <configuration><mainClass>org.medicuria.hr.Platform</mainClass></configuration></plugin>
   <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId>
    <configuration><argLine>-XX:+EnableDynamicAgentLoading</argLine></configuration></plugin>
  </plugins></build>

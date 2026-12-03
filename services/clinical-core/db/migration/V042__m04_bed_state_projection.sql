@@ -1,4 +1,4 @@
--- SYNQORIA V042 - M04 bed-authority event consumer read model. Additive only, authority-free (policies/grants in db/runtime-authority/R042).
+-- MEDICURIA V042 - M04 bed-authority event consumer read model. Additive only, authority-free (policies/grants in db/runtime-authority/R042).
 -- Maintained ONLY by the idempotent inbox consumer from bed.* outbox events: last known state per bed, monotonic in the bed revision, so duplicate or
 -- out-of-order deliveries cannot move it backwards. Synthetic-fixture tested only.
 

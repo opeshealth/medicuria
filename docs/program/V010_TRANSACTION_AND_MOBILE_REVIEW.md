@@ -1,4 +1,4 @@
-# SYNQORIA engineering review — v0.10.0
+# MEDICURIA engineering review — v0.10.0
 
 ## Authority and completed batch scope
 Parent: verified `v0.9.0` checkpoint. This release records ten **foundation** increments, not a clinical application or a production release. Four engineering, three web/mobile shared-state, two authorization-safety and one hospital-directory increment were implemented and tested at their stated scope.

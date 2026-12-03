@@ -1,0 +1,320 @@
+package org.medicuria.facility;
+
+import java.sql.*;
+import java.time.*;
+import java.time.temporal.ChronoUnit;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.function.Function;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
+import org.medicuria.events.ClinicalInboxConsumer;
+import org.medicuria.longitudinal.ClinicalCaseCore;
+import org.medicuria.longitudinal.ClinicalCaseCore.Stage;
+import org.medicuria.longitudinal.EncounterActions;
+import org.medicuria.security.TrustedAccessContext;
+import static org.junit.jupiter.api.Assertions.*;
+
+/** M04 ADT workflow (V040-V042 + R040-R042) on a REAL PostgreSQL 18.6 as the restricted runtime role. Synthetic data only. */
+final class AdtWorkflowPgIntegrationTest {
+ private static void ready(){Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_CC_PG_TEST")));}
+ private static String env(String k){return System.getenv(k);}
+ static Connection admin()throws SQLException{return DriverManager.getConnection(env("MEDICURIA_CC_TEST_ADMIN_JDBC_URL"),env("MEDICURIA_CC_TEST_ADMIN_USER"),env("MEDICURIA_CC_TEST_ADMIN_PASSWORD"));}
+ static Connection runtime()throws SQLException{return DriverManager.getConnection(env("MEDICURIA_CC_TEST_JDBC_URL"),env("MEDICURIA_CC_TEST_DB_USER"),env("MEDICURIA_CC_TEST_DB_PASSWORD"));}
+ static final Set<String> MANAGER=Set.of("bed:manage","bed:assign","bed:read");
+ static final Set<String> NURSE=Set.of("bed:assign","bed:read","adt:consent:record","adt:outcome:propose");
+ static final Set<String> CHARGE=Set.of("bed:read","adt:outcome:confirm");
+ static final Set<String> CHARGE_DEATH=Set.of("bed:read","adt:outcome:confirm","adt:outcome:confirm-death");
+ private final UUID cell=UUID.randomUUID(),tenant=UUID.randomUUID(),tenant2=UUID.randomUUID(),fac=UUID.randomUUID(),fac2=UUID.randomUUID(),fac3=UUID.randomUUID();
+ private final Instant now=Instant.now().truncatedTo(ChronoUnit.SECONDS);
+
+ static void exec(Connection c,String sql,Object...a)throws SQLException{try(PreparedStatement s=c.prepareStatement(sql)){for(int i=0;i<a.length;i++)s.setObject(i+1,a[i]);s.executeUpdate();}}
+ static long count(String sql,Object...a)throws SQLException{try(Connection c=admin();PreparedStatement s=c.prepareStatement(sql)){for(int i=0;i<a.length;i++)s.setObject(i+1,a[i]);try(ResultSet r=s.executeQuery()){r.next();return r.getLong(1);}}}
+ static String str(String sql,Object...a)throws SQLException{try(Connection c=admin();PreparedStatement s=c.prepareStatement(sql)){for(int i=0;i<a.length;i++)s.setObject(i+1,a[i]);try(ResultSet r=s.executeQuery()){return r.next()?r.getString(1):null;}}}
+ private void fixtures()throws SQLException{
+  try(Connection c=admin()){
+   exec(c,"INSERT INTO hospital_cells(cell_id,cell_status) VALUES(?,'ACTIVE')",cell);
+   for(UUID t:List.of(tenant,tenant2))exec(c,"INSERT INTO hospital_tenants(tenant_id,cell_id,tenant_status) VALUES(?,?,'ACTIVE')",t,cell);
+   exec(c,"INSERT INTO hospital_facilities(tenant_id,cell_id,facility_id,facility_code,facility_status) VALUES(?,?,?,?,'ACTIVE')",tenant,cell,fac,"A1-"+fac);
+   exec(c,"INSERT INTO hospital_facilities(tenant_id,cell_id,facility_id,facility_code,facility_status) VALUES(?,?,?,?,'ACTIVE')",tenant,cell,fac2,"A2-"+fac2);
+   exec(c,"INSERT INTO hospital_facilities(tenant_id,cell_id,facility_id,facility_code,facility_status) VALUES(?,?,?,?,'ACTIVE')",tenant2,cell,fac3,"A3-"+fac3);
+  }
+ }
+ private TrustedAccessContext who(UUID t,UUID f,Set<String> caps){return new TrustedAccessContext(t,f,UUID.randomUUID(),caps,Set.of());}
+ private TrustedAccessContext who(Set<String> caps){return who(tenant,fac,caps);}
+ static BedOccupancyJdbc.Connections scoped(TrustedAccessContext a){return ()->{Connection c=runtime();c.setAutoCommit(false);ScopedDbTransaction.bind(c,a);return c;};}
+ private UUID patient(TrustedAccessContext a)throws Exception{
+  UUID p=UUID.randomUUID();
+  try(Connection c=admin()){exec(c,"INSERT INTO patient_master_index(tenant_id,patient_id,home_facility_id,identity_status,revision) VALUES(?,?,?,'PROVISIONAL',1)",a.tenantId(),p,a.facilityId());}
+  return p;
+ }
+ private static void refused(String code,Runnable r){var e=assertThrows(BedOccupancyJdbc.Refused.class,r::run);assertEquals(code,e.code());}
+ private record Ward(UUID ward,UUID b1,UUID b2,UUID b3){}
+ private Ward ward(TrustedAccessContext mgr){
+  var s=new BedOccupancyJdbc(scoped(mgr));UUID w=s.createWard(mgr,"W"+Integer.toHexString(new Random().nextInt()&0xffffff).toUpperCase(),"General Medicine",now);
+  return new Ward(w,s.addBed(mgr,w,"B1",now),s.addBed(mgr,w,"B2",now),s.addBed(mgr,w,"B3",now));
+ }
+ /** Mutable fake of the encounter aggregate seam. */
+ static final class FakeGateway implements EncounterAdmissionGateway {
+  final Map<UUID,AdmissionFacts> facts=new ConcurrentHashMap<>();volatile boolean broken=false;
+  @Override public Optional<AdmissionFacts> admissionOf(TrustedAccessContext a,UUID e,UUID p){if(broken)throw new IllegalStateException("down");var f=facts.get(e);return f==null||!f.patientId().equals(p)?Optional.empty():Optional.of(f);}
+  void set(UUID e,UUID p,Stage stage,boolean approved,UUID bed,boolean leave,boolean dischargeAuthorized){facts.put(e,new AdmissionFacts(e,p,stage,approved,bed,leave,dischargeAuthorized));}
+ }
+ private BedOccupancyJdbc guarded(TrustedAccessContext a,EncounterAdmissionGateway g,Instant clockAt){
+  return new BedOccupancyJdbc(scoped(a),new GatedPlacementGuard(g,Clock.fixed(clockAt,ZoneOffset.UTC)));
+ }
+ private AdtWorkflowJdbc adt(TrustedAccessContext a,EncounterAdmissionGateway g){return new AdtWorkflowJdbc(scoped(a),g,GatedPlacementGuard.PatientGate.NONE);}
+
+ @Test void guardedPlacementNeedsPrivilegeConsentAndTheApprovedAdmissionWithTheProposedBed()throws Exception{
+  ready();fixtures();var mgr=who(MANAGER);var nurse=who(NURSE);var w=ward(mgr);UUID p=patient(nurse),enc=UUID.randomUUID();
+  var g=new FakeGateway();var gated=guarded(nurse,g,now);var admin=adt(mgr,g);var nurseAdt=adt(nurse,g);
+  g.set(enc,p,Stage.ACTIVE,false,null,false,false);
+  refused("ward_privilege_required",()->gated.assign(nurse,UUID.randomUUID(),w.b1(),enc,p,now));
+  UUID admit=admin.grantWardPrivilege(mgr,w.ward(),nurse.actorId(),"ADMIT",null,now);
+  refused("consent_required",()->gated.assign(nurse,UUID.randomUUID(),w.b1(),enc,p,now));
+  assertFalse(nurseAdt.recordConsent(nurse,UUID.randomUUID(),enc,p,"GRANTED","PATIENT","CONSENT-FORM #A-100",now));
+  refused("admission_not_approved",()->gated.assign(nurse,UUID.randomUUID(),w.b1(),enc,p,now));
+  g.set(enc,p,Stage.ACTIVE,true,w.b2(),false,false);
+  refused("bed_not_proposed",()->gated.assign(nurse,UUID.randomUUID(),w.b1(),enc,p,now));
+  g.broken=true;refused("unavailable",()->gated.assign(nurse,UUID.randomUUID(),w.b2(),enc,p,now));g.broken=false;
+  refused("unavailable",()->guarded(nurse,EncounterAdmissionGateway.FAIL_CLOSED,now).assign(nurse,UUID.randomUUID(),w.b2(),enc,p,now));
+  g.set(enc,p,Stage.ACTIVE,true,w.b2(),true,false);
+  refused("encounter_not_active",()->gated.assign(nurse,UUID.randomUUID(),w.b2(),enc,p,now));
+  g.set(enc,p,Stage.ACTIVE,true,w.b2(),false,false);
+  assertEquals(0L,count("SELECT count(*) FROM bed_assignments WHERE encounter_id=?",enc),"every refusal left the ledger empty");
+  UUID cmd=UUID.randomUUID();var placed=gated.assign(nurse,cmd,w.b2(),enc,p,now);assertFalse(placed.replayed());
+  // wrong patient for the encounter: the seam reports "not found", never a hint
+  UUID stranger=patient(nurse);
+  refused("encounter_patient_mismatch",()->gated.assign(nurse,UUID.randomUUID(),w.b3(),enc,stranger,now));
+  // transfer needs its own privilege and is atomic with the refusal: the old stay survives a vetoed transfer
+  refused("ward_privilege_required",()->gated.transfer(nurse,UUID.randomUUID(),enc,w.b3(),"BED_CHANGE",now));
+  assertEquals(1L,count("SELECT count(*) FROM bed_assignments WHERE encounter_id=? AND released_at IS NULL AND bed_id=?",enc,w.b2()));
+  admin.grantWardPrivilege(mgr,w.ward(),nurse.actorId(),"TRANSFER",null,now);
+  // consent withdrawn later blocks the transfer too (latest evidence decides)
+  nurseAdt.recordConsent(nurse,UUID.randomUUID(),enc,p,"WITHDRAWN","PATIENT","WITHDRAWAL NOTE #A-101",now.plusSeconds(1));
+  refused("consent_required",()->gated.transfer(nurse,UUID.randomUUID(),enc,w.b3(),"BED_CHANGE",now));
+  nurseAdt.recordConsent(nurse,UUID.randomUUID(),enc,p,"GRANTED","LEGAL_REPRESENTATIVE","RE-CONSENT #A-102",now.plusSeconds(2));
+  assertEquals(w.b3(),gated.transfer(nurse,UUID.randomUUID(),enc,w.b3(),"BED_CHANGE",now).bedId());
+  // revocation and expiry
+  admin.revokeWardPrivilege(mgr,admit,now);
+  UUID enc2=UUID.randomUUID(),p2=patient(nurse);g.set(enc2,p2,Stage.ACTIVE,true,w.b1(),false,false);
+  nurseAdt.recordConsent(nurse,UUID.randomUUID(),enc2,p2,"GRANTED","PATIENT","CONSENT-FORM #B-200",now);
+  refused("ward_privilege_required",()->gated.assign(nurse,UUID.randomUUID(),w.b1(),enc2,p2,now));
+  var nurse2=who(NURSE);UUID until=UUID.randomUUID();
+  admin.grantWardPrivilege(mgr,w.ward(),nurse2.actorId(),"ADMIT",now.plusSeconds(60),now);
+  refused("ward_privilege_required",()->guarded(nurse2,g,now.plusSeconds(3600)).assign(nurse2,UUID.randomUUID(),w.b1(),enc2,p2,now),"expired");
+ }
+ private static void refused(String code,Runnable r,String why){var e=assertThrows(BedOccupancyJdbc.Refused.class,r::run,why);assertEquals(code,e.code(),why);}
+
+ @Test void theHistoricalUnguardedConstructorKeepsWorking()throws Exception{
+  ready();fixtures();var mgr=who(MANAGER);var w=ward(mgr);UUID p=patient(mgr);
+  assertFalse(new BedOccupancyJdbc(scoped(mgr)).assign(mgr,UUID.randomUUID(),w.b1(),UUID.randomUUID(),p,now).replayed());
+ }
+
+ /** Minimal atomic store for the REAL ClinicalCaseCore, so the seam is exercised against a real aggregate (not a hand-built fact). */
+ private static final class MemStore implements ClinicalCaseCore.Persistence {
+  private ClinicalCaseCore.State current;MemStore(ClinicalCaseCore.Scope s){current=new ClinicalCaseCore.State(s);}
+  @Override public synchronized <T> T transaction(ClinicalCaseCore.Scope scope,Function<Tx,T> action){
+   if(!current.scope.equals(scope))throw new SecurityException("clinical resource unavailable");
+   final ClinicalCaseCore.State original=new ClinicalCaseCore.State(current);final ClinicalCaseCore.State[] written={null};
+   Tx tx=new Tx(){
+    @Override public ClinicalCaseCore.State loadLocked(){return new ClinicalCaseCore.State(original);}
+    @Override public void saveAtomically(ClinicalCaseCore.State next,ClinicalCaseCore.Event e,ClinicalCaseCore.Receipt r){written[0]=new ClinicalCaseCore.State(next);}
+   };
+   T out=action.apply(tx);if(written[0]!=null)current=written[0];return out;
+  }
+  synchronized ClinicalCaseCore.State snapshot(){return new ClinicalCaseCore.State(current);}
+ }
+
+ @Test void theSeamBindsPlacementToTheRealEncounterAggregateAdmissionAndProposedBed()throws Exception{
+  ready();fixtures();var mgr=who(MANAGER);var nurse=who(NURSE);var w=ward(mgr);UUID p=patient(nurse),enc=UUID.randomUUID();
+  var scope=new ClinicalCaseCore.Scope(tenant,fac,p,enc);var store=new MemStore(scope);var engine=new ClinicalCaseCore(store);
+  var requester=new ClinicalCaseCore.Actor(UUID.randomUUID(),Set.of("encounter.write","encounter.assign"));
+  var approver=new ClinicalCaseCore.Actor(UUID.randomUUID(),Set.of("encounter.write","encounter.admission.approve"));
+  long[] rev={0};
+  java.util.function.BiConsumer<ClinicalCaseCore.Actor,Object[]> step=(who,spec)->{
+   var r=EncounterActions.run(engine,scope,who,new ClinicalCaseCore.Command(UUID.randomUUID(),rev[0],now),(String)spec[0],spec.length>1?(Map<String,String>)spec[1]:Map.of());rev[0]=r.revision();};
+  step.accept(requester,new Object[]{"encounter.checkin"});step.accept(requester,new Object[]{"encounter.activate"});
+  step.accept(requester,new Object[]{"encounter.request_admission",Map.of("reason","observation admission (synthetic)")});
+  var gateway=new EncounterAdmissionGateway.CaseStateGateway(sc->{try{return Optional.of(store.snapshot()).filter(s->s.scope.equals(sc));}catch(RuntimeException e){return Optional.empty();}});
+  var gated=guarded(nurse,gateway,now);var admin=adt(mgr,gateway);var nurseAdt=adt(nurse,gateway);
+  admin.grantWardPrivilege(mgr,w.ward(),nurse.actorId(),"ADMIT",null,now);
+  nurseAdt.recordConsent(nurse,UUID.randomUUID(),enc,p,"GRANTED","PATIENT","CONSENT-FORM #C-300",now);
+  refused("admission_not_approved",()->gated.assign(nurse,UUID.randomUUID(),w.b1(),enc,p,now));
+  step.accept(approver,new Object[]{"encounter.approve_admission"});
+  refused("bed_not_proposed",()->gated.assign(nurse,UUID.randomUUID(),w.b1(),enc,p,now));
+  step.accept(requester,new Object[]{"encounter.propose_bed",Map.of("bedId",w.b1().toString())});
+  refused("bed_not_proposed",()->gated.assign(nurse,UUID.randomUUID(),w.b2(),enc,p,now));
+  assertEquals(w.b1(),gated.assign(nurse,UUID.randomUUID(),w.b1(),enc,p,now).bedId());
+  // another patient id against the same encounter id builds a different scope: the aggregate is not found
+  UUID other=patient(nurse);
+  nurseAdt.recordConsent(nurse,UUID.randomUUID(),enc,p,"GRANTED","PATIENT","CONSENT-FORM #C-301",now.plusSeconds(1));
+  refused("encounter_unverified",()->nurseAdt.proposeOutcome(nurse,UUID.randomUUID(),enc,other,"LEFT_AGAINST_ADVICE","left the ward",now));
+ }
+
+ @Test void wardGrantsAreManagedByAnotherActorRevocableOnceAndScoped()throws Exception{
+  ready();fixtures();var mgr=who(MANAGER);var nurse=who(NURSE);var w=ward(mgr);var g=new FakeGateway();var admin=adt(mgr,g);
+  refused("self_grant_refused",()->admin.grantWardPrivilege(mgr,w.ward(),mgr.actorId(),"ADMIT",null,now));
+  refused("permission_denied",()->adt(nurse,g).grantWardPrivilege(nurse,w.ward(),UUID.randomUUID(),"ADMIT",null,now));
+  refused("invalid_input",()->admin.grantWardPrivilege(mgr,w.ward(),nurse.actorId(),"ROOT",null,now));
+  refused("invalid_input",()->admin.grantWardPrivilege(mgr,w.ward(),nurse.actorId(),"ADMIT",now.minusSeconds(5),now));
+  refused("not_found",()->admin.grantWardPrivilege(mgr,UUID.randomUUID(),nurse.actorId(),"ADMIT",null,now));
+  UUID grant=admin.grantWardPrivilege(mgr,w.ward(),nurse.actorId(),"ADMIT",null,now);
+  refused("grant_exists",()->admin.grantWardPrivilege(mgr,w.ward(),nurse.actorId(),"ADMIT",null,now));
+  assertEquals(1,admin.wardGrants(mgr,w.ward()).size());
+  var elsewhere=who(tenant,fac2,MANAGER);
+  refused("not_found",()->adt(elsewhere,g).revokeWardPrivilege(elsewhere,grant,now));
+  assertTrue(adt(elsewhere,g).wardGrants(elsewhere,w.ward()).isEmpty(),"another facility sees nothing");
+  admin.revokeWardPrivilege(mgr,grant,now);
+  refused("already_revoked",()->admin.revokeWardPrivilege(mgr,grant,now));
+  admin.grantWardPrivilege(mgr,w.ward(),nurse.actorId(),"ADMIT",null,now); // a revoked grant frees the slot
+  // raw SQL as the restricted role: no delete, no tampering with a revoked grant, nothing unscoped
+  try(Connection c=runtime();Statement s=c.createStatement()){
+   assertThrows(SQLException.class,()->s.executeUpdate("DELETE FROM ward_staff_grants"));
+  }
+  try(Connection c=runtime();Statement s=c.createStatement();ResultSet r=s.executeQuery("SELECT count(*) FROM ward_staff_grants")){r.next();assertEquals(0L,r.getLong(1),"an unscoped session sees no row");}
+  assertThrows(SQLException.class,()->{try(Connection c=admin();Statement s=c.createStatement()){s.executeUpdate("UPDATE ward_staff_grants SET privilege='DISCHARGE' WHERE grant_id='"+grant+"'");}});
+ }
+
+ @Test void consentEvidenceIsAppendOnlyReplaySafeAndNeedsARealEncounter()throws Exception{
+  ready();fixtures();var nurse=who(NURSE);UUID p=patient(nurse),enc=UUID.randomUUID();var g=new FakeGateway();var s=adt(nurse,g);
+  refused("encounter_unverified",()->s.recordConsent(nurse,UUID.randomUUID(),enc,p,"GRANTED","PATIENT","CONSENT-FORM #D-1",now));
+  g.set(enc,p,Stage.ACTIVE,false,null,false,false);
+  refused("permission_denied",()->adt(who(Set.of("bed:read")),g).recordConsent(who(Set.of("bed:read")),UUID.randomUUID(),enc,p,"GRANTED","PATIENT","CONSENT-FORM #D-1",now));
+  refused("invalid_input",()->s.recordConsent(nurse,UUID.randomUUID(),enc,p,"GRANTED","EMERGENCY","CONSENT-FORM #D-1",now));
+  refused("invalid_input",()->s.recordConsent(nurse,UUID.randomUUID(),enc,p,"GRANTED","PATIENT","x",now));
+  refused("not_found",()->s.recordConsent(nurse,UUID.randomUUID(),enc,UUID.randomUUID(),"GRANTED","PATIENT","CONSENT-FORM #D-1",now));
+  UUID cmd=UUID.randomUUID();
+  assertFalse(s.recordConsent(nurse,cmd,enc,p,"GRANTED","PATIENT","CONSENT-FORM #D-1",now));
+  assertTrue(s.recordConsent(nurse,cmd,enc,p,"GRANTED","PATIENT","CONSENT-FORM #D-1",now),"replay");
+  refused("command_id_reused",()->s.recordConsent(nurse,cmd,enc,p,"WITHDRAWN","PATIENT","CONSENT-FORM #D-1",now));
+  assertEquals(1L,count("SELECT count(*) FROM admission_consents WHERE encounter_id=?",enc));
+  s.recordConsent(nurse,UUID.randomUUID(),enc,p,"WITHDRAWN","PATIENT","WITHDRAWAL #D-2",now.plusSeconds(1));
+  assertEquals("WITHDRAWN",s.consentStatus(nurse,enc).get("decision"));
+  try(Connection c=runtime();Statement st=c.createStatement()){assertThrows(SQLException.class,()->st.executeUpdate("UPDATE admission_consents SET decision='GRANTED'"));}
+  assertThrows(SQLException.class,()->{try(Connection c=admin();Statement st=c.createStatement()){st.executeUpdate("DELETE FROM admission_consents WHERE encounter_id='"+enc+"'");}},"even the owner cannot rewrite consent history");
+  var elsewhere=who(tenant,fac2,NURSE);refused("not_found",()->adt(elsewhere,g).consentStatus(elsewhere,enc));
+ }
+
+ @Test void outcomesAreDistinctMakerCheckerStatesThatEndTheBedStay()throws Exception{
+  ready();fixtures();var mgr=who(MANAGER);var nurse=who(NURSE);var charge=who(CHARGE);var chargeDeath=who(CHARGE_DEATH);var w=ward(mgr);
+  var g=new FakeGateway();var beds=new BedOccupancyJdbc(scoped(mgr));var n=adt(nurse,g);
+  UUID p=patient(nurse),enc=UUID.randomUUID();g.set(enc,p,Stage.ACTIVE,true,w.b1(),false,false);
+  beds.assign(mgr,UUID.randomUUID(),w.b1(),enc,p,now);
+  refused("permission_denied",()->adt(charge,g).proposeOutcome(charge,UUID.randomUUID(),enc,p,"DECEASED","pronounced",now));
+  refused("invalid_input",()->n.proposeOutcome(nurse,UUID.randomUUID(),enc,p,"ABSCONDED","left",now));
+  refused("invalid_input",()->n.proposeOutcome(nurse,UUID.randomUUID(),enc,p,"DECEASED","x",now));
+  refused("discharge_not_authorized",()->n.proposeOutcome(nurse,UUID.randomUUID(),enc,p,"DISCHARGED","routine discharge",now));
+  refused("not_found",()->n.proposeOutcome(nurse,UUID.randomUUID(),enc,UUID.randomUUID(),"DECEASED","pronounced",now),"unknown patient");
+  UUID otherPatient=patient(nurse);
+  refused("encounter_unverified",()->n.proposeOutcome(nurse,UUID.randomUUID(),enc,otherPatient,"DECEASED","pronounced",now));
+  UUID cmd=UUID.randomUUID();
+  var proposed=n.proposeOutcome(nurse,cmd,enc,p,"DECEASED","pronounced by the responsible clinician (synthetic)",now);assertEquals("PROPOSED",proposed.status());
+  assertTrue(n.proposeOutcome(nurse,cmd,enc,p,"DECEASED","pronounced by the responsible clinician (synthetic)",now).replayed());
+  refused("command_id_reused",()->n.proposeOutcome(nurse,cmd,enc,p,"LEFT_AGAINST_ADVICE","other",now));
+  refused("outcome_exists",()->n.proposeOutcome(nurse,UUID.randomUUID(),enc,p,"LEFT_AGAINST_ADVICE","other",now));
+  assertEquals(1L,count("SELECT count(*) FROM bed_assignments WHERE encounter_id=? AND released_at IS NULL",enc),"proposing releases nothing");
+  var selfConfirm=who(Set.of("bed:read","adt:outcome:propose","adt:outcome:confirm","adt:outcome:confirm-death"));
+  // maker-checker: the proposer may not confirm (use a proposer that also holds confirm rights)
+  UUID enc2=UUID.randomUUID();g.set(enc2,p,Stage.ACTIVE,true,null,false,false);
+  var selfOutcome=adt(selfConfirm,g).proposeOutcome(selfConfirm,UUID.randomUUID(),enc2,p,"LEFT_AGAINST_ADVICE","left the ward against advice",now);
+  refused("maker_checker_required",()->adt(selfConfirm,g).confirmOutcome(selfConfirm,UUID.randomUUID(),selfOutcome.outcomeId(),now));
+  refused("permission_denied",()->adt(charge,g).confirmOutcome(charge,UUID.randomUUID(),proposed.outcomeId(),now),"death needs its own capability");
+  assertEquals(1L,count("SELECT count(*) FROM bed_assignments WHERE encounter_id=? AND released_at IS NULL",enc),"a refused confirmation changes nothing");
+  UUID confirmCmd=UUID.randomUUID();var done=adt(chargeDeath,g).confirmOutcome(chargeDeath,confirmCmd,proposed.outcomeId(),now.plusSeconds(60));
+  assertEquals("CONFIRMED",done.status());
+  assertTrue(adt(chargeDeath,g).confirmOutcome(chargeDeath,confirmCmd,proposed.outcomeId(),now.plusSeconds(61)).replayed());
+  assertEquals("DECEASED",str("SELECT release_reason FROM bed_assignments WHERE encounter_id=?",enc),"the stay ended with the matching reason in the same transaction");
+  assertEquals(0L,count("SELECT count(*) FROM bed_assignments WHERE encounter_id=? AND released_at IS NULL",enc));
+  assertEquals(1L,count("SELECT count(*) FROM clinical_outbox WHERE aggregate_type='encounter_outcome' AND aggregate_id=? AND event_type='outcome.confirmed'",proposed.outcomeId()));
+  refused("outcome_final",()->adt(chargeDeath,g).confirmOutcome(chargeDeath,UUID.randomUUID(),proposed.outcomeId(),now));
+  refused("outcome_final",()->n.withdrawOutcome(nurse,proposed.outcomeId(),now));
+  assertEquals("CONFIRMED",n.outcomeOf(nurse,enc).get("status"));
+  assertEquals(p.toString(),n.outcomeOf(nurse,enc).get("patientId"),"the outcome names the patient it belongs to");
+  // raw SQL: a confirmed outcome cannot be rewritten, not even by the owner
+  assertThrows(SQLException.class,()->{try(Connection c=admin();Statement s=c.createStatement()){s.executeUpdate("UPDATE encounter_outcomes SET outcome='DISCHARGED' WHERE outcome_id='"+proposed.outcomeId()+"'");}});
+  assertThrows(SQLException.class,()->{try(Connection c=runtime();Statement s=c.createStatement()){s.executeUpdate("DELETE FROM encounter_outcomes");}});
+  // withdrawal frees the slot; discharge binds to the aggregate; cancellation of an unplaced admission needs no bed
+  n.withdrawOutcome(nurse,selfOutcome.outcomeId(),now);
+  var o3=n.proposeOutcome(nurse,UUID.randomUUID(),enc2,p,"ADMISSION_CANCELLED","admission no longer required",now);
+  refused("outcome_exists",()->n.proposeOutcome(nurse,UUID.randomUUID(),enc2,p,"LEFT_AGAINST_ADVICE","x1x",now));
+  var cancelled=adt(charge,g).confirmOutcome(charge,UUID.randomUUID(),o3.outcomeId(),now);
+  // a withdrawn proposal does not hold the slot, but a live (confirmed) one does
+  assertEquals("CONFIRMED",cancelled.status());
+  UUID enc3=UUID.randomUUID(),p3=patient(nurse);g.set(enc3,p3,Stage.DISCHARGED,true,null,false,true);
+  refused("encounter_closed",()->n.proposeOutcome(nurse,UUID.randomUUID(),enc3,p3,"LEFT_AGAINST_ADVICE","too late",now));
+  beds.assign(mgr,UUID.randomUUID(),w.b2(),enc3,p3,now);
+  var disc=n.proposeOutcome(nurse,UUID.randomUUID(),enc3,p3,"DISCHARGED","discharge authorised on the aggregate",now);
+  adt(charge,g).confirmOutcome(charge,UUID.randomUUID(),disc.outcomeId(),now.plusSeconds(5));
+  assertEquals("DISCHARGED",str("SELECT release_reason FROM bed_assignments WHERE encounter_id=?",enc3));
+  // against advice and cancellation of a placed admission map to distinct, honest release reasons
+  UUID enc4=UUID.randomUUID(),p4=patient(nurse);g.set(enc4,p4,Stage.ACTIVE,true,null,false,false);beds.assign(mgr,UUID.randomUUID(),w.b3(),enc4,p4,now);
+  var lama=n.proposeOutcome(nurse,UUID.randomUUID(),enc4,p4,"LEFT_AGAINST_ADVICE","patient left against medical advice",now);
+  adt(charge,g).confirmOutcome(charge,UUID.randomUUID(),lama.outcomeId(),now.plusSeconds(5));
+  assertEquals("DISCHARGED",str("SELECT release_reason FROM bed_assignments WHERE encounter_id=?",enc4));
+  assertEquals("LEFT_AGAINST_ADVICE",str("SELECT outcome FROM encounter_outcomes WHERE encounter_id=? AND status='CONFIRMED'",enc4),"the distinction lives in the outcome record");
+  // another facility cannot see or settle it
+  var elsewhere=who(tenant,fac2,Set.of("bed:read","adt:outcome:confirm","adt:outcome:propose"));
+  refused("not_found",()->adt(elsewhere,g).outcomeOf(elsewhere,enc4));
+  refused("not_found",()->adt(elsewhere,g).confirmOutcome(elsewhere,UUID.randomUUID(),lama.outcomeId(),now));
+ }
+
+ @Test void censusThroughputAndLengthOfStayAreScopedProjectionsOfTheLedger()throws Exception{
+  ready();fixtures();var mgr=who(MANAGER);var w=ward(mgr);var beds=new BedOccupancyJdbc(scoped(mgr));var g=new FakeGateway();var s=adt(mgr,g);
+  Instant t0=now.minus(48,ChronoUnit.HOURS);
+  UUID p1=patient(mgr),p2=patient(mgr),p3=patient(mgr),e1=UUID.randomUUID(),e2=UUID.randomUUID(),e3=UUID.randomUUID();
+  beds.assign(mgr,UUID.randomUUID(),w.b1(),e1,p1,t0.plus(1,ChronoUnit.HOURS));
+  var moved=beds.transfer(mgr,UUID.randomUUID(),e1,w.b2(),"BED_CHANGE",t0.plus(3,ChronoUnit.HOURS));
+  var s2=beds.assign(mgr,UUID.randomUUID(),w.b1(),e2,p2,t0.plus(4,ChronoUnit.HOURS));
+  beds.release(mgr,UUID.randomUUID(),s2.assignmentId(),"DECEASED",t0.plus(6,ChronoUnit.HOURS));
+  beds.release(mgr,UUID.randomUUID(),moved.assignmentId(),"DISCHARGED",t0.plus(7,ChronoUnit.HOURS));
+  beds.assign(mgr,UUID.randomUUID(),w.b3(),e3,p3,t0.plus(10,ChronoUnit.HOURS));
+  var census=s.census(mgr,now);
+  @SuppressWarnings("unchecked") var wards=(List<Map<String,Object>>)census.get("wards");
+  assertEquals(1,wards.size());var row=wards.get(0);
+  assertEquals(3L,row.get("bedsInService"));assertEquals(1L,row.get("occupied"));assertEquals(2L,row.get("free"));
+  assertEquals(0,new java.math.BigDecimal("33.3").compareTo((java.math.BigDecimal)row.get("occupancyPercent")));
+  assertEquals(0,new java.math.BigDecimal("38.00").compareTo((java.math.BigDecimal)row.get("longestStayHours")));
+  assertFalse(census.toString().contains(p3.toString()),"the census carries no patient identifier");
+  @SuppressWarnings("unchecked") var th=(Map<String,Object>)s.throughput(mgr,now,2).get("facility");
+  assertEquals(3L,th.get("admissions"),"the transfer-created stay is not an admission");
+  assertEquals(1L,th.get("discharged"));assertEquals(1L,th.get("deceased"));assertEquals(1L,th.get("transfersOut"));
+  @SuppressWarnings("unchecked") var th1=(Map<String,Object>)s.throughput(mgr,now,1).get("facility");
+  assertEquals(0L,th1.get("admissions"),"outside the window");
+  @SuppressWarnings("unchecked") var los=(Map<String,Object>)s.lengthOfStay(mgr,now,2).get("facility");
+  assertEquals(2L,los.get("encounters"),"the still-placed encounter is not counted");
+  assertEquals(0,new java.math.BigDecimal("4.00").compareTo((java.math.BigDecimal)los.get("meanHours")));
+  assertEquals(0,new java.math.BigDecimal("4.00").compareTo((java.math.BigDecimal)los.get("medianHours")));
+  assertEquals(0,new java.math.BigDecimal("2.00").compareTo((java.math.BigDecimal)los.get("minHours")));
+  assertEquals(0,new java.math.BigDecimal("6.00").compareTo((java.math.BigDecimal)los.get("maxHours")));
+  refused("invalid_input",()->s.throughput(mgr,now,0));refused("invalid_input",()->s.lengthOfStay(mgr,now,91));
+  refused("permission_denied",()->adt(who(Set.of("patient:register")),g).census(who(Set.of("patient:register")),now));
+  var elsewhere=who(tenant,fac2,MANAGER);
+  assertTrue(((List<?>)adt(elsewhere,g).census(elsewhere,now).get("wards")).isEmpty(),"another facility sees no ward");
+  assertEquals(0L,((Number)((Map<?,?>)adt(elsewhere,g).throughput(elsewhere,now,2).get("facility")).get("admissions")).longValue());
+ }
+
+ @Test void theBedEventConsumerIsIdempotentMonotonicAndScoped()throws Exception{
+  ready();fixtures();var a=who(MANAGER);var other=who(tenant,fac2,MANAGER);
+  var consumer=new BedStateProjectionConsumer(()->scoped(a).open());var consumerOther=new BedStateProjectionConsumer(()->scoped(other).open());
+  UUID bed=UUID.randomUUID(),eReleased=UUID.randomUUID(),eAssigned=UUID.randomUUID();
+  assertEquals(ClinicalInboxConsumer.Outcome.PROCESSED,consumer.consume(tenant,fac,eReleased,"bed",bed,2,"bed.released",now));
+  assertEquals(ClinicalInboxConsumer.Outcome.PROCESSED,consumer.consume(tenant,fac,eAssigned,"bed",bed,1,"bed.assigned",now.plusSeconds(1)),"out of order");
+  assertEquals("bed.released",str("SELECT last_event_type FROM bed_state_projection WHERE bed_id=?",bed),"an older revision never moves the state back");
+  assertEquals(2L,count("SELECT events_applied FROM bed_state_projection WHERE bed_id=?",bed));
+  assertEquals(ClinicalInboxConsumer.Outcome.DUPLICATE,consumer.consume(tenant,fac,eReleased,"bed",bed,2,"bed.released",now.plusSeconds(2)));
+  assertEquals(2L,count("SELECT events_applied FROM bed_state_projection WHERE bed_id=?",bed),"a duplicate has no effect");
+  assertEquals(ClinicalInboxConsumer.Outcome.PROCESSED,consumer.consume(tenant,fac,UUID.randomUUID(),"encounter_outcome",UUID.randomUUID(),1,"outcome.proposed",now));
+  assertEquals(1L,count("SELECT count(*) FROM bed_state_projection WHERE tenant_id=?",tenant),"other aggregates are consumed without effect");
+  // six concurrent deliveries of one new event: exactly one effect
+  UUID bed2=UUID.randomUUID(),ev=UUID.randomUUID();var pool=Executors.newFixedThreadPool(6);var go=new CountDownLatch(1);List<Future<ClinicalInboxConsumer.Outcome>> fs=new ArrayList<>();
+  for(int i=0;i<6;i++)fs.add(pool.submit(()->{go.await();return consumer.consume(tenant,fac,ev,"bed",bed2,1,"bed.assigned",now);}));
+  go.countDown();int processed=0;for(var f:fs)if(f.get(60,TimeUnit.SECONDS)==ClinicalInboxConsumer.Outcome.PROCESSED)processed++;pool.shutdown();
+  assertEquals(1,processed);assertEquals(1L,count("SELECT events_applied FROM bed_state_projection WHERE bed_id=?",bed2));
+  // scope: the other facility's consumer works on its own rows only
+  consumerOther.consume(tenant,fac2,UUID.randomUUID(),"bed",bed,5,"bed.in_service",now);
+  assertEquals("bed.released",str("SELECT last_event_type FROM bed_state_projection WHERE bed_id=? AND facility_id=?",bed,fac));
+  assertEquals("bed.in_service",str("SELECT last_event_type FROM bed_state_projection WHERE bed_id=? AND facility_id=?",bed,fac2));
+  assertThrows(IllegalStateException.class,()->consumerOther.consume(tenant,fac,UUID.randomUUID(),"bed",bed,9,"bed.assigned",now),"the role cannot write another facility's scope");
+ }
+}

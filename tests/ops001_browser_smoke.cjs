@@ -34,7 +34,7 @@ async function serverReady(){
 let browser=null;
 (async()=>{
  await serverReady();
- const configuredBrowser=process.env.SYNQORIA_CHROME_EXECUTABLE;
+ const configuredBrowser=process.env.MEDICURIA_CHROME_EXECUTABLE;
  if(configuredBrowser&&!path.isAbsolute(configuredBrowser)){
   throw Error("Browser executable must be a fully qualified trusted runner path");
  }

@@ -1,4 +1,4 @@
-name: SYNQORIA P03 verified session route and Next build
+name: Medicuria P03 verified session route and Next build
 on:
   pull_request:
     paths:
@@ -33,8 +33,8 @@ jobs:
       - name: Install canonical npm lock
         run: npm ci --no-audit --no-fund
       - name: Build UX core
-        run: npm run build --workspace @synqoria/ux-core
+        run: npm run build --workspace @medicuria/ux-core
       - name: Build Next P03 operations endpoint
-        run: npm run build --workspace @synqoria/web
+        run: npm run build --workspace @medicuria/web
       - name: Scope disclaimer
         run: echo 'This is an authenticated session endpoint, not a production identity provider or revoked-session introspection.'

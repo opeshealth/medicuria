@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "synqoria.extracted-spec-status.v1",
+  "schemaVersion": "medicuria.extracted-spec-status.v1",
   "sourceCodeEvidence": "historical candidate paths only",
   "sourceCodeRevalidated": false,
   "fullSpecHumanAcceptedModules": 0,

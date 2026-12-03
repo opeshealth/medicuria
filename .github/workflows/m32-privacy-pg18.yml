@@ -54,10 +54,10 @@ jobs:
       - name: Real JDBC migrations RLS revocation disclosure and privacy case tests
         working-directory: services/privacy-core
         env:
-          SYNQORIA_PRIVACY_PG_TEST: '1'
-          SYNQORIA_PRIVACY_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m32_ci
-          SYNQORIA_PRIVACY_TEST_ADMIN_USER: postgres
-          SYNQORIA_PRIVACY_TEST_ADMIN_PASSWORD: m32-admin-ci
+          MEDICURIA_PRIVACY_PG_TEST: '1'
+          MEDICURIA_PRIVACY_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m32_ci
+          MEDICURIA_PRIVACY_TEST_ADMIN_USER: postgres
+          MEDICURIA_PRIVACY_TEST_ADMIN_PASSWORD: m32-admin-ci
         run: mvn -B -ntp -Dtest=PrivacyPgIntegrationTest test
       - name: Explicit release denial
         if: always()

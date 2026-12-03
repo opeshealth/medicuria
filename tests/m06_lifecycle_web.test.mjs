@@ -12,9 +12,9 @@ const actor="11111111-1111-4111-8111-111111111111",tenant="22222222-2222-4222-82
  facility="33333333-3333-4333-8333-333333333333",patient="44444444-4444-4444-8444-444444444444",
  encounter="55555555-5555-4555-8555-555555555555",obsId="66666666-6666-4666-8666-666666666666",
  priorId="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",cmdId="77777777-7777-4777-8777-777777777777",quarId="99999999-9999-4999-8999-999999999999";
-const env={SYNQORIA_STAFF_COOKIE_KEY:randomBytes(32).toString("hex"),SYNQORIA_TRUSTED_CELL_ORIGIN:"https://clinical.examplehospital.cm/",SYNQORIA_WEB_PUBLIC_ORIGIN:"https://staff.examplehospital.cm"};
+const env={MEDICURIA_STAFF_COOKIE_KEY:randomBytes(32).toString("hex"),MEDICURIA_TRUSTED_CELL_ORIGIN:"https://clinical.examplehospital.cm/",MEDICURIA_WEB_PUBLIC_ORIGIN:"https://staff.examplehospital.cm"};
 const web="https://staff.examplehospital.cm",stamp=Date.now(),token="VerifiedOpaqueToken1234567890";
-const cookie=caps=>sealStaffSession({issuer:"SYNQORIA_OIDC_VERIFIED_V1",actorId:actor,tenantId:tenant,facilityId:facility,bearer:token,issuedAt:stamp-2000,expiresAt:stamp+600000,capabilities:caps},{env,now:stamp});
+const cookie=caps=>sealStaffSession({issuer:"MEDICURIA_OIDC_VERIFIED_V1",actorId:actor,tenantId:tenant,facilityId:facility,bearer:token,issuedAt:stamp-2000,expiresAt:stamp+600000,capabilities:caps},{env,now:stamp});
 const json=(v,s=200)=>new Response(JSON.stringify(v),{status:s,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
 const mk=(url,{method="POST",body,caps,origin=web,type="application/json"}={})=>{
  const headers={cookie:STAFF_COOKIE+"="+cookie(caps)+"; __Host-synq_ops_csrf="+"c".repeat(40),"x-synq-ops-csrf":"c".repeat(40)};
@@ -37,7 +37,7 @@ const digest="a".repeat(64);
 const good=()=>json({revision:5,auditDigest:digest,replay:false});
 
 test("lifecycle allow-list matches the argument lists of the existing ObservationActions operations",()=>{
- const java=readFileSync("services/clinical-core/src/main/java/org/synqoria/longitudinal/ObservationActions.java","utf8");
+ const java=readFileSync("services/clinical-core/src/main/java/org/medicuria/longitudinal/ObservationActions.java","utf8");
  for(const [op,spec] of Object.entries(LIFECYCLE_COMMANDS)){
   const m=java.match(new RegExp('case "'+op.replace(".","\\.")+'" -> validateExact\\(args((?:,"[A-Za-z]+")*)\\)'));
   assert.ok(m,op+" must exist backend-side");
@@ -84,7 +84,7 @@ test("lifecycle command fails closed without a cell, origin, media type, session
  const body=cmd("observation.verify",{observationId:obsId});
  const guardFetch=async()=>{throw new Error("must not fetch");};
  const caps=["patient:view","observation.write","observation.verify"];
- assert.equal((await writeLifecycleCommand(mk(url,{body,caps}),patient,encounter,{env:{...env,SYNQORIA_TRUSTED_CELL_ORIGIN:undefined},fetcher:guardFetch})).status,503);
+ assert.equal((await writeLifecycleCommand(mk(url,{body,caps}),patient,encounter,{env:{...env,MEDICURIA_TRUSTED_CELL_ORIGIN:undefined},fetcher:guardFetch})).status,503);
  assert.equal((await writeLifecycleCommand(mk(url,{body,caps,origin:"https://evil.example"}),patient,encounter,{env,fetcher:guardFetch})).status,403);
  assert.equal((await writeLifecycleCommand(mk(url,{body,caps,type:"text/plain"}),patient,encounter,{env,fetcher:guardFetch})).status,415);
  assert.equal((await writeLifecycleCommand(mk(url,{body:"{",caps}),patient,encounter,{env,fetcher:guardFetch})).status,400);

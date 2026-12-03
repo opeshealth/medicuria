@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0043 — privacy-preserving identity security audit writer.
+ * Medicuria P03-B0043 — privacy-preserving identity security audit writer.
  *
  * Append-only security metadata, no patient/clinical content or raw staff
  * identifiers. Actor and tenant are separately HMAC-pseudonymized with a
@@ -18,9 +18,9 @@ export class IdentitySecurityAuditError extends Error{
 }
 const deny=()=>{throw new IdentitySecurityAuditError();};
 const digest=(secret,kind,value)=>createHmac("sha256",secret)
- .update("synqoria:identity:audit:v1:"+kind+"\0"+value,"utf8").digest("hex");
+ .update("medicuria:identity:audit:v1:"+kind+"\0"+value,"utf8").digest("hex");
 export const IDENTITY_AUDIT_INSERT_SQL=
- "INSERT INTO synqoria_identity.staff_security_audit("+
+ "INSERT INTO medicuria_identity.staff_security_audit("+
  "event_id,actor_digest,tenant_digest,kind,outcome,correlation_id,occurred_at) "+
  "VALUES ($1,$2,$3,$4,$5,$6,to_timestamp($7/1000.0))";
 export function createIdentitySecurityAuditWriter(client,{pepper,now=Date.now}={}){

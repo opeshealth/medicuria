@@ -1,4 +1,4 @@
--- SYNQORIA V083 - M10 nursing shift handover (SBAR-structured: Situation, Background, Assessment, Recommendation), GATED BUILD (Issue #71).
+-- MEDICURIA V083 - M10 nursing shift handover (SBAR-structured: Situation, Background, Assessment, Recommendation), GATED BUILD (Issue #71).
 -- Additive, authority-free (R083 holds grants/policies). A handover is COMPLETE only after the designated receiving nurse acknowledges it:
 -- SUBMITTED -> ACKNOWLEDGED | REJECTED (receiver) | WITHDRAWN (sender). Maker-checker is enforced HERE: sender <> receiver and the acknowledger
 -- is the designated receiver and never the sender. The SBAR text is clinician-entered; the system generates and defaults none of it.

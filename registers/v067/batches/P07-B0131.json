@@ -1,8 +1,8 @@
 {
   "id": "P07-B0131",
   "title": "Constant-time HMAC-SHA256 envelope authenticity with bounded canonical bytes",
-  "source": "services/clinical-core/src/main/java/org/synqoria/longitudinal/inboxops/InboxAuthenticatedMessage.java",
-  "test": "services/clinical-core/src/test/java/org/synqoria/longitudinal/inboxops/InboxAuthenticatedMessageTest.java",
+  "source": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxAuthenticatedMessage.java",
+  "test": "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxAuthenticatedMessageTest.java",
   "evidence": "evidence/v067/P07-B0131.log",
   "exit_code": 0,
   "focused_assertions": 6,

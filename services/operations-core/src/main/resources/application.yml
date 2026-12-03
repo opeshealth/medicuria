@@ -1,5 +1,5 @@
 server:
-  port: ${SYNQORIA_OPS_PORT:8094}
+  port: ${MEDICURIA_OPS_PORT:8094}
   error:
     include-message: never
     include-stacktrace: never
@@ -7,11 +7,11 @@ server:
   max-http-request-header-size: 16KB
 spring:
   application:
-    name: synqoria-operations-core
+    name: medicuria-operations-core
   datasource:
-    url: ${SYNQORIA_OPS_JDBC_URL}
-    username: ${SYNQORIA_OPS_DB_USERNAME}
-    password: ${SYNQORIA_OPS_DB_PASSWORD}
+    url: ${MEDICURIA_OPS_JDBC_URL}
+    username: ${MEDICURIA_OPS_DB_USERNAME}
+    password: ${MEDICURIA_OPS_DB_PASSWORD}
     hikari:
       maximum-pool-size: 8
       minimum-idle: 0
@@ -21,12 +21,12 @@ spring:
       mode: never
   flyway:
     enabled: false
-synqoria:
+medicuria:
   ops:
-    issuer: ${SYNQORIA_OPS_OIDC_ISSUER}
-    audience: ${SYNQORIA_OPS_OIDC_AUDIENCE}
-    db-runtime-role: ${SYNQORIA_OPS_DB_RUNTIME_ROLE:synqoria_operations_runtime}
+    issuer: ${MEDICURIA_OPS_OIDC_ISSUER}
+    audience: ${MEDICURIA_OPS_OIDC_AUDIENCE}
+    db-runtime-role: ${MEDICURIA_OPS_DB_RUNTIME_ROLE:medicuria_operations_runtime}
     evidence-issuer:
-      jdbc-url: ${SYNQORIA_OPS_EVIDENCE_ISSUER_JDBC_URL:}
-      username: ${SYNQORIA_OPS_EVIDENCE_ISSUER_USERNAME:}
-      password: ${SYNQORIA_OPS_EVIDENCE_ISSUER_PASSWORD:}
+      jdbc-url: ${MEDICURIA_OPS_EVIDENCE_ISSUER_JDBC_URL:}
+      username: ${MEDICURIA_OPS_EVIDENCE_ISSUER_USERNAME:}
+      password: ${MEDICURIA_OPS_EVIDENCE_ISSUER_PASSWORD:}

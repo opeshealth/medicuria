@@ -1,7 +1,7 @@
 -- Continue a bounded source scan using the last acknowledged row and its fixed end.
 -- Existing cursors have no active scan and start again at their usual overlap.
 BEGIN;
-ALTER TABLE synqoria_analytics_feed.cursors
+ALTER TABLE medicuria_analytics_feed.cursors
  ADD COLUMN scan_after_at timestamptz,
  ADD COLUMN scan_after_id uuid,
  ADD COLUMN scan_end_at timestamptz,

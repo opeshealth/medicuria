@@ -3,33 +3,33 @@
 from pathlib import Path
 import subprocess,json,datetime,re,shutil
 root=Path(__file__).resolve().parents[1]
-classes=Path('/mnt/data/synqoria_run/v420_classes')
+classes=Path('/mnt/data/medicuria_run/v420_classes')
 classes.mkdir(parents=True,exist_ok=True)
 java_sources=sorted(str(p.relative_to(root)) for p in (root/'services/clinical-core/src/main/java').rglob('*.java'))
 java_tests=sorted(str(p.relative_to(root)) for p in (root/'services/clinical-core/src/test/java').rglob('*.java'))
 compile_cmd=['javac','-d',str(classes),*java_sources,*java_tests]
 compiled=subprocess.run(compile_cmd,cwd=root,capture_output=True,text=True,timeout=120)
 checks={
- 45:('locked patient-scoped snapshot','org.synqoria.scheduling.AppointmentLockedSnapshotTest'),
+ 45:('locked patient-scoped snapshot','org.medicuria.scheduling.AppointmentLockedSnapshotTest'),
  46:('idempotency quarantine migration','tests/test_v410_idempotency_sql.py'),
- 47:('durable idempotency JDBC adapter','org.synqoria.scheduling.AppointmentIdempotencyStoreTest'),
- 48:('audit chain append JDBC adapter','org.synqoria.scheduling.AppointmentAuditStoreTest'),
- 49:('outbox append JDBC adapter','org.synqoria.scheduling.AppointmentOutboxStoreTest'),
- 50:('clinical access admission gate','org.synqoria.scheduling.AppointmentCommandAdmissionTest'),
- 51:('restricted serializable transaction','org.synqoria.scheduling.AppointmentRestrictedTransactionTest'),
- 52:('server-side canonical command digest','org.synqoria.scheduling.AppointmentTransitionCommandTest'),
- 53:('atomic appointment transition orchestrator','org.synqoria.scheduling.AppointmentTransitionServiceTest'),
+ 47:('durable idempotency JDBC adapter','org.medicuria.scheduling.AppointmentIdempotencyStoreTest'),
+ 48:('audit chain append JDBC adapter','org.medicuria.scheduling.AppointmentAuditStoreTest'),
+ 49:('outbox append JDBC adapter','org.medicuria.scheduling.AppointmentOutboxStoreTest'),
+ 50:('clinical access admission gate','org.medicuria.scheduling.AppointmentCommandAdmissionTest'),
+ 51:('restricted serializable transaction','org.medicuria.scheduling.AppointmentRestrictedTransactionTest'),
+ 52:('server-side canonical command digest','org.medicuria.scheduling.AppointmentTransitionCommandTest'),
+ 53:('atomic appointment transition orchestrator','org.medicuria.scheduling.AppointmentTransitionServiceTest'),
  54:('migration/JDBC source schema alignment','tests/test_v410_schema_alignment.py'),
- 55:('four-table RLS and non-owner role proof','org.synqoria.scheduling.AppointmentTableRoleFenceTest'),
- 56:('server-keyed actor pseudonym','org.synqoria.scheduling.AppointmentActorPseudonymTest'),
- 57:('scoped audit chain integrity readback','org.synqoria.scheduling.AppointmentAuditIntegrityReaderTest'),
- 58:('scoped administrative status read','org.synqoria.scheduling.AppointmentStatusReadServiceTest'),
- 59:('atomic transition failure matrix','org.synqoria.scheduling.AppointmentTransitionFailureMatrixTest'),
- 60:('same-transaction four-record consistency proof','org.synqoria.scheduling.AppointmentCommitProofTest'),
- 61:('fresh-connection bounded transaction retry','org.synqoria.scheduling.AppointmentFreshConnectionRetryTest'),
- 62:('bounded transaction-local SQL timeouts','org.synqoria.scheduling.AppointmentSqlBudgetTest'),
- 63:('domain/SQL exhaustive lifecycle parity','org.synqoria.scheduling.AppointmentLifecycleParityTest'),
- 64:('committed idempotency replay audit/outbox proof','org.synqoria.scheduling.AppointmentReplayProofTest'),
+ 55:('four-table RLS and non-owner role proof','org.medicuria.scheduling.AppointmentTableRoleFenceTest'),
+ 56:('server-keyed actor pseudonym','org.medicuria.scheduling.AppointmentActorPseudonymTest'),
+ 57:('scoped audit chain integrity readback','org.medicuria.scheduling.AppointmentAuditIntegrityReaderTest'),
+ 58:('scoped administrative status read','org.medicuria.scheduling.AppointmentStatusReadServiceTest'),
+ 59:('atomic transition failure matrix','org.medicuria.scheduling.AppointmentTransitionFailureMatrixTest'),
+ 60:('same-transaction four-record consistency proof','org.medicuria.scheduling.AppointmentCommitProofTest'),
+ 61:('fresh-connection bounded transaction retry','org.medicuria.scheduling.AppointmentFreshConnectionRetryTest'),
+ 62:('bounded transaction-local SQL timeouts','org.medicuria.scheduling.AppointmentSqlBudgetTest'),
+ 63:('domain/SQL exhaustive lifecycle parity','org.medicuria.scheduling.AppointmentLifecycleParityTest'),
+ 64:('committed idempotency replay audit/outbox proof','org.medicuria.scheduling.AppointmentReplayProofTest'),
 }
 results=[]
 for n,(scope,entry) in checks.items():

@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0045: audited, origin-bound session termination.
+ * Medicuria P03-B0045: audited, origin-bound session termination.
  *
  * A logout operation must revoke the server-held opaque ticket first. Only
  * the trusted server-side encrypted record supplies tenant/actor audit fields.

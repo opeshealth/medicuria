@@ -11,14 +11,14 @@ Build with the pinned Go 1.27.4 toolchain and standalone UI lockfile.
 ```sh
 cd tools/deployment-manager
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
-  -ldflags='-s -w -buildid=' -o bin/synqoriactl ./cmd/synqoriactl
+  -ldflags='-s -w -buildid=' -o bin/medicuriactl ./cmd/medicuriactl
 cd ../../apps/deployment-manager
 npm ci --ignore-scripts --workspaces=false
 npm test
 npm run build
 cd ../..
 python tools/deployment-manager/packaging/assemble.py --root . \
-  --binary tools/deployment-manager/bin/synqoriactl \
+  --binary tools/deployment-manager/bin/medicuriactl \
   --ui-dist apps/deployment-manager/dist \
   --output /staging/sedm-engineering-candidate --release engineering-COMMIT
 ```
@@ -28,19 +28,19 @@ The output directory must be new and outside the source input directories. The a
 ```text
 candidate/
   payload/
-    synqoria-deployment-manager-linux-amd64
+    medicuria-deployment-manager-linux-amd64
     apps/deployment-manager/dist/
     tools/deployment-manager/schemas/
-    deploy/production/chart/synqoria/
+    deploy/production/chart/medicuria/
     deploy/profiles/
     deploy/provisioning/
     services/<existing-service>/db/<existing-sql>
-    synqoria-deployment-inventory.json
-    synqoria-software-bill-of-materials.json
+    medicuria-deployment-inventory.json
+    medicuria-software-bill-of-materials.json
     RELEASE_STATUS.json
     README.md
-  synqoria-deployment-manifest.json
-  synqoria-deployment-manager-checksums.txt
+  medicuria-deployment-manifest.json
+  medicuria-deployment-manager-checksums.txt
 ```
 
 The CycloneDX 1.6 SBOM identifies actual compiled Go dependencies and installed UI package versions. `RELEASE_STATUS.json` records source commit, dirty-tree status, UI version differences, payload limits and remaining acceptance gates. A metadata-only npm audit does not certify an assembled payload. Third-party licence notices, dependency security review and complete transitive component provenance remain release-authority review requirements.
@@ -63,15 +63,15 @@ The host playbook separately checks package identity and installed versions. Har
 
 ## Explicit signing
 
-An authority may supply an existing Ed25519 PKCS8 private key to the existing `synqoriactl offline bundle build` adapter through the assembler. No key is generated or embedded.
+An authority may supply an existing Ed25519 PKCS8 private key to the existing `medicuriactl offline bundle build` adapter through the assembler. No key is generated or embedded.
 
 ```sh
 python tools/deployment-manager/packaging/assemble.py --root . \
-  --binary tools/deployment-manager/bin/synqoriactl \
+  --binary tools/deployment-manager/bin/medicuriactl \
   --ui-dist apps/deployment-manager/dist \
   --output /staging/new-candidate --release APPROVED_RELEASE \
-  --sign-with-cli /trusted/synqoriactl --signing-key /custodied/release-key.pem \
-  --bundle /staging/synqoria-offline-bundle.tar.zst
+  --sign-with-cli /trusted/medicuriactl --signing-key /custodied/release-key.pem \
+  --bundle /staging/medicuria-offline-bundle.tar.zst
 ```
 
 The signing key must remain outside the candidate directory. Signing uses the actual CLI's archive builder. The Go signer writes public `<bundle>.manifest.json` and `<bundle>.signature` sidecars. The assembler checks those metadata bytes against every candidate artifact, copies the detached signature and authoritative manifest, and refreshes checksums. Python does not decompress the archive or read private key material. `SIGNING_STATUS.json` distinguishes explicit artifact signing from production authorization. Unsigned candidates omit signature files.
@@ -85,8 +85,8 @@ The distribution supports the requested `.tar.zst` format and existing `.tar.gz`
 ```sh
 python tools/deployment-manager/packaging/signed_candidate_smoke.py \
   --execute-synthetic-signing --root . --go /verified/go/bin/go \
-  --cli tools/deployment-manager/bin/synqoriactl \
-  --binary tools/deployment-manager/bin/synqoria-deployment-manager-linux-amd64 \
+  --cli tools/deployment-manager/bin/medicuriactl \
+  --binary tools/deployment-manager/bin/medicuria-deployment-manager-linux-amd64 \
   --ui-dist apps/deployment-manager/dist
 ```
 

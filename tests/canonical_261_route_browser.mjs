@@ -21,11 +21,11 @@ for (const rows of [registry.map(screen => screen.id), routeRegister.map(screen 
 }
 for (const screen of routeRegister) assert.equal(screen.route, "/workforce/clinical/" + screen.screen_id);
 
-const origin = new URL(process.env.SYNQORIA_UI_BASE_URL || "http://127.0.0.1:3000");
+const origin = new URL(process.env.MEDICURIA_UI_BASE_URL || "http://127.0.0.1:3000");
 assert.ok(["http:", "https:"].includes(origin.protocol) && !origin.username && !origin.password);
 assert.equal(origin.pathname, "/");
 const base = origin.origin;
-const folder = process.env.SYNQORIA_ROUTE_EVIDENCE_DIR || resolve(tmpdir(), "synqoria-261-route-evidence");
+const folder = process.env.MEDICURIA_ROUTE_EVIDENCE_DIR || resolve(tmpdir(), "medicuria-261-route-evidence");
 mkdirSync(folder, {recursive: true});
 const startedAt = Date.now();
 const errors = [], httpResults = [], browserResults = [], viewportResults = [], homeResults = [], samples = [];
@@ -101,7 +101,7 @@ async function exerciseFallback(page, screen) {
   assert.equal(await page.locator(".syn-route-action button:not([disabled])").count(), 0, screen.id + " fallback actions stay locked");
 }
 
-const browser = await chromium.launch({headless: true, ...(process.env.SYNQORIA_CHROMIUM_EXECUTABLE ? {executablePath: process.env.SYNQORIA_CHROMIUM_EXECUTABLE} : {})});
+const browser = await chromium.launch({headless: true, ...(process.env.MEDICURIA_CHROMIUM_EXECUTABLE ? {executablePath: process.env.MEDICURIA_CHROMIUM_EXECUTABLE} : {})});
 const context = await browser.newContext({locale: "en-CA", viewport: {width: 1440, height: 1000}});
 await context.addInitScript(() => localStorage.setItem("synq_lang", "en"));
 const blockedMutations = [];

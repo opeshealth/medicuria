@@ -1,13 +1,13 @@
 # MASTER IMPLEMENTATION INSTRUCTION
-## SYNQORIA Enterprise Deployment Manager (SEDM)
+## MEDICURIA Enterprise Deployment Manager (SEDM)
 
 ### 1. Project mandate
 
-Design, implement, integrate, test and document a production-grade automated installation, deployment, configuration, maintenance, upgrade, backup, recovery and infrastructure management system for SYNQORIA.
+Design, implement, integrate, test and document a production-grade automated installation, deployment, configuration, maintenance, upgrade, backup, recovery and infrastructure management system for MEDICURIA.
 
-**Repository:** https://github.com/exerateanalytical/synqoria
+**Repository:** https://github.com/Opesware-Technologies/medicuria
 
-SYNQORIA is an independent, standalone Integrated Health Information System (IHIS) intended for single-hospital deployments. It is NOT MEDICABRIA and is NOT a SaaS product.
+MEDICURIA is an independent, standalone Integrated Health Information System (IHIS) intended for single-hospital deployments. It is NOT MEDICABRIA and is NOT a SaaS product.
 
 It must support:
 
@@ -22,11 +22,11 @@ It must support:
 - Multi-server high-availability installations.
 - Hybrid infrastructure where explicitly configured.
 
-The deployment manager must be called **SYNQORIA Enterprise Deployment Manager (SEDM)**.
+The deployment manager must be called **MEDICURIA Enterprise Deployment Manager (SEDM)**.
 
 ### 2. Non-negotiable implementation rules
 
-This is an enhancement of the existing SYNQORIA platform.
+This is an enhancement of the existing MEDICURIA platform.
 
 You must:
 
@@ -47,7 +47,7 @@ You must:
 - Never force-push or discard existing branches.
 - Never modify MEDICABRIA or unrelated repositories.
 
-If existing architecture conflicts with a proposed implementation, preserve the authoritative SYNQORIA architecture and document the required integration decision.
+If existing architecture conflicts with a proposed implementation, preserve the authoritative MEDICURIA architecture and document the required integration decision.
 
 ### 3. Initial repository audit
 
@@ -96,7 +96,7 @@ Record the baseline Git commit SHA and repository status.
 
 ### 4. Technology architecture
 
-Retain the existing SYNQORIA technology architecture.
+Retain the existing MEDICURIA technology architecture.
 
 Primary platform technologies:
 
@@ -134,7 +134,7 @@ For SEDM, evaluate and implement:
 
 Use stable, compatible and explicitly pinned versions.
 
-Do not introduce all technologies blindly. Reuse existing SYNQORIA infrastructure and document every new dependency.
+Do not introduce all technologies blindly. Reuse existing MEDICURIA infrastructure and document every new dependency.
 
 ### 5. Deployment profiles
 
@@ -144,7 +144,7 @@ Implement the following deployment profiles.
 
 - One physical server or virtual machine.
 - Local PostgreSQL.
-- All required SYNQORIA application services.
+- All required MEDICURIA application services.
 - Local authentication.
 - Local encryption-key management.
 - Independent backup storage.
@@ -301,51 +301,51 @@ Disable or lock the initial installation wizard after successful commissioning.
 
 ### 8. Command-line interface
 
-Provide a portable CLI called `synqoriactl`.
+Provide a portable CLI called `medicuriactl`.
 
 Implement commands equivalent to:
 
 ```bash
-synqoriactl version
-synqoriactl doctor
-synqoriactl inventory
-synqoriactl preflight
-synqoriactl init
-synqoriactl plan
-synqoriactl install
-synqoriactl status
-synqoriactl health
-synqoriactl services list
-synqoriactl services inspect
-synqoriactl services restart
-synqoriactl nodes list
-synqoriactl nodes inspect
-synqoriactl nodes add
-synqoriactl nodes drain
-synqoriactl database status
-synqoriactl database verify
-synqoriactl database replication
-synqoriactl database failover plan
-synqoriactl database failover execute
-synqoriactl backup create
-synqoriactl backup list
-synqoriactl backup verify
-synqoriactl restore plan
-synqoriactl restore execute
-synqoriactl upgrade plan
-synqoriactl upgrade execute
-synqoriactl rollback plan
-synqoriactl rollback execute
-synqoriactl security audit
-synqoriactl security certificates
-synqoriactl security rotate
-synqoriactl diagnostics
-synqoriactl support bundle
-synqoriactl offline bundle build
-synqoriactl offline bundle verify
-synqoriactl offline bundle import
-synqoriactl acceptance status
-synqoriactl acceptance verify
+medicuriactl version
+medicuriactl doctor
+medicuriactl inventory
+medicuriactl preflight
+medicuriactl init
+medicuriactl plan
+medicuriactl install
+medicuriactl status
+medicuriactl health
+medicuriactl services list
+medicuriactl services inspect
+medicuriactl services restart
+medicuriactl nodes list
+medicuriactl nodes inspect
+medicuriactl nodes add
+medicuriactl nodes drain
+medicuriactl database status
+medicuriactl database verify
+medicuriactl database replication
+medicuriactl database failover plan
+medicuriactl database failover execute
+medicuriactl backup create
+medicuriactl backup list
+medicuriactl backup verify
+medicuriactl restore plan
+medicuriactl restore execute
+medicuriactl upgrade plan
+medicuriactl upgrade execute
+medicuriactl rollback plan
+medicuriactl rollback execute
+medicuriactl security audit
+medicuriactl security certificates
+medicuriactl security rotate
+medicuriactl diagnostics
+medicuriactl support bundle
+medicuriactl offline bundle build
+medicuriactl offline bundle verify
+medicuriactl offline bundle import
+medicuriactl acceptance status
+medicuriactl acceptance verify
 ```
 
 Implement:
@@ -371,7 +371,7 @@ Provide a versioned deployment specification.
 Example:
 
 ```yaml
-apiVersion: deployment.synqoria.io/v1
+apiVersion: deployment.medicuria.io/v1
 kind: HospitalDeployment
 
 metadata:
@@ -390,26 +390,26 @@ spec:
       - fr
 
   network:
-    hostname: synqoria.hospital.example
+    hostname: medicuria.hospital.example
     internetRequired: false
     applicationEndpoint: 10.10.40.100
     databaseEndpoint: 10.10.40.101
     tlsEnabled: true
 
   nodes:
-    - name: synqoria-primary
+    - name: medicuria-primary
       address: 10.10.40.11
       roles:
         - application
         - database
 
-    - name: synqoria-secondary
+    - name: medicuria-secondary
       address: 10.10.40.12
       roles:
         - application
         - database
 
-    - name: synqoria-coordinator
+    - name: medicuria-coordinator
       address: 10.10.40.13
       roles:
         - coordination
@@ -560,7 +560,7 @@ Require the existing review and authorization process for restricted database mi
 
 ### 13. High availability and failover manager
 
-Implement high availability for the entire SYNQORIA installation, not only PostgreSQL.
+Implement high availability for the entire MEDICURIA installation, not only PostgreSQL.
 
 Include:
 
@@ -661,7 +661,7 @@ The package must contain all approved required components:
 - Operating-system dependency packages.
 - Kubernetes binaries and images.
 - Container runtime dependencies.
-- SYNQORIA container images.
+- MEDICURIA container images.
 - PostgreSQL components.
 - Database extensions.
 - Database migrations.
@@ -780,7 +780,7 @@ Display:
 - Network connectivity.
 - Offline readiness.
 
-Use the existing SYNQORIA visual design authority.
+Use the existing MEDICURIA visual design authority.
 
 Requirements:
 
@@ -849,7 +849,7 @@ Infrastructure administrators must not automatically receive access to patient m
 
 Resolve the existing production KMS integration requirement.
 
-Implement and test a production-grade provider compatible with the existing SYNQORIA key-management interface.
+Implement and test a production-grade provider compatible with the existing MEDICURIA key-management interface.
 
 Support:
 
@@ -1023,15 +1023,15 @@ Do not repeatedly perform completed destructive steps during resumed execution.
 Provide the following release artifacts:
 
 ```text
-synqoria-deployment-manager-linux-amd64
-synqoria-deployment-manager-checksums.txt
-synqoria-deployment-manager-signature
-synqoria-offline-bundle.tar.zst
-synqoria-offline-bundle-signature
-synqoria-deployment-manifest.json
-synqoria-hospital-values.example.yaml
-synqoria-deployment-schema.json
-synqoria-software-bill-of-materials.json
+medicuria-deployment-manager-linux-amd64
+medicuria-deployment-manager-checksums.txt
+medicuria-deployment-manager-signature
+medicuria-offline-bundle.tar.zst
+medicuria-offline-bundle-signature
+medicuria-deployment-manifest.json
+medicuria-hospital-values.example.yaml
+medicuria-deployment-schema.json
+medicuria-software-bill-of-materials.json
 ```
 
 Suggested repository structure:
@@ -1152,7 +1152,7 @@ The deployment manager must distinguish:
 
 A successful installation does not imply hospital production authorization.
 
-Integrate with existing SYNQORIA release and acceptance registers.
+Integrate with existing MEDICURIA release and acceptance registers.
 
 Do not override Issue #71 or any authoritative release restriction.
 
@@ -1285,7 +1285,7 @@ For every batch:
 The automated deployment manager is not complete until:
 
 - A clean supported server can be provisioned reproducibly.
-- SYNQORIA can be installed using validated configuration.
+- MEDICURIA can be installed using validated configuration.
 - An installation can resume safely after interruption.
 - All required services can be discovered and managed.
 - PostgreSQL can be provisioned securely.
@@ -1295,7 +1295,7 @@ The automated deployment manager is not complete until:
 - Offline upgrades are demonstrated.
 - The management dashboard is functional.
 - Administrative access is secured.
-- Existing SYNQORIA functionality remains intact.
+- Existing MEDICURIA functionality remains intact.
 - Required tests have actual evidence.
 - Critical deployment failures are recoverable.
 - Installation artifacts are signed and reproducible.
@@ -1335,4 +1335,4 @@ Push reviewed implementation changes to the authorized GitHub repository using n
 
 Do not declare the project production-ready until the actual acceptance requirements have been satisfied.
 
-**The final objective is a secure, reproducible, maintainable, internet-independent enterprise deployment system capable of installing and managing standalone SYNQORIA hospital installations without compromising clinical safety or existing functionality.**
+**The final objective is a secure, reproducible, maintainable, internet-independent enterprise deployment system capable of installing and managing standalone MEDICURIA hospital installations without compromising clinical safety or existing functionality.**

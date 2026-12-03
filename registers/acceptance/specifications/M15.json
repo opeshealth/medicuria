@@ -1,11 +1,11 @@
 {
-  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "schemaVersion": "medicuria.extracted-module-spec.v1",
   "moduleId": "M15",
   "name": "Blood bank and transfusion",
   "owner": "claude_newest",
   "originalRequirementsSource": [
-    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+    "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+    "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
   ],
   "screenIds": [
     "M15-S01",
@@ -21,7 +21,7 @@
       "kind": "domain_lifecycle",
       "description": "collected/received → screened → available → reserved → issued → administered/returned/discarded; patient/unit traceability",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 332,
         "verbatim": "| M15 | Blood bank and transfusion | Transfusion / service plus bedside core interface | B | collected/received → screened → available → reserved → issued → administered/returned/discarded; patient/unit traceability |"
       },
@@ -33,7 +33,7 @@
       "kind": "role_scope",
       "description": "Eligible personas: **Blood bank staff; authorized transfusion clinician**. Navigation icon: **Droplet**. Screens: **6**.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 702,
         "verbatim": "Eligible personas: **Blood bank staff; authorized transfusion clinician**. Navigation icon: **Droplet**. Screens: **6**."
       },
@@ -45,7 +45,7 @@
       "kind": "workflow",
       "description": "Workflow: Register unit, screen, inventory, crossmatch, reserve and issue; bedside identity and unit checks precede administration; reactions trigger escalation.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 704,
         "verbatim": "Workflow: Register unit, screen, inventory, crossmatch, reserve and issue; bedside identity and unit checks precede administration; reactions trigger escalation."
       },
@@ -57,7 +57,7 @@
       "kind": "screen_fields",
       "description": "Blood unit inventory: Unit identifier, product, group, status, expiry and storage",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 708,
         "verbatim": "| M15-S01 | Blood unit inventory | L | Unit identifier, product, group, status, expiry and storage | Open blood unit |"
       },
@@ -70,7 +70,7 @@
       "kind": "screen_primary_action",
       "description": "Blood unit inventory: Open blood unit",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 708,
         "verbatim": "| M15-S01 | Blood unit inventory | L | Unit identifier, product, group, status, expiry and storage | Open blood unit |"
       },
@@ -83,7 +83,7 @@
       "kind": "screen_fields",
       "description": "Blood unit intake and screening: Origin, collection, component, screening results, quarantine and reviewer",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 709,
         "verbatim": "| M15-S02 | Blood unit intake and screening | F | Origin, collection, component, screening results, quarantine and reviewer | Submit screening review |"
       },
@@ -96,7 +96,7 @@
       "kind": "screen_primary_action",
       "description": "Blood unit intake and screening: Submit screening review",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 709,
         "verbatim": "| M15-S02 | Blood unit intake and screening | F | Origin, collection, component, screening results, quarantine and reviewer | Submit screening review |"
       },
@@ -109,7 +109,7 @@
       "kind": "screen_fields",
       "description": "Compatibility and reservation: Patient, request, samples, compatibility results, selected unit and expiry",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 710,
         "verbatim": "| M15-S03 | Compatibility and reservation | X | Patient, request, samples, compatibility results, selected unit and expiry | Reserve compatible unit |"
       },
@@ -122,7 +122,7 @@
       "kind": "screen_primary_action",
       "description": "Compatibility and reservation: Reserve compatible unit",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 710,
         "verbatim": "| M15-S03 | Compatibility and reservation | X | Patient, request, samples, compatibility results, selected unit and expiry | Reserve compatible unit |"
       },
@@ -135,7 +135,7 @@
       "kind": "screen_fields",
       "description": "Blood unit issue and return: Unit, patient, issue time, custody, transport and return condition",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 711,
         "verbatim": "| M15-S04 | Blood unit issue and return | F | Unit, patient, issue time, custody, transport and return condition | Record unit movement |"
       },
@@ -148,7 +148,7 @@
       "kind": "screen_primary_action",
       "description": "Blood unit issue and return: Record unit movement",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 711,
         "verbatim": "| M15-S04 | Blood unit issue and return | F | Unit, patient, issue time, custody, transport and return condition | Record unit movement |"
       },
@@ -161,7 +161,7 @@
       "kind": "screen_fields",
       "description": "Bedside transfusion verification: Patient identifiers, unit ID, product, prescription, compatibility and witness",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 712,
         "verbatim": "| M15-S05 | Bedside transfusion verification | X | Patient identifiers, unit ID, product, prescription, compatibility and witness | Confirm transfusion checks |"
       },
@@ -174,7 +174,7 @@
       "kind": "screen_primary_action",
       "description": "Bedside transfusion verification: Confirm transfusion checks",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 712,
         "verbatim": "| M15-S05 | Bedside transfusion verification | X | Patient identifiers, unit ID, product, prescription, compatibility and witness | Confirm transfusion checks |"
       },
@@ -187,7 +187,7 @@
       "kind": "screen_fields",
       "description": "Transfusion monitoring and reaction: Start and finish, observations, volume, suspected reaction and escalation",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 713,
         "verbatim": "| M15-S06 | Transfusion monitoring and reaction | F | Start and finish, observations, volume, suspected reaction and escalation | Record transfusion outcome |"
       },
@@ -200,7 +200,7 @@
       "kind": "screen_primary_action",
       "description": "Transfusion monitoring and reaction: Record transfusion outcome",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 713,
         "verbatim": "| M15-S06 | Transfusion monitoring and reaction | F | Start and finish, observations, volume, suspected reaction and escalation | Record transfusion outcome |"
       },
@@ -213,7 +213,7 @@
       "kind": "cross_module_journey",
       "description": "Transfusion | normal: M15-S02 → M15-S01 → M15-S03 → M15-S04 → M15-S05 → M15-S06 | exceptions: Compatibility or identity mismatch blocks; reaction record escalates; returned unit requires review before reuse",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1115,
         "verbatim": "| W11 Transfusion | M15-S02 → M15-S01 → M15-S03 → M15-S04 → M15-S05 → M15-S06 | Compatibility or identity mismatch blocks; reaction record escalates; returned unit requires review before reuse |"
       },
@@ -226,7 +226,7 @@
       "kind": "print_output",
       "description": "transfusion record",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1134,
         "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
       },
@@ -239,7 +239,7 @@
       "kind": "ux_acceptance",
       "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1193,
         "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
       },
@@ -252,7 +252,7 @@
       "kind": "ux_acceptance",
       "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1194,
         "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
       },
@@ -265,7 +265,7 @@
       "kind": "ux_acceptance",
       "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1195,
         "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
       },
@@ -278,7 +278,7 @@
       "kind": "ux_acceptance",
       "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1196,
         "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
       },
@@ -291,7 +291,7 @@
       "kind": "ux_acceptance",
       "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1197,
         "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
       },
@@ -304,7 +304,7 @@
       "kind": "ux_acceptance",
       "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1198,
         "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
       },
@@ -317,7 +317,7 @@
       "kind": "ux_acceptance",
       "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1199,
         "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
       },
@@ -330,7 +330,7 @@
       "kind": "ux_acceptance",
       "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1200,
         "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
       },
@@ -343,7 +343,7 @@
       "kind": "ux_acceptance",
       "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1201,
         "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
       },
@@ -356,7 +356,7 @@
       "kind": "ux_acceptance",
       "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1202,
         "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
       },

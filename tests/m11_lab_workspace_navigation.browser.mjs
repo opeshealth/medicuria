@@ -14,7 +14,7 @@ const require=createRequire(import.meta.url);
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const webpack=require("next/dist/compiled/webpack/webpack").webpack;
 const playwright=require(process.env.PLAYWRIGHT_CORE_PATH||"playwright-core");
-const temporary=await mkdtemp(path.join(tmpdir(),"synqoria-m11-workflow-"));
+const temporary=await mkdtemp(path.join(tmpdir(),"medicuria-m11-workflow-"));
 const source=path.join(root,"apps/web/components/lab/LabWorkbench.tsx");
 const reactRoot=path.dirname(require.resolve("react/package.json",{paths:[path.join(root,"apps/web")]}));
 const reactDomRoot=path.dirname(require.resolve("react-dom/package.json",{paths:[path.join(root,"apps/web")]}));
@@ -63,7 +63,7 @@ try{
  const hasValue=async(field,expected)=>{await page.locator(field).waitFor();const until=Date.now()+5000;let actual;
   while((actual=await page.locator(field).inputValue())!==expected&&Date.now()<until)await page.waitForTimeout(20);
   assert.equal(actual,expected);};
- await page.goto(origin);await select().first().waitFor();assert.equal((await page.locator('main').innerText()).includes('SYNQORIA · M11'),false);pass();
+ await page.goto(origin);await select().first().waitFor();assert.equal((await page.locator('main').innerText()).includes('Medicuria · M11'),false);pass();
  fixture.hold[A]=defer();await select().nth(0).click();await select().nth(1).click();await page.getByText('SYNTHETIC_B',{exact:false}).waitFor();fixture.hold[A].resolve();await page.waitForTimeout(50);assert.equal(await linkTo('Specimen collection').count(),0);assert.equal(await linkTo('Specimen receipt and rejection').count(),1);pass();
  await linkTo('Specimen receipt and rejection').click();await hasValue('#lp-ord',B);await page.getByRole('cell',{name:'LABBCDEFGH234',exact:true}).waitFor();assert.equal(page.url().includes(B),false);assert.equal(await page.locator('#lp-ord').evaluate(el=>getComputedStyle(el).fontSize),'20px');pass();
  await linkTo('Laboratory orders').click();await page.getByText('SYNTHETIC_B',{exact:false}).waitFor();assert.equal(await linkTo('Specimen receipt and rejection').count(),1);pass();

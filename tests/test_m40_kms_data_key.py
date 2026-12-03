@@ -30,7 +30,7 @@ class M40KmsEnvelopeTests(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.client = boto3.client("kms", region_name="eu-west-1")
         self.arn = self.client.create_key(
-            Description="SYNQORIA synthetic M40 CI key; no production role or patient data"
+            Description="Medicuria synthetic M40 CI key; no production role or patient data"
         )["KeyMetadata"]["Arn"]
         self.cell, self.facility, self.backup = (str(uuid.uuid4()) for _ in range(3))
         self.receipt = self.root / "sealed-dek.json"
@@ -161,7 +161,7 @@ class M40KmsEnvelopeTests(unittest.TestCase):
         assert not self.recovered.exists()
 
     def test_invalid_scope_and_kms_identifier_are_rejected(self):
-        for bad in ("alias/synqoria", "arn:aws:iam::123456789012:key/hi",
+        for bad in ("alias/medicuria", "arn:aws:iam::123456789012:key/hi",
                     "arn:aws:kms:eu-west-1:123456789012:key/../bad", ""):
             with self.subTest(bad=bad), self.assertRaisesRegex(
                 Rejected, "invalid_kms_key_arn"
@@ -181,7 +181,7 @@ class M40KmsEnvelopeTests(unittest.TestCase):
         receipt = json.loads(self.receipt.read_bytes())
         self.assertEqual(receipt["version"], 1)
         self.assertEqual(receipt["encryptionContext"][
-            "synqoria:purpose"], "M40_BACKUP_DEK_V1")
+            "medicuria:purpose"], "M40_BACKUP_DEK_V1")
         self.assertNotIn("plaintext", receipt)
         self.assertNotIn(self.key.read_bytes(), self.receipt.read_bytes())
 

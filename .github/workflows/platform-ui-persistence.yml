@@ -166,14 +166,14 @@ jobs:
         run: npm install --prefix "$RUNNER_TEMP/ui-browser" --ignore-scripts --no-audit --no-fund playwright-core@1.48.2
       - name: Browser layout and form save behavior
         env:
-          SYNQORIA_HR_BROWSER_TESTS: '1'
-          SYNQORIA_M10_BROWSER_TESTS: '1'
-          SYNQORIA_LOGIN_UI_BROWSER: '1'
+          MEDICURIA_HR_BROWSER_TESTS: '1'
+          MEDICURIA_M10_BROWSER_TESTS: '1'
+          MEDICURIA_LOGIN_UI_BROWSER: '1'
           PLAYWRIGHT_CORE_PATH: ${{ runner.temp }}/ui-browser/node_modules/playwright-core
           CHROME_PATH: /usr/bin/google-chrome
-          SYNQORIA_PLAYWRIGHT_CORE: ${{ runner.temp }}/ui-browser/node_modules/playwright-core
-          SYNQORIA_CHROME_EXECUTABLE: /usr/bin/google-chrome
-          SYNQORIA_UI_ARTIFACT_DIR: ${{ runner.temp }}/platform-ui-results
+          MEDICURIA_PLAYWRIGHT_CORE: ${{ runner.temp }}/ui-browser/node_modules/playwright-core
+          MEDICURIA_CHROME_EXECUTABLE: /usr/bin/google-chrome
+          MEDICURIA_UI_ARTIFACT_DIR: ${{ runner.temp }}/platform-ui-results
         run: |
           node tests/platform_shell_layout.browser.mjs
           node tests/m05_note_editor_persistence.browser.mjs
@@ -221,7 +221,7 @@ jobs:
           workspace_pid=$!
           trap 'kill "$workspace_pid" 2>/dev/null || true' EXIT
           curl --fail --silent --retry 30 --retry-connrefused --retry-max-time 60 -o /dev/null http://127.0.0.1:3218/login
-          E2E_WEB_ORIGIN=http://127.0.0.1:3218 E2E_LANGUAGE_RESULTS="$SYNQORIA_UI_ARTIFACT_DIR/initial-language.json" node tests/workspace_initial_language.browser.cjs --all-routes
+          E2E_WEB_ORIGIN=http://127.0.0.1:3218 E2E_LANGUAGE_RESULTS="$MEDICURIA_UI_ARTIFACT_DIR/initial-language.json" node tests/workspace_initial_language.browser.cjs --all-routes
       - name: Inventory editable source without claiming runtime verification
         run: node tools/audit_form_persistence.mjs "$RUNNER_TEMP/form-source-inventory.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

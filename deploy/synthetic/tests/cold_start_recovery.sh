@@ -4,7 +4,7 @@
 #   cold_start_recovery.sh SERVICE...
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 2
-PROJECT=${SYNQORIA_SYNTHETIC_PROJECT:-synqoria-synthetic}
+PROJECT=${MEDICURIA_SYNTHETIC_PROJECT:-medicuria-synthetic}
 [ $# -gt 0 ] || { echo "name the services to restart"; exit 2; }
 cid() { docker ps -aq --filter "label=com.docker.compose.project=$PROJECT" --filter "label=com.docker.compose.service=$1" --filter "label=com.docker.compose.oneoff=False" | head -n1; }
 die() { echo "FAIL: $1"; exit 1; }

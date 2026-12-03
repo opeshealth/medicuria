@@ -1,5 +1,6 @@
+Historical transcription. Original Git blob 995d24f3d72753a0a7364039a168b4df04a66144. See evidence/ARCHIVE.md.
 P07-B0148 | CausalAckBarrier
-INDIVIDUAL_TEST_CMD: java -cp .classes/148 org.synqoria.longitudinal.inboxops.InboxCausalAckBarrierTest
+INDIVIDUAL_TEST_CMD: java -cp .classes/148 org.former-product.longitudinal.inboxops.InboxCausalAckBarrierTest
 EXIT_CODE: 0
 PASS P07-B0148 CausalAckBarrier assertions=5
 TEST_ENV: Java 21, isolated pure policy boundary; NO live PostgreSQL, Kafka, OIDC, KMS or production clinical verification

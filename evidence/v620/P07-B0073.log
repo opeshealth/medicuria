@@ -1,4 +1,5 @@
-command=["java", "-ea", "-cp", "/mnt/data/synqoria_v62_work/.v620-classes", "org.synqoria.longitudinal.LongitudinalDurabilityTest", "observation-corrections"]
+Historical transcription. Original Git blob 43ff249c558b43ef70813c0c190eec2b98834fb1. See evidence/ARCHIVE.md.
+command=["java", "-ea", "-cp", "/mnt/data/former-product_v62_work/.v620-classes", "org.former-product.longitudinal.LongitudinalDurabilityTest", "observation-corrections"]
 exit_code=0
 stdout:
 PASS observation-corrections 2 assertions

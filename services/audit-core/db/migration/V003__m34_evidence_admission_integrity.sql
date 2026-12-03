@@ -5,7 +5,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
-CREATE FUNCTION synqoria_audit.evidence_admission_guard()
+CREATE FUNCTION medicuria_audit.evidence_admission_guard()
 RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER AS $guard$
 DECLARE p record; h record; expected_hash text;
 BEGIN
@@ -13,7 +13,7 @@ BEGIN
  SELECT source_id,source_event_id,stream_id,sequence,payload_sha256,
         source_actor,subject_ref,event_action,event_outcome,occurred_at,
         envelope_sha256,approved_by,revoked_at,valid_from,valid_until
- INTO p FROM synqoria_audit.ingest_attestations
+ INTO p FROM medicuria_audit.ingest_attestations
  WHERE cell_id=NEW.cell_id AND facility_id=NEW.facility_id AND proof_id=NEW.proof_id;
  IF NOT FOUND OR p.revoked_at IS NOT NULL OR
      p.valid_from>clock_timestamp() OR p.valid_until<=clock_timestamp()
@@ -27,7 +27,7 @@ BEGIN
          p.occurred_at) THEN
    RAISE EXCEPTION 'audit_event_independent_attestation_required' USING ERRCODE='23514';
  END IF;
- SELECT last_sequence,last_hash INTO h FROM synqoria_audit.stream_heads
+ SELECT last_sequence,last_hash INTO h FROM medicuria_audit.stream_heads
  WHERE cell_id=NEW.cell_id AND facility_id=NEW.facility_id AND stream_id=NEW.stream_id
  FOR UPDATE;
  IF NOT FOUND OR NEW.sequence<>h.last_sequence+1 OR NEW.previous_sha256<>h.last_hash THEN
@@ -44,7 +44,7 @@ BEGIN
 END $guard$;
 
 CREATE TRIGGER m34_evidence_admission_guard
- BEFORE INSERT ON synqoria_audit.evidence_events
- FOR EACH ROW EXECUTE FUNCTION synqoria_audit.evidence_admission_guard();
-REVOKE ALL ON FUNCTION synqoria_audit.evidence_admission_guard() FROM PUBLIC;
+ BEFORE INSERT ON medicuria_audit.evidence_events
+ FOR EACH ROW EXECUTE FUNCTION medicuria_audit.evidence_admission_guard();
+REVOKE ALL ON FUNCTION medicuria_audit.evidence_admission_guard() FROM PUBLIC;
 COMMIT;

@@ -1,4 +1,5 @@
-$ java -ea -cp /tmp/synqoria-security-classes org.synqoria.registration.V150ReviewGuardTest P05-B0017
+Historical transcription. Original Git blob 970f14cc9c1ab76da0538f546b46b25bace56b0b. See evidence/ARCHIVE.md.
+$ java -ea -cp /tmp/former-product-security-classes org.former-product.registration.V150ReviewGuardTest P05-B0017
 PASS P05-B0017 4 assertions (local Java; no clinical release)
 
 exit=0

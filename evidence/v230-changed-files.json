@@ -135,27 +135,27 @@
       "sha256": "6ce8103126b6c6bab39c69b2638f8dc196ddd39510bf2a62abab296c9358cbfe"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/registration/ReviewCurrentStateFenceV2.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/registration/ReviewCurrentStateFenceV2.java",
       "sha256": "9c8b4a3da200d679e2d72564268b53566e5439d4706236539f5b6b9cc23292dc"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/registration/ReviewEvidenceExportV2.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/registration/ReviewEvidenceExportV2.java",
       "sha256": "c0513946b1e2d013693d821067c1d5e9209b39ce43d83ae42007aad9ae77c327"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/registration/ReviewReceiptV2.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/registration/ReviewReceiptV2.java",
       "sha256": "e57f23b5664c07a5420d070130d3064d6c7094ffd6787273e85758e900f0049d"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/registration/ReviewScopedDigestV2.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/registration/ReviewScopedDigestV2.java",
       "sha256": "b1ebbf46e724bde83faa8956bb11ca68ab841058d8405b97b1b40b2083a154fa"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/registration/ReviewScopedHistoryV2.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/registration/ReviewScopedHistoryV2.java",
       "sha256": "da8f16a3617df1b3d392ad6bc869b5ce065c1e1b439dbe8c4691f0ffd570ccc8"
     },
     {
-      "path": "services/clinical-core/src/test/java/org/synqoria/registration/V230ScopedReviewTest.java",
+      "path": "services/clinical-core/src/test/java/org/former-product/registration/V230ScopedReviewTest.java",
       "sha256": "a29883341c2d7a3e4d307204a5432df3a3fd9d4639eed86903dd5e2981bb402e"
     },
     {

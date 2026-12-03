@@ -1,4 +1,4 @@
--- SYNQORIA V092 - M11 laboratory results (FHIR R4 Observation shape) and the two-step result verification ledger (ISO 15189 5.9 / 7.4 style: the person who
+-- MEDICURIA V092 - M11 laboratory results (FHIR R4 Observation shape) and the two-step result verification ledger (ISO 15189 5.9 / 7.4 style: the person who
 -- ENTERED a result is never the person who VERIFIES it, and the verifier must hold a current qualification). Additive, authority-free (R092 carries the grants).
 -- GATED BUILD, disabled by default.
 --

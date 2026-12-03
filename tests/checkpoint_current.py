@@ -33,4 +33,4 @@ def assert_release_gates_closed():
 def assert_workspace_versions_aligned():
     ux = _load("packages/ux-core/package.json")["version"]
     for app in ("web", "staff-mobile", "patient-mobile"):
-        assert _load(f"apps/{app}/package.json")["dependencies"]["@synqoria/ux-core"] == ux, app
+        assert _load(f"apps/{app}/package.json")["dependencies"]["@medicuria/ux-core"] == ux, app

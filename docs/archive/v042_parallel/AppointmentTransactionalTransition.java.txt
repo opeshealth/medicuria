@@ -1,4 +1,5 @@
-package org.synqoria.scheduling;
+Historical transcription. Original Git blob eb3c81f7d508d59d181b3f079c853beedf599ffb. See evidence/ARCHIVE.md.
+package org.medicuria.scheduling;
 import java.sql.*;
 import java.util.UUID;
 /** One-connection, scoped, row-locked appointment transition; caller owns commit and rollback. */

@@ -1,4 +1,5 @@
-COMMAND: node --test --test-name-pattern=B0386: /mnt/data/synqoria_v59_work/packages/ux-core/tests/triage-v59-high-impact.test.cjs
+Historical transcription. Original Git blob 44c2c8c00642986b169f9606ba9517502bc8d63a. See evidence/ARCHIVE.md.
+COMMAND: node --test --test-name-pattern=B0386: /mnt/data/former-product_v59_work/packages/ux-core/tests/triage-v59-high-impact.test.cjs
 EXIT_CODE: 0
 TAP version 13
 # Subtest: B0386: sensitive action needs exact operator confirmation and same case revision

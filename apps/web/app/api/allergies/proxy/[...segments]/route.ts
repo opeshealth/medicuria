@@ -5,7 +5,7 @@ export const dynamic="force-dynamic";
 type Context={params:Promise<{segments:string[]}>};
 const headers={"Cache-Control":"no-store, private","Content-Type":"application/json; charset=utf-8","X-Content-Type-Options":"nosniff"};
 function fail(status:number,code:string):Response{return new Response(JSON.stringify({status,code}),{status,headers});}
-/** M07 allergies BFF [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]: /api/allergies/proxy/<verb>/<uuid>. Every route is 503 module_not_authorized until SYNQORIA_M07_ENABLED=true AND SYNQORIA_M07_AUTHORIZATION_REF are set. */
+/** M07 allergies BFF [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]: /api/allergies/proxy/<verb>/<uuid>. Every route is 503 module_not_authorized until MEDICURIA_M07_ENABLED=true AND MEDICURIA_M07_AUTHORIZATION_REF are set. */
 async function run(request:Request,context:Context,method:"GET"|"POST"):Promise<Response>{
  if(!moduleAuthorized())return fail(503,"module_not_authorized");
  const segments=(await context.params).segments;

@@ -1,4 +1,5 @@
-COMMAND: node --test --test-name-pattern=B0372: /mnt/data/synqoria_v59_work/packages/ux-core/tests/triage-v59-recovery.test.cjs
+Historical transcription. Original Git blob b7cf54ebb673b42382a177ba9bdb09a958b2788c. See evidence/ARCHIVE.md.
+COMMAND: node --test --test-name-pattern=B0372: /mnt/data/former-product_v59_work/packages/ux-core/tests/triage-v59-recovery.test.cjs
 EXIT_CODE: 0
 TAP version 13
 # Subtest: B0372: acknowledged write requires persisted digest plus authorized reread

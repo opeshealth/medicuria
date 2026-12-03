@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "synqoria.additional-form-persistence.v1",
+  "schemaVersion": "former-product.additional-form-persistence.v1",
   "date": "2026-11-29",
   "status": "PASS_ISOLATED_VISIBLE_SAVE_RELOAD_AND_SCOPED_DATABASE_FOLLOWUP",
   "source": {
@@ -33,7 +33,7 @@
     "next": "16.4.5",
     "playwrightCore": "1.56.1",
     "browserVersion": "Not queried; Chromium launch did not complete",
-    "project": "synqoria-additional-form-5705b0439a",
+    "project": "former-product-additional-form-5705b0439a",
     "java": "25.0.5",
     "webImage": "sha256:42223702bc2a2b54ecb9ddfafa2658de1ccfaa68850f8eabd981429b3b5ffda5",
     "postgres": "18.6 (Debian 18.6-1.pgdg13+2)"
@@ -66,11 +66,11 @@
   "commands": [
     "docker compose --profile tools -f deploy/synthetic/compose.yaml -f deploy/synthetic/compose.e2e.yaml config --format json",
     "TEMP subset compose: fresh unique project, secrets-init/postgres/db-init/seed/oidc-issuer/operations-core/web/tls-edge; own volumes; fixed ports21443/21444; current frozen snapshot mounted read-only",
-    "docker build -t synqoria-additional-issuer:5705b0439a deploy/synthetic/oidc-issuer",
+    "docker build -t former-product-additional-issuer:5705b0439a deploy/synthetic/oidc-issuer",
     "docker compose -f <private-temp-compose.json> up -d --no-build <selected fixture services>",
     "docker compose -f <private-temp-compose.json> run --rm --no-deps seed",
-    "docker run --rm --name synqoria-additional-form-5705b0439a-browser --network synqoria-additional-form-5705b0439a_backend --memory768m --shm-size256m --mount <private-temp-evidence> synqoria-additional-browser:5705b0439a sh <public-CA NSS init + probe>",
-    "SELECT aggregate count(*) FROM synqoria_operations.items/audit_events/command_idempotency; own disposable DB only"
+    "docker run --rm --name former-product-additional-form-5705b0439a-browser --network former-product-additional-form-5705b0439a_backend --memory768m --shm-size256m --mount <private-temp-evidence> former-product-additional-browser:5705b0439a sh <public-CA NSS init + probe>",
+    "SELECT aggregate count(*) FROM former-product_operations.items/audit_events/command_idempotency; own disposable DB only"
   ],
   "probeSha256": "5b2dac1bd96127fd25ecd04364b50886c944e5fe65bbd862d9f7e3e6df44bda4",
   "browserPrograms": {
@@ -187,7 +187,7 @@
     "driver": "playwright-core1.56.1",
     "browserProgram": "tests/m22_isolated_persistence_20261129.cjs",
     "exactExecutedBrowserSha256": "43d6e9c4305cd0cfa338110ffb5fe32c9770606020b751970080e2ccd3dc39fa",
-    "browserCommand": "PLAYWRIGHT_CORE_PATH=<pinned1.56.1package> SYNQORIA_ISOLATED_FORM_DIR=<own disposable directory> SYNQORIA_ISOLATED_FORM_GO=OWN-DISPOSABLE-M22-ONLY node tests/m22_isolated_persistence_20261129.cjs",
+    "browserCommand": "PLAYWRIGHT_CORE_PATH=<pinned1.56.1package> former-product_ISOLATED_FORM_DIR=<own disposable directory> former-product_ISOLATED_FORM_GO=OWN-DISPOSABLE-M22-ONLY node tests/m22_isolated_persistence_20261129.cjs",
     "browserExitCode": 0,
     "browserWorkflowChecks": [
       "strict HTTPS login rendered",
@@ -210,7 +210,7 @@
     "databaseExitCode": 0,
     "databaseGroups": [
       {
-        "currentRole": "synqoria_operations_runtime",
+        "currentRole": "former-product_operations_runtime",
         "superuser": false,
         "bypassRls": false,
         "ownsItems": false,
@@ -359,9 +359,9 @@
   "databaseReproducibility": {
     "scope": "Disposable synthetic project only; never run against desktop or hospital databases",
     "queryMode": "BEGIN READ ONLY; actual restricted TCP login; ROLLBACK; only aggregate outputs",
-    "exactSql": "\\set ON_ERROR_STOP on\nBEGIN READ ONLY;\nSELECT json_build_object('currentRole',current_user,'superuser',r.rolsuper,'bypassRls',r.rolbypassrls,'ownsItems',c.relowner=r.oid,'rls',c.relrowsecurity,'forceRls',c.relforcerowsecurity) FROM pg_roles r JOIN pg_class c ON c.oid='synqoria_operations.items'::regclass WHERE r.rolname=current_user;\nSELECT set_config('synqoria.cell',:'cell',true) AS scope \\gset\nSELECT set_config('synqoria.facility',:'facility',true) AS scope \\gset\nSELECT json_build_object('scope','authorized','items',count(*),'status',max(status),'version',max(version),'stationery',bool_and(fields->>'stockClass'='STATIONERY'),'auditEvents',(SELECT count(*) FROM synqoria_operations.audit_events WHERE item_id=:'item'::uuid),'auditVersion',(SELECT max(item_version) FROM synqoria_operations.audit_events WHERE item_id=:'item'::uuid),'outboxEvents',(SELECT count(*) FROM synqoria_operations.outbox WHERE item_id=:'item'::uuid),'outboxVersion',(SELECT max(event_version) FROM synqoria_operations.outbox WHERE item_id=:'item'::uuid),'idempotencyReceipts',(SELECT count(*) FROM synqoria_operations.command_idempotency WHERE item_id=:'item'::uuid AND result_version=1)) FROM synqoria_operations.items WHERE id=:'item'::uuid;\nSELECT set_config('synqoria.cell','00000000-0000-4000-8000-000000000099',true) AS scope \\gset\nSELECT json_build_object('scope','wrong-cell','items',(SELECT count(*) FROM synqoria_operations.items WHERE id=:'item'::uuid),'auditEvents',(SELECT count(*) FROM synqoria_operations.audit_events WHERE item_id=:'item'::uuid),'outboxEvents',(SELECT count(*) FROM synqoria_operations.outbox WHERE item_id=:'item'::uuid),'idempotencyReceipts',(SELECT count(*) FROM synqoria_operations.command_idempotency WHERE item_id=:'item'::uuid));\nSELECT set_config('synqoria.cell',:'cell',true) AS scope \\gset\nSELECT set_config('synqoria.facility','00000000-0000-4000-8000-000000000098',true) AS scope \\gset\nSELECT json_build_object('scope','wrong-facility','items',(SELECT count(*) FROM synqoria_operations.items WHERE id=:'item'::uuid),'auditEvents',(SELECT count(*) FROM synqoria_operations.audit_events WHERE item_id=:'item'::uuid),'outboxEvents',(SELECT count(*) FROM synqoria_operations.outbox WHERE item_id=:'item'::uuid),'idempotencyReceipts',(SELECT count(*) FROM synqoria_operations.command_idempotency WHERE item_id=:'item'::uuid));\nROLLBACK;\r\n",
+    "exactSql": "\\set ON_ERROR_STOP on\nBEGIN READ ONLY;\nSELECT json_build_object('currentRole',current_user,'superuser',r.rolsuper,'bypassRls',r.rolbypassrls,'ownsItems',c.relowner=r.oid,'rls',c.relrowsecurity,'forceRls',c.relforcerowsecurity) FROM pg_roles r JOIN pg_class c ON c.oid='former-product_operations.items'::regclass WHERE r.rolname=current_user;\nSELECT set_config('former-product.cell',:'cell',true) AS scope \\gset\nSELECT set_config('former-product.facility',:'facility',true) AS scope \\gset\nSELECT json_build_object('scope','authorized','items',count(*),'status',max(status),'version',max(version),'stationery',bool_and(fields->>'stockClass'='STATIONERY'),'auditEvents',(SELECT count(*) FROM former-product_operations.audit_events WHERE item_id=:'item'::uuid),'auditVersion',(SELECT max(item_version) FROM former-product_operations.audit_events WHERE item_id=:'item'::uuid),'outboxEvents',(SELECT count(*) FROM former-product_operations.outbox WHERE item_id=:'item'::uuid),'outboxVersion',(SELECT max(event_version) FROM former-product_operations.outbox WHERE item_id=:'item'::uuid),'idempotencyReceipts',(SELECT count(*) FROM former-product_operations.command_idempotency WHERE item_id=:'item'::uuid AND result_version=1)) FROM former-product_operations.items WHERE id=:'item'::uuid;\nSELECT set_config('former-product.cell','00000000-0000-4000-8000-000000000099',true) AS scope \\gset\nSELECT json_build_object('scope','wrong-cell','items',(SELECT count(*) FROM former-product_operations.items WHERE id=:'item'::uuid),'auditEvents',(SELECT count(*) FROM former-product_operations.audit_events WHERE item_id=:'item'::uuid),'outboxEvents',(SELECT count(*) FROM former-product_operations.outbox WHERE item_id=:'item'::uuid),'idempotencyReceipts',(SELECT count(*) FROM former-product_operations.command_idempotency WHERE item_id=:'item'::uuid));\nSELECT set_config('former-product.cell',:'cell',true) AS scope \\gset\nSELECT set_config('former-product.facility','00000000-0000-4000-8000-000000000098',true) AS scope \\gset\nSELECT json_build_object('scope','wrong-facility','items',(SELECT count(*) FROM former-product_operations.items WHERE id=:'item'::uuid),'auditEvents',(SELECT count(*) FROM former-product_operations.audit_events WHERE item_id=:'item'::uuid),'outboxEvents',(SELECT count(*) FROM former-product_operations.outbox WHERE item_id=:'item'::uuid),'idempotencyReceipts',(SELECT count(*) FROM former-product_operations.command_idempotency WHERE item_id=:'item'::uuid));\nROLLBACK;\r\n",
     "exactExecutedSqlSha256": "0f04517d77e6b5f5e28d72fe0ceacccfc79c324a2c01b586e270741cb04bce0c",
-    "runtimeLoginScriptLf": "#!/bin/sh\nset -eu\nexport PGPASSWORD=\"$(awk '$2==\"synqoria_operations_runtime\" {print $3}' /run/synqoria/role_passwords)\"\nexec psql -h 127.0.0.1 -U synqoria_operations_runtime -d operations_synthetic_test -Atq -v item=\"$1\" -v cell=\"$2\" -v facility=\"$3\" -f /tmp/verify-m22.sql\n",
+    "runtimeLoginScriptLf": "#!/bin/sh\nset -eu\nexport PGPASSWORD=\"$(awk '$2==\"former-product_operations_runtime\" {print $3}' /run/former-product/role_passwords)\"\nexec psql -h 127.0.0.1 -U former-product_operations_runtime -d operations_synthetic_test -Atq -v item=\"$1\" -v cell=\"$2\" -v facility=\"$3\" -f /tmp/verify-m22.sql\n",
     "runtimeLoginScriptNote": "Exact deterministic executed text: original verify-m22.sh input copied to private PG then tr -d carriage-return. PGPASSWORD reads only own generated volume; credentials never printed or persisted outside own volume.",
     "parameters": {
       "facility": "Browser receipt.facility, validated UUID before passing -v facility",
@@ -373,11 +373,11 @@
     "repeatCommands": [
       "Write exactSql verbatim to a new disposable fixture /tmp/verify-m22.sql; write runtimeLoginScriptLf to its /tmp/verify-m22.sh.",
       "sh /tmp/verify-m22.sh <validated synthetic receipt.id> <validated receipt.cell> <validated receipt.facility>",
-      "Require currentRole synqoria_operations_runtime; superuser=false, bypassRls=false, ownsItems=false, rls=true, forceRls=true.",
+      "Require currentRole former-product_operations_runtime; superuser=false, bypassRls=false, ownsItems=false, rls=true, forceRls=true.",
       "Require authorized item/version/audit/auditVersion/outbox/outboxVersion/idempotencyReceipts1 and QUARANTINED/STATIONERY.",
       "Require all four aggregate counts0 for wrong-cell and wrong-facility."
     ],
-    "additionalAdminReadOnlyQuery": "SELECT json_build_object('auditCreate',(SELECT count(*) FROM synqoria_operations.audit_events WHERE module_id='M22' AND action='CREATE'),'outboxCreate',(SELECT count(*) FROM synqoria_operations.outbox WHERE module_id='M22' AND event_type='CREATE'));",
+    "additionalAdminReadOnlyQuery": "SELECT json_build_object('auditCreate',(SELECT count(*) FROM former-product_operations.audit_events WHERE module_id='M22' AND action='CREATE'),'outboxCreate',(SELECT count(*) FROM former-product_operations.outbox WHERE module_id='M22' AND event_type='CREATE'));",
     "additionalQueryScope": "Own initially empty M22 synthetic fixture only, after exactly one create. Not a query to assert production-wide totals."
   },
   "disposableEnvironmentReproduction": {
@@ -397,9 +397,9 @@
       "docs/program/handoffs/evidence/ui-2026-11-29/procurement-save-and-reload.json"
     ],
     "externalState": "All generated credentials, private keys and browser profiles outside Git; fresh own secrets and authority volumes plus own PostgreSQL data volume. No reused desktop volume/environment/session.",
-    "configGeneration": "Set SYNQORIA_SYNTHETIC_WEB_PORT=21443 and SYNQORIA_SYNTHETIC_OIDC_PORT=21444; docker compose --profile tools -f deploy/synthetic/compose.yaml -f deploy/synthetic/compose.e2e.yaml config --format json.",
+    "configGeneration": "Set former-product_SYNTHETIC_WEB_PORT=21443 and former-product_SYNTHETIC_OIDC_PORT=21444; docker compose --profile tools -f deploy/synthetic/compose.yaml -f deploy/synthetic/compose.e2e.yaml config --format json.",
     "configProjection": [
-      "Assign unique project synqoria-additional-form-<ten fresh lowercase hex digits>; own TEMP folder basename must equal project.",
+      "Assign unique project former-product-additional-form-<ten fresh lowercase hex digits>; own TEMP folder basename must equal project.",
       "Retain exactly secrets-init,postgres,db-init,seed,oidc-issuer,operations-core,web,tls-edge; remove build/profile entries and depends_on entries referring to omitted optional workers.",
       "Retain backend internal=true and edge networks; define only own secrets/authority volumes with no external names. Cap each selected service768MiB.",
       "Build unchanged canonical issuer Dockerfile to own isolated image tag because cached issuer images expected obsolete singular service_client. Set JAVA_TOOL_OPTIONS=-Dsun.net.httpserver.maxIdleConnections=0 for own issuer only.",

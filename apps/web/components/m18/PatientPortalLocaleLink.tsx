@@ -18,10 +18,10 @@ export function PatientPortalLocaleLink({locale,initial}:{locale:Locale;initial?
   };
   sync();
   window.addEventListener("popstate",sync);
-  window.addEventListener("synqoria:navigation-change",sync);
+  window.addEventListener("medicuria:navigation-change",sync);
   return()=>{
    window.removeEventListener("popstate",sync);
-   window.removeEventListener("synqoria:navigation-change",sync);
+   window.removeEventListener("medicuria:navigation-change",sync);
   };
  },[initial]);
  return <Link href={"/portal/patient?screen=M18-"+screen+"&lang="+next} hrefLang={next}>

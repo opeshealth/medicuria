@@ -21,7 +21,7 @@ N = 100
 SEED = 20261110
 rng = random.Random(SEED)
 
-v2 = json.loads((ROOT / "synqoria-demo-v2.json").read_text(encoding="utf-8"))
+v2 = json.loads((ROOT / "medicuria-demo-v2.json").read_text(encoding="utf-8"))
 base = v2["baseline"]["records"]
 ANCHOR = datetime.fromisoformat(v2["baseline"]["manifest"]["snapshot_at"])
 VOCAB = json.loads((ROOT / "permission-vocabulary.json").read_text(encoding="utf-8"))["permissions"]
@@ -86,7 +86,7 @@ for i in range(N):
         criticality=["low", "high", "unable-to-assess"][i % 3],
         clinical_status="active" if i % 7 else "resolved",
         verification_status=["confirmed", "unconfirmed", "refuted"][i % 3],
-        substance_system="urn:synqoria:demo:substance", substance_code=f"SYN-SUB-{i % 8 + 1:03}",
+        substance_system="urn:medicuria:demo:substance", substance_code=f"SYN-SUB-{i % 8 + 1:03}",
         substance_display=sub, reactions=[["Rash", "Hives", "Itching", "Swelling"][i % 4]],
         source_type=["patient", "clinician", "record"][i % 3], recorded_by=pick(doctors, i)["id"],
         recorded_at=when(-60 + i % 50)))
@@ -206,7 +206,7 @@ table("M20", "coverages", [dict(
 supplier_ids = table("M21", "suppliers", [dict(
     module_id="M21", record_type="SUPPLIER", status=["ACTIVE", "ACTIVE", "UNDER_REVIEW"][i % 3],
     fields=dict(name=f"Synthetic Supplier {i+1:03} SARL", supplier_code=f"SYN-SUP-{i+1:04}",
-                country_code="CM", email=f"supplier{i+1:03}@synqoria.example")) for i in range(N)])
+                country_code="CM", email=f"supplier{i+1:03}@medicuria.example")) for i in range(N)])
 cat_ids = table("M21", "catalogue_items", [dict(
     module_id="M21", record_type="CATALOGUE_ITEM", supplier_id=supplier_ids[i], status="ACTIVE",
     fields=dict(item_code=f"SYN-CAT-{i+1:04}", description=["Gloves, examination", "Gauze swab", "Syringe 5 mL",
@@ -348,7 +348,7 @@ staff_rows = []
 for i in range(N):
     person = people[i]
     role = "Doctor" if person.startswith("DEMO-DOCTORS") else "Nurse" if person.startswith("DEMO-STAFF") else roles[2 + i % (len(roles) - 2)]
-    staff_rows.append(dict(person_ref=person, username=f"staff.demo.{i+1:03}", email=f"staff{i+1:03}@synqoria.example",
+    staff_rows.append(dict(person_ref=person, username=f"staff.demo.{i+1:03}", email=f"staff{i+1:03}@medicuria.example",
                            role=role, department_id=dept_ids[i % N], login_enabled=False,
                            status=["ACTIVE", "ACTIVE", "ACTIVE", "SUSPENDED"][i % 4]))
 staff_ids = table("M33", "staff_accounts", staff_rows)
@@ -377,10 +377,10 @@ table("M38", "devices", [dict(
     last_seq=i * 3, last_seen_at=when(0, -i * 7)) for i in range(N)])
 
 # M39 tenants, facilities and cells (includes a second facility and cell)
-tenant_ids = table("M39", "tenants", [dict(tenant_key="syn-demo-tenant", name="SYNQORIA Demo Tenant", region="cm-central", status="ACTIVE")])
+tenant_ids = table("M39", "tenants", [dict(tenant_key="syn-demo-tenant", name="MEDICURIA Demo Tenant", region="cm-central", status="ACTIVE")])
 annex = table("M39", "facilities", [
-    dict(name="SYNQORIA Demonstration Hospital", baseline_facility_id=facility, city="Douala", tenant_id=tenant_ids[0]),
-    dict(name="SYNQORIA Demonstration Annex", city="Yaoundé", tenant_id=tenant_ids[0], timezone="Africa/Douala", currency="XAF")])
+    dict(name="MEDICURIA Demonstration Hospital", baseline_facility_id=facility, city="Douala", tenant_id=tenant_ids[0]),
+    dict(name="MEDICURIA Demonstration Annex", city="Yaoundé", tenant_id=tenant_ids[0], timezone="Africa/Douala", currency="XAF")])
 fac_ids = [facility, annex[1]]
 cell_ids = table("M39", "cells", [dict(
     facility_id=fac_ids[i % 2], tenant_id=tenant_ids[0], cell_key=f"syn-cell-{i+1:03}",
@@ -490,7 +490,7 @@ checks = verify()
 module_counts = {m: {t: len(rows) for t, rows in tables.items()} for m, tables in sorted(MODULES.items())}
 counts = dict(v2["manifest"]["counts"], module_records=sum(sum(t.values()) for t in module_counts.values()),
               prescriptions=len(base["prescriptions"]))
-payload = dict(manifest=dict(dataset="synqoria-demo-v3", synthetic=True, label=LABEL, seed=SEED,
+payload = dict(manifest=dict(dataset="medicuria-demo-v3", synthetic=True, label=LABEL, seed=SEED,
                              snapshot_at=ANCHOR.isoformat(), counts=counts, module_counts=module_counts),
                baseline=v2["baseline"], scenario_accounts=v2["scenario_accounts"], scenarios=v2["scenarios"],
                scenario_records=v2["scenario_records"], department_coverage=v2["department_coverage"],
@@ -500,9 +500,9 @@ text = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
 def write(name, content):
     (ROOT / name).write_text(content, encoding="utf-8", newline="\n")
 
-write("synqoria-demo-v3.json", text)
+write("medicuria-demo-v3.json", text)
 write("coverage-counts.json", json.dumps(dict(counts, modules=module_counts), indent=2) + "\n")
-write("verification.json", json.dumps(dict(dataset="synqoria-demo-v3", passed=True, checks=checks,
+write("verification.json", json.dumps(dict(dataset="medicuria-demo-v3", passed=True, checks=checks,
                                            baseline_counts=v2["baseline"]["manifest"]["counts"],
                                            sha256=hashlib.sha256(text.encode("utf-8")).hexdigest()), indent=2) + "\n")
 lines = ["", "## Native module fixtures (v3)", "", "| Module | Table | Records |", "| --- | --- | --- |"]

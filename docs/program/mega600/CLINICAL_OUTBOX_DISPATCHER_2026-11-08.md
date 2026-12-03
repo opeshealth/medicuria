@@ -4,7 +4,7 @@ Branch `work/claude-outbox-dispatcher-2026-11-08`, stacked on the M05 diagnosis-
 
 ## Implemented
 * `V026`: lease owner/until, monotonically increasing fence, next attempt, error class and dead-letter marker on `clinical_outbox`; a trigger keeps event content immutable, makes delivered/dead-lettered final and lets fence/attempts only move forward.
-* `R006`: a dedicated non-owner `synqoria_outbox_dispatcher` role (cross-tenant by necessity, minimal privilege: reads events, updates dispatch-state columns only) and facility-scoped inbox policies for the runtime role.
+* `R006`: a dedicated non-owner `medicuria_outbox_dispatcher` role (cross-tenant by necessity, minimal privilege: reads events, updates dispatch-state columns only) and facility-scoped inbox policies for the runtime role.
 * `ClinicalOutboxDispatcher`: `FOR UPDATE SKIP LOCKED` claims with leases and fences, fenced acknowledgement, exponential backoff, bounded attempts then dead-letter, `Sink` seam for the transport.
 * `ClinicalInboxConsumer`: processed marker and handler effects in one transaction (exactly-once effect over at-least-once delivery).
 

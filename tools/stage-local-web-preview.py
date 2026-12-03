@@ -2,7 +2,7 @@
 import hashlib,json,subprocess,tempfile,shutil
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
-output=Path(tempfile.mkdtemp(prefix='synqoria-local-web-context-'))
+output=Path(tempfile.mkdtemp(prefix='medicuria-local-web-context-'))
 selected=subprocess.check_output(['git','ls-files','--cached','--others','--exclude-standard','apps/web','packages/ux-core','packages/offline-device-sdk','registers'],cwd=root,text=True).splitlines()
 selected+=['package.json','package-lock.json','apps/staff-mobile/package.json','apps/patient-mobile/package.json']
 manifest={}

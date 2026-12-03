@@ -9,8 +9,8 @@ on:
   pull_request:
     paths:
       - 'services/operations-core/src/main/java/**'
-      - 'contracts/openapi/synqoria-operations-*.json'
-      - 'contracts/openapi/synqoria-m21-*.json'
+      - 'contracts/openapi/medicuria-operations-*.json'
+      - 'contracts/openapi/medicuria-m21-*.json'
       - 'tests/test_m21_*.py'
       - 'tests/test_m22_*.py'
       - '.github/workflows/m21-m22-contract-parity.yml'

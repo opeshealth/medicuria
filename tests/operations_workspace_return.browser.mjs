@@ -6,7 +6,7 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),".."),require=createRequire(import.meta.url),webpack=require("next/dist/compiled/webpack/webpack").webpack;
 const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||"playwright-core");
-const temporary=await mkdtemp(path.join(tmpdir(),"synqoria-workspace-return-"));let browser,groups=0,posts=0;const errors=[];
+const temporary=await mkdtemp(path.join(tmpdir(),"medicuria-workspace-return-"));let browser,groups=0,posts=0;const errors=[];
 try{
  const loader=path.join(temporary,"loader.cjs"),css=path.join(temporary,"css.cjs"),link=path.join(temporary,"link.tsx"),entry=path.join(temporary,"entry.tsx");
  await writeFile(loader,`const ts=require(${JSON.stringify(require.resolve("typescript"))});module.exports=function(source){return ts.transpileModule(source,{fileName:this.resourcePath,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;};`);
@@ -41,4 +41,4 @@ try{
  }
  await context.close();}
  assert.equal(posts,0);assert.deepEqual(errors,[]);console.log(JSON.stringify({scope:"real_React_StrictMode_existing_workspace_frames",renders:40,assertionGroups:groups,syntheticCommands:0,liveHospitalIntegration:false}));
-}finally{await browser?.close();if(!temporary.startsWith(path.join(tmpdir(),"synqoria-workspace-return-")))throw Error("Unsafe cleanup");await rm(temporary,{recursive:true,force:true});}
+}finally{await browser?.close();if(!temporary.startsWith(path.join(tmpdir(),"medicuria-workspace-return-")))throw Error("Unsafe cleanup");await rm(temporary,{recursive:true,force:true});}

@@ -1,0 +1,257 @@
+openapi: 3.1.0
+info:
+  title: Medicuria M16 referrals API
+  version: 1.0.0
+  description: >
+    Authenticated hospital-cell scoped management contracts. All authority evidence
+    is independently issued. No institutional clinical or legal certification is
+    claimed by this engineering contract.
+servers:
+  - url: https://referrals.example.invalid
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    Idempotency:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: {type: string, format: uuid}
+  schemas:
+    CommandReply:
+      type: object
+      required: [id, status, version]
+      properties:
+        id: {type: string, format: uuid}
+        status: {type: string}
+        version: {type: integer, minimum: 1}
+    Referral:
+      type: object
+      required: [patientRef, recipientFacility, reasonCode, summarySha256, consentProofId, urgency, responseDeadline]
+      properties:
+        patientRef: {type: string, format: uuid}
+        recipientFacility: {type: string, format: uuid}
+        reasonCode: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,63}$'}
+        summarySha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+        consentProofId: {type: string, format: uuid}
+        urgency: {type: string, enum: [ROUTINE, URGENT, EMERGENCY]}
+        responseDeadline: {type: string, format: date-time, description: Must be in the future}
+        attachments:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required: [documentRef, kindCode, sha256]
+            properties:
+              documentRef: {type: string, format: uuid}
+              kindCode: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,63}$'}
+              sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+    Action:
+      type: object
+      required: [expectedVersion]
+      properties:
+        expectedVersion: {type: integer, minimum: 1}
+        proofId: {type: [string, 'null'], format: uuid}
+        reasonCode: {type: [string, 'null'], pattern: '^[A-Z][A-Z0-9_]{1,63}$', description: Optional on cancel, required on withdraw, reject and reopen}
+        capacityCode: {type: [string, 'null'], pattern: '^[A-Z][A-Z0-9_]{1,63}$', description: Required on accept, optional on reject}
+        transportCode: {type: [string, 'null'], pattern: '^[A-Z][A-Z0-9_]{1,63}$', description: Required on transfer}
+        riskCodes: {type: [array, 'null'], maxItems: 32, items: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,63}$'}, description: 'Required on transfer; an empty list records that none were identified'}
+        outstandingResultCodes: {type: [array, 'null'], maxItems: 32, items: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,63}$'}, description: 'Required on transfer; an empty list records that none are outstanding'}
+        returnedAdviceSha256: {type: [string, 'null'], pattern: '^[0-9a-f]{64}$', description: Required on close}
+paths:
+  /api/v1/referrals:
+    get:
+      operationId: listScopedReferrals
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+      responses:
+        '200':
+          description: Authorized scoped records
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '409': {description: Conflict, stale version, or external proof missing}
+    post:
+      operationId: createReferral
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Referral'
+      responses:
+        '201':
+          description: Authorized scoped state change or review
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '409': {description: Conflict, stale version, or external proof missing}
+  /api/v1/referrals/page:
+    get:
+      operationId: pageScopedReferrals
+      description: Keyset (cursor) page over the same scoped referrals; opaque nextCursor is returned while more rows exist.
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+        - name: after
+          in: query
+          required: false
+          schema: {type: string, pattern: '^[A-Za-z0-9_-]{20,120}$'}
+      responses:
+        '200':
+          description: Authorized scoped page with optional nextCursor
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '422': {description: Invalid limit or cursor}
+  /api/v1/referrals/{id}:
+    get:
+      operationId: getScopedReferral
+      description: Single scoped referral with set-once link, open escalation count and latest recorded reason. Proof ids are never returned. 404 outside the caller's cell and facility.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200': {description: Scoped referral}
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '404': {description: Not found in scope}
+  /api/v1/referrals/{id}/history:
+    get:
+      operationId: getImmutableReferralHistory
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: limit
+          in: query
+          required: false
+          schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+      responses:
+        '200':
+          description: Authorized scoped records
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '409': {description: Conflict, stale version, or external proof missing}
+  /api/v1/referrals/{id}/links:
+    post:
+      operationId: linkReferralEncounterAppointment
+      description: Set-once binding of the referral to the sender-side encounter and/or appointment (opaque ids). Immutable afterwards.
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                encounterRef: {type: [string, 'null'], format: uuid}
+                appointmentRef: {type: [string, 'null'], format: uuid}
+      responses:
+        '201': {description: Linked}
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '409': {description: Already linked or referral terminal}
+    get:
+      operationId: getReferralLinks
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200': {description: The set-once links}
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '404': {description: No link recorded or not in scope}
+  /api/v1/referrals/{id}/escalations:
+    post:
+      operationId: raiseReferralEscalation
+      description: Audited escalation flag. It changes neither status nor version and bypasses no safeguard; it needs an independent acknowledgement.
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [level, reasonCode]
+              properties:
+                level: {enum: [URGENT, EMERGENCY]}
+                reasonCode: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,63}$'}
+      responses:
+        '201': {description: Escalation recorded}
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '409': {description: Referral terminal}
+    get:
+      operationId: listReferralEscalations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200': {description: Escalations of the referral, newest first}
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+  /api/v1/referrals/escalations/{escalationId}/acknowledge:
+    post:
+      operationId: acknowledgeReferralEscalation
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+        - name: escalationId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200': {description: Acknowledged by a different person}
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '409': {description: Already acknowledged or same person}
+  /api/v1/referrals/{id}/{action}:
+    post:
+      operationId: transitionReferral
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: action
+          in: path
+          required: true
+          schema: {type: string, enum: [authorize, send, accept, reject, reopen, transfer, attend, close, cancel, withdraw]}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Action'
+      responses:
+        '200':
+          description: Authorized scoped state change or review
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '409': {description: Conflict, stale version, or external proof missing}

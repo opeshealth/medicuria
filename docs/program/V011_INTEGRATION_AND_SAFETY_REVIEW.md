@@ -1,4 +1,4 @@
-# SYNQORIA — v0.11.0 implementation / integration review
+# MEDICURIA — v0.11.0 implementation / integration review
 
 ## Delivered (10 independently checked source increments)
 

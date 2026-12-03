@@ -15,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 
 
 def jdk_home() -> Path:
-    candidates = [os.environ.get("JAVA_HOME", ""), r"C:\synqoria\tools\jdk\jdk-25.0.5+8"]
+    candidates = [os.environ.get("JAVA_HOME", ""), r"C:\medicuria\tools\jdk\jdk-25.0.5+8"]
     for candidate in candidates:
         if candidate and (Path(candidate) / "bin" / ("javac.exe" if os.name == "nt" else "javac")).exists():
             version = subprocess.run([str(Path(candidate) / "bin" / "javac"), "-version"], capture_output=True, text=True)
@@ -33,14 +33,14 @@ def build(output: Path) -> Path:
     home = jdk_home()
     output.mkdir(parents=True, exist_ok=True)
     sources = sorted((HERE / "src/main/java").rglob("*.java"))
-    spi = ROOT / "services/clinical-core/src/main/java/org/synqoria/production/ClinicalKmsProvider.java"
-    jar = output / "synqoria-transit-kms-adapter.jar"
+    spi = ROOT / "services/clinical-core/src/main/java/org/medicuria/production/ClinicalKmsProvider.java"
+    jar = output / "medicuria-transit-kms-adapter.jar"
     # Always build from fresh classes. A previous local test compile must never
     # contaminate the production ServiceLoader JAR.
     with tempfile.TemporaryDirectory(prefix=".compile-", dir=output) as work:
         classes = Path(work)
         subprocess.run([str(home / "bin/javac"), "--release", "25", "-encoding", "UTF-8", "-d", str(classes), str(spi), *map(str, sources)], check=True)
-        subprocess.run([str(home / "bin/jar"), "--create", "--date=2020-01-01T00:00:00Z", "--file", str(jar), "-C", str(classes), "org/synqoria/sedm", "-C", str(HERE / "src/main/resources"), "META-INF"], check=True)
+        subprocess.run([str(home / "bin/jar"), "--create", "--date=2020-01-01T00:00:00Z", "--file", str(jar), "-C", str(classes), "org/medicuria/sedm", "-C", str(HERE / "src/main/resources"), "META-INF"], check=True)
         shutil.copytree(classes, output / "classes", dirs_exist_ok=True)
     return jar
 

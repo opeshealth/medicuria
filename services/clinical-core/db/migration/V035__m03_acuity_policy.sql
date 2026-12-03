@@ -1,4 +1,4 @@
--- SYNQORIA V035 - M03 acuity (triage priority) POLICY governance. Additive and authority-free like V001-V026 (grants and policies live in
+-- MEDICURIA V035 - M03 acuity (triage priority) POLICY governance. Additive and authority-free like V001-V026 (grants and policies live in
 -- db/runtime-authority/R036).
 --
 -- NO DEFAULT SCALE: this migration inserts no row. The priority labels a clinician may assign at triage (and the optional reassessment

@@ -1,0 +1,444 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Medicuria M14 recovery handover",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/v1/operations/M14/cases/{id}/handover": {
+      "post": {
+        "operationId": "requestM14Handover",
+        "summary": "Request or reassign a recovery handover",
+        "description": "The sender must hold m14:handover. The receiver must be a different, active member of staff who is on shift at this facility and holds m14:receive, and must not have sent this handover before. The SBAR text is required. To reassign, send the last outstanding request as previousRequestId with a reassignReason. The receiver is notified in the same transaction. The case stays in recovery.",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "commandId",
+                  "expectedVersion",
+                  "receiverId",
+                  "receiverName",
+                  "destinationCode",
+                  "situation",
+                  "background",
+                  "assessment",
+                  "recommendation"
+                ],
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "receiverId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "receiverName": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "minLength": 1
+                  },
+                  "destinationCode": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "previousRequestId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "situation": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "background": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "assessment": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "recommendation": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "reassignReason": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 500
+                  }
+                },
+                "dependentRequired": {
+                  "previousRequestId": [
+                    "reassignReason"
+                  ],
+                  "reassignReason": [
+                    "previousRequestId"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Request a recovery handover",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "requestId",
+                    "state",
+                    "version"
+                  ],
+                  "properties": {
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "RECOVERY"
+                      ]
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or identifier"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Grant or receiving identity refused"
+          },
+          "404": {
+            "description": "Case outside current scope or unknown"
+          },
+          "409": {
+            "description": "Stale version, superseded request or conflicting idempotency key"
+          },
+          "422": {
+            "description": "The receiver is not on shift, or an active destination and all current recovery criteria are not in place"
+          },
+          "503": {
+            "description": "Module or authority unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operations/M14/cases/{id}/handover/acknowledge": {
+      "post": {
+        "operationId": "acknowledgeM14Handover",
+        "summary": "Acknowledge receipt and complete the case",
+        "description": "Only the current designated recipient with a fresh m14:receive grant may accept. The recipient confirms patient identity and gives a read-back. The case, audit event, and receipt commit together after the roster, recovery criteria and destination are checked again.",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "commandId",
+                  "expectedVersion",
+                  "requestId",
+                  "identityConfirmed",
+                  "readBack"
+                ],
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "identityConfirmed": {
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "readBack": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Acknowledge receipt and complete the case",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "caseId",
+                    "state",
+                    "version"
+                  ],
+                  "properties": {
+                    "caseId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "COMPLETED"
+                      ]
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or identifier"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Grant or receiving identity refused"
+          },
+          "404": {
+            "description": "Case outside current scope or unknown"
+          },
+          "409": {
+            "description": "Stale version, superseded request or conflicting idempotency key"
+          },
+          "422": {
+            "description": "The receiver is not on shift, or an active destination and all current recovery criteria are not in place, or identity was not confirmed"
+          },
+          "503": {
+            "description": "Module or authority unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operations/M14/handovers/incoming": {
+      "get": {
+        "operationId": "listM14IncomingHandovers",
+        "summary": "Handovers awaiting the signed-in receiver",
+        "description": "Needs m14:receive only. Returns the current request of each case in recovery that names the caller.",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Handovers awaiting the signed-in receiver",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "requestId",
+                      "caseId",
+                      "version",
+                      "patientRef",
+                      "procedureCode",
+                      "laterality",
+                      "destinationCode",
+                      "receiverName",
+                      "submittedBy",
+                      "submittedAt",
+                      "situation",
+                      "background",
+                      "assessment",
+                      "recommendation"
+                    ],
+                    "properties": {
+                      "requestId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "caseId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "patientRef": {
+                        "type": "string"
+                      },
+                      "procedureCode": {
+                        "type": "string"
+                      },
+                      "laterality": {
+                        "type": "string"
+                      },
+                      "destinationCode": {
+                        "type": "string"
+                      },
+                      "receiverName": {
+                        "type": "string"
+                      },
+                      "submittedBy": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "submittedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "situation": {
+                        "type": "string"
+                      },
+                      "background": {
+                        "type": "string"
+                      },
+                      "assessment": {
+                        "type": "string"
+                      },
+                      "recommendation": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Grant refused"
+          },
+          "503": {
+            "description": "Module or authority unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operations/M14/handovers/receivers": {
+      "get": {
+        "operationId": "listM14HandoverReceivers",
+        "summary": "Staff who can receive a handover now",
+        "description": "Needs m14:handover. Roster identifiers only, excluding the caller.",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Staff who can receive a handover now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "receiverId",
+                      "shiftUntil"
+                    ],
+                    "properties": {
+                      "receiverId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "shiftUntil": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Grant refused"
+          },
+          "503": {
+            "description": "Module or authority unavailable"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "staffBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  }
+}

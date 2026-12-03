@@ -13,7 +13,7 @@ browser proxy and in the service. This is engineering behaviour, not clinical or
    `diagnostic_id`, `challenge` and `expires_at`, and the state becomes `PICKED_UP`. Polling again returns the same open request.
 4. The gateway returns the result through the existing report route, `POST /gateways/{id}/reports`, adding `diagnosticId`, `keyId` and
    `signature`. Status `OK` or `DEGRADED` closes the request as `OBSERVED`; `ERROR` closes it as `FAILED`.
-5. An unanswered request becomes `TIMED_OUT` at `expires_at` (default 300 seconds, `synqoria.ops.m36.diagnostic-timeout-seconds`, 1 to 3600).
+5. An unanswered request becomes `TIMED_OUT` at `expires_at` (default 300 seconds, `medicuria.ops.m36.diagnostic-timeout-seconds`, 1 to 3600).
    Reads show the timeout at once. The stored change, with its audit and outbox rows, is written at the next request, poll or result for that gateway.
 
 Pickup and report remain outside the browser allowlist. The person who requested a diagnostic can never act as its gateway.

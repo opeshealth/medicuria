@@ -4,12 +4,12 @@ import {generateKeyPairSync,sign} from "node:crypto";
 import {exchangeOneUseOidcCode,OidcTokenExchangeError} from "../apps/web/lib/oidc-code-exchange.mjs";
 
 const {privateKey,publicKey}=generateKeyPairSync("rsa",{modulusLength:2048});
-const now=1814980000,issuer="https://identity.synqoria.org/realms/hospital";
-const config={issuer,clientId:"synqoria-staff",redirectUri:"https://staff.synqoria.org/api/auth/oidc/callback",
+const now=1814980000,issuer="https://identity.medicuria.org/realms/hospital";
+const config={issuer,clientId:"medicuria-staff",redirectUri:"https://staff.medicuria.org/api/auth/oidc/callback",
  tokenEndpoint:issuer+"/protocol/openid-connect/token"};
 const proof={code:"OpaqueAuthorizationCode0123456789",codeVerifier:"v".repeat(64),
  clientId:config.clientId,redirectUri:config.redirectUri,issuer,nonce:"n".repeat(43)};
-const apiAudience="synqoria-clinical-core",jwks={keys:[{...publicKey.export({format:"jwk"}),kid:"signing-one",alg:"RS256",use:"sig"}]};
+const apiAudience="medicuria-clinical-core",jwks={keys:[{...publicKey.export({format:"jwk"}),kid:"signing-one",alg:"RS256",use:"sig"}]};
 const idClaims={iss:issuer,sub:"authorized-staff-directory-id",aud:config.clientId,
  iat:now-10,exp:now+300,auth_time:now-30,amr:["pwd","otp"],nonce:proof.nonce};
 const accessClaims={iss:issuer,sub:idClaims.sub,aud:apiAudience,client_id:config.clientId,
@@ -52,11 +52,11 @@ test("real signed ID/access tokens accepted only after exact PKCE form exchange"
 test("all untrusted IdP endpoints and injected proof values denied before outbound fetch",async()=>{
  let calls=0;const fetcher=async()=>{calls++;return response();};
  for(const tokenEndpoint of [
- "http://identity.synqoria.org/realms/hospital/protocol/openid-connect/token",
+ "http://identity.medicuria.org/realms/hospital/protocol/openid-connect/token",
  "https://attacker.example.org/realms/hospital/protocol/openid-connect/token",
- "https://identity.synqoria.org/other/token",
- "https://identity.synqoria.org/realms/hospital/protocol/openid-connect/token?redirect=https://evil.example",
- "https://identity.synqoria.org:8443/realms/hospital/protocol/openid-connect/token"
+ "https://identity.medicuria.org/other/token",
+ "https://identity.medicuria.org/realms/hospital/protocol/openid-connect/token?redirect=https://evil.example",
+ "https://identity.medicuria.org:8443/realms/hospital/protocol/openid-connect/token"
  ])await deny(()=>exchangeOneUseOidcCode(proof,{...config,tokenEndpoint},{fetcher,jwks,apiAudience,nowSeconds:now}));
  for(const invalid of [
  {...proof,redirectUri:"https://attacker.example/callback"}, {...proof,nonce:"x"},

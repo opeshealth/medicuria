@@ -6,8 +6,8 @@ import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-CONTRACT = ROOT / "contracts/openapi/synqoria-operations-m25-transport-v1.json"
-JAVA = ROOT / "services/operations-core/src/main/java/org/synqoria/operations"
+CONTRACT = ROOT / "contracts/openapi/medicuria-operations-m25-transport-v1.json"
+JAVA = ROOT / "services/operations-core/src/main/java/org/medicuria/operations"
 
 
 def java_routes(source):
@@ -37,7 +37,7 @@ class M25TransportContractTest(unittest.TestCase):
         self.assertNotIn("hospitalWorkforceBearer", json.dumps(cb["security"]))
         self.assertIn("NO GPS vendor", cb["x-scope-policy"])
         self.assertEqual({"200", "401", "409"}, set(cb["responses"]))
-        for h in ("X-Synqoria-Key-Id", "X-Synqoria-Timestamp", "X-Synqoria-Signature"):
+        for h in ("X-Medicuria-Key-Id", "X-Medicuria-Timestamp", "X-Medicuria-Signature"):
             self.assertIn(h, [p["name"] for p in cb["parameters"]])
             self.assertIn(h, self.tracking_api)
         body = cb["requestBody"]["content"]["application/json"]["schema"]["properties"]

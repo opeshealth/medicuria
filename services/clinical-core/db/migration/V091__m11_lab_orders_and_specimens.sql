@@ -1,4 +1,4 @@
--- SYNQORIA V091 - M11 laboratory orders (FHIR R4 ServiceRequest shape) and specimens (FHIR R4 Specimen shape) with positive specimen identification
+-- MEDICURIA V091 - M11 laboratory orders (FHIR R4 ServiceRequest shape) and specimens (FHIR R4 Specimen shape) with positive specimen identification
 -- (ISO 15189 / CLSI GP33 style: two distinct patient identifiers at the bedside AND the collector reading the label accession back; the receiving
 -- bench reads it back again). Additive, authority-free (grants and policies in db/runtime-authority/R091). GATED BUILD, disabled by default.
 -- No test, priority meaning, specimen type or container vocabulary is authored here: codes are shape-checked; meaning is M30 / reviewer-owned configuration.

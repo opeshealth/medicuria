@@ -1,8 +1,9 @@
+Historical transcription. Original Git blob d47f89aea92c027a24cbb1a143317de1b252c295. See evidence/ARCHIVE.md.
 command=["npm", "run", "check:ux"]
 exit_code=0
 STDOUT:
 
-> synqoria@0.62.0 check:ux
+> former-product@0.62.0 check:ux
 > tsc -p packages/ux-core/tsconfig.json && node --test packages/ux-core/tests/*.test.cjs
 
 TAP version 13

@@ -1,20 +1,20 @@
-name: SYNQORIA M03 real triage Java 25 regression (synthetic; not clinical certification)
+name: Medicuria M03 real triage Java 25 regression (synthetic; not clinical certification)
 on:
   pull_request:
     paths:
-      - 'services/clinical-core/src/main/java/org/synqoria/triage/**'
-      - 'services/clinical-core/src/main/java/org/synqoria/security/**'
-      - 'services/clinical-core/src/test/java/org/synqoria/triage/**'
-      - 'contracts/openapi/synqoria-m03-triage-restricted-v1.yaml'
+      - 'services/clinical-core/src/main/java/org/medicuria/triage/**'
+      - 'services/clinical-core/src/main/java/org/medicuria/security/**'
+      - 'services/clinical-core/src/test/java/org/medicuria/triage/**'
+      - 'contracts/openapi/medicuria-m03-triage-restricted-v1.yaml'
       - '.github/workflows/m03-triage-java25-ci.yml'
       - 'tools/run_m03_triage_java25.py'
   push:
     branches: [main]
     paths:
-      - 'services/clinical-core/src/main/java/org/synqoria/triage/**'
-      - 'services/clinical-core/src/main/java/org/synqoria/security/**'
-      - 'services/clinical-core/src/test/java/org/synqoria/triage/**'
-      - 'contracts/openapi/synqoria-m03-triage-restricted-v1.yaml'
+      - 'services/clinical-core/src/main/java/org/medicuria/triage/**'
+      - 'services/clinical-core/src/main/java/org/medicuria/security/**'
+      - 'services/clinical-core/src/test/java/org/medicuria/triage/**'
+      - 'contracts/openapi/medicuria-m03-triage-restricted-v1.yaml'
       - '.github/workflows/m03-triage-java25-ci.yml'
 permissions:
   contents: read
@@ -35,12 +35,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p /tmp/synqoria-m03-classes
-          find services/clinical-core/src/main/java services/clinical-core/src/test/java/org/synqoria/triage -type f -name '*.java' | sort > /tmp/synqoria-m03-sources.list
+          mkdir -p /tmp/medicuria-m03-classes
+          find services/clinical-core/src/main/java services/clinical-core/src/test/java/org/medicuria/triage -type f -name '*.java' | sort > /tmp/medicuria-m03-sources.list
           # No hard-coded source count: require sources, including the triage test tree, to be present.
-          test -s /tmp/synqoria-m03-sources.list
-          grep -q 'src/test/java/org/synqoria/triage/' /tmp/synqoria-m03-sources.list
-          javac --release 25 -encoding UTF-8 -d /tmp/synqoria-m03-classes @/tmp/synqoria-m03-sources.list
+          test -s /tmp/medicuria-m03-sources.list
+          grep -q 'src/test/java/org/medicuria/triage/' /tmp/medicuria-m03-sources.list
+          javac --release 25 -encoding UTF-8 -d /tmp/medicuria-m03-classes @/tmp/medicuria-m03-sources.list
       - name: Run all existing M03 Java standalone and individually parameterized batch integration tests
         run: python tools/run_m03_triage_java25.py
       - name: M03 evidence boundary

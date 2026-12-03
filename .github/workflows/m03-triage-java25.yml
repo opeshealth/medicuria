@@ -2,19 +2,19 @@ name: M03 triage Java25 behavior and privacy regression (engineering only)
 on:
   pull_request:
     paths:
-      - 'services/clinical-core/src/main/java/org/synqoria/triage/**'
-      - 'services/clinical-core/src/test/java/org/synqoria/triage/**'
-      - 'services/clinical-core/src/main/java/org/synqoria/security/**'
-      - 'services/clinical-core/src/main/java/org/synqoria/http/**'
+      - 'services/clinical-core/src/main/java/org/medicuria/triage/**'
+      - 'services/clinical-core/src/test/java/org/medicuria/triage/**'
+      - 'services/clinical-core/src/main/java/org/medicuria/security/**'
+      - 'services/clinical-core/src/main/java/org/medicuria/http/**'
       - 'tools/check_m03_triage_java25.sh'
       - '.github/workflows/m03-triage-java25.yml'
   push:
     branches: [main]
     paths:
-      - 'services/clinical-core/src/main/java/org/synqoria/triage/**'
-      - 'services/clinical-core/src/test/java/org/synqoria/triage/**'
-      - 'services/clinical-core/src/main/java/org/synqoria/security/**'
-      - 'services/clinical-core/src/main/java/org/synqoria/http/**'
+      - 'services/clinical-core/src/main/java/org/medicuria/triage/**'
+      - 'services/clinical-core/src/test/java/org/medicuria/triage/**'
+      - 'services/clinical-core/src/main/java/org/medicuria/security/**'
+      - 'services/clinical-core/src/main/java/org/medicuria/http/**'
       - 'tools/check_m03_triage_java25.sh'
       - '.github/workflows/m03-triage-java25.yml'
   workflow_dispatch:

@@ -3,16 +3,16 @@
 -- Rows written before this migration stay NULL: they cannot be reserved or released, so they refuse rather than guess.
 BEGIN;
 
-ALTER TABLE synqoria_pharmacy.order_feed ADD COLUMN unit_system varchar(200), ADD COLUMN unit_code varchar(20);
-ALTER TABLE synqoria_pharmacy.order_feed ADD CONSTRAINT order_feed_unit_pair CHECK((unit_system IS NULL) = (unit_code IS NULL));
-ALTER TABLE synqoria_pharmacy.order_feed ADD CONSTRAINT order_feed_unit_is_code CHECK(unit_code IS NULL OR unit_code = unit);
+ALTER TABLE medicuria_pharmacy.order_feed ADD COLUMN unit_system varchar(200), ADD COLUMN unit_code varchar(20);
+ALTER TABLE medicuria_pharmacy.order_feed ADD CONSTRAINT order_feed_unit_pair CHECK((unit_system IS NULL) = (unit_code IS NULL));
+ALTER TABLE medicuria_pharmacy.order_feed ADD CONSTRAINT order_feed_unit_is_code CHECK(unit_code IS NULL OR unit_code = unit);
 
-ALTER TABLE synqoria_pharmacy.dispenses ADD COLUMN unit_system varchar(200), ADD COLUMN unit_code varchar(20);
-ALTER TABLE synqoria_pharmacy.dispenses ADD CONSTRAINT dispenses_unit_pair CHECK((unit_system IS NULL) = (unit_code IS NULL));
-ALTER TABLE synqoria_pharmacy.dispenses ADD CONSTRAINT dispenses_unit_is_code CHECK(unit_code IS NULL OR unit_code = unit);
+ALTER TABLE medicuria_pharmacy.dispenses ADD COLUMN unit_system varchar(200), ADD COLUMN unit_code varchar(20);
+ALTER TABLE medicuria_pharmacy.dispenses ADD CONSTRAINT dispenses_unit_pair CHECK((unit_system IS NULL) = (unit_code IS NULL));
+ALTER TABLE medicuria_pharmacy.dispenses ADD CONSTRAINT dispenses_unit_is_code CHECK(unit_code IS NULL OR unit_code = unit);
 
 -- The reserved dispense stays immutable, now including its unit. The body is V003's with the two columns added to the immutable set.
-CREATE OR REPLACE FUNCTION synqoria_pharmacy.guard_dispense() RETURNS trigger LANGUAGE plpgsql AS $f$
+CREATE OR REPLACE FUNCTION medicuria_pharmacy.guard_dispense() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN
  IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'dispenses are never deleted' USING ERRCODE = '42501'; END IF;
  IF (NEW.dispense_id,NEW.cell_id,NEW.facility_id,NEW.order_ref,NEW.order_version,NEW.patient_ref,NEW.product_code,NEW.batch_id,NEW.location_code,NEW.quantity,NEW.unit,NEW.unit_system,NEW.unit_code,NEW.substitution_id,NEW.control_config_id,NEW.witness_required,NEW.reservation_digest,NEW.reserved_by)

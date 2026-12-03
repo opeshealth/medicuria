@@ -1,6 +1,6 @@
 # SEDM infrastructure integration
 
-Baseline source is the production chart at `deploy/production/chart/synqoria`. SEDM preserves that chart, its ExternalSecret references, image digest validation, default-deny network policies, clinical activation gates, restricted runtime identities and privileged migration hooks. The clinical workstation register remains the authority for the existing 261 screens. Infrastructure management is a separate administrative surface.
+Baseline source is the production chart at `deploy/production/chart/medicuria`. SEDM preserves that chart, its ExternalSecret references, image digest validation, default-deny network policies, clinical activation gates, restricted runtime identities and privileged migration hooks. The clinical workstation register remains the authority for the existing 261 screens. Infrastructure management is a separate administrative surface.
 
 ```mermaid
 flowchart TD
@@ -21,7 +21,7 @@ flowchart TD
 
 | Concern | Existing source | SEDM relationship |
 |---|---|---|
-| Application orchestration | `deploy/production/chart/synqoria` | Render and validate approved values before an explicitly authorized installation |
+| Application orchestration | `deploy/production/chart/medicuria` | Render and validate approved values before an explicitly authorized installation |
 | DB role provisioning | `deploy/production/images/migrator/provision.sh` | Chart-controlled provisioning with separate runtime and migrator roles |
 | Migrations | `deploy/production/images/migrator/migrate.sh` | Preserve migration checksum ledger and advisory lock |
 | Encrypted backup and PITR | `tools/m40_*`, `deploy/production/BACKUP_RESTORE_RUNBOOK.md` | Keep existing M40 tooling and evidence contracts |

@@ -1,4 +1,5 @@
-command=["java", "-ea", "-cp", "/mnt/data/synqoria_v20_build/classes", "org.synqoria.security.V200OidcFoundationsTest", "P03-B0031"]
+Historical transcription. Original Git blob 3c97937855533473d06cc2df1a3ddaa8fa3680e8. See evidence/ARCHIVE.md.
+command=["java", "-ea", "-cp", "/mnt/data/former-product_v20_build/classes", "org.former-product.security.V200OidcFoundationsTest", "P03-B0031"]
 exit=0 P03-B0031
 STDOUT:
 PASS P03-B0031 8 assertions; no production identity admission

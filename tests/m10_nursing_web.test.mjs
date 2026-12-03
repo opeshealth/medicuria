@@ -8,11 +8,11 @@ const ID="0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 
 test("the nursing BFF is disabled unless BOTH the flag and an authorization reference are configured", () => {
  assert.equal(nx.moduleAuthorized({}),false);
- assert.equal(nx.moduleAuthorized({SYNQORIA_M10_ENABLED:"true"}),false);
- assert.equal(nx.moduleAuthorized({SYNQORIA_M10_AUTHORIZATION_REF:"ISSUE-71-SIGNOFF-1"}),false);
- for (const v of ["TRUE","1","yes"," true",""]) assert.equal(nx.moduleAuthorized({SYNQORIA_M10_ENABLED:v,SYNQORIA_M10_AUTHORIZATION_REF:"ISSUE-71-SIGNOFF-1"}),false,v);
- for (const ref of ["","  ","ab","bad ref","<x>"]) assert.equal(nx.moduleAuthorized({SYNQORIA_M10_ENABLED:"true",SYNQORIA_M10_AUTHORIZATION_REF:ref}),false,ref);
- assert.equal(nx.moduleAuthorized({SYNQORIA_M10_ENABLED:"true",SYNQORIA_M10_AUTHORIZATION_REF:"ISSUE-71-SIGNOFF-1"}),true);
+ assert.equal(nx.moduleAuthorized({MEDICURIA_M10_ENABLED:"true"}),false);
+ assert.equal(nx.moduleAuthorized({MEDICURIA_M10_AUTHORIZATION_REF:"ISSUE-71-SIGNOFF-1"}),false);
+ for (const v of ["TRUE","1","yes"," true",""]) assert.equal(nx.moduleAuthorized({MEDICURIA_M10_ENABLED:v,MEDICURIA_M10_AUTHORIZATION_REF:"ISSUE-71-SIGNOFF-1"}),false,v);
+ for (const ref of ["","  ","ab","bad ref","<x>"]) assert.equal(nx.moduleAuthorized({MEDICURIA_M10_ENABLED:"true",MEDICURIA_M10_AUTHORIZATION_REF:ref}),false,ref);
+ assert.equal(nx.moduleAuthorized({MEDICURIA_M10_ENABLED:"true",MEDICURIA_M10_AUTHORIZATION_REF:"ISSUE-71-SIGNOFF-1"}),true);
  const proxy=read(root+"app/api/nursing/proxy/[...segments]/route.ts");
  // the gate is the first statement of the handler, before configuration, path, identity or body handling
  assert.ok(proxy.indexOf("moduleAuthorized(process.env)")>0&&proxy.indexOf("moduleAuthorized(process.env)")<proxy.indexOf("opsConfig()"));
@@ -42,7 +42,7 @@ test("only keyset paging parameters are accepted, and only on the task lists", (
 
 test("the nursing proxy is authenticated, CSRF protected, origin pinned and bounded", () => {
  const proxy=read(root+"app/api/nursing/proxy/[...segments]/route.ts");
- for (const required of ["opsConfig","opsCheckCsrf","opsCheckOrigin","Cache-Control",'redirect:"error"',"SYNQORIA_CLINICAL_API_ORIGIN","32768",'parsed.protocol!=="https:"',"lib/nursing/proxy-policy","readBoundedBody"]) assert.ok(proxy.includes(required), required);
+ for (const required of ["opsConfig","opsCheckCsrf","opsCheckOrigin","Cache-Control",'redirect:"error"',"MEDICURIA_CLINICAL_API_ORIGIN","32768",'parsed.protocol!=="https:"',"lib/nursing/proxy-policy","readBoundedBody"]) assert.ok(proxy.includes(required), required);
  assert.ok(!proxy.includes("localStorage")&&!proxy.includes("PASSWORD"));
 });
 

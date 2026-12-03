@@ -1,4 +1,4 @@
-name: SYNQORIA P03 restricted staff-session janitor
+name: Medicuria P03 restricted staff-session janitor
 on:
   push:
     branches:
@@ -26,11 +26,11 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: test-only-never-use-production
-          POSTGRES_DB: synqoria_oidc_test
+          POSTGRES_DB: medicuria_oidc_test
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d synqoria_oidc_test"
+          --health-cmd "pg_isready -U postgres -d medicuria_oidc_test"
           --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -42,7 +42,7 @@ jobs:
       - name: B0046 identity DB roles, six-session concurrency and active ticket protection
         run: node --test tests/expired_staff_session_janitor_postgres.test.mjs
         env:
-          SYNQORIA_POSTGRES_INTEGRATION: "1"
+          MEDICURIA_POSTGRES_INTEGRATION: "1"
       - name: Preserve earlier staff-session regressions
         run: node --test tests/opaque_staff_session.test.mjs tests/postgres_staff_session_store.test.mjs
       - name: Scope

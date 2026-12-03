@@ -15,8 +15,8 @@
       "title": "ARRIVAL_REASON",
       "description": "Authenticated transactional command integration: ARRIVAL_REASON, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -46,8 +46,8 @@
       "title": "LANGUAGE",
       "description": "Authenticated transactional command integration: LANGUAGE, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -77,8 +77,8 @@
       "title": "INTERPRETER_REQUEST",
       "description": "Authenticated transactional command integration: INTERPRETER_REQUEST, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -108,8 +108,8 @@
       "title": "ACCESSIBILITY_SUPPORT",
       "description": "Authenticated transactional command integration: ACCESSIBILITY_SUPPORT, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -139,8 +139,8 @@
       "title": "IDENTITY_VERIFICATION",
       "description": "Authenticated transactional command integration: IDENTITY_VERIFICATION, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -170,8 +170,8 @@
       "title": "ARRIVAL_CHANNEL",
       "description": "Authenticated transactional command integration: ARRIVAL_CHANNEL, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -201,8 +201,8 @@
       "title": "REFERRAL_REFERENCE",
       "description": "Authenticated transactional command integration: REFERRAL_REFERENCE, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -232,8 +232,8 @@
       "title": "ATTENDANT_CONTACT",
       "description": "Authenticated transactional command integration: ATTENDANT_CONTACT, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -263,8 +263,8 @@
       "title": "CONSENT_EVIDENCE",
       "description": "Authenticated transactional command integration: CONSENT_EVIDENCE, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -294,8 +294,8 @@
       "title": "QUEUE_ENQUEUE",
       "description": "Authenticated transactional command integration: QUEUE_ENQUEUE, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -325,8 +325,8 @@
       "title": "QUEUE_CALL",
       "description": "Authenticated transactional command integration: QUEUE_CALL, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -356,8 +356,8 @@
       "title": "QUEUE_RECALL",
       "description": "Authenticated transactional command integration: QUEUE_RECALL, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -387,8 +387,8 @@
       "title": "QUEUE_RETURN",
       "description": "Authenticated transactional command integration: QUEUE_RETURN, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -418,8 +418,8 @@
       "title": "QUEUE_PAUSE",
       "description": "Authenticated transactional command integration: QUEUE_PAUSE, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -449,8 +449,8 @@
       "title": "QUEUE_RESUME",
       "description": "Authenticated transactional command integration: QUEUE_RESUME, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -480,8 +480,8 @@
       "title": "QUEUE_MOVE_STATION",
       "description": "Authenticated transactional command integration: QUEUE_MOVE_STATION, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -511,8 +511,8 @@
       "title": "QUEUE_PATIENT_UNAVAILABLE",
       "description": "Authenticated transactional command integration: QUEUE_PATIENT_UNAVAILABLE, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -542,8 +542,8 @@
       "title": "SAFETY_HOLD",
       "description": "Authenticated transactional command integration: SAFETY_HOLD, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -573,8 +573,8 @@
       "title": "SAFETY_HOLD_RELEASE",
       "description": "Authenticated transactional command integration: SAFETY_HOLD_RELEASE, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -604,8 +604,8 @@
       "title": "ASSESSMENT_BEGIN",
       "description": "Authenticated transactional command integration: ASSESSMENT_BEGIN, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -635,8 +635,8 @@
       "title": "OBSERVATION_RECORD",
       "description": "Authenticated transactional command integration: OBSERVATION_RECORD, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -666,8 +666,8 @@
       "title": "OBSERVATION_CORRECTION",
       "description": "Authenticated transactional command integration: OBSERVATION_CORRECTION, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -697,8 +697,8 @@
       "title": "ASSESSMENT_NARRATIVE",
       "description": "Authenticated transactional command integration: ASSESSMENT_NARRATIVE, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -728,8 +728,8 @@
       "title": "ASSESSMENT_DEVICE_SOURCE",
       "description": "Authenticated transactional command integration: ASSESSMENT_DEVICE_SOURCE, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -759,8 +759,8 @@
       "title": "PATIENT_STATEMENT",
       "description": "Authenticated transactional command integration: PATIENT_STATEMENT, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -790,8 +790,8 @@
       "title": "ALLERGY_REVIEW_REFERENCE",
       "description": "Authenticated transactional command integration: ALLERGY_REVIEW_REFERENCE, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -821,8 +821,8 @@
       "title": "ASSESSMENT_ATTEST",
       "description": "Authenticated transactional command integration: ASSESSMENT_ATTEST, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -852,8 +852,8 @@
       "title": "ASSESSMENT_ADDENDUM",
       "description": "Authenticated transactional command integration: ASSESSMENT_ADDENDUM, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -883,8 +883,8 @@
       "title": "MEASUREMENT_DECLINED",
       "description": "Authenticated transactional command integration: MEASUREMENT_DECLINED, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -914,8 +914,8 @@
       "title": "CLINICIAN_PRIORITY_SET",
       "description": "Authenticated transactional command integration: CLINICIAN_PRIORITY_SET, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -945,8 +945,8 @@
       "title": "CLINICIAN_PRIORITY_REVISED",
       "description": "Authenticated transactional command integration: CLINICIAN_PRIORITY_REVISED, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -976,8 +976,8 @@
       "title": "REASSESSMENT_REQUESTED",
       "description": "Authenticated transactional command integration: REASSESSMENT_REQUESTED, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -1007,8 +1007,8 @@
       "title": "REASSESSMENT_STARTED",
       "description": "Authenticated transactional command integration: REASSESSMENT_STARTED, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -1038,8 +1038,8 @@
       "title": "REASSESSMENT_DOCUMENTED",
       "description": "Authenticated transactional command integration: REASSESSMENT_DOCUMENTED, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -1069,8 +1069,8 @@
       "title": "REASSESSMENT_COMPLETED",
       "description": "Authenticated transactional command integration: REASSESSMENT_COMPLETED, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -1100,8 +1100,8 @@
       "title": "ESCALATION_RAISED",
       "description": "Authenticated transactional command integration: ESCALATION_RAISED, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -1131,8 +1131,8 @@
       "title": "ESCALATION_ACKNOWLEDGED",
       "description": "Authenticated transactional command integration: ESCALATION_ACKNOWLEDGED, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -1162,8 +1162,8 @@
       "title": "ESCALATION_RESOLVED",
       "description": "Authenticated transactional command integration: ESCALATION_RESOLVED, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -1193,8 +1193,8 @@
       "title": "PRIORITY_EVIDENCE_LINK",
       "description": "Authenticated transactional command integration: PRIORITY_EVIDENCE_LINK, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -1224,8 +1224,8 @@
       "title": "CLINICIAN_ASSIGNMENT",
       "description": "Authenticated transactional command integration: CLINICIAN_ASSIGNMENT, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -1255,8 +1255,8 @@
       "title": "CLINICIAN_REASSIGNMENT",
       "description": "Authenticated transactional command integration: CLINICIAN_REASSIGNMENT, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -1286,8 +1286,8 @@
       "title": "HANDOVER_REQUEST",
       "description": "Authenticated transactional command integration: HANDOVER_REQUEST, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -1317,8 +1317,8 @@
       "title": "HANDOVER_ACCEPT",
       "description": "Authenticated transactional command integration: HANDOVER_ACCEPT, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -1348,8 +1348,8 @@
       "title": "HANDOVER_REJECT",
       "description": "Authenticated transactional command integration: HANDOVER_REJECT, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -1379,8 +1379,8 @@
       "title": "HANDOVER_NOTE",
       "description": "Authenticated transactional command integration: HANDOVER_NOTE, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -1410,8 +1410,8 @@
       "title": "RECEIVER_ACKNOWLEDGEMENT",
       "description": "Authenticated transactional command integration: RECEIVER_ACKNOWLEDGEMENT, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -1441,8 +1441,8 @@
       "title": "HANDOVER_FINALIZED",
       "description": "Authenticated transactional command integration: HANDOVER_FINALIZED, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -1472,8 +1472,8 @@
       "title": "TRIAGE_CLOSED",
       "description": "Authenticated transactional command integration: TRIAGE_CLOSED, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -1503,8 +1503,8 @@
       "title": "HANDOVER_DESTINATION",
       "description": "Authenticated transactional command integration: HANDOVER_DESTINATION, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -1534,8 +1534,8 @@
       "title": "CASE_SUMMARY",
       "description": "Authorized bounded patient-scoped aggregate read projection: CASE_SUMMARY; protected read transaction, no cross-patient existence disclosure (synthetic store).",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedReadGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedReadBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedReadGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedReadBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -1565,8 +1565,8 @@
       "title": "FACILITY_QUEUE",
       "description": "Authorized bounded patient-scoped aggregate read projection: FACILITY_QUEUE; protected read transaction, no cross-patient existence disclosure (synthetic store).",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedReadGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedReadBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedReadGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedReadBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -1596,8 +1596,8 @@
       "title": "STATION_QUEUE",
       "description": "Authorized bounded patient-scoped aggregate read projection: STATION_QUEUE; protected read transaction, no cross-patient existence disclosure (synthetic store).",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedReadGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedReadBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedReadGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedReadBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -1627,8 +1627,8 @@
       "title": "PENDING_HANDOVERS",
       "description": "Authorized bounded patient-scoped aggregate read projection: PENDING_HANDOVERS; protected read transaction, no cross-patient existence disclosure (synthetic store).",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedReadGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedReadBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedReadGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedReadBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -1658,8 +1658,8 @@
       "title": "MANUAL_ESCALATIONS",
       "description": "Authorized bounded patient-scoped aggregate read projection: MANUAL_ESCALATIONS; protected read transaction, no cross-patient existence disclosure (synthetic store).",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedReadGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedReadBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedReadGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedReadBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -1689,8 +1689,8 @@
       "title": "PENDING_REASSESSMENTS",
       "description": "Authorized bounded patient-scoped aggregate read projection: PENDING_REASSESSMENTS; protected read transaction, no cross-patient existence disclosure (synthetic store).",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedReadGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedReadBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedReadGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedReadBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -1720,8 +1720,8 @@
       "title": "SAFETY_HOLDS",
       "description": "Authorized bounded patient-scoped aggregate read projection: SAFETY_HOLDS; protected read transaction, no cross-patient existence disclosure (synthetic store).",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedReadGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedReadBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedReadGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedReadBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -1751,8 +1751,8 @@
       "title": "CLINICIAN_WORKLIST",
       "description": "Authorized bounded patient-scoped aggregate read projection: CLINICIAN_WORKLIST; protected read transaction, no cross-patient existence disclosure (synthetic store).",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedReadGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedReadBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedReadGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedReadBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -1782,8 +1782,8 @@
       "title": "ARRIVALS_SINCE",
       "description": "Authorized bounded patient-scoped aggregate read projection: ARRIVALS_SINCE; protected read transaction, no cross-patient existence disclosure (synthetic store).",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedReadGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedReadBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedReadGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedReadBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -1813,8 +1813,8 @@
       "title": "CASE_HISTORY",
       "description": "Authorized bounded patient-scoped aggregate read projection: CASE_HISTORY; protected read transaction, no cross-patient existence disclosure (synthetic store).",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedReadGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedReadBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedReadGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedReadBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",

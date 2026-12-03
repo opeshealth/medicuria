@@ -1,4 +1,4 @@
-name: SYNQORIA operations Java25 LTS and Java27 compatibility
+name: Medicuria operations Java25 LTS and Java27 compatibility
 on:
   push:
     branches:

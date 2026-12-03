@@ -1,4 +1,4 @@
--- SYNQORIA V024 - M04 ward, bed and occupancy authority. This is the "external bed authority" that the encounter aggregate
+-- MEDICURIA V024 - M04 ward, bed and occupancy authority. This is the "external bed authority" that the encounter aggregate
 -- (EncounterActions.propose_bed) explicitly lacked: cross-case, atomic, one active occupant per bed and one active bed per encounter,
 -- enforced by the database. Additive only. Authority-free like V001-V023 (no GRANT / CREATE POLICY): see db/runtime-authority/R004.
 -- Synthetic-fixture tested only; no hospital acceptance is implied.

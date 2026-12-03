@@ -58,7 +58,7 @@ def main() -> int:
         psql(f"DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='{name}') THEN CREATE ROLE {name} {attributes}; END IF; END $$;")
 
     role('m39_verify_migrator', 'LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION BYPASSRLS')
-    role('synqoria_cell_epoch_worker', RESTRICTED)
+    role('medicuria_cell_epoch_worker', RESTRICTED)
     failed = 0
     for service in options.services or list(generate.SERVICES):
         number, data, _, _ = generate.SERVICES[service]
@@ -76,14 +76,14 @@ def main() -> int:
         new = f'-c app.m39_cell_id={TARGET} -c app.m39_cell_placements={ROUTE}=6'
 
         def writes(declare: str, facility: bool = True) -> str:
-            scope = f"SELECT set_config('synqoria.facility','{FACILITY}',false) \\g /dev/null\n" if facility else ''
+            scope = f"SELECT set_config('medicuria.facility','{FACILITY}',false) \\g /dev/null\n" if facility else ''
             return psql(scope + probe, db, runtime, declare)
 
         def expect(what: str, got: str, want: str) -> None:
             if not re.fullmatch(want, got):
                 raise Failed(f'{what}: expected {want}, got {got}')
 
-        def deliver(order: int, cell: str, epoch: int, state: str, user: str = 'synqoria_cell_epoch_worker') -> str:
+        def deliver(order: int, cell: str, epoch: int, state: str, user: str = 'medicuria_cell_epoch_worker') -> str:
             return psql(f"SELECT {fence}.m39_deliver_cell_order('00000000-0000-4000-8000-{order:012d}',{order},'{ROUTE}','{cell}',{epoch},{order},'{state}')", db, user)
 
         try:
@@ -107,7 +107,7 @@ def main() -> int:
             psql(generate.lf(ROOT / 'services/cell-lifecycle-core/db/cell-ingress/R001__cell_epoch_worker_authority.sql'), db, 'm39_verify_migrator')
             for denied in (f'SELECT * FROM {fence}.m39_cell_route_fence', f'SELECT * FROM {fence}.m39_cell_fence_receipts', f'SELECT {fence}.m39_attach_cell_write_fence()'):
                 try:
-                    psql(denied, db, 'synqoria_cell_epoch_worker')
+                    psql(denied, db, 'medicuria_cell_epoch_worker')
                     raise Failed(f'the epoch worker was allowed: {denied}')
                 except Failed as e:
                     if 'permission denied' not in str(e):
@@ -121,7 +121,7 @@ def main() -> int:
             # The race: a transaction that already wrote keeps the cell open until it commits; the fence waits for it.
             hold = probe.strip() + "\nSELECT pg_sleep(4);\nCOMMIT;"
             with ThreadPoolExecutor(1) as pool:
-                writer = pool.submit(psql, f"BEGIN; SELECT set_config('synqoria.facility','{FACILITY}',true) \\g /dev/null\n" + hold, db, runtime, ours)
+                writer = pool.submit(psql, f"BEGIN; SELECT set_config('medicuria.facility','{FACILITY}',true) \\g /dev/null\n" + hold, db, runtime, ours)
                 for _ in range(40):
                     if psql(f"SELECT count(*) FROM pg_stat_activity WHERE datname='{db}' AND query LIKE 'SELECT pg_sleep%'") == '1':
                         break

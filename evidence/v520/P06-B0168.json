@@ -4,7 +4,7 @@
   "phase": "P06",
   "scope": "Quarantined encrypted snapshot schema, append-only audit triggers and static adversarial gate",
   "implementation": [
-    "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcStore.java",
+    "services/clinical-core/src/main/java/org/former-product/triage/TriageJdbcStore.java",
     "services/clinical-core/db/migration/V016__triage_encrypted_snapshot_quarantine.sql",
     "tools/triage_encrypted_migration_gate.py",
     "tests/test_triage_encrypted_migration_gate.py",

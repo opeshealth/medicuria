@@ -29,7 +29,7 @@ def main():
     provisioned = dict(re.findall(r"^([a-z-]+)\|[A-Z_]+\|([a-z_]+_synthetic_test)\|[a-z_]+$",
                                   (INIT / "secrets.sh").read_text(), re.MULTILINE))
     # Clinical uses its dedicated composition root and is provisioned separately from the Spring manifest.
-    assert "clinical_synthetic_test synqoria_clinical_runtime" in (INIT / "secrets.sh").read_text()
+    assert "clinical_synthetic_test medicuria_clinical_runtime" in (INIT / "secrets.sh").read_text()
     provisioned["clinical-core"] = "clinical_synthetic_test"
     owners = {db: service for service, db in provisioned.items()}
     audit = sources("audit-relay", "sources.json")
@@ -45,7 +45,7 @@ def main():
         assert any(create.search(sql.read_text(encoding="utf-8-sig"))
                    for sql in (SERVICES / service / "db/migration").glob("V*.sql")), (entry["key"], service)
     mapped("db_for_service", "unregistered-service", required=False)
-    mapped("db_for_schema", "synqoria_unregistered", required=False)
+    mapped("db_for_schema", "medicuria_unregistered", required=False)
     print(f"Verified {len(audit)} audit and {len(feed)} feed sources against provisioned databases; 2 unknown mappings denied")
 
 

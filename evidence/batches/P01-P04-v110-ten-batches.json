@@ -9,10 +9,10 @@
       "exit_code": 0,
       "not_clinically_certified": true,
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/http/PatientReadPort.java",
-        "services/clinical-core/src/main/java/org/synqoria/http/JdbcPatientReadPort.java"
+        "services/clinical-core/src/main/java/org/former-product/http/PatientReadPort.java",
+        "services/clinical-core/src/main/java/org/former-product/http/JdbcPatientReadPort.java"
       ],
-      "test_entry": "org.synqoria.integration.V110IntegrationTest P01-B0024",
+      "test_entry": "org.former-product.integration.V110IntegrationTest P01-B0024",
       "verification_scope": "java_mock_jdbc_or_loopback"
     },
     {
@@ -21,10 +21,10 @@
       "exit_code": 0,
       "not_clinically_certified": true,
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/http/ClinicalHttpGateway.java",
-        "services/clinical-core/src/main/java/org/synqoria/http/ClinicalResponse.java"
+        "services/clinical-core/src/main/java/org/former-product/http/ClinicalHttpGateway.java",
+        "services/clinical-core/src/main/java/org/former-product/http/ClinicalResponse.java"
       ],
-      "test_entry": "org.synqoria.integration.V110IntegrationTest P01-B0025",
+      "test_entry": "org.former-product.integration.V110IntegrationTest P01-B0025",
       "verification_scope": "java_mock_jdbc_or_loopback"
     },
     {
@@ -33,9 +33,9 @@
       "exit_code": 0,
       "not_clinically_certified": true,
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/http/IntegrationReadiness.java"
+        "services/clinical-core/src/main/java/org/former-product/http/IntegrationReadiness.java"
       ],
-      "test_entry": "org.synqoria.integration.V110IntegrationTest P01-B0026",
+      "test_entry": "org.former-product.integration.V110IntegrationTest P01-B0026",
       "verification_scope": "java_mock_jdbc_or_loopback"
     },
     {
@@ -44,9 +44,9 @@
       "exit_code": 0,
       "not_clinically_certified": true,
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/http/ClinicalPayload.java"
+        "services/clinical-core/src/main/java/org/former-product/http/ClinicalPayload.java"
       ],
-      "test_entry": "org.synqoria.integration.V110IntegrationTest P01-B0027",
+      "test_entry": "org.former-product.integration.V110IntegrationTest P01-B0027",
       "verification_scope": "java_mock_jdbc_or_loopback"
     },
     {
@@ -90,10 +90,10 @@
       "exit_code": 0,
       "not_clinically_certified": true,
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/security/ProductionAdmissionBoundary.java",
-        "services/clinical-core/src/main/java/org/synqoria/http/BearerAdmission.java"
+        "services/clinical-core/src/main/java/org/former-product/security/ProductionAdmissionBoundary.java",
+        "services/clinical-core/src/main/java/org/former-product/http/BearerAdmission.java"
       ],
-      "test_entry": "org.synqoria.integration.V110IntegrationTest P03-B0015",
+      "test_entry": "org.former-product.integration.V110IntegrationTest P03-B0015",
       "verification_scope": "java_mock_jdbc_or_loopback"
     },
     {
@@ -102,9 +102,9 @@
       "exit_code": 0,
       "not_clinically_certified": true,
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/security/PatientDisclosureFence.java"
+        "services/clinical-core/src/main/java/org/former-product/security/PatientDisclosureFence.java"
       ],
-      "test_entry": "org.synqoria.integration.V110IntegrationTest P03-B0016",
+      "test_entry": "org.former-product.integration.V110IntegrationTest P03-B0016",
       "verification_scope": "java_mock_jdbc_or_loopback"
     },
     {
@@ -113,11 +113,11 @@
       "exit_code": 0,
       "not_clinically_certified": true,
       "source_files": [
-        "services/clinical-core/src/main/java/org/synqoria/facility/JdbcFacilityGate.java",
-        "services/clinical-core/src/main/java/org/synqoria/http/FacilityAccessPort.java",
-        "services/clinical-core/src/main/java/org/synqoria/http/JdbcFacilityAccessPort.java"
+        "services/clinical-core/src/main/java/org/former-product/facility/JdbcFacilityGate.java",
+        "services/clinical-core/src/main/java/org/former-product/http/FacilityAccessPort.java",
+        "services/clinical-core/src/main/java/org/former-product/http/JdbcFacilityAccessPort.java"
       ],
-      "test_entry": "org.synqoria.integration.V110IntegrationTest P04-B0011",
+      "test_entry": "org.former-product.integration.V110IntegrationTest P04-B0011",
       "verification_scope": "java_mock_jdbc_or_loopback"
     }
   ],

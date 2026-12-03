@@ -12,7 +12,7 @@ a=(mig/'V013__appointment_restricted_audit_quarantine.sql').read_text()
 class GateTests(unittest.TestCase):
  def test_b0065_quarantine_and_grants(self):
   for sql in (r,i,a): self.assertTrue(gate.check_quarantine(sql))
-  for mutation in (r+'\nGRANT SELECT ON synqoria_appointment_reservations_quarantine TO app;',r+'\nCREATE POLICY permissive ON synqoria_appointment_reservations_quarantine USING (true);',r.replace('_quarantine','_live')):
+  for mutation in (r+'\nGRANT SELECT ON medicuria_appointment_reservations_quarantine TO app;',r+'\nCREATE POLICY permissive ON medicuria_appointment_reservations_quarantine USING (true);',r.replace('_quarantine','_live')):
    with self.assertRaises(AssertionError):gate.check_quarantine(mutation)
  def test_b0066_rls_force_and_public_revoke(self):
   for sql in (r,i,a):self.assertTrue(gate.check_rls(sql))

@@ -2,7 +2,7 @@
 // SYNTHETIC-DATA ONLY end-to-end runner: drives a real browser (system Chrome) through deploy/synthetic (compose.yaml + compose.e2e.yaml) and checks that each
 // write reached the real database. No acceptance, clinical or security claim is made. A step that cannot run reports BLOCKED with the exact reason, never a pass.
 // Usage: node tests/e2e_synthetic_browser.cjs [--lang en|fr|both] [--steps M01,M02,...]
-// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, SYNQORIA_SYNTHETIC_WEB_PORT (13443), SYNQORIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT (artifact directory)
+// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, MEDICURIA_SYNTHETIC_WEB_PORT (13443), MEDICURIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT (artifact directory)
 const path = require("node:path");
 const fs = require("node:fs");
 const { execFileSync } = require("node:child_process");
@@ -10,8 +10,8 @@ const crypto = require("node:crypto");
 
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
 const { revealAccount } = require("../deploy/synthetic/e2e/reveal-account.cjs");
-const WEB_PORT = process.env.SYNQORIA_SYNTHETIC_WEB_PORT || "13443";
-const OIDC_PORT = process.env.SYNQORIA_SYNTHETIC_OIDC_PORT || "13444";
+const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
+const OIDC_PORT = process.env.MEDICURIA_SYNTHETIC_OIDC_PORT || "13444";
 const WEB = `https://web-synthetic.test:${WEB_PORT}`;
 const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const OUT = process.env.E2E_OUT || path.join(process.cwd(), "e2e-synthetic-results");
@@ -23,7 +23,7 @@ const COMPOSE = ["compose", "-f", "deploy/synthetic/compose.yaml", "-f", "deploy
 function sql(db, query) {
   // Evidence reads only, through the stack's own postgres container as the admin role; the app uses restricted roles.
   return execFileSync("docker", [...COMPOSE, "exec", "-T", "postgres", "sh", "-c",
-    `PGPASSWORD=$(cat /run/synqoria/postgres_password) psql -U postgres -d ${db} -At -v ON_ERROR_STOP=1 -c "${query}"`],
+    `PGPASSWORD=$(cat /run/medicuria/postgres_password) psql -U postgres -d ${db} -At -v ON_ERROR_STOP=1 -c "${query}"`],
   { encoding: "utf8" }).trim();
 }
 
@@ -119,7 +119,7 @@ async function M02(page, lang) {
   const slotId = (await pr.json()).id || (await pr.json()).slotId;
   // M02 requires independently issued identity evidence. Issuing it is outside M02; the runner seeds a synthetic proof row as the stack's admin, like the other synthetic seeds.
   const proof = execFileSync("docker", [...COMPOSE, "exec", "-T", "postgres", "cat", "/proc/sys/kernel/random/uuid"], { encoding: "utf8" }).trim();
-  sql("scheduling_synthetic_test", `INSERT INTO synqoria_schedule.patient_proofs(proof_id,cell_id,facility_id,patient_ref,issuer,approved_by,valid_from,valid_until) SELECT '${proof}',cell_id,facility_id,'${state[lang].patient}','SYNTHETIC-E2E',gen_random_uuid(),now()-interval '1 minute',now()+interval '1 hour' FROM synqoria_schedule.resources WHERE id='${resourceId}'`);
+  sql("scheduling_synthetic_test", `INSERT INTO medicuria_schedule.patient_proofs(proof_id,cell_id,facility_id,patient_ref,issuer,approved_by,valid_from,valid_until) SELECT '${proof}',cell_id,facility_id,'${state[lang].patient}','SYNTHETIC-E2E',gen_random_uuid(),now()-interval '1 minute',now()+interval '1 hour' FROM medicuria_schedule.resources WHERE id='${resourceId}'`);
   await open(page, "M02-S02", lang);
   const directoryStatus = await page.evaluate(async () => (await fetch("/api/registry/proxy/page?limit=1", {cache: "no-store"})).status);
   const search = await csrfPost(page, "/api/registry/proxy/search", {legalName: state[lang].patientName}, {idempotent: true});
@@ -135,7 +135,7 @@ async function M02(page, lang) {
   await page.getByRole("button", { name: t.book }).click();
   const br = await booked;
   if (![200, 201].includes(br.status())) throw new Error(`booking ${br.status()}: ${(await br.text()).slice(0, 200)}`);
-  const n = sql("scheduling_synthetic_test", `SELECT count(*) FROM synqoria_schedule.appointments WHERE patient_ref='${state[lang].patient}'`);
+  const n = sql("scheduling_synthetic_test", `SELECT count(*) FROM medicuria_schedule.appointments WHERE patient_ref='${state[lang].patient}'`);
   if (n !== "1") throw new Error(`appointment for ${state[lang].patient} not in database (count=${n})`);
 }
 
@@ -196,18 +196,18 @@ async function csrfPost(page, url, body, { idempotent = false } = {}) {
     return { status: r.status, text: await r.text() };
   }, [url, body, idempotent]);
 }
-const seededPatient = () => sql("privacy_synthetic_test", "SELECT subject_ref FROM synqoria_privacy.authority_evidence LIMIT 1");
-function caseRow(patient, encounter) { return sql("clinical_synthetic_test", `SELECT count(*) FROM synqoria_longitudinal_cases_quarantine WHERE patient_id='${patient}' AND encounter_id='${encounter}'`); }
+const seededPatient = () => sql("privacy_synthetic_test", "SELECT subject_ref FROM medicuria_privacy.authority_evidence LIMIT 1");
+function caseRow(patient, encounter) { return sql("clinical_synthetic_test", `SELECT count(*) FROM medicuria_longitudinal_cases_quarantine WHERE patient_id='${patient}' AND encounter_id='${encounter}'`); }
 function e2eId(name) {
-  const out = execFileSync("docker", [...COMPOSE, "exec", "-T", "postgres", "cat", "/run/synqoria/e2e_ids.env"], { encoding: "utf8" });
+  const out = execFileSync("docker", [...COMPOSE, "exec", "-T", "postgres", "cat", "/run/medicuria/e2e_ids.env"], { encoding: "utf8" });
   const m = out.match(new RegExp(`^${name}=(.+)$`, "m"));
   if (!m) throw new Blocked(`${name} missing from the stack's e2e ids`);
   return m[1].trim();
 }
 // The M32 directive goes through the real create, verify and activate API with three separate synthetic actors. Only the authority evidence row is admin SQL, because M32 has no API that issues it.
 async function M32directive(page) {
-  if (sql("privacy_synthetic_test", "SELECT count(*) FROM synqoria_privacy.directives WHERE status='ACTIVE'") !== "0") return;
-  const [subjectRef, evidenceId] = sql("privacy_synthetic_test", "SELECT subject_ref||'|'||proof_id FROM synqoria_privacy.authority_evidence LIMIT 1").split("|");
+  if (sql("privacy_synthetic_test", "SELECT count(*) FROM medicuria_privacy.directives WHERE status='ACTIVE'") !== "0") return;
+  const [subjectRef, evidenceId] = sql("privacy_synthetic_test", "SELECT subject_ref||'|'||proof_id FROM medicuria_privacy.authority_evidence LIMIT 1").split("|");
   const answer = (name, r, want) => { if (r.status !== want) throw new Error(`directive ${name} answered ${r.status}: ${r.text.slice(0, 200)}`); return JSON.parse(r.text); };
   await signIn(page, "directivemaker");
   const d = answer("create", await csrfPost(page, "/api/privacy/proxy/directives", { subjectRef, purpose: "SYNTHETIC_E2E_CARE", recipient: "SYNTHETIC_CARE_TEAM", operation: "READ", effectiveAt: new Date(Date.now() - 60000).toISOString(), expiresAt: new Date(Date.now() + 7 * 864e5).toISOString() }, { idempotent: true }), 201);
@@ -335,7 +335,7 @@ async function M03(page, lang) {
   const b = await res.json();
   await page.getByText(b.caseId, { exact: true }).waitFor({ timeout: 10000 });
   if (sql("clinical_synthetic_test", `SELECT count(*) FROM patient_master_index WHERE patient_id='${b.patientId}'`) !== "1") throw new Error("intake patient not in database");
-  if (sql("clinical_synthetic_test", `SELECT count(*) FROM synqoria_triage_secure_cases_quarantine WHERE case_id='${b.caseId}'`) !== "1") throw new Error("triage case not in database");
+  if (sql("clinical_synthetic_test", `SELECT count(*) FROM medicuria_triage_secure_cases_quarantine WHERE case_id='${b.caseId}'`) !== "1") throw new Error("triage case not in database");
 }
 async function M05(page, lang) {
   if (!state[lang]?.activeEncounter) throw new Blocked("no verified active encounter from M04 in this run");
@@ -400,7 +400,7 @@ async function M21(page, lang) {
   await page.locator('form:has(input[name="title"]) button[type="submit"]').first().click();
   const res = await made;
   if (![200, 201].includes(res.status())) throw new Error(`requisition create ${res.status()}: ${(await res.text()).slice(0, 200)}`);
-  const n = sql("operations_synthetic_test", `SELECT count(*) FROM synqoria_operations.items WHERE module_id='M21' AND fields::text LIKE '%${title}%'`);
+  const n = sql("operations_synthetic_test", `SELECT count(*) FROM medicuria_operations.items WHERE module_id='M21' AND fields::text LIKE '%${title}%'`);
   if (n !== "1") throw new Error(`requisition not in database (count=${n})`);
 }
 

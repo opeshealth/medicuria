@@ -57,7 +57,7 @@ export function StaffBadge({id,number,name,active,lang}:{id:string;number:string
   const style=doc.createElement("style");style.textContent="@page{margin:10mm}body{margin:0;font-family:sans-serif;color:black;background:white}article{box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) 36mm;align-items:center;gap:2mm;width:86mm;min-height:54mm;padding:3mm;border:1px solid black;break-inside:avoid}p{overflow-wrap:anywhere;margin:2mm 0}img{width:36mm;height:36mm;image-rendering:pixelated}";
   doc.head.appendChild(style);
   const card=doc.createElement("article"),lines=doc.createElement("div");
-  for(const line of ["SYNQORIA",t.title,name,t.id+" · "+number]){
+  for(const line of ["Medicuria",t.title,name,t.id+" · "+number]){
    const p=doc.createElement("p");p.textContent=line;lines.appendChild(p);
   }
   const qr=doc.createElement("img");qr.alt=t.image;qr.src=image;card.append(lines,qr);doc.body.appendChild(card);

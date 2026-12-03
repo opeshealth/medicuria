@@ -9,12 +9,12 @@ BATCHES=[
  ('P01-B0044',['python','tests/test_v280_ci_candidate.py'],'Manual reviewed-lock proposal CI, fail-closed build prerequisite'),
  ('P02-B0093',['python','tests/test_v280_more_focus.py'],'Compiled TypeScript disclosure controller in real Chromium DOM'),
  ('P02-B0094',['python','tests/test_v280_short_viewport.py'],'Chromium short-viewport/200% EN-FR responsive reflow specimen'),
- ('P06-B0001',['java','-ea','-cp','/tmp/synqoria-v280-classes','org.synqoria.scheduling.AppointmentWindowTest'],'DST-aware local appointment time windows and overlap semantics'),
- ('P06-B0002',['java','-ea','-cp','/tmp/synqoria-v280-classes','org.synqoria.scheduling.AppointmentAggregateTest'],'Appointment lifecycle with optimistic revision and cancellation reasons'),
- ('P06-B0003',['java','-ea','-cp','/tmp/synqoria-v280-classes','org.synqoria.scheduling.ResourceReservationIndexTest'],'Tenant/facility/resource conflict prevention under concurrency (memory only)'),
- ('P06-B0004',['java','-ea','-cp','/tmp/synqoria-v280-classes','org.synqoria.scheduling.AppointmentAccessPolicyTest'],'Trusted tenant/facility/patient/capability authorization'),
- ('P06-B0005',['java','-ea','-cp','/tmp/synqoria-v280-classes','org.synqoria.scheduling.AppointmentCommandFingerprintTest'],'Length-prefixed scoped SHA-256 command fingerprint'),
- ('P06-B0006',['java','-ea','-cp','/tmp/synqoria-v280-classes','org.synqoria.scheduling.AppointmentWorkflowPreflightTest'],'Denied-safe workflow preflight and outbox intent (no DB writes)'),
+ ('P06-B0001',['java','-ea','-cp','/tmp/medicuria-v280-classes','org.medicuria.scheduling.AppointmentWindowTest'],'DST-aware local appointment time windows and overlap semantics'),
+ ('P06-B0002',['java','-ea','-cp','/tmp/medicuria-v280-classes','org.medicuria.scheduling.AppointmentAggregateTest'],'Appointment lifecycle with optimistic revision and cancellation reasons'),
+ ('P06-B0003',['java','-ea','-cp','/tmp/medicuria-v280-classes','org.medicuria.scheduling.ResourceReservationIndexTest'],'Tenant/facility/resource conflict prevention under concurrency (memory only)'),
+ ('P06-B0004',['java','-ea','-cp','/tmp/medicuria-v280-classes','org.medicuria.scheduling.AppointmentAccessPolicyTest'],'Trusted tenant/facility/patient/capability authorization'),
+ ('P06-B0005',['java','-ea','-cp','/tmp/medicuria-v280-classes','org.medicuria.scheduling.AppointmentCommandFingerprintTest'],'Length-prefixed scoped SHA-256 command fingerprint'),
+ ('P06-B0006',['java','-ea','-cp','/tmp/medicuria-v280-classes','org.medicuria.scheduling.AppointmentWorkflowPreflightTest'],'Denied-safe workflow preflight and outbox intent (no DB writes)'),
 ]
 
 def execute(name,cmd,timeout=70):
@@ -29,7 +29,7 @@ def execute(name,cmd,timeout=70):
 
 def run():
     files=sorted(str(p) for base in ('services/clinical-core/src/main/java','services/clinical-core/src/test/java') for p in (ROOT/base).rglob('*.java'))
-    compile_result=execute('javac',['javac','-d','/tmp/synqoria-v280-classes']+files,90)
+    compile_result=execute('javac',['javac','-d','/tmp/medicuria-v280-classes']+files,90)
     (EVIDENCE/'v280-java-compile.log').write_text(json.dumps(compile_result,indent=2)+'\n')
     results=[]
     for name,cmd,scope in BATCHES:

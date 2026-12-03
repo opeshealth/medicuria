@@ -6,10 +6,10 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-JAVA = ROOT / "services/integration-management-core/src/main/java/org/synqoria/integrationmanagement"
+JAVA = ROOT / "services/integration-management-core/src/main/java/org/medicuria/integrationmanagement"
 API = (JAVA / "IntegrationApi.java").read_text(encoding="utf-8")
 STORE = (JAVA / "IntegrationStore.java").read_text(encoding="utf-8")
-DOC = yaml.safe_load((ROOT / "contracts/openapi/synqoria-m35-integrations-v1.yaml").read_text(encoding="utf-8"))
+DOC = yaml.safe_load((ROOT / "contracts/openapi/medicuria-m35-integrations-v1.yaml").read_text(encoding="utf-8"))
 PREFIX = re.search(r'@RequestMapping\("([^"]+)"\)', API)[1]
 ROUTES = {f"{method.upper()} {PREFIX}{path}" for method, path in
           re.findall(r'@(Get|Post|Put|Patch|Delete)Mapping\("([^"]+)"\)', API)}

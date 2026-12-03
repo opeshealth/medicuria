@@ -1,11 +1,11 @@
 {
-  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "schemaVersion": "medicuria.extracted-module-spec.v1",
   "moduleId": "M05",
   "name": "Clinical notes, diagnoses and encounter documentation",
   "owner": "claude_original",
   "originalRequirementsSource": [
-    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+    "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+    "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
   ],
   "screenIds": [
     "M05-S01",
@@ -20,7 +20,7 @@
       "kind": "domain_lifecycle",
       "description": "draft → signed → amended; entered-in-error branch; signed content preserved",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 322,
         "verbatim": "| M05 | Clinical notes, diagnoses and encounter documentation | Clinical records / core | A | draft → signed → amended; entered-in-error branch; signed content preserved |"
       },
@@ -32,7 +32,7 @@
       "kind": "role_scope",
       "description": "Eligible personas: **Clinician; authorized clinical records reviewer**. Navigation icon: **FileText**. Screens: **5**.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 551,
         "verbatim": "Eligible personas: **Clinician; authorized clinical records reviewer**. Navigation icon: **FileText**. Screens: **5**."
       },
@@ -44,7 +44,7 @@
       "kind": "workflow",
       "description": "Workflow: Draft and review before signing; signatures preserve original content; corrections use linked amendments, never silent overwrite.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 553,
         "verbatim": "Workflow: Draft and review before signing; signatures preserve original content; corrections use linked amendments, never silent overwrite."
       },
@@ -56,7 +56,7 @@
       "kind": "screen_fields",
       "description": "Clinical workspace: Patient banner, encounter timeline, problems, allergies, current orders, relevant results",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 557,
         "verbatim": "| M05-S01 | Clinical workspace | D | Patient banner, encounter timeline, problems, allergies, current orders, relevant results | Start clinical note |"
       },
@@ -69,7 +69,7 @@
       "kind": "screen_primary_action",
       "description": "Clinical workspace: Start clinical note",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 557,
         "verbatim": "| M05-S01 | Clinical workspace | D | Patient banner, encounter timeline, problems, allergies, current orders, relevant results | Start clinical note |"
       },
@@ -82,7 +82,7 @@
       "kind": "screen_fields",
       "description": "Note editor: Template version, history, examination, assessment, plan, author and draft status",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 558,
         "verbatim": "| M05-S02 | Note editor | F | Template version, history, examination, assessment, plan, author and draft status | Save draft |"
       },
@@ -95,7 +95,7 @@
       "kind": "screen_primary_action",
       "description": "Note editor: Save draft",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 558,
         "verbatim": "| M05-S02 | Note editor | F | Template version, history, examination, assessment, plan, author and draft status | Save draft |"
       },
@@ -108,7 +108,7 @@
       "kind": "screen_fields",
       "description": "Diagnosis and problem list: Code system, code, description, status, onset, certainty and author",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 559,
         "verbatim": "| M05-S03 | Diagnosis and problem list | L | Code system, code, description, status, onset, certainty and author | Add diagnosis |"
       },
@@ -121,7 +121,7 @@
       "kind": "screen_primary_action",
       "description": "Diagnosis and problem list: Add diagnosis",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 559,
         "verbatim": "| M05-S03 | Diagnosis and problem list | L | Code system, code, description, status, onset, certainty and author | Add diagnosis |"
       },
@@ -134,7 +134,7 @@
       "kind": "screen_fields",
       "description": "Note signing review: Rendered complete note, diagnoses, author, encounter and missing mandatory items",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 560,
         "verbatim": "| M05-S04 | Note signing review | X | Rendered complete note, diagnoses, author, encounter and missing mandatory items | Sign note |"
       },
@@ -147,7 +147,7 @@
       "kind": "screen_primary_action",
       "description": "Note signing review: Sign note",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 560,
         "verbatim": "| M05-S04 | Note signing review | X | Rendered complete note, diagnoses, author, encounter and missing mandatory items | Sign note |"
       },
@@ -160,7 +160,7 @@
       "kind": "screen_fields",
       "description": "Signed note and amendments: Original signature, amendments, reason, author and timestamps",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 561,
         "verbatim": "| M05-S05 | Signed note and amendments | D | Original signature, amendments, reason, author and timestamps | Create linked amendment |"
       },
@@ -173,7 +173,7 @@
       "kind": "screen_primary_action",
       "description": "Signed note and amendments: Create linked amendment",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 561,
         "verbatim": "| M05-S05 | Signed note and amendments | D | Original signature, amendments, reason, author and timestamps | Create linked amendment |"
       },
@@ -186,7 +186,7 @@
       "kind": "cross_module_journey",
       "description": "Outpatient visit | normal: M01-S01 → M01-S03 → M04-S01/S02 → M03-S03 → M05-S01/S02 → M05-S04 | exceptions: New identity M01-S02; provisional identity M03-S02; duplicate review M01-S05; urgent escalation takes precedence over routine queue",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1105,
         "verbatim": "| W01 Outpatient visit | M01-S01 → M01-S03 → M04-S01/S02 → M03-S03 → M05-S01/S02 → M05-S04 | New identity M01-S02; provisional identity M03-S02; duplicate review M01-S05; urgent escalation takes precedence over routine queue |"
       },
@@ -199,7 +199,7 @@
       "kind": "print_output",
       "description": "discharge summary",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1134,
         "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
       },
@@ -212,7 +212,7 @@
       "kind": "ux_acceptance",
       "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1193,
         "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
       },
@@ -225,7 +225,7 @@
       "kind": "ux_acceptance",
       "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1194,
         "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
       },
@@ -238,7 +238,7 @@
       "kind": "ux_acceptance",
       "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1195,
         "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
       },
@@ -251,7 +251,7 @@
       "kind": "ux_acceptance",
       "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1196,
         "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
       },
@@ -264,7 +264,7 @@
       "kind": "ux_acceptance",
       "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1197,
         "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
       },
@@ -277,7 +277,7 @@
       "kind": "ux_acceptance",
       "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1198,
         "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
       },
@@ -290,7 +290,7 @@
       "kind": "ux_acceptance",
       "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1199,
         "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
       },
@@ -303,7 +303,7 @@
       "kind": "ux_acceptance",
       "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1200,
         "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
       },
@@ -316,7 +316,7 @@
       "kind": "ux_acceptance",
       "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1201,
         "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
       },
@@ -329,7 +329,7 @@
       "kind": "ux_acceptance",
       "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1202,
         "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
       },
@@ -345,14 +345,14 @@
     "candidatePaths": [
       "apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx",
       "apps/web/lib/longitudinal-cell.mjs",
-      "contracts/openapi/synqoria-m040506-restricted-v1.json",
+      "contracts/openapi/medicuria-m040506-restricted-v1.json",
       "services/clinical-core/db/migration/V020__longitudinal_secure_quarantine.sql",
-      "services/clinical-core/src/main/java/org/synqoria/longitudinal/ClinicalActionInput.java",
-      "services/clinical-core/src/main/java/org/synqoria/longitudinal/ClinicalCaseCore.java",
-      "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterActions.java",
-      "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalAuthenticatedGateway.java",
-      "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalClinicalWiring.java",
-      "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalEnvelopeCrypto.java"
+      "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
+      "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+      "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
+      "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalAuthenticatedGateway.java",
+      "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalClinicalWiring.java",
+      "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalEnvelopeCrypto.java"
     ],
     "verifiedAtCurrentMain": false,
     "note": "Forensic attribution only; paths may be stale or shared, no functional assertion."

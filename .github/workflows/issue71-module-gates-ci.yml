@@ -1,4 +1,4 @@
-name: SYNQORIA Issue 71 dark-by-default module gates (engineering, not hospital acceptance)
+name: Medicuria Issue 71 dark-by-default module gates (engineering, not hospital acceptance)
 on:
   pull_request:
     paths:
