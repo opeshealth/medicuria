@@ -90,7 +90,7 @@ class AnalyticsFeedHttpIntegrationTest {
  }
  Feed feed(UUID target,String baseUrl){
   Feed.Connections reader=()->DriverManager.getConnection(url(),"medicuria_analytics_feed_reader",FEED_PW);
-  return new Feed(()->DriverManager.getConnection(url(),"medicuria_analytics_feed_runtime",FEED_PW),Map.of(source.key(),reader),List.of(source),List.of(scope),baseUrl,s->token(FEED,s.facility(),"m28:ingest"),Duration.ofMinutes(5),200);
+  return new Feed(()->DriverManager.getConnection(url(),"medicuria_analytics_feed_runtime",FEED_PW),Map.of(source.key(),reader),List.of(source),List.of(scope),baseUrl,s->token(FEED,s.facility(),"m28:ingest"),Duration.ofMinutes(5),200,100);
  }
  UUID outbox(UUID facility,String type)throws Exception{
   UUID id=UUID.randomUUID();
