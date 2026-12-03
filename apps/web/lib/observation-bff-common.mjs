@@ -25,8 +25,9 @@ export function mutationPreflight(request,env){
  if(!/^application\/json(?:;\s*charset=utf-8)?$/i.test(request.headers.get("content-type")||""))return reject(415,"unsupported_media_type");
  return null;
 }
-/** Maps an upstream non-success to a non-leaking browser status/code. */
-export function mapRefusal(status){
+/** Maps an upstream non-success to a non-leaking browser status/code. A code is passed on only when safeFetch matched it against a fixed list. */
+export function mapRefusal(status,code){
+ if(code&&[409,422,503].includes(status))return reject(status,code);
  if(status===401)return reject(401,"authentication_required");
  if(status===404)return reject(404,"not_found");
  if(status===409)return reject(409,"conflict_or_quarantined");

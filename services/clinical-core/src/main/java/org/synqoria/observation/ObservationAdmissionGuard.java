@@ -17,17 +17,19 @@ import org.synqoria.observation.ObservationPorts.*;
  */
 public final class ObservationAdmissionGuard {
  public enum Outcome { ADMIT, QUARANTINE, REJECT, ADMIT_AND_ESCALATE }
- public record Decision(Outcome outcome,String reasonCode,ActivePolicy policy,String direction){
+ /** terminology names the reviewed M30 version that answered for an admitted capture; null when none was consulted. */
+ public record Decision(Outcome outcome,String reasonCode,ActivePolicy policy,String direction,String terminology){
+  Decision(Outcome outcome,String reasonCode,ActivePolicy policy,String direction){this(outcome,reasonCode,policy,direction,null);}
   static final Decision ADMIT=new Decision(Outcome.ADMIT,null,null,null);
   static Decision reject(String r){return new Decision(Outcome.REJECT,r,null,null);}
  }
- /** Thrown inside the command transaction to refuse (maps to 422); nothing is recorded. */
+ /** Thrown to refuse the command (maps to 422); nothing is recorded. */
  public static final class Refusal extends IllegalArgumentException {
   private final String reason;
   public Refusal(String reason){super("observation refused: "+reason);this.reason=reason;}
   public String reason(){return reason;}
  }
- /** Thrown inside the command transaction to divert a command to quarantine (maps to 409); nothing is recorded in the case aggregate. */
+ /** Thrown to divert a command to quarantine (maps to 409); nothing is recorded in the case aggregate. */
  public static final class Quarantined extends IllegalStateException {
   private final transient Decision decision;private final transient Map<String,String> inputs;
   public Quarantined(Decision decision,Map<String,String> inputs){super("observation quarantined: "+decision.reasonCode());this.decision=decision;this.inputs=Map.copyOf(inputs);}
@@ -44,7 +46,14 @@ public final class ObservationAdmissionGuard {
  /** Captures without a governed policy remain available. Device verification still requires a registry. */
  public static ObservationAdmissionGuard unconfigured(){return new ObservationAdmissionGuard(null,null,null);}
 
+ private static final Set<String> DEVICE_CLAIMS=Set.of("observation.attach_source","observation.request_verification","observation.verify","observation.verify_correction");
  public boolean isCapture(String operation){return CAPTURES.contains(operation);}
+ /** True for the commands that assert or rely on device provenance. */
+ public boolean isDeviceClaim(String operation){return DEVICE_CLAIMS.contains(operation);}
+ /** True when a configured source decides this operation, so the gateway must ask it before the patient record is locked. */
+ public boolean consults(String operation){
+  return CAPTURES.contains(operation)?terminology!=null||policies!=null:devices!=null&&(operation.equals("observation.attach_device")||DEVICE_CLAIMS.contains(operation));
+ }
 
  public Decision evaluate(UUID tenant,UUID facility,String operation,Map<String,String> in,Instant now){return evaluate(tenant,facility,operation,in,now,false);}
 
@@ -59,17 +68,20 @@ public final class ObservationAdmissionGuard {
   if(!CAPTURES.contains(operation))return Decision.ADMIT;
   String code=in.get("code"),unit=in.get("unit"),value=in.get("value"),measured=in.get("measuredAt");
   if(code==null||unit==null||value==null||measured==null)return Decision.ADMIT; // the aggregate rejects malformed inputs itself
+  Decision admitted=Decision.ADMIT;
   if(terminology!=null){
    try{
-    if(terminology.code(code)!=Lookup.KNOWN)return Decision.reject("UNKNOWN_CODE");
-    if(terminology.unit(unit)!=Lookup.KNOWN)return Decision.reject("UNKNOWN_UNIT");
+    var content=terminology.forDecision(tenant,facility);
+    if(content.code(code)!=Lookup.KNOWN)return Decision.reject("UNKNOWN_CODE");
+    if(content.unitFor(code,unit)!=Lookup.KNOWN)return Decision.reject("UNKNOWN_UNIT");
+    admitted=new Decision(Outcome.ADMIT,null,null,null,content.reference(code));
    }catch(RuntimeException e){return Decision.reject("TERMINOLOGY_UNAVAILABLE");}
   }
-  if(policies==null)return Decision.ADMIT;
+  if(policies==null)return admitted;
   List<ActivePolicy> active;
   try{active=policies.active(tenant,facility,code,unit);}catch(RuntimeException e){return Decision.reject("POLICY_UNAVAILABLE");}
   Instant at;
-  try{at=Instant.parse(measured);}catch(RuntimeException e){return Decision.ADMIT;}
+  try{at=Instant.parse(measured);}catch(RuntimeException e){return admitted;}
   for(ActivePolicy p:active){
    if(reviewedRelease||p.kind()!=PolicyKind.STALENESS)continue;
    if(at.isBefore(now.minus(Duration.ofSeconds(p.maxAgeSeconds()))))return new Decision(Outcome.QUARANTINE,"STALE_MEASUREMENT",p,null);
@@ -77,23 +89,29 @@ public final class ObservationAdmissionGuard {
   }
   BigDecimal n=null;
   if(operation.equals("observation.capture_numeric")||operation.equals("observation.capture_correction")){
-   try{n=new BigDecimal(value.strip());}catch(NumberFormatException e){return Decision.ADMIT;} // aggregate refuses non-numeric
+   try{n=new BigDecimal(value.strip());}catch(NumberFormatException e){return admitted;} // aggregate refuses non-numeric
   }
-  if(n==null)return Decision.ADMIT;
+  if(n==null)return admitted;
   for(ActivePolicy p:active){
    if(!reviewedRelease&&p.kind()==PolicyKind.PLAUSIBILITY&&outside(p,n)!=null)return new Decision(Outcome.QUARANTINE,"IMPLAUSIBLE_VALUE",p,null);
   }
   for(ActivePolicy p:active){
-   if(p.kind()==PolicyKind.CRITICAL){String d=outside(p,n);if(d!=null)return new Decision(Outcome.ADMIT_AND_ESCALATE,"CRITICAL_RESULT",p,d);}
+   if(p.kind()==PolicyKind.CRITICAL){String d=outside(p,n);if(d!=null)return new Decision(Outcome.ADMIT_AND_ESCALATE,"CRITICAL_RESULT",p,d,admitted.terminology());}
   }
-  return Decision.ADMIT;
+  return admitted;
  }
- /** Called inside the scoped observation transaction with the device persisted on the observation. */
- public void requireRegisteredDevice(UUID tenant,UUID facility,String device){
+ /** Current proof for the device persisted on the observation. Returns the registry's reference, or null when it has none. Refuses everything that is not a positive answer. */
+ public String requireVerifiedDevice(DeviceClaim claim){
   if(devices==null)throw new Refusal("DEVICE_REGISTRY_UNAVAILABLE");
-  if(device==null||device.isBlank())throw new Refusal("UNREGISTERED_DEVICE");
-  Decision decision=checkDevice(tenant,facility,device);
-  if(decision.outcome()==Outcome.REJECT)throw new Refusal(decision.reasonCode());
+  if(claim.device()==null||claim.device().isBlank())throw new Refusal("UNREGISTERED_DEVICE");
+  DeviceEvidence found;
+  try{found=Objects.requireNonNull(devices.evidence(claim));}catch(RuntimeException e){throw new Refusal("DEVICE_REGISTRY_UNAVAILABLE");}
+  switch(found.status()){
+   case REGISTERED_ACTIVE -> {return found.reference();}
+   case UNMAPPED -> throw new Refusal("DEVICE_MAPPING_NOT_REVIEWED");
+   case NOT_ASSOCIATED -> throw new Refusal("DEVICE_NOT_ASSOCIATED_WITH_PATIENT");
+   default -> throw new Refusal("UNREGISTERED_DEVICE");
+  }
  }
 
  private Decision checkDevice(UUID tenant,UUID facility,String device){
