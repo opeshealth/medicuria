@@ -925,9 +925,9 @@
    "file": "services/clinical-core/src/main/java/org/medicuria/production/ProductionCompositionRoot.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
-   "count": 3,
+   "count": 4,
    "category": "security_ceiling",
-   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
+   "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof; also the identity-proof revocation relay poll interval"
   },
   {
    "file": "services/clinical-core/src/main/java/org/medicuria/production/StaffCellHttpHandler.java",
@@ -2008,6 +2008,48 @@
    "count": 2,
    "category": "validation_bound",
    "reason": "Safe upper bound for one booking or position record, not a chosen duration."
+  },
+  {
+   "file": "services/scheduling-core/src/main/java/org/medicuria/scheduling/M24RosterSync.java",
+   "kind": "duration",
+   "text": "horizonMinutes=1440",
+   "category": "validation_bound",
+   "reason": "Requests the full window M24 shift-authority publishes; 1440 is that API's maximum, also enforced on receipt"
+  },
+  {
+   "file": "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingStore.java",
+   "kind": "duration",
+   "text": "plusSeconds(30)",
+   "category": "technical_timeout",
+   "reason": "Clock-skew tolerance when checking a roster feed's generatedAt is not in the future"
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/registration/PatientProofRevocationRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "category": "technical_timeout",
+   "reason": "First retry backoff of the outbox dispatcher, same as the other clinical relays"
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/registration/PatientProofRevocationRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(5)",
+   "category": "technical_timeout",
+   "reason": "Maximum retry backoff of the outbox dispatcher, same as the other clinical relays"
+  },
+  {
+   "file": "services/scheduling-core/src/main/java/org/medicuria/scheduling/M24RosterSync.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(4)",
+   "category": "technical_timeout",
+   "reason": "HTTP connect and request timeout for the M24 shift-authority call"
+  },
+  {
+   "file": "services/scheduling-core/src/main/java/org/medicuria/scheduling/M24RosterSync.java",
+   "kind": "duration",
+   "text": "${medicuria.scheduling.m24-roster.period-seconds:60}",
+   "category": "technical_timeout",
+   "reason": "Deployment property for the roster sync poll period, bounded 15-3600 s; not a hospital choice"
   }
  ]
 }
