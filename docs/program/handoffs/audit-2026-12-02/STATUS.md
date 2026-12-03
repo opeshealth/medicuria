@@ -31,7 +31,8 @@ States: **Merged** · **PR open** (reviewed by the integration session, waiting 
 | M03 routine payment settlement policy | Blocked | owner decision 1 |
 | M04 bed projection lag not visible in readiness | Held | branch `claude/m04-m05-readiness`, overlay R152 |
 | M05 signing check race | Held | same branch |
-| M06 device, terminology and escalation sources | In progress | branch `claude/m06-observation-sources`, built on the M08/M09 branch |
+| M06 device, terminology and escalation sources | Held | branch `claude/m06-observation-sources` at `92e9b2a6` (contains M08/M09, merge after it). 471 clinical tests: 464 passed, 7 stopped on a password missing from the local test setup, and those two classes then passed 15/15. Not run against live M30, M36 or M37 |
+| Production chart settings for M06 | In progress | branch `claude/m06-chart-wiring`, built on the production chart and M06 branches |
 | M08/M09 formulary, rules and bedside checks | Held | branch `claude/m08-m09-content-binding`, V147, reviewed and merged with `main` at `5a1eae10`; that head passed 138 clinical tests and 8 rule tests on PostgreSQL 18.6. With doctor access: keep both sides in M08.json, M09.json and the migration lock |
 | M08/M09 follow-up: production chart settings, and M30/M36 calls made while M09 held the patient lock | Held | branch `claude/production-chart-wiring` at `b627e7e9` (contains M08/M09 and M04/M05, merge after both). M08/M09 tests 90/90, chart tests passed on a local Helm 3.22.1. With #505: keep both blocks in the chart values and schema. With `claude/doctor-access-followup`: keep both notes, check that its patient scope check runs before the M30/M36 reads, and run the M08/M09 tests again |
 | M12 appointment reader and PACS launch | Held | branch `claude/m12-imaging-binding`, V148. The modality worklist connection still refuses |
@@ -92,6 +93,7 @@ Re-checked on 3 December 2026 at 03:21, 03:36 and 03:56 UTC: one refused job was
 19. **M02 patient identity proof.** Clerks have no way to obtain the proof number that booking needs. The hospital chooses and connects an identity-proof issuer; booking stays closed until then.
 20. **Bound prints (P01, P02, P08, P13).** The hospital supplies approved preparation text for appointment slips, decides the identifier and card stock for patient cards, approves structured sources for discharge medicines, pending results and follow-up, and decides who signs the operative summary. The system has no signing step for it today. All four prints stay "PREVIEW, NOT VALID" until these and Issue #71 are done.
 21. **Optional production connections.** The site supplies the outbox database password and the short-lived M30 and M36 service tokens. Clinical governance sets the longest allowed scan age and the rule package. The Issue #71 reviewer confirms that M30 and M36 answers may be older by the lock wait (500 ms budget per attempt).
+22. **M06 critical measurements.** A critical value is refused, not recorded, when M37 does not confirm the alert or when the encounter names no responsible clinician. Clinical leads confirm this or choose "record it and show that nobody was alerted". They also activate the reviewed M30 observation package and the critical limits, approve the M36 devices and mappings, and publish the M37 template `M06_CRITICAL_OBSERVATION`. The hospital issues three service identities.
 
 ## Where to resume
 
