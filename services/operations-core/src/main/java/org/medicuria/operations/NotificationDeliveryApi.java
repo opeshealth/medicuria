@@ -80,6 +80,9 @@ public final class NotificationDeliveryApi {
  public ResponseEntity<Void> schedule(@PathVariable UUID itemId,@RequestBody ScheduleRequest r,@AuthenticationPrincipal Jwt jwt){
   Instant at;try{at=Instant.parse(r.at());}catch(RuntimeException e){throw new WorkflowViolation("invalid_schedule");}
   service.schedule(actor(jwt),itemId,at);return ResponseEntity.noContent().build();}
+ /** Receipt (callback) keys live in the secret store; the administrator sees only whether they are set (M37-S03). */
+ @GetMapping("/api/v1/operations/connectors/M37/receipt-keys")
+ public Map<String,Object> receiptKeys(@AuthenticationPrincipal Jwt jwt){var a=actor(jwt);a.require("m37:approve");return signature.status();}
  @GetMapping("/api/v1/operations/connectors/M37/settings")
  public NotificationDeliveryService.Settings settings(@AuthenticationPrincipal Jwt jwt){return service.getSettings(actor(jwt));}
  @PutMapping("/api/v1/operations/connectors/M37/settings")

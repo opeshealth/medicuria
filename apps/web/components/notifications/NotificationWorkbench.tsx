@@ -197,7 +197,7 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
     {sel?.state==="DEAD_LETTERED"&&<div className={styles.grid}>
      <label className={styles.field} htmlFor="rd-why">{t.reason}<input id="rd-why" value={reason} maxLength={200} spellCheck={false} autoComplete="off" onChange={e=>setReason(e.target.value)}/></label>
      <div className={styles.actions}><button type="button" disabled={busy} onClick={redrive}>{t.redrive}</button></div></div>}</div>}
-  {screen==="M37-S03"&&cfg&&<><ProviderShare api={api} lang={lang}/><DeliveryLimits api={api} lang={lang}/></>}
+  {screen==="M37-S03"&&cfg&&<><ProviderShare api={api} lang={lang}/><DeliveryLimits api={api} lang={lang}/><ReceiptKeys lang={lang}/></>}
   {screen==="M37-S03"&&cfg&&<div className={styles.panel}>
    <h2>{t.settingsTitle}</h2><p className={styles.muted}>{t.settingsNote}</p>
    <div className={styles.grid}>
@@ -224,4 +224,15 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
   </div>}
   <p className={styles.footer}>{t.notCertified}</p>
  </section>;
+}
+
+/** M37-S03: whether receipt keys are set. The keys are deployment secrets (secret store); this screen never shows or edits them. */
+function ReceiptKeys({lang}:{lang:"en"|"fr"}){
+ const [state,setState]=useState<{configured:boolean;keyCount:number}|null|"error">(null);
+ useEffect(()=>{void api<{configured:boolean;keyCount:number}>("GET","connectors/M37/receipt-keys").then(r=>setState(r.ok?r.data:"error"));},[]);
+ const fr=lang==="fr";
+ if(state===null)return null;
+ return <div className={styles.panel} role="status"><h3>{fr?"Clés de reçu signé":"Signed receipt keys"}</h3>
+  <p>{state==="error"?(fr?"État non disponible.":"Status not available."):state.configured?(fr?"Les clés de reçu sont définies ("+state.keyCount+"). Elles restent dans le coffre de secrets.":"Receipt keys are set ("+state.keyCount+"). They stay in the secret store.")
+   :(fr?"Les clés de reçu ne sont pas définies : les reçus des fournisseurs sont refusés.":"Receipt keys are not set: provider receipts are refused.")}</p></div>;
 }

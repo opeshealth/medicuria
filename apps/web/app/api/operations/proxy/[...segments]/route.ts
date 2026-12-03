@@ -43,6 +43,8 @@ const mortuaryAudit=new RegExp("^M27/cases/"+uuid+"/audit$");
 // ----- extension points: a module PR adds code ONLY between its own slot markers (keeps parallel PRs conflict-free) -----
 type ExtraQuery={test:(path:string)=>boolean;keys:string[];validate?:(params:URLSearchParams,url:URL)=>string|null};
 const extraGet:RegExp[]=[];
+// M37-S03: whether receipt (callback) keys are set. Read only; the keys stay in the secret store.
+extraGet.push(/^connectors\/M37\/receipt-keys$/);
 const extraPost:RegExp[]=[];
 const extraLimited:RegExp[]=[];
 const extraQuery:ExtraQuery[]=[];
