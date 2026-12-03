@@ -101,7 +101,7 @@ M24 and M26 need governed values and stay off without them. "existing" personas 
 | M28 | `analyticsviewer` | M28 report viewer | analytics | m28:read_operations, m28:read_financial, m28:report_read, m28:report_run, m28:export_request |
 | M28 | `analyticsengineer` | M28 analytics engineer (maker) | analytics | m28:read_operations, m28:report_read, m28:source_manage, m28:metric_manage, m28:report_manage, m28:schedule_manage, m28:quarantine_manage, m28:policy_manage |
 | M28 | `analyticschecker` | M28 analytics checker | analytics | m28:read_operations, m28:report_read, m28:source_verify, m28:metric_approve, m28:report_approve, m28:policy_approve, m28:export_approve, m28:export_download |
-| M29 | `orgeditor` | M29 hierarchy editor | operations | m29:read, m29:create, m29:supersede |
+| M29 | `orgeditor` | M29 hierarchy editor | operations | m29:read, m29:create, m29:supersede, m29:settings_manage |
 | M29 | `orgreviewer` | M29 hierarchy reviewer | operations | m29:read, m29:review, m29:publish, m29:rollback |
 | M30 | `contentauthor` | M30 content author | content | m30:package_read, m30:package_author, m30:package_validate, m30:formulary_read, m30:formulary_edit, m30:mapping_propose, m30:terminology_read, m30:terminology_import, m30:activation_read |
 | M30 | `contentclinicalreviewer` | M30 clinical reviewer | content | m30:package_read, m30:terminology_read, m30:review_clinical, m30:formulary_read, m30:formulary_approve, m30:mapping_approve, m30:approval_revoke |

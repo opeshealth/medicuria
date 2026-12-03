@@ -285,6 +285,7 @@
   "m29:read",
   "m29:review",
   "m29:rollback",
+  "m29:settings_manage",
   "m29:supersede",
   "m30:activation_manage",
   "m30:activation_read",

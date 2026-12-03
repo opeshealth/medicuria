@@ -12,6 +12,7 @@
   {"key": "ops.audit", "service": "operations-core", "table": "medicuria_operations.audit_events", "eventId": "event_id", "actor": "actor_id", "action": "action", "occurredAt": "occurred_at"},
   {"key": "m27.mortuary", "service": "operations-core", "table": "medicuria_operations.mortuary_audit_events", "eventId": "event_id", "actor": "actor_id", "action": "action", "occurredAt": "occurred_at"},
   {"key": "m23.procurement-policy", "service": "operations-core", "table": "medicuria_operations.procurement_policy_audit", "eventId": "audit_id", "actor": "actor_id", "action": "event", "occurredAt": "occurred_at"},
+  {"key": "m29.facility-profile", "service": "operations-core", "table": "medicuria_operations.facility_profile_audit", "eventId": "audit_id", "actor": "actor_id", "action": "event", "occurredAt": "occurred_at"},
   {"key": "m21.procurement-codes", "service": "operations-core", "table": "medicuria_operations.procurement_code_audit", "eventId": "audit_id", "actor": "actor_id", "action": "event", "occurredAt": "occurred_at"},
   {"key": "m13.pharmacy", "service": "pharmacy-core", "table": "medicuria_pharmacy.audit_events", "eventId": "event_id", "actor": "actor_id", "action": "action", "occurredAt": "recorded_at"},
   {"key": "m14.surgery", "service": "operations-core", "table": "medicuria_operations.m14_audit_events", "eventId": "event_id", "actor": "actor_id", "action": "action", "occurredAt": "occurred_at"},

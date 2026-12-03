@@ -1,10 +1,10 @@
 export class OperationsError extends Error{constructor(code:string,public status:number){super(code);}}
-function csrf(){
+export function csrf(){
  if(typeof document==="undefined")return "";
  const pair=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
  return pair?decodeURIComponent(pair.split("=").slice(1).join("=")):"";
 }
-export async function call<T>(path:string,init?:{method:"POST";body:unknown}):Promise<T>{
+export async function call<T>(path:string,init?:{method:"POST"|"PUT";body:unknown}):Promise<T>{
  const res=await fetch("/api/operations/proxy/"+path,{method:init?.method||"GET",credentials:"same-origin",cache:"no-store",
   headers:{"Accept":"application/json",...(init?{"Content-Type":"application/json","x-synq-ops-csrf":csrf()}:{})},
   ...(init?{body:JSON.stringify(init.body)}:{})});

@@ -8,6 +8,7 @@ import {call,OperationsError} from "../../lib/m29/api";
 import {STRINGS,allKeys,treeKey,visibleRows} from "../../lib/m29/hierarchy";
 import type {Hierarchy,Locale,TreeNode} from "../../lib/m29/hierarchy";
 import {M29ScreenFrame,type LoadState} from "./M29ScreenFrame";
+import {FacilitySettings} from "./FacilitySettings";
 
 /** M29-S01: facility hierarchy as a keyboard-operable tree over the server-built read model. */
 export function M29Hierarchy({name,nameFr}:{name:string;nameFr:string}){
@@ -89,5 +90,6 @@ export function M29Hierarchy({name,nameFr}:{name:string;nameFr:string}){
     </>}
    </section>
   </div>}
+  <FacilitySettings locale={locale}/>
  </M29ScreenFrame>;
 }

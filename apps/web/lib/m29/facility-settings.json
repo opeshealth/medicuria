@@ -1,0 +1,1817 @@
+[
+ {
+  "key": "m02.facilityTimeZone",
+  "module": "M02",
+  "labelEn": "Facility time zone",
+  "labelFr": "Fuseau horaire de l'établissement",
+  "type": "text",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "scheduling-core",
+  "readApi": "GET /api/v1/scheduling/facility/settings",
+  "writeApi": "POST /api/v1/scheduling/facility/settings",
+  "screenId": "M02-S05",
+  "permission": "m02:facility_settings",
+  "effect": "immediate",
+  "basis": "IANA time zone database. Owned by M02 and only shown here.",
+  "table": "medicuria_schedule.facility_settings",
+  "state": "working",
+  "clinical": false,
+  "allowed": "IANA",
+  "web": {
+   "read": "/api/scheduling/proxy/facility/settings"
+  }
+ },
+ {
+  "key": "m03.acuityPolicy",
+  "module": "M03",
+  "labelEn": "Triage acuity policy",
+  "labelFr": "Politique de gravité du triage",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/acuity-policy",
+  "writeApi": "POST /api/v1/triage/acuity-policy",
+  "screenId": "M03-S03",
+  "permission": "triage:policy_propose",
+  "effect": "immediate",
+  "basis": "Clinical content approved by a second person.",
+  "table": "triage_acuity_policy_versions",
+  "state": "gap",
+  "clinical": true,
+  "gapEn": "The screen reads the policy in force, but no screen can propose or review a version.",
+  "gapFr": "L'écran lit la politique en vigueur, mais aucun écran ne permet de proposer ou d'examiner une version.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m06.observationPolicy",
+  "module": "M06",
+  "labelEn": "Observation plausibility policy",
+  "labelFr": "Politique de plausibilité des observations",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/observation-policies",
+  "writeApi": "POST /api/v1/clinical/observation-policies",
+  "screenId": "M06-S03",
+  "permission": "observation:policy_propose",
+  "effect": "immediate",
+  "basis": "Clinical content approved by a second person.",
+  "table": "observation_policy_versions",
+  "state": "working",
+  "clinical": true,
+  "gapEn": "Versions are read per observation code on the owner screen.",
+  "gapFr": "Les versions se lisent par code d'observation sur l'écran propriétaire.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m07.safetyConfig",
+  "module": "M07",
+  "labelEn": "Allergy safety configuration",
+  "labelFr": "Configuration de sécurité des allergies",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/safety-config/{kind}/{version}",
+  "writeApi": "POST /api/v1/clinical/safety-config/{kind}",
+  "screenId": "M07-S05",
+  "permission": "safety:config:propose",
+  "effect": "immediate",
+  "basis": "Clinical content approved by a second person.",
+  "table": "safety_governed_config",
+  "state": "working",
+  "clinical": true,
+  "gapEn": "One draft is read by its version. The API has no list.",
+  "gapFr": "Un brouillon se lit par sa version. L'API n'a pas de liste.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m08.ruleAndReleasePolicy",
+  "module": "M08",
+  "labelEn": "Prescribing rule package and release policy",
+  "labelFr": "Règles de prescription et politique de libération",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "",
+  "writeApi": "POST /api/v1/medication/config",
+  "screenId": "M08-S04",
+  "permission": "medication:config:propose",
+  "effect": "immediate",
+  "basis": "Clinical content approved by a second person.",
+  "table": "medication_governed_config",
+  "state": "gap",
+  "clinical": true,
+  "gapEn": "The service can propose and approve. There is no read API and no screen.",
+  "gapFr": "Le service peut proposer et approuver. Il n'y a ni API de lecture ni écran.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m09.administrationPolicy",
+  "module": "M09",
+  "labelEn": "Dose administration policy",
+  "labelFr": "Politique d'administration des doses",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/medication-administration-policies/{version}",
+  "writeApi": "POST /api/v1/clinical/medication-administration-policies",
+  "screenId": "M09-S05",
+  "permission": "medication:policy:propose",
+  "effect": "immediate",
+  "basis": "Clinical content approved by a second person.",
+  "table": "medication_admin_policy",
+  "state": "working",
+  "clinical": true,
+  "gapEn": "One draft is read by its version. The API has no list.",
+  "gapFr": "Un brouillon se lit par sa version. L'API n'a pas de liste.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m10.taskPolicies",
+  "module": "M10",
+  "labelEn": "Nursing task policies",
+  "labelFr": "Politiques des tâches infirmières",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/nursing/policies",
+  "writeApi": "POST /api/v1/clinical/nursing/policies",
+  "screenId": "M10-S01",
+  "permission": "nursing_policy:propose",
+  "effect": "immediate",
+  "basis": "Grace and escalation times are set by the hospital and reviewed by a second nurse leader.",
+  "table": "nursing_task_policies",
+  "state": "form_here",
+  "clinical": true,
+  "web": {
+   "write": {
+    "path": "/api/nursing/proxy/policies",
+    "command": true,
+    "fields": [
+     {
+      "name": "categorySystem",
+      "labelEn": "Category system",
+      "labelFr": "Système de catégorie",
+      "type": "text",
+      "required": true
+     },
+     {
+      "name": "categoryCode",
+      "labelEn": "Category code",
+      "labelFr": "Code de catégorie",
+      "type": "text",
+      "required": true
+     },
+     {
+      "name": "graceSeconds",
+      "labelEn": "Grace time (seconds)",
+      "labelFr": "Délai de grâce (secondes)",
+      "type": "integer",
+      "required": true,
+      "min": 0,
+      "max": 604800
+     },
+     {
+      "name": "critical",
+      "labelEn": "Critical task",
+      "labelFr": "Tâche critique",
+      "type": "boolean"
+     },
+     {
+      "name": "requiresVerification",
+      "labelEn": "Second check required",
+      "labelFr": "Seconde vérification requise",
+      "type": "boolean"
+     },
+     {
+      "name": "escalateAfterSeconds",
+      "labelEn": "Escalate after (seconds), required for critical tasks only",
+      "labelFr": "Escalade après (secondes), tâches critiques seulement",
+      "type": "integer",
+      "min": 1,
+      "max": 604800
+     },
+     {
+      "name": "sourceRef",
+      "labelEn": "Source document",
+      "labelFr": "Document source",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ]
+   },
+   "read": "/api/nursing/proxy/policies"
+  }
+ },
+ {
+  "key": "m11.config.ESCALATION_TIMER",
+  "module": "M11",
+  "labelEn": "Critical result escalation time",
+  "labelFr": "Délai d'escalade des résultats critiques",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/config/ESCALATION_TIMER",
+  "writeApi": "POST /api/v1/clinical/lab/config/ESCALATION_TIMER",
+  "screenId": "M11-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Laboratory content approved by a second person.",
+  "table": "lab_config_versions",
+  "state": "form_here",
+  "clinical": true,
+  "web": {
+   "write": {
+    "path": "/api/lab/proxy/config/ESCALATION_TIMER",
+    "command": true,
+    "fields": [
+     {
+      "name": "timerSeconds",
+      "labelEn": "Escalate after (seconds)",
+      "labelFr": "Escalade après (secondes)",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 604800
+     },
+     {
+      "name": "escalateToRoleCode",
+      "labelEn": "Escalate to role code",
+      "labelFr": "Code du rôle destinataire",
+      "type": "text",
+      "required": true
+     },
+     {
+      "name": "sourceRef",
+      "labelEn": "Source document",
+      "labelFr": "Document source",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ]
+   },
+   "read": "/api/lab/proxy/config/ESCALATION_TIMER"
+  }
+ },
+ {
+  "key": "m11.config.REJECTION_REASON",
+  "module": "M11",
+  "labelEn": "Specimen rejection reasons",
+  "labelFr": "Motifs de rejet des échantillons",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/config/REJECTION_REASON",
+  "writeApi": "POST /api/v1/clinical/lab/config/REJECTION_REASON",
+  "screenId": "M11-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Laboratory content approved by a second person.",
+  "table": "lab_config_versions",
+  "state": "form_here",
+  "clinical": true,
+  "web": {
+   "write": {
+    "path": "/api/lab/proxy/config/REJECTION_REASON",
+    "command": true,
+    "fields": [
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason code",
+      "labelFr": "Code du motif",
+      "type": "text",
+      "required": true
+     },
+     {
+      "name": "display",
+      "labelEn": "Reason text",
+      "labelFr": "Libellé du motif",
+      "type": "text",
+      "required": true,
+      "max": 200
+     },
+     {
+      "name": "sourceRef",
+      "labelEn": "Source document",
+      "labelFr": "Document source",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ]
+   },
+   "read": "/api/lab/proxy/config/REJECTION_REASON"
+  }
+ },
+ {
+  "key": "m11.config.REFERENCE_INTERVAL",
+  "module": "M11",
+  "labelEn": "Reference intervals",
+  "labelFr": "Intervalles de référence",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/config/REFERENCE_INTERVAL",
+  "writeApi": "POST /api/v1/clinical/lab/config/REFERENCE_INTERVAL",
+  "screenId": "M11-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Laboratory content approved by a second person.",
+  "table": "lab_config_versions",
+  "state": "form_here",
+  "clinical": true,
+  "web": {
+   "write": {
+    "path": "/api/lab/proxy/config/REFERENCE_INTERVAL",
+    "command": true,
+    "fields": [
+     {
+      "name": "testCode",
+      "labelEn": "Test code",
+      "labelFr": "Code du test",
+      "type": "text",
+      "required": true
+     },
+     {
+      "name": "analyteCode",
+      "labelEn": "Analyte code",
+      "labelFr": "Code de l'analyte",
+      "type": "text",
+      "required": true
+     },
+     {
+      "name": "unit",
+      "labelEn": "Unit",
+      "labelFr": "Unité",
+      "type": "text",
+      "required": true
+     },
+     {
+      "name": "lowerBound",
+      "labelEn": "Lower bound",
+      "labelFr": "Borne inférieure",
+      "type": "text"
+     },
+     {
+      "name": "upperBound",
+      "labelEn": "Upper bound",
+      "labelFr": "Borne supérieure",
+      "type": "text"
+     },
+     {
+      "name": "sourceRef",
+      "labelEn": "Source document",
+      "labelFr": "Document source",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ]
+   },
+   "read": "/api/lab/proxy/config/REFERENCE_INTERVAL"
+  }
+ },
+ {
+  "key": "m11.config.CRITICAL_LIMIT",
+  "module": "M11",
+  "labelEn": "Critical limits",
+  "labelFr": "Seuils critiques",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/config/CRITICAL_LIMIT",
+  "writeApi": "POST /api/v1/clinical/lab/config/CRITICAL_LIMIT",
+  "screenId": "M11-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Laboratory content approved by a second person.",
+  "table": "lab_config_versions",
+  "state": "form_here",
+  "clinical": true,
+  "web": {
+   "write": {
+    "path": "/api/lab/proxy/config/CRITICAL_LIMIT",
+    "command": true,
+    "fields": [
+     {
+      "name": "testCode",
+      "labelEn": "Test code",
+      "labelFr": "Code du test",
+      "type": "text",
+      "required": true
+     },
+     {
+      "name": "analyteCode",
+      "labelEn": "Analyte code",
+      "labelFr": "Code de l'analyte",
+      "type": "text",
+      "required": true
+     },
+     {
+      "name": "unit",
+      "labelEn": "Unit",
+      "labelFr": "Unité",
+      "type": "text",
+      "required": true
+     },
+     {
+      "name": "lowerBound",
+      "labelEn": "Lower bound",
+      "labelFr": "Borne inférieure",
+      "type": "text"
+     },
+     {
+      "name": "upperBound",
+      "labelEn": "Upper bound",
+      "labelFr": "Borne supérieure",
+      "type": "text"
+     },
+     {
+      "name": "sourceRef",
+      "labelEn": "Source document",
+      "labelFr": "Document source",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ]
+   },
+   "read": "/api/lab/proxy/config/CRITICAL_LIMIT"
+  }
+ },
+ {
+  "key": "m11.config.TEST",
+  "module": "M11",
+  "labelEn": "Laboratory tests and panels",
+  "labelFr": "Analyses et panels du laboratoire",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/config/TEST",
+  "writeApi": "POST /api/v1/clinical/lab/config/TEST",
+  "screenId": "M11-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Laboratory content approved by a second person.",
+  "table": "lab_config_versions",
+  "state": "form_here",
+  "clinical": true,
+  "web": {
+   "write": {
+    "path": "/api/lab/proxy/config/TEST",
+    "command": true,
+    "fields": [
+     {
+      "name": "testCode",
+      "labelEn": "Test code",
+      "labelFr": "Code du test",
+      "type": "text",
+      "required": true
+     },
+     {
+      "name": "display",
+      "labelEn": "Name",
+      "labelFr": "Nom",
+      "type": "text",
+      "required": true,
+      "max": 200
+     },
+     {
+      "name": "terminologySystem",
+      "labelEn": "Terminology system",
+      "labelFr": "Système terminologique",
+      "type": "text",
+      "required": true
+     },
+     {
+      "name": "terminologyCode",
+      "labelEn": "Terminology code",
+      "labelFr": "Code terminologique",
+      "type": "text",
+      "required": true
+     },
+     {
+      "name": "specimenTypeCode",
+      "labelEn": "Specimen type code",
+      "labelFr": "Code du type d'échantillon",
+      "type": "text",
+      "required": true
+     },
+     {
+      "name": "requiredAnalytes",
+      "labelEn": "Required analyte codes, separated by commas",
+      "labelFr": "Codes des analytes requis, séparés par des virgules",
+      "type": "list",
+      "required": true
+     },
+     {
+      "name": "sourceRef",
+      "labelEn": "Source document",
+      "labelFr": "Document source",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ]
+   },
+   "read": "/api/lab/proxy/config/TEST"
+  }
+ },
+ {
+  "key": "m12.config.SCHEDULING_RESOURCE",
+  "module": "M12",
+  "labelEn": "Imaging rooms and devices",
+  "labelFr": "Salles et appareils d'imagerie",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/imaging/config/scheduling-resources",
+  "writeApi": "POST /api/v1/imaging/config",
+  "screenId": "M12-S03",
+  "permission": "imaging:config-draft",
+  "effect": "immediate",
+  "basis": "Imaging content approved by a second person.",
+  "table": "imaging_config_items",
+  "state": "form_here",
+  "clinical": true,
+  "web": {
+   "write": {
+    "path": "/api/imaging/proxy/config",
+    "command": true,
+    "fixed": {
+     "kind": "SCHEDULING_RESOURCE"
+    },
+    "fields": [
+     {
+      "name": "key",
+      "labelEn": "Key",
+      "labelFr": "Clé",
+      "type": "text",
+      "required": true
+     },
+     {
+      "name": "content",
+      "labelEn": "Content (JSON object)",
+      "labelFr": "Contenu (objet JSON)",
+      "type": "json",
+      "required": true
+     }
+    ]
+   },
+   "read": "/api/imaging/proxy/config/scheduling-resources"
+  }
+ },
+ {
+  "key": "m12.config.SCREENING_PROTOCOL",
+  "module": "M12",
+  "labelEn": "Imaging screening questions",
+  "labelFr": "Questions de dépistage en imagerie",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/imaging/config/screening-protocols",
+  "writeApi": "POST /api/v1/imaging/config",
+  "screenId": "M12-S02",
+  "permission": "imaging:config-draft",
+  "effect": "immediate",
+  "basis": "Imaging content approved by a second person.",
+  "table": "imaging_config_items",
+  "state": "form_here",
+  "clinical": true,
+  "web": {
+   "write": {
+    "path": "/api/imaging/proxy/config",
+    "command": true,
+    "fixed": {
+     "kind": "SCREENING_PROTOCOL"
+    },
+    "fields": [
+     {
+      "name": "key",
+      "labelEn": "Key",
+      "labelFr": "Clé",
+      "type": "text",
+      "required": true
+     },
+     {
+      "name": "content",
+      "labelEn": "Content (JSON object)",
+      "labelFr": "Contenu (objet JSON)",
+      "type": "json",
+      "required": true
+     }
+    ]
+   },
+   "read": "/api/imaging/proxy/config/screening-protocols"
+  }
+ },
+ {
+  "key": "m12.config.REPORT_TEMPLATE",
+  "module": "M12",
+  "labelEn": "Radiology report templates",
+  "labelFr": "Modèles de compte rendu de radiologie",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/imaging/config/report-templates",
+  "writeApi": "POST /api/v1/imaging/config",
+  "screenId": "M12-S06",
+  "permission": "imaging:config-draft",
+  "effect": "immediate",
+  "basis": "Imaging content approved by a second person.",
+  "table": "imaging_config_items",
+  "state": "form_here",
+  "clinical": true,
+  "web": {
+   "write": {
+    "path": "/api/imaging/proxy/config",
+    "command": true,
+    "fixed": {
+     "kind": "REPORT_TEMPLATE"
+    },
+    "fields": [
+     {
+      "name": "key",
+      "labelEn": "Key",
+      "labelFr": "Clé",
+      "type": "text",
+      "required": true
+     },
+     {
+      "name": "content",
+      "labelEn": "Content (JSON object)",
+      "labelFr": "Contenu (objet JSON)",
+      "type": "json",
+      "required": true
+     }
+    ]
+   },
+   "read": "/api/imaging/proxy/config/report-templates"
+  }
+ },
+ {
+  "key": "m12.config.CRITICAL_FINDING_DEFINITION",
+  "module": "M12",
+  "labelEn": "Critical finding definitions",
+  "labelFr": "Définitions des constats critiques",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/imaging/config/critical-finding-definitions",
+  "writeApi": "POST /api/v1/imaging/config",
+  "screenId": "M12-S06",
+  "permission": "imaging:config-draft",
+  "effect": "immediate",
+  "basis": "Imaging content approved by a second person.",
+  "table": "imaging_config_items",
+  "state": "form_here",
+  "clinical": true,
+  "web": {
+   "write": {
+    "path": "/api/imaging/proxy/config",
+    "command": true,
+    "fixed": {
+     "kind": "CRITICAL_FINDING_DEFINITION"
+    },
+    "fields": [
+     {
+      "name": "key",
+      "labelEn": "Key",
+      "labelFr": "Clé",
+      "type": "text",
+      "required": true
+     },
+     {
+      "name": "content",
+      "labelEn": "Content (JSON object)",
+      "labelFr": "Contenu (objet JSON)",
+      "type": "json",
+      "required": true
+     }
+    ]
+   },
+   "read": "/api/imaging/proxy/config/critical-finding-definitions"
+  }
+ },
+ {
+  "key": "m13.governedConfig",
+  "module": "M13",
+  "labelEn": "Controlled medicine rules, reasons and checks",
+  "labelFr": "Règles des médicaments contrôlés, motifs et contrôles",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/config/{kind}",
+  "writeApi": "POST /api/v1/pharmacy/config/{kind}",
+  "screenId": "M13-S03",
+  "permission": "see pharmacy-core Api",
+  "effect": "immediate",
+  "basis": "Controlled medicine content approved by a second person.",
+  "table": "medicuria_pharmacy.governed_config_versions",
+  "state": "gap",
+  "clinical": true,
+  "gapEn": "The API works, but the browser proxy deliberately refuses configuration writes (tests/m13_pharmacy_web.test.mjs). No form.",
+  "gapFr": "L'API fonctionne, mais le proxy web refuse volontairement les écritures de configuration. Aucun formulaire.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m14.config",
+  "module": "M14",
+  "labelEn": "Theatre procedures, rooms, checklist and criteria",
+  "labelFr": "Interventions, salles, liste de contrôle et critères du bloc",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M14/config",
+  "writeApi": "POST /api/v1/operations/M14/config",
+  "screenId": "M14-S01",
+  "permission": "m14:configure",
+  "effect": "immediate",
+  "basis": "Theatre content approved by a second person.",
+  "table": "medicuria_operations.m14_config_entries",
+  "state": "form_here",
+  "clinical": true,
+  "web": {
+   "write": {
+    "path": "/api/operations/proxy/M14/config",
+    "command": true,
+    "fields": [
+     {
+      "name": "kind",
+      "labelEn": "Kind",
+      "labelFr": "Type",
+      "type": "select",
+      "required": true,
+      "options": [
+       "PROCEDURE",
+       "ROOM",
+       "CHECKLIST_ITEM",
+       "MONITORING_FIELD",
+       "COUNT_ITEM",
+       "RECOVERY_CRITERION",
+       "DESTINATION",
+       "EMERGENCY_REASON"
+      ]
+     },
+     {
+      "name": "code",
+      "labelEn": "Code",
+      "labelFr": "Code",
+      "type": "text",
+      "required": true
+     },
+     {
+      "name": "phase",
+      "labelEn": "Phase, for checklist items only",
+      "labelFr": "Phase, pour la liste de contrôle seulement",
+      "type": "select",
+      "options": [
+       "SIGN_IN",
+       "TIME_OUT",
+       "SIGN_OUT"
+      ]
+     },
+     {
+      "name": "labelEn",
+      "labelEn": "English label",
+      "labelFr": "Libellé anglais",
+      "type": "text",
+      "required": true,
+      "max": 200
+     },
+     {
+      "name": "labelFr",
+      "labelEn": "French label",
+      "labelFr": "Libellé français",
+      "type": "text",
+      "required": true,
+      "max": 200
+     },
+     {
+      "name": "requiresLaterality",
+      "labelEn": "Side must be recorded",
+      "labelFr": "Côté obligatoire",
+      "type": "boolean"
+     }
+    ]
+   },
+   "read": "/api/operations/proxy/M14/config"
+  }
+ },
+ {
+  "key": "m15.compat",
+  "module": "M15",
+  "labelEn": "Blood compatibility policy",
+  "labelFr": "Politique de compatibilité sanguine",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M15/policy-status",
+  "writeApi": "",
+  "screenId": "M15-S03",
+  "permission": "none",
+  "effect": "immediate",
+  "basis": "Blood bank content. No API may write it.",
+  "table": "medicuria_operations.blood_compat_policy",
+  "state": "gap",
+  "clinical": true,
+  "gapEn": "The API reports only how many rules exist. The database owner loads the content. There is no write API or form.",
+  "gapFr": "L'API indique seulement le nombre de règles. Le propriétaire de la base charge le contenu. Ni API d'écriture ni formulaire.",
+  "web": {
+   "read": "/api/m15/proxy/policy"
+  }
+ },
+ {
+  "key": "m15.screening",
+  "module": "M15",
+  "labelEn": "Blood screening policy",
+  "labelFr": "Politique de dépistage du sang",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M15/policy-status",
+  "writeApi": "",
+  "screenId": "M15-S02",
+  "permission": "none",
+  "effect": "immediate",
+  "basis": "Blood bank content. No API may write it.",
+  "table": "medicuria_operations.blood_screening_policy",
+  "state": "gap",
+  "clinical": true,
+  "gapEn": "The API reports only how many rules exist. The database owner loads the content. There is no write API or form.",
+  "gapFr": "L'API indique seulement le nombre de règles. Le propriétaire de la base charge le contenu. Ni API d'écriture ni formulaire.",
+  "web": {
+   "read": "/api/m15/proxy/policy"
+  }
+ },
+ {
+  "key": "m17.packagesAndPathways",
+  "module": "M17",
+  "labelEn": "Specialty packages, pathways and closure reasons",
+  "labelFr": "Modules de spécialité, parcours et motifs de clôture",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "specialty-core",
+  "readApi": "GET /api/v1/specialty/config",
+  "writeApi": "POST /api/v1/specialty/config/packages",
+  "screenId": "M17-S01",
+  "permission": "m17:configure",
+  "effect": "immediate",
+  "basis": "Clinical content approved by a second person.",
+  "table": "medicuria_specialty configuration tables",
+  "state": "working",
+  "clinical": true,
+  "web": {
+   "read": "/api/specialty/proxy/config"
+  }
+ },
+ {
+  "key": "m18.portalCodes",
+  "module": "M18",
+  "labelEn": "Portal relationships, scopes, services and care teams",
+  "labelFr": "Relations, portées, services et équipes du portail",
+  "type": "list",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "portal-core",
+  "readApi": "GET /api/v1/portal/config",
+  "writeApi": "POST /api/v1/portal/config",
+  "screenId": "M18-S07",
+  "permission": "m18:config_manage",
+  "effect": "immediate",
+  "basis": "Codes chosen by the hospital. Ships empty.",
+  "table": "medicuria_portal.config_values",
+  "state": "form_here",
+  "clinical": false,
+  "web": {
+   "read": "/api/m18/proxy/config",
+   "write": {
+    "path": "/api/m18/proxy/config",
+    "fields": [
+     {
+      "name": "kind",
+      "labelEn": "Kind",
+      "labelFr": "Type",
+      "type": "select",
+      "required": true,
+      "options": [
+       "RELATIONSHIP",
+       "SCOPE",
+       "SERVICE",
+       "TEAM"
+      ]
+     },
+     {
+      "name": "code",
+      "labelEn": "Code",
+      "labelFr": "Code",
+      "type": "text",
+      "required": true
+     },
+     {
+      "name": "active",
+      "labelEn": "In use",
+      "labelFr": "Actif",
+      "type": "boolean"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "m19.currencies",
+  "module": "M19",
+  "labelEn": "Billing currencies",
+  "labelFr": "Devises de facturation",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/billing/config/currencies",
+  "writeApi": "POST /api/v1/operations/M19/billing/config/currencies",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "basis": "Set by finance and approved by a second person. Ships empty.",
+  "table": "medicuria_operations.m19_currencies",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "read": "/api/m19/proxy/config/currencies"
+  }
+ },
+ {
+  "key": "m19.tariff-prices",
+  "module": "M19",
+  "labelEn": "Tariffs and prices",
+  "labelFr": "Tarifs et prix",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/billing/config/tariff-prices",
+  "writeApi": "POST /api/v1/operations/M19/billing/config/tariff-prices",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "basis": "Set by finance and approved by a second person. Ships empty.",
+  "table": "medicuria_operations.m19_tariff_prices",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "read": "/api/m19/proxy/config/tariff-prices"
+  }
+ },
+ {
+  "key": "m19.charge-codes",
+  "module": "M19",
+  "labelEn": "Charge codes",
+  "labelFr": "Codes de facturation",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/billing/config/charge-codes",
+  "writeApi": "POST /api/v1/operations/M19/billing/config/charge-codes",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "basis": "Set by finance and approved by a second person. Ships empty.",
+  "table": "medicuria_operations.m19_charge_codes",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "read": "/api/m19/proxy/config/charge-codes"
+  }
+ },
+ {
+  "key": "m19.tax-rates",
+  "module": "M19",
+  "labelEn": "Tax rates",
+  "labelFr": "Taux de taxe",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/billing/config/tax-rates",
+  "writeApi": "POST /api/v1/operations/M19/billing/config/tax-rates",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "basis": "Set by finance and approved by a second person. Ships empty.",
+  "table": "medicuria_operations.m19_tax_rates",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "read": "/api/m19/proxy/config/tax-rates"
+  }
+ },
+ {
+  "key": "m19.tender-types",
+  "module": "M19",
+  "labelEn": "Payment methods",
+  "labelFr": "Moyens de paiement",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/billing/config/tender-types",
+  "writeApi": "POST /api/v1/operations/M19/billing/config/tender-types",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "basis": "Set by finance and approved by a second person. Ships empty.",
+  "table": "medicuria_operations.m19_tender_types",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "read": "/api/m19/proxy/config/tender-types"
+  }
+ },
+ {
+  "key": "m19.ledger-accounts",
+  "module": "M19",
+  "labelEn": "Ledger accounts",
+  "labelFr": "Comptes du grand livre",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/billing/config/ledger-accounts",
+  "writeApi": "POST /api/v1/operations/M19/billing/config/ledger-accounts",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "basis": "Set by finance and approved by a second person. Ships empty.",
+  "table": "medicuria_operations.m19_ledger_accounts",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "read": "/api/m19/proxy/config/ledger-accounts"
+  }
+ },
+ {
+  "key": "m19.system-accounts",
+  "module": "M19",
+  "labelEn": "System accounts",
+  "labelFr": "Comptes système",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/billing/config/system-accounts",
+  "writeApi": "POST /api/v1/operations/M19/billing/config/system-accounts",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "basis": "Set by finance and approved by a second person. Ships empty.",
+  "table": "medicuria_operations.m19_system_accounts",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "read": "/api/m19/proxy/config/system-accounts"
+  }
+ },
+ {
+  "key": "m19.printTemplates",
+  "module": "M19",
+  "labelEn": "Billing document identity and wording",
+  "labelFr": "Identité et textes des documents de facturation",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/billing/print/templates",
+  "writeApi": "POST /api/v1/operations/M19/billing/print/templates",
+  "screenId": "M19-S05",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "basis": "Issuer identity and legal wording, approved by a second person. Ships empty.",
+  "table": "medicuria_operations.m19_print_templates",
+  "state": "form_here",
+  "clinical": false,
+  "web": {
+   "write": {
+    "path": "/api/m19/proxy/print/templates",
+    "fields": [
+     {
+      "name": "docCode",
+      "labelEn": "Document",
+      "labelFr": "Document",
+      "type": "select",
+      "required": true,
+      "options": [
+       "P10",
+       "P11",
+       "DOC-M19-03",
+       "DOC-M19-04",
+       "DOC-M19-05",
+       "DOC-M19-06",
+       "DOC-M19-07",
+       "DOC-M19-08",
+       "DOC-M19-09"
+      ]
+     },
+     {
+      "name": "locale",
+      "labelEn": "Language",
+      "labelFr": "Langue",
+      "type": "select",
+      "required": true,
+      "options": [
+       "en",
+       "fr"
+      ]
+     },
+     {
+      "name": "issuerName",
+      "labelEn": "Issuer name",
+      "labelFr": "Nom de l'émetteur",
+      "type": "text",
+      "required": true,
+      "max": 240
+     },
+     {
+      "name": "issuerTaxId",
+      "labelEn": "Tax number",
+      "labelFr": "Numéro fiscal",
+      "type": "text",
+      "max": 120
+     },
+     {
+      "name": "issuerAddress",
+      "labelEn": "Address",
+      "labelFr": "Adresse",
+      "type": "text",
+      "max": 500
+     },
+     {
+      "name": "seriesLabel",
+      "labelEn": "Number series label",
+      "labelFr": "Libellé de la série",
+      "type": "text",
+      "max": 60
+     },
+     {
+      "name": "footerText",
+      "labelEn": "Footer text",
+      "labelFr": "Pied de page",
+      "type": "text",
+      "max": 2000
+     },
+     {
+      "name": "legalNoticeText",
+      "labelEn": "Legal notice",
+      "labelFr": "Mention légale",
+      "type": "text",
+      "max": 4000
+     }
+    ]
+   },
+   "decision": {
+    "path": "/api/m19/proxy/print/templates/{id}/approve",
+    "idField": "templateId",
+    "statusField": "status",
+    "statusValue": "DRAFT"
+   },
+   "read": "/api/m19/proxy/print/templates"
+  }
+ },
+ {
+  "key": "m20.payerRules",
+  "module": "M20",
+  "labelEn": "Payer rules",
+  "labelFr": "Règles des payeurs",
+  "type": "list",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "insurance-core",
+  "readApi": "GET /api/v1/insurance/payers/{id}/rules",
+  "writeApi": "POST /api/v1/insurance/payers/{id}/rules",
+  "screenId": "M20-S01",
+  "permission": "m20:configure",
+  "effect": "immediate",
+  "basis": "Contract rules of each payer. Ships empty.",
+  "table": "medicuria_insurance.payer_rules",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "The API works, but the browser proxy deliberately refuses payer configuration (tests/m20_insurance_web.test.mjs). No form.",
+  "gapFr": "L'API fonctionne, mais le proxy web refuse volontairement la configuration des payeurs. Aucun formulaire.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m21.procurementPolicy",
+  "module": "M21",
+  "labelEn": "Procurement policy",
+  "labelFr": "Politique d'achat",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M21/procurement/policy",
+  "writeApi": "POST /api/v1/operations/M21/procurement/policy",
+  "screenId": "M21-S01",
+  "permission": "m21:configure",
+  "effect": "immediate",
+  "basis": "Set by procurement and activated by a second person.",
+  "table": "medicuria_operations.procurement_policy",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "read": "/api/operations/proxy/M21/procurement/policy"
+  }
+ },
+ {
+  "key": "m21.codeSets",
+  "module": "M21",
+  "labelEn": "Procurement code lists",
+  "labelFr": "Listes de codes d'achat",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M21/procurement/code-sets",
+  "writeApi": "POST /api/v1/operations/M21/procurement/code-sets/{codeSet}/codes",
+  "screenId": "M21-S01",
+  "permission": "m21:configure",
+  "effect": "immediate",
+  "basis": "Set by procurement and activated by a second person. Ships empty.",
+  "table": "medicuria_operations procurement code tables",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "read": "/api/operations/proxy/M21/procurement/code-sets"
+  }
+ },
+ {
+  "key": "m22.reorderLevels",
+  "module": "M22",
+  "labelEn": "Stock reorder levels",
+  "labelFr": "Seuils de réapprovisionnement",
+  "type": "list",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/stores/reports/reorder",
+  "writeApi": "POST /api/v1/operations/M22/stores/items/{itemId}/reorder-level",
+  "screenId": "M22-S01",
+  "permission": "m22:reorder",
+  "effect": "immediate",
+  "basis": "Set per stock item by stores.",
+  "table": "medicuria_operations.stock_reorder_levels",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "read": "/api/operations/proxy/M22/stores/reports/reorder"
+  }
+ },
+ {
+  "key": "m23.maintenancePolicy",
+  "module": "M23",
+  "labelEn": "Preventive maintenance intervals",
+  "labelFr": "Intervalles de maintenance préventive",
+  "type": "versions",
+  "default": "Safe default per safety class",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M23/maintenance/policies",
+  "writeApi": "POST /api/v1/operations/M23/maintenance/policies",
+  "screenId": "M23-S03",
+  "permission": "m23:pm_propose",
+  "effect": "immediate",
+  "basis": "A safe default per safety class applies until the facility approves its own policy.",
+  "table": "medicuria_operations.pm_policy_versions",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "The API works and needs a second person, but the browser proxy deliberately refuses this write. No form.",
+  "gapFr": "L'API fonctionne et exige une seconde personne, mais le proxy web refuse volontairement cette écriture. Aucun formulaire.",
+  "web": {
+   "read": "/api/operations/proxy/M23/maintenance/policies"
+  }
+ },
+ {
+  "key": "m24.shiftTemplates",
+  "module": "M24",
+  "labelEn": "Shift templates",
+  "labelFr": "Modèles de service",
+  "type": "list",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/shift-templates",
+  "writeApi": "POST /api/v1/hr/shift-templates",
+  "screenId": "M24-S03",
+  "permission": "m24:roster_manage",
+  "effect": "immediate",
+  "basis": "Shift hours chosen by the hospital.",
+  "table": "medicuria_hr.shift_templates",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "read": "/api/hr/proxy/shift-templates"
+  }
+ },
+ {
+  "key": "m24.payrollRuleSets",
+  "module": "M24",
+  "labelEn": "Payroll rule sets",
+  "labelFr": "Jeux de règles de paie",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/rule-sets",
+  "writeApi": "POST /api/v1/hr/rule-sets",
+  "screenId": "M24-S05",
+  "permission": "m24:rules_manage",
+  "effect": "immediate",
+  "basis": "Set by payroll and approved by a second person.",
+  "table": "medicuria_hr.rule_sets",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "read": "/api/hr/proxy/rule-sets"
+  }
+ },
+ {
+  "key": "m28.suppressionPolicies",
+  "module": "M28",
+  "labelEn": "Small number suppression in reports",
+  "labelFr": "Masquage des petits effectifs dans les rapports",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "analytics-core",
+  "readApi": "GET /api/v1/analytics/suppression-policies",
+  "writeApi": "POST /api/v1/analytics/suppression-policies",
+  "screenId": "M28-S05",
+  "permission": "m28:policy_manage",
+  "effect": "immediate",
+  "basis": "Privacy protection approved by a second person.",
+  "table": "medicuria_analytics.suppression_policies",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "read": "/api/analytics/proxy/suppression-policies"
+  }
+ },
+ {
+  "key": "m29.facilityProfile.hospitalName",
+  "module": "M29",
+  "labelEn": "Hospital name on screens and prints",
+  "labelFr": "Nom de l'hôpital sur les écrans et impressions",
+  "type": "text",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M29/facility-profile",
+  "writeApi": "PUT /api/v1/operations/M29/facility-profile",
+  "screenId": "M29-S01",
+  "permission": "m29:settings_manage",
+  "effect": "immediate",
+  "basis": "Shared value with no other owner module. ISO 4217 currency and ISO 639-1 language codes. No name or currency is assumed until an administrator saves one.",
+  "table": "medicuria_operations.facility_profile_versions",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "valuePath": "values.hospitalName",
+   "read": "/api/operations/proxy/M29/facility-profile"
+  },
+  "max": 160
+ },
+ {
+  "key": "m29.facilityProfile.defaultCurrency",
+  "module": "M29",
+  "labelEn": "Default currency",
+  "labelFr": "Devise par défaut",
+  "type": "text",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M29/facility-profile",
+  "writeApi": "PUT /api/v1/operations/M29/facility-profile",
+  "screenId": "M29-S01",
+  "permission": "m29:settings_manage",
+  "effect": "immediate",
+  "basis": "Shared value with no other owner module. ISO 4217 currency and ISO 639-1 language codes. No name or currency is assumed until an administrator saves one.",
+  "table": "medicuria_operations.facility_profile_versions",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "valuePath": "values.defaultCurrency",
+   "read": "/api/operations/proxy/M29/facility-profile"
+  },
+  "allowed": "ISO 4217"
+ },
+ {
+  "key": "m29.facilityProfile.defaultLanguage",
+  "module": "M29",
+  "labelEn": "Default language",
+  "labelFr": "Langue par défaut",
+  "type": "select",
+  "default": "en",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M29/facility-profile",
+  "writeApi": "PUT /api/v1/operations/M29/facility-profile",
+  "screenId": "M29-S01",
+  "permission": "m29:settings_manage",
+  "effect": "immediate",
+  "basis": "Shared value with no other owner module. ISO 4217 currency and ISO 639-1 language codes. No name or currency is assumed until an administrator saves one.",
+  "table": "medicuria_operations.facility_profile_versions",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "valuePath": "values.defaultLanguage",
+   "read": "/api/operations/proxy/M29/facility-profile"
+  },
+  "allowed": [
+   "en",
+   "fr"
+  ]
+ },
+ {
+  "key": "m29.facilityProfile.dateFormat",
+  "module": "M29",
+  "labelEn": "Date format",
+  "labelFr": "Format de date",
+  "type": "select",
+  "default": "DD/MM/YYYY",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M29/facility-profile",
+  "writeApi": "PUT /api/v1/operations/M29/facility-profile",
+  "screenId": "M29-S01",
+  "permission": "m29:settings_manage",
+  "effect": "immediate",
+  "basis": "Shared value with no other owner module. ISO 4217 currency and ISO 639-1 language codes. No name or currency is assumed until an administrator saves one.",
+  "table": "medicuria_operations.facility_profile_versions",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "valuePath": "values.dateFormat",
+   "read": "/api/operations/proxy/M29/facility-profile"
+  },
+  "allowed": [
+   "DD/MM/YYYY",
+   "MM/DD/YYYY",
+   "YYYY-MM-DD"
+  ]
+ },
+ {
+  "key": "m29.facilityProfile.timeFormat",
+  "module": "M29",
+  "labelEn": "Time format",
+  "labelFr": "Format de l'heure",
+  "type": "select",
+  "default": "24H",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M29/facility-profile",
+  "writeApi": "PUT /api/v1/operations/M29/facility-profile",
+  "screenId": "M29-S01",
+  "permission": "m29:settings_manage",
+  "effect": "immediate",
+  "basis": "Shared value with no other owner module. ISO 4217 currency and ISO 639-1 language codes. No name or currency is assumed until an administrator saves one.",
+  "table": "medicuria_operations.facility_profile_versions",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "valuePath": "values.timeFormat",
+   "read": "/api/operations/proxy/M29/facility-profile"
+  },
+  "allowed": [
+   "24H",
+   "12H"
+  ]
+ },
+ {
+  "key": "m29.facilityProfile.address",
+  "module": "M29",
+  "labelEn": "Address on prints",
+  "labelFr": "Adresse sur les impressions",
+  "type": "text",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M29/facility-profile",
+  "writeApi": "PUT /api/v1/operations/M29/facility-profile",
+  "screenId": "M29-S01",
+  "permission": "m29:settings_manage",
+  "effect": "immediate",
+  "basis": "Shared value with no other owner module. ISO 4217 currency and ISO 639-1 language codes. No name or currency is assumed until an administrator saves one.",
+  "table": "medicuria_operations.facility_profile_versions",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "valuePath": "values.address",
+   "read": "/api/operations/proxy/M29/facility-profile"
+  },
+  "max": 400
+ },
+ {
+  "key": "m29.facilityProfile.phone",
+  "module": "M29",
+  "labelEn": "Telephone on prints",
+  "labelFr": "Téléphone sur les impressions",
+  "type": "text",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M29/facility-profile",
+  "writeApi": "PUT /api/v1/operations/M29/facility-profile",
+  "screenId": "M29-S01",
+  "permission": "m29:settings_manage",
+  "effect": "immediate",
+  "basis": "Shared value with no other owner module. ISO 4217 currency and ISO 639-1 language codes. No name or currency is assumed until an administrator saves one.",
+  "table": "medicuria_operations.facility_profile_versions",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "valuePath": "values.phone",
+   "read": "/api/operations/proxy/M29/facility-profile"
+  },
+  "max": 40
+ },
+ {
+  "key": "m29.facilityProfile.email",
+  "module": "M29",
+  "labelEn": "Email on prints",
+  "labelFr": "E-mail sur les impressions",
+  "type": "text",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M29/facility-profile",
+  "writeApi": "PUT /api/v1/operations/M29/facility-profile",
+  "screenId": "M29-S01",
+  "permission": "m29:settings_manage",
+  "effect": "immediate",
+  "basis": "Shared value with no other owner module. ISO 4217 currency and ISO 639-1 language codes. No name or currency is assumed until an administrator saves one.",
+  "table": "medicuria_operations.facility_profile_versions",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "valuePath": "values.email",
+   "read": "/api/operations/proxy/M29/facility-profile"
+  },
+  "max": 160
+ },
+ {
+  "key": "m29.facilityProfile.logoBase64",
+  "module": "M29",
+  "labelEn": "Logo on prints",
+  "labelFr": "Logo sur les impressions",
+  "type": "image",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M29/facility-profile",
+  "writeApi": "PUT /api/v1/operations/M29/facility-profile",
+  "screenId": "M29-S01",
+  "permission": "m29:settings_manage",
+  "effect": "immediate",
+  "basis": "Shared value with no other owner module. ISO 4217 currency and ISO 639-1 language codes. No name or currency is assumed until an administrator saves one.",
+  "table": "medicuria_operations.facility_profile_versions",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "valuePath": "values.logoBase64",
+   "read": "/api/operations/proxy/M29/facility-profile"
+  },
+  "allowed": [
+   "image/png",
+   "image/jpeg"
+  ],
+  "max": 24000
+ },
+ {
+  "key": "m31.templateDefinitions",
+  "module": "M31",
+  "labelEn": "Document templates",
+  "labelFr": "Modèles de documents",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/templates/{itemId}/definition",
+  "writeApi": "POST /api/v1/operations/M31/templates/{itemId}/definition",
+  "screenId": "M31-S02",
+  "permission": "m31:create",
+  "effect": "immediate",
+  "basis": "Approved before use.",
+  "table": "medicuria_operations.template_definitions",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m31.retentionCatalogue",
+  "module": "M31",
+  "labelEn": "Document retention classes",
+  "labelFr": "Classes de conservation des documents",
+  "type": "list",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/retention/catalogue",
+  "writeApi": "",
+  "screenId": "M31-S06",
+  "permission": "m31:read",
+  "effect": "immediate",
+  "basis": "The database owner loads the retention classes.",
+  "table": "medicuria_operations.document_retention_catalogue",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "Read only. There is no write API or form.",
+  "gapFr": "Lecture seule. Ni API d'écriture ni formulaire.",
+  "web": {
+   "read": "/api/operations/proxy/M31/retention/catalogue"
+  }
+ },
+ {
+  "key": "m32.retentionPolicies",
+  "module": "M32",
+  "labelEn": "Record retention policies",
+  "labelFr": "Politiques de conservation des dossiers",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "privacy-core",
+  "readApi": "GET /api/v1/privacy/retention-policies",
+  "writeApi": "POST /api/v1/privacy/retention-policies",
+  "screenId": "M32-S05",
+  "permission": "m32:retention_manage",
+  "effect": "immediate",
+  "basis": "Legal retention set by the hospital and activated by a second person.",
+  "table": "medicuria_privacy.retention_policies",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "read": "/api/privacy/proxy/retention-policies"
+  }
+ },
+ {
+  "key": "m36.facilityPolicy",
+  "module": "M36",
+  "labelEn": "Device clock and heartbeat limits",
+  "labelFr": "Limites d'horloge et de signal des appareils",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M36/policy",
+  "writeApi": "POST /api/v1/operations/M36/policy",
+  "screenId": "M36-S05",
+  "permission": "m36:policy_propose",
+  "effect": "immediate",
+  "basis": "Approved by a second person. Without it readings are quarantined.",
+  "table": "medicuria_operations.m36_facility_policy",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "read": "/api/m36/proxy/policy"
+  }
+ },
+ {
+  "key": "m37.settings",
+  "module": "M37",
+  "labelEn": "Message channels and waiting times",
+  "labelFr": "Canaux de message et délais d'attente",
+  "type": "object",
+  "default": {
+   "ackWindowMinutes": 30,
+   "receiptWaitMinutes": 15,
+   "defaultLocale": "en"
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/connectors/M37/settings",
+  "writeApi": "PUT /api/v1/operations/connectors/M37/settings",
+  "screenId": "M37-S03",
+  "permission": "m37:approve",
+  "effect": "immediate",
+  "basis": "Acknowledgement 30 minutes (1 to 1440), receipt wait 15 minutes (1 to 240), language en.",
+  "table": "medicuria_operations.notification_settings",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "read": "/api/operations/proxy/connectors/M37/settings"
+  }
+ },
+ {
+  "key": "m37.templates",
+  "module": "M37",
+  "labelEn": "Message templates",
+  "labelFr": "Modèles de message",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "",
+  "writeApi": "POST /api/v1/operations/connectors/M37/templates",
+  "screenId": "M37-S03",
+  "permission": "m37:approve",
+  "effect": "immediate",
+  "basis": "Wording activated by a second person.",
+  "table": "medicuria_operations.notification_templates",
+  "state": "working",
+  "clinical": false,
+  "gapEn": "The API has no list of templates.",
+  "gapFr": "L'API n'a pas de liste des modèles.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m37.callbackKeys",
+  "module": "M37",
+  "labelEn": "Signed delivery receipt keys",
+  "labelFr": "Clés des accusés signés",
+  "type": "secret",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "",
+  "writeApi": "",
+  "screenId": "M37-S04",
+  "permission": "deployment administrator",
+  "effect": "immediate",
+  "basis": "Secret, kept in the secret store.",
+  "table": "secret store",
+  "state": "gap",
+  "clinical": false,
+  "gapEn": "No API reports whether it is set.",
+  "gapFr": "Aucune API n'indique s'il est défini.",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m40.backupPolicies",
+  "module": "M40",
+  "labelEn": "Backup policies",
+  "labelFr": "Politiques de sauvegarde",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/backup-policies",
+  "writeApi": "POST /api/v1/reliability/backup-policies",
+  "screenId": "M40-S03",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "Approved by a second person.",
+  "table": "medicuria_reliability.backup_policies",
+  "state": "working",
+  "clinical": false,
+  "web": {
+   "read": "/api/reliability/proxy/backup-policies"
+  }
+ }
+]
