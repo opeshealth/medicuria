@@ -100,7 +100,7 @@ Limits:
 * An escalation names a role, not a person, so it is in nobody's personal inbox. Every holder of `lab:critical_ack` sees the escalated alert on M11-S08.
 * Acknowledging an M37 message does not acknowledge the critical result. M11 stays the record of that.
 * M37 sends a message only after the hospital registers and activates the four templates. The personal inbox shows it before that.
-* The production chart does not yet mount these settings or tokens, and the synthetic deployment has no HTTPS service-token peer, so the relay is closed in both.
+* The production chart mounts these settings and tokens when `laboratoryAlerts` is enabled, off by default (`deploy/production/CLINICAL_OPTIONAL_CONNECTIONS.md`). Rendering is tested; no cluster has run it. The synthetic deployment has no HTTPS service-token peer, so the relay is closed there.
 * The relay journeys use an in-memory M37 with the published answer shapes. `contracts/m11-alerts-m37.json` ties both services to the same message. No live M11 to M37 run exists.
 
 Standards used as the default: transactional outbox with at-least-once delivery and an idempotent receiver, ISO 15189 (amended reports and critical results), and data minimisation (GDPR Article 5). Tests: `LabNotificationRelayPgIntegrationTest`, `ServiceReaderTest`, `M11AlertContractTest`.

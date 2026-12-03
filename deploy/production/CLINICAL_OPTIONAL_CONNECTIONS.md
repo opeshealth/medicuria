@@ -1,6 +1,6 @@
 # Optional connections of clinical-core
 
-Three settings groups in the chart. All are off by default and render nothing when off. A half configuration refuses to render. None of them enables a gated module: `gatedModules` stays a separate decision (Issue #71).
+Four settings groups in the chart. All are off by default and render nothing when off. A half configuration refuses to render. None of them enables a gated module: `gatedModules` stays a separate decision (Issue #71).
 
 ## M04 bed projection worker
 
@@ -49,6 +49,20 @@ The chart takes the origin, issuer and audience from `services.<peer>.host`, `oi
 5. To withdraw a facility, revoke the identity at the issuer and remove the remote secret. Confirm that the mounted file disappears. A token already issued works until it expires.
 
 A missing or expired token does not stop clinical-core. M08 answers `formulary_unavailable`, and M09 answers `content_unavailable` or `bedside_verification_unavailable`.
+
+## M11 report and critical alerts to M37
+
+| Value | Meaning |
+| --- | --- |
+| `laboratoryAlerts.enabled` | clinical-core hands M11 report and critical alert events to M37 in operations-core. Requires `bedProjection`, which supplies the outbox login |
+| `laboratoryAlerts.serviceActorId`, `.facilityIds`, `.refreshSeconds` | As above, with a dedicated identity |
+
+1. clinical-core receives `SYNQORIA_M11_ALERTS_` + `ORIGIN`, `ISSUER`, `AUDIENCE`, `SERVICE_ACTOR_ID` and `TOKEN_DIR` (`/run/synqoria/m11-alerts`).
+2. Tokens follow the steps above. The store path is `clinical-core/m11-alerts/<facility UUID>/token`. The permission list is exactly `m37:create`.
+3. In M37, register, approve and activate the templates `M11_REPORT_RELEASED`, `M11_REPORT_AMENDED`, `M11_CRITICAL_RESULT` and `M11_CRITICAL_ESCALATED`.
+4. Before the first start, decide what happens to M11 events that are already pending. The relay sends all of them.
+
+A missing or expired token keeps the event pending with `last_error_class` `M37_UNAVAILABLE` and an ERROR log line. Alert on that line and on dead-lettered `lab_report` and `lab_critical` events.
 
 ## Network
 

@@ -31,6 +31,13 @@ bedsideDevices:
   # 1 to 900, set by clinical governance. There is no default.
   maxScanAgeSeconds: null
 
+# Optional relay of M11 report and critical alert events to M37. Needs bedProjection, which supplies the outbox login. See CLINICAL_OPTIONAL_CONNECTIONS.md.
+laboratoryAlerts:
+  enabled: false
+  serviceActorId: ""
+  facilityIds: []
+  refreshSeconds: 30
+
 secretStore:
   kind: ClusterSecretStore
   name: ""

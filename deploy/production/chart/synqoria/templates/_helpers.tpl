@@ -157,13 +157,13 @@ items:
 {{- end -}}
 
 {{/*
-The two ServiceReader connections of clinical-core, as a YAML map of the enabled ones. Each gets one short-lived token per facility, mounted as a file.
+The ServiceReader connections of clinical-core, as a YAML map of the enabled ones. Each gets one short-lived token per facility, mounted as a file.
 An incomplete or ambiguous connection refuses to render, because clinical-core would otherwise only log a warning and stay closed.
 */}}
 {{- define "synqoria.peerReaders" -}}
 {{- $v := .Values -}}
 {{- $host := "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$" -}}
-{{- $all := dict "medicationContent" (dict "service" "clinical-content-core" "prefix" "SYNQORIA_M08_CONTENT_" "slug" "m08-content") "bedsideDevices" (dict "service" "operations-core" "prefix" "SYNQORIA_M09_DEVICES_" "slug" "m09-devices") -}}
+{{- $all := dict "medicationContent" (dict "service" "clinical-content-core" "prefix" "SYNQORIA_M08_CONTENT_" "slug" "m08-content") "bedsideDevices" (dict "service" "operations-core" "prefix" "SYNQORIA_M09_DEVICES_" "slug" "m09-devices") "laboratoryAlerts" (dict "service" "operations-core" "prefix" "SYNQORIA_M11_ALERTS_" "slug" "m11-alerts") -}}
 {{- $out := dict -}}
 {{- range $key := keys $all | sortAlpha -}}
 {{- $r := index $all $key -}}
@@ -179,6 +179,7 @@ An incomplete or ambiguous connection refuses to render, because clinical-core w
 {{- $_ := set $out $key (merge (dict "host" $peer.host "audience" $peer.oidcAudience) $r) -}}
 {{- end -}}
 {{- end -}}
+{{- if and $v.laboratoryAlerts.enabled (not $v.bedProjection.enabled) }}{{ fail "laboratoryAlerts requires bedProjection: it supplies the outbox login that reads the events" }}{{ end -}}
 {{- if $v.bedsideDevices.enabled -}}
 {{- if not $v.medicationContent.enabled }}{{ fail "bedsideDevices requires medicationContent: M09 stays closed with only one of them" }}{{ end -}}
 {{- range $f := $v.bedsideDevices.facilityIds }}{{ if not (has $f $v.medicationContent.facilityIds) }}{{ fail (printf "bedsideDevices facility %s is missing from medicationContent.facilityIds" $f) }}{{ end }}{{ end -}}

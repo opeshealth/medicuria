@@ -1,4 +1,4 @@
-"""Exercise the optional M04 bed projection login and the M08/M09 peer readers in the real production chart."""
+"""Exercise the optional M04 bed projection login the M08/M09 peer readers and the M11 alert relay in the real production chart."""
 from __future__ import annotations
 
 import argparse
@@ -19,7 +19,9 @@ FACILITIES = ["20000000-0000-4000-8000-000000000001", "20000000-0000-4000-8000-0
 CONTENT = {"enabled": True, "serviceActorId": ACTOR, "facilityIds": FACILITIES, "packageKey": "RENDER-ONLY"}
 DEVICES = {"enabled": True, "serviceActorId": ACTOR, "facilityIds": FACILITIES[:1], "productObservationCode": "RENDER-ONLY", "maxScanAgeSeconds": 120}
 BOTH = {"medicationContent": CONTENT, "bedsideDevices": DEVICES}
-OPTIONAL = ("SYNQORIA_OUTBOX_DB_", "SYNQORIA_M08_CONTENT_", "SYNQORIA_M09_DEVICES_")
+ALERTS = {"enabled": True, "serviceActorId": ACTOR, "facilityIds": FACILITIES[:1]}
+RELAY = {"bedProjection": {"enabled": True}, "laboratoryAlerts": ALERTS}
+OPTIONAL = ("SYNQORIA_OUTBOX_DB_", "SYNQORIA_M08_CONTENT_", "SYNQORIA_M09_DEVICES_", "SYNQORIA_M11_ALERTS_")
 
 
 def render(values):
@@ -52,11 +54,11 @@ class OptionalClinicalConnections(unittest.TestCase):
         _, _, env = clinical(docs)
         self.assertEqual([name for name in env if name.startswith(OPTIONAL)], [])
         text = json.dumps(docs)
-        for trace in ("outbox-db-password", "m08-content", "m09-devices"):
+        for trace in ("outbox-db-password", "m08-content", "m09-devices", "m11-alerts"):
             self.assertNotIn(trace, text)
         self.assertNotIn("|synqoria_outbox_dispatcher", text)
         off = {"bedProjection": {"enabled": False}, "medicationContent": {**CONTENT, "enabled": False},
-               "bedsideDevices": {**DEVICES, "enabled": False}}
+               "bedsideDevices": {**DEVICES, "enabled": False}, "laboratoryAlerts": {**ALERTS, "enabled": False}}
         self.assertEqual(documents(off), docs, "a filled in but disabled connection changes nothing")
 
     def test_bed_projection_login_is_provisioned_and_its_password_stays_in_the_store(self):
@@ -81,11 +83,12 @@ class OptionalClinicalConnections(unittest.TestCase):
         self.assertEqual(manifest.splitlines().count("synqoria_clinical|synqoria_clinical_migrator|synqoria_clinical_runtime"), 1)
 
     def test_peer_settings_follow_the_peer_and_tokens_are_private_files(self):
-        docs = documents(BOTH)
+        docs = documents({**BOTH, **RELAY})
         pod, container, env = clinical(docs)
         peers = {"SYNQORIA_M08_CONTENT_": ("clinical-content-core", "CONTENT", "m08-content", FACILITIES, {"PACKAGE_KEY": "RENDER-ONLY"}),
                  "SYNQORIA_M09_DEVICES_": ("operations-core", "OPS", "m09-devices", FACILITIES[:1],
-                                           {"PRODUCT_OBSERVATION_CODE": "RENDER-ONLY", "MAX_SCAN_AGE_SECONDS": "120"})}
+                                           {"PRODUCT_OBSERVATION_CODE": "RENDER-ONLY", "MAX_SCAN_AGE_SECONDS": "120"}),
+                 "SYNQORIA_M11_ALERTS_": ("operations-core", "OPS", "m11-alerts", FACILITIES[:1], {})}
         for prefix, (service, peer_prefix, slug, facilities, extra) in peers.items():
             peer = resource(docs, "Deployment", service)["spec"]["template"]["spec"]["containers"][0]
             peer_env = {entry["name"]: entry.get("value") for entry in peer["env"]}
@@ -107,12 +110,12 @@ class OptionalClinicalConnections(unittest.TestCase):
             for doc in docs:
                 if doc["kind"] in ("Deployment", "Job") and doc["metadata"]["name"] != "clinical-core":
                     self.assertNotIn(slug, json.dumps(doc))
-        for module in ("M08", "M09", "M36"):
+        for module in ("M08", "M09", "M11", "M36"):
             self.assertNotIn(f"SYNQORIA_{module}_ENABLED", env)
         self.assertFalse(any(doc["kind"] == "Secret" for doc in docs))
 
     def test_pod_security_and_network_policies_do_not_change(self):
-        before, after = documents({}), documents({**BOTH, "bedProjection": {"enabled": True}})
+        before, after = documents({}), documents({**BOTH, **RELAY})
         self.assertEqual([d for d in before if d["kind"] == "NetworkPolicy"], [d for d in after if d["kind"] == "NetworkPolicy"],
                          "the database and the edge on 443 are already the only peers needed")
         (old_pod, old, _), (new_pod, new, _) = clinical(before), clinical(after)
@@ -135,6 +138,8 @@ class OptionalClinicalConnections(unittest.TestCase):
                  ({"medicationContent": CONTENT, "clinicalCore": {"enabled": False}}, "requires clinicalCore"),
                  ({"bedProjection": {"enabled": True}, "clinicalCore": {"enabled": False}}, "bedProjection requires clinicalCore"),
                  ({"bedProjection": {"enabled": True, "password": "inline-value"}}, "bedProjection"),
+                 ({"laboratoryAlerts": ALERTS}, "laboratoryAlerts requires bedProjection"),
+                 ({**RELAY, "services": {"operations-core": {"enabled": False}}}, "laboratoryAlerts requires clinicalCore and operations-core"),
                  ({**BOTH, "oidc": {"issuer": "http://issuer.render.invalid"}}, "HTTPS issuer")]
         cases += [({**BOTH, "medicationContent": {**CONTENT, **change}}, next(iter(change))) for change in (
             {"serviceActorId": ""}, {"serviceActorId": "not-a-uuid"}, {"facilityIds": []}, {"facilityIds": ["../escape"]}, {"facilityIds": FACILITIES * 2},
@@ -142,6 +147,8 @@ class OptionalClinicalConnections(unittest.TestCase):
         cases += [({**BOTH, "bedsideDevices": {**DEVICES, **change}}, next(iter(change))) for change in (
             {"serviceActorId": ""}, {"facilityIds": []}, {"productObservationCode": ""}, {"maxScanAgeSeconds": None}, {"maxScanAgeSeconds": 0},
             {"maxScanAgeSeconds": 901}, {"maxScanAgeSeconds": "120"})]
+        cases += [({**RELAY, "laboratoryAlerts": {**ALERTS, **change}}, next(iter(change))) for change in (
+            {"serviceActorId": ""}, {"facilityIds": []}, {"refreshSeconds": 3600}, {"token": "inline-value"}, {"origin": "https://elsewhere.invalid"})]
         cases += [({**BOTH, "services": {service: change}}, message) for service in ("clinical-content-core", "operations-core") for change, message in (
             ({"enabled": False}, f"{service} to be enabled"), ({"host": "https://elsewhere.invalid"}, "ingress DNS hostname"),
             ({"host": "web.render.invalid"}, "dedicated"), ({"host": "portal-core.render.invalid"}, "dedicated"), ({"oidcAudience": ""}, "oidcAudience"))]
