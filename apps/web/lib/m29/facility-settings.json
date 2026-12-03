@@ -1464,6 +1464,105 @@
   }
  },
  {
+  "key": "return_reasons",
+  "module": "M21",
+  "labelEn": "Reasons for a return to supplier",
+  "labelFr": "Motifs de retour au fournisseur",
+  "type": "CODES",
+  "default": [
+   {
+    "code": "DAMAGED",
+    "en": "Damaged",
+    "fr": "Endommagé"
+   },
+   {
+    "code": "WRONG_ITEM",
+    "en": "Wrong item",
+    "fr": "Article erroné"
+   },
+   {
+    "code": "EXCESS",
+    "en": "Excess",
+    "fr": "Excédent"
+   },
+   {
+    "code": "QUALITY",
+    "en": "Quality",
+    "fr": "Qualité"
+   },
+   {
+    "code": "OTHER",
+    "en": "Other",
+    "fr": "Autre"
+   }
+  ],
+  "allowed": "1 to 40 entries of code (A-Z, 0-9, _; 2 to 16 characters) with an English and a French label; must keep: none",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M21/facility-settings",
+  "writeApi": "POST /api/v1/operations/M21/facility-settings/{key}",
+  "screenId": "M21-S01",
+  "permission": "m21:configure",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M21/facility-settings"
+  }
+ },
+ {
+  "key": "supplier_document_kinds",
+  "module": "M21",
+  "labelEn": "Supplier document types",
+  "labelFr": "Types de documents fournisseur",
+  "type": "CODES",
+  "default": [
+   {
+    "code": "REGISTRATION",
+    "en": "Registration",
+    "fr": "Immatriculation"
+   },
+   {
+    "code": "TAX",
+    "en": "Tax",
+    "fr": "Fiscalité"
+   },
+   {
+    "code": "QUALIFICATION",
+    "en": "Qualification",
+    "fr": "Qualification"
+   },
+   {
+    "code": "INSURANCE",
+    "en": "Insurance",
+    "fr": "Assurance"
+   },
+   {
+    "code": "CONTACT",
+    "en": "Contact",
+    "fr": "Contact"
+   },
+   {
+    "code": "OTHER",
+    "en": "Other",
+    "fr": "Autre"
+   }
+  ],
+  "allowed": "1 to 40 entries of code (A-Z, 0-9, _; 2 to 24 characters) with an English and a French label; must keep: none",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M21/facility-settings",
+  "writeApi": "POST /api/v1/operations/M21/facility-settings/{key}",
+  "screenId": "M21-S01",
+  "permission": "m21:configure",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M21/facility-settings"
+  }
+ },
+ {
   "key": "m22.reorderLevels",
   "module": "M22",
   "labelEn": "Stock reorder levels",
@@ -1483,6 +1582,80 @@
   "clinical": false,
   "web": {
    "read": "/api/operations/proxy/M22/stores/reports/reorder"
+  }
+ },
+ {
+  "key": "expiry_warning_days",
+  "module": "M22",
+  "labelEn": "Days before expiry when a lot is listed as expiring",
+  "labelFr": "Jours avant péremption où un lot est signalé",
+  "type": "INTEGER",
+  "default": 30,
+  "min": 0,
+  "max": 3650,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "basis": "Value fixed before in the expiry report; usual 30-day first warning",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M22/facility-settings"
+  }
+ },
+ {
+  "key": "adjustment_reasons",
+  "module": "M22",
+  "labelEn": "Stock adjustment reasons",
+  "labelFr": "Motifs d'ajustement de stock",
+  "type": "CODES",
+  "default": [
+   {
+    "code": "DAMAGED",
+    "en": "Damaged",
+    "fr": "Endommagé"
+   },
+   {
+    "code": "EXPIRED_WRITE_OFF",
+    "en": "Expired write-off",
+    "fr": "Sortie pour péremption"
+   },
+   {
+    "code": "LOST",
+    "en": "Lost",
+    "fr": "Perdu"
+   },
+   {
+    "code": "FOUND",
+    "en": "Found",
+    "fr": "Retrouvé"
+   },
+   {
+    "code": "DATA_CORRECTION",
+    "en": "Data correction",
+    "fr": "Correction de données"
+   },
+   {
+    "code": "COUNT_VARIANCE",
+    "en": "Count variance",
+    "fr": "Écart de comptage"
+   }
+  ],
+  "allowed": "1 to 40 entries of code (A-Z, 0-9, _; 2 to 24 characters) with an English and a French label; must keep: COUNT_VARIANCE",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M22/facility-settings"
   }
  },
  {
@@ -1507,6 +1680,238 @@
   "gapFr": "L'API fonctionne et exige une seconde personne, mais le proxy web refuse volontairement cette écriture. Aucun formulaire.",
   "web": {
    "read": "/api/operations/proxy/M23/maintenance/policies"
+  }
+ },
+ {
+  "key": "facility_categories",
+  "module": "M23",
+  "labelEn": "Facility request categories",
+  "labelFr": "Catégories de demande d'installation",
+  "type": "CODES",
+  "default": [
+   {
+    "code": "ELECTRICAL",
+    "en": "Electrical",
+    "fr": "Électricité"
+   },
+   {
+    "code": "PLUMBING",
+    "en": "Plumbing",
+    "fr": "Plomberie"
+   },
+   {
+    "code": "HVAC",
+    "en": "Heating, ventilation and cooling",
+    "fr": "Chauffage, ventilation et climatisation"
+   },
+   {
+    "code": "MEDICAL_GAS",
+    "en": "Medical gas",
+    "fr": "Gaz médicaux"
+   },
+   {
+    "code": "STRUCTURAL",
+    "en": "Structural",
+    "fr": "Bâtiment"
+   },
+   {
+    "code": "CLEANING",
+    "en": "Cleaning",
+    "fr": "Nettoyage"
+   },
+   {
+    "code": "OTHER",
+    "en": "Other",
+    "fr": "Autre"
+   }
+  ],
+  "allowed": "1 to 40 entries of code (A-Z, 0-9, _; 2 to 32 characters) with an English and a French label; must keep: none",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M23/facility-settings",
+  "writeApi": "POST /api/v1/operations/M23/facility-settings/{key}",
+  "screenId": "M23-S01",
+  "permission": "m23:configure",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M23/facility-settings"
+  }
+ },
+ {
+  "key": "disposal_methods",
+  "module": "M23",
+  "labelEn": "Asset disposal methods",
+  "labelFr": "Modes d'élimination des équipements",
+  "type": "CODES",
+  "default": [
+   {
+    "code": "SCRAP",
+    "en": "Scrap",
+    "fr": "Mise au rebut"
+   },
+   {
+    "code": "RECYCLE",
+    "en": "Recycle",
+    "fr": "Recyclage"
+   },
+   {
+    "code": "DONATE",
+    "en": "Donate",
+    "fr": "Don"
+   },
+   {
+    "code": "RETURN_TO_SUPPLIER",
+    "en": "Return to supplier",
+    "fr": "Retour au fournisseur"
+   },
+   {
+    "code": "TRANSFER",
+    "en": "Transfer",
+    "fr": "Transfert"
+   }
+  ],
+  "allowed": "1 to 40 entries of code (A-Z, 0-9, _; 2 to 32 characters) with an English and a French label; must keep: none",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M23/facility-settings",
+  "writeApi": "POST /api/v1/operations/M23/facility-settings/{key}",
+  "screenId": "M23-S01",
+  "permission": "m23:configure",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M23/facility-settings"
+  }
+ },
+ {
+  "key": "hold_reasons",
+  "module": "M23",
+  "labelEn": "Reasons for an equipment hold",
+  "labelFr": "Motifs de retrait d'un équipement",
+  "type": "CODES",
+  "default": [
+   {
+    "code": "MANUFACTURER_RECALL",
+    "en": "Manufacturer recall",
+    "fr": "Rappel du fabricant"
+   },
+   {
+    "code": "REGULATOR_NOTICE",
+    "en": "Regulator notice",
+    "fr": "Avis de l'autorité"
+   },
+   {
+    "code": "INTERNAL_SAFETY_CONCERN",
+    "en": "Internal safety concern",
+    "fr": "Problème de sécurité interne"
+   },
+   {
+    "code": "FAILED_SAFETY_TEST",
+    "en": "Failed safety test",
+    "fr": "Échec au test de sécurité"
+   },
+   {
+    "code": "SUSPECTED_FAULT",
+    "en": "Suspected fault",
+    "fr": "Défaut suspecté"
+   }
+  ],
+  "allowed": "1 to 40 entries of code (A-Z, 0-9, _; 2 to 32 characters) with an English and a French label; must keep: none",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M23/facility-settings",
+  "writeApi": "POST /api/v1/operations/M23/facility-settings/{key}",
+  "screenId": "M23-S01",
+  "permission": "m23:configure",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M23/facility-settings"
+  }
+ },
+ {
+  "key": "service_document_kinds",
+  "module": "M23",
+  "labelEn": "Service document types",
+  "labelFr": "Types de documents d'intervention",
+  "type": "CODES",
+  "default": [
+   {
+    "code": "SUPPLIER_REPORT",
+    "en": "Supplier report",
+    "fr": "Rapport du fournisseur"
+   },
+   {
+    "code": "ENGINEER_CERTIFICATE",
+    "en": "Engineer certificate",
+    "fr": "Certificat de l'ingénieur"
+   },
+   {
+    "code": "MANUFACTURER_BULLETIN",
+    "en": "Manufacturer bulletin",
+    "fr": "Bulletin du fabricant"
+   }
+  ],
+  "allowed": "1 to 40 entries of code (A-Z, 0-9, _; 2 to 24 characters) with an English and a French label; must keep: none",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M23/facility-settings",
+  "writeApi": "POST /api/v1/operations/M23/facility-settings/{key}",
+  "screenId": "M23-S01",
+  "permission": "m23:configure",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M23/facility-settings"
+  }
+ },
+ {
+  "key": "planner_horizon_days",
+  "module": "M23",
+  "labelEn": "Days ahead that maintenance is planned",
+  "labelFr": "Jours de planification de la maintenance",
+  "type": "INTEGER",
+  "default": 30,
+  "min": 1,
+  "max": 365,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M23/facility-settings",
+  "writeApi": "POST /api/v1/operations/M23/facility-settings/{key}",
+  "screenId": "M23-S01",
+  "permission": "m23:configure",
+  "effect": "immediate",
+  "basis": "Value fixed before in MaintenanceApi",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M23/facility-settings"
+  }
+ },
+ {
+  "key": "planner_stale_minutes",
+  "module": "M23",
+  "labelEn": "Minutes without a planner run before it is shown as stale",
+  "labelFr": "Minutes sans planification avant l'état périmé",
+  "type": "INTEGER",
+  "default": 120,
+  "min": 1,
+  "max": 1440,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M23/facility-settings",
+  "writeApi": "POST /api/v1/operations/M23/facility-settings/{key}",
+  "screenId": "M23-S01",
+  "permission": "m23:configure",
+  "effect": "immediate",
+  "basis": "Value fixed before in MaintenanceApi",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M23/facility-settings"
   }
  },
  {
@@ -1551,6 +1956,119 @@
   "clinical": false,
   "web": {
    "read": "/api/hr/proxy/rule-sets"
+  }
+ },
+ {
+  "key": "position_stale_minutes",
+  "module": "M25",
+  "labelEn": "Minutes before a vehicle position is shown as stale",
+  "labelFr": "Minutes avant qu'une position soit signalée périmée",
+  "type": "INTEGER",
+  "default": 15,
+  "min": 1,
+  "max": 1440,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M25/facility-settings",
+  "writeApi": "POST /api/v1/operations/M25/facility-settings/{key}",
+  "screenId": "M25-S01",
+  "permission": "m25:configure",
+  "effect": "immediate",
+  "basis": "Value fixed before on the dispatch board",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M25/facility-settings"
+  }
+ },
+ {
+  "key": "position_max_age_minutes",
+  "module": "M25",
+  "labelEn": "Oldest vehicle position accepted from the tracker, in minutes",
+  "labelFr": "Âge maximal d'une position acceptée, en minutes",
+  "type": "INTEGER",
+  "default": 1440,
+  "min": 5,
+  "max": 1440,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M25/facility-settings",
+  "writeApi": "POST /api/v1/operations/M25/facility-settings/{key}",
+  "screenId": "M25-S01",
+  "permission": "m25:configure",
+  "effect": "immediate",
+  "basis": "24 hours fixed before (MAX_AGE); it is also the ceiling, so a hospital can only tighten it",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M25/facility-settings"
+  }
+ },
+ {
+  "key": "exception_kinds",
+  "module": "M25",
+  "labelEn": "Trip exception types",
+  "labelFr": "Types d'incident de trajet",
+  "type": "CODES",
+  "default": [
+   {
+    "code": "DELAY",
+    "en": "Delay",
+    "fr": "Retard"
+   },
+   {
+    "code": "VEHICLE_ISSUE",
+    "en": "Vehicle issue",
+    "fr": "Problème de véhicule"
+   },
+   {
+    "code": "CANCELLATION_REQUEST",
+    "en": "Cancellation request",
+    "fr": "Demande d'annulation"
+   },
+   {
+    "code": "ESCALATION",
+    "en": "Escalation",
+    "fr": "Escalade"
+   },
+   {
+    "code": "OTHER",
+    "en": "Other",
+    "fr": "Autre"
+   }
+  ],
+  "allowed": "1 to 40 entries of code (A-Z, 0-9, _; 2 to 24 characters) with an English and a French label; must keep: DELAY, CANCELLATION_REQUEST, ESCALATION",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M25/facility-settings",
+  "writeApi": "POST /api/v1/operations/M25/facility-settings/{key}",
+  "screenId": "M25-S01",
+  "permission": "m25:configure",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M25/facility-settings"
+  }
+ },
+ {
+  "key": "identity_max_age_seconds",
+  "module": "M27",
+  "labelEn": "Seconds an identity check stays valid for a release step",
+  "labelFr": "Secondes de validité du contrôle d'identité pour une remise",
+  "type": "INTEGER",
+  "default": 15,
+  "min": 5,
+  "max": 120,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M27/facility-settings",
+  "writeApi": "POST /api/v1/operations/M27/facility-settings/{key}",
+  "screenId": "M27-S01",
+  "permission": "m27:configure",
+  "effect": "immediate",
+  "basis": "Deployment default medicuria.ops.mortuary.patient-gate.max-age-seconds; 120 seconds is the ceiling already enforced in code",
+  "state": "working",
+  "web": {
+   "read": "/api/operations/proxy/M27/facility-settings"
   }
  },
  {
@@ -1996,6 +2514,119 @@
   }
  },
  {
+  "key": "retry_base_seconds",
+  "module": "M35",
+  "labelEn": "Seconds before the first delivery retry",
+  "labelFr": "Secondes avant la première reprise de livraison",
+  "type": "INTEGER",
+  "default": 30,
+  "min": 1,
+  "max": 3600,
+  "scope": "facility",
+  "ownerService": "integration-management-core",
+  "readApi": "GET /api/v1/integrations/facility-settings",
+  "writeApi": "POST /api/v1/integrations/facility-settings/{key}",
+  "screenId": "M35-S01",
+  "permission": "m35:configure",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "retry_cap_seconds",
+  "module": "M35",
+  "labelEn": "Longest wait between delivery retries, in seconds",
+  "labelFr": "Attente maximale entre deux reprises, en secondes",
+  "type": "INTEGER",
+  "default": 900,
+  "min": 1,
+  "max": 21600,
+  "scope": "facility",
+  "ownerService": "integration-management-core",
+  "readApi": "GET /api/v1/integrations/facility-settings",
+  "writeApi": "POST /api/v1/integrations/facility-settings/{key}",
+  "screenId": "M35-S01",
+  "permission": "m35:configure",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "default_deadline_seconds",
+  "module": "M35",
+  "labelEn": "Delivery deadline when none is given, in seconds",
+  "labelFr": "Délai de livraison par défaut, en secondes",
+  "type": "INTEGER",
+  "default": 3600,
+  "min": 60,
+  "max": 86400,
+  "scope": "facility",
+  "ownerService": "integration-management-core",
+  "readApi": "GET /api/v1/integrations/facility-settings",
+  "writeApi": "POST /api/v1/integrations/facility-settings/{key}",
+  "screenId": "M35-S01",
+  "permission": "m35:configure",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "partner_types",
+  "module": "M35",
+  "labelEn": "Partner types",
+  "labelFr": "Types de partenaire",
+  "type": "CODES",
+  "default": [
+   {
+    "code": "HOSPITAL",
+    "en": "Hospital",
+    "fr": "Hôpital"
+   },
+   {
+    "code": "LABORATORY",
+    "en": "Laboratory",
+    "fr": "Laboratoire"
+   },
+   {
+    "code": "PAYER",
+    "en": "Payer",
+    "fr": "Payeur"
+   },
+   {
+    "code": "GOVERNMENT",
+    "en": "Government",
+    "fr": "Administration"
+   },
+   {
+    "code": "VENDOR",
+    "en": "Vendor",
+    "fr": "Fournisseur"
+   }
+  ],
+  "allowed": "1 to 40 entries of code (A-Z, 0-9, _; 2 to 24 characters) with an English and a French label; must keep: none",
+  "scope": "facility",
+  "ownerService": "integration-management-core",
+  "readApi": "GET /api/v1/integrations/facility-settings",
+  "writeApi": "POST /api/v1/integrations/facility-settings/{key}",
+  "screenId": "M35-S01",
+  "permission": "m35:configure",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "read": ""
+  }
+ },
+ {
   "key": "m36.facilityPolicy",
   "module": "M36",
   "labelEn": "Device clock and heartbeat limits",
@@ -2092,6 +2723,97 @@
   }
  },
  {
+  "key": "device_stale_minutes",
+  "module": "M38",
+  "labelEn": "Minutes without contact before a device is shown as stale",
+  "labelFr": "Minutes sans contact avant qu'un appareil soit signalé périmé",
+  "type": "INTEGER",
+  "default": 60,
+  "min": 5,
+  "max": 10080,
+  "scope": "facility",
+  "ownerService": "offline-sync-core",
+  "readApi": "GET /api/v1/offline/facility-settings",
+  "writeApi": "POST /api/v1/offline/facility-settings/{key}",
+  "screenId": "M38-S01",
+  "permission": "m38:contract_manage",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "read": "/api/offline/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "device_session_minutes",
+  "module": "M38",
+  "labelEn": "Suggested session length when a device is registered, in minutes",
+  "labelFr": "Durée de session proposée à l'enregistrement d'un appareil, en minutes",
+  "type": "INTEGER",
+  "default": 480,
+  "min": 5,
+  "max": 1440,
+  "scope": "facility",
+  "ownerService": "offline-sync-core",
+  "readApi": "GET /api/v1/offline/facility-settings",
+  "writeApi": "POST /api/v1/offline/facility-settings/{key}",
+  "screenId": "M38-S01",
+  "permission": "m38:contract_manage",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "read": "/api/offline/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "conflict_reasons",
+  "module": "M38",
+  "labelEn": "Reasons for a conflict decision",
+  "labelFr": "Motifs de décision sur un conflit",
+  "type": "CODES",
+  "default": [
+   {
+    "code": "CLINICAL_REVIEW",
+    "en": "Clinical review",
+    "fr": "Revue clinique"
+   },
+   {
+    "code": "DUPLICATE_ENTRY",
+    "en": "Duplicate entry",
+    "fr": "Saisie en double"
+   },
+   {
+    "code": "SUPERSEDED_BY_NEWER",
+    "en": "Superseded by newer",
+    "fr": "Remplacé par plus récent"
+   },
+   {
+    "code": "DATA_ERROR",
+    "en": "Data error",
+    "fr": "Erreur de données"
+   },
+   {
+    "code": "OTHER",
+    "en": "Other",
+    "fr": "Autre"
+   }
+  ],
+  "allowed": "1 to 40 entries of code (A-Z, 0-9, _; 2 to 24 characters) with an English and a French label; must keep: OTHER",
+  "scope": "facility",
+  "ownerService": "offline-sync-core",
+  "readApi": "GET /api/v1/offline/facility-settings",
+  "writeApi": "POST /api/v1/offline/facility-settings/{key}",
+  "screenId": "M38-S01",
+  "permission": "m38:contract_manage",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "read": "/api/offline/proxy/facility-settings"
+  }
+ },
+ {
   "key": "m40.backupPolicies",
   "module": "M40",
   "labelEn": "Backup policies",
@@ -2111,6 +2833,292 @@
   "clinical": false,
   "web": {
    "read": "/api/reliability/proxy/backup-policies"
+  }
+ },
+ {
+  "key": "signal_freshness_seconds",
+  "module": "M40",
+  "labelEn": "Seconds a health signal stays current",
+  "labelFr": "Secondes de validité d'un signal de santé",
+  "type": "INTEGER",
+  "default": 300,
+  "min": 30,
+  "max": 3600,
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "read": "/api/reliability/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "latency_warn_ms",
+  "module": "M40",
+  "labelEn": "Response time warning level (ms)",
+  "labelFr": "Seuil d'alerte du temps de réponse (ms)",
+  "type": "INTEGER",
+  "default": 800,
+  "min": 1,
+  "max": 60000,
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "read": "/api/reliability/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "latency_crit_ms",
+  "module": "M40",
+  "labelEn": "Response time critical level (ms)",
+  "labelFr": "Seuil critique du temps de réponse (ms)",
+  "type": "INTEGER",
+  "default": 2000,
+  "min": 1,
+  "max": 60000,
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "read": "/api/reliability/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "error_rate_warn_pct",
+  "module": "M40",
+  "labelEn": "Error rate warning level (%)",
+  "labelFr": "Seuil d'alerte du taux d'erreur (%)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 100,
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "read": "/api/reliability/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "error_rate_crit_pct",
+  "module": "M40",
+  "labelEn": "Error rate critical level (%)",
+  "labelFr": "Seuil critique du taux d'erreur (%)",
+  "type": "INTEGER",
+  "default": 5,
+  "min": 0,
+  "max": 100,
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "read": "/api/reliability/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "saturation_warn_pct",
+  "module": "M40",
+  "labelEn": "Saturation warning level (%)",
+  "labelFr": "Seuil d'alerte de saturation (%)",
+  "type": "INTEGER",
+  "default": 80,
+  "min": 1,
+  "max": 100,
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "read": "/api/reliability/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "saturation_crit_pct",
+  "module": "M40",
+  "labelEn": "Saturation critical level (%)",
+  "labelFr": "Seuil critique de saturation (%)",
+  "type": "INTEGER",
+  "default": 95,
+  "min": 1,
+  "max": 100,
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "read": "/api/reliability/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "backlog_warn",
+  "module": "M40",
+  "labelEn": "Backlog warning level (items)",
+  "labelFr": "Seuil d'alerte de l'arriéré (éléments)",
+  "type": "INTEGER",
+  "default": 1000,
+  "min": 1,
+  "max": 10000000,
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "read": "/api/reliability/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "backlog_crit",
+  "module": "M40",
+  "labelEn": "Backlog critical level (items)",
+  "labelFr": "Seuil critique de l'arriéré (éléments)",
+  "type": "INTEGER",
+  "default": 10000,
+  "min": 1,
+  "max": 10000000,
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "read": "/api/reliability/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "ack_minutes_sev1",
+  "module": "M40",
+  "labelEn": "Minutes to acknowledge a SEV1 incident",
+  "labelFr": "Minutes pour prendre en charge un incident SEV1",
+  "type": "INTEGER",
+  "default": 5,
+  "min": 1,
+  "max": 10080,
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "read": "/api/reliability/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "ack_minutes_sev2",
+  "module": "M40",
+  "labelEn": "Minutes to acknowledge a SEV2 incident",
+  "labelFr": "Minutes pour prendre en charge un incident SEV2",
+  "type": "INTEGER",
+  "default": 15,
+  "min": 1,
+  "max": 10080,
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "read": "/api/reliability/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "ack_minutes_sev3",
+  "module": "M40",
+  "labelEn": "Minutes to acknowledge a SEV3 incident",
+  "labelFr": "Minutes pour prendre en charge un incident SEV3",
+  "type": "INTEGER",
+  "default": 60,
+  "min": 1,
+  "max": 10080,
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "read": "/api/reliability/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "ack_minutes_sev4",
+  "module": "M40",
+  "labelEn": "Minutes to acknowledge a SEV4 incident",
+  "labelFr": "Minutes pour prendre en charge un incident SEV4",
+  "type": "INTEGER",
+  "default": 240,
+  "min": 1,
+  "max": 10080,
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "read": "/api/reliability/proxy/facility-settings"
   }
  }
 ]

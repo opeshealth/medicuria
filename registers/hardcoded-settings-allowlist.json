@@ -50,30 +50,6 @@
    "reason": "Print label names one currency. It must print the facility default currency from M29 facility-profile."
   },
   {
-   "file": "apps/web/components/ProcurementExtPanel.tsx",
-   "kind": "currency",
-   "text": "XAF",
-   "count": 1,
-   "category": "to_fix",
-   "reason": "Form starts with one currency. It must start with the facility default currency from M29 facility-profile."
-  },
-  {
-   "file": "apps/web/components/ProcurementPanel.tsx",
-   "kind": "currency",
-   "text": "XAF",
-   "count": 1,
-   "category": "to_fix",
-   "reason": "Form starts with one currency. It must start with the facility default currency from M29 facility-profile."
-  },
-  {
-   "file": "apps/web/components/StoresControlPanel.tsx",
-   "kind": "duration",
-   "text": "withinDays=30",
-   "count": 1,
-   "category": "to_fix",
-   "reason": "Expiry warning horizon of 30 days is a hospital stores choice."
-  },
-  {
    "file": "apps/web/components/analytics/Analytics.tsx",
    "kind": "duration",
    "text": "90*86400000",
@@ -146,14 +122,6 @@
    "reason": "Suggested meal order cutoff four hours ahead is a hospital choice."
   },
   {
-   "file": "apps/web/components/offline/DevicePanel.tsx",
-   "kind": "duration",
-   "text": "minutes:\"480",
-   "count": 1,
-   "category": "to_fix",
-   "reason": "Suggested offline lease of 480 minutes is a hospital choice."
-  },
-  {
    "file": "apps/web/components/print-marks/print-fr.json",
    "kind": "currency",
    "text": "XAF",
@@ -200,14 +168,6 @@
    "count": 2,
    "category": "example_text",
    "reason": "Example of the IANA format in a label; the stored zone is M02 facility_settings."
-  },
-  {
-   "file": "apps/web/components/transport/TransportBoardPanel.tsx",
-   "kind": "duration",
-   "text": "staleAfterMinutes=15",
-   "count": 1,
-   "category": "to_fix",
-   "reason": "A vehicle shown as out of date after 15 minutes is a hospital transport choice."
   },
   {
    "file": "apps/web/lib/m05/task-context.ts",
@@ -678,8 +638,8 @@
    "kind": "duration",
    "text": "Duration.ofSeconds(60)",
    "count": 1,
-   "category": "to_fix",
-   "reason": "Accepted bed board delay of 60 seconds is an operational choice of the hospital."
+   "category": "technical_timeout",
+   "reason": "Process-wide health limit of the bed projection; readiness has no facility, and no bed action depends on it."
   },
   {
    "file": "services/clinical-core/src/main/java/org/medicuria/imaging/IhePacsViewer.java",
@@ -1358,8 +1318,8 @@
    "kind": "duration",
    "text": "${medicuria.integrations.retry.default-deadline-seconds:3600}",
    "count": 1,
-   "category": "to_fix",
-   "reason": "Default delivery deadline for partner messages is an integration choice and needs a restart today."
+   "category": "validation_bound",
+   "reason": "Deployment fallback of the M35 setting default_deadline_seconds, which each hospital can change."
   },
   {
    "file": "services/integration-management-core/src/main/java/org/medicuria/integrationmanagement/IntegrationStore.java",
@@ -1402,14 +1362,6 @@
    "reason": "Service reads its facility time zone from the environment. It must use the M02 facility time zone setting."
   },
   {
-   "file": "services/offline-sync-core/src/main/java/org/medicuria/offline/Db.java",
-   "kind": "time_zone",
-   "text": "${medicuria.offline.facility-zone:UTC}",
-   "count": 1,
-   "category": "to_fix",
-   "reason": "Service reads its facility time zone from the environment. It must use the M02 facility time zone setting."
-  },
-  {
    "file": "services/offline-sync-core/src/main/java/org/medicuria/offline/SyncService.java",
    "kind": "duration",
    "text": "Duration.ofMinutes(15)",
@@ -1418,28 +1370,12 @@
    "reason": "A device enrolment code must expire quickly."
   },
   {
-   "file": "services/offline-sync-core/src/main/java/org/medicuria/offline/SyncService.java",
-   "kind": "duration",
-   "text": "Duration.ofMinutes(60)",
-   "count": 1,
-   "category": "to_fix",
-   "reason": "A device shown as out of date after 60 minutes is a hospital choice."
-  },
-  {
    "file": "services/offline-sync-core/src/main/java/org/medicuria/offline/domain/Domain.java",
    "kind": "duration",
    "text": "Duration.ofMinutes(5)",
    "count": 1,
    "category": "technical_timeout",
    "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
-  },
-  {
-   "file": "services/offline-sync-core/src/main/resources/application.yml",
-   "kind": "time_zone",
-   "text": "${MEDICURIA_OFFLINE_FACILITY_ZONE:UTC}",
-   "count": 1,
-   "category": "to_fix",
-   "reason": "Service reads its facility time zone from the environment. It must use the M02 facility time zone setting."
   },
   {
    "file": "services/operations-core/src/main/java/org/medicuria/operations/MaintenanceService.java",
@@ -1628,14 +1564,6 @@
   {
    "file": "services/operations-core/src/main/java/org/medicuria/operations/TransportTrackingService.java",
    "kind": "duration",
-   "text": "Duration.ofHours(24)",
-   "count": 1,
-   "category": "validation_bound",
-   "reason": "Safe upper bound for one booking or position record, not a chosen duration."
-  },
-  {
-   "file": "services/operations-core/src/main/java/org/medicuria/operations/TransportTrackingService.java",
-   "kind": "duration",
    "text": "Duration.ofMinutes(2)",
    "count": 1,
    "category": "technical_timeout",
@@ -1722,12 +1650,20 @@
    "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
   },
   {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java",
+   "kind": "duration",
+   "text": "${medicuria.ops.mortuary.patient-gate.max-age-seconds:15}",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Deployment fallback of the M27 setting identity_max_age_seconds; the ceiling of 120 seconds stays."
+  },
+  {
    "file": "services/operations-core/src/main/java/org/medicuria/operations/mortuary/MortuaryStore.java",
    "kind": "duration",
    "text": "${medicuria.ops.mortuary.patient-gate.max-age-seconds:15}",
    "count": 1,
    "category": "security_ceiling",
-   "reason": "Freshness limit of an identity or diagnostic proof with a fixed ceiling."
+   "reason": "Deployment fallback of the M27 setting identity_max_age_seconds; the ceiling of 120 seconds stays."
   },
   {
    "file": "services/operations-core/src/main/java/org/medicuria/operations/mortuary/MortuaryStore.java",
@@ -1842,14 +1778,6 @@
    "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
   },
   {
-   "file": "services/reliability-core/src/main/java/org/medicuria/reliability/Db.java",
-   "kind": "time_zone",
-   "text": "${medicuria.reliability.facility-zone:UTC}",
-   "count": 1,
-   "category": "to_fix",
-   "reason": "Service reads its facility time zone from the environment. It must use the M02 facility time zone setting."
-  },
-  {
    "file": "services/reliability-core/src/main/java/org/medicuria/reliability/ObservabilityService.java",
    "kind": "duration",
    "text": "plusSeconds(60)",
@@ -1870,16 +1798,8 @@
    "kind": "duration",
    "text": "Duration.ofMinutes(5)",
    "count": 1,
-   "category": "to_fix",
-   "reason": "How old a health signal may be before it is shown as unknown is an operational choice."
-  },
-  {
-   "file": "services/reliability-core/src/main/resources/application.yml",
-   "kind": "time_zone",
-   "text": "${MEDICURIA_RELIABILITY_FACILITY_ZONE:UTC}",
-   "count": 1,
-   "category": "to_fix",
-   "reason": "Service reads its facility time zone from the environment. It must use the M02 facility time zone setting."
+   "category": "validation_bound",
+   "reason": "Default of the M40 setting signal_freshness_seconds, which each hospital can change."
   },
   {
    "file": "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingStore.java",

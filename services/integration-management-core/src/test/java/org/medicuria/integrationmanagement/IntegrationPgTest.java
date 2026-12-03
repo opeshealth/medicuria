@@ -120,7 +120,7 @@ class IntegrationPgTest{
    "UPDATE medicuria_integration.partners SET partner_code='IMPERSONATOR' WHERE id=?",id));
   assertThrows(DataAccessException.class,()->admin.update(
    "DELETE FROM medicuria_integration.audit_events"));
-  assertEquals(14,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n "+
+  assertEquals(16,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n "+
    "ON n.oid=c.relnamespace WHERE n.nspname='medicuria_integration' AND c.relkind='r' "+
    "AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
  }

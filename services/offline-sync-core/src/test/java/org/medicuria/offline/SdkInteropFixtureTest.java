@@ -43,7 +43,7 @@ class SdkInteropFixtureTest {
   try (Connection c = ads.getConnection(); Statement s = c.createStatement()) { s.execute(Files.readString(Path.of("db", "migration", "V001__m38_offline_sync.sql"))); s.execute(Files.readString(Path.of("db", "migration", "V002__m38_device_lifecycle.sql"))); s.execute(Files.readString(Path.of("db", "migration", "V003__m38_device_enrollment_verification.sql"))); s.execute(Files.readString(Path.of("db", "migration", "V004__m38_domain_confirmation.sql"))); s.execute(Files.readString(Path.of("db","migration","V006__m38_facility_settings.sql")));}
   DriverManagerDataSource rds = new DriverManagerDataSource(url, "medicuria_offline_runtime", "m38-ci-only");
   clock = new MutableClock();
-  db = new Db(new JdbcTemplate(rds), json, new DataSourceTransactionManager(rds), clock, "medicuria_offline_runtime", "UTC");
+  db = new Db(new JdbcTemplate(rds), json, new DataSourceTransactionManager(rds), clock, "medicuria_offline_runtime");
   sync = new SyncService(db);
   maker = new Actor(UUID.randomUUID(), cell, facility, Set.of(Perm.CONTRACT_MANAGE, Perm.DEVICE_MANAGE, Perm.HEAD_PUBLISH, Perm.SYNC_READ));
   verifier = new Actor(UUID.randomUUID(), cell, facility, Set.of(Perm.DEVICE_MANAGE));

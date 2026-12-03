@@ -54,6 +54,10 @@ END $rls$;
 GRANT SELECT,INSERT,UPDATE ON medicuria_operations.facility_settings TO medicuria_operations_runtime;
 GRANT SELECT,INSERT ON medicuria_operations.facility_setting_history TO medicuria_operations_runtime;
 REVOKE ALL ON FUNCTION medicuria_operations.protect_facility_settings() FROM PUBLIC;
+-- The M39 cell write fence covers the new tables as well.
+DO $$ BEGIN
+ IF to_regprocedure('medicuria_operations_fence.m39_attach_cell_write_fence()') IS NOT NULL THEN PERFORM medicuria_operations_fence.m39_attach_cell_write_fence(); END IF;
+END $$;
 
 -- Pick lists a hospital may extend. The service accepts only a code of the facility list; the database keeps the code format and width.
 ALTER TABLE IF EXISTS medicuria_operations.procurement_returns DROP CONSTRAINT procurement_returns_reason_code_check, ADD CONSTRAINT procurement_returns_reason_code_check CHECK(reason_code ~ '^[A-Z][A-Z0-9_]+$');

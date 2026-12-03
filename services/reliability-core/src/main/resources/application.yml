@@ -32,4 +32,3 @@ medicuria:
     issuer: ${MEDICURIA_RELIABILITY_OIDC_ISSUER}
     audience: ${MEDICURIA_RELIABILITY_OIDC_AUDIENCE}
     db-runtime-role: ${MEDICURIA_RELIABILITY_DB_RUNTIME_ROLE:medicuria_reliability_runtime}
-    facility-zone: ${MEDICURIA_RELIABILITY_FACILITY_ZONE:UTC}

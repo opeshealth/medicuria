@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {codesFrom,parseCodes,saveSetting,showCodes} from "../apps/web/lib/settings/client.ts";
-import {facilityCurrency,setFacilityCurrency} from "../apps/web/lib/facility-currency.ts";
+import {showDateTime} from "../apps/web/lib/facility-format.ts";
 import * as reliability from "../apps/web/lib/reliability/proxy-policy.ts";
 import * as offline from "../apps/web/lib/offline/proxy-policy.ts";
 import * as integrations from "../apps/web/lib/integrations/proxy-policy.ts";
@@ -40,13 +40,23 @@ test("every browser proxy forwards only the settings read and one-setting change
  assert.ok(route.includes("extraGet.push(/^M(?:21|22|23|25|27)\\/facility-settings$/)"));
  assert.ok(route.includes("extraPost.push(/^M(?:21|22|23|25|27)\\/facility-settings\\/[a-z][a-z0-9_]{2,59}$/)"));
 });
-test("the default currency is the hospital's when supplied, otherwise the present one",()=>{
- assert.equal(facilityCurrency(),"XAF");
- setFacilityCurrency("EUR");assert.equal(facilityCurrency(),"EUR");
- setFacilityCurrency("euro");assert.equal(facilityCurrency(),"XAF");
- globalThis.document={documentElement:{dataset:{facilityCurrency:"USD"}}};
- try{assert.equal(facilityCurrency(),"USD");}finally{delete globalThis.document;}
- for(const f of ["ProcurementPanel.tsx","ProcurementExtPanel.tsx"])assert.doesNotMatch(read("components/"+f),/currency:"XAF"/);
+test("dates follow the hospital's date and time format",()=>{
+ const at="2026-12-03T14:05:09Z",utc={utc:true};
+ assert.equal(showDateTime(at,{dateFormat:"DD/MM/YYYY",timeFormat:"24H"},utc),"03/12/2026 14:05 UTC");
+ assert.equal(showDateTime(at,{dateFormat:"MM/DD/YYYY",timeFormat:"12H"},{utc:true,seconds:true}),"12/03/2026 2:05:09 PM UTC");
+ assert.equal(showDateTime("2026-12-03T00:05:00Z",{dateFormat:"YYYY-MM-DD",timeFormat:"12H"},utc),"2026-12-03 12:05 AM UTC");
+ assert.equal(showDateTime("nonsense",{dateFormat:"DD/MM/YYYY",timeFormat:"24H"}),"—");
+});
+test("procurement forms start with the currency of the hospital profile and guess none",()=>{
+ for(const f of ["ProcurementPanel.tsx","ProcurementExtPanel.tsx"]){
+  assert.doesNotMatch(read("components/"+f),/XAF/);
+  assert.match(read("components/"+f),/hospital\.values\.defaultCurrency\?\?""/);
+ }
+ assert.doesNotMatch(read("components/offline/DevicePanel.tsx"),/"480"/);
+});
+test("the hospital language applies only without a personal choice",()=>{
+ assert.match(read("lib/app-shell/lang-sync.ts"),/readShellLang\(\) \?\? explicit \?\? facilityLanguage \?\? initial/);
+ assert.match(read("lib/app-shell/lang-sync.ts"),/facilityLanguage && !readShellLang\(\)/);
 });
 test("each module shows its settings in its own screen",()=>{
  assert.match(read("components/OperationsWorkbench.tsx"),/\["M21-S01","M22-S01","M23-S01","M25-S01"\]\.includes\(screenId\)&&<ModuleSettingsPanel/);

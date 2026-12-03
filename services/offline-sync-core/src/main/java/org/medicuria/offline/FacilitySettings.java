@@ -12,6 +12,7 @@ import org.medicuria.offline.domain.Domain.*;
 public class FacilitySettings {
  static final List<SettingSpec> SPECS=List.of(
   SettingSpec.number("device_stale_minutes","Minutes without contact before a device is shown as stale","Minutes sans contact avant qu'un appareil soit signalé périmé",60,5,10080),
+  SettingSpec.number("device_session_minutes","Suggested session length when a device is registered, in minutes","Durée de session proposée à l'enregistrement d'un appareil, en minutes",480,5,1440),
   SettingSpec.codes("conflict_reasons","Reasons for a conflict decision","Motifs de décision sur un conflit",24,Set.of("OTHER"),
    "CLINICAL_REVIEW","Clinical review","Revue clinique","DUPLICATE_ENTRY","Duplicate entry","Saisie en double","SUPERSEDED_BY_NEWER","Superseded by newer","Remplacé par plus récent",
    "DATA_ERROR","Data error","Erreur de données","OTHER","Other","Autre"));

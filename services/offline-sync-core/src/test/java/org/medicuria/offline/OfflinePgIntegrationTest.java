@@ -45,7 +45,7 @@ class OfflinePgIntegrationTest {
   try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m38_offline_sync.sql")));s.execute(Files.readString(Path.of("db","migration","V002__m38_device_lifecycle.sql")));s.execute(Files.readString(Path.of("db","migration","V003__m38_device_enrollment_verification.sql")));s.execute(Files.readString(Path.of("db","migration","V004__m38_domain_confirmation.sql")));s.execute(Files.readString(Path.of("db","migration","V006__m38_facility_settings.sql")));}
   DriverManagerDataSource rds=new DriverManagerDataSource(url,runtimeUser,runtimePassword);runtimeDs=rds;
   clock=new MutableClock();
-  db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"medicuria_offline_runtime","UTC");
+  db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"medicuria_offline_runtime");
   sync=new SyncService(db);transfers=new TransferService(db,sync);
   maker=actor(cell,facility,Perm.CONTRACT_MANAGE,Perm.DEVICE_MANAGE,Perm.HEAD_PUBLISH,Perm.SYNC_READ,Perm.HISTORY_READ);
   verifier=actor(cell,facility,Perm.DEVICE_MANAGE,Perm.SYNC_READ);
@@ -585,7 +585,8 @@ class OfflinePgIntegrationTest {
   assertEquals(60L,setting(fs.view(maker),"device_stale_minutes").get("value"));
   assertEquals("permission_denied",code(()->fs.change(nurse,k(),"device_stale_minutes",new FacilitySettings.Change(240,0L,"Remote clinic"))));
   assertEquals("invalid_setting_value",code(()->fs.change(maker,k(),"device_stale_minutes",new FacilitySettings.Change(4,0L,"Remote clinic"))));
-  clock.now=clock.now.plusSeconds(7200);assertEquals(Boolean.TRUE,staleFlag());
+  admin.update("UPDATE medicuria_offline.devices SET last_seen_at=?",java.sql.Timestamp.from(clock.instant().minusSeconds(7200)));assertEquals(Boolean.TRUE,staleFlag());
+  assertEquals(480L,setting(fs.view(maker),"device_session_minutes").get("value"));
   ok(fs.change(maker,k(),"device_stale_minutes",new FacilitySettings.Change(240,0L,"Remote clinic")));
   assertEquals(Boolean.FALSE,staleFlag());
   assertEquals("stale_version",code(()->fs.change(maker,k(),"device_stale_minutes",new FacilitySettings.Change(120,0L,"Remote clinic"))));

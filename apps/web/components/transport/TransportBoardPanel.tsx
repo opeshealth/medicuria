@@ -1,4 +1,5 @@
 "use client";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {RefusalState} from "../app-shell/RefusalState";
@@ -40,10 +41,10 @@ async function get<T>(path:string):Promise<T>{
 }
 function text(value:unknown){return value===null||value===undefined||value===""?"—":String(value);}
 function when(value:unknown){
- if(typeof value==="number")return new Date(value).toISOString().replace("T"," ").slice(0,16)+" UTC";
+ if(typeof value==="number")return showTime(value,{utc:true});
  if(typeof value!=="string")return "—";
  const date=new Date(value);
- return Number.isNaN(date.getTime())?"—":date.toISOString().replace("T"," ").slice(0,16)+" UTC";
+ return Number.isNaN(date.getTime())?"—":showTime(date,{utc:true});
 }
 function Gate({phase,failure}:{phase:Phase;failure:{status?:number;code?:string}|null}){
  const {t}=useT();const L=useLabels(L_K);
@@ -121,6 +122,7 @@ function TimelineView(){
  </section>;
 }
 export function TransportBoardPanel({screenId}:{screenId:string}){
+ useFacilityProfile();
  // the write forms live in their own component (TransportActionsPanel); this file stays read-only
  if(screenId==="M25-S01")return <BoardView/>;
  if(screenId==="M25-S03")return <><BoardView/><TransportActionsPanel screenId={screenId}/></>;

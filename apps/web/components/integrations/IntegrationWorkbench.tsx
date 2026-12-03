@@ -1,4 +1,5 @@
 "use client";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -75,6 +76,7 @@ function Field({label,value,onChange}:{label:string;value:string;onChange:(v:str
 const SETTINGS="/api/integrations/proxy/facility-settings";
 const PARTNER_TYPES=["HOSPITAL","LABORATORY","PAYER","GOVERNMENT","VENDOR"];
 export function IntegrationWorkbench({screen}:{screen:Screen}){
+ useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=languages[lang];
  const partnerTypes=useFacilityCodes(SETTINGS,"partner_types",PARTNER_TYPES,lang,c=>c);
  const [fields,setFields]=useState<Fields>(initial);
@@ -172,7 +174,7 @@ export function IntegrationWorkbench({screen}:{screen:Screen}){
      <tbody>{rows.map(x=><tr key={x.id}>
       <td><button type="button" aria-pressed={selected?.id===x.id}
        onClick={()=>setSelected(x)}>{x.id.slice(0,8)}</button></td>
-      <td>{x.status}</td><td>{new Date(x.created_at).toLocaleString(lang)}</td>
+      <td>{x.status}</td><td>{showTime(x.created_at,{seconds:true})}</td>
       <td>{x.partner_type||x.event_type||x.api_code||x.map_code||x.app_code||"—"}</td></tr>)}</tbody>
     </table></div>}
    {selected&&<details className={styles.details}><summary>{t.more}: {selected.id}</summary>

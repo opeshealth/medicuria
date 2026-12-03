@@ -1,4 +1,5 @@
 "use client";
+import {useFacilityNumber} from "../../lib/settings/use-facility-codes";
 import Link from "next/link";
 import {useCallback,useEffect,useRef,useState} from "react";
 import QueueVisibility from "./QueueVisibility";
@@ -72,7 +73,9 @@ export default function DevicePanel(){
   window.addEventListener("online",onOnline);
   return()=>{window.removeEventListener("online",onOnline);device.scheduler.stop();};
  },[device]);
- const [enroll,setEnroll]=useState({key:"",label:"",user:"",minutes:"480",limit:"200",confirm:false});
+ const [enroll,setEnroll]=useState({key:"",label:"",user:"",minutes:null as string|null,limit:"200",confirm:false});
+ const lease=useFacilityNumber("/api/offline/proxy/facility-settings","device_session_minutes");
+ const enrollMinutes=enroll.minutes??(lease===null?"":String(lease));
  const [enrolled,setEnrolled]=useState<{id:string;code:string;expires:string|null;version:number}|null>(null);
  const [vf,setVf]=useState({id:"",code:""});
  const vfWhy=!UUID.test(vf.id)||vf.code.replace(/[-\s]/g,"").length!==10?t("disabled.input"):null;
@@ -89,9 +92,9 @@ export default function DevicePanel(){
  });
  const setE=(k:keyof typeof enroll)=>(e:{target:{value:string}})=>setEnroll(v=>({...v,[k]:e.target.value}));
  const enrollUser=enroll.user||session?.userId||"";
- const enrollWhy=!session?t("dv.noSession"):!/^[A-Za-z0-9][A-Za-z0-9_.-]{5,63}$/.test(enroll.key)||!enroll.label.trim()||!UUID.test(enrollUser)||!(Number(enroll.minutes)>=5&&Number(enroll.minutes)<=1440)||!(Number(enroll.limit)>=1&&Number(enroll.limit)<=5000)||!enroll.confirm?t("disabled.input"):null;
+ const enrollWhy=!session?t("dv.noSession"):!/^[A-Za-z0-9][A-Za-z0-9_.-]{5,63}$/.test(enroll.key)||!enroll.label.trim()||!UUID.test(enrollUser)||!(Number(enrollMinutes)>=5&&Number(enrollMinutes)<=1440)||!(Number(enroll.limit)>=1&&Number(enroll.limit)<=5000)||!enroll.confirm?t("disabled.input"):null;
  const doEnroll=()=>run(async()=>{
-  const r=await call<{id:string;version:number;enrollment:{verificationCode:string;expiresAt:string|null}}>("POST","devices",{body:{deviceKey:enroll.key,label:enroll.label.trim(),boundUser:enrollUser,sessionMinutes:Number(enroll.minutes),queueLimit:Number(enroll.limit)},key:newKey()});
+  const r=await call<{id:string;version:number;enrollment:{verificationCode:string;expiresAt:string|null}}>("POST","devices",{body:{deviceKey:enroll.key,label:enroll.label.trim(),boundUser:enrollUser,sessionMinutes:Number(enrollMinutes),queueLimit:Number(enroll.limit)},key:newKey()});
   if(!r.ok)throw new Error(r.code);
   setEnrolled({id:r.data.id,code:r.data.enrollment.verificationCode,expires:r.data.enrollment.expiresAt,version:r.data.version});setEnroll(v=>({...v,key:"",label:"",confirm:false}));setMsg(t("dv.enrolled"));
  });
@@ -126,7 +129,7 @@ export default function DevicePanel(){
    <Field id="en-key" label={t("dv.enrollKey")}><input id="en-key" className={styles.input} value={enroll.key} onChange={setE("key")}/></Field>
    <Field id="en-label" label={t("dv.enrollLabel")}><input id="en-label" className={styles.input} maxLength={120} value={enroll.label} onChange={setE("label")}/></Field>
    <Field id="en-user" label={t("dv.enrollUser")}><input id="en-user" className={`${styles.input} ${styles.mono}`} placeholder={session?.userId??""} value={enroll.user} onChange={e=>setEnroll(v=>({...v,user:e.target.value.trim()}))}/></Field>
-   <Field id="en-min" label={t("dv.enrollMinutes")}><input id="en-min" inputMode="numeric" className={styles.input} value={enroll.minutes} onChange={setE("minutes")}/></Field>
+   <Field id="en-min" label={t("dv.enrollMinutes")}><input id="en-min" inputMode="numeric" className={styles.input} value={enrollMinutes} onChange={setE("minutes")}/></Field>
    <Field id="en-lim" label={t("dv.enrollLimit")}><input id="en-lim" inputMode="numeric" className={styles.input} value={enroll.limit} onChange={setE("limit")}/></Field>
    <label className={styles.checkRow}><input type="checkbox" checked={enroll.confirm} onChange={e=>setEnroll(v=>({...v,confirm:e.target.checked}))}/> {t("dv.enrollConfirm")}</label>
   </div>

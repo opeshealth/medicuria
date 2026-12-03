@@ -714,6 +714,24 @@
   "basis": "Value fixed in code before this change; unchanged until an administrator saves another one"
  },
  {
+  "key": "device_session_minutes",
+  "module": "M38",
+  "labelEn": "Suggested session length when a device is registered, in minutes",
+  "labelFr": "Durée de session proposée à l'enregistrement d'un appareil, en minutes",
+  "type": "INTEGER",
+  "default": 480,
+  "min": 5,
+  "max": 1440,
+  "scope": "facility",
+  "ownerService": "offline-sync-core",
+  "readApi": "GET /api/v1/offline/facility-settings",
+  "writeApi": "POST /api/v1/offline/facility-settings/{key}",
+  "screenId": "M38-S01",
+  "permission": "m38:contract_manage",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one"
+ },
+ {
   "key": "conflict_reasons",
   "module": "M38",
   "labelEn": "Reasons for a conflict decision",

@@ -1,4 +1,5 @@
 "use client";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -67,6 +68,7 @@ function Field({label,value,onChange,type}:{label:string;value:string;onChange:(
   autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
 }
 export function SpecialtyWorkbench({screen}:{screen:Screen}){
+ useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=dictionary[lang];
  const [rows,setRows]=useState<Row[]>([]);
  const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
@@ -233,7 +235,7 @@ export function SpecialtyWorkbench({screen}:{screen:Screen}){
     {detail.outcome&&<div><dt>{t.outcomeText}</dt><dd>{parsedOutcome(detail.outcome)}</dd></div>}</dl>}
    {detail&&screen==="M17-S03"&&<>
     <h2>{t.assessments} ({detail.assessments.length})</h2>
-    <ul>{detail.assessments.map(a=><li key={a.id}>{a.kind_code} · {new Date(a.recorded_at).toLocaleString(lang)} · {parsedOutcome(a.content)}{a.supersedes_id?" ↺ "+a.supersedes_id.slice(0,8):""}</li>)}</ul>
+    <ul>{detail.assessments.map(a=><li key={a.id}>{a.kind_code} · {showTime(a.recorded_at,{seconds:true})} · {parsedOutcome(a.content)}{a.supersedes_id?" ↺ "+a.supersedes_id.slice(0,8):""}</li>)}</ul>
     {["REGISTERED","ASSESSED","TREATMENT_FOLLOWUP"].includes(detail.status)&&<form onSubmit={e=>{e.preventDefault();assess();}}>
      <div className={styles.grid}><Field label={t.kind} value={f.kind} onChange={set("kind")}/>
       <label className={styles.field}>{t.supersedes}<select value={f.supersedes} onChange={e=>set("supersedes")(e.target.value)}>

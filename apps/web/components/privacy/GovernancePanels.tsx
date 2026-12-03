@@ -1,5 +1,6 @@
 "use client";
 
+import {showTime} from "../../lib/facility-profile";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useCallback,useEffect,useId,useRef,useState,type KeyboardEvent,type ReactNode} from "react";
 import {usePrivacyRequest} from "./session-access";
@@ -137,7 +138,7 @@ function StatusFilter({value,onChange,lang}:{value:string;onChange:(v:string)=>v
    aria-invalid={value!==""&&!code.test(value)||undefined}
    onChange={e=>onChange(e.target.value.trim().toUpperCase())}/></div>;
 }
-const when=(value:string|null|undefined,lang:Locale)=>value?new Date(value).toLocaleString(lang):"—";
+const when=(value:string|null|undefined,lang:Locale)=>value?showTime(value,{seconds:true}):"—";
 const short=(v:string)=><code title={v}>{v.substring(0,8)}</code>;
 
 /** Tab strip for the privacy-request workspaces of M32-S05 (keyboard operable, roving tabindex). */

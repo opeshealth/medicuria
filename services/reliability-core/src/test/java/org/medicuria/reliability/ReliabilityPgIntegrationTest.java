@@ -48,7 +48,7 @@ class ReliabilityPgIntegrationTest {
   try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m40_reliability.sql")));s.execute(Files.readString(Path.of("db","migration","V002__m40_backup_policy.sql")));s.execute(Files.readString(Path.of("db","migration","V003__m40_posture_alarms.sql")));s.execute(Files.readString(Path.of("db","migration","V004__m40_evidenced_recovery_point.sql")));s.execute(Files.readString(Path.of("db","migration","V005__m40_facility_settings.sql")));}
   DriverManagerDataSource rds=new DriverManagerDataSource(url,runtimeUser,runtimePassword);runtimeDs=rds;
   clock=new MutableClock();
-  db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"medicuria_reliability_runtime","UTC");
+  db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"medicuria_reliability_runtime");
   obs=new ObservabilityService(db);inc=new IncidentService(db);bk=new BackupService(db);rec=new RecoveryService(db,bk);
   ops=actor(cell,facility,Perm.SERVICE_MANAGE,Perm.SIGNAL_REPORT,Perm.HEALTH_READ,Perm.TELEMETRY_INGEST,Perm.TELEMETRY_READ,Perm.INCIDENT_MANAGE,Perm.BACKUP_RECORD,Perm.BACKUP_READ,Perm.RECOVERY_PLAN,Perm.RECOVERY_OPERATE,Perm.RECOVERY_READ);
   verifier=actor(cell,facility,Perm.BACKUP_VERIFY,Perm.INCIDENT_VERIFY,Perm.RECOVERY_VALIDATE,Perm.BACKUP_READ,Perm.RECOVERY_READ,Perm.HEALTH_READ);

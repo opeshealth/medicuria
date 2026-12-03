@@ -1,4 +1,5 @@
 "use client";
+import {useFacilityProfile} from "../lib/facility-profile";
 import {useUnsavedNavigation} from "./notes/use-unsaved-navigation";
 import {RefusalState} from "./app-shell/RefusalState";
 import {OutsideShell} from "./app-shell/ShellControls";
@@ -211,6 +212,7 @@ function friendly(error:unknown,t:TFn,lang:Lang){
 }
 type Props={moduleId:string;screenId:string;name:string;nameFr:string;action:string;inputGroups:string;children?:ReactNode};
 export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Props){
+ useFacilityProfile();
  const definition=SHAPES[moduleId];
  const flow=screenFlows.flows[screenId as keyof typeof screenFlows.flows];
  const allowedTypes:string[]=flow.recordTypes;

@@ -1,4 +1,5 @@
 "use client";
+import {showTime} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import type {ReactNode} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
@@ -44,7 +45,7 @@ export function stamp(v:unknown){
  const {t}=useT();const T=useLabels(T_K);
  if(typeof v!=="string")return "—";
  const d=new Date(v);
- return Number.isNaN(d.getTime())?"—":d.toISOString().replace("T"," ").slice(0,16)+" UTC";
+ return Number.isNaN(d.getTime())?"—":showTime(d,{utc:true});
 }
 export function failure(e:unknown,t:TFn){
  if(!(e instanceof Error))return t("asset.requestFailed");

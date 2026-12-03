@@ -1,5 +1,6 @@
 "use client";
 
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -86,7 +87,7 @@ function Table({rows,selected,onSelect,lang}:{rows:RecordRow[];selected:RecordRo
      aria-pressed={selected?.id===row.id}
      onClick={()=>onSelect(row)}>{row.id.substring(0,8)}</button></td>
    <td><strong>{row.status}</strong></td><td><code>{row.subject_ref?.substring(0,16)}…</code></td>
-   <td>{row.version}</td><td>{row.created_at?new Date(row.created_at).toLocaleString(lang):"—"}</td>
+   <td>{row.version}</td><td>{row.created_at?showTime(row.created_at,{seconds:true}):"—"}</td>
   </tr>)}</tbody>
  </table></div>;
 }
@@ -98,6 +99,7 @@ function Field({label,value,onChange,type="text",required=true}:{label:string;va
 }
 export function PrivacyWorkbench({screen}:{screen:Screen}){
  const [expired,setExpired]=useState(false);
+ useFacilityProfile();
  const [lang]=useShellLanguage();
  const expire=useCallback(()=>setExpired(true),[]);
  if(expired){
@@ -111,6 +113,7 @@ export function PrivacyWorkbench({screen}:{screen:Screen}){
 }
 function PrivacyContent({screen}:{screen:Screen}){
  const call=usePrivacyRequest();
+ useFacilityProfile();
  const [lang,setLang]=useShellLanguage();
  const t=dict[lang];
  const [form,setForm]=useState<Form>(blank);

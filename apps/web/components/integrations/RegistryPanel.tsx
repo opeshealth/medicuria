@@ -1,4 +1,5 @@
 "use client";
+import {showTime} from "../../lib/facility-profile";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useCallback,useEffect,useState} from "react";
 import {api,uuid,code,type Row} from "../../lib/integrations/client";
@@ -132,7 +133,7 @@ export function RegistryPanel({lang}:{lang:Locale}){
    {!lists.sched.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>ID</th><th>{t.status}</th><th>{t.tries}</th><th>{t.next}</th></tr></thead>
     <tbody>{lists.sched.map(x=><tr key={x.id}><td>{x.id.slice(0,8)}</td><td>{x.status}</td>
-     <td>{x.attempts_made}</td><td>{x.next_attempt_at?new Date(x.next_attempt_at).toLocaleString(lang):"—"}</td></tr>)}</tbody></table></div>}
+     <td>{x.attempts_made}</td><td>{x.next_attempt_at?showTime(x.next_attempt_at,{seconds:true}):"—"}</td></tr>)}</tbody></table></div>}
    <h3>{t.attempts}</h3>
    {!lists.att.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>ID</th><th>#</th><th>{t.status}</th></tr></thead>

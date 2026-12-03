@@ -1,4 +1,5 @@
 "use client";
+import {showTime} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import type {FormEvent} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
@@ -87,10 +88,10 @@ function newKey(){
 }
 function text(v:unknown){return v===null||v===undefined||v===""?"—":String(v);}
 function when(v:unknown){
- if(typeof v==="number")return new Date(v).toISOString().replace("T"," ").slice(0,16)+" UTC";
+ if(typeof v==="number")return showTime(v,{utc:true});
  if(typeof v!=="string")return "—";
  const d=new Date(v);
- return Number.isNaN(d.getTime())?"—":d.toISOString().replace("T"," ").slice(0,16)+" UTC";
+ return Number.isNaN(d.getTime())?"—":showTime(d,{utc:true});
 }
 function Message({notice}:{notice:Notice}){
  if(notice===null)return null;

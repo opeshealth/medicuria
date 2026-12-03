@@ -31,7 +31,7 @@ test("the operations proxy allows exactly the documented M37 connector routes", 
 });
 
 test("methods are bound to the routes: PUT only for preferences, 204 handled, CSRF and origin on every write", () => {
- assert.ok(proxy.includes('if(method==="PUT")return m37Preferences.test(path)||m37Settings.test(path);'));
+ assert.ok(proxy.includes('if(method==="PUT")return m37Preferences.test(path)||m37Settings.test(path)||m29Profile.test(path);'));
  // redrive is POST only, settings are GET/PUT only; neither is reachable by the wrong verb
  const p=patterns();
  assert.ok(proxy.includes("m37Redrive.test(path)||m37Schedule.test(path)||m37Writes.test(path)")&&!/if\(method==="(?:GET|PUT)"\)return[^\n]*m37Schedule/.test(proxy)&&!/if\(method==="GET"\)return[^\n]*m37Redrive/.test(proxy));

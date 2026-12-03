@@ -2,7 +2,7 @@
 import {useCallback,useEffect,useState} from "react";
 import styles from "../app/workforce/operations/operations.module.css";
 import {codeLabel,useT,type TFn} from "./OpsLang";
-import {facilityCurrency} from "../lib/facility-currency";
+import {useFacilityProfile} from "../lib/facility-profile";
 import {pickCode,useFacilityCodes} from "../lib/settings/use-facility-codes";
 
 export type Call=<T>(path:string,init?:{method?:"POST";body?:unknown})=>Promise<T>;
@@ -41,7 +41,9 @@ export function RequisitionExtPanel({call,itemId,status,screenId}:{call:Call;ite
  const [quotes,setQuotes]=useState<Row[]>([]);
  const [decl,setDecl]=useState<Row[]>([]);
  const [rets,setRets]=useState<Row[]>([]);
- const [q,setQ]=useState({supplierRef:"",quoteRef:"",amount:"0",currency:facilityCurrency(),validUntil:""});
+ const hospital=useFacilityProfile();
+ const [q,setQ]=useState({supplierRef:"",quoteRef:"",amount:"0",currency:null as string|null,validUntil:""});
+ const quoteCurrency=q.currency??hospital.values.defaultCurrency??"";
  const [c,setC]=useState({conflict:false,note:""});
  const [r,setR]=useState({returnRef:"",lineNo:"1",quantity:"1",reason:"DAMAGED"});
  const load=useCallback(async()=>{
@@ -61,7 +63,7 @@ export function RequisitionExtPanel({call,itemId,status,screenId}:{call:Call;ite
   <Table rows={quotes} label={t("procx.lblQuotes")}/>
   {screenId==="M21-S03"&&canQuote&&<form onSubmit={e=>{e.preventDefault();run(async()=>{
     await call(base+"/quotations",{method:"POST",body:{commandId:crypto.randomUUID(),supplierRef:q.supplierRef.trim(),
-     quoteRef:q.quoteRef.trim(),amountMinor:int(q.amount),currency:q.currency,validUntil:q.validUntil}});await load();
+     quoteRef:q.quoteRef.trim(),amountMinor:int(q.amount),currency:quoteCurrency,validUntil:q.validUntil}});await load();
    },t("procx.quoteRecorded"));}}>
    <div className={styles.opsFields}>
     <label className={styles.opsField}><span>{t("procx.supplierUuid")}</span>
@@ -71,7 +73,7 @@ export function RequisitionExtPanel({call,itemId,status,screenId}:{call:Call;ite
     <label className={styles.opsField}><span>{t("procx.amountMinor")}</span>
      <input value={q.amount} inputMode="numeric" onChange={e=>setQ(o=>({...o,amount:e.target.value}))} required/></label>
     <label className={styles.opsField}><span>{t("procx.currency")}</span>
-     <input value={q.currency} maxLength={3} pattern="[A-Z]{3}" onChange={e=>setQ(o=>({...o,currency:e.target.value.toUpperCase()}))} required/></label>
+     <input value={quoteCurrency} maxLength={3} pattern="[A-Z]{3}" onChange={e=>setQ(o=>({...o,currency:e.target.value.toUpperCase()}))} required/></label>
     <label className={styles.opsField}><span>{t("procx.validUntil")}</span>
      <input type="date" value={q.validUntil} onChange={e=>setQ(o=>({...o,validUntil:e.target.value}))} required/></label>
    </div>
