@@ -1,4 +1,5 @@
 "use client";
+import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useId,useRef,useState} from "react";
 import Link from "next/link";
@@ -241,9 +242,9 @@ export function AuditWorkbench({screen}:{screen:Screen}){
   <div className={styles.head}><div>
 
    <h1 data-module-id="M34" data-screen-id={screen}>{labels[lang]}</h1></div>
-   <label className={styles.lang}>{t.language}<select value={lang}
+   <OutsideShell><label className={styles.lang}>{t.language}<select value={lang}
     onChange={e=>setLang(e.target.value as Locale)}>
-    <option value="en">English</option><option value="fr">Français</option></select></label>
+    <option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell>
   </div>
   <p className={styles.notice} role="note">{t.warning} {t.notProven}</p>
   <nav className={styles.nav} aria-label={lang==="fr"?"Tâches d’audit":"Audit tasks"}>{screens.map(s=>

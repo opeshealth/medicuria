@@ -4,6 +4,7 @@ import {useCallback,useEffect,useMemo,useState} from "react";
 import Link from "next/link";
 import {workspaceNavigationIntent} from "../lib/app-shell/navigation-intent";
 import {RefusalState} from "./app-shell/RefusalState";
+import {UnreadList,type ReadFailure} from "./app-shell/ListRead";
 import styles from "../app/workforce/mortuary/mortuary.module.css";
 import {PrintMark} from "./print-marks/PrintMark";
 import {OpsLangSwitch,useOpsLang} from "./OpsLang";
@@ -96,6 +97,7 @@ const csrf=()=>{
  const entry=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
  return entry?decodeURIComponent(entry.slice("__Host-synq_ops_csrf=".length)):"";
 };
+const unreadList=(why:ReadFailure|"reading")=><UnreadList failure={why==="reading"?null:why} reading={why==="reading"}/>;
 async function request<T>(path:string,body?:object):Promise<T>{
  const response=await fetch(apiPrefix+path,{
   method:body?"POST":"GET",cache:"no-store",credentials:"same-origin",
@@ -148,6 +150,8 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
  const [records,setRecords]=useState<CaseView[]>([]);
  const [selectedId,setSelectedId]=useState("");
  const [custody,setCustody]=useState<Custody[]>([]);
+ // Why a linked list of the open case holds no rows. An absent key means that the read succeeded.
+ const [unread,setUnread]=useState<Partial<Record<"custody"|"holds"|"approvals"|"audits",ReadFailure|"reading">>>({});
  const [approvals,setApprovals]=useState<Approval[]>([]);
  const [holds,setHolds]=useState<Hold[]|null>(null);
  const [audits,setAudits]=useState<Audit[]>([]);
@@ -189,22 +193,25 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
  useEffect(()=>{
   if(!selectedId){setCustody([]);setApprovals([]);setHolds(null);setAudits([]);setRecord(null);return;}
   let active=true;
+  const failed=(key:keyof typeof unread)=>(err:unknown)=>{if(active)setUnread(u=>({...u,[key]:{status:(err as {status?:number}).status,code:(err as Error).message}}));};
+  const read=(key:keyof typeof unread)=>{if(active)setUnread(u=>({...u,[key]:undefined}));};
+  setUnread({custody:"reading",holds:"reading",approvals:"reading",audits:"reading"});
   request<Custody[]>(`cases/${selectedId}/custody`)
-   .then(rows=>{if(active)setCustody(rows);})
-   .catch(()=>{if(active)setCustody([]);});
+   .then(rows=>{if(active)setCustody(rows);read("custody");})
+   .catch(err=>{if(active)setCustody([]);failed("custody")(err);});
   if(screen==="M27-S04"||screen==="M27-S05"){
    setHolds(null);
    request<Hold[]>(`cases/${selectedId}/holds`)
-    .then(rows=>{if(active)setHolds(rows);})
-    .catch(()=>{if(active)setHolds(null);});
+    .then(rows=>{if(active)setHolds(rows);read("holds");})
+    .catch(err=>{if(active)setHolds(null);failed("holds")(err);});
    request<Approval[]>(`cases/${selectedId}/approvals`)
-    .then(rows=>{if(active)setApprovals(rows);})
-    .catch(()=>{if(active)setApprovals([]);});
+    .then(rows=>{if(active)setApprovals(rows);read("approvals");})
+    .catch(err=>{if(active)setApprovals([]);failed("approvals")(err);});
   }
   if(screen==="M27-S05"){
    request<Audit[]>(`cases/${selectedId}/audit`)
-    .then(rows=>{if(active)setAudits(rows);})
-    .catch(()=>{if(active)setAudits([]);});
+    .then(rows=>{if(active)setAudits(rows);read("audits");})
+    .catch(err=>{if(active)setAudits([]);failed("audits")(err);});
    setRecord(null);
    request<ReleaseRecord>(`cases/${selectedId}/release-record`)
     .then(row=>{if(active)setRecord(row);})
@@ -395,7 +402,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
        {say("No action on this screen is permitted from the current state.",
         "Aucune action n'est autorisée sur cet écran depuis l'état actuel.")}</p>}
       <h3>{say("Immutable custody timeline","Historique de garde non modifiable")}</h3>
-      {custody.length===0?<p className={styles.hint}>{say("No custody records visible.",
+      {unread.custody?unreadList(unread.custody):custody.length===0?<p className={styles.hint}>{say("No custody records visible.",
        "Aucun événement de garde visible.")}</p>:
        <div className={styles.tableWrap}><table className={styles.table}>
         <thead><tr><th>{say("Version","Version")}</th><th>{say("Event","Événement")}</th>
@@ -409,7 +416,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
          <td>{readableDate(e.occurredAt)}</td></tr>)}</tbody></table></div>}
       {(screen==="M27-S04"||screen==="M27-S05")&&<>
        <h3>{say("Legal release holds","Oppositions légales à la remise")}</h3>
-       {holds===null?<p className={styles.hint}>
+       {holds===null&&unread.holds?unreadList(unread.holds):holds===null?<p className={styles.hint}>
          {say("Legal hold information unavailable for this role. Release remains subject to independent backend checks.",
           "Informations indisponibles pour ce rôle. La remise reste soumise aux contrôles indépendants.")}</p>:
         holds.length===0?<p className={styles.hint}>
@@ -436,14 +443,14 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
         </>;
        })()}
        <h3>{say("Independent release approvals","Approbations indépendantes")}</h3>
-       {approvals.length===0?<p className={styles.hint}>
+       {unread.approvals?unreadList(unread.approvals):approvals.length===0?<p className={styles.hint}>
         {say("No approved release reviews visible to this role.","Aucune approbation accessible à ce rôle.")}</p>:
         <ul className={styles.eventList}>{approvals.map(x=><li key={x.stage}>
          {x.stage} · {personRef(x.actorId)} · v{x.caseVersion} · {readableDate(x.createdAt)}</li>)}</ul>}
       </>}
       {screen==="M27-S05"&&<>
        <h3>{say("Authorized audit history","Historique d'audit autorisé")}</h3>
-       {audits.length===0?<p className={styles.hint}>{say("Audit privilege required to display the log.",
+       {unread.audits?unreadList(unread.audits):audits.length===0?<p className={styles.hint}>{say("Audit privilege required to display the log.",
         "Le journal est réservé aux agents habilités.")}</p>:
         <ul className={styles.eventList}>{audits.map(x=><li key={x.version}>
          v{x.version} · {x.action} · {readableDate(x.occurredAt)}</li>)}</ul>}

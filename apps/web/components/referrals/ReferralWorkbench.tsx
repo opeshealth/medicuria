@@ -1,4 +1,5 @@
 "use client";
+import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
@@ -196,10 +197,10 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
  return <section className={styles.root} data-workstation-state={state}>
   <div className={styles.head}><div>
    <h1 data-screen-id={screen}>{current[lang]}</h1></div>
-   <label className={styles.lang}>{t.language}<select value={lang}
+   <OutsideShell><label className={styles.lang}>{t.language}<select value={lang}
     onChange={e=>setLang(e.target.value as Locale)}>
     <option value="en">English</option><option value="fr">Français</option>
-   </select></label></div>
+   </select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.warning}</p>
   <nav className={styles.nav} aria-label={lang==="fr"?"Postes de référence":"Referral workstations"}>{screens.map(s=>
    <Link key={s.id} href={"/workforce/clinical/"+s.id}

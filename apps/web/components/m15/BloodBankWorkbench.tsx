@@ -1,5 +1,7 @@
 "use client";
+import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
+import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
@@ -102,6 +104,7 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
  const [selected,setSelected]=useState<Unit|null>(null);
  const [screening,setScreening]=useState<Screening[]>([]);
  const [events,setEvents]=useState<TxEvent[]>([]);
+ const [unread,setUnread]=useState<{screening?:ReadFailure;events?:ReadFailure;trace?:ReadFailure}>({});
  const [trace,setTrace]=useState<Trace[]|null>(null);
  const [filter,setFilter]=useState("");
  const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
@@ -112,6 +115,8 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
  const loadDetail=useCallback(async(id:string)=>{
   const [s,e,tr]=await Promise.all([api<Screening[]>("GET","screening/"+id),api<TxEvent[]>("GET","transfusion/"+id),api<Trace[]>("GET","trace/"+id)]);
   setScreening(s.ok?s.data:[]);setEvents(e.ok?e.data:[]);setTrace(tr.ok?tr.data:null);
+  const failure=(r:{ok:true}|{ok:false;status:number;error:string}):ReadFailure|undefined=>r.ok?undefined:{status:r.status,code:r.error};
+  setUnread({screening:failure(s),events:failure(e),trace:failure(tr)});
  },[]);
  const refresh=useCallback(async(keepId?:string)=>{
   const query:Record<string,number|string>={limit:100};
@@ -162,7 +167,7 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
  const blocked=policy?[policy.storageLocations===0&&t.storageRules,policy.screeningRules===0&&t.screeningRules,policy.compatibilityRules===0&&t.compatRules].filter(Boolean) as string[]:[];
  return <section className={styles.root} data-workstation-state={state}>
   <div className={styles.head}><div><h1 data-screen-id={screen}>{current[lang]}</h1></div>
-   <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
+   <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.warning}</p>
   <nav className={styles.nav} aria-label={lang==="fr"?"Postes de la banque de sang":"Blood bank workstations"}>{screens.map(s=>
    <Link key={s.id} href={"/workforce/clinical/"+s.id} data-screen-id={s.id} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}</nav>
@@ -192,12 +197,12 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
     </div>
     <Field label={t.reason} value={form.reason} onChange={change("reason")}/>
     <details className={styles.details}><summary>{t.trace}</summary>
-     {!trace?<p role="status">{t.forbidden}</p>:<div className={styles.tableWrap}><table className={styles.table}><tbody>{trace.map(x=><tr key={x.version}><td>{x.version}</td><td>{x.action}</td><td>{x.fromState??"-"} to {x.toState}</td><td>{new Date(x.occurredAt).toLocaleString(lang)}</td></tr>)}</tbody></table></div>}
+     {unread.trace?<UnreadList failure={unread.trace}/>:!trace?<p role="status">{t.forbidden}</p>:<div className={styles.tableWrap}><table className={styles.table}><tbody>{trace.map(x=><tr key={x.version}><td>{x.version}</td><td>{x.action}</td><td>{x.fromState??"-"} to {x.toState}</td><td>{new Date(x.occurredAt).toLocaleString(lang)}</td></tr>)}</tbody></table></div>}
     </details>
    </>}
    {screen==="M15-S02"&&sel.state==="RECEIVED"&&<>
     <h3>{t.addResults}</h3>
-    {!screening.length?<p role="status">{t.noEvents}</p>:<ul>{screening.map(s=><li key={s.testCode}>{s.testCode} = {s.resultCode}</li>)}</ul>}
+    {unread.screening?<UnreadList failure={unread.screening}/>:!screening.length?<p role="status">{t.noEvents}</p>:<ul>{screening.map(s=><li key={s.testCode}>{s.testCode} = {s.resultCode}</li>)}</ul>}
     <label className={styles.field}>{t.results}<textarea rows={4} value={form.results} onChange={e=>change("results")(e.target.value)}/></label>
     <div className={styles.actions}>
      <button type="button" disabled={busy} onClick={()=>{const r=parseResults(form.results);if(!r){invalid();return;}act("RECORD_SCREENING",{results:r});}}>{t.addResults}</button>
@@ -242,7 +247,7 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
      </div></form>
    </>}
    {screen==="M15-S06"&&<><h3>{t.timeline}</h3>
-    {!events.length?<p role="status">{t.noEvents}</p>:<div className={styles.tableWrap}><table className={styles.table}><tbody>{events.map((x,i)=><tr key={i}><td>{x.kind}</td><td>{x.observationCode??"-"}</td><td>{x.observationRef??"-"}</td><td>{new Date(x.recordedAt).toLocaleString(lang)}</td></tr>)}</tbody></table></div>}</>}
+    {unread.events?<UnreadList failure={unread.events}/>:!events.length?<p role="status">{t.noEvents}</p>:<div className={styles.tableWrap}><table className={styles.table}><tbody>{events.map((x,i)=><tr key={i}><td>{x.kind}</td><td>{x.observationCode??"-"}</td><td>{x.observationRef??"-"}</td><td>{new Date(x.recordedAt).toLocaleString(lang)}</td></tr>)}</tbody></table></div>}</>}
   </div>}
   {state==="ready"&&screen==="M15-S02"&&<div className={styles.panel}>
    <h2>{t.intake}</h2>

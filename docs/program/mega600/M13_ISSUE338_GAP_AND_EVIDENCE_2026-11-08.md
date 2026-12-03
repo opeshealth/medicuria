@@ -69,3 +69,9 @@ On **Dispensing exceptions**, select a row marked **Stop confirmation pending** 
 The existing authenticated server endpoint `POST /api/v1/pharmacy/exceptions/sweep` retries up to five pending stops per new idempotency key in the caller’s facility. Replaying a key retains its selected batch. The response includes counts for selected and confirmed stops. Timer configuration governs the existing exception timers. An installation that needs unattended retries must provision an authorized caller and invocation schedule. Never persist a staff access token for a future shift.
 
 Verification spans the real M08 HTTP handler, M13 Spring application contexts, separate PostgreSQL databases and a controlled TLS response interruption. The issuer is synthetic. The independent M13 acceptance matrix remains open.
+
+## List states (2026-12-03)
+
+A pharmacy list has three outcomes. **Nothing to show** appears only after a successful read. An outage shows an alert, the list says it was not read, and **Try again** (**Réessayer**) reads it again. A refused role closes the workspace behind the access message, so no list or command remains.
+
+`node tests/shared_ux_states.browser.mjs` (real Chrome, synthetic replies, EN and FR, 320 and 1440 pixels) passed 131 assertions. The same test fails on the previous source. This is author-run evidence only: no live service, no independent review, and the acceptance matrix stays unverified.

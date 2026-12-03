@@ -6,6 +6,7 @@ import {tmpdir} from "node:os";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {createHash} from "node:crypto";
+import {trackedStylesheets} from "./tracked_stylesheets.mjs";
 const require=createRequire(import.meta.url),root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const playwright=require(process.env.PLAYWRIGHT_CORE_PATH||"playwright-core"),webpack=require("next/dist/compiled/webpack/webpack").webpack;
 const temporary=await mkdtemp(path.join(tmpdir(),"synqoria-pharmacy-ui-"));
@@ -24,9 +25,11 @@ try{
  browser=await playwright.chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:"chrome"})});
  const context=await browser.newContext();const page=await context.newPage();page.on("pageerror",error=>errors.push(error.message));page.on("dialog",dialog=>dialog.accept());
  const answer=(route,code,value)=>route.fulfill({status:code,contentType:"application/json",body:JSON.stringify(value)});
+ const stylesheets=await trackedStylesheets(root,page);
  await page.route("https://fixture.invalid/**",async route=>{
   const request=route.request(),url=new URL(request.url()),rel=url.pathname.replace("/api/pharmacy/proxy/","");
   if(url.pathname==="/"){await route.fulfill({contentType:"text/html",body:'<!doctype html><html><head><meta charset="utf-8"></head><body><div id="root"></div></body></html>'});return;}
+  if(await stylesheets.serve(route,url))return;
   if(!url.pathname.startsWith("/api/pharmacy/proxy/")){await answer(route,404,{error:"fixture_missing"});return;}
   if(denial){await answer(route,denial,{error:denial===401?"authentication_required":"permission_denied"});return;}
   if(request.method()==="POST"){commands.push({route:rel,body:request.postDataJSON()});if(postHold)await postHold.promise;
@@ -65,5 +68,5 @@ try{
  assert.equal(stopAttempts,2);assert.equal(commands.slice(-2).every(c=>c.route==="exceptions/"+O+"/resolution"),true);assertions++;
  await page.evaluate(()=>window.__navigate("/workforce/clinical/M13-S01"));await page.getByText("SYNTHETIC PATIENT",{exact:true}).waitFor();await page.getByLabel(/Language|Langue/).selectOption("fr");await page.getByRole("heading",{name:"File de dispensation",exact:true}).waitFor();assertions++;
  for(const width of [320,768,1024,1440]){await page.setViewportSize({width,height:1000});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);const measured=await page.evaluate(()=>({body:getComputedStyle(document.querySelector("main")).fontSize,label:getComputedStyle(document.querySelector(".lang")).fontSize,select:getComputedStyle(document.querySelector(".lang select")).fontSize,button:getComputedStyle(document.querySelector("main button")).fontSize,table:getComputedStyle(document.querySelector("table")).fontSize}));for(const value of Object.values(measured))assert.equal(value,"20px");assertions++;}
- assert.deepEqual(errors,[]);console.log(JSON.stringify({scope:"synthetic_API_fixture_real_React_Chrome_no_clinical_DB",assertions,syntheticPOSTs:commands.length,sourceSHA256:createHash("sha256").update(await readFile(source)).digest("hex"),liveClinicalIntegration:false}));await context.close();
+ stylesheets.verify(); assert.deepEqual(errors,[]);console.log(JSON.stringify({scope:"synthetic_API_fixture_real_React_Chrome_no_clinical_DB",assertions,syntheticPOSTs:commands.length,sourceSHA256:createHash("sha256").update(await readFile(source)).digest("hex"),liveClinicalIntegration:false}));await context.close();
 }finally{await browser?.close();await rm(temporary,{recursive:true,force:true});}

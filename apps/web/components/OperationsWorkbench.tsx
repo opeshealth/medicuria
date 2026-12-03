@@ -1,6 +1,8 @@
 "use client";
 import {useUnsavedNavigation} from "./notes/use-unsaved-navigation";
 import {RefusalState} from "./app-shell/RefusalState";
+import {OutsideShell} from "./app-shell/ShellControls";
+import {UnreadList,type ReadFailure} from "./app-shell/ListRead";
 import {refusalKind} from "../lib/app-shell/module-status.mjs";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import Link from "next/link";
@@ -224,7 +226,8 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
  const [items,setItems]=useState<Item[]>([]);
  const [selection,setSelected]=useState<Item|null>(null);
  const selected=selection?.module===moduleId?selection:null;
- const [balances,setBalances]=useState<Balance[]>([]);
+ const [balances,setBalances]=useState<Balance[]>([]),[balancesRead,setBalancesRead]=useState<ReadFailure|"ready"|null>(null);
+ const [detailsFailure,setDetailsFailure]=useState<ReadFailure|null>(null);
  const [details,setDetails]=useState<DomainDetails|null>(null);
  const [recordType,setRecordType]=useState(allowedTypes[0]);
  const [newValues,setNewValues]=useState<Record<string,string>>({});
@@ -486,7 +489,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
     earlierDrafts.current.set(recordKey(draftItem),{item:draftItem,...remaining});
    }
    bindItem(acknowledged,true);
-   if(stockRows)setBalances(stockRows);
+   if(stockRows){setBalances(stockRows);setBalancesRead("ready");}
    setNotice(attempt.kind==="transition"?
     t("wb.actionRecorded",{action:codeLabel(t,(attempt.body as TransitionBody).action)}):t("wb.movementRecorded"));
    try{await refresh();}
@@ -551,13 +554,15 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
   let current=true;
   const item=selected;
   const path=moduleRoute+"/"+item.id;
+  const failed=(error:unknown):ReadFailure=>({status:(error as {status?:number}).status,code:(error as Error).message});
+  setDetailsFailure(null);setBalancesRead(null);
   call<DomainDetails>(path+"/details")
    .then(data=>{if(current)setDetails(data);})
-   .catch(error=>{if(current){setDetails(null);setNotice(t("wb.detailsUnavailable",{detail:friendly(error,t,lang)}));}});
+   .catch(error=>{if(current){setDetails(null);setDetailsFailure(failed(error));setNotice(t("wb.detailsUnavailable",{detail:friendly(error,t,lang)}));}});
   if(moduleId==="M22"&&item.recordType==="STOCK_ITEM"){
    call<Balance[]>(path+"/balances")
-    .then(data=>{if(current)setBalances(data);})
-    .catch(error=>{if(current){setBalances([]);setNotice(t("wb.balancesUnavailable",{detail:friendly(error,t,lang)}));}});
+    .then(data=>{if(current){setBalances(data);setBalancesRead("ready");}})
+    .catch(error=>{if(current){setBalances([]);setBalancesRead(failed(error));setNotice(t("wb.balancesUnavailable",{detail:friendly(error,t,lang)}));}});
   }
   return ()=>{current=false;};
  },[selected?.id,selected?.version,state,moduleId,moduleRoute]);
@@ -601,7 +606,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
      setState((err as {status?:number}).status===401?"signin":"unavailable");setRefusal({status:(err as {status?:number}).status,code:(err as Error).message});
      setNotice(friendly(err,t,lang));
     })} disabled={busy}>{t("common.refresh")}</button>
-    <button type="button" onClick={()=>void signOut()} disabled={busy||state!=="authorized"}>{t("wb.signOut")}</button>
+    <OutsideShell><button type="button" onClick={()=>void signOut()} disabled={busy||state!=="authorized"}>{t("wb.signOut")}</button></OutsideShell>
    </div>
   </div>
   {notice&&!(state==="unavailable"&&refusal.code==="workforce_shift_inactive")&&<p role="alert" className={styles.opsAlert}>{notice}</p>}
@@ -676,7 +681,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
      {Object.entries(selected.fields).map(([key,value])=><div key={key}><dt>{(()=>{const fd=definition.fields.find(f=>f.key===key);return fd?fieldLabel(fd):key;})()}</dt><dd>{String(value)}</dd></div>)}
     </dl>
     <h4>{t("wb.domainTitle")}</h4>
-    {!details||details.itemId!==selected.id?<p className={styles.caption}>{t("wb.loadingDetails")}</p>:
+    {detailsFailure?<UnreadList failure={detailsFailure}/>:!details||details.itemId!==selected.id?<p className={styles.caption}>{t("wb.loadingDetails")}</p>:
      details.rows.length===0?<p className={styles.caption}>{t("wb.noProjection")}</p>:
       <div className={styles.opsTableWrap} role="region" aria-label={t("wb.domainRegion")}>
        <table className={styles.opsTable}>
@@ -724,7 +729,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
     {moduleId==="M22"&&selected.recordType==="STOCK_ITEM"&&allowedMovements.length>0&&
      <section className={styles.opsStock} aria-label={t("wb.inventoryRegion")}>
       <h4>{t("wb.ledger")}</h4>
-      {balances.length===0?<p>{t("wb.noBalance")}</p>:
+      {balancesRead!=="ready"?<UnreadList failure={balancesRead} reading={!balancesRead}/>:balances.length===0?<p>{t("wb.noBalance")}</p>:
        <div className={styles.opsTableWrap}><table className={styles.opsTable}><thead><tr>
         <th>{t("wb.lot")}</th><th>{t("wb.bin")}</th><th>{t("wb.onHand")}</th><th>{t("wb.reserved")}</th><th>{t("wb.held")}</th><th>{t("wb.available")}</th></tr></thead>
         <tbody>{balances.map(b=><tr key={b.lot+"/"+b.bin}><td>{b.lot}</td><td>{b.bin}</td>

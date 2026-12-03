@@ -37,9 +37,8 @@ async function signIn(page, persona) {
   if (!page.url().includes("/workforce")) throw new Blocked("sign-in did not reach the workforce area");
 }
 async function setLang(page, lang) {
-  const sel = page.locator("#m26-lang");
-  await sel.waitFor({ timeout: 15000 });
-  await sel.selectOption(lang);
+  // The shared shell owns the language switch on every workforce page.
+  await page.locator("header").getByRole("button", { name: lang === "fr" ? /^FR,/ : /^EN,/ }).click();
   await page.waitForFunction(l => document.documentElement.lang === l, lang, { timeout: 10000 });
 }
 async function expectTitle(page, lang, screen) {

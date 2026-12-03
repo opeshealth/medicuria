@@ -1,4 +1,5 @@
 "use client";
+import {OutsideShell} from "../../../components/app-shell/ShellControls";
 import {EncounterPicker,NotePicker,PatientPicker} from "../../../components/shared-pickers/pickers";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
@@ -169,10 +170,10 @@ export default function LongitudinalReadWorkspace({screenId,initialContext,conte
  return <main className="syn-long" data-real-screen-id={screenId} lang={locale}>
   <div className="syn-long-header-actions">
    <WorkspaceHomeLink lang={locale}/>
-   <div className="syn-long-language" role="group" aria-label={locale==="fr"?"Langue":"Language"}>
+   <OutsideShell><div className="syn-long-language" role="group" aria-label={locale==="fr"?"Langue":"Language"}>
     <button type="button" onClick={()=>setLocale("en")} aria-pressed={locale==="en"}>EN</button>
     <button type="button" onClick={()=>setLocale("fr")} aria-pressed={locale==="fr"}>FR</button>
-   </div>
+   </div></OutsideShell>
   </div>
   <header className="syn-long-head"><h1>{locale==="fr"?setting.fr:setting.en}</h1><p>{locale==="fr"?setting.explainFr:setting.explainEn}</p></header>
   <div className="syn-long-warning" role="note"><ShieldAlert size={22} aria-hidden="true"/><p>{t.sensitive} {t.caution}</p></div>

@@ -1,4 +1,5 @@
 "use client";
+import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import Link from "next/link";
 import {createContext,useCallback,useContext,useEffect,useRef,useState} from "react";
@@ -48,12 +49,12 @@ export function HrFrame({active,title,intro,children}:{active:string;title:Key;i
       <h1 className={styles.title}>{t(title)}</h1>
       <p className={styles.intro}>{t(intro)}</p>
      </div>
-     <div className={styles.langBox}>
+     <OutsideShell><div className={styles.langBox}>
       <label htmlFor="m26-lang">{t("lang.label")}</label>
       <select id="m26-lang" className={styles.input} value={lang} onChange={e=>change(e.target.value)}>
        <option value="en">English</option><option value="fr">Français</option>
       </select>
-     </div>
+     </div></OutsideShell>
     </header>
     <nav aria-label={t("nav.label")}>
      <ul className={styles.nav}>

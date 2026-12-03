@@ -1,4 +1,5 @@
 "use client";
+import {OutsideShell} from "./app-shell/ShellControls";
 import {useShellLanguage} from "../lib/app-shell/lang-sync";
 import {createContext,useCallback,useContext,useMemo} from "react";
 import type {ReactNode} from "react";
@@ -49,11 +50,11 @@ export function txt(lang:Lang,k:Key,vars?:Record<string,string|number>){return l
 
 export function OpsLangSwitch({lang,change}:{lang:Lang;change:(l:Lang)=>void}){
  return <div className="ops-lang">
-  <fieldset className="ops-lang-switch" aria-label={txt("en","lang.label")}>
+  <OutsideShell><fieldset className="ops-lang-switch" aria-label={txt("en","lang.label")}>
    <legend className="ops-lang-legend">{txt("en","lang.label")}</legend>
    <button type="button" lang="en" aria-pressed={lang==="en"} onClick={()=>change("en")}>EN</button>
    <button type="button" lang="fr" aria-pressed={lang==="fr"} onClick={()=>change("fr")}>FR</button>
-  </fieldset>
+  </fieldset></OutsideShell>
   {lang==="fr"&&MISSING_FR.length>0&&<p className="ops-lang-notice" role="status" lang="en">{txt("en","lang.fallbackNotice")}</p>}
  </div>;
 }

@@ -147,3 +147,9 @@ Fault found by the #517 audit: the P15 and P16 responses called a real order or 
 No stored row holds these values, so there is no migration. `contentDigest` covers the status fields, so its value for an unchanged order differs from the value before this change; nothing stores or compares it.
 
 Tests on synthetic data, PostgreSQL 18.6, restricted runtime role, Java 25. Before the fix `ProcurementPgTest` had 1 failure in 6 (`contentStatus` was null) and the new web test failed. After: `mvn -o test -Dtest='Procurement*'` 27 run, 0 failures, 0 skipped; `node --test tests/m21_governance_screens_web.test.mjs tests/ops_lang_parity.test.mjs` 16 pass; `test_m21_procurement_openapi_parity.py` 3 pass; TypeScript check of the two changed components 0 errors; `structured_staff_detail.browser.mjs` in Chrome 24 assertions. Not run: the installed web application, a printed page, and the whole operations-core suite. The changed French text is in the review queue and is not reviewed. Approval of the P15 and P16 templates is still a hospital decision.
+
+## Shared controls and text size (2026-12-03)
+
+Inside the workforce and platform shells, the shell header owns the language switch and Sign out. M21-S02 no longer repeats them; Refresh stays. A page without the shell keeps its own controls. Panel headings (h3, h4, h5) are 20 pixels, and the installed text-size audit now measures headings.
+
+`node tests/shared_ux_states.browser.mjs` (real Chrome, synthetic replies, EN and FR, 320 and 1440 pixels) passed 131 assertions. The same test fails on the previous source. This is author-run evidence only: no live service, no independent review, and the acceptance matrix stays unverified.

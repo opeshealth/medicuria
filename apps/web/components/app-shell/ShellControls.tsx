@@ -1,0 +1,12 @@
+"use client";
+import {createContext,useContext,type ReactNode} from "react";
+
+const ShellOwnsControls=createContext(false);
+/** The workforce and platform layouts render the one language switch and the one sign-out button in the shared shell. */
+export function ShellControls({children}:{children:ReactNode}){
+ return <ShellOwnsControls.Provider value={true}>{children}</ShellOwnsControls.Provider>;
+}
+/** A global control a workbench offers only when it runs without the shared shell. Workflow actions never belong in here. */
+export function OutsideShell({children}:{children:ReactNode}){
+ return useContext(ShellOwnsControls)?null:<>{children}</>;
+}

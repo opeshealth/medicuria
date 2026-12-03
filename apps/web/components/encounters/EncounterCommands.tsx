@@ -1,4 +1,5 @@
 "use client";
+import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
 import Link from "next/link";
@@ -139,7 +140,7 @@ export function AdmissionWorkbench(){
  const active=e.revision===null?t.needLoad:e.stage!=="ACTIVE"?t.needActive:"";
  return <main className={styles.root} lang={lang} data-real-screen-id="M04-S03">
   <div className={styles.head}><div><p className={workspace.context}><Stethoscope size={26} aria-hidden="true"/>{lang==="fr"?"Consultation":"Encounter care"}</p><h1>{t.title}</h1></div>
-   <label className={styles.lang}>{t.language}<select value={lang} onChange={v=>setLang(v.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
+   <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={v=>setLang(v.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.makerChecker}</p>
   <div className={workspace.links}><Link href="/workforce/clinical/M04-S01"><ArrowLeft size={22} aria-hidden="true"/>{t.S01}</Link></div>
   <div className={styles.panel}><Context lang={lang} e={e} t={t} prefix="ad"/></div>
@@ -160,7 +161,7 @@ export function AdmissionWorkbench(){
 
 function WorkbenchHeader({t,lang,setLang,screen,title}:{t:Dict;lang:Locale;setLang:(v:Locale)=>void;screen:"S06"|"S07";title:string}){
  return <><div className={styles.head}><div><p className={workspace.context}><Stethoscope size={26} aria-hidden="true"/>{lang==="fr"?"Consultation":"Encounter care"}</p><h1>{title}</h1></div>
-  <label className={styles.lang}>{t.language}<select value={lang} onChange={v=>setLang(v.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
+  <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={v=>setLang(v.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <div className={workspace.links}><Link href="/workforce/clinical/M04-S01"><ArrowLeft size={22} aria-hidden="true"/>{t.S01}</Link></div></>;
 }
 
