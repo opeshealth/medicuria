@@ -1,0 +1,36 @@
+// M33 grant sync, optional clinical lane (V208/R208): a revoked or expired feed row closes the person's clinical ward and authority grants.
+// Fake pg clients record every statement; the database half is proven by M33RevocationClosesGrantsPgIntegrationTest on PostgreSQL 18.6.
+import test from "node:test";
+import assert from "node:assert/strict";
+import {syncWorkforceGrantFeed} from "../services/identity/sync/workforce_grant_feed_sync.mjs";
+
+const cell="11111111-1111-4111-8111-111111111111",fac="22222222-2222-4222-8222-222222222222";
+const row=(actor,active,validUntil)=>({cell_id:cell,facility_id:fac,actor_id:actor,grant_revision:"3",permissions:["m04:admit"],active,
+ shift_from:"2026-12-01T00:00:00Z",shift_until:"2026-12-31T00:00:00Z",valid_until:validUntil,approved_by:"33333333-3333-4333-8333-333333333333",source_ref:"m33",reviewed_at:"2026-12-03T08:00:00Z"});
+const revoked="44444444-4444-4444-8444-444444444444",expired="55555555-5555-4555-8555-555555555555",live="66666666-6666-4666-8666-666666666666";
+function client(answer){
+ const seen=[];
+ return {seen,async query(text,values){seen.push({text,values});return answer(text,values);}};
+}
+const feed=()=>client(t=>/FROM medicuria_identity/.test(t)?{rows:[row(revoked,false,"2027-01-01T00:00:00Z"),row(expired,true,"2026-12-02T00:00:00Z"),row(live,true,"2027-01-01T00:00:00Z")]}:{rows:[]});
+const writer=()=>client(t=>/apply_workforce_grant_feed_row/.test(t)?{rows:[{applied:true}]}:/count\(\*\)/.test(t)?{rows:[{n:0}]}:{rows:[]});
+
+test("a revoked or expired grant closes the clinical grants of that person only",async()=>{
+ const clinical=client(t=>/close_clinical_grants/.test(t)?{rows:[{closed:2}]}:{rows:[]});
+ const total=await syncWorkforceGrantFeed({feedClient:feed(),writerClient:writer(),clinicalClient:clinical,cells:[cell],now:()=>Date.parse("2026-12-03T09:00:00Z")});
+ assert.equal(total.clinicalClosed,4);
+ const calls=clinical.seen.filter(q=>/close_clinical_grants/.test(q.text));
+ assert.deepEqual(calls.map(q=>q.values[1]),[revoked,expired],"the live grant is not touched");
+ assert.deepEqual(calls[0].values,[fac,revoked,"33333333-3333-4333-8333-333333333333","2026-12-03T08:00:00Z"],"the M33 decision maker and time are recorded");
+ assert.equal(calls[1].values[3],"2026-12-02T00:00:00Z","an expired grant closes at its end");
+ assert.ok(clinical.seen.some(q=>q.text==="SET LOCAL ROLE medicuria_clinical_grant_sync"),"the lane role, never the clinical runtime");
+ assert.ok(clinical.seen.some(q=>/set_config/.test(q.text)&&q.values[0]==="app.facility_id"&&q.values[1]===fac));
+});
+
+test("without the clinical lane the pass is unchanged, and a clinical failure fails the pass",async()=>{
+ assert.deepEqual(await syncWorkforceGrantFeed({feedClient:feed(),writerClient:writer(),cells:[cell]}),{read:3,applied:3,skipped:0});
+ const broken=client(t=>{if(/close_clinical_grants/.test(t)){const e=new Error("x");e.code="42501";throw e;}return {rows:[]};});
+ await assert.rejects(()=>syncWorkforceGrantFeed({feedClient:feed(),writerClient:writer(),clinicalClient:broken,cells:[cell]}),/clinical_write_failed:42501/);
+ const same=writer();
+ await assert.rejects(()=>syncWorkforceGrantFeed({feedClient:feed(),writerClient:same,clinicalClient:same,cells:[cell]}),/distinct_clinical_client_required/);
+});
