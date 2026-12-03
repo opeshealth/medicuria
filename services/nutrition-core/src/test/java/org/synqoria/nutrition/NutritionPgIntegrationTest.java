@@ -636,6 +636,90 @@ class NutritionPgIntegrationTest {
   assertEquals("allergy_reconciliation_required",code(()->orders.approve(approver,k(),id(proposal),new OrderService.TransitionRequest(ver(proposal),"checked"))));
  }
 
+ /** One undelivered tray per call, reported by the porter; the incident id is returned. */
+ UUID reported(UUID meal,String trayCode,String severity){
+  Map<String,Object> t=inTransit(meal,trayCode);
+  ok(delivery.reportException(porter,k(),id(t),new DeliveryService.ExceptionRequest(ver(t),"LATE",severity,"synthetic delay")));
+  return admin.queryForObject("SELECT id FROM synqoria_nutrition.delivery_incidents WHERE meal_service_id=?",UUID.class,meal);
+ }
+ Map<String,Object> incidentRead(UUID id){
+  @SuppressWarnings("unchecked") List<Map<String,Object>> items=(List<Map<String,Object>>)delivery.listIncidents(nurse,null,0,100).get("items");
+  return items.stream().filter(i->id.equals(i.get("id"))).findFirst().orElseThrow();
+ }
+ List<String> incidentAudit(UUID id){
+  return admin.queryForList("SELECT action||':'||COALESCE(from_status,'-')||'>'||to_status FROM synqoria_nutrition.audit_events WHERE aggregate_id=? ORDER BY aggregate_version",String.class,id);
+ }
+
+ @Test void resolvingANeverEscalatedIncidentRecordsNoEscalation(){
+  baseline();
+  UUID inc=reported(mealOf(dispatchedBatch(),p1),"TRAY-0001","LOW");
+  UUID key=k();var request=new DeliveryService.ResolveRequest(1,"re-delivered after round");
+  Map<String,Object> r=body(ok(delivery.resolve(nurse,key,inc,request)));
+  assertEquals("RESOLVED",r.get("status"));assertEquals(nurseId,r.get("resolvedBy"));assertNotNull(r.get("resolvedAt"));
+  for(Map<String,Object> view:List.of(r,incidentRead(inc)))for(String f:List.of("escalatedAt","escalatedBy","escalatedToRole"))
+   assertNull(view.get(f),f+" must stay empty when nobody escalated");
+  Map<String,Object> row=admin.queryForMap("SELECT * FROM synqoria_nutrition.delivery_incidents WHERE id=?",inc);
+  assertNull(row.get("escalated_at"));assertNotNull(row.get("resolved_at"));
+  assertEquals(List.of("REPORT:->OPEN","RESOLVE:OPEN>RESOLVED"),incidentAudit(inc));
+  assertEquals(2L,admin.queryForObject("SELECT count(*) FROM synqoria_nutrition.outbox WHERE aggregate_id=?",Long.class,inc));
+  ok(delivery.resolve(nurse,key,inc,request));
+  assertEquals(2,incidentAudit(inc).size(),"an idempotent replay adds no event");
+ }
+
+ @Test void resolvingAnEscalatedIncidentKeepsTheOriginalEscalation(){
+  baseline();
+  Map<String,Object> b=dispatchedBatch();
+  UUID manual=reported(mealOf(b,p1),"TRAY-0001","LOW"),automatic=reported(mealOf(b,p2),"TRAY-0002","HIGH");
+  ok(delivery.escalate(nurse,k(),manual,new DeliveryService.EscalateRequest(1,"DIETITIAN_LEAD")));
+  String facts="SELECT escalated_at,escalated_by,escalated_to_role FROM synqoria_nutrition.delivery_incidents WHERE id=?";
+  for(UUID inc:List.of(manual,automatic)){
+   Map<String,Object> before=admin.queryForMap(facts,inc);
+   assertFalse(before.containsValue(null),before.toString());
+   ok(delivery.resolve(nurse,k(),inc,new DeliveryService.ResolveRequest(inc==manual?2:1,"handled")));
+   assertEquals(before,admin.queryForMap(facts,inc));
+   assertNotNull(incidentRead(inc).get("escalatedAt"));
+  }
+  assertEquals(List.of("REPORT:->OPEN","ESCALATE:OPEN>ESCALATED","RESOLVE:ESCALATED>RESOLVED"),incidentAudit(manual));
+  assertEquals(List.of("AUTO_ESCALATE:->ESCALATED","RESOLVE:ESCALATED>RESOLVED"),incidentAudit(automatic));
+ }
+
+ @Test void databaseRefusesPartialOrMissingEscalationFacts(){
+  baseline();
+  Map<String,Object> b=dispatchedBatch();
+  UUID open=reported(mealOf(b,p1),"TRAY-0001","LOW"),escalated=reported(mealOf(b,p2),"TRAY-0002","HIGH");
+  String u="UPDATE synqoria_nutrition.delivery_incidents SET ";
+  // as the restricted runtime role, inside its own cell and facility
+  for(String sql:List.of(
+    u+"escalated_at=now() WHERE id='"+open+"'",
+    u+"escalated_at=now(),escalated_by=reporter_id,escalated_to_role='NURSE_IN_CHARGE' WHERE id='"+open+"'",
+    u+"status='ESCALATED' WHERE id='"+open+"'",
+    u+"status='ESCALATED',escalated_at=now() WHERE id='"+open+"'",
+    u+"status='RESOLVED',resolved_at=now(),resolved_by=gen_random_uuid(),escalated_at=now() WHERE id='"+open+"'",
+    u+"escalated_to_role=NULL WHERE id='"+escalated+"'",
+    u+"escalated_at=NULL,escalated_by=NULL,escalated_to_role=NULL WHERE id='"+escalated+"'")){
+   var e=assertThrows(DataAccessException.class,()->db.scoped(nurse,()->db.jdbc.update(sql)),sql);
+   assertEquals("23514",((SQLException)e.getMostSpecificCause()).getSQLState(),sql);
+  }
+ }
+
+ @Test void upgradeLeavesEarlierResolvedRowsUntouched()throws Exception{
+  baseline();
+  UUID inc=reported(mealOf(dispatchedBatch(),p1),"TRAY-0001","LOW");
+  // Recreate the V001 rule and a row exactly as the earlier resolve command wrote it.
+  admin.execute("ALTER TABLE synqoria_nutrition.delivery_incidents DROP CONSTRAINT escalated_has_time,DROP CONSTRAINT escalation_facts_complete,"+
+   "ADD CONSTRAINT escalation_atomic CHECK((status = 'OPEN') OR escalated_at IS NOT NULL)");
+  admin.update("UPDATE synqoria_nutrition.delivery_incidents SET status='RESOLVED',resolved_by=?,resolved_at=clock_timestamp(),resolution_note='earlier',"+
+   "escalated_at=clock_timestamp(),version=2 WHERE id=?",nurseId,inc);
+  String all="SELECT to_jsonb(i)::text FROM synqoria_nutrition.delivery_incidents i WHERE id=?";
+  String before=admin.queryForObject(all,String.class,inc);
+  try(Connection c=admin.getDataSource().getConnection();Statement s=c.createStatement()){
+   s.execute(Files.readString(Path.of("db","migration","V004__m26_incident_escalation_facts.sql")));
+  }
+  assertEquals(before,admin.queryForObject(all,String.class,inc));
+  assertEquals(Boolean.FALSE,admin.queryForObject("SELECT convalidated FROM pg_constraint WHERE conname='escalation_facts_complete'",Boolean.class));
+  assertEquals(Boolean.TRUE,admin.queryForObject("SELECT convalidated FROM pg_constraint WHERE conname='escalated_has_time'",Boolean.class));
+ }
+
  @Test void feedRejectsStaleAndUnknownPatients(){
   assertEquals("patient_unknown",code(()->orders.feedAllergies(integrator,k(),UUID.randomUUID(),new OrderService.Allergies(k(),1,List.of(),clock.instant()))));
   patient(p1,"SYNTHETIC-PATIENT-001","W1","B01");
