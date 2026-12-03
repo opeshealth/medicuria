@@ -112,7 +112,7 @@ export function PharmacyWorkbench({screen}:{screen:Screen}){
   {blocked==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {!blocked&&reads.failure&&isOutage(reads.failure)&&<div role="alert"><RefusalState status={reads.failure.status} code={reads.failure.code}>
    {num!=="S02"&&<button type="button" disabled={busy||reads.reading} onClick={()=>setAttempt(n=>n+1)}>{t.retryRead}</button>}</RefusalState></div>}
-  {!blocked&&<ListReadContext.Provider value={reads}><fieldset key={screen} disabled={busy} className={styles.content}>
+  <ListReadContext.Provider value={reads}>{!blocked&&<fieldset key={screen} disabled={busy} className={styles.content}>
   {num==="S01"&&<Queue {...p}/>}
   {num==="S02"&&<Workbench {...p}/>}
   {num==="S03"&&<Release {...p}/>}
@@ -120,7 +120,7 @@ export function PharmacyWorkbench({screen}:{screen:Screen}){
   {num==="S05"&&<Exceptions {...p}/>}
   {num==="S06"&&<Stock {...p}/>}
   {num==="S07"&&<Movements {...p}/>}
-  </fieldset></ListReadContext.Provider>}
+  </fieldset>}</ListReadContext.Provider>
  </main>;
 }
 function Queue({t,get,busy}:Props){

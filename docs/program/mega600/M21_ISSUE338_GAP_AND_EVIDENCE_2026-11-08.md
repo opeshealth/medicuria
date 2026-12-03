@@ -135,3 +135,9 @@ All flows run against synthetic data on a disposable database. Nothing here cont
 8. Hosted CI on the exact PR head.
 
 Shared-file edits (minimal hunks, documented leases): `apps/web/app/api/operations/proxy/[...segments]/route.ts` inside `proxy slot M21` only; `.github/workflows/m21-m22-contract-parity.yml` (one test path appended); `OperationsErrors.java` (one status-code case for 503). Migrations V023 / V024 are inside the reserved M21 range; collision scan against origin/main and all open PRs found no V023 / V024.
+
+## Shared controls and text size (2026-12-03)
+
+Inside the workforce and platform shells, the shell header owns the language switch and Sign out. M21-S02 no longer repeats them; Refresh stays. A page without the shell keeps its own controls. Panel headings (h3, h4, h5) are 20 pixels, and the installed text-size audit now measures headings.
+
+`node tests/shared_ux_states.browser.mjs` (real Chrome, synthetic replies, EN and FR, 320 and 1440 pixels) passed 131 assertions. The same test fails on the previous source. This is author-run evidence only: no live service, no independent review, and the acceptance matrix stays unverified.

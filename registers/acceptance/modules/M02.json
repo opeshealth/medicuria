@@ -480,7 +480,7 @@
     }
   ],
   "missingFullSpecExtraction": true,
-  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached.",
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Update 2026-12-03: M02-S02 patient label is bilingual and no longer shows UUID. No in-product issuer exists for the patient proof; booking stays fail-closed until the hospital connects one. Every requirement remains unverified.",
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/M02.json",
     "extractedItems": 25,

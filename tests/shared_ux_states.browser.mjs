@@ -58,7 +58,7 @@ createRoot(document.getElementById("root")).render(window.location.search==="?st
    if(url.pathname.startsWith("/api/pharmacy/proxy/")){await answer(...reply);return;}
    const rel=url.pathname.replace("/api/operations/proxy/","");
    if(rel==="catalog"){await answer(200,[{id:"M21",steps:[]},{id:"M22",steps:[]}]);return;}
-   if(/^M2[12]\/items$/.test(rel)){await answer(200,[{id:ID,cell:ID,facility:ID,module:rel.slice(0,3),recordType:"STOCK_ITEM",status:"REGISTERED",version:1,createdBy:ID,lastActor:ID,fields:{title:"SYNTHETIC ITEM",sku:"SYNTHETIC_SKU",stockClass:"GENERAL",unit:"UNIT"}}]);return;}
+   if(/^M2[12]\/items$/.test(rel)){await answer(200,[{id:ID,cell:ID,facility:ID,module:rel.slice(0,3),recordType:rel.startsWith("M21")?"REQUISITION":"STOCK_ITEM",status:"REGISTERED",version:1,createdBy:ID,lastActor:ID,fields:{title:"SYNTHETIC ITEM",sku:"SYNTHETIC_SKU",stockClass:"GENERAL",unit:"UNIT"}}]);return;}
    await answer(403,{error:"synthetic_not_authorized"});
   });
   const open=async screen=>{
@@ -75,16 +75,19 @@ createRoot(document.getElementById("root")).render(window.location.search==="?st
   const seen={},empty=lang==="fr"?/Rien à afficher/:/Nothing to show/;
   for(const [name,status,body] of [["unavailable",503,{error:"pharmacy_unavailable"}],["denied",403,{error:"permission_denied"}],["empty",200,[]]]){
    reply=[status,body];await open("M13-S06");
-   seen[name]={unread:await content.locator("[data-list-read]").evaluateAll(list=>list.map(e=>e.dataset.listRead)),alerts:await content.getByRole("alert").count(),retry:await content.getByRole("button",{name:x.retry}).count(),text:await content.innerText()};
+   seen[name]={unread:await content.locator("[data-list-read]").evaluateAll(list=>list.map(e=>e.dataset.listRead)),alerts:await content.getByRole("alert").count(),alert:(await content.getByRole("alert").allInnerTexts()).join(" "),retry:await content.getByRole("button",{name:x.retry}).count(),text:await content.innerText()};
    await fits("M13-S06 "+name);
   }
   check(empty.test(seen.empty.text),`M13-S06 ${where}: an empty list has no empty message`);
   check(seen.empty.unread.length===0&&seen.empty.alerts===0,`M13-S06 ${where}: an empty list is reported as a failure`);
   for(const name of ["unavailable","denied"]){
    check(!empty.test(seen[name].text),`M13-S06 ${where}: the ${name} list claims to be empty`);
-   check(seen[name].unread.length>0&&seen[name].unread.every(kind=>kind===name),`M13-S06 ${where}: the list does not say ${name} (${seen[name].unread})`);
    check(seen[name].alerts>0,`M13-S06 ${where}: ${name} raises no alert`);
   }
+  check(seen.unavailable.unread.length>0&&seen.unavailable.unread.every(kind=>kind==="unavailable"),`M13-S06 ${where}: the list does not say unavailable (${seen.unavailable.unread})`);
+  // A refused role closes the whole workspace behind the access message, so no list or command remains.
+  check(seen.denied.unread.length===0,`M13-S06 ${where}: a refused role still sees a list`);
+  check(seen.denied.alert!==seen.unavailable.alert,`M13-S06 ${where}: denied and unavailable give the same message`);
   check(seen.unavailable.retry===1&&seen.denied.retry===0,`M13-S06 ${where}: Try again belongs to an outage only (${seen.unavailable.retry}, ${seen.denied.retry})`);
   if(seen.unavailable.retry===1){
    reply=[503,{error:"pharmacy_unavailable"}];await open("M13-S06");

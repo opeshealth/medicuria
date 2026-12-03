@@ -95,3 +95,11 @@ Enableable now (synthetic data, behind the restricted role): resource and slot m
 4. A browser, responsive, accessibility and EN/FR pass on S01-S05 (not run here), and the persona to grant mapping for Scheduler / department coordinator.
 5. The retirement plan for the clinical-core duplicate slice (owner decision, row census of every environment).
 6. Exact-head CI on the PR and a rerun of section 4 on an independent machine.
+
+## Patient label and identity proof (2026-12-03)
+
+M02-S02 now calls its patient field **Verified patient** (EN) and **Patient vérifié** (FR). The field is filled from an approved identity proof, so staff do not type an internal identifier. The proof field keeps its own label.
+
+A clerk cannot obtain the separate proof identifier inside the product. `synqoria_schedule.patient_proofs` has no issuing endpoint and the runtime role cannot insert rows; only tests and synthetic runners add them, as the database administrator. Booking therefore stays closed until the hospital chooses and connects an identity-proof issuer. The approver of a proof must differ from the acting clerk.
+
+Appointment history and linked-record lists now say when they could not be read, instead of showing an empty list. The scheduling label change was not run in a browser; `m02_scheduling_web` and `m02_scheduling_extensions_web` passed.

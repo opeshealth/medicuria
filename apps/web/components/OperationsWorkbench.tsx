@@ -1,6 +1,7 @@
 "use client";
 import {useUnsavedNavigation} from "./notes/use-unsaved-navigation";
 import {RefusalState} from "./app-shell/RefusalState";
+import {OutsideShell} from "./app-shell/ShellControls";
 import {UnreadList,type ReadFailure} from "./app-shell/ListRead";
 import {refusalKind} from "../lib/app-shell/module-status.mjs";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
