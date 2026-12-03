@@ -1,7 +1,9 @@
 package org.synqoria.longitudinal;
 
+import java.sql.Connection;
 import java.time.Instant;
 import java.util.*;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import org.synqoria.facility.SigningAuthorityGate;
 import org.synqoria.security.TrustedAccessContext;
@@ -35,11 +37,18 @@ public final class NoteSigningPolicy {
 
  /** True for operations that are not signatures; for signatures only on positive registry evidence. Never throws. */
  public boolean permits(TrustedAccessContext identity,String operation,Instant at){
+  return permits(identity,operation,at,code->gate.maySign(identity,identity.actorId(),code,at));
+ }
+ /** The same decision made again inside the writing transaction, after the case row is locked and before the signature is applied. Never throws. */
+ boolean permitsInTransaction(Connection writing,TrustedAccessContext identity,String operation,Instant at){
+  return permits(identity,operation,at,code->gate.maySignInTransaction(writing,identity,identity.actorId(),code,at));
+ }
+ private boolean permits(TrustedAccessContext identity,String operation,Instant at,Predicate<String> held){
   if(!GATED_OPERATIONS.contains(operation))return true;
   if(identity==null||at==null)return false;
   Set<String> accepted=codes.getOrDefault(operation,Set.of());
   for(String code:accepted){
-   try{if(gate.maySign(identity,identity.actorId(),code,at))return true;}catch(RuntimeException e){/* fail closed */}
+   try{if(held.test(code))return true;}catch(RuntimeException e){/* fail closed */}
   }
   return false;
  }
