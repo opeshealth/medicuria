@@ -107,8 +107,11 @@ class AnalyticsFeedHttpIntegrationTest {
   return id;
  }
  Feed feed(UUID target,int batch,int maxPages){
+  return feed(target,batch,maxPages,s->token(FEED,s.facility(),"m28:ingest"));
+ }
+ Feed feed(UUID target,int batch,int maxPages,Feed.Tokens tokens){
   Feed.Connections reader=()->DriverManager.getConnection(url(),"synqoria_analytics_feed_reader",FEED_PW);
-  return new Feed(()->DriverManager.getConnection(url(),"synqoria_analytics_feed_runtime",FEED_PW),Map.of(source.key(),reader),List.of(source),List.of(scope),Map.of(source.key(),target),base,s->token(FEED,s.facility(),"m28:ingest"),Duration.ofMinutes(5),batch,maxPages);
+  return new Feed(()->DriverManager.getConnection(url(),"synqoria_analytics_feed_runtime",FEED_PW),Map.of(source.key(),reader),List.of(source),List.of(scope),Map.of(source.key(),target),base,tokens,Duration.ofMinutes(5),batch,maxPages);
  }
  /** Commits n events with explicit times at start, start+step, ... in one transaction. */
  void outboxAt(int n,Instant start,Duration step)throws Exception{
@@ -164,20 +167,72 @@ class AnalyticsFeedHttpIntegrationTest {
   assertEquals(0,feed(src,50,Feed.DEFAULT_MAX_PAGES).runOnce().failed());assertDeliveredOnce(120);
   assertTrue(Feed.healthy(feed(src,base).status()));
  }
- @Test void aFullWindowThatCannotAdvanceIsUnhealthyUntilItDrains()throws Exception{
-  UUID src=register(true);Instant t=Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+ @Test void boundedPassesResumeEqualTimestampsAfterRestartAndOutage()throws Exception{
+  UUID src=register(true);
+  Instant t=Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
   outboxAt(120,t,Duration.ZERO);
-  var capped=feed(src,50,1);
-  var first=capped.runOnce();
-  assertEquals(50,first.sent());assertEquals(0,first.failed(),"the first page moved the watermark");
-  assertTrue(Feed.healthy(capped.status()));
-  var second=capped.runOnce();
-  assertEquals(1,second.failed());
-  var st=capped.status().getFirst();
-  assertEquals("FEED_STALLED",st.lastError());assertEquals(t,st.watermark());assertFalse(Feed.healthy(List.of(st)));assertEquals(50,facts());
-  var drained=feed(src,50,Feed.DEFAULT_MAX_PAGES).runOnce();
-  assertEquals(120,drained.sent());assertEquals(0,drained.failed());assertDeliveredOnce(120);
-  assertTrue(Feed.healthy(capped.status()));
+  assertEquals(50,feed(src,50,1).runOnce().sent());
+  assertDeliveredOnce(50);
+  assertEquals(1,feed(src,"http://127.0.0.1:1").runOnce().failed());
+  assertEquals("M28_UNREACHABLE",feed(src,base).status().getFirst().lastError());
+  assertDeliveredOnce(50);
+
+  var resumed=feed(src,50,1).runOnce();
+  assertEquals(0,resumed.failed());assertEquals(50,resumed.sent());assertDeliveredOnce(100);
+  var last=feed(src,50,1).runOnce();
+  assertEquals(0,last.failed());assertEquals(20,last.sent());assertDeliveredOnce(120);
+  assertEquals(t,feed(src,base).status().getFirst().watermark());
+  assertTrue(Feed.healthy(feed(src,base).status()));
+  // A completed scan starts the normal overlap again. M28 must still store one fact per source event.
+  assertEquals(120,feed(src,base).runOnce().sent());assertDeliveredOnce(120);
+ }
+ @Test void aFixedScanCompletesDuringWritesAndTheNextScanFindsALateCommit()throws Exception{
+  UUID src=register(true);
+  Instant t=Instant.now().minusSeconds(120).truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+  outboxAt(5,t,Duration.ofSeconds(1));
+  assertEquals(2,feed(src,2,1).runOnce().sent());
+  outboxAt(1,t.minusSeconds(30),Duration.ZERO); // commits behind the stored position, inside overlap
+  outboxAt(2,t.plusSeconds(6),Duration.ofSeconds(1)); // beyond the scan's fixed end
+  assertEquals(2,feed(src,2,1).runOnce().sent());
+  outboxAt(1,t.plusSeconds(9),Duration.ZERO);
+  assertEquals(1,feed(src,2,1).runOnce().sent());assertDeliveredOnce(5);
+  assertEquals(t.plusSeconds(4),feed(src,base).status().getFirst().watermark());
+  assertEquals(2,feed(src,2,1).runOnce().sent());assertDeliveredOnce(6);
+  for(int i=0;i<4;i++)assertEquals(0,feed(src,2,1).runOnce().failed());
+  assertDeliveredOnce(9);
+  assertEquals(t.plusSeconds(9),feed(src,base).status().getFirst().watermark());
+ }
+ @Test void failureOnTheSecondPagePersistsOnlyTheFirstAcknowledgedPage()throws Exception{
+  UUID src=register(true);
+  Instant t=Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+  outboxAt(5,t,Duration.ZERO);
+  var attempts=new java.util.concurrent.atomic.AtomicInteger();
+  Feed interrupted=feed(src,2,3,s->{
+   if(attempts.incrementAndGet()==2)throw new java.io.IOException("test issuer unavailable");
+   return token(FEED,s.facility(),"m28:ingest");
+  });
+  var partial=interrupted.runOnce();
+  assertEquals(1,partial.failed());assertEquals(2,partial.sent());assertDeliveredOnce(2);
+  assertEquals(2,feed(src,2,1).runOnce().sent());assertDeliveredOnce(4);
+  assertEquals(1,feed(src,2,1).runOnce().sent());assertDeliveredOnce(5);
+ }
+ @Test void aPreMigrationWatermarkResumesAtTheInclusiveOverlapBoundary()throws Exception{
+  UUID src=register(true);
+  Instant t=Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+  exec("DROP SCHEMA synqoria_analytics_feed CASCADE");
+  exec(Files.readString(Path.of("db/migration/V001__m28_analytics_feed_state.sql")));
+  try(Connection c=admin();PreparedStatement p=c.prepareStatement(
+   "INSERT INTO synqoria_analytics_feed.cursors(cell_id,facility_id,source_key,watermark,last_error) VALUES(?,?,?,?,?)")){
+   p.setObject(1,CELL);p.setObject(2,FAC);p.setString(3,source.key());p.setTimestamp(4,java.sql.Timestamp.from(t));
+   p.setString(5,"FEED_STALLED");p.executeUpdate();
+  }
+  exec(Files.readString(Path.of("db/migration/V002__m28_resumable_feed_scan.sql")));
+  outboxAt(1,t.minusSeconds(301),Duration.ZERO);
+  outboxAt(3,t.minusSeconds(300),Duration.ZERO);
+  assertEquals(2,feed(src,2,1).runOnce().sent());
+  assertEquals(1,feed(src,2,1).runOnce().sent());assertDeliveredOnce(3);
+  var status=feed(src,base).status().getFirst();
+  assertNull(status.lastError());assertEquals(t,status.watermark());
  }
  @Test void concurrentWorkersDoNotDoubleCount()throws Exception{
   UUID src=register(true);for(int i=0;i<25;i++)outbox(FAC,"m32.directive.CREATE");

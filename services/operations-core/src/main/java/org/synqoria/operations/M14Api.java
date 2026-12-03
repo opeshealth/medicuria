@@ -51,7 +51,11 @@ public final class M14Api {
  @PostMapping("/cases/{id}/intraop") public Map<String,Object> intraop(@PathVariable UUID id,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return service.recordIntraop(actor(jwt),id,body);}
  @PostMapping("/cases/{id}/outcome") public Map<String,Object> outcome(@PathVariable UUID id,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return service.recordOutcome(actor(jwt),id,body);}
  @PostMapping("/cases/{id}/recovery") public Map<String,Object> recovery(@PathVariable UUID id,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return service.assessRecovery(actor(jwt),id,body);}
- @PostMapping("/cases/{id}/handover") public Map<String,Object> handover(@PathVariable UUID id,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return service.completeHandover(actor(jwt),id,body);}
+ @PostMapping("/cases/{id}/handover") public Map<String,Object> handover(@PathVariable UUID id,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return service.requestHandover(actor(jwt),id,body);}
+ @PostMapping("/cases/{id}/handover/acknowledge") public Map<String,Object> acknowledgeHandover(@PathVariable UUID id,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return service.acknowledgeHandover(actor(jwt),id,body);}
+
+ @GetMapping("/handovers/incoming") public List<Map<String,Object>> incoming(@AuthenticationPrincipal Jwt jwt){return service.incomingHandovers(actor(jwt));}
+ @GetMapping("/handovers/receivers") public List<Map<String,Object>> receivers(@AuthenticationPrincipal Jwt jwt){return service.handoverReceivers(actor(jwt));}
 
  /** Controller-local mapping (takes precedence over the shared advice) so gate refusals are 409/422 rather than a generic 403. */
  @ExceptionHandler(WorkflowViolation.class)
@@ -61,10 +65,10 @@ public final class M14Api {
  static HttpStatus status(String c){
   if(c.equals("not_found"))return HttpStatus.NOT_FOUND;
   if(Set.of("workforce_grant_source_not_integrated","database_role_denied").contains(c))return HttpStatus.SERVICE_UNAVAILABLE;
-  if(Set.of("stale_version","idempotency_collision","invalid_case_state","decision_already_made","invalid_config_state","m14_room_conflict","m14_invalid_case_transition").contains(c))return HttpStatus.CONFLICT;
+  if(Set.of("stale_version","idempotency_collision","invalid_case_state","decision_already_made","stale_handover_request","m14_stale_handover_request","invalid_config_state","m14_room_conflict","m14_invalid_case_transition").contains(c))return HttpStatus.CONFLICT;
   if(c.endsWith("_not_configured")||c.endsWith("_not_complete")||c.endsWith("_not_met")||c.endsWith("_missing")||c.endsWith("_incomplete")||c.endsWith("_wrong_case_state")
      ||c.startsWith("m14_consent_")||c.startsWith("m14_gate_")||c.equals("m14_site_mismatch")||c.equals("consent_basis_required")||c.equals("identity_confirmation_required")
-     ||c.equals("m14_laterality_required")||c.startsWith("m14_exception_")||c.equals("m14_sign_in_not_complete")||c.equals("m14_counts_incomplete")||c.startsWith("m14_recovery_"))return HttpStatus.UNPROCESSABLE_ENTITY;
+     ||c.equals("m14_receiver_not_on_shift")||c.equals("m14_laterality_required")||c.startsWith("m14_exception_")||c.equals("m14_sign_in_not_complete")||c.equals("m14_counts_incomplete")||c.startsWith("m14_recovery_"))return HttpStatus.UNPROCESSABLE_ENTITY;
   if(c.startsWith("invalid_")||c.equals("note_required")||c.equals("count_discrepancy_note_required")||c.equals("idempotency_key_required"))return HttpStatus.BAD_REQUEST;
   return HttpStatus.FORBIDDEN;
  }
