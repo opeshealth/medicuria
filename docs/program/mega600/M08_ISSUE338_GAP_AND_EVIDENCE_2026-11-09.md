@@ -128,6 +128,8 @@ Tests: `MedicationContentBindingPgIntegrationTest`, `M30RuleEngineVectorsTest`, 
 ## 2026-12-03: commands stay inside the session's patients
 Every M08 command now applies the patient scope of the reads, on the server and before any lock. A session reaches the patients of its care list; an empty list is no patient. `medication:facility` opens facility-wide work and is held in addition to the capability of the action, as M11 does with `lab:facility`. Outside the scope the answer is `not_found`, nothing is written and the refusal is audited. `GET /release-decisions/by-dispense` follows the same rule.
 
+The scope is decided before M30 or M36 is asked, so an outage or a withdrawn medicine never answers for a patient outside it.
+
 An actor can replay its own committed command after the patient left its list. It gets the stored result. A new command, a changed request or another actor gets a refusal.
 
 **Before enabling M08:** grant `medication:facility` to pharmacy and release staff and to any service identity that calls the release routes. Prescribers keep their care list. The synthetic prescriber already holds a care list, so no synthetic persona changes. The synthetic pharmacist has no clinical roster entry.

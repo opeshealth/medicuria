@@ -237,6 +237,26 @@ final class MedicationContentBindingPgIntegrationTest {
    @Override public List<DoseOrder> dueDoses(Connection c,TrustedAccessContext a,UUID p)throws SQLException{return real.dueDoses(c,a,p);}
   };
  }
+ @Test void outsideThePatientScopeTheAnswerIsNotFoundAndNoPeerIsAsked()throws Exception{
+  ready();setup();var d=dose();UUID open=draft(d.patient()),own=assessed();var nurse=m.nurse();var ck=m09(nurse).check(nurse,UUID.randomUUID(),check(d,goodScan(d)),fx.now);String scan=goodScan(d);
+  UUID done=UUID.randomUUID();var sent=input(d.patient(),"7","R1","routine");var first=orders(prescriber).draft(prescriber,done,sent,fx.now);
+  var calls=new java.util.concurrent.atomic.AtomicInteger();peers.onCall=calls::incrementAndGet;peers.entryStatus="WITHDRAWN";
+  var doctor=limited(prescriber,own);var ward=limited(nurse,own);long basis=rev(d.patient());
+  refused("not_found",()->orders(doctor).draft(doctor,UUID.randomUUID(),input(d.patient(),"7","R1","routine"),fx.now));
+  refused("not_found",()->orders(doctor).revise(doctor,UUID.randomUUID(),open,1,input(d.patient(),"7","R1","routine"),fx.now));
+  refused("not_found",()->orders(doctor).requestAssessment(doctor,UUID.randomUUID(),open,1,fx.now));
+  refused("not_found",()->orders(doctor).authorize(doctor,UUID.randomUUID(),open,1,basis,null,fx.now));
+  refused("not_found",()->orders(doctor).reassess(doctor,UUID.randomUUID(),d.order(),fx.now));
+  refused("not_found",()->m09(ward).check(ward,UUID.randomUUID(),check(d,scan),fx.now));
+  refused("not_found",()->m09(ward).administer(ward,UUID.randomUUID(),give(d,ck),fx.now));
+  refused("not_found",()->m09(ward).check(ward,UUID.randomUUID(),check(new Dose(d.order(),d.version(),own,d.dose()),scan),fx.now));   // an own patient named with a dose of another one
+  assertEquals(first.get("orderId"),orders(doctor).draft(doctor,done,sent,fx.now).get("orderId"),"the actor's own replay needs no content");
+  assertEquals(0,calls.get(),"M30 and M36 are not asked");assertEquals(0L,records(d.dose()));
+ }
+ private static TrustedAccessContext limited(TrustedAccessContext a,UUID patient){
+  var caps=new HashSet<>(a.capabilities());caps.remove("medication:facility");
+  return new TrustedAccessContext(a.tenantId(),a.facilityId(),a.actorId(),caps,Set.of(patient));
+ }
  @Test void approvedDowntimeLateEntryIsAvailableOnlyWithBothConnections()throws Exception{
   ready();setup();var d=dose();var a=m.nurse();
   var late=new AdministerInput(d.dose(),d.patient(),null,d.version(),rev(d.patient()),new Coded(MedicationDoseOrderAdapter.FORMULARY_SYSTEM,peers.entry.toString()),DOSE,UNIT,ROUTE,SITE,fx.now.minusSeconds(1800),null,"DOWNTIME","SYNTHETIC_LATE",DOWNTIME);

@@ -78,7 +78,7 @@ public final class MedicationJdbc extends MedicationSupport {
  public Map<String,Object> draft(TrustedAccessContext a,UUID command,OrderInput raw,Instant now){
   String auth=gate.authorizationRef();need(a,"medication:prescribe");
   OrderInput o=MedicationModel.validate(raw);Objects.requireNonNull(command);
-  OrderContent x=resolve(a,o);String hash=orderHash(o);
+  OrderContent x=MedicationModel.inScope(a,o.patientId())?resolve(a,o):null;String hash=orderHash(o);   // outside the scope guarded refuses, or replays without the content
   return guarded(a,o.patientId(),"medication.draft",command,auth,"medication:prescribe",c->{
    PatientSafetyState.lock(c,a,o.patientId());
    var prior=replay(c,a,command,"medication.draft",hash);if(prior.isPresent())return prior.get();
@@ -92,8 +92,8 @@ public final class MedicationJdbc extends MedicationSupport {
  public Map<String,Object> revise(TrustedAccessContext a,UUID command,UUID order,int ifVersion,OrderInput raw,Instant now){
   String auth=gate.authorizationRef();need(a,"medication:prescribe");
   OrderInput o=MedicationModel.validate(raw);Objects.requireNonNull(command);
-  OrderContent x=resolve(a,o);String hash=MedicationModel.fingerprint(order,ifVersion,orderHash(o));
-  UUID patient=patientOf(a,order);
+  UUID patient=patientOf(a,order);String hash=MedicationModel.fingerprint(order,ifVersion,orderHash(o));
+  OrderContent x=MedicationModel.inScope(a,patient)?resolve(a,o):null;
   return guarded(a,patient,"medication.revise",command,auth,"medication:prescribe",c->{
    PatientSafetyState.lock(c,a,patient);
    var prior=replay(c,a,command,"medication.revise",hash);if(prior.isPresent())return prior.get();
@@ -114,12 +114,12 @@ public final class MedicationJdbc extends MedicationSupport {
   boolean complete(){return snapshot.complete();}
  }
  private record Target(UUID patient,RuleEvaluator evaluator){}
- /** The patient to lock, and the rule content for this order's medicine, fetched before that lock. */
+ /** The patient to lock, and the rule content for this order's medicine, fetched before that lock. Not fetched outside the patient scope: there guarded refuses, or replays without it, and an M30 refusal must not confirm the order. */
  private Target target(TrustedAccessContext a,UUID order){
   record Row(UUID patient,UUID entry,long version){}
   Row r=tx(c->SafetySql.one(c,"SELECT o.patient_id,v.formulary_entry_id,v.formulary_version FROM medication_orders o JOIN medication_order_versions v ON v.tenant_id=o.tenant_id AND v.order_id=o.order_id AND v.version=o.current_version WHERE o.tenant_id=? AND o.order_id=?",
    x->new Row(x.getObject(1,UUID.class),x.getObject(2,UUID.class),x.getLong(3)),a.tenantId(),order).orElseThrow(()->new SafetyRefused("not_found")));
-  return new Target(r.patient(),evaluator.forDecision(a,r.entry(),r.version()));
+  return new Target(r.patient(),MedicationModel.inScope(a,r.patient())?evaluator.forDecision(a,r.entry(),r.version()):null);
  }
  private static PatientFacts patientFacts(Connection c,TrustedAccessContext a,UUID patient,UUID order) throws SQLException {
   List<String> codes=new ArrayList<>();boolean uncoded=false;

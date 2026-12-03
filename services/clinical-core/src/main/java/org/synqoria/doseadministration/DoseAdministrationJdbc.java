@@ -66,7 +66,7 @@ public final class DoseAdministrationJdbc {
  /** The same rule as M08 (MedicationSupport.scope): not_found outside the session's patients, except for the replay of a command this actor already committed. */
  private void scope(TrustedAccessContext a,UUID patient,UUID command){
   if(patient==null||MedicationModel.inScope(a,patient))return;
-  if(command==null||!tx(c->ownCommand(c,a,command)))throw new SafetyRefused("not_found");
+  if(command==null||!tx(c->ownCommand(c,a,command),NONE))throw new SafetyRefused("not_found");
  }
  private static boolean ownCommand(Connection c,TrustedAccessContext a,UUID command) throws SQLException {
   for(var t:Map.of("medication_dose_records","actor_id","medication_dose_checks","checked_by","medication_dose_witness_attestations","witness_id","medication_dose_corrections","actor_id").entrySet())
@@ -167,7 +167,7 @@ public final class DoseAdministrationJdbc {
   DoseOrder o;
   try{o=tx(c->ports.orders().readDose(c,a,doseId).orElse(null),NONE);}
   catch(SafetyRefused r){o=null;}   // the locked read below gives the real refusal, and a replay needs no content
-  if(o==null)return new Early(null,null,Verdict.UNKNOWN);
+  if(o==null||!MedicationModel.inScope(a,o.patientId()))return new Early(null,null,Verdict.UNKNOWN);   // M30 and M36 are not asked about a patient outside the session; order() refuses
   return new Early(o,ports.formulary().decide(a,o.medication(),o.medicationVersion()),scanRef==null?Verdict.UNKNOWN:ports.bedside().verify(a,o,scanRef));
  }
  /** The early answers count only for the same dose, patient, order version and medicine version as the locked order. */
