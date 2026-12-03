@@ -11,6 +11,9 @@ on:
       - '.github/workflows/five-operational-integrations-ci.yml'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   java25-pg18:
     name: Java25 / PostgreSQL18.6 / five modules / FORCE RLS

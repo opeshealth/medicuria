@@ -9,6 +9,9 @@ on:
       - 'services/clinical-core/src/main/java/org/synqoria/longitudinal/inboxops/**'
       - 'services/clinical-core/src/test/java/org/synqoria/longitudinal/inboxops/**'
       - 'tools/check_v067_inboxops.sh'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   inbox-policy-unit:
     runs-on: ubuntu-latest

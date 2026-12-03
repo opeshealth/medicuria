@@ -47,6 +47,9 @@ on:
       - 'apps/web/components/triage/EmergencyIntakeWorkbench.tsx'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   triage-pg18:
     name: M03 triage over HTTP handlers -> coordinator -> JDBC -> PostgreSQL 18.6 as a restricted non-owner NOBYPASSRLS role

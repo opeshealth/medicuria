@@ -6,6 +6,9 @@ on:
     paths: ['services/insurance-core/**','apps/web/lib/insurance/**','apps/web/components/insurance/**','tests/m20_insurance_web.test.mjs','.github/workflows/m20-insurance-pg18.yml']
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   java:
     strategy:

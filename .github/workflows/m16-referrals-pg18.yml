@@ -6,6 +6,9 @@ on:
     paths: ['services/referrals-core/**','services/privacy-client/**','registers/mega600/**','tests/test_mega600_registers.py','.github/workflows/m16-referrals-pg18.yml']
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   register:
     name: MEGA-600 checkpoint registers (structure, evidence paths, honesty rules)
