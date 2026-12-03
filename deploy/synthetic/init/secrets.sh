@@ -43,13 +43,15 @@ printf '%s' "$N" > "$OUT/issuer/jwk_n"
 printf '%s' "$KID" > "$OUT/issuer/jwk_kid"
 
 # TLS edge for the browser and the web BFF (the BFFs require https upstreams): certificate from the same throw-away CA.
+WEB_HOST=${MEDICURIA_SYNTHETIC_WEB_HOST:-web-synthetic.test}
+printf '%s' "$WEB_HOST" | grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$' || { echo 'MEDICURIA_SYNTHETIC_WEB_HOST is not a host name' >&2; exit 1; }
 EDGE_PASS=$(hex)
 mkdir -p "$OUT/tls-edge" "$OUT/web"
-keytool -genkeypair -alias edge -keyalg RSA -keysize 2048 -validity 7 -dname "CN=web-synthetic.test" \
+keytool -genkeypair -alias edge -keyalg RSA -keysize 2048 -validity 7 -dname "CN=$WEB_HOST" \
   -keystore "$OUT/tls-edge/tls.p12" -storetype PKCS12 -storepass "$EDGE_PASS" 2>/dev/null
 keytool -certreq -alias edge -keystore "$OUT/tls-edge/tls.p12" -storepass "$EDGE_PASS" 2>/dev/null | \
   keytool -gencert -alias ca -keystore "$TMP/ca.p12" -storepass "$CA_PASS" -validity 7 -rfc \
-    -ext san=dns:clinical-cell.synthetic.internal,dns:privacy-api-synthetic.test,dns:web-synthetic.test,dns:clinical-api-synthetic.test,dns:scheduling-api-synthetic.test,dns:ops-api-synthetic.test,dns:hr-api-synthetic.test,dns:nutrition-api-synthetic.test,dns:analytics-api-synthetic.test,dns:audit-api-synthetic.test,dns:content-api-synthetic.test,dns:fleet-api-synthetic.test,dns:integrations-api-synthetic.test,dns:offline-api-synthetic.test,dns:reliability-api-synthetic.test,dns:pharmacy-api-synthetic.test,dns:insurance-api-synthetic.test,dns:specialty-api-synthetic.test,dns:referrals-api-synthetic.test,dns:portal-api-synthetic.test -ext eku=serverAuth -outfile "$TMP/edge.pem" 2>/dev/null
+    -ext san=dns:clinical-cell.synthetic.internal,dns:privacy-api-synthetic.test,dns:$WEB_HOST,dns:clinical-api-synthetic.test,dns:scheduling-api-synthetic.test,dns:ops-api-synthetic.test,dns:hr-api-synthetic.test,dns:nutrition-api-synthetic.test,dns:analytics-api-synthetic.test,dns:audit-api-synthetic.test,dns:content-api-synthetic.test,dns:fleet-api-synthetic.test,dns:integrations-api-synthetic.test,dns:offline-api-synthetic.test,dns:reliability-api-synthetic.test,dns:pharmacy-api-synthetic.test,dns:insurance-api-synthetic.test,dns:specialty-api-synthetic.test,dns:referrals-api-synthetic.test,dns:portal-api-synthetic.test -ext eku=serverAuth -outfile "$TMP/edge.pem" 2>/dev/null
 keytool -importcert -noprompt -alias ca -file "$TMP/ca.pem" -keystore "$OUT/tls-edge/tls.p12" -storepass "$EDGE_PASS" 2>/dev/null
 keytool -importcert -noprompt -alias edge -file "$TMP/edge.pem" -keystore "$OUT/tls-edge/tls.p12" -storepass "$EDGE_PASS" 2>/dev/null
 printf '%s' "$EDGE_PASS" > "$OUT/tls-edge/tls.pass"
@@ -163,7 +165,7 @@ printf '%s' "$LABALERT_SECRET" > "$OUT/clinical-core/m11_alerts_client_secret"
 printf "export MEDICURIA_TEST_CELL_ID='%s' MEDICURIA_TEST_TENANT_ID='%s' MEDICURIA_M11_ALERTS_SERVICE_ACTOR_ID='%s'\n" "$CELL" "$TENANT" "$LABALERT" >> "$OUT/clinical-core/service.env"
 printf '%s' "$BILLING_CLIENT_SECRET" > "$OUT/insurance-core/ledger_client_secret"
 printf '%s' "$M32_CLIENT_SECRET" > "$OUT/clinical-core/m32_client_secret"
-printf 'https://web-synthetic.test:%s/api/operations/auth/callback' "$WEB_PORT" > "$OUT/issuer/redirect_uri"
+printf 'https://%s:%s/api/operations/auth/callback' "$WEB_HOST" "$WEB_PORT" > "$OUT/issuer/redirect_uri"
 IDENTITYADMIN=$(uuid); SCHEDULER=$(uuid); WARD=$(uuid); STORES=$(uuid); TRIAGE=$(uuid); CLINICIAN=$(uuid); WARDMGR=$(uuid); ADMITAPPROVER=$(uuid); DIRMAKER=$(uuid); DIRCHECKER=$(uuid); DIRACTIVATOR=$(uuid)
 # M07-M13 personas: one role per persona, no all-capability persona, and every maker and checker is a separate user.
 ALLERGYREC=$(uuid); ALLERGYCHK=$(uuid); PRESCRIBER=$(uuid); MEDAUTH=$(uuid); MEDCFGMAKER=$(uuid); MEDCFGCHECK=$(uuid); MARNURSE=$(uuid); MARWITNESS=$(uuid)
