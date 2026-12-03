@@ -2,7 +2,8 @@
  * M13 pharmacy browser BFF policy (GATED BUILD, Issue #71: DO NOT ENABLE until the independent sign-off).
  * Documented routes only, canonical lower-case ids, no query parameters, no scope from the browser. DARK by default: 503 module_not_authorized unless BOTH
  * MEDICURIA_M13_ENABLED=true and a well-formed MEDICURIA_M13_AUTHORIZATION_REF are set, and 503 cell_not_integrated until a trusted pharmacy origin is configured.
- * Routes mirror contracts/openapi/medicuria-m13-pharmacy-v1.json under /api/v1/pharmacy. Service-to-service feeds, the sweep and configuration authoring are not browser routes.
+ * Routes mirror contracts/openapi/medicuria-m13-pharmacy-v1.json under /api/v1/pharmacy. Service-to-service feeds and the sweep are not browser routes.
+ * Governed configuration (M13-S03 settings form) is proposed, independently reviewed and retired here; the service enforces CONFIG_PROPOSE/CONFIG_REVIEW and the second person.
  */
 const U="[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}";
 const K="[A-Z_]{4,30}";
@@ -18,6 +19,8 @@ const GET_ROUTES:RegExp[]=[
  new RegExp("^movements$"),
 ];
 const POST_ROUTES:RegExp[]=[
+ new RegExp("^config/"+K+"$"),
+ new RegExp("^config/versions/"+U+"/(review|retire)$"),
  new RegExp("^orders/"+U+"/substitutions$"),
  new RegExp("^substitutions/"+U+"/decision$"),
  new RegExp("^dispenses$"),

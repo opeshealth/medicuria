@@ -34,5 +34,5 @@ medicuria:
     db-runtime-role: ${MEDICURIA_HR_DB_RUNTIME_ROLE:medicuria_hr_runtime}
     # Both are REQUIRED (no default): the facility time zone decides what 07:00 means in a shift template, and the minimum rest between shifts is a
     # labour-rule value the employer must set from its own governed policy; the service does not assume either.
-    facility-zone: ${MEDICURIA_HR_FACILITY_ZONE}
+    facility-zone: ${MEDICURIA_HR_FACILITY_ZONE:}
     min-rest-hours: ${MEDICURIA_HR_MIN_REST_HOURS}

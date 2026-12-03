@@ -14,15 +14,20 @@ test("M20 workbench covers all six canonical screens bilingually with states and
   assert.ok(ui.includes(s),s);
  assert.ok(!ui.includes("mockData")&&!ui.includes("localStorage"));
 });
-test("M20 BFF is authenticated, CSRF protected, origin pinned and never reaches payer configuration",async()=>{
+test("M20 BFF is authenticated, CSRF protected, origin pinned and reaches payer configuration only through the M20-S01 settings routes",async()=>{
  const proxy=read(root+"app/api/insurance/proxy/[...segments]/route.ts");
  for(const required of ["opsConfig","opsCheckCsrf","opsCheckOrigin","Idempotency-Key","Cache-Control",'redirect:"error"',"MEDICURIA_INSURANCE_API_ORIGIN"])assert.ok(proxy.includes(required),required);
  const {policy,upstreamRoute,validSegments,scopedQuery}=await import("../apps/web/lib/insurance/proxy-policy.ts");
  for(const r of ["payers","coverages","authorizations","claims","eligibility/"+U,"authorization/"+U,"auth-history/"+U,"claim/"+U,"claim-history/"+U])assert.ok(policy("GET",r),r);
  for(const r of ["coverage-create","eligibility-record","auth-create","claim-prepare","auth-submit/"+U,"auth-decision/"+U,"auth-close/"+U+"/expire","auth-close/"+U+"/cancel",
   "claim-validate/"+U,"claim-submit/"+U,"claim-revise/"+U,"claim-cancel/"+U,"adjudication/"+U,"adjudication-confirm/"+U,"appeal/"+U,"appeal-decision/"+U,"settlement/"+U])assert.ok(policy("POST",r),r);
- // payer configuration, rules and activation are NOT browser routes
- for(const r of ["payers","rules/"+U,"payer-create","rule-add/"+U,"payer-status/"+U,"auth-close/"+U+"/delete","claim/"+U,"x/"+U])assert.ok(!policy("POST",r),r);
+ // payer settings (gaps-forms): create, rule add/retire and status go through the BFF; the service enforces m20:configure, m20:payer_activate and the second person
+ for(const r of ["payer-create","rule-add/"+U,"rule-retire/"+U,"payer-status/"+U])assert.ok(policy("POST",r),r);
+ assert.equal(upstreamRoute("payer-create"),"/api/v1/insurance/payers");
+ assert.equal(upstreamRoute("rule-add/"+U),"/api/v1/insurance/payers/"+U+"/rules");
+ assert.equal(upstreamRoute("rule-retire/"+U),"/api/v1/insurance/rules/"+U+"/retire");
+ assert.equal(upstreamRoute("payer-status/"+U),"/api/v1/insurance/payers/"+U+"/status");
+ for(const r of ["payers","rules/"+U,"auth-close/"+U+"/delete","claim/"+U,"x/"+U,"rule-add/nope"])assert.ok(!policy("POST",r),r);
  assert.ok(!policy("GET","rules/"+U+"/x")&&!policy("GET","claim-submit/"+U));
  const b="/api/v1/insurance";
  assert.equal(upstreamRoute("claim-submit/"+U),b+"/claims/"+U+"/submit");
@@ -45,4 +50,13 @@ test("M20 client parsers refuse malformed services and evidence instead of guess
  for(const bad of ["","LOCAL,SCAN,0,1","LOCAL,SCAN,1","LOCAL,SC AN,1,1","LOCAL,SCAN,1,-5"])assert.equal(parseServices(bad),null,bad);
  assert.deepEqual(parseEvidence("EV-1,"+"a".repeat(64)),[{ref:"EV-1",sha256:"a".repeat(64)}]);
  for(const bad of ["EV-1,short","EV-1","EV-1,"+"A".repeat(64)])assert.equal(parseEvidence(bad),null,bad);
+});
+test("M20-S01 carries the bilingual payer settings form; rule bodies match the service bounds",async()=>{
+ const ui=read(root+"components/insurance/PayerSettings.tsx");
+ assert.ok(read(root+"components/insurance/InsuranceWorkbench.tsx").includes("<PayerSettings lang={lang}"));
+ for(const s of ["Payer settings","Paramètres des payeurs","expectedVersion","rule-add/","rule-retire/","payer-status/","payer-create"])assert.ok(ui.includes(s),s);
+ const {payerRuleBody}=await import("../apps/web/lib/insurance/settings.ts");
+ assert.deepEqual(payerRuleBody({kind:"AUTH_REQUIRED",system:"LOCAL",code:"SCAN",auth:"true"}),{ruleKind:"AUTH_REQUIRED",codeSystem:"LOCAL",code:"SCAN",description:null,requiresAuthorization:true});
+ assert.equal(payerRuleBody({kind:"CODE",system:"LOCAL",code:"SCAN"}).requiresAuthorization,null);
+ for(const bad of [{kind:"X",system:"L",code:"C"},{kind:"CODE",system:"bad sys",code:"C"},{kind:"CODE",system:"L",code:""}])assert.equal(payerRuleBody(bad),null);
 });

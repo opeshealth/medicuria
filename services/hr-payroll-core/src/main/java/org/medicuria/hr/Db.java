@@ -33,18 +33,40 @@ public class Db {
  final JsonMapper json;
  final TransactionTemplate tx;
  final Clock clock;
- final ZoneId zone;
+ /** The facility time zone belongs to M02 (M02-S05); the deployment value MEDICURIA_HR_FACILITY_ZONE is only the fallback. */
+ final FacilityZones zones;
+ private final ThreadLocal<Optional<ZoneId>> current=new ThreadLocal<>();
  private final String expectedRole;
 
+ @org.springframework.beans.factory.annotation.Autowired
  public Db(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,Clock clock,
    @Value("${medicuria.hr.db-runtime-role}")String role,
-   @Value("${medicuria.hr.facility-zone}")String zone){
+   @Value("${medicuria.hr.facility-zone:}")String zone){
+  this(jdbc,json,manager,clock,role,FacilityZones.from(System.getenv(),"MEDICURIA_HR_",zone,clock));
+ }
+ public Db(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,Clock clock,String role,FacilityZones zones){
   if(!"medicuria_hr_runtime".equals(role))throw new IllegalStateException("hr_db_role_must_be_least_privileged");
   this.jdbc=jdbc;this.json=json;this.tx=new TransactionTemplate(manager);this.clock=clock;this.expectedRole=role;
-  this.zone=ZoneId.of(zone);
+  this.zones=zones;
+ }
+ public Db(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,Clock clock,String role,String zone){
+  this(jdbc,json,manager,clock,role,FacilityZones.fixed(zone));
+ }
+ /** The zone of the actor's facility, read before any transaction. Without one the work that needs a zone stops; none is guessed. */
+ public ZoneId zone(Actor a){return zones.read(a.cell(),a.facility()).orElseThrow(()->new Violation("facility_zone_not_configured"));}
+ /** Inside {@link #scoped}: the zone resolved for that actor before the transaction opened. */
+ ZoneId zone(){
+  Optional<ZoneId> z=current.get();
+  if(z==null)throw new IllegalStateException("facility_zone_outside_scope");
+  return z.orElseThrow(()->new Violation("facility_zone_not_configured"));
  }
 
  public <T> T scoped(Actor actor,Supplier<T> op){
+  Optional<ZoneId> outer=current.get();
+  current.set(outer!=null?outer:zones.read(actor.cell(),actor.facility()));
+  try{return inScope(actor,op);}finally{if(outer==null)current.remove();}
+ }
+ private <T> T inScope(Actor actor,Supplier<T> op){
   return Objects.requireNonNull(tx.execute(t->{
    Boolean safe=jdbc.queryForObject("SELECT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolbypassrls "+
     "AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication FROM pg_roles WHERE rolname=current_user",Boolean.class);
