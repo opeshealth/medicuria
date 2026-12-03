@@ -19,7 +19,8 @@ public class Api {
  private final ReleaseService releases;
  private final MigrationService migrations;
  private final IsolationReportService isolation;
- public Api(Clock clock,FleetService fleet,RoutingService routing,ReleaseService releases,MigrationService migrations,IsolationReportService isolation){this.isolation=isolation;this.clock=clock;this.fleet=fleet;this.routing=routing;this.releases=releases;this.migrations=migrations;}
+ private final CellFenceService fences;
+ public Api(Clock clock,FleetService fleet,RoutingService routing,ReleaseService releases,MigrationService migrations,IsolationReportService isolation,CellFenceService fences){this.fences=fences;this.isolation=isolation;this.clock=clock;this.fleet=fleet;this.routing=routing;this.releases=releases;this.migrations=migrations;}
  private Actor actor(Jwt j){return Platform.actorFrom(j,clock.instant());}
  private static UUID key(String h){
   if(h==null)throw new Violation("idempotency_key_required");
@@ -68,6 +69,9 @@ public class Api {
  @PostMapping("/rollouts/{id}/cells/{cellId}/evidence") public ResponseEntity<Object> rolloutEvidence(@PathVariable UUID id,@PathVariable UUID cellId,@RequestHeader(value=K,required=false)String k,@RequestBody ReleaseService.Evidence b,@AuthenticationPrincipal Jwt j){return out(releases.recordEvidence(actor(j),key(k),id,cellId,req(b)));}
  @PostMapping("/rollouts/{id}/advance") public ResponseEntity<Object> rolloutAdvance(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody ReleaseService.Advance b,@AuthenticationPrincipal Jwt j){return out(releases.advance(actor(j),key(k),id,req(b)));}
  @PostMapping("/rollouts/{id}/stop") public ResponseEntity<Object> rolloutStop(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody ReleaseService.Stop b,@AuthenticationPrincipal Jwt j){return out(releases.stop(actor(j),key(k),id,req(b)));}
+ // ---- placement orders for the databases of a cell
+ @GetMapping("/cells/{id}/fence-orders") public ResponseEntity<Map<String,Object>> fenceOrders(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(fences.orders(actor(j),id));}
+ @PostMapping("/fence-orders/{id}/confirmation") public ResponseEntity<Object> fenceOrderConfirm(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody CellFenceService.FenceReceipt b,@AuthenticationPrincipal Jwt j){return out(fences.confirm(actor(j),key(k),id,req(b)));}
  // ---- migrations
  @GetMapping("/migrations") public ResponseEntity<Map<String,Object>> migrationList(@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(migrations.list(actor(j),page,size));}
  @GetMapping("/migrations/{id}") public ResponseEntity<Map<String,Object>> migration(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(migrations.get(actor(j),id));}

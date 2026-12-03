@@ -13,8 +13,10 @@ info:
     are routable). Placement epochs only rise. RELEASES: approved manifests (maker-checker), schema-compatibility gate, canary stages, deployment
     evidence whose digest must equal the manifest, health gate between stages, automatic stop on failure or unhealthy cells. MIGRATION: prepare,
     copy, catch up, freeze, fence, verify, switch, observe, retire; verification must match digests; the switch needs an independent approver
-    and the expected epoch; rollback until retirement, irreversible after. IDEMPOTENCY: every POST needs Idempotency-Key (replays return the stored
-    response); transitions carry expectedVersion (mismatch is 409 stale_version).'
+    and the expected epoch; rollback until retirement, irreversible after. FENCE orders one fence per database of the source cell and answers
+    202; the step completes only when every database returned its receipt (cell_fence_pending until then). The cell epoch worker fetches and confirms
+    the orders. IDEMPOTENCY: every POST needs Idempotency-Key (replays return the stored response); transitions carry expectedVersion (mismatch
+    is 409 stale_version).'
 servers:
 - url: /api/v1/fleet
 security:
@@ -1068,6 +1070,65 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Stop'
+  /cells/{id}/fence-orders:
+    get:
+      operationId: fenceOrders
+      summary: Fence orders
+      description: Requires `m39:fence_report`.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m39:fence_report
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /fence-orders/{id}/confirmation:
+    post:
+      operationId: fenceOrderConfirm
+      summary: Fence order confirm
+      description: Requires `m39:fence_report`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m39:fence_report
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FenceReceipt'
   /migrations:
     get:
       operationId: migrationList
@@ -1181,6 +1242,8 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Invalid'
+        '202':
+          $ref: '#/components/responses/Result'
       requestBody:
         required: true
         content:
@@ -1264,8 +1327,8 @@ components:
             $ref: '#/components/schemas/Error'
     Conflict:
       description: stale_version, idempotency_collision, invalid_transition, stale_placement_epoch, not_qualified, incompatible_release, evidence_mismatch,
-        verification_failed, irreversible, rollout_stopped, stage_not_open, stage_incomplete, health_gate_failed, qualification_incomplete, migration_in_progress,
-        residency_violation, duplicate_record
+        verification_failed, irreversible, rollout_stopped, stage_not_open, cell_fence_pending, cell_databases_invalid, stage_incomplete, health_gate_failed,
+        qualification_incomplete, migration_in_progress, residency_violation, duplicate_record
       content:
         application/json:
           schema:
@@ -1553,6 +1616,34 @@ components:
           type: integer
       required:
       - expectedVersion
+    FenceReceipt:
+      type: object
+      additionalProperties: false
+      properties:
+        orderNo:
+          type: integer
+        routeKey:
+          type: string
+        cellId:
+          type: string
+          format: uuid
+        placementEpoch:
+          type: integer
+        directoryVersion:
+          type: integer
+        appliedState:
+          type: string
+        coveredTables:
+          type: integer
+        appliedBy:
+          type: string
+        appliedAt:
+          type: string
+      required:
+      - orderNo
+      - placementEpoch
+      - directoryVersion
+      - coveredTables
     RoutingFence:
       type: object
       additionalProperties: false
@@ -1596,6 +1687,7 @@ x-permissions:
   - m39:cell_operate
   - m39:config_approve
   - m39:config_manage
+  - m39:fence_report
   - m39:fleet_read
   - m39:health_report
   - m39:migration_approve

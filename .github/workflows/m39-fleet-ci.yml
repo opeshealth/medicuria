@@ -14,6 +14,9 @@ on:
       - 'tests/m39_fleet_frontend.test.mjs'
       - 'tests/test_m39_openapi_contract.py'
       - 'tools/gen_m39_openapi.py'
+      - 'tools/m39_cell_write_fence/**'
+      - 'tests/test_m39_cell_write_fence.py'
+      - 'services/*/db/migration/**'
       - '.github/workflows/m39-fleet-ci.yml'
   pull_request:
     paths:
@@ -24,6 +27,9 @@ on:
       - 'tests/m39_fleet_frontend.test.mjs'
       - 'tests/test_m39_openapi_contract.py'
       - 'tools/gen_m39_openapi.py'
+      - 'tools/m39_cell_write_fence/**'
+      - 'tests/test_m39_cell_write_fence.py'
+      - 'services/*/db/migration/**'
       - 'docs/runbooks/M39_AUTHORITATIVE_GATEWAY_FENCE_2026-11-07.md'
       - '.github/workflows/m39-fleet-ci.yml'
 permissions:
@@ -59,6 +65,8 @@ jobs:
           SYNQORIA_FLEET_TEST_ADMIN_PASSWORD: m39-ci-admin
           SYNQORIA_FLEET_ROUTING_KEY: ci-only-routing-key-not-a-secret-0000000000000000
         run: mvn -B -ntp verify
+      - name: Cell write fence of every service database (restricted logins, stale process, race, late table)
+        run: python3 tools/m39_cell_write_fence/verify_pg18.py --container m39-pg
       - name: Surefire summary
         if: always()
         run: grep -h "Tests run" services/cell-lifecycle-core/target/surefire-reports/*.txt || true
@@ -100,5 +108,7 @@ jobs:
       - run: python -m pip install 'PyYAML==6.0.3'
       - name: OpenAPI contract parity with the Spring routes
         run: python tests/test_m39_openapi_contract.py
+      - name: Cell write fence drift check
+        run: python tests/test_m39_cell_write_fence.py
       - name: Frontend dictionaries, proxy allow-list, client, checksum and static UX rules
         run: node --test tests/m39_fleet_frontend.test.mjs

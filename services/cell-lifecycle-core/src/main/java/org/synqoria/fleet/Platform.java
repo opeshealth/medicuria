@@ -41,6 +41,7 @@ public class Platform {
   switch(mode){
    case "management" -> SpringApplication.run(Platform.class,args);
    case "edge" -> SpringApplication.run(org.synqoria.fleet.edge.EdgeGatewayApp.class,args);
+   case "cell-epoch-worker" -> org.synqoria.fleet.edge.CellEpochWorker.launch();
    default -> throw new IllegalStateException("unsupported_fleet_process_mode");
   }
  }
@@ -97,7 +98,7 @@ public class Platform {
   static HttpStatus status(String code){
    return switch(code){
     case "not_found"->HttpStatus.NOT_FOUND;
-    case "stale_version","idempotency_collision","duplicate_record","invalid_transition","cell_not_configurable","stale_placement_epoch","not_qualified","incompatible_release","evidence_mismatch","verification_failed","irreversible","rollout_stopped","integrity_violation","lag_too_high","route_in_migration","stage_not_open","stage_incomplete","health_gate_failed","qualification_incomplete","migration_in_progress","residency_violation"->HttpStatus.CONFLICT;
+    case "stale_version","idempotency_collision","duplicate_record","invalid_transition","cell_not_configurable","stale_placement_epoch","not_qualified","incompatible_release","evidence_mismatch","verification_failed","irreversible","rollout_stopped","integrity_violation","lag_too_high","route_in_migration","stage_not_open","stage_incomplete","health_gate_failed","qualification_incomplete","migration_in_progress","residency_violation","cell_fence_pending","cell_databases_invalid"->HttpStatus.CONFLICT;
     case "route_unavailable"->HttpStatus.SERVICE_UNAVAILABLE;
     case "database_role_denied"->HttpStatus.SERVICE_UNAVAILABLE;
     case "identity_denied","grant_expired"->HttpStatus.UNAUTHORIZED;
