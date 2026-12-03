@@ -390,7 +390,7 @@
             "description": "Verified or replayed"
           },
           "409": {
-            "description": "Maker-checker, not provisional, stale revision or merged"
+            "description": "Maker-checker, not provisional, stale revision, merged or command id reused"
           },
           "422": {
             "description": "Invalid evidence"
@@ -457,11 +457,14 @@
           "503": {
             "description": "Unavailable (fail closed)"
           },
+          "200": {
+            "description": "Replay of the same command: the original requestId and PENDING receipt, even if the request was decided since"
+          },
           "201": {
             "description": "Pending request recorded; nothing is merged"
           },
           "409": {
-            "description": "Conflict or merged patient"
+            "description": "The pair already has an open proposal in either direction, the source patient has another open proposal, a patient is merged, or the command id was used for a different request. After a rejection a new command may propose the pair again."
           },
           "422": {
             "description": "Invalid evidence or same patient"
@@ -537,7 +540,7 @@
             "description": "Decided or replayed"
           },
           "409": {
-            "description": "Same person as requester, already decided or stale merge basis"
+            "description": "Same person as requester, already decided, stale merge basis or command id reused"
           }
         }
       }

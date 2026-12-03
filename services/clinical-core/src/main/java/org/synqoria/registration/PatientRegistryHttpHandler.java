@@ -193,9 +193,9 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
     PatientIdentityJdbc.Outcome out;
     if(merge&&!decision){
      allow(body,"commandId","sourcePatientId","targetPatientId","evidenceRef");
-     UUID req=UUID.randomUUID();
-     out=svc.requestMerge(a,uuid(body.get("commandId")),req,uuid(body.get("sourcePatientId")),uuid(body.get("targetPatientId")),text(body,"evidenceRef",true),now);
-     send(x,out.replayed()?200:201,"{\"requestId\":"+json(req.toString())+",\"status\":\"PENDING\",\"replay\":"+out.replayed()+"}",rid);return;
+     var requested=svc.requestMerge(a,uuid(body.get("commandId")),UUID.randomUUID(),uuid(body.get("sourcePatientId")),uuid(body.get("targetPatientId")),text(body,"evidenceRef",true),now);
+     // The receipt describes the request as recorded (PENDING), also when it has been decided since; lineage shows the current state.
+     send(x,requested.replayed()?200:201,"{\"requestId\":"+json(requested.requestId().toString())+",\"status\":\"PENDING\",\"replay\":"+requested.replayed()+"}",rid);return;
     }
     if(decision){
      allow(body,"commandId","approve","reasonCode");
