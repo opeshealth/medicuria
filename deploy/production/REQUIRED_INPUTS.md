@@ -96,3 +96,15 @@ In each worker’s config, use the absolute directory `/run/medicuria/worker/` f
 Supply the approved cell and facility scopes, HTTPS token endpoint, service client ID, destination audience and HTTPS service URL in the external configuration. Use the worker’s restricted state-database login and a dedicated reader for each approved source database. Configure every registered source required for the facility. Use JDBC `sslmode=verify-full` with `sslrootcert=/run/medicuria/trust/db-ca.pem`. Source database owners review the worker’s `source-authority KEY` output and provision the scoped read grants. The chart provisions state databases. The analytics feed requires each registered source’s `analyticsSourceId`. Audit governance must approve the signer key ID, register the corresponding public key and provide the independent proof attestation. Roll the worker pods after rotating file-backed credentials because the processes read them at startup.
 
 The image provides the registry at `/app/config/feed-sources.json` for the analytics feed and `/app/config/sources.json` for the audit relay. Insurance and specialty images are available from their source Dockerfiles. Their pods receive each JVM option as a separate argument. These services and both workers read the trust-store password from the mounted Java argument file, so it never appears on a process command line. The images also support the synthetic service.env mount. Their clinical release gates remain subject to Issue #71.
+
+## Internal signatures (optional)
+
+Without these inputs internal signing stays off and fails closed. They are secrets, so they are mounted. Who signs what is set on screen M31-S05.
+
+| Input | Service | Content |
+| --- | --- | --- |
+| `MEDICURIA_M05_ATTESTATION_KEY_FILE`, `MEDICURIA_M05_ATTESTATION_KEY_ID` | clinical-core | Path of a mounted Ed25519 PKCS#8 private key, and its id |
+| `MEDICURIA_OPS_SIGNING_ATTESTATION_DIRECTORY` | operations-core | Directory of the matching public keys (SPKI). Each filename is a key id |
+| `MEDICURIA_OPS_SIGNING_KEK_DIRECTORY`, `MEDICURIA_OPS_SIGNING_KEK_ID` | operations-core | Directory of base64 AES-256 wrapping keys, and the id used for new signer keys. Keep old files while any signer key uses them |
+
+The Helm chart does not mount these yet.
