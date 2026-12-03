@@ -63,7 +63,7 @@ jobs:
             tests/facility_settings_web.test.mjs \
             tests/ops_proxy_route_execution.test.mjs \
             tests/demo_login.test.mjs \
-            tests/synthetic_ci_gates_default_dark.test.mjs
+            tests/synthetic_ci_gates_default_dark.test.mjs \n            tests/facility_zone_screens.test.mjs \n            tests/m31_retention_settings.test.mjs
       - name: Facility settings register and hardcoded values guard
         run: |
           python3 tools/check_hardcoded_settings.py
@@ -79,6 +79,8 @@ jobs:
             test_loopback_http_contract.py \
             test_m01_attributes_contract.py \
             test_m12_imaging_contract.py \
+            test_m12_local_pacs_profile.py \
+            test_m05_practitioner_registry_contract.py \
             test_m12_printable_id_map.py \
             test_merge_ledger.py \
             test_shell_sources.py \
