@@ -20,7 +20,7 @@ States: **Merged** · **PR open** (reviewed by the integration session, waiting 
 | Sample pages without invalid mark, French print text | Held | branch `claude/print-sample-marks`. 358 other structured templates are only partly in French |
 | Cashier receipt versus controlled P11 rules | Blocked | owner decision 11 |
 | M31-S06 authorized print action | Held | branch `claude/m31-authorized-print`, V146 |
-| M31 follow-up: S05 does not show the signer the stored document, amendment digest is typed by hand, "print again" reopens the print window without counting a copy, no OpenAPI contract | In progress | branch `claude/m31-followup`, built on the M31 branch |
+| M31 follow-up: S05 shows the signer the stored document, amendment digest computed by the server, every reprint is a counted copy, OpenAPI contract | Held | branch `claude/m31-followup` at `2b6142e3` (contains the M31 branch, merge after it). Operations suite 420/420. No conflicts with the 15 related branches checked |
 | Cold start, readiness, feed configuration, deployment guide | Held | branch `claude/cold-start-recovery`; related #488 is merged. Full 28-service boot not run yet |
 | M28 feed scan resume | Merged | #485 |
 | M01 merge retry receipt | Held | branch `claude/m01-merge-retry` |
@@ -94,6 +94,7 @@ Re-checked on 3 December 2026 at 03:21, 03:36 and 03:56 UTC: one refused job was
 20. **Bound prints (P01, P02, P08, P13).** The hospital supplies approved preparation text for appointment slips, decides the identifier and card stock for patient cards, approves structured sources for discharge medicines, pending results and follow-up, and decides who signs the operative summary. The system has no signing step for it today. All four prints stay "PREVIEW, NOT VALID" until these and Issue #71 are done.
 21. **Optional production connections.** The site supplies the outbox database password and the short-lived M30 and M36 service tokens. Clinical governance sets the longest allowed scan age and the rule package. The Issue #71 reviewer confirms that M30 and M36 answers may be older by the lock wait (500 ms budget per attempt).
 22. **M06 critical measurements.** A critical value is refused, not recorded, when M37 does not confirm the alert or when the encounter names no responsible clinician. Clinical leads confirm this or choose "record it and show that nobody was alerted". They also activate the reviewed M30 observation package and the critical limits, approve the M36 devices and mappings, and publish the M37 template `M06_CRITICAL_OBSERVATION`. The hospital issues three service identities.
+23. **M31 document signing.** The hospital appoints and configures an e-signature provider. Unsigned or amended documents kept only by outside reference cannot be signed until their content is saved in M31-S04.
 
 ## Where to resume
 
