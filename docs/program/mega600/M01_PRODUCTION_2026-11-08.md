@@ -53,5 +53,46 @@ Fault: after a rejected merge, a new proposal for the same pair was refused with
 Tests, PostgreSQL 18.6, restricted NOBYPASSRLS role, Java 25, synthetic data. Before the fix `PatientIdentityPgIntegrationTest` had 17 run, 2 failures, 1 error, all in the three new tests. After: 13 clinical-core classes that use the registry or the outbox, 123 run, 0 failures, 0 skipped. V153 was also applied, rolled back and applied again, refused with a reversed open pair, and its rollback refused after a pair was proposed again. Not run: the whole clinical-core suite, the web screens and hosted CI.
 
 Still open:
-* Merge reversal has the same limit. After a rejected unmerge, a new unmerge request is refused until the patient's revision changes.
+* Merge reversal has the same limit. After a rejected unmerge, a new unmerge request is refused until the patient's revision changes. Fixed on 2026-12-03, see the next section.
 * The web screens still create a new command id for every submit.
+
+## Local identity proof and controlled merge reversal (2026-12-03, owner decisions 7 and 19)
+Migration V172 with runtime scope R172, M02 V013, screens M01-S02, M01-S06, M02-S02, M02-S03 and M02-S04 in English and French. No external identity service is used. Clinical and data-steward review is still needed.
+
+Identity proof (decision 19). The hospital values are settings of each facility, edited on M01-S06 with the new capability `patient:identity-settings`. They apply to the next proof without a restart. Each change is a new version with author, reason and event.
+
+| Choice | Basis |
+|---|---|
+| M01 signs a proof (Ed25519); M02 checks it with a public key. No shared database or secret | Services keep separate databases; RFC 8032 |
+| A proof is bound to facility, patient, purpose (BOOK, WAITLIST, ARRIVAL), staff member, assurance level and expiry | Purpose limitation and least privilege |
+| Setting: present within 10 minutes (2 to 15), then use within 30 minutes (5 to 60) for a new booking or waitlist entry. M02 accepts each proof once | Replay protection; a check belongs to the person present now |
+| Setting: validity for later steps is 90 days for VERIFIED (1 to 365) and 7 days for PROVISIONAL (1 to 30). An expired proof can be replaced by a new one, a revoked one cannot | Conservative defaults; the bounds are safety ceilings |
+| Evidence: name and birth date, a recorded number, a document, or a guardian | Two identifiers, as in WHO and Joint Commission patient identification guidance |
+| Setting: accepted checks and accepted document types with their English and French names. Defaults: all five checks; national identity card, passport, birth certificate, residence permit, refugee card, driving licence | Local documents differ by country |
+| Setting: purposes that need a VERIFIED identity. Default: none, so an unidentified patient can be booked | Care is not delayed |
+| The service sets the assurance level. VERIFIED needs a registrar and a different verifier | Separation of duties, as in the M01 verification rule |
+| A person cannot issue a proof for an unverified identity they registered (`second_person_required`) | Same rule; V013 checks it again |
+| Newborn, unidentified and undocumented patients get a recorded reason. They leave the list by verification or a reviewed merge | Care is not delayed; nothing is guessed |
+
+Without a key, M01 answers `proof_issuer_not_configured` and M02 `identity_proof_not_configured`. New capability: `patient:identity-proof`, for registration and scheduling clerks. Production settings: `identityProof` in the chart and `deploy/production/REQUIRED_INPUTS.md`.
+
+Merge reversal (decision 7).
+
+| Choice | Basis |
+|---|---|
+| Records from before the merge return by their own patient id. A merge never rewrote it | Preserved provenance |
+| Records written after the merge, under either patient, go to a worklist. One person proposes the patient with evidence, another confirms | A system cannot know who a later record is about |
+| The preview gives a digest of the merge, both revisions and the ambiguous records. It is needed for the proposal and again, fresh, for the approval | The approver sees what is approved; version lock |
+| The requester cannot approve. A surviving record that was merged again must be restored first | Separation of duties; reverse in order |
+| Signed records are not moved, changed or deleted. The attribution is stored beside them and published as an event | Record integrity |
+| A rejected reversal can be proposed again. V172 makes those outbox events unique per command, as V153 did for merges | The fault listed in the previous section |
+
+Limits:
+* Records in other services are not read. The preview names those services, and a person checks them.
+* Guardian relations (`PatientIdentityProofService.java`) and provisional reasons are closed lists, not settings.
+* The attribution does not change the chart view yet. How it is shown needs a clinical governance decision.
+* M02 does not revoke a proof when M01 later merges or restores the patient. Expiry limits it.
+* The synthetic stack has no identifier store, so the number check answers `identifier_check_unavailable` there. A patient inserted without a registration answers `registrar_unknown`.
+* A new clinical table with a patient id must be classified in `PatientMergeReversal`; a test fails otherwise.
+
+Tests: see the notes of 2026-12-03 in `registers/acceptance/modules/M01.json` and `M02.json`.

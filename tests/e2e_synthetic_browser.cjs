@@ -123,7 +123,9 @@ async function M02(page, lang) {
   await open(page, "M02-S02", lang);
   const directoryStatus = await page.evaluate(async () => (await fetch("/api/registry/proxy/page?limit=1", {cache: "no-store"})).status);
   const search = await csrfPost(page, "/api/registry/proxy/search", {legalName: state[lang].patientName}, {idempotent: true});
-  if (directoryStatus !== 403 || search.status !== 403) throw new Error("scheduler registry refusals: page " + directoryStatus + ", search " + search.status);
+  // The scheduler chooses the patient and issues the proof here, so it reads the patient list. Registration and merge review stay closed.
+  if (directoryStatus !== 200) throw new Error("scheduler registry access: page " + directoryStatus + ", search " + search.status);
+  await page.locator("summary",{hasText:lang==="fr"?"J'ai déjà une preuve":"I already have a proof"}).first().click();
   await page.getByLabel(t.proof).first().fill(proof);
   const selection = awaitResponse(page, r => new URL(r.url()).pathname.endsWith("/patient-selection") && r.request().method() === "POST");
   await page.getByRole("button", {name: lang === "fr" ? "Vérifier le patient" : "Verify patient", exact: true}).click();

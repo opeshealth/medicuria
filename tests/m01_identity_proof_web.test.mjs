@@ -1,0 +1,38 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {policy,upstreamRoute} from "../apps/web/lib/registry/proxy-policy.ts";
+import {allowed} from "../apps/web/lib/scheduling/proxy-policy.ts";
+const id="0f0e0d0c-1111-4222-8333-444455556666",base="/api/v1/clinical/patients";
+const read=p=>readFileSync("apps/web/components/"+p,"utf8");
+
+test("reversal, provisional and proof routes reach only their documented upstream path and method",()=>{
+ const routes=[["GET","unmerge-preview/"+id,`/${id}/unmerge-preview`],["GET","reversal-items","/reversal-items"],["GET","provisional-worklist","/provisional-worklist"],
+  ["POST","reversal-proposal/"+id,`/reversal-items/${id}/proposal`],["POST","reversal-decision/"+id,`/reversal-items/${id}/decision`],
+  ["POST","identity-proof/"+id,`/${id}/identity-proofs`],["POST","provisional-reason/"+id,`/${id}/provisional-reason`]];
+ for(const [method,route,path] of routes){
+  assert.ok(policy(method,route),route);assert.ok(!policy(method==="GET"?"POST":"GET",route),route);assert.equal(upstreamRoute(route),base+path);
+ }
+ for(const m of ["GET","POST"])assert.ok(policy(m,"identity-proof-settings"));
+ assert.equal(upstreamRoute("identity-proof-settings"),base+"/identity-proof-settings");
+ assert.ok(!policy("POST","identity-proof/x"));
+ assert.ok(allowed("POST","patient-proofs"));assert.ok(!allowed("GET","patient-proofs"));assert.ok(!allowed("POST","patient-proofs/"+id));
+});
+test("a reversal sends the digest of the effect that was read, for the proposal and for the approval",()=>{
+ const s=read("registry/MergeGovernance.tsx");
+ assert.match(s,/evidenceRef:proof,impactDigest\}/);
+ assert.match(s,/kind==="unmerge"&&approve&&!impactDigest/);
+ assert.match(s,/stale_impact_preview/);
+});
+test("the signed proof is never shown or stored in the browser",()=>{
+ const s=read("registry/IdentityProofIssue.tsx");
+ assert.ok(!/localStorage|sessionStorage|console\./.test(s));
+ assert.equal(s.split("p.data.token").length,2);
+});
+test("every new English text has a French one",()=>{
+ const keys=(s,from,to)=>[...s.slice(s.indexOf(from),s.indexOf(to)).matchAll(/(?<=[{, ])([A-Za-z_]+):(?=["{])(?!",)/g)].map(x=>x[1]).sort();
+ for(const f of ["registry/IdentityProofIssue.tsx","registry/ProvisionalIdentity.tsx","registry/IdentityProofSettings.tsx","registry/MergeReversal.tsx","registry/MergeGovernance.tsx"]){
+  const s=read(f),en=keys(s,"\n en:{","\n fr:{").filter(k=>k!=="en"),fr=keys(s,"\n fr:{","\n} as const").filter(k=>k!=="fr");
+  assert.ok(en.length>5,f);assert.deepEqual(fr,en,f);
+ }
+});

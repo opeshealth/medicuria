@@ -13,6 +13,10 @@ HANDLER_ROUTES = {
     ('GET', BASE + '/{id}/duplicate-candidates'),
     ('POST', BASE + '/unmerge-requests'), ('POST', BASE + '/unmerge-requests/{id}/decision'),
     ('GET', BASE + '/{id}/lineage'), ('GET', BASE + '/merge-queue'),
+    ('GET', BASE + '/identity-proof-settings'), ('POST', BASE + '/identity-proof-settings'),
+    ('GET', BASE + '/{id}/unmerge-preview'), ('GET', BASE + '/reversal-items'), ('GET', BASE + '/provisional-worklist'),
+    ('POST', BASE + '/reversal-items/{id}/proposal'), ('POST', BASE + '/reversal-items/{id}/decision'),
+    ('POST', BASE + '/{id}/identity-proofs'), ('POST', BASE + '/{id}/provisional-reason'),
 }
 ALLOW = {
     'registerPatientProvisional': {'commandId', 'legalName', 'dateOfBirth', 'estimatedAgeYears', 'birthInformation', 'language', 'duplicateReviewCleared'},
@@ -20,8 +24,13 @@ ALLOW = {
     'verifyPatientIdentity': {'commandId', 'expectedRevision', 'evidenceRef'},
     'requestPatientMerge': {'commandId', 'sourcePatientId', 'targetPatientId', 'evidenceRef'},
     'decidePatientMerge': {'commandId', 'approve', 'reasonCode'},
-    'requestPatientUnmerge': {'commandId', 'sourcePatientId', 'evidenceRef'},
-    'decidePatientUnmerge': {'commandId', 'approve', 'reasonCode'},
+    'requestPatientUnmerge': {'commandId', 'sourcePatientId', 'evidenceRef', 'impactDigest'},
+    'decidePatientUnmerge': {'commandId', 'approve', 'reasonCode', 'impactDigest'},
+    'proposeReversalAttribution': {'commandId', 'expectedVersion', 'patientId', 'evidenceRef'},
+    'decideReversalAttribution': {'commandId', 'expectedVersion', 'approve', 'reasonCode'},
+    'issuePatientIdentityProof': {'commandId', 'purpose', 'evidenceKind', 'evidenceRef', 'legalName', 'dateOfBirth', 'identifierCode', 'identifierValue', 'guardianRelation', 'documentType'},
+    'changeIdentityProofSettings': {'commandId', 'expectedVersion', 'verifiedDays', 'provisionalDays', 'presentMinutes', 'intakeMinutes', 'verifiedPurposes', 'evidenceKinds', 'documentTypes', 'reasonCode'},
+    'recordProvisionalReason': {'commandId', 'reason', 'motherPatientId', 'noteRef'},
 }
 
 def contract_routes():

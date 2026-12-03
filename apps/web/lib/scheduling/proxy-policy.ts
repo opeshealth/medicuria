@@ -1,5 +1,5 @@
 /**
- * Browser route allowlist. Independent patient evidence issuance, the roster feed (machine to machine), appointment overrides
+ * Browser route allowlist. A signed M01 identity proof may be presented here; proofs from other issuers, the roster feed (machine to machine), appointment overrides
  * (clinical governance) and reminder dispatch (M37 channel) are NOT proxied to browsers.
  */
 const uuid="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
@@ -21,7 +21,7 @@ export function allowed(method:"GET"|"POST",route:string){
   return tables.includes(route)||pageRoute.test(route)||single.test(route)||links.test(route)||availability.test(route)||history.test(route)||
    route==="facility/settings"||route==="roster/shifts";
  }
- return route==="patient-selection"||tables.includes(route)||appointment.test(route)||waitlist.test(route)||slotBlock.test(route)||links.test(route)||
+ return route==="patient-selection"||route==="patient-proofs"||tables.includes(route)||appointment.test(route)||waitlist.test(route)||slotBlock.test(route)||links.test(route)||
   route==="facility/settings"||route==="recurrence-rules";
 }
 const limitOk=(v:string)=>/^\d{1,3}$/.test(v)&&Number(v)>=1&&Number(v)<=100;

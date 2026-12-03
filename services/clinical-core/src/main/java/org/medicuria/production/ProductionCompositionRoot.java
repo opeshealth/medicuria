@@ -223,7 +223,6 @@ public final class ProductionCompositionRoot {
   DiagnosisHttpHandler.ScopedConnections diagnosesScope=a->()->scoped.open(a);
   var diagnoses=new DiagnosisHttpHandler(bearer,diagnosesScope,clock);
   var attachments=new AttachmentAuthorityHttpHandler(bearer,diagnosesScope,clock);
-  var registry=new PatientRegistryHttpHandler(bearer,a->()->scoped.open(a),roster,clock,fingerprint.activeKey().getEncoded());
   // M01 attributes and name/birth-date search: both keys are optional configuration. Without them, or without a configured search limit, these routes refuse.
   PatientAttributeKeys attributeKeys=PatientAttributeKeys.UNCONFIGURED;
   if(cfg.patientAttributeKeyId()!=null&&cfg.patientLookupKeyId()!=null){
@@ -239,6 +238,12 @@ public final class ProductionCompositionRoot {
    indexRunners=actor->new PatientLookupIndexRunner(()->{Connection c=indexerDb.getConnection();try{c.setAutoCommit(false);ScopedDbTransaction.bind(c,actor);return c;}catch(SQLException|RuntimeException e){try{c.close();}catch(SQLException ignored){/* the original failure is the one to report */}throw e;}},patientKeys.hmacKey());
   }
   var patientAttributes=new PatientAttributeHttpHandler(bearer,a->new PatientAttributeService(()->scoped.open(a),patientKeys,cfg.patientSearchesPerMinute()),indexRunners,clock);
+  // M01 local identity proofs: without a signing key the proof route refuses; a key that is set but cannot be read refuses start.
+  org.medicuria.registration.IdentityProofSigner proofSigner;
+  try{proofSigner=org.medicuria.registration.IdentityProofSigner.fromEnvironment(cfg.environment()::get);}catch(IllegalStateException e){throw no("identity_proof_key_invalid");}
+  if(proofSigner==null)warnings.add("MEDICURIA_IDENTITY_PROOF_KEY_FILE is not configured: patient identity proofs for booking are refused.");
+  var registry=new PatientRegistryHttpHandler(bearer,a->()->scoped.open(a),roster,clock,fingerprint.activeKey().getEncoded(),proofSigner,
+   org.medicuria.registration.PatientIdentityProofService.attributes(a->new PatientAttributeService(()->scoped.open(a),patientKeys,cfg.patientSearchesPerMinute())));
 
   // Triage.
   var triagePort=new TriageJdbcPersistence(clinical,triageKeys);

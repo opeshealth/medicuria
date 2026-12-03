@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * permissions and the store against PostgreSQL 18.6 as the restricted runtime role. Only the key source differs from production.
  * Synthetic data only.
  */
-@SpringBootTest(classes={SchedulingApi.class,SchedulingApplication.Errors.class,SchedulingJwtHttpIntegrationTest.Cfg.class},webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(classes={SchedulingApi.class,IdentityProofVerifier.class,SchedulingApplication.Errors.class,SchedulingJwtHttpIntegrationTest.Cfg.class},webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT)
 class SchedulingJwtHttpIntegrationTest{
  static final String ISSUER="https://issuer.synthetic.test",AUDIENCE="medicuria-scheduling";
  static final UUID CELL=UUID.fromString("02300000-0000-4000-8000-000000000001"),FAC=UUID.fromString("02300000-0000-4000-8000-000000000002"),

@@ -12,8 +12,9 @@ import static org.medicuria.scheduling.SchedulingStore.*;
 @RestController
 @RequestMapping("/api/v1/scheduling")
 public class SchedulingApi {
- private final SchedulingStore store;private final Clock clock;
- public SchedulingApi(SchedulingStore store,Clock clock){this.store=store;this.clock=clock;}
+ private final SchedulingStore store;private final Clock clock;private final IdentityProofVerifier proofs;
+ public SchedulingApi(SchedulingStore store,Clock clock,IdentityProofVerifier proofs){this.store=store;this.clock=clock;this.proofs=proofs;}
+ public record ProofToken(String token){}
  private Actor a(Jwt jwt){return actor(jwt,clock.instant());}
  private UUID key(String value){
   try{return UUID.fromString(Objects.requireNonNull(value));}
@@ -25,6 +26,12 @@ public class SchedulingApi {
  @PostMapping("/patient-selection")
  public ResponseEntity<Map<String,UUID>> selectPatient(@AuthenticationPrincipal Jwt jwt,@RequestBody PatientSelection request){
   return ResponseEntity.ok().header("Cache-Control","no-store").body(store.selectPatient(a(jwt),request));
+ }
+ @PostMapping("/patient-proofs")
+ public ResponseEntity<Object> redeemProof(@AuthenticationPrincipal Jwt jwt,
+   @RequestHeader(value="Idempotency-Key",required=false) String key,@RequestBody ProofToken request){
+  Actor actor=a(jwt);
+  return reply(store.redeem(actor,key(key),proofs.verify(actor,request.token(),clock.instant())));
  }
  @GetMapping("/resources/{id}/availability")
  public ResponseEntity<Map<String,Object>> availability(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,

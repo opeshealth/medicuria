@@ -4,6 +4,7 @@
 {{- $f := index $reg $name }}
 {{- $v := index $root.Values.services $name }}
 {{- if $v.enabled }}
+{{- $proof := and (eq $name "scheduling-core") $root.Values.identityProof.enabled }}
 {{- $structuredJvm := has $name (list "insurance-core" "specialty-core") }}
 {{- $selector := dict "root" $root "name" $name }}
 {{- $secretName := printf "%s-%s" (include "medicuria.name" $root) $name }}
@@ -18,6 +19,18 @@ metadata:
   name: {{ $secretName }}
   labels: {{- include "medicuria.labels" $selector | nindent 4 }}
 automountServiceAccountToken: false
+{{- if $proof }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $secretName }}-identity-proof-keys
+  labels: {{- include "medicuria.labels" $selector | nindent 4 }}
+data:
+  {{- range $root.Values.identityProof.publicKeys }}
+  {{ .keyId }}.pem: {{ .pem | quote }}
+  {{- end }}
+{{- end }}
 ---
 apiVersion: v1
 kind: Service
@@ -78,6 +91,9 @@ spec:
             {{- if not (has $name (list "cell-lifecycle-core" "reliability-core")) }}
             {{- include "medicuria.cellPlacementEnv" $root | nindent 12 }}
             {{- end }}
+            {{- if $proof }}
+            - {name: MEDICURIA_SCHEDULING_IDENTITY_PROOF_KEYS_DIR, value: /run/medicuria/identity-proof-keys}
+            {{- end }}
             {{- if $f.zone }}
             - name: MEDICURIA_{{ $f.prefix }}_FACILITY_ZONE
               value: {{ required "cell.facilityZone is required" $root.Values.cell.facilityZone | quote }}
@@ -111,10 +127,17 @@ spec:
           resources: {{- toYaml $v.resources | nindent 12 }}
           volumeMounts:
             - {name: trust, mountPath: /run/medicuria/trust, readOnly: true}
+            {{- if $proof }}
+            - {name: identity-proof-keys, mountPath: /run/medicuria/identity-proof-keys, readOnly: true}
+            {{- end }}
             - {name: tmp, mountPath: /tmp}
       volumes:
         - name: trust
           secret: {{- include "medicuria.jvmTrustVolume" (dict "root" $root) | nindent 12 }}
+        {{- if $proof }}
+        - name: identity-proof-keys
+          configMap: {name: {{ $secretName }}-identity-proof-keys}
+        {{- end }}
         - name: tmp
           emptyDir: {sizeLimit: 256Mi}
 ---

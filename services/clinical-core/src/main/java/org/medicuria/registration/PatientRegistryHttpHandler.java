@@ -21,7 +21,11 @@ import org.medicuria.security.TrustedAccessContext;
  *   POST ""                              register (provisional)         GET ""?limit&after  keyset page
  *   GET  "/{id}"                         read with lineage              POST "/{id}/demographics"  update or correction
  *   POST "/{id}/identity-verification"   maker-checker verification     POST "/merge-requests"  propose a merge (never merges)
- *   POST "/merge-requests/{id}/decision" a DIFFERENT person decides
+ *   POST "/merge-requests/{id}/decision" a DIFFERENT person decides     GET "/{id}/unmerge-preview"  impact of a reversal
+ *   POST "/unmerge-requests"             propose a reversal             POST "/unmerge-requests/{id}/decision"  a DIFFERENT person decides
+ *   GET  "/reversal-items"               records to attribute           POST "/reversal-items/{id}/proposal|decision"
+ *   POST "/{id}/identity-proofs"         signed local identity proof    POST "/{id}/provisional-reason", GET "/provisional-worklist"
+ *   GET|POST "/identity-proof-settings"  facility settings for identity proofs
  */
 public final class PatientRegistryHttpHandler implements HttpHandler {
  /** Facility/shift/grant posture the registration policy needs; supplied by the verified workforce source, never by the request. */
@@ -31,12 +35,18 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
 
  private static final String BASE="/api/v1/clinical/patients";
  private static final Pattern UUID_RE=Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
- private static final Pattern ROUTE=Pattern.compile("^"+BASE+"(?:/(merge-requests)(?:/("+UUID_RE.pattern()+")/(decision))?|/("+UUID_RE.pattern()+")(?:/(demographics|identity-verification|duplicate-candidates|lineage))?|/(unmerge-requests)(?:/("+UUID_RE.pattern()+")/(decision))?|/(merge-queue))?$");
+ private static final Pattern ROUTE=Pattern.compile("^"+BASE+"(?:/(merge-requests)(?:/("+UUID_RE.pattern()+")/(decision))?|/("+UUID_RE.pattern()+")(?:/(demographics|identity-verification|duplicate-candidates|lineage|unmerge-preview|identity-proofs|provisional-reason))?|/(unmerge-requests)(?:/("+UUID_RE.pattern()+")/(decision))?|/(merge-queue|reversal-items|provisional-worklist|identity-proof-settings)|/(reversal-items)/("+UUID_RE.pattern()+")/(proposal|decision))?$");
  /** True when this handler owns the path; the production router dispatches on it. */
  public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
  private final BearerAdmission bearer;private final ScopedConnections connections;private final Posture posture;private final Clock clock;
  private final byte[] fingerprintKey;
+ private final IdentityProofSigner proofSigner;private final PatientIdentityProofService.IdentifierCheck identifiers;
+ /** Without a proof signer every identity-proof request is refused. */
  public PatientRegistryHttpHandler(BearerAdmission bearer,ScopedConnections connections,Posture posture,Clock clock,byte[] serverFingerprintKey){
+  this(bearer,connections,posture,clock,serverFingerprintKey,null,PatientIdentityProofService.NO_IDENTIFIERS);
+ }
+ public PatientRegistryHttpHandler(BearerAdmission bearer,ScopedConnections connections,Posture posture,Clock clock,byte[] serverFingerprintKey,IdentityProofSigner proofSigner,PatientIdentityProofService.IdentifierCheck identifiers){
+  this.proofSigner=proofSigner;this.identifiers=Objects.requireNonNull(identifiers);
   this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.posture=Objects.requireNonNull(posture);this.clock=Objects.requireNonNull(clock);
   if(serverFingerprintKey==null||serverFingerprintKey.length<32)throw new IllegalArgumentException("server fingerprint key required");
   this.fingerprintKey=serverFingerprintKey.clone();
@@ -100,6 +110,7 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
   if(!(v instanceof String s))throw new IllegalArgumentException(k);return s;
  }
  private static long number(Map<String,Object> b,String k){if(!(b.get(k) instanceof Long n)||n<1)throw new IllegalArgumentException(k);return n;}
+ private static int whole(Map<String,Object> b,String k){if(!(b.get(k) instanceof Long n)||n<0||n>100000)throw new IllegalArgumentException(k);return n.intValue();}
  private static void allow(Map<String,Object> b,String... keys){if(!Set.of(keys).containsAll(b.keySet()))throw new IllegalArgumentException("unknown field");}
  private static RegistrationDraft draft(Map<String,Object> b){
   Object age=b.get("estimatedAgeYears");
@@ -120,8 +131,8 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
  private static int statusFor(String code){
   return switch(code){
    case "permission_denied"->403;case "not_found"->404;
-   case "stale_revision","command_id_reused","conflict","already_decided","stale_merge_basis","patient_merged","not_provisional","verified_requires_correction","maker_checker_same_person","not_merged"->409;
-   case "invalid_reason","invalid_evidence","implausible_birth_date","invalid_limit","invalid_cursor","invalid_lookup","same_patient","constraint_violation"->422;
+   case "stale_revision","command_id_reused","conflict","already_decided","stale_merge_basis","patient_merged","not_provisional","verified_requires_correction","maker_checker_same_person","not_merged","survivor_merged_elsewhere","stale_impact_preview","evidence_mismatch","provisional_reason_required","registrar_unknown","verifier_unknown","second_person_required","proof_expired","evidence_kind_not_accepted","document_type_not_accepted","verified_identity_required"->409;
+   case "invalid_reason","invalid_evidence","implausible_birth_date","invalid_limit","invalid_cursor","invalid_lookup","same_patient","constraint_violation","invalid_impact_digest","not_a_party"->422;
    default->503;
   };
  }
@@ -135,9 +146,10 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
    if(!m.matches()){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
    boolean merge=m.group(1)!=null,decision=m.group(3)!=null;UUID patient=m.group(4)==null?null:UUID.fromString(m.group(4));String sub=m.group(5);
    String method=x.getRequestMethod();
-   boolean cand="duplicate-candidates".equals(sub),lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue=m.group(9)!=null;
-   boolean isWrite=merge||unmerge?(method.equals("POST")):queue?false:(patient==null?method.equals("POST")&&uri.getRawQuery()==null:sub!=null&&!cand&&!lineage&&method.equals("POST"));
-   boolean isRead=!merge&&!unmerge&&method.equals("GET")&&(queue||sub==null||cand||lineage);
+   boolean cand="duplicate-candidates".equals(sub),lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue="merge-queue".equals(m.group(9)),settings="identity-proof-settings".equals(m.group(9)),listing=m.group(9)!=null&&!(settings&&method.equals("POST")),item=m.group(10)!=null;
+   boolean preview="unmerge-preview".equals(sub);
+   boolean isWrite=merge||unmerge||item||settings?(method.equals("POST")):listing?false:(patient==null?method.equals("POST")&&uri.getRawQuery()==null:sub!=null&&!cand&&!lineage&&!preview&&method.equals("POST"));
+   boolean isRead=!merge&&!unmerge&&!item&&method.equals("GET")&&(listing||sub==null||cand||lineage||preview);
    if(!isWrite&&!isRead){send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
    var h=x.getRequestHeaders();
    for(String n:List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User"))
@@ -163,12 +175,54 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
    var svc=new PatientIdentityJdbc(connections.forActor(a));
    try{
     if(isRead&&(queue||lineage)){if(uri.getRawQuery()!=null)throw new IllegalArgumentException("query");send(x,200,render(queue?svc.mergeQueue(a):svc.lineage(a,patient)),rid);return;}
-    // Unmerge stays fail-closed (gate UNMERGE_POLICY_APPROVAL): no governance policy yet says who may reverse a merge, when, or how records are re-attributed.
-    // The reviewed unmerge store exists, but this route refuses before reaching it until that policy is approved.
+    var reversal=new PatientMergeReversal(connections.forActor(a));var proofs=new PatientIdentityProofService(connections.forActor(a),proofSigner,identifiers);
+    if(isRead&&(listing||preview)){
+     if(uri.getRawQuery()!=null)throw new IllegalArgumentException("query");
+     if(settings){send(x,200,render(IdentityProofSettings.read(connections.forActor(a),a)),rid);return;}
+     send(x,200,render(preview?reversal.preview(a,patient):"reversal-items".equals(m.group(9))?reversal.worklist(a):proofs.unreconciled(a)),rid);return;
+    }
+    if(settings){
+     allow(body,"commandId","expectedVersion","verifiedDays","provisionalDays","presentMinutes","intakeMinutes","verifiedPurposes","evidenceKinds","documentTypes","reasonCode");
+     long seen=whole(body,"expectedVersion");
+     var o=IdentityProofSettings.change(connections.forActor(a),a,uuid(body.get("commandId")),new IdentityProofSettings(seen,whole(body,"verifiedDays"),whole(body,"provisionalDays"),whole(body,"presentMinutes"),whole(body,"intakeMinutes"),
+      text(body,"verifiedPurposes",false),text(body,"evidenceKinds",true),text(body,"documentTypes",false)),text(body,"reasonCode",true),now);
+     send(x,200,"{\"version\":"+o.revision()+",\"replay\":"+o.replayed()+"}",rid);return;
+    }
+    if(unmerge&&m.group(8)==null){
+     allow(body,"commandId","sourcePatientId","evidenceRef","impactDigest");
+     var q=reversal.request(a,uuid(body.get("commandId")),UUID.randomUUID(),uuid(body.get("sourcePatientId")),text(body,"evidenceRef",true),text(body,"impactDigest",true),now);
+     send(x,q.replayed()?200:201,"{\"requestId\":"+json(q.requestId().toString())+",\"status\":\"PENDING\",\"replay\":"+q.replayed()+"}",rid);return;
+    }
     if(unmerge){
-     // The request shape is still validated, so the contract stays exact when the gate opens.
-     if(m.group(8)==null)allow(body,"commandId","sourcePatientId","evidenceRef");else allow(body,"commandId","approve","reasonCode");
-     send(x,501,"{\"status\":501,\"code\":\"not_implemented_fail_closed\",\"gate\":\"UNMERGE_POLICY_APPROVAL\"}",rid);return;
+     allow(body,"commandId","approve","reasonCode","impactDigest");
+     if(!(body.get("approve") instanceof Boolean ap))throw new IllegalArgumentException("approve");
+     var d=reversal.decide(a,uuid(body.get("commandId")),UUID.fromString(m.group(7)),ap,text(body,"reasonCode",true),text(body,"impactDigest",ap),now);
+     send(x,200,"{\"status\":"+json(ap?"APPROVED":"REJECTED")+",\"revision\":"+d.revision()+",\"replay\":"+d.replayed()+"}",rid);return;
+    }
+    if(item){
+     UUID id=UUID.fromString(m.group(11));PatientIdentityJdbc.Outcome o;
+     if("proposal".equals(m.group(12))){
+      allow(body,"commandId","expectedVersion","patientId","evidenceRef");
+      o=reversal.propose(a,uuid(body.get("commandId")),id,number(body,"expectedVersion"),uuid(body.get("patientId")),text(body,"evidenceRef",true),now);
+     }else{
+      allow(body,"commandId","expectedVersion","approve","reasonCode");
+      if(!(body.get("approve") instanceof Boolean ap))throw new IllegalArgumentException("approve");
+      o=reversal.confirm(a,uuid(body.get("commandId")),id,number(body,"expectedVersion"),ap,text(body,"reasonCode",true),now);
+     }
+     send(x,200,"{\"version\":"+o.revision()+",\"replay\":"+o.replayed()+"}",rid);return;
+    }
+    if("identity-proofs".equals(sub)){
+     allow(body,"commandId","purpose","evidenceKind","evidenceRef","legalName","dateOfBirth","identifierCode","identifierValue","guardianRelation","documentType");
+     String dob=text(body,"dateOfBirth",false);
+     var p=proofs.issue(a,uuid(body.get("commandId")),patient,text(body,"purpose",true),new PatientIdentityProofService.Evidence(text(body,"evidenceKind",true),text(body,"evidenceRef",false),text(body,"legalName",false),
+      dob==null?null:LocalDate.parse(dob),text(body,"identifierCode",false),text(body,"identifierValue",false),text(body,"guardianRelation",false),text(body,"documentType",false)),now);
+     Map<String,Object> o=new LinkedHashMap<>();o.put("proofId",p.proofId());o.put("patientId",patient);o.put("purpose",p.purpose());o.put("assurance",p.assurance());o.put("presentBy",p.presentBy());o.put("validUntil",p.validUntil());o.put("token",p.token());o.put("replay",p.replayed());
+     send(x,p.replayed()?200:201,render(o),rid);return;
+    }
+    if("provisional-reason".equals(sub)){
+     allow(body,"commandId","reason","motherPatientId","noteRef");
+     var o=proofs.recordReason(a,uuid(body.get("commandId")),patient,text(body,"reason",true),body.get("motherPatientId")==null?null:uuid(body.get("motherPatientId")),text(body,"noteRef",false),now);
+     send(x,200,"{\"revision\":"+o.revision()+",\"replay\":"+o.replayed()+"}",rid);return;
     }
     if(isRead&&patient==null){
      int limit=25;String after=null;String q=uri.getRawQuery();

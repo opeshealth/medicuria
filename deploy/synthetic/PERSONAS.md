@@ -7,6 +7,7 @@ M24 and M26 need governed values and stay off without them. "existing" personas 
 | Module | Persona | Role | Audience | Permissions |
 |---|---|---|---|---|
 | M01 | `registrar` | registration clerk | existing | see init/secrets.sh |
+| M01 | `identityadmin` | M01 identity administrator | existing | see init/secrets.sh |
 | M02 | `scheduler` | scheduler | existing | see init/secrets.sh |
 | M02 | `waitlistcoordinator` | M02 waitlist coordinator | scheduling | m02:read, m02:read_patient, m02:waitlist, m02:waitlist_accept, m02:offer, m02:cancel, m02:no_show, m02:remind, m02:fulfil |
 | M02 | `schedulingsupervisor` | M02 scheduling supervisor | scheduling | m02:read, m02:slot_block, m02:override_request, m02:link |

@@ -20,3 +20,10 @@ scheduling-core 21/21 (3 new: availability, links, concurrent links + isolation)
 * Controller-level signed-JWT tests and P03 wiring.
 
 Checkpoints verified for M02: 14 of 30 (was 13). 30/30 is not claimed.
+
+## Local patient proof (2026-12-03, owner decision 19)
+* `POST /patient-proofs` accepts a proof signed by M01. It checks key, signature, facility, staff member, purpose permission and times, and stores the proof once. A retry with the same idempotency key returns the first answer.
+* V013 binds a local proof to its purpose, its staff member and a 30-minute intake window, for appointments and waitlist entries. Proofs from other issuers keep their earlier rules.
+* The runtime role can add a local proof. It cannot revoke, extend or change one.
+* The clerk checks the patient and gets the proof on M02-S02, M02-S03 (arrival after expiry) and M02-S04. A proof id can still be typed in.
+* Choices, their basis and the limits are in `M01_PRODUCTION_2026-11-08.md`.

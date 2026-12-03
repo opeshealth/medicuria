@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * and the store against PostgreSQL 18.6 as the restricted NOBYPASSRLS runtime role (FORCE RLS). Also covers the additive single-appointment
  * read, the IMAGING resource kind and the retained cancellation/no-show reason. Synthetic identifiers only; no real patient data.
  */
-@SpringBootTest(classes={SchedulingApi.class,SchedulingApplication.Errors.class,SchedulingBookingFlowRegressionIntegrationTest.Cfg.class},webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(classes={SchedulingApi.class,IdentityProofVerifier.class,SchedulingApplication.Errors.class,SchedulingBookingFlowRegressionIntegrationTest.Cfg.class},webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT)
 class SchedulingBookingFlowRegressionIntegrationTest{
  static final String ISSUER="https://issuer.synthetic.test",AUDIENCE="medicuria-scheduling";
  static final UUID CELL=UUID.fromString("03380000-0000-4000-8000-000000000001"),FAC=UUID.fromString("03380000-0000-4000-8000-000000000002"),

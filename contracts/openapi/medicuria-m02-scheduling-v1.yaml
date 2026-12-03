@@ -162,6 +162,44 @@ paths:
         '403': {description: Required scheduling permission missing}
         '409': {description: Proof unavailable}
         '422': {description: Invalid purpose}
+  /api/v1/scheduling/patient-proofs:
+    post:
+      operationId: redeemSchedulingPatientProof
+      description: Present once a signed identity proof issued by Medicuria registration (M01). The signature, facility, purpose, staff member and times are checked. Requires m02:read_patient and the permission of the purpose in the proof.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token]
+              properties:
+                token: {type: string, maxLength: 4000}
+      responses:
+        '201':
+          description: Proof stored for its purpose
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [proofId, patientRef, purpose, assurance, validUntil]
+                properties:
+                  proofId: {type: string, format: uuid}
+                  patientRef: {type: string, format: uuid}
+                  purpose: {type: string, enum: [BOOK, WAITLIST, ARRIVAL]}
+                  assurance: {type: string, enum: [VERIFIED, PROVISIONAL]}
+                  validUntil: {type: string, format: date-time}
+        '401': {description: Authentication required}
+        '403': {description: Permission missing or proof issued to another person}
+        '409': {description: Proof expired or already used}
+        '422': {description: Invalid proof}
+        '503': {description: No verification key configured}
   /api/v1/scheduling/{collection}:
     get:
       operationId: listScopedScheduling

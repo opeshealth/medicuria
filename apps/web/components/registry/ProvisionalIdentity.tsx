@@ -1,0 +1,52 @@
+"use client";
+import {useCallback,useEffect,useState} from "react";
+import {bff,evidence,uuid} from "../../lib/clinical-bff";
+import styles from "../../app/workforce/referrals/referrals.module.css";
+import {PatientPicker} from "../shared-pickers/pickers";
+
+/** M01-S02. Why an identity is provisional, and the identities nobody has verified or merged yet. They leave the list through normal verification or a reviewed merge. */
+type Locale="en"|"fr";
+const REASONS=["NEWBORN","UNIDENTIFIED","UNDOCUMENTED"] as const;
+type Row={patientId:string;reason:typeof REASONS[number];motherPatientId:string|null;recordedAt:string;revision:number};
+const dict={
+ en:{title:"Why is this identity provisional?",note:"Use this for a newborn, an unidentified emergency patient or a patient without documents. Care does not wait for it.",reason:"Reason",choose:"Choose",
+  reasons:{NEWBORN:"Newborn",UNIDENTIFIED:"Unidentified emergency patient",UNDOCUMENTED:"No identity document"},mother:"Mother (if registered)",ref:"Note reference (optional, 8 to 200 characters)",save:"Record reason",pick:"Register a patient, or select a provisional one above.",
+  invalid:"Choose a reason and check the note reference.",saved:"Reason recorded.",refused:"Refused: ",list:"Provisional identities to reconcile",empty:"No provisional identity is waiting.",fail:"The list of provisional identities is unavailable.",denied:"Your role cannot view provisional identities.",
+  patient:"Patient",since:"Since",refresh:"Refresh",how:"Verify the identity, or propose a merge with the known record, in Duplicate identity review."},
+ fr:{title:"Pourquoi cette identité est-elle provisoire ?",note:"Pour un nouveau-né, un patient d'urgence non identifié ou un patient sans papiers. Les soins n'attendent pas cette étape.",reason:"Motif",choose:"Choisir",
+  reasons:{NEWBORN:"Nouveau-né",UNIDENTIFIED:"Patient d'urgence non identifié",UNDOCUMENTED:"Sans pièce d'identité"},mother:"Mère (si enregistrée)",ref:"Référence de note (facultative, 8 à 200 caractères)",save:"Enregistrer le motif",pick:"Enregistrez un patient ou choisissez un patient provisoire ci-dessus.",
+  invalid:"Choisissez un motif et vérifiez la référence de note.",saved:"Motif enregistré.",refused:"Refusé : ",list:"Identités provisoires à rapprocher",empty:"Aucune identité provisoire en attente.",fail:"Liste des identités provisoires indisponible.",denied:"Votre rôle ne permet pas de voir les identités provisoires.",
+  patient:"Patient",since:"Depuis",refresh:"Actualiser",how:"Vérifiez l'identité ou proposez une fusion avec le dossier connu dans Examen des doublons d'identité."}
+} as const;
+export function ProvisionalIdentity({lang,patientId}:{lang:Locale;patientId:string}){
+ const t=dict[lang];
+ const [why,setWhy]=useState(""),[mother,setMother]=useState(""),[ref,setRef]=useState(""),[note,setNote]=useState(""),[busy,setBusy]=useState(false);
+ const [rows,setRows]=useState<Row[]|null>(null),[listNote,setListNote]=useState("");
+ const load=useCallback(async()=>{
+  const r=await bff<{items:Row[]}>("registry","GET","provisional-worklist");
+  if(r.ok){setRows(r.data.items);setListNote("");}else{setRows(null);setListNote(r.status===403?t.denied:t.fail);}
+ },[t]);
+ useEffect(()=>{void load();},[load]);
+ useEffect(()=>{setWhy("");setMother("");setRef("");setNote("");},[patientId]);
+ const save=async()=>{
+  if(busy)return;
+  if(!(REASONS as readonly string[]).includes(why)||(ref&&!evidence.test(ref))){setNote(t.invalid);return;}
+  setBusy(true);setNote("");
+  try{
+   const r=await bff("registry","POST","provisional-reason/"+patientId,{body:{commandId:crypto.randomUUID(),reason:why,...(why==="NEWBORN"&&uuid.test(mother)?{motherPatientId:mother}:{}),...(ref?{noteRef:ref}:{})}});
+   if(r.ok){setNote(t.saved);await load();}else setNote(t.refused+r.error.replaceAll("_"," "));
+  }finally{setBusy(false);}
+ };
+ return <section aria-labelledby="pv-title"><h3 id="pv-title">{t.title}</h3><p className={styles.muted}>{t.note}</p>
+  {!patientId?<p className={styles.muted}>{t.pick}</p>:<><p>{t.patient}: <code>{patientId.slice(0,8)}</code></p><div className={styles.grid}>
+   <label className={styles.field} htmlFor="pv-reason">{t.reason}<select id="pv-reason" value={why} onChange={e=>setWhy(e.target.value)}><option value="">{t.choose}</option>{REASONS.map(r=><option key={r} value={r}>{t.reasons[r]}</option>)}</select></label>
+   {why==="NEWBORN"&&<PatientPicker id="pv-mother" lang={lang} label={t.mother} value={mother} onChange={setMother}/>}
+   <label className={styles.field} htmlFor="pv-ref">{t.ref}<input id="pv-ref" value={ref} maxLength={200} autoComplete="off" spellCheck={false} onChange={e=>setRef(e.target.value)}/></label></div>
+   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void save()}>{t.save}</button></div></>}
+  <p role="status" aria-live="polite">{note}</p>
+  <div className={styles.head}><h3>{t.list}</h3><button type="button" onClick={()=>void load()}>{t.refresh}</button></div>
+  {listNote&&<p role="alert">{listNote}</p>}
+  {rows&&(!rows.length?<p className={styles.muted}>{t.empty}</p>:<><p className={styles.muted}>{t.how}</p><div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.patient}</th><th>{t.reason}</th><th>{t.mother}</th><th>{t.since}</th></tr></thead>
+   <tbody>{rows.map(r=><tr key={r.patientId}><td><code>{r.patientId.slice(0,8)}</code></td><td>{t.reasons[r.reason]}</td><td>{r.motherPatientId?<code>{r.motherPatientId.slice(0,8)}</code>:"—"}</td><td>{new Date(r.recordedAt).toLocaleString(lang==="fr"?"fr-FR":"en-GB")}</td></tr>)}</tbody></table></div></>)}
+ </section>;
+}

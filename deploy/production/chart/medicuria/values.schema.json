@@ -397,6 +397,18 @@
     }
    }
   },
+  "identityProof": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["enabled", "keyId", "publicKeys"],
+   "properties": {
+    "enabled": {"type": "boolean"},
+    "keyId": {"type": "string", "pattern": "^[A-Za-z0-9_-]{0,40}$"},
+    "publicKeys": {"type": "array", "maxItems": 6, "items": {"type": "object", "additionalProperties": false, "required": ["keyId", "pem"], "properties": {"keyId": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,40}$"}, "pem": {"type": "string", "pattern": "^-----BEGIN PUBLIC KEY-----"}}}}
+   },
+   "if": {"properties": {"enabled": {"const": true}}},
+   "then": {"properties": {"keyId": {"minLength": 1}, "publicKeys": {"minItems": 1}}}
+  },
   "imaging": {
    "type": "object",
    "additionalProperties": false,

@@ -1,0 +1,154 @@
+package org.medicuria.registration;
+
+import java.sql.*;
+import java.text.Normalizer;
+import java.time.*;
+import java.time.temporal.ChronoUnit;
+import java.util.*;
+import org.medicuria.registration.PatientIdentityJdbc.*;
+import org.medicuria.security.TrustedAccessContext;
+import static org.medicuria.registration.PatientIdentityJdbc.*;
+
+/**
+ * M01 local identity proofs and provisional identities (owner decision 19). During authorised registration work a clerk checks the person in front of them and Medicuria issues
+ * a signed proof for one purpose. The server decides the assurance level from the M01 record, never from the request. No external identity service is used.
+ * Two people stand behind a VERIFIED identity: the registrar and the different person who verified it. Behind a PROVISIONAL one there is only the registrar,
+ * who therefore cannot use it alone (V172 and M02 V013 enforce the same rule).
+ */
+public final class PatientIdentityProofService {
+ public static final String ISSUE="patient:identity-proof";
+ static final Set<String> PURPOSES=Set.of("BOOK","WAITLIST","ARRIVAL"),KINDS=Set.of("DEMOGRAPHICS","MRN","DOCUMENT","GUARDIAN","PROVISIONAL_RECORD");
+ private static final Set<String> RELATIONS=Set.of("MOTHER","FATHER","LEGAL_GUARDIAN","NEXT_OF_KIN"),REASONS=Set.of("NEWBORN","UNIDENTIFIED","UNDOCUMENTED");
+ /** Compares a presented identifier with the stored, encrypted ones. Returns the matching attribute id, or null when none matches. */
+ public interface IdentifierCheck { UUID match(TrustedAccessContext a,UUID patient,String code,String value,Instant now); }
+ public static final IdentifierCheck NO_IDENTIFIERS=(a,p,c,v,n)->{throw new Refused("identifier_check_unavailable");};
+ public static IdentifierCheck attributes(java.util.function.Function<TrustedAccessContext,PatientAttributeService> services){
+  return (a,patient,code,value,now)->{
+   for(Map<String,Object> m:services.apply(a).list(a,patient,now))
+    if("IDENTIFIER".equals(m.get("kind"))&&code.equals(m.get("code"))&&m.get("fields") instanceof Map<?,?> f&&value.equals(f.get("value")))return UUID.fromString((String)m.get("attributeId"));
+   return null;
+  };
+ }
+ /** What the clerk checked. Only the fields of the chosen evidence kind are used. */
+ public record Evidence(String kind,String ref,String legalName,LocalDate dateOfBirth,String identifierCode,String identifierValue,String guardianRelation,String documentType){}
+ public record Issued(boolean replayed,UUID proofId,String purpose,String assurance,Instant presentBy,Instant validUntil,String token){}
+ private record Proof(UUID id,UUID patient,long revision,String purpose,UUID actor,String assurance,String kind,String relation,String document,UUID approver,UUID coApprover,Instant issued,Instant presentBy,Instant validUntil){}
+ private final PatientIdentityJdbc db;private final IdentityProofSigner signer;private final IdentifierCheck identifiers;
+ public PatientIdentityProofService(RegistrationJdbc.Connections connections,IdentityProofSigner signer,IdentifierCheck identifiers){
+  db=new PatientIdentityJdbc(connections);this.signer=signer;this.identifiers=Objects.requireNonNull(identifiers);
+ }
+ private static Refused no(String c){return new Refused(c);}
+ static String plain(String v){return v==null?"":Normalizer.normalize(v,Normalizer.Form.NFKC).strip().replaceAll("\\s+"," ").toLowerCase(Locale.ROOT);}
+
+ public Issued issue(TrustedAccessContext a,UUID command,UUID patient,String purpose,Evidence e,Instant clock){
+  need(a,ISSUE);
+  if(signer==null)throw no("proof_issuer_not_configured");
+  Instant now=clock.truncatedTo(ChronoUnit.MICROS);
+  if(!PURPOSES.contains(purpose==null?"":purpose)||e==null||!KINDS.contains(e.kind()==null?"":e.kind()))throw no("invalid_evidence");
+  String ref=null,relation=null;
+  switch(e.kind()){
+   case "DOCUMENT"->{ref=evidence(e.ref());if(e.documentType()==null||!e.documentType().matches("[A-Z][A-Z0-9_]{1,39}"))throw no("invalid_evidence");}
+   case "GUARDIAN"->{ref=evidence(e.ref());relation=e.guardianRelation();if(relation==null||!RELATIONS.contains(relation))throw no("invalid_evidence");}
+   case "MRN"->{
+    if(e.identifierCode()==null||e.identifierValue()==null||e.identifierValue().isBlank())throw no("invalid_evidence");
+    // Decrypting may call a key service, so it happens before the proof transaction opens.
+    UUID attribute=identifiers.match(a,patient,e.identifierCode(),e.identifierValue().strip(),now);
+    if(attribute==null)throw no("evidence_mismatch");
+    ref="identifier:"+attribute;
+   }
+   default->{if(e.kind().equals("DEMOGRAPHICS")&&(plain(e.legalName()).isEmpty()||e.dateOfBirth()==null))throw no("invalid_evidence");}
+  }
+  final String evidenceRef=ref,guardian=relation,document=e.kind().equals("DOCUMENT")?e.documentType():null;
+  boolean[] replayed={false};int[] intake={0};
+  Proof p=db.tx(c->{
+   if(db.recorded(c,a,command,patient,"IDENTITY_PROOF_ISSUED",null,evidenceRef,null)!=null){
+    Proof old=load(c,command);
+    if(!old.purpose().equals(purpose)||!old.kind().equals(e.kind())||!Objects.equals(old.relation(),guardian)||!Objects.equals(old.document(),document))throw no("command_id_reused");
+    if(!now.isBefore(old.presentBy()))throw no("proof_expired");
+    replayed[0]=true;intake[0]=IdentityProofSettings.current(c).intakeMinutes();return old;
+   }
+   IdentityProofSettings set=IdentityProofSettings.current(c);
+   if(!set.accepts(e.kind()))throw no("evidence_kind_not_accepted");
+   if(document!=null&&!set.acceptsDocument(document))throw no("document_type_not_accepted");
+   Master m=db.lock(c,patient);
+   if("MERGED".equals(m.status()))throw no("patient_merged");
+   if(set.needsVerified(purpose)&&!"VERIFIED".equals(m.status()))throw no("verified_identity_required");
+   if(e.kind().equals("DEMOGRAPHICS")&&!sameDemographics(c,patient,e))throw no("evidence_mismatch");
+   if(e.kind().equals("PROVISIONAL_RECORD")&&(!"PROVISIONAL".equals(m.status())||!exists(c,"SELECT 1 FROM patient_provisional_reasons WHERE patient_id=?",patient)))throw no("provisional_reason_required");
+   UUID registrar=one(c,"SELECT actor_id FROM patient_registration_audit WHERE patient_id=? ORDER BY recorded_at LIMIT 1",patient);
+   if(registrar==null)throw no("registrar_unknown");
+   boolean verified="VERIFIED".equals(m.status());
+   UUID verifier=verified?one(c,"SELECT actor_id FROM patient_identity_events WHERE patient_id=? AND event_kind='IDENTITY_VERIFIED' ORDER BY recorded_at DESC LIMIT 1",patient):null;
+   if(verified&&(verifier==null||verifier.equals(registrar)))throw no("verifier_unknown");
+   if(!verified&&registrar.equals(a.actorId()))throw no("second_person_required");
+   Proof n=new Proof(UUID.randomUUID(),patient,m.revision(),purpose,a.actorId(),verified?"VERIFIED":"PROVISIONAL",e.kind(),guardian,document,registrar,verifier,now,now.plus(Duration.ofMinutes(set.presentMinutes())),now.plus(Duration.ofDays(verified?set.verifiedDays():set.provisionalDays())));
+   exec(c,"INSERT INTO patient_identity_proofs(tenant_id,facility_id,proof_id,command_id,patient_id,patient_revision,purpose,actor_id,assurance,evidence_kind,evidence_ref,guardian_relation,document_type,approved_by,co_approved_by,issued_at,present_by,valid_until) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    a.tenantId(),a.facilityId(),n.id(),command,patient,n.revision(),purpose,n.actor(),n.assurance(),n.kind(),evidenceRef,guardian,document,registrar,verifier,n.issued(),n.presentBy(),n.validUntil());
+   intake[0]=set.intakeMinutes();
+   db.event(c,a,command,patient,m.revision(),"IDENTITY_PROOF_ISSUED",null,evidenceRef,null,now);
+   db.outbox(c,a,patient,m.revision(),"patient.identity.proof_issued",command);
+   return n;
+  });
+  return new Issued(replayed[0],p.id(),p.purpose(),p.assurance(),p.presentBy(),p.validUntil(),signer.sign(payload(a,p,intake[0])));
+ }
+ private static String payload(TrustedAccessContext a,Proof p,int intakeMinutes){
+  StringBuilder b=new StringBuilder("{\"v\":1");
+  Map<String,Object> m=new LinkedHashMap<>();
+  m.put("proofId",p.id());m.put("facility",a.facilityId());m.put("patient",p.patient());m.put("patientRevision",p.revision());m.put("purpose",p.purpose());m.put("actor",p.actor());m.put("assurance",p.assurance());
+  m.put("evidenceKind",p.kind());m.put("approvedBy",p.approver());m.put("coApprovedBy",p.coApprover());m.put("issuedAt",p.issued());m.put("presentBy",p.presentBy());m.put("validUntil",p.validUntil());m.put("intakeMinutes",intakeMinutes);
+  // Every value is a UUID, a closed code, an instant or a number, so none needs escaping.
+  m.forEach((k,v)->b.append(",\"").append(k).append("\":").append(v==null?"null":v instanceof Number?v.toString():"\""+v+"\""));
+  return b.append('}').toString();
+ }
+ private static Proof load(Connection c,UUID command) throws SQLException {
+  try(PreparedStatement s=c.prepareStatement("SELECT proof_id,patient_id,patient_revision,purpose,actor_id,assurance,evidence_kind,guardian_relation,document_type,approved_by,co_approved_by,issued_at,present_by,valid_until FROM patient_identity_proofs WHERE command_id=?")){
+   s.setQueryTimeout(5);s.setObject(1,command);
+   try(ResultSet r=s.executeQuery()){if(!r.next())throw no("unavailable");
+    return new Proof(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getLong(3),r.getString(4),r.getObject(5,UUID.class),r.getString(6),r.getString(7),r.getString(8),r.getString(9),r.getObject(10,UUID.class),r.getObject(11,UUID.class),
+     r.getTimestamp(12).toInstant(),r.getTimestamp(13).toInstant(),r.getTimestamp(14).toInstant());}
+  }
+ }
+ private static boolean sameDemographics(Connection c,UUID patient,Evidence e) throws SQLException {
+  try(PreparedStatement s=c.prepareStatement("SELECT legal_name,date_of_birth FROM patient_registration_demographics WHERE patient_id=?")){
+   s.setQueryTimeout(5);s.setObject(1,patient);
+   try(ResultSet r=s.executeQuery()){return r.next()&&r.getDate(2)!=null&&r.getDate(2).toLocalDate().equals(e.dateOfBirth())&&!plain(r.getString(1)).isEmpty()&&plain(r.getString(1)).equals(plain(e.legalName()));}
+  }
+ }
+ private static UUID one(Connection c,String sql,UUID id) throws SQLException {
+  try(PreparedStatement s=c.prepareStatement(sql)){s.setQueryTimeout(5);s.setObject(1,id);try(ResultSet r=s.executeQuery()){return r.next()?r.getObject(1,UUID.class):null;}}
+ }
+ private static boolean exists(Connection c,String sql,UUID id) throws SQLException {
+  try(PreparedStatement s=c.prepareStatement(sql)){s.setQueryTimeout(5);s.setObject(1,id);try(ResultSet r=s.executeQuery()){return r.next();}}
+ }
+
+ /** Records once why an identity is provisional. It is reconciled by the normal verification or reviewed merge, never by editing this row. */
+ public Outcome recordReason(TrustedAccessContext a,UUID command,UUID patient,String reason,UUID mother,String noteRef,Instant now){
+  need(a,"patient:register");
+  if(reason==null||!REASONS.contains(reason)||(mother!=null&&(!"NEWBORN".equals(reason)||mother.equals(patient))))throw no("invalid_reason");
+  if(noteRef!=null)evidence(noteRef);
+  return db.tx(c->{
+   Recorded done=db.recorded(c,a,command,patient,"PROVISIONAL_REASON_RECORDED",reason,noteRef,mother);
+   if(done!=null)return new Outcome(true,done.revision());
+   Master m;
+   if(mother==null)m=db.lock(c,patient);
+   else{Master[] pair=db.lockPair(c,patient,mother);m=pair[0];if("MERGED".equals(pair[1].status()))throw no("patient_merged");}
+   if(!"PROVISIONAL".equals(m.status()))throw no("not_provisional");
+   if(exists(c,"SELECT 1 FROM patient_provisional_reasons WHERE patient_id=?",patient))throw no("conflict");
+   exec(c,"INSERT INTO patient_provisional_reasons(tenant_id,facility_id,patient_id,reason,mother_patient_id,note_ref,recorded_by,recorded_at) VALUES(?,?,?,?,?,?,?,?)",a.tenantId(),a.facilityId(),patient,reason,mother,noteRef,a.actorId(),now);
+   db.event(c,a,command,patient,m.revision(),"PROVISIONAL_REASON_RECORDED",reason,noteRef,mother,now);
+   db.outbox(c,a,patient,m.revision(),"patient.provisional.reason_recorded",command);
+   return new Outcome(false,m.revision());
+  });
+ }
+ /** Provisional identities with a recorded reason that nobody has verified or merged yet, oldest first. */
+ public Map<String,Object> unreconciled(TrustedAccessContext a){
+  need(a,"patient:read");
+  return db.tx(c->{
+   List<Map<String,Object>> out=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT p.patient_id,p.reason,p.mother_patient_id,p.recorded_at,m.revision FROM patient_provisional_reasons p JOIN patient_master_index m ON m.tenant_id=p.tenant_id AND m.patient_id=p.patient_id WHERE m.identity_status='PROVISIONAL' ORDER BY p.recorded_at,p.patient_id LIMIT 200")){
+    s.setQueryTimeout(5);try(ResultSet r=s.executeQuery()){while(r.next()){Map<String,Object> m=new LinkedHashMap<>();m.put("patientId",r.getString(1));m.put("reason",r.getString(2));m.put("motherPatientId",r.getString(3));m.put("recordedAt",instant(r,4));m.put("revision",r.getLong(5));out.add(m);}}
+   }
+   Map<String,Object> o=new LinkedHashMap<>();o.put("items",out);return o;
+  });
+ }
+}
