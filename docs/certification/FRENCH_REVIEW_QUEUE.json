@@ -546,8 +546,8 @@
   },
   {
    "key": "proc.showPo",
-   "en": "Show purchase order (P15 specimen)",
-   "fr": "Afficher le bon de commande (spécimen P15)",
+   "en": "Show recorded purchase order (P15, not an original)",
+   "fr": "Afficher le bon de commande enregistré (P15, pas un original)",
    "source": [
     "apps/web/components/ProcurementPanel.tsx"
    ],
@@ -656,8 +656,8 @@
   },
   {
    "key": "proc.showGrn",
-   "en": "Show GRN {ref} (P16 specimen)",
-   "fr": "Afficher le bon de réception {ref} (spécimen P16)",
+   "en": "Show recorded GRN {ref} (P16, not an original)",
+   "fr": "Afficher le bon de réception {ref} enregistré (P16, pas un original)",
    "source": [
     "apps/web/components/ProcurementPanel.tsx"
    ],
@@ -678,8 +678,8 @@
   },
   {
    "key": "proc.docCaption",
-   "en": "{en} / {fr} — {status}; not approved for release.",
-   "fr": "{en} / {fr} — {status} ; non approuvé pour diffusion.",
+   "en": "{en} / {fr}. Recorded data. The print template is not approved. Do not use as an original.",
+   "fr": "{en} / {fr}. Données enregistrées. Le modèle d’impression est non approuvé. Ne pas utiliser comme original.",
    "source": [
     "apps/web/components/ProcurementPanel.tsx"
    ],

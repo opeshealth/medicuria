@@ -44,3 +44,17 @@ test("every governance string exists in EN and FR",()=>{
  for(const k of keys)assert.equal(i18n.split('"'+k+'":').length-1,2,k);
  for(const f of ["urgencyCode","departmentCode","deliveryNeedCode","paymentTermsCode"])assert.equal(i18n.split('"wbf.M21.'+f+'":').length-1,2,f);
 });
+
+test("a recorded order or receipt is not called a specimen and is always marked as not an original",()=>{
+ const evidence=read("apps/web/components/ProcurementPanel.tsx");
+ const lines=i18n.split(/\n/),text=key=>lines.filter(l=>l.startsWith(` "${key}":`));
+ for(const key of ["proc.showPo","proc.showGrn","proc.docCaption"]){
+  assert.equal(text(key).length,2,key);
+  for(const line of text(key))assert.ok(!/sp[eé]cimen/i.test(line),line);
+ }
+ const [en,fr]=text("proc.docCaption");
+ assert.match(en,/not approved.*Do not use as an original/);
+ assert.match(fr,/non approuvé.*Ne pas utiliser comme original/);
+ // The warning is fixed text: no server value can remove it or replace its meaning.
+ assert.match(evidence,/t\("proc\.docCaption",\{en:String\(doc\.titleEn\),fr:String\(doc\.titleFr\)\}\)/);
+});

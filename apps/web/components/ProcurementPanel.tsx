@@ -19,7 +19,7 @@ function message(error:unknown,t:TFn){return error instanceof Error?error.messag
 /**
  * M21 procurement evidence for the existing canonical screens (S02 lines, S04 purchase order,
  * S05 goods receipt and invoice matching). All rules are enforced by the server; this panel only
- * submits and displays authoritative rows. The PO/GRN print models are unapproved specimens.
+ * submits and displays authoritative rows. The PO/GRN print models hold recorded data on an unapproved template.
  */
 export function ProcurementPanel({call,itemId,status,version,screenId,onChanged}:Props){
  const {t,lang}=useT();
@@ -112,7 +112,7 @@ export function ProcurementPanel({call,itemId,status,version,screenId,onChanged}
       {t("proc.showGrn",{ref})}</button>)}
    </div>}
    {doc&&<div role="region" aria-label={t("proc.printModel")} className={styles.opsTableWrap}>
-    <p className={styles.caption}>{t("proc.docCaption",{en:String(doc.titleEn),fr:String(doc.titleFr),status:String(doc.templateStatus).replaceAll("_"," ")})}</p>
+    <p className={styles.caption}>{t("proc.docCaption",{en:String(doc.titleEn),fr:String(doc.titleFr)})}</p>
     <StructuredRecord value={doc} lang={lang}/>
     <button type="button" onClick={()=>setDoc(null)}>{t("common.close")}</button>
    </div>}

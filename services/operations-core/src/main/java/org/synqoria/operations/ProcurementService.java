@@ -250,8 +250,9 @@ public final class ProcurementService {
 
  /**
   * Printable data model for the hospital document catalog templates P15 (purchase order) and
-  * P16 (goods received note). Content comes only from authoritative rows. The catalog template
-  * status is BLANK_SPECIMEN_UNAPPROVED: this is a specimen data binding, not an approved release.
+  * P16 (goods received note). contentStatus describes the content, which comes only from the recorded
+  * order or receipt. templateStatus describes the catalog template, which is still the unapproved blank.
+  * There is no approved template or issuing service, so the result is never valid as an original.
   */
  public Map<String,Object> document(OperationWorkflow.Actor actor,UUID itemId,String kind,String receiptRef){
   actor.require("m21:read");
@@ -271,7 +272,9 @@ public final class ProcurementService {
    doc.put("titleEn",kind.equals("PO")?"Purchase order":"Goods receipt note");
    doc.put("titleFr",kind.equals("PO")?"Bon de commande":"Bon de réception des marchandises");
    doc.put("templateStatus","BLANK_SPECIMEN_UNAPPROVED");
-   doc.put("releaseStatus","SPECIMEN_DATA_BINDING_NOT_APPROVED_FOR_RELEASE");
+   doc.put("contentStatus",kind.equals("PO")?"RECORDED_ORDER":"RECORDED_RECEIPT");
+   doc.put("releaseStatus","NOT_APPROVED_FOR_RELEASE");
+   doc.put("validAsOriginal",false);
    doc.put("itemId",itemId.toString());
    doc.put("purchaseRef",o.get("purchase_ref"));
    doc.put("supplierRef",o.get("supplier_ref"));

@@ -282,6 +282,14 @@ final class ProcurementPgTest {
    UUID.randomUUID(),cell,facility,po.id(),50,"late",1,1,officer));
  }
 
+ /** The template is the unapproved blank; the content is the recorded order or receipt. Neither may pass as an original. */
+ private static void recordedButNotAnOriginal(Map<String,Object> doc,String content){
+  assertEquals("BLANK_SPECIMEN_UNAPPROVED",doc.get("templateStatus"));
+  assertEquals(content,doc.get("contentStatus"));
+  assertEquals("NOT_APPROVED_FOR_RELEASE",doc.get("releaseStatus"));
+  assertEquals(false,doc.get("validAsOriginal"));
+ }
+
  @Test void printablePurchaseOrderAndGrnAreBoundToAuthoritativeRowsAndMarkedUnapproved(){
   ready();var s=store();var p=procurement(s);
   var sup=supplier(s);String centre="cc-"+UUID.randomUUID();budget(centre,1_000_000);
@@ -294,7 +302,7 @@ final class ProcurementPgTest {
   var po=next(s,r,"ORDER",officer(),Map.of("purchaseRef","PO-PRINT-"+r.id().toString().substring(0,6)));
   var doc=p.document(officer(),po.id(),"PO",null);
   assertEquals("P15",doc.get("code"));
-  assertEquals("BLANK_SPECIMEN_UNAPPROVED",doc.get("templateStatus"));
+  recordedButNotAnOriginal(doc,"RECORDED_ORDER");
   assertEquals("1500",doc.get("totalMinor"));
   assertEquals(approver.toString(),doc.get("approverId"));
   assertEquals(doc.get("contentDigest"),p.document(officer(),po.id(),"PO",null).get("contentDigest"));
@@ -304,6 +312,7 @@ final class ProcurementPgTest {
    List.of(new ProcurementService.ReceiptLineInput(1,3,3,"GOOD")),UUID.randomUUID()));
   var g=p.document(officer(),po.id(),"GRN",grn);
   assertEquals("P16",g.get("code"));assertEquals(grn,g.get("receiptRef"));
+  recordedButNotAnOriginal(g,"RECORDED_RECEIPT");
   denied("unknown_document",()->p.document(officer(),po.id(),"INVOICE",null));
   var foreign=new OperationWorkflow.Actor(officer,cell,UUID.randomUUID(),Set.of("m21:read"));
   denied("not_found",()->p.document(foreign,po.id(),"PO",null));

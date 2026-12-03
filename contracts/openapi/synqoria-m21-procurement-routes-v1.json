@@ -187,7 +187,7 @@
     "/api/v1/operations/M21/procurement/{itemId}/documents/purchase-order": {
       "get": {
         "operationId": "ProcurementApi_purchaseOrder",
-        "summary": "Printable data model for catalog template P15 (specimen template, not approved for release).",
+        "summary": "Recorded purchase order for catalog template P15. contentStatus is RECORDED_ORDER; the template is not approved, releaseStatus is NOT_APPROVED_FOR_RELEASE and validAsOriginal is always false.",
         "tags": [
           "ProcurementApi"
         ],
@@ -228,7 +228,7 @@
     "/api/v1/operations/M21/procurement/{itemId}/goods-receipt-document/{receiptRef}": {
       "get": {
         "operationId": "ProcurementApi_goodsReceipt",
-        "summary": "Printable data model for catalog template P16 (specimen template, not approved for release).",
+        "summary": "Recorded goods receipt for catalog template P16. contentStatus is RECORDED_RECEIPT; the template is not approved, releaseStatus is NOT_APPROVED_FOR_RELEASE and validAsOriginal is always false.",
         "tags": [
           "ProcurementApi"
         ],
