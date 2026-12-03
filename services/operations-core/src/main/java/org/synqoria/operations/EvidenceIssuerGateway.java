@@ -48,12 +48,14 @@ public final class EvidenceIssuerGateway {
   EvidenceIssuerGateway evidenceIssuerGateway(
     @Value("${synqoria.ops.evidence-issuer.jdbc-url:}") String url,
     @Value("${synqoria.ops.evidence-issuer.username:}") String user,
-    @Value("${synqoria.ops.evidence-issuer.password:}") String password){
+    @Value("${synqoria.ops.evidence-issuer.password:}") String password,
+    CellPlacements placements){
    if(url.isBlank()||user.isBlank()||password.isBlank())return new EvidenceIssuerGateway(null);
    HikariDataSource pool=new HikariDataSource();
    pool.setJdbcUrl(url);pool.setUsername(user);pool.setPassword(password);
    pool.setMaximumPoolSize(2);pool.setMinimumIdle(0);pool.setInitializationFailTimeout(-1);
    pool.setPoolName("evidence-issuer");
+   if(placements.declared())pool.addDataSourceProperty("options",placements.options());
    return new EvidenceIssuerGateway(pool);
   }
  }

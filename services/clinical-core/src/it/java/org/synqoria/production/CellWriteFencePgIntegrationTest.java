@@ -207,4 +207,35 @@ final class CellWriteFencePgIntegrationTest {
  private static String refusal(ProductionConfig cfg,DataSource clinical){
   return assertThrows(ProductionStartupRefused.class,()->ProductionCompositionRoot.assemble(cfg,ProductionPorts.discover(),clinical,clinical,PinnedJwksVerifier.https(javax.net.ssl.SSLContext.getDefault()),Clock.systemUTC())).code();
  }
+ /** V158: an order of the management plane, delivered by the restricted epoch worker, and its receipt. */
+ private String deliver(UUID order,long no,UUID cellId,long epoch,String state)throws SQLException{
+  try(Connection c=admin()){
+   exec(c,"SET ROLE synqoria_cell_epoch_worker");
+   try(PreparedStatement s=c.prepareStatement("SELECT synqoria_clinical_fence.m39_deliver_cell_order(?,?,?,?,?,?,?)::text")){
+    Object[] a={order,no,ROUTE,cellId,epoch,no,state};for(int i=0;i<a.length;i++)s.setObject(i+1,a[i]);
+    try(ResultSet r=s.executeQuery()){r.next();return r.getString(1);}
+   }
+  }
+ }
+ @Test void aDeliveredOrderFencesTheClinicalDatabaseOnceAndReportsItsCoverage()throws Exception{
+  admin("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='synqoria_cell_epoch_worker') THEN CREATE ROLE synqoria_cell_epoch_worker LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS; END IF; END $$");
+  admin(Files.readString(Path.of("../cell-lifecycle-core/db/cell-ingress/R001__cell_epoch_worker_authority.sql")));
+  provision(cell,1);DataSource old=runtime(cell,ROUTE+"=1");assertEquals("COMMITTED",attempt(old));
+  admin("CREATE TABLE late_clinical_table(id int)");
+  UUID order=UUID.randomUUID();String receipt=deliver(order,5,cell,1,"FENCED");
+  assertEquals(receipt,deliver(order,5,cell,1,"FENCED"),"a repeated delivery returns the first receipt");
+  assertEquals(0L,count("SELECT count(*) FROM m39_unfenced_clinical_tables()"),"the late table was covered before the receipt");
+  assertEquals("cell_fenced",attempt(old));
+  assertTrue(assertThrows(SQLException.class,()->deliver(UUID.randomUUID(),4,cell,1,"ACTIVE")).getMessage().contains("cell_order_superseded"));
+  deliver(UUID.randomUUID(),6,target,2,"ACTIVE");
+  assertEquals("cell_placement_stale",attempt(old));assertEquals("COMMITTED",attempt(runtime(target,ROUTE+"=2")));
+  try(Connection c=admin()){
+   exec(c,"SET ROLE synqoria_cell_epoch_worker");
+   for(String sql:List.of("SELECT 1 FROM patient_master_index","SELECT 1 FROM m39_cell_route_fence","SELECT 1 FROM synqoria_clinical_fence.m39_cell_fence_receipts"))
+    assertEquals("42501",assertThrows(SQLException.class,()->exec(c,sql),sql).getSQLState(),sql);
+  }
+  try(Connection c=old.getConnection()){
+   assertEquals("42501",assertThrows(SQLException.class,()->exec(c,"SELECT synqoria_clinical_fence.m39_deliver_cell_order(gen_random_uuid(),9,'x',gen_random_uuid(),1,1,'ACTIVE')")).getSQLState());
+  }
+ }
 }

@@ -20,7 +20,10 @@ public final class FeedMain {
   try{return Files.readString(Path.of(need(n,f)),StandardCharsets.UTF_8).strip();}
   catch(java.io.IOException e){throw new IllegalStateException("feed_secret_unreadable_"+f);}
  }
- private static Feed.Connections db(String url,String user,String pw){return ()->DriverManager.getConnection(url,user,pw);}
+ private static Feed.Connections db(String url,String user,String pw){
+  CellPlacements placements=CellPlacements.from(System::getenv);
+  return ()->DriverManager.getConnection(url,placements.connect(user,pw));
+ }
  public static void main(String[] args)throws Exception{
   try{System.exit(execute(args));}
   catch(IllegalStateException e){System.err.println("{\"level\":\"ERROR\",\"event\":\"analytics_feed\",\"code\":\""+e.getMessage()+"\"}");System.exit(78);}
@@ -44,7 +47,10 @@ public final class FeedMain {
   JsonNode state=cfg.get("feedDatabase"),token=cfg.get("token");
   if(token==null)throw new IllegalStateException("feed_config_missing_token");
   FeedTokens tokens=new FeedTokens(need(token,"endpoint"),need(token,"clientId"),secret(token,"clientSecretFile"),need(token,"audience"),java.time.Clock.systemUTC());
-  Feed feed=new Feed(db(need(state,"jdbcUrl"),need(state,"username"),secret(state,"passwordFile")),dbs,sources,scopes,ids,need(cfg,"analyticsBaseUrl"),
+  Feed.Connections own=db(need(state,"jdbcUrl"),need(state,"username"),secret(state,"passwordFile"));
+  CellPlacements placements=CellPlacements.from(System::getenv);
+  if(placements.declared())try(java.sql.Connection c=own.open()){placements.verify(c);}
+  Feed feed=new Feed(own,dbs,sources,scopes,ids,need(cfg,"analyticsBaseUrl"),
    tokens,Duration.ofMinutes(5),200);
   JsonMapper json=JsonMapper.builder().build();
   switch(mode){

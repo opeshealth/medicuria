@@ -93,6 +93,11 @@ SQL
 SQL
   done
   [ "$count" -gt 0 ] || { echo "REFUSED: no migrations found" >&2; exit 1; }
+  # Tables from any migration of this run, in whichever order they were merged, join the M39 cell write fence of this database.
+  cat <<'SQL'
+SELECT format('DO $cover$ BEGIN PERFORM %I.m39_attach_cell_write_fence(); END $cover$', n.nspname)
+ FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE p.proname='m39_attach_cell_write_fence' \gexec
+SQL
   check_role
 } > "$PLAN"
 
