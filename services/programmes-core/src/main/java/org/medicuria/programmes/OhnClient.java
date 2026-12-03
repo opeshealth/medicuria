@@ -159,6 +159,8 @@ public class OhnClient {
   b.put("payload",envelope);b.put("source_system_id",s(c,"sourceSystemRef"));b.put("source_event_id",envelope.get("event_id"));
   return Domain.canonical(b);
  }
+ /** OHN-02 Health ID and OHN-03 patient index calls on the exchange connection. Nothing is cached: the answer is the issuer's. */
+ Result identity(UUID facility,Map<String,Object> c,String method,String path,String body,long timeout){return api(facility,c,false,method,path,body,timeout);}
  Result publish(UUID facility,Map<String,Object> c,String wire,long timeout){return api(facility,c,false,"POST","/events",wire,timeout);}
 
  /**

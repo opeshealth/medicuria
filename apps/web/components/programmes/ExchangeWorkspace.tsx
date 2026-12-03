@@ -255,11 +255,35 @@ function Reconciliation({c}:{c:Ctx}){
 }
 
 // ---- X-F-P08
+/** OHN Health ID: OHN issues it, Medicuria links it. Lookup and match answers are shown, never stored; a link is proposed and a second person approves it. */
+function HealthIdPanel({c,patient,after}:{c:Ctx;patient:string;after:()=>void}){
+ const [f,setF]=useState<Record<string,string>>({language:c.lang});const [found,setFound]=useState<Row|null>(null);const [match,setMatch]=useState<Row|null>(null);
+ const look=useCommand(c,()=>{}),link=useCommand(c,after),demo=useCommand(c,()=>{}),ask=useCommand(c,after);
+ const reqs=useData<{items:Row[]}>(patient?"health-ids/requests?patient="+patient:null);
+ const t=(k:string,en:string,fr:string,type="text")=><Text key={k} id={"h-"+k} label={c.lang==="fr"?fr:en} value={f[k]??""} set={v=>setF({...f,[k]:v})} type={type}/>;
+ return <section className={styles.panel}><h2>{c.w("healthId")}</h2>
+  <div className={styles.formGrid}>{t("hid","Health ID (HID-…)","Identifiant de santé (HID-…)")}</div>
+  <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={look.busy} onClick={()=>void look.run("health-ids/lookup",{healthId:f.hid}).then(r=>setFound(r))}>{c.w("findHealthId")}</button></div>{look.view}
+  {found&&<><p><Badge v={found.status}/> {s(found.healthId)}</p>{t("reason","Reason (5 to 300 characters)","Motif (5 à 300 caractères)")}
+   <div className={styles.actions}><button type="button" className={styles.btn} disabled={link.busy||!patient} onClick={()=>void link.run("health-ids/links",{patientRef:patient,healthId:found.healthId,candidateRef:null,reason:f.reason})}>{c.w("linkHealthId")}</button></div>{link.view}</>}
+  <h3>{c.w("matchDemo")}</h3><div className={styles.formGrid}>{t("family","Family name","Nom de famille")}{t("given","Given name","Prénom")}{t("birth","Birth date","Date de naissance","date")}
+   <Pick id="h-sex" label={c.lang==="fr"?"Sexe à la naissance":"Sex at birth"} value={f.sex??""} set={v=>setF({...f,sex:v})} options={["","female","male","intersex","unknown"]}/></div>
+  <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={demo.busy} onClick={()=>void demo.run("health-ids/match",{familyName:f.family,givenName:f.given||null,birthDate:f.birth||null,sexAtBirth:f.sex||null,localIdentifier:null}).then(r=>setMatch(r))}>{c.w("findHealthId")}</button></div>{demo.view}
+  {match&&<><div className={`${styles.banner} ${styles.bannerWarn}`} role="status">{c.w("uncertain")}</div><p className={styles.mono}>OHN {s(match.ohnPatientRef)}</p>
+   <Table c={c} rows={(match.candidates as Row[])??[]} cols={[["id","Candidate","Candidat"],["score","Score","Score"],["status","Status","Statut"]]}/></>}
+  <h3>{c.w("requestHealthId")}</h3><div className={styles.formGrid}>{t("identity","OHN patient identity id (from the search)","Identifiant de l'identité patient OHN (issu de la recherche)")}{t("proofing","OHN identity proofing case id","Identifiant du dossier de vérification d'identité OHN")}
+   <Pick id="h-lang" label={c.w("language")} value={f.language??"en"} set={v=>setF({...f,language:v})} options={["en","fr"]}/>{t("why","Reason (5 to 300 characters)","Motif (5 à 300 caractères)")}</div>
+  <div className={styles.actions}><button type="button" className={styles.btn} disabled={ask.busy||!patient} onClick={()=>void ask.run("health-ids/requests",{patientRef:patient,ohnIdentityRef:f.identity||null,proofingCaseRef:f.proofing||null,language:f.language,reason:f.why}).then(()=>reqs.reload())}>{c.w("requestHealthId")}</button></div>{ask.view}
+  {patient&&<Loaded c={c} r={reqs.r} reload={reqs.reload}>{d=><Table c={c} rows={d.items} cols={[["createdAt","Requested","Demandé"],["status","Status","Statut"],["attempts","Attempts","Essais"],["lastCode","Last answer","Dernière réponse"],["healthId","Health ID","Identifiant de santé"]]}/>}</Loaded>}
+ </section>;
+}
+
 function Identity({c}:{c:Ctx}){
  const [patient,setPatient]=useState("");const {r,reload}=useData<{items:Row[]}>(patient?"identity-links?patient="+patient:"identity-links");
  const [f,setF]=useState<Record<string,string>>({assurance:"ISSUER_CONFIRMED"});const cmd=useCommand(c,reload);
  return <>
   <section className={styles.panel}><PatientPicker id="x-patient" value={patient} onChange={setPatient} lang={c.lang} label={c.w("patient")}/></section>
+  <HealthIdPanel c={c} patient={patient} after={reload}/>
   <section className={styles.panel}><Loaded c={c} r={r} reload={reload}>{d=><Table c={c} rows={d.items} cols={[["issuer","Issuer","Émetteur"],["externalIdentifier","Identifier","Identifiant"],["assurance","Assurance","Assurance"],["status","Status","Statut"],["reason","Reason","Motif"],["createdAt","Created","Créé"]]}
    action={x=>x.status==="PROPOSED"||x.status==="UNLINK_PROPOSED"?<Decide c={c} path={`identity-links/${x.id}/decision`} version={x.version} after={reload} buttons={[{label:c.w("approve"),body:{decision:"APPROVE"}},{label:c.w("reject"),body:{decision:"REJECT"},danger:true}]}/>
     :x.status==="LINKED"?<Decide c={c} path={`identity-links/${x.id}/decision`} version={x.version} after={reload} buttons={[{label:c.w("unlink"),body:{decision:"PROPOSE_UNLINK"},danger:true}]}/>:null}/>}</Loaded></section>

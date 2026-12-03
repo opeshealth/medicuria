@@ -84,8 +84,9 @@ public class Platform {
    return switch(code){
     case "not_found"->HttpStatus.NOT_FOUND;
     case "malformed_request"->HttpStatus.BAD_REQUEST;
-    case "stale_version","idempotency_collision","duplicate_record","invalid_transition","integrity_violation","event_digest_conflict","version_conflict","sequence_gap","authority_epoch_conflict","route_overlap","already_notified","roster_exists","draft_exists","source_changed"->HttpStatus.CONFLICT;
-    case "database_role_denied"->HttpStatus.SERVICE_UNAVAILABLE;
+    case "stale_version","idempotency_collision","duplicate_record","invalid_transition","integrity_violation","event_digest_conflict","version_conflict","sequence_gap","authority_epoch_conflict","route_overlap","already_notified","roster_exists","draft_exists","source_changed","request_pending","health_id_already_linked"->HttpStatus.CONFLICT;
+    case "database_role_denied","ohn_unavailable"->HttpStatus.SERVICE_UNAVAILABLE;
+    case "health_id_not_found"->HttpStatus.NOT_FOUND;
     case "identity_denied","grant_expired"->HttpStatus.UNAUTHORIZED;
     case "permission_denied","grant_denied","second_person_required"->HttpStatus.FORBIDDEN;
     default->HttpStatus.UNPROCESSABLE_ENTITY;

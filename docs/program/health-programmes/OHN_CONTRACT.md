@@ -40,6 +40,18 @@ Settings that the hospital enters on X-F-P01: base address, token address, issue
 
 The handshake sends `POST /events` with `{}`. OHN-24 answers 422 only after it accepted the token, the role and the purpose. Nothing is stored.
 
+### 2.1 OHN Health ID (OHN-02, OHN-03, OHN-04, OHN-37)
+
+OHN issues the national patient Health ID; Medicuria never creates one. M01 keeps the local patient record, and the Health ID is stored only as an identity link of issuer `OHN` (X-F-P08), approved by a second person. The facility setting `programmes.health_id_link` is 0 by default; with 0, or with no active connection, these calls are refused and registration and care continue. Calls use the exchange connection and its token, relative to its base address, never inside a database transaction.
+
+| Medicuria use | OHN call | Answer used |
+|---|---|---|
+| Search by Health ID | `POST /health-ids/resolve` `{"health_id":"HID-<uuid>"}` | `patient_id`, `status` (only `active` can be linked) |
+| Search by demographics | `POST /mpi/match` with `jurisdiction_id`, `source_facility` (OHN facility id), `purpose` `facility_registration`, `family_name`, `birth_date`, optional `given_name`, `sex_at_birth`, `local_identifier` | `patient.id` and `candidates`, shown as uncertain; a candidate is linked only after its Health ID resolves |
+| Request a new Health ID | `POST /patients` with `jurisdiction_id`, `patient_identity_ref` (from the match), `proofing_case_id` (OHN-37), `registration_channel` `facility:<OHN facility id>`, `language`, `idempotency_key` (the request id) | `health_id`, which becomes a proposed link in the name of the requester |
+
+A request waits while OHN is unreachable and is resent with the same idempotency key, so one request issues at most one Health ID. A refusal ends the request with OHN's code.
+
 ## 3. Envelope
 
 Medicuria builds the section 11 envelope once and freezes its bytes at the first transmission. Each resend has the same bytes.
@@ -129,5 +141,7 @@ Kept by Medicuria, for OHN to correct in its OpenAPI file: the envelope names ar
 8. A business answer to feedback: applied or refused.
 9. Points 5 to 8 exist together when OHN serves the specification paths in `contracts/openapi/medicuria-ohn-exchange-v1.yaml`. The hospital then changes the destination profile to `health_exchange_v1`. No Medicuria release is needed for that.
 10. An identity link event type. The specification has none, so identity links stay local.
+11. OHN-04 merge notices as signed feedback events (merged, unmerged, Health ID retired), so Medicuria can propose the matching link change to a second person. Medicuria does not follow M01 merges and reversals to OHN yet: OHN has no endpoint that takes a facility merge notice.
+12. Confirm that `/health-ids/resolve`, `/mpi/match` and `/patients` accept the `health_exchange_sender` facility token, or name the role and purpose they need.
 
 Destination profile `disabled` is the first choice on X-F-P01 and can never be activated. With no active connection Medicuria reports `not configured`, local work continues and messages wait.

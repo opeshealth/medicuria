@@ -23,7 +23,8 @@ public class FacilitySettings {
   new Spec("request_timeout_ms","Time limit for one OHN request, in milliseconds","Délai maximal d'une requête OHN, en millisecondes",10000,1000,60000),
   new Spec("receipt_overdue_minutes","Minutes before a message without receipt is raised","Minutes avant le signalement d'un message sans accusé",60,5,10080),
   new Spec("circuit_failures","Failures in a row before sending pauses","Échecs consécutifs avant la pause des envois",5,1,50),
-  new Spec("circuit_open_seconds","Length of the pause, in seconds","Durée de la pause, en secondes",300,10,3600));
+  new Spec("circuit_open_seconds","Length of the pause, in seconds","Durée de la pause, en secondes",300,10,3600),
+  new Spec("health_id_link","OHN Health ID search, link and request (0 off, 1 on)","Recherche, liaison et demande d'identifiant de santé OHN (0 désactivé, 1 activé)",0,0,1));
  public record Change(Long value,Long expectedVersion,String reason){}
  private final Db db;
  public FacilitySettings(Db db){this.db=db;}

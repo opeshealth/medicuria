@@ -23,6 +23,8 @@ final class TestPeer implements AutoCloseable {
  volatile List<Map<String,Object>> feedback=List.of();volatile List<Map<String,Object>> secondPage=List.of();
  /** OHN platform tokens: the ES256 key that must sign the client assertion, and the OHN facility id the exchange names. */
  volatile java.security.PublicKey assertionKey;volatile String organization;final Set<String> jtis=ConcurrentHashMap.newKeySet();final List<String> cursors=Collections.synchronizedList(new ArrayList<>());volatile String specStatus="applied";
+ /** OHN-02 and OHN-03 stand-ins: known Health IDs, issued ones by idempotency key, and the identity requests received. */
+ final Map<String,String> healthIds=new ConcurrentHashMap<>(),issued=new ConcurrentHashMap<>();final List<String> identityBodies=Collections.synchronizedList(new ArrayList<>());
  TestPeer(boolean spec)throws IOException{
   this.spec=spec;server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
   server.createContext("/",this::handle);server.setExecutor(java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor());server.start();
@@ -55,6 +57,17 @@ final class TestPeer implements AutoCloseable {
   if(redirect){x.getResponseHeaders().add("Location","http://127.0.0.1:1/");x.sendResponseHeaders(307,-1);x.close();return;}
   if(failWith>0){answer(x,failWith,Map.of("code","dependency_unavailable"));return;}
   String token=auth==null?"":auth.substring(7);
+  if(path.equals("/health-ids/resolve")){
+   identityBodies.add(body);String h=(String)json.readValue(body,Map.class).get("health_id");String p=healthIds.get(h);
+   if(p==null)answer(x,404,Map.of("error","not_found"));else answer(x,200,Map.of("patient_id",p,"status","active"));return;
+  }
+  if(path.equals("/mpi/match")){identityBodies.add(body);answer(x,201,Map.of("patient",Map.of("id",UUID.randomUUID().toString()),"candidates",List.of(Map.of("id",UUID.randomUUID().toString(),"score",80))));return;}
+  if(path.equals("/patients")){
+   identityBodies.add(body);Map<String,Object> q=json.readValue(body,Map.class);
+   if(q.get("proofing_case_id")==null){answer(x,422,Map.of("error","domain_validation_failed"));return;}
+   String h=issued.computeIfAbsent((String)q.get("idempotency_key"),k->"HID-"+UUID.randomUUID());healthIds.put(h,(String)q.get("patient_identity_ref"));
+   answer(x,201,Map.of("id",UUID.randomUUID().toString(),"health_id",h,"status","active"));return;
+  }
   if(spec){specification(x,path,body);return;}
   if(path.equals("/events")){
    if(!token.equals(publisherRole+".event_publication")){answer(x,403,Map.of("code","denied_by_policy"));return;}
