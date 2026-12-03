@@ -6,6 +6,7 @@ import java.time.*;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import org.synqoria.allergy.*;
+import org.synqoria.allergy.AllergyModel.*;
 import org.synqoria.doseadministration.DoseAdministrationModel.*;
 import org.synqoria.doseadministration.DoseAdministrationPorts.*;
 import org.synqoria.medication.*;
@@ -40,11 +41,10 @@ final class MedicationContentBindingPgIntegrationTest {
  private DoseAdministrationJdbc m09(TrustedAccessContext a){return new DoseAdministrationJdbc(fx.scoped(a),m.on,ports);}
  private static long rev(UUID p)throws SQLException{return count("SELECT safety_revision FROM patient_safety_state WHERE patient_id=?",p);}
  private void setup()throws Exception{
-  fx.base();
+  fx.base();fx.activateM07Config(true);   // first: it activates its own input registry
   fx.activate(SafetyGovernedConfig.REGISTRY,SafetyJson.parseObject("{\"inputs\":["
    +"{\"inputId\":\""+INPUT+"\",\"sourceModule\":\"M07\",\"sourceField\":\"allergy.status\",\"affectsDecisions\":[\"SYNTHETIC_DECISION\"],\"freshnessRuleRef\":null,\"asyncAllowed\":false},"
    +"{\"inputId\":\"medication.active_orders\",\"sourceModule\":\"M08\",\"sourceField\":\"medication.status\",\"affectsDecisions\":[\"SYNTHETIC_DECISION\"],\"freshnessRuleRef\":null,\"asyncAllowed\":false}]}"));
-  fx.activateM07Config(true);
   m.activatePolicy(policyJson(true,DOWNTIME).replace(FLAG,MedicationDoses.HIGH_ALERT_FLAG));
   config(MedicationConfig.RELEASE_POLICY,"{\"ticketTtlSeconds\":600}");
   rulesBoundTo(MedicationContentPeers.KEY);
@@ -79,7 +79,7 @@ final class MedicationContentBindingPgIntegrationTest {
   assertEquals("PASS",orders(prescriber).requestAssessment(prescriber,UUID.randomUUID(),o,1,fx.now).get("outcome"));
   UUID command=UUID.randomUUID();long basis=rev(p);
   var z=orders(prescriber).authorize(prescriber,command,o,1,basis,null,fx.now);
-  var pins=(List<Map<String,Object>>)orders(prescriber).detail(prescriber,o).get("contentPins");
+  var pins=(List<Map<String,Object>>)orders(prescriber).detail(new TrustedAccessContext(fx.tenant,fx.fac,prescriber.actorId(),PRESCRIBER,Set.of(p)),o).get("contentPins");
   assertEquals(4,pins.size(),"the assessment and the authorization each pin the package and the formulary entry");
   var used=pins.stream().filter(x->z.get("assessmentId").equals(x.get("assessmentId"))&&"RULE_PACKAGE".equals(x.get("subjectType"))).findFirst().orElseThrow();
   assertEquals(peers.packageActivation.toString(),used.get("activationId"));assertEquals(MedicationContentPeers.hash(peers.definition),used.get("definitionHash"));

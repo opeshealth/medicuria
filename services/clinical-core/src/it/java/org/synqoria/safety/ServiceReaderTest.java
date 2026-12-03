@@ -25,7 +25,7 @@ final class ServiceReaderTest {
  private static String b64(String s){return Base64.getUrlEncoder().withoutPadding().encodeToString(s.getBytes(StandardCharsets.UTF_8));}
  private void token(String permissions,UUID facility,long life)throws IOException{
   long t=CLOCK.instant().getEpochSecond();
-  Files.writeString(dir.resolve(FACILITY+".jwt"),b64("{\"alg\":\"RS256\"}")+"."+b64("{\"iss\":\"https://issuer.synthetic.test\",\"aud\":\"synth-aud\",\"sub\":\""+ACTOR+"\",\"synqoria_cell\":\""+CELL+"\",\"synqoria_facility\":\""+facility+"\",\"synqoria_permissions\":["+permissions+"],\"exp\":"+(t+life)+",\"synqoria_grant_expires\":"+(t+life)+"}")+"."+b64("synthetic-signature-synthetic-signature"));
+  Files.writeString(dir.resolve(FACILITY+".jwt"),b64("{\"alg\":\"RS256\"}")+"."+b64("{\"iss\":\"https://issuer.synthetic.test\",\"aud\":\"synth-aud\",\"sub\":\""+ACTOR+"\",\"synqoria_cell\":\""+CELL+"\",\"synqoria_facility\":\""+facility+"\",\"synqoria_permissions\":["+permissions+"],\"exp\":"+(t+life)+",\"synqoria_grant_expires\":"+(t+life)+"}")+"."+b64("s".repeat(256)));
  }
  private Map<String,String> env(String origin){
   var e=new HashMap<String,String>();e.put("P_ORIGIN",origin);e.put("P_ISSUER","https://issuer.synthetic.test");e.put("P_AUDIENCE","synth-aud");e.put("P_SERVICE_ACTOR_ID",ACTOR.toString());e.put("P_TOKEN_DIR",dir.toAbsolutePath().toString());return e;
