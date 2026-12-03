@@ -92,6 +92,7 @@ public class Api {
  @GetMapping("/attendance") public ResponseEntity<Map<String,Object>> attendance(@RequestParam(required=false)UUID staffId,@RequestParam(required=false)String status,
    @RequestParam(required=false)@DateTimeFormat(iso=DateTimeFormat.ISO.DATE)LocalDate from,@RequestParam(required=false)@DateTimeFormat(iso=DateTimeFormat.ISO.DATE)LocalDate to,
    @RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(time.listAttendance(actor(j),staffId,status,from,to,page,size));}
+ @GetMapping("/attendance/overlaps") public ResponseEntity<Map<String,Object>> attendanceOverlaps(@AuthenticationPrincipal Jwt j){return ok(time.attendanceOverlaps(actor(j)));}
  @PostMapping("/attendance") public ResponseEntity<Object> capture(@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.AttendanceRequest b,@AuthenticationPrincipal Jwt j){return out(time.capture(actor(j),key(k),req(b)));}
  @PostMapping("/attendance/import") public ResponseEntity<Object> attImport(@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.ImportRequest b,@AuthenticationPrincipal Jwt j){return out(time.importBatch(actor(j),key(k),req(b)));}
  @PostMapping("/attendance/{id}/dispute") public ResponseEntity<Object> dispute(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.DisputeRequest b,@AuthenticationPrincipal Jwt j){return out(time.dispute(actor(j),key(k),id,req(b)));}

@@ -70,7 +70,7 @@ test("server error codes users can hit have specific, translated messages", () =
  for (const f of ["StaffService", "TimeService", "PayrollService", "Platform", "domain/Domain"])
   for (const m of readFileSync(join(javaDir, `${f}.java`), "utf8").matchAll(/"([a-z]+(?:_[a-z]+)+)"/g)) codes.add(m[1]);
  const must = ["permission_denied", "approver_must_be_independent", "reviewer_must_be_independent", "decider_must_be_independent", "confirmer_must_be_independent", "stale_version",
-  "invalid_transition", "duplicate_record", "effective_date_conflict", "reason_required", "period_locked", "run_already_live", "rules_not_approved", "negative_net", "evidence_mismatch",
+  "invalid_transition", "duplicate_record", "effective_date_conflict", "reason_required", "period_locked", "run_already_live", "attendance_overlap", "rules_not_approved", "negative_net", "evidence_mismatch",
   "payment_exists", "reversal_requires_correction", "roster_conflict", "rest_violation", "coverage_gap", "insufficient_leave", "invalid_rule_set", "invalid_account", "reconciliation_incomplete"];
  for (const c of must) { assert.ok(codes.has(c) || c === "reconciliation_incomplete" || c === "invalid_rule_set", `server no longer emits ${c}`); assert.notEqual(i18n.errorKey(c), "err.generic", c); }
  assert.equal(i18n.errorKey("brand_new_code"), "err.generic");
@@ -85,7 +85,7 @@ test("proxy allow-list admits only documented browser routes", () => {
  assert.equal(policy.safeQuery(new URLSearchParams({staffId:U}),"me/workday"),null);
  assert.equal(policy.safeQuery(new URLSearchParams("date=2026-11-09&date=2026-11-10"),"me/workday"),null);
  assert.equal(policy.safeQuery(new URLSearchParams("date=2026-11-09"),"me/workday").get("date"),"2026-11-09");
- for (const p of ["organisation", "staff", `staff/${U}`, "changes", "shift-templates", "rosters", `rosters/${U}`, `rosters/${U}/check`, "attendance", "leave-requests", `leave-balances/${U}`,
+ for (const p of ["organisation", "staff", `staff/${U}`, "changes", "shift-templates", "rosters", `rosters/${U}`, `rosters/${U}/check`, "attendance", "attendance/overlaps", "leave-requests", `leave-balances/${U}`,
   "leave-policy", "rule-sets", "periods", "runs", `runs/${U}`, `runs/${U}/payments`, `runs/${U}/reconciliation`]) assert.ok(policy.isAllowed("GET", p), p);
  for (const p of ["departments", "positions", "staff", `staff/${U}/changes`, `changes/${U}/decision`, "changes/apply-due", `staff/${U}/contracts`, `contracts/${U}/decision`, `staff/${U}/payment-account`,
   "shift-templates", "coverage", "rosters", `rosters/${U}/shifts`, `shifts/${U}/remove`, `shifts/${U}/overtime-authorization`, `rosters/${U}/submit`, `rosters/${U}/review`, `rosters/${U}/revise`,

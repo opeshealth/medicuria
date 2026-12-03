@@ -270,11 +270,12 @@ class HrPgIntegrationTest {
  }
 
  // ---------------------------------------------------------------- fixtures
- UUID activeStaff(String number,String base){
+ UUID activeStaff(String number,String base){return activeStaff(number,base,"MONTHLY");}
+ UUID activeStaff(String number,String base,String basis){
   Map<String,Object> s=body(ok(staff.onboard(officer,k(),new OnboardRequest(number,"Given"+number,"Family"+number,dept,pos,HIRE,"STANDARD",null))));
   Map<String,Object> ch=body(ok(staff.requestChange(officer,k(),id(s),new ChangeRequest(ver(s),"ACTIVATE",HIRE,"start of employment",null,null))));
   ok(staff.decideChange(manager,k(),id(ch),new StaffService.Decision(ver(ch),true,null)));
-  Map<String,Object> c=body(ok(staff.draftContract(officer,k(),id(s),new ContractRequest(EMP,CTRY,CUR,"MONTHLY",base,pos,HIRE,null))));
+  Map<String,Object> c=body(ok(staff.draftContract(officer,k(),id(s),new ContractRequest(EMP,CTRY,CUR,basis,base,pos,HIRE,null))));
   ok(staff.decideContract(manager,k(),id(c),new StaffService.Decision(ver(c),true,null)));
   Map<String,Object> acc=body(ok(staff.setPaymentAccount(officer,k(),id(s),new AccountRequest("vault:tok:"+number+"00000","****"+number))));
   ok(staff.decideAccountChange(manager,k(),id(acc),new StaffService.Decision(ver(acc),true,null)));   // an account takes effect only when a different person approves
@@ -725,6 +726,129 @@ class HrPgIntegrationTest {
   UUID day=UUID.fromString((String)body(ok(time.createTemplate(rosterMgr,k(),new TemplateRequest("DAY","07:00",480)))).get("id"));
   Map<String,Object> ro=body(ok(time.createRoster(rosterMgr,k(),new RosterRequest(dept,LocalDate.parse("2026-11-16"),LocalDate.parse("2026-11-22")))));
   assertEquals("roster_conflict",code(()->time.addShift(rosterMgr,k(),id(ro),new ShiftRequest(day,s,LocalDate.parse("2026-11-17"),false))));
+ }
+
+ // ---------------------------------------------------------------- overlapping attendance: one worked minute is approved and paid once
+ static Instant at(String t){return Instant.parse("2026-10-"+t+":00Z");}
+ Map<String,Object> record(UUID s,String from,String to){
+  return body(ok(time.capture(attendance,k(),new AttendanceRequest(s,LocalDate.parse("2026-10-"+from.substring(0,2)),at(from),at(to),"MANUAL",null))));
+ }
+ Reply approve(Map<String,Object> x){return time.decideAttendance(attReviewer,k(),id(x),new TimeService.Decision(ver(x),true,null));}
+ BigDecimal gross(UUID run){return admin.queryForObject("SELECT gross FROM synqoria_hr.payroll_lines WHERE run_id=?",BigDecimal.class,run);}
+ @Test void overlappingImportAndManualCaptureCannotBothBeApprovedAndPayEightHours(){
+  UUID s=activeStaff("H1","100","HOURLY");approvedRules();UUID p=openPeriod();
+  ok(time.importBatch(attendance,k(),new ImportRequest(List.of(new AttendanceRequest(s,LocalDate.parse("2026-10-05"),at("05T08:00"),at("05T16:00"),"IMPORT","DEV-1")))));
+  ok(approve(db.scoped(attReviewer,()->db.one("SELECT * FROM synqoria_hr.attendance_records"))));
+  Map<String,Object> manual=record(s,"05T12:00","05T16:00");
+  assertEquals("attendance_overlap",code(()->approve(manual)));
+  assertEquals("CAPTURED",st("attendance_records",id(manual)));
+  // a write that bypasses the service is refused by PostgreSQL
+  assertTrue(asRuntime(attRevId,"UPDATE synqoria_hr.attendance_records SET status='APPROVED',decided_by='"+attRevId+"',decided_at=now(),version=version+1 WHERE id='"+id(manual)+"'").contains("m24_attendance_overlap"));
+  assertTrue(asRuntime(attRevId,"INSERT INTO synqoria_hr.attendance_records(id,cell_id,facility_id,staff_id,work_date,clock_in,clock_out,source,status,captured_by,version) "+
+   "SELECT gen_random_uuid(),cell_id,facility_id,staff_id,work_date,clock_in,clock_out,'MANUAL','APPROVED','"+attRevId+"',1 FROM synqoria_hr.attendance_records WHERE id='"+id(manual)+"'").contains("m24_attendance_overlap"));
+  // explicit, audited resolution: returned with a reason, so the period pays the eight hours worked
+  ok(time.decideAttendance(attReviewer,k(),id(manual),new TimeService.Decision(ver(manual),false,"already covered by the device import")));
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_hr.audit_events WHERE aggregate_id=? AND action='RETURN' AND actor_id=?",id(manual),attRevId));
+  Map<String,Object> run=body(ok(payroll.calculate(prep,k(),p)));
+  assertEquals(0,new BigDecimal("50800").compareTo(gross(id(run))));
+ }
+ @Test void splitAdjacentOvernightAndCorrectedAttendanceIsApprovedAndPaidInFull(){
+  UUID s=activeStaff("H1","100","HOURLY"),other=activeStaff("H2","100","MONTHLY");approvedRules();UUID p=openPeriod();
+  ok(approve(record(s,"05T08:00","05T12:00")));
+  ok(approve(record(s,"05T14:00","05T18:00")));                               // split shift
+  ok(approve(record(s,"05T18:00","05T20:00")));                               // adjacent: ends and starts at the same instant
+  ok(approve(record(s,"05T22:00","06T06:00")));                               // overnight
+  ok(approve(record(s,"06T06:00","06T07:00")));
+  ok(approve(record(other,"05T08:00","05T12:00")));                           // another employee's identical hours
+  Map<String,Object> early=record(s,"06T05:00","06T09:00");                   // overlaps the overnight record filed under the previous work date
+  assertEquals("attendance_overlap",code(()->approve(early)));
+  Map<String,Object> fixed=body(ok(time.correct(attendance,k(),id(early),new CorrectionRequest(ver(early),at("06T07:00"),at("06T09:00"),"night shift already recorded until 07:00"))));
+  assertEquals(id(early),fixed.get("correctsId"));
+  ok(approve(fixed));
+  assertEquals("CORRECTED",st("attendance_records",id(early)));
+  UUID run=id(body(ok(payroll.calculate(prep,k(),p))));
+  assertEquals(0,new BigDecimal("52100").compareTo(admin.queryForObject("SELECT gross FROM synqoria_hr.payroll_lines WHERE run_id=? AND staff_id=?",BigDecimal.class,run,s)),"4+4+2+8+1+2 = 21 hours");
+ }
+ @Test void concurrentApprovalsOfOverlappingAttendanceHaveOneWinner()throws Exception{
+  UUID s=activeStaff("H1","100","HOURLY");
+  try(var pool=Executors.newFixedThreadPool(2)){
+   for(int d=10;d<20;d++){
+    Map<String,Object> a=record(s,d+"T08:00",d+"T16:00"),b=record(s,d+"T12:00",d+"T16:00");
+    var gate=new CyclicBarrier(2);
+    List<String> got=new ArrayList<>();
+    for(var f:pool.invokeAll(List.<Callable<String>>of(()->{gate.await();return code(()->approve(a));},()->{gate.await();return code(()->approve(b));})))got.add(f.get());
+    Collections.sort(got);
+    assertEquals(List.of("NO_ERROR","attendance_overlap"),got);
+   }
+  }
+  assertEquals(10L,count("SELECT count(*) FROM synqoria_hr.attendance_records WHERE status='APPROVED'"));
+ }
+ @Test void postgresSerialisesOverlappingApprovalsWithoutTheServiceLock()throws Exception{
+  UUID s=activeStaff("H1","100","HOURLY");
+  UUID a=id(record(s,"05T08:00","05T16:00")),b=id(record(s,"05T12:00","05T16:00"));
+  String sql="UPDATE synqoria_hr.attendance_records SET status='APPROVED',decided_by='"+attRevId+"',decided_at=now(),version=version+1 WHERE id='%s'";
+  String scope="SELECT set_config('synqoria.cell','"+cell+"',true),set_config('synqoria.facility','"+facility+"',true),set_config('synqoria.actor','"+attRevId+"',true)";
+  try(Connection c1=runtimeDs.getConnection();Connection c2=runtimeDs.getConnection();var pool=Executors.newSingleThreadExecutor()){
+   for(Connection c:List.of(c1,c2)){c.setAutoCommit(false);try(Statement q=c.createStatement()){q.execute(scope);}}
+   try(Statement q=c1.createStatement()){assertEquals(1,q.executeUpdate(sql.formatted(a)));}
+   Future<String> second=pool.submit(()->{try(Statement q=c2.createStatement()){q.executeUpdate(sql.formatted(b));c2.commit();return "OK";}catch(SQLException e){c2.rollback();return e.getSQLState();}});
+   assertThrows(TimeoutException.class,()->second.get(500,TimeUnit.MILLISECONDS),"the second approval waits for the first");
+   c1.commit();
+   assertEquals("23P01",second.get(10,TimeUnit.SECONDS));
+   // a snapshot taken before the lock could hide the first approval, so that isolation level is refused
+   c2.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
+   try(Statement q=c2.createStatement()){q.execute(scope);assertTrue(assertThrows(SQLException.class,()->q.executeUpdate(sql.formatted(b))).getMessage().contains("isolation"));}
+   c2.rollback();
+  }
+  assertEquals("CAPTURED",st("attendance_records",b));
+ }
+ /** Marks a run as calculated before V005, which leaves the column NULL. */
+ void legacyRun(UUID run){
+  admin.execute("ALTER TABLE synqoria_hr.payroll_runs DISABLE TRIGGER payroll_runs_03_attendance_counting");
+  admin.update("UPDATE synqoria_hr.payroll_runs SET attendance_counted_once=NULL WHERE id=?",run);
+  admin.execute("ALTER TABLE synqoria_hr.payroll_runs ENABLE TRIGGER payroll_runs_03_attendance_counting");
+ }
+ @Test void overlapsApprovedBeforeTheMigrationAreReportedAndNeverOverpaidInUnpaidPeriods(){
+  UUID s=activeStaff("H1","100","HOURLY"),monthly=activeStaff("M1","1000");approvedRules();UUID p=openPeriod();
+  ok(approve(record(s,"05T08:00","05T16:00")));
+  // rows an installation could already hold: the same four hours again, once in October and once filed under November
+  admin.execute("ALTER TABLE synqoria_hr.attendance_records DISABLE TRIGGER attendance_records_02_no_overlap");
+  for(String w:List.of("2026-10-05","2026-11-01"))admin.update("INSERT INTO synqoria_hr.attendance_records(id,cell_id,facility_id,staff_id,work_date,clock_in,clock_out,source,status,captured_by,decided_by,decided_at,version) "+
+   "SELECT gen_random_uuid(),cell_id,facility_id,staff_id,?::date,clock_in+interval '4 hours',clock_out,'MANUAL','APPROVED',captured_by,decided_by,decided_at,2 FROM synqoria_hr.attendance_records WHERE clock_in='2026-10-05T08:00:00Z'",w);
+  admin.execute("ALTER TABLE synqoria_hr.attendance_records ENABLE TRIGGER attendance_records_02_no_overlap");
+  String before=admin.queryForObject("SELECT string_agg(r::text,'|' ORDER BY id) FROM synqoria_hr.attendance_records r",String.class);
+  Map<String,Object> report=time.attendanceOverlaps(attReviewer);
+  assertEquals(3L,report.get("total"));
+  assertEquals(240,((Map<?,?>)((List<?>)report.get("items")).getFirst()).get("sharedMinutes"));
+  assertEquals("permission_denied",code(()->time.attendanceOverlaps(attendance)));
+  assertEquals(0L,time.attendanceOverlaps(new Actor(attRevId,cell,UUID.randomUUID(),Set.of(Perm.ATTENDANCE_REVIEW))).get("total"),"another facility sees nothing");
+
+  // a run submitted before the migration cannot be approved, by the service or by direct SQL; it can be rejected
+  Map<String,Object> sub=submittedRun(p);
+  legacyRun(id(sub));
+  assertEquals("attendance_overlap",code(()->payroll.decide(approver,k(),id(sub),new PayrollService.Decision(ver(sub),true,null))));
+  assertTrue(asRuntime(approverId,"UPDATE synqoria_hr.payroll_runs SET status='APPROVED',approved_by='"+approverId+"',approved_at=now(),version=version+1 WHERE id='"+id(sub)+"'").contains("m24_attendance_overlap"));
+  ok(payroll.decide(approver,k(),id(sub),new PayrollService.Decision(ver(sub),false,"recalculate: overlapping attendance")));
+  // a run approved before the migration cannot be sent for payment; reversal reopens the period
+  Map<String,Object> sub2=submittedRun(p);
+  Map<String,Object> ap=body(ok(payroll.decide(approver,k(),id(sub2),new PayrollService.Decision(ver(sub2),true,null))));
+  legacyRun(id(ap));
+  assertEquals("attendance_overlap",code(()->payroll.instruct(instructor,k(),id(ap),new PayrollService.Transition(ver(ap)))));
+  String pay="INSERT INTO synqoria_hr.payment_instructions(id,cell_id,facility_id,run_id,staff_id,period_id,reference,amount,currency,account_mask,status,instructed_by,version) "+
+   "SELECT gen_random_uuid(),cell_id,facility_id,run_id,staff_id,'"+p+"','SYNTH-0001',net,currency,'****','INSTRUCTED','"+instructorId+"',1 FROM synqoria_hr.payroll_lines WHERE run_id='"+id(ap)+"' AND staff_id='%s'";
+  assertTrue(asRuntime(instructorId,pay.formatted(s)).contains("m24_attendance_overlap"));
+  assertEquals("OK",asRuntime(instructorId,pay.formatted(monthly)),"an unaffected employee is not blocked");
+  ok(payroll.reverse(approver,k(),id(ap),new ReverseRequest(ver(ap),"recalculate: overlapping attendance")));
+  Map<String,Object> sub3=submittedRun(p);
+  assertEquals(0,new BigDecimal("50800").compareTo(admin.queryForObject("SELECT gross FROM synqoria_hr.payroll_lines WHERE run_id=? AND staff_id=?",BigDecimal.class,id(sub3),s)));
+  Map<String,Object> good=body(ok(payroll.decide(approver,k(),id(sub3),new PayrollService.Decision(ver(sub3),true,null))));
+  ok(payroll.instruct(instructor,k(),id(good),new PayrollService.Transition(ver(good))));
+  // the same minutes filed under a November work date are not paid again
+  UUID nov=id(body(ok(payroll.createPeriod(prep,k(),new PeriodRequest(EMP,CTRY,CUR,LocalDate.parse("2026-11-01"),LocalDate.parse("2026-11-30"))))));
+  UUID novRun=id(body(ok(payroll.calculate(prep,k(),nov))));
+  assertEquals(0,new BigDecimal("50000").compareTo(admin.queryForObject("SELECT gross FROM synqoria_hr.payroll_lines WHERE run_id=? AND staff_id=?",BigDecimal.class,novRun,s)));
+  assertEquals(before,admin.queryForObject("SELECT string_agg(r::text,'|' ORDER BY id) FROM synqoria_hr.attendance_records r",String.class),"approved rows are never rewritten");
+  assertTrue(asRuntime(prepId,"UPDATE synqoria_hr.payroll_runs SET attendance_counted_once=NULL WHERE id='"+novRun+"'").contains("m24_immutable_record"));
  }
 
  // ---------------------------------------------------------------- V002: maker-checker bound to the authenticated actor IN THE DATABASE
