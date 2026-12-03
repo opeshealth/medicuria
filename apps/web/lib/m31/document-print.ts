@@ -102,6 +102,9 @@ export function reason(code:string,t:Record<string,string>):string{return t[code
 export function printKinds(printedBefore:boolean):PrintKind[]{return printedBefore?["COPY","REPRINT"]:["ORIGINAL"];}
 /** A refusal (4xx) is final. Anything else leaves the outcome unknown, so the same command must be retried. */
 export function uncertainOutcome(status:number|undefined):boolean{return !status||status<400||status>=500;}
+/** Same-origin pages shown in a sandboxed frame; the server authorises each one and answers with a script-free policy. */
+export const renditionSrc=(itemId:string,digest:string)=>"/api/operations/m31/documents/"+encodeURIComponent(itemId)+"/renditions/"+encodeURIComponent(digest);
+export const printSrc=(itemId:string,printId:string)=>"/api/operations/m31/documents/"+encodeURIComponent(itemId)+"/print-releases/"+encodeURIComponent(printId);
 /** SHA-256 of the exact text this browser was given, or null where the browser cannot compute it (nothing can then be signed). */
 export async function sha256Hex(text:string):Promise<string|null>{
  try{return [...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text)))].map(b=>b.toString(16).padStart(2,"0")).join("");}

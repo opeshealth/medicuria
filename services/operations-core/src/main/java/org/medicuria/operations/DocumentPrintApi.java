@@ -34,6 +34,14 @@ public final class DocumentPrintApi {
    @AuthenticationPrincipal Jwt jwt){
   return noStore(service.saveContent(admission.requireAuthoritativeGrant(jwt),itemId,request));
  }
+ @GetMapping("/{itemId}/renditions/{contentDigest}")
+ public ResponseEntity<Map<String,Object>> rendition(@PathVariable UUID itemId,@PathVariable String contentDigest,@AuthenticationPrincipal Jwt jwt){
+  return noStore(service.rendition(admission.requireAuthoritativeGrant(jwt),itemId,contentDigest));
+ }
+ @GetMapping("/{itemId}/print-releases/{printId}")
+ public ResponseEntity<Map<String,Object>> printed(@PathVariable UUID itemId,@PathVariable UUID printId,@AuthenticationPrincipal Jwt jwt){
+  return noStore(service.printed(admission.requireAuthoritativeGrant(jwt),itemId,printId));
+ }
  @PostMapping("/{itemId}/print-releases")
  public ResponseEntity<Map<String,Object>> print(@PathVariable UUID itemId,@RequestBody DocumentPrintService.PrintRequest request,
    @AuthenticationPrincipal Jwt jwt){

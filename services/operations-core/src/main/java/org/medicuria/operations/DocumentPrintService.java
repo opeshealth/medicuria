@@ -82,6 +82,21 @@ public final class DocumentPrintService {
   requireAuthor(actor);
   return store.scoped(actor,()->contentView(actor,openDocument(actor,id,false),null));
  }
+ /** The stored bytes with this digest, for an author of the open document or for a signer who opened this version for signature. */
+ public Map<String,Object> rendition(OperationWorkflow.Actor actor,UUID id,String digest){
+  if(digest==null||!digest.matches("[a-f0-9]{64}"))throw new WorkflowViolation("not_found");
+  boolean signer=actor.permissions().contains("m31:sign");
+  if(!signer)requireAuthor(actor);
+  return store.scoped(actor,()->{
+   var item=store.getLocked("M31",id,false);
+   if(!"DOCUMENT".equals(item.recordType()))throw new WorkflowViolation("record_type_denied");
+   if(!(signer&&digest.equals(item.fields().get("contentDigest"))&&store.reviewed(actor,item)))openDocument(actor,id,false);
+   var rows=jdbc.queryForList("SELECT language,body_html FROM medicuria_operations.document_renditions WHERE cell_id=? AND facility_id=? "+
+    "AND item_id=? AND content_digest=? ORDER BY item_version DESC LIMIT 1",actor.cell(),actor.facility(),id,digest);
+   if(rows.isEmpty()||!digest.equals(store.sha((String)rows.getFirst().get("body_html"))))throw new WorkflowViolation("not_found");
+   return Map.of("itemId",id.toString(),"contentDigest",digest,"language",rows.getFirst().get("language"),"html",rows.getFirst().get("body_html"));
+  });
+ }
  /**
   * Stores the rendition that will be signed. The digest and storage reference are derived here, never taken from the client.
   * On a signed document this only prepares the amended content; the signed version stays in force until AMEND.
@@ -229,6 +244,18 @@ public final class DocumentPrintService {
     printId,actor.cell(),actor.facility(),id,req.documentVersion(),document.get("rendition_version"),document.get("content_digest"),
     req.printKind(),copy,actor.actor(),req.commandId(),hash);
    return released(actor,id,printId,false);
+  });
+ }
+ /** The page of a print this person has just recorded, while it is still printable. It records nothing and gives no further copy number. */
+ public Map<String,Object> printed(OperationWorkflow.Actor actor,UUID id,UUID printId){
+  actor.require("m31:print");
+  return store.scoped(actor,()->{
+   String refused=refusal(row(actor,id));
+   if(refused!=null)throw new WorkflowViolation(refused);
+   if(Objects.requireNonNull(jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.document_print_releases WHERE cell_id=? AND facility_id=? "+
+     "AND item_id=? AND print_id=? AND actor_id=? AND released_at>clock_timestamp()-interval '10 minutes'",Long.class,actor.cell(),actor.facility(),
+     id,printId,actor.actor()))<1)throw new WorkflowViolation("not_found");
+   return released(actor,id,printId,true);
   });
  }
  private Map<String,Object> released(OperationWorkflow.Actor actor,UUID id,UUID printId,boolean replayed){

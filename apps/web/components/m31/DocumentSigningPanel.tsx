@@ -2,12 +2,12 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import styles from "../../app/workforce/operations/operations.module.css";
-import {STRINGS,reason,sha256Hex,uncertainOutcome} from "../../lib/m31/document-print";
+import {STRINGS,reason,renditionSrc,sha256Hex,uncertainOutcome} from "../../lib/m31/document-print";
 import type {ArchiveDetail,ArchiveRow} from "../../lib/m31/document-print";
 import {OperationsError,call} from "./TemplateFrame";
 
 /** What the server handed over: the stored bytes to sign, or the stored amended content of a signed document. */
-type Stored={itemId:string;itemVersion:number;status:string;contentDigest:string;language:"en"|"fr";html:string;amendmentReason?:string;previousRef?:string};
+type Stored={itemId:string;itemVersion:number;status:string;contentDigest:string;language:"en"|"fr";amendmentReason?:string;previousRef?:string};
 type Pending={path:string;key:string;commandId:string};
 /**
  * M31-S05: the signer opens the exact stored document (recorded by the server), this browser recomputes the SHA-256 of the
@@ -44,7 +44,9 @@ export function DocumentSigningPanel(){
   catch(e){if(mine===epoch.current)setNotice(reason(e instanceof Error?e.message:"",STRINGS[locale]));}
  },[locale]);
  const show=async(mine:number,d:Stored)=>{
-  const digest=await sha256Hex(d.html);
+  // hash what the frame will load, not a second copy of it
+  let digest:string|null=null;
+  try{const page=await fetch(renditionSrc(d.itemId,d.contentDigest),{credentials:"same-origin",cache:"no-store"});if(page.ok)digest=await sha256Hex(await page.text());}catch{/* shown as not verified */}
   if(mine!==epoch.current)return;
   setStored(d);setVerified(digest!==null&&digest===d.contentDigest);
  };
@@ -55,7 +57,7 @@ export function DocumentSigningPanel(){
    if(detail.status==="DOCUMENT_SIGNED"){
     const c=await call<Stored>("M31/documents/"+detail.itemId+"/content");
     if(mine!==epoch.current)return;
-    if(!c.html||c.contentDigest===detail.contentDigest)setNotice(t.document_amendment_not_stored);
+    if(!c.contentDigest||c.contentDigest===detail.contentDigest)setNotice(t.document_amendment_not_stored);
     else await show(mine,c);
    }else await show(mine,await call<Stored>("M31/documents/"+detail.itemId+"/signing-reviews",{method:"POST",
     body:{expectedVersion:detail.itemVersion,commandId:crypto.randomUUID()}}));
@@ -99,7 +101,7 @@ export function DocumentSigningPanel(){
    <dl><dt>{t.language}</dt><dd>{stored.language==="fr"?"Français":"English"}</dd>
     <dt>{t.digest}</dt><dd style={{overflowWrap:"anywhere"}}>{stored.contentDigest}</dd>
     {signing&&stored.amendmentReason&&<><dt>{t.amendmentReason}</dt><dd>{stored.amendmentReason}</dd><dt>{t.previousRef}</dt><dd>{stored.previousRef}</dd></>}</dl>
-   <iframe key={stored.itemId+stored.itemVersion} title={t.stored} srcDoc={stored.html} sandbox="" onLoad={()=>setShown(true)} className={styles.opsScreenOnly}
+   <iframe key={stored.itemId+stored.itemVersion} title={t.stored} src={renditionSrc(stored.itemId,stored.contentDigest)} sandbox="" onLoad={()=>setShown(true)} className={styles.opsScreenOnly}
     style={{width:"100%",height:"60vh",border:"1px solid currentColor",background:"#fff"}}/>
    {!verified&&<p role="alert">{t.notVerified}</p>}
    {verified&&<form onSubmit={e=>{e.preventDefault();if(!ready)return;

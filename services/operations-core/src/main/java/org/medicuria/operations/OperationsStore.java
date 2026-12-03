@@ -282,10 +282,13 @@ public final class OperationsStore {
  }
  /** The person signing must have been handed this very version; any later change to the document needs a new review. */
  void requireReviewed(OperationWorkflow.Actor actor,OperationWorkflow.Item item){
+  if(!reviewed(actor,item))throw new WorkflowViolation("document_not_reviewed");
+ }
+ boolean reviewed(OperationWorkflow.Actor actor,OperationWorkflow.Item item){
   Long seen=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE cell_id=? AND facility_id=? AND item_id=? "+
    "AND action=? AND actor_id=? AND item_version=? AND field_digest=?",Long.class,actor.cell(),actor.facility(),item.id(),
    SIGNING_REVIEW,actor.actor(),item.version(),sha(encode(new TreeMap<>(item.fields()))));
-  if(seen==null||seen<1)throw new WorkflowViolation("document_not_reviewed");
+  return seen!=null&&seen>0;
  }
  ESignatureProvider.SignatureRequest signatureRequest(OperationWorkflow.Actor actor,UUID id){
   return scoped(actor,()->{

@@ -2,14 +2,14 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import styles from "../../app/workforce/operations/operations.module.css";
-import {STRINGS,reason,uncertainOutcome} from "../../lib/m31/document-print";
+import {STRINGS,reason,renditionSrc,uncertainOutcome} from "../../lib/m31/document-print";
 import type {ArchiveRow} from "../../lib/m31/document-print";
 import type {Definition} from "../../lib/m31/template-designer";
 import {PreviewField} from "./TemplatePreview";
 import {OperationsError,call} from "./TemplateFrame";
 
 type Content={itemId:string;itemVersion:number;status:string;definition:Definition;values:Record<string,string>;language:"en"|"fr";
- contentDigest?:string;storageRef?:string;html?:string};
+ contentDigest?:string;storageRef?:string};
 type Attempt={key:string;commandId:string};
 /**
  * M31-S04: fills a document from its published template. The server renders and stores the exact document, and derives the
@@ -75,8 +75,8 @@ export function DocumentContentPanel(){
     <button type="submit" className={styles.opsPrimary}>{busy?t.busy:t.save}</button>
    </fieldset>
   </form>}
-  {content?.html&&<div><h3>{t.stored}</h3>
+  {content?.contentDigest&&<div><h3>{t.stored}</h3>
    <dl><dt>{t.digest}</dt><dd style={{overflowWrap:"anywhere"}}>{content.contentDigest}</dd><dt>{t.storageRef}</dt><dd style={{overflowWrap:"anywhere"}}>{content.storageRef}</dd></dl>
-   <iframe title={t.stored} srcDoc={content.html} sandbox="" className={styles.opsScreenOnly} style={{width:"100%",height:"40vh",border:"1px solid currentColor",background:"#fff"}}/></div>}
+   <iframe title={t.stored} src={renditionSrc(content.itemId,content.contentDigest!)} sandbox="" className={styles.opsScreenOnly} style={{width:"100%",height:"40vh",border:"1px solid currentColor",background:"#fff"}}/></div>}
  </section>;
 }

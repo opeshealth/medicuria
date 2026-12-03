@@ -130,6 +130,16 @@ final class M31DocumentSigningPgTest {
   assertEquals("DOCUMENT_DRAFT",current(d.id()).status());assertEquals(0,count("document_versions",d.id()));assertEquals(0,audits(d.id(),"SIGN"));
   assertEquals("DOCUMENT_SIGNED",signing.sign(checker,d.id(),next).get("status"));
  }
+ @Test void theStoredPageIsShownToItsAuthorAndToASignerWhoOpenedItForSignature(){
+  ready();var d=stored("en","First");String digest=(String)d.fields().get("contentDigest");
+  Object bytes=service.rendition(maker,d.id(),digest).get("html");assertEquals(digest,store.sha((String)bytes));
+  var signer=actor(fac,B,"m31:sign","m31:read");
+  assertEquals("capability_denied",code(()->service.rendition(signer,d.id(),digest)),"not before opening it for signature");
+  review(signer,d);assertEquals(bytes,service.rendition(signer,d.id(),digest).get("html"));
+  assertEquals("capability_denied",code(()->service.rendition(actor(fac,B,"m31:read"),d.id(),digest)));
+  assertEquals("not_found",code(()->service.rendition(maker,d.id(),"f".repeat(64))));assertEquals("not_found",code(()->service.rendition(maker,d.id(),"x")));
+  assertEquals("not_found",code(()->service.rendition(actor(UUID.randomUUID(),A,"m31:create"),d.id(),digest)));
+ }
  @Test void contentThatWasNeverStoredCannotBeReviewedOrSigned(){
   ready();var bare=create("DOCUMENT",Map.of("title","Bare","templateRef",template().id().toString(),"contentDigest","a".repeat(64),
    "storageRef","s3-doc","retentionCode",retention(),"language","en"));

@@ -9,6 +9,7 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {createServer} from "node:http";
 import {once} from "node:events";
+import {viewHeaders} from "../apps/web/lib/m31/stored-view.mjs";
 
 const require=createRequire(import.meta.url);
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
@@ -20,7 +21,7 @@ const DRAFT="11111111-1111-4111-8111-111111111111",SIGNED="22222222-2222-4222-82
 const sha=t=>createHash("sha256").update(t,"utf8").digest("hex");
 const bytes={[DRAFT]:'<article lang="fr"><h1>Résumé à signer</h1><script>parent.scriptRan=true</script></article>',[SIGNED]:'<article lang="en"><h1>Amended text</h1></article>'};
 const state={[DRAFT]:"DOCUMENT_DRAFT",[SIGNED]:"DOCUMENT_SIGNED"},version={[DRAFT]:2,[SIGNED]:5};
-const posts=[];let tamper=false,lose=false,refuse=null,prepared=false,server,browser,checks=0;const pass=()=>checks++;
+const posts=[],views=[];let tamper=false,lose=false,refuse=null,prepared=false,server,browser,checks=0;const pass=()=>checks++;
 const row=id=>({itemId:id,title:id===DRAFT?"Synthetic draft":"Synthetic letter",status:state[id],itemVersion:version[id],documentVersion:id===SIGNED?3:null,contentDigest:id===SIGNED?"a".repeat(64):null});
 const versions=id=>id===SIGNED?[{documentVersion:3,disposition:"SIGNED",language:"en",contentDigest:"a".repeat(64),retentionCode:"RC-1",recordedAt:"2026-12-02T08:00:00Z"}]:[];
 const handed=id=>({itemId:id,itemVersion:version[id],status:state[id],contentDigest:sha(bytes[id]),language:id===DRAFT?"fr":"en",title:"t",html:bytes[id]+(tamper?"<p>changed</p>":"")});
@@ -36,8 +37,10 @@ try{
   (error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString("errors-only"))):resolve()));
  server=createServer(async(req,res)=>{
   const url=new URL(req.url,"http://localhost"),p=url.pathname.replace("/api/operations/proxy/","");
-  if(url.pathname==="/"){res.setHeader("content-type","text/html");res.end('<!doctype html><html lang="en"><meta charset="utf-8"><title>Synthetic M31-S05</title><body><div id="root"></div><script src="/bundle.js"></script></body></html>');return;}
+  if(url.pathname==="/"){res.setHeader("content-type","text/html");res.setHeader("set-cookie","ops=1; HttpOnly; SameSite=Strict");res.end('<!doctype html><html lang="en"><meta charset="utf-8"><title>Synthetic M31-S05</title><body><div id="root"></div><script src="/bundle.js"></script></body></html>');return;}
   if(url.pathname==="/bundle.js"){res.setHeader("content-type","application/javascript");res.end(await readFile(path.join(temporary,"bundle.js")));return;}
+  const v=/^\/api\/operations\/m31\/documents\/([0-9a-f-]{36})\/renditions\/([0-9a-f]{64})$/.exec(url.pathname);
+  if(v){if(!req.headers.cookie?.includes("ops=1")){reply(res,401,{error:"identity_denied"});return;}views.push(req.headers["sec-fetch-dest"]);res.writeHead(200,viewHeaders("renditions"));res.end(bytes[v[1]]+(tamper?"<p>changed</p>":""));return;}
   if(p==="M31/documents"){reply(res,200,[row(DRAFT),row(SIGNED)]);return;}
   const m=/^M31\/documents\/([0-9a-f-]{36})(\/[a-z-]+)?$/.exec(p);
   if(m&&!m[2]){reply(res,200,{...row(m[1]),versions:versions(m[1]),prints:[]});return;}
@@ -68,7 +71,7 @@ try{
  tamper=true;await open.click();await page.getByRole("alert").filter({hasText:"could not be checked against its SHA-256"}).waitFor();assert.equal(await sign.count(),0);tamper=false;pass();
  // the signer sees the stored bytes, then confirms reading them
  await open.click();await page.frameLocator("iframe").getByRole("heading",{name:"Résumé à signer"}).waitFor();
- assert.equal(await page.evaluate(()=>window.scriptRan),undefined);assert.equal(await page.locator("iframe").getAttribute("srcdoc"),bytes[DRAFT]);
+ assert.equal(await page.evaluate(()=>window.scriptRan),undefined);assert.equal(await page.locator("iframe").getAttribute("srcdoc"),null);assert.ok(views.includes("iframe")&&views.includes("empty"));
  assert.deepEqual(sent("/signing-reviews").map(x=>x.body.expectedVersion),[2,2]);
  await page.getByLabel(/Verified signature reference/).fill("SIG-1");assert.equal(await sign.isDisabled(),true);
  await confirmRead();assert.equal(await sign.isDisabled(),false);assert.equal(await page.locator("input[name*=igest]").count(),0);pass();

@@ -778,6 +778,36 @@
       "type": "string"
      }
     }
+   },
+   "StoredRendition": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "itemId",
+     "contentDigest",
+     "language",
+     "html"
+    ],
+    "properties": {
+     "itemId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "contentDigest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+     },
+     "language": {
+      "type": "string",
+      "enum": [
+       "en",
+       "fr"
+      ]
+     },
+     "html": {
+      "type": "string"
+     }
+    }
    }
   }
  },
@@ -1636,6 +1666,219 @@
      "idempotency_collision",
      "idempotency_result_superseded",
      "document_amendment_not_stored"
+    ]
+   }
+  },
+  "/api/v1/operations/M31/documents/{itemId}/renditions/{contentDigest}": {
+   "get": {
+    "operationId": "DocumentPrintApi_get_rendition",
+    "tags": [
+     "DocumentPrintApi"
+    ],
+    "summary": "Stored bytes with this digest, for an author of the open document or a signer who opened this version for signature",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "DocumentPrintApi",
+    "x-required-permission": "m31:create",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "parameters": [
+     {
+      "name": "itemId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "contentDigest",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{64}$"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Authorized response. Never cached.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StoredRendition"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant, missing permission or missing independent evidence.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in the caller facility.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "State, version, content or idempotency conflict.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Operations database or required provider unavailable.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "x-conflict-codes": [
+     "document_content_frozen"
+    ]
+   }
+  },
+  "/api/v1/operations/M31/documents/{itemId}/print-releases/{printId}": {
+   "get": {
+    "operationId": "DocumentPrintApi_get_printed",
+    "tags": [
+     "DocumentPrintApi"
+    ],
+    "summary": "Page of a print the caller recorded in the last 10 minutes; records nothing",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "DocumentPrintApi",
+    "x-required-permission": "m31:print",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "parameters": [
+     {
+      "name": "itemId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "printId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Authorized response. Never cached.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PrintRelease"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed request or invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant, missing permission or missing independent evidence.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in the caller facility.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "State, version, content or idempotency conflict.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Operations database or required provider unavailable.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "x-conflict-codes": [
+     "document_not_signed",
+     "document_version_superseded",
+     "document_signature_revoked",
+     "document_not_printable"
     ]
    }
   }
