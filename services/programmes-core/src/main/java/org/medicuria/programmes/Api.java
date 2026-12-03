@@ -15,8 +15,8 @@ import org.medicuria.programmes.Domain.*;
 @RequestMapping("/api/v1/programmes")
 public class Api {
  private static final String K="Idempotency-Key";
- private final Clock clock;private final Governance g;private final Exchange x;private final FacilitySettings settings;private final Surveillance sur;
- public Api(Clock clock,Governance g,Exchange x,FacilitySettings settings,Surveillance sur){this.clock=clock;this.g=g;this.x=x;this.settings=settings;this.sur=sur;}
+ private final Clock clock;private final Governance g;private final Exchange x;private final FacilitySettings settings;private final Surveillance sur;private final HealthIds hid;
+ public Api(Clock clock,Governance g,Exchange x,FacilitySettings settings,Surveillance sur,HealthIds hid){this.hid=hid;this.clock=clock;this.g=g;this.x=x;this.settings=settings;this.sur=sur;}
  private Actor actor(Jwt j){return Platform.actorFrom(j,clock.instant());}
  private static UUID key(String h){
   if(h==null)throw new Violation("idempotency_key_required");
@@ -79,8 +79,14 @@ public class Api {
  @GetMapping("/sur/cases/{id}") public ResponseEntity<Map<String,Object>> surCase(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(sur.caseDetail(actor(j),id));}
  @PostMapping("/sur/cases/{id}/revision") public ResponseEntity<Object> surCaseRevise(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody Surveillance.CaseRevision b,@AuthenticationPrincipal Jwt j){return out(sur.reviseCase(actor(j),key(k),id,req(b)));}
  @PostMapping("/sur/cases/{id}/notification") public ResponseEntity<Object> surCaseNotify(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody Surveillance.Notify b,@AuthenticationPrincipal Jwt j){return out(sur.notifyCase(actor(j),key(k),id,req(b)));}
- @GetMapping("/sur/reports") public ResponseEntity<Map<String,Object>> surReports(@AuthenticationPrincipal Jwt j){return ok(sur.reports(actor(j)));}
+ @GetMapping("/sur/reports") public ResponseEntity<Map<String,Object>> surReports(@RequestParam(required=false)String programme,@AuthenticationPrincipal Jwt j){return ok(sur.reports(actor(j),programme));}
  @PostMapping("/sur/reports/roster") public ResponseEntity<Object> surRoster(@RequestHeader(value=K,required=false)String k,@RequestBody Surveillance.RosterRequest b,@AuthenticationPrincipal Jwt j){return out(sur.addRoster(actor(j),key(k),req(b)));}
  @PostMapping("/sur/reports/drafts") public ResponseEntity<Object> surDraft(@RequestHeader(value=K,required=false)String k,@RequestBody Surveillance.DraftRequest b,@AuthenticationPrincipal Jwt j){return out(sur.draftReport(actor(j),key(k),req(b)));}
  @PostMapping("/sur/reports/{id}/decision") public ResponseEntity<Object> surReportDecision(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody Surveillance.ReportDecision b,@AuthenticationPrincipal Jwt j){return out(sur.decideReport(actor(j),key(k),id,req(b)));}
+
+ @PostMapping("/health-ids/lookup") public ResponseEntity<Map<String,Object>> hidLookup(@RequestBody HealthIds.Lookup b,@AuthenticationPrincipal Jwt j){return ok(hid.lookup(actor(j),req(b)));}
+ @PostMapping("/health-ids/match") public ResponseEntity<Map<String,Object>> hidMatch(@RequestBody HealthIds.Demographics b,@AuthenticationPrincipal Jwt j){return ok(hid.match(actor(j),req(b)));}
+ @PostMapping("/health-ids/links") public ResponseEntity<Object> hidLink(@RequestHeader(value=K,required=false)String k,@RequestBody HealthIds.LinkRequest b,@AuthenticationPrincipal Jwt j){return out(hid.link(actor(j),key(k),req(b)));}
+ @GetMapping("/health-ids/requests") public ResponseEntity<Map<String,Object>> hidRequests(@RequestParam(required=false)UUID patient,@AuthenticationPrincipal Jwt j){return ok(hid.requests(actor(j),patient));}
+ @PostMapping("/health-ids/requests") public ResponseEntity<Object> hidRequest(@RequestHeader(value=K,required=false)String k,@RequestBody HealthIds.IssueRequest b,@AuthenticationPrincipal Jwt j){return out(hid.request(actor(j),key(k),req(b)));}
 }

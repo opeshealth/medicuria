@@ -5,7 +5,7 @@ import type {ReactNode} from "react";
 import styles from "../offline/offline.module.css";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {PatientPicker} from "../shared-pickers/pickers";
-import {SUR_PAGES,word,type SurSlug} from "../../lib/programmes/pages";
+import {MAL_PAGES,SUR_PAGES,word,type MalSlug,type SurSlug} from "../../lib/programmes/pages";
 import {Badge,Decide,Loaded,Pager,Pick,Table,Text,lines,s,useCommand,useData,when,type Ctx,type Paged,type Row} from "./ExchangeWorkspace";
 
 /** The surveillance pages reuse the exchange page kit. The service decides every rule; the page shows the state and sends one command at a time. */
@@ -53,9 +53,9 @@ function Signals({c}:{c:Ctx}){
 }
 
 // ---- SUR-F-P04 and SUR-F-P03 share the case list
-function CaseList({c,notify}:{c:Ctx;notify?:boolean}){
+function CaseList({c,notify,programme,readOnly}:{c:Ctx;notify?:boolean;programme?:string;readOnly?:boolean}){
  const [condition,setCondition]=useState(""),[state,setState]=useState(notify?"confirmed":""),[page,setPage]=useState(0),[open,setOpen]=useState<string|null>(null);
- const q=`sur/cases?page=${page}&size=25`+(condition?"&condition="+encodeURIComponent(condition):"")+(state?"&state="+state:"");
+ const q=`sur/cases?page=${page}&size=25`+(condition?"&condition="+encodeURIComponent(condition):"")+(state?"&state="+state:"")+(programme?"&programme="+programme:"");
  const {r,reload}=useData<Paged>(q);
  return <>
   <section className={styles.panel}><div className={styles.formGrid}>
@@ -65,14 +65,14 @@ function CaseList({c,notify}:{c:Ctx;notify?:boolean}){
     ["notifyDueAt","Notify by","Notifier avant"],["notifiedRevision","Notified revision","Révision notifiée"],["notificationState","Delivery","Envoi"]]}
     action={x=><><span>{x.notificationOverdue===true&&<Badge v={c.w("overdue")}/>}</span><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setOpen(open===x.id?null:String(x.id))}>{c.w("details")}</button></>}/>
     <Pager c={c} p={d} set={setPage}/></>}</Loaded></section>
-  {open&&<CaseDetail key={open} c={c} id={open} notify={notify} after={reload}/>}</>;
+  {open&&<CaseDetail key={open} c={c} id={open} notify={notify} readOnly={readOnly} after={reload}/>}</>;
 }
-function CaseDetail({c,id,notify,after}:{c:Ctx;id:string;notify?:boolean;after:()=>void}){
+function CaseDetail({c,id,notify,readOnly,after}:{c:Ctx;id:string;notify?:boolean;readOnly?:boolean;after:()=>void}){
  const {r,reload}=useData<Row>("sur/cases/"+id);const done=()=>{reload();after();};
  return <section className={styles.panel}><Loaded c={c} r={r} reload={reload}>{k=><>
   <h2>{s(k.episodeRef)} <Badge v={k.state}/></h2>
   <p>{c.w("condition")}: {s(k.conditionCode)} · {s(k.classification)} · {L(c,"Onset","Début")}: {s(k.onsetDate)} · {L(c,"Reporting area","Zone de déclaration")}: {s(k.reportingArea)} · {c.w("revision")} {s(k.revision)}</p>
-  {notify?<NotifyForm c={c} k={k} after={done}/>:<ReviseForm c={c} k={k} after={done}/>}
+  {readOnly?null:notify?<NotifyForm c={c} k={k} after={done}/>:<ReviseForm c={c} k={k} after={done}/>}
   <h3>{c.w("history")}</h3>
   <Table c={c} rows={(k.history as Row[])??[]} cols={[["recordedAt","Recorded","Enregistré"],["revision","Revision","Révision"],["action","Action","Action"],["state","State","État"],["classification","Classification","Classification"],["reason","Reason","Motif"],["eventId","Event","Événement"],["fallbackRef","Fallback","Voie de secours"]]}/>
   <Table c={c} rows={(k.signals as Row[])??[]} cols={[["observedAt","Signal","Signal"],["signalType","Type","Type"],["sourceRef","Source","Source"],["status","Status","Statut"]]}/>
@@ -109,8 +109,8 @@ function NotifyForm({c,k,after}:{c:Ctx;k:Row;after:()=>void}){
 }
 
 // ---- SUR-F-P10
-function Reports({c}:{c:Ctx}){
- const {r,reload}=useData<{items:Row[]}>("sur/reports");
+function Reports({c,programme}:{c:Ctx;programme?:string}){
+ const {r,reload}=useData<{items:Row[]}>("sur/reports"+(programme?"?programme="+programme:""));
  const [f,setF]=useState<Record<string,string>>({});const cmd=useCommand(c,reload);
  return <>
   <section className={styles.panel}><h2>{c.w("roster")}</h2><Loaded c={c} r={r} reload={reload}>{d=>d.items.length?<>{d.items.map(x=><RosterRow key={String(x.id)} c={c} x={x} after={reload}/>)}</>
@@ -146,18 +146,27 @@ function SubmitDraft({c,v,after}:{c:Ctx;v:Row;after:()=>void}){
 
 const BODY:Record<SurSlug,(p:{c:Ctx})=>ReactNode>={signals:Signals,notification:({c})=><CaseList c={c} notify/>,"line-list":({c})=><CaseList c={c}/>,"zero-report":Reports};
 
+const MAL_BODY:Record<MalSlug,(p:{c:Ctx})=>ReactNode>={cases:({c})=><CaseList c={c} programme="MAL" readOnly/>,"case-review":({c})=><CaseList c={c} programme="MAL"/>,report:({c})=><Reports c={c} programme="MAL"/>};
+
+/** Malaria pages are views over the surveillance kernel: the same cases and reports, filtered by the programme named on each approved condition. */
+export function MalariaWorkspace({slug}:{slug:MalSlug}){
+ return <Frame pages={MAL_PAGES} base="/workforce/programmes/mal/" slug={slug} eyebrow="malEyebrow" nav="malNav" Body={MAL_BODY[slug]}/>;
+}
 export function SurveillanceWorkspace({slug}:{slug:SurSlug}){
+ return <Frame pages={SUR_PAGES} base="/workforce/programmes/sur/" slug={slug} eyebrow="surEyebrow" nav="surNav" Body={BODY[slug]}/>;
+}
+function Frame({pages,base,slug,eyebrow,nav,Body}:{pages:{slug:string;id:string;en:string;fr:string;introEn:string;introFr:string}[];base:string;slug:string;eyebrow:string;nav:string;Body:(p:{c:Ctx})=>ReactNode}){
  const [lang,setLang]=useShellLanguage();
  useEffect(()=>{document.documentElement.lang=lang;},[lang]);
  const c:Ctx={lang,w:k=>word(lang,k)};
- const page=SUR_PAGES.find(p=>p.slug===slug)!;const Body=BODY[slug];
+ const page=pages.find(p=>p.slug===slug)!;
  return <div className={styles.root}><div className={styles.shell}>
   <header className={styles.header}><div className={styles.headerText}>
-   <p className={styles.eyebrow} data-programme-page={page.id}>{c.w("surEyebrow")} · {page.id}</p>
+   <p className={styles.eyebrow} data-programme-page={page.id}>{c.w(eyebrow)} · {page.id}</p>
    <h1 className={styles.title}>{lang==="fr"?page.fr:page.en}</h1><p className={styles.intro}>{lang==="fr"?page.introFr:page.introEn}</p></div>
    <div className={styles.langBox}><label htmlFor="s-lang">{c.w("language")}</label>
     <select id="s-lang" className={styles.input} value={lang} onChange={e=>setLang(e.target.value==="fr"?"fr":"en")}><option value="en">English</option><option value="fr">Français</option></select></div></header>
-  <nav aria-label={c.w("surNav")}><ul className={styles.nav}>{SUR_PAGES.map(p=><li key={p.slug}><Link href={"/workforce/programmes/sur/"+p.slug} aria-current={p.slug===slug?"page":undefined}>{lang==="fr"?p.fr:p.en}</Link></li>)}</ul></nav>
+  <nav aria-label={c.w(nav)}><ul className={styles.nav}>{pages.map(p=><li key={p.slug}><Link href={base+p.slug} aria-current={p.slug===slug?"page":undefined}>{lang==="fr"?p.fr:p.en}</Link></li>)}</ul></nav>
   <main id="content" tabIndex={-1}><Body c={c}/></main>
  </div></div>;
 }

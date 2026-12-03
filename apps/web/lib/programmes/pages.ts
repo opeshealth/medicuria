@@ -71,6 +71,12 @@ const ERR:Record<string,[string,string]>={
  zero_not_allowed:["A zero report needs a complete period with no case.","Un rapport zéro demande une période complète sans cas."],
  zero_attestation_required:["No case was found: confirm the zero report explicitly.","Aucun cas trouvé : confirmez explicitement le rapport zéro."],
  source_changed:["Cases changed since the draft. Draft again.","Les cas ont changé depuis le brouillon. Refaites le brouillon."],
+ health_id_off:["OHN Health ID search is off for this hospital. Registration and care continue.","La recherche d'identifiant de santé OHN est désactivée pour cet hôpital. L'enregistrement et les soins continuent."],
+ ohn_unavailable:["OHN is not reachable. Care continues; link the Health ID later.","OHN est injoignable. Les soins continuent ; liez l'identifiant de santé plus tard."],
+ health_id_not_found:["OHN does not know this Health ID or it is not active.","OHN ne connaît pas cet identifiant de santé ou il n'est pas actif."],
+ ohn_refused:["OHN refused the request.","OHN a refusé la demande."],
+ health_id_already_linked:["This patient already has an OHN Health ID link.","Ce patient a déjà un lien d'identifiant de santé OHN."],
+ request_pending:["A Health ID request already waits for this patient.","Une demande d'identifiant de santé attend déjà pour ce patient."],
  report_route_required:["No active reporting route covers this unit and period.","Aucun circuit de rapport actif ne couvre cette unité et cette période."]
 };
 export function errorText(lang:Lang,code:string){const e=ERR[code];return e?e[lang==="fr"?1:0]:(lang==="fr"?"Refusé : ":"Refused: ")+code;}
@@ -93,6 +99,10 @@ const W:Record<string,[string,string]>={
  unlink:["Propose unlink","Proposer la suppression du lien"],settings:["Exchange settings","Paramètres d'échange"],nav:["Exchange pages","Pages d'échange"],
  eyebrow:["Health programmes · OHN exchange","Programmes de santé · échange OHN"],payloadHidden:["Your role cannot see the content.","Votre rôle ne permet pas de voir le contenu."],
  counts:["Messages by state","Messages par état"],
+ healthId:["OHN Health ID","Identifiant de santé OHN"],findHealthId:["Find at OHN","Rechercher auprès d'OHN"],linkHealthId:["Propose this link","Proposer ce lien"],
+ requestHealthId:["Request a new Health ID from OHN","Demander un nouvel identifiant de santé à OHN"],matchDemo:["Search OHN by name and birth date","Rechercher auprès d'OHN par nom et date de naissance"],
+ uncertain:["Possible matches only. Resolve a candidate's Health ID before linking; a second person approves.","Correspondances possibles seulement. Vérifiez l'identifiant de santé d'un candidat avant de lier ; une seconde personne approuve."],
+ malEyebrow:["Health programmes · Malaria","Programmes de santé · Paludisme"],malNav:["Malaria pages","Pages du paludisme"],
  surEyebrow:["Health programmes · Surveillance","Programmes de santé · Surveillance"],surNav:["Surveillance pages","Pages de surveillance"],
  conditions:["Approved conditions","Affections approuvées"],condition:["Condition","Affection"],accept:["Route to a case","Rattacher à un cas"],dismiss:["Dismiss","Écarter"],
  raise:["Record a signal","Enregistrer un signal"],classify:["Classify","Classer"],correct:["Correct","Corriger"],retract:["Retract","Retirer"],reopen:["Reopen","Rouvrir"],
@@ -121,3 +131,18 @@ export const SUR_PAGES:{slug:SurSlug;id:string;en:string;fr:string;introEn:strin
   introFr:"Rapports attendus par période. Un zéro est explicite et possible seulement pour une période complète ; une correction tardive remplace le rapport précédent après l'approbation d'une seconde personne."}
 ];
 export const surPageOf=(slug:string)=>SUR_PAGES.find(p=>p.slug===slug);
+
+/** Malaria pages over the surveillance kernel. Malaria keeps no case or report of its own; an approved condition lists MAL among its programmes. */
+export type MalSlug="cases"|"case-review"|"report";
+export const MAL_PAGES:{slug:MalSlug;id:string;en:string;fr:string;introEn:string;introFr:string}[]=[
+ {slug:"cases",id:"MAL-F-P05",en:"Malaria case and episode register",fr:"Registre des cas et épisodes de paludisme",
+  introEn:"Malaria cases of the facility, read from the shared surveillance case record. Nothing is listed until a condition approved for MAL exists.",
+  introFr:"Cas de paludisme de l'établissement, lus dans le dossier de cas partagé de la surveillance. Rien n'apparaît tant qu'aucune affection approuvée pour MAL n'existe."},
+ {slug:"case-review",id:"MAL-F-P06",en:"Malaria case classification and correction",fr:"Classement et correction des cas de paludisme",
+  introEn:"Classify, correct or retract a malaria case with the approved classifications. Each change is a new revision; a notified case sends its correction at once.",
+  introFr:"Classez, corrigez ou retirez un cas de paludisme avec les classifications approuvées. Chaque changement est une nouvelle révision ; un cas notifié envoie sa correction aussitôt."},
+ {slug:"report",id:"MAL-F-P14",en:"Facility malaria report and correction",fr:"Rapport de paludisme de l'établissement et correction",
+  introEn:"Malaria reports of the facility from the shared report kernel: explicit zero, completeness, two-person submission and superseding corrections through the reporting route.",
+  introFr:"Rapports de paludisme de l'établissement issus du noyau de rapports partagé : zéro explicite, complétude, soumission à deux personnes et corrections qui remplacent la version précédente par le circuit de rapport."}
+];
+export const malPageOf=(slug:string)=>MAL_PAGES.find(p=>p.slug===slug);

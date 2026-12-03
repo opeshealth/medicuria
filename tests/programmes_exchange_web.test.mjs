@@ -55,3 +55,18 @@ test("surveillance commands are allowlisted and the browser cannot write a case 
  assert.equal(query("GET","sur/cases",new URLSearchParams("state=confirmed&page=0"))?.toString(),"state=confirmed&page=0");
  assert.equal(query("GET","sur/cases",new URLSearchParams("patient=x")),null);
 });
+test("the OHN Health ID calls are allowlisted and only the request list is readable",()=>{
+ for(const p of ["health-ids/lookup","health-ids/match","health-ids/links","health-ids/requests"])assert.ok(allowed("POST",p),p);
+ assert.ok(allowed("GET","health-ids/requests"));assert.ok(!allowed("GET","health-ids/lookup"));assert.ok(!allowed("POST","health-ids/issue"));
+ assert.equal(query("GET","health-ids/requests",new URLSearchParams("patient="+id))?.toString(),"patient="+id);
+ for(const k of ["health_id_off","ohn_unavailable","health_id_not_found"])assert.notEqual(errorText("en",k),errorText("fr",k));
+});
+test("malaria pages are views over the surveillance kernel",async()=>{
+ const {MAL_PAGES}=await import("../apps/web/lib/programmes/pages.ts");
+ assert.deepEqual(MAL_PAGES.map(p=>p.id),["MAL-F-P05","MAL-F-P06","MAL-F-P14"]);
+ const reg=JSON.parse(readFileSync("registers/health-programmes.json","utf8"));
+ for(const p of MAL_PAGES){assert.ok(p.en!==p.fr&&p.introEn&&p.introFr,p.id);assert.equal(reg.pages.find(x=>x.id===p.id).route,"/workforce/programmes/mal/"+p.slug,p.id);}
+ const src=readFileSync("apps/web/components/programmes/SurveillanceWorkspace.tsx","utf8");
+ assert.ok(src.includes('programme="MAL"')&&!/mal_cases|malaria_cases/.test(src),"no separate malaria record");
+ assert.equal(query("GET","sur/reports",new URLSearchParams("programme=MAL"))?.toString(),"programme=MAL");
+});

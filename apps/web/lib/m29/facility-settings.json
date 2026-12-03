@@ -4046,5 +4046,27 @@
   "web": {
    "read": ""
   }
+ },
+ {
+  "key": "programmes.health_id_link",
+  "module": "PROGRAMMES",
+  "labelEn": "OHN Health ID search, link and request (0 off, 1 on)",
+  "labelFr": "Recherche, liaison et demande d'identifiant de santé OHN (0 désactivé, 1 activé)",
+  "type": "integer",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "programmes-core",
+  "readApi": "GET /api/v1/programmes/facility-settings",
+  "writeApi": "POST /api/v1/programmes/facility-settings/{settingKey}",
+  "screenId": "X-F-P08",
+  "permission": "programmes:settings:manage",
+  "effect": "immediate",
+  "basis": "Off by default by product decision: OHN issues Health IDs; the hospital turns the link on once its OHN connection is approved.",
+  "state": "working",
+  "web": {
+   "read": ""
+  }
  }
 ]

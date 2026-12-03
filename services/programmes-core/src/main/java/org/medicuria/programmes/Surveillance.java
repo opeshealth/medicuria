@@ -279,10 +279,13 @@ public class Surveillance {
  public record RosterRequest(String reportCode,String orgUnit,LocalDate periodStart,LocalDate periodEnd,Instant dueAt,List<String> conditions,UUID routeId,String reason){}
  public record DraftRequest(UUID rosterId,Boolean zeroAttestation,String reason){}
  public record ReportDecision(Long expectedVersion,Boolean approve,String approvalRef,String reason){}
- public Map<String,Object> reports(Actor a){
+ /** Programme views (for example MAL) see the reports that count at least one condition approved for that programme. */
+ public Map<String,Object> reports(Actor a,String programme){
   a.require(Perm.SURVEILLANCE_READ);
+  if(programme!=null)code(programme,"programme");
   return db.scoped(a,()->{
-   var roster=db.rows("SELECT * FROM "+S+"sur_report_roster ORDER BY period_start DESC,report_code LIMIT 200");
+   var roster=db.rows("SELECT * FROM "+S+"sur_report_roster r WHERE ?::text IS NULL OR EXISTS(SELECT 1 FROM "+S+"sur_conditions d WHERE d.status='ACTIVE' AND d.code=ANY(r.conditions) AND ?=ANY(d.programmes)) "+
+    "ORDER BY period_start DESC,report_code LIMIT 200",programme,programme);
    Instant now=db.clock.instant();
    for(var r:roster){
     var revs=db.rows("SELECT * FROM "+S+"sur_report_revisions WHERE roster_id=? ORDER BY revision DESC",r.get("id"));

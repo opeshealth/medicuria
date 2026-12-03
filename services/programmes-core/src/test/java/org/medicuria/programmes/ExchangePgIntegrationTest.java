@@ -420,7 +420,7 @@ class ExchangePgIntegrationTest {
   assertEquals("zero_not_allowed",code(()->s.draftReport(maker,k(),new Surveillance.DraftRequest(id(roster),true,"Synthetic zero report"))));
   var cs=b(s.reviewSignal(maker,k(),id(open),new Surveillance.Review(v(open),"ACCEPT","Synthetic review")));UUID c=UUID.fromString(String.valueOf(cs.get("caseId")));
   var kk=s.caseDetail(maker,c);s.reviseCase(maker,k(),c,new Surveillance.CaseRevision(v(kk),"CLASSIFY","SYN-confirmed",null,null,null,null,"Synthetic classification"));
-  var listed=(List<Map<String,Object>>)s.reports(maker).get("items");assertEquals(Boolean.TRUE,listed.getFirst().get("stale"),"the submitted zero no longer matches the cases");
+  var listed=(List<Map<String,Object>>)s.reports(maker,"MAL").get("items");assertEquals(0,((List<?>)s.reports(maker,"TB").get("items")).size(),"a programme sees only its own reports");assertEquals(Boolean.TRUE,listed.getFirst().get("stale"),"the submitted zero no longer matches the cases");
   var late=b(s.draftReport(maker,k(),new Surveillance.DraftRequest(id(roster),null,"Synthetic late revision")));
   assertEquals("COMPLETE",late.get("completeness"));assertEquals(1,((Number)late.get("total")).intValue());
   assertEquals(1,((Number)((Map<String,Object>)((Map<String,Object>)late.get("cells")).get("SYN-COND")).get("SYN-confirmed")).intValue());
@@ -429,5 +429,35 @@ class ExchangePgIntegrationTest {
   UUID e2=UUID.fromString(String.valueOf(second.get("eventId")));
   assertEquals(e1,admin.queryForObject("SELECT supersedes_event_id FROM "+T+"outbox_messages WHERE event_id=?",UUID.class,e2));
   assertThrows(DataAccessException.class,()->admin.update("UPDATE "+T+"sur_report_revisions SET total=5 WHERE id=?",id(late)));
+ }
+
+ // ---- OHN Health ID (OHN-02 issues, OHN-03 matches; Medicuria links and never invents)
+ @Test void ohnHealthIdsAreFoundLinkedByTwoPeopleAndRequestedNeverInvented(){
+  var h=new HealthIds(db,ohn,g);UUID patient=k(),other=k();String hid="HID-"+k();
+  assertEquals("health_id_off",code(()->h.lookup(maker,new HealthIds.Lookup(hid))),"off by default");
+  assertEquals("health_id_off",code(()->h.request(maker,k(),new HealthIds.IssueRequest(other,k(),k(),"fr","Synthetic request"))));
+  settings.change(maker,k(),"health_id_link",new FacilitySettings.Change(1L,0L,"Synthetic switch on"));
+  assertEquals("not_configured",code(()->h.lookup(maker,new HealthIds.Lookup(hid))));
+  assertEquals("invalid_field",code(()->h.lookup(maker,new HealthIds.Lookup("12345"))));
+  connect("ohn_event",DIAG);
+  assertEquals("health_id_not_found",code(()->h.link(maker,k(),new HealthIds.LinkRequest(patient,hid,null,"Synthetic link"))));
+  peer.healthIds.put(hid,k().toString());
+  var link=b(h.link(maker,k(),new HealthIds.LinkRequest(patient,hid,null,"Synthetic link")));
+  assertEquals("PROPOSED",link.get("status"));assertEquals("OHN",link.get("issuer"));assertEquals("ISSUER_CONFIRMED",link.get("assurance"));
+  assertEquals("second_person_required",code(()->g.decideLink(maker,k(),id(link),new LinkDecision(v(link),"APPROVE","Same person"))));
+  g.decideLink(checker,k(),id(link),new LinkDecision(v(link),"APPROVE","Synthetic check"));
+  var match=h.match(maker,new HealthIds.Demographics("Ada","Synthetic",LocalDate.of(1990,1,1),"female",null));
+  assertEquals(false,match.get("certain"));assertEquals(1,((List<?>)match.get("candidates")).size());
+  assertEquals("health_id_already_linked",code(()->h.request(maker,k(),new HealthIds.IssueRequest(patient,k(),k(),"fr","Synthetic request"))));
+  peer.failWith=503;
+  var rq=b(h.request(maker,k(),new HealthIds.IssueRequest(other,k(),k(),"fr","Synthetic request")));
+  assertEquals("request_pending",code(()->h.request(maker,k(),new HealthIds.IssueRequest(other,k(),k(),"fr","Synthetic request"))));
+  assertEquals(0,h.sendRequests(worker));assertEquals("PENDING",admin.queryForObject("SELECT status FROM "+T+"health_id_requests WHERE id=?",String.class,id(rq)),"offline the request waits");
+  peer.failWith=0;assertEquals(1,h.sendRequests(worker));assertEquals(0,h.sendRequests(worker));
+  String issued=admin.queryForObject("SELECT health_id FROM "+T+"health_id_requests WHERE id=?",String.class,id(rq));
+  assertTrue(issued.startsWith("HID-"));assertEquals(1,peer.issued.size(),"one issuance per request");
+  assertEquals(1L,count("SELECT count(*) FROM "+T+"identity_links WHERE patient_ref=? AND issuer='OHN' AND external_identifier=? AND status='PROPOSED' AND proposed_by=?",other,issued,maker.id()));
+  assertEquals(0L,count("SELECT count(*) FROM "+T+"identity_links WHERE patient_ref=? AND status='LINKED'",other),"a second person still approves");
+  assertThrows(DataAccessException.class,()->admin.update("DELETE FROM "+T+"health_id_requests"));
  }
 }

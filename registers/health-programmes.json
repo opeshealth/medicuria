@@ -190,17 +190,20 @@
    ],
    "existingScreens": [],
    "apis": [
-    "GET /api/v1/clinical/encounters/{encounterId}/diagnoses"
+    "GET /api/v1/clinical/encounters/{encounterId}/diagnoses",
+    "GET /api/v1/programmes/sur/cases",
+    "GET /api/v1/programmes/sur/cases/{id}"
    ],
    "events": [
     "lab.result.verified",
     "diagnosis.recorded"
    ],
    "tables": [
-    "encounter_diagnoses"
+    "encounter_diagnoses",
+    "medicuria_programmes.sur_cases"
    ],
-   "missing": "Shared case and episode kernel owned by SUR. Malaria is a view over it.",
-   "status": "not-built"
+   "missing": "Built as a read-only view over the SUR case kernel (programme MAL). Missing: the M11 and M05 relays and an approved malaria condition (G2).",
+   "status": "built-unverified"
   },
   {
    "id": "MAL-F-P06",
@@ -233,14 +236,18 @@
     }
    ],
    "existingScreens": [],
-   "apis": [],
+   "apis": [
+    "POST /api/v1/programmes/sur/cases/{id}/revision"
+   ],
    "events": [
     "lab.result.amended",
     "diagnosis.superseded"
    ],
-   "tables": [],
-   "missing": "Classification versions, approved rule pack, correction and retraction. Uses the SUR case kernel.",
-   "status": "not-built"
+   "tables": [
+    "medicuria_programmes.sur_case_revisions"
+   ],
+   "missing": "Built over the SUR case kernel: classification, correction and retraction with history. Missing: the approved malaria rule pack (G2) and the M11 amendment relay.",
+   "status": "built-unverified"
   },
   {
    "id": "MAL-F-P07",
@@ -552,11 +559,19 @@
     }
    ],
    "existingScreens": [],
-   "apis": [],
-   "events": [],
-   "tables": [],
-   "missing": "Report revisions, roster and review. Uses the SUR report kernel and the X reporting route.",
-   "status": "not-built"
+   "apis": [
+    "GET /api/v1/programmes/sur/reports",
+    "POST /api/v1/programmes/sur/reports/drafts",
+    "POST /api/v1/programmes/sur/reports/{id}/decision"
+   ],
+   "events": [
+    "report.snapshot.approved.v1"
+   ],
+   "tables": [
+    "medicuria_programmes.sur_report_revisions"
+   ],
+   "missing": "Built over the SUR report kernel and the X reporting route. Missing: approved malaria indicator definitions (G2) and the M28 read.",
+   "status": "built-unverified"
   },
   {
    "id": "UHC-F-P01",
@@ -639,7 +654,7 @@
    "tables": [
     "medicuria_insurance.coverages"
    ],
-   "missing": "A CSU registry adapter. Issuer links come from X-F-P08.",
+   "missing": "A CSU registry adapter. The OHN Health ID link comes from X-F-P08.",
    "status": "not-built"
   },
   {
@@ -2210,15 +2225,20 @@
     "M01-S06"
    ],
    "apis": [
-    "POST /api/v1/programmes/identity-links"
+    "POST /api/v1/programmes/identity-links",
+    "POST /api/v1/programmes/health-ids/lookup",
+    "POST /api/v1/programmes/health-ids/match",
+    "POST /api/v1/programmes/health-ids/links",
+    "POST /api/v1/programmes/health-ids/requests"
    ],
    "events": [
     "programmes.identity_link.linked"
    ],
    "tables": [
-    "medicuria_programmes.identity_links"
+    "medicuria_programmes.identity_links",
+    "medicuria_programmes.health_id_requests"
    ],
-   "missing": "Duplicate review, merge and unmerge of local patients stay in M01.",
+   "missing": "OHN Health ID (issuer OHN, OHN-02/03): search by Health ID or demographics, two-person link, request when none exists; off by default. Missing: following M01 merges and reversals to OHN and applying OHN merge notices from the feedback inbox (OHN-04). Local merges stay in M01.",
    "status": "built-unverified"
   }
  ],

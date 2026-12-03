@@ -1902,7 +1902,12 @@ paths:
       description: Requires programmes:surveillance:read.
       x-permission:
       - programmes:surveillance:read
-      parameters: []
+      parameters:
+      - name: programme
+        in: query
+        required: false
+        schema:
+          type: string
       responses:
         '401':
           description: identity_denied or grant_expired
@@ -2038,6 +2043,214 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ReportDecision'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /health-ids/lookup:
+    post:
+      operationId: hidLookup
+      summary: Hid lookup
+      description: Requires programmes:identity:command.
+      x-permission:
+      - programmes:identity:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Lookup'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /health-ids/match:
+    post:
+      operationId: hidMatch
+      summary: Hid match
+      description: Requires programmes:identity:command.
+      x-permission:
+      - programmes:identity:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Demographics'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /health-ids/links:
+    post:
+      operationId: hidLink
+      summary: Hid link
+      description: Requires programmes:identity:command.
+      x-permission:
+      - programmes:identity:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LinkRequest'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /health-ids/requests:
+    get:
+      operationId: hidRequests
+      summary: Hid requests
+      description: Requires programmes:identity:read.
+      x-permission:
+      - programmes:identity:read
+      parameters:
+      - name: patient
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: hidRequest
+      summary: Hid request
+      description: Requires programmes:identity:command.
+      x-permission:
+      - programmes:identity:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssueRequest'
       responses:
         '401':
           description: identity_denied or grant_expired
@@ -2279,18 +2492,10 @@ components:
         patientRef:
           type: string
           format: uuid
-        issuer:
-          type: string
-        externalIdentifier:
-          type: string
-        assurance:
+        healthId:
           type: string
         candidateRef:
           type: string
-        evidenceRefs:
-          type: array
-          items:
-            type: string
         reason:
           type: string
     LinkDecision:
@@ -2548,6 +2753,44 @@ components:
         approve:
           type: boolean
         approvalRef:
+          type: string
+        reason:
+          type: string
+    Lookup:
+      type: object
+      additionalProperties: false
+      properties:
+        healthId:
+          type: string
+    Demographics:
+      type: object
+      additionalProperties: false
+      properties:
+        givenName:
+          type: string
+        familyName:
+          type: string
+        birthDate:
+          type: string
+          format: date
+        sexAtBirth:
+          type: string
+        localIdentifier:
+          type: string
+    IssueRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        patientRef:
+          type: string
+          format: uuid
+        ohnIdentityRef:
+          type: string
+          format: uuid
+        proofingCaseRef:
+          type: string
+          format: uuid
+        language:
           type: string
         reason:
           type: string
