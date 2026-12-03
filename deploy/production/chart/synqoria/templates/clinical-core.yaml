@@ -14,6 +14,15 @@
 {{- end }}
 {{- $readers := include "synqoria.peerReaders" . | fromYaml }}
 {{- if and .Values.bedProjection.enabled (not $v.enabled) }}{{ fail "bedProjection requires clinicalCore to be enabled" }}{{ end }}
+{{- $img := .Values.imaging -}}
+{{- $m02 := index .Values.services "scheduling-core" -}}
+{{- $imgSources := list -}}
+{{- if $img.scheduling.enabled }}{{ $imgSources = append $imgSources (dict "name" "m12-scheduling" "files" (list (dict "key" "token" "ext" "jwt"))) }}
+{{- if not (and $v.enabled $m02.enabled $m02.host $m02.oidcAudience) }}{{ fail "imaging.scheduling requires clinicalCore and scheduling-core to be enabled with a host and audience" }}{{ end }}
+{{- end }}
+{{- if $img.pacs.enabled }}{{ $imgSources = append $imgSources (dict "name" "m12-pacs" "files" (list (dict "key" "token" "ext" "token") (dict "key" "launch-key" "ext" "pem"))) }}
+{{- if not $v.enabled }}{{ fail "imaging.pacs requires clinicalCore to be enabled" }}{{ end }}
+{{- end }}
 {{- if $v.enabled }}
 {{- $selector := dict "root" $root "name" $name }}
 {{- $secretName := printf "%s-%s" (include "synqoria.name" $root) $name }}
@@ -49,6 +58,14 @@
 {{- range $facility := $s.facilityIds }}
 ---
 {{ include "synqoria.externalSecret" (dict "root" $root "name" (printf "%s-%s-%s" (include "synqoria.name" $root) $reader.slug $facility) "refreshInterval" (printf "%ds" (int $s.refreshSeconds)) "deletionPolicy" "Delete" "items" (list (dict "key" "token" "remote" (printf "clinical-core/%s/%s/token" $reader.slug $facility)))) }}
+{{- end }}
+{{- end }}
+{{- range $source := $imgSources }}
+{{- range $facility := $img.facilityIds }}
+{{- $items := list }}
+{{- range $source.files }}{{ $items = append $items (dict "key" .key "remote" (printf "clinical-core/%s/%s/%s" $source.name $facility .key)) }}{{ end }}
+---
+{{ include "synqoria.externalSecret" (dict "root" $root "name" (printf "%s-%s-%s" (include "synqoria.name" $root) $source.name $facility) "refreshInterval" "30s" "deletionPolicy" "Delete" "items" $items) }}
 {{- end }}
 {{- end }}
 ---
@@ -184,6 +201,21 @@ spec:
             - {name: SYNQORIA_M09_DEVICES_PRODUCT_OBSERVATION_CODE, value: {{ $root.Values.bedsideDevices.productObservationCode | quote }}}
             - {name: SYNQORIA_M09_DEVICES_MAX_SCAN_AGE_SECONDS, value: {{ int $root.Values.bedsideDevices.maxScanAgeSeconds | quote }}}
             {{- end }}
+            {{- if $img.scheduling.enabled }}
+            - {name: SYNQORIA_M12_SCHEDULING_ORIGIN, value: {{ printf "https://%s" $m02.host | quote }}}
+            - {name: SYNQORIA_M12_SCHEDULING_ISSUER, value: {{ $root.Values.oidc.issuer | quote }}}
+            - {name: SYNQORIA_M12_SCHEDULING_AUDIENCE, value: {{ $m02.oidcAudience | quote }}}
+            - {name: SYNQORIA_M12_SCHEDULING_SERVICE_ACTOR_ID, value: {{ $img.scheduling.serviceActorId | quote }}}
+            - {name: SYNQORIA_M12_SCHEDULING_TOKEN_DIR, value: /run/synqoria/m12-scheduling}
+            {{- end }}
+            {{- if $img.pacs.enabled }}
+            - {name: SYNQORIA_M12_PACS_VIEWER_URL, value: {{ $img.pacs.viewerUrl | quote }}}
+            - {name: SYNQORIA_M12_PACS_DICOMWEB_URL, value: {{ $img.pacs.dicomwebUrl | quote }}}
+            - {name: SYNQORIA_M12_PACS_CREDENTIAL_DIR, value: /run/synqoria/m12-pacs}
+            - {name: SYNQORIA_M12_PACS_LAUNCH_ISSUER, value: {{ printf "https://%s" (required "clinicalCore.host is required" $v.host) | quote }}}
+            - {name: SYNQORIA_M12_PACS_LAUNCH_AUDIENCE, value: {{ $img.pacs.launchAudience | quote }}}
+            - {name: SYNQORIA_M12_PACS_LAUNCH_SECONDS, value: {{ $img.pacs.launchSeconds | toString | quote }}}
+            {{- end }}
             {{- with $v.noteSigningCodes }}
             - {name: SYNQORIA_NOTE_SIGNING_CODES, value: {{ . | quote }}}
             {{- end }}
@@ -221,8 +253,26 @@ spec:
             {{- range $key, $reader := $readers }}
             - {name: {{ $reader.slug }}, mountPath: /run/synqoria/{{ $reader.slug }}, readOnly: true}
             {{- end }}
+            {{- range $imgSources }}
+            - {name: {{ .name }}, mountPath: /run/synqoria/{{ .name }}, readOnly: true}
+            {{- end }}
             - {name: tmp, mountPath: /tmp}
       volumes:
+        {{- range $source := $imgSources }}
+        - name: {{ $source.name }}
+          projected:
+            defaultMode: 0440
+            sources:
+              {{- range $facility := $img.facilityIds }}
+              - secret:
+                  name: {{ printf "%s-%s-%s" (include "synqoria.name" $root) $source.name $facility }}
+                  optional: true
+                  items:
+                    {{- range $source.files }}
+                    - {key: {{ .key }}, path: {{ printf "%s.%s" $facility .ext | quote }}}
+                    {{- end }}
+              {{- end }}
+        {{- end }}
         {{- if $roster.enabled }}
         - name: nursing-roster
           projected:
@@ -282,6 +332,9 @@ spec:
     {{- include "synqoria.cidrEgress" (dict "cidrs" $root.Values.database.cidrs "port" $root.Values.database.port) | nindent 4 }}
     {{- include "synqoria.cidrEgress" (dict "cidrs" $root.Values.oidc.cidrs "port" 443) | nindent 4 }}
     {{- include "synqoria.cidrEgress" (dict "cidrs" (required "kms.cidrs is required" $k.cidrs) "port" (required "kms.port is required" $k.port)) | nindent 4 }}
+    {{- if $img.pacs.enabled }}
+    {{- include "synqoria.cidrEgress" (dict "cidrs" $img.pacs.cidrs "port" $img.pacs.port) | nindent 4 }}
+    {{- end }}
     - to: {{- include "synqoria.edgePeer" $root | nindent 8 }}
       ports:
         - {protocol: TCP, port: 443}

@@ -62,6 +62,22 @@ laboratoryAlerts:
   facilityIds: []
   refreshSeconds: 30
 
+# Optional M12 connections: the native M02 appointment reader and the facility PACS (DICOMweb QIDO-RS and IHE Invoke Image Display).
+# Module activation is governed separately by gatedModules.M12. Tokens and signing keys stay in the external store, one set per facility.
+imaging:
+  facilityIds: []
+  scheduling:
+    enabled: false
+    serviceActorId: ""
+  pacs:
+    enabled: false
+    viewerUrl: ""
+    dicomwebUrl: ""
+    launchAudience: ""
+    launchSeconds: 120
+    cidrs: []
+    port: 443
+
 secretStore:
   kind: ClusterSecretStore
   name: ""

@@ -17,7 +17,7 @@
   "/api/v1/imaging/worklists/{name}": {
    "get": {
     "operationId": "listWorklist",
-    "summary": "Worklist of requests (S01), screening reviews, schedule (S03), acquisition (S04) or report verification (S07)",
+    "summary": "Worklist of requests (S01), screening reviews, schedule (S03), acquisition (S04) or report verification (S07); results lists the caller's own verified or amended reports that still need a receipt",
     "security": [
      {
       "bearerAuth": []
@@ -35,7 +35,8 @@
         "screening",
         "schedule",
         "acquisition",
-        "verification"
+        "verification",
+        "results"
        ]
       }
      }
@@ -706,7 +707,7 @@
   "/api/v1/imaging/requests/{requestId}/viewer-launch": {
    "post": {
     "operationId": "launchViewer",
-    "summary": "S05 PACS launch seam: the default adapter reports PACS unavailable, keeps the study metadata and audits the refusal",
+    "summary": "S05 PACS launch: checks the study in the configured PACS and answers a short-lived IHE Invoke Image Display address; unconfigured or unavailable keeps the study metadata and audits the refusal. Each address has its own audit event; a commandId that already opened the viewer, or was refused twice, answers 409 viewer_launch_already_used",
     "security": [
      {
       "bearerAuth": []
@@ -1029,6 +1030,78 @@
     }
    }
   },
+  "/api/v1/imaging/reports/{reportId}/acknowledge": {
+   "post": {
+    "operationId": "acknowledgeReport",
+    "summary": "The requesting clinician confirms receipt of the current verified version; an amendment needs its own receipt",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "reportId",
+      "in": "path",
+      "required": true,
+      "description": "Report version id",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         }
+        },
+        "required": [
+         "commandId"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Accepted (a read, or the replay of an already applied command)"
+     },
+     "201": {
+      "description": "Command applied"
+     },
+     "400": {
+      "description": "Malformed request, unknown field, caller-supplied scope header, or Idempotency-Key different from commandId"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, or separation of duties (a verifier, reviewer or approver is never the author, requester or drafter)"
+     },
+     "404": {
+      "description": "Unknown or out of scope (tenant, facility)"
+     },
+     "409": {
+      "description": "Stale version, illegal state, replay with a different payload, double link of an M02 appointment, report already decided"
+     },
+     "422": {
+      "description": "Invalid values, or governed configuration is empty or not active (the module refuses to act)"
+     },
+     "503": {
+      "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
+     }
+    }
+   }
+  },
   "/api/v1/imaging/reports/{reportId}/return": {
    "post": {
     "operationId": "returnReport",
@@ -1130,7 +1203,8 @@
        "enum": [
         "screening-protocols",
         "report-templates",
-        "critical-finding-definitions"
+        "critical-finding-definitions",
+        "scheduling-resources"
        ]
       }
      }
@@ -1188,7 +1262,8 @@
           "enum": [
            "SCREENING_PROTOCOL",
            "REPORT_TEMPLATE",
-           "CRITICAL_FINDING_DEFINITION"
+           "CRITICAL_FINDING_DEFINITION",
+           "SCHEDULING_RESOURCE"
           ]
          },
          "key": {

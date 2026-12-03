@@ -78,6 +78,9 @@ spec:
               value: {{ $s.oidcAudience | quote }}
             {{- end }}
             {{- end }}
+            {{- if $root.Values.imaging.pacs.enabled }}
+            - {name: SYNQORIA_M12_PACS_VIEWER_ORIGIN, value: {{ regexFind "^https://[^/]+" $root.Values.imaging.pacs.viewerUrl | quote }}}
+            {{- end }}
             {{- if $v.opsOidc.clientId }}
             - name: SYNQORIA_OPS_OIDC_ISSUER
               value: {{ $root.Values.oidc.issuer | quote }}

@@ -27,10 +27,13 @@ final class ImagingPgSupport {
  /** In-memory stand-in for the M02 read contract. Test-only; the production default is RefusingSchedulingReadContract. */
  static final class FakeScheduling implements SchedulingReadContract {
   final Map<UUID,AppointmentView> appointments=new HashMap<>();
+  /** Approves the synthetic room for the synthetic examinations the first time an appointment is added, so tests of an empty configuration still start empty. */
+  Runnable approveRoom=()->{};
   @Override public Optional<AppointmentView> appointment(TrustedAccessContext actor,UUID id){return Optional.ofNullable(appointments.get(id));}
   UUID add(UUID patient,boolean active){
+   approveRoom.run();approveRoom=()->{};
    UUID id=UUID.randomUUID();Instant s=Instant.parse("2030-01-01T09:00:00Z");
-   appointments.put(id,new AppointmentView(id,patient,"SYNTH-ROOM-1",s,s.plusSeconds(1800),active));return id;
+   appointments.put(id,new AppointmentView(id,patient,"SYNTH-ROOM-1",s,s.plusSeconds(1800),active,false));return id;
   }
  }
 
@@ -38,6 +41,10 @@ final class ImagingPgSupport {
  final UUID requester=UUID.randomUUID(),reviewer=UUID.randomUUID(),radiographer=UUID.randomUUID(),radiologist=UUID.randomUUID(),radiologist2=UUID.randomUUID(),maker=UUID.randomUUID(),checker=UUID.randomUUID();
  final FakeScheduling scheduling=new FakeScheduling();
  final Instant now=Instant.now();
+ {
+  scheduling.approveRoom=()->{try{activate("SCHEDULING_RESOURCE","SYNTH-ROOM-1",room());}catch(SQLException e){throw new IllegalStateException(e);}};
+ }
+ private static Map<String,Object> room(){Map<String,Object> out=new LinkedHashMap<>();for(String modality:List.of("CT","MR","US","DX","XR","MG","NM"))out.put(modality,Map.of("LOCAL",List.of("SYN-1")));return out;}
 
  void exec(Connection c,String sql,Object...a)throws SQLException{try(PreparedStatement s=c.prepareStatement(sql)){for(int i=0;i<a.length;i++)s.setObject(i+1,a[i]);s.executeUpdate();}}
  long count(String sql,Object...a)throws SQLException{try(Connection c=admin();PreparedStatement s=c.prepareStatement(sql)){for(int i=0;i<a.length;i++)s.setObject(i+1,a[i]);try(ResultSet r=s.executeQuery()){r.next();return r.getLong(1);}}}
@@ -60,9 +67,10 @@ final class ImagingPgSupport {
  ImagingJdbc svc(TrustedAccessContext a,ImagingModuleGate gate){return new ImagingJdbc(scoped(a),gate,scheduling,new RefusingPacsViewerPort());}
 
  /** Synthetic governed configuration, drafted by one person and approved by another. Content is a fixture marker, never clinical content. */
- UUID activate(String kind,String key)throws SQLException{
+ UUID activate(String kind,String key)throws SQLException{return activate(kind,key,new LinkedHashMap<>(Map.of("synthetic","fixture-only-"+key)));}
+ UUID activate(String kind,String key,Map<String,Object> content)throws SQLException{
   var m=who(maker,CONFIG_MAKER);var k=who(checker,CONFIG_CHECKER);
-  UUID id=svc(m).draftConfig(m,UUID.randomUUID(),kind,key,new LinkedHashMap<>(Map.of("synthetic","fixture-only-"+key)),now).id();
+  UUID id=svc(m).draftConfig(m,UUID.randomUUID(),kind,key,content,now).id();
   svc(k).approveConfig(k,id,now);
   return id;
  }

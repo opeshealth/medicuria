@@ -28,8 +28,8 @@ public final class ImagingJdbc {
 
  private static final Set<String> PROC_SYSTEMS=Set.of("LOINC","SNOMED-CT","RADLEX","LOCAL");
  private static final Set<String> PRIORITIES=Set.of("ROUTINE","URGENT","ASAP","STAT");
- private static final Set<String> CONFIG_KINDS=Set.of("SCREENING_PROTOCOL","REPORT_TEMPLATE","CRITICAL_FINDING_DEFINITION");
- private static final Set<String> LISTS=Set.of("requests","screening","schedule","acquisition","verification");
+ private static final Set<String> CONFIG_KINDS=Set.of("SCREENING_PROTOCOL","REPORT_TEMPLATE","CRITICAL_FINDING_DEFINITION","SCHEDULING_RESOURCE");
+ private static final Set<String> LISTS=Set.of("requests","screening","schedule","acquisition","verification","results");
  private static final Pattern CODE=Pattern.compile("^[A-Za-z0-9][A-Za-z0-9.\\-]{0,31}$");
  private static final Pattern MODALITY=Pattern.compile("^[A-Z]{1,4}$");
  private static final Pattern REASON=Pattern.compile("^[A-Z][A-Z0-9_]{2,63}$");
@@ -149,10 +149,15 @@ public final class ImagingJdbc {
   return r.version()+1;
  }
 
+ /** {"<modality>":{"<procedure system>":["<code>",...]}}: the examinations one M02 imaging resource performs. */
+ private static boolean validResource(Map<String,Object> content){
+  return content.entrySet().stream().allMatch(e->MODALITY.matcher(e.getKey()).matches()&&e.getValue() instanceof Map<?,?> systems&&!systems.isEmpty()
+   &&systems.entrySet().stream().allMatch(x->PROC_SYSTEMS.contains(x.getKey())&&x.getValue() instanceof List<?> codes&&!codes.isEmpty()&&codes.stream().allMatch(v->v instanceof String code&&CODE.matcher(code).matches())));
+ }
  // ---- governed configuration (empty by default; maker-checker) ------------------------------------------------------------------------------------------
  public Result draftConfig(TrustedAccessContext a,UUID command,String kind,String key,Map<String,Object> content,Instant now){
   need(a,"imaging:config-draft");
-  if(!CONFIG_KINDS.contains(kind)||key==null||!KEY.matcher(key).matches()||content==null||content.isEmpty())throw new ImagingRefusal("invalid_configuration");
+  if(!CONFIG_KINDS.contains(kind)||key==null||!KEY.matcher(key).matches()||content==null||content.isEmpty()||("SCHEDULING_RESOURCE".equals(kind)&&!validResource(content)))throw new ImagingRefusal("invalid_configuration");
   String json=ImagingJson.render(content);
   if(json.length()>60000)throw new ImagingRefusal("invalid_configuration");
   return tx((c,ref)->{
@@ -261,6 +266,11 @@ public final class ImagingJdbc {
    if(!appt.active())throw new ImagingRefusal("appointment_not_active");
    if(!r.patientId().equals(appt.patientId()))throw new ImagingRefusal("appointment_patient_mismatch");
    if(appt.startsAt()==null||appt.endsAt()==null||!appt.endsAt().isAfter(appt.startsAt())||appt.resourceRef()==null)throw new ImagingRefusal("appointment_not_usable");
+   // The appointment is for this examination only when the facility has approved its resource for the requested modality and procedure (also enforced by V148).
+   var resource=one(c,"SELECT COALESCE(jsonb_typeof(i.content #> ARRAY[r.modality_code,r.procedure_system])='array' AND jsonb_exists(i.content #> ARRAY[r.modality_code,r.procedure_system],r.procedure_code),false) AS performs"
+    +" FROM imaging_config_items i JOIN imaging_requests r ON r.tenant_id=i.tenant_id AND r.facility_id=i.facility_id WHERE r.request_id=? AND i.config_kind='SCHEDULING_RESOURCE' AND i.config_key=? AND i.status='ACTIVE'",requestId,appt.resourceRef());
+   if(resource==null)throw new ImagingRefusal("imaging_resource_not_configured");
+   if(!Boolean.TRUE.equals(resource.get("performs")))throw new ImagingRefusal("appointment_procedure_mismatch");
    var old=one(c,"SELECT booking_id FROM imaging_bookings WHERE request_id=? AND status='ACTIVE' FOR UPDATE",requestId);
    if(old!=null){
     exec(c,"UPDATE imaging_bookings SET status='RELEASED',released_by=?,released_at=?,release_reason_code='RESCHEDULED' WHERE booking_id=? AND status='ACTIVE'",a.actorId(),now,uid(old.get("bookingId")));
@@ -277,6 +287,21 @@ public final class ImagingJdbc {
   });
  }
 
+ /**
+  * M02 may cancel or close the appointment after it was linked. A definite cancellation refuses the acquisition until the examination is linked to a live appointment.
+  * An M02 outage does not stop the department recording an examination that took place: the ledger says the check could not be made.
+  */
+ private String recheckAppointment(Connection c,TrustedAccessContext a,UUID requestId,UUID patient) throws SQLException {
+  var booking=one(c,"SELECT appointment_ref FROM imaging_bookings WHERE request_id=? AND status='ACTIVE'",requestId);
+  if(booking==null)throw new ImagingRefusal("illegal_state");
+  Optional<SchedulingReadContract.AppointmentView> appt;
+  try{appt=scheduling.appointment(a,uid(booking.get("appointmentRef")));}
+  catch(ImagingRefusal e){if("scheduling_unavailable".equals(e.code()))return "UNAVAILABLE";throw e;}
+  if(appt.isEmpty()||!(appt.get().active()||appt.get().fulfilled()))throw new ImagingRefusal("appointment_not_active");
+  if(!patient.equals(appt.get().patientId()))throw new ImagingRefusal("appointment_patient_mismatch");
+  return "CURRENT";
+ }
+
  // ---- S04 acquisition worklist: confirm the outcome; the study is a REFERENCE (StudyInstanceUID), counts only ------------------------------------------
  public Result acquire(TrustedAccessContext a,UUID command,UUID requestId,AcquisitionInput in,Integer expectedVersion,Instant now){
   need(a,"imaging:acquire");
@@ -289,11 +314,12 @@ public final class ImagingJdbc {
    liveRequest(r);versionMatches(r,expectedVersion);
    if(!"SCHEDULED".equals(r.lifecycle()))throw new ImagingRefusal("illegal_state");
    checkPatient(c,r.patientId());
+   String appointmentCheck=recheckAppointment(c,a,requestId,r.patientId());
    UUID id=UUID.randomUUID();
    exec(c,"INSERT INTO imaging_acquisitions (tenant_id,facility_id,acquisition_id,command_id,request_id,performed_by,outcome,modality_code,study_instance_uid,number_of_series,number_of_instances,identity_confirmed,performed_at,recorded_at,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?,true,?,?,?)",
     a.tenantId(),a.facilityId(),id,command,requestId,a.actorId(),in.outcome(),in.modalityCode(),in.studyInstanceUid(),in.seriesCount(),in.instanceCount(),in.performedAt(),now,ref);
    int v=touch(c,a,requestId,r,"ACQUIRED",now);
-   event(c,a,ref,requestId,command,"ACQUIRED",now,m("acquisitionId",id.toString(),"outcome",in.outcome(),"studyInstanceUid",in.studyInstanceUid()));
+   event(c,a,ref,requestId,command,"ACQUIRED",now,m("acquisitionId",id.toString(),"outcome",in.outcome(),"studyInstanceUid",in.studyInstanceUid(),"appointmentCheck",appointmentCheck));
    outbox(c,a,ref,requestId,v,"imaging.acquired",command,m("requestId",requestId.toString(),"accessionNumber",r.accession(),"patientId",r.patientId().toString(),"studyInstanceUid",in.studyInstanceUid(),"outcome",in.outcome()));
    return new Result(id,false);
   });
@@ -418,7 +444,27 @@ public final class ImagingJdbc {
    if("ORIGINAL".equals(v.kind())&&"REPORTED".equals(r.lifecycle()))touch(c,a,v.requestId(),r,"VERIFIED",now);
    event(c,a,ref,v.requestId(),command,"REPORT_VERIFIED",now,m("versionId",versionId.toString(),"kind",v.kind()));
    outbox(c,a,ref,versionId,rv,"AMENDMENT".equals(v.kind())?"imaging.report_amended":"imaging.report_verified",command,
-    m("requestId",v.requestId().toString(),"reportVersionId",versionId.toString(),"accessionNumber",r.accession(),"patientId",r.patientId().toString(),"critical",v.critical()));
+    m("requestId",v.requestId().toString(),"reportVersionId",versionId.toString(),"accessionNumber",r.accession(),"patientId",r.patientId().toString(),"critical",v.critical(),
+     "requestingClinicianId",r.requesterId().toString()));
+   return new Result(versionId,false);
+  });
+ }
+ /**
+  * The requesting clinician confirms receipt of the current verified report. Each version needs its own receipt, so an amendment returns to the clinician's results list
+  * even when the report it corrects was already acknowledged (FHIR DiagnosticReport status amended).
+  */
+ public Result acknowledgeReport(TrustedAccessContext a,UUID command,UUID versionId,Instant now){
+  need(a,"imaging:request");
+  return tx((c,ref)->{
+   Ver v=lockVersion(c,versionId);
+   if(seen(c,a,command,"REPORT_ACKNOWLEDGED",v.requestId())!=null)return new Result(versionId,true);
+   Req r=lockRequest(c,v.requestId());
+   if(!a.actorId().equals(r.requesterId()))throw new ImagingRefusal("permission_denied");
+   if(!"VERIFIED".equals(v.status()))throw new ImagingRefusal("illegal_state");
+   var latest=one(c,"SELECT version_id FROM imaging_report_versions WHERE request_id=? AND status='VERIFIED' ORDER BY version_no DESC LIMIT 1",v.requestId());
+   if(!versionId.equals(uid(latest.get("versionId"))))throw new ImagingRefusal("stale_version");
+   if(one(c,"SELECT 1 AS done FROM imaging_events WHERE request_id=? AND event_type='REPORT_ACKNOWLEDGED' AND detail->>'versionId'=?",v.requestId(),versionId.toString())!=null)return new Result(versionId,true);
+   event(c,a,ref,v.requestId(),command,"REPORT_ACKNOWLEDGED",now,m("versionId",versionId.toString(),"kind",v.kind()));
    return new Result(versionId,false);
   });
  }
@@ -441,19 +487,37 @@ public final class ImagingJdbc {
   });
  }
 
- // ---- S05 viewer launch: scope C seam only. The default adapter refuses; the refusal is audited and the study metadata is preserved ------------------
+ // ---- S05 viewer launch. The PACS is called between two short transactions, so a slow PACS never holds the request row. Every outcome is audited, and the
+ // study metadata is returned whether or not the PACS answers.
+ // Every address handed out has its own committed event: a command that already opened the viewer is refused and no address is stored or replayed. Two concurrent calls with one
+ // command meet at the request row and the loser's address is discarded. A refused command may be retried once the PACS is available; a second refusal cannot be audited under
+ // the same command (imaging_events_command_once), so it is refused as well.
+ private void unusedLaunch(Connection c,TrustedAccessContext a,UUID command,String type,UUID requestId) throws SQLException {
+  if(seen(c,a,command,type,requestId)!=null)throw new ImagingRefusal("viewer_launch_already_used");
+ }
+ private record Study(PacsViewerPort.StudyReference reference,Map<String,Object> metadata){}
  public Map<String,Object> launchViewer(TrustedAccessContext a,UUID command,UUID requestId,Instant now){
   need(a,"imaging:pacs-launch");
-  return tx((c,ref)->{
+  Study study=tx((c,ref)->{
    Req r=lockRequest(c,requestId);
+   unusedLaunch(c,a,command,"PACS_LAUNCHED",requestId);
    var acq=one(c,"SELECT study_instance_uid,number_of_series,number_of_instances,outcome FROM imaging_acquisitions WHERE request_id=?",requestId);
    if(acq==null)throw new ImagingRefusal("study_not_acquired");
-   var outcome=pacs.launch(a,new PacsViewerPort.StudyReference(r.accession(),str(acq.get("studyInstanceUid")),r.patientId()));
+   return new Study(new PacsViewerPort.StudyReference(r.accession(),str(acq.get("studyInstanceUid")),r.patientId()),
+    m("accessionNumber",r.accession(),"studyInstanceUid",acq.get("studyInstanceUid"),"numberOfSeries",acq.get("numberOfSeries"),"numberOfInstances",acq.get("numberOfInstances"),"outcome",acq.get("outcome")));
+  });
+  var outcome=pacs.launch(a,study.reference());
+  return tx((c,ref)->{
+   lockRequest(c,requestId);
    String type=outcome.available()?"PACS_LAUNCHED":"PACS_LAUNCH_REFUSED";
-   if(seen(c,a,command,type,requestId)==null)event(c,a,ref,requestId,command,type,now,m("reason",outcome.reason()));
+   unusedLaunch(c,a,command,"PACS_LAUNCHED",requestId);
+   if(!outcome.available())unusedLaunch(c,a,command,type,requestId);
+   Map<String,Object> audit=m("reason",outcome.reason());
+   outcome.launchId().ifPresent(id->audit.put("jti",id));
+   event(c,a,ref,requestId,command,type,now,audit);
    Map<String,Object> pac=m("available",outcome.available(),"reason",outcome.reason());
    outcome.launchReference().ifPresent(l->pac.put("launchReference",l));
-   return m("pacs",pac,"study",m("accessionNumber",r.accession(),"studyInstanceUid",acq.get("studyInstanceUid"),"numberOfSeries",acq.get("numberOfSeries"),"numberOfInstances",acq.get("numberOfInstances"),"outcome",acq.get("outcome")));
+   return m("pacs",pac,"study",study.metadata());
   });
  }
 
@@ -463,6 +527,10 @@ public final class ImagingJdbc {
   need(a,"imaging:read");
   if(!LISTS.contains(name))throw new ImagingRefusal("not_found");
   return tx((c,ref)->switch(name){
+   case "results"->rows(c,"SELECT r.request_id,r.accession_number,r.patient_id,r.procedure_display,r.modality_code,v.version_id,v.version_no,v.kind,v.amendment_reason_code,v.critical_finding,v.verified_at FROM imaging_requests r"
+    +" CROSS JOIN LATERAL (SELECT * FROM imaging_report_versions x WHERE x.tenant_id=r.tenant_id AND x.facility_id=r.facility_id AND x.request_id=r.request_id AND x.status='VERIFIED' ORDER BY x.version_no DESC LIMIT 1) v"
+    +" WHERE r.requester_id=? AND NOT EXISTS (SELECT 1 FROM imaging_events e WHERE e.tenant_id=r.tenant_id AND e.facility_id=r.facility_id AND e.request_id=r.request_id AND e.event_type='REPORT_ACKNOWLEDGED' AND e.detail->>'versionId'=v.version_id::text)"
+    +" ORDER BY v.critical_finding DESC,v.verified_at,v.version_id LIMIT 200",a.actorId());
    case "requests"->rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests ORDER BY created_at DESC,request_id LIMIT 200");
    case "screening"->rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE screening_state='PENDING_REVIEW' AND cancelled_at IS NULL ORDER BY created_at,request_id LIMIT 200");
    case "schedule"->rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE cancelled_at IS NULL AND lifecycle_state IN ('REQUESTED','SCHEDULED') AND screening_state IN ('CLEARED','REVIEW_APPROVED') ORDER BY created_at,request_id LIMIT 200");

@@ -259,8 +259,11 @@ public final class ProductionCompositionRoot {
   // Gated modules are always mounted. Their own gates answer 503 module_not_authorized before authentication unless the flag and reference are both set.
   var allergies=new AllergyHttpHandler(bearer,a->()->scoped.open(a),clock,new ModuleGate("M07",env::get));
   var imagingGate=ImagingModuleGate.fromEnvironment(env::get);
+  // Each adapter is the refusing one until the facility supplies its complete configuration.
+  var imagingAppointments=M02AppointmentReader.configured(env::get,cfg.cell(),cfg.tenant(),clock);
+  var imagingViewer=IhePacsViewer.configured(env::get,cfg.tenant(),clock);
   var imaging=new ImagingHttpHandler(bearer,a->()->scoped.open(a),
-    connections->new ImagingJdbc(connections,imagingGate,new ImagingPorts.RefusingSchedulingReadContract(),new ImagingPorts.RefusingPacsViewerPort()),imagingGate,clock);
+    connections->new ImagingJdbc(connections,imagingGate,imagingAppointments,imagingViewer),imagingGate,clock);
 
   // Read the current published M24 roster for the authenticated caller's facility.
   var nursingShifts=M24PublishedRoster.configured(env,cfg.cell(),cfg.tenant(),clock);

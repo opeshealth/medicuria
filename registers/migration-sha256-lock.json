@@ -69,6 +69,7 @@
     "V143__m11_pinned_analyte_panel.sql": "b890fbc7e74059406327c47198f18c9d430d428b7bd479031cb7688295f3833c",
     "V145__m39_cell_write_fence.sql": "718e8d956fa8e524cc640e3defdf27ef164c0dc75541c276e8090679d6a205db",
     "V147__m08_m09_content_pins.sql": "c7fc178dd7918949d16678c5d4d83950cd2902de1fde5fd2b362de7a8fd3f524",
+    "V148__m12_scheduling_resource_and_result_receipt.sql": "e2368b7509958e9c8d8bc0208ed46f6792b5ea1c2d361ad0066cb5400aefceb8",
     "V153__m01_merge_reproposal.sql": "311157a64c1e4a7b4a935ab1c2aee062d29ceb44af85656d0e10225fcce9de44"
   }
 }

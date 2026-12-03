@@ -64,14 +64,14 @@ class Parity(unittest.TestCase):
         got, want = spec_routes(), java_routes()
         self.assertEqual(got - want, set(), 'documented but not handled')
         self.assertEqual(want - got, set(), 'handled but not documented')
-        self.assertEqual(len(want), 23)
+        self.assertEqual(len(want), 26)
 
     def test_closed_field_sets_equal_in_both_directions(self):
         spec = set(spec_field_sets().values())
         java = java_field_sets()
         self.assertEqual(spec - java, set(), 'documented body fields the handler does not accept')
         self.assertEqual(java - spec, set(), 'handler fields missing from the contract')
-        self.assertEqual(len(spec_field_sets()), 14)
+        self.assertEqual(len(spec_field_sets()), 15)
 
     def test_no_scope_state_or_provenance_field_exists_and_bodies_are_closed(self):
         banned = {'tenantId', 'facilityId', 'actorId', 'requesterId', 'authorId', 'verifiedBy', 'reviewerId', 'status', 'lifecycleState', 'screeningState', 'accessionNumber', 'authorizationRef', 'pixelData', 'studyBytes'}

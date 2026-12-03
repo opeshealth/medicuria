@@ -13,20 +13,29 @@ import java.util.*;
 final class ImagingJson {
  private ImagingJson(){}
  static final int MAX_DEPTH=4,MAX_KEYS=64,MAX_ITEMS=64,MAX_STRING=20000;
- private final static class P {String s;int i;}
+ private final static class P {String s;int i,maxDepth=MAX_DEPTH;}
 
  static Map<String,Object> parseObject(byte[] raw){
+  Object v=document(raw,MAX_DEPTH);
+  if(!(v instanceof Map<?,?>))throw new IllegalArgumentException("object");
+  @SuppressWarnings("unchecked") Map<String,Object> m=(Map<String,Object>)v;
+  return m;
+ }
+ /** A DICOM JSON Model response (PS3.18 Annex F): an array of datasets. Person names nest deeper than any M12 request body. */
+ static List<?> parseDicomArray(byte[] raw){
+  if(!(document(raw,8) instanceof List<?> l))throw new IllegalArgumentException("array");
+  return l;
+ }
+ private static Object document(byte[] raw,int maxDepth){
   String s;
   try{s=StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(raw)).toString();}
   catch(CharacterCodingException e){throw new IllegalArgumentException("utf8");}
-  P p=new P();p.s=s;
+  P p=new P();p.s=s;p.maxDepth=maxDepth;
   ws(p);
   Object v=value(p,0);
   ws(p);
   if(p.i!=s.length())throw new IllegalArgumentException("trailing");
-  if(!(v instanceof Map<?,?>))throw new IllegalArgumentException("object");
-  @SuppressWarnings("unchecked") Map<String,Object> m=(Map<String,Object>)v;
-  return m;
+  return v;
  }
  /** Re-reads a value this class rendered earlier (jsonb read-back). */
  static Object parseValue(String text){
@@ -37,7 +46,7 @@ final class ImagingJson {
  private static void ws(P p){while(p.i<p.s.length()&&" \n\r\t".indexOf(p.s.charAt(p.i))>=0)p.i++;}
  private static char peek(P p){if(p.i>=p.s.length())throw new IllegalArgumentException("eof");return p.s.charAt(p.i);}
  private static Object value(P p,int depth){
-  if(depth>MAX_DEPTH)throw new IllegalArgumentException("depth");
+  if(depth>p.maxDepth)throw new IllegalArgumentException("depth");
   char c=peek(p);
   if(c=='{'){
    p.i++;Map<String,Object> out=new LinkedHashMap<>();ws(p);

@@ -20,7 +20,7 @@ import org.synqoria.security.TrustedAccessContext;
  * every method, answers 503 {"code":"module_not_authorized"} before any header, token or body is looked at.
  * Scope (tenant, facility, actor, capabilities) comes only from the verified bearer; scope headers and scope fields are refused. Closed JSON bodies, bounded size.
  *
- *   GET  /api/v1/imaging/worklists/{requests|screening|schedule|acquisition|verification}
+ *   GET  /api/v1/imaging/worklists/{requests|screening|schedule|acquisition|verification|results}
  *   GET  /api/v1/imaging/requests/{id}                         request, bookings, acquisition, report versions, hash-chained history
  *   POST /api/v1/imaging/requests                              S02 submit request (+ screening outcome)
  *   POST /api/v1/imaging/requests/{id}/screening-review        reviewer decision on a referred screening
@@ -28,9 +28,9 @@ import org.synqoria.security.TrustedAccessContext;
  *   POST /api/v1/imaging/requests/{id}/acquire                 S04 confirm acquisition outcome (StudyInstanceUID reference)
  *   POST /api/v1/imaging/requests/{id}/cancel                  cancellation (before acquisition)
  *   POST /api/v1/imaging/requests/{id}/reports                 S06 new report draft or amendment draft
- *   POST /api/v1/imaging/requests/{id}/viewer-launch           S05 PACS launch seam (refusing default adapter)
- *   POST /api/v1/imaging/reports/{id}/{edit|submit|verify|return}
- *   GET  /api/v1/imaging/config/{screening-protocols|report-templates|critical-finding-definitions}
+ *   POST /api/v1/imaging/requests/{id}/viewer-launch           S05 PACS launch (refuses until the facility configures it)
+ *   POST /api/v1/imaging/reports/{id}/{edit|submit|verify|return|acknowledge}
+ *   GET  /api/v1/imaging/config/{screening-protocols|report-templates|critical-finding-definitions|scheduling-resources}
  *   POST /api/v1/imaging/config                                draft governed configuration
  *   POST /api/v1/imaging/config/{id}/{approve|retire}
  */
@@ -42,12 +42,12 @@ public final class ImagingHttpHandler implements HttpHandler {
  static final int MAX_BODY=65536;
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final String P="^/api/v1/imaging/";
- private static final Pattern WORKLIST=Pattern.compile(P+"worklists/(requests|screening|schedule|acquisition|verification)$");
+ private static final Pattern WORKLIST=Pattern.compile(P+"worklists/(requests|screening|schedule|acquisition|verification|results)$");
  private static final Pattern REQUEST=Pattern.compile(P+"requests/("+U+")$");
  private static final Pattern REQUESTS=Pattern.compile(P+"requests$");
  private static final Pattern REQUEST_CMD=Pattern.compile(P+"requests/("+U+")/(screening-review|book|acquire|cancel|reports|viewer-launch)$");
- private static final Pattern REPORT_CMD=Pattern.compile(P+"reports/("+U+")/(edit|submit|verify|return)$");
- private static final Pattern CONFIG_LIST=Pattern.compile(P+"config/(screening-protocols|report-templates|critical-finding-definitions)$");
+ private static final Pattern REPORT_CMD=Pattern.compile(P+"reports/("+U+")/(edit|submit|verify|return|acknowledge)$");
+ private static final Pattern CONFIG_LIST=Pattern.compile(P+"config/(screening-protocols|report-templates|critical-finding-definitions|scheduling-resources)$");
  private static final Pattern CONFIG=Pattern.compile(P+"config$");
  private static final Pattern CONFIG_CMD=Pattern.compile(P+"config/("+U+")/(approve|retire)$");
  private static final List<String> FORBIDDEN_HEADERS=List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User");
@@ -78,9 +78,9 @@ public final class ImagingHttpHandler implements HttpHandler {
    case "permission_denied","forbidden","separation_of_duties"->403;
    case "not_found"->404;
    case "stale_version","command_id_reused","conflict","illegal_state","patient_merged","request_cancelled","appointment_already_linked","report_already_open","report_already_decided",
-        "study_already_recorded","screening_pending","screening_declined","study_not_acquired"->409;
+        "study_already_recorded","viewer_launch_already_used","screening_pending","screening_declined","study_not_acquired"->409;
    case "invalid_request","invalid_review","invalid_booking","invalid_acquisition","invalid_reason","invalid_report","invalid_configuration","report_incomplete","constraint_violation",
-        "configuration_not_active","screening_protocol_not_configured","report_template_not_configured","appointment_not_found","appointment_not_active","appointment_patient_mismatch","appointment_not_usable"->422;
+        "configuration_not_active","screening_protocol_not_configured","report_template_not_configured","appointment_not_found","appointment_not_active","appointment_patient_mismatch","appointment_not_usable","appointment_procedure_mismatch","imaging_resource_not_configured"->422;
    default->503; // module_not_authorized, scheduling_unavailable, worklist/pacs unavailable, unavailable
   };
  }
@@ -128,7 +128,7 @@ public final class ImagingHttpHandler implements HttpHandler {
     if(isWorklist)send(x,200,"{\"items\":"+ImagingJson.render(svc.list(a,worklist.group(1)))+"}",rid);
     else if(isRequest)send(x,200,ImagingJson.render(svc.detail(a,UUID.fromString(request.group(1)))),rid);
     else if(isConfigList){
-     String kind=switch(configList.group(1)){case "screening-protocols"->"SCREENING_PROTOCOL";case "report-templates"->"REPORT_TEMPLATE";default->"CRITICAL_FINDING_DEFINITION";};
+     String kind=switch(configList.group(1)){case "screening-protocols"->"SCREENING_PROTOCOL";case "report-templates"->"REPORT_TEMPLATE";case "scheduling-resources"->"SCHEDULING_RESOURCE";default->"CRITICAL_FINDING_DEFINITION";};
      send(x,200,"{\"items\":"+ImagingJson.render(svc.listConfig(a,kind))+"}",rid);
     }else if(isRequests){
      allow(body,Set.of("commandId","patientId","encounterId","procedureSystem","procedureCode","procedureDisplay","modalityCode","priority","indication","contrastRequired","screeningOutcome","screeningAnswers"),Set.of());
@@ -189,6 +189,9 @@ public final class ImagingHttpHandler implements HttpHandler {
    case "submit"->{
     allow(b,Set.of("commandId","expectedRowVersion"),Set.of());
     reply(x,svc.submitReport(a,uuid(b.get("commandId")),id,integer(b,"expectedRowVersion"),now),"versionId",rid);}
+   case "acknowledge"->{
+    allow(b,Set.of("commandId"),Set.of());
+    reply(x,svc.acknowledgeReport(a,uuid(b.get("commandId")),id,now),"versionId",rid);}
    case "verify"->{
     allow(b,Set.of("commandId","expectedRowVersion"),Set.of());
     reply(x,svc.verifyReport(a,uuid(b.get("commandId")),id,integer(b,"expectedRowVersion"),now),"versionId",rid);}

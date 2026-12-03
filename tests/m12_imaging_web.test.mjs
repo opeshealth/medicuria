@@ -18,9 +18,9 @@ test("M12 BFF is dark: it needs BOTH the explicit flag and a well-formed authori
 });
 
 test("the M12 BFF allows exactly the documented routes and nothing else", () => {
- for (const r of ["worklists/requests","worklists/screening","worklists/schedule","worklists/acquisition","worklists/verification","requests/"+ID,"config/screening-protocols","config/report-templates","config/critical-finding-definitions"]) assert.ok(im.policy("GET",r),"GET "+r);
+ for (const r of ["worklists/requests","worklists/screening","worklists/schedule","worklists/acquisition","worklists/verification","worklists/results","requests/"+ID,"config/screening-protocols","config/report-templates","config/critical-finding-definitions","config/scheduling-resources"]) assert.ok(im.policy("GET",r),"GET "+r);
  for (const r of ["requests","requests/"+ID+"/screening-review","requests/"+ID+"/book","requests/"+ID+"/acquire","requests/"+ID+"/cancel","requests/"+ID+"/reports","requests/"+ID+"/viewer-launch",
-   "reports/"+ID+"/edit","reports/"+ID+"/submit","reports/"+ID+"/verify","reports/"+ID+"/return","config","config/"+ID+"/approve","config/"+ID+"/retire"]) assert.ok(im.policy("POST",r),"POST "+r);
+   "reports/"+ID+"/edit","reports/"+ID+"/submit","reports/"+ID+"/verify","reports/"+ID+"/return","reports/"+ID+"/acknowledge","config","config/"+ID+"/approve","config/"+ID+"/retire"]) assert.ok(im.policy("POST",r),"POST "+r);
  for (const r of ["requests","worklists/everything","requests/not-a-uuid","requests/"+ID+"/book","config/other","../requests","requests/"+ID+"/delete","reports/"+ID]) assert.ok(!im.policy("GET",r),"GET "+r);
  for (const r of ["worklists/requests","requests/"+ID,"requests/"+ID+"/delete","reports/"+ID+"/publish","reports/"+ID+"/amend-verified","config/"+ID+"/activate","requests/"+ID+"/book/extra","pixeldata","studies/"+ID]) assert.ok(!im.policy("POST",r),"POST "+r);
  assert.equal(im.upstreamRoute("GET","requests/"+ID.toUpperCase()),"/api/v1/imaging/requests/"+ID);
@@ -29,6 +29,33 @@ test("the M12 BFF allows exactly the documented routes and nothing else", () => 
  assert.ok(im.validSegments(["requests",ID,"book"])&&im.validSegments(["config"])&&!im.validSegments([])&&!im.validSegments(["a","b","c","d"])&&!im.validSegments(["..",ID]));
  assert.equal(im.scopedQuery("GET",new URLSearchParams("facilityId=1")),null);
  assert.equal(im.scopedQuery("POST",new URLSearchParams()).size,0);
+});
+
+test("the browser only receives a viewer address on the configured https origin, and always keeps the study metadata", () => {
+ const study={studyInstanceUid:"2.25.1"},launch="https://viewer.render.invalid/IHEInvokeImageDisplay?requestType=STUDY&studyUID=2.25.1&access_token=a.b.c";
+ const answer={pacs:{available:true,reason:"pacs_launch_ready",launchReference:launch},study};
+ assert.deepEqual(im.pinnedViewer(answer,"https://viewer.render.invalid"),answer);
+ for (const origin of [undefined,"","http://viewer.render.invalid","https://u@viewer.render.invalid","https://viewer.render.invalid/path"]) assert.deepEqual(im.pinnedViewer(answer,origin),{pacs:{available:false,reason:"viewer_origin_not_configured"},study},String(origin));
+ for (const bad of ["https://other.render.invalid/x","http://viewer.render.invalid/x","https://viewer.render.invalid.other.invalid/","https://u@viewer.render.invalid/x","javascript:alert(1)","",null]) assert.deepEqual(im.pinnedViewer({pacs:{available:true,reason:"pacs_launch_ready",launchReference:bad},study},"https://viewer.render.invalid"),{pacs:{available:false,reason:"viewer_origin_mismatch"},study},String(bad));
+ const outage={pacs:{available:false,reason:"pacs_unavailable"},study};
+ assert.deepEqual(im.pinnedViewer(outage,undefined),outage);
+ assert.deepEqual(im.pinnedViewer({error:"not_found"},undefined),{error:"not_found"});
+ const proxy=read(root+"app/api/imaging/proxy/[...segments]/route.ts");
+ assert.ok(proxy.includes("pinnedViewer(value,process.env.SYNQORIA_M12_PACS_VIEWER_ORIGIN)"));
+ assert.ok(proxy.indexOf("pinnedViewer(value,")<proxy.lastIndexOf("NextResponse.json(value"));
+});
+
+test("every viewer launch click sends a new command id and an already used launch is explained in both languages", () => {
+ const ui=read(root+"components/imaging/ImagingWorkbench.tsx");
+ const launch=ui.slice(ui.indexOf("const launch=async"),ui.indexOf("const reportBody="));
+ assert.ok(launch.includes('"/viewer-launch",{commandId:crypto.randomUUID()}')&&launch.includes('r.error==="viewer_launch_already_used"?t.launchUsed'));
+ assert.equal([...ui.matchAll(/launchUsed:"/g)].length,2);
+ assert.ok(ui.includes("already issued")&&ui.includes("déjà été émis"));
+});
+
+test("a verified or amended result needs the requester's receipt after the report was opened", () => {
+ const ui=read(root+"components/imaging/ImagingWorkbench.tsx");
+ for (const marker of ['"worklists/results"','"/acknowledge"','x.versionId===v.versionId&&x.status==="VERIFIED"','target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"']) assert.ok(ui.includes(marker),marker);
 });
 
 test("the idempotency key must be the command id of the body", () => {
