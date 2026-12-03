@@ -229,7 +229,7 @@
     },
     "/api/v1/clinical/patients/{patientId}/encounters/{encounterId}/notes/{noteId}": {
       "get": {
-        "summary": "Authorized clinical note content, including the stored note sections (same authorization and confidentiality as the body)",
+        "summary": "Authorized clinical note content, including the stored note sections (same authorization and confidentiality as the body). signer and signedAt are null until the note is signed; cosignPending is true while a requested countersignature is outstanding.",
         "security": [
           {
             "bearerAuth": []
@@ -266,7 +266,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Authorized clinical note content, including the stored note sections (same authorization and confidentiality as the body)"
+            "description": "Authorized clinical note content, including the stored note sections (same authorization and confidentiality as the body). signer and signedAt are null until the note is signed; cosignPending is true while a requested countersignature is outstanding."
           },
           "400": {
             "description": "Invalid request envelope"
@@ -525,7 +525,8 @@
                           "id",
                           "status",
                           "title",
-                          "confidential"
+                          "confidential",
+                          "parent"
                         ],
                         "properties": {
                           "id": {
@@ -549,6 +550,12 @@
                           },
                           "confidential": {
                             "type": "boolean"
+                          },
+                          "parent": {
+                            "type": "string",
+                            "format": "uuid",
+                            "nullable": true,
+                            "description": "The note this one amends, or null"
                           }
                         }
                       }

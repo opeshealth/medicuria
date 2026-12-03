@@ -74,12 +74,14 @@ test("M17 package screens P01-P08 cover the 24 canonical screens, bilingual and 
  for(const n of ["module_not_authorized","role=\"alert\"","noReview","Français"])assert.ok(ui.includes(n),n);
 });
 test("bound printables bind only real source fields and refuse without a source",async()=>{
- const {bind,sources,validRef,isBoundCode}=await import("../apps/web/lib/print-bound/bindings.ts");
+ const {load,present,validRef,isBoundCode}=await import("../apps/web/lib/print-bound/bindings.ts");
  assert.ok(isBoundCode("P09")&&!isBoundCode("P03")&&!validRef("x")&&validRef(U));
- assert.equal(sources("P08",U),null);
- assert.deepEqual(bind("P09",U,[{patient_ref:U,recipient_facility:"F",reason_code:"R",urgency:null}]),{patient_2:U,referral_1:"F",referral_2:"R"});
- assert.equal(bind("P02",U,[[{id:"other"}]]),null);
- assert.equal(bind("P14",U,[{unitRef:"UR",productCode:"PC",reservation:null},[{recordedAt:"T",kind:"START",observationCode:null}]]).transfusion_4,"T / START");
+ const from=async(code,bodies)=>{let i=0;const r=await load(code,U,async()=>({status:200,body:bodies[i++]}));assert.ok(!r.reason,r.reason);return present(code,r.records,"en").fields;};
+ assert.deepEqual(await from("P09",[{patient_ref:U,recipient_facility:"F",reason_code:"R",urgency:null}]),{patient_2:{value:U},referral_1:{value:"F"},referral_2:{value:"R"}});
+ assert.deepEqual((await from("P14",[{unitRef:"UR",productCode:"PC",reservation:null},[{recordedAt:"T",kind:"START",observationCode:null}]])).transfusion_4,{value:"T / START"});
+ // P01, P02, P08 and P13 have their own suite: tests/print_bound_sources.test.mjs
+ assert.deepEqual(await load("P08",U,async()=>({status:404,body:{}})),{reason:"noDischarge"});
+ assert.deepEqual(await load("P02",U,async()=>({status:404,body:{}})),{reason:"notFound"});
  const doc=read(root+"components/print-bound/BoundDocument.tsx");
  assert.ok(doc.includes("NO_PRINT_EVIDENCE")&&doc.includes("syn-doc-sample-ribbon"));
 });

@@ -239,11 +239,11 @@ public final class AdtWorkflowJdbc {
  public Map<String,Object> outcomeOf(TrustedAccessContext a,UUID encounter){
   need(a,"bed:read");
   return tx(c->{
-   try(PreparedStatement s=c.prepareStatement("SELECT outcome_id,outcome,status,reason,proposed_by,proposed_at,confirmed_by,confirmed_at FROM encounter_outcomes WHERE encounter_id=? AND status<>'WITHDRAWN'")){
+   try(PreparedStatement s=c.prepareStatement("SELECT outcome_id,outcome,status,reason,proposed_by,proposed_at,confirmed_by,confirmed_at,patient_id FROM encounter_outcomes WHERE encounter_id=? AND status<>'WITHDRAWN'")){
     s.setQueryTimeout(5);s.setObject(1,encounter);
     try(ResultSet r=s.executeQuery()){
      if(!r.next())throw new BedOccupancyJdbc.Refused("not_found");
-     Map<String,Object> m=new LinkedHashMap<>();m.put("outcomeId",r.getString(1));m.put("outcome",r.getString(2));m.put("status",r.getString(3));m.put("reason",r.getString(4));
+     Map<String,Object> m=new LinkedHashMap<>();m.put("outcomeId",r.getString(1));m.put("patientId",r.getString(9));m.put("outcome",r.getString(2));m.put("status",r.getString(3));m.put("reason",r.getString(4));
      m.put("proposedBy",r.getString(5));m.put("proposedAt",r.getTimestamp(6).toInstant().toString());
      m.put("confirmedBy",r.getString(7));m.put("confirmedAt",r.getTimestamp(8)==null?null:r.getTimestamp(8).toInstant().toString());return m;
     }

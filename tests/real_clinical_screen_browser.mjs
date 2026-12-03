@@ -59,7 +59,7 @@ try{
    await mock("**/api/beds/proxy/encounter-worklist-patient/*",{items:[{patientId:patient,encounterId:caseId,stage:"ACTIVE",revision:1,startedAt:null,updatedAt:"2026-11-09T10:00:00Z"}],nextAfter:null});
    await mock("**/note-index",{
     resource:"note-index",patientId:patient,encounterId:caseId,
-    data:{notes:[{id:"66666666-6666-4666-8666-666666666666",status:"SIGNED",title:"Synthetic note",confidential:false}],nextId:null}
+    data:{notes:[{id:"66666666-6666-4666-8666-666666666666",status:"SIGNED",title:"Synthetic note",confidential:false,parent:null}],nextId:null}
    });
    if(screen==="M03-S03"||screen==="M03-S04")await mock("**/api/clinical/triage/facility-queue*",{items:[{patientId:patient,caseId,stage:"WAITING",revision:1,station:null,assignee:null,arrivedAt:"2026-11-09T10:00:00Z",paused:false,safetyHold:false,manualEscalation:false}],truncated:false});
    try{

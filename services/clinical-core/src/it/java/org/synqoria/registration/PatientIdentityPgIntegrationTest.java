@@ -60,6 +60,18 @@ final class PatientIdentityPgIntegrationTest {
   var read=s.read(reg,p);assertEquals(2L,read.get("revision"));assertEquals(1,((List<?>)read.get("history")).size());
  }
 
+ @Test void aListedPatientWithoutRecordedDemographicsIsReadableWithoutInventedIdentity()throws Exception{
+  ready();fixtures();var reg=who(Set.of("patient:read"));UUID p=UUID.randomUUID();
+  try(Connection c=admin()){exec(c,"INSERT INTO patient_master_index(tenant_id,patient_id,home_facility_id,identity_status,revision) VALUES(?,?,?,'PROVISIONAL',1)",tenant,p,fac);}
+  var row=((List<?>)svc(reg).page(reg,100,null).get("items")).stream().map(o->(Map<?,?>)o).filter(o->p.toString().equals(o.get("patientId"))).findFirst().orElseThrow();
+  var read=svc(reg).read(reg,p);
+  assertEquals(row.get("identityStatus"),read.get("identityStatus"));assertEquals(row.get("revision"),read.get("revision"));
+  for(String k:List.of("legalName","dateOfBirth","estimatedAgeYears","birthInformation","language"))assertTrue(read.containsKey(k)&&read.get(k)==null,k+" stays null");
+  var otherFacility=who(tenant,fac2,Set.of("patient:read"));refused("not_found",()->svc(otherFacility).read(otherFacility,p));
+  var otherTenant=who(tenant2,fac3,Set.of("patient:read"));refused("not_found",()->svc(otherTenant).read(otherTenant,p));
+  var noGrant=who(Set.of("patient:update"));refused("permission_denied",()->svc(noGrant).read(noGrant,p));
+ }
+
  @Test void commandIdReuseForADifferentEffectIsRefused()throws Exception{
   ready();fixtures();var reg=who(ALL);UUID p=register(reg,"Grace Hopper");var s=svc(reg);UUID cmd=UUID.randomUUID();
   s.changeDemographics(reg,cmd,p,1,known("Grace M Hopper"),false,"SPELLING_FIX",now);

@@ -130,6 +130,7 @@ function triageReviewStrings() {
  return values;
 }
 
+const {STRINGS: BOUND} = await import("../apps/web/lib/print-bound/bindings.ts");
 // Printed sample labels live in one table; the print page controls and warnings sit beside their renderer.
 function printStrings() {
  const table = "apps/web/components/print-marks/print-fr.json", page = "apps/web/app/ui/printables/PrintablePreview.tsx";
@@ -139,6 +140,9 @@ function printStrings() {
  const text = new Function("return " + ui)();
  assert.deepEqual(Object.keys(text.fr).sort(), Object.keys(text.en).sort(), "print page text parity");
  for (const key of Object.keys(text.fr)) if (text.fr[key]) values.set("print.ui." + key, {en: text.en[key], fr: text.fr[key], source: page});
+ // Bound previews keep their refusals, gaps and value names in one table.
+ const bound = "apps/web/lib/print-bound/bindings.ts";
+ for (const [key, fr] of Object.entries(BOUND.fr)) if (key !== "lang") values.set("print.bound." + key, {en: BOUND.en[key], fr, source: bound});
  return values;
 }
 

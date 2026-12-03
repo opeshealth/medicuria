@@ -172,7 +172,7 @@ public final class LongitudinalHttpHandler implements HttpHandler {
         var page=gateway.noteIndex(identity.get(),proof.get(),scope,after,limit,now);
         response="{\"notes\":["+String.join(",",page.rows().stream().map(n->"{\"id\":"+json(n.id().toString())+
            ",\"status\":"+json(n.status().name())+",\"title\":"+json(n.title())+
-           ",\"confidential\":"+n.confidential()+"}").toList())+
+           ",\"confidential\":"+n.confidential()+",\"parent\":"+(n.parent()==null?"null":json(n.parent().toString()))+"}").toList())+
            "],\"nextId\":"+(page.nextId()==null?"null":json(page.nextId().toString()))+"}";
       }else if(route.resource.equals("observation-lineage")){
         var rows=gateway.observationLineage(identity.get(),proof.get(),scope,route.member(),now);
@@ -189,6 +189,8 @@ public final class LongitudinalHttpHandler implements HttpHandler {
         response="{\"id\":"+json(n.id().toString())+",\"status\":"+json(n.status().name())+
           ",\"author\":"+json(n.author().toString())+",\"title\":"+json(n.title())+
           ",\"body\":"+json(n.body())+",\"confidential\":"+n.confidential()+
+          ",\"signer\":"+(n.signer()==null?"null":json(n.signer().toString()))+
+          ",\"signedAt\":"+(n.signedAt()==null?"null":json(n.signedAt().toString()))+",\"cosignPending\":"+n.cosignPending()+
           ",\"sections\":{"+String.join(",",new java.util.TreeMap<>(n.sections()).entrySet().stream().map(e->json(e.getKey())+":"+json(e.getValue())).toList())+"}}";
       }else{
         String code=route.query().get("code");int limit=(int)boundedLong(route.query(),"limit",50,100);

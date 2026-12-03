@@ -8,14 +8,14 @@ const id="0f6b2c3e-1a2b-4c3d-8e4f-5a6b7c8d9e0f";
 const q=s=>new URLSearchParams(s);
 
 test("M02 BFF allowlist covers availability, links, paging, facility zone and recurrence only",()=>{
- for(const r of ["slots","slots/page","appointments/page","resources/"+id+"/availability","appointments/"+id+"/links","facility/settings","roster/shifts"])
+ for(const r of ["slots","slots/page","appointments/page","appointments/"+id,"resources/"+id+"/availability","appointments/"+id+"/links","facility/settings","roster/shifts"])
   assert.ok(policy.allowed("GET",r),"GET "+r);
  for(const r of ["appointments/"+id+"/links","facility/settings","recurrence-rules","appointments/"+id+"/confirm","waitlist/"+id+"/accept"])
   assert.ok(policy.allowed("POST",r),"POST "+r);
  // machine-to-machine and fail-closed governance routes are never reachable from a browser
  for(const r of ["roster/shifts","roster/shifts/"+id+"/revoke","appointments/"+id+"/override","appointments/"+id+"/reminders","patient_proofs","outbox","audit_events"])
   assert.ok(!policy.allowed("POST",r),"POST "+r);
- for(const r of ["appointments/"+id,"patient_proofs/page","audit_events","outbox/page","resources/"+id+"/links","appointments/"+id+"/availability","recurrence-rules"])
+ for(const r of ["slots/"+id,"waitlist/"+id,"patient_proofs/"+id,"patient_proofs/page","audit_events","outbox/page","resources/"+id+"/links","appointments/"+id+"/availability","recurrence-rules"])
   assert.ok(!policy.allowed("GET",r),"GET "+r);
 });
 

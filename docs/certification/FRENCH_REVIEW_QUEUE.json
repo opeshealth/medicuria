@@ -18703,6 +18703,853 @@
    "origin": "existing-inline-french",
    "needsClinicalTerminologyReview": true,
    "reviewed": false
+  },
+  {
+   "key": "print.bound.ribbon",
+   "en": "PREVIEW - NOT ISSUED OR VALID",
+   "fr": "APERÇU - NON DÉLIVRÉ NI VALIDE",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.note",
+   "en": "Read-only preview of the live record. It is not signed or issued, and cannot be released from this screen.",
+   "fr": "Aperçu en lecture seule du dossier. Il n'est ni signé ni délivré et ne peut pas être publié depuis cet écran.",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.gate",
+   "en": "Release status: blocked",
+   "fr": "Statut de délivrance : bloqué",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.blockers",
+   "en": "Unmet release requirements",
+   "fr": "Conditions de délivrance non remplies",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.loading",
+   "en": "Loading record",
+   "fr": "Chargement du dossier",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.badRef",
+   "en": "Open this document from a record: its reference is missing or invalid.",
+   "fr": "Ouvrez ce document depuis un dossier : sa référence est absente ou invalide.",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.notFound",
+   "en": "This record was not found in your facility scope.",
+   "fr": "Ce dossier est introuvable dans votre établissement.",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.signin",
+   "en": "Hospital sign-in required.",
+   "fr": "Connexion hospitalière requise.",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.forbidden",
+   "en": "Your role cannot access this record.",
+   "fr": "Votre rôle ne permet pas cet accès.",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.dark",
+   "en": "This module is not authorized at this deployment.",
+   "fr": "Ce module n'est pas autorisé sur ce déploiement.",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.unavailable",
+   "en": "The source service is unavailable.",
+   "fr": "Le service source est indisponible.",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.merged",
+   "en": "This patient record was merged into another one. Open the current record.",
+   "fr": "Ce dossier patient a été fusionné avec un autre. Ouvrez le dossier actuel.",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.noName",
+   "en": "Refused: no name is recorded for this patient, so a card would not carry two identifiers.",
+   "fr": "Refusé : aucun nom n'est enregistré pour ce patient ; la carte ne porterait pas deux identifiants.",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.closed",
+   "en": "Refused: this appointment is cancelled, missed or finished.",
+   "fr": "Refusé : ce rendez-vous est annulé, manqué ou terminé.",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.noDischarge",
+   "en": "Refused: no confirmed discharge is recorded for this encounter.",
+   "fr": "Refusé : aucune sortie confirmée n'est enregistrée pour cet épisode de soins.",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.noSummary",
+   "en": "Refused: no signed discharge summary is available for this encounter. The note must be titled “Discharge summary” and signed.",
+   "fr": "Refusé : aucun résumé de sortie signé n'est disponible pour cet épisode de soins. La note doit être intitulée « Résumé de sortie » et signée.",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.manySummaries",
+   "en": "Refused: this encounter has more than one signed discharge summary. Correct the record first.",
+   "fr": "Refusé : cet épisode de soins comporte plusieurs résumés de sortie signés. Corrigez d'abord le dossier.",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.cosign",
+   "en": "Refused: the discharge summary is waiting for a countersignature.",
+   "fr": "Refusé : le résumé de sortie attend une contresignature.",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.noOutcome",
+   "en": "Refused: no operative outcome is recorded for this case. Planned details are not an operative summary.",
+   "fr": "Refusé : aucun résultat opératoire n'est enregistré pour ce cas. Les données prévues ne constituent pas un compte rendu opératoire.",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.noSource",
+   "en": "No connected source",
+   "fr": "Aucune source reliée",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.notRecorded",
+   "en": "Not recorded",
+   "fr": "Non enregistré",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.refused",
+   "en": "Not shown: your role cannot read this source",
+   "fr": "Non affiché : votre rôle ne permet pas de lire cette source",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.sourceDown",
+   "en": "Not shown: the source service is unavailable",
+   "fr": "Non affiché : le service source est indisponible",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.notIssued",
+   "en": "Not issued",
+   "fr": "Non délivré",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.notSigned",
+   "en": "Not signed",
+   "fr": "Non signé",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.policy",
+   "en": "Not included: no hospital policy for this identifier is configured",
+   "fr": "Non inclus : aucune règle de l'hôpital n'est configurée pour cet identifiant",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.seeSummary",
+   "en": "No structured source: check the signed summary text below",
+   "fr": "Aucune source structurée : vérifiez le texte du résumé signé ci-dessous",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.noPreparation",
+   "en": "No approved preparation instructions are connected: confirm with the service",
+   "fr": "Aucune consigne de préparation approuvée n'est reliée : confirmez auprès du service",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.changed",
+   "en": "The record changed after it was opened. Check the updated preview, then print again.",
+   "fr": "Le dossier a changé depuis son ouverture. Vérifiez l'aperçu mis à jour, puis relancez l'impression.",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.source",
+   "en": "Source record",
+   "fr": "Dossier source",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.readAt",
+   "en": "Read from the source",
+   "fr": "Lu à la source",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.estimatedAge",
+   "en": "Estimated age in years:",
+   "fr": "Âge estimé en années :",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.patientRecord",
+   "en": "Patient record",
+   "fr": "Dossier patient",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.revision",
+   "en": "Record revision",
+   "fr": "Révision du dossier",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.appointment",
+   "en": "Appointment",
+   "fr": "Rendez-vous",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.status",
+   "en": "Status",
+   "fr": "Statut",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.version",
+   "en": "Record version",
+   "fr": "Version du dossier",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.when",
+   "en": "Date and time",
+   "fr": "Date et heure",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.place",
+   "en": "Place",
+   "fr": "Lieu",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.encounter",
+   "en": "Encounter",
+   "fr": "Épisode de soins",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.confirmed",
+   "en": "Discharge confirmed",
+   "fr": "Sortie confirmée",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.signedText",
+   "en": "Signed text",
+   "fr": "Texte signé",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.operation",
+   "en": "Operation",
+   "fr": "Intervention",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.recordedBy",
+   "en": "Outcome recorded by",
+   "fr": "Résultat enregistré par",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.handover",
+   "en": "Recovery handover acknowledged",
+   "fr": "Transmission de réveil confirmée",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.surgeon",
+   "en": "Surgeon",
+   "fr": "Chirurgien",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.start",
+   "en": "Start",
+   "fr": "Début",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.end",
+   "en": "End",
+   "fr": "Fin",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_PROVISIONAL",
+   "en": "Provisional, not verified",
+   "fr": "Provisoire, non vérifié",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_VERIFIED",
+   "en": "Verified",
+   "fr": "Vérifié",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_MERGED",
+   "en": "Merged",
+   "fr": "Fusionné",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_REQUESTED",
+   "en": "Requested, not confirmed",
+   "fr": "Demandé, non confirmé",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_CONFIRMED",
+   "en": "Confirmed",
+   "fr": "Confirmé",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_ARRIVED",
+   "en": "Arrived",
+   "fr": "Arrivé",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_CLINIC",
+   "en": "Clinic",
+   "fr": "Consultation",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_ROOM",
+   "en": "Room",
+   "fr": "Salle",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_PROVIDER",
+   "en": "Professional",
+   "fr": "Professionnel",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_EQUIPMENT",
+   "en": "Equipment",
+   "fr": "Équipement",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_IMAGING",
+   "en": "Imaging",
+   "fr": "Imagerie",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_DISCHARGED",
+   "en": "Discharged",
+   "fr": "Sorti",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_LEFT_AGAINST_ADVICE",
+   "en": "Left against medical advice",
+   "fr": "Sorti contre avis médical",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_DECEASED",
+   "en": "Deceased",
+   "fr": "Décédé",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_SUSPECTED",
+   "en": "Suspected",
+   "fr": "Suspecté",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_RULED_OUT",
+   "en": "Ruled out",
+   "fr": "Écarté",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_PRIMARY",
+   "en": "Primary",
+   "fr": "Principal",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_SECONDARY",
+   "en": "Secondary",
+   "fr": "Secondaire",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_COMPLICATION",
+   "en": "Complication",
+   "fr": "Complication",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_note_SIGNED",
+   "en": "Signed",
+   "fr": "Signé",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_note_AMENDED",
+   "en": "Amended: read with the later text",
+   "fr": "Modifié : à lire avec le texte ultérieur",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_LEFT",
+   "en": "Left",
+   "fr": "Gauche",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_RIGHT",
+   "en": "Right",
+   "fr": "Droite",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_BILATERAL",
+   "en": "Both sides",
+   "fr": "Deux côtés",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_MIDLINE",
+   "en": "Midline",
+   "fr": "Ligne médiane",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_NOT_APPLICABLE",
+   "en": "Side not applicable",
+   "fr": "Côté sans objet",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_RECOVERY",
+   "en": "In recovery",
+   "fr": "En salle de réveil",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_COMPLETED",
+   "en": "Completed",
+   "fr": "Terminé",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.print",
+   "en": "Print preview",
+   "fr": "Imprimer l'aperçu",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
   }
  ]
 }

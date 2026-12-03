@@ -101,6 +101,16 @@ final class M14SurgeryPgTest {
   }
  }
 
+ @Test @SuppressWarnings("unchecked") void caseDetailsUseTheSameFieldNamesAsTheCaseList(){
+  ready();var e=new Env();e.fullConfig();UUID id=e.toRecovery();
+  var details=(Map<String,Object>)e.s.details(e.A(),id).get("case");
+  var listed=e.s.listCases(e.A(),null,null,null,200).stream().filter(c->id.toString().equals(c.get("caseId"))).findFirst().orElseThrow();
+  for(String k:List.of("caseId","patientRef","procedureCode","laterality","surgeonId","priority","roomCode","scheduledStart","scheduledEnd","state","version"))
+   assertEquals(listed.get(k),details.get(k),k);
+  assertFalse(details.containsKey("cell_id")||details.containsKey("cellId"),"storage scope is not part of the read");
+  var other=new Env();assertEquals("not_found",code(()->other.s.details(other.A(),id)));
+ }
+
  @Test void shipsEmptyAndFailsClosedUntilConfigured(){
   ready();var e=new Env();
   assertEquals("procedure_not_configured",code(()->e.s.submitBooking(e.A(),cmd("patientRef","x","procedureCode","NOPE","laterality","LEFT","surgeonId",e.p3.toString(),"priority","ELECTIVE"))));

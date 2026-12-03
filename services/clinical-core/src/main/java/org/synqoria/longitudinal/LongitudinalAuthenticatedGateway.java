@@ -18,12 +18,12 @@ public final class LongitudinalAuthenticatedGateway {
                             boolean admissionRequested,boolean dischargeAuthorized,int notes,int observations,String auditHead) {}
   public record AuditPage(List<AuditRow> rows,Long nextRevision) {}
   public record AuditRow(long revision,String operation,Instant at,String digest) {}
- public record NoteView(UUID id,Note.Status status,UUID author,String title,String body,boolean confidential,UUID parent,Map<String,String> sections) {}
+ public record NoteView(UUID id,Note.Status status,UUID author,String title,String body,boolean confidential,UUID parent,UUID signer,Instant signedAt,boolean cosignPending,Map<String,String> sections) {}
  /** sourceType is only the typed head (never the free-text detail); device is the staff-attested reference or null, not a registry fact; verifier is null until a second person decides. */
  public record ObservationView(UUID id,String code,String value,String unit,Instant measuredAt,Observation.Status status,UUID replaces,String sourceType,UUID verifier,String device) {
   static ObservationView of(Observation o){return new ObservationView(o.id,o.code,o.value,o.unit,o.measuredAt,o.status,o.replaces,ObservationActions.sourceType(o),o.verifier,o.device==null||o.device.isEmpty()?null:o.device);}
  }
-  public record NoteIndexRow(UUID id,Note.Status status,String title,boolean confidential) {}
+  public record NoteIndexRow(UUID id,Note.Status status,String title,boolean confidential,UUID parent) {}
   public record NoteIndexPage(List<NoteIndexRow> rows,UUID nextId) {}
   private final Persistence persistence;
   private final ClinicalCaseCore core;
@@ -183,7 +183,7 @@ public final class LongitudinalAuthenticatedGateway {
     Objects.requireNonNull(noteId);State s=read(caller,proof,scope,"note.read",now);
     Note n=ClinicalCaseCore.note(s,noteId);
     if(n.confidential)authorize(caller,proof,scope,"note.read.confidential",now);
-    return new NoteView(n.id,n.status,n.author,n.title,n.body,n.confidential,n.parent,Map.copyOf(n.sections));
+    return new NoteView(n.id,n.status,n.author,n.title,n.body,n.confidential,n.parent,n.signer,n.signedAt,n.requiresCosign&&n.cosigner==null,Map.copyOf(n.sections));
   }
   /** Bounded note metadata listing; confidential notes must be omitted without explicit privilege. */
   public NoteIndexPage noteIndex(TrustedAccessContext caller,TrustedClinicalAccessEvidence proof,Scope scope,
@@ -196,7 +196,7 @@ public final class LongitudinalAuthenticatedGateway {
       .filter(n->afterId==null||n.id.compareTo(afterId)>0).sorted(Comparator.comparing(n->n.id))
       .limit(limit+1L).toList();boolean more=candidates.size()>limit;
     List<Note> shown=more?candidates.subList(0,limit):candidates;
-    return new NoteIndexPage(shown.stream().map(n->new NoteIndexRow(n.id,n.status,n.title,n.confidential)).toList(),
+    return new NoteIndexPage(shown.stream().map(n->new NoteIndexRow(n.id,n.status,n.title,n.confidential,n.parent)).toList(),
       more?shown.get(shown.size()-1).id:null);
   }
   /** Patient-scoped correction history, including ancestors and descendants. No automatic interpretations. */

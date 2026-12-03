@@ -387,12 +387,12 @@ public final class PatientIdentityJdbc {
   });
  }
 
- /** One patient in the actor's own facility: status, revision, current demographics and the superseded lineage. */
+ /** One patient in the actor's own facility: status, revision, current demographics and the superseded lineage. Demographics are null when none is recorded, as in the list. */
  public Map<String,Object> read(TrustedAccessContext a,UUID patient){
   need(a,"patient:read");
   return tx(c->{
    Map<String,Object> out=new LinkedHashMap<>();
-   try(PreparedStatement s=c.prepareStatement("SELECT m.identity_status,m.revision,m.merged_into_patient_id,d.legal_name,d.date_of_birth,d.estimated_age_years,d.birth_information_status,d.preferred_language FROM patient_master_index m JOIN patient_registration_demographics d ON d.tenant_id=m.tenant_id AND d.patient_id=m.patient_id WHERE m.patient_id=?")){
+   try(PreparedStatement s=c.prepareStatement("SELECT m.identity_status,m.revision,m.merged_into_patient_id,d.legal_name,d.date_of_birth,d.estimated_age_years,d.birth_information_status,d.preferred_language FROM patient_master_index m LEFT JOIN patient_registration_demographics d ON d.tenant_id=m.tenant_id AND d.patient_id=m.patient_id WHERE m.patient_id=?")){
     s.setQueryTimeout(5);s.setObject(1,patient);
     try(ResultSet r=s.executeQuery()){
      if(!r.next())throw new Refused("not_found");
