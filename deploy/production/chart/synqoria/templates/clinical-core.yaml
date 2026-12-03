@@ -208,7 +208,7 @@ spec:
               {{- end }}
         {{- end }}
         - name: trust
-          secret: {{- include "synqoria.jvmTrustVolume" (dict "root" $root "optionsFile" true) | nindent 12 }}
+          secret: {{- include "synqoria.jvmTrustVolume" (dict "root" $root) | nindent 12 }}
         - name: tmp
           emptyDir: {sizeLimit: 256Mi}
 ---
