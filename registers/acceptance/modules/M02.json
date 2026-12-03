@@ -480,7 +480,7 @@
     }
   ],
   "missingFullSpecExtraction": true,
-  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Update 2026-12-03: M02-S02 patient label is bilingual and no longer shows UUID. No in-product issuer exists for the patient proof; booking stays fail-closed until the hospital connects one. Every requirement remains unverified.",
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Update 2026-12-03: M02-S02 patient label is bilingual and no longer shows UUID. No in-product issuer exists for the patient proof; booking stays fail-closed until the hospital connects one. Every requirement remains unverified. Update 2026-12-04 (claude/gaps-links2): patient proofs revoked on M01 identity change; M24 published roster ingested into roster_shifts through the per-facility staff-to-resource map (V014/V015, M24RosterSync). Author-run tests only. Every requirement remains unverified.",
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/M02.json",
     "extractedItems": 25,
