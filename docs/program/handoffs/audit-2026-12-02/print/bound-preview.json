@@ -1,0 +1,14 @@
+{
+  "authorizedPatientList": {
+    "status": 200,
+    "count": 1
+  },
+  "readHttp": 404,
+  "boundReceipt": {
+    "printAvailable": 0,
+    "populatedFields": 0,
+    "alert": "This record was not found in your facility scope."
+  },
+  "frPrintButton": "Print marked blank sample",
+  "printInvocations": 1
+}

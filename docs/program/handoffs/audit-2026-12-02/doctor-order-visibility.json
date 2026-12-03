@@ -1,0 +1,53 @@
+{
+  "observedAt": "2026-12-02T16:46:06.771Z",
+  "environment": "local synthetic desktop",
+  "observations": [
+    {
+      "role": "Doctor",
+      "screen": "M08-S01",
+      "endpoint": "/api/medication/proxy/worklist",
+      "documentStatus": 200,
+      "apiStatus": 404,
+      "errorCode": "not_found"
+    },
+    {
+      "role": "Doctor",
+      "screen": "M11-S01",
+      "endpoint": "/api/lab/proxy/orders",
+      "documentStatus": 200,
+      "apiStatus": 403,
+      "errorCode": "permission_denied"
+    },
+    {
+      "role": "Doctor",
+      "screen": "M11-S08",
+      "endpoint": "/api/lab/proxy/critical/open",
+      "documentStatus": 200,
+      "apiStatus": 403,
+      "errorCode": "permission_denied"
+    },
+    {
+      "role": "Doctor",
+      "screen": "M37-S01",
+      "endpoint": "/api/operations/proxy/connectors/M37/queue",
+      "documentStatus": 200,
+      "apiStatus": 403,
+      "errorCode": "service_access_denied"
+    },
+    {
+      "role": "Lab Ordering Clinician",
+      "screen": "M11-S01",
+      "endpoint": "/api/lab/proxy/orders",
+      "documentStatus": 200,
+      "apiStatus": 200
+    },
+    {
+      "role": "Lab Ordering Clinician",
+      "screen": "M11-S08",
+      "endpoint": "/api/lab/proxy/critical/open",
+      "documentStatus": 200,
+      "apiStatus": 200,
+      "queueEmpty": true
+    }
+  ]
+}
