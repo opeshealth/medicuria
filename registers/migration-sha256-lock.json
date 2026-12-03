@@ -64,6 +64,7 @@
     "V103__m12_imaging_reports.sql": "7dd723437dbb9e0e756f6bad02d44fe69f1804de0e324d3f57c470cb181d1add",
     "V104__m12_imaging_event_ledger.sql": "06522869f21ae5adf0fd293ed0f8812fe69fe1cd13549d9449508315b1027936",
     "V140__m01_reviewed_unmerge.sql": "451ffb7e641b60cec06f7409e64079ef24efd929928972f33780a96f8d4e7c7a",
+    "V143__m11_pinned_analyte_panel.sql": "b890fbc7e74059406327c47198f18c9d430d428b7bd479031cb7688295f3833c",
     "V147__m08_m09_content_pins.sql": "c7fc178dd7918949d16678c5d4d83950cd2902de1fde5fd2b362de7a8fd3f524"
   }
 }

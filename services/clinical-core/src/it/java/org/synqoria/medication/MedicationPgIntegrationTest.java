@@ -88,7 +88,7 @@ final class MedicationPgIntegrationTest {
   assertEquals(1,n("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND aggregate_type='medication_order' AND aggregate_revision=2",o));
   assertEquals(1,n("SELECT count(*) FROM safety_revision_log WHERE patient_id=? AND writer_module='M08' AND safety_revision=?",p,r+1));
   assertNull(SafetyAudit.firstBreak(admin(),s.fx.tenant,s.fx.fac,p));
-  var d=s.svc(a).detail(a,o);
+  var d=s.svc(a).detail(seeing(a,p),o);
   @SuppressWarnings("unchecked") var fhir=(Map<String,Object>)d.get("fhir");
   assertEquals("MedicationRequest",fhir.get("resourceType"));assertEquals("active",fhir.get("status"));assertEquals("order",fhir.get("intent"));
   @SuppressWarnings("unchecked") var med=(Map<String,Object>)fhir.get("medicationReference");assertTrue(((String)med.get("reference")).startsWith("urn:synqoria:m30:formulary-entry/"));
@@ -159,11 +159,11 @@ final class MedicationPgIntegrationTest {
 
  @Test void reassessmentQueueIsDrivenByTheRevisionAndClearsOnlyOnPass()throws Exception{
   ready();s.configured();var a=s.prescriber();UUID p=patient();s.assessAllergy(a,p);var au=s.authorized(a,p);
-  assertTrue(s.svc(a).reassessmentQueue(a).isEmpty());
+  assertTrue(s.svc(a).reassessmentQueue(seeing(a,p)).isEmpty());
   s.allergies(s.fx.scoped(a)).record(a,UUID.randomUUID(),p,allergy("S2"),s.now());
-  var q=s.svc(a).reassessmentQueue(a);assertEquals(1,q.size());assertEquals(au.order().toString(),q.get(0).get("orderId"));assertTrue(SafetyJson.render(q.get(0).get("changedInputs")).contains(REQUIRED));
-  s.verdict=Verdict.REVIEW_REQUIRED;s.svc(a).reassess(a,UUID.randomUUID(),au.order(),s.now());assertEquals(1,s.svc(a).reassessmentQueue(a).size(),"only PASS clears");
-  s.verdict=Verdict.PASS;var z=s.svc(a).reassess(a,UUID.randomUUID(),au.order(),s.now());assertEquals("PASS",z.get("outcome"));assertTrue(s.svc(a).reassessmentQueue(a).isEmpty());
+  var q=s.svc(a).reassessmentQueue(seeing(a,p));assertEquals(1,q.size());assertEquals(au.order().toString(),q.get(0).get("orderId"));assertTrue(SafetyJson.render(q.get(0).get("changedInputs")).contains(REQUIRED));
+  s.verdict=Verdict.REVIEW_REQUIRED;s.svc(a).reassess(a,UUID.randomUUID(),au.order(),s.now());assertEquals(1,s.svc(a).reassessmentQueue(seeing(a,p)).size(),"only PASS clears");
+  s.verdict=Verdict.PASS;var z=s.svc(a).reassess(a,UUID.randomUUID(),au.order(),s.now());assertEquals("PASS",z.get("outcome"));assertTrue(s.svc(a).reassessmentQueue(seeing(a,p)).isEmpty());
   refused("not_review_required",()->s.svc(a).reassess(a,UUID.randomUUID(),au.order(),s.now()));
  }
 
@@ -182,9 +182,9 @@ final class MedicationPgIntegrationTest {
  @Test void crossFacilityAndWrongRoleAndForgedPatient()throws Exception{
   ready();s.configured();var a=s.prescriber();UUID p=patient();s.assessAllergy(a,p);var au=s.authorized(a,p);
   var other=s.fx.who(s.fx.tenant,s.fx.fac2,union(CAPS,M07_CAPS));var tenant2=s.fx.who(s.fx.tenant2,s.fx.fac3,union(CAPS,M07_CAPS));
-  refused("not_found",()->s.svc(other).detail(other,au.order()));refused("not_found",()->s.svc(tenant2).detail(tenant2,au.order()));
+  refused("not_found",()->s.svc(other).detail(seeing(other,p),au.order()));refused("not_found",()->s.svc(tenant2).detail(seeing(tenant2,p),au.order()));
   refused("not_found",()->s.svc(other).transition(other,UUID.randomUUID(),au.order(),au.version(),"HOLD","SYNTH_REASON",s.now(),s.now()));
-  assertTrue(s.svc(other).worklist(other,null).isEmpty());
+  assertTrue(s.svc(other).worklist(seeing(other,p),null).isEmpty());
   refused("not_found",()->s.svc(other).draft(other,UUID.randomUUID(),input(p,UUID.randomUUID()),s.now()));
   var reader=s.fx.who(Set.of("medication:read"));
   refused("permission_denied",()->s.svc(reader).transition(reader,UUID.randomUUID(),au.order(),au.version(),"HOLD","SYNTH_REASON",s.now(),s.now()));
@@ -217,7 +217,7 @@ final class MedicationPgIntegrationTest {
     authorizedFirst++;
     assertEquals(r,n("SELECT safety_revision FROM medication_safety_assessments WHERE order_id=? AND kind='AUTHORIZE'",o),"pair "+i);
     assertEquals(r+2,allergyRev,"pair "+i+": the allergy serialized after the authorization");
-    assertTrue(s.svc(a).reassessmentQueue(a).stream().anyMatch(x->x.get("orderId").equals(o.toString())),"pair "+i+": a later allergy change queues the order for review");
+    assertTrue(s.svc(a).reassessmentQueue(seeing(a,p)).stream().anyMatch(x->x.get("orderId").equals(o.toString())),"pair "+i+": a later allergy change queues the order for review");
     assertEquals(r+1,n("SELECT assessed_post_revision FROM medication_orders WHERE order_id=?",o),"pair "+i);
    }else{
     allergyFirst++;
@@ -253,7 +253,7 @@ final class MedicationPgIntegrationTest {
    Thread.sleep(150);go.countDown();
    assertEquals("ok",first.get(30,TimeUnit.SECONDS));second.get(30,TimeUnit.SECONDS);
    assertEquals(r,n("SELECT safety_revision FROM medication_safety_assessments WHERE order_id=?",o));
-   assertTrue(s.svc(a).reassessmentQueue(a).stream().anyMatch(x->x.get("orderId").equals(o.toString())),"barrier before commit: the later allergy queues the order");
+   assertTrue(s.svc(a).reassessmentQueue(seeing(a,p)).stream().anyMatch(x->x.get("orderId").equals(o.toString())),"barrier before commit: the later allergy queues the order");
   }
   first.get(30,TimeUnit.SECONDS);pool.shutdown();
  }
@@ -273,7 +273,7 @@ final class MedicationPgIntegrationTest {
   UUID r2=id(s.svc(a).prepareReconciliation(a,UUID.randomUUID(),p,enc,List.of(line("CONTINUE",false),line("STOP",true)),s.now()),"reconciliationId");
   long before=rev(p);
   var z=s.svc(b).decideReconciliation(b,UUID.randomUUID(),r2,"CONFIRM",null,s.now());
-  assertEquals("CONFIRMED",z.get("status"));assertEquals(before+1,rev(p));assertEquals(2,((List<?>)s.svc(a).reconciliations(a,p).stream().filter(x->"CONFIRMED".equals(x.get("status"))).findFirst().orElseThrow().get("lines")).size());
+  assertEquals("CONFIRMED",z.get("status"));assertEquals(before+1,rev(p));assertEquals(2,((List<?>)s.svc(a).reconciliations(seeing(a,p),p).stream().filter(x->"CONFIRMED".equals(x.get("status"))).findFirst().orElseThrow().get("lines")).size());
   s.fx.inTx(a,c->{exec(c,"UPDATE medication_reconciliations SET status='REJECTED',decided_by=?,decided_at=now() WHERE reconciliation_id=?",a.actorId(),r2);return null;});
   assertEquals("CONFIRMED",str("SELECT status FROM medication_reconciliations WHERE reconciliation_id=?",r2),"a decided row is outside the update policy");
   try(Connection c=admin()){assertEquals("23514",txSqlState(()->exec(c,"UPDATE medication_reconciliations SET status='REJECTED' WHERE reconciliation_id=?",r2)),"and the guard refuses even the table owner");}
@@ -365,6 +365,31 @@ final class MedicationPgIntegrationTest {
   refused("not_found",()->s.rel(ph).byDispense(ph,UUID.randomUUID()));
   var far=s.fx.who(s.fx.tenant,s.fx.fac2,RELEASE_CAPS);refused("not_found",()->s.rel(far).byDispense(far,i.dispense()));
  }
+
+ /** FHIR MedicationDispense.whenHandedOver: the prescriber sees when and how much pharmacy handed over, with medication:read only and only for patients in the care scope. */
+ @Test void theDoctorSeesTheHandoverOfPatientsInTheCareScopeAndNothingElse()throws Exception{
+  ready();s.configured();var i=issued();var ph=s.pharmacy();
+  var doctor=seeing(s.fx.who(Set.of("medication:read")),i.patient());
+  assertNull(fulfilment(doctor,i).get("handedOverAt"));assertNull(fulfilment(doctor,i).get("handedOverQuantity"));
+  consume(i,UUID.randomUUID(),s.now());Instant at=s.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+  s.rel(ph).confirmHandover(ph,UUID.randomUUID(),i.ticket(),i.dispense(),UUID.randomUUID(),at,unit("1"),s.now());
+  var f=fulfilment(doctor,i);
+  assertEquals(at.toString(),f.get("handedOverAt"));assertEquals("2",f.get("quantity"));assertEquals("1",f.get("handedOverQuantity"),"a partial handover is shown as what left the pharmacy");assertEquals("U1",f.get("handedOverUnitCode"));
+  // more than one page of newer orders of another patient: the scope must filter before the limit
+  var a=s.prescriber();UUID q=patient();s.assessAllergy(a,q);var other=s.authorized(a,q);s.allergies(s.fx.scoped(a)).record(a,UUID.randomUUID(),q,allergy("A4"),s.now());
+  for(int n=0;n<201;n++)s.svc(a).draft(a,UUID.randomUUID(),input(q,UUID.randomUUID()),s.now());
+  assertEquals(List.of(i.order().order().toString()),s.svc(doctor).worklist(doctor,null).stream().map(x->x.get("orderId")).toList());
+  assertEquals(1,s.svc(doctor).worklist(doctor,i.patient()).size());assertTrue(s.svc(doctor).worklist(doctor,q).isEmpty());
+  assertTrue(s.svc(doctor).reassessmentQueue(doctor).isEmpty());assertTrue(s.svc(doctor).reconciliations(doctor,q).isEmpty());
+  refused("not_found",()->s.svc(doctor).detail(doctor,other.order()));
+  for(var outside:List.of(s.fx.who(Set.of("medication:read")),seeing(s.fx.who(Set.of("medication:read")),UUID.randomUUID()))){
+   assertTrue(s.svc(outside).worklist(outside,null).isEmpty());assertTrue(s.svc(outside).worklist(outside,i.patient()).isEmpty());assertTrue(s.svc(outside).reassessmentQueue(outside).isEmpty());
+   refused("not_found",()->s.svc(outside).detail(outside,i.order().order()));
+  }
+  refused("permission_denied",()->s.svc(doctor).draft(doctor,UUID.randomUUID(),input(i.patient(),UUID.randomUUID()),s.now()));
+  refused("permission_denied",()->s.rel(doctor).consume(doctor,UUID.randomUUID(),i.ticket(),i.dispense(),i.order().version(),DIGEST,s.now()));
+ }
+ @SuppressWarnings("unchecked") private Map<String,Object> fulfilment(TrustedAccessContext a,Issued i){return ((List<Map<String,Object>>)s.svc(a).detail(a,i.order().order()).get("fulfilment")).get(0);}
 
  // ------------------------------------------------------------------------------------------------ dose issuance (M09 DoseOrderPort)
  private static final Instant T1=Instant.parse("2026-11-10T08:00:00Z"),T2=Instant.parse("2026-11-10T20:00:00Z");

@@ -28,7 +28,20 @@ public final class LabConfigService {
 
  /** Request fields of a proposal; only those belonging to the kind may be set (the database repeats the shape check). */
  public record Proposal(String testCode, String analyteCode, String unit, String reasonCode, String display, String terminologySystem, String terminologyCode,
-                        String specimenTypeCode, String lowerBound, String upperBound, Integer timerSeconds, String escalateToRoleCode, String sourceRef) {}
+                        String specimenTypeCode, String lowerBound, String upperBound, Integer timerSeconds, String escalateToRoleCode, String sourceRef, List<String> requiredAnalytes) {
+  public Proposal {
+   if (requiredAnalytes != null) requiredAnalytes = Collections.unmodifiableList(new ArrayList<>(requiredAnalytes));
+  }
+  // Preserve the original wire fingerprint of previously recorded, panel-less requests.
+  String commandPayload() {
+   String fields = "Proposal[testCode=" + testCode + ", analyteCode=" + analyteCode + ", unit=" + unit +
+    ", reasonCode=" + reasonCode + ", display=" + display + ", terminologySystem=" + terminologySystem +
+    ", terminologyCode=" + terminologyCode + ", specimenTypeCode=" + specimenTypeCode + ", lowerBound=" + lowerBound +
+    ", upperBound=" + upperBound + ", timerSeconds=" + timerSeconds + ", escalateToRoleCode=" + escalateToRoleCode +
+    ", sourceRef=" + sourceRef;
+   return fields + (requiredAnalytes == null ? "]" : ", requiredAnalytes=" + requiredAnalytes + "]");
+  }
+ }
 
  static String key(String kind, String test, String analyte, String unit, String reason) {
   return kind + "|" + (test == null ? "" : test) + "|" + (analyte == null ? "" : analyte) + "|" + (unit == null ? "" : unit) + "|" + (reason == null ? "" : reason);
@@ -41,6 +54,12 @@ public final class LabConfigService {
  private static boolean code(String s) { return s != null && CODE.matcher(s).matches(); }
  private static void validate(String kind, Proposal p) {
   if (p == null || !KINDS.contains(kind) || p.sourceRef() == null || p.sourceRef().isBlank() || p.sourceRef().length() > 300) throw new Refused("invalid_config");
+  if ("TEST".equals(kind)) {
+   List<String> members = p.requiredAnalytes();
+   if (members == null || members.isEmpty() || members.size() > 50
+       || new HashSet<>(members).size() != members.size() || !members.stream().allMatch(LabConfigService::code))
+    throw new Refused("panel_definition_required");
+  } else if (p.requiredAnalytes() != null) throw new Refused("invalid_config");
   boolean intervals = kind.equals("REFERENCE_INTERVAL") || kind.equals("CRITICAL_LIMIT");
   switch (kind) {
    case "TEST" -> {
@@ -64,17 +83,18 @@ public final class LabConfigService {
 
  public Result propose(TrustedAccessContext a, UUID command, String kind, Proposal p, Instant now) {
   String ref = k.guard(a, "lab:config_propose");
-  validate(kind, p);
-  String d = digest("lab.config.propose", kind, String.valueOf(p));
+  if (p == null || kind == null) throw new Refused("invalid_config");
+  String d = digest("lab.config.propose", kind, p.commandPayload());
   return k.tx(c -> {
    UUID done = k.replay(c, command, "lab.config.propose", d);
    if (done != null) return new Result(done, true);
+   validate(kind, p);
    String key = key(kind, p.testCode(), p.analyteCode(), p.unit(), p.reasonCode());
    Integer next = one(c, "SELECT coalesce(max(version),0)+1 FROM lab_config_versions WHERE config_key = ?", r -> r.getInt(1), key);
    UUID id = UUID.randomUUID();
-   exec(c, "INSERT INTO lab_config_versions (tenant_id,facility_id,config_id,command_id,config_kind,test_code,analyte_code,unit,reason_code,display,terminology_system,terminology_code,specimen_type_code,lower_bound,upper_bound,timer_seconds,escalate_to_role_code,version,source_ref,status,proposed_by,proposed_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'PROPOSED',?,?)",
+   exec(c, "INSERT INTO lab_config_versions (tenant_id,facility_id,config_id,command_id,config_kind,test_code,analyte_code,unit,reason_code,display,terminology_system,terminology_code,specimen_type_code,lower_bound,upper_bound,timer_seconds,escalate_to_role_code,version,source_ref,status,proposed_by,proposed_at,required_analytes) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'PROPOSED',?,?,?)",
     a.tenantId(), a.facilityId(), id, command, kind, p.testCode(), p.analyteCode(), p.unit(), p.reasonCode(), p.display() == null ? null : p.display().strip(), p.terminologySystem(), p.terminologyCode(),
-    p.specimenTypeCode(), num(p.lowerBound()), num(p.upperBound()), p.timerSeconds(), p.escalateToRoleCode(), next, p.sourceRef().strip(), a.actorId(), now);
+    p.specimenTypeCode(), num(p.lowerBound()), num(p.upperBound()), p.timerSeconds(), p.escalateToRoleCode(), next, p.sourceRef().strip(), a.actorId(), now, p.requiredAnalytes() == null ? null : p.requiredAnalytes().toArray(String[]::new));
    k.outbox(c, a, "lab_config", id, 1, "lab.config.proposed", command, Map.of("configId", id.toString(), "configKind", kind));
    k.audit(c, a, ref, command, "lab.config.propose", "lab_config", id, id, d);
    return new Result(id, false);
@@ -122,13 +142,15 @@ public final class LabConfigService {
  public List<Map<String, Object>> list(TrustedAccessContext a, String kind) {
   k.guard(a, "lab:read");
   if (!KINDS.contains(kind)) throw new Refused("invalid_config");
-  return k.tx(c -> query(c, "SELECT config_id,config_kind,test_code,analyte_code,unit,reason_code,display,terminology_system,terminology_code,specimen_type_code,lower_bound,upper_bound,timer_seconds,escalate_to_role_code,version,source_ref,status,proposed_by,proposed_at,reviewed_by,reviewed_at,review_note FROM lab_config_versions WHERE config_kind = ? ORDER BY config_key, version DESC LIMIT 500", r -> {
+  return k.tx(c -> query(c, "SELECT config_id,config_kind,test_code,analyte_code,unit,reason_code,display,terminology_system,terminology_code,specimen_type_code,lower_bound,upper_bound,timer_seconds,escalate_to_role_code,version,source_ref,status,proposed_by,proposed_at,reviewed_by,reviewed_at,review_note,required_analytes FROM lab_config_versions WHERE config_kind = ? ORDER BY config_key, version DESC LIMIT 500", r -> {
    Map<String, Object> m = new LinkedHashMap<>();
    String[] names = {"configId", "kind", "testCode", "analyteCode", "unit", "reasonCode", "display", "terminologySystem", "terminologyCode", "specimenTypeCode", "lowerBound", "upperBound", "timerSeconds", "escalateToRoleCode", "version", "sourceRef", "status", "proposedBy", "proposedAt", "reviewedBy", "reviewedAt", "reviewNote"};
    for (int i = 0; i < names.length; i++) {
     Object v = r.getObject(i + 1);
     m.put(names[i], v instanceof java.sql.Timestamp t ? t.toInstant().toString() : v instanceof java.math.BigDecimal bd ? bd.toPlainString() : v instanceof Integer ? v : v == null ? null : v.toString());
    }
+   var panel = r.getArray("required_analytes");
+   if (panel != null) m.put("requiredAnalytes", Arrays.asList((String[]) panel.getArray()));
    return m;
   }, kind));
  }

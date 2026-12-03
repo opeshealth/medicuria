@@ -21,13 +21,14 @@ final class MedicationHttpPgIntegrationTest {
  private final MedicationPgSupport s=new MedicationPgSupport();
  private final UUID doctor=UUID.randomUUID(),viewer=UUID.randomUUID();
  private final Map<String,String> env=new HashMap<>();
+ private final Set<UUID> cared=java.util.concurrent.ConcurrentHashMap.newKeySet();
  private HttpServer server;private final HttpClient client=HttpClient.newHttpClient();private URI base;
  private static String tok(String n){return "SYNQORIA_M08_TEST_TOKEN_"+n+"_0123456789";}
  private void start(boolean withPorts)throws Exception{
   s.configured();
   Map<String,UUID> actors=Map.of(tok("DOC"),doctor,tok("VIEW"),viewer);Instant now=Instant.now();
   var session=new TrustedSessionAdmission(t->{UUID a=actors.get(t);return a==null?Optional.empty():Optional.of(new TrustedSessionAdmission.VerifiedIdentity("synthetic-issuer","synqoria-tests",a,s.fx.tenant,s.fx.fac,now.minusSeconds(60),now.plusSeconds(600),true,false));},
-   id->Optional.of(new TrustedSessionAdmission.Privileges(id.actor().equals(viewer)?Set.of("medication:read"):union(CAPS,RELEASE_CAPS),Set.of(),true,true)),"synthetic-issuer","synqoria-tests");
+   id->Optional.of(new TrustedSessionAdmission.Privileges(id.actor().equals(viewer)?Set.of("medication:read"):union(CAPS,RELEASE_CAPS),cared,true,true)),"synthetic-issuer","synqoria-tests");
   var gate=new ModuleGate("M08",env::get);
   MedicationHttpHandler.Services services=withPorts?new MedicationHttpHandler.Services(){
    @Override public MedicationJdbc orders(BedOccupancyJdbc.Connections c){return new MedicationJdbc(c,gate,drugs(s),s.evaluator);}
@@ -90,6 +91,7 @@ final class MedicationHttpPgIntegrationTest {
   ready();start(true);try{
    enable();var a=s.prescriber();UUID p=s.fx.patient();s.assessAllergy(a,p);
    var d=call("POST",O,tok("DOC"),draft(p));assertEquals(201,d.statusCode(),d.body());String order=field(d.body(),"orderId");long rev=rev(p);
+   assertEquals(404,call("GET",O+"/"+order,tok("VIEW"),null).statusCode(),"outside the care scope");cared.add(p);
    var stale=call("POST",O+"/"+order+"/authorize",tok("DOC"),"{\"commandId\":\""+UUID.randomUUID()+"\",\"ifVersion\":1,\"basisRevision\":"+(rev+5)+"}");assertEquals(412,stale.statusCode(),stale.body());assertTrue(stale.body().contains("stale_revision"));
    var ok=call("POST",O+"/"+order+"/authorize",tok("DOC"),"{\"commandId\":\""+UUID.randomUUID()+"\",\"ifVersion\":1,\"basisRevision\":"+rev+"}");assertEquals(200,ok.statusCode(),ok.body());assertEquals("AUTHORIZED",field(ok.body(),"status"));
    var detail=call("GET",O+"/"+order,tok("VIEW"),null);assertEquals(200,detail.statusCode(),detail.body());assertTrue(detail.body().contains("\"resourceType\":\"MedicationRequest\""),detail.body());

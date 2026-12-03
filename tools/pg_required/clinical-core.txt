@@ -23,6 +23,7 @@ ImagingDirectSqlPgIntegrationTest
 ImagingHttpPgIntegrationTest
 ImagingPgIntegrationTest
 LabHttpPgIntegrationTest
+LabOrderingDoctorPgIntegrationTest
 LabPgIntegrationTest
 LongitudinalPgIntegrationTest
 NoteDocumentationPgIntegrationTest

@@ -22,6 +22,7 @@ final class DoseAdministrationHttpPgIntegrationTest {
  private final UUID nurse=UUID.randomUUID(),second=UUID.randomUUID(),viewer=UUID.randomUUID(),elsewhere=UUID.randomUUID(),policyAdmin=UUID.randomUUID(),policyAdmin2=UUID.randomUUID();
  private static final Set<String> POLICY_CAPS=Set.of("medication:policy:propose","medication:policy:approve");
  private final Map<String,String> env=new HashMap<>();
+ private final Set<UUID> cared=java.util.concurrent.ConcurrentHashMap.newKeySet();
  private HttpServer server;private final HttpClient client=HttpClient.newHttpClient();private URI base;
  private static String tok(String n){return "SYNQORIA_M09_TEST_TOKEN_"+n+"_0123456789";}
  private void start(boolean enabled)throws Exception{
@@ -30,7 +31,7 @@ final class DoseAdministrationHttpPgIntegrationTest {
   if(enabled){env.put("SYNQORIA_M09_ENABLED","true");env.put("SYNQORIA_M09_AUTHORIZATION_REF",AUTH);}
   Map<String,UUID> actors=Map.of(tok("NURSE"),nurse,tok("SECOND"),second,tok("VIEW"),viewer,tok("ELSE"),elsewhere,tok("PADM"),policyAdmin,tok("PADM2"),policyAdmin2);Instant now=Instant.now();
   var session=new TrustedSessionAdmission(t->{UUID a=actors.get(t);return a==null?Optional.empty():Optional.of(new TrustedSessionAdmission.VerifiedIdentity("synthetic-issuer","synqoria-tests",a,fx.tenant,a.equals(elsewhere)?fx.fac2:fx.fac,now.minusSeconds(60),now.plusSeconds(600),true,false));},
-   id->Optional.of(new TrustedSessionAdmission.Privileges(id.actor().equals(viewer)?Set.of("medication:read"):id.actor().equals(policyAdmin)||id.actor().equals(policyAdmin2)?POLICY_CAPS:CAPS,Set.of(),true,true)),"synthetic-issuer","synqoria-tests");
+   id->Optional.of(new TrustedSessionAdmission.Privileges(id.actor().equals(viewer)?Set.of("medication:read"):id.actor().equals(policyAdmin)||id.actor().equals(policyAdmin2)?POLICY_CAPS:CAPS,cared,true,true)),"synthetic-issuer","synqoria-tests");
   server=HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(),0),0);
   server.createContext("/",new DoseAdministrationHttpHandler(new BearerAdmission(session),a->fx.scoped(a),Clock.systemUTC(),new ModuleGate("M09",env::get),m.ports));server.start();
   base=URI.create("http://127.0.0.1:"+server.getAddress().getPort());
@@ -85,7 +86,7 @@ final class DoseAdministrationHttpPgIntegrationTest {
  }
  @Test void everyRouteRefusesUntilBothFlagsAreConfigured()throws Exception{
   ready();start(false);try{
-   UUID p=fx.patient(),d=UUID.randomUUID();
+   UUID p=fx.patient(),d=UUID.randomUUID();cared.add(p);
    List<String[]> probes=List.of(new String[]{"GET",P+"/patients/"+p+"/medication-administration-record"},new String[]{"POST",P+"/medication-dose-checks"},new String[]{"POST",P+"/medication-dose-witnesses"},new String[]{"POST",P+"/medication-administrations"},new String[]{"POST",P+"/medication-dose-outcomes"},new String[]{"GET",P+"/medication-administrations/"+d},new String[]{"POST",P+"/medication-administrations/"+d+"/corrections"},new String[]{"GET",P+"/medication-administrations/"+d+"/fhir"},new String[]{"DELETE",P+"/medication-administrations/"+d},new String[]{"GET",P+"/nothing"});
    for(var pr:probes)for(String t:new String[]{null,tok("NURSE")}){var r=call(pr[0],pr[1],t,pr[0].equals("POST")?"{}":null);assertEquals(503,r.statusCode(),pr[1]);assertTrue(r.body().contains("module_not_authorized"),r.body());}
    String path=P+"/patients/"+p+"/medication-administration-record";
@@ -98,7 +99,7 @@ final class DoseAdministrationHttpPgIntegrationTest {
 
  @Test void fullFlowOverRealHttpAndPostgres()throws Exception{
   ready();start(true);try{
-   UUID p=fx.patient();m.assess(p);var o=m.dose(p,Set.of(FLAG));
+   UUID p=fx.patient();cared.add(p);m.assess(p);var o=m.dose(p,Set.of(FLAG));
    var c=call("POST",P+"/medication-dose-checks",tok("NURSE"),checkBody(o,""));assertEquals(201,c.statusCode(),c.body());String check=field(c.body(),"checkId");long rev=Long.parseLong(field(c.body(),"safetyRevision"));assertEquals("true",field(c.body(),"witnessRequired"));
    var noW=call("POST",P+"/medication-administrations",tok("NURSE"),giveBody(o,check,rev,""));assertEquals(409,noW.statusCode());assertEquals("witness_required",field(noW.body(),"code"));
    var w=call("POST",P+"/medication-dose-witnesses",tok("SECOND"),"{\"commandId\":\""+UUID.randomUUID()+"\",\"doseId\":\""+o.doseId()+"\",\"patientId\":\""+p+"\",\"purpose\":\"ADMINISTRATION\",\"checkId\":\""+check+"\"}");assertEquals(201,w.statusCode(),w.body());
@@ -115,7 +116,7 @@ final class DoseAdministrationHttpPgIntegrationTest {
 
  @Test void theBoundaryFailsClosed()throws Exception{
   ready();start(true);try{
-   UUID p=fx.patient();m.assess(p);var o=m.dose(p,Set.of());String path=P+"/patients/"+p+"/medication-administration-record";
+   UUID p=fx.patient();cared.add(p);m.assess(p);var o=m.dose(p,Set.of());String path=P+"/patients/"+p+"/medication-administration-record";
    assertEquals(401,call("GET",path,null,null).statusCode());assertEquals(401,call("GET",path,tok("NOBODY"),null).statusCode());
    for(String h:List.of("X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User","Origin","Cookie","X-HTTP-Method-Override"))
     assertEquals(400,call("GET",path,tok("NURSE"),null,h,UUID.randomUUID().toString()).statusCode(),h);

@@ -64,6 +64,8 @@ public final class LabOrderService {
      boolean any = one(c, "SELECT 1 FROM lab_config_versions WHERE config_kind='TEST' AND status='ACTIVE' LIMIT 1", r -> 1) != null;
      throw new Refused(any ? "test_not_configured" : "configuration_empty");
     }
+    if (one(c, "SELECT 1 FROM lab_config_versions WHERE config_id=? AND required_analytes IS NOT NULL", r -> 1, cfg[0]) == null)
+     throw new Refused("panel_definition_required");
     configs.put(t, (UUID) cfg[0]);
    }
    UUID id = UUID.randomUUID();
@@ -110,11 +112,12 @@ public final class LabOrderService {
   return k.tx(c -> {
    UUID done = k.replay(c, command, "lab.order.cancel", d);
    if (done != null) return new Result(done, true);
+   // scope only: an order of a patient merged since must still be cancellable
+   UUID patient = one(c, "SELECT patient_id FROM lab_orders WHERE order_id = ?", r -> r.getObject(1, UUID.class), orderId);
+   if (patient == null) throw new Refused("not_found");
+   requireScope(a, patient);
    Integer version = one(c, "SELECT version FROM lab_orders WHERE order_id = ? AND status IN ('REQUESTED','ACCEPTED','RECOLLECT_REQUIRED') FOR UPDATE", r -> r.getInt(1), orderId);
-   if (version == null) {
-    if (one(c, "SELECT 1 FROM lab_orders WHERE order_id = ?", r -> 1, orderId) == null) throw new Refused("not_found");
-    throw new Refused("order_state");
-   }
+   if (version == null) throw new Refused("order_state");
    // an order with a collected specimen cannot be cancelled: the specimen exists and must be rejected / processed
    if (one(c, "SELECT 1 FROM lab_specimens WHERE order_id = ? AND status IN ('COLLECTED','RECEIVED') LIMIT 1", r -> 1, orderId) != null) throw new Refused("order_state");
    exec(c, "UPDATE lab_orders SET status='CANCELLED', version=version+1, cancelled_by=?, cancelled_at=?, cancel_reason_code=? WHERE order_id=?", a.actorId(), now, reasonCode, orderId);
@@ -212,10 +215,16 @@ public final class LabOrderService {
  /**
   * The order status is DERIVED from its live specimens and results, never set by a caller: a rejected specimen not yet recollected -> RECOLLECT_REQUIRED;
   * otherwise the least advanced live specimen decides ACCEPTED / COLLECTED / RECEIVED; once all are RECEIVED, any result -> PROCESSED and every ordered test
-  * having a VERIFIED result with nothing left ENTERED -> VERIFIED. Panel completeness per analyte cannot be asserted: the analyte catalogue is not configured.
+  * having every required analyte verified under its pinned TEST revision with nothing left ENTERED -> VERIFIED.
   * The database trigger allows only the legal transitions in any case.
   */
+ static void lockPanel(Connection c, TrustedAccessContext a, UUID orderId) throws SQLException {
+  one(c, "SELECT pg_advisory_xact_lock(hashtextextended(tenant_id::text || facility_id::text || order_id::text, 143)) " +
+   "FROM lab_orders WHERE tenant_id=? AND facility_id=? AND order_id=?", r -> true, a.tenantId(), a.facilityId(), orderId);
+ }
+
  static void recompute(Connection c, LabKernel k, TrustedAccessContext a, UUID orderId, UUID correlation, Instant now) throws SQLException {
+  lockPanel(c, a, orderId);
   Object[] o = one(c, "SELECT status, version FROM lab_orders WHERE order_id = ?", r -> new Object[]{r.getString(1), r.getInt(2)}, orderId);
   String cur = (String) o[0];
   int version = (Integer) o[1];
@@ -229,14 +238,16 @@ public final class LabOrderService {
   else if (live.stream().anyMatch(s -> "COLLECTED".equals(s[0]))) target = "COLLECTED";
   else {
    target = "RECEIVED";
-   Object[] counts = one(c, "SELECT (SELECT count(*) FROM lab_order_items WHERE order_id = ?), (SELECT count(DISTINCT test_code) FROM lab_results WHERE order_id = ? AND status IN ('VERIFIED','AMENDED')), (SELECT count(*) FROM lab_results WHERE order_id = ? AND status = 'ENTERED'), (SELECT count(*) FROM lab_results WHERE order_id = ? AND status IN ('ENTERED','VERIFIED','AMENDED'))",
-    r -> new Object[]{r.getLong(1), r.getLong(2), r.getLong(3), r.getLong(4)}, orderId, orderId, orderId, orderId);
-   if (((Long) counts[3]) > 0) target = "PROCESSED";
-   if (((Long) counts[1]).equals(counts[0]) && ((Long) counts[2]) == 0) target = "VERIFIED";
+   if (one(c, "SELECT 1 FROM lab_results WHERE order_id=? AND status IN ('ENTERED','VERIFIED','AMENDED') LIMIT 1", r -> 1, orderId) != null)
+    target = "PROCESSED";
+   if (one(c, "SELECT lab_panel_complete(?,?,?)", r -> r.getBoolean(1), a.tenantId(), a.facilityId(), orderId))
+    target = "VERIFIED";
   }
   if (target.equals(cur)) return;
   if (cur.equals("PROCESSED") && target.equals("RECEIVED")) return;
-  if (cur.equals("RECEIVED") && target.equals("VERIFIED")) { version = step(c, k, a, orderId, "RECEIVED", "PROCESSED", version, correlation); cur = "PROCESSED"; }
+  // an order with several specimen types can already hold results when its last specimen arrives: walk every legal step instead of jumping over one
+  List<String> path = List.of("COLLECTED", "RECEIVED", "PROCESSED", "VERIFIED");
+  for (int i = path.indexOf(cur); i >= 0 && i + 1 < path.indexOf(target); i++) { version = step(c, k, a, orderId, cur, path.get(i + 1), version, correlation); cur = path.get(i + 1); }
   step(c, k, a, orderId, cur, target, version, correlation);
  }
  private static int step(Connection c, LabKernel k, TrustedAccessContext a, UUID orderId, String from, String to, int version, UUID correlation) throws SQLException {
@@ -261,11 +272,9 @@ public final class LabOrderService {
   k.guard(a, "lab:read");
   if (status != null && !Set.of("REQUESTED", "ACCEPTED", "COLLECTED", "RECEIVED", "PROCESSED", "VERIFIED", "RECOLLECT_REQUIRED", "CANCELLED").contains(status)) throw new Refused("invalid_filter");
   return k.tx(c -> {
-   if (patientId != null) {
-    if (!a.permittedPatientIds().isEmpty() && !a.permittedPatientIds().contains(patientId)) return List.<Map<String, Object>>of();
-    return query(c, "SELECT " + ORDER_COLS + " FROM lab_orders WHERE patient_id = ? ORDER BY requested_at DESC, order_id LIMIT 100", ORDER_ROW, patientId);
-   }
-   return query(c, "SELECT " + ORDER_COLS + " FROM lab_orders WHERE (?::text IS NULL OR status = ?) ORDER BY requested_at DESC, order_id LIMIT 100", ORDER_ROW, status, status);
+   return query(c, "SELECT " + ORDER_COLS + " FROM lab_orders WHERE (?::text IS NULL OR status = ?) AND (?::uuid IS NULL OR patient_id = ?) "
+     + "AND (? OR patient_id = ANY(?)) ORDER BY requested_at DESC, order_id LIMIT 100", ORDER_ROW,
+     status, status, patientId, patientId, facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray()));
   });
  }
 
@@ -273,21 +282,28 @@ public final class LabOrderService {
   k.guard(a, "lab:read");
   return k.tx(c -> {
    Map<String, Object> o = one(c, "SELECT " + ORDER_COLS + " FROM lab_orders WHERE order_id = ?", ORDER_ROW, orderId);
-   if (o == null || (!a.permittedPatientIds().isEmpty() && !a.permittedPatientIds().contains(UUID.fromString((String) o.get("patientId"))))) throw new Refused("not_found");
+   if (o == null || !inScope(a, UUID.fromString((String) o.get("patientId")))) throw new Refused("not_found");
    o.put("tests", query(c, "SELECT test_code FROM lab_order_items WHERE order_id = ? ORDER BY test_code", r -> r.getString(1), orderId));
+   o.put("panels", query(c, "SELECT i.test_code,c.version,c.required_analytes,CASE WHEN c.required_analytes IS NOT NULL THEN ARRAY(SELECT a FROM unnest(c.required_analytes) a " +
+    "WHERE NOT EXISTS(SELECT FROM lab_results r WHERE (r.tenant_id,r.facility_id,r.order_id,r.test_code,r.analyte_code)=" +
+    "(i.tenant_id,i.facility_id,i.order_id,i.test_code,a) AND r.status='VERIFIED') ORDER BY a) END " +
+    "FROM lab_order_items i JOIN lab_config_versions c ON (c.tenant_id,c.facility_id,c.config_id)=(i.tenant_id,i.facility_id,i.test_config_id) " +
+    "WHERE i.order_id=? ORDER BY i.test_code", LabRows.map("testCode","version","requiredAnalytes","missingAnalytes"), orderId));
    o.put("specimens", query(c, "SELECT " + SPECIMEN_COLS + " FROM lab_specimens WHERE order_id = ? ORDER BY created_at, specimen_id", SPECIMEN_ROW, orderId));
    return o;
   });
  }
 
- /** Bench worklist (S05): RECEIVED specimens with the tests still without a verified result. No analyzer binding here (M36 is separate). */
+ /** Bench worklist (S05): every RECEIVED specimen of an unfinished order, also while another specimen of that order is still awaited. No analyzer binding here (M36 is separate). */
  public List<Map<String, Object>> worklist(TrustedAccessContext a) {
   k.guard(a, "lab:read");
   return k.tx(c -> query(c, "SELECT sp.specimen_id, sp.order_id, sp.accession_no, sp.specimen_type_code, sp.received_at, o.priority, o.status, "
     + "(SELECT count(*) FROM lab_results r WHERE r.specimen_id = sp.specimen_id AND r.status = 'ENTERED'), "
     + "(SELECT count(*) FROM lab_results r WHERE r.specimen_id = sp.specimen_id AND r.status = 'VERIFIED') "
-    + "FROM lab_specimens sp JOIN lab_orders o ON o.tenant_id=sp.tenant_id AND o.facility_id=sp.facility_id AND o.order_id=sp.order_id "
-    + "WHERE sp.status = 'RECEIVED' AND o.status IN ('RECEIVED','PROCESSED') ORDER BY sp.received_at, sp.specimen_id LIMIT 200",
-    LabRows.map("specimenId", "orderId", "accessionNo", "specimenTypeCode", "receivedAt", "priority", "orderStatus", "enteredResults", "verifiedResults")));
+    + "FROM lab_specimens sp JOIN lab_orders o ON o.tenant_id=sp.tenant_id AND o.facility_id=sp.facility_id AND o.order_id=sp.order_id AND o.patient_id=sp.patient_id "
+    + "WHERE sp.status = 'RECEIVED' AND o.status NOT IN ('VERIFIED','CANCELLED') AND (? OR sp.patient_id = ANY(?)) "
+    + "ORDER BY sp.received_at, sp.specimen_id LIMIT 200",
+    LabRows.map("specimenId", "orderId", "accessionNo", "specimenTypeCode", "receivedAt", "priority", "orderStatus", "enteredResults", "verifiedResults"),
+    facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray())));
  }
 }

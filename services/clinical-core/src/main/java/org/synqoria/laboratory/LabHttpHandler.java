@@ -85,11 +85,11 @@ public final class LabHttpHandler implements HttpHandler {
  private void define() {
   // ---- governed configuration (ships empty)
   get("/config/([A-Z_]{4,30})", x -> new Out(200, Map.of("versions", new LabConfigService(x.k()).list(x.a(), x.m().group(1)))));
-  Set<String> cfgOpt = s("testCode", "analyteCode", "unit", "reasonCode", "display", "terminologySystem", "terminologyCode", "specimenTypeCode", "lowerBound", "upperBound", "timerSeconds", "escalateToRoleCode");
+  Set<String> cfgOpt = s("testCode", "analyteCode", "unit", "reasonCode", "display", "terminologySystem", "terminologyCode", "specimenTypeCode", "lowerBound", "upperBound", "timerSeconds", "escalateToRoleCode", "requiredAnalytes");
   post("/config/([A-Z_]{4,30})", s("sourceRef"), cfgOpt, x -> {
    Map<String, Object> b = x.body();
    var p = new LabConfigService.Proposal(optText(b, "testCode"), optText(b, "analyteCode"), optText(b, "unit"), optText(b, "reasonCode"), optText(b, "display"), optText(b, "terminologySystem"),
-    optText(b, "terminologyCode"), optText(b, "specimenTypeCode"), optText(b, "lowerBound"), optText(b, "upperBound"), optInt(b, "timerSeconds"), optText(b, "escalateToRoleCode"), text(b, "sourceRef"));
+    optText(b, "terminologyCode"), optText(b, "specimenTypeCode"), optText(b, "lowerBound"), optText(b, "upperBound"), optInt(b, "timerSeconds"), optText(b, "escalateToRoleCode"), text(b, "sourceRef"), b.containsKey("requiredAnalytes") ? list(b, "requiredAnalytes") : null);
    return created(res(new LabConfigService(x.k()).propose(x.a(), command(b), x.m().group(1), p, x.now())));
   });
   post("/config/versions/(" + U + ")/review", s("decision"), s("note"), x -> {
@@ -204,7 +204,7 @@ public final class LabHttpHandler implements HttpHandler {
    case "specimen_exists": case "proposal_pending": case "already_decided": case "report_already_exists": case "source_message_conflict": case "specimen_state":
    case "order_state": case "result_state": case "notification_closed": case "patient_merged": case "config_not_proposed": case "config_not_active":
    case "self_review_refused": case "results_incomplete": case "no_verified_amendment": return 409;
-   case "configuration_empty": case "test_not_configured": case "reason_not_configured": case "test_not_ordered": case "specimen_not_received": case "condition_not_acceptable":
+   case "panel_definition_required": case "analyte_not_in_panel": case "configuration_empty": case "test_not_configured": case "reason_not_configured": case "test_not_ordered": case "specimen_not_received": case "condition_not_acceptable":
    case "read_back_required": case "constraint_violation": case "critical_notification_missing": case "label_mismatch": return 422;
    default: return code.startsWith("invalid_") ? 422 : 503;
   }

@@ -349,16 +349,20 @@ public final class MedicationJdbc extends MedicationSupport {
   return map("orderId",r.getObject(1,UUID.class).toString(),"patientId",r.getObject(2,UUID.class).toString(),"status",r.getString(3),"version",(long)r.getInt(4),"prescriberId",r.getObject(5,UUID.class).toString(),"updatedAt",r.getTimestamp(6).toInstant().toString(),
    "medication",r.getString(7),"priority",r.getString(8),"reviewRequired",r.getBoolean(9),"currentRevision",r.getLong(10),"assessedRevision",a,"openStop",r.getBoolean(12));
  }
+ /** Every read is limited to the patients of the session, before any LIMIT; an empty list means no patient (PatientCareScopePort). */
+ private static Array scope(Connection c,TrustedAccessContext a) throws SQLException{return c.createArrayOf("uuid",a.permittedPatientIds().toArray());}
+ private static boolean outside(TrustedAccessContext a,UUID patient){return !a.permittedPatientIds().contains(patient);}
  public List<Map<String,Object>> worklist(TrustedAccessContext a,UUID patient){
   gate.authorizationRef();need(a,"medication:read");
-  return tx(c->patient==null?SafetySql.query(c,"SELECT "+WORK_COLS+WORK_FROM+" AND o.status IN ('DRAFT','AUTHORIZED','HELD') ORDER BY o.updated_at DESC LIMIT 200",MedicationJdbc::workRow,a.tenantId(),a.facilityId())
+  if(patient!=null&&outside(a,patient))return List.of();
+  return tx(c->patient==null?SafetySql.query(c,"SELECT "+WORK_COLS+WORK_FROM+" AND o.patient_id=ANY(?) AND o.status IN ('DRAFT','AUTHORIZED','HELD') ORDER BY o.updated_at DESC LIMIT 200",MedicationJdbc::workRow,a.tenantId(),a.facilityId(),scope(c,a))
    :SafetySql.query(c,"SELECT "+WORK_COLS+WORK_FROM+" AND o.patient_id=? ORDER BY o.updated_at DESC LIMIT 200",MedicationJdbc::workRow,a.tenantId(),a.facilityId(),patient));
  }
  /** S07. Which inputs changed comes from the revision log, so nothing can be queued without a recorded change. */
  public List<Map<String,Object>> reassessmentQueue(TrustedAccessContext a){
   gate.authorizationRef();need(a,"medication:read");
   return tx(c->{
-   var rows=SafetySql.query(c,"SELECT "+WORK_COLS+WORK_FROM+" AND "+REVIEW+" ORDER BY o.updated_at LIMIT 200",MedicationJdbc::workRow,a.tenantId(),a.facilityId());
+   var rows=SafetySql.query(c,"SELECT "+WORK_COLS+WORK_FROM+" AND o.patient_id=ANY(?) AND "+REVIEW+" ORDER BY o.updated_at LIMIT 200",MedicationJdbc::workRow,a.tenantId(),a.facilityId(),scope(c,a));
    List<Map<String,Object>> out=new ArrayList<>();
    for(var row:rows){
     Map<String,Object> m=new LinkedHashMap<>(row);
@@ -374,6 +378,7 @@ public final class MedicationJdbc extends MedicationSupport {
   gate.authorizationRef();need(a,"medication:read");
   return tx(c->{
    OrderHead h=SafetySql.one(c,HEAD,MedicationSupport::head,a.tenantId(),order).orElseThrow(()->new SafetyRefused("not_found"));
+   if(outside(a,h.patientId()))throw new SafetyRefused("not_found");
    OrderContent x=load(c,a,h);
    Instant authored=SafetySql.one(c,"SELECT recorded_at FROM medication_order_versions WHERE tenant_id=? AND order_id=? AND version=?",r->r.getTimestamp(1).toInstant(),a.tenantId(),order,h.version()).orElseThrow(()->new SafetyRefused("unavailable"));
    long rev=currentRevision(c,a,h.patientId());
@@ -390,15 +395,16 @@ public final class MedicationJdbc extends MedicationSupport {
      long p=r.getLong(5);Long post=r.wasNull()?null:p;
      return map("assessmentId",r.getObject(1,UUID.class).toString(),"orderVersion",(long)r.getInt(2),"kind",r.getString(3),"safetyRevision",r.getLong(4),"postRevision",post,"rulePackageVersion",(long)r.getInt(6),"rulePackageHash",r.getString(7),"outcome",r.getString(8),
       "missingInputIds",r.getString(9),"staleInputIds",r.getString(10),"inputVersions",SafetyJson.parse(r.getString(11).getBytes(java.nio.charset.StandardCharsets.UTF_8)),"findings",SafetyJson.parse(r.getString(12).getBytes(java.nio.charset.StandardCharsets.UTF_8)),"overrideReasonCode",r.getString(13),"recordedBy",r.getObject(14,UUID.class).toString(),"recordedAt",r.getTimestamp(15).toInstant().toString());},a.tenantId(),order));
-   m.put("fulfilment",SafetySql.query(c,"SELECT k.ticket_id,k.dispense_id,k.order_version,k.quantity_value,k.quantity_unit_code,k.expires_at,d.decision,d.denial_code,h.occurred_at,s.reason_code,s.resolution FROM medication_release_tickets k LEFT JOIN medication_release_decisions d ON d.tenant_id=k.tenant_id AND d.ticket_id=k.ticket_id LEFT JOIN medication_release_handovers h ON h.tenant_id=k.tenant_id AND h.ticket_id=k.ticket_id LEFT JOIN medication_release_stops s ON s.tenant_id=k.tenant_id AND s.ticket_id=k.ticket_id WHERE k.tenant_id=? AND k.order_id=? ORDER BY k.issued_at",r->{
-     Timestamp hand=r.getTimestamp(9);
-     return map("ticketId",r.getObject(1,UUID.class).toString(),"dispenseId",r.getObject(2,UUID.class).toString(),"orderVersion",(long)r.getInt(3),"quantity",r.getBigDecimal(4).stripTrailingZeros().toPlainString(),"unitCode",r.getString(5),"expiresAt",r.getTimestamp(6).toInstant().toString(),"decision",r.getString(7),"denialCode",r.getString(8),"handedOverAt",hand==null?null:hand.toInstant().toString(),"stopReason",r.getString(10),"stopResolution",r.getString(11));},a.tenantId(),order));
+   m.put("fulfilment",SafetySql.query(c,"SELECT k.ticket_id,k.dispense_id,k.order_version,k.quantity_value,k.quantity_unit_code,k.expires_at,d.decision,d.denial_code,h.occurred_at,s.reason_code,s.resolution,h.quantity_value,h.quantity_unit_code FROM medication_release_tickets k LEFT JOIN medication_release_decisions d ON d.tenant_id=k.tenant_id AND d.ticket_id=k.ticket_id LEFT JOIN medication_release_handovers h ON h.tenant_id=k.tenant_id AND h.ticket_id=k.ticket_id LEFT JOIN medication_release_stops s ON s.tenant_id=k.tenant_id AND s.ticket_id=k.ticket_id WHERE k.tenant_id=? AND k.order_id=? ORDER BY k.issued_at",r->{
+     Timestamp hand=r.getTimestamp(9);var given=r.getBigDecimal(12);
+     return map("ticketId",r.getObject(1,UUID.class).toString(),"dispenseId",r.getObject(2,UUID.class).toString(),"orderVersion",(long)r.getInt(3),"quantity",r.getBigDecimal(4).stripTrailingZeros().toPlainString(),"unitCode",r.getString(5),"expiresAt",r.getTimestamp(6).toInstant().toString(),"decision",r.getString(7),"denialCode",r.getString(8),"handedOverAt",hand==null?null:hand.toInstant().toString(),"handedOverQuantity",given==null?null:given.stripTrailingZeros().toPlainString(),"handedOverUnitCode",r.getString(13),"stopReason",r.getString(10),"stopResolution",r.getString(11));},a.tenantId(),order));
    m.put("administrations",null);   // M09 is not built: null means not available, never "none given"
    return m;
   });
  }
  public List<Map<String,Object>> reconciliations(TrustedAccessContext a,UUID patient){
   gate.authorizationRef();need(a,"medication:read");
+  if(outside(a,patient))return List.of();
   return tx(c->{
    var heads=SafetySql.query(c,"SELECT reconciliation_id,encounter_id,status,prepared_by,prepared_at,decided_by,decision_reason_code FROM medication_reconciliations WHERE tenant_id=? AND facility_id=? AND patient_id=? ORDER BY prepared_at DESC LIMIT 50",r->map("reconciliationId",r.getObject(1,UUID.class).toString(),"encounterId",r.getObject(2,UUID.class).toString(),"status",r.getString(3),"preparedBy",r.getObject(4,UUID.class).toString(),"preparedAt",r.getTimestamp(5).toInstant().toString(),"decidedBy",str(r.getObject(6,UUID.class)),"decisionReasonCode",r.getString(7)),a.tenantId(),a.facilityId(),patient);
    List<Map<String,Object>> out=new ArrayList<>();
