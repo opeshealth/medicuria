@@ -24,7 +24,8 @@ States: **Merged** · **PR open** (reviewed by the integration session, waiting 
 | Cold start, readiness, feed configuration, deployment guide | Held | branch `claude/cold-start-recovery`; related #488 is merged. Full 28-service boot not run yet |
 | M28 feed scan resume | Merged | #485 |
 | M01 merge retry receipt | Held | branch `claude/m01-merge-retry` |
-| M01 new merge proposal refused after a rejection (found during repair) | In progress | branch `claude/m01-merge-retry` |
+| M01 new merge proposal refused after a rejection (found during repair) | Held | branch `claude/m01-merge-retry` at `85e3d3ef`, V153. The upgrade stops if two patients have open merge proposals in both directions: reject one first |
+| M01 rejected merge reversal cannot be proposed again (found during repair) | Queued | reversal is not open to users until owner decision 7 |
 | M02 scoped booking and rescheduling | Merged | #511 |
 | M02/M04 browser sign-in and journeys | Merged | #500 |
 | M03 routine payment settlement policy | Blocked | owner decision 1 |
@@ -48,7 +49,7 @@ States: **Merged** · **PR open** (reviewed by the integration session, waiting 
 | 28 alias URLs | Held | 7 in #506, 21 in branch `claude/alias-urls` at `31804581` (contains #506, merge after it). Signed-in roles not tested. With the M36 branch: keep both notes in M36.json |
 | Production chart settings for M04, M08 and M09 | In progress | branch `claude/production-chart-wiring` |
 | Bound prints P01, P02, P08, P13 | Held | branch `claude/bound-prints` at `1a2b00b4`, contains the print-marks branch, merge after it. All four stay previews. Keep both sides of the notes with M01, M04/M05, #504 and #522. Deploy web and clinical-core together |
-| M21 "specimen" wording in order and receipt models | In progress | branch `claude/m21-specimen-wording` |
+| M21 "specimen" wording in order and receipt models | Held | branch `claude/m21-specimen-wording` at `6acf705d`. With the shared screens branch: keep both sections of the M21 evidence document |
 | Rename to Medicuria | Queued, last | #516 |
 
 Items the audit lists as outstanding proof (real devices, PACS, payers, identity provider, printers, two-site cutover, restores, clinical content approval) are site commissioning work. They are not code defects and are not in this table.
