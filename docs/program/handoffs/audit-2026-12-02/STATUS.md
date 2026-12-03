@@ -32,7 +32,7 @@ States: **Merged** · **PR open** (reviewed by the integration session, waiting 
 | M05 signing check race | In progress | same branch |
 | M06 device, terminology and escalation sources | Queued | after the M08/M09 wiring |
 | M08/M09 formulary, rules and bedside checks | In progress | branch `claude/m08-m09-content-binding`; related #502 is merged |
-| M12 appointment reader and PACS launch | In progress | branch `claude/m12-imaging-binding` |
+| M12 appointment reader and PACS launch | In progress | branch `claude/m12-imaging-binding`, V148. Review found that a repeated launch request gets a viewer token with no audit event; it is being fixed |
 | M13 stopped-prescription confirmation | Merged | #483 |
 | Ordering doctor cannot see results or dispensing time | Held | branch `claude/ordering-doctor-access`, merge after #509 |
 | Doctor-access follow-up: M08/M09 writes are not limited to the session's patients, no personal staff inbox, lab events do not reach M37 | Queued | after the M08/M09 branch |
@@ -75,6 +75,13 @@ Re-checked on 3 December 2026 at 03:21 UTC: one refused job was run again and go
 10. **M24 payroll review.** Payroll checks `/attendance/overlaps` at each site, corrects periods already paid, and confirms whether authorised overtime shifts are meant to be paid on top of attended hours. Stop the HR service while V005 is applied.
 11. **Cashier receipt versus P11 (M19/M31).** The cashier print uses no reviewed template and appears to count copies separately from P11. P11 templates ship empty and refuse to print, so switching would stop cashier printing until a site approves one. The owner chooses the rule.
 12. **M11 bench access.** #509 makes `lab:facility` necessary for staff who work for the whole facility. The hospital decides who holds it. The synthetic `labtech` and `labverifier` accounts do not have it yet.
+13. **M12 imaging commissioning.** Both connections stay closed until these are supplied:
+    - a PACS viewer that verifies the launch token and accepts each token once
+    - each facility's PACS addresses, network ranges, search token and signing key
+    - confirmation that the PACS Patient ID is the Medicuria patient UUID, or an approved mapping
+    - an M02 reader identity whose grant lasts at most 15 minutes
+    - clinical approval of which examinations each imaging resource performs; until then no examination can be booked
+    - the M37 notification rules
 
 ## Where to resume
 
