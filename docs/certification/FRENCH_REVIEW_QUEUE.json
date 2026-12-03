@@ -11071,9 +11071,31 @@
    "reviewed": false
   },
   {
-   "key": "print.Unit price XAF",
-   "en": "Unit price XAF",
-   "fr": "Prix unitaire XAF",
+   "key": "print.Unit price",
+   "en": "Unit price",
+   "fr": "Prix unitaire",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Unit price and currency",
+   "en": "Unit price and currency",
+   "fr": "Prix unitaire et devise",
+   "source": [
+    "apps/web/components/print-marks/print-fr.json"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.Net pay, currency and employer details",
+   "en": "Net pay, currency and employer details",
+   "fr": "Net à payer, devise et informations de l'employeur",
    "source": [
     "apps/web/components/print-marks/print-fr.json"
    ],
@@ -11093,9 +11115,9 @@
    "reviewed": false
   },
   {
-   "key": "print.Line total XAF",
-   "en": "Line total XAF",
-   "fr": "Montant de ligne XAF",
+   "key": "print.Line total",
+   "en": "Line total",
+   "fr": "Montant de ligne",
    "source": [
     "apps/web/components/print-marks/print-fr.json"
    ],
@@ -12699,9 +12721,9 @@
    "reviewed": false
   },
   {
-   "key": "print.Amount in XAF",
-   "en": "Amount in XAF",
-   "fr": "Montant en XAF",
+   "key": "print.Amount and currency",
+   "en": "Amount and currency",
+   "fr": "Montant et devise",
    "source": [
     "apps/web/components/print-marks/print-fr.json"
    ],
@@ -14855,20 +14877,9 @@
    "reviewed": false
   },
   {
-   "key": "print.Amount XAF",
-   "en": "Amount XAF",
-   "fr": "Montant XAF",
-   "source": [
-    "apps/web/components/print-marks/print-fr.json"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": true,
-   "reviewed": false
-  },
-  {
-   "key": "print.Approved XAF",
-   "en": "Approved XAF",
-   "fr": "Approuvé XAF",
+   "key": "print.Approved",
+   "en": "Approved",
+   "fr": "Approuvé",
    "source": [
     "apps/web/components/print-marks/print-fr.json"
    ],
@@ -14943,9 +14954,9 @@
    "reviewed": false
   },
   {
-   "key": "print.Billed XAF",
-   "en": "Billed XAF",
-   "fr": "Facturé XAF",
+   "key": "print.Billed",
+   "en": "Billed",
+   "fr": "Facturé",
    "source": [
     "apps/web/components/print-marks/print-fr.json"
    ],
@@ -15108,9 +15119,9 @@
    "reviewed": false
   },
   {
-   "key": "print.Credit XAF",
-   "en": "Credit XAF",
-   "fr": "Crédit XAF",
+   "key": "print.Credit",
+   "en": "Credit",
+   "fr": "Crédit",
    "source": [
     "apps/web/components/print-marks/print-fr.json"
    ],
@@ -15174,9 +15185,9 @@
    "reviewed": false
   },
   {
-   "key": "print.Debit XAF",
-   "en": "Debit XAF",
-   "fr": "Débit XAF",
+   "key": "print.Debit",
+   "en": "Debit",
+   "fr": "Débit",
    "source": [
     "apps/web/components/print-marks/print-fr.json"
    ],
@@ -15185,9 +15196,9 @@
    "reviewed": false
   },
   {
-   "key": "print.Deductions XAF",
-   "en": "Deductions XAF",
-   "fr": "Retenues XAF",
+   "key": "print.Deductions",
+   "en": "Deductions",
+   "fr": "Retenues",
    "source": [
     "apps/web/components/print-marks/print-fr.json"
    ],
@@ -15207,9 +15218,9 @@
    "reviewed": false
   },
   {
-   "key": "print.Denied XAF",
-   "en": "Denied XAF",
-   "fr": "Refusé XAF",
+   "key": "print.Denied",
+   "en": "Denied",
+   "fr": "Refusé",
    "source": [
     "apps/web/components/print-marks/print-fr.json"
    ],
@@ -15295,9 +15306,9 @@
    "reviewed": false
   },
   {
-   "key": "print.Earnings XAF",
-   "en": "Earnings XAF",
-   "fr": "Gains XAF",
+   "key": "print.Earnings",
+   "en": "Earnings",
+   "fr": "Gains",
    "source": [
     "apps/web/components/print-marks/print-fr.json"
    ],
@@ -15339,9 +15350,9 @@
    "reviewed": false
   },
   {
-   "key": "print.Estimated total XAF",
-   "en": "Estimated total XAF",
-   "fr": "Total estimé XAF",
+   "key": "print.Estimated total",
+   "en": "Estimated total",
+   "fr": "Total estimé",
    "source": [
     "apps/web/components/print-marks/print-fr.json"
    ],
@@ -15350,9 +15361,9 @@
    "reviewed": false
   },
   {
-   "key": "print.Estimated unit cost XAF",
-   "en": "Estimated unit cost XAF",
-   "fr": "Coût unitaire estimé XAF",
+   "key": "print.Estimated unit cost",
+   "en": "Estimated unit cost",
+   "fr": "Coût unitaire estimé",
    "source": [
     "apps/web/components/print-marks/print-fr.json"
    ],
@@ -15966,9 +15977,9 @@
    "reviewed": false
   },
   {
-   "key": "print.Quoted price XAF",
-   "en": "Quoted price XAF",
-   "fr": "Prix proposé XAF",
+   "key": "print.Quoted price",
+   "en": "Quoted price",
+   "fr": "Prix proposé",
    "source": [
     "apps/web/components/print-marks/print-fr.json"
    ],
@@ -16142,9 +16153,9 @@
    "reviewed": false
   },
   {
-   "key": "print.Running balance XAF",
-   "en": "Running balance XAF",
-   "fr": "Solde progressif XAF",
+   "key": "print.Running balance",
+   "en": "Running balance",
+   "fr": "Solde progressif",
    "source": [
     "apps/web/components/print-marks/print-fr.json"
    ],

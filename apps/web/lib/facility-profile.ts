@@ -22,5 +22,5 @@ export function useFacilityProfile():Profile{
  useEffect(load,[]);
  return useSyncExternalStore(subscribe,()=>current,()=>NEUTRAL_PROFILE);
 }
-/** Date and time in the hospital's date and time format. */
-export function showTime(value:string|number|Date,style:DateStyle={}):string{return showDateTime(value,current.values,style);}
+/** Date and time in the hospital's format and time zone. */
+export function showTime(value:string|number|Date,style:DateStyle={}):string{return showDateTime(value,current.values,style,current.timeZone);}

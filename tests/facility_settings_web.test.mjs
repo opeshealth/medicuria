@@ -5,6 +5,9 @@ import {codesFrom,parseCodes,saveSetting,showCodes} from "../apps/web/lib/settin
 import {showDateTime} from "../apps/web/lib/facility-format.ts";
 import * as reliability from "../apps/web/lib/reliability/proxy-policy.ts";
 import * as offline from "../apps/web/lib/offline/proxy-policy.ts";
+import * as hr from "../apps/web/lib/hr/proxy-policy.ts";
+import * as nutrition from "../apps/web/lib/nutrition/proxy-policy.ts";
+import * as analytics from "../apps/web/lib/analytics/proxy-policy.ts";
 import * as integrations from "../apps/web/lib/integrations/proxy-policy.ts";
 const read=p=>readFileSync(new URL("../apps/web/"+p,import.meta.url),"utf8");
 
@@ -32,7 +35,7 @@ test("a change carries its version, reason, CSRF proof and one identity per deci
  assert.deepEqual(JSON.parse(seen[1].init.body),{value:60,expectedVersion:3,reason:"Board decision"});
 });
 test("every browser proxy forwards only the settings read and one-setting change",()=>{
- for(const p of [reliability.isAllowed,offline.isAllowed,integrations.allowed]){
+ for(const p of [reliability.isAllowed,offline.isAllowed,integrations.allowed,hr.isAllowed,nutrition.isAllowed,analytics.isAllowed]){
   assert.equal(p("GET","facility-settings"),true);assert.equal(p("POST","facility-settings/backlog_warn"),true);
   assert.equal(p("POST","facility-settings"),false);assert.equal(p("GET","facility-settings/backlog_warn"),false);assert.equal(p("POST","facility-settings/Bad-Key"),false);
  }
@@ -46,6 +49,20 @@ test("dates follow the hospital's date and time format",()=>{
  assert.equal(showDateTime(at,{dateFormat:"MM/DD/YYYY",timeFormat:"12H"},{utc:true,seconds:true}),"12/03/2026 2:05:09 PM UTC");
  assert.equal(showDateTime("2026-12-03T00:05:00Z",{dateFormat:"YYYY-MM-DD",timeFormat:"12H"},utc),"2026-12-03 12:05 AM UTC");
  assert.equal(showDateTime("nonsense",{dateFormat:"DD/MM/YYYY",timeFormat:"24H"}),"—");
+});
+test("times use the facility time zone and name it when the browser clock differs",()=>{
+ const f={dateFormat:"DD/MM/YYYY",timeFormat:"24H"},at="2026-12-31T23:30:00Z",here=new Date(at).getTimezoneOffset();
+ assert.equal(showDateTime(at,f,{},"Africa/Douala"),"01/01/2027 00:30"+(here===-60?"":" Africa/Douala"));
+ assert.equal(showDateTime(at,f,{},"Asia/Kolkata"),"01/01/2027 05:00"+(here===-330?"":" Asia/Kolkata"));
+ assert.equal(showDateTime(at,f,{},"No/Zone"),showDateTime(at,f));assert.equal(showDateTime(at,f,{},null),showDateTime(at,f));
+ assert.equal(showDateTime(at,f,{utc:true},"Asia/Kolkata"),"31/12/2026 23:30 UTC");
+});
+test("no print label and no form names a currency or a period of one hospital",()=>{
+ for(const p of ["app/ui/printables/PrintablePreview.tsx","app/ui/printables/print-profiles.ts","app/ui/printables/catalog-fin.json","app/ui/printables/catalog-hr.json","components/print-marks/print-fr.json"])assert.doesNotMatch(read(p),/XAF/,p);
+ assert.doesNotMatch(read("components/hr/Roster.tsx"),/"480/);assert.doesNotMatch(read("components/nutrition/Production.tsx"),/4\*3600/);assert.doesNotMatch(read("components/content/Approvals.tsx"),/days:30/);
+ for(const p of ["hr/Roster.tsx","nutrition/Production.tsx","analytics/Exports.tsx"])assert.match(read("components/"+p),/<ModuleSettingsPanel base=/,p);
+ assert.match(read("components/content/Approvals.tsx"),/approvalMaxDays/);
+ assert.doesNotMatch(read("lib/print-bound/bindings.ts"),/facility-profile|defaultCurrency/);
 });
 test("procurement forms start with the currency of the hospital profile and guess none",()=>{
  for(const f of ["ProcurementPanel.tsx","ProcurementExtPanel.tsx"]){

@@ -54,7 +54,7 @@ class CellIsolationPgTest {
   try(Connection c=ads.getConnection();Statement s=c.createStatement()){for(Path f:files)s.execute(Files.readString(f));}
   DriverManagerDataSource rds=new DriverManagerDataSource(url,RUNTIME,RUNTIME_PW);
   Clock clock=Clock.fixed(Instant.parse("2026-11-07T06:00:00Z"),ZoneOffset.UTC);
-  db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,RUNTIME,"UTC");
+  db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,RUNTIME);
   releases=new ReleaseService(db);fleet=new FleetService(db,releases);routing=new RoutingService(db,"r".repeat(48));migrations=new MigrationService(db,routing,new CellFenceService(db));
   ops=actor(cellA,facA,Perm.TENANT_REQUEST,Perm.CELL_OPERATE,Perm.QUALIFY_RECORD,Perm.HEALTH_REPORT,Perm.ROUTE_MANAGE,Perm.FLEET_READ,Perm.RELEASE_MANAGE,Perm.ROLLOUT_OPERATE,Perm.MIGRATION_PLAN,Perm.MIGRATION_OPERATE);
   approver=actor(cellA,facA,Perm.TENANT_APPROVE,Perm.QUALIFY_COMPLETE,Perm.RELEASE_APPROVE,Perm.MIGRATION_APPROVE,Perm.FLEET_READ,Perm.ROUTE_READ);

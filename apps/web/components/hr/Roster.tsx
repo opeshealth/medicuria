@@ -1,4 +1,6 @@
 "use client";
+import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
+import {useFacilityNumber} from "../../lib/settings/use-facility-codes";
 import {useRef,useState} from "react";
 import {call,newKey,UUID_RE} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
@@ -11,7 +13,7 @@ function Inner(){
  const [sel,setSel]=useState<string|null>(null);
  const [nr,setNr]=useState({dept:"",start:"",end:""});
  const [sh,setSh]=useState({template:"",staff:"",date:"",ot:false});
- const [tp,setTp]=useState({code:"",start:"07:00",minutes:"480"});const [cov,setCov]=useState({dept:"",template:"",min:"1"});
+ const [tp,setTp]=useState({code:"",start:"07:00",minutes:null as string|null});const suggested=useFacilityNumber("/api/hr/proxy/facility-settings","shift_template_minutes"),minutes=tp.minutes??(suggested===null?"":String(suggested));const [cov,setCov]=useState({dept:"",template:"",min:"1"});
  const [note,setNote]=useState("");const [rejecting,setRejecting]=useState(false);
  const [staffQ,setStaffQ]=useState("");
  const [failure,setFailure]=useState<Failure|null>(null);const [done,setDone]=useState<string|null>(null);const [busy,setBusy]=useState(false);
@@ -71,10 +73,10 @@ function Inner(){
     <div className={styles.formGrid}>
      <Field id="tp-c" label={t("ro.templateCode")}><input id="tp-c" className={styles.input} value={tp.code} maxLength={32} onChange={e=>setTp({...tp,code:e.target.value.trim().toUpperCase()})}/></Field>
      <Field id="tp-s" label={t("ro.start")}><input id="tp-s" className={styles.input} value={tp.start} maxLength={5} onChange={e=>setTp({...tp,start:e.target.value.trim()})}/></Field>
-     <Field id="tp-m" label={t("ro.minutes")}><input id="tp-m" inputMode="numeric" className={styles.input} value={tp.minutes} onChange={e=>setTp({...tp,minutes:e.target.value.trim()})}/></Field>
+     <Field id="tp-m" label={t("ro.minutes")}><input id="tp-m" inputMode="numeric" className={styles.input} value={minutes} onChange={e=>setTp({...tp,minutes:e.target.value.trim()})}/></Field>
     </div>
-    <div className={styles.actions}><ActionButton label={t("ro.addTemplate")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(tp.code)&&/^\d{2}:\d{2}$/.test(tp.start)&&/^\d{2,3}$/.test(tp.minutes)?null:t("disabled.input")}
-     onClick={()=>void run(()=>call("POST","shift-templates",{body:{code:tp.code,startTime:tp.start,durationMinutes:Number(tp.minutes)}}),()=>{setTp({...tp,code:""});setDone(t("ro.addTemplate"));})}/></div>
+    <div className={styles.actions}><ActionButton label={t("ro.addTemplate")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(tp.code)&&/^\d{2}:\d{2}$/.test(tp.start)&&/^\d{2,3}$/.test(minutes)?null:t("disabled.input")}
+     onClick={()=>void run(()=>call("POST","shift-templates",{body:{code:tp.code,startTime:tp.start,durationMinutes:Number(minutes)}}),()=>{setTp({...tp,code:""});setDone(t("ro.addTemplate"));})}/></div>
     <h3>{t("ro.coverage")}</h3>
     <div className={styles.formGrid}>
      <Field id="cv-d" label={t("common.department")}><select id="cv-d" className={styles.input} value={cov.dept} onChange={e=>setCov({...cov,dept:e.target.value})}><option value="">—</option>{(org.data?.departments??[]).map((d:any)=><option key={d.id} value={d.id}>{d.code}</option>)}</select></Field>
@@ -134,4 +136,5 @@ function Inner(){
   </div>
  </div>;
 }
-export function Roster(){return <HrFrame active="roster" title="ro.title" intro="ro.intro"><Inner/></HrFrame>;}
+function Settings(){const {lang}=useHr();return <ModuleSettingsPanel base="/api/hr/proxy/facility-settings" lang={lang}/>;}
+export function Roster(){return <HrFrame active="roster" title="ro.title" intro="ro.intro"><Inner/><Settings/></HrFrame>;}

@@ -595,6 +595,22 @@
     }
    }
   },
+  "facilityTime": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["clientIds"],
+   "properties": {
+    "clientIds": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "analytics-core": {"type": "string"},
+      "nutrition-core": {"type": "string"},
+      "operations-core": {"type": "string"}
+     }
+    }
+   }
+  },
   "oidc": {
    "type": "object",
    "additionalProperties": false,

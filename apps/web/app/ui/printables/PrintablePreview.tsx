@@ -2,6 +2,7 @@
 import {useState} from "react";
 import Link from "next/link";
 import type {PrintTemplate} from "./registry";
+import {useFacilityProfile} from "../../../lib/facility-profile";
 import {profileFor,isSafetyCritical} from "./print-profiles";
 import {PrintMark,PrintText} from "../../../components/print-marks/PrintMark";
 import "./printable.css";
@@ -37,6 +38,8 @@ function BlankTable({columns,rows,locale}:{columns:readonly string[];rows:number
 export default function PrintablePreview({template}:{template:PrintTemplate}){
  const [locale,setLocale]=useState<Locale>("en");
  const t=ui[locale],p=profileFor(template);
+ // Blank specimen only. An issued document prints the currency of its own record.
+ const currency=useFacilityProfile().values.defaultCurrency;
  const financial=["invoice","receipt","estimate","payslip","financial-statement","reconciliation","claim","purchase-order","goods-receipt"].includes(template.kind);
  const consent=template.kind==="consent";
  const paperName={"a4-portrait":"A4 portrait","a4-landscape":"A4 landscape","a5-proof":"A5 proof","label-proof":"A4 label proof","receipt-proof":"80mm thermal proof"}[p.media];
@@ -53,7 +56,7 @@ export default function PrintablePreview({template}:{template:PrintTemplate}){
     <h2><PrintText text={section.heading} locale={locale}/></h2><BlankFields section={section} kind={template.kind} locale={locale}/>
    </section>)}
    {isTableKind(template.kind,p.columns)&&<section className="syn-doc-content-section syn-doc-record-table"><h2>{t.columns}</h2><BlankTable columns={p.columns} rows={["lab-result","prescription","mar","invoice","anesthesia","transfusion"].includes(template.kind)?5:3} locale={locale}/></section>}
-   {financial&&<section className="syn-doc-content-section syn-doc-finance"><h2>{t.money}</h2><div className="syn-doc-money-grid">{["Subtotal / Sous-total XAF","Taxes / Taxes XAF","Discount / Remise XAF","Amount due / Montant dû XAF","Ledger source / Référence comptable"].map(x=><div key={x}><span>{x}</span><span className="syn-doc-missing">—</span></div>)}</div><p>{t.moneyText}</p></section>}
+   {financial&&<section className="syn-doc-content-section syn-doc-finance"><h2>{t.money}</h2><div className="syn-doc-money-grid"><div><span>Currency / Devise</span><span>{currency||"____"}</span></div>{["Subtotal / Sous-total","Taxes / Taxes","Discount / Remise","Amount due / Montant dû","Ledger source / Référence comptable"].map(x=><div key={x}><span>{x}</span><span className="syn-doc-missing">—</span></div>)}</div><p>{t.moneyText}</p></section>}
    {consent&&<section className="syn-doc-content-section syn-doc-consent"><h2>{t.legal}</h2><p>{t.consentText}</p><div className="syn-doc-consent-options"><span>□ {t.yes}</span><span>□ {t.no}</span><span>□ {t.notEvaluated}</span></div><p>{t.statusChoice}</p></section>}
    {p.media==="label-proof"&&<div className="syn-doc-notice-strong" role="note">{t.labelText}</div>}
    <section className="syn-doc-content-section syn-doc-signatures"><h2>{t.signatures}</h2><div className="syn-doc-signature-grid">{p.signers.map((role,i)=><div className="syn-doc-signer" key={i}><strong><PrintText text={role} locale={locale}/></strong><span className="syn-doc-signature-line" aria-hidden="true"/><small>{t.signed}</small><span className="syn-doc-date-line">Date/time / Date/heure: ______________</span></div>)}</div><p>{t.signerNote}</p></section>

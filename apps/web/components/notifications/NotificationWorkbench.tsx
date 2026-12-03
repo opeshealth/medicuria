@@ -1,4 +1,5 @@
 "use client";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
@@ -74,6 +75,7 @@ function Field({id,label,value,onChange}:{id:string;label:string;value:string;on
  return <label className={styles.field} htmlFor={id}>{label}<input id={id} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
 }
 export function NotificationWorkbench({screen}:{screen:Screen}){
+ useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=dict[lang];
  const failuresView=screen==="M37-S04",personal=screen==="M37-S01"||screen==="M37-S02";const [inbox,setInbox]=useState(false);
  const [rows,setRows]=useState<Job[]>([]),[state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
@@ -119,7 +121,7 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
   if(!sel){setNotice(t.noSelection);return;}
   const d=new Date(when);const now=Date.now();
   if(!when||Number.isNaN(d.getTime())||d.getTime()<=now||d.getTime()>now+SCHEDULE_MAX_DAYS*86400000){setNotice(t.scheduleInvalid);return;}
-  if(!ask(t.scheduleConfirm+d.toLocaleString(lang)+"?"))return;
+  if(!ask(t.scheduleConfirm+showTime(d)+"?"))return;
   void run("POST","connectors/M37/"+sel.item_id+"/schedule",{at:d.toISOString()}).then(()=>setWhen(""));
  };
  const ack=()=>{if(!sel){setNotice(t.noSelection);return;}void run("POST","connectors/M37/"+sel.item_id+"/acknowledge");};
@@ -171,18 +173,18 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
    {!shown.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t.select}</th><th>{t.state}</th><th>{t.channel}</th><th>{t.template}</th><th>{t.attempts}</th><th>{t.sent}</th><th>{t.created}</th></tr></thead>
     <tbody>{shown.map(j=><tr key={j.item_id}><td><button type="button" aria-pressed={sel?.item_id===j.item_id} onClick={()=>void pick(j)}>{j.item_id.slice(0,8)}</button></td>
-     <td>{label(j.state)}</td><td>{j.channel}</td><td>{j.template_ref||"—"}</td><td>{j.delivery_attempts}/{j.max_attempts}</td><td>{j.sent_at?new Date(j.sent_at).toLocaleString(lang):"—"}</td><td>{new Date(j.created_at).toLocaleString(lang)}</td></tr>)}</tbody></table></div>}
+     <td>{label(j.state)}</td><td>{j.channel}</td><td>{j.template_ref||"—"}</td><td>{j.delivery_attempts}/{j.max_attempts}</td><td>{j.sent_at?showTime(j.sent_at):"—"}</td><td>{showTime(j.created_at)}</td></tr>)}</tbody></table></div>}
    {rows.length>=25&&<div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load(rows[rows.length-1])}>{t.more}</button></div>}
   </div>}
   {sel&&screen!=="M37-S03"&&<div className={styles.details}><dl>
     <div><dt>ID</dt><dd><code>{sel.item_id}</code></dd></div><div><dt>{t.state}</dt><dd>{label(sel.state)}</dd></div>
-    {sel.next_attempt_at&&<div><dt>{t.nextAttempt}</dt><dd>{new Date(sel.next_attempt_at).toLocaleString(lang)}</dd></div>}
-    {sel.ack_deadline_at&&<div><dt>{t.deadline}</dt><dd>{new Date(sel.ack_deadline_at).toLocaleString(lang)}</dd></div>}
+    {sel.next_attempt_at&&<div><dt>{t.nextAttempt}</dt><dd>{showTime(sel.next_attempt_at)}</dd></div>}
+    {sel.ack_deadline_at&&<div><dt>{t.deadline}</dt><dd>{showTime(sel.ack_deadline_at)}</dd></div>}
     {sel.last_error_class&&<div><dt>{t.error}</dt><dd>{sel.last_error_class}{sel.last_error_code?" · "+sel.last_error_code:""}</dd></div>}
-    {sel.state==="DEAD_LETTERED"&&<div><dt>{t.dead}</dt><dd>{sel.dead_lettered_at?new Date(sel.dead_lettered_at).toLocaleString(lang):""}</dd></div>}
+    {sel.state==="DEAD_LETTERED"&&<div><dt>{t.dead}</dt><dd>{sel.dead_lettered_at?showTime(sel.dead_lettered_at):""}</dd></div>}
    </dl>
-   <h3>{t.attemptsTitle}</h3>{unread.attempts?<UnreadList failure={unread.attempts}/>:!attempts.length?<p className={styles.muted}>{t.none}</p>:<ul>{attempts.map(a=><li key={a.attempt_id}>#{a.attempt_no} · {a.provider} · {a.outcome}{a.error_code?" · "+a.error_code:""} · {new Date(a.created_at).toLocaleString(lang)}</li>)}</ul>}
-   <h3>{t.receiptsTitle}</h3>{unread.receipts?<UnreadList failure={unread.receipts}/>:!receipts.length?<p className={styles.muted}>{t.none}</p>:<ul>{receipts.map(r=><li key={r.receipt_id}>{r.event_type} · {r.provider} · {r.applied?t.applied:t.ignored} · {new Date(r.received_at).toLocaleString(lang)}</li>)}</ul>}
+   <h3>{t.attemptsTitle}</h3>{unread.attempts?<UnreadList failure={unread.attempts}/>:!attempts.length?<p className={styles.muted}>{t.none}</p>:<ul>{attempts.map(a=><li key={a.attempt_id}>#{a.attempt_no} · {a.provider} · {a.outcome}{a.error_code?" · "+a.error_code:""} · {showTime(a.created_at)}</li>)}</ul>}
+   <h3>{t.receiptsTitle}</h3>{unread.receipts?<UnreadList failure={unread.receipts}/>:!receipts.length?<p className={styles.muted}>{t.none}</p>:<ul>{receipts.map(r=><li key={r.receipt_id}>{r.event_type} · {r.provider} · {r.applied?t.applied:t.ignored} · {showTime(r.received_at)}</li>)}</ul>}
    {(screen==="M37-S02"||screen==="M37-S04")&&<div className={styles.actions}><button type="button" disabled={busy||!["DELIVERED","ESCALATED"].includes(sel.state)} onClick={ack}>{t.ack}</button></div>}
    {screen==="M37-S02"&&sel.state==="QUEUED"&&<div className={styles.grid}>
     <label className={styles.field} htmlFor="sch-at">{t.scheduleAt}<input id="sch-at" type="datetime-local" value={when} onChange={e=>setWhen(e.target.value)}/></label>

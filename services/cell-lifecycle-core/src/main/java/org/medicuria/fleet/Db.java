@@ -7,7 +7,6 @@ import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.time.Clock;
-import java.time.ZoneId;
 import java.util.*;
 import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Value;
@@ -32,15 +31,12 @@ public class Db {
  final JsonMapper json;
  final TransactionTemplate tx;
  final Clock clock;
- final ZoneId zone;
  private final String expectedRole;
 
  public Db(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,Clock clock,
-   @Value("${medicuria.fleet.db-runtime-role}")String role,
-   @Value("${medicuria.fleet.facility-zone:UTC}")String zone){
+   @Value("${medicuria.fleet.db-runtime-role}")String role){
   if(!"medicuria_fleet_runtime".equals(role))throw new IllegalStateException("fleet_db_role_must_be_least_privileged");
   this.jdbc=jdbc;this.json=json;this.tx=new TransactionTemplate(manager);this.clock=clock;this.expectedRole=role;
-  this.zone=ZoneId.of(zone);
  }
 
  public <T> T scoped(Actor actor,Supplier<T> op){

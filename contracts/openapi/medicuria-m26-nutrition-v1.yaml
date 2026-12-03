@@ -500,6 +500,31 @@ paths:
       parameters: [{$ref: '#/components/parameters/IncidentId'}, {$ref: '#/components/parameters/IdempotencyKey'}]
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: false, required: [expectedVersion, note], properties: {expectedVersion: {type: integer, minimum: 1}, note: {type: string, minLength: 1, maxLength: 500}}}}}}
       responses: *incidentResponses
+  /facility-settings:
+    get:
+      tags: [Settings]
+      operationId: settingsView
+      summary: M26-S03 hospital settings of the signed-in facility with their history (m26:worklist_read)
+      responses:
+        '200': {description: Settings, content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /facility-settings/{settingKey}:
+    post:
+      tags: [Settings]
+      operationId: settingsChange
+      summary: Change one hospital setting (m26:plan_release)
+      parameters:
+        - {name: settingKey, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{2,59}$'}}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [value, expectedVersion, reason], properties: {value: {type: integer}, expectedVersion: {type: integer, minimum: 0}, reason: {type: string, minLength: 5, maxLength: 300}}}}}}
+      responses:
+        '200': {description: Settings after the change, content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Invalid'}
 components:
   securitySchemes:
     oidc:

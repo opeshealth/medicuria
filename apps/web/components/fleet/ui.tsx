@@ -1,4 +1,5 @@
 "use client";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import Link from "next/link";
 import {createContext,useCallback,useContext,useEffect,useId,useRef,useState} from "react";
@@ -24,6 +25,7 @@ export {NAV};
 
 export function FlFrame({active,title,intro,children}:{active:string;title:Key;intro:Key;children:ReactNode}){
  const [lang,setLang]=useShellLanguage();
+ useFacilityProfile();
  const [online,setOnline]=useState(true);
  useEffect(()=>{
   setOnline(navigator.onLine);
@@ -172,9 +174,5 @@ export function ActionButton({label,onClick,reason,tone="primary",busy}:{label:s
   {why&&<span id={id} className={styles.actionNote} style={{display:"block"}}>{why}</span>}
  </span>;
 }
-export function fmtTime(lang:Lang,iso:string|null|undefined):string{
- if(!iso)return "—";
- const d=new Date(iso);
- return Number.isNaN(d.getTime())?"—":d.toLocaleString(lang==="fr"?"fr-FR":"en-GB",{dateStyle:"medium",timeStyle:"short"});
-}
+export function fmtTime(_lang:Lang,iso:string|null|undefined):string{return iso?showTime(iso):"—";}
 export {styles,dictionaries};

@@ -1216,4 +1216,20 @@ class HrPgIntegrationTest {
   assertEquals("idempotency_key_required",code(()->staff.createDepartment(officer,null,r)));
   assertEquals("permission_denied",code(()->staff.createDepartment(reader,k(),new DeptRequest("X","X"))));
  }
+
+ @SuppressWarnings("unchecked") static Map<String,Object> setting(Map<String,Object> view){return ((List<Map<String,Object>>)view.get("settings")).getFirst();}
+ @Test void hospitalSettingIsVersionedPermissionedAndScoped(){
+  FacilitySettings fs=new FacilitySettings(db);Actor manager=a(k(),Perm.ROSTER_MANAGE,Perm.ROSTER_READ),viewer=a(k(),Perm.ROSTER_READ),elsewhere=new Actor(k(),cell,UUID.randomUUID(),Set.of(Perm.ROSTER_READ));
+  assertEquals(480L,((Number)setting(fs.view(viewer)).get("value")).longValue());assertEquals(Boolean.FALSE,fs.view(viewer).get("canEdit"));
+  var c=new FacilitySettings.Change(720,0L,"Local working rule");
+  assertEquals("permission_denied",code(()->fs.change(viewer,k(),"shift_template_minutes",c)));
+  assertEquals("invalid_setting_value",code(()->fs.change(manager,k(),"shift_template_minutes",new FacilitySettings.Change(961,0L,"Local working rule"))));
+  assertEquals("not_found",code(()->fs.change(manager,k(),"nothing",c)));
+  UUID cmd=k();ok(fs.change(manager,cmd,"shift_template_minutes",c));ok(fs.change(manager,cmd,"shift_template_minutes",c));
+  assertEquals(720L,((Number)setting(fs.view(viewer)).get("value")).longValue());
+  assertEquals("stale_version",code(()->fs.change(manager,k(),"shift_template_minutes",c)));
+  assertEquals(480L,((Number)setting(fs.view(elsewhere)).get("value")).longValue(),"another hospital keeps its own value");
+  assertEquals(1L,admin.queryForObject("SELECT count(*) FROM medicuria_hr.facility_setting_history",Long.class));
+  assertThrows(org.springframework.dao.DataAccessException.class,()->admin.update("DELETE FROM medicuria_hr.facility_setting_history"));
+ }
 }

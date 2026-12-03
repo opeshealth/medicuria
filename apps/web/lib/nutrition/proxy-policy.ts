@@ -3,10 +3,12 @@ const uuid = "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0
 const re = (p: string) => new RegExp("^" + p + "$");
 
 const GET_ROUTES = [
+ "facility-settings",
  "worklist", `worklist/${uuid}`, "orders", `orders/${uuid}`, `orders/${uuid}/history`,
  "batches", `batches/${uuid}`, "trays", "trays/awaiting", `trays/${uuid}`, "incidents"
 ].map(re);
 const POST_ROUTES = [
+ "facility-settings/[a-z][a-z0-9_]{2,59}",
  "orders", `orders/${uuid}/(?:approve|amend|cancel|revoke)`,
  "batches", `batches/${uuid}/(?:release|prepared|dispatch-approval|cancel)`,
  "substitutions", `substitutions/${uuid}/decision`,

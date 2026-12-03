@@ -181,3 +181,9 @@ V005 already approves and pays each attended minute once. This change adds the o
 Defaults and basis: the multiplier is the whole rate for an overtime hour (the meaning it already had for monthly pay). Standby, leave and premiums stay separate rule components or adjustments. No legal rate is supplied. Existing runs are not recalculated; a run calculated but not yet approved should be rejected and recalculated after V007.
 
 `GET /periods/{id}/adjustments` lists pending adjustments on M24-S05, so they can be decided before the run is calculated. The payroll lead still validates contractual and statutory rules and the actual historical corrections.
+
+## Hospital settings and time zone (3 December 2026)
+
+`shift_template_minutes` (default 480, 30 to 960) is a hospital setting in M24-S03: V008, read `m24:roster_read`, change `m24:roster_manage`. Printed pay labels name no currency; a payslip prints the currency of its own record.
+
+Evidence: Tests of 3 December 2026 on PostgreSQL 18.6: nutrition-core 77, analytics-core 46, hr-payroll-core 60, clinical-content-core 36, cell-lifecycle-core 88, operations-core 470, all passed; web type check passed; 185 of 187 web test files passed (identity_pg_tls_runtime needs a TLS database, m05_note_rendering_security fails on Windows path separators). Author-run, synthetic data, not independently reviewed. Rendered browser check and Helm render not run. New French text is unreviewed.

@@ -923,4 +923,20 @@ class NutritionPgIntegrationTest {
   assertEquals("permission_denied",code(()->print.trayVerification(clinician,id(t))));
   assertEquals("not_found",code(()->print.trayVerification(actor(UUID.randomUUID(),cell,UUID.randomUUID(),Perm.DELIVERY_READ),id(t))));
  }
+
+ @SuppressWarnings("unchecked") static Map<String,Object> setting(Map<String,Object> view){return ((List<Map<String,Object>>)view.get("settings")).getFirst();}
+ @Test void hospitalSettingIsVersionedPermissionedAndScoped(){
+  FacilitySettings fs=new FacilitySettings(db);Actor manager=actor(k(),cell,facility,Perm.PLAN_RELEASE,Perm.WORKLIST_READ),viewer=actor(k(),cell,facility,Perm.WORKLIST_READ),elsewhere=actor(k(),cell,UUID.randomUUID(),Perm.WORKLIST_READ);
+  assertEquals(4L,((Number)setting(fs.view(viewer)).get("value")).longValue());assertEquals(Boolean.FALSE,fs.view(viewer).get("canEdit"));
+  var c=new FacilitySettings.Change(6,0L,"Local working rule");
+  assertEquals("permission_denied",code(()->fs.change(viewer,k(),"meal_cutoff_hours",c)));
+  assertEquals("invalid_setting_value",code(()->fs.change(manager,k(),"meal_cutoff_hours",new FacilitySettings.Change(25,0L,"Local working rule"))));
+  assertEquals("not_found",code(()->fs.change(manager,k(),"nothing",c)));
+  UUID cmd=k();ok(fs.change(manager,cmd,"meal_cutoff_hours",c));ok(fs.change(manager,cmd,"meal_cutoff_hours",c));
+  assertEquals(6L,((Number)setting(fs.view(viewer)).get("value")).longValue());
+  assertEquals("stale_version",code(()->fs.change(manager,k(),"meal_cutoff_hours",c)));
+  assertEquals(4L,((Number)setting(fs.view(elsewhere)).get("value")).longValue(),"another hospital keeps its own value");
+  assertEquals(1L,admin.queryForObject("SELECT count(*) FROM medicuria_nutrition.facility_setting_history",Long.class));
+  assertThrows(org.springframework.dao.DataAccessException.class,()->admin.update("DELETE FROM medicuria_nutrition.facility_setting_history"));
+ }
 }

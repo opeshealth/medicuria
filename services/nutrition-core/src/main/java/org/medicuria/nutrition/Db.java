@@ -36,23 +36,31 @@ public class Db {
  final Duration maxAllergyAge;
  /** Clinically governed meal window used for the fasting overlap check; supplied by deployment configuration, no built-in value. */
  final Duration mealWindow;
- final ZoneId zone;
+ private final FacilityZones zones;
+ private static final ThreadLocal<Optional<ZoneId>> ZONE=ThreadLocal.withInitial(Optional::empty);
  private final String expectedRole;
 
- public Db(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,Clock clock,
+ @org.springframework.beans.factory.annotation.Autowired public Db(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,Clock clock,
    @Value("${medicuria.nutrition.db-runtime-role}")String role,
    @Value("${medicuria.nutrition.allergy-max-age-hours}")long allergyHours,
    @Value("${medicuria.nutrition.meal-window-minutes}")long mealWindowMinutes,
-   @Value("${medicuria.nutrition.facility-zone:UTC}")String zone){
+   @Value("${medicuria.nutrition.facility-zone}")String zone){
+  this(jdbc,json,manager,clock,role,allergyHours,mealWindowMinutes,FacilityZones.from(System.getenv(),"MEDICURIA_NUTRITION_",zone,clock));
+ }
+ public Db(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,Clock clock, String role, long allergyHours, long mealWindowMinutes, FacilityZones zones){
   if(!"medicuria_nutrition_runtime".equals(role))throw new IllegalStateException("nutrition_db_role_must_be_least_privileged");
   this.jdbc=jdbc;this.json=json;this.tx=new TransactionTemplate(manager);this.clock=clock;this.expectedRole=role;
   if(allergyHours<1||allergyHours>72)throw new IllegalStateException("allergy_max_age_out_of_range");
   if(mealWindowMinutes<15||mealWindowMinutes>720)throw new IllegalStateException("meal_window_out_of_range");
   this.mealWindow=Duration.ofMinutes(mealWindowMinutes);
-  this.maxAllergyAge=Duration.ofHours(allergyHours);this.zone=ZoneId.of(zone);
+  this.maxAllergyAge=Duration.ofHours(allergyHours);this.zones=zones;
  }
 
  public <T> T scoped(Actor actor,Supplier<T> op){
+  // The zone is read before the transaction, so no database lock waits for M02.
+  Optional<ZoneId> outer=ZONE.get();
+  if(!org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive())ZONE.set(zones.read(actor.cell(),actor.facility()));
+  try{
   return Objects.requireNonNull(tx.execute(t->{
    Boolean safe=jdbc.queryForObject("SELECT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolbypassrls "+
     "AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication FROM pg_roles WHERE rolname=current_user",Boolean.class);
@@ -62,7 +70,10 @@ public class Db {
    jdbc.queryForObject("SELECT set_config('medicuria.facility',?,true)",String.class,actor.facility().toString());
    return op.get();
   }));
+  }finally{ZONE.set(outer);}
  }
+ /** The facility time zone of the current scoped call. Work that needs it stops while it is unknown. */
+ ZoneId zone(){return ZONE.get().orElseThrow(()->new Violation("facility_time_zone_unavailable"));}
 
  String encode(Object o){return json.writeValueAsString(o);}
  Object decode(String s){return json.readValue(s,Object.class);}

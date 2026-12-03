@@ -83,7 +83,7 @@ Service (`services/nutrition-core`, port `MEDICURIA_NUTRITION_PORT`, default 809
 | `MEDICURIA_NUTRITION_OIDC_ISSUER`, `MEDICURIA_NUTRITION_OIDC_AUDIENCE` | the synthetic issuer / audience | |
 | `MEDICURIA_NUTRITION_MEAL_WINDOW_MINUTES` | `120` | **TEST-ONLY synthetic value. Not a default, not a recommendation, not clinically approved.** Required: the service refuses to start without it (proved by `RequiredConfigStartupTest`). Sanity bounds 15-720 only |
 | `MEDICURIA_NUTRITION_ALLERGY_MAX_AGE_HOURS` | `24` | **TEST-ONLY synthetic value. Not a default, not a recommendation, not clinically approved.** Required, same proof. Sanity bounds 1-72 only |
-| `MEDICURIA_NUTRITION_FACILITY_ZONE` | optional, default `UTC` | time-zone for meal dates, not a clinical value |
+| `MEDICURIA_NUTRITION_FACILITY_ZONE` | fallback only, **no default** | M02 gives the zone when `MEDICURIA_NUTRITION_SCHEDULING_*` is set; without either, work that needs the zone stops with `facility_time_zone_unavailable` |
 
 The hospital must choose the real window and freshness limit; these two numbers are the values the tests use (`NutritionJwtHttpIntegrationTest` uses 24 and 120 as well).
 
@@ -135,3 +135,9 @@ Proposal (additive, backward compatible, `medicuria-m26-nutrition-v1.yaml` minor
 * V186 adds the patient key to `m07_nutrition_delivery.receipts`.
 * The synthetic stack definition starts the worker. The images with this code were not run live.
 * The hospital still commissions the consent policy and terminology.
+
+## Hospital settings and time zone (3 December 2026)
+
+`meal_cutoff_hours` (default 4, 1 to 24) is a hospital setting in M26-S03: V006, read `m26:worklist_read`, change `m26:plan_release`. The facility time zone is read live from M02 before the transaction. The deployment value is only the fallback. Without a zone, work that needs it stops with `facility_time_zone_unavailable`; UTC is never assumed.
+
+Evidence: Tests of 3 December 2026 on PostgreSQL 18.6: nutrition-core 77, analytics-core 46, hr-payroll-core 60, clinical-content-core 36, cell-lifecycle-core 88, operations-core 470, all passed; web type check passed; 185 of 187 web test files passed (identity_pg_tls_runtime needs a TLS database, m05_note_rendering_security fails on Windows path separators). Author-run, synthetic data, not independently reviewed. Rendered browser check and Helm render not run. New French text is unreviewed.

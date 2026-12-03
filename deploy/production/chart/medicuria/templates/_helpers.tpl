@@ -5,19 +5,19 @@ gates: Issue #71 modules this service enforces. zone: reads MEDICURIA_<prefix>_F
 {{- define "medicuria.registry" -}}
 analytics-core: {prefix: ANALYTICS, port: 8098, db: analytics, role: medicuria_analytics_runtime, zone: true}
 audit-core: {prefix: AUDIT, port: 8097, db: audit, role: medicuria_audit_runtime}
-cell-lifecycle-core: {prefix: FLEET, port: 8100, db: fleet, role: medicuria_fleet_runtime, zone: true, secrets: {MEDICURIA_FLEET_ROUTING_KEY: routing-key}}
-clinical-content-core: {prefix: CONTENT, port: 8096, db: content, role: medicuria_content_runtime, zone: true}
+cell-lifecycle-core: {prefix: FLEET, port: 8100, db: fleet, role: medicuria_fleet_runtime, secrets: {MEDICURIA_FLEET_ROUTING_KEY: routing-key}}
+clinical-content-core: {prefix: CONTENT, port: 8096, db: content, role: medicuria_content_runtime}
 hr-payroll-core: {prefix: HR, port: 8103, db: hr, role: medicuria_hr_runtime, zone: true, governed: {MEDICURIA_HR_MIN_REST_HOURS: minRestHours}}
 insurance-core: {prefix: INSURANCE, port: 8120, db: insurance, role: medicuria_insurance_runtime, gates: [M20]}
 integration-management-core: {prefix: INTEGRATION_MANAGEMENT, port: 8135, db: integration, role: medicuria_integration_runtime}
 nutrition-core: {prefix: NUTRITION, port: 8095, db: nutrition, role: medicuria_nutrition_runtime, zone: true, governed: {MEDICURIA_NUTRITION_ALLERGY_MAX_AGE_HOURS: allergyMaxAgeHours, MEDICURIA_NUTRITION_MEAL_WINDOW_MINUTES: mealWindowMinutes}}
-offline-sync-core: {prefix: OFFLINE, port: 8099, db: offline, role: medicuria_offline_runtime, zone: true}
+offline-sync-core: {prefix: OFFLINE, port: 8099, db: offline, role: medicuria_offline_runtime}
 operations-core: {prefix: OPS, port: 8094, db: operations, role: medicuria_operations_runtime, gates: [M14, M15, M19, M36]}
 pharmacy-core: {prefix: PHARMACY, port: 8096, db: pharmacy, role: medicuria_pharmacy_runtime, zone: true, gates: [M13]}
 portal-core: {prefix: PORTAL, port: 8118, db: portal, role: medicuria_portal_runtime, gates: [M18]}
 privacy-core: {prefix: PRIVACY, port: 8132, db: privacy, role: medicuria_privacy_runtime}
 referrals-core: {prefix: REFERRAL, port: 8116, db: referrals, role: medicuria_referral_runtime}
-reliability-core: {prefix: RELIABILITY, port: 8101, db: reliability, role: medicuria_reliability_runtime, zone: true}
+reliability-core: {prefix: RELIABILITY, port: 8101, db: reliability, role: medicuria_reliability_runtime}
 scheduling-core: {prefix: SCHEDULING, port: 8102, db: scheduling, role: medicuria_schedule_runtime}
 specialty-core: {prefix: SPECIALTY, port: 8117, db: specialty, role: medicuria_specialty_runtime, gates: [M17]}
 {{- end -}}

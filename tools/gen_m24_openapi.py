@@ -12,12 +12,12 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "services/hr-payroll-core/src/main/java/org/medicuria/hr"
 api = (SRC / "Api.java").read_text(encoding="utf-8")
-services = {n: (SRC / f"{n}.java").read_text(encoding="utf-8") for n in ("StaffService", "TimeService", "PayrollService")}
+services = {n: (SRC / f"{n}.java").read_text(encoding="utf-8") for n in ("StaffService", "TimeService", "PayrollService", "FacilitySettings")}
 perm_src = (SRC / "domain/Domain.java").read_text(encoding="utf-8")
 
 PERM_CONST = dict(re.findall(r'\b([A-Z_]+)="(m24:[a-z_]+)"', perm_src))
 JAVA_SCALAR = {"String": {"type": "string"}, "UUID": {"type": "string", "format": "uuid"}, "LocalDate": {"type": "string", "format": "date"},
-               "Instant": {"type": "string", "format": "date-time"}, "int": {"type": "integer"}, "long": {"type": "integer"}, "boolean": {"type": "boolean"}}
+               "Instant": {"type": "string", "format": "date-time"}, "int": {"type": "integer"}, "long": {"type": "integer"}, "Long": {"type": "integer"}, "boolean": {"type": "boolean"}, "Object": {}}
 
 
 def schema_of(t: str):
@@ -65,7 +65,7 @@ perm_by_method = {}
 for sname, body in services.items():
     for m in re.finditer(r"public (?:Reply|Map<String,Object>|List<Map<String,Object>>) (\w+)\(([^)]*)\)\{\s*a\.require\(Perm\.([A-Z_]+)\);", body):
         perm_by_method[(sname, m.group(1))] = PERM_CONST[m.group(3)]
-FIELD_TO_SERVICE = {"staff": "StaffService", "time": "TimeService", "payroll": "PayrollService"}
+FIELD_TO_SERVICE = {"staff": "StaffService", "time": "TimeService", "payroll": "PayrollService", "settings": "FacilitySettings"}
 
 paths = {}
 op_ids = set()

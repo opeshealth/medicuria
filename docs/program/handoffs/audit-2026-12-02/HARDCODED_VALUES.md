@@ -38,6 +38,9 @@ No saved value means the shipped default, so behaviour stays the same until an a
 | M38 | `device_stale_minutes` | 60 | 5 to 10080 | M38-S01 | `m38:contract_manage` |
 | M38 | `device_session_minutes` | 480 | 5 to 1440 | M38-S01 | `m38:contract_manage` |
 | M38 | `conflict_reasons` | CLINICAL_REVIEW, DUPLICATE_ENTRY, SUPERSEDED_BY_NEWER, DATA_ERROR, OTHER | codes; must keep OTHER | M38-S01 | `m38:contract_manage` |
+| M24 | `shift_template_minutes` | 480 | 30 to 960 | M24-S03 | `m24:roster_manage` |
+| M26 | `meal_cutoff_hours` | 4 | 1 to 24 | M26-S03 | `m26:plan_release` |
+| M28 | `export_ttl_hours` | 24 | 1 to 168 | M28-S05 | `m28:source_manage` |
 | M35 | `retry_base_seconds` | 30 | 1 to 3600 | M35-S01 | `m35:configure` |
 | M35 | `retry_cap_seconds` | 900 | 1 to 21600 | M35-S01 | `m35:configure` |
 | M35 | `default_deadline_seconds` | 3600 | 60 to 86400 | M35-S01 | `m35:configure` |
@@ -51,6 +54,10 @@ Choices made here, with their basis:
 - The M23 hold reason list is a list of causes for taking equipment out of use. It does not change who may release a hold.
 - Currency, language and dates: `apps/web/lib/facility-profile.ts` reads the M29 profile once per page (`readFacilityProfile()`). The procurement forms start with its currency and stay empty when none is saved. Dates on the screens of M04, M15 to M18, M20, M21 to M23, M25, M32, M34, M35, M38 and M40 follow its date and time format. Its language applies only when the person made no choice.
 - The `facility-zone` deployment value of offline-sync-core and reliability-core was read but never used, so it was removed. The facility time zone stays in M02.
+
+- Second pass (`claude/dec-unhardcode2`): the 19 `to_fix` entries of the allow-list are gone. Printed labels no longer name a currency. The blank specimen shows the profile currency or an empty line; an issued document prints the currency of its own record.
+- nutrition-core, analytics-core and operations-core read the facility time zone live from M02 (`FacilityZones`). The deployment value is only the fallback. Nothing falls back to UTC.
+- M30 approval: the form has no suggested period; `m30.governance.approvalMaxDays` bounds it. M37 waits: the unused constants were removed; the M37-S03 settings already apply.
 
 ## 2. Left in the modules of this branch
 
@@ -78,7 +85,7 @@ Choices made here, with their basis:
 | M10 | `services/clinical-core/src/main/java/org/medicuria/nursing/NursingTaskJdbc.java:27` | task priority (FHIR value set) | clinical |
 | M10 | `services/clinical-core/src/main/java/org/medicuria/nursing/ShiftAuthority.java:28` | 5-minute age of the shift list | leave: authorization limit |
 | M11 | `services/clinical-core/src/main/java/org/medicuria/laboratory/LabOrderService.java:27` | order priority (FHIR value set) | clinical: tests, intervals, limits, rejection reasons and timers are already facility configuration |
-| M11 | `services/clinical-core/src/main/java/org/medicuria/laboratory/LabNotificationRelay.java:35` | 5 s to 2 min delivery retry | leave: technical; escalation timers are already facility settings |
+| M11 | `services/clinical-core/src/main/java/org/medicuria/laboratory/LabNotificationRelay.java:38` | 5 s to 2 min delivery retry | leave: technical; escalation timers are already facility settings |
 | M04 | `services/clinical-core/src/main/java/org/medicuria/facility/AdtWorkflowJdbc.java:21` | discharge outcomes, privileges, decisions | leave: workflow meaning and authorization |
 | M04 | `services/clinical-core/src/main/java/org/medicuria/facility/BedOccupancyJdbc.java:23` | bed release reasons | leave: each reason drives a bed transition |
 | M04 | `services/clinical-core/src/main/java/org/medicuria/facility/BedProjectionStatus.java:19` | 60 s bed board delay warning | leave: technical freshness of the projection |
@@ -113,32 +120,19 @@ Also left in these modules: M04 bed report windows (viewer filter, 1 to 90 days)
 | M03 | `services/clinical-core/src/main/java/org/medicuria/triage/TriageIntakeService.java:12` | arrival channels | hospital choice for M03, after review |
 | M08/M09 | `services/clinical-core/src/main/java/org/medicuria/doseadministration/DoseAdministrationModel.java:18` | not-given kinds | clinical; reasons are already data |
 | M09 | `services/clinical-core/src/main/java/org/medicuria/doseadministration/M36BedsideVerification.java:27` | 15-minute bedside check ceiling | leave: safety ceiling |
-| M06 | `services/clinical-core/src/main/java/org/medicuria/longitudinal/ObservationActions.java:66` | observation sources | clinical |
+| M06 | `services/clinical-core/src/main/java/org/medicuria/longitudinal/ObservationActions.java:68` | observation sources | clinical |
 | M12 | `services/clinical-core/src/main/java/org/medicuria/imaging/ImagingJdbc.java:30` | imaging priority (FHIR value set) | clinical; protocols and resources are already facility configuration |
 | M19 | `services/operations-core/src/main/java/org/medicuria/operations/billing/RelayService.java:42` | 8 attempts and relay timings from the deployment | technical |
-| M19/M31 | `apps/web/app/ui/printables/print-profiles.ts:29` | XAF on print examples | hospital choice: facility currency |
-| M19/M31 | `apps/web/app/ui/printables/catalog-fin.json:37` | XAF in finance print fields | hospital choice: facility currency |
-| M24/M31 | `apps/web/app/ui/printables/catalog-hr.json:390` | XAF in payroll print fields | hospital choice: facility currency |
-| M31 | `apps/web/app/ui/printables/PrintablePreview.tsx:56` | XAF in the preview | hospital choice: facility currency |
-| M31 | `apps/web/components/print-marks/print-fr.json:3` | XAF in the French print text | hospital choice: facility currency |
 | M31 | `services/operations-core/src/main/java/org/medicuria/operations/M31DocumentRenderer.java:100` | A4 paper, margins and print text | hospital choice for M31 |
 | M24 | `apps/web/components/hr/Preparation.tsx:8` | XAF example | hospital choice: facility currency |
-| M24 | `apps/web/components/hr/Roster.tsx:14` | 480-minute shift suggestion | hospital choice |
-| M26 | `apps/web/components/nutrition/Production.tsx:18` | meal cutoff suggested four hours ahead | hospital choice |
-| M26 | `services/nutrition-core/src/main/resources/application.yml:32` | facility time zone from the deployment | hospital choice: M02 time zone |
-| M28 | `services/analytics-core/src/main/java/org/medicuria/analytics/ReportService.java:25` | 24-hour export download | hospital choice |
-| M30 | `apps/web/components/content/Approvals.tsx:23` | 30-day approval suggestion | hospital choice |
-| M39 | `services/cell-lifecycle-core/src/main/resources/application.yml:35` | facility time zone from the deployment | hospital choice: M02 time zone |
+| M26 | `services/nutrition-core/src/main/resources/application.yml:32` | deployment fallback for the facility time zone, no default | moved: M02 is read live when connected; without M02 and without this value the work that needs a zone stops |
 | M24 | `services/hr-payroll-core/src/main/resources/application.yml:37` | facility time zone and rest hours from the deployment | hospital choice |
 | M26 | `services/nutrition-core/src/main/resources/application.yml:30` | allergy age and meal windows from the deployment | clinical (allergy age), hospital choice (meal windows) |
-| M28 | `services/analytics-core/src/main/resources/application.yml:35` | facility time zone, export lifetime | hospital choice |
-| M28 | `services/analytics-feed/src/main/java/org/medicuria/analyticsfeed/FeedMain.java:54` | 5-minute feed interval | technical |
-| M30 | `services/clinical-content-core/src/main/resources/application.yml:35` | facility time zone | hospital choice |
+| M28 | `services/analytics-core/src/main/resources/application.yml:35` | deployment fallback for the facility time zone, no default | moved: M02 is read live when connected |
 | M36/M37 | `services/operations-core/src/main/java/org/medicuria/operations/OperationsConnectorService.java:154` | 24-hour and 90-day connector limits | hospital choice or protocol limit, for that branch |
-| M37 | `services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java:30` | 15-minute receipt and 30-minute acknowledgement waits | already facility settings (V016) |
-| M37 | `services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java:31` | 2-minute back pressure, 10-minute configuration wait | technical |
-| M37 | `services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java:267` | 30-day scheduling limit | hospital choice for M37 |
+| M37 | `services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java:30` | 2-minute back pressure, 10-minute configuration wait | technical |
+| M37 | `services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java:346` | 30-day scheduling limit | hospital choice for M37 |
 | M37 | `services/operations-core/src/main/java/org/medicuria/operations/NotificationRetryPolicy.java:15` | 30 s to 30 min retry | hospital choice or technical, for that branch |
 | M37 | `services/operations-core/src/main/java/org/medicuria/operations/NotificationConfig.java:43` | 5-minute provider signature and the rate limits | security limit; the rates are a hospital choice |
-| M39 | `services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/domain/Domain.java:80` | 300 s cell health age | leave: fencing protocol |
+| M39 | `services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/domain/Domain.java:86` | 300 s cell health age | leave: fencing protocol |
 | M39 | `services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/FleetService.java:18` | cell tiers, isolation, residency | leave: platform definitions |

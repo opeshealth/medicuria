@@ -23,6 +23,63 @@ servers:
 security:
 - oidc: []
 paths:
+  /facility-settings:
+    get:
+      operationId: settingsView
+      summary: Settings view
+      description: Requires `m28:report_read`.
+      x-permission: m28:report_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /facility-settings/{settingKey}:
+    post:
+      operationId: settingsChange
+      summary: Settings change
+      description: Requires `m28:source_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: settingKey
+        in: path
+        required: true
+        schema:
+          type: string
+      x-permission: m28:source_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Change'
   /sources:
     get:
       operationId: sources
@@ -1705,6 +1762,15 @@ components:
       required:
       - expectedVersion
       - approve
+    Change:
+      type: object
+      additionalProperties: false
+      properties:
+        value: {}
+        expectedVersion:
+          type: integer
+        reason:
+          type: string
 x-permissions:
   vocabulary:
   - m28:cell_aggregate_read

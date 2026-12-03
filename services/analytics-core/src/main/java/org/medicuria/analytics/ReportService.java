@@ -10,7 +10,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.*;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.medicuria.analytics.Db.Reply;
 import org.medicuria.analytics.domain.Domain;
@@ -21,10 +20,8 @@ import org.medicuria.analytics.domain.Domain.*;
 public class ReportService {
  private static final int MAX_EXPORT_BYTES=5*1024*1024;
  private final Db db;
- private final Duration exportTtl;
- public ReportService(Db db,@Value("${medicuria.analytics.export-ttl-hours:24}")long ttlHours){
-  if(ttlHours<1||ttlHours>168)throw new IllegalStateException("export_ttl_out_of_range");
-  this.db=db;this.exportTtl=Duration.ofHours(ttlHours);
+ public ReportService(Db db){
+  this.db=db;
  }
 
  public record ReportRequest(String reportKey,String nameEn,String nameFr,List<String> metricKeys,int maxPeriodDays,String requiredPermission){}
@@ -231,7 +228,7 @@ public class ReportService {
     """,Timestamp.from(now),grants)){
     Map<String,Object> rep=report((UUID)s.get("reportId"));
     if(!"APPROVED".equals(rep.get("status"))){db.jdbc.update("UPDATE medicuria_analytics.schedules SET enabled=false WHERE id=?",s.get("id"));continue;}
-    LocalDate to=LocalDate.ofInstant(now,db.zone).minusDays(1),from=to.minusDays(((Number)s.get("lookbackDays")).longValue()-1);
+    LocalDate to=LocalDate.ofInstant(now,db.zone()).minusDays(1),from=to.minusDays(((Number)s.get("lookbackDays")).longValue()-1);
     if(to.toEpochDay()-from.toEpochDay()+1>((Number)rep.get("maxPeriodDays")).longValue())from=to.minusDays(((Number)rep.get("maxPeriodDays")).longValue()-1);
     enqueue(a,(UUID)s.get("reportId"),from,to,"SCHEDULE");n++;
     db.jdbc.update("UPDATE medicuria_analytics.schedules SET next_run_at=? WHERE id=?",Timestamp.from(now.plus(Duration.ofMinutes(((Number)s.get("everyMinutes")).longValue()))),s.get("id"));
@@ -291,7 +288,7 @@ public class ReportService {
       Objects.toString(v.get("cohortSize"),""),Objects.toString(v.get("unknownCount"),""),v.get("sourceWatermark")==null?"":String.valueOf(v.get("sourceWatermark")),String.valueOf(v.get("stale"))));
    byte[] bytes=csv.toByteArray();
    db.jdbc.update("UPDATE medicuria_analytics.exports SET status='READY',approved_by=?,approved_at=?,artifact=?,artifact_sha256=?,artifact_bytes=?,expires_at=?,watermark=?,version=version+1 WHERE id=?",
-    a.id(),Timestamp.from(now),bytes,Domain.sha256(bytes),bytes.length,Timestamp.from(now.plus(exportTtl)),watermark.length()>300?watermark.substring(0,300):watermark,id);
+    a.id(),Timestamp.from(now),bytes,Domain.sha256(bytes),bytes.length,Timestamp.from(now.plus(Duration.ofHours(FacilitySettings.number(FacilitySettings.current(db),"export_ttl_hours")))),watermark.length()>300?watermark.substring(0,300):watermark,id);
    db.audit(a,cmd,"EXPORT",id,"APPROVE","REQUESTED","READY",d.expectedVersion()+1,m("bytes",bytes.length));
    return new Reply(200,exportView(id));
   });

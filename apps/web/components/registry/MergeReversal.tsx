@@ -1,4 +1,5 @@
 "use client";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import {bff,evidence,reason} from "../../lib/clinical-bff";
 import styles from "../../app/workforce/referrals/referrals.module.css";
@@ -31,8 +32,9 @@ const dict={
   refresh:"Actualiser",record:"Élément",when:"Enregistré",filed:"Classé sous",status:"Statut",open:"À attribuer",proposed:"Proposé : ",choose:"Choisir",about:"Cet élément concerne",original:"Patient rétabli",survivor:"Patient conservé",evidence:"Référence de la preuve",propose:"Proposer",
   why:"Code du motif de décision",confirm:"Confirmer",back:"Remettre dans la liste",invalid:"Choisissez le patient et saisissez une référence de preuve valide.",needWhy:"Saisissez un code de motif de décision.",done:"Le serveur a accepté l'action.",refused:"Refusé : ",shown:"Affichés",of:"sur"}
 } as const;
-const at=(v:string,lang:Locale)=>new Date(v).toLocaleString(lang==="fr"?"fr-FR":"en-GB");
+const at=(v:string,lang:Locale)=>showTime(v);
 export function ReversalImpact({lang,preview}:{lang:Locale;preview:ReversalPreview}){
+ useFacilityProfile();
  const t=dict[lang];
  const list=(rows:Count[])=>rows.length?<ul>{rows.map(r=><li key={r.recordType}>{label(RECORD_TYPES,r.recordType,lang)}: {r.count}</li>)}</ul>:<p className={styles.muted}>{t.none}</p>;
  return <section data-reversal-preview={preview.impactDigest}><h3>{t.preview}</h3>
@@ -41,6 +43,7 @@ export function ReversalImpact({lang,preview}:{lang:Locale;preview:ReversalPrevi
   <p role="note">{t.others} {preview.otherServices.map(s=>label(SERVICES,s,lang)).join(", ")}.</p></section>;
 }
 export function ReversalItems({lang,turn}:{lang:Locale;turn:number}){
+ useFacilityProfile();
  const t=dict[lang];
  const [data,setData]=useState<{total:number;items:Item[]}|null>(null),[error,setError]=useState(""),[pick,setPick]=useState(""),[about,setAbout]=useState(""),[proof,setProof]=useState(""),[why,setWhy]=useState(""),[note,setNote]=useState(""),[busy,setBusy]=useState(false);
  const load=useCallback(async()=>{

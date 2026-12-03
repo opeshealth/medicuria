@@ -5,7 +5,7 @@ export type Setting={key:string;module:string;labelEn:string;labelFr:string;type
  ownerService:string;readApi:string;writeApi:string;screenId:string;permission:string;effect:string;basis:string;state:"working"|"form_here"|"gap";clinical?:boolean;gapEn?:string;gapFr?:string;
  web:{read:string;valuePath?:string;write?:{path:string;command?:boolean;fixed?:Record<string,unknown>;fields:Field[]};decision?:{path:string;idField:string;statusField:string;statusValue:string}}};
 export type ProfileValues={hospitalName:string|null;defaultCurrency:string|null;defaultLanguage:string;dateFormat:string;timeFormat:string;address:string|null;phone:string|null;email:string|null;logoMediaType:string|null;logoBase64:string|null};
-export type Profile={configured:boolean;version:number;values:ProfileValues;changedBy:string|null;changedAt:string|null};
+export type Profile={configured:boolean;version:number;values:ProfileValues;changedBy:string|null;changedAt:string|null;timeZone?:string|null};
 export type ProfileChange={version:number;changedFields:string[];reason:string;changedBy:string;changedAt:string};
 
 /** Used when no profile can be read. No hospital name and no currency is ever guessed. */

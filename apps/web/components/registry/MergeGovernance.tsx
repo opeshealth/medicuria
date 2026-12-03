@@ -1,4 +1,5 @@
 "use client";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import {bff,evidence,reason} from "../../lib/clinical-bff";
 import {ReversalImpact,ReversalItems,type ReversalPreview} from "./MergeReversal";
@@ -22,10 +23,11 @@ const dict={
   lineage:"Historique des fusions et annulations",lineageNone:"Aucun historique de fusion pour ce patient.",lineagePick:"Choisissez un patient pour lire l'historique.",status:"Statut",decided:"Décidée",
   unmergeTitle:"Demander l'annulation de la fusion",unmergeNote:"L'annulation inverse une fusion approuvée du patient sélectionné. Une autre personne doit l'approuver. Cette action ne déplace aucun dossier clinique.",show:"Afficher l'effet",needPreview:"Affichez d'abord l'effet de l'annulation et lisez-le.",stale:"Les dossiers ont changé depuis votre lecture. L'effet a été relu ; vérifiez-le avant de continuer.",evidenceLabel:"Référence de la preuve",needEvidence:"Saisissez une référence de preuve valide.",needMerged:"Choisissez d'abord un patient fusionné.",request:"Demander l'annulation"}
 } as const;
-const when=(v:string|null,lang:Locale)=>v?new Date(v).toLocaleString(lang==="fr"?"fr-FR":"en-GB"):"—";
+const when=(v:string|null,lang:Locale)=>v?showTime(v):"—";
 const short=(v:string)=>v.slice(0,8);
 
 export function MergeGovernance({lang,source,selected,onSelect}:{lang:Locale;source:string;selected:string;onSelect:(requestId:string)=>void}){
+ useFacilityProfile();
  const t=dict[lang];
  const [queue,setQueue]=useState<Queue|null>(null),[queueNote,setQueueNote]=useState("");
  const [kind,setKind]=useState<"merge"|"unmerge">("merge");

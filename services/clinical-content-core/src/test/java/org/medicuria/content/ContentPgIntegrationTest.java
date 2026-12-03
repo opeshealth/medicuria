@@ -52,7 +52,7 @@ class ContentPgIntegrationTest {
   try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m30_clinical_content.sql")));s.execute(Files.readString(Path.of("db","migration","V002__m30_retirement.sql")));}
   DriverManagerDataSource rds=new DriverManagerDataSource(url,runtimeUser,runtimePassword);runtimeDs=rds;
   clock=new MutableClock();
-  db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"medicuria_content_runtime","UTC");
+  db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"medicuria_content_runtime");
   terms=new TerminologyService(db);formulary=new FormularyService(db);packages=new PackageService(db);activations=new ActivationService(db);
   importer=a(importerId,Perm.TERM_IMPORT,Perm.TERM_READ,Perm.MAP_PROPOSE);
   author=a(authorId,Perm.PKG_AUTHOR,Perm.PKG_VALIDATE,Perm.PKG_READ,Perm.FORM_EDIT,Perm.FORM_READ,Perm.TERM_READ,Perm.ACT_READ,Perm.MAP_PROPOSE);
@@ -457,9 +457,9 @@ class ContentPgIntegrationTest {
   assertEquals(0L,admin.queryForObject("SELECT count(*) FROM information_schema.role_table_grants WHERE grantee='medicuria_content_runtime' AND table_name IN ('audit_events','outbox','concepts','code_system_versions','golden_cases','validation_runs') AND privilege_type='UPDATE'",Long.class));
   assertEquals(0L,admin.queryForObject("SELECT count(*) FROM information_schema.role_table_grants WHERE grantee='PUBLIC' AND table_schema='medicuria_content'",Long.class));
   DriverManagerDataSource ads=new DriverManagerDataSource(adminUrl,adminUser,adminPassword);
-  Db bad=new Db(new JdbcTemplate(ads),JsonMapper.builder().build(),new DataSourceTransactionManager(ads),clock,"medicuria_content_runtime","UTC");
+  Db bad=new Db(new JdbcTemplate(ads),JsonMapper.builder().build(),new DataSourceTransactionManager(ads),clock,"medicuria_content_runtime");
   assertEquals("database_role_denied",code(()->new TerminologyService(bad).systems(importer,0,5)));
-  assertThrows(IllegalStateException.class,()->new Db(admin,JsonMapper.builder().build(),new DataSourceTransactionManager(ads),clock,"postgres","UTC"));
+  assertThrows(IllegalStateException.class,()->new Db(admin,JsonMapper.builder().build(),new DataSourceTransactionManager(ads),clock,"postgres"));
  }
  @Test void idempotentReplayAndKeyReuseWithDifferentPayload(){
   UUID key=k();SystemRequest r=new SystemRequest("urn:synthetic:idem","Idem","OPEN",null);

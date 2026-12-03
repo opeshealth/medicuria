@@ -45,7 +45,7 @@ public class Safety {
     @SuppressWarnings("unchecked") List<String> l=(List<String>)s.get("substituteAllergens");
     subst.addAll(l);
    }
-  Instant mealStart=nominalStart(date,meal,db.zone);
+  Instant mealStart=nominalStart(date,meal,db.zone());
   @SuppressWarnings("unchecked") List<String> excl=o==null?null:(List<String>)o.get("excludedAllergens");
   @SuppressWarnings("unchecked") List<String> restr=o==null?null:(List<String>)o.get("restrictions");
   @SuppressWarnings("unchecked") List<String> timing=o==null||skipMealTiming?null:(List<String>)o.get("mealTiming");

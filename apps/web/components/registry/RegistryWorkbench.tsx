@@ -1,4 +1,5 @@
 "use client";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -52,6 +53,7 @@ function Field({label,value,onChange,id}:{label:string;value:string;onChange:(v:
  return <label className={styles.field} htmlFor={id}>{label}<input id={id} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
 }
 export function RegistryWorkbench({screen}:{screen:Screen}){
+ useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=dict[lang];
  const attributeGuard=useRef<AttributeLeaveGuard>(proceed=>proceed());
  const registerAttributeGuard=useCallback((guard:AttributeLeaveGuard)=>{attributeGuard.current=guard;},[]);
@@ -147,7 +149,7 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
    <Field id="dx-reason" label={t.reasonCode} value={f.reason} onChange={set("reason")}/></div>
    <label className={styles.field} htmlFor="dx-correction"><span><input id="dx-correction" type="checkbox" checked={f.correction} onChange={e=>set("correction")(e.target.checked)}/> {t.correction}</span></label>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={applyDemographics}>{t.apply}</button></div>
-   <h3>{t.lineage}</h3>{!sel||!sel.history.length?<p className={styles.muted}>{t.none}</p>:<ul>{sel.history.map(h=><li key={h.supersededRevision}>r{h.supersededRevision} · {h.changeKind} · {h.reasonCode} · {new Date(h.supersededAt).toLocaleString(lang)}</li>)}</ul>}</div>}
+   <h3>{t.lineage}</h3>{!sel||!sel.history.length?<p className={styles.muted}>{t.none}</p>:<ul>{sel.history.map(h=><li key={h.supersededRevision}>r{h.supersededRevision} · {h.changeKind} · {h.reasonCode} · {showTime(h.supersededAt)}</li>)}</ul>}</div>}
   {screen==="M01-S05"&&<div className={styles.panel}><h2>{current[lang]}</h2><div className={styles.grid}>
    <PatientPicker id="dp-target" lang={lang} label={t.target} value={f.target} onChange={set("target")}/>
    <Field id="dp-evidence" label={t.evidence} value={f.evidence} onChange={set("evidence")}/></div>

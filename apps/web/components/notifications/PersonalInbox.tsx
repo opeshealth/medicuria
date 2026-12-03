@@ -1,4 +1,5 @@
 "use client";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import styles from "../../app/workforce/referrals/referrals.module.css";
@@ -13,6 +14,7 @@ const dict={
 const target=(reference:string|null)=>reference?.startsWith("m11:critical/")?"/workforce/clinical/M11-S08":reference?.startsWith("m11:order/")?"/workforce/clinical/M11-S09":null;
 /** Messages the server addressed to the signed-in person. Shown only to a person whose role holds an inbox; the delivery queue below is a separate staff duty. */
 export function PersonalInbox({api,lang,onAvailable}:{api:NotificationApi;lang:"en"|"fr";onAvailable:(v:boolean)=>void}){
+ useFacilityProfile();
  const t=dict[lang];
  const [rows,setRows]=useState<Row[]|null>(null),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[more,setMore]=useState(false);
  const load=useCallback(async(before?:Row)=>{
@@ -36,8 +38,8 @@ export function PersonalInbox({api,lang,onAvailable}:{api:NotificationApi;lang:"
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {!rows.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
    <thead><tr><th>{t.message}</th><th>{t.severity}</th><th>{t.state}</th><th>{t.received}</th><th>{t.deadline}</th><th>{t.action}</th></tr></thead>
-   <tbody>{rows.map(m=>{const href=target(m.reference);return <tr key={m.item_id}><td>{m.title||m.template_ref||"—"}</td><td>{m.severity||"—"}</td><td>{m.state.replaceAll("_"," ")}{m.local_escalated_at&&m.state!=="ACKNOWLEDGED"&&<> · <strong>{t.raised}</strong></>}</td><td>{new Date(m.created_at).toLocaleString(lang)}</td>
-    <td>{m.ack_deadline_at?new Date(m.ack_deadline_at).toLocaleString(lang):"—"}</td>
+   <tbody>{rows.map(m=>{const href=target(m.reference);return <tr key={m.item_id}><td>{m.title||m.template_ref||"—"}</td><td>{m.severity||"—"}</td><td>{m.state.replaceAll("_"," ")}{m.local_escalated_at&&m.state!=="ACKNOWLEDGED"&&<> · <strong>{t.raised}</strong></>}</td><td>{showTime(m.created_at)}</td>
+    <td>{m.ack_deadline_at?showTime(m.ack_deadline_at):"—"}</td>
     <td>{href&&<Link href={href}>{t.open}</Link>} {m.state==="DELIVERED"||m.state==="ESCALATED"||(m.local_escalated_at&&m.state!=="ACKNOWLEDGED")?<button type="button" disabled={busy} onClick={()=>void acknowledge(m.item_id)}>{t.ack}</button>:m.state!=="ACKNOWLEDGED"&&<span className={styles.muted}>{t.waiting}</span>}</td></tr>;})}</tbody></table></div>}
   {more&&<div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load(rows[rows.length-1])}>{t.more}</button></div>}
  </div>;

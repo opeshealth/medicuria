@@ -46,7 +46,7 @@ class FleetPgIntegrationTest {
   try(Connection c=ads.getConnection();Statement s=c.createStatement()){for(String f:List.of("V001__m39_fleet.sql","V002__cell_config_versions.sql","V003__cell_fence_orders.sql","V004__fence_report_exact_cell.sql"))s.execute(Files.readString(Path.of("db","migration",f)));}
   DriverManagerDataSource rds=new DriverManagerDataSource(url,runtimeUser,runtimePassword);runtimeDs=rds;
   clock=new MutableClock();
-  db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"medicuria_fleet_runtime","UTC");
+  db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"medicuria_fleet_runtime");
   releases=new ReleaseService(db);fleet=new FleetService(db,releases);routing=new RoutingService(db,ROUTING_KEY);fences=new CellFenceService(db);migrations=new MigrationService(db,routing,fences);
   ops=actor(plane,unit,Set.of(),Perm.TENANT_REQUEST,Perm.CELL_OPERATE,Perm.QUALIFY_RECORD,Perm.HEALTH_REPORT,Perm.ROUTE_MANAGE,Perm.FLEET_READ,Perm.RELEASE_MANAGE,Perm.ROLLOUT_OPERATE,Perm.MIGRATION_PLAN,Perm.MIGRATION_OPERATE);
   approver=actor(plane,unit,Set.of(),Perm.TENANT_APPROVE,Perm.QUALIFY_COMPLETE,Perm.RELEASE_APPROVE,Perm.MIGRATION_APPROVE,Perm.FLEET_READ,Perm.ROUTE_READ);

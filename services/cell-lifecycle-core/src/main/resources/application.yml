@@ -32,5 +32,4 @@ medicuria:
     issuer: ${MEDICURIA_FLEET_OIDC_ISSUER}
     audience: ${MEDICURIA_FLEET_OIDC_AUDIENCE}
     db-runtime-role: ${MEDICURIA_FLEET_DB_RUNTIME_ROLE:medicuria_fleet_runtime}
-    facility-zone: ${MEDICURIA_FLEET_FACILITY_ZONE:UTC}
     routing-key: ${MEDICURIA_FLEET_ROUTING_KEY}
