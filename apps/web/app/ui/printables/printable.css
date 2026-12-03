@@ -109,7 +109,7 @@
  .syn-doc-sheet[data-media=a5-proof]{page:syn-doc-a5}
  .syn-doc-sheet[data-media=receipt-proof]{page:syn-doc-receipt}
  .syn-doc-sheet[data-media=label-proof]{page:syn-doc-label}
- .syn-doc-sheet>.syn-doc-letterhead,.syn-doc-sheet>.syn-doc-heading,.syn-doc-sheet>.syn-doc-context,.syn-doc-sheet>.syn-doc-content-section,.syn-doc-sheet>.syn-doc-release-notice,.syn-doc-sheet>.syn-doc-footer{margin-bottom:5mm}
+ .syn-doc-sheet>.syn-doc-letterhead,.syn-doc-sheet>.syn-doc-heading,.syn-doc-sheet>.syn-doc-context,.syn-doc-sheet>.syn-doc-content-section,.syn-doc-sheet>.syn-doc-release-notice{margin-bottom:5mm}
  .syn-doc-content-section{break-inside:avoid-page}
  .syn-doc-context,.syn-doc-record-table{break-inside:auto!important}
  .syn-doc-table-scroll{overflow:visible!important}
