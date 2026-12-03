@@ -4,7 +4,35 @@ import java.util.*;
 import org.medicuria.operations.domain.WorkflowViolation;
 
 /** Signing settings of one facility (V183), in force only once a second person approved the version. Defaults are safe: no privilege signs. */
-public record SigningSettings(Boolean nativeProvider,Boolean externalProvider,Integer keyDaysMax,List<String> operativePrivileges,List<Rule> documentRules){
+public record SigningSettings(Boolean nativeProvider,Boolean externalProvider,Integer keyDaysMax,List<String> operativePrivileges,List<Rule> documentRules,
+  List<String> keyRevocationReasons,List<String> signatureRevocationReasons,List<String> dischargeSummaryTitles){
+ /** The note titles that mark a signed discharge summary for the P08 bound print, when none are set. Compared without case. */
+ static final List<String> DISCHARGE_SUMMARY_TITLES=List.of("Discharge summary","Résumé de sortie");
+ public SigningSettings(Boolean nativeProvider,Boolean externalProvider,Integer keyDaysMax,List<String> operativePrivileges,List<Rule> documentRules,
+   List<String> keyRevocationReasons,List<String> signatureRevocationReasons){
+  this(nativeProvider,externalProvider,keyDaysMax,operativePrivileges,documentRules,keyRevocationReasons,signatureRevocationReasons,null);
+ }
+ public List<String> summaryTitles(){return dischargeSummaryTitles==null?DISCHARGE_SUMMARY_TITLES:dischargeSummaryTitles;}
+ private static List<String> titles(List<String> v){
+  if(v==null)return null;
+  if(v.isEmpty()||v.size()>10||v.stream().anyMatch(t->t==null||t.strip().length()<3||t.length()>80||t.chars().anyMatch(c->c<32)))throw invalid();
+  return v.stream().map(String::strip).distinct().toList();
+ }
+ /** The reason codes offered when no list is set (null). KEY_COMPROMISE has a fixed effect, every signature of the key becomes invalid, so it is always offered. */
+ static final List<String> KEY_REASONS=List.of("SIGNER_LEFT","REPLACED","PRIVILEGE_ENDED","KEY_COMPROMISE"),
+  SIGNATURE_REASONS=List.of("SIGNED_IN_ERROR","WRONG_CONTENT","WRONG_PERSON","SIGNER_NOT_AUTHORISED");
+ static final String KEY_COMPROMISE="KEY_COMPROMISE";
+ public SigningSettings(Boolean nativeProvider,Boolean externalProvider,Integer keyDaysMax,List<String> operativePrivileges,List<Rule> documentRules){
+  this(nativeProvider,externalProvider,keyDaysMax,operativePrivileges,documentRules,null,null,null);
+ }
+ /** Key revocation reasons of this facility; a stored list always keeps KEY_COMPROMISE (checked()). */
+ List<String> keyReasons(){return keyRevocationReasons==null?KEY_REASONS:keyRevocationReasons;}
+ List<String> signatureReasons(){return signatureRevocationReasons==null?SIGNATURE_REASONS:signatureRevocationReasons;}
+ private static List<String> reasons(List<String> v){
+  if(v==null)return null;
+  if(v.isEmpty()||v.size()>20||v.stream().anyMatch(c->c==null||!c.matches("[A-Z][A-Z0-9_]{2,39}")))throw invalid();
+  return v.stream().distinct().toList();
+ }
  /** {@code templateRef} null is the rule for every template without its own rule. */
  public record Rule(UUID templateRef,List<String> authorPrivileges,List<String> countersignPrivileges,Integer countersignatures){}
  public record Branding(String nameEn,String nameFr,String address,String contact,String footerEn,String footerFr){}
@@ -35,7 +63,9 @@ public record SigningSettings(Boolean nativeProvider,Boolean externalProvider,In
    if(r.countersignatures()>0&&(!nativeProvider||codes(r.countersignPrivileges()).isEmpty()))throw invalid();
    rules.add(new Rule(r.templateRef(),codes(r.authorPrivileges()),codes(r.countersignPrivileges()),r.countersignatures()));
   }
-  return new SigningSettings(nativeProvider,externalProvider,keyDaysMax,codes(operativePrivileges),rules);
+  var keyList=reasons(keyRevocationReasons);
+  if(keyList!=null&&!keyList.contains(KEY_COMPROMISE))throw invalid();
+  return new SigningSettings(nativeProvider,externalProvider,keyDaysMax,codes(operativePrivileges),rules,keyList,reasons(signatureRevocationReasons),titles(dischargeSummaryTitles));
  }
  List<String> documentPrivileges(String template,boolean countersign){
   Rule found=null;

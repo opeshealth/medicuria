@@ -4,10 +4,12 @@ import {useCallback,useEffect,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {operations} from "../../lib/signing/client";
 import {useSigning} from "./Signatures";
+import {KEY_REASONS,SIGNATURE_REASONS} from "../../lib/signing/strings";
+const NL=String.fromCharCode(10);
 
 type Rule={templateRef:string|null;authorPrivileges:string[];countersignPrivileges:string[];countersignatures:number};
 const BRAND=["nameEn","nameFr","address","contact","footerEn","footerFr"] as const;
-type Settings={nativeProvider:boolean;externalProvider:boolean;keyDaysMax:number;operativePrivileges:string[];documentRules:Rule[]};
+type Settings={nativeProvider:boolean;externalProvider:boolean;keyDaysMax:number;operativePrivileges:string[];documentRules:Rule[];keyRevocationReasons?:string[]|null;signatureRevocationReasons?:string[]|null;dischargeSummaryTitles?:string[]|null};
 type Print={branding:Record<typeof BRAND[number],string>;reopenMinutes:number};
 type Pending={version:number;settings:Settings;mine:boolean;proposedBy:string;proposedAt:string};
 type View={version:number;canEdit:boolean;configured:boolean;settings:Settings;pending:Pending|null;printVersion:number;print:Print;templates:{templateRef:string;title:string}[]};
@@ -59,6 +61,10 @@ export function SigningSettings(){
    <p><label><input type="checkbox" checked={draft.externalProvider} onChange={e=>set({externalProvider:e.target.checked})}/> {t.allowExternal}</label></p>
    <label className={styles.opsField}><span>{t.keyDaysMax}</span><input type="number" required min={1} max={365} value={draft.keyDaysMax} onChange={e=>set({keyDaysMax:Number(e.target.value)})}/></label>
    <Codes label={t.operativeCodes} value={draft.operativePrivileges} onChange={v=>set({operativePrivileges:v})}/>
+   <Codes label={t.keyReasonCodes} value={draft.keyRevocationReasons??[...KEY_REASONS]} onChange={v=>set({keyRevocationReasons:v})}/>
+   <Codes label={t.signatureReasonCodes} value={draft.signatureRevocationReasons??[...SIGNATURE_REASONS]} onChange={v=>set({signatureRevocationReasons:v})}/>
+   <label className={styles.opsField}><span>{t.summaryTitles}</span><textarea rows={3} maxLength={900} value={(draft.dischargeSummaryTitles??["Discharge summary","Résumé de sortie"]).join(NL)}
+    onChange={e=>set({dischargeSummaryTitles:e.target.value.split(NL).map(x=>x.trim()).filter(Boolean)})}/></label>
    <h3>{t.rules}</h3><p>{t.codesHelp}</p>
    {draft.documentRules.map((r,i)=><fieldset key={r.templateRef??"all"}><legend>{name(r)}</legend><div className={styles.opsFields}>
     <Codes label={t.authorCodes} value={r.authorPrivileges} onChange={v=>rule(i,{authorPrivileges:v})}/>

@@ -19,8 +19,8 @@ import org.medicuria.operations.domain.WorkflowViolation;
 @Service
 public final class NativeSigningService {
  static final String DOCUMENT="M31_DOCUMENT",OPERATIVE="M14_OPERATIVE_SUMMARY",COUNTERSIGN_REVIEW="REVIEW_FOR_COUNTERSIGNATURE";
- private static final Set<String> KEY_REASONS=Set.of("SIGNER_LEFT","REPLACED","PRIVILEGE_ENDED","KEY_COMPROMISE");
- private static final Set<String> SIGNATURE_REASONS=Set.of("SIGNED_IN_ERROR","WRONG_CONTENT","WRONG_PERSON","SIGNER_NOT_AUTHORISED");
+ /** Reason codes are per-facility settings (SigningSettings); a code is a word of capitals so it can be checked before the settings are read. */
+ private static final java.util.regex.Pattern REASON=java.util.regex.Pattern.compile("[A-Z][A-Z0-9_]{2,39}");
  public record CommandRequest(UUID commandId){}
  public record DecisionRequest(Boolean approve,Integer validDays,UUID commandId){}
  public record RevokeRequest(String reasonCode,UUID commandId){}
@@ -76,7 +76,7 @@ public final class NativeSigningService {
  public Map<String,Object> credentials(OperationWorkflow.Actor a){
   boolean officer=a.permissions().contains("m31:approve");
   if(!officer)requireSigner(a);
-  return store.scoped(a,()->Map.of("configured",keys.configured(),"canDecide",officer,
+  return store.scoped(a,()->Map.of("configured",keys.configured(),"canDecide",officer,"revocationReasons",store.signingSettings(a).keyReasons(),
    "credentials",jdbc.queryForList(KEY+"AND (? OR signer_id=?) ORDER BY requested_at DESC LIMIT 100",a.cell(),a.facility(),officer,a.actor()).stream().map(r->keyView(a,r)).toList()));
  }
  // ------------------------------------------------------------------ settings of the facility (V183)
@@ -180,8 +180,9 @@ public final class NativeSigningService {
  public Map<String,Object> revokeKey(OperationWorkflow.Actor a,UUID id,RevokeRequest req){
   boolean officer=a.permissions().contains("m31:approve");
   if(!officer)requireSigner(a);
-  if(req==null||req.reasonCode()==null||!KEY_REASONS.contains(req.reasonCode()))throw new WorkflowViolation("invalid_signing_request");
+  if(req==null||req.reasonCode()==null||!REASON.matcher(req.reasonCode()).matches())throw new WorkflowViolation("invalid_signing_request");
   return command(a,req.commandId(),"KEY_REVOCATION",Map.of("credential",id.toString(),"reason",req.reasonCode()),()->{
+   if(!store.signingSettings(a).keyReasons().contains(req.reasonCode()))throw new WorkflowViolation("invalid_signing_request");
    var k=key(a,id,true);
    if(!a.actor().equals(k.get("signer_id"))&&!officer)throw new WorkflowViolation("not_found");
    if(!"ACTIVE".equals(k.get("status"))&&!("REVOKED".equals(k.get("status"))&&"KEY_COMPROMISE".equals(req.reasonCode())&&!"KEY_COMPROMISE".equals(k.get("revoke_reason"))))
@@ -299,7 +300,7 @@ public final class NativeSigningService {
   a.require("m31:read");
   return store.scoped(a,()->{
    if(!"DOCUMENT".equals(store.getLocked("M31",id,false).recordType()))throw new WorkflowViolation("record_type_denied");
-   return Map.of("itemId",id.toString(),"signatures",verified(a,DOCUMENT,id,
+   return Map.of("itemId",id.toString(),"revocationReasons",store.signingSettings(a).signatureReasons(),"signatures",verified(a,DOCUMENT,id,
     "SELECT body_html FROM medicuria_operations.document_renditions WHERE cell_id=? AND facility_id=? AND item_id=? AND content_digest=? LIMIT 1"));
   });
  }
@@ -333,8 +334,9 @@ public final class NativeSigningService {
  public Map<String,Object> revokeSignature(OperationWorkflow.Actor a,UUID id,RevokeRequest req){
   boolean officer=a.permissions().contains("m31:approve");
   if(!officer)requireSigner(a);
-  if(req==null||req.reasonCode()==null||!SIGNATURE_REASONS.contains(req.reasonCode()))throw new WorkflowViolation("invalid_signing_request");
+  if(req==null||req.reasonCode()==null||!REASON.matcher(req.reasonCode()).matches())throw new WorkflowViolation("invalid_signing_request");
   return command(a,req.commandId(),"SIGNATURE_REVOCATION",Map.of("signature",id.toString(),"reason",req.reasonCode()),()->{
+   if(!store.signingSettings(a).signatureReasons().contains(req.reasonCode()))throw new WorkflowViolation("invalid_signing_request");
    var found=jdbc.queryForList("SELECT signer_id,subject_type,subject_id FROM medicuria_operations.m31_signatures WHERE cell_id=? AND facility_id=? AND signature_id=?",a.cell(),a.facility(),id);
    if(found.isEmpty()||!a.actor().equals(found.getFirst().get("signer_id"))&&!officer)throw new WorkflowViolation("not_found");
    UUID subject=(UUID)found.getFirst().get("subject_id");
