@@ -25,9 +25,10 @@ public final class MedicationHttpHandler implements HttpHandler {
  public interface ScopedConnections { BedOccupancyJdbc.Connections forActor(TrustedAccessContext a); }
  public interface Services { MedicationJdbc orders(BedOccupancyJdbc.Connections c); MedicationRelease release(BedOccupancyJdbc.Connections c); MedicationDoses doses(BedOccupancyJdbc.Connections c); }
  /** The shipped factory: M30 and the rule engine refuse until real, reviewed adapters exist. */
- public static Services refusing(ModuleGate gate){
+ public static Services refusing(ModuleGate gate){return over(gate,MedicationPorts.REFUSING_DRUGS,MedicationPorts.REFUSING_EVALUATOR);}
+ public static Services over(ModuleGate gate,MedicationPorts.DrugReferencePort drugs,MedicationPorts.RuleEvaluator evaluator){
   return new Services(){
-   @Override public MedicationJdbc orders(BedOccupancyJdbc.Connections c){return new MedicationJdbc(c,gate,MedicationPorts.REFUSING_DRUGS,MedicationPorts.REFUSING_EVALUATOR);}
+   @Override public MedicationJdbc orders(BedOccupancyJdbc.Connections c){return new MedicationJdbc(c,gate,drugs,evaluator);}
    @Override public MedicationRelease release(BedOccupancyJdbc.Connections c){return new MedicationRelease(c,gate);}
    @Override public MedicationDoses doses(BedOccupancyJdbc.Connections c){return new MedicationDoses(c,gate);}
   };

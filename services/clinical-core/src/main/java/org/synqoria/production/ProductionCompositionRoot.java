@@ -32,7 +32,7 @@ import org.synqoria.imaging.*;
 import org.synqoria.laboratory.LabHttpHandler;
 import org.synqoria.laboratory.LabModuleGate;
 import org.synqoria.longitudinal.*;
-import org.synqoria.medication.MedicationHttpHandler;
+import org.synqoria.medication.*;
 import org.synqoria.nursing.*;
 import org.synqoria.observation.*;
 import org.synqoria.observation.ObservationPorts.*;
@@ -251,12 +251,13 @@ public final class ProductionCompositionRoot {
   var nursingShifts=M24PublishedRoster.configured(env,cfg.cell(),cfg.tenant(),clock);
   var nursing=new NursingHttpHandler(bearer,a->()->scoped.open(a),nursingShifts,new NursingModuleGate(env::get),clock);
 
-  // M08: the shipped services refuse (formulary_unavailable, rule_evaluator_unconfigured) until reviewed M30 and rule-engine adapters exist, even when the gate is open.
+  // M08 reads the active, independently reviewed M30 content when SYNQORIA_M08_CONTENT_* is configured. Otherwise the services refuse (formulary_unavailable, rule_evaluator_unconfigured), even when the gate is open.
   var medicationGate=new ModuleGate("M08",env::get);
-  var medication=new MedicationHttpHandler(bearer,a->()->scoped.open(a),MedicationHttpHandler.refusing(medicationGate),medicationGate,clock);
+  var medicationContent=M30Content.configured(env,cfg.cell(),cfg.tenant(),clock);
+  var medication=new MedicationHttpHandler(bearer,a->()->scoped.open(a),medicationContent.map(M30MedicationContent::new).map(m->MedicationHttpHandler.over(medicationGate,m,m)).orElseGet(()->MedicationHttpHandler.refusing(medicationGate)),medicationGate,clock);
 
-  // M09 reads doses from M08 through the adapter, so it needs both gates. Bedside verification (M36) and M30 content stay unintegrated: check and administer refuse even with the gates open, DOWNTIME entry included (downtime_entry_unavailable).
-  var doseAdministration=new DoseAdministrationHttpHandler(bearer,a->()->scoped.open(a),clock,new ModuleGate("M09",env::get),DoseAdministrationPorts.ordersOnly(new MedicationDoseOrderAdapter(medicationGate)));
+  // M09 reads doses from M08 through the adapter, so it needs both gates. M30 content and M36 bedside verification (SYNQORIA_M09_DEVICES_*) are used only when both are configured; otherwise check and administer refuse, DOWNTIME entry included (downtime_entry_unavailable).
+  var doseAdministration=new DoseAdministrationHttpHandler(bearer,a->()->scoped.open(a),clock,new ModuleGate("M09",env::get),DoseAdministrationPorts.configured(new MedicationDoseOrderAdapter(medicationGate),medicationContent,env,cfg.cell(),cfg.tenant(),clock));
 
   // M11: the handler answers 503 module_not_authorized before authentication unless the flag and reference are both set.
   var laboratory=new LabHttpHandler(bearer,a->()->scoped.open(a),clock,new LabModuleGate(env::get));

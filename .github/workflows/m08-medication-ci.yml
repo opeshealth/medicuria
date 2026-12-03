@@ -6,6 +6,10 @@ on:
       - 'services/clinical-core/src/main/java/org/synqoria/medication/**'
       - 'services/clinical-core/src/it/java/org/synqoria/medication/**'
       - 'services/clinical-core/db/**'
+      - 'contracts/m30-rule-engine-vectors.json'
+      - 'services/clinical-core/src/it/java/org/synqoria/safety/ServiceReaderTest.java'
+      - 'services/clinical-core/src/main/java/org/synqoria/doseadministration/**'
+      - 'services/clinical-core/src/it/java/org/synqoria/doseadministration/MedicationContent*'
       - 'services/clinical-core/pom.xml'
       - 'contracts/openapi/synqoria-m08-medication-v1.json'
       - 'docs/program/mega600/M08_RELEASE_TICKET_CONTRACT_2026-11-09.md'
@@ -25,6 +29,10 @@ on:
       - 'services/clinical-core/src/main/java/org/synqoria/medication/**'
       - 'services/clinical-core/src/it/java/org/synqoria/medication/**'
       - 'services/clinical-core/db/**'
+      - 'contracts/m30-rule-engine-vectors.json'
+      - 'services/clinical-core/src/it/java/org/synqoria/safety/ServiceReaderTest.java'
+      - 'services/clinical-core/src/main/java/org/synqoria/doseadministration/**'
+      - 'services/clinical-core/src/it/java/org/synqoria/doseadministration/MedicationContent*'
       - 'services/clinical-core/pom.xml'
       - 'contracts/openapi/synqoria-m08-medication-v1.json'
       - 'docs/program/mega600/M08_RELEASE_TICKET_CONTRACT_2026-11-09.md'
@@ -62,7 +70,7 @@ jobs:
           node-version: '26'
       - run: node --test tests/m08_medication_web.test.mjs
   java25-pg18:
-    name: Java25 + PostgreSQL18.6, restricted NOBYPASSRLS runtime role, every V0xx migration then every R0xx overlay
+    name: Java25 + PostgreSQL18.6, restricted NOBYPASSRLS runtime role, every V migration then every R overlay
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -84,7 +92,7 @@ jobs:
           for role in synqoria_clinical_runtime synqoria_outbox_dispatcher synqoria_lookup_indexer; do
             docker exec synqoria-m08-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE $role LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
           done
-          for migration in services/clinical-core/db/migration/V0*.sql services/clinical-core/db/runtime-authority/R0*.sql; do
+          for migration in services/clinical-core/db/migration/V*.sql services/clinical-core/db/runtime-authority/R*.sql; do
             docker exec -i synqoria-m08-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -q < "$migration"
           done
       - name: M08 against the real database (incl. R01 race, R02 release ordering, crash/rollback, IDOR, replay, forged scope, direct-SQL bypass) plus safety and M07 regressions
@@ -99,7 +107,7 @@ jobs:
           SYNQORIA_CC_TEST_ADMIN_PASSWORD: cc-ci-admin
           SYNQORIA_CC_TEST_INDEXER_USER: synqoria_lookup_indexer
           SYNQORIA_CC_TEST_INDEXER_PASSWORD: cc-ci-only
-        run: mvn -B -ntp test -Dtest='MedicationPgIntegrationTest,MedicationHttpPgIntegrationTest,PatientSafetyStatePgIntegrationTest,AllergyPgIntegrationTest,AllergyHttpPgIntegrationTest'
+        run: mvn -B -ntp test -Dtest='MedicationPgIntegrationTest,MedicationHttpPgIntegrationTest,PatientSafetyStatePgIntegrationTest,AllergyPgIntegrationTest,AllergyHttpPgIntegrationTest,MedicationContentBindingPgIntegrationTest,M30RuleEngineVectorsTest,ServiceReaderTest'
       - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
         run: python3 tools/assert_surefire_ran.py services/clinical-core/target/surefire-reports --required tools/pg_required/m08-medication.txt --allow tools/pg_skip_allowlist.txt
       - name: Print exact test evidence

@@ -1,0 +1,80 @@
+package org.synqoria.safety;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.net.URI;
+import java.net.http.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.time.*;
+import java.util.*;
+import org.synqoria.security.OidcCompactEnvelope;
+import org.synqoria.security.TrustedAccessContext;
+
+/** One facility-scoped read of a peer service. Empty means the peer answered 404. Every other failure refuses, so a caller can never mistake an outage for an answer. */
+@FunctionalInterface public interface ServiceReader {
+ Optional<Object> get(TrustedAccessContext actor,String path);
+
+ /**
+  * HTTPS reader with a short-lived, least-privilege service token per facility, read from a mounted directory on every call (the M24 published roster pattern).
+  * Settings are PREFIX + ORIGIN, ISSUER, AUDIENCE, SERVICE_ACTOR_ID and TOKEN_DIR. The token must carry exactly the stated permissions.
+  */
+ final class Https implements ServiceReader {
+  private static final Duration TIMEOUT=Duration.ofSeconds(2);
+  private static final int MAX_BODY=4_000_000;
+  private final URI origin;private final String issuer,audience;private final UUID serviceActor,cell,tenant;private final Path tokens;private final Set<String> permissions;private final Clock clock;private final HttpClient http;
+
+  public Https(Map<String,String> env,String prefix,Set<String> permissions,UUID cell,UUID tenant,Clock clock){
+   this(env,prefix,permissions,cell,tenant,clock,HttpClient.newBuilder().connectTimeout(TIMEOUT).followRedirects(HttpClient.Redirect.NEVER).build());
+  }
+  Https(Map<String,String> env,String prefix,Set<String> permissions,UUID cell,UUID tenant,Clock clock,HttpClient http){
+   if(http.followRedirects()!=HttpClient.Redirect.NEVER)throw new IllegalArgumentException("redirects");
+   this.http=http;this.permissions=Set.copyOf(permissions);this.cell=Objects.requireNonNull(cell);this.tenant=Objects.requireNonNull(tenant);this.clock=Objects.requireNonNull(clock);
+   origin=https(required(env,prefix+"ORIGIN"));
+   if(!Set.of("","/").contains(origin.getRawPath()))throw new IllegalArgumentException("origin");
+   issuer=https(required(env,prefix+"ISSUER")).toString();audience=required(env,prefix+"AUDIENCE");
+   serviceActor=UUID.fromString(required(env,prefix+"SERVICE_ACTOR_ID"));
+   tokens=Path.of(required(env,prefix+"TOKEN_DIR"));
+   if(!tokens.isAbsolute())throw new IllegalArgumentException("token directory");
+  }
+  public static String required(Map<String,String> env,String key){
+   String v=env.get(key);
+   if(v==null||v.isBlank())throw new IllegalArgumentException("missing configuration");
+   return v.strip();
+  }
+  private static URI https(String value){
+   URI u=URI.create(value);
+   if(!"https".equals(u.getScheme())||u.getHost()==null||u.getRawUserInfo()!=null||u.getRawFragment()!=null||u.getRawQuery()!=null)throw new IllegalArgumentException("HTTPS origin required");
+   return u;
+  }
+  private static SafetyRefused unavailable(){return new SafetyRefused("unavailable");}
+  private static long seconds(Object v){if(!(v instanceof BigDecimal n))throw unavailable();return n.longValueExact();}
+  private String token(UUID facility,long now)throws IOException{
+   byte[] raw;
+   try(var in=Files.newInputStream(tokens.resolve(facility+".jwt"))){raw=in.readNBytes(8195);}
+   if(raw.length>8194)throw unavailable();
+   String token=new String(raw,StandardCharsets.US_ASCII).strip();
+   var claims=ContentJson.object(ContentJson.parse(OidcCompactEnvelope.parse(token).orElseThrow(Https::unavailable).payload()));
+   Object aud=claims.get("aud");
+   if(!issuer.equals(claims.get("iss"))||!(audience.equals(aud)||List.of(audience).equals(aud))||!serviceActor.toString().equals(claims.get("sub"))
+      ||!cell.toString().equals(claims.get("synqoria_cell"))||!facility.toString().equals(claims.get("synqoria_facility"))
+      ||!(claims.get("synqoria_permissions") instanceof List<?> p)||p.size()!=permissions.size()||!permissions.equals(new HashSet<>(p)))throw unavailable();
+   long grant=seconds(claims.get("synqoria_grant_expires"));
+   if(seconds(claims.get("exp"))<=now||grant<=now||grant>now+900||(claims.containsKey("nbf")&&seconds(claims.get("nbf"))>now))throw unavailable();
+   return token;
+  }
+  @Override public Optional<Object> get(TrustedAccessContext actor,String path){
+   // Clinical admission already bound the tenant to this cell.
+   if(actor==null||!tenant.equals(actor.tenantId())||!path.startsWith("/api/v1/"))throw unavailable();
+   try{
+    var request=HttpRequest.newBuilder(origin.resolve(path)).timeout(TIMEOUT).header("Authorization","Bearer "+token(actor.facilityId(),clock.instant().getEpochSecond()))
+     .header("Accept","application/json").header("Cache-Control","no-store").GET().build();
+    var response=http.send(request,HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofByteArray(),MAX_BODY));
+    if(response.statusCode()==404)return Optional.empty();
+    if(response.statusCode()!=200||!"application/json".equalsIgnoreCase(response.headers().firstValue("Content-Type").orElse("").split(";",2)[0].strip()))throw unavailable();
+    return Optional.of(ContentJson.parse(response.body()));
+   }catch(InterruptedException e){Thread.currentThread().interrupt();throw unavailable();}
+   catch(IOException|RuntimeException e){throw unavailable();}
+  }
+ }
+}
