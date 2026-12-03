@@ -77,7 +77,13 @@ const ERR:Record<string,[string,string]>={
  ohn_refused:["OHN refused the request.","OHN a refusé la demande."],
  health_id_already_linked:["This patient already has an OHN Health ID link.","Ce patient a déjà un lien d'identifiant de santé OHN."],
  request_pending:["A Health ID request already waits for this patient.","Une demande d'identifiant de santé attend déjà pour ce patient."],
- report_route_required:["No active reporting route covers this unit and period.","Aucun circuit de rapport actif ne couvre cette unité et cette période."]
+ report_route_required:["No active reporting route covers this unit and period.","Aucun circuit de rapport actif ne couvre cette unité et cette période."],
+ code_list_not_approved:["No approved code list exists for this use. Nothing is accepted until two people approve one.","Aucune liste de codes approuvée n'existe pour cet usage. Rien n'est accepté tant que deux personnes n'en ont pas approuvé une."],
+ code_not_approved:["This code is not on the approved list.","Ce code n'est pas dans la liste approuvée."],
+ already_linked:["This record is already linked.","Cet enregistrement est déjà lié."],
+ patient_mismatch:["The record belongs to another patient than the case.","L'enregistrement concerne un autre patient que le cas."],
+ independent_reviewer_required:["Only the independent reviewer can decide this grievance.","Seul le réviseur indépendant peut décider cette réclamation."],
+ already_recorded:["This was already recorded.","Ceci a déjà été enregistré."]
 };
 export function errorText(lang:Lang,code:string){const e=ERR[code];return e?e[lang==="fr"?1:0]:(lang==="fr"?"Refusé : ":"Refused: ")+code;}
 
@@ -111,7 +117,30 @@ const W:Record<string,[string,string]>={
  raise:["Record a signal","Enregistrer un signal"],classify:["Classify","Classer"],correct:["Correct","Corriger"],retract:["Retract","Retirer"],reopen:["Reopen","Rouvrir"],
  notify:["Notify","Notifier"],overdue:["Notification overdue","Notification en retard"],history:["History","Historique"],roster:["Expected reports","Rapports attendus"],
  draft:["Prepare draft","Préparer le brouillon"],submit:["Approve and submit","Approuver et soumettre"],zero:["I confirm there was no case (zero report)","Je confirme qu'il n'y a eu aucun cas (rapport zéro)"],
- stale:["Cases changed after submission: a revision is needed.","Des cas ont changé après la soumission : une révision est nécessaire."],noCondition:["No condition is approved yet. The facility ships with none.","Aucune affection n'est encore approuvée. L'établissement n'en a aucune à l'installation."],paused:["Sending paused after repeated failures until","Envoi suspendu après des échecs répétés jusqu'au"]
+ stale:["Cases changed after submission: a revision is needed.","Des cas ont changé après la soumission : une révision est nécessaire."],noCondition:["No condition is approved yet. The facility ships with none.","Aucune affection n'est encore approuvée. L'établissement n'en a aucune à l'installation."],paused:["Sending paused after repeated failures until","Envoi suspendu après des échecs répétés jusqu'au"],
+ finEyebrow:["Health programmes · Hospital finance","Programmes de santé · Finances de l'hôpital"],finNav:["Finance pages","Pages des finances"],
+ ownerScreens:["Where the work is done","Où le travail se fait"],open:["Open","Ouvrir"],notAvailable:["Not available","Non disponible"],
+ links:["Linked records","Enregistrements liés"],link:["Link","Lier"],withdraw:["Withdraw","Retirer"],kind:["Kind","Type"],target:["Record reference in the owner module","Référence de l'enregistrement dans le module responsable"],
+ targetVersion:["Record version (optional)","Version de l'enregistrement (facultatif)"],testCode:["Approved test code","Code de test approuvé"],caseOptional:["Malaria case (optional)","Cas de paludisme (facultatif)"],
+ caseRequired:["Malaria case","Cas de paludisme"],none:["None","Aucun"],codeLists:["Approved code lists","Listes de codes approuvées"],codes:["Codes, one per line","Codes, un par ligne"],
+ approvalRef:["Approval reference","Référence d'approbation"],outcome:["Outcome","Issue"],attribution:["Malaria attribution","Imputation au paludisme"],outcomeDate:["Outcome date","Date de l'issue"],
+ sourceRef:["Source record (discharge or problem list)","Enregistrement source (sortie ou liste de problèmes)"],currentOutcome:["Reviewed outcome","Issue revue"],
+ record:["Record","Enregistrer"],voidIt:["Void","Annuler"],product:["Approved product code","Code de produit approuvé"],quantity:["Quantity given","Quantité donnée"],unit:["Unit","Unité"],
+ delivered:["Delivered","Donné"],notDelivered:["Not delivered","Non donné"],notDeliveredReason:["Reason code when not delivered","Code du motif si non donné"],deliveredAt:["Given at","Donné le"],
+ policyVersion:["Policy version","Version de la politique"],episode:["M17 obstetric episode reference","Référence de l'épisode obstétrical M17"],round:["Campaign round","Tournée de campagne"],
+ synthetic:["Synthetic (test) record","Enregistrement synthétique (test)"],indicatorsBlocked:["Programme indicators are not shown: their definitions wait for gate G2 and the M28 projection is not built.","Les indicateurs du programme ne s'affichent pas : leurs définitions attendent l'étape G2 et la projection M28 n'est pas construite."],
+ scheme:["Scheme reference (as in M20)","Référence du régime (comme dans M20)"],subject:["Subject","Objet"],evidence:["Evidence references, one per line","Références des pièces, une par ligne"],
+ amount:["Amount in minor units","Montant en unités mineures"],currency:["Currency (ISO code)","Devise (code ISO)"],submit2:["Submit","Soumettre"],takeReview:["Take for review","Prendre en revue"],
+ authorityRef:["Authority or committee reference","Référence de l'autorité ou du comité"],ownerRef:["M19 record that applied it","Enregistrement M19 qui l'a appliqué"],
+ emergency:["Emergency care is never blocked by coverage.","Les soins d'urgence ne sont jamais bloqués par la couverture."],
+ unknownAnswer:["No payer adapter is connected: the eligibility answer is unknown. Care continues.","Aucun adaptateur de payeur n'est connecté : la réponse d'éligibilité est inconnue. Les soins continuent."],
+ print:["Print","Imprimer"],feedback:["Authority feedback","Retours de l'autorité"],differences:["Differences waiting","Écarts en attente"],
+ payer:["Payer reference","Référence du payeur"],remittanceRef:["Remittance reference","Référence de la remise"],valueDate:["Value date","Date de valeur"],
+ remLines:["Lines, one per line: claim | claimed | paid","Lignes, une par ligne : demande | réclamé | payé"],resolutionKind:["Settlement","Règlement"],
+ costCentres:["Cost centres","Centres de coûts"],code:["Code","Code"],labelEn:["Name in English","Nom en anglais"],labelFr:["Name in French","Nom en français"],
+ direct:["Direct cost (minor units)","Coût direct (unités mineures)"],allocated:["Allocated cost (minor units)","Coût réparti (unités mineures)"],basis:["Allocation basis","Base de répartition"],
+ financeApproval:["Finance approval reference","Référence de l'approbation financière"],sources:["Source references, one per line","Références des sources, une par ligne"],
+ crosswalk:["Crosswalk lines, one per line: local | health-accounts code","Lignes de correspondance, une par ligne : local | code des comptes de la santé"]
 };
 export function word(lang:Lang,key:keyof typeof W|string){const w=W[key];return w?w[lang==="fr"?1:0]:key;}
 export const WORD_KEYS=Object.keys(W);
@@ -136,14 +165,47 @@ export const SUR_PAGES:{slug:SurSlug;id:string;en:string;fr:string;introEn:strin
 export const surPageOf=(slug:string)=>SUR_PAGES.find(p=>p.slug===slug);
 
 /** Malaria pages over the surveillance kernel. Malaria keeps no case or report of its own; an approved condition lists MAL among its programmes. */
-export type MalSlug="cases"|"case-review"|"report";
+export type MalSlug="dashboard"|"screening"|"orders"|"results"|"cases"|"case-review"|"care"|"admission"|"outcomes"|"maternal"|"vaccination"|"campaigns"|"stock"|"report";
 export const MAL_PAGES:{slug:MalSlug;id:string;en:string;fr:string;introEn:string;introFr:string}[]=[
+ {slug:"dashboard",id:"MAL-F-P01",en:"Malaria ward and facility overview",fr:"Vue d'ensemble du paludisme du service et de l'établissement",
+  introEn:"Counts of the shared case record and its completeness. Programme indicators are not shown until their definitions are approved (gate G2).",
+  introFr:"Comptes du dossier de cas partagé et sa complétude. Les indicateurs du programme ne s'affichent pas avant l'approbation de leurs définitions (étape G2)."},
+ {slug:"screening",id:"MAL-F-P02",en:"Fever screening and risk assessment",fr:"Dépistage de la fièvre et évaluation du risque",
+  introEn:"Triage happens in M03 and diagnosis in M05. Link the triage case and the diagnosis to the malaria case; no second triage record and no screening rule is shipped.",
+  introFr:"Le triage se fait dans M03 et le diagnostic dans M05. Liez le cas de triage et le diagnostic au cas de paludisme ; pas de second dossier de triage ni de règle de dépistage livrée."},
+ {slug:"orders",id:"MAL-F-P03",en:"Malaria test ordering",fr:"Demande de test du paludisme",
+  introEn:"The order is made in the laboratory module (M11-S02). Only test codes on the approved list can be linked to a malaria case.",
+  introFr:"La demande se fait dans le module de laboratoire (M11-S02). Seuls les codes de test de la liste approuvée peuvent être liés à un cas de paludisme."},
+ {slug:"results",id:"MAL-F-P04",en:"Malaria laboratory verification",fr:"Vérification des résultats de laboratoire du paludisme",
+  introEn:"Results are verified in M11. Verified results of approved tests arrive from the M11 relay with test, method, specimen and organism, and leave through the exchange outbox.",
+  introFr:"Les résultats sont vérifiés dans M11. Les résultats vérifiés des tests approuvés arrivent par le relais M11 avec test, méthode, échantillon et organisme, et partent par la file d'échange."},
  {slug:"cases",id:"MAL-F-P05",en:"Malaria case and episode register",fr:"Registre des cas et épisodes de paludisme",
   introEn:"Malaria cases of the facility, read from the shared surveillance case record. Nothing is listed until a condition approved for MAL exists.",
   introFr:"Cas de paludisme de l'établissement, lus dans le dossier de cas partagé de la surveillance. Rien n'apparaît tant qu'aucune affection approuvée pour MAL n'existe."},
  {slug:"case-review",id:"MAL-F-P06",en:"Malaria case classification and correction",fr:"Classement et correction des cas de paludisme",
   introEn:"Classify, correct or retract a malaria case with the approved classifications. Each change is a new revision; a notified case sends its correction at once.",
   introFr:"Classez, corrigez ou retirez un cas de paludisme avec les classifications approuvées. Chaque changement est une nouvelle révision ; un cas notifié envoie sa correction aussitôt."},
+ {slug:"care",id:"MAL-F-P07",en:"Treatment and care plan",fr:"Traitement et plan de soins",
+  introEn:"Prescription (M08), administration (M09) and dispensing (M13) stay in their modules. This page keeps references only; no regimen or dose is shipped.",
+  introFr:"La prescription (M08), l'administration (M09) et la dispensation (M13) restent dans leurs modules. Cette page ne garde que des références ; aucun schéma ni dose n'est livré."},
+ {slug:"admission",id:"MAL-F-P08",en:"Severe case admission and transfer",fr:"Admission et transfert des cas graves",
+  introEn:"Link the episode to its admission or discharge (M04) or its referral (M16). Admission and referral are decided in their modules.",
+  introFr:"Liez l'épisode à son admission ou sa sortie (M04) ou à sa référence (M16). L'admission et la référence se décident dans leurs modules."},
+ {slug:"outcomes",id:"MAL-F-P09",en:"Outcome and follow-up",fr:"Issue et suivi",
+  introEn:"Outcome and malaria attribution of an episode. Unknown stays unknown; each revision is reviewed by a second person and a notified case sends its correction.",
+  introFr:"Issue et imputation au paludisme d'un épisode. L'inconnu reste inconnu ; chaque révision est revue par une seconde personne et un cas notifié envoie sa correction."},
+ {slug:"maternal",id:"MAL-F-P10",en:"Malaria in pregnancy and prevention",fr:"Paludisme pendant la grossesse et prévention",
+  introEn:"Record a prevention given or not given, linked to the M17 obstetric episode. Only approved products; no dose rule is shipped.",
+  introFr:"Enregistrez une prévention donnée ou non donnée, liée à l'épisode obstétrical M17. Produits approuvés seulement ; aucune règle de dose n'est livrée."},
+ {slug:"vaccination",id:"MAL-F-P11",en:"Malaria vaccine services",fr:"Services de vaccination antipaludique",
+  introEn:"Not available: Medicuria has no immunisation register yet, and a malaria-only register would duplicate it.",
+  introFr:"Non disponible : Medicuria n'a pas encore de registre de vaccination, et un registre propre au paludisme en ferait un doublon."},
+ {slug:"campaigns",id:"MAL-F-P12",en:"Facility and community intervention delivery",fr:"Distribution d'interventions dans l'établissement et la communauté",
+  introEn:"Deliveries of an approved campaign round. Stock issue stays in M22.",
+  introFr:"Distributions d'une campagne approuvée par tournée. La sortie de stock reste dans M22."},
+ {slug:"stock",id:"MAL-F-P13",en:"Test, antimalarial and prevention commodity status",fr:"État des produits de test, antipaludiques et de prévention",
+  introEn:"The approved commodity list. Balances are kept in pharmacy stock (M13-S06) and stores (M22-S01).",
+  introFr:"La liste approuvée des produits. Les soldes sont tenus dans le stock de pharmacie (M13-S06) et les magasins (M22-S01)."},
  {slug:"report",id:"MAL-F-P14",en:"Facility malaria report and correction",fr:"Rapport de paludisme de l'établissement et correction",
   introEn:"Malaria reports of the facility from the shared report kernel: explicit zero, completeness, two-person submission and superseding corrections through the reporting route.",
   introFr:"Rapports de paludisme de l'établissement issus du noyau de rapports partagé : zéro explicite, complétude, soumission à deux personnes et corrections qui remplacent la version précédente par le circuit de rapport."}
@@ -151,10 +213,75 @@ export const MAL_PAGES:{slug:MalSlug;id:string;en:string;fr:string;introEn:strin
 export const malPageOf=(slug:string)=>MAL_PAGES.find(p=>p.slug===slug);
 
 /** Coverage pages. UHC-F-P02 reads the local patient (M01), its OHN Health ID link (X-F-P08) and its coverage (M20); it keeps no copy of either. */
-export type UhcSlug="beneficiary-search";
+export type UhcSlug="dashboard"|"beneficiary-search"|"enrolment"|"eligibility"|"benefits"|"preauthorization"|"care-access"|"consumption"|"subsidy"|"contributions"|"grievances"|"reports";
 export const UHC_PAGES:{slug:UhcSlug;id:string;en:string;fr:string;introEn:string;introFr:string}[]=[
+ {slug:"dashboard",id:"UHC-F-P01",en:"Facility coverage dashboard",fr:"Tableau de bord de la couverture de l'établissement",
+  introEn:"Requests waiting for review and coverage feedback from the authority. Coverage itself is read from M20.",
+  introFr:"Demandes en attente de revue et retours de couverture de l'autorité. La couverture elle-même est lue dans M20."},
  {slug:"beneficiary-search",id:"UHC-F-P02",en:"Health ID and coverage lookup",fr:"Recherche d'identifiant de santé et de couverture",
   introEn:"Find the patient, check the OHN Health ID link and the coverage on record. Linking a Health ID needs a second person; coverage is managed in M20. Eligibility never blocks emergency care.",
-  introFr:"Trouvez le patient, vérifiez le lien d'identifiant de santé OHN et la couverture enregistrée. Lier un identifiant de santé demande une seconde personne ; la couverture se gère dans M20. L'éligibilité ne bloque jamais les soins d'urgence."}
+  introFr:"Trouvez le patient, vérifiez le lien d'identifiant de santé OHN et la couverture enregistrée. Lier un identifiant de santé demande une seconde personne ; la couverture se gère dans M20. L'éligibilité ne bloque jamais les soins d'urgence."},
+ {slug:"enrolment",id:"UHC-F-P03",en:"Assisted enrolment and evidence",fr:"Adhésion assistée et pièces",
+  introEn:"Submit an enrolment request with its evidence references. The membership number is issued by the authority only and recorded by a second person.",
+  introFr:"Soumettez une demande d'adhésion avec les références de ses pièces. Le numéro d'adhérent est délivré par l'autorité seulement et enregistré par une seconde personne."},
+ {slug:"eligibility",id:"UHC-F-P04",en:"Service-date coverage check",fr:"Vérification de la couverture à la date du service",
+  introEn:"Coverage on record in M20 and eligibility answers from the authority. Without an answer the status is unknown; care continues.",
+  introFr:"Couverture enregistrée dans M20 et réponses d'éligibilité de l'autorité. Sans réponse le statut est inconnu ; les soins continuent."},
+ {slug:"benefits",id:"UHC-F-P05",en:"Benefit estimate and patient explanation",fr:"Estimation des prestations et explication au patient",
+  introEn:"A printable explanation from the coverage on record. Prices come from the M19 tariff and the payer's answer; no package or price is shipped.",
+  introFr:"Une explication imprimable à partir de la couverture enregistrée. Les prix viennent du tarif M19 et de la réponse du payeur ; aucun forfait ni prix n'est livré."},
+ {slug:"preauthorization",id:"UHC-F-P06",en:"Pre-authorisation and entitlement reservation",fr:"Accord préalable et réservation de droits",
+  introEn:"Reservations reported by the authority. Pre-authorisation is requested and tracked in M20.",
+  introFr:"Réservations signalées par l'autorité. L'accord préalable se demande et se suit dans M20."},
+ {slug:"care-access",id:"UHC-F-P07",en:"Check-in coverage and exceptions",fr:"Couverture à l'accueil et exceptions",
+  introEn:"A read-only explanation of the patient's coverage at check-in. Emergency intake comes first and is never blocked.",
+  introFr:"Une explication en lecture seule de la couverture du patient à l'accueil. L'admission en urgence passe d'abord et n'est jamais bloquée."},
+ {slug:"consumption",id:"UHC-F-P08",en:"Covered service consumption",fr:"Consommation des services couverts",
+  introEn:"Not available: no consumption message to the authority is agreed yet. Charges stay in M19.",
+  introFr:"Non disponible : aucun message de consommation vers l'autorité n'est encore convenu. Les frais restent dans M19."},
+ {slug:"subsidy",id:"UHC-F-P09",en:"Social support, waiver and subsidy requests",fr:"Demandes d'aide sociale, d'exonération et de subvention",
+  introEn:"A request is decided by another person with the committee reference; an approved waiver is applied in M19 and its record is linked here.",
+  introFr:"Une demande est décidée par une autre personne avec la référence du comité ; une exonération approuvée est appliquée dans M19 et son enregistrement est lié ici."},
+ {slug:"contributions",id:"UHC-F-P10",en:"Membership contribution and renewal",fr:"Cotisation et renouvellement de l'adhésion",
+  introEn:"Contribution due and the authority's confirmation. Cash is collected in M19 only; the receipt is linked here.",
+  introFr:"Cotisation due et confirmation de l'autorité. L'argent est encaissé dans M19 seulement ; le reçu est lié ici."},
+ {slug:"grievances",id:"UHC-F-P11",en:"Patient coverage complaint or appeal",fr:"Plainte ou recours du patient sur la couverture",
+  introEn:"A grievance is reviewed and decided by an independent person. Claim appeals stay in M20.",
+  introFr:"Une réclamation est revue et décidée par une personne indépendante. Les recours sur les demandes de remboursement restent dans M20."},
+ {slug:"reports",id:"UHC-F-P12",en:"Facility coverage utilisation and access report",fr:"Rapport d'utilisation et d'accès à la couverture",
+  introEn:"Not available: the utilisation indicators have no approved definition yet.",
+  introFr:"Non disponible : les indicateurs d'utilisation n'ont pas encore de définition approuvée."}
 ];
 export const uhcPageOf=(slug:string)=>UHC_PAGES.find(p=>p.slug===slug);
+
+/** Hospital finance pages. Charges, invoices, payments, refunds and cash stay in M19 and claims in M20; these pages link to them and keep only remittance matching, cost centres and the crosswalk. */
+export type FinSlug="dashboard"|"charge-capture"|"cost-estimate"|"invoice"|"cashier"|"claims"|"claim-detail"|"receivables"|"remittance"|"refunds"|"cost-centres"|"cash-close"|"report";
+export const FIN_PAGES:{slug:FinSlug;id:string;en:string;fr:string;introEn:string;introFr:string}[]=[
+ {slug:"dashboard",id:"FIN-F-P01",en:"Hospital payer and revenue dashboard",fr:"Tableau de bord des payeurs et des recettes",
+  introEn:"Exceptions that need a person: remittance differences and claim messages. Balances are read in M19 and M28; nothing is copied.",
+  introFr:"Exceptions qui demandent une personne : écarts de remise et messages de demandes de remboursement. Les soldes se lisent dans M19 et M28 ; rien n'est copié."},
+ {slug:"charge-capture",id:"FIN-F-P02",en:"Clinical service charge capture",fr:"Saisie des frais des services cliniques",introEn:"Charges are captured in M19.",introFr:"Les frais se saisissent dans M19."},
+ {slug:"cost-estimate",id:"FIN-F-P03",en:"Estimate, coverage and split allocation",fr:"Devis, couverture et répartition",
+  introEn:"Estimates are made in M19. An approved subsidy is applied there as an allocation.",introFr:"Les devis se font dans M19. Une subvention approuvée y est appliquée comme répartition."},
+ {slug:"invoice",id:"FIN-F-P04",en:"Invoice and corrected invoice",fr:"Facture et facture corrigée",introEn:"Invoices are issued and corrected in M19.",introFr:"Les factures s'émettent et se corrigent dans M19."},
+ {slug:"cashier",id:"FIN-F-P05",en:"Co-payment, receipts and mobile money",fr:"Ticket modérateur, reçus et argent mobile",
+  introEn:"Payments are collected in M19. Live money exchange stays off (gate G4).",introFr:"Les paiements s'encaissent dans M19. L'échange d'argent réel reste désactivé (étape G4)."},
+ {slug:"claims",id:"FIN-F-P06",en:"Claim workbench and validation",fr:"Préparation et validation des demandes de remboursement",
+  introEn:"Claims are prepared in M20; submitted claims leave through the exchange outbox. No payload is shown.",introFr:"Les demandes se préparent dans M20 ; les demandes soumises partent par la file d'échange. Aucun contenu n'est affiché."},
+ {slug:"claim-detail",id:"FIN-F-P07",en:"Claim status, denial and correction",fr:"Statut, refus et correction des demandes",
+  introEn:"Payer decisions arrive in the OHN feedback inbox; a person applies each one in M20 and records it on X-F-P06.",introFr:"Les décisions du payeur arrivent dans les retours d'OHN ; une personne applique chacune dans M20 et l'enregistre sur X-F-P06."},
+ {slug:"receivables",id:"FIN-F-P08",en:"Payer receivables and ageing",fr:"Créances des payeurs et ancienneté",introEn:"Ageing is read in the M19 billing account.",introFr:"L'ancienneté se lit dans le compte de facturation M19."},
+ {slug:"remittance",id:"FIN-F-P09",en:"Remittance matching and payment allocation",fr:"Rapprochement des remises et affectation des paiements",
+  introEn:"Record the payer's remittance advice. A difference waits in the queue until a second person accepts how it is settled in M19 or M20; nothing is written off here.",
+  introFr:"Enregistrez l'avis de remise du payeur. Un écart attend dans la file jusqu'à ce qu'une seconde personne accepte son règlement dans M19 ou M20 ; rien n'est passé en perte ici."},
+ {slug:"refunds",id:"FIN-F-P10",en:"Credit notes, refunds and recoveries",fr:"Avoirs, remboursements et recouvrements",
+  introEn:"Refunds are made in M19. An entitlement reversal goes through the coverage consumption page.",introFr:"Les remboursements se font dans M19. L'annulation d'un droit passe par la page de consommation de la couverture."},
+ {slug:"cost-centres",id:"FIN-F-P11",en:"Hospital cost centres and service costing",fr:"Centres de coûts et coût des services",
+  introEn:"Cost centres and versioned cost snapshots. Each snapshot names its allocation basis and finance approval, and a second person approves it. No basis or cost is shipped.",
+  introFr:"Centres de coûts et instantanés de coûts versionnés. Chaque instantané nomme sa base de répartition et l'approbation financière, et une seconde personne l'approuve. Aucune base ni aucun coût n'est livré."},
+ {slug:"cash-close",id:"FIN-F-P12",en:"Cash session and financial close",fr:"Session de caisse et clôture financière",introEn:"Cash sessions are reconciled in M19. A monthly close has no owner yet.",introFr:"Les sessions de caisse se rapprochent dans M19. La clôture mensuelle n'a pas encore de responsable."},
+ {slug:"report",id:"FIN-F-P13",en:"Facility financing and expenditure reporting",fr:"Rapport de financement et de dépenses de l'établissement",
+  introEn:"The approved crosswalk from local cost codes to health-accounts codes. The report itself waits for approved definitions and an expenditure feed.",
+  introFr:"La table de correspondance approuvée des codes de coûts locaux vers les codes des comptes de la santé. Le rapport attend des définitions approuvées et un flux de dépenses."}
+];
+export const finPageOf=(slug:string)=>FIN_PAGES.find(p=>p.slug===slug);

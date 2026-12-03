@@ -254,7 +254,9 @@ public class Surveillance {
   });
  }
  @SuppressWarnings("unchecked")
- private UUID notifyNow(Actor a,UUID cmd,Map<String,Object> k,Map<String,Object> c,String area,String operation,String why,String fallback){
+ private UUID notifyNow(Actor a,UUID cmd,Map<String,Object> k,Map<String,Object> c,String area,String operation,String why,String fallback){return notifyNow(a,cmd,k,c,area,operation,why,fallback,Map.of());}
+ @SuppressWarnings("unchecked")
+ private UUID notifyNow(Actor a,UUID cmd,Map<String,Object> k,Map<String,Object> c,String area,String operation,String why,String fallback,Map<String,Object> attribution){
   if(area==null)throw new Violation("invalid_field",List.of("reportingArea"));
   UUID id=(UUID)k.get("id"),event=UUID.randomUUID(),previous=(UUID)k.get("lastEventId");
   var evidence=db.jdbc.queryForList("SELECT DISTINCT unnest(evidence_refs) FROM "+S+"sur_case_revisions WHERE case_id=? ORDER BY 1",String.class,id);
@@ -265,6 +267,7 @@ public class Surveillance {
   if(k.get("residenceArea")!=null)p.put("residence_area",k.get("residenceArea"));
   if(k.get("exposureArea")!=null)p.put("exposure_area",k.get("exposureArea"));
   if(previous!=null)p.put("supersedes",previous.toString());
+  p.putAll(attribution);
   int aggregateVersion=db.jdbc.queryForObject("SELECT count(*)::int+1 FROM "+S+"sur_case_revisions WHERE case_id=? AND action='NOTIFIED'",Integer.class,id);
   Instant now=db.clock.instant();
   exchange.enqueue(a,cmd,new Exchange.Event(event,CASE_DATASET,"1.0.0","SUR",id.toString(),"surveillance_case",id.toString(),aggregateVersion,previous,
@@ -273,6 +276,17 @@ public class Surveillance {
   revision(a,db.one("SELECT * FROM "+S+"sur_cases WHERE id=?",id),"NOTIFIED",(String)k.get("state"),(String)k.get("classification"),List.of(),why,event,fallback);
   db.audit(a,cmd,"SUR_CASE",id,"NOTIFIED",(String)k.get("state"),(String)k.get("state"),version(k)+1,m("event",event.toString(),"operation",previous==null?"upsert":operation,"fallback",fallback!=null));
   return event;
+ }
+
+ /**
+  * A reviewed outcome attribution (MAL-F-P09) of a case that was already notified travels as a correction of the same case, with the previous and the
+  * new attribution. Call inside the scoped transaction of the review. Returns null when the case was never notified: nothing leaves then.
+  */
+ UUID notifyAttribution(Actor a,UUID cmd,UUID caseId,String previous,String now,String why){
+  var k=db.one("SELECT * FROM "+S+"sur_cases WHERE id=? FOR UPDATE",caseId);
+  if(k.get("notifiedRevision")==null||"retracted".equals(k.get("state")))return null;
+  var c=condition((String)k.get("conditionCode"));
+  return notifyNow(a,cmd,k,c,(String)k.get("reportingArea"),"correct",why,null,m("previous_attribution",previous,"new_attribution",now));
  }
 
  // ================================================================== SUR-F-P10 routine report, explicit zero and missing

@@ -6,6 +6,7 @@ import styles from "../offline/offline.module.css";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {PatientPicker} from "../shared-pickers/pickers";
 import {MAL_PAGES,SUR_PAGES,word,type MalSlug,type SurSlug} from "../../lib/programmes/pages";
+import {MAL_CARE} from "./CareWorkspace";
 import {Badge,Decide,Loaded,Pager,Pick,Table,Text,lines,s,useCommand,useData,when,type Ctx,type Paged,type Row} from "./ExchangeWorkspace";
 
 /** The surveillance pages reuse the exchange page kit. The service decides every rule; the page shows the state and sends one command at a time. */
@@ -146,7 +147,7 @@ function SubmitDraft({c,v,after}:{c:Ctx;v:Row;after:()=>void}){
 
 const BODY:Record<SurSlug,(p:{c:Ctx})=>ReactNode>={signals:Signals,notification:({c})=><CaseList c={c} notify/>,"line-list":({c})=><CaseList c={c}/>,"zero-report":Reports};
 
-const MAL_BODY:Record<MalSlug,(p:{c:Ctx})=>ReactNode>={cases:({c})=><CaseList c={c} programme="MAL" readOnly/>,"case-review":({c})=><CaseList c={c} programme="MAL"/>,report:({c})=><Reports c={c} programme="MAL"/>};
+const MAL_BODY:Record<MalSlug,(p:{c:Ctx})=>ReactNode>={...MAL_CARE,cases:({c})=><CaseList c={c} programme="MAL" readOnly/>,"case-review":({c})=><CaseList c={c} programme="MAL"/>,report:({c})=><Reports c={c} programme="MAL"/>};
 
 /** Malaria pages are views over the surveillance kernel: the same cases and reports, filtered by the programme named on each approved condition. */
 export function MalariaWorkspace({slug}:{slug:MalSlug}){
@@ -155,7 +156,7 @@ export function MalariaWorkspace({slug}:{slug:MalSlug}){
 export function SurveillanceWorkspace({slug}:{slug:SurSlug}){
  return <Frame pages={SUR_PAGES} base="/workforce/programmes/sur/" slug={slug} eyebrow="surEyebrow" nav="surNav" Body={BODY[slug]}/>;
 }
-function Frame({pages,base,slug,eyebrow,nav,Body}:{pages:{slug:string;id:string;en:string;fr:string;introEn:string;introFr:string}[];base:string;slug:string;eyebrow:string;nav:string;Body:(p:{c:Ctx})=>ReactNode}){
+export function Frame({pages,base,slug,eyebrow,nav,Body}:{pages:{slug:string;id:string;en:string;fr:string;introEn:string;introFr:string}[];base:string;slug:string;eyebrow:string;nav:string;Body:(p:{c:Ctx})=>ReactNode}){
  const [lang,setLang]=useShellLanguage();
  useEffect(()=>{document.documentElement.lang=lang;},[lang]);
  const c:Ctx={lang,w:k=>word(lang,k)};

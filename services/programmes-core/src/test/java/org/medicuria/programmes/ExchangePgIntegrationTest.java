@@ -401,6 +401,125 @@ class ExchangePgIntegrationTest {
   assertThrows(DataAccessException.class,()->admin.update("DELETE FROM "+T+"sur_cases WHERE id=?",c));
  }
  @SuppressWarnings("unchecked")
+ // ---- malaria care pages (MAL-F-P01..P04, P07..P10, P12): references, approved code lists and two-person outcomes
+ Care care(Surveillance s){return new Care(db,x,s);}
+ Map<String,Object> activeList(Care c,String programme,String purpose,String... codes){
+  var l=b(c.proposeCodeList(maker,k(),new Care.CodeListRequest(programme,purpose,List.of(codes),"APP-SYN-LIST","Synthetic list")));
+  assertEquals("second_person_required",code(()->c.decideCodeList(maker,k(),id(l),new Care.CodeListDecision(v(l),true,"Synthetic approval"))));
+  return b(c.decideCodeList(checker,k(),id(l),new Care.CodeListDecision(v(l),true,"Synthetic approval")));
+ }
+ @Test void malariaCareLinksKeepReferencesAndNeedApprovedCodes(){
+  var s=sur();var c=care(s);UUID patient=k();
+  assertEquals(false,c.overview(maker).get("configured"));
+  approvedCondition(s,"SYN-COND");UUID kase=accepted(s,"C1",patient);
+  var triage=b(c.link(maker,k(),new Care.CareLinkRequest("MAL-F-P02",kase,patient,"TRIAGE","TRIAGE-SYN-1",null,null,"Synthetic triage link")));
+  assertEquals("M03",triage.get("targetModule"));
+  assertEquals("already_linked",code(()->c.link(maker,k(),new Care.CareLinkRequest("MAL-F-P02",kase,patient,"TRIAGE","TRIAGE-SYN-1",null,null,"Synthetic triage link"))));
+  assertEquals("invalid_field",code(()->c.link(maker,k(),new Care.CareLinkRequest("MAL-F-P02",kase,patient,"ADMISSION","ADM-1",null,null,"Synthetic wrong page"))));
+  assertEquals("patient_mismatch",code(()->c.link(maker,k(),new Care.CareLinkRequest("MAL-F-P08",kase,k(),"ADMISSION","ADM-1",null,null,"Synthetic other patient"))));
+  assertEquals("code_list_not_approved",code(()->c.link(maker,k(),new Care.CareLinkRequest("MAL-F-P03",kase,patient,"LAB_ORDER","ORD-1",null,"SYN-RDT","Synthetic order link"))));
+  activeList(c,"MAL","TEST","SYN-RDT","SYN-SMEAR");
+  assertEquals("code_not_approved",code(()->c.link(maker,k(),new Care.CareLinkRequest("MAL-F-P03",kase,patient,"LAB_ORDER","ORD-1",null,"SYN-OTHER","Synthetic order link"))));
+  c.link(maker,k(),new Care.CareLinkRequest("MAL-F-P03",kase,patient,"LAB_ORDER","ORD-1",null,"SYN-RDT","Synthetic order link"));
+  for(var kind:List.of("PRESCRIPTION","ADMINISTRATION","DISPENSE"))c.link(maker,k(),new Care.CareLinkRequest("MAL-F-P07",kase,patient,kind,"REF-"+kind,1,null,"Synthetic care link"));
+  var referral=b(c.link(maker,k(),new Care.CareLinkRequest("MAL-F-P08",kase,patient,"REFERRAL","REF-SYN-1",null,null,"Synthetic referral link")));
+  var gone=b(c.withdraw(maker,k(),id(referral),new Care.Withdraw(v(referral),"Synthetic linked in error")));
+  assertEquals("WITHDRAWN",gone.get("status"));assertEquals("invalid_transition",code(()->c.withdraw(maker,k(),id(gone),new Care.Withdraw(v(gone),"Synthetic again"))));
+  assertEquals(6,((List<?>)c.links(maker,kase,null,null).get("items")).size());
+  // P04: the M11 relay sends verified evidence; test, method, specimen and organism travel together and a correction supersedes.
+  var reader=new Actor(k(),cell,facility,Set.of(Perm.SURVEILLANCE_COMMAND));
+  Care.LabEvidence ev=new Care.LabEvidence("RES-SYN-1",1,"ORD-1",patient,kase,"SYN-RDT","LOCAL","1","RDT","BLOOD","PF","POSITIVE","final",clock.now.minusSeconds(60),true);
+  assertEquals("permission_denied",code(()->c.labEvidence(reader,k(),ev)));
+  assertEquals("invalid_field",code(()->c.labEvidence(maker,k(),new Care.LabEvidence("RES-SYN-1",1,"ORD-1",patient,kase,"SYN-RDT","LOCAL","1","RDT","BLOOD",null,"POSITIVE","final",clock.now,true))));
+  var e1=b(c.labEvidence(maker,k(),ev));UUID first=(UUID)e1.get("eventId");
+  assertEquals("committed_local",state(first));assertEquals(id(e1),id(b(c.labEvidence(maker,k(),ev))),"the relay repeating itself adds nothing");
+  var e2=b(c.labEvidence(maker,k(),new Care.LabEvidence("RES-SYN-1",2,"ORD-1",patient,kase,"SYN-RDT","LOCAL","1","RDT","BLOOD","PV","POSITIVE","corrected",clock.now.minusSeconds(30),true)));
+  assertEquals(first,admin.queryForObject("SELECT supersedes_event_id FROM "+T+"outbox_messages WHERE event_id=?",UUID.class,e2.get("eventId")));
+  assertEquals("clinical.diagnostic.corrected.v1",admin.queryForObject("SELECT dataset FROM "+T+"outbox_messages WHERE event_id=?",String.class,e2.get("eventId")));
+  assertEquals("newer_version_exists",code(()->c.labEvidence(maker,k(),new Care.LabEvidence("RES-SYN-1",1,"ORD-2",patient,kase,"SYN-RDT","LOCAL","1","RDT","BLOOD","PF","POSITIVE","final",clock.now,true))));
+  var o=c.overview(maker);assertEquals(true,o.get("configured"));assertNull(o.get("indicators"));assertEquals("G2",o.get("indicatorsBlockedBy"));
+  assertThrows(DataAccessException.class,()->admin.update("DELETE FROM "+T+"care_links"));
+ }
+ @Test void outcomesStayUnknownUntilReviewedAndNotifiedAttributionIsCorrected(){
+  var s=sur();var c=care(s);UUID patient=k();approvedCondition(s,"SYN-COND");UUID kase=accepted(s,"O1",patient);
+  assertEquals("UNKNOWN",((Map<?,?>)c.outcomes(maker,kase).get("current")).get("outcome"));
+  assertEquals("invalid_field",code(()->c.proposeOutcome(maker,k(),kase,new Care.OutcomeRequest("RECOVERED","UNKNOWN",null,null,"Synthetic outcome"))));
+  var k0=s.caseDetail(maker,kase);var k1=b(s.reviseCase(maker,k(),kase,new Surveillance.CaseRevision(v(k0),"CLASSIFY","SYN-confirmed",null,null,null,null,"Synthetic classification")));
+  s.notifyCase(maker,k(),kase,new Surveillance.Notify(v(k1),"AREA-1",null,"Synthetic notification"));
+  var p=b(c.proposeOutcome(maker,k(),kase,new Care.OutcomeRequest("DIED","ATTRIBUTED",LocalDate.of(2026,6,15),"DISCH-SYN-1","Synthetic outcome")));
+  assertEquals("draft_exists",code(()->c.proposeOutcome(maker,k(),kase,new Care.OutcomeRequest("UNKNOWN","UNKNOWN",null,null,"Synthetic second"))));
+  assertEquals("second_person_required",code(()->c.reviewOutcome(maker,k(),id(p),new Care.OutcomeReview(v(p),true,"Synthetic review"))));
+  var r=b(c.reviewOutcome(checker,k(),id(p),new Care.OutcomeReview(v(p),true,"Synthetic review")));
+  assertEquals("REVIEWED",r.get("status"));assertNotNull(r.get("eventId"));
+  assertEquals("unknown>attributed",admin.queryForObject("SELECT (payload->>'previous_attribution')||'>'||(payload->>'new_attribution') FROM "+T+"outbox_messages WHERE event_id=?",String.class,r.get("eventId")));
+  var p2=b(c.proposeOutcome(maker,k(),kase,new Care.OutcomeRequest("DIED","ATTRIBUTED",LocalDate.of(2026,6,15),"DISCH-SYN-1","Synthetic same attribution")));
+  var r2=b(c.reviewOutcome(checker,k(),id(p2),new Care.OutcomeReview(v(p2),true,"Synthetic review")));
+  assertNull(r2.get("eventId"),"an unchanged attribution sends nothing");
+  assertEquals("SUPERSEDED",admin.queryForObject("SELECT status FROM "+T+"episode_outcomes WHERE id=?",String.class,id(r)));
+ }
+ @Test void preventionDeliveriesNeedAnApprovedProductAndTheObstetricEpisode(){
+  var s=sur();var c=care(s);UUID patient=k();
+  Care.InterventionRequest anc=new Care.InterventionRequest("ANTENATAL",patient,"M17-EP-SYN-1",null,"SYN-PROD","1","dose_unit","DELIVERED",null,clock.now.minusSeconds(60),"POL-SYN-1",true,"Synthetic delivery");
+  assertEquals("code_list_not_approved",code(()->c.recordIntervention(maker,k(),anc)));
+  activeList(c,"MAL","PRODUCT","SYN-PROD");
+  assertEquals("invalid_field",code(()->c.recordIntervention(maker,k(),new Care.InterventionRequest("ANTENATAL",patient,null,null,"SYN-PROD","1","dose_unit","DELIVERED",null,clock.now,"POL-SYN-1",true,"Synthetic delivery"))));
+  var d=b(c.recordIntervention(maker,k(),anc));
+  assertEquals("programme.intervention.recorded.v1",admin.queryForObject("SELECT dataset FROM "+T+"outbox_messages WHERE event_id=?",String.class,d.get("eventId")));
+  b(c.recordIntervention(maker,k(),new Care.InterventionRequest("CAMPAIGN",null,null,"ROUND-SYN-1","SYN-PROD","2","unit","NOT_DELIVERED","absent",clock.now,"POL-SYN-1",true,"Synthetic campaign")));
+  assertEquals("second_person_required",code(()->c.voidIntervention(maker,k(),id(d),new Care.Withdraw(v(d),"Synthetic error"))));
+  var vd=b(c.voidIntervention(checker,k(),id(d),new Care.Withdraw(v(d),"Synthetic error")));
+  assertEquals("VOIDED",vd.get("status"));
+  assertEquals("retract",admin.queryForObject("SELECT operation FROM "+T+"outbox_messages WHERE aggregate_ref=? AND aggregate_version=2",String.class,id(d).toString()));
+  assertEquals(2,((List<?>)c.interventions(maker,null,null).get("items")).size());
+ }
+
+ // ---- coverage and finance (UHC-F-P01, P03, P09, P10, P11; FIN-F-P09, P11, P13)
+ @Test void coverageRequestsAreDecidedByAnotherPersonWithTheAuthorityReference(){
+  var cov=new Coverage(db);UUID patient=k();
+  assertEquals("invalid_field",code(()->cov.submit(maker,k(),new Coverage.ApplicationRequest("ENROLMENT",patient,"CSU-SYN",null,List.of("DOC-1"),null,null,"Synthetic enrolment"))));
+  assertEquals("invalid_field",code(()->cov.submit(maker,k(),new Coverage.ApplicationRequest("ENROLMENT",patient,"CSU-SYN","Enrolment of a synthetic patient",List.of(),null,null,"Synthetic enrolment"))));
+  var e=b(cov.submit(maker,k(),new Coverage.ApplicationRequest("ENROLMENT",patient,"CSU-SYN","Enrolment of a synthetic patient",List.of("DOC-1"),null,null,"Synthetic enrolment")));
+  assertEquals("request_pending",code(()->cov.submit(maker,k(),new Coverage.ApplicationRequest("ENROLMENT",patient,"CSU-SYN","Enrolment of a synthetic patient",List.of("DOC-1"),null,null,"Synthetic enrolment"))));
+  assertEquals("second_person_required",code(()->cov.review(maker,k(),id(e),new Coverage.ApplicationStep(v(e),"Synthetic review"))));
+  var r=b(cov.review(checker,k(),id(e),new Coverage.ApplicationStep(v(e),"Synthetic review")));
+  assertEquals("approval_reference_required",code(()->cov.decide(checker,k(),id(e),new Coverage.ApplicationDecision(v(r),true,null,"Synthetic decision"))));
+  var ok=b(cov.decide(checker,k(),id(e),new Coverage.ApplicationDecision(v(r),true,"CSU-MEMBER-SYN-1","Synthetic decision")));
+  assertEquals("APPROVED",ok.get("status"));assertEquals("invalid_transition",code(()->cov.ownerRecord(maker,k(),id(e),new Coverage.OwnerRecord(v(ok),"M19-SYN","Synthetic link"))));
+  var sub=b(cov.submit(maker,k(),new Coverage.ApplicationRequest("SUBSIDY",patient,"FUND-SYN","Waiver for a synthetic patient",List.of(),150000L,"XAF","Synthetic subsidy")));
+  var sr=b(cov.review(checker,k(),id(sub),new Coverage.ApplicationStep(v(sub),"Synthetic review")));
+  var sd=b(cov.decide(checker,k(),id(sub),new Coverage.ApplicationDecision(v(sr),true,"COMMITTEE-SYN-4","Synthetic decision")));
+  var linked=b(cov.ownerRecord(maker,k(),id(sub),new Coverage.OwnerRecord(v(sd),"M19-DISCOUNT-SYN-1","Synthetic M19 discount")));
+  assertEquals("M19-DISCOUNT-SYN-1",linked.get("ownerRecordRef"));
+  var g1=b(cov.submit(maker,k(),new Coverage.ApplicationRequest("GRIEVANCE",patient,"CSU-SYN","Coverage refused at the counter",List.of(),null,null,"Synthetic grievance")));
+  var third=new Actor(k(),cell,facility,Perm.ALL);var gr=b(cov.review(checker,k(),id(g1),new Coverage.ApplicationStep(v(g1),"Synthetic independent review")));
+  assertEquals("independent_reviewer_required",code(()->cov.decide(third,k(),id(g1),new Coverage.ApplicationDecision(v(gr),false,null,"Synthetic decision"))));
+  assertEquals("REJECTED",b(cov.decide(checker,k(),id(g1),new Coverage.ApplicationDecision(v(gr),false,null,"Synthetic decision"))).get("status"));
+  assertEquals(3,((List<?>)cov.applications(maker,null,patient,null).get("items")).size());
+  assertEquals("permission_denied",code(()->cov.applications(new Actor(k(),cell,facility,Set.of(Perm.SURVEILLANCE_READ)),null,null,null)));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE "+T+"application_events SET reason='x'"));
+ }
+ @Test void remittanceDifferencesWaitForASecondPersonAndCostSnapshotsSupersede(){
+  var cov=new Coverage(db);
+  var rm=b(cov.recordRemittance(maker,k(),new Coverage.RemittanceRequest("PAYER-SYN","RA-SYN-1",LocalDate.of(2026,6,1),"XAF",
+   List.of(new Coverage.RemittanceLine("CLM-1",1000L,1000L),new Coverage.RemittanceLine("CLM-2",2000L,1500L)),"Synthetic remittance")));
+  assertEquals(1,((Number)rm.get("differences")).intValue());
+  assertEquals("already_recorded",code(()->cov.recordRemittance(maker,k(),new Coverage.RemittanceRequest("PAYER-SYN","RA-SYN-1",LocalDate.of(2026,6,1),"XAF",List.of(new Coverage.RemittanceLine("CLM-1",1L,1L)),"Synthetic remittance"))));
+  var line=admin.queryForMap("SELECT id,version FROM "+T+"remittance_lines WHERE claim_ref='CLM-2'");UUID lid=(UUID)line.get("id");
+  var pr=b(cov.proposeLine(maker,k(),lid,new Coverage.LineProposal(1L,"DENIAL_APPEAL","M20-APPEAL-SYN-1","Synthetic appeal")));
+  assertEquals("second_person_required",code(()->cov.decideLine(maker,k(),lid,new Coverage.LineDecision(v(pr),true,"Synthetic approval"))));
+  assertEquals("RESOLVED",b(cov.decideLine(checker,k(),lid,new Coverage.LineDecision(v(pr),true,"Synthetic approval"))).get("status"));
+  assertEquals(0L,((Number)cov.remittances(maker,null).get("differences")).longValue());
+  var cc=b(cov.addCostCentre(maker,k(),new Coverage.CostCentreRequest("CC-SYN-LAB","Laboratory","Laboratoire","Synthetic cost centre")));
+  Coverage.SnapshotRequest sq=new Coverage.SnapshotRequest(id(cc),LocalDate.of(2026,5,1),LocalDate.of(2026,6,1),"XAF",500000L,120000L,"BASIS-SYN-FLOOR","FIN-APP-SYN-1",List.of("M19-LEDGER-SYN"),"Synthetic snapshot");
+  var s1=b(cov.draftSnapshot(maker,k(),sq));assertEquals("draft_exists",code(()->cov.draftSnapshot(maker,k(),sq)));
+  assertEquals("second_person_required",code(()->cov.decideSnapshot(maker,k(),id(s1),new Coverage.SnapshotDecision(v(s1),true,"Synthetic approval"))));
+  cov.decideSnapshot(checker,k(),id(s1),new Coverage.SnapshotDecision(v(s1),true,"Synthetic approval"));
+  var s2=b(cov.draftSnapshot(maker,k(),sq));cov.decideSnapshot(checker,k(),id(s2),new Coverage.SnapshotDecision(v(s2),true,"Synthetic correction"));
+  assertEquals("SUPERSEDED",admin.queryForObject("SELECT status FROM "+T+"cost_snapshots WHERE id=?",String.class,id(s1)));
+  var c=care(sur());assertEquals("invalid_field",code(()->c.proposeCodeList(maker,k(),new Care.CodeListRequest("FIN","SHA_CROSSWALK",List.of("LAB"),"APP-SYN","Synthetic crosswalk"))));
+  assertEquals("ambiguous_code",code(()->c.proposeCodeList(maker,k(),new Care.CodeListRequest("FIN","SHA_CROSSWALK",List.of("LAB|HC.4.1","LAB|HC.1"),"APP-SYN","Synthetic crosswalk"))));
+  assertEquals("ACTIVE",activeList(c,"FIN","SHA_CROSSWALK","LAB|HC.4.1").get("status"));
+ }
  @Test void routineReportsCountCasesAttestZeroAndSupersedeLateRevisions(){
   connect("ohn_event",REPORT);policy(REPORT,"STATUTORY");on(REPORT);
   var r=route("OHN_PROXY",null);g.decideRoute(checker,k(),id(r),yes(r));

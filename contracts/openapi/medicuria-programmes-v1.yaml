@@ -2274,6 +2274,1265 @@ paths:
               schema:
                 type: object
                 additionalProperties: true
+  /code-lists:
+    get:
+      operationId: codeLists
+      summary: Code lists
+      description: Requires the permission of the dataset.
+      x-permission:
+      - the permission of the dataset
+      parameters: []
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: codeListCreate
+      summary: Code list create
+      description: Requires the permission of the dataset.
+      x-permission:
+      - the permission of the dataset
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CodeListRequest'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /code-lists/{id}/decision:
+    post:
+      operationId: codeListDecision
+      summary: Code list decision
+      description: Requires the permission of the dataset.
+      x-permission:
+      - the permission of the dataset
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CodeListDecision'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /mal/overview:
+    get:
+      operationId: malOverview
+      summary: Mal overview
+      description: Requires programmes:surveillance:read.
+      x-permission:
+      - programmes:surveillance:read
+      parameters: []
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /mal/links:
+    get:
+      operationId: malLinks
+      summary: Mal links
+      description: Requires programmes:surveillance:read.
+      x-permission:
+      - programmes:surveillance:read
+      parameters:
+      - name: caseId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: patient
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: malLink
+      summary: Mal link
+      description: Requires programmes:surveillance:command.
+      x-permission:
+      - programmes:surveillance:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CareLinkRequest'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /mal/links/{id}/withdraw:
+    post:
+      operationId: malLinkWithdraw
+      summary: Mal link withdraw
+      description: Requires programmes:surveillance:command.
+      x-permission:
+      - programmes:surveillance:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Withdraw'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /mal/lab-evidence:
+    post:
+      operationId: malLabEvidence
+      summary: Mal lab evidence
+      description: Requires programmes:outbox:command.
+      x-permission:
+      - programmes:outbox:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LabEvidence'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /mal/cases/{id}/outcomes:
+    get:
+      operationId: malOutcomes
+      summary: Mal outcomes
+      description: Requires programmes:surveillance:read.
+      x-permission:
+      - programmes:surveillance:read
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: malOutcome
+      summary: Mal outcome
+      description: Requires programmes:surveillance:command.
+      x-permission:
+      - programmes:surveillance:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OutcomeRequest'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /mal/outcomes/{id}/review:
+    post:
+      operationId: malOutcomeReview
+      summary: Mal outcome review
+      description: Requires programmes:surveillance:approve.
+      x-permission:
+      - programmes:surveillance:approve
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OutcomeReview'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /mal/interventions:
+    get:
+      operationId: malInterventions
+      summary: Mal interventions
+      description: Requires programmes:surveillance:read.
+      x-permission:
+      - programmes:surveillance:read
+      parameters:
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: patient
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: malIntervention
+      summary: Mal intervention
+      description: Requires programmes:surveillance:command.
+      x-permission:
+      - programmes:surveillance:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InterventionRequest'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /mal/interventions/{id}/void:
+    post:
+      operationId: malInterventionVoid
+      summary: Mal intervention void
+      description: Requires programmes:surveillance:approve.
+      x-permission:
+      - programmes:surveillance:approve
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Withdraw'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /uhc/overview:
+    get:
+      operationId: uhcOverview
+      summary: Uhc overview
+      description: Requires programmes:coverage:read.
+      x-permission:
+      - programmes:coverage:read
+      parameters: []
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /uhc/applications:
+    get:
+      operationId: uhcApplications
+      summary: Uhc applications
+      description: Requires programmes:coverage:read.
+      x-permission:
+      - programmes:coverage:read
+      parameters:
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: patient
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: uhcSubmit
+      summary: Uhc submit
+      description: Requires programmes:coverage:command.
+      x-permission:
+      - programmes:coverage:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplicationRequest'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /uhc/applications/{id}/review:
+    post:
+      operationId: uhcReview
+      summary: Uhc review
+      description: Requires programmes:coverage:approve.
+      x-permission:
+      - programmes:coverage:approve
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplicationStep'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /uhc/applications/{id}/decision:
+    post:
+      operationId: uhcDecision
+      summary: Uhc decision
+      description: Requires programmes:coverage:approve.
+      x-permission:
+      - programmes:coverage:approve
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplicationDecision'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /uhc/applications/{id}/withdraw:
+    post:
+      operationId: uhcWithdraw
+      summary: Uhc withdraw
+      description: Requires programmes:coverage:command.
+      x-permission:
+      - programmes:coverage:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplicationStep'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /uhc/applications/{id}/owner-record:
+    post:
+      operationId: uhcOwnerRecord
+      summary: Uhc owner record
+      description: Requires programmes:coverage:command.
+      x-permission:
+      - programmes:coverage:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OwnerRecord'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /fin/remittances:
+    get:
+      operationId: finRemittances
+      summary: Fin remittances
+      description: Requires programmes:finance:read.
+      x-permission:
+      - programmes:finance:read
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: finRemittance
+      summary: Fin remittance
+      description: Requires programmes:finance:command.
+      x-permission:
+      - programmes:finance:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RemittanceRequest'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /fin/remittance-lines/{id}/proposal:
+    post:
+      operationId: finLineProposal
+      summary: Fin line proposal
+      description: Requires programmes:finance:command.
+      x-permission:
+      - programmes:finance:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LineProposal'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /fin/remittance-lines/{id}/decision:
+    post:
+      operationId: finLineDecision
+      summary: Fin line decision
+      description: Requires programmes:finance:approve.
+      x-permission:
+      - programmes:finance:approve
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LineDecision'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /fin/cost-centres:
+    get:
+      operationId: finCostCentres
+      summary: Fin cost centres
+      description: Requires programmes:finance:read.
+      x-permission:
+      - programmes:finance:read
+      parameters: []
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: finCostCentre
+      summary: Fin cost centre
+      description: Requires programmes:finance:command.
+      x-permission:
+      - programmes:finance:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CostCentreRequest'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /fin/cost-snapshots:
+    post:
+      operationId: finSnapshot
+      summary: Fin snapshot
+      description: Requires programmes:finance:command.
+      x-permission:
+      - programmes:finance:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SnapshotRequest'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /fin/cost-snapshots/{id}/decision:
+    post:
+      operationId: finSnapshotDecision
+      summary: Fin snapshot decision
+      description: Requires programmes:finance:approve.
+      x-permission:
+      - programmes:finance:approve
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SnapshotDecision'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
 components:
   securitySchemes:
     oidc:
@@ -2794,13 +4053,324 @@ components:
           type: string
         reason:
           type: string
+    CodeListRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        programme:
+          type: string
+        purpose:
+          type: string
+        codes:
+          type: array
+          items:
+            type: string
+        approvalRef:
+          type: string
+        reason:
+          type: string
+    CodeListDecision:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        approve:
+          type: boolean
+        reason:
+          type: string
+    CareLinkRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        pageId:
+          type: string
+        caseId:
+          type: string
+          format: uuid
+        patientRef:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        targetRef:
+          type: string
+        targetVersion:
+          type: integer
+        testCode:
+          type: string
+        reason:
+          type: string
+    Withdraw:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        reason:
+          type: string
+    LabEvidence:
+      type: object
+      additionalProperties: false
+      properties:
+        resultRef:
+          type: string
+        resultVersion:
+          type: integer
+        orderRef:
+          type: string
+        patientRef:
+          type: string
+          format: uuid
+        caseId:
+          type: string
+          format: uuid
+        testCode:
+          type: string
+        testSystem:
+          type: string
+        testVersion:
+          type: string
+        method:
+          type: string
+        specimen:
+          type: string
+        organism:
+          type: string
+        interpretation:
+          type: string
+        status:
+          type: string
+        observedAt:
+          type: string
+          format: date-time
+        synthetic:
+          type: boolean
+    OutcomeRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        outcome:
+          type: string
+        attribution:
+          type: string
+        outcomeDate:
+          type: string
+          format: date
+        sourceRef:
+          type: string
+        reason:
+          type: string
+    OutcomeReview:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        approve:
+          type: boolean
+        reason:
+          type: string
+    InterventionRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+        patientRef:
+          type: string
+          format: uuid
+        obstetricEpisodeRef:
+          type: string
+        campaignRound:
+          type: string
+        productCode:
+          type: string
+        quantity:
+          type: string
+        unit:
+          type: string
+        deliveryStatus:
+          type: string
+        notDeliveredReason:
+          type: string
+        deliveredAt:
+          type: string
+          format: date-time
+        policyVersion:
+          type: string
+        synthetic:
+          type: boolean
+        reason:
+          type: string
+    ApplicationRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+        patientRef:
+          type: string
+          format: uuid
+        schemeRef:
+          type: string
+        subject:
+          type: string
+        evidenceRefs:
+          type: array
+          items:
+            type: string
+        amountMinor:
+          type: integer
+        currency:
+          type: string
+        reason:
+          type: string
+    ApplicationStep:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        reason:
+          type: string
+    ApplicationDecision:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        approve:
+          type: boolean
+        authorityRef:
+          type: string
+        reason:
+          type: string
+    OwnerRecord:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        ownerRecordRef:
+          type: string
+        reason:
+          type: string
+    RemittanceLine:
+      type: object
+      additionalProperties: false
+      properties:
+        claimRef:
+          type: string
+        claimedMinor:
+          type: integer
+        paidMinor:
+          type: integer
+    RemittanceRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        payerRef:
+          type: string
+        remittanceRef:
+          type: string
+        valueDate:
+          type: string
+          format: date
+        currency:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/RemittanceLine'
+        reason:
+          type: string
+    LineProposal:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        resolution:
+          type: string
+        ownerRecordRef:
+          type: string
+        reason:
+          type: string
+    LineDecision:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        approve:
+          type: boolean
+        reason:
+          type: string
+    CostCentreRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+        labelEn:
+          type: string
+        labelFr:
+          type: string
+        reason:
+          type: string
+    SnapshotRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        costCentreId:
+          type: string
+          format: uuid
+        periodStart:
+          type: string
+          format: date
+        periodEnd:
+          type: string
+          format: date
+        currency:
+          type: string
+        directMinor:
+          type: integer
+        allocatedMinor:
+          type: integer
+        allocationBasis:
+          type: string
+        financeApprovalRef:
+          type: string
+        sourceRefs:
+          type: array
+          items:
+            type: string
+        reason:
+          type: string
+    SnapshotDecision:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        approve:
+          type: boolean
+        reason:
+          type: string
 x-permissions:
 - programmes:connection:approve
 - programmes:connection:command
 - programmes:connection:read
+- programmes:coverage:approve
+- programmes:coverage:command
+- programmes:coverage:read
 - programmes:exceptions:approve
 - programmes:exceptions:command
 - programmes:exceptions:read
+- programmes:finance:approve
+- programmes:finance:command
+- programmes:finance:read
 - programmes:identity:approve
 - programmes:identity:command
 - programmes:identity:read

@@ -40,11 +40,19 @@
     }
    ],
    "existingScreens": [],
-   "apis": [],
+   "apis": [
+    "GET /api/v1/programmes/mal/overview"
+   ],
    "events": [],
-   "tables": [],
-   "missing": "Facility malaria projection and source completeness; nothing counts malaria today. Read indicators only after G2 approves their definitions.",
-   "status": "not-built"
+   "tables": [
+    "medicuria_programmes.sur_cases",
+    "medicuria_programmes.sur_signals",
+    "medicuria_programmes.care_links",
+    "medicuria_programmes.episode_outcomes",
+    "medicuria_programmes.code_lists"
+   ],
+   "missing": "Counts of the case kernel and completeness are built. Programme indicators wait for G2-approved definitions and the M28 projection (analytics-core), which is not built: the page shows that instead of a number.",
+   "status": "built-unverified"
   },
   {
    "id": "MAL-F-P02",
@@ -75,14 +83,17 @@
     "M03-S03"
    ],
    "apis": [
-    "/api/v1/triage/patients/{patientId}/cases/{caseId}/intake"
+    "/api/v1/triage/patients/{patientId}/cases/{caseId}/intake",
+    "GET /api/v1/programmes/mal/links",
+    "POST /api/v1/programmes/mal/links"
    ],
    "events": [],
    "tables": [
-    "medicuria_triage_cases_quarantine"
+    "medicuria_triage_cases_quarantine",
+    "medicuria_programmes.care_links"
    ],
-   "missing": "Approved fever screening rule pack and a link from the triage case. No second triage record.",
-   "status": "not-built"
+   "missing": "Links to the M03 triage case and the M05 diagnosis are built (references only). No fever screening rule pack is approved (G2); the reference is not checked against M03/M05 by a service call.",
+   "status": "built-unverified"
   },
   {
    "id": "MAL-F-P03",
@@ -108,17 +119,22 @@
     "M11-S02"
    ],
    "apis": [
-    "POST /api/v1/clinical/lab/orders"
+    "POST /api/v1/clinical/lab/orders",
+    "GET /api/v1/programmes/code-lists",
+    "POST /api/v1/programmes/code-lists",
+    "POST /api/v1/programmes/mal/links"
    ],
    "events": [
     "lab.order.requested"
    ],
    "tables": [
     "lab_orders",
-    "lab_order_items"
+    "lab_order_items",
+    "medicuria_programmes.code_lists",
+    "medicuria_programmes.care_links"
    ],
-   "missing": "A malaria filter by approved test codes. The order is made on M11-S02.",
-   "status": "not-built"
+   "missing": "Approved malaria test list (two people) and order links are built; ordering stays on M11-S02. The list ships empty. Order existence is not checked against M11 by a service call.",
+   "status": "built-unverified"
   },
   {
    "id": "MAL-F-P04",
@@ -145,7 +161,9 @@
    ],
    "apis": [
     "POST /api/v1/clinical/lab/results/{id}/verifications",
-    "POST /api/v1/clinical/lab/results/{id}/amendments"
+    "POST /api/v1/clinical/lab/results/{id}/amendments",
+    "POST /api/v1/programmes/mal/lab-evidence",
+    "GET /api/v1/programmes/mal/links"
    ],
    "events": [
     "lab.result.verified",
@@ -153,10 +171,12 @@
    ],
    "tables": [
     "lab_results",
-    "lab_result_verifications"
+    "lab_result_verifications",
+    "medicuria_programmes.care_links",
+    "medicuria_programmes.outbox_messages"
    ],
-   "missing": "A minimum-field evidence feed from M11 to the programme outbox, with organism, method and specimen codes.",
-   "status": "not-built"
+   "missing": "Relay endpoint and minimum diagnostic dataset to the outbox are built. The M11 relay that calls it is not built in M11 yet; until it is, nothing arrives.",
+   "status": "built-unverified"
   },
   {
    "id": "MAL-F-P05",
@@ -286,17 +306,21 @@
    ],
    "apis": [
     "GET /api/v1/medication/patients/{patientId}/orders",
-    "GET /api/v1/pharmacy/orders/{order}/dispenses"
+    "GET /api/v1/pharmacy/orders/{order}/dispenses",
+    "GET /api/v1/programmes/mal/links",
+    "POST /api/v1/programmes/mal/links",
+    "POST /api/v1/programmes/mal/links/{id}/withdraw"
    ],
    "events": [
     "medication.order.changed",
     "medication.dose.issued"
    ],
    "tables": [
-    "medicuria_pharmacy.dispenses"
+    "medicuria_pharmacy.dispenses",
+    "medicuria_programmes.care_links"
    ],
-   "missing": "A care link that stores references only. No regimen or dose is shipped.",
-   "status": "not-built"
+   "missing": "References to M08, M09 and M13 records are built. No regimen or dose is shipped; references are not checked against the owners by a service call.",
+   "status": "built-unverified"
   },
   {
    "id": "MAL-F-P08",
@@ -329,14 +353,18 @@
    ],
    "apis": [
     "GET /api/v1/clinical/adt/encounters/{encounterId}/outcome",
-    "POST /api/v1/referrals"
+    "POST /api/v1/referrals",
+    "GET /api/v1/programmes/mal/links",
+    "POST /api/v1/programmes/mal/links"
    ],
    "events": [
     "encounter.transfer.accept"
    ],
-   "tables": [],
-   "missing": "A care link from the episode to the encounter or referral.",
-   "status": "not-built"
+   "tables": [
+    "medicuria_programmes.care_links"
+   ],
+   "missing": "References to M04 admission or discharge and M16 referral are built; not checked against the owners by a service call.",
+   "status": "built-unverified"
   },
   {
    "id": "MAL-F-P09",
@@ -373,12 +401,17 @@
     "M05-S03"
    ],
    "apis": [
-    "POST /api/v1/clinical/adt/encounters/{encounterId}/outcome"
+    "POST /api/v1/clinical/adt/encounters/{encounterId}/outcome",
+    "GET /api/v1/programmes/mal/cases/{id}/outcomes",
+    "POST /api/v1/programmes/mal/cases/{id}/outcomes",
+    "POST /api/v1/programmes/mal/outcomes/{id}/review"
    ],
    "events": [],
-   "tables": [],
-   "missing": "Episode outcome revision and reviewed attribution. Unknown stays unknown.",
-   "status": "not-built"
+   "tables": [
+    "medicuria_programmes.episode_outcomes"
+   ],
+   "missing": "Outcome revisions with two-person attribution review and correction of a notified case are built. The outcome values are an engineering list pending G2 review.",
+   "status": "built-unverified"
   },
   {
    "id": "MAL-F-P10",
@@ -409,12 +442,19 @@
     "M17-P01-S03"
    ],
    "apis": [
-    "POST /api/v1/specialty/episodes/{id}/followups"
+    "POST /api/v1/specialty/episodes/{id}/followups",
+    "GET /api/v1/programmes/mal/interventions",
+    "POST /api/v1/programmes/mal/interventions",
+    "POST /api/v1/programmes/mal/interventions/{id}/void"
    ],
    "events": [],
-   "tables": [],
-   "missing": "No antenatal prevention delivery fact exists. Needs an intervention delivery record linked to the M17 obstetric episode.",
-   "status": "not-built"
+   "tables": [
+    "medicuria_programmes.interventions",
+    "medicuria_programmes.code_lists",
+    "medicuria_programmes.care_links"
+   ],
+   "missing": "Prevention delivery linked to the M17 episode reference, approved product list and outbox event are built. No product or dose ships; the M17 episode is not checked by a service call.",
+   "status": "built-unverified"
   },
   {
    "id": "MAL-F-P11",
@@ -452,8 +492,8 @@
    ],
    "events": [],
    "tables": [],
-   "missing": "No immunisation register exists in Medicuria. One general immunisation owner must be decided before this page; a malaria-only register would be a duplicate.",
-   "status": "not-built"
+   "missing": "Fail-closed page. No immunisation register exists in Medicuria; one general immunisation owner must be decided first.",
+   "status": "built-unverified"
   },
   {
    "id": "MAL-F-P12",
@@ -482,14 +522,18 @@
    ],
    "existingScreens": [],
    "apis": [
-    "GET /api/v1/operations/M22/stores/issue-notes/{referenceCode}"
+    "GET /api/v1/operations/M22/stores/issue-notes/{referenceCode}",
+    "GET /api/v1/programmes/mal/interventions",
+    "POST /api/v1/programmes/mal/interventions"
    ],
    "events": [],
    "tables": [
-    "medicuria_operations.stock_movements"
+    "medicuria_operations.stock_movements",
+    "medicuria_programmes.interventions",
+    "medicuria_programmes.code_lists"
    ],
-   "missing": "Campaign, round and delivery records. Stock issue stays in M22.",
-   "status": "not-built"
+   "missing": "Campaign round deliveries are built. Campaign and round planning records are not; stock issue stays in M22.",
+   "status": "built-unverified"
   },
   {
    "id": "MAL-F-P13",
@@ -522,15 +566,18 @@
    ],
    "apis": [
     "GET /api/v1/pharmacy/stock",
-    "GET /api/v1/operations/M22/stores/reports/reorder"
+    "GET /api/v1/operations/M22/stores/reports/reorder",
+    "GET /api/v1/programmes/code-lists",
+    "POST /api/v1/programmes/code-lists"
    ],
    "events": [],
    "tables": [
     "medicuria_pharmacy.stock_balances",
-    "medicuria_operations.stock_balances"
+    "medicuria_operations.stock_balances",
+    "medicuria_programmes.code_lists"
    ],
-   "missing": "An approved commodity code list and the balance age on the page.",
-   "status": "not-built"
+   "missing": "The approved commodity list is built. Balances and their age are not read from M13 or M22 yet: the page sends people to the stock screens.",
+   "status": "built-unverified"
   },
   {
    "id": "MAL-F-P14",
@@ -603,14 +650,17 @@
     "M20-S01"
    ],
    "apis": [
-    "GET /api/v1/insurance/coverages"
+    "GET /api/v1/insurance/coverages",
+    "GET /api/v1/programmes/uhc/overview"
    ],
    "events": [],
    "tables": [
-    "medicuria_insurance.coverages"
+    "medicuria_insurance.coverages",
+    "medicuria_programmes.applications",
+    "medicuria_programmes.inbox_messages"
    ],
-   "missing": "A membership work queue. Coverage status is read from M20.",
-   "status": "not-built"
+   "missing": "The request work queue and coverage feedback counts are built. Coverage status is read on M20-S01.",
+   "status": "built-unverified"
   },
   {
    "id": "UHC-F-P02",
@@ -691,11 +741,19 @@
     }
    ],
    "existingScreens": [],
-   "apis": [],
+   "apis": [
+    "GET /api/v1/programmes/uhc/applications",
+    "POST /api/v1/programmes/uhc/applications",
+    "POST /api/v1/programmes/uhc/applications/{id}/review",
+    "POST /api/v1/programmes/uhc/applications/{id}/decision"
+   ],
    "events": [],
-   "tables": [],
-   "missing": "Membership application record and receipts. The membership ID is issued by the authority only.",
-   "status": "not-built"
+   "tables": [
+    "medicuria_programmes.applications",
+    "medicuria_programmes.application_events"
+   ],
+   "missing": "Enrolment request, evidence references and two-person decision with the authority reference are built. No authority adapter sends the application.",
+   "status": "built-unverified"
   },
   {
    "id": "UHC-F-P04",
@@ -722,14 +780,16 @@
     "M20-S01"
    ],
    "apis": [
-    "POST /api/v1/insurance/eligibility"
+    "POST /api/v1/insurance/eligibility",
+    "GET /api/v1/programmes/inbox"
    ],
    "events": [],
    "tables": [
-    "medicuria_insurance.eligibility_checks"
+    "medicuria_insurance.eligibility_checks",
+    "medicuria_programmes.inbox_messages"
    ],
-   "missing": "A CSU payer adapter and the unknown answer on timeout. The record stays in M20.",
-   "status": "not-built"
+   "missing": "Reads M20 coverage and eligibility answers in the OHN inbox. The CSU payer adapter is not built: the answer is unknown and care continues.",
+   "status": "built-unverified"
   },
   {
    "id": "UHC-F-P05",
@@ -767,8 +827,8 @@
    "tables": [
     "medicuria_operations.m19_tariff_prices"
    ],
-   "missing": "A printable quote from payer answer and M19 tariff. No package or price is shipped.",
-   "status": "not-built"
+   "missing": "Prints the coverage on record and the explanation. No package or price ships; the amount from the M19 tariff and payer answer is not shown yet.",
+   "status": "built-unverified"
   },
   {
    "id": "UHC-F-P06",
@@ -795,12 +855,15 @@
     "M20-S03"
    ],
    "apis": [
-    "POST /api/v1/insurance/authorizations"
+    "POST /api/v1/insurance/authorizations",
+    "GET /api/v1/programmes/inbox"
    ],
    "events": [],
-   "tables": [],
-   "missing": "Reservation reference, quantity and expiry from the payer. Pre-authorisation stays in M20.",
-   "status": "not-built"
+   "tables": [
+    "medicuria_programmes.inbox_messages"
+   ],
+   "missing": "Reservation messages from the authority are listed. Pre-authorisation stays in M20-S02/S03.",
+   "status": "built-unverified"
   },
   {
    "id": "UHC-F-P07",
@@ -841,8 +904,8 @@
    ],
    "events": [],
    "tables": [],
-   "missing": "A read-only access explanation. Emergency intake stays first and is never blocked.",
-   "status": "not-built"
+   "missing": "Read-only coverage explanation at check-in; emergency intake (M03-S02) is never blocked.",
+   "status": "built-unverified"
   },
   {
    "id": "UHC-F-P08",
@@ -884,8 +947,8 @@
    "tables": [
     "medicuria_operations.m19_charges"
    ],
-   "missing": "Consume, release and reverse messages to the authority, linked to the M19 charge.",
-   "status": "not-built"
+   "missing": "Fail-closed page. Consume, release and reverse messages have no agreed outbound dataset in specification section 11.",
+   "status": "built-unverified"
   },
   {
    "id": "UHC-F-P09",
@@ -914,12 +977,19 @@
    ],
    "existingScreens": [],
    "apis": [
-    "POST /api/v1/operations/M19/billing/charges/{id}/discount"
+    "POST /api/v1/operations/M19/billing/charges/{id}/discount",
+    "GET /api/v1/programmes/uhc/applications",
+    "POST /api/v1/programmes/uhc/applications",
+    "POST /api/v1/programmes/uhc/applications/{id}/decision",
+    "POST /api/v1/programmes/uhc/applications/{id}/owner-record"
    ],
    "events": [],
-   "tables": [],
-   "missing": "Subsidy application and decision record. An approved waiver is applied as an M19 discount or allocation.",
-   "status": "not-built"
+   "tables": [
+    "medicuria_programmes.applications",
+    "medicuria_programmes.application_events"
+   ],
+   "missing": "Subsidy request, committee decision and link to the M19 record that applied it are built. M19 applying the allocation is manual.",
+   "status": "built-unverified"
   },
   {
    "id": "UHC-F-P10",
@@ -950,14 +1020,19 @@
     "M19-S04"
    ],
    "apis": [
-    "POST /api/v1/operations/M19/billing/payments"
+    "POST /api/v1/operations/M19/billing/payments",
+    "GET /api/v1/programmes/uhc/applications",
+    "POST /api/v1/programmes/uhc/applications",
+    "POST /api/v1/programmes/uhc/applications/{id}/owner-record"
    ],
    "events": [],
    "tables": [
-    "medicuria_operations.m19_receipts"
+    "medicuria_operations.m19_receipts",
+    "medicuria_programmes.applications",
+    "medicuria_programmes.application_events"
    ],
-   "missing": "Contribution due and authority confirmation. Cash is collected in M19 only.",
-   "status": "not-built"
+   "missing": "Contribution due, authority confirmation and M19 receipt link are built. No authority adapter.",
+   "status": "built-unverified"
   },
   {
    "id": "UHC-F-P11",
@@ -992,12 +1067,19 @@
    ],
    "existingScreens": [],
    "apis": [
-    "POST /api/v1/insurance/claims/{id}/appeals"
+    "POST /api/v1/insurance/claims/{id}/appeals",
+    "GET /api/v1/programmes/uhc/applications",
+    "POST /api/v1/programmes/uhc/applications",
+    "POST /api/v1/programmes/uhc/applications/{id}/review",
+    "POST /api/v1/programmes/uhc/applications/{id}/decision"
    ],
    "events": [],
-   "tables": [],
-   "missing": "Grievance record with independent review. Claim appeals stay in M20.",
-   "status": "not-built"
+   "tables": [
+    "medicuria_programmes.applications",
+    "medicuria_programmes.application_events"
+   ],
+   "missing": "Grievance with independent reviewer is built. Escalation to M18 is not.",
+   "status": "built-unverified"
   },
   {
    "id": "UHC-F-P12",
@@ -1039,8 +1121,8 @@
    "apis": [],
    "events": [],
    "tables": [],
-   "missing": "Aggregate from signed service and claims. Uses the shared report kernel.",
-   "status": "not-built"
+   "missing": "Fail-closed page. Utilisation indicators have no approved definition and no signed service and claims feed.",
+   "status": "built-unverified"
   },
   {
    "id": "FIN-F-P01",
@@ -1078,14 +1160,16 @@
    ],
    "apis": [
     "GET /api/v1/operations/M19/billing/ledger/trial-balance",
-    "GET /api/v1/insurance/claims"
+    "GET /api/v1/insurance/claims",
+    "GET /api/v1/programmes/fin/remittances"
    ],
    "events": [],
    "tables": [
-    "medicuria_operations.m19_journals"
+    "medicuria_operations.m19_journals",
+    "medicuria_programmes.remittance_lines"
    ],
-   "missing": "One exception view over M19 and M20. No copied balances.",
-   "status": "not-built"
+   "missing": "Exception view (remittance differences) and owner links are built. M19/M20 balances are read on their own screens.",
+   "status": "built-unverified"
   },
   {
    "id": "FIN-F-P02",
@@ -1120,7 +1204,7 @@
     "medicuria_operations.m19_charges"
    ],
    "missing": "Link to M19-S02.",
-   "status": "not-built"
+   "status": "built-unverified"
   },
   {
    "id": "FIN-F-P03",
@@ -1158,8 +1242,8 @@
    "tables": [
     "medicuria_operations.m19_payer_allocations"
    ],
-   "missing": "Subsidy as an allocation type, if the hospital approves one.",
-   "status": "not-built"
+   "missing": "Link to M19-S03 and the approved subsidies of UHC-F-P09; the allocation type in M19 is not built.",
+   "status": "built-unverified"
   },
   {
    "id": "FIN-F-P04",
@@ -1195,7 +1279,7 @@
     "medicuria_operations.m19_invoices"
    ],
    "missing": "Link to M19-S03.",
-   "status": "not-built"
+   "status": "built-unverified"
   },
   {
    "id": "FIN-F-P05",
@@ -1229,8 +1313,8 @@
     "medicuria_operations.m19_payments",
     "medicuria_operations.m19_gateway_attempts"
    ],
-   "missing": "Link to M19-S04. Live money stays off (G4).",
-   "status": "not-built"
+   "missing": "Link to M19-S04/S05. Live money stays off (G4).",
+   "status": "built-unverified"
   },
   {
    "id": "FIN-F-P06",
@@ -1256,14 +1340,16 @@
    ],
    "apis": [
     "POST /api/v1/insurance/claims",
-    "POST /api/v1/insurance/claims/{id}/submit"
+    "POST /api/v1/insurance/claims/{id}/submit",
+    "GET /api/v1/programmes/outbox"
    ],
    "events": [],
    "tables": [
-    "medicuria_insurance.claims"
+    "medicuria_insurance.claims",
+    "medicuria_programmes.outbox_messages"
    ],
-   "missing": "A payer message to OHN through the X outbox. The claim stays in M20.",
-   "status": "not-built"
+   "missing": "Submitted claim messages are listed (no payload). The M20 relay that submits them is not built in M20.",
+   "status": "built-unverified"
   },
   {
    "id": "FIN-F-P07",
@@ -1290,14 +1376,16 @@
    ],
    "apis": [
     "GET /api/v1/insurance/claims/{id}/history",
-    "POST /api/v1/insurance/claims/{id}/appeals"
+    "POST /api/v1/insurance/claims/{id}/appeals",
+    "GET /api/v1/programmes/inbox"
    ],
    "events": [],
    "tables": [
-    "medicuria_insurance.claim_versions"
+    "medicuria_insurance.claim_versions",
+    "medicuria_programmes.inbox_messages"
    ],
-   "missing": "An inbound decision route to M20. A person applies the decision there.",
-   "status": "not-built"
+   "missing": "Payer decisions in the OHN inbox are listed; a person applies them in M20 and records it on X-F-P06.",
+   "status": "built-unverified"
   },
   {
    "id": "FIN-F-P08",
@@ -1334,8 +1422,8 @@
    "tables": [
     "medicuria_operations.m19_invoices"
    ],
-   "missing": "Payer ageing read from M19. Not a new table.",
-   "status": "not-built"
+   "missing": "Link to M19-S01. Payer ageing is not read on this page.",
+   "status": "built-unverified"
   },
   {
    "id": "FIN-F-P09",
@@ -1366,12 +1454,19 @@
    ],
    "apis": [
     "POST /api/v1/operations/M19/billing/ledger/claims/{claimRef}/settlements",
-    "POST /api/v1/insurance/claims/{id}/settlement"
+    "POST /api/v1/insurance/claims/{id}/settlement",
+    "GET /api/v1/programmes/fin/remittances",
+    "POST /api/v1/programmes/fin/remittances",
+    "POST /api/v1/programmes/fin/remittance-lines/{id}/proposal",
+    "POST /api/v1/programmes/fin/remittance-lines/{id}/decision"
    ],
    "events": [],
-   "tables": [],
-   "missing": "Remittance advice matching with a difference queue.",
-   "status": "not-built"
+   "tables": [
+    "medicuria_programmes.remittances",
+    "medicuria_programmes.remittance_lines"
+   ],
+   "missing": "Remittance advice, line matching and two-person difference queue are built. Claim references are not checked against M20 by a service call; no inbound remittance dataset exists.",
+   "status": "built-unverified"
   },
   {
    "id": "FIN-F-P10",
@@ -1405,8 +1500,8 @@
    "tables": [
     "medicuria_operations.m19_refunds"
    ],
-   "missing": "Link to M19-S06. Entitlement reversal goes through UHC-F-P08.",
-   "status": "not-built"
+   "missing": "Link to M19-S06; entitlement reversal waits for UHC-F-P08.",
+   "status": "built-unverified"
   },
   {
    "id": "FIN-F-P11",
@@ -1440,14 +1535,20 @@
    ],
    "existingScreens": [],
    "apis": [
-    "GET /api/v1/operations/M19/billing/ledger/trial-balance"
+    "GET /api/v1/operations/M19/billing/ledger/trial-balance",
+    "GET /api/v1/programmes/fin/cost-centres",
+    "POST /api/v1/programmes/fin/cost-centres",
+    "POST /api/v1/programmes/fin/cost-snapshots",
+    "POST /api/v1/programmes/fin/cost-snapshots/{id}/decision"
    ],
    "events": [],
    "tables": [
-    "medicuria_operations.procurement_budgets"
+    "medicuria_operations.procurement_budgets",
+    "medicuria_programmes.cost_centres",
+    "medicuria_programmes.cost_snapshots"
    ],
-   "missing": "Cost centres and versioned cost snapshots. Allocation bases need finance approval (G4).",
-   "status": "not-built"
+   "missing": "Cost centres and two-person versioned snapshots are built. Values are entered, not computed from M19/M21; allocation bases need finance approval (G4).",
+   "status": "built-unverified"
   },
   {
    "id": "FIN-F-P12",
@@ -1480,7 +1581,7 @@
     "medicuria_operations.m19_shifts"
    ],
    "missing": "Link to M19-S07. A monthly close has no owner yet.",
-   "status": "not-built"
+   "status": "built-unverified"
   },
   {
    "id": "FIN-F-P13",
@@ -1514,12 +1615,16 @@
    ],
    "existingScreens": [],
    "apis": [
-    "GET /api/v1/operations/M19/billing/ledger/trial-balance"
+    "GET /api/v1/operations/M19/billing/ledger/trial-balance",
+    "GET /api/v1/programmes/code-lists",
+    "POST /api/v1/programmes/code-lists"
    ],
    "events": [],
-   "tables": [],
-   "missing": "SHA crosswalk and report revision. Uses the shared report kernel.",
-   "status": "not-built"
+   "tables": [
+    "medicuria_programmes.code_lists"
+   ],
+   "missing": "The approved SHA crosswalk list is built. The report needs approved definitions and an M19 expenditure feed; no report is produced.",
+   "status": "built-unverified"
   },
   {
    "id": "SUR-F-P01",

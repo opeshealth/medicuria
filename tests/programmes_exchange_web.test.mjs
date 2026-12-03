@@ -63,7 +63,7 @@ test("the OHN Health ID calls are allowlisted and only the request list is reada
 });
 test("malaria pages are views over the surveillance kernel",async()=>{
  const {MAL_PAGES}=await import("../apps/web/lib/programmes/pages.ts");
- assert.deepEqual(MAL_PAGES.map(p=>p.id),["MAL-F-P05","MAL-F-P06","MAL-F-P14"]);
+ assert.deepEqual(MAL_PAGES.map(p=>p.id),Array.from({length:14},(_,i)=>"MAL-F-P"+String(i+1).padStart(2,"0")));
  const reg=JSON.parse(readFileSync("registers/health-programmes.json","utf8"));
  for(const p of MAL_PAGES){assert.ok(p.en!==p.fr&&p.introEn&&p.introFr,p.id);assert.equal(reg.pages.find(x=>x.id===p.id).route,"/workforce/programmes/mal/"+p.slug,p.id);}
  const src=readFileSync("apps/web/components/programmes/SurveillanceWorkspace.tsx","utf8");
@@ -72,10 +72,36 @@ test("malaria pages are views over the surveillance kernel",async()=>{
 });
 test("UHC-F-P02 reads the Health ID link and M20 coverage and keeps no copy",async()=>{
  const {UHC_PAGES}=await import("../apps/web/lib/programmes/pages.ts");
- assert.deepEqual(UHC_PAGES.map(p=>p.id),["UHC-F-P02"]);
+ assert.deepEqual(UHC_PAGES.map(p=>p.id),Array.from({length:12},(_,i)=>"UHC-F-P"+String(i+1).padStart(2,"0")));
  const reg=JSON.parse(readFileSync("registers/health-programmes.json","utf8"));
  assert.equal(reg.pages.find(x=>x.id==="UHC-F-P02").route,"/workforce/programmes/uhc/beneficiary-search");
  const src=readFileSync("apps/web/components/programmes/UhcWorkspace.tsx","utf8");
  assert.ok(src.includes('"identity-links?patient="')&&src.includes('"coverages"')&&src.includes("HealthIdPanel"));
  assert.ok(!/opeshealthnetwork/i.test(src));
+});
+
+test("malaria care, coverage and finance pages have their routes, EN/FR text and no copied owner record",async()=>{
+ const {MAL_PAGES,UHC_PAGES,FIN_PAGES}=await import("../apps/web/lib/programmes/pages.ts");
+ const reg=JSON.parse(readFileSync("registers/health-programmes.json","utf8"));
+ for(const [pages,dir] of [[MAL_PAGES,"mal"],[UHC_PAGES,"uhc"],[FIN_PAGES,"fin"]]){
+  for(const p of pages){const r=reg.pages.find(x=>x.id===p.id);assert.ok(r,p.id);assert.equal(r.route,"/workforce/programmes/"+dir+"/"+p.slug,p.id);
+   assert.ok(p.en!==p.fr&&p.introEn&&p.introFr&&p.introEn!==p.introFr,p.id);assert.equal(r.status,"built-unverified",p.id);}
+  assert.ok(existsSync("apps/web/app/workforce/programmes/"+dir+"/[page]/page.tsx"),dir);
+ }
+ assert.deepEqual(FIN_PAGES.map(p=>p.id),Array.from({length:13},(_,i)=>"FIN-F-P"+String(i+1).padStart(2,"0")));
+ const care=readFileSync("apps/web/components/programmes/CareWorkspace.tsx","utf8"),fin=readFileSync("apps/web/components/programmes/FinanceWorkspace.tsx","utf8"),uhc=readFileSync("apps/web/components/programmes/UhcWorkspace.tsx","utf8");
+ for(const src of [care,fin,uhc]){assert.ok(!/opeshealthnetwork/i.test(src));assert.ok(src.includes('"/workforce/clinical/"')||src.includes("OwnerScreens"));}
+ // Pages without an owner, adapter or approved definition say so and change nothing.
+ for(const [src,n] of [[care,2],[uhc,2],[fin,4]])assert.ok((src.match(/<Unavailable /g)??[]).length>=n);
+ assert.ok(!/dose|regimen/i.test(care.replace(/no regimen or dose|aucun schéma ni dose|no dose rule|aucune règle de dose/gi,"")),"no dose or regimen field");
+});
+test("care, coverage and finance commands are allowlisted; owner relays stay out of the browser",()=>{
+ for(const p of ["code-lists","code-lists/"+id+"/decision","mal/links","mal/links/"+id+"/withdraw","mal/cases/"+id+"/outcomes","mal/outcomes/"+id+"/review","mal/interventions","mal/interventions/"+id+"/void",
+  "uhc/applications","uhc/applications/"+id+"/review","uhc/applications/"+id+"/decision","uhc/applications/"+id+"/owner-record","fin/remittances","fin/remittance-lines/"+id+"/proposal","fin/cost-snapshots/"+id+"/decision"])assert.ok(allowed("POST",p),p);
+ assert.ok(!allowed("POST","mal/lab-evidence"),"verified results come from the M11 relay only");
+ assert.ok(!allowed("POST","mal/links/"+id+"/delete"));assert.ok(!allowed("POST","fin/remittances/"+id+"/write-off"));
+ assert.equal(query("GET","mal/links",new URLSearchParams("page=MAL-F-P03"))?.toString(),"page=MAL-F-P03");
+ assert.equal(query("GET","mal/links",new URLSearchParams("page=X")),null);
+ assert.equal(query("GET","code-lists",new URLSearchParams("programme=SUR")),null);
+ for(const k of ["code_list_not_approved","code_not_approved","patient_mismatch","independent_reviewer_required"])assert.notEqual(errorText("en",k),errorText("fr",k),k);
 });
