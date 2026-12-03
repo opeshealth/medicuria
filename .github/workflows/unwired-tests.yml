@@ -63,7 +63,9 @@ jobs:
             tests/facility_settings_web.test.mjs \
             tests/ops_proxy_route_execution.test.mjs \
             tests/demo_login.test.mjs \
-            tests/synthetic_ci_gates_default_dark.test.mjs \n            tests/facility_zone_screens.test.mjs \n            tests/m31_retention_settings.test.mjs
+            tests/synthetic_ci_gates_default_dark.test.mjs \
+            tests/facility_zone_screens.test.mjs \
+            tests/m31_retention_settings.test.mjs
       - name: Facility settings register and hardcoded values guard
         run: |
           python3 tools/check_hardcoded_settings.py
