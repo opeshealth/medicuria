@@ -70,3 +70,12 @@ test("malaria pages are views over the surveillance kernel",async()=>{
  assert.ok(src.includes('programme="MAL"')&&!/mal_cases|malaria_cases/.test(src),"no separate malaria record");
  assert.equal(query("GET","sur/reports",new URLSearchParams("programme=MAL"))?.toString(),"programme=MAL");
 });
+test("UHC-F-P02 reads the Health ID link and M20 coverage and keeps no copy",async()=>{
+ const {UHC_PAGES}=await import("../apps/web/lib/programmes/pages.ts");
+ assert.deepEqual(UHC_PAGES.map(p=>p.id),["UHC-F-P02"]);
+ const reg=JSON.parse(readFileSync("registers/health-programmes.json","utf8"));
+ assert.equal(reg.pages.find(x=>x.id==="UHC-F-P02").route,"/workforce/programmes/uhc/beneficiary-search");
+ const src=readFileSync("apps/web/components/programmes/UhcWorkspace.tsx","utf8");
+ assert.ok(src.includes('"identity-links?patient="')&&src.includes('"coverages"')&&src.includes("HealthIdPanel"));
+ assert.ok(!/opeshealthnetwork/i.test(src));
+});

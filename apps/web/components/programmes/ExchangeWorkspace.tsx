@@ -256,7 +256,7 @@ function Reconciliation({c}:{c:Ctx}){
 
 // ---- X-F-P08
 /** OHN Health ID: OHN issues it, Medicuria links it. Lookup and match answers are shown, never stored; a link is proposed and a second person approves it. */
-function HealthIdPanel({c,patient,after}:{c:Ctx;patient:string;after:()=>void}){
+export function HealthIdPanel({c,patient,after}:{c:Ctx;patient:string;after:()=>void}){
  const [f,setF]=useState<Record<string,string>>({language:c.lang});const [found,setFound]=useState<Row|null>(null);const [match,setMatch]=useState<Row|null>(null);
  const look=useCommand(c,()=>{}),link=useCommand(c,after),demo=useCommand(c,()=>{}),ask=useCommand(c,after);
  const reqs=useData<{items:Row[]}>(patient?"health-ids/requests?patient="+patient:null);

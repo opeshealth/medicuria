@@ -648,14 +648,17 @@
    ],
    "apis": [
     "GET /api/v1/clinical/patients",
-    "GET /api/v1/insurance/coverages"
+    "GET /api/v1/insurance/coverages",
+    "GET /api/v1/programmes/identity-links",
+    "POST /api/v1/programmes/health-ids/lookup"
    ],
    "events": [],
    "tables": [
-    "medicuria_insurance.coverages"
+    "medicuria_insurance.coverages",
+    "medicuria_programmes.identity_links"
    ],
-   "missing": "A CSU registry adapter. The OHN Health ID link comes from X-F-P08.",
-   "status": "not-built"
+   "missing": "Built: patient, OHN Health ID link (X-F-P08) and M20 coverage on one page. Missing: a CSU registry adapter for national eligibility.",
+   "status": "built-unverified"
   },
   {
    "id": "UHC-F-P03",

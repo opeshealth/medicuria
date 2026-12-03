@@ -99,7 +99,7 @@ def problems(reg: dict) -> list[str]:
         if built:
             for action in page['actions']:
                 # Exchange pages have one permission set each; a programme domain shares one set across its pages (SUR and its malaria views: programmes:surveillance:*).
-                scope = {'SUR': 'surveillance', 'MAL': 'surveillance'}.get(p['domain'], page['proposed_route'].split('/')[-1])
+                scope = {'UHC-F-P02': 'identity'}.get(p['id']) or {'SUR': 'surveillance', 'MAL': 'surveillance'}.get(p['domain'], page['proposed_route'].split('/')[-1])
                 if 'permission' in action and f"programmes:{scope}:" not in java:
                     bad.append(f"{p['id']}: no permission in the service")
             screen = ROOT / 'apps/web/app/workforce/programmes/exchange/[page]/page.tsx'

@@ -102,6 +102,9 @@ const W:Record<string,[string,string]>={
  healthId:["OHN Health ID","Identifiant de santé OHN"],findHealthId:["Find at OHN","Rechercher auprès d'OHN"],linkHealthId:["Propose this link","Proposer ce lien"],
  requestHealthId:["Request a new Health ID from OHN","Demander un nouvel identifiant de santé à OHN"],matchDemo:["Search OHN by name and birth date","Rechercher auprès d'OHN par nom et date de naissance"],
  uncertain:["Possible matches only. Resolve a candidate's Health ID before linking; a second person approves.","Correspondances possibles seulement. Vérifiez l'identifiant de santé d'un candidat avant de lier ; une seconde personne approuve."],
+ uhcEyebrow:["Health programmes · Universal health coverage","Programmes de santé · Couverture sanitaire universelle"],uhcNav:["Coverage pages","Pages de couverture"],
+ ohnLink:["OHN Health ID link","Lien d'identifiant de santé OHN"],noLink:["No OHN Health ID is linked. Care is not blocked.","Aucun identifiant de santé OHN n'est lié. Les soins ne sont pas bloqués."],
+ coverage:["Coverage on record (M20)","Couverture enregistrée (M20)"],pickPatient:["Choose a patient first.","Choisissez d'abord un patient."],
  malEyebrow:["Health programmes · Malaria","Programmes de santé · Paludisme"],malNav:["Malaria pages","Pages du paludisme"],
  surEyebrow:["Health programmes · Surveillance","Programmes de santé · Surveillance"],surNav:["Surveillance pages","Pages de surveillance"],
  conditions:["Approved conditions","Affections approuvées"],condition:["Condition","Affection"],accept:["Route to a case","Rattacher à un cas"],dismiss:["Dismiss","Écarter"],
@@ -146,3 +149,12 @@ export const MAL_PAGES:{slug:MalSlug;id:string;en:string;fr:string;introEn:strin
   introFr:"Rapports de paludisme de l'établissement issus du noyau de rapports partagé : zéro explicite, complétude, soumission à deux personnes et corrections qui remplacent la version précédente par le circuit de rapport."}
 ];
 export const malPageOf=(slug:string)=>MAL_PAGES.find(p=>p.slug===slug);
+
+/** Coverage pages. UHC-F-P02 reads the local patient (M01), its OHN Health ID link (X-F-P08) and its coverage (M20); it keeps no copy of either. */
+export type UhcSlug="beneficiary-search";
+export const UHC_PAGES:{slug:UhcSlug;id:string;en:string;fr:string;introEn:string;introFr:string}[]=[
+ {slug:"beneficiary-search",id:"UHC-F-P02",en:"Health ID and coverage lookup",fr:"Recherche d'identifiant de santé et de couverture",
+  introEn:"Find the patient, check the OHN Health ID link and the coverage on record. Linking a Health ID needs a second person; coverage is managed in M20. Eligibility never blocks emergency care.",
+  introFr:"Trouvez le patient, vérifiez le lien d'identifiant de santé OHN et la couverture enregistrée. Lier un identifiant de santé demande une seconde personne ; la couverture se gère dans M20. L'éligibilité ne bloque jamais les soins d'urgence."}
+];
+export const uhcPageOf=(slug:string)=>UHC_PAGES.find(p=>p.slug===slug);
