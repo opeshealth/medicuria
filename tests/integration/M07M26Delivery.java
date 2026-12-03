@@ -60,7 +60,7 @@ public final class M07M26Delivery {
         var peer=consent(keys,password,allow,decisions);
         String privacy="https://localhost:"+peer.getAddress().getPort();
         System.setProperty("medicuria.fixture.issuer",privacy);
-        try(var web=new SpringApplicationBuilder(Api.class,Platform.Errors.class,Db.class,Safety.class,
+        try(var web=new SpringApplicationBuilder(Api.class,Platform.Errors.class,Db.class,FacilitySettings.class,Safety.class,
                 OrderService.class,ProductionService.class,DeliveryService.class,WorklistService.class,PrintService.class,
                 NutritionJwtHttpIntegrationTest.Cfg.class).run("--server.address=127.0.0.1","--server.port=0",
                     "--server.ssl.enabled=true","--server.ssl.key-store="+keys.toUri(),"--server.ssl.key-store-password="+password,

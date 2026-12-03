@@ -18,7 +18,7 @@ final class NutritionDeliveryClaimPgIntegrationTest {
  private static void due()throws SQLException{try(var c=admin()){exec(c,"UPDATE m07_nutrition_delivery.receipts SET next_attempt_at=clock_timestamp() WHERE completed_at IS NULL");}}
 
  @Test void theReceiptIsClaimedBeforeTheCallAndClosedOnceAfterIt()throws Exception{
-  Assumptions.assumeTrue(enabled());fx.base();fx.activateM07Config(true);
+  Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_CC_PG_TEST")));fx.base();fx.activateM07Config(true);
   String login="nutrition_claim_"+UUID.randomUUID().toString().substring(0,8),password=UUID.randomUUID().toString();
   UUID cell=UUID.randomUUID();
   var a=fx.who(M07_CAPS);UUID patient=fx.patient();

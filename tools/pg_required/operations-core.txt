@@ -47,3 +47,5 @@ TransportHandoverPgTest
 TransportLifecyclePgTest
 TransportPgTest
 TransportTrackingPgTest
+FacilityProfilePgTest
+PaymentClearancePgTest
