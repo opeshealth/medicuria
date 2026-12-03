@@ -54,3 +54,11 @@ test("M18 patient screens S01-S06,S08,S09 are bilingual, have all states, confir
  for(const route of ['"home"','"record"',"record/open","appointments/slots","check-in","bills/pay",'"preferences"','"corrections"','"threads"'])
   assert.ok(ui.includes(route),route);
 });
+
+test("M18-S05 reply is addressed from the loaded conversation and names its care team",()=>{
+ const ui=read(root+"components/m18/PatientPortal.tsx"),i18n=read(root+"lib/m18/patient-i18n.ts");
+ assert.ok(ui.includes('"threads/"+detail.data!.id+"/messages",{teamCode:detail.data!.teamCode,'));
+ assert.ok(!ui.includes('"threads/"+sel+"/messages"'));
+ assert.ok(ui.includes('f.code==="thread_team_mismatch"?t.teamMismatch'));
+ assert.equal(i18n.match(/teamMismatch:"/g).length,2);
+});

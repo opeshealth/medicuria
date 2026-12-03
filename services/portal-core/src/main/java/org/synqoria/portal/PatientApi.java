@@ -80,7 +80,7 @@ public class PatientApi {
   return reply(patient.openThread(session(jwt),key(key),body));}
  @PostMapping("/me/threads/{id}/messages") public ResponseEntity<Object> post(@AuthenticationPrincipal Jwt jwt,
    @PathVariable UUID id,@RequestParam(required=false)UUID subject,
-   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Post body){
+   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody PatientPost body){
   return reply(patient.post(session(jwt),key(key),subject,id,body));}
  @PostMapping("/me/threads/{id}/read") public ResponseEntity<Object> read(@AuthenticationPrincipal Jwt jwt,
    @PathVariable UUID id,@RequestParam(required=false)UUID subject,

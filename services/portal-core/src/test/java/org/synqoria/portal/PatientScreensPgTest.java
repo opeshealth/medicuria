@@ -136,6 +136,25 @@ class PatientScreensPgTest {
   assertEquals("idempotency_collision",code(()->ps.requestAppointment(sess(patientAcct),k,
    new Appointment(null,"TEST_SERVICE",null,s,e.plusSeconds(5),null))));
  }
+ @Test void replyIsRefusedUnlessThreadAndCareTeamMatch(){
+  store.configure(who(A),key(),new ConfigValue("TEAM","OTHER_TEAM",true));
+  UUID one=rid(ps.openThread(sess(patientAcct),key(),new NewThread(null,"TEST_TEAM","One","Hello one",List.of())));
+  UUID two=rid(ps.openThread(sess(patientAcct),key(),new NewThread(null,"OTHER_TEAM","Two","Hello two",List.of())));
+  UUID k=key();
+  assertEquals("thread_team_mismatch",code(()->ps.post(sess(patientAcct),k,null,two,new PatientPost("TEST_TEAM","For one",List.of()))));
+  assertEquals("thread_team_mismatch",code(()->ps.post(sess(patientAcct),key(),null,one,new PatientPost("OTHER_TEAM","For two",List.of()))));
+  assertEquals("invalid_code",code(()->new PatientPost(null,"No team",List.of())));
+  assertEquals("not_found",code(()->ps.post(sess(strangerAcct),key(),null,one,new PatientPost("TEST_TEAM","Not mine",List.of()))));
+  for(UUID id:List.of(one,two)){
+   assertEquals(1,admin.queryForObject("SELECT count(*)::int FROM synqoria_portal.messages WHERE thread_id=?",Integer.class,id));
+   assertEquals(1L,admin.queryForObject("SELECT version FROM synqoria_portal.message_threads WHERE id=?",Long.class,id));
+  }
+  assertEquals(0,admin.queryForObject("SELECT count(*)::int FROM synqoria_portal.commands WHERE command_id=?",Integer.class,k));
+  ps.post(sess(patientAcct),k,null,one,new PatientPost("TEST_TEAM","For one",List.of()));
+  ps.post(sess(patientAcct),k,null,one,new PatientPost("TEST_TEAM","For one",List.of()));
+  assertEquals(2,((List<?>)ps.thread(sess(patientAcct),null,one).get("messages")).size());
+  assertEquals(1,((List<?>)ps.thread(sess(patientAcct),null,two).get("messages")).size());
+ }
  @Test void messagesThreadsReplyAndRead(){
   assertEquals("team_not_configured",code(()->ps.openThread(sess(patientAcct),key(),new NewThread(null,"NO_TEAM","Hi","Hello",List.of()))));
   var t=ps.openThread(sess(patientAcct),key(),new NewThread(null,"TEST_TEAM","Question","Hello team",List.of("ATTACH-REF-1")));
@@ -147,7 +166,7 @@ class PatientScreensPgTest {
   assertEquals(2,((List<?>)ps.thread(sess(patientAcct),null,id).get("messages")).size());
   ps.markRead(sess(patientAcct),key(),null,id);
   assertEquals(0,((Number)((Map<?,?>)ps.threads(sess(patientAcct),null).get(0)).get("unread")).intValue());
-  ps.post(sess(patientAcct),key(),null,id,new Post("Follow up",List.of()));
+  ps.post(sess(patientAcct),key(),null,id,new PatientPost("TEST_TEAM","Follow up",List.of()));
   assertEquals(3,((List<?>)ps.thread(sess(patientAcct),null,id).get("messages")).size());
   assertEquals("not_found",code(()->ps.thread(sess(strangerAcct),null,id)));
   assertEquals("too_many_attachments",code(()->new Post("x",List.of("AAA","BBB","CCC","DDD","EEE","FFF"))));

@@ -141,6 +141,15 @@
           "artifactUrl": "https://github.com/exerateanalytical/synqoria/pull/302",
           "reviewer": "none: author-run, not independently reviewed",
           "environment": "Author-run on Windows 11, JDK 25, local PostgreSQL 16.2 (NOT 18.6), synthetic data; reported by the authoring session; GitHub Actions on this head not yet green"
+        },
+        {
+          "requirementId": "M18-GATE-DATABASE",
+          "commitSha": "470c553bdca8bd028511c972607e9b6f5b4ada40",
+          "command": "mvn -o -B -ntp verify (services/portal-core)",
+          "result": "28 tests, 0 failures, 0 errors, 0 skipped, including PatientScreensPgTest 12 and PortalPgIntegrationTest 7",
+          "artifactUrl": "https://github.com/opeshealth/medicuria/blob/claude/m18-thread-reply/docs/program/recovery/M18_SOURCE_RECOVERY_2026-11-08.md",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 10, Microsoft OpenJDK 25.0.5, disposable PostgreSQL 18.6, restricted runtime role, synthetic data"
         }
       ],
       "source": "registers/production-completion-ownership-40-v1.json",
@@ -172,9 +181,20 @@
       "type": "gate",
       "description": "Applicable staff/patient mobile workflow verification or explicit not-applicable review",
       "status": "unverified",
-      "evidence": [],
+      "evidence": [
+        {
+          "requirementId": "M18-GATE-NATIVE",
+          "commitSha": "470c553bdca8bd028511c972607e9b6f5b4ada40",
+          "command": "node --test packages/mobile-runtime/tests/patient-messages.test.mjs",
+          "result": "9 passed, 0 failed (the same 9 failed against the previous PatientHome.tsx)",
+          "artifactUrl": "https://github.com/opeshealth/medicuria/blob/claude/m18-thread-reply/docs/program/recovery/M18_SOURCE_RECOVERY_2026-11-08.md",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 10, Node 26, real PatientHome component with React 19.3.1; native host elements and HTTP substituted, synthetic data, never run on a device"
+        }
+      ],
       "source": "registers/production-completion-ownership-40-v1.json",
-      "gate": "native"
+      "gate": "native",
+      "evidenceNote": "Author-run engineering evidence only; status unchanged until an independent reviewer verifies it."
     },
     {
       "id": "M18-GATE-SECURITY",
@@ -667,7 +687,8 @@
     "2026-11-29 UI at 08ff5c932f0d4b5d51b7b150a54fc23e49524f72. The verified patient entry, refusal instructions, language control and task links now share the selected language. The existing server still decides whether the patient workspace mounts. See docs/program/handoffs/evidence/ui-2026-11-29/desktop-verification.json. Independent acceptance remains pending.",
     "2026-11-29 desktop build -MZN8abCWHHhINyF94d8t at 8897fed43c1110bccedd638e5f71bb1220711bbe. Chrome retrieved the initial HTML for each of the 9 registered M18 pages in both English and French. Every document returned HTTP 200 with its selected language and matching explicitly marked content regions where present. This signed-out check verifies shared presentation only. See docs/program/handoffs/evidence/ui-2026-11-29/workspace-first-language.json.",
     "2026-11-29 UI engineering follow-up at 7eeb95652946cb9b017bea5c709d5def6da9abea. A duplicated language parameter on the patient entry changed the document to French after the English server response. The desktop now uses the saved choice consistently through loading for an ambiguous link and preserves a valid explicit French link. See workspace-first-language.json. Evidence directory: docs/program/handoffs/evidence/ui-2026-11-29/.",
-    "2026-11-29 installed desktop application 04ce43272308f9b2f93bc99f1427c281c001f621, build UydKKuzkpzWl9tVYEPMgc. Chrome opened all 9 registered M18 screens in English at 1440px and French at 320px. Each measured page had one visible page title, the requested document language and no horizontal overflow. Staff-facing headings and navigation labels were free of module and screen codes. All measured reading and form controls were at least 20px. These signed-out and access-gated page measurements are recorded in docs/program/handoffs/evidence/ui-2026-11-29/workstation-labels-final.json."
+    "2026-11-29 installed desktop application 04ce43272308f9b2f93bc99f1427c281c001f621, build UydKKuzkpzWl9tVYEPMgc. Chrome opened all 9 registered M18 screens in English at 1440px and French at 320px. Each measured page had one visible page title, the requested document language and no horizontal overflow. Staff-facing headings and navigation labels were free of module and screen codes. All measured reading and form controls were at least 20px. These signed-out and access-gated page measurements are recorded in docs/program/handoffs/evidence/ui-2026-11-29/workstation-labels-final.json.",
+    "2026-12-02 Patient reply binding (engineering evidence only, no requirement verified, status unverified): commit 470c553b ties the mobile conversation, its draft, Mark as read and Send to the conversation on screen, drops late responses, and makes POST /me/threads/{id}/messages require the care team shown (409 thread_team_mismatch, nothing written). The web portal sends the same field. Issue #71 independent review is still required."
   ],
   "navigationContractReview": {
     "status": "PENDING_EXACT_HEAD_RUNTIME_EVIDENCE",
