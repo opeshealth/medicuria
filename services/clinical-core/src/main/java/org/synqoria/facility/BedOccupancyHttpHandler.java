@@ -28,12 +28,17 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
  private static final Pattern ROUTE=Pattern.compile("^/api/v1/clinical/(?:(wards)(?:/(occupancy)|/("+U+")/(beds))?|(beds)/("+U+")/(assignments|service)|(bed-assignments)/("+U+")/(release)|(encounters)/("+U+")/(bed-transfer|bed))$");
  /** True when this handler owns the path; the production router dispatches on it. */
  public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
- private final BearerAdmission bearer;private final ScopedConnections connections;private final Clock clock;private final BedOccupancyJdbc.PlacementGuard guard;
+ private final BearerAdmission bearer;private final ScopedConnections connections;private final Clock clock;private final BedOccupancyJdbc.PlacementGuard guard;private final BedProjectionStatus projection;
  /** Historical constructor: bed exclusivity only (no ward privilege / consent / encounter-binding checks). Production wiring should use the guarded one. */
  public BedOccupancyHttpHandler(BearerAdmission bearer,ScopedConnections connections,Clock clock){
   this(bearer,connections,clock,BedOccupancyJdbc.PlacementGuard.NONE);
  }
  public BedOccupancyHttpHandler(BearerAdmission bearer,ScopedConnections connections,Clock clock,BedOccupancyJdbc.PlacementGuard guard){
+  this(bearer,connections,clock,guard,new BedProjectionStatus(clock));
+ }
+ /** @param projection reported with every occupancy and bed-board read; the shorter constructors have no worker, so they report NOT_RUNNING */
+ public BedOccupancyHttpHandler(BearerAdmission bearer,ScopedConnections connections,Clock clock,BedOccupancyJdbc.PlacementGuard guard,BedProjectionStatus projection){
+  this.projection=Objects.requireNonNull(projection);
   this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.clock=Objects.requireNonNull(clock);this.guard=Objects.requireNonNull(guard);
  }
  private static String json(String s){
@@ -100,9 +105,9 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
    var svc=new BedOccupancyJdbc(connections.forActor(a),guard);
    try{
     switch(kind){
-     case "occupancy"->send(x,200,"{\"wards\":"+render(svc.occupancy(a))+"}",rid);
+     case "occupancy"->send(x,200,"{\"wards\":"+render(svc.occupancy(a))+",\"asOf\":"+json(now.toString())+",\"bedProjection\":"+render(projection.facility(a,svc))+"}",rid);
      case "placement"->send(x,200,render(svc.placementOf(a,id)),rid);
-     case "list-beds"->send(x,200,"{\"beds\":"+render(svc.bedsOfWard(a,id))+"}",rid);
+     case "list-beds"->send(x,200,"{\"beds\":"+render(svc.bedsOfWard(a,id))+",\"asOf\":"+json(now.toString())+",\"bedProjection\":"+render(projection.facility(a,svc))+"}",rid);
      case "create-ward"->{allow(body,"code","name");UUID w=svc.createWard(a,text(body,"code"),text(body,"name"),now);send(x,201,"{\"wardId\":"+json(w.toString())+"}",rid);}
      case "add-bed"->{allow(body,"code");UUID b=svc.addBed(a,id,text(body,"code"),now);send(x,201,"{\"bedId\":"+json(b.toString())+"}",rid);}
      case "assign"->{
