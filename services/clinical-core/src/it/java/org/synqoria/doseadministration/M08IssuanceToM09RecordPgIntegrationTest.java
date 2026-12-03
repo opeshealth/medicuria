@@ -28,7 +28,7 @@ import static org.synqoria.safety.SafetyPgFixture.*;
  */
 final class M08IssuanceToM09RecordPgIntegrationTest {
  private static void ready(){Assumptions.assumeTrue("1".equals(System.getenv("SYNQORIA_CC_PG_TEST")));}
- private static final Set<String> PRESCRIBER=Set.of("medication:read","medication:prescribe","medication:assess","medication:authorize","medication:lifecycle","medication:config:propose","medication:config:approve","medication:dose:issue");
+ private static final Set<String> PRESCRIBER=Set.of("medication:facility","medication:read","medication:prescribe","medication:assess","medication:authorize","medication:lifecycle","medication:config:propose","medication:config:approve","medication:dose:issue");
  private final DoseAdministrationPgFixture m=new DoseAdministrationPgFixture();
  private final SafetyPgFixture fx=m.fx;
  private final ModuleGate m08=new ModuleGate("M08",Map.of("SYNQORIA_M08_ENABLED","true","SYNQORIA_M08_AUTHORIZATION_REF",AUTH)::get);
@@ -103,7 +103,7 @@ final class M08IssuanceToM09RecordPgIntegrationTest {
   UUID p=fx.patient();m.assess(p);
   var in=new OrderInput(p,UUID.randomUUID(),entry,1,"routine",new Quantity(DOSE,UNITS,"U1"),new Coding(ROUTES,"R1"),new Coding("urn:synthetic:frequencies","F1"),false,null,new Quantity(new BigDecimal("10"),UNITS,"U1"),null,"Synthetic indication",null);
   UUID order=UUID.fromString((String)orders(prescriber).draft(prescriber,UUID.randomUUID(),in,fx.now).get("orderId"));
-  var chk=fx.who(Set.of("medication:order:check","medication:read"));orders(chk).independentCheck(chk,UUID.randomUUID(),order,1,fx.now);
+  var chk=fx.who(Set.of("medication:facility","medication:order:check","medication:read"));orders(chk).independentCheck(chk,UUID.randomUUID(),order,1,fx.now);
   var z=orders(prescriber).authorize(prescriber,UUID.randomUUID(),order,1,rev(p),null,fx.now);
   var o=new Authorized(order,((Long)z.get("version")).intValue(),p);UUID dose=issue(o,0);var a=m.nurse();
   List<DoseOrder> due=fx.inTx(a,c->adapter.dueDoses(c,a,p));

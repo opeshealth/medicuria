@@ -23,8 +23,8 @@ import static org.synqoria.safety.SafetyPgFixture.*;
  */
 final class MedicationContentBindingPgIntegrationTest {
  private static void ready(){Assumptions.assumeTrue("1".equals(System.getenv("SYNQORIA_CC_PG_TEST")));}
- private static final Set<String> PRESCRIBER=Set.of("medication:read","medication:prescribe","medication:assess","medication:authorize","medication:override","medication:lifecycle","medication:config:propose","medication:config:approve","medication:dose:issue");
- private static final Set<String> PHARMACY=Set.of("medication:release:request","medication:release:consume","medication:release:confirm","medication:release:read","medication:read");
+ private static final Set<String> PRESCRIBER=Set.of("medication:facility","medication:read","medication:prescribe","medication:assess","medication:authorize","medication:override","medication:lifecycle","medication:config:propose","medication:config:approve","medication:dose:issue");
+ private static final Set<String> PHARMACY=Set.of("medication:facility","medication:release:request","medication:release:consume","medication:release:confirm","medication:release:read","medication:read");
  private final DoseAdministrationPgFixture m=new DoseAdministrationPgFixture();
  private final SafetyPgFixture fx=m.fx;
  private final ModuleGate m08=new ModuleGate("M08",Map.of("SYNQORIA_M08_ENABLED","true","SYNQORIA_M08_AUTHORIZATION_REF",AUTH)::get);

@@ -95,3 +95,12 @@ M09 checks open only when the M30 connection (see the M08 document) and every `S
 * `medication_content_pins` records the content used for each check and each record.
 
 Limits: M36 supplies a verified patient-device association and numeric readings. It has no wristband text, lot or expiry. The journeys use in-memory peers with the published JSON shapes; no live M36 scanner or service run exists. The production chart does not yet mount these settings or tokens.
+
+## 2026-12-03: commands stay inside the session's patients
+Check, witness, administer, not-given and correct now apply the patient scope of the reads, on the server and before any lock. A nurse needs the patient in the care list, or `medication:facility` (the capability M08 uses). An empty list is no patient. Outside the scope the answer is `not_found`, nothing is written and the refusal is audited. Naming an own patient with a dose or check of a patient outside the scope also answers `not_found`; for a patient inside the scope `wrong_patient` is kept as the bedside safety message.
+
+An actor can replay its own committed command after the patient left its list. Policy commands name no patient and are unchanged. The synthetic nurse and witness already hold a care list, so no persona changes.
+
+**Before enabling M09:** make sure the care list of ward staff covers the patients they give medicines to, or grant `medication:facility` where policy allows ward-wide cover.
+
+Test: `DoseAdministrationPgIntegrationTest.everyCommandStaysInsideTheCareScopeOfTheSession`.

@@ -122,7 +122,7 @@ final class MedicationPgIntegrationTest {
   ready();s.configured();s.highAlert=true;var a=s.prescriber();UUID p=patient();s.assessAllergy(a,p);UUID enc=UUID.randomUUID();
   UUID o=id(s.svc(a).draft(a,UUID.randomUUID(),input(p,enc),s.now()),"orderId");long r=rev(p);
   refused("independent_check_required",()->s.svc(a).authorize(a,UUID.randomUUID(),o,1,r,null,s.now()));
-  var chk=s.fx.who(Set.of("medication:order:check","medication:read"));
+  var chk=s.fx.who(Set.of("medication:facility","medication:order:check","medication:read"));
   var selfDouble=s.fx.who(union(CAPS,Set.of("medication:order:check")));
   refused("maker_checker_violation",()->new MedicationJdbc(s.fx.scoped(a),s.on,drugs(s),s.evaluator).independentCheck(new TrustedAccessContext(a.tenantId(),a.facilityId(),a.actorId(),selfDouble.capabilities(),Set.of()),UUID.randomUUID(),o,1,s.now()));
   s.svc(chk).independentCheck(chk,UUID.randomUUID(),o,1,s.now());
@@ -263,7 +263,7 @@ final class MedicationPgIntegrationTest {
  // ------------------------------------------------------------------------------------------------ reconciliation
  private static ReconLine line(String disposition,boolean discrepancy){return new ReconLine("REPORTED","SYNTH-SRC",null,null,"Synthetic reported item","Synthetic dose text",Instant.parse("2026-11-01T08:00:00Z"),discrepancy,discrepancy?"Synthetic note":null,disposition);}
  @Test void reconciliationIsMakerCheckerAndUnresolvedLinesBlock()throws Exception{
-  ready();s.configured();var a=s.fx.who(union(CAPS,Set.of("medication:reconcile:check")));var b=s.fx.who(Set.of("medication:reconcile:check","medication:read"));UUID p=patient();UUID enc=UUID.randomUUID();
+  ready();s.configured();var a=s.fx.who(union(CAPS,Set.of("medication:reconcile:check")));var b=s.fx.who(Set.of("medication:facility","medication:reconcile:check","medication:read"));UUID p=patient();UUID enc=UUID.randomUUID();
   refused("invalid_reconciliation",()->s.svc(a).prepareReconciliation(a,UUID.randomUUID(),p,enc,List.of(new ReconLine("REPORTED",null,null,null,null,null,null,false,null,"CONTINUE")),s.now()));
   UUID r1=id(s.svc(a).prepareReconciliation(a,UUID.randomUUID(),p,enc,List.of(line("UNRESOLVED",true)),s.now()),"reconciliationId");
   refused("reconciliation_open",()->s.svc(a).prepareReconciliation(a,UUID.randomUUID(),p,enc,List.of(line("CONTINUE",false)),s.now()));
@@ -389,6 +389,49 @@ final class MedicationPgIntegrationTest {
   refused("permission_denied",()->s.svc(doctor).draft(doctor,UUID.randomUUID(),input(i.patient(),UUID.randomUUID()),s.now()));
   refused("permission_denied",()->s.rel(doctor).consume(doctor,UUID.randomUUID(),i.ticket(),i.dispense(),i.order().version(),DIGEST,s.now()));
  }
+ private static Set<String> scoped(Set<String> caps){Set<String> x=new HashSet<>(caps);x.remove(MedicationModel.FACILITY);return x;}
+ /** Two sessions with the same capabilities: the one whose care list holds the patient works, the other gets not_found for every command and writes nothing. An empty list is no patient. */
+ @Test void everyCommandStaysInsideTheCareScopeOfTheSession()throws Exception{
+  ready();s.configured();UUID p=patient();s.assessAllergy(s.prescriber(),p);Set<String> all=scoped(union(CAPS,union(RELEASE_CAPS,Set.of("medication:order:check","medication:reconcile:check"))));
+  var doctor=seeing(s.fx.who(all),p);var au=s.authorized(doctor,p);UUID recon=id(s.svc(doctor).prepareReconciliation(doctor,UUID.randomUUID(),p,UUID.randomUUID(),List.of(line("CONTINUE",false)),s.now()),"reconciliationId");
+  UUID dispense=UUID.randomUUID();UUID ticket=id(s.rel(doctor).issue(doctor,UUID.randomUUID(),au.order(),dispense,au.version(),p,DIGEST,unit("2"),s.now()),"ticketId");
+  UUID draft=id(s.svc(doctor).draft(doctor,UUID.randomUUID(),input(p,UUID.randomUUID()),s.now()),"orderId");
+  long before=writes(p),basis=rev(p);
+  for(var x:List.of(s.fx.who(all),seeing(s.fx.who(all),UUID.randomUUID()))){
+   refused("not_found",()->s.svc(x).draft(x,UUID.randomUUID(),input(p,UUID.randomUUID()),s.now()));
+   refused("not_found",()->s.svc(x).revise(x,UUID.randomUUID(),draft,1,input(p,UUID.randomUUID()),s.now()));
+   refused("not_found",()->s.svc(x).requestAssessment(x,UUID.randomUUID(),draft,1,s.now()));
+   refused("not_found",()->s.svc(x).independentCheck(x,UUID.randomUUID(),draft,1,s.now()));
+   refused("not_found",()->s.svc(x).authorize(x,UUID.randomUUID(),draft,1,basis,null,s.now()));
+   refused("not_found",()->s.svc(x).reassess(x,UUID.randomUUID(),au.order(),s.now()));
+   refused("not_found",()->s.svc(x).transition(x,UUID.randomUUID(),au.order(),au.version(),"CANCEL","SYNTH_REASON",s.now(),s.now()));
+   refused("not_found",()->s.svc(x).prepareReconciliation(x,UUID.randomUUID(),p,UUID.randomUUID(),List.of(line("CONTINUE",false)),s.now()));
+   refused("not_found",()->s.svc(x).decideReconciliation(x,UUID.randomUUID(),recon,"CONFIRM",null,s.now()));
+   refused("not_found",()->doses(x).issue(x,UUID.randomUUID(),au.order(),au.version(),List.of(T1),s.now()));
+   refused("not_found",()->s.rel(x).issue(x,UUID.randomUUID(),au.order(),UUID.randomUUID(),au.version(),p,DIGEST,unit("1"),s.now()));
+   refused("not_found",()->s.rel(x).consume(x,UUID.randomUUID(),ticket,dispense,au.version(),DIGEST,s.now()));
+   refused("not_found",()->s.rel(x).confirmHandover(x,UUID.randomUUID(),ticket,dispense,UUID.randomUUID(),s.now(),unit("1"),s.now()));
+   refused("not_found",()->s.rel(x).resolveStop(x,UUID.randomUUID(),ticket,dispense,"HANDOVER_DID_NOT_OCCUR",UUID.randomUUID(),s.now()));
+   refused("not_found",()->s.rel(x).byDispense(x,dispense));
+  }
+  assertEquals(before,writes(p),"a refused command wrote nothing");
+  assertTrue(n("SELECT count(*) FROM safety_command_audit WHERE patient_id=? AND detail_code='not_found'",p)>=28,"every refusal is audited");
+  // pharmacy holds no care list: medication:facility, and only that, opens the release path
+  var ph=s.fx.who(RELEASE_CAPS);assertEquals("AUTHORIZED_FOR_HANDOVER",s.rel(ph).consume(ph,UUID.randomUUID(),ticket,dispense,au.version(),DIGEST,s.now()).get("decision"));
+  s.rel(ph).confirmHandover(ph,UUID.randomUUID(),ticket,dispense,UUID.randomUUID(),s.now(),unit("2"),s.now());assertNotNull(s.rel(ph).byDispense(ph,dispense).get("handover"));
+  var elsewhere=s.fx.who(s.fx.tenant2,s.fx.fac3,union(CAPS,RELEASE_CAPS));refused("not_found",()->s.rel(elsewhere).consume(elsewhere,UUID.randomUUID(),ticket,dispense,au.version(),DIGEST,s.now()));
+ }
+ private static long writes(UUID p)throws Exception{return n("SELECT (SELECT count(*) FROM medication_orders WHERE patient_id=?)+(SELECT count(*) FROM medication_reconciliations WHERE patient_id=?)+(SELECT count(*) FROM medication_release_tickets WHERE patient_id=?)+(SELECT safety_revision FROM patient_safety_state WHERE patient_id=?)+(SELECT count(*) FROM medication_order_versions v JOIN medication_orders o USING(tenant_id,order_id) WHERE o.patient_id=?)",p,p,p,p,p);}
+ /** The same actor gets the stored result of its own committed command after the patient left its list; another actor, a changed request and a new command do not. */
+ @Test void anActorReplaysOnlyItsOwnCommandAfterThePatientLeftItsList()throws Exception{
+  ready();s.configured();UUID p=patient();s.assessAllergy(s.prescriber(),p);var caps=scoped(CAPS);var in=seeing(s.fx.who(caps),p);UUID cmd=UUID.randomUUID();var order=input(p,UUID.randomUUID());
+  var one=s.svc(in).draft(in,cmd,order,s.now());var out=seeing(in);var again=s.svc(out).draft(out,cmd,order,s.now());
+  assertEquals(one.get("orderId"),again.get("orderId"));assertEquals(true,again.get("replay"));
+  refused("command_id_reused",()->s.svc(out).draft(out,cmd,input(p,UUID.randomUUID()),s.now()));
+  refused("not_found",()->s.svc(out).draft(out,UUID.randomUUID(),order,s.now()));
+  var stranger=s.fx.who(caps);refused("not_found",()->s.svc(stranger).draft(stranger,cmd,order,s.now()));
+  assertEquals(1,n("SELECT count(*) FROM medication_orders WHERE patient_id=?",p));
+ }
  @SuppressWarnings("unchecked") private Map<String,Object> fulfilment(TrustedAccessContext a,Issued i){return ((List<Map<String,Object>>)s.svc(a).detail(a,i.order().order()).get("fulfilment")).get(0);}
 
  // ------------------------------------------------------------------------------------------------ dose issuance (M09 DoseOrderPort)
@@ -438,7 +481,7 @@ final class MedicationPgIntegrationTest {
   assertEquals("HELD",held.status());assertEquals(au.version()+1,held.orderVersion(),"the current version, so a stale M09 check is refused");
  }
  @Test void lockDoseReportsTheHighAlertFlagAndRefusesWhenDark()throws Exception{
-  ready();s.configured();s.highAlert=true;var a=s.prescriber();var chk=s.fx.who(Set.of("medication:order:check","medication:read"));UUID p=patient();s.assessAllergy(a,p);
+  ready();s.configured();s.highAlert=true;var a=s.prescriber();var chk=s.fx.who(Set.of("medication:facility","medication:order:check","medication:read"));UUID p=patient();s.assessAllergy(a,p);
   UUID o=id(s.svc(a).draft(a,UUID.randomUUID(),input(p,UUID.randomUUID()),s.now()),"orderId");s.svc(chk).independentCheck(chk,UUID.randomUUID(),o,1,s.now());s.svc(a).authorize(a,UUID.randomUUID(),o,1,rev(p),null,s.now());
   UUID dose=firstDose(doses(a).issue(a,UUID.randomUUID(),o,2,List.of(T1),s.now()));
   assertEquals(Set.of(MedicationDoses.HIGH_ALERT_FLAG),s.fx.inTx(a,c->doses(a).lockDose(c,a,dose)).orElseThrow().alertFlags());

@@ -124,3 +124,12 @@ Outcomes: a fired CRITICAL rule rejects the order and cannot be overridden. A fi
 `V147` stores the activation, its predecessor, the version and the definition hash for every assessment (`medication_content_pins`, append-only, FORCE RLS). Later activations and rollbacks do not change earlier pins. `contracts/m30-rule-engine-vectors.json` keeps this evaluator and the M30 evaluator in agreement.
 
 Tests: `MedicationContentBindingPgIntegrationTest`, `M30RuleEngineVectorsTest`, `ServiceReaderTest`. The PostgreSQL journeys use in-memory peers with the published M30 and M36 JSON shapes; no live M30 to M08 run exists. The production chart does not yet mount these settings or tokens.
+
+## 2026-12-03: commands stay inside the session's patients
+Every M08 command now applies the patient scope of the reads, on the server and before any lock. A session reaches the patients of its care list; an empty list is no patient. `medication:facility` opens facility-wide work and is held in addition to the capability of the action, as M11 does with `lab:facility`. Outside the scope the answer is `not_found`, nothing is written and the refusal is audited. `GET /release-decisions/by-dispense` follows the same rule.
+
+An actor can replay its own committed command after the patient left its list. It gets the stored result. A new command, a changed request or another actor gets a refusal.
+
+**Before enabling M08:** grant `medication:facility` to pharmacy and release staff and to any service identity that calls the release routes. Prescribers keep their care list. The synthetic prescriber already holds a care list, so no synthetic persona changes. The synthetic pharmacist has no clinical roster entry.
+
+Standards used as the default: HL7 FHIR R4 patient compartment, and least privilege (NIST SP 800-53 AC-6). Tests: `MedicationPgIntegrationTest.everyCommandStaysInsideTheCareScopeOfTheSession` and `anActorReplaysOnlyItsOwnCommandAfterThePatientLeftItsList`.

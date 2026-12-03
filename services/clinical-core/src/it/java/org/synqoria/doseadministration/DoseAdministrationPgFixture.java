@@ -14,7 +14,7 @@ import static org.synqoria.safety.SafetyPgFixture.*;
 /** M09 test support. OBVIOUSLY SYNTHETIC (urn:synthetic:*, zero-meaning numbers): none of this is a clinical value and none of it ships. The in-memory order stands in for M08, which has no implementation yet. */
 final class DoseAdministrationPgFixture {
  static final String MEDS="urn:synthetic:medications",UNITS="urn:synthetic:units",ROUTES="urn:synthetic:routes",SITES="urn:synthetic:sites",INPUT="m07.allergy_status",PRIV="SYNTHETIC_ADMINISTER",FLAG="SYNTHETIC_ALERT",DOWNTIME="SYNTHETIC-DOWNTIME-PROC-1";
- static final Set<String> CAPS=Set.of("medication:read","medication:check","medication:administer","medication:dose:outcome","medication:witness","medication:correct");
+ static final Set<String> CAPS=Set.of("medication:facility","medication:read","medication:check","medication:administer","medication:dose:outcome","medication:witness","medication:correct");
  static final Coded MED=new Coded(MEDS,"M1"),UNIT=new Coded(UNITS,"U1"),ROUTE=new Coded(ROUTES,"R1"),SITE=new Coded(SITES,"S1");
  static final BigDecimal DOSE=new BigDecimal("7");
  /** The in-memory order stands in for M08 and is not under review unless a test says so. Real M08 assessed revisions are exercised in M08IssuanceToM09RecordPgIntegrationTest. */

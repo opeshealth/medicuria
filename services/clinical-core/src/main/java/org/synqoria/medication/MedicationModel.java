@@ -16,6 +16,9 @@ import org.synqoria.safety.SafetyRefused;
 public final class MedicationModel {
  private MedicationModel(){}
  public static final String MODULE="M08",ENTITY_TYPE="medication_order",INPUT_ACTIVE_ORDERS="medication.active_orders",INPUT_RECONCILED="medication.reconciled_history",RECON_ENTITY="medication_reconciliation";
+ /** Facility-wide pharmacy, release and ward work. Held IN ADDITION to the capability of the action, as M11 does with lab:facility. Without it a session reaches only the patients of its own care list, and an empty list is no patient (PatientCareScopePort). */
+ public static final String FACILITY="medication:facility";
+ public static boolean inScope(org.synqoria.security.TrustedAccessContext a,UUID patient){return a.capabilities().contains(FACILITY)||a.permittedPatientIds().contains(patient);}
  public static final Set<String> PRIORITIES=Set.of("routine","urgent","asap","stat"),SOURCES=Set.of("REPORTED","PRESCRIBED","EXTERNAL"),DISPOSITIONS=Set.of("CONTINUE","CHANGE","STOP","UNRESOLVED"),
   STOP_OUTCOMES=Set.of("HANDOVER_DID_NOT_OCCUR","HANDOVER_OCCURRED");
  public static final Set<String> TRANSITIONS=Set.of("HOLD","COMPLETE","DISCONTINUE","CANCEL");

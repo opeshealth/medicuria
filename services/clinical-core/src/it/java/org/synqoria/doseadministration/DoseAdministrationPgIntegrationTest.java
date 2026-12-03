@@ -199,6 +199,33 @@ final class DoseAdministrationPgIntegrationTest {
   var due=m.dose(p,Set.of());refused("permission_denied",()->m.svc(doctor).check(doctor,UUID.randomUUID(),check(due),fx.now));
  }
 
+ private static Set<String> ward(){Set<String> x=new HashSet<>(CAPS);x.remove("medication:facility");return x;}
+ /** Two nurses with the same capabilities and professional grant: the one caring for the patient records the dose, the other gets not_found for every command and writes nothing. */
+ @Test void everyCommandStaysInsideTheCareScopeOfTheSession()throws Exception{
+  ready();m.setup(false);UUID p=assessed(),q=assessed();var own=seeing(m.grant(fx.who(ward())),p);var o=m.dose(p,Set.of());UUID cmd=UUID.randomUUID();
+  var ck=checked(own,o);var in=give(o,ck.checkId(),ck.safetyRevision(),null,fx.now);assertEquals("ADMINISTERED",m.svc(own).administer(own,cmd,in,fx.now).outcome());
+  var due=m.dose(p,Set.of());var dueCheck=checked(own,due);
+  for(var x:List.of(m.grant(fx.who(ward())),seeing(m.grant(fx.who(ward())),q))){
+   refused("not_found",()->m.svc(x).check(x,UUID.randomUUID(),check(due),fx.now));
+   refused("not_found",()->m.svc(x).witness(x,UUID.randomUUID(),new WitnessInput(due.doseId(),p,"ADMINISTRATION",dueCheck.checkId()),fx.now));
+   refused("not_found",()->m.svc(x).administer(x,UUID.randomUUID(),give(due,dueCheck.checkId(),dueCheck.safetyRevision(),null,fx.now),fx.now));
+   refused("not_found",()->m.svc(x).recordNotGiven(x,UUID.randomUUID(),new NotGivenInput(due.doseId(),p,1,"HELD","SYNTHETIC_HOLD",null,null,fx.now),fx.now));
+   refused("not_found",()->m.svc(x).correct(x,UUID.randomUUID(),o.doseId(),0,new CorrectionInput("ENTERED_IN_ERROR","SYNTHETIC_FIX",null,null,null,null,null,null),fx.now));
+   refused("not_found",()->m.svc(x).administer(x,cmd,in,fx.now));   // another actor's command id is not a way in
+  }
+  // naming a patient of one's own list does not confirm a dose or check of a patient outside it
+  var other=seeing(m.grant(fx.who(ward())),q);
+  refused("not_found",()->m.svc(other).check(other,UUID.randomUUID(),new CheckInput(due.doseId(),q,1,"SYNTHETIC_SCAN","SYNTHETIC-SCAN-0001",MED,DOSE,UNIT,ROUTE),fx.now));
+  refused("not_found",()->m.svc(other).check(other,UUID.randomUUID(),new CheckInput(o.doseId(),q,1,"SYNTHETIC_SCAN","SYNTHETIC-SCAN-0001",MED,DOSE,UNIT,ROUTE),fx.now));
+  refused("not_found",()->m.svc(other).witness(other,UUID.randomUUID(),new WitnessInput(due.doseId(),q,"ADMINISTRATION",dueCheck.checkId()),fx.now));
+  assertEquals(0L,records(due.doseId()));assertEquals(0L,events(due.doseId()));assertEquals(1L,records(o.doseId()));
+  assertEquals(0L,count("SELECT count(*) FROM medication_dose_corrections WHERE dose_id=?",o.doseId()));assertEquals(0L,count("SELECT count(*) FROM medication_dose_witness_attestations WHERE dose_id=?",due.doseId()));
+  // the actor's own replay survives the end of the assignment; a new command does not
+  var left=seeing(own);assertTrue(m.svc(left).administer(left,cmd,in,fx.now).replayed());
+  refused("not_found",()->m.svc(left).administer(left,UUID.randomUUID(),give(due,dueCheck.checkId(),dueCheck.safetyRevision(),null,fx.now),fx.now));
+  assertEquals("ADMINISTERED",m.svc(own).administer(own,UUID.randomUUID(),give(due,dueCheck.checkId(),dueCheck.safetyRevision(),null,fx.now),fx.now).outcome());
+ }
+
  @Test void t09CrossTenantFacilityAndPatientIsolation()throws Exception{
   ready();m.setup(false);UUID p=assessed();var a=m.nurse();var o=m.dose(p,Set.of());UUID d=given(a,o);
   var fac2=seeing(m.nurse(fx.tenant,fx.fac2),p);var other=seeing(m.nurse(fx.tenant2,fx.fac3),p);
