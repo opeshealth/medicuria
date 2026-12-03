@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-02T22:05:26+00:00",
-  "mainShaInspected": "e28df8f792c41726bd50047c30a2bd18841ac8b5",
+  "generatedAtUtc": "2026-12-02T23:23:39+00:00",
+  "mainShaInspected": "d4a6361812cff68ea1f053349972991ec637fb9d",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 19
+    "openPrs": 22
   },
   "activeWork": {
     "claude": {
@@ -235,17 +235,9 @@
       "draft": false
     },
     {
-      "number": 483,
-      "title": "M13: recover prescribing stop confirmations after outages",
-      "head": "94f84b01d588bb1b8afdf18a5e7e9cc8ad6b3425",
-      "branch": "codex/m13-stop-confirmation-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 485,
       "title": "Resume bounded M28 outbox scans across restarts",
-      "head": "d737ec84607ced951e4c330effdea903fde89bef",
+      "head": "d1a8d3135f86a0d1edf3037baa91dcab548fea56",
       "branch": "codex/m28-resume-analytics-feed-2026-11-29",
       "base": "main",
       "draft": false
@@ -253,7 +245,7 @@
     {
       "number": 488,
       "title": "Fix production worker credentials and gated service image startup",
-      "head": "414b96b3373f93466d3dfaf7c6d76e63d40aa019",
+      "head": "907d88a4f50751fe880c1980f4b3152325fc497d",
       "branch": "codex/production-worker-startup-2026-11-29",
       "base": "main",
       "draft": false
@@ -261,7 +253,7 @@
     {
       "number": 501,
       "title": "Keep workforce skip links visible above scrolled content",
-      "head": "4df2c444b61eb530894392f7977130e527517114",
+      "head": "917191974f7ef0a6d4dc72f948aef9f17bab00df",
       "branch": "codex/shared-workforce-skip-focus-2026-11-29",
       "base": "main",
       "draft": false
@@ -269,7 +261,7 @@
     {
       "number": 502,
       "title": "Exercise prescribing navigation and verify the closed medication gate separately",
-      "head": "c98236544569b33af3e5878fdb901e4f25bd143d",
+      "head": "44d31c1c5c0e3f4f33fdb573aba9ecba89d3ad77",
       "branch": "codex/m08-medication-navigation-evidence",
       "base": "main",
       "draft": false
@@ -285,7 +277,7 @@
     {
       "number": 505,
       "title": "Reproduce lost allergy withdrawal across clinical and nutrition services",
-      "head": "ff4de2b6baef69aaf3afd71e61c0cc8ae085e5d2",
+      "head": "5ebd3c8b8acc8ac139b47a99b44a967b7e2fe7f0",
       "branch": "codex/m07-m26-withdrawal-evidence",
       "base": "main",
       "draft": true
@@ -299,17 +291,9 @@
       "draft": false
     },
     {
-      "number": 507,
-      "title": "Show a usable bilingual recovery page when direct staff sign-in fails",
-      "head": "0121adff509940bb75c11240f1fc88d68b95df84",
-      "branch": "codex/login-issuer-outage-recovery-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 508,
       "title": "M34 harden bounded audit manifests and relay poll health",
-      "head": "f29b57be7c1485b30e616b97fe047b92a46e0c92",
+      "head": "445ea1e6b2eec6e8272f8f4165f10985336e361b",
       "branch": "codex/m34-bounded-audit-health-2026-11-29",
       "base": "main",
       "draft": false
@@ -317,7 +301,7 @@
     {
       "number": 509,
       "title": "Enforce patient scope and verified panel completeness in laboratory workflows",
-      "head": "92ad4ae5c8fa8979e9ab4b521d19266c51883a9f",
+      "head": "356ad7f058bec89f0a3732d113c24b1d3b6c5528",
       "branch": "codex/m11-patient-scoped-queues",
       "base": "main",
       "draft": false
@@ -325,16 +309,8 @@
     {
       "number": 510,
       "title": "M33 enforce administrative revocation on scoped P03 staff sessions",
-      "head": "da2e6442f8105f1dea031f8f0cf27c5869ea5de9",
+      "head": "7a619f00256c30f547ff21b50421b6bb04abbe14",
       "branch": "codex/m33-admin-session-revocation-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 512,
-      "title": "Require owner-confirmed specialty record links",
-      "head": "4b16529b37a398f6d433ec65979d6a942b833110",
-      "branch": "codex/m17-owner-correlation-2026-11-29",
       "base": "main",
       "draft": false
     },
@@ -365,16 +341,64 @@
     {
       "number": 517,
       "title": "Audit Medicuria workflows, UI and release blockers across all 40 modules",
-      "head": "b3c3177d10e918dfbc3fa821433af24414568c59",
+      "head": "95d60989bebd056cfade573674a18634dfcd898a",
       "branch": "codex/medicuria-platform-audit-2026-12-02",
       "base": "main",
-      "draft": true
+      "draft": false
     },
     {
       "number": 518,
       "title": "M15: refuse a transfusion start when its crossmatch has expired or been withdrawn",
-      "head": "20cf0a8b546345553279a2d0293d73431da99df7",
+      "head": "8c60fa80c2fd0c6ac57f39d40b8681a4ccc684a2",
       "branch": "claude/m15-administration-compatibility-recheck",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 521,
+      "title": "M38: keep mobile record selection current and reach every queued record",
+      "head": "c4ad7a4e707e4bde7ba28fa40fee21b1c6a2735c",
+      "branch": "claude/m38-mobile-queue",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 522,
+      "title": "M22: quarantine returned stock until an independent disposition",
+      "head": "5d73cd7bb8661d53891b567a6e9fc73b06a980ec",
+      "branch": "claude/m22-damaged-returns",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 523,
+      "title": "M18: bind a patient reply to the displayed conversation and its care team",
+      "head": "f10404191a8aaf5693969a43cfa47cdf444c4a8f",
+      "branch": "claude/m18-thread-reply",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 524,
+      "title": "M40: measure the recovery point from the last recovered transaction",
+      "head": "224229323fa91c33ac8e7e911e9e3249f57c0234",
+      "branch": "claude/m40-rpo",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 525,
+      "title": "M19: settle cash refunds only from an open drawer in the refund currency",
+      "head": "904eea835d90065b012fe4755ce09fbd5c4f0963",
+      "branch": "claude/m19-refund-currency",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 526,
+      "title": "M26: record an escalation time only when an incident was escalated",
+      "head": "9c316caac603a08750384f655a9ceee2bdbc1340",
+      "branch": "claude/m26-escalation-time",
       "base": "main",
       "draft": false
     }
@@ -612,13 +636,14 @@
     },
     {
       "id": "M13",
-      "codeSignals": 7,
+      "codeSignals": 8,
       "exampleSourcePaths": [
         "services/pharmacy-core/db/migration/V001__m13_foundation_governed_configuration_audit.sql",
         "services/pharmacy-core/db/migration/V002__m13_medication_stock_ledger.sql",
         "services/pharmacy-core/db/migration/V003__m13_dispensing_release_handover.sql",
         "services/pharmacy-core/db/migration/V004__m13_dispense_unit_system.sql",
         "services/pharmacy-core/db/migration/V005__m13_feed_relay_and_stop_serialization.sql",
+        "services/pharmacy-core/db/migration/V006__m13_stop_confirmations.sql",
         "services/pharmacy-core/db/runtime-authority/R001__m13_runtime_authority.sql",
         "services/pharmacy-core/db/runtime-authority/R002__m13_feed_relay_authority.sql"
       ],
@@ -679,10 +704,11 @@
     },
     {
       "id": "M17",
-      "codeSignals": 2,
+      "codeSignals": 3,
       "exampleSourcePaths": [
         "services/specialty-core/db/migration/V100__m17_specialty_episode_core.sql",
-        "services/specialty-core/db/migration/V101__m17_specialty_configuration_followups_links.sql"
+        "services/specialty-core/db/migration/V101__m17_specialty_configuration_followups_links.sql",
+        "services/specialty-core/db/migration/V102__m17_owner_attested_links.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",

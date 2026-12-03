@@ -56,3 +56,16 @@ Requires Issue #71 authorization first. Configuration: `SYNQORIA_M13_ENABLED=tru
 1. Source attribution under Issue #71. 2. State machine against architecture 22.2 and contract v1, especially M13's local expiry refusal and that a denial may report a newer safety revision. 3. FEFO semantics: an item expiring today is treated as ineligible, a dispense draws one batch, and there is no FEFO override. 4. Whether a single person may quarantine or recall. 5. Reconciliation outcomes and who may propose and confirm them. 6. RLS policies, grants and the trigger guards in V001-V003 and R001. 7. Audit chain and authorization reference recording. 8. The M22 boundary questions in the requirement map section 5.
 
 Clinical content NOT supplied (empty governed configuration; the module refuses without it): controlled-medicine classification and witness rules, dispensing limits per product, movement reason codes, recipient and preparation checks, unconfirmed-consumption and escalation timers.
+
+
+## 2026-11-29 stop confirmation recovery
+
+M13-S05 records two decisions separately. Two authorized staff reconcile the physical outcome locally. The prescribing service then acknowledges that outcome against its single stop record for the release ticket. A network interruption can leave the local decision complete while the prescribing service still needs confirmation.
+
+Apply pharmacy migration V006 before deploying the updated service. It adds two timestamps to the existing cell-scoped dispensing table and indexes for the pending work. Historical resolved stops with no receipt remain available for an idempotent retry. A matching response from M08 sets the confirmation timestamp and writes an audit event. Existing human decisions, the physical handover and the stock ledger provide the evidence for every retry.
+
+On **Dispensing exceptions**, select a row marked **Stop confirmation pending** and choose **Retry stop confirmation**. Staff returning on the next shift authenticate under their own permissions. The message retains the original independent resolver. A denied or unavailable peer leaves the row pending. A confirmed row displays **Stop confirmed**. On the French workstation, the action is **Réessayer la confirmation de l’arrêt**.
+
+The existing authenticated server endpoint `POST /api/v1/pharmacy/exceptions/sweep` retries up to five pending stops per new idempotency key in the caller’s facility. Replaying a key retains its selected batch. The response includes counts for selected and confirmed stops. Timer configuration governs the existing exception timers. An installation that needs unattended retries must provision an authorized caller and invocation schedule. Never persist a staff access token for a future shift.
+
+Verification spans the real M08 HTTP handler, M13 Spring application contexts, separate PostgreSQL databases and a controlled TLS response interruption. The issuer is synthetic. The independent M13 acceptance matrix remains open.

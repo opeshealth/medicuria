@@ -101,10 +101,14 @@ public final class M14Service {
   });
  }
  private void audit(Actor a,Object commandId,UUID caseId,String subject,String action,String from,String to,Long ver,Map<String,Object> detail){
+  audit(a,commandId,caseId,subject,action,from,to,ver,detail,Map.of());
+ }
+ /** routing: opaque identifiers only (never clinical text) that let an outbox consumer reach the right person. */
+ private void audit(Actor a,Object commandId,UUID caseId,String subject,String action,String from,String to,Long ver,Map<String,Object> detail,Map<String,Object> routing){
   UUID id=UUID.randomUUID();
   jdbc.update("INSERT INTO synqoria_operations.m14_audit_events(event_id,cell_id,facility_id,case_id,subject,action,from_state,to_state,case_version,actor_id,command_id,detail_digest) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
    id,a.cell(),a.facility(),caseId,subject,action,from,to,ver,a.actor(),uuid(commandId,"idempotency_key_required"),sha(json.writeValueAsString(new TreeMap<>(detail))));
-  Map<String,Object> p=new LinkedHashMap<>();if(caseId!=null)p.put("caseId",caseId.toString());p.put("action",action);if(to!=null)p.put("state",to);if(ver!=null)p.put("version",ver);
+  Map<String,Object> p=new LinkedHashMap<>();if(caseId!=null)p.put("caseId",caseId.toString());p.put("action",action);if(to!=null)p.put("state",to);if(ver!=null)p.put("version",ver);p.putAll(routing);
   jdbc.update("INSERT INTO synqoria_operations.m14_outbox(event_id,cell_id,facility_id,event_type,payload) VALUES(?,?,?,?,?::jsonb)",
    id,a.cell(),a.facility(),"m14."+action.toLowerCase(Locale.ROOT),json.writeValueAsString(p));
  }
@@ -256,7 +260,10 @@ public final class M14Service {
    m.put("intraop",rows("SELECT event_id AS \"eventId\",event_kind AS \"eventKind\",staff_id AS \"staffId\",item_code AS \"itemCode\",text_value AS \"value\",note,count_before AS \"countBefore\",count_after AS \"countAfter\",recorded_at AS \"recordedAt\" FROM synqoria_operations.m14_intraop_events"+w+"ORDER BY recorded_at",k));
    m.put("outcome",rows("SELECT completed_at AS \"completedAt\",summary,recorded_by AS \"recordedBy\" FROM synqoria_operations.m14_operative_outcomes"+w,k).stream().findFirst().orElse(null));
    m.put("recovery",rows("SELECT criterion_code AS \"criterionCode\",met,observation,assessed_by AS \"assessedBy\",assessed_at AS \"assessedAt\" FROM synqoria_operations.m14_recovery_assessments"+w+"ORDER BY assessed_at",k));
-   m.put("handover",rows("SELECT destination_code AS \"destinationCode\",receiver_name AS \"receiverName\",receiver_id AS \"receiverId\",completed_by AS \"completedBy\",completed_at AS \"completedAt\" FROM synqoria_operations.m14_handovers"+w,k).stream().findFirst().orElse(null));
+   m.put("canRequestHandover",a.permissions().contains("m14:handover"));
+   m.put("handoverRequest",latestHandover(a,caseId).orElse(null));
+   m.put("handoverHistory",rows("SELECT revision,destination_code AS \"destinationCode\",receiver_id AS \"receiverId\",receiver_name AS \"receiverName\",submitted_by AS \"submittedBy\",submitted_at AS \"submittedAt\",reassign_reason AS \"reassignReason\" FROM synqoria_operations.m14_handover_requests"+w+"ORDER BY revision",k));
+   m.put("handover",rows("SELECT identity_confirmed AS \"identityConfirmed\",read_back AS \"readBack\",acknowledged_by AS \"acknowledgedBy\",destination_code AS \"destinationCode\",receiver_name AS \"receiverName\",receiver_id AS \"receiverId\",completed_by AS \"completedBy\",completed_at AS \"completedAt\" FROM synqoria_operations.m14_handovers"+w,k).stream().findFirst().orElse(null));
    m.put("audit",rows("SELECT action,from_state AS \"fromState\",to_state AS \"toState\",case_version AS version,actor_id AS \"actorId\",occurred_at AS \"occurredAt\" FROM synqoria_operations.m14_audit_events"+w+"ORDER BY occurred_at LIMIT 200",k));
    return m;
   });
@@ -401,15 +408,83 @@ public final class M14Service {
    return Map.of("assessmentId",id.toString(),"met",met);
   });
  }
- public Map<String,Object> completeHandover(Actor a,UUID caseId,Map<String,Object> b){
+ private Optional<Map<String,Object>> latestHandover(Actor a,UUID caseId){
+  return rows("SELECT request_id AS \"requestId\",revision,destination_code AS \"destinationCode\",receiver_id AS \"receiverId\","+
+   "receiver_name AS \"receiverName\",submitted_by AS \"submittedBy\",submitted_at AS \"submittedAt\",situation,background,assessment,recommendation,"+
+   "synqoria_operations.m14_receiver_on_shift(cell_id,facility_id,receiver_id) AS \"receiverOnShift\",receiver_id=? AS \"isReceiver\" FROM synqoria_operations.m14_handover_requests "+
+   "WHERE cell_id=? AND facility_id=? AND case_id=? ORDER BY revision DESC LIMIT 1",a.actor(),a.cell(),a.facility(),caseId).stream().findFirst();
+ }
+ private void bindHandoverActor(Actor a){
+  jdbc.queryForObject("SELECT set_config('synqoria.m14_actor',?,true)",String.class,a.actor().toString());
+ }
+ /** Staff the roster shows as current, active, on shift here and able to receive. Identifiers only: this service holds no staff names. */
+ public List<Map<String,Object>> handoverReceivers(Actor a){
+  a.require("m14:handover");
+  return store.scoped(a,()->rows("SELECT actor_id AS \"receiverId\",shift_until AS \"shiftUntil\" FROM synqoria_operations.workforce_grants "+
+   "WHERE cell_id=? AND facility_id=? AND actor_id<>? AND synqoria_operations.m14_receiver_on_shift(cell_id,facility_id,actor_id) ORDER BY actor_id LIMIT 500",a.cell(),a.facility(),a.actor()));
+ }
+ /** Handovers currently awaiting the signed-in receiver. Needs only m14:receive, so ward staff do not need the theatre record. */
+ public List<Map<String,Object>> incomingHandovers(Actor a){
+  a.require("m14:receive");
+  return store.scoped(a,()->rows("SELECT r.request_id AS \"requestId\",r.case_id AS \"caseId\",c.version,c.patient_ref AS \"patientRef\",c.procedure_code AS \"procedureCode\",c.laterality,"+
+   "r.destination_code AS \"destinationCode\",r.receiver_name AS \"receiverName\",r.submitted_by AS \"submittedBy\",r.submitted_at AS \"submittedAt\","+
+   "r.situation,r.background,r.assessment,r.recommendation FROM synqoria_operations.m14_handover_requests r "+
+   "JOIN synqoria_operations.m14_cases c ON c.cell_id=r.cell_id AND c.facility_id=r.facility_id AND c.case_id=r.case_id AND c.state='RECOVERY' "+
+   "WHERE r.cell_id=? AND r.facility_id=? AND r.receiver_id=? AND r.revision=(SELECT max(x.revision) FROM synqoria_operations.m14_handover_requests x "+
+   "WHERE x.cell_id=r.cell_id AND x.facility_id=r.facility_id AND x.case_id=r.case_id) ORDER BY r.submitted_at,r.request_id LIMIT 200",a.cell(),a.facility(),a.actor()));
+ }
+ /**
+  * Queues an M37 internal message to the named receiver through the existing message path (its own audit, outbox and delivery queue) in
+  * the caller's transaction. It carries no patient or clinical content. The sender needs no general m37 permission for this one message.
+  */
+ private void notifyReceiver(Actor a,UUID requestId,UUID receiverId){
+  store.create(new Actor(a.actor(),a.cell(),a.facility(),Set.of("m37:create")),"M37",new OperationsApi.NewItem("MESSAGE",Map.of(
+   "title","Surgical handover awaiting acknowledgement","recipientRef",receiverId.toString(),"templateRef","M14_HANDOVER_REQUEST","channel","internal"),requestId));
+ }
+ public Map<String,Object> requestHandover(Actor a,UUID caseId,Map<String,Object> b){
   a.require("m14:handover");
   String dest=code(b.get("destinationCode"),"invalid_destination"),receiver=text(b.get("receiverName"),"invalid_receiver",200,true);
-  UUID receiverId=b.get("receiverId")==null?null:uuid(b.get("receiverId"),"invalid_receiver");
-  Map<String,Object> req=new LinkedHashMap<>();req.put("case",caseId.toString());req.put("dest",dest);req.put("receiver",receiver);req.put("rid",receiverId==null?"":receiverId.toString());req.put("v",version(b.get("expectedVersion")));
-  return cmd(a,b.get("commandId"),"HANDOVER",req,()->{
+  UUID receiverId=uuid(b.get("receiverId"),"invalid_receiver");
+  if(receiverId.equals(a.actor()))throw new WorkflowViolation("independent_receiver_required");
+  UUID previous=b.get("previousRequestId")==null?null:uuid(b.get("previousRequestId"),"invalid_request");
+  String[] parts={"situation","background","assessment","recommendation"},sbar=new String[4];
+  for(int i=0;i<4;i++)sbar[i]=text(b.get(parts[i]),"invalid_sbar",1000,true);
+  String reason=text(b.get("reassignReason"),"invalid_reassign_reason",500,previous!=null);
+  if(previous==null?reason!=null:reason.length()<8)throw new WorkflowViolation("invalid_reassign_reason");
+  Map<String,Object> req=new LinkedHashMap<>();for(int i=0;i<4;i++)req.put(parts[i],sbar[i]);req.put("reason",reason==null?"":reason);
+  req.put("case",caseId.toString());req.put("dest",dest);req.put("receiver",receiver);req.put("rid",receiverId.toString());req.put("previous",previous==null?"":previous.toString());req.put("v",version(b.get("expectedVersion")));
+  return cmd(a,b.get("commandId"),"REQUEST_HANDOVER",req,()->{
    var c=lockCase(a,caseId,true);expect(c,b.get("expectedVersion"),"RECOVERY");
-   jdbc.update("INSERT INTO synqoria_operations.m14_handovers(cell_id,facility_id,case_id,destination_code,receiver_name,receiver_id,completed_by) VALUES(?,?,?,?,?,?,?)",
-    a.cell(),a.facility(),caseId,dest,receiver,receiverId,a.actor());
+   var prior=latestHandover(a,caseId);
+   if(!Objects.equals(prior.map(r->r.get("requestId")).orElse(null),previous==null?null:previous.toString()))
+    throw new WorkflowViolation("stale_handover_request");
+   long revision=prior.map(r->((Number)r.get("revision")).longValue()+1).orElse(1L);
+   UUID requestId=UUID.randomUUID();
+   bindHandoverActor(a);
+   jdbc.update("INSERT INTO synqoria_operations.m14_handover_requests(cell_id,facility_id,case_id,request_id,revision,submitted_by,receiver_id,receiver_name,destination_code,situation,background,assessment,recommendation,reassign_reason) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    a.cell(),a.facility(),caseId,requestId,revision,a.actor(),receiverId,receiver,dest,sbar[0],sbar[1],sbar[2],sbar[3],reason);
+   Map<String,Object> routing=new LinkedHashMap<>(Map.of("requestId",requestId.toString(),"receiverId",receiverId.toString()));
+   prior.ifPresent(r->routing.put("previousReceiverId",r.get("receiverId")));
+   notifyReceiver(a,requestId,receiverId);
+   audit(a,b.get("commandId"),caseId,requestId.toString(),previous==null?"HANDOVER_REQUESTED":"HANDOVER_REASSIGNED","RECOVERY","RECOVERY",version(b.get("expectedVersion")),req,routing);
+   return Map.of("requestId",requestId.toString(),"state","RECOVERY","version",version(b.get("expectedVersion")));
+  });
+ }
+ public Map<String,Object> acknowledgeHandover(Actor a,UUID caseId,Map<String,Object> b){
+  a.require("m14:receive");
+  UUID requestId=uuid(b.get("requestId"),"invalid_request");
+  if(!Boolean.TRUE.equals(b.get("identityConfirmed")))throw new WorkflowViolation("identity_confirmation_required");
+  String readBack=text(b.get("readBack"),"invalid_read_back",1000,true);
+  Map<String,Object> req=Map.of("case",caseId.toString(),"requestId",requestId.toString(),"readBack",readBack,"v",version(b.get("expectedVersion")));
+  return cmd(a,b.get("commandId"),"ACK_HANDOVER",req,()->{
+   var c=lockCase(a,caseId,true);expect(c,b.get("expectedVersion"),"RECOVERY");
+   var pending=latestHandover(a,caseId).orElseThrow(()->new WorkflowViolation("stale_handover_request"));
+   if(!requestId.toString().equals(pending.get("requestId")))throw new WorkflowViolation("stale_handover_request");
+   if(!Boolean.TRUE.equals(pending.get("isReceiver")))throw new WorkflowViolation("assigned_receiver_required");
+   bindHandoverActor(a);
+   jdbc.update("INSERT INTO synqoria_operations.m14_handovers(cell_id,facility_id,case_id,destination_code,receiver_name,receiver_id,completed_by,request_id,acknowledged_by,identity_confirmed,read_back) "+
+    "SELECT cell_id,facility_id,case_id,destination_code,receiver_name,receiver_id,submitted_by,request_id,?,true,? FROM synqoria_operations.m14_handover_requests "+
+    "WHERE cell_id=? AND facility_id=? AND case_id=? AND request_id=?",a.actor(),readBack,a.cell(),a.facility(),caseId,requestId);
    return moved(a,b.get("commandId"),caseId,c,"COMPLETED","HANDOVER_COMPLETED",req);
   });
  }
