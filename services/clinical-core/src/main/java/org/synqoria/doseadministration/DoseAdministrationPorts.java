@@ -27,6 +27,8 @@ public record DoseAdministrationPorts(DoseOrderPort orders,BedsideVerificationPo
  public static final String ORDER_ACTIVE="ACTIVE";
 
  public interface DoseOrderPort {
+  /** Called BEFORE the safety lock, without any lock, to learn which content to read from M30 and M36. Never decides: the locked order must agree with it. */
+  Optional<DoseOrder> readDose(Connection c,TrustedAccessContext a,UUID doseId) throws SQLException;
   /** Called only AFTER the safety row is locked (architecture 22.1: safety rows, then orders, then dose rows); must lock the order on this same transaction. Empty = not in scope. */
   Optional<DoseOrder> lockDose(Connection c,TrustedAccessContext a,UUID doseId) throws SQLException;
   /** Doses scheduled for a patient, for display on M09-S01 only. */
@@ -62,6 +64,7 @@ public record DoseAdministrationPorts(DoseOrderPort orders,BedsideVerificationPo
  public boolean bedsideAndContentIntegrated(){return bedside!=NO_BEDSIDE&&formulary!=NO_FORMULARY;}
  public static DoseAdministrationPorts unintegrated(){
   return new DoseAdministrationPorts(new DoseOrderPort(){
+   @Override public Optional<DoseOrder> readDose(Connection c,TrustedAccessContext a,UUID d){throw new SafetyRefused("dose_source_unavailable");}
    @Override public Optional<DoseOrder> lockDose(Connection c,TrustedAccessContext a,UUID d){throw new SafetyRefused("dose_source_unavailable");}
    @Override public List<DoseOrder> dueDoses(Connection c,TrustedAccessContext a,UUID p){throw new SafetyRefused("dose_source_unavailable");}
   },NO_BEDSIDE,NO_FORMULARY);

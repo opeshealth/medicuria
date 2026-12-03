@@ -7,6 +7,8 @@ import java.sql.*;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import org.synqoria.facility.BedOccupancyJdbc;
 import org.synqoria.doseadministration.DoseAdministrationModel.*;
 import org.synqoria.doseadministration.DoseAdministrationPorts.*;
@@ -20,7 +22,7 @@ import org.synqoria.security.TrustedAccessContext;
  * [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] Every public method first asks the ModuleGate; the authorization reference is stored on every row and audit entry.
  *
  * Dose-time protocol (architecture s7, 22.1, 22.2; hazards H01/H03/H04): one READ COMMITTED transaction -> PatientSafetyState.lockAndRead (safety row first) -> order lock through the port ->
- * dose rows -> repeat every check against what is true NOW -> one effect row per (tenant, dose_id) -> revision advance when the registry lists the M09 input -> outbox -> audit -> commit.
+ * dose rows -> repeat every check against what is true NOW (M30 and M36 are read just before this transaction, again for each attempt, and their answers are used only when the locked order agrees) -> one effect row per (tenant, dose_id) -> revision advance when the registry lists the M09 input -> outbox -> audit -> commit.
  * A refusal rolls everything back and is audited in an independent transaction. Nothing here decides a clinical value: an order is compared for equality, windows and code sets come from the policy.
  */
 public final class DoseAdministrationJdbc {
@@ -37,7 +39,8 @@ public final class DoseAdministrationJdbc {
  public record CorrectionResult(UUID correctionId,int correctionSeq,long committedSafetyRevision,boolean replayed){}
 
  private interface Work<T>{T run(Connection c) throws SQLException;}
- private <T> T tx(Work<T> work){
+ private <T> T tx(Work<T> work){return tx(work,fault);}
+ private <T> T tx(Work<T> work,Fault fault){
   try(Connection c=connections.open()){
    if(c.getAutoCommit()||c.isReadOnly())throw new SafetyRefused("unavailable");
    try{T out=work.run(c);fault.at("before_commit");c.commit();fault.at("after_commit");return out;}
@@ -47,11 +50,13 @@ public final class DoseAdministrationJdbc {
   }catch(SQLException e){throw new SafetyRefused("unavailable");}
  }
  private static void rollback(Connection c){try{c.rollback();}catch(SQLException ignored){}}
- private <T> T guarded(TrustedAccessContext a,UUID patient,String op,UUID command,String auth,String capability,Work<T> w){
+ private <T> T guarded(TrustedAccessContext a,UUID patient,String op,UUID command,String auth,String capability,Work<T> w){return guarded(a,patient,op,command,auth,capability,()->null,x->w);}
+ /** early runs outside the transaction, once per attempt, after the capability check. Its refusals are audited like the others. */
+ private <E,T> T guarded(TrustedAccessContext a,UUID patient,String op,UUID command,String auth,String capability,Supplier<E> early,Function<E,Work<T>> w){
   try{
    need(a,capability);
    for(int attempt=0;;attempt++){   // architecture s7: at most two whole-transaction retries; commands are idempotent by id
-    try{return tx(w);}
+    try{return tx(w.apply(early.get()));}
     catch(SafetyRefused r){if(attempt>=2||!(r.code().equals("lock_timeout")||r.code().equals("serialization_conflict")))throw r;}
    }
   }catch(SafetyRefused r){SafetyAudit.recordRefusal(connections,a,patient,DoseAdministrationModel.MODULE,op,command,auth,r.code());throw r;}
@@ -143,8 +148,22 @@ public final class DoseAdministrationJdbc {
   if(route!=null&&!p.routeSystems().contains(route.system()))throw new SafetyRefused("terminology_system_not_allowed");
   if(site!=null&&!p.siteSystems().contains(site.system()))throw new SafetyRefused("terminology_system_not_allowed");
  }
- private List<ContentPin> content(TrustedAccessContext a,DoseOrder o){
-  var d=ports.formulary().decide(a,o.medication(),o.medicationVersion());
+ /** What M30 and M36 answered for the order as it was just before the lock. order is null when it could not be read. */
+ private record Early(DoseOrder order,ContentDecision content,Verdict verdict){}
+ /** M30 and M36 are asked before the transaction opens, so that no external call runs under the patient lock (the M08 rule). Nothing is decided here. */
+ private Early early(TrustedAccessContext a,UUID doseId,String scanRef){
+  DoseOrder o;
+  try{o=tx(c->ports.orders().readDose(c,a,doseId).orElse(null),NONE);}
+  catch(SafetyRefused r){o=null;}   // the locked read below gives the real refusal, and a replay needs no content
+  if(o==null)return new Early(null,null,Verdict.UNKNOWN);
+  return new Early(o,ports.formulary().decide(a,o.medication(),o.medicationVersion()),scanRef==null?Verdict.UNKNOWN:ports.bedside().verify(a,o,scanRef));
+ }
+ /** The early answers count only for the same dose, patient, order version and medicine version as the locked order. */
+ private static List<ContentPin> content(Early e,DoseOrder locked){
+  DoseOrder o=e.order();
+  if(o==null)throw new SafetyRefused("content_unavailable");
+  if(!locked.doseId().equals(o.doseId())||!locked.patientId().equals(o.patientId())||!locked.orderId().equals(o.orderId())||locked.orderVersion()!=o.orderVersion()||!same(locked.medication(),o.medication())||!Objects.equals(locked.medicationVersion(),o.medicationVersion()))throw new SafetyRefused("stale_version");
+  var d=e.content();
   switch(d.status()){
    case APPROVED->{return d.pins();}
    case WITHDRAWN->throw new SafetyRefused("medication_withdrawn");
@@ -188,7 +207,7 @@ public final class DoseAdministrationJdbc {
   if(in==null||in.doseId()==null||in.patientId()==null||in.orderVersion()<1||in.identityMethod()==null||!DoseAdministrationModel.TOKEN.matcher(in.identityMethod()).matches()||(in.scanRef()!=null&&!DoseAdministrationModel.REF.matcher(in.scanRef()).matches())
      ||!DoseAdministrationModel.valid(in.medication())||in.doseValue()==null||!DoseAdministrationModel.valid(in.unit())||!DoseAdministrationModel.valid(in.route()))throw new SafetyRefused("invalid_check");
   String h=hash(a.actorId()+"|"+in);
-  return guarded(a,in.patientId(),"medication.check",command,auth,DoseAdministrationModel.CAP_CHECK,c->{
+  return guarded(a,in.patientId(),"medication.check",command,auth,DoseAdministrationModel.CAP_CHECK,()->early(a,in.doseId(),in.scanRef()),e->c->{
    Policy p=policy(c,a);   // governed configuration, not a patient safety input: reading it before the lock does not affect the decision's isolation
    Snapshot s=PatientSafetyState.lockAndRead(c,a,in.patientId(),p.requiredSafetyInputIds(),now);
    fault.at("after_lock");
@@ -204,7 +223,7 @@ public final class DoseAdministrationJdbc {
    if(!DoseAdministrationPorts.ORDER_ACTIVE.equals(o.orderStatus()))throw new SafetyRefused("order_not_active");
    if(PatientSafetyState.orderReviewRequired(o.assessedPostRevision(),s.safetyRevision()))throw new SafetyRefused("order_review_required");   // the same condition M08 applies to issuance and release
    if(!s.complete())throw new SafetyRefused("safety_inputs_incomplete");
-   privilege(c,a,p,now);List<ContentPin> pins=content(a,o);systems(p,in.unit(),in.route(),null);
+   privilege(c,a,p,now);List<ContentPin> pins=content(e,o);systems(p,in.unit(),in.route(),null);
    rights(o,in.medication(),in.doseValue(),in.unit(),in.route());rightTime(o,p,now);
    boolean witness=witnessRequired(o,p);
    if(!p.identityMethods().contains(in.identityMethod()))throw new SafetyRefused("invalid_check");
@@ -213,7 +232,7 @@ public final class DoseAdministrationJdbc {
    if(!manual){
     if(in.scanRef()==null)throw new SafetyRefused("bedside_verification_unavailable");
     if(ports.bedside().scanIsSingleUse()&&SafetySql.one(c,"SELECT 1 FROM medication_dose_checks WHERE tenant_id=? AND facility_id=? AND attestation_ref=? AND dose_id<>? LIMIT 1",r->1,a.tenantId(),a.facilityId(),in.scanRef(),in.doseId()).isPresent())throw new SafetyRefused("bedside_verification_unavailable");
-    switch(ports.bedside().verify(a,o,in.scanRef())){
+    switch(e.verdict()){   // for this patient and medicine: content() compared them with the locked order
      case MATCH->{}
      case PATIENT_MISMATCH->throw new SafetyRefused("wrong_patient");
      case PRODUCT_MISMATCH->throw new SafetyRefused("wrong_medication");
@@ -281,7 +300,7 @@ public final class DoseAdministrationJdbc {
   if(downtime!=(in.downtimeRef()!=null)||("REALTIME".equals(in.entryMode()))!=(in.lateReasonCode()==null))throw new SafetyRefused("invalid_administration");
   if(downtime&&in.checkId()!=null)throw new SafetyRefused("invalid_administration");
   String h=hash(a.actorId()+"|"+in);
-  return guarded(a,in.patientId(),"medication.administer",command,auth,DoseAdministrationModel.CAP_ADMINISTER,c->{
+  return guarded(a,in.patientId(),"medication.administer",command,auth,DoseAdministrationModel.CAP_ADMINISTER,()->downtime?null:early(a,in.doseId(),null),e->c->{
    // DOWNTIME skips the bedside, content and check steps below. Whether and how that may happen is an open clinical decision, so it is refused while the M36 and M30 ports do not exist.
    if(downtime&&!ports.bedsideAndContentIntegrated())throw new SafetyRefused("downtime_entry_unavailable");
    Policy p=policy(c,a);
@@ -299,7 +318,7 @@ public final class DoseAdministrationJdbc {
    if(in.safetyRevision()!=l.revision())throw new SafetyRefused("stale_revision");
    if(s!=null&&!s.complete())throw new SafetyRefused("safety_inputs_incomplete");
    privilege(c,a,p,now);
-   List<ContentPin> pins=downtime?List.of():content(a,o);
+   List<ContentPin> pins=downtime?List.of():content(e,o);
    systems(p,in.unit(),in.route(),in.site());
    rights(o,in.medication(),in.doseValue(),in.unit(),in.route());
    rightTime(o,p,in.occurredAt());
