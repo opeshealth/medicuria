@@ -100,7 +100,15 @@ Limits:
 * An escalation names a role, not a person, so it is in nobody's personal inbox. Every holder of `lab:critical_ack` sees the escalated alert on M11-S08.
 * Acknowledging an M37 message does not acknowledge the critical result. M11 stays the record of that.
 * M37 sends a message only after the hospital registers and activates the four templates. The personal inbox shows it before that.
-* The production chart mounts these settings and tokens when `laboratoryAlerts` is enabled, off by default (`deploy/production/CLINICAL_OPTIONAL_CONNECTIONS.md`). Rendering is tested; no cluster has run it. The synthetic deployment has no HTTPS service-token peer, so the relay is closed there.
+* The production chart mounts these settings and tokens when `laboratoryAlerts` is enabled, off by default (`deploy/production/CLINICAL_OPTIONAL_CONNECTIONS.md`). Rendering is tested; no cluster has run it. The synthetic stack definition now has an issuer client for the relay; it was not run with new images.
 * The relay journeys use an in-memory M37 with the published answer shapes. `contracts/m11-alerts-m37.json` ties both services to the same message. No live M11 to M37 run exists.
 
 Standards used as the default: transactional outbox with at-least-once delivery and an idempotent receiver, ISO 15189 (amended reports and critical results), and data minimisation (GDPR Article 5). Tests: `LabNotificationRelayPgIntegrationTest`, `ServiceReaderTest`, `M11AlertContractTest`.
+
+### First start and role profiles (decisions 12 and 24, 3 December 2026)
+
+* The first start of the relay in a facility handles the backlog as described in `deploy/production/CLINICAL_OPTIONAL_CONNECTIONS.md` (V185). No unacknowledged critical result is dropped.
+* `services/identity/db/hospital_role_profiles_v1.sql` adds role profiles per facility. M33-S03 installs ten standard ones and edits them. `lab:facility` is only in the facility-wide technician and verifier profiles, `medication:facility` only in the pharmacist profile, `m37:inbox` and the operations audience only in the doctor and medication nurse profiles. A profile grants nothing; a second person approves the permissions. Basis: NIST RBAC (INCITS 359), least privilege and separation of duty.
+* An administration profile with a clinical permission is refused by the database.
+* M33 grants feed the operations services. clinical-core still reads its own staff roster, so the hospital identity administrator gives the same permissions there.
+* Limit: the four M37 templates, coverage and escalation stay inactive until clinical leads approve them.
