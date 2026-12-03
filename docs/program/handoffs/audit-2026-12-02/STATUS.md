@@ -60,7 +60,7 @@ GitHub refuses new jobs with this message: "The job was not started because rece
 - Branches that conflicted or were behind are merged with `main` on the integration computer and are not pushed yet, except the rename (#516), which goes last.
 - After the fix: push the updated branches in small groups, let the checks run, then merge the green ones.
 
-Re-checked on 3 December 2026 at 03:21 and 03:36 UTC: one refused job was run again and got the same refusal both times.
+Re-checked on 3 December 2026 at 03:21, 03:36 and 03:56 UTC: one refused job was run again and got the same refusal each time.
 
 ## Decisions and inputs needed from people
 
