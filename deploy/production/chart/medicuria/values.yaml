@@ -319,6 +319,18 @@ services:
     resources:
       requests: {cpu: 100m, memory: 512Mi}
       limits: {cpu: "1", memory: 768Mi}
+  # Health programmes exchange with OHN. Off until a hospital chooses it; with no connection approved on X-F-P01 it reports "not configured".
+  programmes-core:
+    enabled: false
+    host: ""
+    oidcAudience: ""
+    replicas: 2
+    image: {repository: "", digest: ""}
+    ohnSecretName: ""
+    ohnEgressCidrs: []
+    resources:
+      requests: {cpu: 100m, memory: 512Mi}
+      limits: {cpu: "1", memory: 768Mi}
   operations-core:
     enabled: true
     host: ""

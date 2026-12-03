@@ -131,6 +131,9 @@ spec:
             - {name: identity-proof-keys, mountPath: /run/medicuria/identity-proof-keys, readOnly: true}
             {{- end }}
             - {name: tmp, mountPath: /tmp}
+            {{- if and (eq $name "programmes-core") $v.ohnSecretName }}
+            - {name: ohn-secrets, mountPath: /run/medicuria/ohn-secrets, readOnly: true}
+            {{- end }}
       volumes:
         - name: trust
           secret: {{- include "medicuria.jvmTrustVolume" (dict "root" $root) | nindent 12 }}
@@ -140,6 +143,11 @@ spec:
         {{- end }}
         - name: tmp
           emptyDir: {sizeLimit: 256Mi}
+        {{- if and (eq $name "programmes-core") $v.ohnSecretName }}
+        # OHN client secret, signing key and certificate of this hospital, named <facility id>.<reference>. The pages show only whether each is set.
+        - name: ohn-secrets
+          secret: {secretName: {{ $v.ohnSecretName | quote }}, defaultMode: 0400}
+        {{- end }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -161,5 +169,8 @@ spec:
     - to: {{- include "medicuria.edgePeer" $root | nindent 8 }}
       ports:
         - {protocol: TCP, port: 443}
+    {{- if and (eq $name "programmes-core") $v.ohnEgressCidrs }}
+    {{- include "medicuria.cidrEgress" (dict "cidrs" $v.ohnEgressCidrs "port" 443) | nindent 4 }}
+    {{- end }}
 {{ end }}
 {{- end }}

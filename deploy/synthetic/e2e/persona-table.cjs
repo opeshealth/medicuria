@@ -22,6 +22,7 @@ const MAKER_CHECKER = [
   ["m36:map_propose", "m36:map_decide"], ["m36:model_propose", "m36:model_decide"], ["m36:policy_propose", "m36:policy_decide"], ["m37:create", "m37:approve"], ["m38:contract_manage", "m38:contract_approve"],
   ["m38:transfer_propose", "m38:transfer_approve"], ["m39:config_manage", "m39:config_approve"], ["m39:release_manage", "m39:release_approve"], ["m39:tenant_request", "m39:tenant_approve"],
   ["m39:migration_plan", "m39:migration_approve"], ["m39:qualify_record", "m39:qualify_complete"], ["m40:policy_manage", "m40:policy_approve"], ["m40:recovery_plan", "m40:recovery_authorize"],
+  ["programmes:connection:command", "programmes:connection:approve"], ["programmes:policy:command", "programmes:policy:approve"], ["programmes:mapping:command", "programmes:mapping:approve"], ["programmes:exceptions:command", "programmes:exceptions:approve"], ["programmes:reconciliation:command", "programmes:reconciliation:approve"], ["programmes:identity:command", "programmes:identity:approve"],
   ["m40:backup_record", "m40:backup_verify"], ["m40:incident_manage", "m40:incident_verify"],
 ];
 

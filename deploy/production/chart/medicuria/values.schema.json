@@ -1500,6 +1500,73 @@
       }
      }
     },
+    "programmes-core": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "ohnSecretName": {
+       "type": "string"
+      },
+      "ohnEgressCidrs": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "enabled": {
+       "type": "boolean"
+      },
+      "host": {
+       "type": "string"
+      },
+      "oidcAudience": {
+       "type": "string"
+      },
+      "replicas": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "image": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "repository": {
+         "type": "string"
+        },
+        "digest": {
+         "type": "string"
+        }
+       }
+      },
+      "resources": {
+       "type": "object"
+      },
+      "governed": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "minRestHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "allergyMaxAgeHours": {
+         "type": [
+          "string",
+          "number"
+         ]
+        },
+        "mealWindowMinutes": {
+         "type": [
+          "string",
+          "number"
+         ]
+        }
+       }
+      }
+     }
+    },
     "offline-sync-core": {
      "type": "object",
      "additionalProperties": false,

@@ -9,6 +9,7 @@ db_for_service() {
     integration-management-core) echo integration_synthetic_test ;;
     nutrition-core) echo nutrition_synthetic_test ;;
     offline-sync-core) echo offline_synthetic_test ;;
+    programmes-core) echo programmes_synthetic_test ;;
     operations-core) echo operations_synthetic_test ;;
     pharmacy-core) echo pharmacy_synthetic_test ;;
     portal-core) echo portal_synthetic_test ;;
@@ -32,6 +33,7 @@ db_for_schema() {
     medicuria_integration) echo integration_synthetic_test ;;
     medicuria_nutrition) echo nutrition_synthetic_test ;;
     medicuria_offline) echo offline_synthetic_test ;;
+    medicuria_programmes) echo programmes_synthetic_test ;;
     medicuria_operations) echo operations_synthetic_test ;;
     medicuria_portal) echo portal_synthetic_test ;;
     medicuria_privacy) echo privacy_synthetic_test ;;
