@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - services/identity/db/m33_screens_v1.sql
+      - services/identity/db/m33_p03_session_registry_v1.sql
+      - apps/web/lib/postgres-staff-session-store.mjs
       - services/identity/db/break_glass_v1.sql
       - services/identity/db/break_glass_audit_reader_v1.sql
       - apps/web/lib/m33/**
@@ -14,6 +16,8 @@ on:
   pull_request:
     paths:
       - services/identity/db/m33_screens_v1.sql
+      - services/identity/db/m33_p03_session_registry_v1.sql
+      - apps/web/lib/postgres-staff-session-store.mjs
       - services/identity/db/break_glass_v1.sql
       - services/identity/db/break_glass_audit_reader_v1.sql
       - apps/web/lib/m33/**

@@ -31,7 +31,7 @@ const jwt=data=>{
 };
 const json=x=>new Response(JSON.stringify(x),{status:200,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
 function createHarness({active=true,facilityId=facility}={}){
- const map=new Map(),replays=new Map(),calls=[],tokenKey={SYNQORIA_STAFF_TOKEN_WRAP_KEY:randomBytes(32).toString("hex")};
+ const map=new Map(),replays=new Map(),calls=[],tokenKey={SYNQORIA_CELL_ID:"55555555-5555-4555-8555-555555555555",SYNQORIA_EXPECTED_FACILITY_ID:facility,SYNQORIA_STAFF_TOKEN_WRAP_KEY:randomBytes(32).toString("hex")};
  let nonce="";
  const client={query:async(sql,args)=>{
   if(sql===SESSION_INSERT_SQL){map.set(args[0],{sealed_record:args[1],expires_at:new Date(args[2])});return {rowCount:1,rows:[]};}

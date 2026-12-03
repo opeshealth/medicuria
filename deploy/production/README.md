@@ -53,6 +53,7 @@ python3 tests/check_chart.py /tmp/out.yaml
 
 - A real cluster, KMS adapter, IdP, edge, database and secret store have never been used with this chart. Probes, resource figures and hook ordering are unproven on a cluster.
 - The identity database has no ordered migration manifest (`services/identity/db`, marked for DBA review), so the jobs do not apply it. Until a DBA has, clinical-core refuses to start (`roster_unavailable`) and staff login stays 503.
+- Before deploying the web session registry integration, apply `staff_sessions_v1.sql` and `m33_screens_v1.sql` under their existing authorities. Apply `services/identity/db/m33_p03_session_registry_v1.sql` as the existing restricted, non-login M33 session registry owner. It grants only the existing P03 session runtime three fixed operations and records no bearer material. The web tier requires its hospital cell ID and expected facility ID. Roll out all web replicas together. Existing unregistered tickets must sign in again. Verify that revoking one of two sessions denies its next request while the other stays usable.
 - audit-relay source-reader grants (`RelayMain source-authority`) and analytics-feed readers are generated per source and applied by an operator.
 - Spring readiness shows the security chain is live, not that the database is reachable; those services ship no actuator.
 

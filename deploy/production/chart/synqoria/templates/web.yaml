@@ -97,6 +97,8 @@ spec:
             - {name: SYNQORIA_WORKFORCE_ORIGIN, value: {{ printf "%s/" $origin | quote }}}
             - name: SYNQORIA_TRUSTED_CELL_ORIGIN
               value: {{ required "web.identity.trustedCellOrigin is required" $identity.trustedCellOrigin | quote }}
+            - name: SYNQORIA_CELL_ID
+              value: {{ required "cell.id is required" $root.Values.cell.id | quote }}
             - name: SYNQORIA_EXPECTED_TENANT_ID
               value: {{ required "cell.tenantId is required" $root.Values.cell.tenantId | quote }}
             - name: SYNQORIA_EXPECTED_FACILITY_ID

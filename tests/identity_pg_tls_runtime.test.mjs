@@ -195,7 +195,7 @@ test("B0148 real PG16 strictly validated replay keys, bounded reserve and atomic
 });
 test("B0149 actual PG16 encrypted staff session is durable and owner-scoped",async()=>{
  const now=Date.now();
- const env={SYNQORIA_STAFF_TOKEN_WRAP_KEY:"a".repeat(64)};
+ const env={SYNQORIA_CELL_ID:"55555555-5555-4555-8555-555555555555",SYNQORIA_EXPECTED_FACILITY_ID:"33333333-3333-4333-8333-333333333333",SYNQORIA_STAFF_TOKEN_WRAP_KEY:"a".repeat(64)};
  const store=createPostgresStaffSessionStore(pools.sessionSql,{env,now:()=>now});
  const ref=await store.issue({
   actorId:"11111111-1111-4111-8111-111111111111",
@@ -219,10 +219,10 @@ test("B0149 actual PG16 encrypted staff session is durable and owner-scoped",asy
 test("B0150 session digest and role isolation rejects forged direct reads on actual PG16",async()=>{
  const bad=["a".repeat(63),"A".repeat(64),"ticket","".padStart(64,"x")];
  for(const digest of bad)await assert.rejects(
-  ()=>pools.sessionSql.query(SESSION_READ_SQL,[digest]),IdentityAttestedQueryError);
- await assert.rejects(()=>pools.replaySql.query(SESSION_READ_SQL,["a".repeat(64)]),
+  ()=>pools.sessionSql.query(SESSION_READ_SQL,[digest,"55555555-5555-4555-8555-555555555555","33333333-3333-4333-8333-333333333333"]),IdentityAttestedQueryError);
+ await assert.rejects(()=>pools.replaySql.query(SESSION_READ_SQL,["a".repeat(64),"55555555-5555-4555-8555-555555555555","33333333-3333-4333-8333-333333333333"]),
   IdentityAttestedQueryError);
- const good=await pools.sessionSql.query(SESSION_READ_SQL,["a".repeat(64)]);
+ const good=await pools.sessionSql.query(SESSION_READ_SQL,["a".repeat(64),"55555555-5555-4555-8555-555555555555","33333333-3333-4333-8333-333333333333"]);
  assert.equal(good.rowCount,0);
 });
 

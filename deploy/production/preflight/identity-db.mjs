@@ -10,10 +10,10 @@ const lanes = {
   roster: ["synqoria_identity_grant_feed_reader"],
 };
 
-// Compare effective table and column grants for both principals on the five
+// Compare effective table and column grants for both principals on the
 // relations used by these entry points. Column grants can exist without table grants.
 const relations = ["oidc_replay_state", "staff_sessions", "staff_security_audit",
-  "workforce_grants", "workforce_grants_feed"];
+  "workforce_grants", "workforce_grants_feed", "staff_session_registry"];
 const expected = {
   replay: { oidc_replay_state: { table: ["DELETE", "INSERT"], read: ["expires_at", "state_key"] } },
   session: { staff_sessions: { table: ["DELETE", "INSERT"], read: ["expires_at", "sealed_record", "session_digest"] } },
@@ -59,6 +59,24 @@ const authority = `
     AND NOT EXISTS (SELECT 1 FROM pg_auth_members
       WHERE member=session_user::regrole::oid AND admin_option) AS safe`;
 
+const sessionBridge = `
+  SELECT count(*)=3 AND bool_and(p.prosecdef AND p.proisstrict AND NOT owner.rolsuper
+    AND NOT owner.rolbypassrls AND NOT owner.rolcanlogin AND NOT owner.rolcreaterole
+    AND NOT owner.rolcreatedb AND NOT owner.rolreplication AND p.proowner=t.relowner
+    AND t.relrowsecurity AND t.relforcerowsecurity
+    AND EXISTS(SELECT FROM pg_policy policy WHERE policy.polrelid=t.oid AND policy.polname='m33_session_administration_scope'
+      AND NOT policy.polpermissive AND policy.polcmd='r' AND policy.polroles=ARRAY['synqoria_identity_m33_screens_runtime'::regrole::oid])
+    AND p.proconfig=ARRAY['search_path=pg_catalog']
+    AND has_function_privilege(current_user,p.oid,'EXECUTE')
+    AND NOT has_function_privilege(session_user,p.oid,'EXECUTE')
+    AND NOT EXISTS(SELECT FROM aclexplode(COALESCE(p.proacl,acldefault('f',p.proowner))) acl
+      WHERE acl.grantee=0 OR (acl.grantee<>p.proowner AND (acl.grantee<>current_user::regrole::oid OR acl.is_grantable)))) AS safe
+  FROM pg_proc p JOIN pg_roles owner ON owner.oid=p.proowner
+  CROSS JOIN pg_class t WHERE t.oid=to_regclass('synqoria_identity.staff_session_registry')
+    AND p.oid IN (to_regprocedure('synqoria_identity.m33_register_p03(text,uuid,uuid,uuid,timestamp with time zone)'),
+      to_regprocedure('synqoria_identity.m33_active_p03(text,uuid,uuid)'),
+      to_regprocedure('synqoria_identity.m33_signout_p03(text,uuid,uuid)'))`;
+
 const rosterMetadata = `
   SELECT t.relrowsecurity AND t.relforcerowsecurity AS forced,
     v.relkind='v' AND v.reloptions @> ARRAY['security_invoker=true'] AS invoker,
@@ -83,6 +101,7 @@ function snapshot(lane, service, cell) {
     queries.role = IDENTITY_ROLE_PROBE_SQL;
     queries.policies = IDENTITY_SCHEMA_POLICY_SQL;
   }
+  if (lane === "session") queries.bridge = sessionBridge;
   const output = Object.entries(queries).map(([key, sql]) => "'" + key + "'," + rows(sql)).join(",\n");
   const roster = lane === "roster" ? `
     SET LOCAL synqoria.cell TO '` + cell + `';
@@ -169,6 +188,7 @@ async function preflight(args) {
         findings.push("principal_or_membership");
       }
       if (!correctGrants(lane, data.acl)) findings.push("relation_grants");
+      if (lane === "session" && data.bridge[0]?.safe !== true) findings.push("session_registry_functions");
       if (lane === "roster") {
         if (!protectedFeed(data.feed)) findings.push("feed_policy");
       } else {
