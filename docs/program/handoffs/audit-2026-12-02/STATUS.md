@@ -8,7 +8,7 @@ States: **Merged** · **PR open** (reviewed by the integration session, waiting 
 | --- | --- | --- |
 | M15 transfusion starts after crossmatch expiry | Merged | #518 |
 | M11 incomplete lab panel verified, patient scope | PR open | #509 |
-| M07/M26 allergy withdrawal | PR open (draft) | #505 |
+| M07/M26 allergy withdrawal | PR open (draft) | #505, repair reviewed, not pushed. Follow-up: the synthetic stack does not run the delivery job, and `m07_nutrition_delivery.receipts` has no patient key |
 | M14 handover without receiver acknowledgement | Merged | #513 |
 | M18 reply sent to another care team | PR open | #523 |
 | M38 wrong or unreachable record on the staff phone | Merged | #521 |
@@ -59,7 +59,7 @@ GitHub refuses new jobs with this message: "The job was not started because rece
 - Branches that conflicted or were behind are merged with `main` on the integration computer and are not pushed yet, except the rename (#516), which goes last.
 - After the fix: push the updated branches in small groups, let the checks run, then merge the green ones.
 
-Re-checked on 3 December 2026 at 03:21 UTC: one refused job was run again and got the same refusal.
+Re-checked on 3 December 2026 at 03:21 and 03:36 UTC: one refused job was run again and got the same refusal both times.
 
 ## Decisions and inputs needed from people
 
@@ -84,10 +84,11 @@ Re-checked on 3 December 2026 at 03:21 UTC: one refused job was run again and go
     - the M37 notification rules
 14. **M04 bed projection worker.** Production reports NOT_RUNNING until the site creates the `synqoria_outbox_dispatcher` login and the Helm chart passes `SYNQORIA_OUTBOX_DB_URL`, `_USER` and `_PASSWORD`. The chart change is still to be written.
 15. **M05 signing.** The site supplies its real credentialing registry and signing codes, and keeps application and database clocks synchronized.
+16. **M07 to M26 delivery.** The hospital provides a service that issues and renews the M26 writer token (15 minutes at most); delivery stops without it. It also commissions the delivery login, consent policy and terminology.
 
 ## Where to resume
 
 - Merged with `main` locally, register checks passed, not pushed: #478 `4ce40004`, #501 `979665c9`, #506 `ff315cf3`, #510 `ca2d166f`, #504 `9f941ee2` (after #510), #522 `0ae6c852`, #523 `ffdc5a46`, #524 `51000c05`, #525 `ff49092e`, #526 `0f600007`, #509 `170b8b62`.
 - #509 also updates its M11 browser test to the current screens. That test failed on every earlier run checked. The new version has not run in a browser.
-- #505 is repaired locally at `a9bb7c53`; its diff is not reviewed yet.
+- #505 is repaired, merged with `main` and reviewed locally at `881c3258`. It is still a draft PR. Helm rendering has not run.
 - "In progress" branches have uncommitted work in their `Medicuria-*` folders. Do not delete those folders.
