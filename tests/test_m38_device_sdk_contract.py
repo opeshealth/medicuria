@@ -54,7 +54,7 @@ def to_regex(path):
 allowed_get = re.search(r"const GET_ROUTES = \[(.*?)\]\.map", policy_ts, re.S).group(1)
 allowed_post = re.search(r"const POST_ROUTES = \[(.*?)\]\.map", policy_ts, re.S).group(1)
 def lits(block):
-    return [re.sub(r"\$\{uuid\}", "{id}", x) for x in re.findall(r'[`"]([^`"]+)[`"]', block)]
+    return [re.sub(r"\$\{uuid\}", "{id}", x).replace("[a-z][a-z0-9_]{2,59}", "{settingKey}") for x in re.findall(r'[`"]([^`"]+)[`"]', block)]
 get_paths, post_paths = lits(allowed_get), lits(allowed_post)
 for name, verb, path in routes:
     p = path.lstrip("/")

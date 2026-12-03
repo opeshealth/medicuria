@@ -24,3 +24,14 @@ allowlist, six bilingual responsive screen workstations at `/workforce/integrati
 ## V004 attestation integrity
 - Source-message proof now binds exact event type in addition to partner, external event ID and digest. PostgreSQL admission checks the independently attested event fields before INSERT, so direct SQL cannot forge a different event classification.
 - A proposed replay's independent approval rechecks the current, non-revoked source attestation. No network replay is dispatched and no API credentials are generated.
+
+## Facility settings (3 December 2026)
+
+Values that a hospital chooses are now settings of the facility, edited in M35-S01 under Hospital settings (integration-management-core V008). Reading uses `GET /api/v1/integrations/facility-settings`; changing uses `POST /api/v1/integrations/facility-settings/{key}` and needs `m35:configure`, the current version and a reason. No saved value means the default below, which is the value that was fixed in code. The next request uses a change. The previous value, reason and person are kept in a permanent history in the same transaction.
+
+- `retry_base_seconds`: 30 (1 to 3600). Basis: Value fixed in code before this change; unchanged until an administrator saves another one.
+- `retry_cap_seconds`: 900 (1 to 21600). Basis: Value fixed in code before this change; unchanged until an administrator saves another one.
+- `default_deadline_seconds`: 3600 (60 to 86400). Basis: Value fixed in code before this change; unchanged until an administrator saves another one.
+- `partner_types`: HOSPITAL, LABORATORY, PAYER, GOVERNMENT, VENDOR (must keep none). Basis: Value fixed in code before this change; unchanged until an administrator saves another one.
+
+Evidence: PostgreSQL 18.6 with the restricted runtime logins, full service test runs with 0 failures and 0 skipped: operations-core 465, reliability-core 31, offline-sync-core 44, integration-management-core 49. Web type check clean; tests/facility_settings_web.test.mjs 8 of 8. Author-run, synthetic data, not independently reviewed. Rendered browser check not run. New French text is unreviewed. Full inventory: docs/program/handoffs/audit-2026-12-02/HARDCODED_VALUES.md.

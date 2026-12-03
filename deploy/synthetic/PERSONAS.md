@@ -77,9 +77,9 @@ M24 and M26 need governed values and stay off without them. "existing" personas 
 | M21 | `buyer` | M21 buyer | operations | m21:read, m21:order, m21:receive, m21:match |
 | M21 | `supplierqualifier` | M21 supplier qualifier | operations | m21:read, m21:qualify, m21:configure |
 | M22 | `storekeeper` | M22 storekeeper | operations | m22:read, m22:receive, m22:issue, m22:reserve, m22:return, m22:transfer, m22:count, m22:create, m22:reorder, m22:adjust |
-| M22 | `storessupervisor` | M22 stores supervisor | operations | m22:read, m22:approve, m22:release |
+| M22 | `storessupervisor` | M22 stores supervisor | operations | m22:read, m22:approve, m22:release, m22:configure |
 | M23 | `biomedtech` | M23 biomedical technician | operations | m23:read, m23:create, m23:maintenance, m23:pm_record, m23:pm_complete, m23:calibrate, m23:commission, m23:return, m23:pm_link |
-| M23 | `assetmanager` | M23 asset manager | operations | m23:read, m23:activate, m23:retire, m23:hold_place, m23:hold_release, m23:pm_propose |
+| M23 | `assetmanager` | M23 asset manager | operations | m23:read, m23:activate, m23:retire, m23:hold_place, m23:hold_release, m23:pm_propose, m23:configure |
 | M23 | `maintenanceapprover` | M23 maintenance approver | operations | m23:read, m23:pm_approve, m23:pm_plan_run, m23:audit_read |
 | M24 | `hrofficer` | M24 HR officer | hr | m24:staff_read, m24:staff_manage, m24:contract_manage, m24:roster_read, m24:attendance_review, m24:leave_read, m24:leave_request, m24:export |
 | M24 | `hrapprover` | M24 HR approver | hr | m24:staff_read, m24:staff_approve, m24:contract_approve, m24:leave_read, m24:leave_decide, m24:overtime_authorize, m24:confidential_read |
@@ -91,13 +91,13 @@ M24 and M26 need governed values and stay off without them. "existing" personas 
 | M24 | `payrollapprover` | M24 payroll approver | hr | m24:payroll_read, m24:comp_read, m24:payroll_approve, m24:payment_confirm |
 | M25 | `dispatcher` | M25 transport dispatcher | operations | m25:read, m25:create, m25:assign, m25:dispatch, m25:track, m25:cancel, m25:escalate, m25:cost |
 | M25 | `transportcrew` | M25 transport crew member | operations | m25:read, m25:respond, m25:arrive, m25:handover, m25:complete, m25:telemetry |
-| M25 | `transportsupervisor` | M25 transport supervisor | operations | m25:read, m25:resolve |
+| M25 | `transportsupervisor` | M25 transport supervisor | operations | m25:read, m25:resolve, m25:configure |
 | M26 | `dietician` | M26 dietician | nutrition | m26:order_read, m26:worklist_read, m26:order_prescribe, m26:order_amend, m26:order_cancel, m26:plan_manage, m26:subst_decide, m26:clinical_feed |
 | M26 | `nutritionapprover` | M26 nutrition approver | nutrition | m26:order_read, m26:worklist_read, m26:order_approve, m26:order_revoke, m26:plan_release, m26:dispatch_approve, m26:incident_resolve, m26:order_expire |
 | M26 | `kitchenstaff` | M26 kitchen staff | nutrition | m26:worklist_read, m26:prep_record, m26:delivery_read, m26:subst_propose, m26:incident_escalate |
 | M26 | `deliveryporter` | M26 meal delivery porter | nutrition | m26:delivery_read, m26:delivery_record, m26:ack_record |
 | M27 | `mortuaryattendant` | M27 mortuary attendant | operations | m27:read, m27:intake, m27:identify, m27:store, m27:transfer |
-| M27 | `mortuaryreviewer` | M27 mortuary reviewer | operations | m27:read, m27:review, m27:authorize, m27:audit |
+| M27 | `mortuaryreviewer` | M27 mortuary reviewer | operations | m27:read, m27:review, m27:authorize, m27:audit, m27:configure |
 | M27 | `mortuaryhandover` | M27 handover officer | operations | m27:read, m27:handover |
 | M27 | `custodyreceiver` | M27 custody receiver and witness | operations | m27:read, m27:custody_receive |
 | M27 | `mortalityreference` | M27 mortality reference officer | operations | m27:read, m27:mortality_reference |
@@ -120,7 +120,7 @@ M24 and M26 need governed values and stay off without them. "existing" personas 
 | M34 | `auditclerk` | M34 audit search clerk | audit | m34:read, m34:search, m34:timeline, m34:manifest_read, m34:hold_read, m34:export_request, m34:retention_request, m34:hold_place |
 | M34 | `auditreviewer` | M34 audit reviewer | audit | m34:read, m34:search, m34:hold_read, m34:export_review, m34:retention_review, m34:hold_rescind |
 | M35 | `integrationengineer` | M35 integration engineer | integration | m35:read, m35:partner_create, m35:api_create, m35:event_type_create, m35:mapping_create, m35:mapping_validate, m35:replay_request, m35:app_request, m35:dead_letter_resolve |
-| M35 | `integrationapprover` | M35 integration approver | integration | m35:read, m35:partner_verify, m35:partner_enable, m35:partner_suspend, m35:api_publish, m35:event_type_activate, m35:mapping_approve, m35:app_review, m35:replay_review, m35:message_review |
+| M35 | `integrationapprover` | M35 integration approver | integration | m35:read, m35:partner_verify, m35:partner_enable, m35:partner_suspend, m35:api_publish, m35:event_type_activate, m35:mapping_approve, m35:app_review, m35:replay_review, m35:message_review, m35:configure |
 | M35 | `integrationoperator` | M35 replay operator | integration | m35:read, m35:replay_dispatch |
 | M36 | `iomtenrolment` | M36 device enrolment officer | operations | m36:read, m36:enrol, m36:associate, m36:lifecycle, m36:diagnose, m36:map_propose, m36:model_propose, m36:policy_propose |
 | M36 | `iomtreviewer` | M36 device reviewer | operations | m36:read, m36:review, m36:verify, m36:map_decide, m36:model_decide, m36:policy_decide, m36:activate, m36:audit |

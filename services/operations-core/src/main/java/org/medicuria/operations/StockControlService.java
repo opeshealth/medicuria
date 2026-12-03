@@ -20,7 +20,6 @@ import org.medicuria.operations.domain.WorkflowViolation;
  */
 @Service
 public final class StockControlService {
- private static final Set<String> REASONS=Set.of("COUNT_VARIANCE","DAMAGED","EXPIRED_WRITE_OFF","LOST","FOUND","DATA_CORRECTION");
  private final OperationsStore store;
  private final JdbcTemplate jdbc;
  public StockControlService(OperationsStore store,JdbcTemplate jdbc){
@@ -197,13 +196,14 @@ public final class StockControlService {
   String lot=code(req.lot()),bin=code(req.bin());
   if(!"INCREASE".equals(req.direction())&&!"DECREASE".equals(req.direction()))
    throw new WorkflowViolation("invalid_stock_adjustment");
-  if(req.reasonCode()==null||!REASONS.contains(req.reasonCode()))throw new WorkflowViolation("adjustment_reason_required");
+  if(req.reasonCode()==null)throw new WorkflowViolation("adjustment_reason_required");
   if("COUNT_VARIANCE".equals(req.reasonCode()))throw new WorkflowViolation("count_variance_requires_reviewed_count");
   String narrative=narrative(req.narrative());
   return store.scoped(actor,()->{
    var item=stockItem(itemId);
    var prev=replayOrNull(actor,req.commandId(),itemId,lot,bin,req.direction(),req.quantity(),req.reasonCode(),null);
    if(prev!=null)return prev;
+   FacilitySettings.requireCode(jdbc,actor.cell(),actor.facility(),"M22","adjustment_reasons",req.reasonCode(),"adjustment_reason_required");
    if(!"AVAILABLE".equals(item.get("status")))throw new WorkflowViolation("stock_not_released");
    var bal=balanceRow(itemId,lot,bin,true);
    if("DECREASE".equals(req.direction())&&num(bal.get("on_hand"))<req.quantity())
@@ -221,7 +221,7 @@ public final class StockControlService {
  public Map<String,Object> requestAdjustmentFromCount(OperationWorkflow.Actor actor,UUID countId,CountAdjustmentRequest req){
   actor.require("m22:count");
   if(countId==null||req==null||req.commandId()==null)throw new WorkflowViolation("invalid_stock_adjustment");
-  if(req.reasonCode()==null||!REASONS.contains(req.reasonCode()))throw new WorkflowViolation("adjustment_reason_required");
+  if(req.reasonCode()==null)throw new WorkflowViolation("adjustment_reason_required");
   String narrative=narrative(req.narrative());
   return store.scoped(actor,()->{
    var counts=jdbc.queryForList("SELECT item_id,lot_code,bin_code,expected_on_hand,counted_on_hand,stock_version,state "+
@@ -233,6 +233,7 @@ public final class StockControlService {
    String direction=variance>0?"INCREASE":"DECREASE";
    var prev=variance==0?null:replayOrNull(actor,req.commandId(),itemId,lot,bin,direction,Math.abs(variance),req.reasonCode(),countId);
    if(prev!=null)return prev;
+   FacilitySettings.requireCode(jdbc,actor.cell(),actor.facility(),"M22","adjustment_reasons",req.reasonCode(),"adjustment_reason_required");
    if(!"REVIEWED".equals(c.get("state")))throw new WorkflowViolation("count_review_required");
    if(variance==0)throw new WorkflowViolation("no_variance_to_adjust");
    var bal=balanceRow(itemId,lot,bin,true);

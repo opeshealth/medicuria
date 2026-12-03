@@ -122,3 +122,18 @@ Legend: **V** implemented and verified by the named evidence; **P** partial (wha
 * Provision the new `m23:*` permissions in the roster/identity contract and decide who owns the planner schedule.
 * Decide the M37 consumer for `M23_PM_OVERDUE_ESCALATION`.
 * Do not mark M23 production-integrated or clinically accepted from this PR.
+
+## Facility settings (3 December 2026)
+
+Values that a hospital chooses are now settings of the facility, edited in M23-S01 under Hospital settings (operations-core V200). Reading uses `GET /api/v1/operations/M23/facility-settings`; changing uses `POST /api/v1/operations/M23/facility-settings/{key}` and needs `m23:configure`, the current version and a reason. No saved value means the default below, which is the value that was fixed in code. The next request uses a change. The previous value, reason and person are kept in a permanent history in the same transaction.
+
+- `facility_categories`: ELECTRICAL, PLUMBING, HVAC, MEDICAL_GAS, STRUCTURAL, CLEANING, OTHER (must keep none). Basis: Value fixed in code before this change; unchanged until an administrator saves another one.
+- `disposal_methods`: SCRAP, RECYCLE, DONATE, RETURN_TO_SUPPLIER, TRANSFER (must keep none). Basis: Value fixed in code before this change; unchanged until an administrator saves another one.
+- `hold_reasons`: MANUFACTURER_RECALL, REGULATOR_NOTICE, INTERNAL_SAFETY_CONCERN, FAILED_SAFETY_TEST, SUSPECTED_FAULT (must keep none). Basis: Value fixed in code before this change; unchanged until an administrator saves another one.
+- `service_document_kinds`: SUPPLIER_REPORT, ENGINEER_CERTIFICATE, MANUFACTURER_BULLETIN (must keep none). Basis: Value fixed in code before this change; unchanged until an administrator saves another one.
+- `planner_horizon_days`: 30 (1 to 365). Basis: Value fixed before in MaintenanceApi.
+- `planner_stale_minutes`: 120 (1 to 1440). Basis: Value fixed before in MaintenanceApi.
+
+The operations audit and outbox tables need a work item, so the setting history table is the audit record, as for the M21 policy and the M37 settings.
+
+Evidence: PostgreSQL 18.6 with the restricted runtime logins, full service test runs with 0 failures and 0 skipped: operations-core 465, reliability-core 31, offline-sync-core 44, integration-management-core 49. Web type check clean; tests/facility_settings_web.test.mjs 8 of 8. Author-run, synthetic data, not independently reviewed. Rendered browser check not run. New French text is unreviewed. Full inventory: docs/program/handoffs/audit-2026-12-02/HARDCODED_VALUES.md.

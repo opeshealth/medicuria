@@ -38,7 +38,19 @@ final class OperationsDomainEffects {
   if(count!=1)throw new WorkflowViolation("downstream_state_inconsistent");
   return count;
  }
+ /** Only a value the command sets is checked, so a record keeps a code that the facility removed from its list later. */
+ private static void facilityLists(JdbcTemplate jdbc,OperationWorkflow.Item before,OperationWorkflow.Item after){
+  if(!after.module().equals("M23"))return;
+  facilityCode(jdbc,before,after,"disposalMethod","disposal_methods","invalid_disposal_method");
+  facilityCode(jdbc,before,after,"requestCategory","facility_categories","invalid_facility_category");
+ }
+ private static void facilityCode(JdbcTemplate jdbc,OperationWorkflow.Item before,OperationWorkflow.Item after,String field,String key,String refusal){
+  Object value=after.fields().get(field);
+  if(value!=null&&(before==null||!value.equals(before.fields().get(field))))
+   FacilitySettings.requireCode(jdbc,after.cell(),after.facility(),"M23",key,(String)value,refusal);
+ }
  static void onCreate(JdbcTemplate jdbc,OperationWorkflow.Item item){
+  facilityLists(jdbc,null,item);
   if(item.module().equals("M37")&&item.recordType().equals("MESSAGE")){
    update(jdbc,"INSERT INTO medicuria_operations.notification_jobs "+
     "(cell_id,facility_id,item_id,recipient_ref,template_ref,channel) VALUES (?,?,?,?,?,?)",
@@ -48,6 +60,7 @@ final class OperationsDomainEffects {
  }
  static void onTransition(JdbcTemplate jdbc,OperationWorkflow.Item before,
                           OperationWorkflow.Item after,String action){
+  facilityLists(jdbc,before,after);
   String module=after.module(),type=after.recordType();
   if(module.equals("M21")&&type.equals("REQUISITION"))procurement(jdbc,after,action);
   if(module.equals("M23")&&type.equals("WORK_ORDER"))maintenance(jdbc,after,action);

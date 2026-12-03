@@ -165,12 +165,67 @@ public class IntegrationStore{
    " WHERE cell_id=? AND facility_id=? ORDER BY created_at DESC,id LIMIT ?",
     a.cell(),a.facility(),limit));
  }
+ /** Per-facility settings (V008). No row means the deployment default. The limit of three attempts is fixed by the database (V005) and is not a setting. */
+ public record SettingChange(Object value,Long expectedVersion,String reason){}
+ private List<SettingSpec> specs(){
+  return List.of(
+   SettingSpec.number("retry_base_seconds","Seconds before the first delivery retry","Secondes avant la première reprise de livraison",retry.baseSeconds(),1,3600),
+   SettingSpec.number("retry_cap_seconds","Longest wait between delivery retries, in seconds","Attente maximale entre deux reprises, en secondes",retry.capSeconds(),1,21600),
+   SettingSpec.number("default_deadline_seconds","Delivery deadline when none is given, in seconds","Délai de livraison par défaut, en secondes",retry.defaultDeadlineSeconds(),60,MAX_DEADLINE_SECONDS),
+   SettingSpec.codes("partner_types","Partner types","Types de partenaire",24,Set.of(),"HOSPITAL","Hospital","Hôpital","LABORATORY","Laboratory","Laboratoire",
+    "PAYER","Payer","Payeur","GOVERNMENT","Government","Administration","VENDOR","Vendor","Fournisseur"));
+ }
+ private Map<String,Map<String,Object>> settingRows(){
+  Map<String,Map<String,Object>> rows=new HashMap<>();
+  for(var r:jdbc.queryForList("SELECT setting_key,value::text AS value,version FROM medicuria_integration.facility_settings"))rows.put((String)r.get("setting_key"),r);
+  return rows;
+ }
+ /** Values in force for the facility of the current transaction (row level security). */
+ private Map<String,Object> inForce(){
+  Map<String,Object> out=new HashMap<>();var rows=settingRows();
+  for(SettingSpec s:specs())out.put(s.key(),rows.containsKey(s.key())?s.check(decode((String)rows.get(s.key()).get("value"))):s.fallback());
+  return out;
+ }
+ public Map<String,Object> settings(Actor a){a.require("m35:read");return scoped(a,()->settingsView(a));}
+ private Map<String,Object> settingsView(Actor a){
+  var rows=settingRows();List<Map<String,Object>> out=new ArrayList<>();
+  for(SettingSpec s:specs()){
+   var r=rows.get(s.key());
+   out.add(s.view(r==null?s.fallback():decode((String)r.get("value")),s.fallback(),r==null?0:((Number)r.get("version")).longValue()));
+  }
+  Map<String,Object> m=new LinkedHashMap<>();m.put("settings",out);m.put("canEdit",a.permissions().contains("m35:configure"));return m;
+ }
+ public Reply changeSetting(Actor a,UUID key,String settingKey,SettingChange c){
+  a.require("m35:configure");
+  SettingSpec s=specs().stream().filter(x->x.key().equals(settingKey)).findFirst().orElseThrow(()->new Problem("not_found"));
+  String reason=c==null||c.reason()==null?"":c.reason().strip();
+  if(c==null||c.expectedVersion()==null||c.expectedVersion()<0||reason.length()<5||reason.length()>300||reason.chars().anyMatch(x->x<32))throw new Problem("invalid_setting_value");
+  Object value;
+  try{value=s.check(c.value());}catch(IllegalArgumentException e){throw new Problem("invalid_setting_value");}
+  return command(a,key,"FACILITY_SETTING|"+settingKey,c,()->{
+   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,135))::text","facility-settings|"+a.cell()+"|"+a.facility());
+   var now=settingRows().get(settingKey);
+   long version=now==null?0:((Number)now.get("version")).longValue();
+   if(version!=c.expectedVersion())throw new Problem("stale_version");
+   Map<String,Object> next=inForce();next.put(settingKey,value);
+   if(((Number)next.get("retry_base_seconds")).longValue()>((Number)next.get("retry_cap_seconds")).longValue())throw new Problem("setting_order_invalid");
+   String encoded=encode(value);
+   if(now==null)jdbc.update("INSERT INTO medicuria_integration.facility_settings(cell_id,facility_id,setting_key,value,updated_by) VALUES(?,?,?,?::jsonb,?)",
+     a.cell(),a.facility(),settingKey,encoded,a.id());
+   else jdbc.update("UPDATE medicuria_integration.facility_settings SET value=?::jsonb,version=version+1,updated_by=?,updated_at=clock_timestamp() WHERE setting_key=?",
+     encoded,a.id(),settingKey);
+   jdbc.update("INSERT INTO medicuria_integration.facility_setting_history(change_id,cell_id,facility_id,setting_key,version,previous_value,value,reason,actor_id,command_id) "+
+    "VALUES(?,?,?,?,?,?::jsonb,?::jsonb,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),settingKey,version+1,now==null?null:now.get("value"),encoded,reason,a.id(),key);
+   audit(a,key,"facility_setting",UUID.nameUUIDFromBytes((a.cell()+"|"+a.facility()+"|"+settingKey).getBytes(StandardCharsets.UTF_8)),"CHANGE",version+1);
+   return new Reply(200,settingsView(a));
+  });
+ }
  public Reply partner(Actor a,UUID key,Partner req){
   a.require("m35:partner_create");
   if(req==null)throw new Problem("invalid_partner");
   return command(a,key,"CREATE_PARTNER",req,()->{
    String code=code(req.partnerCode()),type=code(req.partnerType());
-   if(!Set.of("HOSPITAL","LABORATORY","PAYER","GOVERNMENT","VENDOR").contains(type))
+   if(!SettingSpec.codesOf(inForce().get("partner_types")).contains(type))
     throw new Problem("invalid_partner_type");
    UUID id=UUID.randomUUID();
    jdbc.update("INSERT INTO medicuria_integration.partners(id,cell_id,facility_id,partner_code,"+
@@ -549,10 +604,15 @@ public class IntegrationStore{
  }
 
  /** Delay before the next attempt: capped exponential backoff with jitter in [50%,100%] of the step. */
- long backoffSeconds(int attemptsMade){
-  long step=retry.baseSeconds();
-  for(int i=1;i<attemptsMade&&step<retry.capSeconds();i++)step=Math.min(retry.capSeconds(),step*2);
-  step=Math.min(step,retry.capSeconds());
+ long backoffSeconds(int attemptsMade){return backoffSeconds(attemptsMade,retry.baseSeconds(),retry.capSeconds());}
+ private long facilityBackoff(int attemptsMade){
+  Map<String,Object> s=inForce();
+  return backoffSeconds(attemptsMade,((Number)s.get("retry_base_seconds")).longValue(),((Number)s.get("retry_cap_seconds")).longValue());
+ }
+ private long backoffSeconds(int attemptsMade,long base,long cap){
+  long step=base;
+  for(int i=1;i<attemptsMade&&step<cap;i++)step=Math.min(cap,step*2);
+  step=Math.min(step,cap);
   double j=Math.min(1.0,Math.max(0.0,jitter.getAsDouble()));
   return Math.max(1,(long)Math.ceil(step*(0.5+0.5*j)));
  }
@@ -561,13 +621,13 @@ public class IntegrationStore{
  public Reply schedule(Actor a,UUID key,ScheduleRequest req){
   a.require("m35:replay_dispatch");
   if(req==null||req.replayId()==null)throw new Problem("invalid_schedule");
-  long window=req.deadlineSeconds()==null?retry.defaultDeadlineSeconds():req.deadlineSeconds();
-  if(window<1||window>MAX_DEADLINE_SECONDS)throw new Problem("invalid_deadline");
+  if(req.deadlineSeconds()!=null&&(req.deadlineSeconds()<1||req.deadlineSeconds()>MAX_DEADLINE_SECONDS))throw new Problem("invalid_deadline");
   return command(a,key,"SCHEDULE_DELIVERY",req,()->{
    var ctx=deliveryContext(a,req.replayId());
    if(attemptCount(a,req.replayId())>0||!jdbc.queryForList("SELECT 1 FROM medicuria_integration.delivery_schedules"+
      " WHERE cell_id=? AND facility_id=? AND replay_id=?",a.cell(),a.facility(),req.replayId()).isEmpty())
     throw new Problem("delivery_not_allowed");
+   long window=req.deadlineSeconds()==null?((Number)inForce().get("default_deadline_seconds")).longValue():req.deadlineSeconds();
    UUID id=UUID.randomUUID();
    Instant now=clock.instant();
    jdbc.update("INSERT INTO medicuria_integration.delivery_schedules(id,cell_id,facility_id,replay_id,message_id,"+
@@ -642,7 +702,7 @@ public class IntegrationStore{
    var s=lockClaim(a,c);
    if(s==null)return result(c,"LEASE_LOST",null);   // a newer fence exists: discard this result
    Instant now=clock.instant();
-   Instant next=now.plusSeconds(backoffSeconds(plan.n()));
+   Instant next=now.plusSeconds(facilityBackoff(plan.n()));
    boolean noRoom=!"DELIVERED".equals(norm.outcome())&&plan.n()<MAX_ATTEMPTS
     &&!next.isBefore(instant(s.get("deadline_at")));
    Rec rec=record(a,runId,c.replayId(),plan.ctx(),plan.n(),norm,noRoom?"DEADLINE_EXCEEDED":null);
@@ -666,7 +726,7 @@ public class IntegrationStore{
    if(s==null)return result(c,"LEASE_LOST",null);
    Instant now=clock.instant();
    int made=attemptCount(a,c.replayId());
-   Instant next=now.plusSeconds(backoffSeconds(Math.max(1,made+1)));
+   Instant next=now.plusSeconds(facilityBackoff(Math.max(1,made+1)));
    if(retryable&&next.isBefore(instant(s.get("deadline_at")))){
     settle(a,runId,s,"PENDING",next,made,reason);
     return result(c,"BLOCKED",reason);

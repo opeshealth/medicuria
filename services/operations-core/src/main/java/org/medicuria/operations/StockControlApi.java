@@ -16,8 +16,9 @@ import org.medicuria.operations.domain.WorkflowViolation;
 public final class StockControlApi {
  private final WorkforceAdmission admission;
  private final StockControlService service;
- public StockControlApi(WorkforceAdmission admission,StockControlService service){
-  this.admission=admission;this.service=service;
+ private final FacilitySettings settings;
+ public StockControlApi(WorkforceAdmission admission,StockControlService service,FacilitySettings settings){
+  this.settings=settings;this.admission=admission;this.service=service;
  }
  @PostMapping("/items/{itemId}/lots") @ResponseStatus(HttpStatus.CREATED)
  public Map<String,Object> lot(@PathVariable UUID itemId,@RequestBody StockControlService.LotRequest r,@AuthenticationPrincipal Jwt jwt){
@@ -32,9 +33,10 @@ public final class StockControlApi {
   return service.reorderReport(admission.requireAuthoritativeGrant(jwt),limit);
  }
  @GetMapping("/reports/expiry")
- public List<Map<String,Object>> expiry(@RequestParam(defaultValue="30")int withinDays,@RequestParam(defaultValue="100")int limit,
+ public List<Map<String,Object>> expiry(@RequestParam(required=false)Integer withinDays,@RequestParam(defaultValue="100")int limit,
    @AuthenticationPrincipal Jwt jwt){
-  return service.expiryReport(admission.requireAuthoritativeGrant(jwt),withinDays,limit);
+  var a=admission.requireAuthoritativeGrant(jwt);
+  return service.expiryReport(a,withinDays==null?settings.number(a,"M22","expiry_warning_days"):withinDays,limit);
  }
  @PostMapping("/items/{itemId}/adjustments") @ResponseStatus(HttpStatus.CREATED)
  public Map<String,Object> adjust(@PathVariable UUID itemId,@RequestBody StockControlService.AdjustmentRequest r,@AuthenticationPrincipal Jwt jwt){

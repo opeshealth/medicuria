@@ -32,4 +32,3 @@ medicuria:
     issuer: ${MEDICURIA_OFFLINE_OIDC_ISSUER}
     audience: ${MEDICURIA_OFFLINE_OIDC_AUDIENCE}
     db-runtime-role: ${MEDICURIA_OFFLINE_DB_RUNTIME_ROLE:medicuria_offline_runtime}
-    facility-zone: ${MEDICURIA_OFFLINE_FACILITY_ZONE:UTC}

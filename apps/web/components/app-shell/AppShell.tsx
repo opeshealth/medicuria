@@ -1,4 +1,5 @@
 "use client";
+import {useFacilityProfile} from "../../lib/facility-profile";
 import Link from "next/link";
 import {usePathname,useRouter} from "next/navigation";
 import {useEffect,useMemo,useRef,useState,type CSSProperties,type ReactNode,type MouseEvent as ReactMouseEvent} from "react";
@@ -39,6 +40,7 @@ function crumbs(id:string|null,lang:Lang):Crumb[]{
 
 export function AppShell({shell,state,children}:{shell:"workforce"|"platform";state:ShellState;children:ReactNode}){
  const pathname=usePathname()||"/";
+ useFacilityProfile();
  const [lang,change]=useShellLanguage();
  const [open,setOpen]=useState(false);
  const [currentHref,setCurrentHref]=useState(pathname);

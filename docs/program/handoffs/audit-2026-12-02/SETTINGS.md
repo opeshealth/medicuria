@@ -350,7 +350,7 @@ The prefixes add ORIGIN, ISSUER, AUDIENCE, SERVICE_ACTOR_ID and TOKEN_DIR (addre
 
 ## Values still hardcoded
 
-32 allow-list entries are marked `to_fix`. Branch claude/dec-unhardcode moves them.
+19 allow-list entries are marked `to_fix`. They are in modules M13, M19, M24, M26, M28, M30, M31, M37 and M39, which other branches change. Branch claude/dec-unhardcode moved the rest.
 
 | File | Line | Kind | Text | Note |
 | --- | --- | --- | --- | --- |
@@ -358,15 +358,10 @@ The prefixes add ORIGIN, ISSUER, AUDIENCE, SERVICE_ACTOR_ID and TOKEN_DIR (addre
 | apps/web/app/ui/printables/catalog-fin.json | 37,79 | currency | XAF | Print label names one currency. It must print the facility default currency from M29 facility-profile. |
 | apps/web/app/ui/printables/catalog-hr.json | 390 | currency | XAF | Print label names one currency. It must print the facility default currency from M29 facility-profile. |
 | apps/web/app/ui/printables/print-profiles.ts | 29,29,29,30,30,31,32,32,33,33,35,35,35,37,37,39 | currency | XAF | Print label names one currency. It must print the facility default currency from M29 facility-profile. |
-| apps/web/components/ProcurementExtPanel.tsx | 40 | currency | XAF | Form starts with one currency. It must start with the facility default currency from M29 facility-profile. |
-| apps/web/components/ProcurementPanel.tsx | 31 | currency | XAF | Form starts with one currency. It must start with the facility default currency from M29 facility-profile. |
-| apps/web/components/StoresControlPanel.tsx | 64 | duration | withinDays=30 | Expiry warning horizon of 30 days is a hospital stores choice. |
 | apps/web/components/content/Approvals.tsx | 23 | duration | days:30 | Suggested approval period of 30 days is a hospital governance choice. |
 | apps/web/components/hr/Roster.tsx | 14 | duration | minutes:"480 | New shift template starts at 480 minutes; the suggestion belongs to the hospital shift settings. |
 | apps/web/components/nutrition/Production.tsx | 18 | duration | 4*3600*1000 | Suggested meal order cutoff four hours ahead is a hospital choice. |
-| apps/web/components/offline/DevicePanel.tsx | 75 | duration | minutes:"480 | Suggested offline lease of 480 minutes is a hospital choice. |
 | apps/web/components/print-marks/print-fr.json | 3,3,3,3,15,15,35,35,35,35,35,35,35,35,35,35,35,35,35,35,35,35,35,35,35,35,35,35,35,35 | currency | XAF | Print label names one currency. It must print the facility default currency from M29 facility-profile. |
-| apps/web/components/transport/TransportBoardPanel.tsx | 72 | duration | staleAfterMinutes=15 | A vehicle shown as out of date after 15 minutes is a hospital transport choice. |
 | services/analytics-core/src/main/java/org/medicuria/analytics/Db.java | 40 | time_zone | ${medicuria.analytics.facility-zone:UTC} | Service reads its facility time zone from the environment. It must use the M02 facility time zone setting. |
 | services/analytics-core/src/main/java/org/medicuria/analytics/ReportService.java | 25 | duration | ${medicuria.analytics.export-ttl-hours:24} | How long a report export can be downloaded is a hospital choice and needs a restart today. |
 | services/analytics-core/src/main/resources/application.yml | 35 | time_zone | ${MEDICURIA_ANALYTICS_FACILITY_ZONE:UTC} | Service reads its facility time zone from the environment. It must use the M02 facility time zone setting. |
@@ -374,18 +369,10 @@ The prefixes add ORIGIN, ISSUER, AUDIENCE, SERVICE_ACTOR_ID and TOKEN_DIR (addre
 | services/cell-lifecycle-core/src/main/resources/application.yml | 35 | time_zone | ${MEDICURIA_FLEET_FACILITY_ZONE:UTC} | Service reads its facility time zone from the environment. It must use the M02 facility time zone setting. |
 | services/clinical-content-core/src/main/java/org/medicuria/content/Db.java | 40 | time_zone | ${medicuria.content.facility-zone:UTC} | Service reads its facility time zone from the environment. It must use the M02 facility time zone setting. |
 | services/clinical-content-core/src/main/resources/application.yml | 35 | time_zone | ${MEDICURIA_CONTENT_FACILITY_ZONE:UTC} | Service reads its facility time zone from the environment. It must use the M02 facility time zone setting. |
-| services/clinical-core/src/main/java/org/medicuria/facility/BedProjectionStatus.java | 19 | duration | Duration.ofSeconds(60) | Accepted bed board delay of 60 seconds is an operational choice of the hospital. |
-| services/integration-management-core/src/main/java/org/medicuria/integrationmanagement/IntegrationStore.java | 66 | duration | ${medicuria.integrations.retry.default-deadline-seconds:3600} | Default delivery deadline for partner messages is an integration choice and needs a restart today. |
 | services/nutrition-core/src/main/java/org/medicuria/nutrition/Db.java | 46 | time_zone | ${medicuria.nutrition.facility-zone:UTC} | Service reads its facility time zone from the environment. It must use the M02 facility time zone setting. |
 | services/nutrition-core/src/main/resources/application.yml | 32 | time_zone | ${MEDICURIA_NUTRITION_FACILITY_ZONE:UTC} | Service reads its facility time zone from the environment. It must use the M02 facility time zone setting. |
-| services/offline-sync-core/src/main/java/org/medicuria/offline/Db.java | 40 | time_zone | ${medicuria.offline.facility-zone:UTC} | Service reads its facility time zone from the environment. It must use the M02 facility time zone setting. |
-| services/offline-sync-core/src/main/java/org/medicuria/offline/SyncService.java | 495 | duration | Duration.ofMinutes(60) | A device shown as out of date after 60 minutes is a hospital choice. |
-| services/offline-sync-core/src/main/resources/application.yml | 35 | time_zone | ${MEDICURIA_OFFLINE_FACILITY_ZONE:UTC} | Service reads its facility time zone from the environment. It must use the M02 facility time zone setting. |
 | services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java | 30 | duration | Duration.ofMinutes(15) | Receipt wait and acknowledgement window fallback; duplicates the notification_settings defaults. |
 | services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java | 30 | duration | Duration.ofMinutes(30) | Receipt wait and acknowledgement window fallback; duplicates the notification_settings defaults. |
-| services/reliability-core/src/main/java/org/medicuria/reliability/Db.java | 40 | time_zone | ${medicuria.reliability.facility-zone:UTC} | Service reads its facility time zone from the environment. It must use the M02 facility time zone setting. |
-| services/reliability-core/src/main/java/org/medicuria/reliability/domain/Domain.java | 43 | duration | Duration.ofMinutes(5) | How old a health signal may be before it is shown as unknown is an operational choice. |
-| services/reliability-core/src/main/resources/application.yml | 35 | time_zone | ${MEDICURIA_RELIABILITY_FACILITY_ZONE:UTC} | Service reads its facility time zone from the environment. It must use the M02 facility time zone setting. |
 
 ## Limits
 

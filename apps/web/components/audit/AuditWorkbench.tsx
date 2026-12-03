@@ -1,4 +1,5 @@
 "use client";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useId,useRef,useState} from "react";
@@ -118,6 +119,7 @@ function Confirm({open,message,title,yes,no,onYes,onNo}:{open:boolean;message:st
  </dialog>;
 }
 export function AuditWorkbench({screen}:{screen:Screen}){
+ useFacilityProfile();
  const [lang,setLang]=useShellLanguage();
  const [form,setForm]=useState<Fields>(initial);
  const [records,setRecords]=useState<EventRow[]>([]);
@@ -282,7 +284,7 @@ export function AuditWorkbench({screen}:{screen:Screen}){
         <th scope="col">{t.action}</th><th scope="col">{t.outcome}</th><th scope="col">{t.sourceActor}</th>
         <th scope="col">{t.hash}</th></tr></thead>
        <tbody>{prov.map(r=><tr key={r.id}>
-        <td>{new Date(r.occurred_at).toLocaleString(lang)}</td><td><code>{r.stream_id.slice(0,8)}</code></td>
+        <td>{showTime(r.occurred_at,{seconds:true})}</td><td><code>{r.stream_id.slice(0,8)}</code></td>
         <td>{r.sequence}</td><td>{r.action}</td><td>{r.outcome}</td><td>{r.source_actor}</td>
         <td><code>{r.event_sha256.slice(0,16)}…</code></td></tr>)}</tbody>
       </table></div>)}
@@ -303,7 +305,7 @@ export function AuditWorkbench({screen}:{screen:Screen}){
        <td><button type="button" aria-pressed={selectedEvent?.id===e.id}
         onClick={()=>void inspect(e)}>{e.id.slice(0,8)}</button></td>
        <td>{e.action}</td><td>{e.outcome}</td><td>{e.sequence}</td>
-       <td>{new Date(e.recorded_at).toLocaleString(lang)}</td>
+       <td>{showTime(e.recorded_at,{seconds:true})}</td>
       </tr>)}</tbody>
      </table></div>}
     {(detail||selectedEvent)&&<div className={styles.details}>
@@ -350,7 +352,7 @@ export function AuditWorkbench({screen}:{screen:Screen}){
        <div><dt>manifest SHA-256</dt><dd><code>{manifest.manifestSha256}</code></dd></div>
        <div><dt>stream</dt><dd><code>{manifest.streamId}</code></dd></div>
        <div><dt>{t.clinicalExported}</dt><dd>{manifest.clinicalDataExported?t.yes:t.no}</dd></div>
-       <div><dt>{t.expires}</dt><dd>{new Date(manifest.validUntil).toLocaleString(lang)}</dd></div>
+       <div><dt>{t.expires}</dt><dd>{showTime(manifest.validUntil,{seconds:true})}</dd></div>
       </dl></div>}
     </div>}
    </div>}

@@ -22,6 +22,57 @@ servers:
 security:
 - oidc: []
 paths:
+  /facility-settings:
+    get:
+      operationId: settingsView
+      summary: Settings view
+      description: Requires `m40:health_read`.
+      x-permission: m40:health_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /facility-settings/{settingKey}:
+    post:
+      operationId: settingsChange
+      summary: Settings change
+      description: Requires `m40:policy_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: settingKey
+        in: path
+        required: true
+        schema:
+          type: string
+      x-permission: m40:policy_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Change'
   /backup-policies:
     get:
       operationId: policyList
@@ -1576,6 +1627,15 @@ components:
           type: integer
       required:
       - windowSeconds
+    Change:
+      type: object
+      additionalProperties: false
+      properties:
+        value: {}
+        expectedVersion:
+          type: integer
+        reason:
+          type: string
 x-permissions:
   vocabulary:
   - m40:backup_read

@@ -91,3 +91,15 @@ Needs the operations-core service with the restricted runtime role, OIDC test is
 4. Confirm cost/utilization should remain API-only.
 5. Independently verify handover proof semantics with clinical operations, and that excluding patient identifiers is acceptable.
 6. Attach evidence entries (requirementId, commitSha, command, result, artifactUrl, reviewer, environment) before any register status moves from `unverified`.
+
+## Facility settings (3 December 2026)
+
+Values that a hospital chooses are now settings of the facility, edited in M25-S01 under Hospital settings (operations-core V200). Reading uses `GET /api/v1/operations/M25/facility-settings`; changing uses `POST /api/v1/operations/M25/facility-settings/{key}` and needs `m25:configure`, the current version and a reason. No saved value means the default below, which is the value that was fixed in code. The next request uses a change. The previous value, reason and person are kept in a permanent history in the same transaction.
+
+- `position_stale_minutes`: 15 (1 to 1440). Basis: Value fixed before on the dispatch board.
+- `position_max_age_minutes`: 1440 (5 to 1440). Basis: 24 hours fixed before (MAX_AGE); it is also the ceiling, so a hospital can only tighten it.
+- `exception_kinds`: DELAY, VEHICLE_ISSUE, CANCELLATION_REQUEST, ESCALATION, OTHER (must keep DELAY, CANCELLATION_REQUEST, ESCALATION). Basis: Value fixed in code before this change; unchanged until an administrator saves another one.
+
+The operations audit and outbox tables need a work item, so the setting history table is the audit record, as for the M21 policy and the M37 settings.
+
+Evidence: PostgreSQL 18.6 with the restricted runtime logins, full service test runs with 0 failures and 0 skipped: operations-core 465, reliability-core 31, offline-sync-core 44, integration-management-core 49. Web type check clean; tests/facility_settings_web.test.mjs 8 of 8. Author-run, synthetic data, not independently reviewed. Rendered browser check not run. New French text is unreviewed. Full inventory: docs/program/handoffs/audit-2026-12-02/HARDCODED_VALUES.md.

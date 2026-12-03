@@ -1,4 +1,5 @@
 "use client";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {useLabels,useT} from "../OpsLang";
@@ -35,7 +36,7 @@ function text(value:unknown){return value===null||value===undefined?"—":String
 function when(value:unknown){
  if(typeof value!=="string")return "—";
  const date=new Date(value);
- return Number.isNaN(date.getTime())?"—":date.toISOString().replace("T"," ").slice(0,16)+" UTC";
+ return Number.isNaN(date.getTime())?"—":showTime(date,{utc:true});
 }
 function useRead<T>(path:string){
  const [phase,setPhase]=useState<Phase>("loading");
@@ -121,6 +122,7 @@ function Queue(){
  </section>;
 }
 export function MaintenancePanel({screenId}:{screenId:string}){
+ useFacilityProfile();
  if(screenId==="M23-S01")return <Calendar/>;
  if(screenId==="M23-S03")return <><Health/><Calendar/><Policy/></>;
  if(screenId==="M23-S05")return <Queue/>;

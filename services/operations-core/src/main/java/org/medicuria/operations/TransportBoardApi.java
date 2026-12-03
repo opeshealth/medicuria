@@ -10,14 +10,14 @@ import org.medicuria.operations.domain.OperationWorkflow;
 @RestController
 @RequestMapping("/api/v1/operations/M25/transport")
 public final class TransportBoardApi {
- private final WorkforceAdmission admission;private final TransportBoardService board;private final TransportTrackingService tracking;
- public TransportBoardApi(WorkforceAdmission admission,TransportBoardService board,TransportTrackingService tracking){
-  this.admission=admission;this.board=board;this.tracking=tracking;
+ private final WorkforceAdmission admission;private final TransportBoardService board;private final TransportTrackingService tracking;private final FacilitySettings settings;
+ public TransportBoardApi(WorkforceAdmission admission,TransportBoardService board,TransportTrackingService tracking,FacilitySettings settings){
+  this.settings=settings;this.admission=admission;this.board=board;this.tracking=tracking;
  }
  @GetMapping("/board")
- public Map<String,Object> board(@RequestParam(defaultValue="15")int staleAfterMinutes,@RequestParam(defaultValue="50")int limit,@AuthenticationPrincipal Jwt jwt){
+ public Map<String,Object> board(@RequestParam(required=false)Integer staleAfterMinutes,@RequestParam(defaultValue="50")int limit,@AuthenticationPrincipal Jwt jwt){
   OperationWorkflow.Actor a=admission.requireAuthoritativeGrant(jwt);
-  return Map.of("gpsProvider",board.gpsProviderStatus(),"trips",board.activeTrips(a,limit),"vehicles",tracking.latestPositions(a,staleAfterMinutes,limit));
+  return Map.of("gpsProvider",board.gpsProviderStatus(),"trips",board.activeTrips(a,limit),"vehicles",tracking.latestPositions(a,staleAfterMinutes==null?settings.number(a,"M25","position_stale_minutes"):staleAfterMinutes,limit));
  }
  @GetMapping("/trips/{tripId}/timeline")
  public List<Map<String,Object>> timeline(@PathVariable UUID tripId,@RequestParam(defaultValue="200")int limit,@AuthenticationPrincipal Jwt jwt){

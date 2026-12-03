@@ -124,7 +124,6 @@ public final class TransportService {
  }
 
  // ---------------------------------------------------------------- trip exceptions (delay / vehicle issue / cancellation request / escalation)
- private static final Set<String> EXCEPTION_KINDS=Set.of("DELAY","VEHICLE_ISSUE","CANCELLATION_REQUEST","ESCALATION","OTHER");
  public record ExceptionRequest(String kind,Integer delayMinutes,String detail,String idempotencyKey){}
  private static String text(String v,int min,int max,String code){
   if(v==null)throw new WorkflowViolation(code);
@@ -138,7 +137,7 @@ public final class TransportService {
   */
  public Map<String,Object> raiseException(OperationWorkflow.Actor a,UUID tripId,ExceptionRequest r){
   a.require("m25:track");
-  if(r==null||r.kind()==null||!EXCEPTION_KINDS.contains(r.kind()))throw new WorkflowViolation("invalid_exception");
+  if(r==null||r.kind()==null)throw new WorkflowViolation("invalid_exception");
   String detail=text(r.detail(),5,300,"invalid_detail");
   if(r.idempotencyKey()==null||!r.idempotencyKey().matches("[A-Za-z0-9._:-]{8,80}"))throw new WorkflowViolation("invalid_idempotency_key");
   if("DELAY".equals(r.kind())){if(r.delayMinutes()==null||r.delayMinutes()<1||r.delayMinutes()>1440)throw new WorkflowViolation("invalid_delay");}
@@ -149,6 +148,8 @@ public final class TransportService {
    if(!a.actor().toString().equals(t.driver())&&!a.permissions().contains("m25:dispatch"))throw new WorkflowViolation("not_assigned_driver");
    if("ESCALATION".equals(r.kind())&&!"ESCALATED".equals(t.status()))throw new WorkflowViolation("trip_not_escalated");
    if("CANCELLATION_REQUEST".equals(r.kind())&&!Set.of("DISPATCHED","ARRIVED","ESCALATED").contains(t.status()))throw new WorkflowViolation("trip_not_cancellable_by_exception");
+   if(jdbc.queryForList("SELECT 1 FROM medicuria_operations.transport_exceptions WHERE cell_id=? AND facility_id=? AND trip_ref=? AND idempotency_key=?",a.cell(),a.facility(),tripId,r.idempotencyKey()).isEmpty())
+    FacilitySettings.requireCode(jdbc,a.cell(),a.facility(),"M25","exception_kinds",r.kind(),"invalid_exception");
    UUID id=UUID.randomUUID();
    int n=jdbc.update("INSERT INTO medicuria_operations.transport_exceptions(exception_id,cell_id,facility_id,trip_ref,kind,delay_minutes,detail,idempotency_key,item_version,raised_by) VALUES(?,?,?,?,?,?,?,?,?,?) "+
     "ON CONFLICT(cell_id,facility_id,trip_ref,idempotency_key) DO NOTHING",id,a.cell(),a.facility(),tripId,r.kind(),r.delayMinutes(),detail,r.idempotencyKey(),t.version(),a.actor());

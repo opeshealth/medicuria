@@ -1,0 +1,175 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Medicuria operations facility settings",
+    "version": "1.0.0",
+    "description": "Per-facility settings of M21, M22, M23, M25 and M27. No saved value means the shipped default. Engineering contract; no clinical, financial or regulatory approval is implied."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "hospitalWorkforceBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  },
+  "paths": {
+    "/api/v1/operations/{module}/facility-settings": {
+      "get": {
+        "operationId": "FacilitySettingsApi_view",
+        "summary": "Settings of one module",
+        "tags": [
+          "FacilitySettingsApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "FacilitySettingsApi",
+        "x-required-permission": "<module>:read",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS; scope never read from the request",
+        "parameters": [
+          {
+            "name": "module",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "M21",
+                "M22",
+                "M23",
+                "M25",
+                "M27"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Settings in force with shipped default, bounds and version."
+          },
+          "400": {
+            "description": "invalid_setting_value or malformed request."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Unknown module or setting."
+          },
+          "409": {
+            "description": "stale_version or idempotency_collision."
+          }
+        }
+      }
+    },
+    "/api/v1/operations/{module}/facility-settings/{key}": {
+      "post": {
+        "operationId": "FacilitySettingsApi_change",
+        "summary": "Change one setting",
+        "tags": [
+          "FacilitySettingsApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "FacilitySettingsApi",
+        "x-required-permission": "<module>:configure",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS; scope never read from the request",
+        "parameters": [
+          {
+            "name": "module",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "M21",
+                "M22",
+                "M23",
+                "M25",
+                "M27"
+              ]
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{2,59}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Settings in force with shipped default, bounds and version."
+          },
+          "400": {
+            "description": "invalid_setting_value or malformed request."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Unknown module or setting."
+          },
+          "409": {
+            "description": "stale_version or idempotency_collision."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "value",
+                  "expectedVersion",
+                  "reason",
+                  "commandId"
+                ],
+                "properties": {
+                  "value": {
+                    "description": "Integer, or list of {code, en, fr}"
+                  },
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 300
+                  },
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

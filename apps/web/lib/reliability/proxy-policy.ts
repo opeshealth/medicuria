@@ -2,12 +2,12 @@
 // Service registration, health signals, telemetry ingestion and backup recording are machine-to-machine and are NOT reachable from a browser.
 const uuid = "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 const re = (p: string) => new RegExp("^" + p + "$");
-const GET_ROUTES = ["health-board", "incidents", `incidents/${uuid}`, "backups", `backups/${uuid}`, "wal-continuity", "recoveries", `recoveries/${uuid}`, "recovery-measurements", "telemetry/events", "telemetry/access-log", "backup-policies", "backup-posture", "posture-alarms"].map(re);
+const GET_ROUTES = ["health-board", "incidents", `incidents/${uuid}`, "backups", `backups/${uuid}`, "wal-continuity", "recoveries", `recoveries/${uuid}`, "recovery-measurements", "telemetry/events", "telemetry/access-log", "backup-policies", "backup-posture", "posture-alarms", "facility-settings"].map(re);
 const POST_ROUTES = [
  "incidents", `incidents/${uuid}/acknowledgement`, `incidents/${uuid}/assignment`, `incidents/${uuid}/notes`, `incidents/${uuid}/escalation`, `incidents/${uuid}/status`, `incidents/${uuid}/resolution`,
  `backups/${uuid}/verification`,
  "recoveries", `recoveries/${uuid}/authorization`, `recoveries/${uuid}/steps`, `recoveries/${uuid}/validation`, `recoveries/${uuid}/reopening`, `recoveries/${uuid}/abort`,
- "backup-policies", `backup-policies/${uuid}/approval`, `backup-policies/${uuid}/retirement`, "posture-evaluations"
+ "backup-policies", `backup-policies/${uuid}/approval`, `backup-policies/${uuid}/retirement`, "posture-evaluations", "facility-settings/[a-z][a-z0-9_]{2,59}"
 ].map(re);
 export function isAllowed(method: string, path: string): boolean {
  if (method === "GET") return GET_ROUTES.some(r => r.test(path));

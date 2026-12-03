@@ -1,5 +1,6 @@
 "use client";
 
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -48,6 +49,7 @@ function Field({label,value,onChange,type="text"}:{label:string;value:string;onC
   <input value={value} type={type} required onChange={e=>onChange(e.target.value)} spellCheck={false} autoComplete="off"/></label>;
 }
 export function ProxyAccessWorkbench(){
+ useFacilityProfile();
  const [lang,setLang]=useShellLanguage();
  const t=dict[lang];
  const [form,setForm]=useState<Form>(blank);
@@ -119,7 +121,7 @@ export function ProxyAccessWorkbench(){
     <tbody>{rows.map(r=><tr key={r.id}>
      <td><button type="button" aria-pressed={selected?.id===r.id} onClick={()=>setSelected(r)}>{r.id.substring(0,8)}</button></td>
      <td><strong>{r.status}</strong></td><td>{r.relationship_code} · {r.scopes.join(", ")}</td>
-     <td>{new Date(r.expires_at).toLocaleString(lang)}</td><td>{r.version}</td></tr>)}</tbody></table></div>)}
+     <td>{showTime(r.expires_at,{seconds:true})}</td><td>{r.version}</td></tr>)}</tbody></table></div>)}
   {message&&<p role="status" aria-live="polite">{message}</p>}
   {phase==="ready"&&<div className={styles.grid}>
    <form className={styles.panel} onSubmit={e=>{e.preventDefault();create();}}>
