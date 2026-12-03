@@ -38,7 +38,7 @@ States: **Merged** · **PR open** (reviewed by the integration session, waiting 
 | M12 appointment reader and PACS launch | Held | branch `claude/m12-imaging-binding`, V148. The modality worklist connection still refuses |
 | M13 stopped-prescription confirmation | Merged | #483 |
 | Ordering doctor cannot see results or dispensing time | Held | branch `claude/ordering-doctor-access`, merge after #509 |
-| Doctor-access follow-up: M08/M09 writes are not limited to the session's patients, no personal staff inbox, lab events do not reach M37 | In progress | branch `claude/doctor-access-followup`, built on the M08/M09 and doctor-access branches |
+| Doctor-access follow-up: M08/M09 commands limited to the session's patients, lab alerts relayed to M37, personal staff inbox | Held | branch `claude/doctor-access-followup` at `705206fa` (contains #509, M08/M09, doctor access and the production chart branches, merge after them). 181 clinical, 43 M37 and 14 M13 tests passed. No browser test. Keep both sides with #505, M12 and the M06 chart branch (chart values, schema, helper list and runbook), M36/M37 (notes) and shared screens (lab screen) |
 | M17 owner correlation | Merged | #512 |
 | M34 bounded audit manifest and relay poll health | Merged | #508 |
 | M36-S05 run authorized diagnostic | Held | branch `claude/m36-diagnostics-m37-limits` at `0383c471` (with `main`), V149, V151. Operations suite 388/388 before the merge with `main`; web build and browser not run |
@@ -95,6 +95,7 @@ Re-checked on 3 December 2026 at 03:21, 03:36 and 03:56 UTC: one refused job was
 21. **Optional production connections.** The site supplies the outbox database password and the short-lived M30 and M36 service tokens. Clinical governance sets the longest allowed scan age and the rule package. The Issue #71 reviewer confirms that M30 and M36 answers may be older by the lock wait (500 ms budget per attempt).
 22. **M06 critical measurements.** A critical value is refused, not recorded, when M37 does not confirm the alert or when the encounter names no responsible clinician. Clinical leads confirm this or choose "record it and show that nobody was alerted". They also activate the reviewed M30 observation package and the critical limits, approve the M36 devices and mappings, and publish the M37 template `M06_CRITICAL_OBSERVATION`. The hospital issues three service identities.
 23. **M31 document signing.** The hospital appoints and configures an e-signature provider. Unsigned or amended documents kept only by outside reference cannot be signed until their content is saved in M31-S04.
+24. **Doctor access, inbox and lab alerts.** The hospital grants `medication:facility` to pharmacy and release staff and their service identities, otherwise they can reach only patients on their own care list. It grants `m37:inbox` and the operations audience to clinicians, and issues the lab alert token. Clinical leads approve four M37 templates: `M11_REPORT_RELEASED`, `M11_REPORT_AMENDED`, `M11_CRITICAL_RESULT`, `M11_CRITICAL_ESCALATED`. Decide what happens to lab events already waiting, because all of them are sent when the relay first starts, and whether the demo Doctor may hold the operations audience. Without it, that account still gets 403 on the inbox.
 
 ## Where to resume
 
