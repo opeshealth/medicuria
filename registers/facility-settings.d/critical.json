@@ -1,6 +1,6 @@
 [
   {
-    "key": "onDutyRole",
+    "key": "m06.onDutyRole",
     "module": "M06",
     "labelEn": "On-duty team (M37 role)",
     "labelFr": "Équipe de garde (rôle M37)",
@@ -17,7 +17,7 @@
     "basis": "Role key in M37. Default is an engineering starting value."
   },
   {
-    "key": "alertTemplate",
+    "key": "m06.alertTemplate",
     "module": "M06",
     "labelEn": "M37 message template",
     "labelFr": "Modèle de message M37",
@@ -34,7 +34,7 @@
     "basis": "Template key in M37, approved there by two people."
   },
   {
-    "key": "reminderMinutes",
+    "key": "m06.reminderMinutes",
     "module": "M06",
     "labelEn": "Minutes before an open alert is sent again",
     "labelFr": "Minutes avant qu’une alerte ouverte soit renvoyée",
@@ -52,7 +52,7 @@
     "basis": "Engineering starting value; the hospital sets its own."
   },
   {
-    "key": "retryMaxSeconds",
+    "key": "m06.retryMaxSeconds",
     "module": "M06",
     "labelEn": "Longest wait between delivery attempts, in seconds",
     "labelFr": "Attente maximale entre deux tentatives d’envoi, en secondes",
@@ -70,7 +70,7 @@
     "basis": "Engineering starting value: the outbox backoff limit."
   },
   {
-    "key": "scanMaxAgeSeconds",
+    "key": "m09.scanMaxAgeSeconds",
     "module": "M09",
     "labelEn": "Maximum age of a bedside scan, in seconds",
     "labelFr": "Âge maximal d’un scan au chevet, en secondes",
