@@ -12,7 +12,7 @@ type Los={facility:{encounters:number;meanHours?:number;medianHours?:number;minH
 type Outcome={outcomeId:string;outcome:string;status:string;reason:string;proposedAt:string;confirmedAt:string|null};
 const OUTCOMES=["DISCHARGED","LEFT_AGAINST_ADVICE","DECEASED","ADMISSION_CANCELLED"] as const;
 const dict={
- en:{census:"Census and throughput",window:"Window (days)",refresh:"Refresh",ward:"Ward",inService:"In service",occupied:"Occupied",free:"Free",rate:"Occupancy %",longest:"Longest stay (h)",average:"Average stay (h)",
+ en:{census:"Census and throughput",readAt:"Read from the placement ledger at",window:"Window (days)",refresh:"Refresh",ward:"Ward",inService:"In service",occupied:"Occupied",free:"Free",rate:"Occupancy %",longest:"Longest stay (h)",average:"Average stay (h)",
   facility:"Facility total",admissions:"Admissions",discharged:"Discharged",deceased:"Deceased",transfers:"Transfers out",inError:"Released in error",los:"Length of stay of closed encounters (hours)",
   encounters:"Encounters",mean:"Mean",median:"Median",min:"Min",max:"Max",none:"No closed encounter in the window.",
   note:"Counts come from the bed ledger of your facility only. No patient identifiers are shown.",
@@ -22,7 +22,7 @@ const dict={
   makerChecker:"An outcome is proposed by one person and confirmed by a different person; a death needs its own confirmation right. Confirmation ends the bed stay.",
   consentDecision:"Consent decision",consentBasis:"Consent basis",evidence:"Consent record reference",recordConsent:"Record consent evidence",
   denied:"Action refused: ",success:"The server accepted the action.",invalid:"Check the entered values.",current:"Current outcome",noOutcome:"No outcome recorded for this encounter."},
- fr:{census:"Recensement et débit",window:"Fenêtre (jours)",refresh:"Actualiser",ward:"Service",inService:"En service",occupied:"Occupés",free:"Libres",rate:"Occupation %",longest:"Séjour le plus long (h)",average:"Séjour moyen (h)",
+ fr:{census:"Recensement et débit",readAt:"Lu dans le registre des placements à",window:"Fenêtre (jours)",refresh:"Actualiser",ward:"Service",inService:"En service",occupied:"Occupés",free:"Libres",rate:"Occupation %",longest:"Séjour le plus long (h)",average:"Séjour moyen (h)",
   facility:"Total de l'établissement",admissions:"Admissions",discharged:"Sorties",deceased:"Décès",transfers:"Transferts sortants",inError:"Libérés par erreur",los:"Durée de séjour des séjours clos (heures)",
   encounters:"Séjours",mean:"Moyenne",median:"Médiane",min:"Min",max:"Max",none:"Aucun séjour clos dans la fenêtre.",
   note:"Les chiffres proviennent uniquement du registre des lits de votre établissement. Aucun identifiant de patient n'est affiché.",
@@ -61,6 +61,7 @@ export function CensusPanel({lang}:{lang:Locale}){
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}
   {state==="ready"&&census&&th&&los&&<div aria-live="polite">
+   <p role="status">{t.readAt} {new Date(census.asOf).toLocaleString(lang==="fr"?"fr-FR":"en-GB",{dateStyle:"short",timeStyle:"medium"})}</p>
    <div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t.ward}</th><th>{t.inService}</th><th>{t.occupied}</th><th>{t.free}</th><th>{t.rate}</th><th>{t.longest}</th><th>{t.average}</th></tr></thead>
     <tbody>{census.wards.map(w=><tr key={w.wardId}><td>{w.ward}</td><td>{w.bedsInService}</td><td>{w.occupied}</td><td>{w.free}</td><td>{w.occupancyPercent}</td><td>{w.longestStayHours}</td><td>{w.averageStayHours}</td></tr>)}

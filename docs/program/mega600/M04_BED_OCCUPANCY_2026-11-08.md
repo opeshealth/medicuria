@@ -21,3 +21,16 @@ Whole clinical-core suite 59/59 including `BedOccupancyPgIntegrationTest` (9) an
 * P03 verified-session wiring of the handler (the handler takes an injected `BearerAdmission`).
 
 Checkpoints verified for M04: 8 of 30 (was 6). 30/30 is not claimed.
+
+## Bed projection state (3 December 2026)
+Cause: production starts without dispatcher credentials, `/health/ready` checked only the keyset and two database pings, and nothing showed staff or monitoring that `bed_state_projection` was not being updated.
+
+* The occupancy and bed-board reads come from the live placement ledger, not from the projection. Both now return `asOf` and `bedProjection` (`state`, `worker`, `pendingChanges`, `lagSeconds`, `lastAppliedAt`) for the caller's facility.
+* States: `NOT_RUNNING` (no dispatcher in this process, or stopped), `STALE` (no completed round for 60 s, or a change unapplied for more than 60 s), `CATCHING_UP`, `CURRENT`, `UNKNOWN` (cannot be measured). A dead-lettered change keeps the state stale until a later change of the same bed is applied.
+* `/health/ready` carries the same states for the whole cell. Figures are null unless the worker is running, because old figures are not current ones.
+* Choice: a late projection does not make the service unready. Placement uses the ledger, its locks and unique indexes; taking the service out of rotation would stop safe clinical writes and would not repair the projection. This follows the usual separation of liveness, readiness and degraded health (Kubernetes probe guidance; health detail as in the IETF health-check response draft). Monitoring should alert when `bedProjection.state` is not `CURRENT` or `CATCHING_UP` for more than one minute.
+* R152 lets the runtime role read six identifying columns of the bound facility's `bed` events. It has no access to payloads, dispatch state or other event types. No schema migration is needed.
+* M04-S04 and M04-S05 show the feed state and the time of the figures in English and French. Figures older than two minutes are marked as possibly changed. A failed read removes the earlier figures, and Refresh also reloads the bed list.
+* The production chart passes no `SYNQORIA_OUTBOX_DB_URL`, `_USER` or `_PASSWORD`, and the migrator creates `synqoria_outbox_dispatcher` without a login. A chart deployment therefore reports `NOT_RUNNING` until the site provisions that login and the chart passes it.
+
+Tests run locally on PostgreSQL 18.6 and Java 25: `BedProjectionStatusPgIntegrationTest` (pause, resume and catch-up with one occupant per bed; unreachable dispatcher; dead letter; scope and columns), plus the bed, dispatcher and production composition classes. `tests/m04_bed_projection_status.test.mjs` covers the wording. No browser run was made.

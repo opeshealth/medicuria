@@ -141,7 +141,8 @@ public final class SyntheticTestCompositionRoot {
    else ClinicalResponse.send(x,404,ClinicalResponse.problem(404,"not_found"));}));
    routes.put(org.synqoria.triage.TriageFacilityQueueHttpHandler.PATH,marked(new org.synqoria.triage.TriageFacilityQueueHttpHandler(bearer,evidence,triagePort::caseIds,new org.synqoria.triage.TriageAuthenticatedReadGateway(triagePort),clock)));
   routes.put("/api/v1/clinical/encounters/worklist",marked(new org.synqoria.longitudinal.EncounterWorklistHttpHandler(bearer,scoped,clock)));
-  var beds=new BedOccupancyHttpHandler(bearer,scoped,clock,new GatedPlacementGuard(gateway,clock));
+  var projection=new org.synqoria.facility.BedProjectionStatus(clock);
+  var beds=new BedOccupancyHttpHandler(bearer,scoped,clock,new GatedPlacementGuard(gateway,clock),projection);
   // M05 diagnoses: the production handler on the same scoped connections, dispatched on its own route test as ProductionRouter does.
   var diagnoses=new DiagnosisHttpHandler(bearer,scoped::forActor,clock);
   routes.put("/api/v1/clinical",marked(x->{String p=x.getRequestURI().getRawPath();if(DiagnosisHttpHandler.handles(p))diagnoses.handle(x);else if(org.synqoria.allergy.AllergyHttpHandler.handles(p))allergies.handle(x);else if(org.synqoria.doseadministration.DoseAdministrationHttpHandler.handles(p))doses.handle(x);else beds.handle(x);}));
@@ -152,6 +153,7 @@ public final class SyntheticTestCompositionRoot {
    String outboxUser=env.apply("SYNQORIA_OUTBOX_DB_USER"),outboxPassword=env.apply("SYNQORIA_OUTBOX_DB_PASSWORD");
    outbox=org.synqoria.facility.BedProjectionOutbox.runner(ds,()->{java.sql.Connection c=DriverManager.getConnection(outboxUrl,outboxUser,outboxPassword);c.setAutoCommit(false);return c;},clock);
   }else lines.add("SYNQORIA_OUTBOX_DB_URL is not configured: clinical outbox events stay pending.");
+  projection.worker(outbox);
   return new Assembly(Collections.unmodifiableMap(routes),List.copyOf(lines),outbox);
  }
 

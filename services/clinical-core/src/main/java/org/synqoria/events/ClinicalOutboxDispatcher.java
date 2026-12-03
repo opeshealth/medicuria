@@ -66,6 +66,18 @@ public final class ClinicalOutboxDispatcher {
   });
  }
 
+ public record Backlog(long pending,Instant oldestAt){}
+ /** Events of these types that no consumer has received, dead letters included unless a later event of the same aggregate was delivered. */
+ public Backlog backlog(Set<String> aggregateTypes){
+  return tx(c->{
+   try(PreparedStatement s=c.prepareStatement("SELECT count(*),min(o.created_at) FROM clinical_outbox o WHERE o.delivered_at IS NULL AND o.aggregate_type=ANY(?) AND NOT EXISTS (SELECT 1 FROM clinical_outbox l "+
+     "WHERE l.tenant_id=o.tenant_id AND l.facility_id=o.facility_id AND l.aggregate_type=o.aggregate_type AND l.aggregate_id=o.aggregate_id AND l.aggregate_revision>o.aggregate_revision AND l.delivered_at IS NOT NULL)")){
+    s.setQueryTimeout(10);s.setArray(1,c.createArrayOf("text",aggregateTypes.toArray()));
+    try(ResultSet r=s.executeQuery()){r.next();Timestamp t=r.getTimestamp(2);return new Backlog(r.getLong(1),t==null?null:t.toInstant());}
+   }
+  });
+ }
+
  /** Acknowledges delivery. False when the lease expired or another worker holds a newer fence (the late worker must not ack). */
  public boolean markDelivered(Claim claim,Instant now){
   return tx(c->{
