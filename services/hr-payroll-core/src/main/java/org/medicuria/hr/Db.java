@@ -49,9 +49,6 @@ public class Db {
   this.jdbc=jdbc;this.json=json;this.tx=new TransactionTemplate(manager);this.clock=clock;this.expectedRole=role;
   this.zones=zones;
  }
- public Db(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,Clock clock,String role,String zone){
-  this(jdbc,json,manager,clock,role,FacilityZones.fixed(zone));
- }
  /** The zone of the actor's facility, read before any transaction. Without one the work that needs a zone stops; none is guessed. */
  public ZoneId zone(Actor a){return zones.read(a.cell(),a.facility()).orElseThrow(()->new Violation("facility_zone_not_configured"));}
  /** Inside {@link #scoped}: the zone resolved for that actor before the transaction opened. */

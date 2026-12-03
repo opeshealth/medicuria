@@ -207,7 +207,7 @@ final class BloodApiPgTest {
  @Test void policyProposalsNeedASecondPersonAndOnlyThenChangeTheAuthority()throws Exception{
   pgOnly();rosterAll();var mvc=mvc();
   UUID maker=UUID.randomUUID(),checker=UUID.randomUUID();
-  roster(maker,fac,"m15:read","m15:policy_propose");roster(checker,fac,"m15:read","m15:policy_approve");
+  roster(maker,fac,"m15:read","m15:policy_propose","m15:policy_approve");roster(checker,fac,"m15:read","m15:policy_approve");
   String P="/api/v1/operations/M15/policy-proposals";var json=JsonMapper.builder().build();
   String cmd=UUID.randomUUID().toString();
   String body=json.writeValueAsString(Map.of("commandId",cmd,"kind","STORAGE","action","ADD","body",Map.of("storageCode","STORE-SYN-1"),"sourceRef","synthetic-committee-ci",
