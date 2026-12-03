@@ -61,6 +61,11 @@ def probe(all_services=False) -> dict:
         credentials[migrator] = secrets.token_hex(24)
         credentials[runtime] = secrets.token_hex(24)
         manifest.append("|".join(("synqoria_" + database, migrator, runtime)))
+    dispatcher = "synqoria_outbox_dispatcher"
+    if "clinical-core" in services:
+        # The line the chart adds when bedProjection.enabled is true.
+        credentials[dispatcher] = secrets.token_hex(24)
+        manifest.append("|".join(("synqoria_clinical", "synqoria_clinical_migrator", dispatcher)))
 
     def execute(arguments, environment=None, **options):
         flags = ["--interactive"] if options.get("input_text") is not None else []
@@ -183,6 +188,12 @@ def probe(all_services=False) -> dict:
         if all_services:
             with ThreadPoolExecutor(max_workers=3) as pool:
                 verified.update(pool.map(verify_service, sorted(services.keys() - verified.keys())))
+        if "clinical-core" in services:
+            unsafe = sql(f"SELECT count(*) FROM pg_roles WHERE rolname='{dispatcher}' AND (NOT rolcanlogin OR rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolinherit OR rolreplication);").stdout.strip()
+            if unsafe != "0" or sql("SELECT count(*) FROM clinical_outbox;", user=dispatcher, database="synqoria_clinical").stdout.strip() != "0":
+                raise RuntimeError("bed projection login is missing or not restricted")
+            if sql("SELECT count(*) FROM patient_master_index;", user=dispatcher, database="synqoria_clinical", allowed_failure=True).returncode == 0:
+                raise RuntimeError("bed projection login can read patients")
         unsafe = sql("SELECT count(*) FROM pg_roles WHERE rolname='synqoria_analytics_runtime' AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolinherit OR rolreplication);").stdout.strip()
         owned = sql("SELECT count(*) FROM pg_class c JOIN pg_roles r ON r.oid=c.relowner WHERE r.rolname='synqoria_analytics_runtime';").stdout.strip()
         tables = sql("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='synqoria_analytics' AND c.relkind='r';").stdout.strip()

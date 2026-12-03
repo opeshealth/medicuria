@@ -94,4 +94,4 @@ M09 checks open only when the M30 connection (see the M08 document) and every `S
 * The order's formulary version must still be approved and active at the check and at the record. A withdrawn, superseded or rolled-back version refuses as `medication_withdrawn`. A dose that is not given can still be documented.
 * `medication_content_pins` records the content used for each check and each record.
 
-Limits: M36 supplies a verified patient-device association and numeric readings. It has no wristband text, lot or expiry. The journeys use in-memory peers with the published JSON shapes; no live M36 scanner or service run exists. The production chart does not yet mount these settings or tokens.
+Limits: M36 supplies a verified patient-device association and numeric readings. It has no wristband text, lot or expiry. The journeys use in-memory peers with the published JSON shapes; no live M36 scanner or service run exists. The production chart mounts these settings and tokens when `bedsideDevices` is enabled, off by default (`deploy/production/CLINICAL_OPTIONAL_CONNECTIONS.md`). Rendering is tested; no cluster has run it.
