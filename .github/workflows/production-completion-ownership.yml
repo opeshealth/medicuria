@@ -6,6 +6,10 @@ on:
       - 'registers/canonical-modules.json'
       - 'tests/test_production_completion_ownership.py'
       - '.github/workflows/production-completion-ownership.yml'
+      - 'registers/health-programmes.json'
+      - 'docs/program/health-programmes/**'
+      - 'tools/verify_health_programmes.py'
+      - 'tests/test_health_programmes_register.py'
   push:
     branches: [main]
     paths:
@@ -13,6 +17,10 @@ on:
       - 'registers/canonical-modules.json'
       - 'tests/test_production_completion_ownership.py'
       - '.github/workflows/production-completion-ownership.yml'
+      - 'registers/health-programmes.json'
+      - 'docs/program/health-programmes/**'
+      - 'tools/verify_health_programmes.py'
+      - 'tests/test_health_programmes_register.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,3 +34,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Verify 40/40 exclusive ownership and human review gates
         run: python3 -m unittest discover -s tests -p test_production_completion_ownership.py -v
+      - name: Health programmes owner map
+        run: |
+          python3 tools/verify_health_programmes.py
+          python3 tests/test_health_programmes_register.py
