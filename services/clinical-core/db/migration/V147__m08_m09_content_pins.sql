@@ -45,3 +45,12 @@ BEGIN
 END
 $guard$;
 CREATE TRIGGER medication_content_pin_guard BEFORE INSERT ON medication_content_pins FOR EACH ROW EXECUTE FUNCTION medication_content_pin_guard();
+
+-- V145 (M39 cell write fence) may or may not be present. When it is, this later table must be covered by it.
+DO $fence$
+BEGIN
+ IF to_regprocedure('public.m39_attach_cell_write_fence()') IS NOT NULL THEN
+  PERFORM public.m39_attach_cell_write_fence();
+ END IF;
+END
+$fence$;
