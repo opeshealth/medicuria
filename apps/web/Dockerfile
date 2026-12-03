@@ -22,6 +22,8 @@ COPY --from=build --chown=node:node /src/node_modules node_modules
 COPY --from=build --chown=node:node /src/package.json package.json
 COPY --from=build --chown=node:node /src/packages/ux-core packages/ux-core
 COPY --from=build --chown=node:node /src/apps/web apps/web
+# The M33 grant sync worker runs from this image: node /app/services/identity/sync/workforce_grant_sync_main.mjs run
+COPY --chown=node:node services/identity/sync services/identity/sync
 USER node
 WORKDIR /app/apps/web
 EXPOSE 3000

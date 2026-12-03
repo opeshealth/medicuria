@@ -20,6 +20,21 @@ nutritionDelivery:
   configMap: ""
   policyConfigMap: ""
 
+# Copies the grants approved on M33-S03 from the identity database to operations-core, revocations included. Runs whenever operations-core is enabled.
+# Two separate logins and one DBA script are needed first: see M33_GRANT_SYNC.md. Turn it off only when another approved process feeds the same table.
+grantSync:
+  enabled: true
+  # 5 to 300 seconds. This is how long a revocation can take to reach operations-core.
+  intervalSeconds: 15
+  # The worker exits and its probe fails when no pass has succeeded for this long. At least two intervals, at most 900.
+  maxAgeSeconds: 120
+  # An empty host means database.host. The port is database.port, and the address must be inside database.cidrs.
+  feed: {host: "", database: "", username: ""}
+  operations: {username: ""}
+  resources:
+    requests: {cpu: 20m, memory: 64Mi}
+    limits: {cpu: 250m, memory: 192Mi}
+
 # M04 bed projection worker inside clinical-core, on by default. The provision job turns medicuria_outbox_dispatcher into a restricted login.
 # Its password is at <pathPrefix>/clinical-core/outbox-db-password. generatePassword lets External Secrets create it once; set false when the store is read-only
 # and put the value there yourself.

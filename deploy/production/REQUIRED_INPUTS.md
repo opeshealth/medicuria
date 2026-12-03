@@ -21,6 +21,7 @@ None of these exist in this repository, and none may be invented. The chart refu
 | `database.host`, `database.port`, `database.adminUser`, `database.cidrs` | Server, admin login for provisioning, egress ranges |
 | Identity database | Applied by a DBA from `services/identity/db`; there is no ordered manifest and the files are marked for DBA review |
 | `clinicalCore.roster.jdbcUrl`, `clinicalCore.roster.username` | Identity-database login that can `SET ROLE medicuria_identity_grant_feed_reader`, with `sslmode=verify-full` |
+| `grantSync.feed.database`, `grantSync.feed.username`, `grantSync.operations.username` | Two separate logins of the M33 grant sync worker, plus one DBA script. Required while `grantSync.enabled` and operations-core are on (default). `intervalSeconds` (15) and `maxAgeSeconds` (120) have safe defaults. [Details](M33_GRANT_SYNC.md) |
 | `identityProof.*` | Optional local identity proofs for M02 booking: key id and public keys. Without it, M01 refuses to issue a proof |
 | `imaging.facilityIds`, `imaging.scheduling.*`, `imaging.pacs.*` | Optional M12 connections to M02 and the facility PACS; see `docs/program/mega600/M12_PACS_AND_SCHEDULING_INTERFACE_CONTRACT_2026-11-08.md` |
 
@@ -66,6 +67,7 @@ Each service reads the issuer's OpenID Connect discovery document before it acce
 | `<service>/migrator-password` | Each migrator role |
 | `cell-lifecycle-core/routing-key` | Fleet routing key. Only with `deploymentProfile: distributed` |
 | `clinical-core/roster-db-password` | Roster login |
+| `grant-sync/feed-db-password`, `grant-sync/operations-db-password` | When `grantSync.enabled` (default) with operations-core: the passwords of its two logins |
 | `clinical-core/outbox-db-password` | When `bedProjection.enabled` (default): clinical-core and the provision job. The chart creates it when `bedProjection.generatePassword` is true |
 | `clinical-core/m11-alerts/client-secret` | When `laboratoryAlerts.clientId` is set, instead of token files. Needs `oidc.tokenEndpoint` |
 | `nutrition-delivery/writer-client-secret` | When `nutritionDelivery` is enabled: the M26 writer client. The worker gets tokens of at most 900 seconds at `oidc.tokenEndpoint` |
