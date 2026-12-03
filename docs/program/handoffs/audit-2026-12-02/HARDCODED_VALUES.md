@@ -71,7 +71,7 @@ Choices made here, with their basis:
 | M38 | `services/offline-sync-core/src/main/java/org/medicuria/offline/SyncService.java:19` | 50 commands in a batch | leave: protocol limit |
 | M38 | `services/offline-sync-core/src/main/java/org/medicuria/offline/domain/Domain.java:52` | 5-minute clock difference | leave: protocol limit |
 | M40 | `services/reliability-core/src/main/java/org/medicuria/reliability/domain/Domain.java:154` | recovery steps, validation items and backup checks | leave: safety procedure, not a preference |
-| M13 | `services/pharmacy-core/src/main/resources/application.yml:30` | facility time zone from the deployment, no default | **still fixed per deployment**: the time zone belongs to M02, and pharmacy-core has no M02 client yet |
+| M13 | `services/pharmacy-core/src/main/resources/application.yml:30` | deployment fallback for the facility time zone, no default | moved: M02 is read live when connected (claude/gaps-forms) |
 | M13 | `services/pharmacy-core/src/main/java/org/medicuria/pharmacy/ConfigService.java:19` | movement reasons, checks and release timing | already facility settings (`config_values`) |
 | M13 | `services/pharmacy-core/src/main/java/org/medicuria/pharmacy/FeedRelay.java:40` | 20 items in a relay pass | leave: technical |
 | M22 | `services/operations-core/src/main/java/org/medicuria/operations/StockControlService.java:420` | conditions of returned goods | leave: the quarantine rule depends on each code |
@@ -126,7 +126,7 @@ Also left in these modules: M04 bed report windows (viewer filter, 1 to 90 days)
 | M31 | `services/operations-core/src/main/java/org/medicuria/operations/M31DocumentRenderer.java:100` | A4 paper, margins and print text | hospital choice for M31 |
 | M24 | `apps/web/components/hr/Preparation.tsx:8` | XAF example | hospital choice: facility currency |
 | M26 | `services/nutrition-core/src/main/resources/application.yml:32` | deployment fallback for the facility time zone, no default | moved: M02 is read live when connected; without M02 and without this value the work that needs a zone stops |
-| M24 | `services/hr-payroll-core/src/main/resources/application.yml:37` | facility time zone and rest hours from the deployment | hospital choice |
+| M24 | `services/hr-payroll-core/src/main/resources/application.yml:37` | deployment fallback for the facility time zone; rest hours from the deployment | zone moved: M02 is read live when connected (claude/gaps-forms); rest hours remain a hospital choice |
 | M26 | `services/nutrition-core/src/main/resources/application.yml:30` | allergy age and meal windows from the deployment | clinical (allergy age), hospital choice (meal windows) |
 | M28 | `services/analytics-core/src/main/resources/application.yml:35` | deployment fallback for the facility time zone, no default | moved: M02 is read live when connected |
 | M36/M37 | `services/operations-core/src/main/java/org/medicuria/operations/OperationsConnectorService.java:154` | 24-hour and 90-day connector limits | hospital choice or protocol limit, for that branch |
