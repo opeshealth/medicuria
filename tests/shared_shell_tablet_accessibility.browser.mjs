@@ -97,7 +97,51 @@ try{
   }
   assert.deepEqual(errors,[]);await context.close();context=null;
  }
- console.log(JSON.stringify({assertionGroups,scenarios,clinicalWrites:0,liveHospitalIntegration:false}));
+ // WCAG 2.2 SC 2.4.1/2.4.7/2.4.11: a scrolled page never hides the workstation skip link or other focused content under the sticky header.
+ const shellCss=await readFile(path.join(root,"apps/web/components/app-shell/app-shell.module.css"),"utf8"),globalCss=await readFile(path.join(root,"apps/web/app/globals.css"),"utf8");
+ const containingRule=shellCss.split(/\r?\n/).find(line=>line.startsWith(".shell :global(#app-content){"))?.replace(":global(#app-content)","#app-content"),scrollRule=globalCss.split(/\r?\n/).find(line=>line.startsWith("html:has([data-shell-header])"));
+ assert.ok(containingRule&&scrollRule,"the shared skip-link and scroll-clearance rules exist");
+ context=await chromium.launchPersistentContext(path.join(temporary,"profile-focus"),{headless:true,executablePath:process.env.CHROME_PATH||"C:/Program Files/Google/Chrome/Application/chrome.exe",viewport:{width:320,height:900},locale:"en-US"});
+ const focusPage=context.pages()[0],focusResults=[];
+ await focusPage.route("https://tablet-shell.fixture/**",route=>route.fulfill({contentType:"text/html",body:'<!doctype html><html><meta charset="utf-8"><style>html,body{margin:0;font-family:system-ui}*{box-sizing:border-box}:root{--surface:#fff;--focus:#1664d4}.workstation-skip{position:absolute;left:-9999px;top:0;padding:12px;z-index:30}.workstation-skip:focus{left:12px;top:12px}</style><div id="root"></div></html>'}));
+ for(const width of [320,768,1280]){
+  await focusPage.setViewportSize({width,height:900});
+  await focusPage.goto("https://tablet-shell.fixture/workforce/clinical/M05-S01");
+  await focusPage.addScriptTag({content:await readFile(path.join(temporary,"bundle.js"),"utf8")});
+  await focusPage.locator("#primary-action").waitFor();
+  await focusPage.addStyleTag({content:containingRule+"\n"+scrollRule});
+  // The same markup as a workstation: its own skip link, a long task, and a short nested scroll area.
+  await focusPage.evaluate(()=>{
+   const rows=(prefix,count)=>Array.from({length:count},(_,i)=>`<p><button id="${prefix}${i}">Action ${i}</button></p>`).join("");
+   document.getElementById("app-content").innerHTML='<a class="workstation-skip" href="#content">Skip to content</a><main id="content" tabindex="-1"><h1 id="task">Task</h1>'+rows("row",30)+'<div id="nested" style="max-height:200px;overflow:auto">'+rows("nested",12)+'</div></main>';
+  });
+  const focused=()=>focusPage.evaluate(()=>{
+   const e=document.activeElement,r=e.getBoundingClientRect(),header=document.querySelector("[data-shell-header]").getBoundingClientRect().bottom,nested=document.getElementById("nested"),box=nested.getBoundingClientRect(),style=getComputedStyle(e);
+   const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+   return {id:e.id||e.className,clear:r.top>=header-1&&r.bottom<=innerHeight+1&&(!nested.contains(e)||r.top>=box.top-1&&r.bottom<=box.bottom+1)&&(hit===e||e.contains(hit)),outline:style.outlineStyle!=="none"&&parseFloat(style.outlineWidth)>0};
+  });
+  // Shift+Tab back to the skip link from scroll positions that put it beside, partly under and fully under the header.
+  for(const scroll of [0,60,120,180]){
+   await focusPage.evaluate(y=>{document.getElementById("row0").focus({preventScroll:true});scrollTo(0,document.getElementById("app-content").getBoundingClientRect().top+scrollY-document.querySelector("[data-shell-header]").getBoundingClientRect().height+y);},scroll);
+   await focusPage.keyboard.press("Shift+Tab");
+   assert.deepEqual(await focused(),{id:"workstation-skip",clear:true,outline:true},`skip link is visible at ${width}px when scrolled ${scroll}px past the header`);
+  }
+  // It reaches its destination, and the destination heading is not covered.
+  await focusPage.keyboard.press("Enter");await focusPage.waitForFunction(()=>location.hash==="#content"&&document.activeElement?.id==="content");
+  assert.equal(await focusPage.evaluate(()=>document.getElementById("task").getBoundingClientRect().top>=document.querySelector("[data-shell-header]").getBoundingClientRect().bottom),true,`skip destination is clear of the header at ${width}px`);
+  // Every focused control stays clear in both directions, including inside the nested scroll area.
+  for(const key of ["Tab","Shift+Tab"]){
+   await focusPage.locator(key==="Tab"?"#row0":"#nested11").focus();
+   for(let step=0;step<41;step++){await focusPage.keyboard.press(key);const state=await focused();assert.equal(state.clear,true,`${key} keeps ${state.id} visible at ${width}px`);}
+  }
+  // Using the header never moves the page being read.
+  await focusPage.evaluate(()=>{document.querySelector("[data-shell-header] a").focus({preventScroll:true});scrollTo(0,700);});
+  for(let step=0;step<3;step++)await focusPage.keyboard.press("Tab");
+  assert.equal(await focusPage.evaluate(()=>!!document.activeElement.closest("[data-shell-header]")&&scrollY===700),true,`header focus keeps the reading position at ${width}px`);
+  assertionGroups++;focusResults.push(width);
+ }
+ await context.close();context=null;
+ console.log(JSON.stringify({assertionGroups,scenarios,unobscuredFocusWidths:focusResults,clinicalWrites:0,liveHospitalIntegration:false}));
 }finally{
  await context?.close();
  if(!temporary.startsWith(path.join(tmpdir(),"synqoria-shell-tablet-")))throw Error("unsafe_fixture_path");

@@ -4,6 +4,9 @@
 @media(max-width:767px){.shell{display:block;padding-bottom:72px}.topbar{min-height:64px;padding:12px 16px;align-items:flex-start;flex-direction:column;gap:2px}.sidebar{display:none}.main{padding:24px 16px}h1{font-size:24px}.task-panel{display:block;padding:18px}.task-panel button{margin-top:16px;width:100%}.mobile-bottom{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--border);min-height:64px;padding-bottom:env(safe-area-inset-bottom);z-index:5}.mobile-bottom a,.mobile-bottom span{min-height:56px;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px 4px;color:var(--text);font-size:14px;overflow-wrap:anywhere}}
 /* P02-B0002: bilingual controls and text scaling without layout clipping. */
 .visually-hidden{position:absolute;width:1px;height:1px;clip-path:inset(50%);white-space:nowrap;overflow:clip}
+/* WCAG 2.2 SC 2.4.11, technique C43: skip destinations and focused content scroll clear of the sticky staff header.
+   Off while the header itself has focus, so using its controls never moves the page. */
+html:has([data-shell-header]):not(:has([data-shell-header] :focus)){scroll-padding-block-start:calc(var(--nav-top,64px) + 8px)}
 .locale-switch{border:0;display:flex;gap:4px;padding:0;margin:0 0 0 auto;min-width:max-content}
 .locale-switch button{min-width:44px;min-height:44px;background:var(--surface);color:var(--text);padding:8px}
 .locale-switch button[aria-pressed="true"]{background:var(--navy);color:#fff;border-color:var(--navy)}
