@@ -71,7 +71,8 @@ jobs:
           for role in medicuria_clinical_runtime medicuria_outbox_dispatcher medicuria_lookup_indexer; do
             docker exec medicuria-m11-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE $role LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
           done
-          for migration in services/clinical-core/db/migration/V0*.sql services/clinical-core/db/migration/V143__*.sql services/clinical-core/db/runtime-authority/R0*.sql services/clinical-core/db/runtime-authority/R143__*.sql; do
+          # Every migration, then every runtime overlay: the alert relay's first-start tables (V185/R185) and later M11 migrations are needed too.
+          for migration in $(ls services/clinical-core/db/migration/V*.sql | sort) $(ls services/clinical-core/db/runtime-authority/R*.sql | sort); do
             docker exec -i medicuria-m11-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -q < "$migration"
           done
       - name: M11 laboratory tests against the real database (gate unit tests run too)
