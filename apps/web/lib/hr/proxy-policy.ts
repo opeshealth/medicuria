@@ -4,7 +4,7 @@ const re = (p: string) => new RegExp("^" + p + "$");
 const GET_ROUTES = [
  "me/workday","gate/access",
  "organisation", "payment-account-changes", "staff", `staff/${uuid}`, "changes", "shift-templates", "rosters", `rosters/${uuid}`, `rosters/${uuid}/check`,
- "attendance", "leave-requests", `leave-balances/${uuid}`, "leave-policy", "rule-sets", "periods", "runs", `runs/${uuid}`,
+ "attendance", "attendance/overlaps", "leave-requests", `leave-balances/${uuid}`, "leave-policy", "rule-sets", "periods", "runs", `runs/${uuid}`,
  `runs/${uuid}/payments`, `runs/${uuid}/reconciliation`
 ].map(re);
 const POST_ROUTES = [

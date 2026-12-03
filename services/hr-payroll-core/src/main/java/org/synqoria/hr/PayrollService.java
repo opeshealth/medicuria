@@ -169,8 +169,11 @@ public class PayrollService {
     BigDecimal ot=db.jdbc.queryForObject("SELECT coalesce(sum(extract(epoch from (s.ends_at-s.starts_at))/3600.0),0) FROM synqoria_hr.roster_shifts s JOIN synqoria_hr.rosters r ON r.id=s.roster_id "+
      "WHERE s.staff_id=? AND r.status='PUBLISHED' AND s.overtime AND s.overtime_authorized_by IS NOT NULL AND s.starts_at>=? AND s.starts_at<?",BigDecimal.class,sid,
      Timestamp.from(from.atStartOfDay(db.zone).toInstant()),Timestamp.from(to.plusDays(1).atStartOfDay(db.zone).toInstant()));
-    BigDecimal worked=db.jdbc.queryForObject("SELECT coalesce(sum(extract(epoch from (clock_out-clock_in))/3600.0),0) FROM synqoria_hr.attendance_records WHERE staff_id=? AND status='APPROVED' AND work_date BETWEEN ? AND ?",
-     BigDecimal.class,sid,Date.valueOf(from),Date.valueOf(to));
+    // each worked minute once: the union of the period's approved intervals, less any time an earlier work date already covers
+    BigDecimal worked=db.jdbc.queryForObject("SELECT coalesce(sum(extract(epoch from upper(w)-lower(w))),0)/3600.0 FROM unnest("+
+     "(SELECT coalesce(range_agg(tstzrange(clock_in,clock_out)),'{}'::tstzmultirange) FROM synqoria_hr.attendance_records WHERE staff_id=? AND status='APPROVED' AND clock_out IS NOT NULL AND work_date BETWEEN ? AND ?)"+
+     "-(SELECT coalesce(range_agg(tstzrange(clock_in,clock_out)),'{}'::tstzmultirange) FROM synqoria_hr.attendance_records WHERE staff_id=? AND status='APPROVED' AND clock_out IS NOT NULL AND work_date<?)) w",
+     BigDecimal.class,sid,Date.valueOf(from),Date.valueOf(to),sid,Date.valueOf(from));
     BigDecimal unpaid=BigDecimal.ZERO;
     for(Map<String,Object> l:db.rows("SELECT l.from_date,l.to_date FROM synqoria_hr.leave_requests l JOIN synqoria_hr.leave_types t ON t.id=l.leave_type_id WHERE l.staff_id=? AND l.status='APPROVED' AND NOT t.paid AND l.from_date<=? AND l.to_date>=?",sid,Date.valueOf(to),Date.valueOf(from))){
      LocalDate f=LocalDate.parse((String)l.get("fromDate")),t=LocalDate.parse((String)l.get("toDate"));
@@ -189,7 +192,7 @@ public class PayrollService {
     totalGross=totalGross.add(line.gross());totalNet=totalNet.add(line.net());
    }
    String hash=Domain.batchHash(periodId,(String)rule.get("rulesHash"),hashRows);
-   db.jdbc.update("INSERT INTO synqoria_hr.payroll_runs(id,cell_id,facility_id,period_id,rule_set_id,run_no,status,currency,staff_count,total_gross,total_net,batch_hash,prepared_by,version) VALUES (?,?,?,?,?,?,'CALCULATED',?,?,?,?,?,?,1)",
+   db.jdbc.update("INSERT INTO synqoria_hr.payroll_runs(id,cell_id,facility_id,period_id,rule_set_id,run_no,status,currency,staff_count,total_gross,total_net,batch_hash,prepared_by,version,attendance_counted_once) VALUES (?,?,?,?,?,?,'CALCULATED',?,?,?,?,?,?,1,true)",
     runId,a.cell(),a.facility(),periodId,rule.get("id"),runNo,p.get("currency"),lines.size(),totalGross,totalNet,hash,a.id());
    db.jdbc.batchUpdate("INSERT INTO synqoria_hr.payroll_lines(id,cell_id,facility_id,run_id,staff_id,contract_id,currency,gross,total_deductions,net,breakdown) VALUES (?,?,?,?,?,?,?,?,?,?,?::jsonb)",lines);
    db.audit(a,cmd,"PAYROLLRUN",runId,"CALCULATE",null,"CALCULATED",1,m("periodId",periodId.toString(),"staffCount",lines.size(),"batchHash",hash,"ruleSetId",rule.get("id").toString()));
@@ -226,6 +229,10 @@ public class PayrollService {
    rows.add(new String[]{l.get("staffId").toString(),l.get("contractId").toString(),canonical((BigDecimal)l.get("gross")),canonical((BigDecimal)l.get("net"))});
   return Domain.batchHash((UUID)run.get("periodId"),((String)rs.get("rulesHash")).trim(),rows);
  }
+ /** A run calculated before V005 that summed overlapping approved attendance; it must be rejected or reversed and recalculated. */
+ private boolean doubleCounts(UUID run,UUID staff){
+  return Boolean.TRUE.equals(db.jdbc.queryForObject("SELECT synqoria_hr.run_double_counts_attendance(?::uuid,?::uuid)",Boolean.class,run,staff));
+ }
  public Reply decide(Actor a,UUID cmd,UUID id,Decision d){
   a.require(Perm.PAYROLL_APPROVE);
   return db.command(a,cmd,"RUN_DECIDE|"+id,d,()->{
@@ -239,6 +246,7 @@ public class PayrollService {
     return new Reply(200,runView(id,false));
    }
    if(!storedHash(run).equals(((String)run.get("batchHash")).trim()))throw new Violation("evidence_mismatch",List.of("BATCH_HASH"));
+   if(doubleCounts(id,null))throw new Violation("attendance_overlap",List.of("RECALCULATE_RUN"));
    db.jdbc.update("UPDATE synqoria_hr.payroll_runs SET status='APPROVED',approved_by=?,approved_at=clock_timestamp(),version=version+1,updated_at=clock_timestamp() WHERE id=?",a.id(),id);
    db.jdbc.update("UPDATE synqoria_hr.pay_periods SET status='LOCKED',version=version+1 WHERE id=?",run.get("periodId"));
    db.audit(a,cmd,"PAYROLLRUN",id,"APPROVE","SUBMITTED","APPROVED",d.expectedVersion()+1,m("batchHash",run.get("batchHash")));
@@ -350,12 +358,16 @@ public class PayrollService {
   return db.command(a,cmd,"PAY_INSTRUCT|"+runId,t,()->{
    Map<String,Object> run=lockRun(runId,t.expectedVersion());
    if(!"APPROVED".equals(run.get("status")))throw new Violation("invalid_transition");
+   // while nothing is confirmed the whole run can still be reversed; afterwards only the affected employees are held back
+   if(doubleCounts(runId,null)&&db.rows("SELECT 1 FROM synqoria_hr.payment_instructions WHERE run_id=? AND status IN ('CONFIRMED','MISMATCH')",runId).isEmpty())
+    throw new Violation("attendance_overlap",List.of("RECALCULATE_RUN"));
    int created=0;List<String> missing=new ArrayList<>();
    for(Map<String,Object> l:db.rows("SELECT l.staff_id,l.net,l.currency,s.staff_number FROM synqoria_hr.payroll_lines l JOIN synqoria_hr.staff s ON s.id=l.staff_id WHERE l.run_id=? AND l.net>0 ORDER BY s.staff_number",runId)){
     UUID sid=(UUID)l.get("staffId");
     if(!db.rows("SELECT 1 FROM synqoria_hr.payment_instructions WHERE period_id=? AND staff_id=? AND status IN ('INSTRUCTED','CONFIRMED','MISMATCH')",run.get("periodId"),sid).isEmpty())continue;
     List<Map<String,Object>> acct=db.rows("SELECT account_mask FROM synqoria_hr.payment_accounts WHERE staff_id=?",sid);
     if(acct.isEmpty()){missing.add("NO_ACCOUNT:"+l.get("staffNumber"));continue;}
+    if(doubleCounts(runId,sid)){missing.add("ATTENDANCE_OVERLAP:"+l.get("staffNumber"));continue;}
     int n=db.jdbc.queryForObject("SELECT count(*) FROM synqoria_hr.payment_instructions WHERE run_id=? AND staff_id=?",Integer.class,runId,sid);
     String ref=("PAY-"+runId.toString().substring(0,8)+"-"+l.get("staffNumber")+(n==0?"":"-R"+n)).toUpperCase();
     db.jdbc.update("INSERT INTO synqoria_hr.payment_instructions(id,cell_id,facility_id,run_id,staff_id,period_id,reference,amount,currency,account_mask,status,instructed_by,version) VALUES (?,?,?,?,?,?,?,?,?,?,'INSTRUCTED',?,1)",

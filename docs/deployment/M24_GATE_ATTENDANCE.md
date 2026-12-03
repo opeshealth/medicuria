@@ -98,3 +98,26 @@ The desktop demo ran the M24 backend from `8b6c9a54`. Three synthetic staff reco
 Chrome decoded generated QR images through a test camera. Requests reached the deployed web proxy, real TLS witness, HR service and PostgreSQL 18.6. Each of four crossings returned HTTP 200 at intent, witness and punch. A database read found the two closed visits, each linked to one `DEVICE` attendance record in `CAPTURED` state with matching clock-in and clock-out times. Each employee’s card and visit were synthetic. Physical cameras, printers, managed handsets and an actual hospital network still require site verification.
 
 The local launchers under `C:\synqoria\local-run\attendance-demo` open separate Chrome sessions for staff and attendants. The `print` subfolder holds the gate poster and the phone-free employee’s badge. These launchers resolve the dedicated demo gate hostname to loopback. The attendant launcher also presents the private demo client certificate. The desktop setup stores the certificate locally and leaves existing staff grants intact. The existing native demo client has a shared audience allowlist, so the demonstration used the workforce web app.
+
+## Overlapping attendance · 3 December 2026
+
+Approving an 08:00–16:00 import and an overlapping 12:00–16:00 manual record used to pay 12 hours for eight worked. Migration `V005__m24_attendance_counted_once.sql` and the HR service now count each worked minute once.
+
+| Rule | Standard | Behaviour |
+| --- | --- | --- |
+| Closed-open intervals | SQL:2011 application-time periods | A shift that ends when the next one starts does not overlap it. Split and overnight shifts are unaffected. |
+| One approval per worked minute | NIST SP 800-53 AC-5, separation of duties | Approval is refused with `409 attendance_overlap` and names the approved record. PostgreSQL repeats the check under a per-employee lock, so concurrent approvals have one winner. |
+| Explicit resolution | NIST SP 800-53 AU-2 and AU-12, audit events | The reviewer returns the record with a reason, or attendance staff correct it to the time not already approved. Each step is audited and a correction keeps its link to the original. |
+| Shared time paid once | Same closed-open intervals | Hourly pay uses the union of the approved intervals. Time also filed under an earlier work date, including an earlier pay period, belongs to the earlier one. |
+
+### Records approved before the upgrade
+
+Approved rows are never rewritten. `GET /attendance/overlaps` (`m24:attendance_review`) and the M24-S04 screen list up to 100 pairs, newest first, with the full total. Confidential staff appear only to reviewers with that grant.
+
+A run calculated before V005 that contains such an overlap for an hourly employee cannot be approved or sent for payment. Reject it, or reverse it, then calculate again. If some payments in the run are already confirmed, only the affected employees are held back. Pay them through an approved adjustment in a later period. For a period already paid, compare the payslip with the listed overlap and use an approved pay adjustment for any difference.
+
+Apply V005 with the HR service stopped, then start the matching service version. An older service version cannot create payroll runs after V005.
+
+### Evidence
+
+On disposable PostgreSQL 18.6 with the restricted runtime role, three new tests failed on the unfixed code: both overlapping approvals succeeded, one after the other and concurrently. With V005, Maven `verify` ran 59 tests with no failure or skip (38 database, six signed HTTP, 15 domain). The example pays eight hours. V005 also applied as a non-superuser owner to a V004 database holding two overlapping approved rows, and left those rows unchanged. The HR frontend suite passed 15 tests and the OpenAPI check matched 68 operations. Holding back only the affected employees in a partly confirmed run has no automated test of its own. The M24-S04 changes have not been opened in a browser. All data was synthetic.

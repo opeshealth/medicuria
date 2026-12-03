@@ -1263,6 +1263,23 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/AttendanceRequest'
+  /attendance/overlaps:
+    get:
+      operationId: attendanceOverlaps
+      summary: Attendance overlaps
+      description: Requires `m24:attendance_review`.
+      x-permission: m24:attendance_review
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
   /attendance/import:
     post:
       operationId: attImport
@@ -2208,9 +2225,9 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
     Conflict:
-      description: stale_version, idempotency_collision, invalid_transition, period_locked, run_already_live, payment_exists, double_payment,
-        roster_conflict, rest_violation, coverage_gap, insufficient_leave, effective_date_conflict, reversal_requires_correction, evidence_mismatch,
-        rules_not_approved, contract_missing, negative_net, reconciliation_incomplete, duplicate_record
+      description: stale_version, idempotency_collision, invalid_transition, period_locked, run_already_live, attendance_overlap, payment_exists,
+        double_payment, roster_conflict, rest_violation, coverage_gap, insufficient_leave, effective_date_conflict, reversal_requires_correction,
+        evidence_mismatch, rules_not_approved, contract_missing, negative_net, reconciliation_incomplete, duplicate_record
       content:
         application/json:
           schema:

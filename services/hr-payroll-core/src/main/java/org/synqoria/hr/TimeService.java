@@ -521,10 +521,27 @@ public class TimeService {
     for(Map<String,Object> p:db.rows("SELECT p.id FROM synqoria_hr.pay_periods p WHERE ? BETWEEN p.period_start AND p.period_end AND EXISTS(SELECT 1 FROM synqoria_hr.contracts c "+
       "WHERE c.staff_id=? AND c.status='ACTIVE' AND c.employer_code=p.employer_code AND c.country_code=p.country_code) FOR SHARE OF p",Date.valueOf(day),x.get("staffId")))
      if(!db.rows("SELECT 1 FROM synqoria_hr.payroll_runs WHERE period_id=? AND status IN ('CALCULATED','SUBMITTED','APPROVED','RECONCILED')",p.get("id")).isEmpty())throw new Violation("run_already_live");
+    // one worked minute is approved once; V005 repeats this check for writes that bypass the service
+    db.lockAttendance((UUID)x.get("staffId"));
+    Timestamp in=Timestamp.from(Instant.parse((String)x.get("clockIn"))),out=Timestamp.from(Instant.parse((String)x.get("clockOut")));
+    List<Map<String,Object>> clash=db.rows("SELECT id FROM synqoria_hr.attendance_records WHERE staff_id=? AND status='APPROVED' AND clock_in<? AND clock_out>? ORDER BY clock_in,id LIMIT 10",x.get("staffId"),out,in);
+    if(!clash.isEmpty())throw new Violation("attendance_overlap",clash.stream().map(o->"RECORD:"+o.get("id")).toList());
     db.jdbc.update("UPDATE synqoria_hr.attendance_records SET status='APPROVED',decided_by=?,decided_at=clock_timestamp(),version=version+1 WHERE id=?",a.id(),id);
     db.audit(a,cmd,"ATTENDANCE",id,"APPROVE","CAPTURED","APPROVED",d.expectedVersion()+1,m());
    }
    return new Reply(200,db.one("SELECT * FROM synqoria_hr.attendance_records WHERE id=?",id));
+  });
+ }
+ /** Approved records that overlap, which can only predate V005. They are never rewritten: payroll counts the shared time once and a reviewer checks periods already paid. */
+ public Map<String,Object> attendanceOverlaps(Actor a){
+  a.require(Perm.ATTENDANCE_REVIEW);
+  return db.scoped(a,()->{
+   String f=" FROM synqoria_hr.attendance_records x JOIN synqoria_hr.attendance_records y ON y.staff_id=x.staff_id AND y.status='APPROVED' "+
+    "AND (y.clock_in,y.id)>(x.clock_in,x.id) AND y.clock_in<x.clock_out JOIN synqoria_hr.staff s ON s.id=x.staff_id WHERE x.status='APPROVED'";
+   long total=db.jdbc.queryForObject("SELECT count(*)"+f,Long.class);
+   return db.pageOf(db.rows("SELECT s.id AS staff_id,s.staff_number,s.family_name,x.id AS first_id,x.work_date AS first_work_date,x.clock_in AS first_in,x.clock_out AS first_out,"+
+    "y.id AS second_id,y.work_date AS second_work_date,y.clock_in AS second_in,y.clock_out AS second_out,"+
+    "round(extract(epoch from least(x.clock_out,y.clock_out)-y.clock_in)/60)::int AS shared_minutes"+f+" ORDER BY x.clock_in DESC,x.id,y.id LIMIT 100"),0,100,total);
   });
  }
  public Map<String,Object> listAttendance(Actor a,UUID staff,String status,LocalDate from,LocalDate to,int page,int size){
