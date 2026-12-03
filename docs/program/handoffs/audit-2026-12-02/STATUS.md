@@ -47,7 +47,7 @@ States: **Merged** · **PR open** (reviewed by the integration session, waiting 
 | Outage shown as empty list, duplicated controls, 19px heading, three CSS fixtures, M02 label | Held | branch `claude/shared-ux-states` at `99c839bd` (with `main`). Conflicts to resolve: #478 (nursing screen), #509 (lab screen), M12 (imaging screen). Next build not run. After #506: hide the repeated language switch in five more screens |
 | 28 alias URLs | Held | 7 in #506, 21 in branch `claude/alias-urls` at `31804581` (contains #506, merge after it). Signed-in roles not tested. With the M36 branch: keep both notes in M36.json |
 | Production chart settings for M04, M08 and M09 | In progress | branch `claude/production-chart-wiring` |
-| Bound prints P01, P02, P08, P13 | In progress | branch `claude/bound-prints`, built on the print-marks branch |
+| Bound prints P01, P02, P08, P13 | Held | branch `claude/bound-prints` at `1a2b00b4`, contains the print-marks branch, merge after it. All four stay previews. Keep both sides of the notes with M01, M04/M05, #504 and #522. Deploy web and clinical-core together |
 | M21 "specimen" wording in order and receipt models | In progress | branch `claude/m21-specimen-wording` |
 | Rename to Medicuria | Queued, last | #516 |
 
@@ -90,6 +90,7 @@ Re-checked on 3 December 2026 at 03:21, 03:36 and 03:56 UTC: one refused job was
 17. **M08/M09 medicine content and scanning.** Pharmacy supplies a licensed, reviewed M30 formulary, rules and codes, and approves GTIN coding and the M36 scanner association procedure. The hospital issues the M30 and M36 service identities and facility tokens. Pharmacy also decides whether a newer formulary version should stop doses already ordered on the older one; today it does.
 18. **M36/M37 gateway diagnostics and message limits.** The hospital supplies a gateway that signs its results, a second person approves its key, and the `m36:diagnose` permission is granted to the right staff. Operations reviews the 20% share kept for urgent messages, and which severities count as urgent. Facilities that share one message provider account must split its limit.
 19. **M02 patient identity proof.** Clerks have no way to obtain the proof number that booking needs. The hospital chooses and connects an identity-proof issuer; booking stays closed until then.
+20. **Bound prints (P01, P02, P08, P13).** The hospital supplies approved preparation text for appointment slips, decides the identifier and card stock for patient cards, approves structured sources for discharge medicines, pending results and follow-up, and decides who signs the operative summary. The system has no signing step for it today. All four prints stay "PREVIEW, NOT VALID" until these and Issue #71 are done.
 
 ## Where to resume
 
