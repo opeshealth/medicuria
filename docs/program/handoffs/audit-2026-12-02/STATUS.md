@@ -30,8 +30,9 @@ States: **Merged** · **PR open** (reviewed by the integration session, waiting 
 | M03 routine payment settlement policy | Blocked | owner decision 1 |
 | M04 bed projection lag not visible in readiness | Held | branch `claude/m04-m05-readiness`, overlay R152 |
 | M05 signing check race | Held | same branch |
-| M06 device, terminology and escalation sources | Queued | after the M08/M09 wiring |
-| M08/M09 formulary, rules and bedside checks | In progress | branch `claude/m08-m09-content-binding`; related #502 is merged |
+| M06 device, terminology and escalation sources | In progress | branch `claude/m06-observation-sources`, built on the M08/M09 branch |
+| M08/M09 formulary, rules and bedside checks | Held | branch `claude/m08-m09-content-binding`, V147, reviewed and merged with `main` at `5a1eae10`; tests on that merged head are running. With doctor access: keep both sides in M08.json, M09.json and the migration lock |
+| M08/M09 follow-up: the production chart does not mount the new settings and tokens, and M09 calls M30 and M36 (2 seconds each at most) while it holds the patient lock | Queued | after the M08/M09 branch |
 | M12 appointment reader and PACS launch | Held | branch `claude/m12-imaging-binding`, V148. The modality worklist connection still refuses |
 | M13 stopped-prescription confirmation | Merged | #483 |
 | Ordering doctor cannot see results or dispensing time | Held | branch `claude/ordering-doctor-access`, merge after #509 |
@@ -46,7 +47,7 @@ States: **Merged** · **PR open** (reviewed by the integration session, waiting 
 | Outage shown as empty list, duplicated controls, 19px heading, three CSS fixtures, M02 label | In progress | branch `claude/shared-ux-states` |
 | 28 alias URLs | In progress | branch `claude/alias-urls`, built on #506 |
 | Bound prints P01, P02, P08, P13 | In progress | branch `claude/bound-prints`, built on the print-marks branch |
-| M21 "specimen" wording in order and receipt models | Queued (paused at the usage limit) | branch `claude/m21-specimen-wording` |
+| M21 "specimen" wording in order and receipt models | In progress | branch `claude/m21-specimen-wording` |
 | Rename to Medicuria | Queued, last | #516 |
 
 Items the audit lists as outstanding proof (real devices, PACS, payers, identity provider, printers, two-site cutover, restores, clinical content approval) are site commissioning work. They are not code defects and are not in this table.
@@ -85,6 +86,7 @@ Re-checked on 3 December 2026 at 03:21 and 03:36 UTC: one refused job was run ag
 14. **M04 bed projection worker.** Production reports NOT_RUNNING until the site creates the `synqoria_outbox_dispatcher` login and the Helm chart passes `SYNQORIA_OUTBOX_DB_URL`, `_USER` and `_PASSWORD`. The chart change is still to be written.
 15. **M05 signing.** The site supplies its real credentialing registry and signing codes, and keeps application and database clocks synchronized.
 16. **M07 to M26 delivery.** The hospital provides a service that issues and renews the M26 writer token (15 minutes at most); delivery stops without it. It also commissions the delivery login, consent policy and terminology.
+17. **M08/M09 medicine content and scanning.** Pharmacy supplies a licensed, reviewed M30 formulary, rules and codes, and approves GTIN coding and the M36 scanner association procedure. The hospital issues the M30 and M36 service identities and facility tokens. Pharmacy also decides whether a newer formulary version should stop doses already ordered on the older one; today it does.
 
 ## Where to resume
 
