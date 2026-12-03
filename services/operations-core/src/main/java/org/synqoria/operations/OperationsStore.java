@@ -48,19 +48,19 @@ public final class OperationsStore {
    return operation.get();
   }));
  }
- private String encode(Object obj){return json.writeValueAsString(obj);}
- private String sha(String text){
+ String encode(Object obj){return json.writeValueAsString(obj);}
+ String sha(String text){
   try{
    byte[] digest=MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
    return HexFormat.of().formatHex(digest);
   }catch(NoSuchAlgorithmException e){throw new IllegalStateException("sha256_unavailable");}
  }
- private String fingerprint(String kind,String module,UUID item,long ver,String action,Map<String,Object>fields){
+ String fingerprint(String kind,String module,UUID item,long ver,String action,Map<String,Object>fields){
   if(fields==null)throw new WorkflowViolation("invalid_fields");
   return sha(kind+"|"+module+"|"+(item==null?"create":item)+"|"+ver+"|"+action+
    "|"+encode(new TreeMap<>(fields)));
  }
- private Map<String,Object> decode(String fields){
+ Map<String,Object> decode(String fields){
   @SuppressWarnings("unchecked")
   Map<String,Object> decoded=json.readValue(fields,Map.class);
   return decoded;
@@ -76,7 +76,7 @@ public final class OperationsStore {
  private List<OperationWorkflow.Item> queryItems(String sql,Object...args){
   return jdbc.query(sql,(rs,row)->fromRow(rs),args);
  }
- private OperationWorkflow.Item getLocked(String module,UUID id,boolean forUpdate){
+ OperationWorkflow.Item getLocked(String module,UUID id,boolean forUpdate){
   String sql="SELECT * FROM synqoria_operations.items WHERE module_id=? AND id=?"+
     (forUpdate?" FOR UPDATE":"");
   List<OperationWorkflow.Item> found=queryItems(sql,module,id);
@@ -84,7 +84,7 @@ public final class OperationsStore {
   return found.getFirst();
  }
  /** Returns previously-completed aggregate ID only if replay hash matches. */
- private UUID beginCommand(OperationWorkflow.Actor actor,UUID commandId,String requestHash){
+ UUID beginCommand(OperationWorkflow.Actor actor,UUID commandId,String requestHash){
   if(commandId==null||requestHash==null)throw new WorkflowViolation("idempotency_key_required");
   jdbc.update("INSERT INTO synqoria_operations.command_idempotency " +
    "(cell_id,facility_id,actor_id,command_id,request_hash) VALUES (?,?,?,?,?) " +
@@ -101,13 +101,13 @@ public final class OperationsStore {
   }
   return null;
  }
- private void completeCommand(OperationWorkflow.Actor actor,UUID command,OperationWorkflow.Item item){
+ void completeCommand(OperationWorkflow.Actor actor,UUID command,OperationWorkflow.Item item){
   if(jdbc.update("UPDATE synqoria_operations.command_idempotency SET item_id=?, result_version=? " +
    "WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=? AND result_version IS NULL",
    item.id(),item.version(),actor.cell(),actor.facility(),actor.actor(),command)!=1)
    throw new WorkflowViolation("idempotency_collision");
  }
- private void recordChange(OperationWorkflow.Actor actor,UUID command,OperationWorkflow.Item item,
+ void recordChange(OperationWorkflow.Actor actor,UUID command,OperationWorkflow.Item item,
                            String action,String before){
   UUID id=UUID.randomUUID();
   String fieldsDigest=sha(encode(new TreeMap<>(item.fields())));
@@ -142,7 +142,7 @@ public final class OperationsStore {
    return draft;
   });
  }
- private OperationWorkflow.Item getVersionedReplay(String module,UUID itemId,long version){
+ OperationWorkflow.Item getVersionedReplay(String module,UUID itemId,long version){
   OperationWorkflow.Item item=getLocked(module,itemId,false);
   if(item.version()!=version)throw new WorkflowViolation("idempotency_result_superseded");
   return item;

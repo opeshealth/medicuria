@@ -51,6 +51,9 @@ public final class OperationsApi {
   @RequestBody TransitionItem request,@AuthenticationPrincipal Jwt jwt){
   if(request==null||request.commandId()==null||request.expectedVersion()<1)
    throw new WorkflowViolation("invalid_transition");
+  // A print event is recorded only together with the rendition it releases (DocumentPrintApi).
+  if("M31".equals(module)&&"PRINT".equals(request.action()))
+   throw new WorkflowViolation("document_print_release_required");
   return store.transition(admission.requireAuthoritativeGrant(jwt),module,itemId,request);
  }
  @GetMapping("/M22/items/{itemId}/balances")

@@ -78,6 +78,12 @@ test("unlisted paths of 6 to 9 segments are refused without any upstream call",a
   "M21/procurement/code-sets/URGENCY/codes/STAT-1/versions/0/activate", // 9: invalid version
  ])await refused("POST",path,"route_denied");
 });
+test("M31 document archive, content and print release reach the upstream; nothing else under documents does",async()=>{
+ const doc="M31/documents/"+uuidA;
+ await reaches("GET","M31/documents");
+ for(const [m,p] of [["GET",doc],["GET",doc+"/content"],["POST",doc+"/content"],["POST",doc+"/print-releases"]])await reaches(m,p);
+ for(const [m,p] of [["GET",doc+"/print-releases"],["POST",doc],["POST","M31/documents"],["POST","M22/documents/"+uuidA+"/print-releases"]])await refused(m,p,"route_denied");
+});
 test("anything longer than the longest allow-listed route is refused as an invalid path",()=>
  refused("POST",activation+"/extra","invalid_path"));
 

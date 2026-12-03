@@ -69,6 +69,8 @@ import {MaintenancePanel} from "../../../../components/maintenance/MaintenancePa
 import {MortuaryWorkbench} from "../../../../components/MortuaryWorkbench";
 import {TemplateDesigner} from "../../../../components/m31/TemplateDesigner";
 import {TemplatePreview} from "../../../../components/m31/TemplatePreview";
+import {DocumentArchive} from "../../../../components/m31/DocumentArchive";
+import {DocumentContentPanel} from "../../../../components/m31/DocumentContentPanel";
 import {M29Hierarchy} from "../../../../components/m29/M29Hierarchy";
 import {M29ImpactScreen} from "../../../../components/m29/M29Impact";
 import {PrivacyWorkbench,type Screen as PrivacyScreen} from "../../../../components/privacy/PrivacyWorkbench";
@@ -189,6 +191,8 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
   // M31-S02/S03: template designer and desktop/mobile/print preview; digests and storage references are server-derived.
   if(screenId==="M31-S02")return <TemplateDesigner name={opsScreen.name} nameFr={opsScreen.nameFr}/>;
   if(screenId==="M31-S03")return <TemplatePreview name={opsScreen.name} nameFr={opsScreen.nameFr}/>;
+  // M31-S06: archive and authorized print of the stored signed rendition (server-authorized, recorded with the release).
+  if(screenId==="M31-S06")return <DocumentArchive name={opsScreen.name} nameFr={opsScreen.nameFr}/>;
   // M29-S01/S04 are dedicated hierarchy and dependency-impact screens on the canonical routes.
   if(screenId==="M29-S01")return <M29Hierarchy name={opsScreen.name} nameFr={opsScreen.nameFr}/>;
   if(screenId==="M29-S04")return <M29ImpactScreen name={opsScreen.name} nameFr={opsScreen.nameFr}/>;
@@ -196,6 +200,8 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
    moduleId={operationsModule.id} screenId={opsScreen.id}
    name={opsScreen.name} nameFr={opsScreen.nameFr}
    action={opsScreen.primaryAction} inputGroups={opsScreen.dataInputGroups}>{operationsModule.id==="M25"&&<TransportBoardPanel screenId={opsScreen.id}/>}</OperationsWorkbench>;
+  // M31-S04: the shared workbench creates the document; this panel stores the content that is later signed and printed.
+  if(screenId==="M31-S04")return <>{workbench}<DocumentContentPanel/></>;
   // M23 only: read-only preventive-maintenance views on the existing M23-S01/S03/S05 screens (no new route).
   // M25 only: read-only dispatch board / trip timeline on the existing M25-S01/S03/S04/S05 screens (no new route).
   if(operationsModule.id==="M25")return <div className={transportStyles.workspace}>{workbench}</div>;
