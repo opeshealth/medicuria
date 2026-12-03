@@ -153,3 +153,14 @@ Tests on synthetic data, PostgreSQL 18.6, restricted runtime role, Java 25. Befo
 Inside the workforce and platform shells, the shell header owns the language switch and Sign out. M21-S02 no longer repeats them; Refresh stays. A page without the shell keeps its own controls. Panel headings (h3, h4, h5) are 20 pixels, and the installed text-size audit now measures headings.
 
 `node tests/shared_ux_states.browser.mjs` (real Chrome, synthetic replies, EN and FR, 320 and 1440 pixels) passed 131 assertions. The same test fails on the previous source. This is author-run evidence only: no live service, no independent review, and the acceptance matrix stays unverified.
+
+## Facility settings (3 December 2026)
+
+Values that a hospital chooses are now settings of the facility, edited in M21-S01 under Hospital settings (operations-core V200). Reading uses `GET /api/v1/operations/M21/facility-settings`; changing uses `POST /api/v1/operations/M21/facility-settings/{key}` and needs `m21:configure`, the current version and a reason. No saved value means the default below, which is the value that was fixed in code. The next request uses a change. The previous value, reason and person are kept in a permanent history in the same transaction.
+
+- `return_reasons`: DAMAGED, WRONG_ITEM, EXCESS, QUALITY, OTHER (must keep none). Basis: Value fixed in code before this change; unchanged until an administrator saves another one.
+- `supplier_document_kinds`: REGISTRATION, TAX, QUALIFICATION, INSURANCE, CONTACT, OTHER (must keep none). Basis: Value fixed in code before this change; unchanged until an administrator saves another one.
+
+The operations audit and outbox tables need a work item, so the setting history table is the audit record, as for the M21 policy and the M37 settings.
+
+Evidence: PostgreSQL 18.6 with the restricted runtime logins, full service test runs with 0 failures and 0 skipped: operations-core 465, reliability-core 31, offline-sync-core 44, integration-management-core 49. Web type check clean; tests/facility_settings_web.test.mjs 8 of 8. Author-run, synthetic data, not independently reviewed. Rendered browser check not run. New French text is unreviewed. Full inventory: docs/program/handoffs/audit-2026-12-02/HARDCODED_VALUES.md.

@@ -22,6 +22,7 @@ function render({route="/workforce",language="en",statuses={},shell="workforce",
   if(name.startsWith("react/"))return appRequire(name);
   if(name==="next/link")return {__esModule:true,default:Link};
   if(name==="next/navigation")return {usePathname:()=>route,useRouter:()=>({refresh(){}})};
+  if(name.includes("facility-profile"))return {useFacilityProfile(){}};
   if(name.includes("lang-sync"))return {useShellLanguage:()=>[language,next=>observed?.state.push(next)],useShellLangSync(){},setShellLang(){}};
   if(name.includes("clinical-bff"))return {csrfHeader(){return {};}};
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,key)=>String(key)})};

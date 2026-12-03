@@ -52,3 +52,13 @@ Pre-flight: no M38/M39/M40 branch, PR or code existed in the repository before t
 
 ## Integration instructions
 * Other modules must not read `medicuria_offline` tables; use the API. Proposed register values (registers are owned elsewhere and not edited): `M38-S01..S05 code_status: implemented_unreviewed, review: pending`.
+
+## Facility settings (3 December 2026)
+
+Values that a hospital chooses are now settings of the facility, edited in M38-S01 under Hospital settings (offline-sync-core V006). Reading uses `GET /api/v1/offline/facility-settings`; changing uses `POST /api/v1/offline/facility-settings/{key}` and needs `m38:contract_manage`, the current version and a reason. No saved value means the default below, which is the value that was fixed in code. The next request uses a change. The previous value, reason and person are kept in a permanent history in the same transaction.
+
+- `device_stale_minutes`: 60 (5 to 10080). Basis: Value fixed in code before this change; unchanged until an administrator saves another one.
+- `device_session_minutes`: 480 (5 to 1440). Basis: Value fixed in code before this change; unchanged until an administrator saves another one.
+- `conflict_reasons`: CLINICAL_REVIEW, DUPLICATE_ENTRY, SUPERSEDED_BY_NEWER, DATA_ERROR, OTHER (must keep OTHER). Basis: Value fixed in code before this change; unchanged until an administrator saves another one.
+
+Evidence: PostgreSQL 18.6 with the restricted runtime logins, full service test runs with 0 failures and 0 skipped: operations-core 465, reliability-core 31, offline-sync-core 44, integration-management-core 49. Web type check clean; tests/facility_settings_web.test.mjs 8 of 8. Author-run, synthetic data, not independently reviewed. Rendered browser check not run. New French text is unreviewed. Full inventory: docs/program/handoffs/audit-2026-12-02/HARDCODED_VALUES.md.

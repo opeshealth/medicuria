@@ -37,7 +37,7 @@ test("the panel is read-only, sends no client-side scope and states loading, den
  assert.ok(!/method\s*:\s*["']POST|["']PUT["']|["']PATCH["']|["']DELETE["']/.test(panel));
  assert.ok(!panel.includes("dangerouslySetInnerHTML")&&!panel.includes("innerHTML"));
  assert.ok(!/localStorage|sessionStorage|document\.cookie/.test(panel));
- assert.ok(!/cell|facility/i.test(panel.replace(/lib/facility-profile|Facility|facility acceptance|receiving-facility|facility proof|établissement/g,"")),"tenant scope never comes from the browser");
+ assert.ok(!/cell|facility/i.test(panel.replace(/lib\/facility-profile|Facility|facility acceptance|receiving-facility|facility proof|établissement/g,"")),"tenant scope never comes from the browser");
  for(const s of ["loading","denied","unavailable"])assert.ok(panel.includes('"'+s+'"'));
  assert.ok(panel.includes('credentials:"same-origin"')&&panel.includes('cache:"no-store"')&&panel.includes("/api/operations/proxy/M25/transport/"));
  for(const t of ["NO_FIX","STALE","CURRENT","NOT_CONFIGURED"])assert.ok(panel.includes(t),t);

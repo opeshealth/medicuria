@@ -36,6 +36,7 @@ No saved value means the shipped default, so behaviour stays the same until an a
 | M40 | `ack_minutes_sev3` | 60 | 1 to 10080 | M40-S01 | `m40:policy_manage` |
 | M40 | `ack_minutes_sev4` | 240 | 1 to 10080 | M40-S01 | `m40:policy_manage` |
 | M38 | `device_stale_minutes` | 60 | 5 to 10080 | M38-S01 | `m38:contract_manage` |
+| M38 | `device_session_minutes` | 480 | 5 to 1440 | M38-S01 | `m38:contract_manage` |
 | M38 | `conflict_reasons` | CLINICAL_REVIEW, DUPLICATE_ENTRY, SUPERSEDED_BY_NEWER, DATA_ERROR, OTHER | codes; must keep OTHER | M38-S01 | `m38:contract_manage` |
 | M35 | `retry_base_seconds` | 30 | 1 to 3600 | M35-S01 | `m35:configure` |
 | M35 | `retry_cap_seconds` | 900 | 1 to 21600 | M35-S01 | `m35:configure` |
@@ -48,7 +49,8 @@ Choices made here, with their basis:
 - The two values that protect identity or tracking data (`identity_max_age_seconds`, `position_max_age_minutes`) cannot go above the ceiling that was already in the code.
 - operations-core keeps the audit of a setting in `facility_setting_history` in the same transaction, because its `audit_events` and `outbox` rows need a work item. This follows the M21 policy and M37 settings tables.
 - The M23 hold reason list is a list of causes for taking equipment out of use. It does not change who may release a hold.
-- Default currency: `apps/web/lib/facility-currency.ts` is read by `ProcurementPanel.tsx` and `ProcurementExtPanel.tsx`. It returns XAF until `claude/dec-settings` supplies the facility currency (`data-facility-currency` on `<html>` or `setFacilityCurrency`).
+- Currency, language and dates: `apps/web/lib/facility-profile.ts` reads the M29 profile once per page (`readFacilityProfile()`). The procurement forms start with its currency and stay empty when none is saved. Dates on the screens of M04, M15 to M18, M20, M21 to M23, M25, M32, M34, M35, M38 and M40 follow its date and time format. Its language applies only when the person made no choice.
+- The `facility-zone` deployment value of offline-sync-core and reliability-core was read but never used, so it was removed. The facility time zone stays in M02.
 
 ## 2. Left in the modules of this branch
 
@@ -62,11 +64,9 @@ Choices made here, with their basis:
 | M38 | `services/offline-sync-core/src/main/java/org/medicuria/offline/SyncService.java:19` | 50 commands in a batch | leave: protocol limit |
 | M38 | `services/offline-sync-core/src/main/java/org/medicuria/offline/domain/Domain.java:52` | 5-minute clock difference | leave: protocol limit |
 | M40 | `services/reliability-core/src/main/java/org/medicuria/reliability/domain/Domain.java:154` | recovery steps, validation items and backup checks | leave: safety procedure, not a preference |
-| M38 | `services/offline-sync-core/src/main/resources/application.yml:35` | facility time zone from the deployment, default UTC | **still fixed per deployment**: the facility time zone belongs to `claude/dec-settings` |
-| M40 | `services/reliability-core/src/main/resources/application.yml:35` | facility time zone from the deployment, default UTC | **still fixed per deployment**: as above |
-| M18 | `services/pharmacy-core/src/main/resources/application.yml:30` | facility time zone from the deployment, no default | **still fixed per deployment**: as above |
-| M18 | `services/pharmacy-core/src/main/java/org/medicuria/pharmacy/ConfigService.java:19` | movement reasons, checks and release timing | already facility settings (`config_values`) |
-| M18 | `services/pharmacy-core/src/main/java/org/medicuria/pharmacy/FeedRelay.java:40` | 20 items in a relay pass | leave: technical |
+| M13 | `services/pharmacy-core/src/main/resources/application.yml:30` | facility time zone from the deployment, no default | **still fixed per deployment**: the time zone belongs to M02, and pharmacy-core has no M02 client yet |
+| M13 | `services/pharmacy-core/src/main/java/org/medicuria/pharmacy/ConfigService.java:19` | movement reasons, checks and release timing | already facility settings (`config_values`) |
+| M13 | `services/pharmacy-core/src/main/java/org/medicuria/pharmacy/FeedRelay.java:40` | 20 items in a relay pass | leave: technical |
 | M22 | `services/operations-core/src/main/java/org/medicuria/operations/StockControlService.java:420` | conditions of returned goods | leave: the quarantine rule depends on each code |
 | M21 | `services/operations-core/src/main/java/org/medicuria/operations/ProcurementService.java:22` | conditions of received goods | leave: the receipt quantity rule depends on each code |
 | M23 | `services/operations-core/src/main/java/org/medicuria/operations/domain/MaintenanceRules.java:18` | safety classes, severities, service types | leave: maintenance rules depend on each code; intervals are already facility policies |
@@ -100,7 +100,7 @@ Choices made here, with their basis:
 | M07 | `services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxIncidentApprovalQuorum.java:17` | 1-hour approval validity | leave: second-person rule |
 | P03 | `services/clinical-core/src/main/java/org/medicuria/testdeployment/SyntheticTestCompositionRoot.java:80` | 31-day synthetic window | leave: test deployment only |
 
-Also left in these modules: M04 bed report windows (viewer filter, 1 to 90 days), M32 privacy categories (legal basis), HTTP timeouts, body sizes and list limits in every service. Prices: no price is fixed in code; M18 and M20 prices are facility data.
+Also left in these modules: M04 bed report windows (viewer filter, 1 to 90 days), M32 privacy categories (legal basis), HTTP timeouts, body sizes and list limits in every service. Prices: no price is fixed in code; M13 and M20 prices are facility data.
 
 ## 3. Listed only: modules changed by other branches
 
@@ -123,6 +123,12 @@ Also left in these modules: M04 bed report windows (viewer filter, 1 to 90 days)
 | M31 | `apps/web/components/print-marks/print-fr.json:3` | XAF in the French print text | hospital choice: facility currency |
 | M31 | `services/operations-core/src/main/java/org/medicuria/operations/M31DocumentRenderer.java:100` | A4 paper, margins and print text | hospital choice for M31 |
 | M24 | `apps/web/components/hr/Preparation.tsx:8` | XAF example | hospital choice: facility currency |
+| M24 | `apps/web/components/hr/Roster.tsx:14` | 480-minute shift suggestion | hospital choice |
+| M26 | `apps/web/components/nutrition/Production.tsx:18` | meal cutoff suggested four hours ahead | hospital choice |
+| M26 | `services/nutrition-core/src/main/resources/application.yml:32` | facility time zone from the deployment | hospital choice: M02 time zone |
+| M28 | `services/analytics-core/src/main/java/org/medicuria/analytics/ReportService.java:25` | 24-hour export download | hospital choice |
+| M30 | `apps/web/components/content/Approvals.tsx:23` | 30-day approval suggestion | hospital choice |
+| M39 | `services/cell-lifecycle-core/src/main/resources/application.yml:35` | facility time zone from the deployment | hospital choice: M02 time zone |
 | M24 | `services/hr-payroll-core/src/main/resources/application.yml:37` | facility time zone and rest hours from the deployment | hospital choice |
 | M26 | `services/nutrition-core/src/main/resources/application.yml:30` | allergy age and meal windows from the deployment | clinical (allergy age), hospital choice (meal windows) |
 | M28 | `services/analytics-core/src/main/resources/application.yml:35` | facility time zone, export lifetime | hospital choice |
