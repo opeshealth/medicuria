@@ -219,7 +219,6 @@ final class PatientIdentityPgIntegrationTest {
   UUID r1=UUID.randomUUID(),r2=UUID.randomUUID(),reject=UUID.randomUUID();
   svc(reg).requestMerge(reg,UUID.randomUUID(),r1,q,p,"duplicate-review-0010",now);
   svc(decider).decideMerge(decider,reject,r1,false,"NOT_SAME_PERSON",now);
-  svc(reg).changeDemographics(reg,UUID.randomUUID(),q,1,known("Decided Dup Two"),false,"SPELLING_FIX",now); // the outbox takes one merge request event per patient revision
   svc(reg).requestMerge(reg,UUID.randomUUID(),r2,q,p,"duplicate-review-0011",now);
   refused("command_id_reused",()->svc(decider).decideMerge(decider,reject,r2,false,"NOT_SAME_PERSON",now));
   refused("command_id_reused",()->svc(decider).decideMerge(decider,reject,r1,false,"OTHER_REASON",now));
@@ -234,5 +233,73 @@ final class PatientIdentityPgIntegrationTest {
   for(int i=0;i<8;i++)fs.add(pool.submit(()->{go.await();return svc(decider).decideMerge(decider,cmd,r,true,"CONFIRMED_SAME",now);}));
   go.countDown();pool.shutdown();int first=0;for(var f:fs){var o=f.get(60,java.util.concurrent.TimeUnit.SECONDS);assertEquals(2L,o.revision());if(!o.replayed())first++;}
   assertEquals(1,first);assertEquals(1L,count("SELECT count(*) FROM patient_identity_events WHERE command_id=?",cmd));
+ }
+
+ private String mergeRow(UUID request)throws SQLException{return str("SELECT m::text FROM patient_merge_requests m WHERE request_id=?",request);}
+
+ @Test void aRejectedMergeStaysAsHistoryAndTheSamePairCanBeProposedAgain()throws Exception{
+  ready();fixtures();var reg=who(ALL);var decider=who(ALL);var second=who(ALL);UUID p=register(reg,"Again Keep"),q=register(reg,"Again Dup");
+  UUID r1=UUID.randomUUID(),r2=UUID.randomUUID(),r3=UUID.randomUUID(),c1=UUID.randomUUID(),c2=UUID.randomUUID(),reject=UUID.randomUUID();
+  svc(reg).requestMerge(reg,c1,r1,q,p,"duplicate-review-0020",now);
+  svc(decider).decideMerge(decider,reject,r1,false,"NOT_SAME_PERSON",now.plusSeconds(1));
+  String rejected=mergeRow(r1);
+  var viewer=who(Set.of("patient:read"));
+  refused("permission_denied",()->svc(viewer).requestMerge(viewer,UUID.randomUUID(),UUID.randomUUID(),q,p,"duplicate-review-0020",now.plusSeconds(2)));
+  // Neither record changed. The new proposal is a new request with its own id, command, audit event and outbox event.
+  var again=svc(reg).requestMerge(reg,c2,r2,q,p,"duplicate-review-0020",now.plusSeconds(2));
+  assertFalse(again.replayed());assertEquals(r2,again.requestId());assertEquals(1L,again.revision());
+  assertEquals(r1,svc(reg).requestMerge(reg,c1,UUID.randomUUID(),q,p,"duplicate-review-0020",now.plusSeconds(3)).requestId());
+  assertEquals(r2,svc(reg).requestMerge(reg,c2,UUID.randomUUID(),q,p,"duplicate-review-0020",now.plusSeconds(3)).requestId());
+  // The old decision decides nothing here, and the person who proposed cannot review.
+  refused("command_id_reused",()->svc(decider).decideMerge(decider,reject,r2,false,"NOT_SAME_PERSON",now.plusSeconds(4)));
+  refused("maker_checker_same_person",()->svc(reg).decideMerge(reg,UUID.randomUUID(),r2,true,"CONFIRMED_SAME",now.plusSeconds(4)));
+  refused("already_decided",()->svc(second).decideMerge(second,UUID.randomUUID(),r1,true,"CONFIRMED_SAME",now.plusSeconds(4)));
+  assertEquals("PROVISIONAL",str("SELECT identity_status FROM patient_master_index WHERE patient_id=?",q));
+  // A second rejection at the same patient revision is recorded too, and a third proposal can be approved.
+  svc(decider).decideMerge(decider,UUID.randomUUID(),r2,false,"NOT_SAME_PERSON",now.plusSeconds(5));
+  svc(second).requestMerge(second,UUID.randomUUID(),r3,q,p,"duplicate-review-0021",now.plusSeconds(6));
+  svc(decider).decideMerge(decider,UUID.randomUUID(),r3,true,"CONFIRMED_SAME",now.plusSeconds(7));
+  assertEquals("MERGED",str("SELECT identity_status FROM patient_master_index WHERE patient_id=?",q));
+  assertEquals(rejected,mergeRow(r1),"the rejected proposal is unchanged");
+  try(Connection c=runtime()){
+   c.setAutoCommit(false);ScopedDbTransaction.bind(c,decider);
+   try(PreparedStatement s=c.prepareStatement("UPDATE patient_merge_requests SET status='APPROVED' WHERE request_id=?")){s.setObject(1,r1);assertEquals(0,s.executeUpdate(),"the runtime role cannot reopen or change a decided request");}
+   assertEquals("42501",assertThrows(SQLException.class,()->exec(c,"DELETE FROM patient_merge_requests WHERE request_id=?",r1)).getSQLState());c.rollback();
+  }
+  for(var e:Map.of("MERGE_REQUESTED",3L,"MERGE_REJECTED",2L,"MERGE_APPROVED",1L).entrySet())assertEquals(e.getValue(),count("SELECT count(*) FROM patient_identity_events WHERE patient_id=? AND event_kind=?",q,e.getKey()),e.getKey());
+  for(var e:Map.of("patient.merge.requested",3L,"patient.merge.rejected",2L,"patient.merged",1L).entrySet())assertEquals(e.getValue(),count("SELECT count(DISTINCT correlation_id) FROM clinical_outbox WHERE aggregate_id=? AND event_type=?",q,e.getKey()),e.getKey());
+ }
+
+ @Test void onePairHasOneOpenMergeProposalInEitherDirection()throws Exception{
+  ready();fixtures();var reg=who(ALL);var other=who(ALL);UUID p=register(reg,"Pair One"),q=register(reg,"Pair Two"),r1=UUID.randomUUID(),r2=UUID.randomUUID(),lost=UUID.randomUUID();
+  svc(reg).requestMerge(reg,UUID.randomUUID(),r1,q,p,"duplicate-review-0022",now);
+  refused("conflict",()->svc(other).requestMerge(other,lost,UUID.randomUUID(),q,p,"duplicate-review-0023",now));
+  refused("conflict",()->svc(other).requestMerge(other,lost,UUID.randomUUID(),p,q,"duplicate-review-0023",now));
+  assertEquals(0L,count("SELECT (SELECT count(*) FROM patient_identity_events WHERE command_id=?)+(SELECT count(*) FROM clinical_outbox WHERE correlation_id=?)",lost,lost),"a refused proposal leaves no audit or outbox row");
+  svc(other).decideMerge(other,UUID.randomUUID(),r1,false,"NOT_SAME_PERSON",now);
+  svc(reg).requestMerge(reg,UUID.randomUUID(),r2,p,q,"duplicate-review-0024",now);
+  assertEquals("PENDING",str("SELECT status FROM patient_merge_requests WHERE request_id=?",r2));
+  assertEquals(1L,count("SELECT count(*) FROM patient_merge_requests WHERE tenant_id=? AND status='PENDING'",tenant));
+ }
+
+ /** After a rejection eight people propose the pair at once, half of them reversed. All are in flight while both records are locked. */
+ @Test void concurrentProposalsForOnePairOpenExactlyOne()throws Exception{
+  ready();fixtures();var reg=who(ALL);var decider=who(ALL);UUID p=register(reg,"Pair Race One"),q=register(reg,"Pair Race Two"),r1=UUID.randomUUID();
+  svc(reg).requestMerge(reg,UUID.randomUUID(),r1,q,p,"duplicate-review-0025",now);
+  svc(decider).decideMerge(decider,UUID.randomUUID(),r1,false,"NOT_SAME_PERSON",now);
+  var pool=java.util.concurrent.Executors.newFixedThreadPool(8);List<java.util.concurrent.Future<String>> fs=new ArrayList<>();
+  try(Connection hold=admin()){
+   hold.setAutoCommit(false);
+   exec(hold,"UPDATE patient_master_index SET revision=revision+1 WHERE patient_id IN (?,?)",p,q);
+   for(int i=0;i<8;i++){boolean reversed=i%2==1;var a=who(ALL);
+    fs.add(pool.submit(()->{try{svc(a).requestMerge(a,UUID.randomUUID(),UUID.randomUUID(),reversed?p:q,reversed?q:p,"duplicate-review-0026",now.plusSeconds(1));return "opened";}catch(PatientIdentityJdbc.Refused e){return e.code();}}));}
+   long waiting=0;for(int i=0;i<60&&waiting<8;i++){Thread.sleep(50);waiting=count("SELECT count(*) FROM pg_stat_activity WHERE usename=? AND wait_event_type='Lock'",env("SYNQORIA_CC_TEST_DB_USER"));}
+   hold.rollback();assertEquals(8L,waiting,"all eight are in flight");
+  }finally{pool.shutdown();}
+  List<String> results=new ArrayList<>();for(var f:fs)results.add(f.get(60,java.util.concurrent.TimeUnit.SECONDS));
+  Collections.sort(results);assertEquals(List.of("conflict","conflict","conflict","conflict","conflict","conflict","conflict","opened"),results);
+  assertEquals(1L,count("SELECT count(*) FROM patient_merge_requests WHERE tenant_id=? AND status='PENDING'",tenant));
+  assertEquals(2L,count("SELECT count(*) FROM patient_identity_events WHERE tenant_id=? AND event_kind='MERGE_REQUESTED'",tenant));
+  assertEquals(2L,count("SELECT count(*) FROM clinical_outbox WHERE tenant_id=? AND event_type='patient.merge.requested'",tenant));
  }
 }

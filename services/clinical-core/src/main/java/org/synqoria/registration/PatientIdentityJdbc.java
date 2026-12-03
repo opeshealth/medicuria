@@ -63,6 +63,11 @@ public final class PatientIdentityJdbc {
    try(ResultSet r=s.executeQuery()){if(!r.next())throw new Refused("not_found");return new Master(r.getString(1),r.getLong(2),r.getObject(3,UUID.class));}
   }
  }
+ /** Locks both records in one fixed order, so a proposal for A and B and one for B and A wait for each other instead of deadlocking. */
+ private Master[] lockPair(Connection c,UUID source,UUID target) throws SQLException {
+  if(source.compareTo(target)<0){Master s=lock(c,source);return new Master[]{s,lock(c,target)};}
+  Master t=lock(c,target);return new Master[]{lock(c,source),t};
+ }
  /** Returns the revision of an earlier identical command, or null when the command id is new. Same id with another effect is refused. */
  private Long replay(Connection c,UUID command,UUID patient,String kind) throws SQLException {
   try(PreparedStatement s=c.prepareStatement("SELECT patient_id,event_kind,patient_revision FROM patient_identity_events WHERE command_id=?")){
@@ -175,7 +180,10 @@ public final class PatientIdentityJdbc {
   });
  }
 
- /** Records a merge proposal with evidence. Nothing is merged. A replay returns the original request. */
+ /**
+  * Records a merge proposal with evidence. Nothing is merged. A replay returns the original request.
+  * A pair has one open proposal, in either direction (V153). After a rejection a new command opens a new request; the rejected one stays as it is.
+  */
  public MergeRequested requestMerge(TrustedAccessContext a,UUID command,UUID requestId,UUID source,UUID target,String evidenceRef,Instant now){
   need(a,"patient:merge-request");evidence(evidenceRef);
   if(source.equals(target))throw new Refused("same_patient");
@@ -193,7 +201,7 @@ public final class PatientIdentityJdbc {
      }
     }
    }
-   Master s=lock(c,source),t=lock(c,target);
+   Master[] pair=lockPair(c,source,target);Master s=pair[0],t=pair[1];
    if("MERGED".equals(s.status())||"MERGED".equals(t.status()))throw new Refused("patient_merged");
    exec(c,"INSERT INTO patient_merge_requests (tenant_id,facility_id,request_id,source_patient_id,target_patient_id,source_revision,target_revision,evidence_ref,requested_by,requested_at,status) VALUES (?,?,?,?,?,?,?,?,?,?,'PENDING')",
     a.tenantId(),a.facilityId(),requestId,source,target,s.revision(),t.revision(),evidenceRef,a.actorId(),now);
@@ -230,7 +238,7 @@ public final class PatientIdentityJdbc {
    }
    if(!"PENDING".equals(status))throw new Refused("already_decided");
    if(requester.equals(a.actorId()))throw new Refused("maker_checker_same_person");
-   Master s=lock(c,source),t=lock(c,target);
+   Master[] pair=lockPair(c,source,target);Master s=pair[0],t=pair[1];
    if(approve&&("MERGED".equals(s.status())||"MERGED".equals(t.status())))throw new Refused("patient_merged");
    if(approve&&(s.revision()!=srcRev||t.revision()!=tgtRev))throw new Refused("stale_merge_basis");
    if(exec(c,"UPDATE patient_merge_requests SET status=?,decided_by=?,decided_at=?,decision_reason=? WHERE request_id=? AND status='PENDING'",approve?"APPROVED":"REJECTED",a.actorId(),now,reasonCode,requestId)!=1)throw new Refused("already_decided");

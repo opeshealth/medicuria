@@ -464,7 +464,7 @@
             "description": "Pending request recorded; nothing is merged"
           },
           "409": {
-            "description": "Conflict, merged patient, or command id reused for a different request"
+            "description": "The pair already has an open proposal in either direction, the source patient has another open proposal, a patient is merged, or the command id was used for a different request. After a rejection a new command may propose the pair again."
           },
           "422": {
             "description": "Invalid evidence or same patient"

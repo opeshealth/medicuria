@@ -128,9 +128,8 @@ final class PatientRegistryHttpPgIntegrationTest {
    assertEquals(1L,count("SELECT count(*) FROM patient_merge_requests WHERE tenant_id=?",tenant));
    assertEquals(1L,count("SELECT count(*) FROM patient_identity_events WHERE command_id=?",cmd));
    assertEquals(1L,count("SELECT count(*) FROM clinical_outbox WHERE correlation_id=? AND event_type='patient.merge.requested'",cmd));
-   // After a rejection and a record change the same pair is proposed again; the old command still names the old request.
+   // After a rejection the same pair is proposed again, although neither record changed; the old command still names the old request.
    assertEquals(200,decide(id,UUID.randomUUID(),false,"NOT_SAME_PERSON").statusCode());
-   assertEquals(200,call("POST","/api/v1/clinical/patients/"+src+"/demographics",tok("ALICE"),update(UUID.randomUUID(),1,"Retry Source Two")).statusCode());
    var again=merge("ALICE",mergeBody(UUID.randomUUID(),src,dst,"duplicate-review-retry1"));assertEquals(201,again.statusCode(),again.body());assertNotEquals(id,field(again.body(),"requestId"));
    sameReceipt(first,merge("ALICE",body));
    assertEquals(200,decide(field(again.body(),"requestId"),UUID.randomUUID(),true,"CONFIRMED_SAME").statusCode());
