@@ -33,7 +33,7 @@ States: **Merged** · **PR open** (reviewed by the integration session, waiting 
 | M05 signing check race | Held | same branch |
 | M06 device, terminology and escalation sources | In progress | branch `claude/m06-observation-sources`, built on the M08/M09 branch |
 | M08/M09 formulary, rules and bedside checks | Held | branch `claude/m08-m09-content-binding`, V147, reviewed and merged with `main` at `5a1eae10`; that head passed 138 clinical tests and 8 rule tests on PostgreSQL 18.6. With doctor access: keep both sides in M08.json, M09.json and the migration lock |
-| M08/M09 follow-up: the production chart does not mount the new settings and tokens, and M09 calls M30 and M36 (2 seconds each at most) while it holds the patient lock | Queued | after the M08/M09 branch |
+| M08/M09 follow-up: production chart settings, and M30/M36 calls made while M09 held the patient lock | Held | branch `claude/production-chart-wiring` at `b627e7e9` (contains M08/M09 and M04/M05, merge after both). M08/M09 tests 90/90, chart tests passed on a local Helm 3.22.1. With #505: keep both blocks in the chart values and schema. With `claude/doctor-access-followup`: keep both notes, check that its patient scope check runs before the M30/M36 reads, and run the M08/M09 tests again |
 | M12 appointment reader and PACS launch | Held | branch `claude/m12-imaging-binding`, V148. The modality worklist connection still refuses |
 | M13 stopped-prescription confirmation | Merged | #483 |
 | Ordering doctor cannot see results or dispensing time | Held | branch `claude/ordering-doctor-access`, merge after #509 |
@@ -47,7 +47,6 @@ States: **Merged** · **PR open** (reviewed by the integration session, waiting 
 | M40 recovery point calculation | PR open | #524 |
 | Outage shown as empty list, duplicated controls, 19px heading, three CSS fixtures, M02 label | Held | branch `claude/shared-ux-states` at `99c839bd` (with `main`). Conflicts to resolve: #478 (nursing screen), #509 (lab screen), M12 (imaging screen). Next build not run. After #506: hide the repeated language switch in five more screens |
 | 28 alias URLs | Held | 7 in #506, 21 in branch `claude/alias-urls` at `31804581` (contains #506, merge after it). Signed-in roles not tested. With the M36 branch: keep both notes in M36.json |
-| Production chart settings for M04, M08 and M09 | In progress | branch `claude/production-chart-wiring` |
 | Bound prints P01, P02, P08, P13 | Held | branch `claude/bound-prints` at `1a2b00b4`, contains the print-marks branch, merge after it. All four stay previews. Keep both sides of the notes with M01, M04/M05, #504 and #522. Deploy web and clinical-core together |
 | M21 "specimen" wording in order and receipt models | Held | branch `claude/m21-specimen-wording` at `6acf705d`. With the shared screens branch: keep both sections of the M21 evidence document |
 | Rename to Medicuria | Queued, last | #516 |
@@ -92,6 +91,7 @@ Re-checked on 3 December 2026 at 03:21, 03:36 and 03:56 UTC: one refused job was
 18. **M36/M37 gateway diagnostics and message limits.** The hospital supplies a gateway that signs its results, a second person approves its key, and the `m36:diagnose` permission is granted to the right staff. Operations reviews the 20% share kept for urgent messages, and which severities count as urgent. Facilities that share one message provider account must split its limit.
 19. **M02 patient identity proof.** Clerks have no way to obtain the proof number that booking needs. The hospital chooses and connects an identity-proof issuer; booking stays closed until then.
 20. **Bound prints (P01, P02, P08, P13).** The hospital supplies approved preparation text for appointment slips, decides the identifier and card stock for patient cards, approves structured sources for discharge medicines, pending results and follow-up, and decides who signs the operative summary. The system has no signing step for it today. All four prints stay "PREVIEW, NOT VALID" until these and Issue #71 are done.
+21. **Optional production connections.** The site supplies the outbox database password and the short-lived M30 and M36 service tokens. Clinical governance sets the longest allowed scan age and the rule package. The Issue #71 reviewer confirms that M30 and M36 answers may be older by the lock wait (500 ms budget per attempt).
 
 ## Where to resume
 
