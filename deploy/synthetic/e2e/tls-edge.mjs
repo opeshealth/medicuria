@@ -3,10 +3,10 @@
 import fs from "node:fs";
 import https from "node:https";
 import http from "node:http";
-import { writeAuthNavigationError } from "./auth-navigation.mjs";
+import { WEB_HOST, writeAuthNavigationError } from "./auth-navigation.mjs";
 
 const routes = {
-  "web-synthetic.test": { host: "web", port: 3000 },
+  [WEB_HOST]: { host: "web", port: 3000 },
   "clinical-api-synthetic.test": { host: "clinical-core", port: 8480 },
   "clinical-cell.synthetic.internal": { host: "clinical-core", port: 8480 },
   "privacy-api-synthetic.test": { host: "privacy-core", port: 8132 },

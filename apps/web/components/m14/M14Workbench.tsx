@@ -1,5 +1,6 @@
 "use client";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {OperativeSummary} from "../signing/OperativeSummary";
 import {RefusalState} from "../app-shell/RefusalState";
 import workstationCatalog from "../../lib/app-shell/catalog.json";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -268,7 +269,8 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
       <Field label={t.completedAt}><input name="at" type="datetime-local" required/></Field>
       <Field label={t.summary}><textarea name="summary" required maxLength={2000} rows={3}/></Field>
       <button type="submit" disabled={disabled}>{t.recordOutcome}</button></form></>}
-    {details.outcome&&<p>{t.outcome}: {when(details.outcome.completedAt)} — {s(details.outcome.summary)}</p>}</>}</>}
+    {details.outcome&&<p>{t.outcome}: {when(details.outcome.completedAt)} — {s(details.outcome.summary)}</p>}
+    {details.outcome&&<OperativeSummary key={selected} caseId={selected}/>}</>}</>}
 
   {screen==="M14-S06"&&incoming.length===0&&receiverOnly&&<p>{t.noIncoming}</p>}
   {screen==="M14-S06"&&incoming.length>0&&<section aria-labelledby="m14-in"><h5 id="m14-in">{t.incoming}</h5>

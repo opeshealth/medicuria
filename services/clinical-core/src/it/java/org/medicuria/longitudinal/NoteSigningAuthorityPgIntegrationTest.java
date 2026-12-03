@@ -71,9 +71,12 @@ final class NoteSigningAuthorityPgIntegrationTest {
  private ProfessionalAuthorityJdbc registry(TrustedAccessContext c){
   return new ProfessionalAuthorityJdbc(()->{Connection k=ds.getConnection();k.setAutoCommit(false);ScopedDbTransaction.bind(k,c);return k;});
  }
+ private UUID credential(UUID practitioner){
+  try(Connection c=admin()){return org.medicuria.facility.CredentialSeed.verified(c,scope.tenant(),scope.facility(),practitioner);}catch(SQLException e){throw new IllegalStateException(e);}
+ }
  private UUID grant(UUID practitioner,String code,Instant from,Instant until){
   var c=id(CREDENTIALER,Set.of("authority:grant"));
-  return registry(c).grant(c,UUID.randomUUID(),new ProfessionalAuthorityJdbc.Grant(practitioner,code,"credential-file:synthetic-0001",from,until),now).grantId();
+  return registry(c).grant(c,UUID.randomUUID(),new ProfessionalAuthorityJdbc.Grant(practitioner,code,"credential-file:synthetic-0001",from,until,credential(practitioner)),now).grantId();
  }
  private void readyNote(UUID note)throws SQLException{
   run(AUTHOR,"note.create_draft",n(note));run(AUTHOR,"note.write_draft",n(note,"body","Synthetic narrative."));

@@ -674,6 +674,30 @@
    "reason": "Process-wide health limit of the bed projection; readiness has no facility, and no bed action depends on it."
   },
   {
+   "file": "services/clinical-core/src/main/java/org/medicuria/facility/ProfessionalAuthorityJdbc.java",
+   "kind": "duration",
+   "text": "interval '5 minutes'",
+   "count": 2,
+   "category": "security_ceiling",
+   "reason": "Clock tolerance of the time a signature is checked against."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/facility/SigningAttestation.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Clock tolerance between two services."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/facility/SigningAttestation.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(60)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Life of a one-minute signing attestation."
+  },
+  {
    "file": "services/clinical-core/src/main/java/org/medicuria/imaging/DicomModalityWorklist.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(4)",
@@ -1696,6 +1720,22 @@
    "count": 1,
    "category": "technical_timeout",
    "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/SigningKeys.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Clock tolerance between two services."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/SigningKeys.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(60)",
+   "count": 1,
+   "category": "security_ceiling",
+   "reason": "Longest signing attestation accepted."
   },
   {
    "file": "services/operations-core/src/main/java/org/medicuria/operations/TransportService.java",

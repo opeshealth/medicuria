@@ -80,6 +80,7 @@
     "V162__m06_m09_facility_safety_settings.sql": "26b506006809cdc12414a964a24ac345cdd8ccec3cd94dec5eaf4b1449b42caa",
     "V188__m12_viewer_launches.sql": "dd43bda83201861c01bfbf5b1487a3f60dd618e5b382e47d6274cfc40ae71716",
     "V189__m12_modality_worklist.sql": "010941a24227fde02a23eb0cbaf9bb8a25af8e472e9cc33811186b9ee56a67fe",
-    "V190__m12_external_patient_identifiers.sql": "ceb104778f54d7aabbac281520f0d360640f3369b55e7dca435ab01f64369d41"
+    "V190__m12_external_patient_identifiers.sql": "ceb104778f54d7aabbac281520f0d360640f3369b55e7dca435ab01f64369d41",
+    "V177__m05_practitioner_registry_and_credentials.sql": "8e0a436849f24f25289167cbb8095b8a090ad6729a192a841bff713061417e19"
   }
 }

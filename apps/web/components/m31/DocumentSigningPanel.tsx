@@ -2,12 +2,17 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import styles from "../../app/workforce/operations/operations.module.css";
-import {STRINGS,reason,sha256Hex,uncertainOutcome} from "../../lib/m31/document-print";
+import {STRINGS,reason,renditionSrc,sha256Hex,uncertainOutcome} from "../../lib/m31/document-print";
 import type {ArchiveDetail,ArchiveRow} from "../../lib/m31/document-print";
 import {OperationsError,call} from "./TemplateFrame";
+import {SignatureTable,SignerKeys} from "../signing/Signatures";
+import {SigningSettings} from "../signing/SigningSettings";
+import {STRINGS as SIGNING} from "../../lib/signing/strings";
+import type {SignatureRow} from "../../lib/signing/strings";
+import {attest} from "../../lib/signing/client";
 
 /** What the server handed over: the stored bytes to sign, or the stored amended content of a signed document. */
-type Stored={itemId:string;itemVersion:number;status:string;contentDigest:string;language:"en"|"fr";html:string;amendmentReason?:string;previousRef?:string};
+type Stored={itemId:string;itemVersion:number;status:string;contentDigest:string;language:"en"|"fr";amendmentReason?:string;previousRef?:string};
 type Pending={path:string;key:string;commandId:string};
 /**
  * M31-S05: the signer opens the exact stored document (recorded by the server), this browser recomputes the SHA-256 of the
@@ -15,7 +20,7 @@ type Pending={path:string;key:string;commandId:string};
  */
 export function DocumentSigningPanel(){
  const [locale]=useShellLanguage();
- const t=STRINGS[locale];
+ const t=STRINGS[locale],n=SIGNING[locale];
  const [rows,setRows]=useState<ArchiveRow[]>([]);
  const [selected,setSelected]=useState("");
  const [detail,setDetail]=useState<ArchiveDetail|null>(null);
@@ -25,6 +30,8 @@ export function DocumentSigningPanel(){
  const [read,setRead]=useState(false);
  const [reference,setReference]=useState("");
  const [why,setWhy]=useState("");
+ const [countersigning,setCountersigning]=useState(false);
+ const [signatures,setSignatures]=useState<SignatureRow[]>([]);
  const [busy,setBusy]=useState(false);
  const [notice,setNotice]=useState("");
  const pending=useRef<Pending|null>(null);
@@ -34,17 +41,20 @@ export function DocumentSigningPanel(){
   catch{setRows([]);} // the workbench above already reports sign-in, permission and outage states
  },[]);
  useEffect(()=>{list();},[list]);
- const clear=()=>{setStored(null);setVerified(false);setShown(false);setRead(false);setReference("");setWhy("");};
- const failure=(e:unknown)=>reason(e instanceof Error?e.message:"",t);
+ const clear=()=>{setCountersigning(false);setStored(null);setVerified(false);setShown(false);setRead(false);setReference("");setWhy("");};
+ const failure=(e:unknown)=>{const c=e instanceof Error?e.message:"";return !t[c]&&n[c]?n[c]:reason(c,t);};
  const open=useCallback(async(id:string)=>{
   const mine=++epoch.current;
-  setSelected(id);setDetail(null);pending.current=null;clear();
+  setSelected(id);setDetail(null);setSignatures([]);pending.current=null;clear();
   if(!id)return;
-  try{const d=await call<ArchiveDetail>("M31/documents/"+id);if(mine===epoch.current)setDetail(d);}
+  try{const d=await call<ArchiveDetail>("M31/documents/"+id);if(mine===epoch.current)setDetail(d);
+   const found=await call<{signatures:SignatureRow[]}>("M31/documents/"+id+"/signatures").catch(()=>null);if(mine===epoch.current)setSignatures(found?.signatures??[]);}
   catch(e){if(mine===epoch.current)setNotice(reason(e instanceof Error?e.message:"",STRINGS[locale]));}
  },[locale]);
  const show=async(mine:number,d:Stored)=>{
-  const digest=await sha256Hex(d.html);
+  // hash what the frame will load, not a second copy of it
+  let digest:string|null=null;
+  try{const page=await fetch(renditionSrc(d.itemId,d.contentDigest),{credentials:"same-origin",cache:"no-store"});if(page.ok)digest=await sha256Hex(await page.text());}catch{/* shown as not verified */}
   if(mine!==epoch.current)return;
   setStored(d);setVerified(digest!==null&&digest===d.contentDigest);
  };
@@ -55,21 +65,38 @@ export function DocumentSigningPanel(){
    if(detail.status==="DOCUMENT_SIGNED"){
     const c=await call<Stored>("M31/documents/"+detail.itemId+"/content");
     if(mine!==epoch.current)return;
-    if(!c.html||c.contentDigest===detail.contentDigest)setNotice(t.document_amendment_not_stored);
+    if(!c.contentDigest||c.contentDigest===detail.contentDigest)setNotice(t.document_amendment_not_stored);
     else await show(mine,c);
    }else await show(mine,await call<Stored>("M31/documents/"+detail.itemId+"/signing-reviews",{method:"POST",
     body:{expectedVersion:detail.itemVersion,commandId:crypto.randomUUID()}}));
   }catch(e){if(mine===epoch.current)setNotice(t.notOpened+failure(e));}
   finally{setBusy(false);}
  };
+ const reviewCounter=async()=>{
+  if(!detail)return;
+  const mine=epoch.current;setBusy(true);setNotice("");clear();
+  try{
+   const d=await call<Stored>("M31/documents/"+detail.itemId+"/countersigning-reviews",{method:"POST",body:{expectedVersion:detail.itemVersion,commandId:crypto.randomUUID()}});
+   if(mine===epoch.current)setCountersigning(true);
+   await show(mine,d);
+  }catch(e){if(mine===epoch.current)setNotice(t.notOpened+failure(e));}
+  finally{setBusy(false);}
+ };
+ /** The attestation is fetched for this one request and is not part of what makes a repeat the same command. */
+ const native=async()=>{
+  if(!stored)return;
+  const mine=epoch.current;let attestation:string;setBusy(true);setNotice("");
+  try{attestation=await attest();}catch(e){if(mine===epoch.current)setNotice(t.notRecorded+failure(e));setBusy(false);return;}
+  if(mine===epoch.current)await send(countersigning?"/countersignatures":"/native-signatures",{expectedVersion:stored.itemVersion,contentDigest:stored.contentDigest},countersigning?n.countersigned:n.signedNative,{attestation});
+ };
  /** A command whose answer was lost is repeated with the same id, so it is never recorded twice. */
- const send=async(path:string,fields:Record<string,unknown>,done:string)=>{
+ const send=async(path:string,fields:Record<string,unknown>,done:string,fresh:Record<string,unknown>={})=>{
   if(!stored)return;
   const mine=epoch.current,key=JSON.stringify(fields);
   if(pending.current?.path!==path||pending.current.key!==key)pending.current={path,key,commandId:crypto.randomUUID()};
   setBusy(true);setNotice("");
   try{
-   await call("M31/documents/"+stored.itemId+path,{method:"POST",body:{...fields,commandId:pending.current.commandId}});
+   await call("M31/documents/"+stored.itemId+path,{method:"POST",body:{...fields,...fresh,commandId:pending.current.commandId}});
    if(mine!==epoch.current)return;
    await list();await open(stored.itemId);setNotice(done);
   }catch(e){
@@ -82,7 +109,7 @@ export function DocumentSigningPanel(){
    }
   }finally{setBusy(false);}
  };
- const signing=stored&&stored.status!=="DOCUMENT_SIGNED";
+ const signing=stored&&!countersigning&&stored.status!=="DOCUMENT_SIGNED";
  const ready=!!stored&&verified&&shown&&read&&!!reference.trim();
  return <section className={styles.opsPanel} aria-labelledby="m31-signing-heading" lang={locale}>
   <h2 id="m31-signing-heading">{t.signing}</h2>
@@ -92,17 +119,20 @@ export function DocumentSigningPanel(){
     <select value={selected} disabled={busy} onFocus={list} onChange={e=>{setNotice("");open(e.target.value);}}><option value="">{t.select}</option>
      {rows.map(r=><option key={r.itemId} value={r.itemId}>{r.title} · {t[r.status]||r.status}</option>)}</select></label>
    {detail&&<button type="button" disabled={busy} onClick={review}>{busy?t.busy:detail.status==="DOCUMENT_SIGNED"?t.openAmendment:t.openForSignature}</button>}
+   {detail?.status==="DOCUMENT_SIGNED"&&<button type="button" disabled={busy} onClick={reviewCounter}>{n.openCountersign}</button>}
   </div>
   <div role="status" aria-live="polite">{notice&&<p className={styles.opsAlert}>{notice}</p>}</div>
   {stored&&<div>
-   <h3>{signing?t.toSign:t.toAmend}</h3>
+   <h3>{countersigning?n.toCountersign:signing?t.toSign:t.toAmend}</h3>
    <dl><dt>{t.language}</dt><dd>{stored.language==="fr"?"Français":"English"}</dd>
     <dt>{t.digest}</dt><dd style={{overflowWrap:"anywhere"}}>{stored.contentDigest}</dd>
     {signing&&stored.amendmentReason&&<><dt>{t.amendmentReason}</dt><dd>{stored.amendmentReason}</dd><dt>{t.previousRef}</dt><dd>{stored.previousRef}</dd></>}</dl>
-   <iframe key={stored.itemId+stored.itemVersion} title={t.stored} srcDoc={stored.html} sandbox="" onLoad={()=>setShown(true)} className={styles.opsScreenOnly}
+   <iframe key={stored.itemId+stored.itemVersion} title={t.stored} src={renditionSrc(stored.itemId,stored.contentDigest)} sandbox="" onLoad={()=>setShown(true)} className={styles.opsScreenOnly}
     style={{width:"100%",height:"60vh",border:"1px solid currentColor",background:"#fff"}}/>
    {!verified&&<p role="alert">{t.notVerified}</p>}
-   {verified&&<form onSubmit={e=>{e.preventDefault();if(!ready)return;
+   {verified&&(signing||countersigning)&&<p><label><input type="checkbox" name="readNative" checked={read} disabled={!shown||busy} onChange={e=>setRead(e.target.checked)}/> {t.readToSign}</label>{" "}
+    <button type="button" className={styles.opsPrimary} disabled={busy||!shown||!read} onClick={()=>void native()}>{busy?t.busy:countersigning?n.countersign:n.signNative}</button></p>}
+   {verified&&!countersigning&&<form onSubmit={e=>{e.preventDefault();if(!ready)return;
     if(signing)send("/signatures",{expectedVersion:stored.itemVersion,contentDigest:stored.contentDigest,signatureRef:reference.trim()},t.signed);
     else send("/amendments",{expectedVersion:stored.itemVersion,amendmentReason:why.trim(),previousRef:reference.trim()},t.amended);}}>
     <fieldset disabled={busy}>
@@ -112,7 +142,7 @@ export function DocumentSigningPanel(){
       <label className={styles.opsField}><span>{signing?t.signatureRefField:t.previousRef}</span>
        <input name="reference" required maxLength={160} autoComplete="off" value={reference} onChange={e=>setReference(e.target.value)}/></label>
      </div>
-     <p><label><input type="checkbox" checked={read} disabled={!shown} onChange={e=>setRead(e.target.checked)}/> {signing?t.readToSign:t.readToAmend}</label></p>
+     {!signing&&<p><label><input type="checkbox" checked={read} disabled={!shown} onChange={e=>setRead(e.target.checked)}/> {t.readToAmend}</label></p>}
      <button type="submit" className={styles.opsPrimary} disabled={!ready||!signing&&!why.trim()}>{busy?t.busy:signing?t.signAction:t.amendAction}</button>
     </fieldset>
    </form>}
@@ -121,6 +151,9 @@ export function DocumentSigningPanel(){
    <div className={styles.opsTableWrap} role="region" aria-label={t.lineage} tabIndex={0}>
     <table className={styles.opsTable}><thead><tr><th scope="col">{t.version}</th><th scope="col">{t.status}</th><th scope="col">{t.digest}</th><th scope="col">{t.recorded}</th></tr></thead>
      <tbody>{detail.versions.map(v=><tr key={v.documentVersion}><td>{v.documentVersion}</td><td>{t[v.disposition]||v.disposition}</td>
-      <td title={v.contentDigest}>{v.contentDigest.slice(0,12)}…</td><td>{new Date(v.recordedAt).toLocaleString(locale)}</td></tr>)}</tbody></table></div></>}
+      <td title={v.contentDigest}>{v.contentDigest.slice(0,12)}…</td><td>{new Date(v.recordedAt).toLocaleString(locale)}</td></tr>)}</tbody></table></div>
+   <SignatureTable rows={signatures} onRevoked={()=>void open(detail.itemId)}/></>}
+  <SignerKeys/>
+  <SigningSettings/>
  </section>;
 }

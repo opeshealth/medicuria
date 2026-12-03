@@ -1,7 +1,7 @@
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
-import {STRINGS,fill,isRelease,printKinds,reason,uncertainOutcome,validPurpose} from "../../lib/m31/document-print";
+import {STRINGS,fill,isRelease,printKinds,printSrc,reason,uncertainOutcome,validPurpose} from "../../lib/m31/document-print";
 import type {ArchiveDetail,Locale,PrintBody,PrintKind,PrintRelease} from "../../lib/m31/document-print";
 
 type Call=<T>(path:string,init?:{method:"POST";body:unknown})=>Promise<T>;
@@ -108,7 +108,7 @@ export function DocumentPrintPanel({call,itemId,locale,onChanged,attempts}:Props
    </div>}
   </form>}
   {release&&<div>
-   <iframe key={release.printId} ref={frame} title={t.frame} srcDoc={release.html} sandbox="allow-same-origin allow-modals" onLoad={openPrint} className={styles.opsScreenOnly}
+   <iframe key={release.printId} ref={frame} title={t.frame} src={printSrc(release.itemId,release.printId)} sandbox="allow-same-origin allow-modals" onLoad={openPrint} className={styles.opsScreenOnly}
     style={{width:"100%",height:"60vh",border:"1px solid currentColor",background:"#fff"}}/>
   </div>}
   <h3>{t.prior}</h3>

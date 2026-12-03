@@ -120,7 +120,7 @@ test("M31-S05 signs and amends only from the stored document; no digest is typed
  assert.match(page,/screenId==="M31-S05"\)return <>\{workbench\}<DocumentSigningPanel\/><\/>/);
  assert.deepEqual(JSON.parse(read("apps/web/lib/operations-screen-flows.json")).flows["M31-S05"].actions,[]);
  const panel=read("apps/web/components/m31/DocumentSigningPanel.tsx");
- assert.match(panel,/srcDoc=\{stored\.html\} sandbox=""/,"the stored bytes are displayed unchanged and cannot run scripts");
+ assert.match(panel,/src=\{renditionSrc\(stored\.itemId,stored\.contentDigest\)\} sandbox=""/,"the stored bytes are displayed unchanged and cannot run scripts");
  assert.match(panel,/ready=!!stored&&verified&&shown&&read/);
  assert.doesNotMatch(panel,/<input[^>]*igest/);
  assert.match(panel,/"\/amendments",\{expectedVersion:stored\.itemVersion,amendmentReason:why\.trim\(\),previousRef:reference\.trim\(\)\}/);

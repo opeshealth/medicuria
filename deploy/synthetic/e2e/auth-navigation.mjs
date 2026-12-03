@@ -1,7 +1,9 @@
 import {authNavigationError} from "../../../apps/web/lib/auth-navigation-error.mjs";
 
+export const WEB_HOST = (process.env.MEDICURIA_SYNTHETIC_WEB_HOST || "web-synthetic.test").toLowerCase();
+
 export function writeAuthNavigationError(request, response, status, upstream = {}) {
-  if (request.headers.host?.split(":")[0].toLowerCase() !== "web-synthetic.test") return false;
+  if (request.headers.host?.split(":")[0].toLowerCase() !== WEB_HOST) return false;
   const page = authNavigationError(request.url?.split("?")[0], new Headers(request.headers), status);
   if (!page) return false;
   const {body, headers} = page;

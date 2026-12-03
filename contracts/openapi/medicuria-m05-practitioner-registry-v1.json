@@ -1,0 +1,453 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Medicuria M05 practitioner registry",
+  "version": "1.0.0",
+  "description": "Engineering contract for PractitionerRegistryHttpHandler. A credential counts only after a second person verifies it against the issuing body. A privilege rests on one verified credential and ends with it. Scope comes only from the verified bearer. Synthetic verification only; hospital policy approval is separate."
+ },
+ "components": {
+  "securitySchemes": {
+   "bearerAuth": {
+    "type": "http",
+    "scheme": "bearer"
+   }
+  }
+ },
+ "paths": {
+  "/api/v1/clinical/practitioners": {
+   "get": {
+    "operationId": "listPractitioners",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Registered practitioners of the facility"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     }
+    }
+   },
+   "post": {
+    "operationId": "registerPractitioner",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "practitionerId",
+         "displayName",
+         "professionCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "practitionerId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "displayName": {
+          "type": "string",
+          "maxLength": 200
+         },
+         "professionCode": {
+          "type": "string",
+          "pattern": "^[A-Z0-9_]{2,64}$"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Registered"
+     },
+     "200": {
+      "description": "Replay of the same command"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, or the caller registers themselves"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     },
+     "409": {
+      "description": "Command id reused, or already registered"
+     },
+     "422": {
+      "description": "Value refused"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/practitioners/{practitionerId}": {
+   "get": {
+    "operationId": "readPractitioner",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "practitionerId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Credentials and privileges with current status"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/practitioners/{practitionerId}/credentials": {
+   "post": {
+    "operationId": "recordPractitionerCredential",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "practitionerId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "credentialCode",
+         "issuingBody",
+         "number",
+         "evidenceRef",
+         "validFrom"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "credentialCode": {
+          "type": "string",
+          "pattern": "^[A-Z0-9_]{2,64}$"
+         },
+         "issuingBody": {
+          "type": "string",
+          "maxLength": 200
+         },
+         "number": {
+          "type": "string",
+          "maxLength": 120
+         },
+         "evidenceRef": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 256
+         },
+         "validFrom": {
+          "type": "string",
+          "format": "date-time"
+         },
+         "validUntil": {
+          "type": "string",
+          "format": "date-time"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Recorded as UNVERIFIED"
+     },
+     "200": {
+      "description": "Replay of the same command"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, or the caller records their own credential"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     },
+     "409": {
+      "description": "Command id reused, or the credential is already recorded"
+     },
+     "422": {
+      "description": "Value refused"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/practitioner-credentials/{credentialId}/verification": {
+   "post": {
+    "operationId": "verifyPractitionerCredential",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "credentialId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "outcome",
+         "evidenceRef"
+        ],
+        "properties": {
+         "outcome": {
+          "type": "string",
+          "enum": [
+           "VERIFIED",
+           "REJECTED"
+          ]
+         },
+         "evidenceRef": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 256
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Decision recorded or replayed"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, or the caller recorded or holds the credential"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     },
+     "409": {
+      "description": "Already decided or revoked"
+     },
+     "422": {
+      "description": "Value refused"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/practitioner-credentials/{credentialId}/revocation": {
+   "post": {
+    "operationId": "revokePractitionerCredential",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "credentialId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "reasonCode"
+        ],
+        "properties": {
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z0-9_]{2,64}$"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Revoked; every privilege that rests on it is closed in the same transaction"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     },
+     "409": {
+      "description": "Already revoked"
+     },
+     "422": {
+      "description": "Value refused"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/signing-attestation": {
+   "post": {
+    "operationId": "issueSigningAttestation",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {}
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Compact Ed25519 JWS with the caller's own current privileges, valid for at most 60 seconds"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     },
+     "409": {
+      "description": "The caller holds no current privilege"
+     },
+     "422": {
+      "description": "Value refused"
+     }
+    }
+   }
+  }
+ }
+}

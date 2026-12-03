@@ -36,6 +36,33 @@
     "policyConfigMap": {"type":"string"}
    }
   },
+  "grantSync": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["enabled","intervalSeconds","maxAgeSeconds","feed","operations","resources"],
+   "properties": {
+    "enabled": {"type":"boolean"},
+    "intervalSeconds": {"type":"integer","minimum":5,"maximum":300},
+    "maxAgeSeconds": {"type":"integer","minimum":10,"maximum":900},
+    "feed": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": ["host","database","username"],
+     "properties": {
+      "host": {"type":"string","pattern":"^$|^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$"},
+      "database": {"type":"string","pattern":"^$|^[a-z][a-z0-9_]{2,62}$"},
+      "username": {"type":"string","pattern":"^$|^[a-z][a-z0-9_]{2,62}$"}
+     }
+    },
+    "operations": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": ["username"],
+     "properties": {"username": {"type":"string","pattern":"^$|^[a-z][a-z0-9_]{2,62}$"}}
+    },
+    "resources": {"type":"object"}
+   }
+  },
   "bedProjection": {
    "type": "object",
    "additionalProperties": false,

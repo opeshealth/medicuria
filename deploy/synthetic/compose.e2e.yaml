@@ -7,6 +7,8 @@ services:
   secrets-init:
     environment:
       MEDICURIA_SYNTHETIC_WEB_PORT: ${MEDICURIA_SYNTHETIC_WEB_PORT:-13443}
+      # Browser address of the demo. This computer must resolve it to 127.0.0.1.
+      MEDICURIA_SYNTHETIC_WEB_HOST: ${MEDICURIA_SYNTHETIC_WEB_HOST:-web-synthetic.test}
       MEDICURIA_M05_TEST_CHARTER: ${MEDICURIA_M05_TEST_CHARTER:-0}
 
   clinical-core:
@@ -105,11 +107,13 @@ services:
     image: medicuria-synthetic/web
     restart: "on-failure:10"
     entrypoint: ["node", "/app/deploy/synthetic/e2e/tls-edge.mjs"]
+    environment:
+      MEDICURIA_SYNTHETIC_WEB_HOST: ${MEDICURIA_SYNTHETIC_WEB_HOST:-web-synthetic.test}
     sysctls:
       net.ipv4.ip_unprivileged_port_start: "0"
     networks:
       backend:
-        aliases: [clinical-cell.synthetic.internal, privacy-api-synthetic.test, web-synthetic.test, clinical-api-synthetic.test, scheduling-api-synthetic.test, ops-api-synthetic.test, hr-api-synthetic.test, nutrition-api-synthetic.test, analytics-api-synthetic.test, audit-api-synthetic.test, content-api-synthetic.test, fleet-api-synthetic.test, integrations-api-synthetic.test, offline-api-synthetic.test, reliability-api-synthetic.test, pharmacy-api-synthetic.test, insurance-api-synthetic.test, specialty-api-synthetic.test, referrals-api-synthetic.test, portal-api-synthetic.test]
+        aliases: [clinical-cell.synthetic.internal, privacy-api-synthetic.test, "${MEDICURIA_SYNTHETIC_WEB_HOST:-web-synthetic.test}", clinical-api-synthetic.test, scheduling-api-synthetic.test, ops-api-synthetic.test, hr-api-synthetic.test, nutrition-api-synthetic.test, analytics-api-synthetic.test, audit-api-synthetic.test, content-api-synthetic.test, fleet-api-synthetic.test, integrations-api-synthetic.test, offline-api-synthetic.test, reliability-api-synthetic.test, pharmacy-api-synthetic.test, insurance-api-synthetic.test, specialty-api-synthetic.test, referrals-api-synthetic.test, portal-api-synthetic.test]
       edge: {}
     read_only: true
     security_opt: ["no-new-privileges:true"]
@@ -203,13 +207,13 @@ services:
       MEDICURIA_HR_OIDC_AUDIENCE: medicuria-synthetic-hr
       MEDICURIA_NUTRITION_OIDC_AUDIENCE: medicuria-synthetic-nutrition
       MEDICURIA_PHARMACY_OIDC_AUDIENCE: medicuria-synthetic-pharmacy
-      MEDICURIA_OPS_WEB_ORIGIN: https://web-synthetic.test:${MEDICURIA_SYNTHETIC_WEB_PORT:-13443}
+      MEDICURIA_OPS_WEB_ORIGIN: https://${MEDICURIA_SYNTHETIC_WEB_HOST:-web-synthetic.test}:${MEDICURIA_SYNTHETIC_WEB_PORT:-13443}
       MEDICURIA_OPS_API_ORIGIN: https://ops-api-synthetic.test:8443
       MEDICURIA_CLINICAL_API_ORIGIN: https://clinical-api-synthetic.test:8443
       MEDICURIA_TRUSTED_CELL_ORIGIN: https://clinical-cell.synthetic.internal
       MEDICURIA_REQUIRE_PATIENT_DISCLOSURE: "1"
       MEDICURIA_REQUIRE_ENCOUNTER_DISCLOSURE: "1"
-      MEDICURIA_WEB_PUBLIC_ORIGIN: https://web-synthetic.test:${MEDICURIA_SYNTHETIC_WEB_PORT:-13443}
+      MEDICURIA_WEB_PUBLIC_ORIGIN: https://${MEDICURIA_SYNTHETIC_WEB_HOST:-web-synthetic.test}:${MEDICURIA_SYNTHETIC_WEB_PORT:-13443}
       MEDICURIA_SCHEDULING_API_ORIGIN: https://scheduling-api-synthetic.test:8443
       MEDICURIA_HR_API_ORIGIN: https://hr-api-synthetic.test:8443
       MEDICURIA_NUTRITION_API_ORIGIN: https://nutrition-api-synthetic.test:8443

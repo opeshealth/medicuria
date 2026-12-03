@@ -13,6 +13,8 @@ export function BoundDocument({code,tpl,reference}:{code:BoundCode;tpl:DocumentT
  const [lang,setLang]=useShellLanguage();const t=STRINGS[lang];
  const [state,setState]=useState<State>({k:"loading"});
  const [changed,setChanged]=useState(false);
+ const [brand,setBrand]=useState<Record<string,string>>({});
+ useEffect(()=>{void fetch("/api/operations/proxy/M31/print-branding",{credentials:"same-origin",cache:"no-store"}).then(async r=>{if(r.ok)setBrand((await r.json()).branding??{});}).catch(()=>{});},[]);
  const fetchState=useCallback(async():Promise<State>=>{
   const out=await load(code,reference,async url=>{
    const r=await fetch(url,{credentials:"same-origin",cache:"no-store"});
@@ -45,6 +47,7 @@ export function BoundDocument({code,tpl,reference}:{code:BoundCode;tpl:DocumentT
   <main className="syn-doc-paper print-marked" data-template-id={tpl.id} aria-label={title}>
    <PrintMark id={tpl.id} title={tpl.title} locale={lang} kind="preview" reference={state.k==="ready"?reference:null}/>
    <div className="syn-doc-sample-ribbon">{t.ribbon}</div>
+   {[lang==="fr"?brand.nameFr:brand.nameEn,brand.address,brand.contact].filter(Boolean).map((x,i)=><p key={i} style={{whiteSpace:"pre-wrap",margin:0}}>{x}</p>)}
    <h1><PrintText text={tpl.title} locale={lang}/></h1>
    <p role="note">{t.note}</p>
    {state.k==="loading"&&<p role="status">{t.loading}…</p>}
@@ -57,6 +60,7 @@ export function BoundDocument({code,tpl,reference}:{code:BoundCode;tpl:DocumentT
     <ul>{s.fields.map(f=><li key={f.id}><PrintText text={f.label} locale={lang}/>: {show(doc.fields[f.id])}</li>)}</ul>
    </section>)}
    {doc?.texts.map((x,i)=><section className="syn-doc-section" key={i} aria-labelledby={"x-"+i}><h2 id={"x-"+i}>{x.heading}</h2><p style={{whiteSpace:"pre-wrap"}}>{x.body}</p></section>)}
+   {(lang==="fr"?brand.footerFr:brand.footerEn)&&<p style={{whiteSpace:"pre-wrap"}}>{lang==="fr"?brand.footerFr:brand.footerEn}</p>}
    <section aria-labelledby="gate-h"><h2 id="gate-h" style={{breakAfter:"avoid"}}>{t.gate}</h2><p>{t.blockers}:</p><ul>{gate.blockers.map(b=><li key={b}><code>{b}</code></li>)}</ul></section>
   </main>
  </div>;

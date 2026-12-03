@@ -7,6 +7,7 @@ edge: {ingressClassName: render-only, namespaceLabels: {kubernetes.io/metadata.n
 kms: {provider: render-only, longitudinalKeyId: render-1, triageKeyId: render-2, fingerprintKeyId: render-3, quarantineKeyId: render-4, cidrs: ["192.0.2.0/24"], port: 443}
 migrator: {image: {repository: render.invalid/migrator, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
 clinicalCore: {host: clinical.render.invalid, oidcAudience: render-clinical, image: {repository: render.invalid/clinical-core, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}, roster: {jdbcUrl: "jdbc:postgresql://db.render.invalid:5432/medicuria_identity?sslmode=verify-full", username: render_roster}}
+grantSync: {feed: {database: medicuria_identity, username: render_grant_feed}, operations: {username: render_grant_writer}}
 web: {host: web.render.invalid, image: {repository: render.invalid/web, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
 services:
   analytics-core: {host: analytics-core.render.invalid, oidcAudience: render-analytics-core, image: {repository: render.invalid/analytics-core, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}

@@ -21,7 +21,7 @@ import org.medicuria.security.TrustedAccessContext;
  *   POST /api/v1/clinical/attachments/{id}/scan-result       {status,engine,reportSha256}   (external scanner identity only)
  *   POST /api/v1/clinical/attachments/{id}/consent-withdrawal {}
  *   GET  /api/v1/clinical/attachments/{id}/release           {releasable}
- *   POST /api/v1/clinical/authority-grants                   {commandId,practitionerId,privilegeCode,evidenceRef,validFrom[,validUntil]}
+ *   POST /api/v1/clinical/authority-grants                   {commandId,practitionerId,credentialId,privilegeCode,evidenceRef,validFrom[,validUntil]}
  *   POST /api/v1/clinical/authority-grants/{id}/revocation   {reasonCode}
  */
 public final class AttachmentAuthorityHttpHandler implements HttpHandler {
@@ -39,7 +39,7 @@ public final class AttachmentAuthorityHttpHandler implements HttpHandler {
    default->{if(c<0x20)b.append(String.format("\\u%04x",(int)c));else b.append(c);}}}
   return b.append('"').toString();
  }
- private static String render(Object o){
+ static String render(Object o){
   if(o==null)return "null";
   if(o instanceof Map<?,?> m){StringBuilder b=new StringBuilder("{");boolean f=true;for(var e:m.entrySet()){if(!f)b.append(',');f=false;b.append(json(String.valueOf(e.getKey()))).append(':').append(render(e.getValue()));}return b.append('}').toString();}
   if(o instanceof List<?> l){StringBuilder b=new StringBuilder("[");boolean f=true;for(var e:l){if(!f)b.append(',');f=false;b.append(render(e));}return b.append(']').toString();}
@@ -58,8 +58,8 @@ public final class AttachmentAuthorityHttpHandler implements HttpHandler {
  private static int statusFor(String code){
   return switch(code){
    case "permission_denied","self_scan_refused","self_grant_refused"->403;case "not_found"->404;
-   case "command_id_reused","conflict","patient_merged","scan_already_recorded","already_withdrawn","already_revoked"->409;
-   case "invalid_attachment","invalid_scan_result","invalid_grant","invalid_reason","constraint_violation"->422;
+   case "command_id_reused","conflict","patient_merged","scan_already_recorded","already_withdrawn","already_revoked","credential_not_usable"->409;
+   case "credential_required","invalid_attachment","invalid_scan_result","invalid_grant","invalid_reason","constraint_violation"->422;
    default->503;
   };
  }
@@ -120,8 +120,8 @@ public final class AttachmentAuthorityHttpHandler implements HttpHandler {
       send(x,200,"{\"status\":\"CONSENT_WITHDRAWN\"}",rid);}
      case "release"->send(x,200,"{\"releasable\":"+new AttachmentReferenceJdbc(conns).isReleasable(a,id)+"}",rid);
      case "grant"->{
-      allow(body,Set.of("commandId","practitionerId","privilegeCode","evidenceRef","validFrom"),Set.of("validUntil"));
-      var g=new ProfessionalAuthorityJdbc.Grant(uuid(body.get("practitionerId")),text(body,"privilegeCode"),text(body,"evidenceRef"),time(body.get("validFrom")),body.get("validUntil")==null?null:time(body.get("validUntil")));
+      allow(body,Set.of("commandId","practitionerId","credentialId","privilegeCode","evidenceRef","validFrom"),Set.of("validUntil"));
+      var g=new ProfessionalAuthorityJdbc.Grant(uuid(body.get("practitionerId")),text(body,"privilegeCode"),text(body,"evidenceRef"),time(body.get("validFrom")),body.get("validUntil")==null?null:time(body.get("validUntil")),uuid(body.get("credentialId")));
       var r=new ProfessionalAuthorityJdbc(conns).grant(a,uuid(body.get("commandId")),g,now);
       send(x,r.replayed()?200:201,"{\"grantId\":"+json(r.grantId().toString())+",\"replay\":"+r.replayed()+"}",rid);}
      default->{

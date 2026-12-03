@@ -19550,6 +19550,215 @@
    "origin": "existing-inline-french",
    "needsClinicalTerminologyReview": true,
    "reviewed": false
+  },
+  {
+   "key": "print.bound.labOrder",
+   "en": "Laboratory order",
+   "fr": "Demande de laboratoire",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.resultOwner",
+   "en": "result followed by",
+   "fr": "résultat suivi par",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.noPending",
+   "en": "No laboratory order of this encounter is open",
+   "fr": "Aucune demande de laboratoire de ce séjour n'est en cours",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.reconciliation",
+   "en": "Medication reconciliation:",
+   "fr": "Conciliation médicamenteuse :",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.formulary",
+   "en": "Formulary entry",
+   "fr": "Entrée du formulaire",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.verifiedInternal",
+   "en": "Internal signature verified at this read. Hospital approval of the document is still missing.",
+   "fr": "Signature interne vérifiée à cette lecture. L'approbation du document par l'hôpital manque encore.",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_lab_REQUESTED",
+   "en": "requested",
+   "fr": "demandée",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_lab_ACCEPTED",
+   "en": "accepted",
+   "fr": "acceptée",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_lab_COLLECTED",
+   "en": "specimen collected",
+   "fr": "échantillon prélevé",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_lab_RECEIVED",
+   "en": "specimen received",
+   "fr": "échantillon reçu",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_lab_PROCESSED",
+   "en": "result not verified",
+   "fr": "résultat non vérifié",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_lab_RECOLLECT_REQUIRED",
+   "en": "new specimen required",
+   "fr": "nouvel échantillon requis",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_recon_SUBMITTED",
+   "en": "waiting for confirmation",
+   "fr": "en attente de confirmation",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_recon_CONFIRMED",
+   "en": "confirmed",
+   "fr": "confirmée",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_recon_REJECTED",
+   "en": "rejected",
+   "fr": "rejetée",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_line_CONTINUE",
+   "en": "continue",
+   "fr": "poursuivre",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_line_CHANGE",
+   "en": "change",
+   "fr": "modifier",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_line_STOP",
+   "en": "stop",
+   "fr": "arrêter",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_line_UNRESOLVED",
+   "en": "unresolved",
+   "fr": "non résolu",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "existing-inline-french",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
   }
  ]
 }

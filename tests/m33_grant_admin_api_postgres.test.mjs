@@ -7,13 +7,16 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {mkdtempSync,readFileSync,rmSync,writeFileSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
 import {spawnSync} from "node:child_process";
 import {randomUUID} from "node:crypto";
 import pg from "pg";
 import {handleGrantAdmin,resolveAdminIdentity} from "../apps/web/lib/m33/grant-admin-http.mjs";
 import {createGrantAdminService} from "../apps/web/lib/m33/grant-admin-service.mjs";
 import {syncWorkforceGrantFeed} from "../services/identity/sync/workforce_grant_feed_sync.mjs";
+import {main as syncMain,settings as syncSettings} from "../services/identity/sync/workforce_grant_sync_main.mjs";
 if(process.env.MEDICURIA_POSTGRES_INTEGRATION!=="1")throw Error("Requires disposable PostgreSQL integration DB");
 const cfg={host:process.env.PGHOST||"127.0.0.1",port:Number(process.env.PGPORT||5432),
  user:process.env.PGUSER||"postgres",password:process.env.PGPASSWORD||"test-only-never-use-production",
@@ -196,4 +199,99 @@ test("authority separation on the operations table: runtime stays read-only; syn
  assert.equal(run(`SELECT has_table_privilege('medicuria_operations_runtime','medicuria_operations.workforce_grants','INSERT')::text||has_table_privilege('medicuria_operations_runtime','medicuria_operations.workforce_grants','UPDATE')::text`),"falsefalse");
  // feed reader is read-only on identity
  assert.match(run(`SET ROLE medicuria_identity_grant_feed_reader;SELECT set_config('medicuria.cell','${cell}',false);DELETE FROM medicuria_identity.workforce_grants;`,{fail:true}),/permission denied/i);
+});
+
+const dir=mkdtempSync(join(tmpdir(),"m33-grant-sync-"));
+test.after(()=>rmSync(dir,{recursive:true,force:true}));
+writeFileSync(join(dir,"pw"),PW+"\n",{mode:0o600});
+const syncEnv=(over={})=>{
+ const e={MEDICURIA_GRANT_SYNC_CELLS:cell,MEDICURIA_GRANT_SYNC_INTERVAL_SECONDS:"5",MEDICURIA_GRANT_SYNC_MAX_AGE_SECONDS:"10",
+  MEDICURIA_GRANT_SYNC_STATUS_FILE:join(dir,"status.json")};
+ for(const [lane,user] of [["FEED","m33_test_feed_login"],["OPERATIONS","m33_test_sync_login"]])
+  Object.assign(e,{["MEDICURIA_GRANT_SYNC_"+lane+"_HOST"]:cfg.host,["MEDICURIA_GRANT_SYNC_"+lane+"_PORT"]:String(cfg.port),
+   ["MEDICURIA_GRANT_SYNC_"+lane+"_DATABASE"]:cfg.database,["MEDICURIA_GRANT_SYNC_"+lane+"_USER"]:user,["MEDICURIA_GRANT_SYNC_"+lane+"_PASSWORD_FILE"]:join(dir,"pw")});
+ return {...e,...over};
+};
+/** Runs the process entry point against the disposable database, which has no TLS. */
+const worker=async(mode,env=syncEnv(),seams={})=>{
+ const lines=[];
+ const exit=await syncMain(mode,env,{ssl:false,log:m=>lines.push(m),...seams});
+ return {exit,lines,last:lines.at(-1)};
+};
+const opsRow=actor=>run(`SET ROLE medicuria_operations_runtime;SELECT set_config('medicuria.cell','${cell}',false);SELECT set_config('medicuria.facility','${fac}',false);
+ SELECT grant_revision||':'||active FROM medicuria_operations.workforce_grants WHERE actor_id='${actor}';`).split("\n").pop();
+
+test("grant sync worker: approval and revocation on the admin API both reach operations-core while the loop runs",async()=>{
+ const person=randomUUID(),key=randomUUID();
+ await call(id(maker),"POST",["requests"],{key,body:{actorId:person,permissions:["ops.stock.read"],...T()}});
+ assert.equal((await call(id(checker),"POST",["requests",key,"decision"],{body:{decision:"approve"}})).status,200);
+ const seen=[];
+ let passes=0;
+ const r=await worker("run",syncEnv(),{stopped:()=>passes>=2,sleep:async ms=>{
+  assert.equal(ms,5000,"configured interval");
+  seen.push(opsRow(person));
+  passes++;
+  if(passes===1)assert.equal((await call(id(revoker),"POST",["grants","revoke"],{body:{actorId:person,reason:"left the hospital"}})).status,200);
+ }});
+ assert.equal(r.exit,0);
+ assert.deepEqual(seen,["1:true","2:false"]);
+ assert.equal((await worker("status")).exit,0);
+ assert.equal((await worker("status",syncEnv(),{clock:()=>Date.now()+11_000})).exit,1,"older than the limit");
+ assert.equal((await worker("status",syncEnv({MEDICURIA_GRANT_SYNC_STATUS_FILE:join(dir,"none")}))).exit,1,"never succeeded");
+ assert.equal((await worker("once")).exit,0);
+});
+
+test("grant sync worker: an unreadable feed ends the loop with exit 1 after the staleness limit, and recovery is possible before it",async()=>{
+ run("REVOKE SELECT ON medicuria_identity.workforce_grants_feed FROM medicuria_identity_grant_feed_reader;");
+ try{
+  let now=Date.now();
+  const r=await worker("run",syncEnv(),{clock:()=>now,sleep:async ms=>{now+=ms;}});
+  assert.equal(r.exit,1);
+  assert.deepEqual(r.lines.map(l=>l.code),["feed_unreadable:42501","feed_unreadable:42501","feed_unreadable:42501","feed_unreadable:42501","grant_sync_stale"]);
+  assert.equal((await worker("once")).exit,1);
+  assert.equal((await worker("check")).last.code,"feed_grants");
+ }finally{run("GRANT SELECT ON medicuria_identity.workforce_grants_feed TO medicuria_identity_grant_feed_reader;");}
+ assert.equal((await worker("once")).exit,0);
+ const down=await worker("once",syncEnv({MEDICURIA_GRANT_SYNC_OPERATIONS_PORT:"1"}));
+ assert.deepEqual([down.exit,down.last.code],[1,"operations_unavailable"]);
+});
+
+test("grant sync worker: a feed behind operations, for example after a restore, fails the pass but other facilities still receive revocations",async()=>{
+ const person=randomUUID(),other=randomUUID();
+ run(`INSERT INTO medicuria_identity.workforce_grants(cell_id,facility_id,actor_id,grant_revision,permissions,active,shift_from,shift_until,valid_until,approved_by,source_ref)
+  SELECT '${cell}',f::uuid,a::uuid,1,ARRAY['ops.stock.read'],true,now(),now()+interval '1 hour',now()+interval '1 hour','${checker}','t' FROM (VALUES('${fac}','${person}'),('${fac2}','${other}')) v(f,a);`);
+ assert.equal((await worker("once")).exit,0);
+ run(`UPDATE medicuria_operations.workforce_grants SET grant_revision=9 WHERE actor_id='${person}';
+  UPDATE medicuria_identity.workforce_grants SET active=false,grant_revision=2 WHERE actor_id='${other}';`);
+ try{
+  const r=await worker("once");
+  assert.deepEqual([r.exit,r.last.code],[1,"feed_behind_operations"]);
+  assert.equal(run(`SELECT grant_revision||':'||active FROM medicuria_operations.workforce_grants WHERE actor_id='${other}';`),"2:false");
+ }finally{run(`UPDATE medicuria_operations.workforce_grants SET grant_revision=1 WHERE actor_id='${person}';`);}
+ run(`INSERT INTO medicuria_operations.workforce_grants VALUES('${cell}','${fac}','${randomUUID()}',1,ARRAY['x'],true,now(),now()+interval '1 hour',now()+interval '1 hour','${checker}','seeded',now());`);
+ const seeded=await worker("once");
+ assert.equal(seeded.exit,0);
+ assert.deepEqual(seeded.lines[0],{event:"grant_sync_rows_not_in_feed",facility:fac,rows:1});
+});
+
+test("grant sync worker: only restricted distinct logins, safe settings and verified TLS; the preflight is read-only",async()=>{
+ assert.deepEqual((await worker("check")).last,{event:"grant_sync_check",ok:true});
+ const code=async over=>{const r=await worker("once",syncEnv(over));assert.equal(r.exit,1);return r.last.code;};
+ assert.equal(await code({MEDICURIA_GRANT_SYNC_OPERATIONS_USER:"m33_test_feed_login"}),"distinct_logins_required");
+ assert.equal(await code({MEDICURIA_GRANT_SYNC_FEED_USER:"m33_test_admin_login"}),"feed_login_not_restricted");
+ assert.equal(await code({MEDICURIA_GRANT_SYNC_CELLS:""}),"invalid_setting:MEDICURIA_GRANT_SYNC_CELLS");
+ run("GRANT medicuria_operations_runtime TO m33_test_sync_login WITH INHERIT FALSE, SET TRUE;");
+ try{assert.equal(await code({}),"operations_login_not_restricted");}finally{run("REVOKE medicuria_operations_runtime FROM m33_test_sync_login;");}
+ run("GRANT INSERT ON medicuria_operations.workforce_grants TO medicuria_operations_runtime;");
+ try{assert.equal((await worker("check")).last.code,"operations_grants");}finally{run("REVOKE INSERT ON medicuria_operations.workforce_grants FROM medicuria_operations_runtime;");}
+ assert.deepEqual(syncSettings({}),{interval:15,maxAge:120,statusFile:"/tmp/grant-sync-status.json"});
+ for(const bad of [{MEDICURIA_GRANT_SYNC_INTERVAL_SECONDS:"4"},{MEDICURIA_GRANT_SYNC_INTERVAL_SECONDS:"301"},{MEDICURIA_GRANT_SYNC_MAX_AGE_SECONDS:"29"},
+  {MEDICURIA_GRANT_SYNC_MAX_AGE_SECONDS:"901"},{MEDICURIA_GRANT_SYNC_INTERVAL_SECONDS:"x"}])assert.throws(()=>syncSettings(bad),/invalid_setting/);
+ // the real process: no CA, then a server without the trusted certificate
+ const spawn=over=>spawnSync(process.execPath,["services/identity/sync/workforce_grant_sync_main.mjs","once"],{cwd:new URL("..",import.meta.url),encoding:"utf8",env:{...process.env,...syncEnv(over)},timeout:30000});
+ assert.match(spawn({}).stdout,/missing_setting:MEDICURIA_GRANT_SYNC_CA_FILE/);
+ const refused=spawn({MEDICURIA_GRANT_SYNC_CA_FILE:join(dir,"pw")});
+ assert.deepEqual([refused.status,refused.stderr],[1,""]);
+ assert.match(refused.stdout,/feed_unavailable/);
+ assert.ok(!refused.stdout.includes(PW)&&!refused.stdout.includes(cfg.host));
 });

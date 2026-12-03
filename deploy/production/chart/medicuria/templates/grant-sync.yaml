@@ -1,0 +1,86 @@
+{{- $v := .Values.grantSync -}}
+{{- if and $v.enabled (index .Values.services "operations-core").enabled }}
+{{- if lt (int $v.maxAgeSeconds) (mul 2 (int $v.intervalSeconds)) }}{{ fail "grantSync.maxAgeSeconds must be at least twice intervalSeconds" }}{{ end }}
+{{- $name := "m33-grant-sync" }}
+{{- $selector := dict "root" . "name" $name }}
+{{- $secret := printf "%s-%s" (include "medicuria.name" .) $name }}
+{{- $feedUser := required "grantSync.feed.username is required" $v.feed.username }}
+{{- $opsUser := required "grantSync.operations.username is required" $v.operations.username }}
+{{- if eq $feedUser $opsUser }}{{ fail "grantSync needs two different database logins" }}{{ end }}
+{{- $main := "/app/services/identity/sync/workforce_grant_sync_main.mjs" }}
+---
+{{ include "medicuria.externalSecret" (dict "root" . "name" $secret "items" (list (dict "key" "feed-db-password" "remote" "grant-sync/feed-db-password") (dict "key" "operations-db-password" "remote" "grant-sync/operations-db-password") (dict "key" "db-ca.pem" "remote" "shared/db-ca-pem"))) }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{- include "medicuria.labels" $selector | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {{- include "medicuria.selector" $selector | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "medicuria.labels" $selector | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {{- include "medicuria.podSecurity" 1000 | nindent 8 }}
+      containers:
+        - name: {{ $name }}
+          # The web image already holds Node.js and the PostgreSQL client library.
+          image: {{ include "medicuria.image" (dict "name" "web" "image" .Values.web.image) }}
+          command: ["node", {{ $main | quote }}, "run"]
+          securityContext: {{- include "medicuria.containerSecurity" . | nindent 12 }}
+          env:
+            - {name: MEDICURIA_GRANT_SYNC_CELLS, value: {{ required "cell.id is required" .Values.cell.id | quote }}}
+            - {name: MEDICURIA_GRANT_SYNC_INTERVAL_SECONDS, value: {{ $v.intervalSeconds | quote }}}
+            - {name: MEDICURIA_GRANT_SYNC_MAX_AGE_SECONDS, value: {{ $v.maxAgeSeconds | quote }}}
+            - {name: MEDICURIA_GRANT_SYNC_CA_FILE, value: /run/medicuria/grant-sync/db-ca.pem}
+            - {name: MEDICURIA_GRANT_SYNC_FEED_HOST, value: {{ required "database.host is required" (default .Values.database.host $v.feed.host) | quote }}}
+            - {name: MEDICURIA_GRANT_SYNC_FEED_PORT, value: {{ .Values.database.port | quote }}}
+            - {name: MEDICURIA_GRANT_SYNC_FEED_DATABASE, value: {{ required "grantSync.feed.database is required" $v.feed.database | quote }}}
+            - {name: MEDICURIA_GRANT_SYNC_FEED_USER, value: {{ $feedUser | quote }}}
+            - {name: MEDICURIA_GRANT_SYNC_FEED_PASSWORD_FILE, value: /run/medicuria/grant-sync/feed-db-password}
+            - {name: MEDICURIA_GRANT_SYNC_OPERATIONS_HOST, value: {{ .Values.database.host | quote }}}
+            - {name: MEDICURIA_GRANT_SYNC_OPERATIONS_PORT, value: {{ .Values.database.port | quote }}}
+            - {name: MEDICURIA_GRANT_SYNC_OPERATIONS_DATABASE, value: medicuria_operations}
+            - {name: MEDICURIA_GRANT_SYNC_OPERATIONS_USER, value: {{ $opsUser | quote }}}
+            - {name: MEDICURIA_GRANT_SYNC_OPERATIONS_PASSWORD_FILE, value: /run/medicuria/grant-sync/operations-db-password}
+            {{- include "medicuria.cellPlacementEnv" . | nindent 12 }}
+          # No port. "status" fails until the first pass succeeds and whenever the last success is older than maxAgeSeconds.
+          startupProbe:
+            exec:
+              command: ["node", {{ $main | quote }}, "status"]
+            periodSeconds: 15
+            timeoutSeconds: 10
+            failureThreshold: {{ add 2 (div (int $v.maxAgeSeconds) 15) }}
+          livenessProbe:
+            exec:
+              command: ["node", {{ $main | quote }}, "status"]
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 2
+          resources: {{- toYaml $v.resources | nindent 12 }}
+          volumeMounts:
+            - {name: config, mountPath: /run/medicuria/grant-sync, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: config
+          secret: {secretName: {{ $secret }}, defaultMode: 0440}
+        - name: tmp
+          emptyDir: {sizeLimit: 16Mi}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  labels: {{- include "medicuria.labels" $selector | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "medicuria.selector" $selector | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  egress:
+    {{- include "medicuria.dnsEgress" . | nindent 4 }}
+    {{- include "medicuria.cidrEgress" (dict "cidrs" .Values.database.cidrs "port" .Values.database.port) | nindent 4 }}
+{{- end }}

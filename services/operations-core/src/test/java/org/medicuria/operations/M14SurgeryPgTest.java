@@ -111,6 +111,45 @@ final class M14SurgeryPgTest {
   var other=new Env();assertEquals("not_found",code(()->other.s.details(other.A(),id)));
  }
 
+ @Test @SuppressWarnings("unchecked") void theResponsibleSurgeonSignsTheExactOperativeSummaryAndACorrectionNeedsANewSignature(){
+  ready();var e=new Env();e.fullConfig();UUID early=e.toPreOp();
+  var jdbc=new JdbcTemplate(shared);var store=new OperationsStore(jdbc,NativeSigningFixture.JSON,new DataSourceTransactionManager(shared),"medicuria_operations_runtime");
+  var signing=new NativeSigningService(store,jdbc,NativeSigningFixture.keys());
+  var svc=new M14OperativeSummaryService(store,jdbc,new M14Service(store,jdbc,NativeSigningFixture.JSON),signing);
+  var surgeon=e.a(e.p3,"m14:read","m14:sign");var nurse=e.a(e.p1,"m14:read","m14:intraop");var officer=new Actor(e.p2,e.cell,e.fac,Set.of("m31:approve","m14:read","m14:sign"));
+  java.util.function.BiFunction<Long,String,M14OperativeSummaryService.PrepareRequest> prep=(v,x)->new M14OperativeSummaryService.PrepareRequest("fr",x,v,UUID.randomUUID());
+  assertEquals("m14_summary_outcome_missing",code(()->svc.prepare(nurse,early,prep.apply(0L,null))));
+  admin().update("UPDATE medicuria_operations.m14_cases SET state='CANCELLED',cancel_reason='synthetic',version=version+1 WHERE case_id=?",early);
+  UUID id=e.toRecovery();
+  assertNull(svc.read(nurse,id).get("current"));assertEquals("capability_denied",code(()->svc.prepare(e.a(e.p1,"m14:read"),id,prep.apply(0L,null))));
+  assertEquals("invalid_amendment",code(()->svc.prepare(nurse,id,prep.apply(0L,"too early"))));
+  var first=prep.apply(0L,null);var one=svc.prepare(nurse,id,first);assertEquals(one.get("contentDigest"),svc.prepare(nurse,id,first).get("contentDigest"));
+  String text=(String)one.get("text");assertTrue(text.contains("synthetic outcome")&&text.contains("CNT1 | 4 | 4")&&text.contains("Chirurgien responsable : "+e.p3),text);
+  assertEquals(store.sha(text),one.get("contentDigest"));assertEquals("stale_version",code(()->svc.prepare(nurse,id,prep.apply(0L,null))));
+  NativeSigningFixture.apply(signing,officer,NativeSigningFixture.settings(0,java.util.List.of()));
+  UUID key=UUID.fromString((String)signing.request(surgeon,new NativeSigningService.CommandRequest(UUID.randomUUID())).get("credentialId"));
+  signing.decide(officer,key,new NativeSigningService.DecisionRequest(true,10,UUID.randomUUID()));
+  java.util.function.BiFunction<Actor,Map<String,Object>,M14OperativeSummaryService.SignRequest> sign=(a,v)->new M14OperativeSummaryService.SignRequest(((Number)v.get("version")).longValue(),
+   (String)v.get("contentDigest"),NativeSigningFixture.attest(a,"SYNTHETIC_OPERATE"),UUID.randomUUID());
+  assertEquals("capability_denied",code(()->svc.sign(nurse,id,sign.apply(nurse,one))));
+  assertEquals("responsible_surgeon_required",code(()->svc.sign(officer,id,sign.apply(officer,one))));
+  assertEquals("document_content_changed",code(()->svc.sign(surgeon,id,new M14OperativeSummaryService.SignRequest(1,"a".repeat(64),NativeSigningFixture.attest(surgeon,"SYNTHETIC_OPERATE"),UUID.randomUUID()))));
+  assertEquals("signing_privilege_missing",code(()->svc.sign(surgeon,id,new M14OperativeSummaryService.SignRequest(1,(String)one.get("contentDigest"),NativeSigningFixture.attest(surgeon,"SYNTHETIC_SIGN"),UUID.randomUUID()))));
+  var request=sign.apply(surgeon,one);var done=svc.sign(surgeon,id,request);assertEquals(done,svc.sign(surgeon,id,request));
+  assertEquals("signature_already_recorded",code(()->svc.sign(surgeon,id,sign.apply(surgeon,one))));
+  var read=(List<Map<String,Object>>)svc.read(nurse,id).get("signatures");assertEquals("VALID",read.getFirst().get("status"));assertEquals(e.p3.toString(),read.getFirst().get("signerId"));
+  // a correction is a further version without a signature
+  var two=svc.prepare(surgeon,id,prep.apply(1L,"Synthetic correction"));assertTrue(((String)two.get("text")).contains("Synthetic correction"));assertNotEquals(one.get("contentDigest"),two.get("contentDigest"));
+  assertEquals("stale_version",code(()->svc.sign(surgeon,id,sign.apply(surgeon,one))));
+  assertTrue(((List<Map<String,Object>>)svc.read(nurse,id).get("signatures")).stream().noneMatch(s->((Number)s.get("version")).longValue()==2));
+  svc.sign(surgeon,id,sign.apply(surgeon,two));assertEquals(2,((List<?>)svc.read(nurse,id).get("signatures")).size());
+  signing.revokeSignature(surgeon,UUID.fromString((String)done.get("signatureId")),new NativeSigningService.RevokeRequest("WRONG_CONTENT",UUID.randomUUID()));
+  assertEquals(List.of("VALID","REVOKED"),((List<Map<String,Object>>)svc.read(nurse,id).get("signatures")).stream().map(s->s.get("status")).toList());
+  assertEquals("not_found",code(()->svc.read(new Actor(e.p3,e.cell,UUID.randomUUID(),Set.of("m14:read")),id)));
+  for(String sql:List.of("UPDATE medicuria_operations.m14_operative_summaries SET body_text='x' WHERE case_id=?","DELETE FROM medicuria_operations.m14_operative_summaries WHERE case_id=?"))
+   assertThrows(Exception.class,()->admin().update(sql,id));
+  assertEquals(2,e.count("m14_audit_events","case_id=? AND action='OPERATIVE_SUMMARY_SIGNED'",id));
+ }
  @Test void shipsEmptyAndFailsClosedUntilConfigured(){
   ready();var e=new Env();
   assertEquals("procedure_not_configured",code(()->e.s.submitBooking(e.A(),cmd("patientRef","x","procedureCode","NOPE","laterality","LEFT","surgeonId",e.p3.toString(),"priority","ELECTIVE"))));
