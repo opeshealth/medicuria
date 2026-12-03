@@ -153,6 +153,8 @@ NURSEPLAN=$(uuid); NURSECHECK=$(uuid); LABORDER=$(uuid); LABTECH=$(uuid); LABVER
 # Login-page demo personas: one role each, least privilege, no approval or configuration authority. PORTALACCT is the portal account of the one synthetic patient.
 BILLING=$(uuid); HRMANAGER=$(uuid); STOREKEEPER=$(uuid); FACILITIES=$(uuid); DRIVER=$(uuid); DIETITIAN=$(uuid); MORTUARY=$(uuid); ITADMIN=$(uuid); AUDITOR=$(uuid); PORTALACCT=$(uuid)
 IMGORDER=$(uuid); IMGTECH=$(uuid); IMGREPORT=$(uuid); IMGVERIFY=$(uuid); IMGCFGMAKER=$(uuid); IMGCFGCHECK=$(uuid); PHARMTECH=$(uuid); PHARMACIST=$(uuid); PHARMCHECK=$(uuid)
+# Restricted accounts: same duty, no facility-wide access and no patient. They prove the refusals.
+LABTECHBENCH=$(uuid); PHARMDENIED=$(uuid)
 # Operations personas: one role each, makers and checkers are different people. M20/M17 use their own service audiences.
 EVREQ=$(uuid); EVISSUE=$(uuid); SURGEON=$(uuid); SURGCFG=$(uuid); BBTECH=$(uuid); BBREVIEW=$(uuid); CASHIER=$(uuid); BILLAPPROVER=$(uuid); DEVTECH=$(uuid); DEVAPPROVER=$(uuid); CLAIMS=$(uuid); CLAIMCHECK=$(uuid); SPECCLIN=$(uuid); SPECCFG=$(uuid)
 OPS=medicuria-synthetic-operations
@@ -201,7 +203,7 @@ cat > "$OUT/issuer/personas.txt" <<PERS
 registrar|SYNTHETIC registration clerk|$ACTOR|$TENANT|$FACILITY|$CELL|$CLIN=
 wardclerk|SYNTHETIC ward clerk|$WARD|$TENANT|$FACILITY|$CELL|$CLIN=
 triagenurse|SYNTHETIC triage nurse|$TRIAGE|$TENANT|$FACILITY|$CELL|$CLIN=
-clinician|SYNTHETIC clinician|$CLINICIAN|$TENANT|$FACILITY|$CELL|$CLIN=
+clinician|SYNTHETIC clinician|$CLINICIAN|$TENANT|$FACILITY|$CELL|$CLIN=;$OPS=m37:inbox
 wardmanager|SYNTHETIC ward manager|$WARDMGR|$TENANT|$FACILITY|$CELL|$CLIN=
 admissionapprover|SYNTHETIC admission approver|$ADMITAPPROVER|$TENANT|$FACILITY|$CELL|$CLIN=
 directivemaker|SYNTHETIC M32 directive maker|$DIRMAKER|$TENANT|$FACILITY|$CELL|$PRIV=m32:directive_create
@@ -234,7 +236,9 @@ imagingverifier|SYNTHETIC M12 report verifier|$IMGVERIFY|$TENANT|$FACILITY|$CELL
 imagingconfigmaker|SYNTHETIC M12 configuration maker|$IMGCFGMAKER|$TENANT|$FACILITY|$CELL|$CLIN=
 imagingconfigchecker|SYNTHETIC M12 configuration checker|$IMGCFGCHECK|$TENANT|$FACILITY|$CELL|$CLIN=
 pharmtech|SYNTHETIC M13 pharmacy technician|$PHARMTECH|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read,pharmacy.reserve,pharmacy.stock.propose,pharmacy.config.propose
-pharmacist|SYNTHETIC M13 pharmacist|$PHARMACIST|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read,pharmacy.dispense,pharmacy.exception.resolve,medication:release:request,medication:release:consume,medication:release:read,medication:release:confirm
+pharmacist|SYNTHETIC M13 pharmacist|$PHARMACIST|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read,pharmacy.dispense,pharmacy.exception.resolve,medication:release:request,medication:release:consume,medication:release:read,medication:release:confirm;$CLIN=
+labtechbench|SYNTHETIC M11 bench technician without facility access|$LABTECHBENCH|$TENANT|$FACILITY|$CELL|$CLIN=
+pharmacistdenied|SYNTHETIC M13 pharmacist without clinical facility access|$PHARMDENIED|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read;$CLIN=
 evidencerequester|SYNTHETIC evidence requester|$EVREQ|$TENANT|$FACILITY|$CELL|$OPS=$EVR
 evidenceissuer|SYNTHETIC evidence issuer|$EVISSUE|$TENANT|$FACILITY|$CELL|$OPS=$EVI
 surgeon|SYNTHETIC M14 theatre clinician|$SURGEON|$TENANT|$FACILITY|$CELL|$OPS=$SURGP
@@ -360,8 +364,9 @@ $MARWITNESS|P|medication:read,medication:witness
 $NURSEPLAN|P|nursing_plan:read,nursing_plan:write,nursing_plan:publish,nursing_task:read,nursing_task:create,nursing_task:assign,nursing_task:perform,nursing_handover:read,nursing_handover:submit,nursing_policy:read,nursing_policy:propose
 $NURSECHECK|P|nursing_plan:read,nursing_plan:review,nursing_plan:close,nursing_task:read,nursing_task:verify,nursing_task:escalate,nursing_task:cancel,nursing_handover:read,nursing_handover:acknowledge,nursing_policy:read,nursing_policy:review
 $LABORDER|P|lab:read,lab:order,lab:critical_ack
-$LABTECH|P|lab:read,lab:specimen,lab:result_enter,lab:result_submit
-$LABVERIFIER|P|lab:read,lab:verify,lab:release,lab:amend,lab:critical_sweep
+$LABTECH|P|lab:read,lab:facility,lab:specimen,lab:result_enter,lab:result_submit
+$LABTECHBENCH||lab:read,lab:specimen,lab:result_enter,lab:result_submit
+$LABVERIFIER|P|lab:read,lab:facility,lab:verify,lab:release,lab:amend,lab:critical_sweep
 $LABCFGMAKER||lab:read,lab:config_propose
 $LABCFGCHECK||lab:read,lab:config_review
 $IMGORDER|P|imaging:read,imaging:request,imaging:schedule,imaging:cancel
@@ -370,6 +375,8 @@ $IMGREPORT|P|imaging:read,imaging:report,imaging:screening-review
 $IMGVERIFY|P|imaging:read,imaging:verify
 $IMGCFGMAKER||imaging:read,imaging:config-draft
 $IMGCFGCHECK||imaging:read,imaging:config-approve
+$PHARMACIST||medication:read,medication:facility,medication:release:request,medication:release:consume,medication:release:read,medication:release:confirm
+$PHARMDENIED||medication:read,medication:release:read
 EOF3
 if [ "${MEDICURIA_M05_TEST_CHARTER:-0}" = 1 ]; then
   # Only the private M05 browser job requests this separate, single-patient clinician.
@@ -475,6 +482,7 @@ $BILLAPPROVER|$BILLA
 $DEVTECH|$DEVP
 $DEVAPPROVER|$DEVA
 $BILLINGSVC|m19:read,m19:payer
+$CLINICIAN|m37:inbox
 $STORESCLERK|$STOREP
 $ASSETOFFICER|$ASSETP
 $MORTINTAKE|$MORTI

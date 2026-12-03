@@ -29,6 +29,7 @@ M24 and M26 need governed values and stay off without them. "existing" personas 
 | M11 | `labordering` | M11 ordering clinician | existing | see init/secrets.sh |
 | M11 | `labtech` | M11 laboratory technician | existing | see init/secrets.sh |
 | M11 | `labverifier` | M11 result verifier | existing | see init/secrets.sh |
+| M11 | `labtechbench` | M11 bench technician without facility access | existing | see init/secrets.sh |
 | M11 | `labconfigmaker` | M11 configuration maker | existing | see init/secrets.sh |
 | M11 | `labconfigchecker` | M11 configuration checker | existing | see init/secrets.sh |
 | M12 | `imagingorder` | M12 ordering clinician | existing | see init/secrets.sh |
@@ -39,6 +40,7 @@ M24 and M26 need governed values and stay off without them. "existing" personas 
 | M12 | `imagingconfigchecker` | M12 configuration checker | existing | see init/secrets.sh |
 | M13 | `pharmtech` | M13 pharmacy technician | existing | see init/secrets.sh |
 | M13 | `pharmacist` | M13 pharmacist | existing | see init/secrets.sh |
+| M13 | `pharmacistdenied` | M13 pharmacist without clinical facility access | existing | see init/secrets.sh |
 | M13 | `pharmacychecker` | M13 stock and configuration checker | existing | see init/secrets.sh |
 | M14 | `theatrebooker` | M14 theatre booking clerk | operations | m14:read, m14:book, m14:schedule, m14:cancel |
 | M14 | `surgeon` | M14 surgeon | operations | m14:read, m14:perform, m14:checklist, m14:handover, m14:emergency_record, m14:readiness |

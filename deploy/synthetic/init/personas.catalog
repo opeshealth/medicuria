@@ -26,6 +26,7 @@ M10|nursechecker|SYNTHETIC M10 nursing checker|existing|
 M11|labordering|SYNTHETIC M11 ordering clinician|existing|
 M11|labtech|SYNTHETIC M11 laboratory technician|existing|
 M11|labverifier|SYNTHETIC M11 result verifier|existing|
+M11|labtechbench|SYNTHETIC M11 bench technician without facility access|existing|
 M11|labconfigmaker|SYNTHETIC M11 configuration maker|existing|
 M11|labconfigchecker|SYNTHETIC M11 configuration checker|existing|
 M12|imagingorder|SYNTHETIC M12 ordering clinician|existing|
@@ -36,6 +37,7 @@ M12|imagingconfigmaker|SYNTHETIC M12 configuration maker|existing|
 M12|imagingconfigchecker|SYNTHETIC M12 configuration checker|existing|
 M13|pharmtech|SYNTHETIC M13 pharmacy technician|existing|
 M13|pharmacist|SYNTHETIC M13 pharmacist|existing|
+M13|pharmacistdenied|SYNTHETIC M13 pharmacist without clinical facility access|existing|
 M13|pharmacychecker|SYNTHETIC M13 stock and configuration checker|existing|
 M14|theatrebooker|SYNTHETIC M14 theatre booking clerk|operations|m14:read,m14:book,m14:schedule,m14:cancel
 M14|surgeon|SYNTHETIC M14 surgeon|operations|m14:read,m14:perform,m14:checklist,m14:handover,m14:emergency_record,m14:readiness
