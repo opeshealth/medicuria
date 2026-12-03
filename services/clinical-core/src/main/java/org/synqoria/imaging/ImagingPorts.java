@@ -6,7 +6,8 @@ import java.util.UUID;
 import org.synqoria.security.TrustedAccessContext;
 
 /**
- * The three integration seams of M12. Each has a REFUSING default: no vendor code, no endpoint, no credential exists in this repository.
+ * The three integration seams of M12. Each has a REFUSING default, used whenever the facility has not configured the adapter: no endpoint or credential exists in this repository.
+ * Adapters: {@link M02AppointmentReader} (M02 appointment read) and {@link IhePacsViewer} (DICOMweb and IHE Invoke Image Display).
  * The interface contract for the real adapters (M02 scheduling read, M35 PACS launch and modality worklist) is
  * docs/program/mega600/M12_PACS_AND_SCHEDULING_INTERFACE_CONTRACT_2026-11-08.md. DICOM/IHE identifiers cross these seams by REFERENCE only
  * (Accession Number, Study Instance UID): never pixel data, never study bytes.
@@ -16,8 +17,12 @@ public final class ImagingPorts {
 
  /** Scope A/B: read-only view of an M02 appointment. M12 never writes scheduling data and never models rooms or slots itself. */
  public interface SchedulingReadContract {
-  /** @param active true only while the M02 appointment is confirmed and not cancelled/no-show */
-  record AppointmentView(UUID appointmentId,UUID patientId,String resourceRef,Instant startsAt,Instant endsAt,boolean active){}
+  /**
+   * @param resourceRef the M02 imaging resource code; null when the slot is not on an imaging resource
+   * @param active true only while the M02 appointment is confirmed or arrived, and not cancelled/no-show
+   * @param fulfilled M02 already closed the visit as done: too late to link, but the acquisition can still be recorded
+   */
+  record AppointmentView(UUID appointmentId,UUID patientId,String resourceRef,Instant startsAt,Instant endsAt,boolean active,boolean fulfilled){}
   /** Empty when the appointment is unknown in the caller's scope. Throws {@link ImagingRefusal}("scheduling_unavailable") when M02 cannot be read. */
   Optional<AppointmentView> appointment(TrustedAccessContext actor,UUID appointmentId);
  }
@@ -31,6 +36,8 @@ public final class ImagingPorts {
   record StudyReference(String accessionNumber,String studyInstanceUid,UUID patientId){}
   /** @param launchReference opaque, short-lived reference minted by the PACS interface layer; empty unless available */
   record Outcome(boolean available,String reason,Optional<String> launchReference){
+   /** The launch reference is a bearer address: it never reaches a log through this object. */
+   @Override public String toString(){return "PACS outcome "+reason;}
    public static Outcome unavailable(String reason){return new Outcome(false,reason,Optional.empty());}
   }
   Outcome launch(TrustedAccessContext actor,StudyReference study);

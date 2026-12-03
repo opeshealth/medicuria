@@ -47,8 +47,8 @@ final class ImagingModuleGateTest {
    ()->s.createRequest(a,id,ImagingPgSupport.request(id,"CT","CLEARED"),now),()->s.reviewScreening(a,id,id,"APPROVED","SYN_OK",now),()->s.book(a,id,id,id,1,now),
    ()->s.acquire(a,id,id,ImagingPgSupport.acquisition("CT","1.2.3",now),1,now),()->s.cancel(a,id,id,"SYN_WHY",1,now),()->s.draftReport(a,id,id,ImagingPgSupport.report(false),null,null,now),
    ()->s.editDraft(a,id,id,ImagingPgSupport.report(false),1,now),()->s.submitReport(a,id,id,1,now),()->s.verifyReport(a,id,id,1,now),()->s.returnReport(a,id,id,"SYN_WHY",1,now),
-   ()->s.launchViewer(a,id,id,now),()->s.list(a,"requests"),()->s.detail(a,id));
-  assertEquals(17,calls.size());
+   ()->s.acknowledgeReport(a,id,id,now),()->s.launchViewer(a,id,id,now),()->s.list(a,"requests"),()->s.detail(a,id));
+  assertEquals(18,calls.size());
   for(var call:calls)assertEquals("module_not_authorized",assertThrows(ImagingRefusal.class,call::run).code());
   assertEquals(0,opened.get(),"a closed module never touches the database");
  }
@@ -60,6 +60,27 @@ final class ImagingModuleGateTest {
   assertFalse(out.available());assertEquals("pacs_adapter_not_configured",out.reason());assertTrue(out.launchReference().isEmpty());
   assertEquals("worklist_adapter_not_configured",assertThrows(ImagingRefusal.class,()->new RefusingModalityWorklistPort().publish(a,
    new ModalityWorklistPort.WorklistEntry("000000000001",UUID.randomUUID(),"CT","SYN-1",Instant.now()))).code());
+ }
+
+ @Test void anAbsentPartialOrUnsafeConfigurationKeepsBothSeamsRefusing(){
+  UUID cell=UUID.randomUUID(),tenant=UUID.randomUUID();
+  String dir=java.nio.file.Path.of("synthetic").toAbsolutePath().toString();
+  var m02=new HashMap<>(Map.of("SYNQORIA_M12_SCHEDULING_ORIGIN","https://m02.render.invalid","SYNQORIA_M12_SCHEDULING_ISSUER","https://issuer.render.invalid","SYNQORIA_M12_SCHEDULING_AUDIENCE","m02",
+   "SYNQORIA_M12_SCHEDULING_SERVICE_ACTOR_ID",UUID.randomUUID().toString(),"SYNQORIA_M12_SCHEDULING_TOKEN_DIR",dir));
+  var viewer=new HashMap<>(Map.of("SYNQORIA_M12_PACS_VIEWER_URL","https://pacs.render.invalid/IHEInvokeImageDisplay","SYNQORIA_M12_PACS_DICOMWEB_URL","https://pacs.render.invalid/dicom-web",
+   "SYNQORIA_M12_PACS_CREDENTIAL_DIR",dir,"SYNQORIA_M12_PACS_LAUNCH_ISSUER","https://clinical.render.invalid","SYNQORIA_M12_PACS_LAUNCH_AUDIENCE","pacs"));
+  assertInstanceOf(RefusingSchedulingReadContract.class,M02AppointmentReader.configured(k->null,cell,tenant,Clock.systemUTC()));
+  assertInstanceOf(RefusingPacsViewerPort.class,IhePacsViewer.configured(k->null,tenant,Clock.systemUTC()));
+  assertInstanceOf(M02AppointmentReader.class,M02AppointmentReader.configured(m02::get,cell,tenant,Clock.systemUTC()));
+  assertInstanceOf(IhePacsViewer.class,IhePacsViewer.configured(viewer::get,tenant,Clock.systemUTC()));
+  for(String key:List.copyOf(m02.keySet())){var partial=new HashMap<>(m02);partial.remove(key);assertInstanceOf(RefusingSchedulingReadContract.class,M02AppointmentReader.configured(partial::get,cell,tenant,Clock.systemUTC()),key);}
+  for(String key:List.copyOf(viewer.keySet())){var partial=new HashMap<>(viewer);partial.remove(key);assertInstanceOf(RefusingPacsViewerPort.class,IhePacsViewer.configured(partial::get,tenant,Clock.systemUTC()),key);}
+  for(String unsafe:List.of("http://m02.render.invalid","https://user@m02.render.invalid","https://m02.render.invalid/path","https://m02.render.invalid?x=1","m02")){
+   var changed=new HashMap<>(m02);changed.put("SYNQORIA_M12_SCHEDULING_ORIGIN",unsafe);assertInstanceOf(RefusingSchedulingReadContract.class,M02AppointmentReader.configured(changed::get,cell,tenant,Clock.systemUTC()),unsafe);}
+  for(var unsafe:List.of(Map.entry("VIEWER_URL","http://pacs.render.invalid"),Map.entry("VIEWER_URL","https://pacs.render.invalid/v?x=1"),Map.entry("DICOMWEB_URL","http://pacs.render.invalid"),
+    Map.entry("CREDENTIAL_DIR","relative"),Map.entry("LAUNCH_SECONDS","3600"),Map.entry("LAUNCH_SECONDS","soon"))){
+   var changed=new HashMap<>(viewer);changed.put("SYNQORIA_M12_PACS_"+unsafe.getKey(),unsafe.getValue());assertInstanceOf(RefusingPacsViewerPort.class,IhePacsViewer.configured(changed::get,tenant,Clock.systemUTC()),unsafe.toString());}
+  assertFalse(new PacsViewerPort.Outcome(true,"pacs_launch_ready",Optional.of("https://pacs.render.invalid/?access_token=x")).toString().contains("access_token"));
  }
 
  @Test void jsonIsStrictClosedAndBounded(){

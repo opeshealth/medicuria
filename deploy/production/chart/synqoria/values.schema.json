@@ -59,6 +59,50 @@
     }
    }
   },
+  "imaging": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["facilityIds", "scheduling", "pacs"],
+   "properties": {
+    "facilityIds": {"type": "array", "maxItems": 128, "uniqueItems": true, "items": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}},
+    "scheduling": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": ["enabled", "serviceActorId"],
+     "properties": {"enabled": {"type": "boolean"}, "serviceActorId": {"type": "string"}},
+     "if": {"properties": {"enabled": {"const": true}}},
+     "then": {"properties": {"serviceActorId": {"pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}}}
+    },
+    "pacs": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": ["enabled", "viewerUrl", "dicomwebUrl", "launchAudience", "launchSeconds", "cidrs", "port"],
+     "properties": {
+      "enabled": {"type": "boolean"},
+      "viewerUrl": {"type": "string"},
+      "dicomwebUrl": {"type": "string"},
+      "launchAudience": {"type": "string"},
+      "launchSeconds": {"type": "integer", "minimum": 30, "maximum": 300},
+      "cidrs": {"type": "array", "items": {"type": "string"}},
+      "port": {"type": "integer", "minimum": 1, "maximum": 65535}
+     },
+     "if": {"properties": {"enabled": {"const": true}}},
+     "then": {
+      "properties": {
+       "viewerUrl": {"pattern": "^https://[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?(:[0-9]{1,5})?(/[a-zA-Z0-9._~/-]*)?$"},
+       "dicomwebUrl": {"pattern": "^https://[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?(:[0-9]{1,5})?(/[a-zA-Z0-9._~/-]*)?$"},
+       "launchAudience": {"pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,179}$"},
+       "cidrs": {"minItems": 1}
+      }
+     }
+    }
+   },
+   "if": {"anyOf": [
+    {"properties": {"scheduling": {"properties": {"enabled": {"const": true}}}}},
+    {"properties": {"pacs": {"properties": {"enabled": {"const": true}}}}}
+   ]},
+   "then": {"properties": {"facilityIds": {"minItems": 1}}}
+  },
   "secretStore": {
    "type": "object",
    "additionalProperties": false,

@@ -63,6 +63,7 @@
     "V102__m12_imaging_booking_acquisition.sql": "6ab7968a3e5bcf1c8243095253f363250a470c376222f2e7d1acbd87c7409c78",
     "V103__m12_imaging_reports.sql": "7dd723437dbb9e0e756f6bad02d44fe69f1804de0e324d3f57c470cb181d1add",
     "V104__m12_imaging_event_ledger.sql": "06522869f21ae5adf0fd293ed0f8812fe69fe1cd13549d9449508315b1027936",
-    "V140__m01_reviewed_unmerge.sql": "451ffb7e641b60cec06f7409e64079ef24efd929928972f33780a96f8d4e7c7a"
+    "V140__m01_reviewed_unmerge.sql": "451ffb7e641b60cec06f7409e64079ef24efd929928972f33780a96f8d4e7c7a",
+    "V148__m12_scheduling_resource_and_result_receipt.sql": "e2368b7509958e9c8d8bc0208ed46f6792b5ea1c2d361ad0066cb5400aefceb8"
   }
 }
