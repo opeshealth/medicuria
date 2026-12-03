@@ -34,7 +34,8 @@ States: **Merged** · **PR open** (reviewed by the integration session, waiting 
 | M08/M09 formulary, rules and bedside checks | In progress | branch `claude/m08-m09-content-binding`; related #502 is merged |
 | M12 appointment reader and PACS launch | In progress | branch `claude/m12-imaging-binding` |
 | M13 stopped-prescription confirmation | Merged | #483 |
-| Ordering doctor cannot see results or dispensing time | In progress | branch `claude/ordering-doctor-access`, merge after #509. Review found a duplicate lab patient-scope rule; it is being removed |
+| Ordering doctor cannot see results or dispensing time | Held | branch `claude/ordering-doctor-access`, merge after #509 |
+| Doctor-access follow-up: M08/M09 writes are not limited to the session's patients, no personal staff inbox, lab events do not reach M37 | Queued | after the M08/M09 branch |
 | M17 owner correlation | Merged | #512 |
 | M34 bounded audit manifest and relay poll health | Merged | #508 |
 | M36-S05 run authorized diagnostic | In progress | branch `claude/m36-diagnostics-m37-limits` |
