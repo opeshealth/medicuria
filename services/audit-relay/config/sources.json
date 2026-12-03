@@ -13,6 +13,9 @@
   {"key": "m27.mortuary", "service": "operations-core", "table": "medicuria_operations.mortuary_audit_events", "eventId": "event_id", "actor": "actor_id", "action": "action", "occurredAt": "occurred_at"},
   {"key": "m23.procurement-policy", "service": "operations-core", "table": "medicuria_operations.procurement_policy_audit", "eventId": "audit_id", "actor": "actor_id", "action": "event", "occurredAt": "occurred_at"},
   {"key": "m29.facility-profile", "service": "operations-core", "table": "medicuria_operations.facility_profile_audit", "eventId": "audit_id", "actor": "actor_id", "action": "event", "occurredAt": "occurred_at"},
+  {"key": "m37.settings", "service": "operations-core", "table": "medicuria_operations.notification_settings_audit", "eventId": "audit_id", "actor": "actor_id", "action": "event", "occurredAt": "occurred_at"},
+  {"key": "ops.facility-settings", "service": "operations-core", "table": "medicuria_operations.facility_setting_history", "eventId": "change_id", "actor": "actor_id", "fixedAction": "FACILITY_SETTING_CHANGED", "occurredAt": "occurred_at"},
+  {"key": "m31.signing", "service": "operations-core", "table": "medicuria_operations.m31_signing_audit_events", "eventId": "event_id", "actor": "actor_id", "action": "action", "occurredAt": "occurred_at"},
   {"key": "m21.procurement-codes", "service": "operations-core", "table": "medicuria_operations.procurement_code_audit", "eventId": "audit_id", "actor": "actor_id", "action": "event", "occurredAt": "occurred_at"},
   {"key": "m13.pharmacy", "service": "pharmacy-core", "table": "medicuria_pharmacy.audit_events", "eventId": "event_id", "actor": "actor_id", "action": "action", "occurredAt": "recorded_at"},
   {"key": "m14.surgery", "service": "operations-core", "table": "medicuria_operations.m14_audit_events", "eventId": "event_id", "actor": "actor_id", "action": "action", "occurredAt": "occurred_at"},
@@ -49,6 +52,9 @@
   "medicuria_audit_fence.m39_cell_write_mode": "M39 write mode of the M34 database, not an event",
   "medicuria_audit_fence.m39_cell_fence_receipts": "M39 delivery receipts; the management plane records each confirmation in medicuria_fleet.audit_events, which is forwarded",
   "medicuria_appointment_command_audit_quarantine": "Quarantined; pseudonymous actor and clinical writes disabled, no restricted-role wiring",
+  "medicuria_integration.facility_setting_history": "Values behind a change; the same command writes a SETTING event to medicuria_integration.audit_events, which is forwarded",
+  "medicuria_offline.facility_setting_history": "Values behind a change; the same command writes a SETTING event to medicuria_offline.audit_events, which is forwarded",
+  "medicuria_reliability.facility_setting_history": "Values behind a change; the same command writes a SETTING event to medicuria_reliability.audit_events, which is forwarded",
   "medicuria_operations.notification_audit_chain": "Hash chain over medicuria_operations.audit_events, which is forwarded"
  }
 }

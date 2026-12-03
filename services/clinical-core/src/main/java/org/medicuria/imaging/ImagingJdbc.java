@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.*;
 import java.util.regex.Pattern;
 import org.medicuria.facility.BedOccupancyJdbc;
+import org.medicuria.safety.SafetyAudit;
 import org.medicuria.imaging.ImagingPorts.*;
 import org.medicuria.security.TrustedAccessContext;
 
@@ -60,6 +61,8 @@ public final class ImagingJdbc {
    catch(SQLException e){try{c.rollback();}catch(SQLException ignored){}throw new ImagingRefusal(map(e));}
   }catch(SQLException e){throw new ImagingRefusal("unavailable");}
  }
+ /** Central audit (M34 reads it through the relay), in the command's own transaction. Approval and retirement carry the command id of the proposal they decide on. */
+ private static void audit(Connection c,TrustedAccessContext a,UUID patient,String operation,UUID command,String ref)throws SQLException{SafetyAudit.record(c,a,patient,"M12",operation,command,ref,"OK",null);}
  private static String map(SQLException e){
   String state=e.getSQLState()==null?"":e.getSQLState(),m=String.valueOf(e.getMessage());
   if(state.equals("23505")){
@@ -177,6 +180,7 @@ public final class ImagingJdbc {
    UUID id=UUID.randomUUID();
    exec(c,"INSERT INTO imaging_config_items (tenant_id,facility_id,config_id,command_id,config_kind,config_key,version,status,content,content_digest,drafted_by,drafted_at,draft_authorization_ref) VALUES (?,?,?,?,?,?,?,'DRAFT',?::jsonb,'\\x00'::bytea,?,?,?)",
     a.tenantId(),a.facilityId(),id,command,kind,key,((Number)next.get("v")).intValue(),json,a.actorId(),now,ref);
+   if("PACS_CONNECTION".equals(kind))audit(c,a,null,"m12.pacs_connection.propose",command,ref);
    return new Result(id,false);
   });
  }
@@ -184,7 +188,7 @@ public final class ImagingJdbc {
  public Result approveConfig(TrustedAccessContext a,UUID configId,Instant now){
   need(a,"imaging:config-approve");
   return tx((c,ref)->{
-   var cfg=one(c,"SELECT config_kind,config_key,status,drafted_by,approved_by FROM imaging_config_items WHERE config_id=?",configId);
+   var cfg=one(c,"SELECT config_kind,config_key,command_id,status,drafted_by,approved_by FROM imaging_config_items WHERE config_id=?",configId);
    if(cfg==null)throw new ImagingRefusal("not_found");
    if("ACTIVE".equals(cfg.get("status"))&&a.actorId().toString().equals(cfg.get("approvedBy")))return new Result(configId,true);
    if(!"DRAFT".equals(cfg.get("status")))throw new ImagingRefusal("illegal_state");
@@ -192,17 +196,21 @@ public final class ImagingJdbc {
    exec(c,"UPDATE imaging_config_items SET status='RETIRED',retired_by=?,retired_at=? WHERE config_kind=? AND config_key=? AND status='ACTIVE'",a.actorId(),now,cfg.get("configKind"),cfg.get("configKey"));
    if(exec(c,"UPDATE imaging_config_items SET status='ACTIVE',approved_by=?,approved_at=?,approve_authorization_ref=? WHERE config_id=? AND status='DRAFT'",a.actorId(),now,ref,configId)!=1)throw new ImagingRefusal("illegal_state");
    // Another worklist server does not know the booked examinations yet.
-   if("PACS_CONNECTION".equals(cfg.get("configKind")))exec(c,"UPDATE imaging_worklist_entries SET revision=revision+1,updated_at=? WHERE wanted='PRESENT'",now);
+   if("PACS_CONNECTION".equals(cfg.get("configKind"))){
+    exec(c,"UPDATE imaging_worklist_entries SET revision=revision+1,updated_at=? WHERE wanted='PRESENT'",now);
+    audit(c,a,null,"m12.pacs_connection.approve",uid(cfg.get("commandId")),ref);
+   }
    return new Result(configId,false);
   });
  }
  public Result retireConfig(TrustedAccessContext a,UUID configId,Instant now){
   need(a,"imaging:config-approve");
   return tx((c,ref)->{
-   var cfg=one(c,"SELECT status FROM imaging_config_items WHERE config_id=?",configId);
+   var cfg=one(c,"SELECT config_kind,command_id,status FROM imaging_config_items WHERE config_id=?",configId);
    if(cfg==null)throw new ImagingRefusal("not_found");
    if("RETIRED".equals(cfg.get("status")))return new Result(configId,true);
    if(exec(c,"UPDATE imaging_config_items SET status='RETIRED',retired_by=?,retired_at=? WHERE config_id=? AND status IN ('DRAFT','ACTIVE')",a.actorId(),now,configId)!=1)throw new ImagingRefusal("illegal_state");
+   if("PACS_CONNECTION".equals(cfg.get("configKind")))audit(c,a,null,"m12.pacs_connection.retire",uid(cfg.get("commandId")),ref);
    return new Result(configId,false);
   });
  }
@@ -612,13 +620,14 @@ public final class ImagingJdbc {
    checkPatient(c,patient);
    UUID id=UUID.randomUUID();
    exec(c,"INSERT INTO imaging_patient_identifiers (tenant_id,facility_id,mapping_id,command_id,patient_id,issuer,external_id,status,proposed_by,proposed_at) VALUES (?,?,?,?,?,?,?,'PROPOSED',?,?)",a.tenantId(),a.facilityId(),id,command,patient,issuer,externalId,a.actorId(),now);
+   audit(c,a,patient,"m12.patient_identifier.propose",command,ref);
    return new Result(id,false);
   });
  }
  public Result decidePatientIdentifier(TrustedAccessContext a,UUID mapping,boolean approve,Instant now){
   need(a,"imaging:config-approve");
   return tx((c,ref)->{
-   var row=one(c,"SELECT patient_id,status,proposed_by,approved_by FROM imaging_patient_identifiers WHERE mapping_id=? FOR UPDATE",mapping);
+   var row=one(c,"SELECT patient_id,command_id,status,proposed_by,approved_by FROM imaging_patient_identifiers WHERE mapping_id=? FOR UPDATE",mapping);
    if(row==null){
     // FORCE RLS hides a RETIRED row from a row lock; a plain read tells a repeated retirement from an unknown id.
     var retired=one(c,"SELECT 1 AS found FROM imaging_patient_identifiers WHERE mapping_id=?",mapping);
@@ -636,6 +645,7 @@ public final class ImagingJdbc {
    }else exec(c,"UPDATE imaging_patient_identifiers SET status='RETIRED',retired_by=?,retired_at=? WHERE mapping_id=?",a.actorId(),now,mapping);
    // Booked examinations of this patient are sent to the scanners again with the identifier that now applies.
    exec(c,"UPDATE imaging_worklist_entries SET revision=revision+1,updated_at=? WHERE wanted='PRESENT' AND request_id IN (SELECT request_id FROM imaging_requests WHERE patient_id=?)",now,uid(row.get("patientId")));
+   audit(c,a,uid(row.get("patientId")),approve?"m12.patient_identifier.approve":"m12.patient_identifier.retire",uid(row.get("commandId")),ref);
    return new Result(mapping,false);
   });
  }

@@ -110,7 +110,30 @@ final class ImagingCommissioningPgIntegrationTest {
    assertTrue(s.svc(checker()).decidePatientIdentifier(checker(),id,false,s.now).replayed());
    assertEquals("pacs_study_mismatch",launch(peers,req),"a retired number no longer opens the study");
    refused("illegal_state",()->s.svc(checker()).decidePatientIdentifier(checker(),id,true,s.now));
+   // One central audit row per change that was made: none for a refusal (the conflict rolled back) and none for a replay.
+   assertEquals("m12.patient_identifier.propose "+s.maker+",m12.patient_identifier.approve "+s.checker+",m12.patient_identifier.retire "+s.checker,audited(command));
+   assertEquals(4,s.count("SELECT count(*) FROM safety_command_audit WHERE tenant_id=? AND module='M12' AND outcome='OK'",s.tenant));
+   assertEquals(3,s.count("SELECT count(*) FROM safety_command_audit WHERE patient_id=? AND module='M12'",patient));
   }
+ }
+ private String audited(UUID command)throws SQLException{return s.str("SELECT string_agg(operation||' '||actor_id,',' ORDER BY audit_seq) FROM safety_command_audit WHERE command_id=?",command);}
+ @Test void aRollbackRemovesTheChangeAndItsAuditRowTogether()throws Exception{
+  UUID patient=s.patient(),command=UUID.randomUUID();
+  var sawAudit=new java.util.concurrent.atomic.AtomicInteger();
+  // The database is lost at commit, after the mapping and its audit row were written.
+  var svc=new ImagingJdbc(()->{
+   Connection real=s.scoped(maker()).open();
+   return (Connection)java.lang.reflect.Proxy.newProxyInstance(Connection.class.getClassLoader(),new Class<?>[]{Connection.class},(p,m,args)->{
+    if(m.getName().equals("commit")){
+     try(var r=real.createStatement().executeQuery("SELECT count(*) FROM safety_command_audit WHERE command_id='"+command+"'")){r.next();sawAudit.set(r.getInt(1));}
+     throw new SQLException("synthetic loss","08006");
+    }
+    try{return m.invoke(real,args);}catch(java.lang.reflect.InvocationTargetException e){throw e.getCause();}
+   });
+  },OPEN,s.scheduling,new RefusingPacsViewerPort());
+  refused("unavailable",()->svc.proposePatientIdentifier(maker(),command,patient,"SYNTH-PACS","PAC-9",s.now));
+  assertEquals(0,s.count("SELECT count(*) FROM imaging_patient_identifiers WHERE command_id=?",command));
+  assertEquals(1,sawAudit.get());assertNull(audited(command));
  }
  @Test void aFacilityConnectionAppliesAfterASecondPersonApprovedItWithoutARestart()throws Exception{
   UUID patient=s.patient(),req=s.acquiredRequest("CT",patient);
@@ -123,7 +146,7 @@ final class ImagingCommissioningPgIntegrationTest {
    var svc=s.svc(maker());
    for(Map<String,Object> bad:List.<Map<String,Object>>of(Map.of("viewerUrl","http://pacs.invalid","dicomwebUrl",web),Map.of("viewerUrl",viewer),Map.of("sessionSeconds",901L),Map.of("token","x"),Map.of("worklistUrl",web,"worklistZone","Mars/One")))
     refused("invalid_configuration",()->svc.draftConfig(maker(),UUID.randomUUID(),"PACS_CONNECTION","default",new LinkedHashMap<>(bad),s.now));
-   UUID id=svc.draftConfig(maker(),UUID.randomUUID(),"PACS_CONNECTION","default",new LinkedHashMap<>(Map.of("viewerUrl",viewer,"dicomwebUrl",web,"sessionSeconds",120L)),s.now).id();
+   UUID command=UUID.randomUUID(),id=svc.draftConfig(maker(),command,"PACS_CONNECTION","default",new LinkedHashMap<>(Map.of("viewerUrl",viewer,"dicomwebUrl",web,"sessionSeconds",120L)),s.now).id();
    assertEquals("pacs_adapter_not_configured",port.launch(rg(),reference).reason(),"a draft changes nothing");
    var both=s.who(s.maker,EVERYTHING);refused("separation_of_duties",()->s.svc(both).approveConfig(both,id,s.now));
    s.svc(checker()).approveConfig(checker(),id,s.now);
@@ -131,6 +154,9 @@ final class ImagingCommissioningPgIntegrationTest {
    assertEquals(Map.of("archiveToken",true,"launchKey",true,"worklistToken",false),port.credentials(rg()));
    assertEquals(900,port.sessionSeconds(s.who(s.tenant,s.fac2,UUID.randomUUID(),EVERYTHING),900),"another facility keeps its own");
    s.svc(checker()).retireConfig(checker(),id,s.now);assertEquals("pacs_adapter_not_configured",port.launch(rg(),reference).reason());
+   assertTrue(s.svc(checker()).retireConfig(checker(),id,s.now).replayed());
+   assertEquals("m12.pacs_connection.propose "+s.maker+",m12.pacs_connection.approve "+s.checker+",m12.pacs_connection.retire "+s.checker,audited(command));
+   assertEquals(3,s.count("SELECT count(*) FROM safety_command_audit WHERE tenant_id=? AND module='M12'",s.tenant),"refused drafts and the refused approval left none");
   }
  }
  private record Booked(UUID request,UUID patient){}
