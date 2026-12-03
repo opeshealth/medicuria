@@ -78,7 +78,7 @@ def render(helm, root):
             assert len(mounts) == 1 and mounts[0]["readOnly"], name
             volume = next(v["secret"] for v in pod["volumes"] if v["name"] == mounts[0]["name"])
             assert volume["secretName"] == "rel-trust" and volume["optional"] is False, name
-            keys = SOURCE_KEYS if name in {"audit-relay", "analytics-feed"} else SOURCE_KEYS | {"jvm-trust.options"}
+            keys = SOURCE_KEYS | {"jvm-trust.options"}
             assert {v["key"]: v["path"] for v in volume["items"]} == {k: k for k in keys}, name
     assert expected <= pods.keys() and len(options) == 1
     flags = options.pop().split()
