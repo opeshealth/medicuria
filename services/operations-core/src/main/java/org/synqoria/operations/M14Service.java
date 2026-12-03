@@ -246,9 +246,10 @@ public final class M14Service {
   a.require("m14:read");
   return store.scoped(a,()->{
    Map<String,Object> m=new LinkedHashMap<>();
-   m.put("case",clean(lockCase(a,caseId,false)));
    Object[] k={a.cell(),a.facility(),caseId};
    String w=" WHERE cell_id=? AND facility_id=? AND case_id=? ";
+   // Same field names as listCases: the workbench and the P13 print read this row.
+   m.put("case",rows("SELECT case_id AS \"caseId\",patient_ref AS \"patientRef\",procedure_code AS \"procedureCode\",laterality,surgeon_id AS \"surgeonId\",priority,room_code AS \"roomCode\",scheduled_start AS \"scheduledStart\",scheduled_end AS \"scheduledEnd\",state,version,resource_needs AS \"resourceNeeds\",cancel_reason AS \"cancelReason\" FROM synqoria_operations.m14_cases"+w,k).stream().findFirst().orElseThrow(()->new WorkflowViolation("not_found")));
    m.put("checklist",rows("SELECT phase,item_code AS \"itemCode\",result,note,recorded_by AS \"recordedBy\",recorded_at AS \"recordedAt\" FROM synqoria_operations.m14_checklist_responses"+w+"ORDER BY recorded_at",k));
    Map<String,Object> ph=new LinkedHashMap<>();
    for(String p:new String[]{"SIGN_IN","TIME_OUT","SIGN_OUT"})ph.put(p,jdbc.queryForObject("SELECT synqoria_operations.m14_phase_status(?,?,?,?)",String.class,a.cell(),a.facility(),caseId,p));

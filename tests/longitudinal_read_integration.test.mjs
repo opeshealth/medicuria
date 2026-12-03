@@ -18,11 +18,11 @@ function request(resource,query="",session=cookie()){
  {headers:{Accept:"application/json",cookie:STAFF_COOKIE+"="+session}});
 }
 const summary={encounterId:encounter,revision:12,stage:"ACTIVE",onLeave:false,notes:2,observations:1,auditHead:"a".repeat(64)};
-const note={id:noteId,status:"SIGNED",author:actor,title:"Clinical review",body:"No synthetic patient data in production",confidential:true,sections:{}};
+const note={id:noteId,status:"SIGNED",author:actor,title:"Clinical review",body:"No synthetic patient data in production",confidential:true,signer:actor,signedAt:"2026-11-08T10:00:00Z",cosignPending:false,sections:{}};
 const measurement={id:observationId,code:"8310-5",value:"36.8",unit:"Cel",measuredAt:"2026-11-05T14:00:00Z",status:"VERIFIED",replaces:null,sourceType:"MANUAL_ENTRY"};
 const lineageRow={...measurement,verifier:otherId,device:null};
 const audit={history:[{revision:2,operation:"encounter.open",at:"2026-11-05T14:00:00Z",digest:"b".repeat(64)}],nextRevision:null};
-const noteIndex={notes:[{id:noteId,status:"SIGNED",title:"Clinical review",confidential:true}],nextId:null};
+const noteIndex={notes:[{id:noteId,status:"SIGNED",title:"Clinical review",confidential:true,parent:null}],nextId:null};
 const source={summary,audit,"note-index":noteIndex,observations:{observations:[measurement],nextCursor:null},note,lineage:{lineage:[lineageRow]}};
 const json=(payload,status=200)=>new Response(JSON.stringify(payload),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store, private"}});
 function upstream({overrides={},onFetch=()=>{},failAt=null}={}){

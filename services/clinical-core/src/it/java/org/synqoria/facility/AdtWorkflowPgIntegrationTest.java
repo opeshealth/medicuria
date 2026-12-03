@@ -230,6 +230,7 @@ final class AdtWorkflowPgIntegrationTest {
   refused("outcome_final",()->adt(chargeDeath,g).confirmOutcome(chargeDeath,UUID.randomUUID(),proposed.outcomeId(),now));
   refused("outcome_final",()->n.withdrawOutcome(nurse,proposed.outcomeId(),now));
   assertEquals("CONFIRMED",n.outcomeOf(nurse,enc).get("status"));
+  assertEquals(p.toString(),n.outcomeOf(nurse,enc).get("patientId"),"the outcome names the patient it belongs to");
   // raw SQL: a confirmed outcome cannot be rewritten, not even by the owner
   assertThrows(SQLException.class,()->{try(Connection c=admin();Statement s=c.createStatement()){s.executeUpdate("UPDATE encounter_outcomes SET outcome='DISCHARGED' WHERE outcome_id='"+proposed.outcomeId()+"'");}});
   assertThrows(SQLException.class,()->{try(Connection c=runtime();Statement s=c.createStatement()){s.executeUpdate("DELETE FROM encounter_outcomes");}});

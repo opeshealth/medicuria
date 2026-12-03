@@ -6,6 +6,8 @@ on:
     paths:
       - '.github/workflows/hospital-print-library.yml'
       - 'apps/web/app/ui/printables/**'
+      - 'apps/web/lib/print-bound/**'
+      - 'apps/web/components/print-bound/**'
       - 'tests/print_*.test.mjs'
       - 'tests/print_browser_audit.mjs'
 permissions:
@@ -20,7 +22,7 @@ jobs:
         with:
           node-version: '22'
       - name: Prove all hospital document source contracts
-        run: node --test tests/print_catalog_contracts.test.mjs
+        run: node --test tests/print_catalog_contracts.test.mjs tests/print_bound_sources.test.mjs
       - name: Install workspace dependencies
         run: npm install --ignore-scripts --no-audit --no-fund
       - name: Build UX-core shared types

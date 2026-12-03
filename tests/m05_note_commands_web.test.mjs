@@ -101,10 +101,14 @@ test("screens M05-S02/S04/S05 route to the note workbench on the existing canoni
  assert.ok(!/tenantId|facilityId|actorId|localStorage/.test(ui));
 });
 test("note read validation requires bounded, well-formed sections",()=>{
- const note={id:noteId,status:"DRAFT",author:actor,title:"t",body:"b",confidential:false,sections:{plan:"synthetic"}};
+ const note={id:noteId,status:"DRAFT",author:actor,title:"t",body:"b",confidential:false,signer:null,signedAt:null,cosignPending:false,sections:{plan:"synthetic"}};
  const ok=(n)=>validateLongitudinalSource("note",n,{},{memberId:noteId});
  assert.equal(ok(note),true);assert.equal(ok({...note,sections:{}}),true);
  const {sections:_gone,...withoutSections}=note;assert.equal(ok(withoutSections),false);
+ for(const bad of [{signer:"x"},{signedAt:"yesterday"},{cosignPending:null}])assert.equal(ok({...note,...bad}),false,JSON.stringify(bad));
+ const {cosignPending:_c,...withoutCosign}=note;assert.equal(ok(withoutCosign),false);
+ const index=parent=>validateLongitudinalSource("note-index",{notes:[{id:noteId,status:"SIGNED",title:"t",confidential:false,parent}],nextId:null},{limit:50},{});
+ assert.ok(index(null)&&index(actor));assert.ok(!index("x")&&!index(undefined));
  for(const sections of [null,[],"x",{plan:1},{plan:""},{plan:"x".repeat(4097)},{["k".repeat(81)]:"x"},Object.fromEntries(Array.from({length:17},(_,i)=>["s"+i,"x"]))])
   assert.equal(ok({...note,sections}),false,JSON.stringify(sections).slice(0,40));
 });

@@ -37,6 +37,8 @@ public final class LongitudinalNoteHttpTest {
    signedNote(f);
    var view=f.get("/notes/"+NOTE);status(view,200);
    ok(view.body().contains("\"status\":\"SIGNED\"")&&view.body().contains("Synthetic narrative"),"signed note readable");
+   // the read says who signed, when, and whether a countersignature is still outstanding
+   ok(view.body().contains("\"signer\":\""+A+"\"")&&view.body().matches("(?s).*\"signedAt\":\"\\d{4}-[^\"]+Z\".*")&&view.body().contains("\"cosignPending\":false"),"signature facts: "+view.body());
    // a signed note is immutable
    refused(f.write(TOKEN_A,"note.write_draft",n("body","edited after signing")));
    refused(f.write(TOKEN_A,"note.title_draft",n("title","edited after signing")));
@@ -44,7 +46,9 @@ public final class LongitudinalNoteHttpTest {
    // co-signature needs a second person
    status(f.write(TOKEN_A,"note.request_cosign",n("reviewerId",B.toString())),200);
    refused(f.write(TOKEN_A,"note.cosign",n()));
+   ok(f.get("/notes/"+NOTE).body().contains("\"cosignPending\":true"),"countersignature outstanding");
    status(f.write(TOKEN_B,"note.cosign",n()),200);
+   ok(f.get("/notes/"+NOTE).body().contains("\"cosignPending\":false"),"countersigned");
    // amendment is a linked new note; the parent becomes AMENDED and is never overwritten
    status(f.write(TOKEN_A,"note.start_amendment",Map.of("noteId",AMEND.toString(),"parentId",NOTE.toString())),200);
    status(f.write(TOKEN_A,"note.update_amendment",Map.of("noteId",AMEND.toString(),"body","Synthetic correction")),200);
@@ -54,6 +58,9 @@ public final class LongitudinalNoteHttpTest {
    var child=f.get("/notes/"+AMEND);status(child,200);
    ok(child.body().contains("\"status\":\"SIGNED\"")&&child.body().contains("Synthetic correction"),"amendment signed");
    ok(f.get("/summary").body().contains("\"notes\":2"),"two notes");
+   // the index links an amendment to the note it amends, without any body text
+   var links=f.get("/note-index").body();
+   ok(links.contains("\"confidential\":false,\"parent\":\""+NOTE+"\"}")&&links.contains("\"confidential\":false,\"parent\":null}")&&!links.contains("Synthetic correction"),"amendment linked in the index: "+links);
    // entered-in-error keeps the record and needs a reason
    refused(f.write(TOKEN_A,"note.entered_in_error",n()));
    status(f.write(TOKEN_A,"note.entered_in_error",n("reason","wrong patient chart")),200);

@@ -59,6 +59,7 @@ jobs:
         run: |
           command -v pdftotext >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils; }
           node tests/print_page_marks.mjs
+          node tests/print_bound_documents.browser.mjs
       - name: Audit 304 PDF documents and retain samples
         run: node tests/hospital_documents_browser.mjs
       - name: Generate all 376 structured-form blank sample PDFs with SHA256 manifest

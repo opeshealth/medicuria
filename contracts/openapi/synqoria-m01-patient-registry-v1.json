@@ -198,7 +198,7 @@
             "description": "Unavailable (fail closed)"
           },
           "200": {
-            "description": "Patient, current demographics and superseded lineage"
+            "description": "Patient, current demographics (null when none is recorded) and superseded lineage"
           }
         }
       }

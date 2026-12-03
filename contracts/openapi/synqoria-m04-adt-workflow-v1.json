@@ -159,7 +159,7 @@
     ],
     "responses": {
      "200": {
-      "description": "The live (proposed or confirmed) outcome"
+      "description": "The live (proposed or confirmed) outcome, with the patientId it belongs to"
      },
      "400": {
       "description": "Malformed request, unknown field or caller-supplied scope header"
