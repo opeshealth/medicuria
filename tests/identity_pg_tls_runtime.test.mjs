@@ -1,51 +1,26 @@
 /**
- * P03-B0102..B0105 actual PostgreSQL 16 TCP/TLS integration.
+ * P03-B0102..B0105 actual PostgreSQL 18.6 TCP/TLS integration.
  * Disposable CI identity database with CA-signed server, three restricted
  * LOGIN principals and three NOLOGIN FORCE-RLS runtime roles.
  * Not a deployed hospital; no real staff or patient data.
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
 import {postgresOidcReplayStore} from "../apps/web/lib/oidc-replay-postgres.mjs";
 import {createPostgresStaffSessionStore} from "../apps/web/lib/postgres-staff-session-store.mjs";
 import {createIdentitySecurityAuditWriter} from "../apps/web/lib/identity-security-audit.mjs";
 import {OIDC_REPLAY_CONSUME_SQL} from "../apps/web/lib/oidc-replay-postgres.mjs";
 import {SESSION_READ_SQL} from "../apps/web/lib/postgres-staff-session-store.mjs";
 import {createRequire} from "node:module";
-import {execFileSync} from "node:child_process";
 import {createRestrictedIdentityPools,IdentityProductionSqlError}
  from "../apps/web/lib/identity-production-sql.mjs";
 import {verifyIdentitySqlClients} from "../apps/web/lib/identity-db-role-verification.mjs";
 import {verifyIdentitySchemaPolicies} from "../apps/web/lib/identity-db-schema-policies.mjs";
 import {IdentityAttestedQueryError,createConnectionAttestedSqlClient} from "../apps/web/lib/identity-attested-db-query.mjs";
-if(process.env.SYNQORIA_POSTGRES_TLS_TEST!=="1")
- throw Error("Requires isolated TLS PostgreSQL 16 CI database");
+import {env,admin,login,host,db,ca,dsn} from "./fixtures/p03-disposable-postgres.mjs";
 const {Pool,Client}=createRequire(import.meta.url)("pg");
-const host="pg-ci.synqoria.org";
-const db="synqoria_ci";
-const login=[
- "synqoria_oidc_replay_login","synqoria_staff_session_login",
- "synqoria_identity_audit_login"
-];
-const password=["x","y","z"].map(c=>c.repeat(44));
-const ca=readFileSync(process.env.SYNQORIA_TEST_CA_PATH,"utf8");
-const dsn=i=>"postgresql://"+login[i]+":"+password[i]+"@"+host+":5432/"+db;
-const env={
- SYNQORIA_IDENTITY_DB_CA_PEM:ca,
- SYNQORIA_IDENTITY_REPLAY_DSN:dsn(0),
- SYNQORIA_IDENTITY_SESSION_DSN:dsn(1),
- SYNQORIA_IDENTITY_AUDIT_DSN:dsn(2)
-};
-const admin=sql=>{
- const output=execFileSync("docker",["exec","synqoria-p03-pg","psql",
- "-X","-A","-t","-v","ON_ERROR_STOP=1","-U","postgres","-d",db,"-c",sql],{
-  encoding:"utf8",timeout:15000
- });
- return output.trim();
-};
 let pools;
-test("B0102 actual TLS PostgreSQL 16 server and 3 LOGIN principals satisfy NOLOGIN role gate",async()=>{
+test("B0102 actual TLS PostgreSQL 18.6 server and 3 LOGIN principals satisfy NOLOGIN role gate",async()=>{
  pools=await createRestrictedIdentityPools({env,Pool});
  const roles=await verifyIdentitySqlClients(pools);
  assert.equal(roles.verified,true);
@@ -164,7 +139,7 @@ test("B0121 live RLS policy predicate drift denies preflight until corrected",as
  finally{admin("ALTER POLICY oidc_replay_runtime_read_live ON synqoria_identity.oidc_replay_state USING (expires_at > clock_timestamp())");}
  assert.equal((await verifyIdentitySchemaPolicies(pools.replaySql)).verified,true);
 });
-test("B0122 disposable PG16 OIDC replay is atomic across eight concurrent clients",async()=>{
+test("B0122 disposable PG18.6 OIDC replay is atomic across eight concurrent clients",async()=>{
  const at=Date.now();
  const other=await createRestrictedIdentityPools({env,Pool});
  try{
@@ -182,7 +157,7 @@ test("B0122 disposable PG16 OIDC replay is atomic across eight concurrent client
 });
 
 
-test("B0148 real PG16 strictly validated replay keys, bounded reserve and atomic consume",async()=>{
+test("B0148 real PG18.6 strictly validated replay keys, bounded reserve and atomic consume",async()=>{
  const at=Date.now();
  const store=postgresOidcReplayStore(pools.replaySql,{now:()=>at});
  const key="synqoria:oidc:state:v1:"+"b".repeat(64);
@@ -193,7 +168,7 @@ test("B0148 real PG16 strictly validated replay keys, bounded reserve and atomic
  await assert.rejects(()=>pools.replaySql.query(OIDC_REPLAY_CONSUME_SQL,["unscoped"]),
   IdentityAttestedQueryError);
 });
-test("B0149 actual PG16 encrypted staff session is durable and owner-scoped",async()=>{
+test("B0149 actual PG18.6 encrypted staff session is durable and owner-scoped",async()=>{
  const now=Date.now();
  const env={SYNQORIA_CELL_ID:"55555555-5555-4555-8555-555555555555",SYNQORIA_EXPECTED_FACILITY_ID:"33333333-3333-4333-8333-333333333333",SYNQORIA_STAFF_TOKEN_WRAP_KEY:"a".repeat(64)};
  const store=createPostgresStaffSessionStore(pools.sessionSql,{env,now:()=>now});
@@ -216,7 +191,7 @@ test("B0149 actual PG16 encrypted staff session is durable and owner-scoped",asy
  assert.equal(await store.read(ref),null);
  assert.equal(await store.revoke(ref),false);
 });
-test("B0150 session digest and role isolation rejects forged direct reads on actual PG16",async()=>{
+test("B0150 session digest and role isolation rejects forged direct reads on actual PG18.6",async()=>{
  const bad=["a".repeat(63),"A".repeat(64),"ticket","".padStart(64,"x")];
  for(const digest of bad)await assert.rejects(
   ()=>pools.sessionSql.query(SESSION_READ_SQL,[digest,"55555555-5555-4555-8555-555555555555","33333333-3333-4333-8333-333333333333"]),IdentityAttestedQueryError);
@@ -227,7 +202,7 @@ test("B0150 session digest and role isolation rejects forged direct reads on act
 });
 
 
-test("B0151 append-only pseudonymous audit records written by live restricted PG16 role",async()=>{
+test("B0151 append-only pseudonymous audit records written by live restricted PG18.6 role",async()=>{
  const at=Date.now();
  const writer=createIdentitySecurityAuditWriter(pools.auditSql,
   {pepper:"c".repeat(64),now:()=>at});
@@ -243,7 +218,7 @@ test("B0151 append-only pseudonymous audit records written by live restricted PG
   "DELETE FROM synqoria_identity.staff_security_audit WHERE TRUE"),
   IdentityAttestedQueryError);
 });
-test("B0152 PG16 enforces physical cross-role table SELECT revocation below SQL contracts",async()=>{
+test("B0152 PG18.6 enforces physical cross-role table SELECT revocation below SQL contracts",async()=>{
  const rows=[
   [0,"synqoria_oidc_replay_runtime","synqoria_identity.staff_sessions"],
   [1,"synqoria_staff_session_runtime","synqoria_identity.staff_security_audit"],

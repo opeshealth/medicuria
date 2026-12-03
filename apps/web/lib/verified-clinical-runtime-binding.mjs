@@ -35,6 +35,7 @@ export function createVerifiedClinicalRuntimeBinding(runtime,env,{
  }catch{deny();}
  if(typeof fetcher!=="function"||typeof now!=="function"||
     !runtime?.configuration||runtime.configuration.publicOrigin!==env.SYNQORIA_PUBLIC_ORIGIN||
+    runtime.configuration.trustedCellOrigin!==env.SYNQORIA_TRUSTED_CELL_ORIGIN||
     runtime.configuration.expectedTenantId!==env.SYNQORIA_EXPECTED_TENANT_ID||
     runtime.configuration.expectedFacilityId!==env.SYNQORIA_EXPECTED_FACILITY_ID||
     !runtime.auditWriter||typeof runtime.auditWriter.append!=="function"||

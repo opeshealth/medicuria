@@ -72,6 +72,7 @@ export function createStaffIdentityRuntime({
    expectedTenantId:cfg.workforce.expectedTenantId,
    expectedFacilityId:cfg.workforce.expectedFacilityId,
    publicOrigin:cfg.publicOrigin,
+   trustedCellOrigin:env.SYNQORIA_TRUSTED_CELL_ORIGIN,
    identityIssuer:cfg.oidc.issuer
   })
  });
