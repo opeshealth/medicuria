@@ -32,7 +32,7 @@ States: **Merged** · **PR open** (reviewed by the integration session, waiting 
 | M05 signing check race | Held | same branch |
 | M06 device, terminology and escalation sources | Queued | after the M08/M09 wiring |
 | M08/M09 formulary, rules and bedside checks | In progress | branch `claude/m08-m09-content-binding`; related #502 is merged |
-| M12 appointment reader and PACS launch | In progress | branch `claude/m12-imaging-binding`, V148. Review found that a repeated launch request gets a viewer token with no audit event; it is being fixed |
+| M12 appointment reader and PACS launch | Held | branch `claude/m12-imaging-binding`, V148. The modality worklist connection still refuses |
 | M13 stopped-prescription confirmation | Merged | #483 |
 | Ordering doctor cannot see results or dispensing time | Held | branch `claude/ordering-doctor-access`, merge after #509 |
 | Doctor-access follow-up: M08/M09 writes are not limited to the session's patients, no personal staff inbox, lab events do not reach M37 | Queued | after the M08/M09 branch |
@@ -44,8 +44,8 @@ States: **Merged** · **PR open** (reviewed by the integration session, waiting 
 | M39 follow-up: other services' databases are not fenced, the FENCE step does not reach cells, `CellEpochProof.Guard` is not wired | Queued | after the M39 branch |
 | M40 recovery point calculation | PR open | #524 |
 | Outage shown as empty list, duplicated controls, 19px heading, three CSS fixtures, M02 label | In progress | branch `claude/shared-ux-states` |
-| 28 alias URLs | Queued | after #506 |
-| Bound prints P01, P02, P08, P13 | Queued | after the print-marks branch |
+| 28 alias URLs | In progress | branch `claude/alias-urls`, built on #506 |
+| Bound prints P01, P02, P08, P13 | In progress | branch `claude/bound-prints`, built on the print-marks branch |
 | M21 "specimen" wording in order and receipt models | Queued (paused at the usage limit) | branch `claude/m21-specimen-wording` |
 | Rename to Medicuria | Queued, last | #516 |
 
