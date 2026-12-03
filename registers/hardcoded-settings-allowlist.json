@@ -1346,14 +1346,6 @@
    "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
   },
   {
-   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/PayrollService.java",
-   "kind": "duration",
-   "text": "plusDays(1)",
-   "count": 1,
-   "category": "protocol_constant",
-   "reason": "Calendar arithmetic (next or previous day), not a chosen duration."
-  },
-  {
    "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/StaffService.java",
    "kind": "duration",
    "text": "minusDays(1)",

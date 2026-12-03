@@ -1648,6 +1648,167 @@
   }
  },
  {
+  "key": "m19.clearancePolicy.routineCheck",
+  "module": "M19",
+  "labelEn": "Check payment clearance before a routine triage call",
+  "labelFr": "Vérifier le règlement avant un appel de triage de routine",
+  "type": "boolean",
+  "default": true,
+  "allowed": [
+   true,
+   false
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/billing/config/clearance-policies",
+  "writeApi": "POST /api/v1/operations/M19/billing/config/clearance-policies",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "basis": "Product decision 1. One clearance policy record holds all these values; a second person with m19:config_approve activates it. Emergency calls never use it.",
+  "state": "working",
+  "web": {
+   "read": "/api/m19/proxy/config/clearance-policies"
+  }
+ },
+ {
+  "key": "m19.clearancePolicy.acceptInsurance",
+  "module": "M19",
+  "labelEn": "Accept insurance cover as clearance",
+  "labelFr": "Accepter une assurance comme règlement",
+  "type": "boolean",
+  "default": true,
+  "allowed": [
+   true,
+   false
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/billing/config/clearance-policies",
+  "writeApi": "POST /api/v1/operations/M19/billing/config/clearance-policies",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "basis": "Product decision 1. One clearance policy record holds all these values; a second person with m19:config_approve activates it. Emergency calls never use it.",
+  "state": "working",
+  "web": {
+   "read": "/api/m19/proxy/config/clearance-policies"
+  }
+ },
+ {
+  "key": "m19.clearancePolicy.acceptCredit",
+  "module": "M19",
+  "labelEn": "Accept approved credit as clearance",
+  "labelFr": "Accepter un crédit approuvé comme règlement",
+  "type": "boolean",
+  "default": true,
+  "allowed": [
+   true,
+   false
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/billing/config/clearance-policies",
+  "writeApi": "POST /api/v1/operations/M19/billing/config/clearance-policies",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "basis": "Product decision 1. One clearance policy record holds all these values; a second person with m19:config_approve activates it. Emergency calls never use it.",
+  "state": "working",
+  "web": {
+   "read": "/api/m19/proxy/config/clearance-policies"
+  }
+ },
+ {
+  "key": "m19.clearancePolicy.acceptExemption",
+  "module": "M19",
+  "labelEn": "Accept an approved exemption as clearance",
+  "labelFr": "Accepter une exonération approuvée comme règlement",
+  "type": "boolean",
+  "default": true,
+  "allowed": [
+   true,
+   false
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/billing/config/clearance-policies",
+  "writeApi": "POST /api/v1/operations/M19/billing/config/clearance-policies",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "basis": "Product decision 1. One clearance policy record holds all these values; a second person with m19:config_approve activates it. Emergency calls never use it.",
+  "state": "working",
+  "web": {
+   "read": "/api/m19/proxy/config/clearance-policies"
+  }
+ },
+ {
+  "key": "m19.clearancePolicy.maxCoverageDays",
+  "module": "M19",
+  "labelEn": "Longest validity of a cover decision (days)",
+  "labelFr": "Durée maximale d'une décision de prise en charge (jours)",
+  "type": "integer",
+  "default": 366,
+  "min": 1,
+  "max": 366,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/billing/config/clearance-policies",
+  "writeApi": "POST /api/v1/operations/M19/billing/config/clearance-policies",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "basis": "Product decision 1. One clearance policy record holds all these values; a second person with m19:config_approve activates it. Emergency calls never use it.",
+  "state": "working",
+  "web": {
+   "read": "/api/m19/proxy/config/clearance-policies"
+  }
+ },
+ {
+  "key": "m19.clearancePolicy.creditCurrency",
+  "module": "M19",
+  "labelEn": "Currency of the credit limit",
+  "labelFr": "Devise du plafond de crédit",
+  "type": "code",
+  "default": null,
+  "allowed": "three capital letters (ISO 4217), set together with maxCreditMinor",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/billing/config/clearance-policies",
+  "writeApi": "POST /api/v1/operations/M19/billing/config/clearance-policies",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "basis": "Product decision 1. One clearance policy record holds all these values; a second person with m19:config_approve activates it. Emergency calls never use it.",
+  "state": "working",
+  "web": {
+   "read": "/api/m19/proxy/config/clearance-policies"
+  }
+ },
+ {
+  "key": "m19.clearancePolicy.maxCreditMinor",
+  "module": "M19",
+  "labelEn": "Credit limit per decision (minor units)",
+  "labelFr": "Plafond de crédit par décision (unités mineures)",
+  "type": "integer",
+  "default": null,
+  "min": 1,
+  "max": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/billing/config/clearance-policies",
+  "writeApi": "POST /api/v1/operations/M19/billing/config/clearance-policies",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "basis": "Product decision 1. One clearance policy record holds all these values; a second person with m19:config_approve activates it. Emergency calls never use it.",
+  "state": "working",
+  "web": {
+   "read": "/api/m19/proxy/config/clearance-policies"
+  }
+ },
+ {
   "key": "m20.payerRules",
   "module": "M20",
   "labelEn": "Payer rules",
