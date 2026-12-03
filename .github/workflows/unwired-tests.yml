@@ -40,6 +40,7 @@ jobs:
             tests/clinical_bff_csrf.test.mjs \
             tests/clinical_cell_session.test.mjs \
             tests/demo_login.test.mjs \
+            tests/m29_facility_settings.test.mjs \
             tests/m05_note_rendering_security.test.mjs \
             tests/m12_imaging_web.test.mjs \
             tests/m14_proxy_mount.test.mjs \
@@ -62,10 +63,16 @@ jobs:
             tests/ops_proxy_route_execution.test.mjs \
             tests/demo_login.test.mjs \
             tests/synthetic_ci_gates_default_dark.test.mjs
+      - name: Facility settings register and hardcoded values guard
+        run: |
+          python3 tools/check_hardcoded_settings.py
+          python3 tools/build_facility_settings.py --check
       - name: Python contract tests
         run: |
           set -e
           for f in             appointment_migration_gate_test.py \
+            test_facility_settings_tools.py \
+            test_m29_facility_profile_openapi_parity.py \
             migration_inventory_gate_test.py \
             test_locked_mobile_shells.py \
             test_loopback_http_contract.py \

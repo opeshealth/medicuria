@@ -145,6 +145,11 @@ extraGet.push(m29InForce);
 const m29Hierarchy=/^M29\/hierarchy$/;
 const m29Impact=new RegExp("^M29/items/"+uuid+"/impact$");
 extraGet.push(m29Hierarchy,m29Impact);
+// M29 shared facility profile: read by any admitted staff member, changed by PUT with m29:settings_manage (checked by the service).
+const m29Profile=/^M29\/facility-profile$/;
+const m29ProfileHistory=/^M29\/facility-profile\/history$/;
+extraGet.push(m29Profile,m29ProfileHistory);
+extraLimited.push(m29ProfileHistory);
 // ===== proxy slot M29 end =====
 // ===== proxy slot M31 begin =====
 // M31 retention review: read-only catalogue and review-due views (no deletion route is proxied).
@@ -202,7 +207,7 @@ extraQuery.push({test:p=>p==="M14/cases",keys:["state","from","to"],validate:(sp
 }});
 // ===== proxy slot M14 end =====
 function allow(path:string,method:"GET"|"POST"|"PUT"){
- if(method==="PUT")return m37Preferences.test(path)||m37Settings.test(path);
+ if(method==="PUT")return m37Preferences.test(path)||m37Settings.test(path)||m29Profile.test(path);
  if(method==="GET")return path==="catalog"||m37Queue.test(path)||m37Inbox.test(path)||m37Settings.test(path)||m37Item.test(path)||listing.test(path)||record.test(path)||stockBalances.test(path)||domainDetails.test(path)||mortuaryList.test(path)||mortuaryCase.test(path)||mortuaryCustody.test(path)||mortuaryApprovals.test(path)||mortuaryHolds.test(path)||mortuaryAudit.test(path)||m23Reads.test(path)||extraGet.some(r=>r.test(path));
  return listing.test(path)||transitions.test(path)||stockMovement.test(path)||mortuaryList.test(path)||mortuaryActions.test(path)||m37Ack.test(path)||m37Redrive.test(path)||m37Schedule.test(path)||m37Writes.test(path)||extraPost.some(r=>r.test(path));
 }
