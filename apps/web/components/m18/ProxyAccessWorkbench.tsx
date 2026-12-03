@@ -1,5 +1,6 @@
 "use client";
 
+import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
@@ -99,9 +100,9 @@ export function ProxyAccessWorkbench(){
  return <section className={styles.workbench} aria-label={t.title} lang={lang} data-screen-id={t.screen}>
   <div className={styles.header}>
    <div><h1>{t.title}</h1></div>
-   <label className={styles.lang}>{t.language}
+   <OutsideShell><label className={styles.lang}>{t.language}
     <select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
-     <option value="en">English</option><option value="fr">Français</option></select></label>
+     <option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell>
   </div>
   <p className={styles.safety} role="note">{t.warning}</p>
   {offline&&<p role="alert">{t.offline}</p>}

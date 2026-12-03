@@ -56,12 +56,9 @@ async function signIn(page, persona) {
   if (!page.url().includes("/workforce")) throw new Error("sign-in did not reach the workforce area: " + page.url());
 }
 async function setLang(page, lang) {
-  const sel = page.locator('select:has(option[value="fr"])').first();
-  await sel.waitFor({ timeout: 10000 });
-  await sel.selectOption(lang);
-  await page.waitForTimeout(300);
-  const seen = await sel.inputValue();
-  if (seen !== lang) throw new Error(`language switch to ${lang} did not apply (select=${seen})`);
+  // The shared shell owns the language switch on every workforce page.
+  await page.locator("header").getByRole("button", { name: lang === "fr" ? /^FR,/ : /^EN,/ }).click();
+  await page.waitForFunction(l => document.documentElement.lang === l, lang, { timeout: 10000 });
 }
 async function openWithShellLanguage(page, screen, lang) {
   await page.goto(WEB + "/workforce/clinical/" + screen, { waitUntil: "domcontentloaded" });

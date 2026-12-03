@@ -14,7 +14,7 @@
 .syn-live-workspace button:disabled{background:#eef1f4;color:#475569;cursor:not-allowed;border-color:#b9c0c9}
 .syn-live-panel{border:1px solid #d7dce1;background:#fff;padding:clamp(16px,3vw,28px);border-radius:12px;max-width:1100px}
 .syn-live-panel h2{font-size:20px;color:var(--navy);margin:0 0 12px}
-.syn-live-panel h3{font-size:17px;color:var(--navy);margin:0 0 8px}
+.syn-live-panel h3{font-size:20px;color:var(--navy);margin:0 0 8px}
 .syn-live-panel>p{color:var(--muted);font-size:14px}
 .syn-live-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:end;margin:22px 0}
 .syn-live-form label{display:flex;flex-direction:column;gap:8px;font-size:14px;font-weight:700}
@@ -39,7 +39,7 @@
 .syn-live-index-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;margin:14px 0 24px}
 .syn-live-index-item{border:1px solid #d7dce1;border-radius:10px;background:#fff;padding:16px;display:flex;flex-direction:column;gap:7px}
 .syn-live-index-item small{font-size:12px;font-weight:750;color:#174ea6}
-.syn-live-index-item h3{margin:0;font-size:17px}
+.syn-live-index-item h3{margin:0;font-size:20px}
 .syn-live-index-item h3 a{display:inline-flex;align-items:center;min-height:44px;color:#073656}
 .syn-live-index-item p{font-size:13px;color:#475569;margin:0}
 

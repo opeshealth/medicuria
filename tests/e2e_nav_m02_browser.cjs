@@ -33,14 +33,14 @@ const T = {
     h1: { "M02-S01": "Appointment calendar", "M02-S02": "Appointment booking", "M02-S03": "Appointment details", "M02-S04": "Waitlist and rescheduling", "M02-S05": "Resource availability" },
     register: "Register provisional patient", registered: "Registered",
     addResource: "Register resource", resourceCode: "Resource code", resource: "Resource UUID", publish: "Publish availability", showOpen: "Show open slots", bookSlot: "Use this slot for booking",
-    book: "Book appointment", subject: "Verified patient UUID", proof: "Independent patient proof UUID", slot: "Available slot UUID", carried: "Carried over from the previous screen",
+    book: "Book appointment", subject: "Verified patient", proof: "Independent patient proof UUID", slot: "Available slot UUID", carried: "Carried over from the previous screen",
     openDetail: "Open appointment detail", confirm: "Confirm", back: "Back to appointment calendar", offline: "Offline: commands unavailable.", refresh: "Refresh",
     role: "Your role does not have access", signin: "Sign-in required", findSlots: "Find open slots for this resource", createWait: "Add to waitlist" },
   fr: { group: "Accueil des patients", module: "Rendez-vous et planification",
     titles: null, h1: { "M02-S01": "Calendrier des rendez-vous", "M02-S02": "Réservation d'un rendez-vous", "M02-S03": "Détails du rendez-vous", "M02-S04": "Liste d'attente et reprogrammation", "M02-S05": "Disponibilité des ressources" },
     register: "Enregistrer un patient provisoire", registered: "Enregistré",
     addResource: "Ajouter une ressource", resourceCode: "Code de ressource", resource: "UUID de la ressource", publish: "Publier la disponibilité", showOpen: "Afficher les créneaux ouverts", bookSlot: "Utiliser ce créneau pour la réservation",
-    book: "Réserver le rendez-vous", subject: "UUID du patient vérifié", proof: "UUID de preuve d'identité indépendante", slot: "UUID du créneau disponible", carried: "Repris de l'écran précédent",
+    book: "Réserver le rendez-vous", subject: "Patient vérifié", proof: "UUID de preuve d'identité indépendante", slot: "UUID du créneau disponible", carried: "Repris de l'écran précédent",
     openDetail: "Ouvrir le détail du rendez-vous", confirm: "Confirmer", back: "Retour au calendrier des rendez-vous", offline: "Hors connexion : modifications indisponibles.", refresh: "Actualiser",
     role: "Votre rôle", signin: "Connexion", findSlots: "Chercher les créneaux ouverts de cette ressource", createWait: "Ajouter à la liste d'attente" },
 };
@@ -68,9 +68,8 @@ async function signIn(page, persona) {
   if (!page.url().includes("/workforce")) throw new Blocked("sign-in did not reach the workforce area");
 }
 async function setLang(page, lang) {
-  const sel = page.locator('main select:has(option[value="fr"])').first();
-  await sel.waitFor({ timeout: 10000 });
-  await sel.selectOption(lang);
+  // The shared shell owns the language switch on every workforce page.
+  await page.locator("header").getByRole("button", { name: lang === "fr" ? /^FR,/ : /^EN,/ }).click();
   await page.waitForFunction(l => document.querySelector("main")?.lang === l, lang, { timeout: 10000 });
 }
 async function open(page, screen, lang) {

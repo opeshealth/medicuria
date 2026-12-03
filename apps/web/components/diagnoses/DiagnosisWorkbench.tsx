@@ -1,4 +1,5 @@
 "use client";
+import {OutsideShell} from "../app-shell/ShellControls";
 import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -109,7 +110,7 @@ export function DiagnosisWorkbench(){
  const active=rows.filter(r=>r.status==="ACTIVE");
  return <main className={styles.root} lang={lang} data-screen-id="M05-S03">
   <div className={styles.head}><div><h1>{t.title}</h1></div>
-   <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
+   <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.warning}</p>
   <fieldset disabled={busy} className={styles.panel}><div className={styles.grid}>
    <EncounterPicker id="dg-enc" lang={lang} patient={f.patient} value={f.encounter} onChange={id=>changeScope(f.patient,id)}/>

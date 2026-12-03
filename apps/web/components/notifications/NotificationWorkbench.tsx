@@ -1,5 +1,7 @@
 "use client";
+import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
+import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
@@ -73,6 +75,7 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
  const failuresView=screen==="M37-S04";
  const [rows,setRows]=useState<Job[]>([]),[state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
  const [filter,setFilter]=useState(""),[sel,setSel]=useState<Job|null>(null),[attempts,setAttempts]=useState<Attempt[]>([]),[receipts,setReceipts]=useState<Receipt[]>([]);
+ const [unread,setUnread]=useState<{attempts?:ReadFailure;receipts?:ReadFailure}>({});
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[when,setWhen]=useState("");
  const [cfg,setCfg]=useState<Settings|null>(null),[reason,setReason]=useState("");
  const [f,setF]=useState({ref:"",locale:"en",body:"",version:"",recipient:"",channel:"internal",opted:true,restricted:false,scope:"operational-notifications"});
@@ -98,6 +101,7 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
   const [a,r]=await Promise.all([api<Attempt[]>("GET","connectors/M37/"+j.item_id+"/attempts",undefined,{limit:50}),api<Receipt[]>("GET","connectors/M37/"+j.item_id+"/receipts",undefined,{limit:50})]);
   if(a.ok)setAttempts(a.data);else setNotice(t.refused+a.error);
   if(r.ok)setReceipts(r.data);
+  setUnread({attempts:a.ok?undefined:{status:a.status,code:a.error},receipts:r.ok?undefined:{status:r.status,code:r.error}});
  };
  const run=async<T,>(method:"POST"|"PUT",path:string,body?:unknown,after?:(d:T)=>string)=>{
   if(busy)return;setBusy(true);setNotice("");
@@ -149,7 +153,7 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
  const shown=rows;
  return <section className={styles.root} lang={lang}>
   <div className={styles.head}><div><h1 data-module-id="M37" data-screen-id={screen}>{current[lang]}</h1></div>
-   <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
+   <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.warning}</p>
   <nav className={styles.nav} aria-label={lang==="fr"?"Tâches de notification":"Notification tasks"}>{screens.map(s=><Link data-screen-id={s.id} key={s.id} href={"/workforce/clinical/"+s.id} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}</nav>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
@@ -173,8 +177,8 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
     {sel.last_error_class&&<div><dt>{t.error}</dt><dd>{sel.last_error_class}{sel.last_error_code?" · "+sel.last_error_code:""}</dd></div>}
     {sel.state==="DEAD_LETTERED"&&<div><dt>{t.dead}</dt><dd>{sel.dead_lettered_at?new Date(sel.dead_lettered_at).toLocaleString(lang):""}</dd></div>}
    </dl>
-   <h3>{t.attemptsTitle}</h3>{!attempts.length?<p className={styles.muted}>{t.none}</p>:<ul>{attempts.map(a=><li key={a.attempt_id}>#{a.attempt_no} · {a.provider} · {a.outcome}{a.error_code?" · "+a.error_code:""} · {new Date(a.created_at).toLocaleString(lang)}</li>)}</ul>}
-   <h3>{t.receiptsTitle}</h3>{!receipts.length?<p className={styles.muted}>{t.none}</p>:<ul>{receipts.map(r=><li key={r.receipt_id}>{r.event_type} · {r.provider} · {r.applied?t.applied:t.ignored} · {new Date(r.received_at).toLocaleString(lang)}</li>)}</ul>}
+   <h3>{t.attemptsTitle}</h3>{unread.attempts?<UnreadList failure={unread.attempts}/>:!attempts.length?<p className={styles.muted}>{t.none}</p>:<ul>{attempts.map(a=><li key={a.attempt_id}>#{a.attempt_no} · {a.provider} · {a.outcome}{a.error_code?" · "+a.error_code:""} · {new Date(a.created_at).toLocaleString(lang)}</li>)}</ul>}
+   <h3>{t.receiptsTitle}</h3>{unread.receipts?<UnreadList failure={unread.receipts}/>:!receipts.length?<p className={styles.muted}>{t.none}</p>:<ul>{receipts.map(r=><li key={r.receipt_id}>{r.event_type} · {r.provider} · {r.applied?t.applied:t.ignored} · {new Date(r.received_at).toLocaleString(lang)}</li>)}</ul>}
    {(screen==="M37-S02"||screen==="M37-S04")&&<div className={styles.actions}><button type="button" disabled={busy||!["DELIVERED","ESCALATED"].includes(sel.state)} onClick={ack}>{t.ack}</button></div>}
    {screen==="M37-S02"&&sel.state==="QUEUED"&&<div className={styles.grid}>
     <label className={styles.field} htmlFor="sch-at">{t.scheduleAt}<input id="sch-at" type="datetime-local" value={when} onChange={e=>setWhen(e.target.value)}/></label>

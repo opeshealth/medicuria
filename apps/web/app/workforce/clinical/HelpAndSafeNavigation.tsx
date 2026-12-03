@@ -1,4 +1,5 @@
 "use client";
+import {OutsideShell} from "../../../components/app-shell/ShellControls";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useState} from "react";
 import Link from "next/link";
@@ -24,7 +25,7 @@ export default function HelpAndSafeNavigation({mode}:{mode:"help"|"notFound"}){
    <h1>{help?lang==="fr"?"Aide et assistance":"Help and support":lang==="fr"?"Fonction introuvable ou retirée":"Feature unavailable or retired"}</h1>
    <p>{help?lang==="fr"?"Recherchez les fonctions et règles de sécurité disponibles. Les demandes d'assistance ne sont pas transmises par cette page.":"Search available functions and safe operating guidance. Support requests are not transmitted from this page.":
      lang==="fr"?"Aucune information sur une ressource protégée ne peut être révélée. Retournez à une fonction autorisée.":"No protected resource information can be disclosed. Return to an authorized entry point."}</p>
-   <div className="syn-live-languages"><button type="button" aria-pressed={lang==="en"} onClick={()=>setLang("en")}>English</button><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang("fr")}>Français</button></div>
+   <OutsideShell><div className="syn-live-languages"><button type="button" aria-pressed={lang==="en"} onClick={()=>setLang("en")}>English</button><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang("fr")}>Français</button></div></OutsideShell>
   </header>
   <section className="syn-live-panel" aria-label={lang==="fr"?"Aide et navigation":"Help and navigation"}>
    {help&&<label className="syn-live-help-search">{lang==="fr"?"Rechercher une rubrique":"Search support topics"}<input type="search" autoComplete="off" value={search} onChange={e=>setSearch(e.target.value)} maxLength={100} placeholder={lang==="fr"?"patient, triage, documents, réseau":"patient, triage, documents, network"}/></label>}

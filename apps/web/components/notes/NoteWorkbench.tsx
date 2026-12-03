@@ -1,4 +1,5 @@
 "use client";
+import {OutsideShell} from "../app-shell/ShellControls";
 import {EncounterPicker,NotePicker,PatientPicker} from "../shared-pickers/pickers";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -219,7 +220,7 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
  return <main className="syn-note" lang={lang} data-real-screen-id={screen}>
   <WorkspaceHomeLink lang={lang}/>
   <header><h1>{names[screen][lang]}</h1>
-   <button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></header>
+   <OutsideShell><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></OutsideShell></header>
   <p role="note">{x.note_}</p>
   <form noValidate onSubmit={e=>{e.preventDefault();void load();}}>
    <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0,display:"grid",gap:"0.75rem"}}>

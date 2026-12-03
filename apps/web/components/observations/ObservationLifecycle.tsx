@@ -1,4 +1,5 @@
 "use client";
+import {OutsideShell} from "../app-shell/ShellControls";
 import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
@@ -154,7 +155,7 @@ export function ObservationVerification(props:ObservationPaneProps={}){
   if(ok){const r=await e.inspect(obs);if(r){setRows(r);e.setPhase("done");}}
  },[ready,reason,obs,e]);
  return <section className="syn-m06" lang={lang} aria-labelledby="m06-v-h" data-real-screen-id="M06-S03">
-  <header><h2 id="m06-v-h">{x.vTitle}</h2><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></header>
+  <header><h2 id="m06-v-h">{x.vTitle}</h2><OutsideShell><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></OutsideShell></header>
   <p role="note">{x.vNote}</p>
   <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
   <Context lang={lang} e={e} x={x}/>
@@ -199,7 +200,7 @@ export function ObservationCorrection(props:ObservationPaneProps={}){
   if(ok){setCorr(observationId);setValue("");setWhy("");const r=await e.inspect(original.id);if(r){setRows(r);e.setPhase("done");}}
  },[complete,original,at,value,why,e,x.partial]);
  return <section className="syn-m06" lang={lang} aria-labelledby="m06-c-h" data-real-screen-id="M06-S05">
-  <header><h2 id="m06-c-h">{x.cTitle}</h2><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></header>
+  <header><h2 id="m06-c-h">{x.cTitle}</h2><OutsideShell><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></OutsideShell></header>
   <p role="note">{x.cNote}</p>
   <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
   <Context lang={lang} e={e} x={x}/>

@@ -1,4 +1,5 @@
 "use client";
+import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {isRefusalCode} from "../../lib/app-shell/module-status.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -75,7 +76,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
  const heading=SCREENS.find(s=>s.id===screen)!;
  return <main className={styles.page} lang={lang} data-real-screen-id={screen}>
   <h1>{t(heading.key)}</h1>
-  <div className={styles.actions}><label className={styles.field} htmlFor="m09-lang">{t("language")}<select id="m09-lang" value={lang} onChange={e=>changeLang(e.target.value as Lang)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
+  <div className={styles.actions}><OutsideShell><label className={styles.field} htmlFor="m09-lang">{t("language")}<select id="m09-lang" value={lang} onChange={e=>changeLang(e.target.value as Lang)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <nav className={styles.nav} aria-label={t("navLabel")}>{SCREENS.map(s=><a key={s.id} href={"/workforce/clinical/"+s.id} aria-current={s.id===screen?"page":undefined}>{t(s.key)}</a>)}</nav>
   <p role="note" className={styles.muted}>{t("banner")}</p>
   <div aria-live="polite" role="status">{busy?t("loading"):notice}</div>

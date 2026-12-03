@@ -1,5 +1,7 @@
 "use client";
-import {RefusalState} from "../app-shell/RefusalState";
+import {OutsideShell} from "../app-shell/ShellControls";
+import {RefusalState,refusalTitle} from "../app-shell/RefusalState";
+import {isOutage,UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {ArrowLeft,ClipboardList,ChevronRight} from "lucide-react";
@@ -112,6 +114,7 @@ export function NursingWorkbench({screen}:{screen:Screen}){
  const [state,setState]=useState<"idle"|"ready"|"gated"|"integrated"|"signin"|"forbidden"|"error">("idle");
  const [notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
  const [tasks,setTasks]=useState<Json[]>([]),[planDoc,setPlanDoc]=useState<Json|null>(null),[taskDoc,setTaskDoc]=useState<Json|null>(null),[inbox,setInbox]=useState<Json[]>([]);
+ const [readFailure,setReadFailure]=useState<ReadFailure|null>(null);
  const pending=useRef<Record<string,string>>({});
  /** A command id is kept until the action succeeds, so a retry after a lost response is an idempotent replay, not a second action. */
  const commandId=(key:string)=>(pending.current[key]??=crypto.randomUUID());
@@ -130,9 +133,9 @@ export function NursingWorkbench({screen}:{screen:Screen}){
   const epoch=loadingEpoch.current;
   const r=await call("GET",route,undefined,query);
   if(epoch!==loadingEpoch.current)return null;
-  if(!r.ok){fail(r);return null;}
-  setState("ready");setNotice("");return r.data;
- },[fail]);
+  if(!r.ok){setReadFailure({status:r.status,code:r.error});fail(r);if(isOutage({status:r.status,code:r.error}))setNotice(refusalTitle("unreachable",lang));return null;}
+  setReadFailure(null);setState("ready");setNotice("");return r.data;
+ },[fail,lang]);
  const act=async(key:string,route:string,body:Json,after?:(data:Json)=>Promise<void>)=>{
   if(writing.current)return;writing.current=true;setBusy(true);setNotice("");
   try{
@@ -178,7 +181,7 @@ export function NursingWorkbench({screen}:{screen:Screen}){
 
  const head=<>
   <div className={styles.head}><div><p className={styles.eyebrow}><ClipboardList size={24} aria-hidden="true"/>{t.workspace}</p><h1>{t[view==="M10-S01"?"s01":view==="M10-S02"?"s02":view==="M10-S03"?"s03":view==="M10-S04"?"s04":"s05"]}</h1></div>
-   <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>changeLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
+   <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>changeLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.gated}</p>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {state==="gated"&&<div role="alert"><RefusalState kind="off"/></div>}
@@ -206,7 +209,7 @@ export function NursingWorkbench({screen}:{screen:Screen}){
    <div className={styles.grid}><Field id="nw-ward" label={t.ward} value={f.ward} onChange={set("ward")}/></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void loadWard()}>{t.load}</button>
     <button type="button" disabled={busy} onClick={()=>void loadMine()}>{t.mine}</button><button type="button" disabled={busy} onClick={()=>void loadVerify()}>{t.toVerify}</button></div>
-   {loading?<p role="status">{t.loading}</p>:state==="ready"?taskTable(tasks,row=>openContext(row,"M10-S02")):<p className={styles.muted}>{t.notLoaded}</p>}
+   {loading?<p role="status">{t.loading}</p>:readFailure?<UnreadList failure={readFailure} reading={false}/>:state==="ready"?taskTable(tasks,row=>openContext(row,"M10-S02")):<p className={styles.muted}>{t.notLoaded}</p>}
   </div>}
 
   {view==="M10-S02"&&!locked&&<div className={styles.panel}>

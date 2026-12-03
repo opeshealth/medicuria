@@ -182,7 +182,7 @@ async function load(context, screen, persona, authAudit = {}) {
             }
         }
         stage = "layout-measurement";
-        const measureView = () => { const visible = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 2 && r.height > 2 && s.display !== "none" && s.visibility !== "hidden" && s.opacity !== "0" && !e.closest('sup,sub,[hidden],[aria-hidden="true"],.sr-only,.visually-hidden,[data-screen-reader-only],.print-page,.document-sheet,[data-print-document],.syn-print-sheet,.print-document'); }; const below = {}; for (const e of document.querySelectorAll("p,label,button,input,select,textarea,th,td,a,span,small,dt,dd,li")) {
+        const measureView = () => { const visible = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 2 && r.height > 2 && s.display !== "none" && s.visibility !== "hidden" && s.opacity !== "0" && !e.closest('sup,sub,[hidden],[aria-hidden="true"],.sr-only,.visually-hidden,[data-screen-reader-only],.print-page,.document-sheet,[data-print-document],.syn-print-sheet,.print-document'); }; const below = {}, headings = new Set(); for (const e of document.querySelectorAll("h1,h2,h3,h4,h5,h6,p,label,button,input,select,textarea,th,td,a,span,small,dt,dd,li")) {
             if (!visible(e) || e.matches('input[type="checkbox"],input[type="radio"],input[type="hidden"]'))
                 continue;
             const ownText = [...e.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
@@ -190,7 +190,13 @@ async function load(context, screen, persona, authAudit = {}) {
                 continue;
             const size = parseFloat(getComputedStyle(e).fontSize);
             if (size < 19.95) {
-                const key = e.tagName.toLowerCase() + ":" + size;
+                // One small heading is one finding, whether its text is a direct node or sits in a translated wrapper.
+                const heading = e.closest("h1,h2,h3,h4,h5,h6");
+                if (heading && headings.has(heading))
+                    continue;
+                if (heading)
+                    headings.add(heading);
+                const key = (heading || e).tagName.toLowerCase() + ":" + size;
                 below[key] = (below[key] || 0) + 1;
             }
         } const body = document.body?.innerText.trim() || "", navs = [...document.querySelectorAll("nav")].filter(visible); return { language: {requested: null, document: document.documentElement.lang, fallbackMarkers: document.querySelectorAll("[data-i18n-fallback=true],.ops-lang-notice").length, regions: [...document.querySelectorAll("main [lang],#app-content [lang]")].map(e=>({tag:e.tagName.toLowerCase(),lang:e.lang,className:typeof e.className==="string"?e.className.slice(0,180):"",role:e.getAttribute("role")})), declaredContentLanguages: [...new Set([...document.querySelectorAll("main [lang],#app-content [lang]")].map(e=>e.lang))]}, bodyLength: body.length, unintegrated: !!document.querySelector(".syn-route-lang") || body.includes("Route mounted · domain backend not integrated") || body.includes("Page accessible · service métier non intégré"), portalSignIn: /Patient sign-in is not configured|Patient sign-in is provided|Aucune session patient|connexion patient.*configure/i.test(body), technical: /Application error:|Internal Server Error|Unhandled Runtime Error/i.test(body), rawJSON: document.querySelectorAll("body>pre").length > 0 && /^\s*[\[{]/.test(body), layout: { overflow: document.documentElement.scrollWidth > innerWidth + 1, overflowElements: [...document.querySelectorAll("main *,#app-content *")].filter(e=>visible(e)&&e.getBoundingClientRect().right>innerWidth+1).slice(0,20).map(e=>({tag:e.tagName.toLowerCase(),role:e.getAttribute("role"),width:Math.round(e.getBoundingClientRect().width),right:Math.round(e.getBoundingClientRect().right)})), viewportWidth: innerWidth, documentWidth: document.documentElement.scrollWidth, visibleTextBelow20px: below, sidebarCount: document.querySelectorAll("#app-sidebar").length, primaryNavCount: navs.filter(n => !!n.closest("#app-sidebar")).length, contentNavCount: navs.filter(n => !!n.closest("#app-content")).length, mainCount: document.querySelectorAll("main").length, nestedMainCount: document.querySelectorAll("main main").length }, scripts: [...document.scripts].map(s => s.src).filter(Boolean).map(s => new URL(s).pathname).filter(s => s.includes("/_next/")).slice(0, 10) }; };

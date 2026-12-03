@@ -1,4 +1,5 @@
 "use client";
+import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import {api,uuid,code,type Row,type Detail,type Config} from "../../lib/specialty/client";
@@ -70,8 +71,8 @@ export function SpecialtyPackageScreen({screen}:{screen:PackageScreen}){
  const records=(detail?.assessments??[]).filter(a=>a.kind_code===KIND[screen.stage]);
  return <section className={styles.root} data-workstation-state={state}>
   <div className={styles.head}><div><h1 data-screen-id={screen.id}>{screen[lang]}</h1></div>
-   <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
-    <option value="en">English</option><option value="fr">Français</option></select></label></div>
+   <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
+    <option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.protocol}</p>
   {state==="loading"&&<p role="status">{t.loading}…</p>}
   {state==="signin"&&<p role="alert">{t.signin}</p>}

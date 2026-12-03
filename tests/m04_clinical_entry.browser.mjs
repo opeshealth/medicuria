@@ -6,6 +6,7 @@ import {tmpdir} from "node:os";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {createHash} from "node:crypto";
+import {trackedStylesheets} from "./tracked_stylesheets.mjs";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const require=createRequire(path.join(root,"package.json"));
 const playwright=require(process.env.PLAYWRIGHT_CORE_PATH||"playwright-core");
@@ -39,9 +40,11 @@ try{
  const stylesheet=(await readFile(path.join(root,"apps/web/app/globals.css"),"utf8"))+"\n"+await readFile(path.join(root,"apps/web/app/workforce/clinical/longitudinal-read.css"),"utf8");
  browser=await playwright.chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:"chrome"})});
  context=await browser.newContext();page=await context.newPage();page.setDefaultTimeout(6000);page.on("pageerror",error=>errors.push(error.name));
+ const stylesheets=await trackedStylesheets(root,page);
  await page.route(origin+"/**",async route=>{
   const url=new URL(route.request().url());
   if(url.pathname==="/"){await route.fulfill({contentType:"text/html",body:'<!doctype html><meta charset="utf-8"><div id="root"></div>'});return;}
+  if(await stylesheets.serve(route,url))return;
   if(url.pathname.endsWith("/page")){await route.fulfill({json:{items:[P,P2].map(patientId=>({patientId,identityStatus:"VERIFIED"}))}});return;}
   if(url.pathname.includes("/registry/proxy/read/")){await route.fulfill({json:{legalName:"SYNTHETIC ONLY",dateOfBirth:null}});return;}
   if(url.pathname.includes("encounter-worklist-patient")){const patientId=url.pathname.split("/").pop();await route.fulfill({json:{items:[{patientId,encounterId:E,stage:"ACTIVE",revision:1,startedAt:null,updatedAt:"2026-11-29T00:00:00Z"}]}});return;}
@@ -86,6 +89,6 @@ try{
 
 
  await loadM04();await page.getByRole('button',{name:'FR',exact:true}).click();await page.getByRole('link',{name:'Ouvrir l’espace clinique',exact:true}).waitFor();await page.setViewportSize({width:320,height:900});const measured=await page.getByRole('link',{name:'Ouvrir l’espace clinique',exact:true}).evaluate(element=>({font:getComputedStyle(element).fontSize,width:element.getBoundingClientRect().width,overflow:document.documentElement.scrollWidth>innerWidth+2}));assert.equal(measured.font,'20px');assert.equal(measured.overflow,false);assert.ok(measured.width<=320);cases.push('French action remains readable at 320px');
- assert.deepEqual(errors,[]);cases.push('no browser runtime errors');
+ stylesheets.verify(); assert.deepEqual(errors,[]);cases.push('no browser runtime errors');
  console.log(JSON.stringify({assertionGroups:cases.length,cases,browser:browser.version(),sourceSHA256,strictMode:true,controlledSyntheticResponses:true,clinicalWrites:0,liveClinicalAcceptance:false}));
 }finally{closing=true;for(const gate of gates)gate.resolve();await browser?.close();await rm(temporary,{recursive:true,force:true});}
