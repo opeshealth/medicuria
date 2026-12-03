@@ -39,6 +39,7 @@ The migrator role needs the BYPASSRLS attribute, because FORCE RLS binds owners.
 | `gatedModules.<Mxx>` | `enabled` plus a written authorization reference from independent Issue #71 review |
 | `bedProjection.enabled` | Optional M04 bed projection worker. Off: readiness and the bed board report `NOT_RUNNING`. [Details](CLINICAL_OPTIONAL_CONNECTIONS.md) |
 | `medicationContent.*`, `bedsideDevices.*` | Optional M08 and M09 peer readers. Off: M08 and M09 refuse. `bedsideDevices.maxScanAgeSeconds` is set by clinical governance and has no default. [Details](CLINICAL_OPTIONAL_CONNECTIONS.md) |
+| `observationContent.*`, `observationDevices.*`, `observationAlerts.*` | Optional M06 connections to M30, M36 and M37, each independent. An enabled connection that cannot answer refuses captures. [Details](CLINICAL_OPTIONAL_CONNECTIONS.md) |
 | `clinicalCore.m32Provider`, `careScopeProvider`, `noteSigningCodes` | Optional; unset means those functions refuse |
 
 ## Key custody
@@ -58,7 +59,7 @@ The migrator role needs the BYPASSRLS attribute, because FORCE RLS binds owners.
 | `cell-lifecycle-core/routing-key` | Fleet routing key |
 | `clinical-core/roster-db-password` | Roster login |
 | `clinical-core/outbox-db-password` | When `bedProjection.enabled`: clinical-core and the provision job |
-| `clinical-core/m08-content/<facility UUID>/token`, `clinical-core/m09-devices/<facility UUID>/token` | When `medicationContent.enabled` or `bedsideDevices.enabled`: one short-lived service token per facility |
+| `clinical-core/<m08-content, m09-devices, m06-content, m06-devices or m06-alerts>/<facility UUID>/token` | When the matching connection is enabled: one short-lived service token per facility |
 | `clinical-core/kms/<lowercased env name>` | One per `kms.providerSecretKeys` entry |
 | `web/ops-oidc-client-secret` | When `web.opsOidc.clientId` is set |
 | `web/oidc-client-secret`, `web/oidc-flow-key`, `web/staff-cookie-key`, `web/staff-token-wrap-key`, `web/identity-audit-pepper`, `web/identity-replay-dsn`, `web/identity-session-dsn`, `web/identity-audit-dsn`, `web/identity-db-ca-pem`, `web/oidc-jwks-json`, `web/role-policy-json` | When `web.identity.enabled` |

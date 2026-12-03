@@ -31,6 +31,25 @@ bedsideDevices:
   # 1 to 900, set by clinical governance. There is no default.
   maxScanAgeSeconds: null
 
+# Optional M06 connections, each independent: reviewed M30 observation codes and units, M36 device proof, and M37 critical alerts (a write token).
+# M06 is not a gated module, so an enabled connection that cannot answer refuses real captures. Read CLINICAL_OPTIONAL_CONNECTIONS.md first.
+observationContent:
+  enabled: false
+  serviceActorId: ""
+  facilityIds: []
+  refreshSeconds: 30
+  packageKey: ""
+observationDevices:
+  enabled: false
+  serviceActorId: ""
+  facilityIds: []
+  refreshSeconds: 30
+observationAlerts:
+  enabled: false
+  serviceActorId: ""
+  facilityIds: []
+  refreshSeconds: 30
+
 secretStore:
   kind: ClusterSecretStore
   name: ""

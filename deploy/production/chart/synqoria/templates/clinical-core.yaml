@@ -177,6 +177,9 @@ spec:
             {{- if $root.Values.medicationContent.enabled }}
             - {name: SYNQORIA_M08_CONTENT_PACKAGE_KEY, value: {{ $root.Values.medicationContent.packageKey | quote }}}
             {{- end }}
+            {{- if $root.Values.observationContent.enabled }}
+            - {name: SYNQORIA_M06_CONTENT_PACKAGE_KEY, value: {{ $root.Values.observationContent.packageKey | quote }}}
+            {{- end }}
             {{- if $root.Values.bedsideDevices.enabled }}
             - {name: SYNQORIA_M09_DEVICES_PRODUCT_OBSERVATION_CODE, value: {{ $root.Values.bedsideDevices.productObservationCode | quote }}}
             - {name: SYNQORIA_M09_DEVICES_MAX_SCAN_AGE_SECONDS, value: {{ int $root.Values.bedsideDevices.maxScanAgeSeconds | quote }}}
