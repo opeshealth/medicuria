@@ -28,8 +28,8 @@ States: **Merged** · **PR open** (reviewed by the integration session, waiting 
 | M02 scoped booking and rescheduling | Merged | #511 |
 | M02/M04 browser sign-in and journeys | Merged | #500 |
 | M03 routine payment settlement policy | Blocked | owner decision 1 |
-| M04 bed projection lag not visible in readiness | In progress | branch in folder `Medicuria-m04m05` |
-| M05 signing check race | In progress | same branch |
+| M04 bed projection lag not visible in readiness | Held | branch `claude/m04-m05-readiness`, overlay R152 |
+| M05 signing check race | Held | same branch |
 | M06 device, terminology and escalation sources | Queued | after the M08/M09 wiring |
 | M08/M09 formulary, rules and bedside checks | In progress | branch `claude/m08-m09-content-binding`; related #502 is merged |
 | M12 appointment reader and PACS launch | In progress | branch `claude/m12-imaging-binding`, V148. Review found that a repeated launch request gets a viewer token with no audit event; it is being fixed |
@@ -82,6 +82,8 @@ Re-checked on 3 December 2026 at 03:21 UTC: one refused job was run again and go
     - an M02 reader identity whose grant lasts at most 15 minutes
     - clinical approval of which examinations each imaging resource performs; until then no examination can be booked
     - the M37 notification rules
+14. **M04 bed projection worker.** Production reports NOT_RUNNING until the site creates the `synqoria_outbox_dispatcher` login and the Helm chart passes `SYNQORIA_OUTBOX_DB_URL`, `_USER` and `_PASSWORD`. The chart change is still to be written.
+15. **M05 signing.** The site supplies its real credentialing registry and signing codes, and keeps application and database clocks synchronized.
 
 ## Where to resume
 
