@@ -24,6 +24,11 @@ class FacilityProfileContractTest(unittest.TestCase):
             fields = re.search(r"public record %s\(([^)]*)\)" % name, self.service).group(1)
             self.assertEqual([f.split()[-1] for f in fields.split(",")], list(self.doc["components"]["schemas"][name]["properties"]), name)
 
+    def test_current_answer_adds_the_live_time_zone(self):
+        fields = re.search(r"public record View\(([^)]*)\)", self.api).group(1)
+        schemas = self.doc["components"]["schemas"]
+        self.assertEqual([x.split()[-1] for x in fields.split(",")], list(schemas["Profile"]["properties"]) + list(schemas["CurrentProfile"]["allOf"][1]["properties"]))
+
     def test_permissions_and_limits(self):
         self.assertIn('actor.require("m29:settings_manage")', self.service)
         self.assertIn('actor.require("m29:read")', self.service)

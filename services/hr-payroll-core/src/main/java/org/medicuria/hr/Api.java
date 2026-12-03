@@ -16,10 +16,11 @@ import org.medicuria.hr.domain.Domain.*;
 @RequestMapping("/api/v1/hr")
 public class Api {
  private final Clock clock;
+ private final FacilitySettings settings;
  private final StaffService staff;
  private final TimeService time;
  private final PayrollService payroll;
- public Api(Clock clock,StaffService staff,TimeService time,PayrollService payroll){this.clock=clock;this.staff=staff;this.time=time;this.payroll=payroll;}
+ public Api(Clock clock,StaffService staff,TimeService time,PayrollService payroll,FacilitySettings settings){this.settings=settings;this.clock=clock;this.staff=staff;this.time=time;this.payroll=payroll;}
  private Actor actor(Jwt j){return Platform.actorFrom(j,clock.instant());}
  private static UUID key(String h){
   if(h==null)throw new Violation("idempotency_key_required");
@@ -28,6 +29,10 @@ public class Api {
  private static ResponseEntity<Object> out(Reply r){return ResponseEntity.status(r.status()).header("Cache-Control","no-store").body(r.body());}
  private static <T> ResponseEntity<T> ok(T b){return ResponseEntity.ok().header("Cache-Control","no-store").body(b);}
  private static <T> T req(T b){if(b==null)throw new Violation("malformed_request");return b;}
+
+ // ---- hospital settings
+ @GetMapping("/facility-settings") public ResponseEntity<Map<String,Object>> settingsView(@AuthenticationPrincipal Jwt j){return ok(settings.view(actor(j)));}
+ @PostMapping("/facility-settings/{settingKey}") public ResponseEntity<Object> settingsChange(@PathVariable String settingKey,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody FacilitySettings.Change b,@AuthenticationPrincipal Jwt j){return out(settings.change(actor(j),key(k),settingKey,req(b)));}
  private static final String K="Idempotency-Key";
 
  // ---- S01 staff directory / S02 employment record

@@ -1,4 +1,6 @@
 "use client";
+import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
+import {useFacilityNumber} from "../../lib/settings/use-facility-codes";
 import {useRef,useState} from "react";
 import {call,newKey,parseCodes,validCodes} from "../../lib/nutrition/client";
 import type {Batch,Failure,Page} from "../../lib/nutrition/client";
@@ -15,7 +17,9 @@ function Inner(){
  const [ward,setWard]=useState("");
  const [status,setStatus]=useState("");
  const [selected,setSelected]=useState<string|null>(null);
- const [form,setForm]=useState({ward:"",date:today(),meal:"LUNCH",cutoff:localInput(new Date(Date.now()+4*3600*1000))});
+ const [form,setForm]=useState({ward:"",date:today(),meal:"LUNCH",cutoff:null as string|null});
+ const [openedAt]=useState(()=>Date.now()),hours=useFacilityNumber("/api/nutrition/proxy/facility-settings","meal_cutoff_hours");
+ const cutoff=form.cutoff??(hours===null?"":localInput(new Date(openedAt+hours*3600000)));
  const [failure,setFailure]=useState<Failure|null>(null);
  const [done,setDone]=useState<string|null>(null);
  const [busy,setBusy]=useState(false);
@@ -28,13 +32,13 @@ function Inner(){
  const b=selected?detail.data:undefined;
 
  const formWard=form.ward.trim().toUpperCase();
- const createReason=!/^[A-Z0-9_-]{1,32}$/.test(formWard)?t("err.malformed_request"):!form.date||!form.cutoff?t("err.malformed_request"):null;
+ const createReason=!/^[A-Z0-9_-]{1,32}$/.test(formWard)?t("err.malformed_request"):!form.date||!cutoff?t("err.malformed_request"):null;
  const editForm=(patch:Partial<typeof form>)=>{setForm(f=>({...f,...patch}));createKey.current=newKey();setFailure(null);};
 
  async function create(){
   if(createReason||busy)return;
   setBusy(true);setFailure(null);setDone(null);
-  const r=await call<Batch>("POST","batches",{key:createKey.current,body:{wardCode:formWard,mealDate:form.date,mealType:form.meal,cutoffAt:new Date(form.cutoff).toISOString()}});
+  const r=await call<Batch>("POST","batches",{key:createKey.current,body:{wardCode:formWard,mealDate:form.date,mealType:form.meal,cutoffAt:new Date(cutoff).toISOString()}});
   setBusy(false);
   if(!r.ok){setFailure(r);return;}
   createKey.current=newKey();setDone(t("pr.done"));setSelected(r.data.id);list.reload();
@@ -79,7 +83,7 @@ function Inner(){
       <Field id="pr-meal" label={t("pr.meal")}><select id="pr-meal" className={styles.input} value={form.meal} onChange={e=>editForm({meal:e.target.value})}>
        {MEALS.map(m=><option key={m} value={m}>{enumLabel(lang,"meal",m)}</option>)}</select></Field>
       <Field id="pr-date" label={t("pr.date")}><input id="pr-date" type="date" className={styles.input} value={form.date} onChange={e=>editForm({date:e.target.value})}/></Field>
-      <Field id="pr-cutoff" label={t("pr.cutoff")}><input id="pr-cutoff" type="datetime-local" className={styles.input} value={form.cutoff} onChange={e=>editForm({cutoff:e.target.value})}/></Field>
+      <Field id="pr-cutoff" label={t("pr.cutoff")}><input id="pr-cutoff" type="datetime-local" className={styles.input} value={cutoff} onChange={e=>editForm({cutoff:e.target.value})}/></Field>
      </div>
      <div className={styles.actions}><ActionButton label={t("pr.create")} onClick={()=>void create()} reason={createReason} busy={busy}/></div>
     </form>
@@ -159,4 +163,5 @@ function Inner(){
   </section>
  </div>;
 }
-export function Production(){return <NutritionFrame active="production" title="pr.title" intro="pr.intro"><Inner/></NutritionFrame>;}
+function Settings(){const {lang}=useNutrition();return <ModuleSettingsPanel base="/api/nutrition/proxy/facility-settings" lang={lang}/>;}
+export function Production(){return <NutritionFrame active="production" title="pr.title" intro="pr.intro"><Inner/><Settings/></NutritionFrame>;}

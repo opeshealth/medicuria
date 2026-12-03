@@ -88,7 +88,7 @@ class AnalyticsPgIntegrationTest {
   DriverManagerDataSource rds=new DriverManagerDataSource(url,runtimeUser,runtimePassword);runtimeDs=rds;
   clock=new MutableClock();
   db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"medicuria_analytics_runtime","UTC");
-  ingest=new IngestService(db);metrics=new MetricService(db);reports=new ReportService(db,24);
+  ingest=new IngestService(db);metrics=new MetricService(db);reports=new ReportService(db);
   f1=new Fac(cell,UUID.randomUUID());
  }
  static UUID k(){return UUID.randomUUID();}
@@ -682,8 +682,9 @@ class AnalyticsPgIntegrationTest {
   assertEquals("REQUESTED",ex.get("status"));
   assertEquals("export_not_ready",code(()->reports.download(f1.maker,k(),id(ex))),"nothing to download before independent approval");
   assertEquals("approver_must_be_independent",code(()->reports.decideExport(new Actor(f1.maker.id(),cell,f1.facility,Set.of(Perm.EXPORT_APPROVE)),k(),id(ex),new ExportDecision(ver(ex),true,null))));
+  ok(new FacilitySettings(db).change(f1.maker,k(),"export_ttl_hours",new FacilitySettings.Change(48,0L,"Board meets on Monday")));
   Map<String,Object> ready=body(ok(reports.decideExport(f1.checker,k(),id(ex),new ExportDecision(ver(ex),true,null))));
-  assertEquals("READY",ready.get("status"));assertNotNull(ready.get("expiresAt"));assertNotNull(ready.get("artifactSha256"));
+  assertEquals("READY",ready.get("status"));assertEquals(clock.instant().plusSeconds(48*3600),Instant.parse(ready.get("expiresAt").toString()));assertNotNull(ready.get("artifactSha256"));
   Actor stranger=new Actor(UUID.randomUUID(),cell,f1.facility,Set.of(Perm.EXPORT_DOWNLOAD));
   assertEquals("permission_denied",code(()->reports.download(stranger,k(),id(ex))),"only the requester or an approver may download");
   UUID downloadKey=k();
@@ -712,7 +713,7 @@ class AnalyticsPgIntegrationTest {
   assertEquals(1L,reports.listExports(f1.maker,"READY",0,10).get("total"));
   assertEquals(1L,reports.listExports(f1.checker,"READY",0,10).get("total"));
   // expiry
-  clock.now=clock.now.plus(Duration.ofHours(25));
+  clock.now=clock.now.plus(Duration.ofHours(49));
   assertEquals("export_expired",code(()->reports.download(f1.maker,k(),id(ex))));
   assertEquals("export_expired",code(()->reports.download(f1.maker,downloadKey,id(ex))));
   assertEquals(1,((Number)body(ok(reports.expireDue(f1.checker,k()))).get("expired")).intValue());
@@ -889,5 +890,21 @@ class AnalyticsPgIntegrationTest {
   Map<String,Object> four=metrics.cellAggregate(f1.aggregator,"bed.occupancy",DAY,DAY);
   assertEquals(4,four.get("minFacilities"));assertTrue(four.toString().contains("SUPPRESSED"));assertFalse(four.toString().contains("0.7"));
   assertEquals("NO_DATA",metrics.cellAggregate(new Fac(UUID.randomUUID(),UUID.randomUUID()).aggregator,"bed.occupancy",DAY,DAY).get("state"));
+ }
+
+ @SuppressWarnings("unchecked") static Map<String,Object> setting(Map<String,Object> view){return ((List<Map<String,Object>>)view.get("settings")).getFirst();}
+ @Test void hospitalSettingIsVersionedPermissionedAndScoped(){
+  FacilitySettings fs=new FacilitySettings(db);Actor manager=new Actor(k(),cell,f1.facility,Set.of(Perm.SOURCE_MANAGE,Perm.REPORT_READ)),viewer=new Actor(k(),cell,f1.facility,Set.of(Perm.REPORT_READ)),elsewhere=new Actor(k(),cell,UUID.randomUUID(),Set.of(Perm.REPORT_READ));
+  assertEquals(24L,((Number)setting(fs.view(viewer)).get("value")).longValue());assertEquals(Boolean.FALSE,fs.view(viewer).get("canEdit"));
+  var c=new FacilitySettings.Change(48,0L,"Local working rule");
+  assertEquals("permission_denied",code(()->fs.change(viewer,k(),"export_ttl_hours",c)));
+  assertEquals("invalid_setting_value",code(()->fs.change(manager,k(),"export_ttl_hours",new FacilitySettings.Change(169,0L,"Local working rule"))));
+  assertEquals("not_found",code(()->fs.change(manager,k(),"nothing",c)));
+  UUID cmd=k();ok(fs.change(manager,cmd,"export_ttl_hours",c));ok(fs.change(manager,cmd,"export_ttl_hours",c));
+  assertEquals(48L,((Number)setting(fs.view(viewer)).get("value")).longValue());
+  assertEquals("stale_version",code(()->fs.change(manager,k(),"export_ttl_hours",c)));
+  assertEquals(24L,((Number)setting(fs.view(elsewhere)).get("value")).longValue(),"another hospital keeps its own value");
+  assertEquals(1L,admin.queryForObject("SELECT count(*) FROM medicuria_analytics.facility_setting_history",Long.class));
+  assertThrows(org.springframework.dao.DataAccessException.class,()->admin.update("DELETE FROM medicuria_analytics.facility_setting_history"));
  }
 }

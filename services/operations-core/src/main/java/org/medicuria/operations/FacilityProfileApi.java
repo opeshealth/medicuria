@@ -12,10 +12,14 @@ import org.springframework.web.bind.annotation.*;
 public final class FacilityProfileApi {
  private final WorkforceAdmission admission;
  private final FacilityProfileService service;
+ private final FacilityZones zones=FacilityZones.from(System.getenv(),"MEDICURIA_OPERATIONS_","",java.time.Clock.systemUTC());
+ /** The saved profile with the live M02 time zone, which is never stored here. Null while M02 is not connected or cannot be read. */
+ public record View(boolean configured,long version,FacilityProfileService.Values values,String changedBy,String changedAt,String timeZone){}
  public FacilityProfileApi(WorkforceAdmission admission,FacilityProfileService service){this.admission=admission;this.service=service;}
  @GetMapping("/facility-profile")
- public ResponseEntity<FacilityProfileService.Profile> current(@AuthenticationPrincipal Jwt jwt){
-  return ResponseEntity.ok().header("Cache-Control","no-store").body(service.current(admission.requireAuthoritativeGrant(jwt)));
+ public ResponseEntity<View> current(@AuthenticationPrincipal Jwt jwt){
+  var actor=admission.requireAuthoritativeGrant(jwt);var p=service.current(actor);
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(new View(p.configured(),p.version(),p.values(),p.changedBy(),p.changedAt(),zones.read(actor.cell(),actor.facility()).map(Object::toString).orElse(null)));
  }
  @GetMapping("/facility-profile/history")
  public List<FacilityProfileService.Change> history(@RequestParam(defaultValue="20")int limit,@AuthenticationPrincipal Jwt jwt){

@@ -32,4 +32,4 @@ medicuria:
     issuer: ${MEDICURIA_ANALYTICS_OIDC_ISSUER}
     audience: ${MEDICURIA_ANALYTICS_OIDC_AUDIENCE}
     db-runtime-role: ${MEDICURIA_ANALYTICS_DB_RUNTIME_ROLE:medicuria_analytics_runtime}
-    facility-zone: ${MEDICURIA_ANALYTICS_FACILITY_ZONE:UTC}
+    facility-zone: ${MEDICURIA_ANALYTICS_FACILITY_ZONE:}

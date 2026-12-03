@@ -34,7 +34,7 @@ import org.springframework.security.web.SecurityFilterChain;
  * permissions and the services against PostgreSQL 18.x as the restricted runtime role. Only the key source differs from production.
  * Opt-in via MEDICURIA_NUTRITION_PG_TEST=1. SYNTHETIC data only.
  */
-@SpringBootTest(classes={Api.class,Platform.Errors.class,Db.class,Safety.class,OrderService.class,ProductionService.class,DeliveryService.class,
+@SpringBootTest(classes={Api.class,Platform.Errors.class,Db.class,FacilitySettings.class,Safety.class,OrderService.class,ProductionService.class,DeliveryService.class,
  WorklistService.class,PrintService.class,NutritionJwtHttpIntegrationTest.Cfg.class},webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,
  properties={"medicuria.nutrition.db-runtime-role=medicuria_nutrition_runtime","medicuria.nutrition.allergy-max-age-hours=24","medicuria.nutrition.meal-window-minutes=120"})
 class NutritionJwtHttpIntegrationTest {

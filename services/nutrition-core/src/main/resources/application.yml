@@ -29,4 +29,4 @@ medicuria:
     db-runtime-role: ${MEDICURIA_NUTRITION_DB_RUNTIME_ROLE:medicuria_nutrition_runtime}
     allergy-max-age-hours: ${MEDICURIA_NUTRITION_ALLERGY_MAX_AGE_HOURS}
     meal-window-minutes: ${MEDICURIA_NUTRITION_MEAL_WINDOW_MINUTES}
-    facility-zone: ${MEDICURIA_NUTRITION_FACILITY_ZONE:UTC}
+    facility-zone: ${MEDICURIA_NUTRITION_FACILITY_ZONE:}

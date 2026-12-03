@@ -387,7 +387,7 @@
         "heading": "Totals",
         "fields": [
           "Gross",
-          "Net XAF and employer details"
+          "Net pay, currency and employer details"
         ]
       }
     ],

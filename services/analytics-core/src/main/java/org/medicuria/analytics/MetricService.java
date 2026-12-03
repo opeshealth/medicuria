@@ -168,14 +168,14 @@ public class MetricService {
    }else{
     List<Fact> facts=new ArrayList<>();
     for(Map<String,Object> f:db.rows("SELECT entity_key,occurred_at,data FROM medicuria_analytics.facts WHERE source_id=? AND occurred_at>=? AND occurred_at<?",src.get("id"),
-      Timestamp.from(r.periodStart().minusDays(1).atStartOfDay(db.zone).toInstant()),Timestamp.from(r.periodEnd().plusDays(2).atStartOfDay(db.zone).toInstant()))){
+      Timestamp.from(r.periodStart().minusDays(1).atStartOfDay(db.zone()).toInstant()),Timestamp.from(r.periodEnd().plusDays(2).atStartOfDay(db.zone()).toInstant()))){
      @SuppressWarnings("unchecked") Map<String,Object> data=(Map<String,Object>)f.get("data");
      facts.add(new Fact((String)f.get("entityKey"),Instant.parse((String)f.get("occurredAt")),data));
     }
     String wm=db.one("SELECT max(occurred_at) AS wm FROM medicuria_analytics.facts WHERE source_id=?",src.get("id")).get("wm") instanceof String s?s:null;
     if(wm!=null){watermark=Instant.parse(wm);stale=watermark.plusSeconds(((Number)src.get("maxStalenessMinutes")).longValue()*60).isBefore(db.clock.instant());}
     @SuppressWarnings("unchecked") Map<String,Object> def=(Map<String,Object>)md.get("definition");
-    results=Domain.compute(def,facts,r.periodStart(),r.periodEnd(),db.zone,effectiveMinCell);
+    results=Domain.compute(def,facts,r.periodStart(),r.periodEnd(),db.zone(),effectiveMinCell);
    }
    int written=0;
    for(GroupResult g:results){

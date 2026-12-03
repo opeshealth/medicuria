@@ -1,4 +1,5 @@
 "use client";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useEffect,useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,styles,toneFor,useAn,useLoad} from "./ui";
 import {call,newKey} from "../../lib/analytics/client";
@@ -17,6 +18,7 @@ const EMPTY={sourceKey:"",name:"",domain:"",ownerRef:"",contractVersion:"1",requ
 
 /** Maker-checker registration of the feeds that supply M28, and the worker settings of the facility. M28 issues the identifier and the credential; the credential never reaches a browser. */
 export default function FeedSources(){
+ useFacilityProfile();
  const {t,lang}=useAn();
  const [f,setF]=useState(EMPTY);
  const [pending,setPending]=useState<{kind:Kind;source:Source}|null>(null);const [note,setNote]=useState("");
@@ -53,7 +55,7 @@ export default function FeedSources(){
  const setWhy=!set||!intIn(set.runIntervalSeconds,10,3600)||!intIn(set.overlapMinutes,1,1440)||!intIn(set.batchSize,1,500)||!intIn(set.maxPages,1,1000)?t("fs.settingBounds"):null;
  const saveSettings=()=>set&&saved&&act(call("POST","feed-settings",{body:{expectedVersion:saved.version,runIntervalSeconds:Number(set.runIntervalSeconds),overlapMinutes:Number(set.overlapMinutes),
   batchSize:Number(set.batchSize),maxPages:Number(set.maxPages)},key:newKey()}),t("fs.settingsSaved"));
- const when=(v?:string|null)=>v?new Date(v).toLocaleString(lang==="fr"?"fr-FR":"en-GB"):t("common.none");
+ const when=(v?:string|null)=>v?showTime(v):t("common.none");
  const statusText={PENDING:t("fs.pending"),VERIFIED:t("fs.verified"),SUSPENDED:t("fs.paused")};
  const input=(id:keyof typeof EMPTY,label:string,max:number,locked=false)=><Field id={`fs-${id}`} label={label}>
   <input id={`fs-${id}`} className={styles.input} maxLength={max} readOnly={locked} value={f[id]} onChange={e=>setF({...f,[id]:e.target.value})}/></Field>;

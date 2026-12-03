@@ -40,7 +40,7 @@ class GovernancePgIntegrationTest {
    for(String f:List.of("V001__m30_clinical_content.sql","V002__m30_retirement.sql","V004__m30_clinical_governance.sql"))s.execute(Files.readString(Path.of("db","migration",f)));
   }
   var rds=new DriverManagerDataSource(url,"medicuria_content_runtime","m30-ci-only");runtime=new JdbcTemplate(rds);
-  svc=new GovernanceService(new Db(runtime,JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"medicuria_content_runtime","UTC"));
+  svc=new GovernanceService(new Db(runtime,JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"medicuria_content_runtime"));
   author=a(authorId,Perm.GOV_SUBMIT,Perm.GOV_READ,Perm.GOV_DECIDE,Perm.COMPETENCY_VERIFY);
   reviewer=a(reviewerId,Perm.GOV_DECIDE,Perm.GOV_READ,Perm.COMPETENCY_VERIFY);
   registrar=a(registrarId,Perm.COMPETENCY_VERIFY,Perm.GOV_READ,Perm.GOV_REVOKE);

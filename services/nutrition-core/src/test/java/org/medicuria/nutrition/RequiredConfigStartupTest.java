@@ -36,7 +36,7 @@ class RequiredConfigStartupTest {
     @org.springframework.beans.factory.annotation.Value("${medicuria.nutrition.db-runtime-role}")String role,
     @org.springframework.beans.factory.annotation.Value("${medicuria.nutrition.allergy-max-age-hours}")long a,
     @org.springframework.beans.factory.annotation.Value("${medicuria.nutrition.meal-window-minutes}")long w,
-    @org.springframework.beans.factory.annotation.Value("${medicuria.nutrition.facility-zone:UTC}")String z){return new Db(j,m,t,c,role,a,w,z);}
+    @org.springframework.beans.factory.annotation.Value("${medicuria.nutrition.facility-zone:}")String z){return new Db(j,m,t,c,role,a,w,z);}
  }
 
  static ApplicationContextRunner runner(String... props){

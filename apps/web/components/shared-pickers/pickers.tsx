@@ -1,4 +1,5 @@
 "use client";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useEffect,useState} from "react";
 import {bff,uuid} from "../../lib/clinical-bff";
 
@@ -27,7 +28,7 @@ const text={
   caseEmpty:"Aucun dossier de triage visible dans votre périmètre de soins.",caseDenied:"Votre rôle ne permet pas de voir la file de triage.",caseFail:"File de triage indisponible.",caseTrunc:"La liste a été tronquée par le service ; tous les dossiers ne sont pas affichés.",arrived:"arrivée"}
 } as const;
 const box={display:"grid",gap:"0.3rem"} as const;
-const when=(v:string|null|undefined,lang:PickerLocale)=>{if(!v)return "—";const d=new Date(v);return Number.isFinite(d.getTime())?d.toLocaleString(lang==="fr"?"fr-FR":"en-GB"):"—";};
+const when=(v:string|null|undefined,lang:PickerLocale)=>{if(!v)return "—";return showTime(v);};
 
 /** Picks one patient by keyed name search or from the facility list. onChange receives the canonical patient id. */
 export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=false,"aria-describedby":describedBy}:{id:string;value:string;onChange:(patientId:string)=>void;lang?:PickerLocale;label?:string;includeMerged?:boolean;"aria-describedby"?:string}){
@@ -75,6 +76,7 @@ export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=f
 
 /** Picks one encounter of the chosen patient from the worklist index. */
 export function EncounterPicker({id,patient,value,onChange,lang="en",label,onLoaded}:{id:string;patient:string;value:string;onChange:(encounterId:string)=>void;lang?:PickerLocale;label?:string;onLoaded?:(rows:EncounterRow[])=>void}){
+ useFacilityProfile();
  const t=text[lang];
  const [result,setResult]=useState<{patient:string;rows:EncounterRow[];note:string;ready:boolean}>({patient:"",rows:[],note:"",ready:false});
  useEffect(()=>{
@@ -130,6 +132,7 @@ export function WardPicker({id,value,onChange,lang="en",label}:{id:string;value:
 
 /** Picks one triage case from the facility queue. Delivers the row so the patient and case travel together. */
 export function TriageCasePicker({id,value,onChange,lang="en",label}:{id:string;value:string;onChange:(row:TriageRow|null)=>void;lang?:PickerLocale;label?:string}){
+ useFacilityProfile();
  const t=text[lang];
  const [rows,setRows]=useState<TriageRow[]>([]),[note,setNote]=useState(""),[truncated,setTruncated]=useState(false);
  useEffect(()=>{let live=true;void (async()=>{

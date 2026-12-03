@@ -21,7 +21,7 @@ function Inner(){
  const {t,lang}=useContent();
  const [status,setStatus]=useState("IN_REVIEW");const [page,setPage]=useState(0);
  const [sel,setSel]=useState<string|null>(null);
- const [rv,setRv]=useState({role:"CLINICAL",approve:true,reason:"",days:30});
+ const [rv,setRv]=useState({role:"CLINICAL",approve:true,reason:"",days:""});
  const [retiring,setRetiring]=useState(false);const [retireReason,setRetireReason]=useState("");
  const [revokeFor,setRevokeFor]=useState<string|null>(null);const [revokeReason,setRevokeReason]=useState("");
  const [failure,setFailure]=useState<Failure|null>(null);const [done,setDone]=useState<string|null>(null);const [busy,setBusy]=useState(false);
@@ -37,7 +37,8 @@ function Inner(){
   ok?.();list.reload();detail.reload();
  }
  const why=(allowed:string[]):string|null=>!p?t("disabled.select"):allowed.includes(p.status)?null:t("disabled.status",{status:enumLabel(lang,"package",p.status)});
- const reviewReason=why(["IN_REVIEW"])??(!rv.reason.trim()?t("err.reason_required"):rv.days<1||rv.days>365?t("disabled.input"):null);
+ const limit=useLoad<{approvalMaxDays:number}>(x=>call("GET","governance/settings",{signal:x}),[]),maxDays=Math.min(365,limit.data?.approvalMaxDays??365),days=Number(rv.days);
+ const reviewReason=why(["IN_REVIEW"])??(!rv.reason.trim()?t("err.reason_required"):!Number.isInteger(days)||days<1||days>maxDays?t("disabled.input"):null);
 
  return <div className={styles.cols}>
   <section className={styles.panel} aria-label={t("ap.queue")}>
@@ -94,11 +95,11 @@ function Inner(){
         {["CLINICAL","POLICY"].map(r=><option key={r} value={r}>{enumLabel(lang,"role",r)}</option>)}</select></Field>
        <Field id="rv-dec" label={t("ap.decision")}><select id="rv-dec" className={styles.input} value={rv.approve?"A":"R"} onChange={e=>setRv({...rv,approve:e.target.value==="A"})}>
         <option value="A">{t("ap.approve")}</option><option value="R">{t("ap.reject")}</option></select></Field>
-       <Field id="rv-days" label={t("ap.validFor")}><input id="rv-days" type="number" min={1} max={365} className={styles.input} value={rv.days} onChange={e=>setRv({...rv,days:Number(e.target.value)})}/></Field>
+       <Field id="rv-days" label={t("ap.validFor")}><input id="rv-days" type="number" min={1} max={maxDays} className={styles.input} value={rv.days} onChange={e=>setRv({...rv,days:e.target.value})}/></Field>
        <Field id="rv-why" label={t("common.reason")} wide><input id="rv-why" className={styles.input} maxLength={500} value={rv.reason} onChange={e=>setRv({...rv,reason:e.target.value})}/></Field>
       </div>
       <div className={styles.actions}><ActionButton label={t("ap.record")} tone={rv.approve?"primary":"danger"} reason={reviewReason} busy={busy}
-       onClick={()=>void run(()=>call("POST",`packages/${p.id}/review`,{body:{expectedVersion:p.version,role:rv.role,approve:rv.approve,reason:rv.reason.trim(),validForDays:rv.days}}),()=>{setRv({...rv,reason:""});setDone(t("ap.record"));})}/></div>
+       onClick={()=>void run(()=>call("POST",`packages/${p.id}/review`,{body:{expectedVersion:p.version,role:rv.role,approve:rv.approve,reason:rv.reason.trim(),validForDays:days}}),()=>{setRv({...rv,reason:""});setDone(t("ap.record"));})}/></div>
      </form>
      <h3>{t("ap.approvals")}</h3>
      {(p.approvals??[]).length===0?<p>{t("common.none")}</p>:<ul className={styles.list}>{p.approvals!.map(a=><li key={a.id} className={styles.card}>

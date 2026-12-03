@@ -13,6 +13,7 @@ None of these exist in this repository, and none may be invented. The chart refu
 | `*.image.repository`, `*.image.digest` | Built and scanned images, by sha256 digest |
 | `web.host`, `clinicalCore.host`, `services.<name>.host` | Public DNS names under the edge certificate |
 | `cell.id`, `cell.tenantId`, `cell.facilityId`, `cell.facilityZone` | Cell scope: canonical UUIDs and an IANA zone |
+| `facilityTime.clientIds.<analytics-core, nutrition-core or operations-core>` | Optional: the service account that reads the facility time zone from M02, with permission `m02:read`. Its secret is `m02-client-secret` in the Secret of that service |
 
 ## Database (PostgreSQL 18.6 with verified TLS)
 

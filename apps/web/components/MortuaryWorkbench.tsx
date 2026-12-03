@@ -1,5 +1,6 @@
 "use client";
 
+import {showTime,useFacilityProfile} from "../lib/facility-profile";
 import {ModuleSettingsPanel} from "./settings/ModuleSettingsPanel";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import Link from "next/link";
@@ -138,12 +139,13 @@ function message(error:unknown,language:"en"|"fr"="en"){
 function readableDate(value:string|null){
  if(!value)return "—";
  const date=new Date(value);
- return Number.isFinite(date.getTime())?date.toLocaleString():"—";
+ return showTime(date);
 }
 function personRef(id:string){return id.length>18?id.slice(0,8)+"…"+id.slice(-5):id;}
 export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
  screenId:string;name:string;nameFr:string;primaryAction:string
 }){
+ useFacilityProfile();
  const screen=screenId as Screen;
  const {lang:language,change:setLanguage}=useOpsLang();
  const [state,setState]=useState<State>("loading");

@@ -98,6 +98,18 @@ spec:
             - name: MEDICURIA_{{ $f.prefix }}_FACILITY_ZONE
               value: {{ required "cell.facilityZone is required" $root.Values.cell.facilityZone | quote }}
             {{- end }}
+            {{- with (index $root.Values.facilityTime.clientIds $name) }}
+            {{- $m02 := index $root.Values.services "scheduling-core" }}
+            {{- if not (and $m02.enabled $m02.host $m02.oidcAudience) }}{{ fail "facilityTime requires scheduling-core to be enabled with its host and oidcAudience" }}{{ end }}
+            {{- $time := ternary "OPERATIONS" $f.prefix (eq $name "operations-core") }}
+            - {name: MEDICURIA_{{ $time }}_SCHEDULING_BASE_URL, value: {{ printf "https://%s" $m02.host | quote }}}
+            - {name: MEDICURIA_{{ $time }}_SCHEDULING_TOKEN_ENDPOINT, value: {{ include "medicuria.tokenEndpoint" (dict "root" $root "for" "facilityTime") | quote }}}
+            - {name: MEDICURIA_{{ $time }}_SCHEDULING_AUDIENCE, value: {{ $m02.oidcAudience | quote }}}
+            - {name: MEDICURIA_{{ $time }}_SCHEDULING_CLIENT_ID, value: {{ . | quote }}}
+            - name: MEDICURIA_{{ $time }}_SCHEDULING_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef: {name: {{ $secretName }}, key: m02-client-secret}
+            {{- end }}
             {{- range $env, $key := (default dict $f.governed) }}
             - name: {{ $env }}
               value: {{ required (printf "services.%s.governed.%s is required; it is a governed value with no default" $name $key) (index (default dict $v.governed) $key) | quote }}

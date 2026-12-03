@@ -114,6 +114,10 @@ cell:
   facilityId: ""
   facilityZone: ""
 
+# Live facility time zone from M02. A service without a client id here keeps cell.facilityZone (operations-core then shows browser time).
+facilityTime:
+  clientIds: {analytics-core: "", nutrition-core: "", operations-core: ""}
+
 database:
   host: ""
   port: 5432

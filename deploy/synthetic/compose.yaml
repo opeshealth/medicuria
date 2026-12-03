@@ -147,6 +147,7 @@ services:
       MEDICURIA_ANALYTICS_DB_USERNAME: medicuria_analytics_runtime
       MEDICURIA_ANALYTICS_OIDC_ISSUER: *issuer
       MEDICURIA_ANALYTICS_OIDC_AUDIENCE: medicuria-synthetic-analytics
+      MEDICURIA_ANALYTICS_FACILITY_ZONE: UTC
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: analytics-core } }
 
@@ -211,6 +212,7 @@ services:
       MEDICURIA_NUTRITION_DB_USERNAME: medicuria_nutrition_runtime
       MEDICURIA_NUTRITION_OIDC_ISSUER: *issuer
       MEDICURIA_NUTRITION_OIDC_AUDIENCE: medicuria-synthetic-nutrition
+      MEDICURIA_NUTRITION_FACILITY_ZONE: UTC
       MEDICURIA_NUTRITION_ALLERGY_MAX_AGE_HOURS: ${MEDICURIA_NUTRITION_ALLERGY_MAX_AGE_HOURS:-}
       MEDICURIA_NUTRITION_MEAL_WINDOW_MINUTES: ${MEDICURIA_NUTRITION_MEAL_WINDOW_MINUTES:-}
     volumes:

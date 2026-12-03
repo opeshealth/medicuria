@@ -166,3 +166,9 @@ Issue #71 does not gate M24 (it is not one of M07-M13).
 5. The P03 decisions in 3.3, the fetcher ownership in 3.2, and the legal ownership of rule sets in 3.4.
 6. UX09 (clinical safety) stays blocked/unrecorded: no reviewer can be named yet. Run the missing browser/AT/responsive work (UX03-UX05).
 7. Before any statuses move in `registers/acceptance/modules/M24.json`: record commit, command, environment, artifact URL and reviewer for each item.
+
+## Hospital settings and time zone (3 December 2026)
+
+`shift_template_minutes` (default 480, 30 to 960) is a hospital setting in M24-S03: V008, read `m24:roster_read`, change `m24:roster_manage`. Printed pay labels name no currency; a payslip prints the currency of its own record.
+
+Evidence: Tests of 3 December 2026 on PostgreSQL 18.6: nutrition-core 77, analytics-core 46, hr-payroll-core 60, clinical-content-core 36, cell-lifecycle-core 88, operations-core 470, all passed; web type check passed; 185 of 187 web test files passed (identity_pg_tls_runtime needs a TLS database, m05_note_rendering_security fails on Windows path separators). Author-run, synthetic data, not independently reviewed. Rendered browser check and Helm render not run. New French text is unreviewed.

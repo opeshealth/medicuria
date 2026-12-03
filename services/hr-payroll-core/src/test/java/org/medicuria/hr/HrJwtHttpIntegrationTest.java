@@ -36,7 +36,7 @@ import tools.jackson.databind.json.JsonMapper;
  * restricted runtime role with forced RLS and the V002 session-bound maker-checker triggers. Only the key source differs from production.
  * Opt-in via MEDICURIA_HR_PG_TEST=1. SYNTHETIC data only.
  */
-@SpringBootTest(classes={Api.class,Platform.Errors.class,Db.class,StaffService.class,TimeService.class,PayrollService.class,HrJwtHttpIntegrationTest.Cfg.class},
+@SpringBootTest(classes={Api.class,Platform.Errors.class,Db.class,FacilitySettings.class,StaffService.class,TimeService.class,PayrollService.class,HrJwtHttpIntegrationTest.Cfg.class},
  webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,
  properties={"medicuria.hr.db-runtime-role=medicuria_hr_runtime","medicuria.hr.issuer=https://issuer.synthetic.test","medicuria.hr.audience=medicuria-hr","medicuria.hr.facility-zone=UTC","medicuria.hr.min-rest-hours=11"})
 class HrJwtHttpIntegrationTest {

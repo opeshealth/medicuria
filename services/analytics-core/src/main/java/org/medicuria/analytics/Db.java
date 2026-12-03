@@ -32,15 +32,19 @@ public class Db {
  final JsonMapper json;
  final TransactionTemplate tx;
  final Clock clock;
- final ZoneId zone;
+ private final FacilityZones zones;
+ private static final ThreadLocal<Optional<ZoneId>> ZONE=ThreadLocal.withInitial(Optional::empty);
  private final String expectedRole;
 
- public Db(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,Clock clock,
+ @org.springframework.beans.factory.annotation.Autowired public Db(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,Clock clock,
    @Value("${medicuria.analytics.db-runtime-role}")String role,
-   @Value("${medicuria.analytics.facility-zone:UTC}")String zone){
+   @Value("${medicuria.analytics.facility-zone}")String zone){
+  this(jdbc,json,manager,clock,role,FacilityZones.from(System.getenv(),"MEDICURIA_ANALYTICS_",zone,clock));
+ }
+ public Db(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,Clock clock, String role, FacilityZones zones){
   if(!"medicuria_analytics_runtime".equals(role))throw new IllegalStateException("hr_db_role_must_be_least_privileged");
   this.jdbc=jdbc;this.json=json;this.tx=new TransactionTemplate(manager);this.clock=clock;this.expectedRole=role;
-  this.zone=ZoneId.of(zone);
+  this.zones=zones;
  }
 
  public <T> T scoped(Actor actor,Supplier<T> op){
@@ -53,6 +57,10 @@ public class Db {
  }
 
  private <T> T scoped(Actor actor,boolean aggregate,Supplier<T> op){
+  // The zone is read before the transaction, so no database lock waits for M02.
+  Optional<ZoneId> outer=ZONE.get();
+  if(!org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive())ZONE.set(zones.read(actor.cell(),actor.facility()));
+  try{
   return Objects.requireNonNull(tx.execute(t->{
    Boolean safe=jdbc.queryForObject("SELECT session_user=current_user AND rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolbypassrls "+
     "AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication "+
@@ -66,7 +74,10 @@ public class Db {
    jdbc.queryForObject("SELECT set_config('medicuria.analytics_cell',?,true)",String.class,aggregate?"on":"off");
    return op.get();
   }));
+  }finally{ZONE.set(outer);}
  }
+ /** The facility time zone of the current scoped call. Work that needs it stops while it is unknown. */
+ ZoneId zone(){return ZONE.get().orElseThrow(()->new Violation("facility_time_zone_unavailable"));}
 
  String encode(Object o){return json.writeValueAsString(o);}
  Object decode(String s){return json.readValue(s,Object.class);}

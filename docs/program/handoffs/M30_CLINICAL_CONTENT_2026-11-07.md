@@ -65,3 +65,9 @@ Screen: M30-S04, EN and FR. Routes: `/governance/*`. Tables: `governance_compete
 - **Module gates.** This record does not open a module. The existing gates read their own startup configuration, and they stay closed without the approval that Issue #71 asks for. Connecting a gate to this record is a separate, later decision.
 
 Choices and their basis: independent review and evidence per version follow ISO 14971 and the DCB0129 and DCB0160 clinical safety case practice. Competency lasts at most 1096 days and an approval at most 366 days (organisational review cycles, not clinical limits). The hospital sets shorter times in M30-S04 (`/governance/settings`, permission `m30:competency_verify`). They apply to new records at once.
+
+## Hospital settings and time zone (3 December 2026)
+
+The package review form has no suggested period. The reviewer enters it, and `m30.governance.approvalMaxDays` (never above 365 days for a package) bounds the form. No second setting was made. The unused time zone value was removed.
+
+Evidence: Tests of 3 December 2026 on PostgreSQL 18.6: nutrition-core 77, analytics-core 46, hr-payroll-core 60, clinical-content-core 36, cell-lifecycle-core 88, operations-core 470, all passed; web type check passed; 185 of 187 web test files passed (identity_pg_tls_runtime needs a TLS database, m05_note_rendering_security fails on Windows path separators). Author-run, synthetic data, not independently reviewed. Rendered browser check and Helm render not run. New French text is unreviewed.

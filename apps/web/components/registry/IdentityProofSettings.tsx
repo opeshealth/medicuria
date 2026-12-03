@@ -1,4 +1,5 @@
 "use client";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import {bff,reason} from "../../lib/clinical-bff";
 import styles from "../../app/workforce/referrals/referrals.module.css";
@@ -20,6 +21,7 @@ const dict={
 } as const;
 const NUMBERS=["verifiedDays","provisionalDays","presentMinutes","intakeMinutes"] as const;
 export function IdentityProofSettings({lang}:{lang:Locale}){
+ useFacilityProfile();
  const t=dict[lang];
  const [s,setS]=useState<ProofSettings|null>(null),[why,setWhy]=useState(""),[note,setNote]=useState(""),[busy,setBusy]=useState(false);
  const load=useCallback(async()=>{
@@ -43,7 +45,7 @@ export function IdentityProofSettings({lang}:{lang:Locale}){
   return <label key={v} style={{display:"block"}}><input type="checkbox" checked={on} onChange={()=>setS({...s,[key]:all.filter(x=>x===v?!on:s[key].split(",").includes(x)).join(",")})}/> {names[v]}</label>;})}</fieldset>;
  return <section className={styles.panel} aria-labelledby="ps-title" data-m01-proof-settings=""><h2 id="ps-title">{t.title}</h2><p className={styles.muted}>{t.note}</p>
   <p role="status" aria-live="polite">{note}</p>
-  {s&&<><p>{t.version} {s.version}{s.changedAt?" · "+new Date(s.changedAt).toLocaleString(lang==="fr"?"fr-FR":"en-GB"):" · "+t.standard}</p>
+  {s&&<><p>{t.version} {s.version}{s.changedAt?" · "+showTime(s.changedAt):" · "+t.standard}</p>
    <div className={styles.grid}>{NUMBERS.map(k=><label key={k} className={styles.field} htmlFor={"ps-"+k}>{t[k]}<input id={"ps-"+k} type="number" min={1} value={s[k]||""} onChange={e=>setS({...s,[k]:Number(e.target.value)})}/></label>)}</div>
    {boxes("verifiedPurposes",PURPOSES,t.purposes,t.needVerified)}{boxes("evidenceKinds",KINDS,t.kindNames,t.kinds)}
    <label className={styles.field} htmlFor="ps-types">{t.types}<textarea id="ps-types" rows={7} maxLength={4000} spellCheck={false} value={s.documentTypes} onChange={e=>setS({...s,documentTypes:e.target.value})}/></label>

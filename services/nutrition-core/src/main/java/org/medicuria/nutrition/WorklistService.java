@@ -89,7 +89,7 @@ public class WorklistService {
   List<String> out=new ArrayList<>();
   if(r.get("orderId")==null)out.add("DIET_UNKNOWN");
   else{
-   List<String> c=safety.check(a,patient,(UUID)r.get("orderId"),null,LocalDate.ofInstant(now,db.zone),MealType.LUNCH,true);
+   List<String> c=safety.check(a,patient,(UUID)r.get("orderId"),null,LocalDate.ofInstant(now,db.zone()),MealType.LUNCH,true);
    c.stream().filter(x->!x.equals("FASTING_ACTIVE")).forEach(out::add);
   }
   if(r.get("fastingReason")!=null)out.add("FASTING_ACTIVE");

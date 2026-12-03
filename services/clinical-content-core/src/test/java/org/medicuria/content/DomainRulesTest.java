@@ -42,7 +42,7 @@ class DomainRulesTest {
   Map<String,Object> v=json.readValue(java.nio.file.Files.readString(java.nio.file.Path.of("..","..","contracts","m30-rule-engine-vectors.json")),Map.class);
   var def=(Map<String,Object>)v.get("definition");
   assertEquals(List.of(),Domain.validateDefinition(def));
-  var packages=new PackageService(new Db(null,json,null,java.time.Clock.systemUTC(),"medicuria_content_runtime","UTC"));
+  var packages=new PackageService(new Db(null,json,null,java.time.Clock.systemUTC(),"medicuria_content_runtime"));
   assertEquals(v.get("canonicalSha256"),Domain.sha256(packages.canon(def)));
   for(Object o:(List<Object>)v.get("cases")){
    var c=(Map<String,Object>)o;Map<String,Object> got=new LinkedHashMap<>();

@@ -53,3 +53,9 @@ Pre-flight: no M38/M39/M40 branch, PR or code existed before this work. Files of
 
 ## Integration instructions
 * Other modules must not read `medicuria_fleet` tables. Proposed register values (registers are owned elsewhere and not edited): `M39-S01..S05 code_status: implemented_unreviewed, review: pending`.
+
+## Hospital settings and time zone (3 December 2026)
+
+The unused time zone value was removed. Screens show times in the facility time zone.
+
+Evidence: Tests of 3 December 2026 on PostgreSQL 18.6: nutrition-core 77, analytics-core 46, hr-payroll-core 60, clinical-content-core 36, cell-lifecycle-core 88, operations-core 470, all passed; web type check passed; 185 of 187 web test files passed (identity_pg_tls_runtime needs a TLS database, m05_note_rendering_security fails on Windows path separators). Author-run, synthetic data, not independently reviewed. Rendered browser check and Helm render not run. New French text is unreviewed.

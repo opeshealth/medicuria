@@ -1,4 +1,5 @@
 "use client";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {PatientPicker} from "../shared-pickers/pickers";
 import {RefusalState} from "../app-shell/RefusalState";
@@ -33,9 +34,10 @@ const dict={
   idle:"Aucune consultation provisionnée pour le moment.",saving:"Envoi",done:"Consultation provisionnée :",denied:"Introuvable, ou votre rôle ne permet pas de provisionner des consultations.",conflict:"Cette consultation existe déjà. Rien n'a été modifié.",invalid:"Vérifiez les valeurs saisies.",failed:"Le résultat ne peut pas être confirmé. Conservez le patient sélectionné et réessayez ou consultez la liste.",
   PLANNED:"Planifiée",ACTIVE:"Active",DISCHARGE_PLANNED:"Sortie planifiée",DISCHARGED:"Sortie",notCertified:"Non certifié cliniquement ; preuves d'ingénierie synthétiques uniquement."}
 } as const;
-const time=(v:string|null)=>v?new Date(v).toLocaleString():"—";
+const time=(v:string|null)=>v?showTime(v):"—";
 
 export function EncounterWorklist(){
+ useFacilityProfile();
  const [lang,setLang]=useShellLanguage(),t=dict[lang];
  const [items,setItems]=useState<Item[]>([]),[next,setNext]=useState<string|null>(null),[view,setView]=useState<View>("loading"),[filter,setFilter]=useState("");
  const [patient,setPatient]=useState(""),[provision,setProvision]=useState<Provision>("idle"),[created,setCreated]=useState("");

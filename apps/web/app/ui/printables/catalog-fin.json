@@ -34,7 +34,7 @@
         "fields": [
           "Service code and description",
           "Quantity",
-          "Unit price XAF",
+          "Unit price and currency",
           "Discount and tax policy",
           "Total"
         ]
@@ -76,7 +76,7 @@
         "id": "s02",
         "heading": "Payment",
         "fields": [
-          "Amount in XAF",
+          "Amount and currency",
           "Payment method",
           "Reference and reconciliation status",
           "Refund/void status"

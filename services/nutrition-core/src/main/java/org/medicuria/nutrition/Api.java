@@ -14,14 +14,15 @@ import org.medicuria.nutrition.domain.Domain.*;
 @RequestMapping("/api/v1/nutrition")
 public class Api {
  private final Clock clock;
+ private final FacilitySettings settings;
  private final OrderService orders;
  private final ProductionService production;
  private final DeliveryService delivery;
  private final WorklistService worklist;
  private final PrintService printing;
 
- public Api(Clock clock,OrderService orders,ProductionService production,DeliveryService delivery,WorklistService worklist,PrintService printing){
-  this.clock=clock;this.orders=orders;this.production=production;this.delivery=delivery;this.worklist=worklist;this.printing=printing;
+ public Api(Clock clock,OrderService orders,ProductionService production,DeliveryService delivery,WorklistService worklist,PrintService printing,FacilitySettings settings){
+  this.settings=settings;this.clock=clock;this.orders=orders;this.production=production;this.delivery=delivery;this.worklist=worklist;this.printing=printing;
  }
  private Actor actor(Jwt jwt){return org.medicuria.nutrition.Platform.actorFrom(jwt,clock.instant());}
  private static UUID key(String header){
@@ -33,6 +34,10 @@ public class Api {
  }
  private static <T> ResponseEntity<T> ok(T body){return ResponseEntity.ok().header("Cache-Control","no-store").body(body);}
  private static <T> T req(T body){if(body==null)throw new Violation("malformed_request");return body;}
+
+ // ---- hospital settings
+ @GetMapping("/facility-settings") public ResponseEntity<Map<String,Object>> settingsView(@AuthenticationPrincipal Jwt j){return ok(settings.view(actor(j)));}
+ @PostMapping("/facility-settings/{settingKey}") public ResponseEntity<Object> settingsChange(@PathVariable String settingKey,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody FacilitySettings.Change b,@AuthenticationPrincipal Jwt j){return out(settings.change(actor(j),key(k),settingKey,req(b)));}
 
  // ----------------------------------------------------------------- consumed clinical contracts
  @PutMapping("/feed/patients/{patient}/context")

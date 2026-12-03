@@ -1,4 +1,5 @@
 "use client";
+import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
 import {useState} from "react";
 import {ActionButton,ActionError,AnFrame,Badge,Empty,Field,FailureView,Loading,Notice,Pager,fmtTime,styles,toneFor,useAn,useLoad} from "./ui";
 import {call,newKey} from "../../lib/analytics/client";
@@ -84,6 +85,7 @@ function Body(){
   </section>
  </>;
 }
+function Settings(){const {lang}=useAn();return <ModuleSettingsPanel base="/api/analytics/proxy/facility-settings" lang={lang}/>;}
 export default function Exports(){
- return <AnFrame active="exports" title="ex.title" intro="ex.intro"><Body/><SuppressionPolicies/></AnFrame>;
+ return <AnFrame active="exports" title="ex.title" intro="ex.intro"><Body/><SuppressionPolicies/><Settings/></AnFrame>;
 }

@@ -10,30 +10,6 @@
  },
  "entries": [
   {
-   "file": "apps/web/app/ui/printables/PrintablePreview.tsx",
-   "kind": "currency",
-   "text": "XAF",
-   "count": 4,
-   "category": "to_fix",
-   "reason": "Print label names one currency. It must print the facility default currency from M29 facility-profile."
-  },
-  {
-   "file": "apps/web/app/ui/printables/catalog-fin.json",
-   "kind": "currency",
-   "text": "XAF",
-   "count": 2,
-   "category": "to_fix",
-   "reason": "Print label names one currency. It must print the facility default currency from M29 facility-profile."
-  },
-  {
-   "file": "apps/web/app/ui/printables/catalog-hr.json",
-   "kind": "currency",
-   "text": "XAF",
-   "count": 1,
-   "category": "to_fix",
-   "reason": "Print label names one currency. It must print the facility default currency from M29 facility-profile."
-  },
-  {
    "file": "apps/web/app/ui/printables/catalog-lab.json",
    "kind": "currency",
    "text": "INR",
@@ -42,28 +18,12 @@
    "reason": "INR here is the laboratory International Normalised Ratio, not the Indian rupee."
   },
   {
-   "file": "apps/web/app/ui/printables/print-profiles.ts",
-   "kind": "currency",
-   "text": "XAF",
-   "count": 16,
-   "category": "to_fix",
-   "reason": "Print label names one currency. It must print the facility default currency from M29 facility-profile."
-  },
-  {
    "file": "apps/web/components/analytics/Analytics.tsx",
    "kind": "duration",
    "text": "90*86400000",
    "count": 1,
    "category": "validation_bound",
    "reason": "Date range of a search form or its upper bound; the user changes it and no rule depends on it."
-  },
-  {
-   "file": "apps/web/components/content/Approvals.tsx",
-   "kind": "duration",
-   "text": "days:30",
-   "count": 1,
-   "category": "to_fix",
-   "reason": "Suggested approval period of 30 days is a hospital governance choice."
   },
   {
    "file": "apps/web/components/fleet/Fleet.tsx",
@@ -80,14 +40,6 @@
    "count": 1,
    "category": "example_text",
    "reason": "Example rule set shown in the editor; payroll uses only the approved rule set stored by the hospital."
-  },
-  {
-   "file": "apps/web/components/hr/Roster.tsx",
-   "kind": "duration",
-   "text": "minutes:\"480",
-   "count": 1,
-   "category": "to_fix",
-   "reason": "New shift template starts at 480 minutes; the suggestion belongs to the hospital shift settings."
   },
   {
    "file": "apps/web/components/imaging/ImagingCommissioning.tsx",
@@ -120,22 +72,6 @@
    "count": 1,
    "category": "validation_bound",
    "reason": "Same upper bound as the server for scheduling one message."
-  },
-  {
-   "file": "apps/web/components/nutrition/Production.tsx",
-   "kind": "duration",
-   "text": "4*3600*1000",
-   "count": 1,
-   "category": "to_fix",
-   "reason": "Suggested meal order cutoff four hours ahead is a hospital choice."
-  },
-  {
-   "file": "apps/web/components/print-marks/print-fr.json",
-   "kind": "currency",
-   "text": "XAF",
-   "count": 30,
-   "category": "to_fix",
-   "reason": "Print label names one currency. It must print the facility default currency from M29 facility-profile."
   },
   {
    "file": "apps/web/components/scheduling/SchedulingWorkbench.tsx",
@@ -266,12 +202,36 @@
    "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
   },
   {
-   "file": "services/analytics-core/src/main/java/org/medicuria/analytics/Db.java",
-   "kind": "time_zone",
-   "text": "${medicuria.analytics.facility-zone:UTC}",
+   "file": "services/analytics-core/src/main/java/org/medicuria/analytics/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
    "count": 1,
-   "category": "to_fix",
-   "reason": "Service reads its facility time zone from the environment. It must use the M02 facility time zone setting."
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/analytics-core/src/main/java/org/medicuria/analytics/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/analytics-core/src/main/java/org/medicuria/analytics/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(3)",
+   "count": 2,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/analytics-core/src/main/java/org/medicuria/analytics/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(60)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
   },
   {
    "file": "services/analytics-core/src/main/java/org/medicuria/analytics/IngestService.java",
@@ -300,14 +260,6 @@
   {
    "file": "services/analytics-core/src/main/java/org/medicuria/analytics/ReportService.java",
    "kind": "duration",
-   "text": "${medicuria.analytics.export-ttl-hours:24}",
-   "count": 1,
-   "category": "to_fix",
-   "reason": "How long a report export can be downloaded is a hospital choice and needs a restart today."
-  },
-  {
-   "file": "services/analytics-core/src/main/java/org/medicuria/analytics/ReportService.java",
-   "kind": "duration",
    "text": "minusDays(1)",
    "count": 1,
    "category": "protocol_constant",
@@ -320,14 +272,6 @@
    "count": 1,
    "category": "technical_timeout",
    "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
-  },
-  {
-   "file": "services/analytics-core/src/main/resources/application.yml",
-   "kind": "time_zone",
-   "text": "${MEDICURIA_ANALYTICS_FACILITY_ZONE:UTC}",
-   "count": 1,
-   "category": "to_fix",
-   "reason": "Service reads its facility time zone from the environment. It must use the M02 facility time zone setting."
   },
   {
    "file": "services/analytics-feed/src/main/java/org/medicuria/analyticsfeed/Feed.java",
@@ -432,14 +376,6 @@
    "count": 1,
    "category": "technical_timeout",
    "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
-  },
-  {
-   "file": "services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/Db.java",
-   "kind": "time_zone",
-   "text": "${medicuria.fleet.facility-zone:UTC}",
-   "count": 1,
-   "category": "to_fix",
-   "reason": "Service reads its facility time zone from the environment. It must use the M02 facility time zone setting."
   },
   {
    "file": "services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/FleetService.java",
@@ -552,30 +488,6 @@
    "count": 2,
    "category": "technical_timeout",
    "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
-  },
-  {
-   "file": "services/cell-lifecycle-core/src/main/resources/application.yml",
-   "kind": "time_zone",
-   "text": "${MEDICURIA_FLEET_FACILITY_ZONE:UTC}",
-   "count": 1,
-   "category": "to_fix",
-   "reason": "Service reads its facility time zone from the environment. It must use the M02 facility time zone setting."
-  },
-  {
-   "file": "services/clinical-content-core/src/main/java/org/medicuria/content/Db.java",
-   "kind": "time_zone",
-   "text": "${medicuria.content.facility-zone:UTC}",
-   "count": 1,
-   "category": "to_fix",
-   "reason": "Service reads its facility time zone from the environment. It must use the M02 facility time zone setting."
-  },
-  {
-   "file": "services/clinical-content-core/src/main/resources/application.yml",
-   "kind": "time_zone",
-   "text": "${MEDICURIA_CONTENT_FACILITY_ZONE:UTC}",
-   "count": 1,
-   "category": "to_fix",
-   "reason": "Service reads its facility time zone from the environment. It must use the M02 facility time zone setting."
   },
   {
    "file": "services/clinical-core/src/main/java/org/medicuria/doseadministration/M36BedsideVerification.java",
@@ -1474,12 +1386,36 @@
    "reason": "Upper bound for a delivery deadline."
   },
   {
-   "file": "services/nutrition-core/src/main/java/org/medicuria/nutrition/Db.java",
-   "kind": "time_zone",
-   "text": "${medicuria.nutrition.facility-zone:UTC}",
+   "file": "services/nutrition-core/src/main/java/org/medicuria/nutrition/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
    "count": 1,
-   "category": "to_fix",
-   "reason": "Service reads its facility time zone from the environment. It must use the M02 facility time zone setting."
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/nutrition-core/src/main/java/org/medicuria/nutrition/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/nutrition-core/src/main/java/org/medicuria/nutrition/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(3)",
+   "count": 2,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/nutrition-core/src/main/java/org/medicuria/nutrition/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(60)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
   },
   {
    "file": "services/nutrition-core/src/main/java/org/medicuria/nutrition/OrderService.java",
@@ -1488,14 +1424,6 @@
    "count": 1,
    "category": "technical_timeout",
    "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
-  },
-  {
-   "file": "services/nutrition-core/src/main/resources/application.yml",
-   "kind": "time_zone",
-   "text": "${MEDICURIA_NUTRITION_FACILITY_ZONE:UTC}",
-   "count": 1,
-   "category": "to_fix",
-   "reason": "Service reads its facility time zone from the environment. It must use the M02 facility time zone setting."
   },
   {
    "file": "services/offline-sync-core/src/main/java/org/medicuria/offline/SyncService.java",
@@ -1520,6 +1448,38 @@
    "count": 1,
    "category": "security_ceiling",
    "reason": "Deployment fallback of the M27 setting identity_max_age_seconds; the ceiling of 120 seconds stays."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(3)",
+   "count": 2,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(60)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
   },
   {
    "file": "services/operations-core/src/main/java/org/medicuria/operations/MaintenanceService.java",
@@ -1580,26 +1540,10 @@
   {
    "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java",
    "kind": "duration",
-   "text": "Duration.ofMinutes(15)",
-   "count": 1,
-   "category": "to_fix",
-   "reason": "Receipt wait and acknowledgement window fallback; duplicates the notification_settings defaults."
-  },
-  {
-   "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java",
-   "kind": "duration",
    "text": "Duration.ofMinutes(2)",
    "count": 1,
    "category": "technical_timeout",
    "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
-  },
-  {
-   "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java",
-   "kind": "duration",
-   "text": "Duration.ofMinutes(30)",
-   "count": 1,
-   "category": "to_fix",
-   "reason": "Receipt wait and acknowledgement window fallback; duplicates the notification_settings defaults."
   },
   {
    "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java",

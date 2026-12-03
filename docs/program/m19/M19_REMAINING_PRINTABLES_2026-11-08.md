@@ -24,3 +24,9 @@ Facility legal and tax wording and layout approval for every printable; thermal-
 
 ## Verification
 PostgreSQL 16.2, not 18.6; CI pending. Database `r5_m19`. Exact counts are in the PR.
+
+## Hospital settings and time zone (3 December 2026)
+
+Finance print labels name no currency. The blank specimen shows the currency of the M29 profile, or an empty line. An issued receipt or invoice prints the currency of its own record.
+
+Evidence: Tests of 3 December 2026 on PostgreSQL 18.6: nutrition-core 77, analytics-core 46, hr-payroll-core 60, clinical-content-core 36, cell-lifecycle-core 88, operations-core 470, all passed; web type check passed; 185 of 187 web test files passed (identity_pg_tls_runtime needs a TLS database, m05_note_rendering_security fails on Windows path separators). Author-run, synthetic data, not independently reviewed. Rendered browser check and Helm render not run. New French text is unreviewed.

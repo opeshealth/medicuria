@@ -244,6 +244,25 @@
       "type": "string"
      }
     }
+   },
+   "CurrentProfile": {
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/Profile"
+     },
+     {
+      "type": "object",
+      "properties": {
+       "timeZone": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "IANA time zone of the facility, read live from M02 and never stored here. Null while M02 is not connected or cannot be read."
+       }
+      }
+     }
+    ]
    }
   }
  },
@@ -265,7 +284,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/Profile"
+         "$ref": "#/components/schemas/CurrentProfile"
         }
        }
       }

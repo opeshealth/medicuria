@@ -27,8 +27,7 @@ public final class NotificationDeliveryService {
  private static final Logger LOG=LoggerFactory.getLogger(NotificationDeliveryService.class);
  private static final Set<String> STATES=Set.of("QUEUED","SENT","DELIVERED","ACKNOWLEDGED","FAILED",
   "RETRYING","ESCALATED","DEAD_LETTERED");
- private static final Duration RECEIPT_WAIT=Duration.ofMinutes(15),ACK_WINDOW=Duration.ofMinutes(30),
-  BACKPRESSURE=Duration.ofMinutes(2),CONFIG_WAIT=Duration.ofMinutes(10),SKEW=Duration.ofMinutes(5);
+ private static final Duration BACKPRESSURE=Duration.ofMinutes(2),CONFIG_WAIT=Duration.ofMinutes(10),SKEW=Duration.ofMinutes(5);
  private final OperationsStore store;
  private final JdbcTemplate jdbc;
  private final OperationsConnectorService connector;
