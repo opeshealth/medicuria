@@ -75,8 +75,8 @@ def exercise(args, work, port, admin):
     write_json(registry_path, registry)
     write_json(active, config)
     env = {**os.environ, "SYNQORIA_AUDIT_RELAY_SOURCES": str(registry_path), "SYNQORIA_AUDIT_RELAY_CONFIG": str(active)}
-    def relay(*mode):
-        return run([args.java, "-jar", args.relay_jar, *mode], env=env)
+    def relay(*mode, expected=0):
+        return run([args.java, "-jar", args.relay_jar, *mode], env=env, expected=expected)
     def verify(status, code):
         result = run([args.cli, "audit-relay", "verify", "--approved-config", approved, "--relay-config", active,
                       "--source-registry", registry_path, "--json"], stdin=status, expected=code)
@@ -86,15 +86,15 @@ def exercise(args, work, port, admin):
         connection.execute(authority, prepare=False)
 
     write_json(active, {**config, "sources": []})
-    if "SOURCE_NOT_CONFIGURED" not in relay("run-once").stderr:
-        raise RuntimeError("relay did not exercise the omitted source")
-    empty = relay("status").stdout
-    assert json.loads(empty) == []
-    omitted = verify(empty, 3)
+    assert "relay_sources_not_configured" in relay("run-once", expected=78).stderr
+    assert "relay_sources_not_configured" in relay("status", expected=78).stderr
+    omitted = verify("[]", 3)
     assert omitted["observedExpectedStreams"] == 0 and len(omitted["gaps"]) == 2
-    print("Omitted source: normal relay status exited 0 with no streams; SEDM refused both missing facility pairs.")
+    print("Omitted source: live worker refused its empty configuration; SEDM refused both absent pairs.")
 
     write_json(active, config)
+    waiting = json.loads(relay("status", expected=2).stdout)
+    assert len(waiting) == 2 and all(row["lastError"] == "SOURCE_NOT_POLLED" for row in waiting)
     attempt = relay("run-once")
     assert "SOURCE_CAPTURE_FAILED" not in attempt.stderr
     two = relay("status").stdout
@@ -103,7 +103,8 @@ def exercise(args, work, port, admin):
     print("Quiet authorized source: two facilities observed after real successful reads of the empty FORCE-RLS source.")
 
     write_json(active, {**config, "sources": []})
-    stale = verify(relay("status").stdout, 3)
+    assert "relay_sources_not_configured" in relay("status", expected=78).stderr
+    stale = verify(two, 3)
     assert stale["observedExpectedStreams"] == 2 and all("SOURCE_NOT_CONFIGURED" in g["reasons"] for g in stale["gaps"])
     print("Stale persisted streams: active configuration lost its reader; both previously created streams refused.")
 
@@ -111,9 +112,11 @@ def exercise(args, work, port, admin):
     with psycopg.connect(**database, autocommit=True) as connection:
         connection.execute("REVOKE SELECT ON synqoria_privacy.audit_events FROM synqoria_audit_relay_reader")
     assert "SOURCE_CAPTURE_FAILED" in relay("run-once").stderr
-    outage = verify(relay("status").stdout, 0)
+    failed = relay("status", expected=2).stdout
+    assert all(r["lastFailedPollAt"] and r["lastSuccessfulPollAt"] for r in json.loads(failed))
+    outage = verify(failed, 0)
     assert outage["coverageState"] == "COVERAGE_OBSERVED" and outage["sourcePollFreshness"] == "UNVERIFIED"
-    print("Reader outage after capture: relay logged failed reads while status still exited 0; successful-poll freshness remains unverified.")
+    print("Reader outage after capture: live status exited 2 with persisted failure and last-success times in both scopes.")
     with psycopg.connect(**database, autocommit=True) as connection:
         connection.execute(authority, prepare=False)
     assert "SOURCE_CAPTURE_FAILED" not in relay("run-once").stderr
