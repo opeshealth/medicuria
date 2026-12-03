@@ -363,12 +363,32 @@ public class DispenseService {
   db.scoped(a,()->db.one("SELECT dispense_id FROM "+S+"handovers WHERE dispense_id=?",id));
   return new Reply(200,m("dispenseId",id,"m08Confirmed",confirmToM08(a,key,id)));
  }
- /** Contract 4.5, after the local outcome committed. Returns whether M08 accepted it. */
- boolean resolveStopAtM08(Actor a,UUID id,boolean occurred){
-  var tickets=db.scoped(a,()->db.rows("SELECT ticket_id FROM "+S+"release_tickets WHERE dispense_id=? AND status='CONSUMED'",id));
-  if(tickets.isEmpty())return false;
-  try{authority.resolveStop(a,ReleaseAuthority.commandId(id,"stop-resolution"),Db.uuid(tickets.getFirst().get("ticketId")),id,occurred);return true;}
-  catch(RuntimeException e){return false;}
+ /** Section 4.5 has one idempotent command per dispense. The peer authenticates the current caller,
+  * while the message names the original resolver even when another shift retries it. */
+ boolean resolveStopAtM08(Actor a,UUID key,UUID id){
+  Map<String,Object> row=db.scoped(a,()->{
+   Map<String,Object> d=lock(id);
+   if(d.get("m08StopConfirmedAt")!=null)return m("confirmed",true);
+   // The local audit sequence orders resolutions even if their timestamps coincide. Older deployments
+   // already wrote these audit events and the immutable physical handover, so they are recoverable too.
+   var resolvers=db.rows("SELECT audit.actor_id FROM "+S+"audit_events audit JOIN "+S+"dispense_exceptions ex ON ex.cell_id=audit.cell_id AND ex.facility_id=audit.facility_id AND ex.exception_id=audit.aggregate_id "+
+    "WHERE ex.dispense_id=? AND ex.kind='STOP_REQUESTED' AND ex.status='RESOLVED' AND audit.aggregate_type='EXCEPTION' AND audit.action='RESOLVED' ORDER BY audit.seq LIMIT 1",id);
+   if(resolvers.isEmpty())throw new Violation("invalid_transition");
+   db.jdbc.update("UPDATE "+S+"dispenses SET m08_stop_attempted_at=? WHERE dispense_id=?",db.ts(db.now()),id);
+   var ticket=db.rows("SELECT ticket_id FROM "+S+"release_tickets WHERE dispense_id=? AND status IN ('CONSUMED','CONSUMING')",id);
+   boolean occurred=!db.rows("SELECT 1 FROM "+S+"handovers WHERE dispense_id=?",id).isEmpty();
+   if(ticket.isEmpty()||(!occurred&&!"RESERVATION_RELEASED".equals(d.get("status"))))return m("confirmed",false);
+   return m("ticket",ticket.getFirst().get("ticketId"),"resolvedBy",resolvers.getFirst().get("actorId"),"occurred",occurred);
+  });
+  if(row.containsKey("confirmed"))return Boolean.TRUE.equals(row.get("confirmed"));
+  try{
+   authority.resolveStop(a,ReleaseAuthority.commandId(id,"stop-resolution"),Db.uuid(row.get("ticket")),id,(boolean)row.get("occurred"),Db.uuid(row.get("resolvedBy")));
+  }catch(RuntimeException unavailable){return false;}
+  return db.scoped(a,()->{
+   int changed=db.jdbc.update("UPDATE "+S+"dispenses SET m08_stop_confirmed_at=? WHERE dispense_id=? AND m08_stop_confirmed_at IS NULL",db.ts(db.now()),id);
+   if(changed==1)db.audit(a,key,"DISPENSE",id,"M08_STOP_CONFIRMED",null,null,m("resolvedBy",row.get("resolvedBy"),"handoverOccurred",row.get("occurred")));
+   return true;
+  });
  }
 
  /** Closes a completed dispense: a different person from the one who handed over, with no unresolved exception. */
