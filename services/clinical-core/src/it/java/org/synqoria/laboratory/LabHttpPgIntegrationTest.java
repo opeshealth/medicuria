@@ -34,12 +34,13 @@ final class LabHttpPgIntegrationTest {
   var session = new TrustedSessionAdmission(t -> {
    UUID a = actors.get(t);
    return a == null ? Optional.empty() : Optional.of(new TrustedSessionAdmission.VerifiedIdentity("synthetic-issuer", "synqoria-tests", a, fx.tenant, a.equals(elsewhere) ? fx.fac2 : fx.fac, now.minusSeconds(60), now.plusSeconds(600), true, false));
-  }, id -> Optional.of(new TrustedSessionAdmission.Privileges(caps(id.actor()), Set.of(), true, true)), "synthetic-issuer", "synqoria-tests");
+  }, id -> Optional.of(new TrustedSessionAdmission.Privileges(facilityStaff(caps(id.actor())), Set.of(), true, true)), "synthetic-issuer", "synqoria-tests");
   server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
   server.createContext("/", new LabHttpHandler(new BearerAdmission(session), a -> fx.scoped(a), Clock.systemUTC(), fx.gate));
   server.start();
   base = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
  }
+ private static Set<String> facilityStaff(Set<String> caps) { var all = new HashSet<>(caps); all.add(LabKernel.FACILITY); return all; }
  private Set<String> caps(UUID a) {
   if (a.equals(maker)) return Set.of("lab:config_propose", "lab:read");
   if (a.equals(checker)) return Set.of("lab:config_review", "lab:read");
@@ -72,7 +73,7 @@ final class LabHttpPgIntegrationTest {
    // configuration ships empty
    assertEquals("{\"versions\":[]}", call("GET", "/config/TEST", tok("READ"), null).body());
    assertEquals(422, call("POST", "/orders", tok("CLIN"), "{" + cmd() + ",\"patientId\":\"" + fx.patient() + "\",\"encounterId\":\"" + UUID.randomUUID() + "\",\"priority\":\"ROUTINE\",\"tests\":[\"SYN-T1\"]}").statusCode(), "empty configuration refuses");
-   String cfg = field(post("/config/TEST", tok("MAKER"), "\"testCode\":\"SYN-T1\",\"display\":\"Synthetic test\",\"terminologySystem\":\"urn:synthetic:terminology\",\"terminologyCode\":\"SYN-1\",\"specimenTypeCode\":\"SYN-SPECIMEN\",\"sourceRef\":\"SYNTHETIC-SOURCE-0001\"", 201), "id");
+   String cfg = field(post("/config/TEST", tok("MAKER"), "\"testCode\":\"SYN-T1\",\"display\":\"Synthetic test\",\"requiredAnalytes\":[\"SYN-A1\"],\"terminologySystem\":\"urn:synthetic:terminology\",\"terminologyCode\":\"SYN-1\",\"specimenTypeCode\":\"SYN-SPECIMEN\",\"sourceRef\":\"SYNTHETIC-SOURCE-0001\"", 201), "id");
    post("/config/versions/" + cfg + "/review", tok("MAKER"), "\"decision\":\"ACTIVATE\"", 403);
    post("/config/versions/" + cfg + "/review", tok("CHECKER"), "\"decision\":\"ACTIVATE\"", 201);
    UUID patient = fx.patient();

@@ -44,6 +44,14 @@ public final class LabCriticalService {
    "patientId", patientId.toString(), "recipientId", recipient.toString(), "interpretation", interpretation));
  }
 
+ /**
+  * Who may see and act on an alert: its recipient always (also after the patient left the care list), staff of the patient, facility-wide laboratory staff, and
+  * after the recorded escalation every holder of lab:critical_ack. A patient merged since does not close it. Hazard H05: an alert must not disappear.
+  */
+ private static boolean visible(TrustedAccessContext a, UUID patient, UUID recipient, boolean escalated) {
+  return a.actorId().equals(recipient) || inScope(a, patient) || (escalated && a.capabilities().contains("lab:critical_ack"));
+ }
+
  /** Manual communication attempt (call, page, in person) by laboratory staff; append-only. */
  public Result recordAttempt(TrustedAccessContext a, UUID command, UUID notificationId, String methodCode, String outcomeCode, Instant now) {
   String ref = k.guard(a, "lab:critical_ack");
@@ -52,8 +60,8 @@ public final class LabCriticalService {
   return k.tx(c -> {
    UUID done = k.replay(c, command, "lab.critical.attempt", d);
    if (done != null) return new Result(done, true);
-   Object[] n = one(c, "SELECT status, version FROM lab_critical_notifications WHERE notification_id = ?", r -> new Object[]{r.getString(1), r.getInt(2)}, notificationId);
-   if (n == null) throw new Refused("not_found");
+   Object[] n = one(c, "SELECT status, patient_id, recipient_id, escalated_at FROM lab_critical_notifications WHERE notification_id = ?", r -> new Object[]{r.getString(1), r.getObject(2, UUID.class), r.getObject(3, UUID.class), r.getTimestamp(4)}, notificationId);
+   if (n == null || !visible(a, (UUID) n[1], (UUID) n[2], n[3] != null)) throw new Refused("not_found");
    if (!"OPEN".equals(n[0])) throw new Refused("notification_closed");
    UUID id = UUID.randomUUID();
    exec(c, "INSERT INTO lab_critical_attempts (tenant_id,facility_id,attempt_id,command_id,notification_id,method_code,outcome_code,attempted_by,attempted_at) VALUES (?,?,?,?,?,?,?,?,?)",
@@ -74,8 +82,8 @@ public final class LabCriticalService {
   return k.tx(c -> {
    UUID done = k.replay(c, command, "lab.critical.acknowledge", d);
    if (done != null) return new Result(done, true);
-   Object[] n = one(c, "SELECT status, version, recipient_id, escalated_at FROM lab_critical_notifications WHERE notification_id = ?", r -> new Object[]{r.getString(1), r.getInt(2), r.getObject(3, UUID.class), r.getTimestamp(4)}, notificationId);
-   if (n == null) throw new Refused("not_found");
+   Object[] n = one(c, "SELECT status, version, recipient_id, escalated_at, patient_id FROM lab_critical_notifications WHERE notification_id = ?", r -> new Object[]{r.getString(1), r.getInt(2), r.getObject(3, UUID.class), r.getTimestamp(4), r.getObject(5, UUID.class)}, notificationId);
+   if (n == null || !visible(a, (UUID) n[4], (UUID) n[2], n[3] != null)) throw new Refused("not_found");
    if (!"OPEN".equals(n[0])) throw new Refused("notification_closed");
    if (!a.actorId().equals(n[2]) && n[3] == null) throw new Refused("not_recipient");
    if (exec(c, "UPDATE lab_critical_notifications SET status='ACKNOWLEDGED', version=version+1, acknowledged_by=?, acknowledged_at=?, read_back_confirmed=true, ack_note=? WHERE notification_id=? AND status='OPEN' AND version=?",
@@ -111,7 +119,8 @@ public final class LabCriticalService {
   k.guard(a, "lab:read");
   return k.tx(c -> query(c, "SELECT n.notification_id,n.result_id,n.order_id,n.patient_id,n.recipient_id,n.interpretation,n.status,n.version,n.created_at,n.due_at,n.escalate_to_role_code,n.escalated_at,n.acknowledged_by,n.acknowledged_at,n.read_back_confirmed,"
     + "(SELECT count(*) FROM lab_critical_attempts t WHERE t.notification_id = n.notification_id) FROM lab_critical_notifications n "
-    + (openOnly ? "WHERE n.status = 'OPEN' " : "") + "ORDER BY n.created_at, n.notification_id LIMIT 200",
-    LabRows.map("notificationId", "resultId", "orderId", "patientId", "recipientId", "interpretation", "status", "version", "createdAt", "dueAt", "escalateToRoleCode", "escalatedAt", "acknowledgedBy", "acknowledgedAt", "readBackConfirmed", "attempts")));
+    + "WHERE (? OR n.patient_id = ANY(?) OR n.recipient_id = ? OR (? AND n.escalated_at IS NOT NULL)) " + (openOnly ? "AND n.status = 'OPEN' " : "") + "ORDER BY n.created_at, n.notification_id LIMIT 200",
+    LabRows.map("notificationId", "resultId", "orderId", "patientId", "recipientId", "interpretation", "status", "version", "createdAt", "dueAt", "escalateToRoleCode", "escalatedAt", "acknowledgedBy", "acknowledgedAt", "readBackConfirmed", "attempts"),
+    facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray()), a.actorId(), a.capabilities().contains("lab:critical_ack")));
  }
 }

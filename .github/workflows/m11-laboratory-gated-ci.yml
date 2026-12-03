@@ -58,7 +58,7 @@ jobs:
           java-version: '25'
           cache: maven
           cache-dependency-path: services/clinical-core/pom.xml
-      - name: Disposable PostgreSQL18.6, restricted non-owner runtime roles, V001-V093 then the R overlays
+      - name: Disposable PostgreSQL18.6, restricted non-owner runtime roles, M11 migrations including the V143 panel guard and scoped R overlays
         run: |
           set -euo pipefail
           docker run -d --name synqoria-m11-pg -e POSTGRES_PASSWORD=cc-ci-admin -e POSTGRES_DB=cc_ci -p 127.0.0.1:5432:5432 postgres:18.6
@@ -69,7 +69,7 @@ jobs:
           for role in synqoria_clinical_runtime synqoria_outbox_dispatcher synqoria_lookup_indexer; do
             docker exec synqoria-m11-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE $role LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
           done
-          for migration in services/clinical-core/db/migration/V0*.sql services/clinical-core/db/runtime-authority/R0*.sql; do
+          for migration in services/clinical-core/db/migration/V0*.sql services/clinical-core/db/migration/V143__*.sql services/clinical-core/db/runtime-authority/R0*.sql services/clinical-core/db/runtime-authority/R143__*.sql; do
             docker exec -i synqoria-m11-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -q < "$migration"
           done
       - name: M11 laboratory tests against the real database (gate unit tests run too)

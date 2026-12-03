@@ -65,6 +65,7 @@
     "V104__m12_imaging_event_ledger.sql": "06522869f21ae5adf0fd293ed0f8812fe69fe1cd13549d9449508315b1027936",
     "V140__m01_reviewed_unmerge.sql": "451ffb7e641b60cec06f7409e64079ef24efd929928972f33780a96f8d4e7c7a",
     "V141__m07_nutrition_feed_projection.sql": "f6b3fea2505085d250c1376b014cc4650dcc74e8daeee36c7a1ace293ee25d6f",
-    "V142__m07_nutrition_delivery_receipts.sql": "bf19a63dd92407690dd7ec40b889a713299ca7d7937041bd0af6101df9f57206"
+    "V142__m07_nutrition_delivery_receipts.sql": "bf19a63dd92407690dd7ec40b889a713299ca7d7937041bd0af6101df9f57206",
+    "V143__m11_pinned_analyte_panel.sql": "b890fbc7e74059406327c47198f18c9d430d428b7bd479031cb7688295f3833c"
   }
 }

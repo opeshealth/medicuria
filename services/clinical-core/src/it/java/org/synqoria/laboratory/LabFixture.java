@@ -51,7 +51,9 @@ final class LabFixture {
  }
  TrustedAccessContext ctx(UUID actor, String... caps) { return ctx(fac, actor, caps); }
  TrustedAccessContext ctx(UUID facility, UUID actor, String... caps) {
-  return new TrustedAccessContext(tenant, facility, actor, caps.length == 0 ? ALL : Set.of(caps), Set.of());
+  Set<String> all = new HashSet<>(caps.length == 0 ? ALL : Set.of(caps));
+  all.add(LabKernel.FACILITY);
+  return new TrustedAccessContext(tenant, facility, actor, all, Set.of());
  }
  LabKernel kernel(TrustedAccessContext a) { return new LabKernel(scoped(a), gate); }
  BedOccupancyJdbc.Connections scoped(TrustedAccessContext a) {
@@ -82,16 +84,19 @@ final class LabFixture {
   return id;
  }
  static LabConfigService.Proposal test(String code, String specimenType) {
-  return new LabConfigService.Proposal(code, null, null, null, "Synthetic test " + code, "urn:synthetic:terminology", "SYN-" + code, specimenType, null, null, null, null, "SYNTHETIC-SOURCE-0001");
+  return test(code, specimenType, List.of("SYN-A1"));
+ }
+ static LabConfigService.Proposal test(String code, String specimenType, List<String> analytes) {
+  return new LabConfigService.Proposal(code, null, null, null, "Synthetic test " + code, "urn:synthetic:terminology", "SYN-" + code, specimenType, null, null, null, null, "SYNTHETIC-SOURCE-0001", analytes);
  }
  static LabConfigService.Proposal interval(String test, String analyte, String unit, String lo, String hi) {
-  return new LabConfigService.Proposal(test, analyte, unit, null, null, null, null, null, lo, hi, null, null, "SYNTHETIC-SOURCE-0002");
+  return new LabConfigService.Proposal(test, analyte, unit, null, null, null, null, null, lo, hi, null, null, "SYNTHETIC-SOURCE-0002", null);
  }
  static LabConfigService.Proposal reason(String code) {
-  return new LabConfigService.Proposal(null, null, null, code, "Synthetic reason", null, null, null, null, null, null, null, "SYNTHETIC-SOURCE-0003");
+  return new LabConfigService.Proposal(null, null, null, code, "Synthetic reason", null, null, null, null, null, null, null, "SYNTHETIC-SOURCE-0003", null);
  }
  static LabConfigService.Proposal timer(int seconds) {
-  return new LabConfigService.Proposal(null, null, null, null, null, null, null, null, null, null, seconds, "SYNTHETIC_ROLE", "SYNTHETIC-SOURCE-0004");
+  return new LabConfigService.Proposal(null, null, null, null, null, null, null, null, null, null, seconds, "SYNTHETIC_ROLE", "SYNTHETIC-SOURCE-0004", null);
  }
 
  /** One accepted, collected and received specimen for a fresh order of the given test. */
