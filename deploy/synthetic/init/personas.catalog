@@ -39,7 +39,8 @@ M13|pharmacist|SYNTHETIC M13 pharmacist|existing|
 M13|pharmacychecker|SYNTHETIC M13 stock and configuration checker|existing|
 M14|theatrebooker|SYNTHETIC M14 theatre booking clerk|operations|m14:read,m14:book,m14:schedule,m14:cancel
 M14|surgeon|SYNTHETIC M14 surgeon|operations|m14:read,m14:perform,m14:checklist,m14:handover,m14:emergency_record,m14:readiness
-M14|anaesthetist|SYNTHETIC M14 anaesthetist|operations|m14:read,m14:anaesthesia,m14:intraop,m14:recovery
+M14|anaesthetist|SYNTHETIC M14 anaesthetist|operations|m14:read,m14:anaesthesia,m14:intraop,m14:recovery,m14:handover
+M14|wardreceiver|SYNTHETIC M14 receiving ward nurse|operations|m14:receive
 M14|theatreconfigmaker|SYNTHETIC M14 configuration maker|operations|m14:read,m14:configure
 M14|theatreconfigchecker|SYNTHETIC M14 configuration checker|operations|m14:read,m14:configure_approve
 M14|theatreemergencyapprover|SYNTHETIC M14 emergency approver|operations|m14:read,m14:emergency_approve

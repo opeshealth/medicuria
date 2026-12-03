@@ -1,0 +1,10 @@
+# Only the isolated M08 browser refusal lane applies this overlay.
+services:
+  clinical-core:
+    environment:
+      SYNQORIA_M08_ENABLED: "false"
+      SYNQORIA_M08_AUTHORIZATION_REF: ""
+  web:
+    environment:
+      SYNQORIA_M08_ENABLED: "false"
+      SYNQORIA_M08_AUTHORIZATION_REF: ""
