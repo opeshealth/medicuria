@@ -19,7 +19,8 @@ States: **Merged** · **PR open** (reviewed by the integration session, waiting 
 | M26 invented escalation time | PR open | #526 |
 | Sample pages without invalid mark, French print text | Held | branch `claude/print-sample-marks`. 358 other structured templates are only partly in French |
 | Cashier receipt versus controlled P11 rules | Blocked | owner decision 11 |
-| M31-S06 authorized print action | In progress | branch `claude/m31-authorized-print` |
+| M31-S06 authorized print action | Held | branch `claude/m31-authorized-print`, V146 |
+| M31 follow-up: S05 does not show the signer the stored document, amendment digest is typed by hand, "print again" reopens the print window without counting a copy, no OpenAPI contract | Queued | after the M31 branch |
 | Cold start, readiness, feed configuration, deployment guide | Held | branch `claude/cold-start-recovery`; related #488 is merged. Full 28-service boot not run yet |
 | M28 feed scan resume | Merged | #485 |
 | M01 merge retry receipt | Held | branch `claude/m01-merge-retry` |
