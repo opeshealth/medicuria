@@ -792,6 +792,669 @@
      }
     ]
    }
+  },
+  "/api/v1/clinical/observation-alerts": {
+   "get": {
+    "operationId": "observationAlertList",
+    "summary": "Unresolved alerts of the facility, oldest first, or the alert of one measurement",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-required-capability": "observation:alert_read",
+    "parameters": [
+     {
+      "name": "afterId",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      }
+     },
+     {
+      "name": "observationId",
+      "in": "query",
+      "description": "Alone. observation.read is enough for a patient of the session.",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Page",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "items",
+          "nextCursor"
+         ],
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/ObservationAlert"
+           }
+          },
+          "nextCursor": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "uuid"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "authentication_required",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "permission_denied",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "invalid_policy, invalid_quarantine, invalid_resolution, review_note_required, invalid_page, constraint_violation",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "unavailable (fail closed)",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/observation-alerts/{alertId}/acknowledge": {
+   "post": {
+    "operationId": "observationAlertAcknowledge",
+    "summary": "Acknowledge an alert. Refused for the person who recorded the value. Does not resolve the alert by itself.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-required-capability": "observation:alert_acknowledge",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "version"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "version": {
+          "type": "integer",
+          "minimum": 1
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The alert after the change, or after a replay",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ObservationAlert"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "authentication_required",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "permission_denied",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "stale_version, acknowledger_is_recorder, already_acknowledged, action_already_recorded, alert_resolved, alert_not_critical",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "invalid_action, constraint_violation",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "unavailable (fail closed): alerts_not_configured",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "not_found",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "alertId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/clinical/observation-alerts/{alertId}/action": {
+   "post": {
+    "operationId": "observationAlertAction",
+    "summary": "Document the action taken. Does not resolve the alert by itself.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-required-capability": "observation:alert_act",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "version",
+         "actionCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "version": {
+          "type": "integer",
+          "minimum": 1
+         },
+         "actionCode": {
+          "type": "string",
+          "enum": [
+           "PATIENT_ASSESSED",
+           "MEASUREMENT_REPEATED",
+           "CARE_CHANGED",
+           "SENIOR_REVIEW_REQUESTED",
+           "MEASUREMENT_ENTERED_IN_ERROR"
+          ]
+         },
+         "noteId": {
+          "type": "string",
+          "format": "uuid"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The alert after the change, or after a replay",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ObservationAlert"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "authentication_required",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "permission_denied",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "stale_version, acknowledger_is_recorder, already_acknowledged, action_already_recorded, alert_resolved, alert_not_critical",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "invalid_action, constraint_violation",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "unavailable (fail closed): alerts_not_configured",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "not_found",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "alertId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/clinical/observation-alerts/{alertId}/escalate": {
+   "post": {
+    "operationId": "observationAlertEscalate",
+    "summary": "Send an unresolved critical alert to the on-duty team.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-required-capability": "observation:alert_escalate",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "version"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "version": {
+          "type": "integer",
+          "minimum": 1
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The alert after the change, or after a replay",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ObservationAlert"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "authentication_required",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "permission_denied",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "stale_version, acknowledger_is_recorder, already_acknowledged, action_already_recorded, alert_resolved, alert_not_critical",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "invalid_action, constraint_violation",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "unavailable (fail closed): alerts_not_configured",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "not_found",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "alertId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/clinical/observation-settings": {
+   "get": {
+    "operationId": "observationSettingsRead",
+    "summary": "Operational alert and scan settings of the facility",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-required-capability": "observation:settings_manage",
+    "responses": {
+     "200": {
+      "description": "The settings in force. Version 0: the documented defaults",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FacilitySafetySettings"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "authentication_required",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "permission_denied",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "unavailable (fail closed): alerts_not_configured",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "observationSettingsChange",
+    "summary": "Save a new version. It applies at once.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-required-capability": "observation:settings_manage",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "version",
+         "onDutyRole",
+         "alertTemplate",
+         "reminderMinutes",
+         "retryMaxSeconds"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "version": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "onDutyRole": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         },
+         "alertTemplate": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         },
+         "reminderMinutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 240
+         },
+         "retryMaxSeconds": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 900
+         },
+         "scanMaxAgeSeconds": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 900
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The settings in force. Version 0: the documented defaults",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FacilitySafetySettings"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "authentication_required",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "permission_denied",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "unavailable (fail closed): alerts_not_configured",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "stale_version, command_id_reused",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "invalid_settings",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
   }
  },
  "components": {
@@ -1020,6 +1683,225 @@
      },
      "at": {
       "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "ObservationAlert": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "alertId",
+     "patientId",
+     "encounterId",
+     "observationId",
+     "kind",
+     "reason",
+     "direction",
+     "recipientId",
+     "route",
+     "raisedAt",
+     "handoff",
+     "handoffAt",
+     "escalatedAt",
+     "acknowledgedBy",
+     "acknowledgedAt",
+     "actionBy",
+     "actionAt",
+     "actionCode",
+     "actionNoteId",
+     "resolved",
+     "version"
+    ],
+    "properties": {
+     "alertId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "patientId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "encounterId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "observationId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "CRITICAL",
+       "INTERPRETATION_UNAVAILABLE"
+      ]
+     },
+     "reason": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "direction": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "enum": [
+       "LOW",
+       "HIGH",
+       null
+      ]
+     },
+     "recipientId": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     },
+     "route": {
+      "type": "string",
+      "enum": [
+       "RESPONSIBLE_CLINICIAN",
+       "ON_DUTY_TEAM"
+      ]
+     },
+     "raisedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "handoff": {
+      "type": "string",
+      "enum": [
+       "NOT_SENT",
+       "PENDING",
+       "ACCEPTED"
+      ],
+      "description": "What the messaging service answered. Never an acknowledgement by a person."
+     },
+     "handoffAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "escalatedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "acknowledgedBy": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     },
+     "acknowledgedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "actionBy": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     },
+     "actionAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "actionCode": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "actionNoteId": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     },
+     "resolved": {
+      "type": "boolean",
+      "description": "True only when acknowledged and an action is documented."
+     },
+     "version": {
+      "type": "integer",
+      "minimum": 1
+     }
+    }
+   },
+   "FacilitySafetySettings": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "version",
+     "onDutyRole",
+     "alertTemplate",
+     "reminderMinutes",
+     "retryMaxSeconds",
+     "scanMaxAgeSeconds",
+     "changedBy",
+     "changedAt"
+    ],
+    "properties": {
+     "version": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "onDutyRole": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+     },
+     "alertTemplate": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+     },
+     "reminderMinutes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 240
+     },
+     "retryMaxSeconds": {
+      "type": "integer",
+      "minimum": 10,
+      "maximum": 900
+     },
+     "scanMaxAgeSeconds": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 10,
+      "maximum": 900
+     },
+     "changedBy": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     },
+     "changedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
       "format": "date-time"
      }
     }

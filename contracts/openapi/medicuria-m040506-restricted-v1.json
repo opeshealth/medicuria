@@ -372,7 +372,8 @@
                           "measuredAt",
                           "status",
                           "replaces",
-                          "sourceType"
+                          "sourceType",
+                          "interpretation"
                         ],
                         "properties": {
                           "id": {
@@ -418,6 +419,16 @@
                               "MANUAL_ENTRY",
                               "PATIENT_REPORTED",
                               "UNTYPED"
+                            ]
+                          },
+                          "interpretation": {
+                            "type": "string",
+                            "enum": [
+                              "UNAVAILABLE",
+                              "NOT_EVALUATED",
+                              "NO_CRITICAL_LIMIT_BREACHED",
+                              "CRITICAL_LOW",
+                              "CRITICAL_HIGH"
                             ]
                           }
                         }
@@ -656,6 +667,7 @@
                           "status",
                           "replaces",
                           "sourceType",
+                          "interpretation",
                           "verifier",
                           "device"
                         ],
@@ -703,6 +715,16 @@
                               "MANUAL_ENTRY",
                               "PATIENT_REPORTED",
                               "UNTYPED"
+                            ]
+                          },
+                          "interpretation": {
+                            "type": "string",
+                            "enum": [
+                              "UNAVAILABLE",
+                              "NOT_EVALUATED",
+                              "NO_CRITICAL_LIMIT_BREACHED",
+                              "CRITICAL_LOW",
+                              "CRITICAL_HIGH"
                             ]
                           },
                           "verifier": {

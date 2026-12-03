@@ -11,6 +11,8 @@ abstract class MedicationSupport {
  final BedOccupancyJdbc.Connections connections;final ModuleGate gate;
  MedicationSupport(BedOccupancyJdbc.Connections connections,ModuleGate gate){this.connections=Objects.requireNonNull(connections);this.gate=Objects.requireNonNull(gate);}
 
+ /** Test seam. */
+ public java.util.function.LongSupplier ticks=System::nanoTime;
  interface Work<T>{T run(Connection c) throws SQLException;}
  record OrderHead(UUID orderId,UUID patientId,UUID encounterId,UUID prescriberId,int version,String status,UUID authorizedBy,Long assessedPost){}
 
@@ -24,13 +26,17 @@ abstract class MedicationSupport {
   }catch(SQLException e){throw new SafetyRefused("unavailable");}
  }
  /** Architecture s7: a lock-budget miss or serialization conflict is retried as a whole transaction at most twice. A refusal rolls back and is audited in an independent transaction (R03). */
- final <T> T guarded(TrustedAccessContext a,UUID patient,String op,UUID command,String auth,String capability,Work<T> w){
+ final <T> T guarded(TrustedAccessContext a,UUID patient,String op,UUID command,String auth,String capability,Work<T> w){return guarded(a,patient,op,command,auth,capability,()->null,(e,f)->w);}
+ /** early reads the peers outside the transaction, again for each attempt. What it answered must still be fresh immediately before the commit, or the attempt is rolled back and repeated. */
+ final <E,T> T guarded(TrustedAccessContext a,UUID patient,String op,UUID command,String auth,String capability,java.util.function.Supplier<E> early,java.util.function.BiFunction<E,EvidenceFreshness,Work<T>> work){
   try{
    need(a,capability);
    scope(a,patient,command);
    for(int attempt=0;;attempt++){
-    try{return tx(w);}
-    catch(SafetyRefused r){if(attempt>=2||!(r.code().equals("lock_timeout")||r.code().equals("serialization_conflict")))throw r;}
+    EvidenceFreshness fresh=EvidenceFreshness.start(ticks);
+    Work<T> w=work.apply(early.get(),fresh);
+    try{return tx(c->{T out=w.run(c);fresh.require();return out;});}
+    catch(SafetyRefused r){if(attempt>=2||!EvidenceFreshness.retryable(r.code()))throw r;}
    }
   }catch(SafetyRefused r){SafetyAudit.recordRefusal(connections,a,patient,MedicationModel.MODULE,op,command,auth,r.code());throw r;}
  }

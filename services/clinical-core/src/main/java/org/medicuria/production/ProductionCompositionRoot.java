@@ -62,7 +62,7 @@ public final class ProductionCompositionRoot {
  /** Actor recorded for reading reviewed observation policies, which happens outside any user-owned query. Holds only the policy-read capability. */
  private static final UUID POLICY_READER=UUID.nameUUIDFromBytes("medicuria.system.observation-policy-reader".getBytes(StandardCharsets.UTF_8));
 
- public record Assembly(HttpHandler router,PinnedJwksVerifier verifier,List<String> warnings,org.medicuria.events.ClinicalOutboxRunner outbox,org.medicuria.events.ClinicalOutboxRunner laboratoryAlerts){}
+ public record Assembly(HttpHandler router,PinnedJwksVerifier verifier,List<String> warnings,org.medicuria.events.ClinicalOutboxRunner outbox,org.medicuria.events.ClinicalOutboxRunner laboratoryAlerts,org.medicuria.events.ClinicalOutboxRunner observationAlerts){}
  @FunctionalInterface private interface Scoped { Connection open(TrustedAccessContext actor)throws SQLException; }
 
  private static ProductionStartupRefused no(String code){return new ProductionStartupRefused(code);}
@@ -194,8 +194,8 @@ public final class ProductionCompositionRoot {
    catch(SQLException|RuntimeException e){try{c.close();}catch(SQLException ignored){/* the original failure is the one to report */}throw e;}
   };
 
-  // Longitudinal aggregate and M06 observation governance. Reviewed ACTIVE policies apply; with none reviewed there is nothing to evaluate. Without a working
-  // M37 alert path, a value that breaches a reviewed critical policy is refused rather than recorded un-escalated.
+  // Longitudinal aggregate and M06 observation governance. Reviewed ACTIVE policies apply; with none reviewed there is nothing to evaluate. A value that
+  // breaches a reviewed critical limit is recorded with its local alert in one transaction; CriticalAlertRelay hands the alert to M37 afterwards.
   var persistence=new LongitudinalJdbcPersistence(clinical,longitudinalKeys);
   var seal=new QuarantineSeal(quarantine);
   UnaryOperator<byte[]> sealer=seal::seal,opener=seal::open;
@@ -207,9 +207,10 @@ public final class ProductionCompositionRoot {
   QuarantineSink sink=(actor,request)->governance.apply(actor).quarantine(actor,request);
   NoteSigningPolicy signing=cfg.noteSigningCodes().isEmpty()?NoteSigningPolicy.denyAll():new NoteSigningPolicy(ProfessionalAuthorityJdbc.scopedRegistryGate(clinical),cfg.noteSigningCodes());
   if(cfg.noteSigningCodes().isEmpty())warnings.add("No note signing codes are configured: every clinical note signature is refused.");
-  var longitudinal=new LongitudinalAuthenticatedGateway(persistence,guard,sink,observationSources.escalation(),signing);
+  var longitudinal=new LongitudinalAuthenticatedGateway(persistence,guard,sink,ObservationAlertJdbc::record,signing);
   var longitudinalHandler=new LongitudinalHttpHandler(bearer,evidence,longitudinal,clock);
-  var observationHandler=new ObservationGovernanceHttpHandler(bearer,governance::apply,clock,new ObservationReentryService(governance,longitudinal,evidence));
+  java.util.function.Function<TrustedAccessContext,ObservationAlertJdbc> observationAlerts=actor->new ObservationAlertJdbc(()->scoped.open(actor));
+  var observationHandler=new ObservationGovernanceHttpHandler(bearer,governance::apply,clock,new ObservationReentryService(governance,longitudinal,evidence),observationAlerts);
 
   // Placement, ADT and provisioning share the encounter gateway and the M01 patient gate.
   BedOccupancyHttpHandler.ScopedConnections beds=a->()->scoped.open(a);
@@ -320,14 +321,15 @@ public final class ProductionCompositionRoot {
     route("medication",u->startsWith(u,"/api/v1/medication/"),medication),
     route("dose-administration",u->DoseAdministrationHttpHandler.handles(u.getRawPath()),doseAdministration),
     route("imaging",u->startsWith(u,"/api/v1/imaging/"),imaging));
-  org.medicuria.events.ClinicalOutboxRunner outbox=null,laboratoryAlerts=null;
+  org.medicuria.events.ClinicalOutboxRunner outbox=null,laboratoryAlerts=null,criticalObservations=null;
   if(cfg.outboxDb()!=null){
    DataSource outboxDb=driverManager(cfg,cfg.outboxDb());verifyRestrictedRole(outboxDb,"outbox_database");
    outbox=org.medicuria.facility.BedProjectionOutbox.runner(clinical,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),clock);
    laboratoryAlerts=org.medicuria.laboratory.LabNotificationRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);
-  }else warnings.add("MEDICURIA_OUTBOX_DB is not configured: clinical outbox events stay pending and the bed-state projection is not updated.");
+   criticalObservations=org.medicuria.observation.CriticalAlertRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),observationAlerts,cfg.cell(),cfg.tenant(),clock,warnings);
+  }else warnings.add("MEDICURIA_OUTBOX_DB is not configured: clinical outbox events stay pending, critical observation alerts stay on the local worklist without an M37 message, and the bed-state projection is not updated.");
   projection.worker(outbox);
-  return new Assembly(new ProductionRouter(routes),verifier,List.copyOf(warnings),outbox,laboratoryAlerts);
+  return new Assembly(new ProductionRouter(routes),verifier,List.copyOf(warnings),outbox,laboratoryAlerts,criticalObservations);
  }
  private static ProductionRouter.Route route(String name,java.util.function.Predicate<URI> owns,HttpHandler handler){return new ProductionRouter.Route(name,owns,handler);}
  private static boolean startsWith(URI u,String prefix){return u.getRawPath()!=null&&u.getRawPath().startsWith(prefix);}
@@ -347,6 +349,7 @@ public final class ProductionCompositionRoot {
   },1,1,TimeUnit.HOURS);
   if(a.outbox()!=null)a.outbox().start(Duration.ofSeconds(5));
   if(a.laboratoryAlerts()!=null)a.laboratoryAlerts().start(Duration.ofSeconds(5));
+  if(a.observationAlerts()!=null)a.observationAlerts().start(Duration.ofSeconds(5));
   server.start();
   return server;
  }

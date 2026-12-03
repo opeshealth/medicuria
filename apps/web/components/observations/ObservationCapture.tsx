@@ -7,7 +7,7 @@ import {WorkspaceHomeLink} from "../app-shell/WorkspaceHomeLink";
 import "./observation-governance.css";
 import {observationSessionBoundary as continuityBoundary,takeObservationCaptureHandoff,type ObservationCaptureHandoff} from "../../lib/m05/observation-handoff";
 import {csrfHeader} from "../../lib/clinical-bff";
-import {observationReason} from "../../lib/observations/source-reasons.mjs";
+import {handoffText,interpretationText,observationReason} from "../../lib/observations/source-reasons.mjs";
 
 /** M06-S01 Observation capture. Writes only through the strict BFF; the backend decides admission, quarantine and escalation.
  * No clinical threshold, unit list or default policy exists in this component. */
@@ -25,6 +25,7 @@ const t={
   unavailable:"The clinical record could not be loaded.",invalid:"Enter valid identifiers and complete every required field",
   uncertain:"The service has not confirmed the last step. Retry this submission to check its receipt and continue.",retry:"Retry this submission",
   partial:"The observation was recorded. A later step was declined. Review the recorded observation before continuing.",
+  meaning:"Interpretation",meaningNone:"Interpretation unavailable: the stored result could not be read. Do not assume the value is normal.",alertNone:"No alert was raised for this value.",alertUnknown:"The alert status could not be read. Do not assume that anyone was alerted.",alertTeam:"No clinician is named on this encounter: the alert is with the on-duty team in M06-S02.",
   listTitle:"Recorded observations",listCode:"Code to list",listShow:"Show recorded observations",listNeed:"Enter the code to list.",listIdle:"No list requested.",listEmpty:"No observation recorded for this code.",listMore:"More rows exist; the first page is shown. Open M06-S04 for the full series.",status:"Status",
   note:"The server decides admission, plausibility and quarantine from reviewed policies. Nothing here is clinical approval.",lang:"Français"},
  fr:{title:"Saisie d’observation",patient:"UUID du patient",encounter:"UUID de la consultation",load:"Charger la consultation",clear:"Effacer le contexte patient",code:"Code d’observation",
@@ -36,12 +37,15 @@ const t={
   unavailable:"Le dossier clinique n’a pas pu être chargé.",invalid:"Saisir des identifiants valides et tous les champs requis",
   uncertain:"Le service n’a pas confirmé la dernière étape. Réessayez cet envoi pour vérifier son accusé de réception et continuer.",retry:"Réessayer cet envoi",
   partial:"L’observation a été enregistrée. Une étape suivante a été refusée. Consultez l’observation enregistrée avant de continuer.",
+  meaning:"Interprétation",meaningNone:"Interprétation indisponible : le résultat enregistré n’a pas pu être lu. Ne supposez pas que la valeur est normale.",alertNone:"Aucune alerte n’a été émise pour cette valeur.",alertUnknown:"L’état de l’alerte n’a pas pu être lu. Ne supposez pas que quelqu’un a été alerté.",alertTeam:"Aucun clinicien n’est désigné pour cette consultation : l’alerte est confiée à l’équipe de garde dans M06-S02.",
   listTitle:"Observations enregistrées",listCode:"Code à afficher",listShow:"Afficher les observations enregistrées",listNeed:"Saisissez le code à afficher.",listIdle:"Aucune liste demandée.",listEmpty:"Aucune observation enregistrée pour ce code.",listMore:"D’autres lignes existent ; la première page est affichée. Ouvrez M06-S04 pour la série complète.",status:"Statut",
   note:"Le serveur décide de l’admission, de la plausibilité et de la mise en quarantaine selon des politiques révisées. Aucune approbation clinique ici.",lang:"English"}
 };
 type Step={operation:string;inputs:Record<string,string>};
 type CaptureAttempt={scope:string;boundary:string|null;next:number;commands:(Step&{commandId:string;expectedRevision:number})[]};
-type Listed={id:string;code:string;value:string;unit:string;measuredAt:string;status:string};
+type Listed={id:string;code:string;value:string;unit:string;measuredAt:string;status:string;interpretation?:string};
+/** What the stored record and the alert register answered after a capture. null: not asked. A failed read is "UNREADABLE", never "normal" or "alerted". */
+type Outcome={meaning:string;alert:string;route:string};
 type ListPhase="idle"|"loading"|"ready"|"login"|"denied"|"unavailable";
 export default function ObservationCapture(){
  const [lang,setLang]=useShellLanguage(),x=t[lang];
@@ -51,13 +55,14 @@ export default function ObservationCapture(){
  const [method,setMethod]=useState(""),[source,setSource]=useState<(typeof SOURCES)[number]>("MANUAL_ENTRY"),[detail,setDetail]=useState(""),[device,setDevice]=useState("");
  const [phase,setPhase]=useState<Phase>("idle"),[message,setMessage]=useState("");
  const [listCode,setListCode]=useState(""),[listed,setListed]=useState<Listed[]>([]),[listPhase,setListPhase]=useState<ListPhase>("idle"),[listMore,setListMore]=useState(false);
+ const [outcome,setOutcome]=useState<Outcome|null>(null);
  const handoffBoundary=useRef<string|null>(null);
  const handoff=useRef<ObservationCaptureHandoff|null>(null),[seedLoad,setSeedLoad]=useState(false);
  const epoch=useRef(0),listEpoch=useRef(0),pending=useRef(false),activeScope=useRef("");
  const attempt=useRef<CaptureAttempt|null>(null);
  const scope=patient+"/"+encounter;activeScope.current=scope;
  const [loadedFor,setLoadedFor]=useState("");
- const clearPrivate=useCallback(()=>{epoch.current++;listEpoch.current++;attempt.current=null;setRevision(null);setLoadedFor("");setCode("");setKind("numeric");setValue("");setUnit("");setAt("");setMethod("");setSource("MANUAL_ENTRY");setDetail("");setDevice("");setListCode("");setListed([]);setListPhase("idle");setListMore(false);setMessage("");},[]);
+ const clearPrivate=useCallback(()=>{epoch.current++;listEpoch.current++;attempt.current=null;setRevision(null);setLoadedFor("");setCode("");setKind("numeric");setValue("");setUnit("");setAt("");setMethod("");setSource("MANUAL_ENTRY");setDetail("");setDevice("");setListCode("");setListed([]);setListPhase("idle");setListMore(false);setMessage("");setOutcome(null);},[]);
  const dirty=!!(code||value||unit||at||method||detail||device||kind!=="numeric"||source!=="MANUAL_ENTRY");
  const changeContext=useCallback((nextPatient:string,nextEncounter:string)=>{if(pending.current||dirty&&!window.confirm(lang==="fr"?"Abandonner les modifications non enregistrées ?":"Discard unsaved changes?"))return;handoff.current=null;handoffBoundary.current=null;setSeedLoad(false);clearPrivate();activeScope.current=nextPatient+"/"+nextEncounter;setPatient(nextPatient);setEncounter(nextEncounter);setPhase("idle");},[clearPrivate,dirty,lang]);
  const deny=useCallback((status:number)=>{handoff.current=null;handoffBoundary.current=null;setSeedLoad(false);clearPrivate();activeScope.current="/";setPatient("");setEncounter("");setPhase(status===401?"login":"denied");},[clearPrivate]);
@@ -89,6 +94,13 @@ export default function ObservationCapture(){
  },[base,ids,patient,encounter,scope,deny]);
  useEffect(()=>{if(seedLoad&&ids){setSeedLoad(false);void load();}},[seedLoad,ids,load]);
  const complete=ids&&loaded&&code.trim()&&value.trim()&&unit.trim()&&at&&(source!=="DEVICE_VERIFIED"||device.trim());
+ const explain=useCallback(async(observationId:string,ofCode:string,still:()=>boolean)=>{
+  const read=async(url:string)=>{try{const r=await fetch(url,{credentials:"same-origin",cache:"no-store",redirect:"error"});return r.status===200?await r.json():null;}catch{return null;}};
+  const [lineage,alerts]=await Promise.all([read(base+"/observations/"+observationId+"/lineage"),read("/api/clinical/observation-governance/alerts?observationId="+observationId)]);
+  if(!still())return;
+  const row=(lineage?.data?.lineage as Listed[]|undefined)?.find(o=>o.id===observationId&&o.code===ofCode),alert=Array.isArray(alerts?.items)?alerts.items[0]??null:undefined;
+  setOutcome({meaning:row?.interpretation??"UNREADABLE",alert:alert===undefined?"UNREADABLE":alert===null?"NONE":String(alert.handoff),route:alert?.route??""});
+ },[base]);
  const submit=useCallback(async()=>{
   if(pending.current)return;
   if(!complete||revision===null||loadedFor!==scope||activeScope.current!==scope){setPhase("invalid");return;}
@@ -109,7 +121,7 @@ export default function ObservationCapture(){
   const draft=attempt.current,ticket=epoch.current;
   if(draft.scope!==scope||draft.boundary!==continuityBoundary()){deny(401);return;}
   const current=()=>attempt.current===draft&&epoch.current===ticket&&activeScope.current===scope;
-  pending.current=true;setPhase("saving");setMessage("");
+  pending.current=true;setPhase("saving");setMessage("");setOutcome(null);
   try{
    while(draft.next<draft.commands.length){
     if(!current())return;
@@ -134,10 +146,11 @@ export default function ObservationCapture(){
     if(!Number.isSafeInteger(j.revision)||j.revision!==command.expectedRevision+1){setPhase("uncertain");return;}
     draft.next++;setRevision(j.revision);
    }
+   const measured0=draft.commands[0].inputs;void explain(measured0.observationId,measured0.code,()=>epoch.current===ticket&&activeScope.current===scope);
    attempt.current=null;setValue("");setPhase("done");setMessage(String(draft.commands[draft.commands.length-1].expectedRevision+1));
   }catch{if(current())setPhase("uncertain");}
   finally{pending.current=false;}
- },[complete,revision,at,kind,code,unit,value,source,device,detail,method,base,loadedFor,scope,deny,lang]);
+ },[complete,revision,at,kind,code,unit,value,source,device,detail,method,base,loadedFor,scope,deny,lang,explain]);
  const list=useCallback(async()=>{
   if(pending.current||!loaded)return;const ticket=++listEpoch.current,requested=scope;
   setListPhase("loading");setListed([]);setListMore(false);
@@ -169,6 +182,8 @@ export default function ObservationCapture(){
    </div>
   </form>
   <div role="status" aria-live="polite" data-clinical-status={phase}>{status}{phase!=="done"&&message&&<span> {message}</span>}</div>
+  {outcome&&<div role="alert" data-observation-outcome={outcome.meaning} data-observation-alert={outcome.alert}><p><strong>{x.meaning}:</strong> {outcome.meaning==="UNREADABLE"?x.meaningNone:interpretationText(outcome.meaning,lang)}</p>
+   <p>{outcome.alert==="UNREADABLE"?x.alertUnknown:outcome.alert==="NONE"?x.alertNone:handoffText(outcome.alert,lang)}{outcome.route==="ON_DUTY_TEAM"&&<> {x.alertTeam}</>}</p></div>}
   {loaded&&<form noValidate onSubmit={e=>{e.preventDefault();void submit();}} aria-label={x.title}>
    <fieldset disabled={attempt.current!==null} style={{border:0,padding:0,margin:0,minWidth:0,display:"contents"}}>
    <label>{x.code}<input value={code} maxLength={128} onChange={e=>setCode(e.target.value)} autoComplete="off"/></label>
@@ -189,8 +204,8 @@ export default function ObservationCapture(){
    <label>{x.listCode}<input id="ob-list-code" value={listCode} maxLength={128} onChange={e=>setListCode(e.target.value)} autoComplete="off"/></label>
    <div className="syn-m06-actions"><button type="button" disabled={listPhase==="loading"||!listCode.trim()} aria-describedby={listCode.trim()?undefined:"ob-list-need"} onClick={()=>void list()}>{x.listShow}</button>{!listCode.trim()&&<small id="ob-list-need"> {x.listNeed}</small>}</div>
    <div role="status" aria-live="polite" data-list-status={listPhase}>{listPhase==="idle"?x.listIdle:listPhase==="ready"?(listed.length?listMore?x.listMore:"":x.listEmpty):x[listPhase]}</div>
-   {listed.length>0&&<table><thead><tr><th>{x.code}</th><th>{x.value}</th><th>{x.unit}</th><th>{x.at}</th><th>{x.status}</th></tr></thead>
-    <tbody>{listed.map(o=><tr key={o.id} data-observation-id={o.id}><td>{o.code}</td><td>{o.value}</td><td>{o.unit}</td><td>{o.measuredAt}</td><td>{o.status}</td></tr>)}</tbody></table>}
+   {listed.length>0&&<table><thead><tr><th>{x.code}</th><th>{x.value}</th><th>{x.unit}</th><th>{x.at}</th><th>{x.status}</th><th>{x.meaning}</th></tr></thead>
+    <tbody>{listed.map(o=><tr key={o.id} data-observation-id={o.id}><td>{o.code}</td><td>{o.value}</td><td>{o.unit}</td><td>{o.measuredAt}</td><td>{o.status}</td><td>{interpretationText(o.interpretation,lang)}</td></tr>)}</tbody></table>}
   </section>}
   </fieldset>
  </main>;

@@ -113,13 +113,13 @@ public final class MedicationJdbc extends MedicationSupport {
  private record Guard(RulePackage rules,Snapshot snapshot,Evaluation evaluation){
   boolean complete(){return snapshot.complete();}
  }
- private record Target(UUID patient,RuleEvaluator evaluator){}
- /** The patient to lock, and the rule content for this order's medicine, fetched before that lock. Not fetched outside the patient scope: there guarded refuses, or replays without it, and an M30 refusal must not confirm the order. */
+ private record Target(UUID patient,java.util.function.Supplier<RuleEvaluator> evaluator){}
+ /** The patient to lock, and how to fetch the rule content for this order's medicine before that lock, again for each attempt. Not fetched outside the patient scope: there guarded refuses, or replays without it, and an M30 refusal must not confirm the order. */
  private Target target(TrustedAccessContext a,UUID order){
-  record Row(UUID patient,UUID entry,long version){}
-  Row r=tx(c->SafetySql.one(c,"SELECT o.patient_id,v.formulary_entry_id,v.formulary_version FROM medication_orders o JOIN medication_order_versions v ON v.tenant_id=o.tenant_id AND v.order_id=o.order_id AND v.version=o.current_version WHERE o.tenant_id=? AND o.order_id=?",
-   x->new Row(x.getObject(1,UUID.class),x.getObject(2,UUID.class),x.getLong(3)),a.tenantId(),order).orElseThrow(()->new SafetyRefused("not_found")));
-  return new Target(r.patient(),MedicationModel.inScope(a,r.patient())?evaluator.forDecision(a,r.entry(),r.version()):null);
+  record Row(UUID patient,UUID entry,long version,boolean existing){}
+  Row r=tx(c->SafetySql.one(c,"SELECT o.patient_id,v.formulary_entry_id,v.formulary_version,o.status IN ('AUTHORIZED','HELD') FROM medication_orders o JOIN medication_order_versions v ON v.tenant_id=o.tenant_id AND v.order_id=o.order_id AND v.version=o.current_version WHERE o.tenant_id=? AND o.order_id=?",
+   x->new Row(x.getObject(1,UUID.class),x.getObject(2,UUID.class),x.getLong(3),x.getBoolean(4)),a.tenantId(),order).orElseThrow(()->new SafetyRefused("not_found")));
+  return new Target(r.patient(),()->!MedicationModel.inScope(a,r.patient())?null:r.existing()?evaluator.forExisting(a,r.entry(),r.version()):evaluator.forDecision(a,r.entry(),r.version()));
  }
  private static PatientFacts patientFacts(Connection c,TrustedAccessContext a,UUID patient,UUID order) throws SQLException {
   List<String> codes=new ArrayList<>();boolean uncoded=false;
@@ -169,13 +169,13 @@ public final class MedicationJdbc extends MedicationSupport {
  public Map<String,Object> requestAssessment(TrustedAccessContext a,UUID command,UUID order,int ifVersion,Instant now){
   String auth=gate.authorizationRef();Objects.requireNonNull(command);need(a,"medication:assess");
   String hash=MedicationModel.fingerprint(order,ifVersion);Target t=target(a,order);UUID patient=t.patient();
-  return guarded(a,patient,"medication.assess",command,auth,"medication:assess",c->{
+  return guarded(a,patient,"medication.assess",command,auth,"medication:assess",t.evaluator(),(rulesOf,fresh)->c->{
    PatientSafetyState.lock(c,a,patient);
    var prior=replay(c,a,command,"medication.assess",hash);if(prior.isPresent())return prior.get();
    OrderHead h=lockOrder(c,a,order);
    if(!Set.of("DRAFT","HELD").contains(h.status()))throw new SafetyRefused("illegal_state");
    if(h.version()!=ifVersion)throw new SafetyRefused("stale_version");
-   Guard g=evaluate(c,a,patient,order,t.evaluator(),load(c,a,h),now);
+   fresh.use();Guard g=evaluate(c,a,patient,order,rulesOf,load(c,a,h),now);
    String outcome=outcomeOf(g);
    UUID id=recordAssessment(c,a,h,h.version(),command,"REQUEST",g,outcome,null,null,now,auth);
    return finish(c,a,command,"medication.assess",hash,auth,patient,assessmentResult(id,outcome,g,null));
@@ -203,7 +203,7 @@ public final class MedicationJdbc extends MedicationSupport {
   String auth=gate.authorizationRef();Objects.requireNonNull(command);need(a,"medication:authorize");
   if(overrideReason!=null)MedicationModel.reason(overrideReason);
   String hash=MedicationModel.fingerprint(order,ifVersion,basisRevision,overrideReason);Target t=target(a,order);UUID patient=t.patient();
-  return guarded(a,patient,"medication.authorize",command,auth,"medication:authorize",c->{
+  return guarded(a,patient,"medication.authorize",command,auth,"medication:authorize",t.evaluator(),(rulesOf,fresh)->c->{
    Locked l=PatientSafetyState.lock(c,a,patient);
    var prior=replay(c,a,command,"medication.authorize",hash);if(prior.isPresent())return prior.get();
    OrderHead h=lockOrder(c,a,order);
@@ -211,7 +211,7 @@ public final class MedicationJdbc extends MedicationSupport {
    if(h.version()!=ifVersion)throw new SafetyRefused("stale_version");
    if(l.revision()!=basisRevision)throw new SafetyRefused("stale_revision");
    OrderContent x=load(c,a,h);
-   Guard g=evaluate(c,a,patient,order,t.evaluator(),x,now);
+   fresh.use();Guard g=evaluate(c,a,patient,order,rulesOf,x,now);
    if(!g.complete())throw new SafetyRefused("safety_inputs_incomplete");
    String outcome=outcomeOf(g);
    if("REJECT".equals(outcome))throw new SafetyRefused("rule_rejected");
@@ -243,13 +243,13 @@ public final class MedicationJdbc extends MedicationSupport {
  public Map<String,Object> reassess(TrustedAccessContext a,UUID command,UUID order,Instant now){
   String auth=gate.authorizationRef();Objects.requireNonNull(command);need(a,"medication:assess");
   String hash=MedicationModel.fingerprint(order);Target t=target(a,order);UUID patient=t.patient();
-  return guarded(a,patient,"medication.reassess",command,auth,"medication:assess",c->{
+  return guarded(a,patient,"medication.reassess",command,auth,"medication:assess",t.evaluator(),(rulesOf,fresh)->c->{
    Locked l=PatientSafetyState.lock(c,a,patient);
    var prior=replay(c,a,command,"medication.reassess",hash);if(prior.isPresent())return prior.get();
    OrderHead h=lockOrder(c,a,order);
    if(!Set.of("AUTHORIZED","HELD").contains(h.status()))throw new SafetyRefused("illegal_state");
    if(h.assessedPost()!=null&&h.assessedPost()>=l.revision())throw new SafetyRefused("not_review_required");
-   Guard g=evaluate(c,a,patient,order,t.evaluator(),load(c,a,h),now);
+   fresh.use();Guard g=evaluate(c,a,patient,order,rulesOf,load(c,a,h),now);
    String outcome=outcomeOf(g);
    UUID id=recordAssessment(c,a,h,h.version(),command,"REASSESS",g,outcome,null,null,now,auth);
    if("PASS".equals(outcome))SafetySql.exec(c,"UPDATE medication_orders SET assessed_post_revision=? WHERE tenant_id=? AND order_id=?",l.revision(),a.tenantId(),order);
@@ -287,6 +287,36 @@ public final class MedicationJdbc extends MedicationSupport {
    orderEvent(c,a,order,patient,v,target,revision,command);
    return finish(c,a,command,op,hash,auth,patient,orderResult(order,v,target,revision));
   });
+ }
+ /**
+  * After a recall or a serious restriction: every authorized order of the session's patients is compared with M30, and an affected one is held through the normal lifecycle, so open releases get their stop row.
+  * No dose, medicine or version is changed: the prescriber decides what replaces the order. M30 is asked before any lock. Repeating the command is safe, because a held order is no longer selected.
+  * notChecked counts orders M30 could not answer for, or that another user was changing. They are neither held nor cleared, and the review must be run again.
+  */
+ public Map<String,Object> contentReview(TrustedAccessContext a,UUID command,Instant now){
+  gate.authorizationRef();Objects.requireNonNull(command);need(a,"medication:lifecycle");need(a,"medication:read");
+  record Row(UUID order,UUID patient,int version,UUID entry,long formulary,String display){}
+  final int max=500;
+  var found=tx(c->SafetySql.query(c,"SELECT o.order_id,o.patient_id,o.current_version,v.formulary_entry_id,v.formulary_version,v.medication_display FROM medication_orders o JOIN medication_order_versions v ON v.tenant_id=o.tenant_id AND v.order_id=o.order_id AND v.version=o.current_version WHERE o.tenant_id=? AND o.facility_id=? AND o.status='AUTHORIZED' AND (? OR o.patient_id=ANY(?)) ORDER BY o.updated_at DESC,o.order_id LIMIT "+(max+1),
+   r->new Row(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getInt(3),r.getObject(4,UUID.class),r.getLong(5),r.getString(6)),a.tenantId(),a.facilityId(),a.capabilities().contains(MedicationModel.FACILITY),scope(c,a)));
+  Map<String,Optional<String>> answers=new HashMap<>();List<Object> held=new ArrayList<>();long checked=0,notChecked=0;
+  for(Row r:found.size()>max?found.subList(0,max):found){
+   String key=r.entry()+"/"+r.formulary();
+   if(!answers.containsKey(key)){
+    Optional<String> stop;
+    try{stop=evaluator.contentStop(a,r.entry(),r.formulary());}catch(SafetyRefused x){stop=null;}
+    answers.put(key,stop);
+   }
+   Optional<String> stop=answers.get(key);
+   if(stop==null){notChecked++;continue;}
+   if(stop.isPresent()){
+    try{transition(a,UUID.nameUUIDFromBytes((command+"|"+r.order()+"|"+r.version()).getBytes(java.nio.charset.StandardCharsets.UTF_8)),r.order(),r.version(),"HOLD",stop.get(),now,now);}
+    catch(SafetyRefused x){notChecked++;continue;}
+    held.add(map("orderId",r.order().toString(),"patientId",r.patient().toString(),"medication",r.display(),"reasonCode",stop.get()));
+   }
+   checked++;
+  }
+  return map("checked",checked,"notChecked",notChecked,"more",found.size()>max,"held",held);
  }
  /** Consumed tickets of this order with no stop yet. Raised before advance so that the order's own reason is the one recorded. */
  private static void raiseStops(Connection c,TrustedAccessContext a,UUID order,String reason,UUID command) throws SQLException {

@@ -9,7 +9,7 @@ import org.medicuria.security.TrustedAccessContext;
 
 /**
  * M09's content check over the active M30 formulary entry the order names. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
- * A version M30 no longer holds as approved and active (withdrawn, superseded or rolled back) answers WITHDRAWN, so the order must be reviewed before another dose is given. An outage answers UNAVAILABLE.
+ * The order stays on its own version when a routine newer one is activated. A recalled version, or a later version that asks for existing orders to be reassessed, answers WITHDRAWN, so no further dose is given until the prescriber acts. An outage answers UNAVAILABLE.
  */
 final class M30DoseContent implements FormularyPort {
  private final M30Content content;
@@ -22,6 +22,6 @@ final class M30DoseContent implements FormularyPort {
  }
  static Optional<M30Content.Entry> entry(M30Content content,TrustedAccessContext a,Coded medication,String version){
   if(medication==null||version==null||!MedicationDoseOrderAdapter.FORMULARY_SYSTEM.equals(medication.system()))throw new IllegalArgumentException("medication");
-  return content.open(a).entry(UUID.fromString(medication.code()),Long.parseLong(version));
+  return Optional.ofNullable(content.open(a).pinned(UUID.fromString(medication.code()),Long.parseLong(version)).entry());
  }
 }

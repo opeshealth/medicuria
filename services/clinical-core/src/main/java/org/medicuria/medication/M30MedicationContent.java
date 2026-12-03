@@ -34,12 +34,15 @@ public final class M30MedicationContent implements DrugReferencePort,RuleEvaluat
 
  // ---------------------------------------------------------------- rules
  @Override public Evaluation evaluate(RulePackage rules,OrderContent order,PatientSafetyState.Snapshot snapshot){throw new SafetyRefused("rule_evaluator_unconfigured");}
- @Override public RuleEvaluator forDecision(TrustedAccessContext a,UUID entryId,long entryVersion){
+ @Override public RuleEvaluator forDecision(TrustedAccessContext a,UUID entryId,long entryVersion){return bound(a,entryId,entryVersion,false);}
+ @Override public RuleEvaluator forExisting(TrustedAccessContext a,UUID entryId,long entryVersion){return bound(a,entryId,entryVersion,true);}
+ @Override public Optional<String> contentStop(TrustedAccessContext a,UUID entryId,long entryVersion){return Optional.ofNullable(content.open(a).pinned(entryId,entryVersion).stop());}
+ private RuleEvaluator bound(TrustedAccessContext a,UUID entryId,long entryVersion,boolean existing){
   M30Content.Entry entry=null;M30Content.Rules active=null;SafetyRefused refusal=null;
   try{
    var session=content.open(a);
    active=session.rules().orElseThrow(()->new SafetyRefused("rule_evaluator_unconfigured"));
-   entry=session.entry(entryId,entryVersion).orElseThrow(()->new SafetyRefused("formulary_entry_not_active"));
+   entry=(existing?Optional.ofNullable(session.pinned(entryId,entryVersion).entry()):session.entry(entryId,entryVersion)).orElseThrow(()->new SafetyRefused("formulary_entry_not_active"));
   }catch(SafetyRefused r){refusal=r;}
   return new Bound(entry,active,refusal);
  }

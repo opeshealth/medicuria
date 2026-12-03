@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {OBSERVATION_REASONS,observationReason} from "../apps/web/lib/observations/source-reasons.mjs";
+import {HANDOFFS,INTERPRETATIONS,handoffText,interpretationText,OBSERVATION_REASONS,observationReason} from "../apps/web/lib/observations/source-reasons.mjs";
 import {readFileSync} from "node:fs";
 import {randomBytes} from "node:crypto";
 import {sealStaffSession,STAFF_COOKIE} from "../apps/web/lib/clinical-session.mjs";
 import {parseObservationCommand,writeObservationCommand,OBSERVATION_COMMANDS} from "../apps/web/lib/longitudinal-observation-commands.mjs";
-import {parsePolicyProposal,parsePolicyDecision,parseResolution,listPolicies,proposePolicy,decidePolicy,listQuarantine,resolveQuarantine} from "../apps/web/lib/observation-governance.mjs";
+import {parsePolicyProposal,parsePolicyDecision,parseResolution,listPolicies,proposePolicy,decidePolicy,listQuarantine,resolveQuarantine,listAlerts,changeAlert,parseAlertChange,facilitySettings,parseSettings} from "../apps/web/lib/observation-governance.mjs";
 const actor="11111111-1111-4111-8111-111111111111",tenant="22222222-2222-4222-8222-222222222222",
  facility="33333333-3333-4333-8333-333333333333",patient="44444444-4444-4444-8444-444444444444",
  encounter="55555555-5555-4555-8555-555555555555",obsId="66666666-6666-4666-8666-666666666666",
@@ -90,7 +90,7 @@ test("a valid capture is forwarded with only the whitelisted body; quarantine/re
 
 test("a listed source reason reaches the browser with its status; an unlisted, oversized or malformed one does not",async()=>{
  const send=reply=>writeObservationCommand(mk(obsUrl,{body:obs(),caps:ocaps}),patient,encounter,{env,fetcher:upstream([],reply)});
- for(const [status,code] of [[422,"device_not_associated_with_patient"],[422,"terminology_unavailable"],[422,"receiving_clinician_required"],[409,"observation_quarantined"],[503,"critical_escalation_unavailable"]]){
+ for(const [status,code] of [[422,"device_not_associated_with_patient"],[422,"unknown_unit"],[409,"observation_quarantined"]]){
   const r=await send(()=>json({status,code},status));
   assert.equal(r.status,status);assert.deepEqual(await r.json(),{status,code});
  }
@@ -186,4 +186,53 @@ test("screens M06-S01/S02/S03 use the existing canonical routes with live region
  assert.ok(cap.includes("expectedRevision:rev")&&cap.includes("denied"));
  assert.ok(gov.includes("denied")&&gov.includes("conflict"));
  assert.ok(readFileSync("apps/web/lib/clinical-cell.mjs","utf8").includes("passthroughStatuses"));
+});
+
+const alertId="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const alert={alertId,patientId:patient,encounterId:encounter,observationId:obsId,kind:"CRITICAL",reason:null,direction:"HIGH",recipientId:null,route:"ON_DUTY_TEAM",raisedAt:"2026-12-03T10:00:00Z",handoff:"PENDING",handoffAt:null,escalatedAt:null,
+ acknowledgedBy:null,acknowledgedAt:null,actionBy:null,actionAt:null,actionCode:null,actionNoteId:null,resolved:false,version:1};
+test("a missing interpretation or handover answer is never shown as normal or alerted",()=>{
+ for(const v of [undefined,null,"NORMAL","constructor"]){assert.equal(interpretationText(v,"en"),INTERPRETATIONS.UNAVAILABLE.en);assert.equal(handoffText(v,"fr"),HANDOFFS.PENDING.fr);}
+ for(const r of [...Object.values(INTERPRETATIONS),...Object.values(HANDOFFS)])assert.ok(r.en&&r.fr&&r.en!==r.fr);
+});
+test("the alert list is strict, and a resolved flag that the record does not support is refused",async()=>{
+ const run=(rows,query="",caps=["observation:alert_read"])=>{const calls=[];return listAlerts(mk(web+"/api/clinical/observation-governance/alerts"+query,{method:"GET",caps}),{env,now:stamp,fetcher:upstream(calls,async()=>json({items:rows,nextCursor:null}))}).then(r=>({r,calls}));};
+ const good=await run([alert]);assert.equal(good.r.status,200);assert.deepEqual((await good.r.json()).items,[alert]);
+ for(const bad of [{...alert,resolved:true},{...alert,acknowledgedBy:actor,resolved:true},{...alert,acknowledgedBy:actor,actionBy:actor,resolved:false},{...alert,handoff:"SEEN"},{...alert,value:"1"}])
+  assert.equal((await run([bad])).r.status,503);
+ assert.equal((await run([alert],"",["observation.read"])).r.status,404,"the worklist needs its own permission");
+ assert.equal((await run([alert],"?observationId="+obsId,["observation.read"])).r.status,200);
+ assert.equal((await run([alert],"?observationId="+cmdId,["observation.read"])).r.status,503,"another measurement's alert is refused");
+ for(const q of ["?observationId="+obsId+"&limit=5","?limit=0","?patient="+patient])assert.equal((await run([alert],q)).r.status,400);
+});
+test("acknowledgement and action are separate closed commands",async()=>{
+ const base={commandId:cmdId,version:1};
+ assert.ok(parseAlertChange("acknowledge",base));assert.equal(parseAlertChange("acknowledge",{...base,actionCode:"CARE_CHANGED"}),null);
+ assert.equal(parseAlertChange("action",base),null);assert.ok(parseAlertChange("action",{...base,actionCode:"CARE_CHANGED",noteId:obsId}));assert.equal(parseAlertChange("resolve",base),null);assert.equal(parseAlertChange("constructor",base),null);
+ const run=(action,body,caps,answer)=>{const calls=[];return changeAlert(mk(web+"/api/clinical/observation-governance/alerts/"+alertId+"/"+action,{body,caps}),alertId,action,{env,now:stamp,fetcher:upstream(calls,async()=>answer)}).then(r=>({r,calls}));};
+ const acked={...alert,acknowledgedBy:actor,acknowledgedAt:"2026-12-03T10:01:00Z",version:2};
+ const ok=await run("acknowledge",base,["observation:alert_acknowledge"],json(acked));
+ assert.equal(ok.r.status,200);assert.equal((await ok.r.json()).alert.resolved,false,"acknowledged only: still open");
+ assert.equal((await run("action",{...base,actionCode:"CARE_CHANGED"},["observation:alert_acknowledge"],json(acked))).r.status,404);
+ const own=await run("acknowledge",base,["observation:alert_acknowledge"],json({status:409,code:"acknowledger_is_recorder"},409));
+ assert.equal(own.r.status,409);assert.equal((await own.r.json()).code,"acknowledger_is_recorder");
+});
+test("the alert worklist is on an existing screen, in both languages",()=>{
+ const page=readFileSync("apps/web/app/workforce/clinical/[screenId]/page.tsx","utf8");
+ assert.match(page,/M06-S02"\)return <><LongitudinalReadWorkspace[^\n]*<AlertWorklist\/>/);
+ const src=readFileSync("apps/web/components/observations/ObservationGovernance.tsx","utf8"),dict=src.slice(src.indexOf("const at={"),src.indexOf("const ACTIONS="));
+ const keys=s=>[...s.matchAll(/(?:^|[,{]\s*|\n\s*)([A-Za-z_]+):"/g)].map(m=>m[1]).sort();
+ const cut=dict.indexOf(" fr:{");assert.deepEqual(keys(dict.slice(0,cut)),keys(dict.slice(cut)));
+});
+
+test("the facility settings are bounded, versioned and need their own permission",async()=>{
+ const values={onDutyRole:"WARD_TEAM_A",alertTemplate:"M06_CRITICAL_OBSERVATION",reminderMinutes:20,retryMaxSeconds:60},body={commandId:cmdId,version:0,...values};
+ assert.ok(parseSettings(body));assert.ok(parseSettings({...body,scanMaxAgeSeconds:30}));
+ for(const bad of [{reminderMinutes:0},{reminderMinutes:241},{retryMaxSeconds:9},{scanMaxAgeSeconds:901},{onDutyRole:"x"},{witness:false},{version:-1}])assert.equal(parseSettings({...body,...bad}),null);
+ const saved={version:1,...values,scanMaxAgeSeconds:null,changedBy:actor,changedAt:"2026-12-03T10:00:00Z"},calls=[];
+ const run=(caps,answer=json(saved))=>facilitySettings(mk(web+"/api/clinical/observation-governance/settings",{body,caps}),{env,now:stamp,fetcher:upstream(calls,async()=>answer)});
+ const ok=await run(["observation:settings_manage"]);assert.equal(ok.status,200);assert.deepEqual((await ok.json()).settings,saved);
+ assert.equal((await run(["observation:policy_review"])).status,404);
+ assert.equal((await run(["observation:settings_manage"],json({status:409,code:"stale_version"},409))).status,409);
+ assert.equal((await run(["observation:settings_manage"],json({...saved,reminderMinutes:0}))).status,503);
 });

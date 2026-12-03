@@ -196,6 +196,7 @@ An incomplete or ambiguous connection refuses to render, because clinical-core w
 {{- end -}}
 {{- end -}}
 {{- if and $v.laboratoryAlerts.enabled (not $v.bedProjection.enabled) }}{{ fail "laboratoryAlerts requires bedProjection: it supplies the outbox login that reads the events" }}{{ end -}}
+{{- if and $v.observationAlerts.enabled (not $v.bedProjection.enabled) }}{{ fail "observationAlerts requires bedProjection: it supplies the outbox login that reads the events" }}{{ end -}}
 {{- if $v.bedsideDevices.enabled -}}
 {{- if not $v.medicationContent.enabled }}{{ fail "bedsideDevices requires medicationContent: M09 stays closed with only one of them" }}{{ end -}}
 {{- range $f := $v.bedsideDevices.facilityIds }}{{ if not (has $f $v.medicationContent.facilityIds) }}{{ fail (printf "bedsideDevices facility %s is missing from medicationContent.facilityIds" $f) }}{{ end }}{{ end -}}

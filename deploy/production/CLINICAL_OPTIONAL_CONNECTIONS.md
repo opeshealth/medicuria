@@ -47,13 +47,21 @@ M06 is not a gated module. These connections act on real captures as soon as the
 
 | Value | Peer | Environment prefix and token directory | Off | On, but invalid or unreachable |
 | --- | --- | --- | --- | --- |
-| `observationContent` (also `packageKey`) | M30 in clinical-content-core | `MEDICURIA_M06_CONTENT_`, `/run/medicuria/m06-content` | Codes and units are not checked | Every capture is refused |
+| `observationContent` (also `packageKey`) | M30 in clinical-content-core | `MEDICURIA_M06_CONTENT_`, `/run/medicuria/m06-content` | Codes and units are not checked | The value is stored with "interpretation unavailable" and a local alert. An unknown code or unit is still refused when M30 answers |
 | `observationDevices` | M36 in operations-core | `MEDICURIA_M06_DEVICES_`, `/run/medicuria/m06-devices` | `DEVICE_VERIFIED` is refused | Device references and `DEVICE_VERIFIED` are refused |
-| `observationAlerts` | M37 in operations-core | `MEDICURIA_M06_ALERTS_`, `/run/medicuria/m06-alerts` | A value outside a reviewed critical limit is refused | The same |
+| `observationAlerts` | M37 in operations-core | `MEDICURIA_M06_ALERTS_`, `/run/medicuria/m06-alerts` | The value is stored. A critical value raises an alert on the M06-S02 worklist, shown as "nobody alerted yet" | The same, and the message is retried until M37 accepts it |
 
 `observationContent.packageKey` names the M30 rule package that lists the `OBSERVATION_CODE` entries. List every facility that records observations. A facility without a token is treated as unreachable.
 
-`observationAlerts` is the only connection that writes. Give it its own service identity with `m37:create` and nothing else. Do not reuse a reader identity.
+`observationAlerts` requires `bedProjection`, which supplies the outbox login. The alert is written in the same transaction as the measurement and never waits for M37. It stays open until one person has acknowledged it and an action is documented. When the encounter names no responsible clinician, the message goes to the role `M06_ON_DUTY_TEAM`.
+
+Before enabling `observationAlerts`:
+
+1. In M37, publish a template with the key `M06_CRITICAL_OBSERVATION` through its normal two-person approval. Until then M37 refuses the message and the alerts stay "nobody alerted yet".
+2. In M37, give the role `M06_ON_DUTY_TEAM` its recipients.
+3. Give staff `observation:alert_read`, `observation:alert_acknowledge`, `observation:alert_act` and `observation:alert_escalate` as their duties require. Administrators need `observation:settings_manage` to change the role, the template, the reminder and the retry interval on M06-S03. `M06_ON_DUTY_TEAM` and `M06_CRITICAL_OBSERVATION` are only the defaults.
+
+M06 uses three service identities: content, devices and alerts. `observationAlerts` is the only connection that writes. Give it its own service identity with `m37:create` and nothing else. Do not reuse a reader identity.
 
 ## Service tokens for M06, M08 and M09
 
@@ -63,7 +71,7 @@ M06 is not a gated module. These connections act on real captures as soon as the
 4. Rotate before expiry, with time for the issuer, the External Secrets refresh and the kubelet. clinical-core reads the file on every call, so no restart is needed.
 5. To withdraw a facility, revoke the identity at the issuer and remove the remote secret. Confirm that the mounted file disappears. A token already issued works until it expires.
 
-A missing or expired token does not stop clinical-core. M08 answers `formulary_unavailable`, and M09 answers `content_unavailable` or `bedside_verification_unavailable`. M06 answers `terminology_unavailable`, `device_registry_unavailable` or `critical_escalation_unavailable`.
+A missing or expired token does not stop clinical-core. M08 answers `formulary_unavailable`, and M09 answers `content_unavailable` or `bedside_verification_unavailable`. M06 stores the value as "interpretation unavailable", answers `device_registry_unavailable` for a device claim, and keeps retrying an alert message.
 
 ## M11 report and critical alerts to M37
 

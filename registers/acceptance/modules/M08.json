@@ -589,7 +589,7 @@
     }
   ],
   "missingFullSpecExtraction": true,
-  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached.",
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. 3 December 2026, owner decisions 17 and 21: orders stay pinned to their formulary version, a recall or serious restriction holds them, and M30 answers are checked for age before commit. See docs/program/mega600/M08_ISSUE338_GAP_AND_EVIDENCE_2026-11-09.md.",
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/M08.json",
     "extractedItems": 32,

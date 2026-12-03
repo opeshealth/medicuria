@@ -54,7 +54,7 @@ final class ObservationReentryPgIntegrationTest {
  private UUID patient,encounter;private Scope scope;
  private BearerAdmission bearerAdmission;private LongitudinalAuthenticatedGateway gatewayInUse;
  private HttpServer server;private final HttpClient client=HttpClient.newHttpClient();private URI base;
- private final AtomicInteger escalations=new AtomicInteger();private volatile boolean escalationDown;
+ private volatile boolean storeDown;
  private static String tok(String n){return "MEDICURIA_OBS_REENTRY_TEST_TOKEN_"+n+"_0123456789";}
  private void exec(Connection c,String sql,Object...a)throws SQLException{try(PreparedStatement s=c.prepareStatement(sql)){for(int i=0;i<a.length;i++)s.setObject(i+1,a[i]);s.executeUpdate();}}
  private long count(String sql,Object...a)throws SQLException{try(Connection c=admin();PreparedStatement s=c.prepareStatement(sql)){for(int i=0;i<a.length;i++)s.setObject(i+1,a[i]);try(ResultSet r=s.executeQuery()){r.next();return r.getLong(1);}}}
@@ -69,7 +69,7 @@ final class ObservationReentryPgIntegrationTest {
  private LongitudinalAuthenticatedGateway gateway(){
   var guard=new ObservationAdmissionGuard(null,(t,f,c,u)->gov(reader()).active(t,f,c,u),null);
   QuarantineSink sink=(a,q)->gov(a).quarantine(a,q);
-  CriticalResultEscalation esc=n->{if(escalationDown)throw new SourceUnavailableException("m37");escalations.incrementAndGet();return new EscalationReceipt("synthetic");};
+  AlertSink esc=(c,a,n)->{if(storeDown)throw new SourceUnavailableException("alert store");ObservationAlertJdbc.record(c,a,n);};
   return new LongitudinalAuthenticatedGateway(new LongitudinalJdbcPersistence(source(),KEYS),guard,sink,esc);
  }
  private long revision()throws SQLException{return count("SELECT revision FROM medicuria_longitudinal_cases_quarantine WHERE encounter_id=?",encounter);}
@@ -231,15 +231,15 @@ final class ObservationReentryPgIntegrationTest {
   }finally{server.stop(0);}
  }
 
- @Test void aReleasedCriticalValueIsStillEscalatedBeforeItIsRecordedAndFailsClosedWhenEscalationIsDown()throws Exception{
+ @Test void aReleasedCriticalValueCommitsWithItsAlertOrNotAtAll()throws Exception{
   ready();start();try{
    activatePolicy(PolicyKind.PLAUSIBILITY,"0","300");activatePolicy(PolicyKind.CRITICAL,null,"200");var gw=gateway();
-   UUID q=quarantineOne(gw,"350");release(q);escalationDown=true;
-   assertEquals(503,call("POST",path(q,"reenter"),tok("NURSE2"),reenterBody()).statusCode(),"M37 unavailable: the critical value is not recorded un-escalated");
+   UUID q=quarantineOne(gw,"350");release(q);storeDown=true;
+   assertEquals(503,call("POST",path(q,"reenter"),tok("NURSE2"),reenterBody()).statusCode(),"the alert cannot be stored, so neither is the value");
    assertEquals(0L,observations());assertEquals(0L,count("SELECT count(*) FROM observation_quarantine WHERE quarantine_id=? AND reentered_at IS NOT NULL",q),"quarantine stays re-enterable");
-   escalationDown=false;
+   storeDown=false;
    assertEquals(200,call("POST",path(q,"reenter"),tok("NURSE2"),reenterBody()).statusCode());
-   assertEquals(1,escalations.get());assertEquals(1L,observations());
+   assertEquals(1L,count("SELECT count(*) FROM observation_alerts WHERE patient_id=? AND kind='CRITICAL' AND route='ON_DUTY_TEAM'",patient));assertEquals(1L,observations());
   }finally{server.stop(0);}
  }
 

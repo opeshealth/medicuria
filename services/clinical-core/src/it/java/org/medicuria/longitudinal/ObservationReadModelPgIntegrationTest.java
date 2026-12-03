@@ -77,7 +77,7 @@ final class ObservationReadModelPgIntegrationTest {
 
  private void useRegistry(DeviceSourceRegistry registry){
   gw=new LongitudinalAuthenticatedGateway(new LongitudinalJdbcPersistence(source(),KEYS),
-    new ObservationAdmissionGuard(null,null,registry),null,new UnavailableEscalation());
+    new ObservationAdmissionGuard(null,null,registry),null,org.medicuria.observation.ObservationAlertJdbc::record);
  }
 
  @Test void deviceClaimsRequireCurrentScopedEvidenceThroughIndependentVerification()throws Exception{

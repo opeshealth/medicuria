@@ -74,6 +74,9 @@
     "V158__m39_cell_fence_delivery.sql": "0df0b983e35e1cfebc2c60a0645b62874769d566f3c2b40cff93c49002948cd0",
     "V172__m01_identity_proof_and_controlled_reversal.sql": "afab933dcd9982c5619bac44607963ec8f30304675df5cb82429abc574ba72eb",
     "V185__m11_lab_alert_first_start.sql": "b35e93df4890b7c1c8c1a42368615ce22e4e59a0501724f706a7b70eabaf4e35",
-    "V186__m07_nutrition_receipt_patient.sql": "e9d0c27e6c151d62b80f1cd93f40a961884d607a285a42ed92ff84d164948eb4"
+    "V186__m07_nutrition_receipt_patient.sql": "e9d0c27e6c151d62b80f1cd93f40a961884d607a285a42ed92ff84d164948eb4",
+    "V160__m06_observation_alerts.sql": "fba9e103e373d0ecaaf94a182cd3f1384103117259ebabdfcdd06e6e72c46945",
+    "V161__m09_controlled_manual_verification.sql": "261a8424e5f10e5270f7b3b0fc934aceed716de0dfd8a8bccc3f1d640cc646fb",
+    "V162__m06_m09_facility_safety_settings.sql": "26b506006809cdc12414a964a24ac345cdd8ccec3cd94dec5eaf4b1449b42caa"
   }
 }

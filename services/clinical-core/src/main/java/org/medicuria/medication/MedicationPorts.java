@@ -45,6 +45,10 @@ public final class MedicationPorts {
   default Evaluation evaluate(RulePackage rules,OrderContent order,PatientSafetyState.Snapshot snapshot,PatientFacts patient){return evaluate(rules,order,snapshot);}
   /** Called before the patient lock, so an implementation can fetch its content then. It must not throw: a refusal belongs to evaluate. */
   default RuleEvaluator forDecision(TrustedAccessContext a,UUID formularyEntryId,long formularyVersion){return this;}
+  /** The same for an order that is already authorized or held: it stays on its own formulary version. */
+  default RuleEvaluator forExisting(TrustedAccessContext a,UUID formularyEntryId,long formularyVersion){return forDecision(a,formularyEntryId,formularyVersion);}
+  /** Why an existing order on this version must be held (FORMULARY_RECALL or FORMULARY_SERIOUS_RESTRICTION). Empty only when the content owner answered that nothing stops it; no answer refuses. */
+  default Optional<String> contentStop(TrustedAccessContext a,UUID formularyEntryId,long formularyVersion){throw new SafetyRefused("formulary_unavailable");}
  }
  public static final RuleEvaluator REFUSING_EVALUATOR=(r,o,s)->{throw new SafetyRefused("rule_evaluator_unconfigured");};
 }

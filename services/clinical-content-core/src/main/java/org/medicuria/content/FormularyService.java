@@ -85,7 +85,7 @@ public class FormularyService {
   if(!from.canMoveTo(to))throw new Violation("invalid_transition");
   db.jdbc.update("UPDATE medicuria_content.formulary_entries SET status=?,decision_note=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",to.name(),note,id);
   db.audit(a,cmd,"FORMULARY",id,action,from.name(),to.name(),expected+1,m());
-  if(from==FormularyStatus.APPROVED&&to==FormularyStatus.WITHDRAWN){
+  if((from==FormularyStatus.APPROVED||from==FormularyStatus.SUPERSEDED)&&to==FormularyStatus.WITHDRAWN){
    // fail-safe: a withdrawn approved entry must never stay in force
    for(Map<String,Object> act:db.rows("SELECT id,version FROM medicuria_content.activations WHERE subject_type='FORMULARY' AND subject_id=? AND status='ACTIVE' FOR UPDATE",id)){
     db.jdbc.update("UPDATE medicuria_content.activations SET status='RETIRED',end_reason='formulary entry withdrawn',version=version+1 WHERE id=?",act.get("id"));

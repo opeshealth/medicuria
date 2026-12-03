@@ -505,7 +505,7 @@
     }
   ],
   "missingFullSpecExtraction": true,
-  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached.",
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. 3 December 2026, owner decisions 17 and 21: manual verification needs a reason and a second person, and peer answers are checked for age before commit. See docs/program/mega600/M09_ISSUE338_GAP_AND_EVIDENCE_2026-11-08.md.",
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/M09.json",
     "extractedItems": 27,

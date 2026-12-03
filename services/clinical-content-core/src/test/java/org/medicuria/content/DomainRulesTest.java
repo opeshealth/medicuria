@@ -90,6 +90,7 @@ class DomainRulesTest {
   assertTrue(PackageStatus.APPROVED.canMoveTo(PackageStatus.REVOKED));
   assertFalse(FormularyStatus.DRAFT.canMoveTo(FormularyStatus.APPROVED));
   assertFalse(FormularyStatus.SUPERSEDED.canMoveTo(FormularyStatus.APPROVED));
+  assertTrue(FormularyStatus.SUPERSEDED.canMoveTo(FormularyStatus.WITHDRAWN),"an older version can be recalled");
   assertTrue(FormularyStatus.SUBMITTED.canMoveTo(FormularyStatus.REJECTED));
  }
  @Test void clinicalPermissionsAreSeparateFromEditorRoles(){

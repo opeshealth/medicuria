@@ -503,7 +503,7 @@
     }
   ],
   "missingFullSpecExtraction": true,
-  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Update 2026-11-08 (Issue #335): author-run evidence claims attached to the exact tested commits. Built at the product owner's direction; the source for this module was unknown (Issue #71), so the independent Issue #71 review and authorization are still required before merge. Every requirement remains unverified; nothing is promoted and no clinical or production readiness is claimed.",
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Update 2026-11-08 (Issue #335): author-run evidence claims attached to the exact tested commits. Built at the product owner's direction; the source for this module was unknown (Issue #71), so the independent Issue #71 review and authorization are still required before merge. Every requirement remains unverified; nothing is promoted and no clinical or production readiness is claimed. 3 December 2026, owner decisions 17 and 21: M09 relies on an M36 scan only while it is inside its maximum age at commit. M36 itself is unchanged. See docs/program/mega600/M09_ISSUE338_GAP_AND_EVIDENCE_2026-11-08.md.",
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/M36.json",
     "extractedItems": 25,

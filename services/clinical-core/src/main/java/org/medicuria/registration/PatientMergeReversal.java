@@ -30,7 +30,7 @@ public final class PatientMergeReversal {
   new Source("medication_dose_witness_attestations","attestation_id::text","attested_at"),new Source("medication_reconciliations","reconciliation_id::text","prepared_at"),
   new Source("medication_safety_assessments","assessment_id::text","recorded_at"),new Source("note_attachment_refs","attachment_id::text","registered_at"),
   new Source("nursing_care_plans","plan_id::text","created_at"),new Source("nursing_tasks","task_id::text","created_at"),new Source("nursing_handovers","handover_id::text","submitted_at"),
-  new Source("observation_quarantine","quarantine_id::text","quarantined_at"),new Source("patient_identity_attributes","attribute_id::text","created_at"),
+  new Source("observation_alerts","alert_id::text","raised_at"),new Source("observation_quarantine","quarantine_id::text","quarantined_at"),new Source("patient_identity_attributes","attribute_id::text","created_at"),
   new Source("safety_input_state","input_id::text","recorded_at"),
   new Source("medicuria_triage_secure_events_quarantine","case_id::text||':'||revision","occurred_at"));
  /** Notes and encounter events are visible one encounter at a time, so they are read per encounter of the patient. */

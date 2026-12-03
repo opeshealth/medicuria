@@ -34,6 +34,8 @@ public final class ObservationActions {
   String device(Observation observation);
   /** References kept with a newly captured observation, under reserved "system:" keys. */
   default Map<String,String> captured(){return Map.of();}
+  /** Runs in the writing transaction of a new command: what must commit with the measurement or not at all. */
+  default void commitWith(java.sql.Connection transaction){}
   SourceProof NONE=o->{throw new ObservationAdmissionGuard.Refusal("DEVICE_REGISTRY_UNAVAILABLE");};
  }
  static Result run(ClinicalCaseCore core,Scope scope,Actor actor,Command cmd,String action,
@@ -61,7 +63,7 @@ public final class ObservationActions {
             case "observation.complete_set" -> validateExact(args,"setId");
             default -> throw new IllegalArgumentException("unknown action");
         };
-  return core.execute(scope,actor,cmd,"observation.write",action,canonical(in),s->{admission.accept(in);apply(s,actor,cmd,action,in,proof);});
+  return core.execute(scope,actor,cmd,"observation.write",action,canonical(in),s->{admission.accept(in);apply(s,actor,cmd,action,in,proof);},tx->proof.commitWith(tx.connection()));
  }
  public static final Set<String> SOURCE_TYPES=Set.of("DEVICE_VERIFIED","MANUAL_ENTRY","PATIENT_REPORTED");
  /** The typed source of a recorded source string, or UNTYPED for legacy free text. */
@@ -71,6 +73,13 @@ public final class ObservationActions {
   return SOURCE_TYPES.contains(head)?head:"UNTYPED";
  }
  private static boolean hasDevice(Observation o){return o.device!=null&&!o.device.isEmpty();}
+ /** What the reviewed critical limits said when the value was captured. An observation without a stored answer was never evaluated; nothing is inferred for it. */
+ public static String interpretation(Observation o){
+  String v=o.metadata.get("system:interpretation");
+  if(v!=null)return v.startsWith(ObservationAdmissionGuard.UNAVAILABLE)?ObservationAdmissionGuard.UNAVAILABLE:v.split(":",2)[0];
+  String alert=o.metadata.get("system:critical-alert"); // recorded before interpretations were stored
+  return alert==null?ObservationAdmissionGuard.NOT_EVALUATED:alert.contains(" LOW ")?"CRITICAL_LOW":"CRITICAL_HIGH";
+ }
  public static String sourceType(Observation o){return sourceTypeOf(o.metadata.get("evidence-source"));}
  private static Observation mutable(State s,UUID id){var o=observation(s,id);
   require(o.status==Observation.Status.CAPTURED);return o;}

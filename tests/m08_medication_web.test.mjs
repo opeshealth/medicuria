@@ -110,3 +110,9 @@ test("screens are wired to the canonical route and carry the safety UI rules",()
  assert.ok(!/localStorage\.setItem/.test(src),"an offline draft is not persisted as a prescription");
  for(const list of Object.values(VOCABULARY))for(const v of list)assert.ok(/^[A-Za-z]+$/.test(v),v);
 });
+
+test("the content review takes only a command id and needs the lifecycle permission",()=>{
+ assert.equal(VERBS.contentReview.cap,"medication:lifecycle");assert.equal(VERBS.contentReview.path(),"/api/v1/medication/content-review");
+ assert.ok(parseBody("contentReview",{commandId:"77777777-7777-4777-8777-777777777777"}));
+ assert.equal(parseBody("contentReview",{commandId:"77777777-7777-4777-8777-777777777777",orderId:"77777777-7777-4777-8777-777777777777"}),null);
+});

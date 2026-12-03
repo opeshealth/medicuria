@@ -19,7 +19,12 @@ public final class ClinicalOutboxDispatcher {
  /** Where events go (broker, HTTP, ...). Throwing means "not delivered": the event is retried. */
  @FunctionalInterface public interface Sink { void publish(Event event) throws Exception; }
  /** The destination could not be reached. The event is retried for as long as that lasts and is never dead-lettered for it. */
- public static final class Unavailable extends Exception { public Unavailable(String errorClass){super(errorClass);} }
+ public static final class Unavailable extends Exception {
+  private final Duration delay;
+  public Unavailable(String errorClass){this(errorClass,null);}
+  /** delay: when to try again, or null for the dispatcher's own backoff. */
+  public Unavailable(String errorClass,Duration delay){super(errorClass);this.delay=delay;}
+ }
  public record Event(UUID tenantId,UUID facilityId,UUID eventId,String aggregateType,UUID aggregateId,long aggregateRevision,String eventType,
                      int schemaVersion,UUID correlationId,String payload,int attempt){}
  public record Claim(Event event,UUID worker,long fence,Instant leaseUntil){}
@@ -97,12 +102,12 @@ public final class ClinicalOutboxDispatcher {
  }
 
  /** Records a failed attempt: backoff then retry, or dead-letter once the attempt budget is spent. Returns true when dead-lettered; fenced like delivery. */
- public boolean markFailed(Claim claim,Instant now,String errorClass){return markFailed(claim,now,errorClass,claim.event().attempt()>=maxAttempts);}
- private boolean markFailed(Claim claim,Instant now,String errorClass,boolean dead){
+ public boolean markFailed(Claim claim,Instant now,String errorClass){return markFailed(claim,now,errorClass,claim.event().attempt()>=maxAttempts,null);}
+ private boolean markFailed(Claim claim,Instant now,String errorClass,boolean dead,Duration delay){
   String klass=errorClass!=null&&ERROR_CLASS.matcher(errorClass).matches()?errorClass:"SINK_ERROR";
   long factor=1L<<Math.min(20,Math.max(0,claim.event().attempt()-1));
   Duration backoff=baseBackoff.multipliedBy(factor);if(backoff.compareTo(maxBackoff)>0)backoff=maxBackoff;
-  Instant next=now.plus(backoff);
+  Instant next=now.plus(delay==null?backoff:delay);
   return tx(c->{
    try(PreparedStatement u=c.prepareStatement("UPDATE clinical_outbox SET lease_owner=NULL,lease_until=NULL,last_error_class=?,next_attempt_at=?,dead_lettered_at=? "+
      "WHERE tenant_id=? AND facility_id=? AND event_id=? AND lease_owner=? AND fence=? AND delivered_at IS NULL AND dead_lettered_at IS NULL")){
@@ -125,7 +130,7 @@ public final class ClinicalOutboxDispatcher {
     sink.publish(claim.event());
     if(markDelivered(claim,Instant.now().isBefore(now)?now:Instant.now()))ok++;else failed++;
    }catch(Unavailable e){
-    failed++;markFailed(claim,now,e.getMessage(),false);
+    failed++;markFailed(claim,now,e.getMessage(),false,e.delay);
    }catch(Exception e){
     failed++;if(markFailed(claim,now,"SINK_ERROR"))dead++;
    }

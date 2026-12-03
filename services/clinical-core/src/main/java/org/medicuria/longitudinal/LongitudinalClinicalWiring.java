@@ -5,7 +5,7 @@ import java.util.Objects;
 import javax.sql.DataSource;
 import org.medicuria.http.BearerAdmission;
 import org.medicuria.observation.ObservationAdmissionGuard;
-import org.medicuria.observation.ObservationPorts.CriticalResultEscalation;
+import org.medicuria.observation.ObservationPorts.AlertSink;
 import org.medicuria.observation.ObservationPorts.QuarantineSink;
 
 /** Restricted constructor wiring for an externally configured HTTP server; not a deployed service. */
@@ -28,16 +28,16 @@ public final class LongitudinalClinicalWiring {
  }
  /**
   * Same wiring with the M06 observation governance collaborators supplied by the deployer: the admission guard (terminology / reviewed-policy / device
-  * sources), the quarantine sink (ObservationGovernanceJdbc) and the M37 critical-result escalation. The unconfigured overload above keeps the guard
-  * open and refuses escalation; nothing here creates a policy, a threshold or an adapter.
+  * sources), the quarantine sink (ObservationGovernanceJdbc) and the alert sink (ObservationAlertJdbc::record). The unconfigured overload above keeps the guard
+  * open; nothing here creates a policy, a threshold or an adapter.
   */
  public static LongitudinalHttpHandler jdbcHandler(DataSource dataSource,
          LongitudinalEnvelopeCrypto.KeyResolver keys,BearerAdmission admission,
          LongitudinalHttpHandler.ClinicalEvidenceSource evidence,Clock clock,
-         ObservationAdmissionGuard guard,QuarantineSink quarantine,CriticalResultEscalation escalation){
+         ObservationAdmissionGuard guard,QuarantineSink quarantine,AlertSink alerts){
   Objects.requireNonNull(admission);Objects.requireNonNull(evidence);Objects.requireNonNull(clock);
-  Objects.requireNonNull(guard);Objects.requireNonNull(quarantine);Objects.requireNonNull(escalation);
+  Objects.requireNonNull(guard);Objects.requireNonNull(quarantine);Objects.requireNonNull(alerts);
   return new LongitudinalHttpHandler(admission,evidence,
-    new LongitudinalAuthenticatedGateway(new LongitudinalJdbcPersistence(dataSource,keys),guard,quarantine,escalation),clock);
+    new LongitudinalAuthenticatedGateway(new LongitudinalJdbcPersistence(dataSource,keys),guard,quarantine,alerts),clock);
  }
 }

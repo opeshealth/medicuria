@@ -134,6 +134,16 @@
          },
          "route": {
           "$ref": "#/components/schemas/Coded"
+         },
+         "scanUnavailableReason": {
+          "type": "string",
+          "enum": [
+           "SCANNER_UNAVAILABLE",
+           "WRISTBAND_UNREADABLE",
+           "PRODUCT_CODE_UNREADABLE",
+           "VERIFICATION_SERVICE_UNAVAILABLE"
+          ],
+          "description": "Required with a manual identity method (else scan_reason_required) and refused with a scan. A manual check always needs a second person before the dose is recorded."
          }
         }
        }

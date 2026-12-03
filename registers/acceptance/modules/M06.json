@@ -499,7 +499,7 @@
     }
   ],
   "missingFullSpecExtraction": true,
-  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. 3 December 2026: optional M30 terminology, M36 device provenance and M37 critical alert adapters were added and stay off until configured (docs/program/mega600/M06_ISSUE338_GAP_AND_EVIDENCE_2026-11-08.md, section h). They were tested with synthetic in-memory peers on PostgreSQL 18.6; live peers, the browser lanes and Issue #71 review remain open.",
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. 3 December 2026: optional M30 terminology, M36 device provenance and M37 critical alert adapters were added and stay off until configured (docs/program/mega600/M06_ISSUE338_GAP_AND_EVIDENCE_2026-11-08.md, section h). They were tested with synthetic in-memory peers on PostgreSQL 18.6; live peers, the browser lanes and Issue #71 review remain open. 3 December 2026, owner decisions 21 and 22: a valid measurement is always stored, with a local alert and outbox event in the same transaction; acknowledgement and documented action are separate. See docs/program/mega600/M06_ISSUE338_GAP_AND_EVIDENCE_2026-11-08.md.",
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/M06.json",
     "extractedItems": 24,
