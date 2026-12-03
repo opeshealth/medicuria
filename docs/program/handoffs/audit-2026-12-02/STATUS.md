@@ -39,8 +39,8 @@ States: **Merged** · **PR open** (reviewed by the integration session, waiting 
 | Doctor-access follow-up: M08/M09 writes are not limited to the session's patients, no personal staff inbox, lab events do not reach M37 | Queued | after the M08/M09 branch |
 | M17 owner correlation | Merged | #512 |
 | M34 bounded audit manifest and relay poll health | Merged | #508 |
-| M36-S05 run authorized diagnostic | In progress | branch `claude/m36-diagnostics-m37-limits` |
-| M37 notification limits per process | In progress | same branch |
+| M36-S05 run authorized diagnostic | Held | branch `claude/m36-diagnostics-m37-limits` at `0383c471` (with `main`), V149, V151. Operations suite 388/388 before the merge with `main`; web build and browser not run |
+| M37 notification limits per process | Held | same branch |
 | M39 cell write fence never called | Held | branch `claude/m39-cell-write-fence` |
 | M39 follow-up: other services' databases are not fenced, the FENCE step does not reach cells, `CellEpochProof.Guard` is not wired | Queued | after the M39 branch |
 | M40 recovery point calculation | PR open | #524 |
@@ -87,6 +87,7 @@ Re-checked on 3 December 2026 at 03:21, 03:36 and 03:56 UTC: one refused job was
 15. **M05 signing.** The site supplies its real credentialing registry and signing codes, and keeps application and database clocks synchronized.
 16. **M07 to M26 delivery.** The hospital provides a service that issues and renews the M26 writer token (15 minutes at most); delivery stops without it. It also commissions the delivery login, consent policy and terminology.
 17. **M08/M09 medicine content and scanning.** Pharmacy supplies a licensed, reviewed M30 formulary, rules and codes, and approves GTIN coding and the M36 scanner association procedure. The hospital issues the M30 and M36 service identities and facility tokens. Pharmacy also decides whether a newer formulary version should stop doses already ordered on the older one; today it does.
+18. **M36/M37 gateway diagnostics and message limits.** The hospital supplies a gateway that signs its results, a second person approves its key, and the `m36:diagnose` permission is granted to the right staff. Operations reviews the 20% share kept for urgent messages, and which severities count as urgent. Facilities that share one message provider account must split its limit.
 
 ## Where to resume
 
