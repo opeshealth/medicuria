@@ -357,6 +357,7 @@
         "required": [
          "commandId",
          "practitionerId",
+         "credentialId",
          "privilegeCode",
          "evidenceRef",
          "validFrom"
@@ -369,6 +370,11 @@
          "practitionerId": {
           "type": "string",
           "format": "uuid"
+         },
+         "credentialId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Verified V177 credential the privilege rests on"
          },
          "privilegeCode": {
           "type": "string",
@@ -411,7 +417,7 @@
       "description": "Unavailable (fail closed)"
      },
      "409": {
-      "description": "command id reused"
+      "description": "command id reused, or the credential is unverified, revoked, expired or shorter than the privilege"
      },
      "422": {
       "description": "Invalid grant"

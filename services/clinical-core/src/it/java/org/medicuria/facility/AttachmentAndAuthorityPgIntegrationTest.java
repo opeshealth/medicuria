@@ -24,6 +24,7 @@ final class AttachmentAndAuthorityPgIntegrationTest {
  private void exec(Connection c,String sql,Object...a)throws SQLException{try(PreparedStatement s=c.prepareStatement(sql)){for(int i=0;i<a.length;i++)s.setObject(i+1,a[i]);s.executeUpdate();}}
  private long count(String sql,Object...a)throws SQLException{try(Connection c=admin();PreparedStatement s=c.prepareStatement(sql)){for(int i=0;i<a.length;i++)s.setObject(i+1,a[i]);try(ResultSet r=s.executeQuery()){r.next();return r.getLong(1);}}}
  private String str(String sql,Object...a)throws SQLException{try(Connection c=admin();PreparedStatement s=c.prepareStatement(sql)){for(int i=0;i<a.length;i++)s.setObject(i+1,a[i]);try(ResultSet r=s.executeQuery()){r.next();return r.getString(1);}}}
+ private UUID credential(UUID practitioner)throws SQLException{try(Connection c=admin()){return CredentialSeed.verified(c,tenant,fac,practitioner);}}
  private void fixtures()throws SQLException{
   try(Connection c=admin()){
    exec(c,"INSERT INTO hospital_cells(cell_id,cell_status) VALUES(?,'ACTIVE')",cell);
@@ -110,16 +111,16 @@ final class AttachmentAndAuthorityPgIntegrationTest {
  }
 
  @Test void theAuthorityRegistryIsEmptyDeniesByDefaultAndHonoursExpiryAndRevocation()throws Exception{
-  ready();fixtures();var granter=who(tenant,fac,AUTH);UUID prac=UUID.randomUUID();
+  ready();fixtures();var granter=who(tenant,fac,AUTH);UUID prac=UUID.randomUUID(),cred=credential(prac);
   var reader=who(tenant,fac,Set.of());
   assertFalse(auth(reader).maySign(reader,prac,"NOTE_SIGN_GENERAL",now),"empty registry denies");
   assertFalse(SigningAuthorityGate.DENY_ALL.maySign(reader,prac,"NOTE_SIGN_GENERAL",now));
   assertEquals(0L,count("SELECT count(*) FROM professional_authority_grants WHERE tenant_id=?",tenant),"no authority is seeded");
   UUID cmd=UUID.randomUUID();
-  var g=new ProfessionalAuthorityJdbc.Grant(prac,"NOTE_SIGN_GENERAL","credential-check/synthetic-0001",now.minusSeconds(60),now.plusSeconds(3600));
+  var g=new ProfessionalAuthorityJdbc.Grant(prac,"NOTE_SIGN_GENERAL","credential-check/synthetic-0001",now.minusSeconds(60),now.plusSeconds(3600),cred);
   var first=auth(granter).grant(granter,cmd,g,now);assertFalse(first.replayed());
   assertTrue(auth(granter).grant(granter,cmd,g,now).replayed());
-  refusedP("command_id_reused",()->auth(granter).grant(granter,cmd,new ProfessionalAuthorityJdbc.Grant(prac,"OTHER_PRIVILEGE","credential-check/synthetic-0001",now.minusSeconds(60),null),now));
+  refusedP("command_id_reused",()->auth(granter).grant(granter,cmd,new ProfessionalAuthorityJdbc.Grant(prac,"OTHER_PRIVILEGE","credential-check/synthetic-0001",now.minusSeconds(60),null,cred),now));
   assertTrue(auth(reader).maySign(reader,prac,"NOTE_SIGN_GENERAL",now));
   assertFalse(auth(reader).maySign(reader,prac,"NOTE_SIGN_GENERAL",now.plusSeconds(7200)),"expired");
   assertFalse(auth(reader).maySign(reader,prac,"NOTE_SIGN_GENERAL",now.minusSeconds(3600)),"not yet valid");
@@ -130,9 +131,9 @@ final class AttachmentAndAuthorityPgIntegrationTest {
   refusedP("permission_denied",()->auth(reader).grant(reader,UUID.randomUUID(),g,now));
   var self=new TrustedAccessContext(tenant,fac,prac,AUTH,Set.of());
   refusedP("self_grant_refused",()->auth(self).grant(self,UUID.randomUUID(),g,now));
-  refusedP("invalid_grant",()->auth(granter).grant(granter,UUID.randomUUID(),new ProfessionalAuthorityJdbc.Grant(prac,"bad code","credential-check/synthetic-0001",now,null),now));
-  refusedP("invalid_grant",()->auth(granter).grant(granter,UUID.randomUUID(),new ProfessionalAuthorityJdbc.Grant(prac,"NOTE_SIGN_GENERAL","x",now,null),now));
-  refusedP("invalid_grant",()->auth(granter).grant(granter,UUID.randomUUID(),new ProfessionalAuthorityJdbc.Grant(prac,"NOTE_SIGN_GENERAL","credential-check/synthetic-0001",now,now.minusSeconds(1)),now));
+  refusedP("invalid_grant",()->auth(granter).grant(granter,UUID.randomUUID(),new ProfessionalAuthorityJdbc.Grant(prac,"bad code","credential-check/synthetic-0001",now,null,cred),now));
+  refusedP("invalid_grant",()->auth(granter).grant(granter,UUID.randomUUID(),new ProfessionalAuthorityJdbc.Grant(prac,"NOTE_SIGN_GENERAL","x",now,null,cred),now));
+  refusedP("invalid_grant",()->auth(granter).grant(granter,UUID.randomUUID(),new ProfessionalAuthorityJdbc.Grant(prac,"NOTE_SIGN_GENERAL","credential-check/synthetic-0001",now,now.minusSeconds(1),cred),now));
   refusedP("permission_denied",()->auth(reader).revoke(reader,first.grantId(),"CREDENTIAL_LAPSED",now));
   refusedP("invalid_reason",()->auth(granter).revoke(granter,first.grantId(),"lapsed",now));
   auth(granter).revoke(granter,first.grantId(),"CREDENTIAL_LAPSED",now);

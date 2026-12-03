@@ -223,6 +223,7 @@ public final class ProductionCompositionRoot {
   DiagnosisHttpHandler.ScopedConnections diagnosesScope=a->()->scoped.open(a);
   var diagnoses=new DiagnosisHttpHandler(bearer,diagnosesScope,clock);
   var attachments=new AttachmentAuthorityHttpHandler(bearer,diagnosesScope,clock);
+  var practitioners=new PractitionerRegistryHttpHandler(bearer,diagnosesScope,clock,SigningAttestation.configured(env,cfg.cell(),warnings));
   var registry=new PatientRegistryHttpHandler(bearer,a->()->scoped.open(a),roster,clock,fingerprint.activeKey().getEncoded());
   // M01 attributes and name/birth-date search: both keys are optional configuration. Without them, or without a configured search limit, these routes refuse.
   PatientAttributeKeys attributeKeys=PatientAttributeKeys.UNCONFIGURED;
@@ -301,6 +302,7 @@ public final class ProductionCompositionRoot {
     route("beds",u->BedOccupancyHttpHandler.handles(u.getRawPath()),bed),
     route("diagnoses",u->DiagnosisHttpHandler.handles(u.getRawPath()),diagnoses),
     route("attachments",u->AttachmentAuthorityHttpHandler.handles(u.getRawPath()),attachments),
+    route("practitioners",u->PractitionerRegistryHttpHandler.handles(u.getRawPath()),practitioners),
     route("observation-governance",u->ObservationGovernanceHttpHandler.handles(u.getRawPath()),observationHandler),
     route("triage-emergency",u->EmergencyIntakeHttpHandler.PATH.equals(u.getRawPath()),emergency),
     route("triage-acuity",u->TriageAcuityPolicyHttpHandler.handles(u.getRawPath()),acuityHandler),
