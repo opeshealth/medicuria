@@ -6,7 +6,7 @@ Entry point: `org.synqoria.production.ProductionCompositionRoot.main`. Engineeri
 
 | Area | Routes | Notes |
 | --- | --- | --- |
-| Health | `/health/live`, `/health/ready` | ready needs a current keyset and both databases |
+| Health | `/health/live`, `/health/ready` | ready needs a current keyset and both databases. The body carries `bedProjection` (worker state and lag); a late projection does not make the service unready |
 | Registry (M01) | `/api/v1/clinical/patients[...]` | posture comes from the roster |
 | Triage (M03) | `/api/v1/triage/...` | intake, commands, reads, worklist views, annotations, emergency intake, acuity policy |
 | Longitudinal (M04/M05/M06) | `/api/v1/clinical/patients/{p}/encounters/{e}/...` | plus `POST .../provision`, the production onboarding route |
@@ -32,6 +32,7 @@ Missing or invalid values refuse start with a stable code and exit status 78, be
 | `SYNQORIA_CLINICAL_BIND`, `SYNQORIA_CLINICAL_PORT` | yes | explicit address; wildcards refused. Plain HTTP: TLS terminates at the cell edge |
 | `SYNQORIA_CLINICAL_DB_URL`, `_USER`, `_PASSWORD` | yes | login must be NOSUPERUSER, NOBYPASSRLS, NOCREATEROLE, NOCREATEDB (verified at start). `production` requires `sslmode=verify-full` |
 | `SYNQORIA_ROSTER_DB_URL`, `_USER`, `_PASSWORD` | yes | a login that may `SET ROLE synqoria_identity_grant_feed_reader` |
+| `SYNQORIA_OUTBOX_DB_URL`, `_USER`, `_PASSWORD` | no | login of the `synqoria_outbox_dispatcher` role. Unset: the bed projection worker does not run, and readiness and the bed board report `NOT_RUNNING` |
 | `SYNQORIA_OIDC_ISSUER`, `SYNQORIA_OIDC_AUDIENCE` | yes | HTTPS issuer; `production` allows no explicit port |
 | `SYNQORIA_OIDC_JWKS_URI` | yes | same origin as the issuer, under its path, ending `/jwks`, `/jwks.json` or `/certs` |
 | `SYNQORIA_OIDC_JWKS_PINS` | yes | `kid=rfc7638-thumbprint[,...]` |

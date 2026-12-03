@@ -188,12 +188,25 @@ final class ProductionCompositionRootPgIntegrationTest {
  private static String prov(UUID p,UUID e){return enc(p,e,"provision");}
  private static String cmd(long rev,String op){return "{\"commandId\":\""+UUID.randomUUID()+"\",\"expectedRevision\":"+rev+",\"operation\":\""+op+"\",\"inputs\":{}}";}
 
+ @Test void readinessReportsARunningBedProjectionWorker()throws Exception{
+  Assumptions.assumeTrue(on());
+  int port=freePort();var e=config(port);
+  e.put("SYNQORIA_OUTBOX_DB_URL",env("SYNQORIA_CC_TEST_JDBC_URL"));
+  e.put("SYNQORIA_OUTBOX_DB_USER",Optional.ofNullable(env("SYNQORIA_CC_TEST_DISPATCHER_USER")).orElse("synqoria_outbox_dispatcher"));
+  e.put("SYNQORIA_OUTBOX_DB_PASSWORD",Optional.ofNullable(env("SYNQORIA_CC_TEST_DISPATCHER_PASSWORD")).orElse("cc-ci-only"));
+  var server=boot(e);
+  try{var r=call(port,"GET","/health/ready",null,null);assertEquals(200,r.statusCode());assertTrue(r.body().contains("\"worker\":\"RUNNING\""),r.body());}
+  finally{server.stop(0);}
+ }
+
  @Test void servesTheEncounterJourneyOverHttpAndRestrictedPostgres()throws Exception{
   Assumptions.assumeTrue(on());
   int port=freePort();var server=boot(config(port));
   try{
    assertEquals(200,call(port,"GET","/health/live",null,null).statusCode());
-   assertEquals(200,call(port,"GET","/health/ready",null,null).statusCode());
+   var readiness=call(port,"GET","/health/ready",null,null);
+   assertEquals(200,readiness.statusCode(),"a missing bed projection worker never makes clinical writes unavailable");
+   assertTrue(readiness.body().contains("\"status\":\"ready\"")&&readiness.body().contains("\"state\":\"NOT_RUNNING\""),readiness.body());
    assertEquals(404,call(port,"GET","/api/v1/not/a/route",tok(clin),null).statusCode());
    UUID e=UUID.randomUUID();
    var p=call(port,"POST",prov(patient,e),tok(clin),null);assertEquals(201,p.statusCode(),p.body());

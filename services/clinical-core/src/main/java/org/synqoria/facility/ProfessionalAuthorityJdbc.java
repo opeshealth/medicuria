@@ -19,16 +19,32 @@ public final class ProfessionalAuthorityJdbc implements SigningAuthorityGate {
   */
  public static SigningAuthorityGate scopedRegistryGate(javax.sql.DataSource dataSource){
   Objects.requireNonNull(dataSource);
-  return (a,p,c,t)->{
-   if(a==null)return false;
-   try{
-    return new ProfessionalAuthorityJdbc(()->{
-     Connection k=dataSource.getConnection();
-     try{k.setAutoCommit(false);ScopedDbTransaction.bind(k,a);return k;}
-     catch(SQLException|RuntimeException e){try{k.close();}catch(SQLException ignored){}throw e;}
-    }).maySign(a,p,c,t);
-   }catch(RuntimeException e){return false;}
+  return new SigningAuthorityGate(){
+   @Override public boolean maySign(TrustedAccessContext a,UUID p,String c,Instant t){
+    if(a==null)return false;
+    try{
+     return new ProfessionalAuthorityJdbc(()->{
+      Connection k=dataSource.getConnection();
+      try{k.setAutoCommit(false);ScopedDbTransaction.bind(k,a);return k;}
+      catch(SQLException|RuntimeException e){try{k.close();}catch(SQLException ignored){}throw e;}
+     }).maySign(a,p,c,t);
+    }catch(RuntimeException e){return false;}
+   }
+   @Override public boolean maySignInTransaction(Connection writing,TrustedAccessContext a,UUID p,String c,Instant t){return lockGrant(writing,a,p,c,t);}
   };
+ }
+ /**
+  * Lock order for a signature: the case row first (FOR UPDATE, LongitudinalJdbcPersistence), then one grant row (FOR SHARE, here). A revocation locks only the
+  * grant row, so the two cannot deadlock. Whoever locks the grant first wins: a revocation waits for a signature already being written and is then recorded
+  * after it; a signature waits for a revocation in progress, sees it once committed, and is refused (or uses another current grant). A lock timeout refuses.
+  */
+ private static boolean lockGrant(Connection writing,TrustedAccessContext a,UUID practitioner,String code,Instant at){
+  if(writing==null||a==null||practitioner==null||at==null||code==null||!CODE.matcher(code).matches())return false;
+  try(PreparedStatement s=writing.prepareStatement("SELECT 1 FROM professional_authority_grants WHERE tenant_id=? AND facility_id=? AND practitioner_id=? AND privilege_code=? "
+    +"AND revoked_at IS NULL AND valid_from<=? AND (valid_until IS NULL OR valid_until>?) ORDER BY grant_id LIMIT 1 FOR SHARE")){
+   s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,practitioner);s.setString(4,code);s.setTimestamp(5,Timestamp.from(at));s.setTimestamp(6,Timestamp.from(at));
+   try(ResultSet rs=s.executeQuery()){return rs.next();}
+  }catch(SQLException e){return false;}
  }
  public static final class Refused extends RuntimeException {
   private final String code;
@@ -100,7 +116,12 @@ public final class ProfessionalAuthorityJdbc implements SigningAuthorityGate {
     s.setQueryTimeout(5);s.setObject(1,grantId);
     try(ResultSet rs=s.executeQuery()){if(!rs.next())throw new Refused("not_found");if(rs.getTimestamp(1)!=null)throw new Refused("already_revoked");}
    }
-   if(exec(c,"UPDATE professional_authority_grants SET revoked_by=?,revoked_at=?,revoke_reason=? WHERE grant_id=? AND revoked_at IS NULL",a.actorId(),now,reasonCode,grantId)!=1)throw new Refused("already_revoked");
+   // Waits for a signature that holds this grant (see lockGrant).
+   try(PreparedStatement s=c.prepareStatement("SELECT 1 FROM professional_authority_grants WHERE grant_id=? AND revoked_at IS NULL FOR NO KEY UPDATE")){
+    s.setQueryTimeout(5);s.setObject(1,grantId);try(ResultSet rs=s.executeQuery()){if(!rs.next())throw new Refused("already_revoked");}
+   }
+   // Stamped after the row lock: a signature this revocation had to wait for is never dated later than the revocation.
+   if(exec(c,"UPDATE professional_authority_grants SET revoked_by=?,revoked_at=GREATEST(?,clock_timestamp()),revoke_reason=? WHERE grant_id=? AND revoked_at IS NULL",a.actorId(),now,reasonCode,grantId)!=1)throw new Refused("already_revoked");
    outbox(c,a,grantId,"authority.revoked",UUID.randomUUID());
    return null;
   });

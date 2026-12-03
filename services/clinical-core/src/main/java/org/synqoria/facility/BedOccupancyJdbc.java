@@ -232,6 +232,24 @@ public final class BedOccupancyJdbc {
   });
  }
 
+ record ProjectionBacklog(long pending,Instant oldestAt,Instant lastAppliedAt){}
+ /** Committed bed changes of this facility that bed_state_projection has not applied (R152 lets the runtime role read these bed event columns, never payloads). */
+ ProjectionBacklog projectionBacklog(TrustedAccessContext a){
+  need(a,"bed:read");
+  return tx(c->{
+   try(PreparedStatement s=c.prepareStatement("SELECT count(*),min(o.created_at),(SELECT max(updated_at) FROM bed_state_projection) FROM ward_beds b "
+     +"LEFT JOIN bed_state_projection p ON p.tenant_id=b.tenant_id AND p.facility_id=b.facility_id AND p.bed_id=b.bed_id "
+     +"JOIN clinical_outbox o ON o.tenant_id=b.tenant_id AND o.facility_id=b.facility_id AND o.aggregate_type='bed' AND o.aggregate_id=b.bed_id AND o.aggregate_revision>COALESCE(p.last_revision,0) "
+     +"WHERE b.revision>COALESCE(p.last_revision,0)")){
+    s.setQueryTimeout(5);
+    try(ResultSet r=s.executeQuery()){
+     r.next();Timestamp oldest=r.getTimestamp(2),applied=r.getTimestamp(3);
+     return new ProjectionBacklog(r.getLong(1),oldest==null?null:oldest.toInstant(),applied==null?null:applied.toInstant());
+    }
+   }
+  });
+ }
+
  /** Beds of one ward with status, revision and the active occupant (if any): the data of a bed board. */
  public List<Map<String,Object>> bedsOfWard(TrustedAccessContext a,UUID ward){
   need(a,"bed:read");

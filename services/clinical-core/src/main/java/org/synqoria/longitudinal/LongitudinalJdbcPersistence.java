@@ -44,6 +44,7 @@ public final class LongitudinalJdbcPersistence implements Persistence {
   private final Connection db;private final Scope scope;
   private State loaded;private boolean loadedOnce=false,written=false;
   JdbcTx(Connection db,Scope scope){this.db=db;this.scope=scope;}
+  @Override public Connection connection(){return db;}
   private LongitudinalEnvelopeCrypto.Envelope encrypt(State s){
    String keyId=keys.activeId();SecretKey key=keys.activeKey();
    byte[] bytes=LongitudinalSnapshotCodec.encode(s);

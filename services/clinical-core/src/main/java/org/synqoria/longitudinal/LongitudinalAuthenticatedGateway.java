@@ -102,7 +102,10 @@ public final class LongitudinalAuthenticatedGateway {
     if(operation.startsWith("note.")){
       // Signature operations need positive registry authority for the AUTHENTICATED actor, checked before any state change; refusal is indistinguishable from not-found.
       if(!signing.permits(identity,operation,serverNow))throw new SecurityException("signing authority unavailable");
-      return NoteActions.run(core,scope,actor,command,operation,inputs);
+      // Asked again where the revision is written, so a privilege withdrawn since the first check cannot sign.
+      return NoteActions.run(core,scope,actor,command,operation,inputs,tx->{
+        if(!signing.permitsInTransaction(tx.connection(),identity,operation,serverNow))throw new SecurityException("signing authority unavailable");
+      });
     }
     return observationCommand(identity,scope,actor,command,operation,inputs,serverNow);
   }
