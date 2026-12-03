@@ -9,6 +9,8 @@ import sys
 import yaml
 
 FORBIDDEN_ENV = re.compile(r"SYNQORIA_(ALLOW_|TEST_|SYNTHETIC|NONPROD)|^SPRING_PROFILES_ACTIVE$")
+# A rule package identifier that ends in _KEY. It is not a credential.
+NOT_SECRET = {"SYNQORIA_M08_CONTENT_PACKAGE_KEY"}
 GATE_ENV = re.compile(r"^SYNQORIA_M\d\d_(ENABLED|AUTHORIZATION_REF)$")
 KINDS_WITH_PODS = {"Deployment", "Job"}
 
@@ -40,7 +42,7 @@ def check_container(errors, doc, spec, container):
             fail(errors, doc, f"forbidden variable {name}")
         if GATE_ENV.match(name):
             fail(errors, doc, f"gated module enabled by default: {name}")
-        if re.search(r"(PASSWORD|SECRET|PEPPER|_KEY|_DSN)$", name) and "KEY_ID" not in name and "value" in env:
+        if re.search(r"(PASSWORD|SECRET|PEPPER|_KEY|_DSN)$", name) and "KEY_ID" not in name and name not in NOT_SECRET and "value" in env:
             fail(errors, doc, f"secret {name} has an inline value")
     # The trust-store password reaches Java through the mounted argument file, never through a readable process command line.
     commands = [container.get("command"), container.get("args")]

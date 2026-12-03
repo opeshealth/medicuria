@@ -190,6 +190,53 @@ final class MedicationContentBindingPgIntegrationTest {
   refused("order_not_active",()->m09(a).check(a,UUID.randomUUID(),check(new Dose(s.order(),stopped,s.patient(),s.dose()),goodScan(s)),fx.now));
   assertEquals(0L,records(s.dose()));
  }
+ @Test void noPeerIsCalledWhileThePatientLockIsHeld()throws Exception{
+  ready();setup();var d=dose();var a=m.nurse();var calls=new java.util.concurrent.atomic.AtomicInteger();
+  String scan=goodScan(d);
+  peers.onCall=()->{
+   calls.incrementAndGet();
+   try(Connection c=fx.scoped(a).open();Statement s=c.createStatement()){s.executeQuery("SELECT 1 FROM patient_safety_state WHERE patient_id='"+d.patient()+"' FOR UPDATE NOWAIT");c.rollback();}
+   catch(SQLException e){throw new AssertionError("a peer was called under the patient lock",e);}
+  };
+  var ck=m09(a).check(a,UUID.randomUUID(),check(d,scan),fx.now);int atCheck=calls.get();
+  assertTrue(atCheck>0);
+  assertEquals("ADMINISTERED",m09(a).administer(a,UUID.randomUUID(),give(d,ck),fx.now).outcome());
+  assertTrue(calls.get()>atCheck,"the content is read again for the record");
+ }
+ @Test void anOrderStoppedAfterTheContentWasReadIsRefusedUnderTheLock()throws Exception{
+  ready();setup();var a=m.nurse();
+  var d=dose();String scan=goodScan(d);stopDuringPeerCall(d);
+  refused("stale_version",()->m09(a).check(a,UUID.randomUUID(),check(d,scan),fx.now));
+  assertEquals(0L,count("SELECT count(*) FROM medication_dose_checks WHERE dose_id=?",d.dose()));
+  var e=dose();var ck=m09(a).check(a,UUID.randomUUID(),check(e,goodScan(e)),fx.now);stopDuringPeerCall(e);
+  refused("stale_version",()->m09(a).administer(a,UUID.randomUUID(),give(e,ck),fx.now));
+  assertEquals(0L,records(e.dose()));
+ }
+ private void stopDuringPeerCall(Dose d){peers.onCall=()->{peers.onCall=()->{};orders(prescriber).transition(prescriber,UUID.randomUUID(),d.order(),d.version(),"DISCONTINUE","SYNTH_STOP",fx.now,fx.now);};}
+ @Test void contentReadForAnotherMedicineVersionOrPatientOrNotAtAllIsNeverUsed()throws Exception{
+  ready();setup();var d=dose();var other=dose();var a=m.nurse();String scan=goodScan(d);var real=ports.orders();
+  var ck=m09(a).check(a,UUID.randomUUID(),check(d,scan),fx.now);
+  java.util.function.UnaryOperator<DoseOrder> version=o->new DoseOrder(o.doseId(),o.patientId(),o.orderId(),o.orderVersion(),o.orderStatus(),o.medication(),"2",o.medicationDisplay(),o.doseValue(),o.unit(),o.route(),o.scheduledAt(),o.alertFlags(),o.encounterId(),o.assessedPostRevision());
+  java.util.function.UnaryOperator<DoseOrder> patient=o->new DoseOrder(o.doseId(),other.patient(),o.orderId(),o.orderVersion(),o.orderStatus(),o.medication(),o.medicationVersion(),o.medicationDisplay(),o.doseValue(),o.unit(),o.route(),o.scheduledAt(),o.alertFlags(),o.encounterId(),o.assessedPostRevision());
+  for(var change:List.of(version,patient)){
+   var svc=new DoseAdministrationJdbc(fx.scoped(a),m.on,new DoseAdministrationPorts(seeing(real,change),ports.bedside(),ports.formulary()));
+   refused("stale_version",()->svc.check(a,UUID.randomUUID(),check(d,scan),fx.now));refused("stale_version",()->svc.administer(a,UUID.randomUUID(),give(d,ck),fx.now));
+  }
+  var blind=new DoseAdministrationJdbc(fx.scoped(a),m.on,new DoseAdministrationPorts(seeing(real,o->{throw new SafetyRefused("unavailable");}),ports.bedside(),ports.formulary()));
+  refused("content_unavailable",()->blind.check(a,UUID.randomUUID(),check(d,scan),fx.now));refused("content_unavailable",()->blind.administer(a,UUID.randomUUID(),give(d,ck),fx.now));
+  assertEquals(0L,records(d.dose()));
+  // a lost response still replays when the early read cannot answer
+  UUID command=UUID.randomUUID();m09(a).administer(a,command,give(d,ck),fx.now);
+  assertTrue(blind.administer(a,command,give(d,ck),fx.now).replayed());assertEquals(1L,records(d.dose()));
+ }
+ /** The real M08 port, except that the unlocked early read is changed. */
+ private static DoseOrderPort seeing(DoseOrderPort real,java.util.function.UnaryOperator<DoseOrder> change){
+  return new DoseOrderPort(){
+   @Override public Optional<DoseOrder> readDose(Connection c,TrustedAccessContext a,UUID id)throws SQLException{return real.readDose(c,a,id).map(change);}
+   @Override public Optional<DoseOrder> lockDose(Connection c,TrustedAccessContext a,UUID id)throws SQLException{return real.lockDose(c,a,id);}
+   @Override public List<DoseOrder> dueDoses(Connection c,TrustedAccessContext a,UUID p)throws SQLException{return real.dueDoses(c,a,p);}
+  };
+ }
  @Test void approvedDowntimeLateEntryIsAvailableOnlyWithBothConnections()throws Exception{
   ready();setup();var d=dose();var a=m.nurse();
   var late=new AdministerInput(d.dose(),d.patient(),null,d.version(),rev(d.patient()),new Coded(MedicationDoseOrderAdapter.FORMULARY_SYSTEM,peers.entry.toString()),DOSE,UNIT,ROUTE,SITE,fx.now.minusSeconds(1800),null,"DOWNTIME","SYNTHETIC_LATE",DOWNTIME);

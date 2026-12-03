@@ -14,6 +14,28 @@ nutritionDelivery:
   configMap: ""
   policyConfigMap: ""
 
+# Optional M04 bed projection worker inside clinical-core. The provision job turns synqoria_outbox_dispatcher into a login.
+# Its password comes from <pathPrefix>/clinical-core/outbox-db-password.
+bedProjection:
+  enabled: false
+
+# Optional M08 reader of reviewed M30 content, and the M09 reader of M36 bedside scans. See CLINICAL_OPTIONAL_CONNECTIONS.md.
+# M09 needs both. They supply no clinical content, and gatedModules.M08 and M09 stay a separate decision.
+medicationContent:
+  enabled: false
+  serviceActorId: ""
+  facilityIds: []
+  refreshSeconds: 30
+  packageKey: ""
+bedsideDevices:
+  enabled: false
+  serviceActorId: ""
+  facilityIds: []
+  refreshSeconds: 30
+  productObservationCode: ""
+  # 1 to 900, set by clinical governance. There is no default.
+  maxScanAgeSeconds: null
+
 secretStore:
   kind: ClusterSecretStore
   name: ""

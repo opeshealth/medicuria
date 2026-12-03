@@ -90,6 +90,7 @@ jobs:
           python deploy/production/tests/sedm_chart_smoke.py --helm "$RUNNER_TEMP/linux-amd64/helm"
           python deploy/production/tests/sedm_kms_files.py --helm "$RUNNER_TEMP/linux-amd64/helm"
           python deploy/production/tests/sedm_nursing_roster.py --helm "$RUNNER_TEMP/linux-amd64/helm"
+          python deploy/production/tests/clinical_optional_connections.py --helm "$RUNNER_TEMP/linux-amd64/helm"
       - name: Ansible syntax only, no target host mutation
         run: ansible-playbook -i localhost, deploy/provisioning/site.yml --syntax-check
       - name: Existing clinical KMS SPI and managed-transit HTTPS contracts
