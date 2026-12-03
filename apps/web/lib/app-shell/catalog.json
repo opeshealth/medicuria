@@ -1651,43 +1651,50 @@
        "id": "M33-S01",
        "en": "Workforce accounts",
        "fr": "Comptes du personnel",
-       "route": "/workforce/access-admin/M33-S01"
+       "route": "/workforce/clinical/M33-S01",
+       "legacyRoute": "/workforce/access-admin/M33-S01"
       },
       {
        "id": "M33-S02",
        "en": "Account onboarding and verification",
        "fr": "Intégration et vérification des comptes",
-       "route": "/workforce/access-admin/M33-S02"
+       "route": "/workforce/clinical/M33-S02",
+       "legacyRoute": "/workforce/access-admin/M33-S02"
       },
       {
        "id": "M33-S03",
        "en": "Role and permission policy",
        "fr": "Politique de rôles et permissions",
-       "route": "/workforce/access-admin/M33-S03"
+       "route": "/workforce/clinical/M33-S03",
+       "legacyRoute": "/workforce/access-admin/M33-S03"
       },
       {
        "id": "M33-S04",
        "en": "Clinical privilege review",
        "fr": "Revue des privilèges cliniques",
-       "route": "/workforce/access-admin/M33-S04"
+       "route": "/workforce/clinical/M33-S04",
+       "legacyRoute": "/workforce/access-admin/M33-S04"
       },
       {
        "id": "M33-S05",
        "en": "Access reviews and revocation",
        "fr": "Revues d’accès et révocation",
-       "route": "/workforce/access-admin/M33-S05"
+       "route": "/workforce/clinical/M33-S05",
+       "legacyRoute": "/workforce/access-admin/M33-S05"
       },
       {
        "id": "M33-S06",
        "en": "Sessions and authentication security",
        "fr": "Sessions et sécurité d’authentification",
-       "route": "/workforce/access-admin/M33-S06"
+       "route": "/workforce/clinical/M33-S06",
+       "legacyRoute": "/workforce/access-admin/M33-S06"
       },
       {
        "id": "M33-S07",
        "en": "Emergency access review",
        "fr": "Revue des accès d’urgence",
-       "route": "/workforce/access-admin/M33-S07"
+       "route": "/workforce/clinical/M33-S07",
+       "legacyRoute": "/workforce/access-admin/M33-S07"
       }
      ]
     }
@@ -2020,31 +2027,36 @@
        "id": "M38-S01",
        "en": "Offline synchronization status",
        "fr": "État de la synchronisation hors ligne",
-       "route": "/workforce/offline/status"
+       "route": "/workforce/clinical/M38-S01",
+       "legacyRoute": "/workforce/offline/status"
       },
       {
        "id": "M38-S02",
        "en": "Pending changes queue",
        "fr": "File des changements en attente",
-       "route": "/workforce/offline/queue"
+       "route": "/workforce/clinical/M38-S02",
+       "legacyRoute": "/workforce/offline/queue"
       },
       {
        "id": "M38-S03",
        "en": "Synchronization conflict review",
        "fr": "Revue des conflits de synchronisation",
-       "route": "/workforce/offline/conflicts"
+       "route": "/workforce/clinical/M38-S03",
+       "legacyRoute": "/workforce/offline/conflicts"
       },
       {
        "id": "M38-S04",
        "en": "Ownership transfer review",
        "fr": "Revue des transferts de propriété",
-       "route": "/workforce/offline/transfers"
+       "route": "/workforce/clinical/M38-S04",
+       "legacyRoute": "/workforce/offline/transfers"
       },
       {
        "id": "M38-S05",
        "en": "Reconciliation history",
        "fr": "Historique de rapprochement",
-       "route": "/workforce/offline/history"
+       "route": "/workforce/clinical/M38-S05",
+       "legacyRoute": "/workforce/offline/history"
       }
      ]
     },
@@ -2063,31 +2075,36 @@
        "id": "M39-S01",
        "en": "Tenant and cell fleet",
        "fr": "Parc de locataires et cellules",
-       "route": "/workforce/fleet/fleet"
+       "route": "/workforce/clinical/M39-S01",
+       "legacyRoute": "/workforce/fleet/fleet"
       },
       {
        "id": "M39-S02",
        "en": "Tenant provisioning",
        "fr": "Provisionnement des locataires",
-       "route": "/workforce/fleet/provisioning"
+       "route": "/workforce/clinical/M39-S02",
+       "legacyRoute": "/workforce/fleet/provisioning"
       },
       {
        "id": "M39-S03",
        "en": "Cell qualification",
        "fr": "Qualification des cellules",
-       "route": "/workforce/fleet/qualification"
+       "route": "/workforce/clinical/M39-S03",
+       "legacyRoute": "/workforce/fleet/qualification"
       },
       {
        "id": "M39-S04",
        "en": "Fleet release rollout",
        "fr": "Déploiement des versions du parc",
-       "route": "/workforce/fleet/releases"
+       "route": "/workforce/clinical/M39-S04",
+       "legacyRoute": "/workforce/fleet/releases"
       },
       {
        "id": "M39-S05",
        "en": "Cell migration and routing",
        "fr": "Migration et routage des cellules",
-       "route": "/workforce/fleet/migration"
+       "route": "/workforce/clinical/M39-S05",
+       "legacyRoute": "/workforce/fleet/migration"
       }
      ]
     },
@@ -2106,37 +2123,43 @@
        "id": "M40-S01",
        "en": "Service health and capacity",
        "fr": "Santé et capacité des services",
-       "route": "/workforce/reliability/health"
+       "route": "/workforce/clinical/M40-S01",
+       "legacyRoute": "/workforce/reliability/health"
       },
       {
        "id": "M40-S02",
        "en": "Incident workspace",
        "fr": "Espace de gestion des incidents",
-       "route": "/workforce/reliability/incidents"
+       "route": "/workforce/clinical/M40-S02",
+       "legacyRoute": "/workforce/reliability/incidents"
       },
       {
        "id": "M40-S03",
        "en": "Backup catalogue and verification",
        "fr": "Catalogue et vérification des sauvegardes",
-       "route": "/workforce/reliability/backups"
+       "route": "/workforce/clinical/M40-S03",
+       "legacyRoute": "/workforce/reliability/backups"
       },
       {
        "id": "M40-S04",
        "en": "Recovery plan and execution",
        "fr": "Plan et exécution de reprise",
-       "route": "/workforce/reliability/recovery"
+       "route": "/workforce/clinical/M40-S04",
+       "legacyRoute": "/workforce/reliability/recovery"
       },
       {
        "id": "M40-S05",
        "en": "Recovery validation and reopening",
        "fr": "Validation de reprise et réouverture",
-       "route": "/workforce/reliability/validation"
+       "route": "/workforce/clinical/M40-S05",
+       "legacyRoute": "/workforce/reliability/validation"
       },
       {
        "id": "M40-S06",
        "en": "Operational telemetry explorer",
        "fr": "Explorateur de télémétrie opérationnelle",
-       "route": "/workforce/reliability/telemetry"
+       "route": "/workforce/clinical/M40-S06",
+       "legacyRoute": "/workforce/reliability/telemetry"
       }
      ]
     }

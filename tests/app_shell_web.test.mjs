@@ -30,7 +30,8 @@ test("navigation covers all 40 modules and 261 canonical screens exactly once, i
 
 test("every navigation entry resolves to a route that exists",()=>{
  for(const s of screens)assert.ok(routeExists(s.route),s.id+" -> "+s.route);
- for(const id of ["M15-S01","M36-S01","M33-S01","M20-S01"])assert.ok(!screens.find(s=>s.id===id).route.startsWith("/workforce/clinical/"),id);
+ for(const id of ["M15-S01","M36-S01","M20-S01"])assert.ok(!screens.find(s=>s.id===id).route.startsWith("/workforce/clinical/"),id);
+ for(const s of screens.filter(s=>s.legacyRoute)){assert.equal(s.route,"/workforce/clinical/"+s.id,s.id);assert.ok(routeExists(s.legacyRoute),s.legacyRoute);}
  assert.equal(screens.find(s=>s.id==="M19-S01").route,"/workforce/revenue/billing?screen=M19-S01");
  assert.equal(screens.find(s=>s.id==="M18-S01").route,"/portal/patient?screen=M18-S01");
 });

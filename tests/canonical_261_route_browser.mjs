@@ -184,9 +184,8 @@ try {
 } catch (error) { recordFailure("RUNNER", "check_failed", {detail: safeError(error)}); }
 finally { await context.close(); await browser.close(); }
 
-// G-S07 automatically attempts revocation when opened. The unsigned read-only
-// probe intercepts it; this is not a clinical mutation or evidence of revocation.
-const unexpectedMutations = blockedMutations.filter(request => !(request.method === "POST" && request.path === "/api/auth/logout" && request.sourceScreen === "G-S07"));
+// An unsigned browser has no session for the lock screen to terminate.
+const unexpectedMutations = blockedMutations;
 const report = {
   startedAt: new Date(startedAt).toISOString(), elapsedMs: Date.now() - startedAt,
   canonicalRoutes: registry.length, visited: httpResults.length, renderedRoutes: browserResults.length,

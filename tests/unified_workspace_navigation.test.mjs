@@ -39,7 +39,7 @@ test("Home returns with only the current navigable work area",()=>{
   assert.ok(denied.includes('href="/workforce"'));
   assert.ok(!denied.includes("?area="));
  }
- const platform=sidebar(render({route:"/workforce/reliability/health",shell:"platform",statuses:{M40:"available"}}));
+ const platform=sidebar(render({route:"/workforce/clinical/M40-S01",shell:"platform",statuses:{M40:"available"}}));
  assert.ok(platform.includes('href="/platform"'));
  assert.ok(!platform.includes("?area="));
 });
@@ -99,7 +99,7 @@ test("related workspaces are on the right and preserve every allowed module dest
 
 test("an existing uniquely registered module hub retains its current work area without inventing a screen for ambiguous hubs",()=>{
  const html=render({route:"/workforce/reliability",statuses:{M40:"available",M05:"role"}});
- const rail=sidebar(html);assert.match(rail,/Platform/);assert.match(rail,/<a(?=[^>]*href="\/workforce\/reliability\/health")(?=[^>]*aria-current="page")/);assert.doesNotMatch(rail,/Clinical notes and diagnoses/);
+ const rail=sidebar(html);assert.match(rail,/Platform/);assert.match(rail,/<a(?=[^>]*href="\/workforce\/clinical\/M40-S01")(?=[^>]*aria-current="page")/);assert.doesNotMatch(rail,/Clinical notes and diagnoses/);
  const ambiguous=render({route:"/workforce/clinical",statuses:{M04:"available",M05:"available"}});assert.doesNotMatch(ambiguous,/class="taskNav"/);
 });
 

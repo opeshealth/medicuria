@@ -2,6 +2,7 @@
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState,type FormEvent,type ReactNode} from "react";
 import Link from "next/link";
+import {csrfHeader} from "../../../lib/clinical-bff";
 import {ArrowRight,BriefcaseMedical,ClipboardList,KeyRound,LockKeyhole,
  LogOut,RefreshCcw,ShieldAlert,ShieldCheck,UserRoundPlus,UserRoundSearch} from "lucide-react";
 import "./ops001-workspace.css";
@@ -219,34 +220,58 @@ function PatientLookup({locale}:{locale:Locale}){
    "La recherche démographique, les doublons et la recherche inter-sites ne sont pas intégrés.")}</Info>
  </div>;
 }
-function SessionLock({locale}:{locale:Locale}){
- const [state,setState]=useState<"signingout"|"revoked"|"uncertain">("signingout");
+type BrowserSessions={staff:boolean;operations:boolean};
+type LockState="absent"|"pending"|"complete"|"uncertain";
+function SessionLock({locale,sessions}:{locale:Locale;sessions:BrowserSessions}){
+ const [staff,setStaff]=useState<LockState>(sessions.staff?"pending":"absent");
+ const [operations,setOperations]=useState<LockState>(sessions.operations?"pending":"absent");
+ const [staffRetry,setStaffRetry]=useState(false);
  const once=useRef(false);
+ // A 503 may already have expired the HttpOnly ticket cookie. A repeat request would then answer 204 for an
+ // absent ticket and look like a confirmed revocation, so only refused or undelivered requests are retryable.
+ async function signOutStaff(){
+  setStaff("pending");setStaffRetry(false);
+  try{
+   const response=await fetch("/api/auth/logout",{method:"POST",credentials:"same-origin",cache:"no-store",
+    redirect:"error",headers:{Accept:"application/json"}});
+   setStaff(response.status===204?"complete":"uncertain");
+   setStaffRetry(response.status!==204&&response.status!==503);
+  }catch{setStaff("uncertain");setStaffRetry(true);}
+ }
+ async function signOutOperations(){
+  setOperations("pending");
+  try{
+   const response=await fetch("/api/operations/auth/logout",{method:"POST",credentials:"same-origin",cache:"no-store",
+    redirect:"error",headers:{Accept:"application/json",...csrfHeader()}});
+   const confirmed=response.status===200&&(await response.json()).signedOut===true;
+   setOperations(confirmed?"complete":"uncertain");
+  }catch{setOperations("uncertain");}
+ }
  useEffect(()=>{
-  // Opening the lock screen requests server revocation immediately; merely
-  // masking this React page must never be mistaken for globally locking tabs.
   if(once.current)return;
   once.current=true;
-  void signout();
- },[]);
- async function signout(){
-  setState("signingout");
-  try{
-   const r=await fetch("/api/auth/logout",{method:"POST",credentials:"same-origin",cache:"no-store",
-    redirect:"error",headers:{Accept:"application/json"}});
-   setState(r.status===204?"revoked":"uncertain");
-  }catch{setState("uncertain");}
- }
- return <section className="ops001-card ops001-card--locked">
+  if(sessions.staff)void signOutStaff();
+  if(sessions.operations)void signOutOperations();
+ },[sessions.staff,sessions.operations]);
+ return <section className="ops001-card ops001-card--locked" aria-live="polite">
   <LockKeyhole size={38} aria-hidden="true"/><h2>{t(locale,"This workspace is concealed","Cet espace est masqué")}</h2>
-  <p>{state==="revoked"?t(locale,"Server revocation confirmed. Sign in again to resume.","Révocation serveur confirmée. Reconnectez-vous."):
-   state==="uncertain"?t(locale,"Server revocation could not be confirmed. Keep this workstation locked and contact your administrator.",
-    "Révocation serveur non confirmée. Gardez le poste verrouillé et contactez l’administrateur."):
-   t(locale,"Requesting server revocation. This page conceals its own view; other open tabs are not secure until revocation is confirmed.",
-    "Révocation demandée. Cette page masque son contenu; les autres onglets ne sont sécurisés qu’après confirmation serveur.")}</p>
-  <div className="ops001-actions"><button type="button" className="ops001-primary" onClick={()=>void signout()} disabled={state==="signingout"||state==="revoked"}>
-   <LogOut size={18}/>{t(locale,"Revoke staff session","Révoquer la session")}</button>
-   <Link href="/workforce/clinical/G-S01">{t(locale,"Return to verified sign-in","Retour à la connexion vérifiée")}<ArrowRight size={16}/></Link>
+  {staff==="absent"&&operations==="absent"&&<p>{t(locale,"No staff session was found in this browser.","Aucune session du personnel n’a été trouvée dans ce navigateur.")}</p>}
+  {staff==="pending"&&<p>{t(locale,"Requesting server revocation. This page conceals its own view; other open tabs are not secure until revocation is confirmed.",
+   "Révocation demandée. Cette page masque son contenu; les autres onglets ne sont sécurisés qu’après confirmation serveur.")}</p>}
+  {staff==="complete"&&<p>{t(locale,"The staff identity service confirmed sign-out.","Le service d’identité du personnel a confirmé la déconnexion.")}</p>}
+  {staff==="uncertain"&&<p role="alert">{t(locale,"Server revocation could not be confirmed. Keep this workstation locked and contact your administrator.","Révocation serveur non confirmée. Gardez le poste verrouillé et contactez votre administrateur.")}</p>}
+  {operations==="pending"&&<p>{t(locale,"Signing out of operations in this browser…","Déconnexion des opérations dans ce navigateur…")}</p>}
+  {operations==="complete"&&<p>{t(locale,"The operations account is signed out of this browser.","Le compte des opérations est déconnecté de ce navigateur.")}</p>}
+  {operations==="uncertain"&&<p role="alert">{t(locale,"Operations sign-out could not be confirmed. Keep this workstation locked.","Déconnexion des opérations non confirmée. Gardez le poste verrouillé.")}</p>}
+  <div className="ops001-actions">
+   {staff==="uncertain"&&staffRetry&&<button type="button" className="ops001-primary" onClick={()=>void signOutStaff()}>
+    <LogOut size={18}/>{t(locale,"Retry staff session revocation","Réessayer la révocation de la session du personnel")}</button>}
+   {operations==="uncertain"&&<button type="button" className="ops001-primary" onClick={()=>void signOutOperations()}>
+    <LogOut size={18}/>{t(locale,"Retry operations sign-out","Réessayer la déconnexion des opérations")}</button>}
+   {staff!=="pending"&&operations!=="pending"&&<>
+    {sessions.staff&&<Link href="/workforce/clinical/G-S01">{t(locale,"Return to verified staff sign-in","Retour à la connexion vérifiée du personnel")}<ArrowRight size={16}/></Link>}
+    {(sessions.operations||!sessions.staff)&&<Link href="/login?workspace=operations">{t(locale,"Return to sign-in","Retour à la connexion")}<ArrowRight size={16}/></Link>}
+   </>}
   </div>
  </section>;
 }
@@ -291,7 +316,7 @@ function RegistrationGate({locale}:{locale:Locale}){
     <Link href="/workforce/patients/new">{t(locale,"View intake field specification","Voir la structure du formulaire")}<ArrowRight size={16}/></Link></div>
   </section></div>;
 }
-export default function SharedOps001Workspace({screenId}:{screenId:Ops001Screen}){
+export default function SharedOps001Workspace({screenId,sessions={staff:false,operations:false}}:{screenId:Ops001Screen;sessions?:BrowserSessions}){
  const [locale,changeLocale]=useShellLanguage();
  const def=screens[screenId],Glyph=glyphs[screenId];
  return <main className="ops001-page" data-screen-id={screenId} data-acceptance="partial-not-certified" lang={locale}>
@@ -323,7 +348,7 @@ export default function SharedOps001Workspace({screenId}:{screenId:Ops001Screen}
      "La MFA et la récupération restent gérées par le fournisseur vérifié. Cette page ne demande ni code ni mot de passe.")}</Info><AuthHealth locale={locale}/></>:null}
     {screenId==="G-S04"?<RoleHub locale={locale}/>:null}
     {screenId==="G-S05"?<PatientLookup locale={locale}/>:null}
-    {screenId==="G-S07"?<SessionLock locale={locale}/>:null}
+    {screenId==="G-S07"?<SessionLock locale={locale} sessions={sessions}/>:null}
     {screenId==="G-S08"?<ReviewAccess locale={locale}/>:null}
     {screenId==="G-S09"?<EmergencyAccess locale={locale}/>:null}
     {screenId==="M01-S02"?<RegistrationGate locale={locale}/>:null}

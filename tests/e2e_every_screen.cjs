@@ -90,8 +90,12 @@ async function signIn(context, persona) {
 async function loadScreen(context, screen, persona, route) {
   const page = await context.newPage();
   const apiResponses = [];
+  let operationsLogoutStatus = null;
   page.on("response", async response => {
     const url = new URL(response.url());
+    if (url.origin === WEB && url.pathname === "/api/operations/auth/logout" && response.request().method() === "POST") {
+      operationsLogoutStatus = response.status();
+    }
     if (url.origin === WEB && url.pathname.startsWith("/api/") && !url.pathname.startsWith("/api/operations/auth/")) {
       let code = "";
       if (response.status() >= 500) { try { const body = await response.json(); code = body.error || body.code || ""; } catch { code = ""; } }
@@ -114,6 +118,12 @@ async function loadScreen(context, screen, persona, route) {
     }, UNINTEGRATED_TEXT);
     if (unintegrated) return ["fail", "UnintegratedScreen"];
     if (text.length < 20) return ["fail", `empty body (${text.length} chars)`];
+    if (screen.id === "G-S07") {
+      const cookieRemains = (await context.cookies(WEB)).some(cookie => cookie.name === "__Host-synq_ops_access");
+      const session = await context.request.get(WEB + "/api/operations/auth/verified-session");
+      if (operationsLogoutStatus !== 200 || cookieRemains || session.status() !== 401)
+        return ["fail", "Operations sign-out, browser cookie removal, or signed-out refusal was unconfirmed"];
+    }
     const refused = apiResponses.filter(r => r.code === "module_not_authorized");
     if (refused.length) return ["off", `module_not_authorized: ${[...new Set(refused.map(r => r.path))].slice(0, 3).join(", ")}`];
     const service = governedServices[screen.module];
@@ -153,10 +163,12 @@ function report() {
     const persona = primary.get(screen.module);
     const route = routes.get(screen.id) || `/workforce/clinical/${screen.id}`;
     if (!persona) { record(screen.id, screen.module, "-", route, "fail", "no persona for module"); continue; }
-    let context = contexts.get(persona);
+    // The session-lock workstation signs out this browser. Give it its own real sign-in.
+    const contextKey = screen.id === "G-S07" ? screen.id : persona;
+    let context = contexts.get(contextKey);
     if (!context) {
       context = await browser.newContext({ ignoreHTTPSErrors: true, locale: "en-CA" });
-      try { await signIn(context, persona); contexts.set(persona, context); }
+      try { await signIn(context, persona); contexts.set(contextKey, context); }
       catch (e) { record(screen.id, screen.module, persona, route, "fail", "sign-in failed: " + String(e.message).split("\n")[0].slice(0, 160)); await context.close(); continue; }
     }
     const [status, detail] = finalStatus(screen.id, ...(await loadScreen(context, screen, persona, route)));
