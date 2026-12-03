@@ -45,7 +45,8 @@ States: **Merged** · **PR open** (reviewed by the integration session, waiting 
 | M39 follow-up: other services' databases are not fenced, the FENCE step does not reach cells, `CellEpochProof.Guard` is not wired | Queued | after the M39 branch |
 | M40 recovery point calculation | PR open | #524 |
 | Outage shown as empty list, duplicated controls, 19px heading, three CSS fixtures, M02 label | Held | branch `claude/shared-ux-states` at `99c839bd` (with `main`). Conflicts to resolve: #478 (nursing screen), #509 (lab screen), M12 (imaging screen). Next build not run. After #506: hide the repeated language switch in five more screens |
-| 28 alias URLs | In progress | branch `claude/alias-urls`, built on #506 |
+| 28 alias URLs | Held | 7 in #506, 21 in branch `claude/alias-urls` at `31804581` (contains #506, merge after it). Signed-in roles not tested. With the M36 branch: keep both notes in M36.json |
+| Production chart settings for M04, M08 and M09 | In progress | branch `claude/production-chart-wiring` |
 | Bound prints P01, P02, P08, P13 | In progress | branch `claude/bound-prints`, built on the print-marks branch |
 | M21 "specimen" wording in order and receipt models | In progress | branch `claude/m21-specimen-wording` |
 | Rename to Medicuria | Queued, last | #516 |
