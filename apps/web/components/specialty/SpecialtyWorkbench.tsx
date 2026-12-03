@@ -5,6 +5,7 @@ import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {api,uuid,code,type Row,type Detail,type History,type Config,type OwnerStatus} from "../../lib/specialty/client";
 import {PACKAGES,STATUSES} from "../../lib/specialty/proxy-policy";
+import {handOffEpisode,takeEpisode} from "../../lib/specialty/task-context";
 import styles from "../../app/workforce/specialties/specialties.module.css";
 export type Screen="M17-S01"|"M17-S02"|"M17-S03"|"M17-S04";
 type Locale="en"|"fr";
@@ -91,8 +92,8 @@ export function SpecialtyWorkbench({screen}:{screen:Screen}){
  },[filter,pkgFilter,dueOnly,fail]);
  useEffect(()=>{void refresh();},[refresh]);
  useEffect(()=>{
-  const q=new URLSearchParams(window.location.search).get("episode");
-  if(q&&uuid.test(q))setSelected(q);
+  const id=takeEpisode();
+  if(id)setSelected(id);
  },[]);
  const loadDetail=useCallback(async(id:string)=>{
   const [d,h]=await Promise.all([api<Detail>("GET","detail/"+id),api<History[]>("GET","history/"+id,{query:{limit:100}})]);
@@ -160,7 +161,7 @@ export function SpecialtyWorkbench({screen}:{screen:Screen}){
     <option value="en">English</option><option value="fr">Français</option></select></label></div>
   <p className={styles.warning} role="note">{t.notice}</p>
   <nav className={styles.nav} aria-label={lang==="fr"?"Postes de spécialité":"Specialty workstations"}>{screens.map(s=>
-   <Link key={s.id} href={"/workforce/specialties/"+s.id} data-screen-id={s.id} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}</nav>
+   <Link key={s.id} href={"/workforce/clinical/"+s.id} data-screen-id={s.id} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}</nav>
   {state==="loading"&&<p role="status">{t.loading}…</p>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
@@ -177,7 +178,7 @@ export function SpecialtyWorkbench({screen}:{screen:Screen}){
    {!rows.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t.select}</th><th>{t.pkg}</th><th>{t.status}</th><th>{t.patient}</th><th>{t.followups}</th></tr></thead>
     <tbody>{rows.map(r=><tr key={r.id}>
-     <td><Link href={"/workforce/specialties/M17-S03?episode="+r.id} onClick={()=>setSelected(r.id)}>{r.id.slice(0,8)}</Link></td>
+     <td><Link href="/workforce/clinical/M17-S03" onClick={e=>{setSelected(r.id);if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey)handOffEpisode(r.id);}}>{r.id.slice(0,8)}</Link></td>
      <td>{r.package_code}</td><td>{r.status}</td><td><code>{r.patient_ref.slice(0,12)}…</code></td>
      <td>{r.next_followup_due??"—"}{r.followups_due>0?" ("+r.followups_due+")":""}</td></tr>)}</tbody></table></div>}
   </div>}

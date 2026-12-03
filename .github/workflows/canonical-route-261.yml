@@ -12,6 +12,8 @@ on:
       - 'apps/web/components/m33/M33Workstation.tsx'
       - 'apps/web/next.config.ts'
       - 'tests/canonical_operations_workstations.browser.cjs'
+      - 'tests/module_alias_redirects.test.mjs'
+      - 'apps/web/lib/specialty/task-context.ts'
 permissions:
   contents: read
 concurrency:
@@ -27,7 +29,7 @@ jobs:
         with:
           node-version: '22'
       - name: Verify all 261 canonical route contracts, state labels and fail-closed actions
-        run: node --test tests/canonical_261_route_registry.test.mjs
+        run: node --test tests/canonical_261_route_registry.test.mjs tests/module_alias_redirects.test.mjs
       - name: Reverify existing real clinical read privacy and session boundaries
         run: node --test tests/real_clinical_screen_runtime.test.mjs
       - name: Verify clinical BFF wiring for M01-M06 screens
@@ -59,7 +61,7 @@ jobs:
           done
           cat /tmp/synqoria-261-next.log
           exit 1
-      - name: Verify 23 canonical operations workstations, legacy redirects and signed-out refusals in English and French
+      - name: Verify 44 canonical operations workstations, legacy redirects and signed-out refusals in English and French
         run: node tests/canonical_operations_workstations.browser.cjs
       - name: Audit all 261 live URLs and seven screen layouts at three responsive widths
         run: node tests/canonical_261_route_browser.mjs
