@@ -97,8 +97,12 @@ public final class AllergyJdbc {
   return new Item(r.getObject(1,UUID.class),r.getInt(2),r.getObject(3,UUID.class),e,r.getObject(19,UUID.class),r.getTimestamp(20).toInstant(),r.getLong(21),r.getObject(22,UUID.class),r.getObject(23,UUID.class));
  }
  private static List<Item> currentItems(Connection c,TrustedAccessContext a,UUID patient) throws SQLException {
-  return SafetySql.query(c,"SELECT "+ITEM_COLS+" FROM allergy_intolerance_versions v WHERE v.tenant_id=? AND v.patient_id=? AND v.version=(SELECT max(m.version) FROM allergy_intolerance_versions m WHERE m.tenant_id=v.tenant_id AND m.facility_id=v.facility_id AND m.allergy_id=v.allergy_id) ORDER BY v.recorded_at,v.allergy_id",
-   AllergyJdbc::item,a.tenantId(),patient);
+  // After an M01 merge reversal, an entry two people assigned to the other patient moves to that patient's chart (PatientMergeReversal).
+  String table="allergy_intolerance_versions";
+  return SafetySql.query(c,"SELECT "+ITEM_COLS+" FROM allergy_intolerance_versions v WHERE v.tenant_id=? AND v.patient_id IN "+org.medicuria.registration.PatientMergeReversal.chartFiledUnder(table)
+   +" AND "+org.medicuria.registration.PatientMergeReversal.chartOwner(table,"v.allergy_id::text||':'||v.version","v.patient_id")+"=?"
+   +" AND v.version=(SELECT max(m.version) FROM allergy_intolerance_versions m WHERE m.tenant_id=v.tenant_id AND m.facility_id=v.facility_id AND m.allergy_id=v.allergy_id) ORDER BY v.recorded_at,v.allergy_id",
+   AllergyJdbc::item,a.tenantId(),patient,patient,patient);
  }
  private static Optional<Head> head(Connection c,TrustedAccessContext a,UUID patient) throws SQLException {
   return SafetySql.one(c,"SELECT list_version,assessment_state,assessment_id,updated_at FROM allergy_list_state WHERE tenant_id=? AND patient_id=?",

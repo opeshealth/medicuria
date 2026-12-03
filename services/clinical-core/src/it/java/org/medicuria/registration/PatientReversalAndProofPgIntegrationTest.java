@@ -107,6 +107,31 @@ final class PatientReversalAndProofPgIntegrationTest {
   try(Connection c=admin()){var e=assertThrows(SQLException.class,()->exec(c,"DELETE FROM patient_reversal_items WHERE item_id=?",item));assertEquals("23514",e.getSQLState());}
  }
 
+ private void allergy(UUID id,UUID patient,Instant at)throws SQLException{
+  try(Connection c=admin()){exec(c,"INSERT INTO allergy_intolerance_versions(tenant_id,facility_id,allergy_id,version,command_id,patient_id,intolerance_type,clinical_status,verification_status,substance_text,source_type,recorded_by,recorded_at,list_version,authorization_ref) VALUES(?,?,?,1,?,?,'allergy','active','confirmed','synthetic substance','PATIENT',?,?,1,'synthetic-auth-ref')",
+   tenant,fac,id,UUID.randomUUID(),patient,UUID.randomUUID(),at);}
+ }
+ @SuppressWarnings("unchecked")
+ private Set<String> chart(UUID patient){
+  var reader=who(fac,Set.of("allergy:read"));
+  var gate=new org.medicuria.safety.ModuleGate("M07",Map.of("MEDICURIA_M07_ENABLED","true","MEDICURIA_M07_AUTHORIZATION_REF","synthetic-auth-ref")::get);
+  var m=new org.medicuria.allergy.AllergyJdbc(()->{Connection c=runtime();c.setAutoCommit(false);ScopedDbTransaction.bind(c,reader);return c;},gate).summary(reader,patient,Instant.now());
+  Set<String> out=new TreeSet<>();for(var e:(List<Map<String,Object>>)m.get("entries"))out.add((String)e.get("allergyId"));return out;
+ }
+ @Test void anAssignedRecordMovesToTheChartOfThePatientItIsAbout()throws Exception{
+  start();UUID s=register("Chart Source"),t=register("Chart Target");merge(s,t,t0.plusSeconds(60));
+  UUID after=UUID.randomUUID(),stays=UUID.randomUUID();allergy(after,t,t0.plusSeconds(90));allergy(stays,t,t0.plusSeconds(95));
+  UUID req=propose(s,t0.plusSeconds(100));rev(checker).decide(checker,UUID.randomUUID(),req,true,"WRONG_PERSON",digest(s),t0.plusSeconds(120));
+  assertEquals(Set.of(after.toString(),stays.toString()),chart(t),"an unclear record stays where it was filed until two people decide");assertEquals(Set.of(),chart(s));
+  UUID item=null;for(var i:(List<?>)rev(maker).worklist(maker).get("items")){var x=(Map<?,?>)i;if((after+":1").equals(x.get("recordRef")))item=UUID.fromString((String)x.get("itemId"));}
+  rev(maker).propose(maker,UUID.randomUUID(),item,1,s,"chart-review-0101",t0.plusSeconds(130));
+  assertEquals(Set.of(),chart(s),"a proposal alone changes nothing");
+  rev(checker).confirm(checker,UUID.randomUUID(),item,2,true,"CHART_REVIEWED",t0.plusSeconds(131));
+  assertEquals(Set.of(after.toString()),chart(s),"the decided record is shown with the patient it is about");
+  assertEquals(Set.of(stays.toString()),chart(t),"and no longer with the patient it was filed under");
+  assertEquals(t.toString(),text("SELECT patient_id::text FROM allergy_intolerance_versions WHERE allergy_id=?",after),"the record itself is unchanged");
+ }
+
  @Test void aChangedSurvivorOrALaterMergeBlocksTheReversal()throws Exception{
   start();UUID s=register("Lock Source"),t=register("Lock Target"),u=register("Lock Other");merge(s,t,t0.plusSeconds(60));
   UUID req=propose(s,t0.plusSeconds(100));
@@ -153,6 +178,26 @@ final class PatientReversalAndProofPgIntegrationTest {
   var outsider=who(fac2,CAPS);assertEquals("not_found",refused(()->proofs(outsider).issue(outsider,UUID.randomUUID(),p,"BOOK",good,now)));
   UUID t=register("Survivor One");merge(p,t,now);assertEquals("patient_merged",refused(()->proofs(clerk).issue(clerk,UUID.randomUUID(),p,"BOOK",good,now)));
   try(Connection c=admin()){assertEquals("23514",assertThrows(SQLException.class,()->exec(c,"UPDATE patient_identity_proofs SET valid_until=valid_until WHERE proof_id=?",i.proofId())).getSQLState());}
+ }
+
+ @Test void aMergeOrItsReversalRevokesTheProofsOfThePatientsItChanges()throws Exception{
+  start();Instant now=Instant.now();var good=ev("DEMOGRAPHICS",null,"proof source",LocalDate.of(1990,5,17),null);
+  UUID s=register("Proof Source"),t=register("Proof Target"),other=register("Proof Other");
+  for(UUID p:List.of(s,t,other))svc(checker).verifyIdentity(checker,UUID.randomUUID(),p,1,"national-id-check",t0);
+  UUID cmd=UUID.randomUUID();var before=proofs(clerk).issue(clerk,cmd,s,"BOOK",good,now);
+  proofs(clerk).issue(clerk,UUID.randomUUID(),t,"BOOK",ev("DEMOGRAPHICS",null,"proof target",LocalDate.of(1990,5,17),null),now);
+  proofs(clerk).issue(clerk,UUID.randomUUID(),other,"BOOK",ev("DEMOGRAPHICS",null,"proof other",LocalDate.of(1990,5,17),null),now);
+  merge(s,t,now.plusSeconds(1));
+  assertEquals("PATIENT_MERGED",text("SELECT string_agg(reason,',') FROM patient_identity_proof_revocations WHERE patient_id=?",s),"the absorbed record's proof is revoked with the merge");
+  assertEquals(0,count("SELECT count(*) FROM patient_identity_proof_revocations WHERE patient_id IN (?,?)",t,other),"the survivor and other patients keep theirs");
+  assertEquals("proof_revoked",refused(()->proofs(clerk).issue(clerk,cmd,s,"BOOK",good,now.plusSeconds(2))),"a lost response cannot bring a revoked proof back");
+  assertEquals(1,count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='patient.identity.proofs_revoked'",s));
+  var later=proofs(clerk).issue(clerk,UUID.randomUUID(),t,"BOOK",ev("DEMOGRAPHICS",null,"proof target",LocalDate.of(1990,5,17),null),now.plusSeconds(3));
+  UUID req=propose(s,now.plusSeconds(4));rev(checker).decide(checker,UUID.randomUUID(),req,true,"WRONG_PERSON",digest(s),now.plusSeconds(5));
+  assertEquals(2,count("SELECT count(*) FROM patient_identity_proof_revocations WHERE patient_id=? AND reason='MERGE_REVERSED'",t),"every live proof of the survivor is revoked by the reversal");
+  assertEquals(1,count("SELECT count(*) FROM patient_identity_proof_revocations WHERE proof_id=?",later.proofId()));
+  assertEquals(0,count("SELECT count(*) FROM patient_identity_proof_revocations WHERE patient_id=?",other));
+  try(Connection c=admin()){assertEquals("23514",assertThrows(SQLException.class,()->exec(c,"DELETE FROM patient_identity_proof_revocations WHERE proof_id=?",before.proofId())).getSQLState());}
  }
 
  @Test void aProvisionalPatientIsRecordedProvedByASecondPersonAndReconciled()throws Exception{

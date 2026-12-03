@@ -65,6 +65,7 @@ public final class PatientIdentityProofService {
     Proof old=load(c,command);
     if(!old.purpose().equals(purpose)||!old.kind().equals(e.kind())||!Objects.equals(old.relation(),guardian)||!Objects.equals(old.document(),document))throw no("command_id_reused");
     if(!now.isBefore(old.presentBy()))throw no("proof_expired");
+    if(exists(c,"SELECT 1 FROM patient_identity_proof_revocations WHERE proof_id=?",old.id()))throw no("proof_revoked");
     replayed[0]=true;intake[0]=IdentityProofSettings.current(c).intakeMinutes();return old;
    }
    IdentityProofSettings set=IdentityProofSettings.current(c);
@@ -90,6 +91,18 @@ public final class PatientIdentityProofService {
    return n;
   });
   return new Issued(replayed[0],p.id(),p.purpose(),p.assurance(),p.presentBy(),p.validUntil(),signer.sign(payload(a,p,intake[0])));
+ }
+ /**
+  * M01 merge or reversal (V207): every proof of this patient that has not expired is revoked in the transaction of the decision, with one event when any was.
+  * Returns how many were revoked. Proofs are not changed; the revocation is its own row.
+  */
+ static int revokeOnIdentityChange(PatientIdentityJdbc db,Connection c,TrustedAccessContext a,UUID command,UUID patient,long revision,String reason,Instant now) throws SQLException {
+  int n=exec(c,"INSERT INTO patient_identity_proof_revocations(tenant_id,facility_id,proof_id,patient_id,reason,command_id,revoked_by,revoked_at)"
+   +" SELECT p.tenant_id,p.facility_id,p.proof_id,p.patient_id,?,?,?,? FROM patient_identity_proofs p WHERE p.patient_id=? AND p.valid_until>?"
+   +" AND NOT EXISTS(SELECT 1 FROM patient_identity_proof_revocations r WHERE r.tenant_id=p.tenant_id AND r.facility_id=p.facility_id AND r.proof_id=p.proof_id)",
+   reason,command,a.actorId(),now,patient,now);
+  if(n>0)db.outbox(c,a,patient,revision,"patient.identity.proofs_revoked",command);
+  return n;
  }
  private static String payload(TrustedAccessContext a,Proof p,int intakeMinutes){
   StringBuilder b=new StringBuilder("{\"v\":1");
