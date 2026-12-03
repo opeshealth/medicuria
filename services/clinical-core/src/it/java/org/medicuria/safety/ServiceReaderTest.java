@@ -72,8 +72,7 @@ final class ServiceReaderTest {
    token("\"m36:read\"",FACILITY,3600);assertThrows(SafetyRefused.class,()->reader.get(actor,"/api/v1/x"));
    assertEquals(sent,seen.size(),"no request leaves without a valid token for this facility");
    // client credentials: the issuer supplies the token and it passes the same checks
-   Path secret=dir.resolve("client_secret");Files.writeString(secret,"synthetic secret
-");
+   Path secret=dir.resolve("client_secret");Files.writeString(secret,"synthetic secret\n");
    String origin="https://127.0.0.1:"+server.getAddress().getPort();
    var e=env(origin);e.remove("P_TOKEN_DIR");e.put("P_TOKEN_ENDPOINT",origin+"/token");e.put("P_CLIENT_ID","synthetic-client");e.put("P_CLIENT_SECRET_FILE",secret.toAbsolutePath().toString());
    var issued=new ServiceReader.Https(e,"P_",Set.of("m36:read"),CELL,TENANT,CLOCK,HttpClient.newBuilder().sslContext(tls).build());

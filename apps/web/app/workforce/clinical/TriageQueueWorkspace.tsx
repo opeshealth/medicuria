@@ -63,7 +63,7 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
    setNote(["first_look_required","payment_not_cleared","payment_clearance_unavailable"].includes(code)?say(code):c.failed);
   }catch{setNote(c.failed);}
  }
- const why=reason.trim()?{rationale:reason.trim()}:{};
+ const why:Record<string,string>=reason.trim()?{rationale:reason.trim()}:{};
  async function startAssessment(row:Row){
   setNote("");
   try{

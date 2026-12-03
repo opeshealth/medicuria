@@ -11,9 +11,9 @@ import org.medicuria.security.TrustedAccessContext;
  */
 @FunctionalInterface public interface TriagePaymentClearance {
  record Answer(String state,boolean cleared,String reference){
-  public static final Answer UNAVAILABLE=new Answer("UNAVAILABLE",false,null);
   /** The decision matrix is fixed: M03 accepts a clearance only with one of these states. NOT_REQUIRED is the facility's approved M19 policy. */
   static final Set<String> CLEARED=Set.of("PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED"),OPEN=Set.of("NO_ACCOUNT","NO_CHARGE","UNPAID","PARTIAL","DISPUTED","UNVERIFIED_ELECTRONIC","UNAVAILABLE");
+  public static final Answer UNAVAILABLE=new Answer("UNAVAILABLE",false,null);
   public Answer{
    if(!(cleared?CLEARED:OPEN).contains(state)||cleared&&reference==null||reference!=null&&!TriageCase.safe(reference,120))throw new IllegalArgumentException("payment clearance answer");
   }
