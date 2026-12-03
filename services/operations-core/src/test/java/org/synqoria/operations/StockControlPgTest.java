@@ -271,11 +271,8 @@ final class StockControlPgTest {
   assertThrows(WorkflowViolation.class,()->s.recordCustody(other,issueMv,new StockControlService.CustodyRequest("W",null,null,UUID.randomUUID())));
   @SuppressWarnings("unchecked") var lines=(List<Map<String,Object>>)s.issueNote(w,"ISSUE-CUS-1").get("lines");
   assertEquals("WARD-3",lines.getFirst().get("destinationUnit"));
-  // returns: ledger row inserted as the evidence-gated flow would (synthetic), then annotated with condition
-  UUID retMv=UUID.randomUUID();
-  admin().update("UPDATE synqoria_operations.stock_balances SET on_hand=on_hand+2,version=version+1 WHERE item_id=?",item);
-  admin().update("INSERT INTO synqoria_operations.stock_movements (movement_id,cell_id,facility_id,item_id,lot_code,bin_code,movement,quantity,actor_id,command_id,reference_code) "+
-   "VALUES(?,?,?,?,'C1','B1','RETURN',2,?,?,'RET-CUS-1')",retMv,cell,facility,item,maker,UUID.randomUUID());
+  // returns: posted through the evidence-gated flow, then annotated with condition
+  UUID retMv=returned(w,item,"C1","B1",2,"RET-CUS-1");
   assertThrows(WorkflowViolation.class,()->s.recordCustody(w,retMv,new StockControlService.CustodyRequest("WARD-3",null,null,UUID.randomUUID())));
   assertThrows(WorkflowViolation.class,()->s.recordCustody(w,retMv,new StockControlService.CustodyRequest("WARD-3","PRISTINE",null,UUID.randomUUID())));
   var ret=s.recordCustody(w,retMv,new StockControlService.CustodyRequest("WARD-3","DAMAGED","seal broken",UUID.randomUUID()));
@@ -376,5 +373,156 @@ final class StockControlPgTest {
   // other facility sees nothing of this facility (RLS scope from the actor only)
   var other=new OperationWorkflow.Actor(maker,cell,UUID.randomUUID(),Set.of("m22:read"));
   assertTrue(s.classificationReview(other,200).isEmpty());
+ }
+
+ // ---- returned goods quarantine (V144) ----
+ /** Synthetic equivalent of the independently issued stock_return evidence that moveStock requires. */
+ void returnProof(UUID item,String ref){
+  Long version=admin().queryForObject("SELECT version FROM synqoria_operations.items WHERE id=?",Long.class,item);
+  admin().update("INSERT INTO synqoria_operations.external_evidence (evidence_id,cell_id,facility_id,item_id,for_action,expected_version,"+
+   "evidence_kind,external_ref,issuer_ref,approver_id,valid_from,valid_until,digest_sha256) VALUES (?,?,?,?,'RETURN_STOCK',?,'stock_return',?,"+
+   "'synthetic-issuer',?,clock_timestamp()-interval '1 minute',clock_timestamp()+interval '1 hour',repeat('a',64))",
+   UUID.randomUUID(),cell,facility,item,version,ref,checker);
+ }
+ long itemVersion(UUID item){return admin().queryForObject("SELECT version FROM synqoria_operations.items WHERE id=?",Long.class,item);}
+ UUID returned(OperationWorkflow.Actor w,UUID item,String lot,String bin,long q,String ref){
+  returnProof(item,ref);
+  store().moveStock(w,item,new OperationsStore.StockMovementRequest("RETURN",lot,bin,q,ref,itemVersion(item),UUID.randomUUID()));
+  return admin().queryForObject("SELECT movement_id FROM synqoria_operations.stock_movements WHERE item_id=? AND movement='RETURN' AND reference_code=?",
+   UUID.class,item,ref);
+ }
+ @Test void aDamagedReturnIsNeverAvailableForIssueBeforeOrAfterInspection(){
+  ready();var st=store();var s=svc();UUID item=stock("RQ-1");
+  var w=actor(maker,"m22:reserve","m22:issue","m22:return","m22:read");
+  UUID mv=returned(w,item,"Q1","B1",2,"RET-Q1");
+  var b=st.balances(w,item).getFirst();
+  assertEquals(2,b.onHand());assertEquals(0,b.available(),"uninspected return must not be available");
+  assertEquals("insufficient_available_stock",code(()->st.moveStock(w,item,
+   new OperationsStore.StockMovementRequest("RESERVE","Q1","B1",1,"REQ-Q1",itemVersion(item),UUID.randomUUID()))));
+  assertEquals("REVIEW_REQUIRED",s.recordCustody(w,mv,new StockControlService.CustodyRequest("WARD-3","DAMAGED","crushed",UUID.randomUUID())).get("disposition"));
+  assertEquals(0,st.balances(w,item).getFirst().available(),"damaged return must not be available");
+  assertEquals("insufficient_available_stock",code(()->st.moveStock(w,item,
+   new OperationsStore.StockMovementRequest("RESERVE","Q1","B1",2,"REQ-Q1",itemVersion(item),UUID.randomUUID()))));
+  assertEquals("unreserved_issue_denied",code(()->st.moveStock(w,item,
+   new OperationsStore.StockMovementRequest("ISSUE","Q1","B1",2,"REQ-Q1",itemVersion(item),UUID.randomUUID()))));
+ }
+
+ StockControlService.DispositionRequest decide(String outcome){
+  return new StockControlService.DispositionRequest(outcome,"DISP-REF-1","synthetic decision after inspection",UUID.randomUUID());
+ }
+ void inspect(UUID inspector,UUID mv,String condition){
+  svc().recordCustody(actor(inspector,"m22:return"),mv,new StockControlService.CustodyRequest("WARD-3",condition,null,UUID.randomUUID()));
+ }
+ Map<String,Object> bal(UUID item,String lot){
+  return admin().queryForMap("SELECT on_hand,reserved,held FROM synqoria_operations.stock_balances WHERE item_id=? AND lot_code=? AND bin_code='B1'",item,lot);
+ }
+ long rows(String table,String where,Object...args){
+  return admin().queryForObject("SELECT count(*) FROM synqoria_operations."+table+" WHERE "+where,Long.class,args);
+ }
+ @Test void anIndependentDisposalTakesOnlyTheHeldQuantityWithOneLedgerRowAndReplaysExactly(){
+  ready();var s=svc();var st=store();UUID item=stock("RQ-2");balance(item,"D1","B1",5,0);
+  var w=actor(maker,"m22:reserve","m22:issue","m22:return","m22:adjust","m22:read");var c=actor(checker,"m22:adjust","m22:read");
+  UUID mv=returned(w,item,"D1","B1",2,"RET-D1");
+  assertTrue(s.returnsNeedingReview(w,50).stream().anyMatch(r->mv.toString().equals(r.get("movementId"))&&r.get("conditionCode")==null
+   &&((Number)r.get("heldQuantity")).longValue()==2));
+  assertEquals("return_inspection_required",code(()->s.disposeReturn(c,mv,decide("DISPOSE"))));
+  inspect(counter,mv,"DAMAGED");
+  assertEquals("maker_checker_denied",code(()->s.disposeReturn(w,mv,decide("DISPOSE"))));
+  assertEquals("maker_checker_denied",code(()->s.disposeReturn(actor(counter,"m22:adjust"),mv,decide("DISPOSE"))));
+  assertEquals("unfit_return_restock_refused",code(()->s.disposeReturn(c,mv,decide("RESTOCK"))));
+  assertNotEquals("NO_EXCEPTION",code(()->s.disposeReturn(actor(checker,"m22:return"),mv,decide("DISPOSE"))));
+  assertEquals("not_found",code(()->s.disposeReturn(new OperationWorkflow.Actor(checker,cell,UUID.randomUUID(),Set.of("m22:adjust")),mv,decide("DISPOSE"))));
+  assertEquals("invalid_return_disposition",code(()->s.disposeReturn(c,mv,decide("HIDE"))));
+  // the five good units still move while the two damaged ones are held
+  st.moveStock(w,item,new OperationsStore.StockMovementRequest("RESERVE","D1","B1",5,"ISS-D1",itemVersion(item),UUID.randomUUID()));
+  st.moveStock(w,item,new OperationsStore.StockMovementRequest("ISSUE","D1","B1",5,"ISS-D1",itemVersion(item),UUID.randomUUID()));
+  assertEquals(Map.of("on_hand",2L,"reserved",0L,"held",2L),bal(item,"D1"));
+  var req=decide("DISPOSE");
+  var done=s.disposeReturn(c,mv,req);
+  assertEquals("RETURN_DISPOSED",done.get("disposition"));
+  assertEquals(done,s.disposeReturn(c,mv,req));
+  assertEquals("idempotency_collision",code(()->s.disposeReturn(c,mv,
+   new StockControlService.DispositionRequest("RETURN_TO_SUPPLIER","DISP-REF-1","another decision",req.commandId()))));
+  assertEquals("return_already_decided",code(()->s.disposeReturn(c,mv,decide("RETURN_TO_SUPPLIER"))));
+  assertEquals(Map.of("on_hand",0L,"reserved",0L,"held",0L),bal(item,"D1"));
+  assertEquals(1,rows("stock_movements","item_id=? AND movement='RETURN_DISPOSED' AND quantity=2 AND direction='DECREASE'",item));
+  assertEquals(1,rows("audit_events","item_id=? AND action='STOCK_RETURN_DISPOSED' AND actor_id=?",item,checker));
+  assertEquals(1,rows("outbox","item_id=? AND event_type='STOCK_RETURN_DISPOSED'",item));
+  assertTrue(s.returnsNeedingReview(w,50).stream().noneMatch(r->mv.toString().equals(r.get("movementId"))));
+ }
+ @Test void onlyAFitReturnInAnUnexpiredLotIsRestockedAndThenBecomesIssuable(){
+  ready();var s=svc();var st=store();UUID item=stock("RQ-3");
+  var w=actor(maker,"m22:receive","m22:reserve","m22:return","m22:read");var c=actor(checker,"m22:adjust","m22:read");
+  for(String bad:List.of("DAMAGED","EXPIRED","RECALLED","OPENED_OR_USED")){
+   UUID mv=returned(w,item,"BAD","B1",1,"RET-"+bad);inspect(counter,mv,bad);
+   assertEquals("unfit_return_restock_refused",code(()->s.disposeReturn(c,mv,decide("RESTOCK"))),bad);
+  }
+  assertEquals(Map.of("on_hand",4L,"reserved",0L,"held",4L),bal(item,"BAD"));
+  UUID good=returned(w,item,"OK","B1",3,"RET-OK");inspect(counter,good,"SERVICEABLE");
+  assertEquals(3L,bal(item,"OK").get("held"),"a recorded condition alone releases nothing");
+  assertEquals("RETURN_RESTOCKED",s.disposeReturn(c,good,decide("RESTOCK")).get("disposition"));
+  UUID reviewed=returned(w,item,"OK","B1",1,"RET-QR");inspect(counter,reviewed,"QUARANTINE_REVIEW");
+  s.disposeReturn(c,reviewed,decide("RESTOCK"));
+  assertEquals(Map.of("on_hand",4L,"reserved",0L,"held",0L),bal(item,"OK"));
+  assertEquals(4,st.moveStock(w,item,new OperationsStore.StockMovementRequest("RESERVE","OK","B1",4,"REQ-OK",itemVersion(item),UUID.randomUUID())).reserved());
+  UUID late=returned(w,item,"OLD","B1",1,"RET-OLD");inspect(counter,late,"SERVICEABLE");
+  s.recordLot(w,item,new StockControlService.LotRequest("OLD",LocalDate.now().minusDays(2).toString(),null));
+  assertEquals("lot_expired",code(()->s.disposeReturn(c,late,decide("RESTOCK"))));
+  assertEquals("RETURN_TO_SUPPLIER",s.disposeReturn(c,late,decide("RETURN_TO_SUPPLIER")).get("disposition"));
+  assertEquals(Map.of("on_hand",0L,"reserved",0L,"held",0L),bal(item,"OLD"));
+ }
+ @Test void transfersAdjustmentsAndReportsLeaveQuarantinedReturnsAlone(){
+  ready();var s=svc();UUID item=stock("RQ-4");balance(item,"T1","B1",3,0);
+  var w=actor(maker,"m22:return","m22:transfer","m22:count","m22:reorder","m22:read");
+  returned(w,item,"T1","B1",2,"RET-T1");
+  assertEquals("insufficient_available_stock",code(()->s.transfer(w,item,
+   new StockControlService.TransferRequest("T1","B1","B2",4,"XF-T1",UUID.randomUUID()))));
+  var a=s.requestAdjustment(w,item,adj("T1","B1","DECREASE",4,"LOST"));
+  assertEquals("adjustment_would_breach_quarantine",code(()->s.decideAdjustment(actor(checker,"m22:adjust"),
+   UUID.fromString((String)a.get("adjustmentId")),true)));
+  s.setReorderLevel(w,item,new StockControlService.ReorderRequest(1,1,null,null));
+  var row=s.reorderReport(w,100).stream().filter(r->item.toString().equals(r.get("itemId"))).findFirst().orElseThrow();
+  assertEquals(3L,((Number)row.get("usableAvailable")).longValue());
+  s.transfer(w,item,new StockControlService.TransferRequest("T1","B1","B2",3,"XF-T2",UUID.randomUUID()));
+  assertEquals(Map.of("on_hand",2L,"reserved",0L,"held",2L),bal(item,"T1"));
+ }
+ @Test void theDatabaseRefusesToReleaseOrSkipQuarantineWithoutTheService(){
+  ready();UUID item=stock("RQ-5");var w=actor(maker,"m22:return","m22:read");
+  UUID mv=returned(w,item,"G1","B1",2,"RET-G1");inspect(counter,mv,"DAMAGED");
+  DataSource ds=runtimeDs();var jt=new JdbcTemplate(ds);
+  var st=new OperationsStore(jt,JsonMapper.builder().build(),new DataSourceTransactionManager(ds),"synqoria_operations_runtime");
+  java.util.function.BiConsumer<String,Runnable> refused=(why,op)->{
+   var ex=assertThrows(Exception.class,()->st.scoped(actor(checker),()->{op.run();return 1;}),why);
+   assertTrue(String.valueOf(ex.getMessage()).contains(why)||String.valueOf(ex.getCause()).contains(why),why+" <- "+ex);
+  };
+  refused.accept("stock_balances_unreserved_covers_held",()->jt.update("UPDATE synqoria_operations.stock_balances SET reserved=1 WHERE item_id=?",item));
+  refused.accept("m22_held_quantity_mismatch",()->jt.update("UPDATE synqoria_operations.stock_balances SET held=0 WHERE item_id=?",item));
+  String ins="INSERT INTO synqoria_operations.stock_movements (movement_id,cell_id,facility_id,item_id,lot_code,bin_code,movement,quantity,actor_id,command_id,reference_code) "+
+   "VALUES(?,?,?,?,'G1','B1',?,2,?,?,'RAW')";
+  refused.accept("m22_return_must_be_quarantined",()->jt.update(ins,UUID.randomUUID(),cell,facility,item,"RETURN",checker,UUID.randomUUID()));
+  String upd="UPDATE synqoria_operations.stock_return_holds SET state=?,disposition_movement_id=?,reference_code='RAW',narrative='raw sql bypass',"+
+   "decided_by=?,command_id=?,request_hash=repeat('a',64),decided_at=clock_timestamp() WHERE movement_id=?";
+  refused.accept("m22_unfit_return_restock_refused",()->{UUID d=UUID.randomUUID();
+   jt.update(ins,d,cell,facility,item,"RETURN_RESTOCKED",checker,UUID.randomUUID());jt.update(upd,"RETURN_RESTOCKED",d,checker,UUID.randomUUID(),mv);});
+  refused.accept("m22_return_maker_checker",()->{UUID d=UUID.randomUUID();
+   jt.update(ins,d,cell,facility,item,"RETURN_DISPOSED",counter,UUID.randomUUID());jt.update(upd,"RETURN_DISPOSED",d,counter,UUID.randomUUID(),mv);});
+  refused.accept("permission denied",()->jt.update("DELETE FROM synqoria_operations.stock_return_holds WHERE movement_id=?",mv));
+  refused.accept("permission denied",()->jt.update("UPDATE synqoria_operations.stock_return_holds SET quantity=1 WHERE movement_id=?",mv));
+  assertEquals(0,jt.queryForObject("SELECT count(*) FROM synqoria_operations.stock_return_holds",Long.class),"unscoped runtime session sees no hold");
+  assertEquals(Map.of("on_hand",2L,"reserved",0L,"held",2L),bal(item,"G1"));
+ }
+ @Test void twoConcurrentDecisionsForOneReturnRecordExactlyOne()throws Exception{
+  ready();UUID item=stock("RQ-6");UUID mv=returned(actor(maker,"m22:return"),item,"R1","B1",2,"RET-R1");inspect(counter,mv,"SERVICEABLE");
+  var pool=Executors.newFixedThreadPool(4);var go=new CountDownLatch(1);var results=new ArrayList<Future<String>>();
+  try{
+   for(int i=0;i<4;i++){String outcome=i%2==0?"RESTOCK":"DISPOSE";var one=svc();
+    results.add(pool.submit(()->{go.await();return code(()->one.disposeReturn(actor(checker,"m22:adjust"),mv,decide(outcome)));}));}
+   go.countDown();
+   var got=new ArrayList<String>();for(var f:results)got.add(f.get(60,TimeUnit.SECONDS));
+   assertEquals(1,Collections.frequency(got,"NO_EXCEPTION"),got.toString());
+   assertEquals(3,Collections.frequency(got,"return_already_decided"),got.toString());
+  }finally{pool.shutdownNow();}
+  assertEquals(1,rows("stock_movements","item_id=? AND movement IN('RETURN_RESTOCKED','RETURN_DISPOSED')",item));
+  assertEquals(0L,bal(item,"R1").get("held"));
  }
 }

@@ -34,7 +34,7 @@ function resetStore() {
       status: "QUARANTINED", version: 51, createdBy: A, lastActor: ACTOR,
       fields: { title: index ? "SYNTHETIC B" : "SYNTHETIC A", sku: index ? "SKU_B" : "SKU_A", stockClass: "GENERAL_SUPPLIES", unit: "UNIT" }
     })),
-    balances: new Map([[A, [{ lot: "LOT", bin: "BIN", onHand: 10, reserved: 0, available: 10, version: 41 }]], [B, []]]),
+    balances: new Map([[A, [{ lot: "LOT", bin: "BIN", onHand: 10, reserved: 0, held: 0, available: 10, version: 41 }]], [B, []]]),
     commands: new Map(), posts: [], commits: 0, createCommits: 0,
     mode: "ok", failCatalog: 0, hold: null
   };
@@ -128,7 +128,7 @@ async function api(route) {
       const rows = state.balances.get(id);
       let balance = rows.find(value => value.lot === body.lot && value.bin === body.bin);
       if (!balance) {
-        balance = { lot: body.lot, bin: body.bin, onHand: 0, reserved: 0, available: 0, version: 1 };
+        balance = { lot: body.lot, bin: body.bin, onHand: 0, reserved: 0, held: 0, available: 0, version: 1 };
         rows.push(balance);
       }
       balance.onHand += body.quantity;

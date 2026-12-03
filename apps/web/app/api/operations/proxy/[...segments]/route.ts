@@ -76,7 +76,7 @@ extraPost.push(/^M21\/procurement\/policy\/[1-9][0-9]{0,8}\/activate$/,
 // M22 stores controls (lots/reorder/adjustments/transfers/issue notes/trace) and cycle counts.
 const storesCode="[A-Za-z0-9_.:-]{1,80}";
 const storesReads=new RegExp("^M22/stores/(?:reports/(?:reorder|expiry|returns-review|classification-review)|adjustments|issue-notes/"+storesCode+"|lots/"+storesCode+"/trace)$");
-const storesWrites=new RegExp("^(?:M22/stores/(?:movements/"+uuid+"/custody|items/"+uuid+"/(?:lots|adjustments|transfers|reorder-level)|stock-counts/"+uuid+"/adjustment|adjustments/"+uuid+"/decision)|integrations/M22/stock-counts/"+uuid+"(?:/review)?)$");
+const storesWrites=new RegExp("^(?:M22/stores/(?:movements/"+uuid+"/custody|returns/"+uuid+"/disposition|items/"+uuid+"/(?:lots|adjustments|transfers|reorder-level)|stock-counts/"+uuid+"/adjustment|adjustments/"+uuid+"/decision)|integrations/M22/stock-counts/"+uuid+"(?:/review)?)$");
 const storesLimited=/^M22\/stores\/(?:reports\/(?:reorder|expiry|returns-review)|adjustments)$/;
 extraGet.push(storesReads);
 extraPost.push(storesWrites);

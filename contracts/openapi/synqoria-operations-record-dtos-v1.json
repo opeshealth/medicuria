@@ -137,6 +137,11 @@
             "format": "int64",
             "x-java-type": "long"
           },
+          "held": {
+            "type": "integer",
+            "format": "int64",
+            "x-java-type": "long"
+          },
           "available": {
             "type": "integer",
             "format": "int64",
@@ -368,6 +373,11 @@
             "x-java-type": "long"
           },
           "reserved": {
+            "type": "integer",
+            "format": "int64",
+            "x-java-type": "long"
+          },
+          "held": {
             "type": "integer",
             "format": "int64",
             "x-java-type": "long"

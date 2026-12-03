@@ -62,7 +62,7 @@ public final class StockControlService {
    "{\"itemId\":\""+item+"\",\"module\":\"M22\",\"action\":\""+action+"\"}");
  }
  private Map<String,Object> balanceRow(UUID item,String lot,String bin,boolean lock){
-  var rows=jdbc.queryForList("SELECT on_hand,reserved,version FROM synqoria_operations.stock_balances "+
+  var rows=jdbc.queryForList("SELECT on_hand,reserved,held,version FROM synqoria_operations.stock_balances "+
    "WHERE item_id=? AND lot_code=? AND bin_code=?"+(lock?" FOR UPDATE":""),item,lot,bin);
   if(rows.size()!=1)throw new WorkflowViolation("stock_balance_not_found");
   return rows.getFirst();
@@ -125,13 +125,13 @@ public final class StockControlService {
     "max_level AS \"maxLevel\",version FROM synqoria_operations.stock_reorder_levels WHERE item_id=?",itemId);
   });
  }
- /** Usable stock excludes expired lots and reserved quantity; items at or below the reorder point sort first. */
+ /** Usable stock excludes expired lots, reserved quantity and quarantined returns; items at or below the reorder point sort first. */
  public List<Map<String,Object>> reorderReport(OperationWorkflow.Actor actor,int limit){
   actor.require("m22:read");bounded(limit);
   return store.scoped(actor,()->jdbc.queryForList(
    "SELECT * FROM (SELECT i.id::text AS \"itemId\",i.fields->>'title' AS title,i.fields->>'sku' AS sku,"+
    "r.reorder_point AS \"reorderPoint\",r.reorder_quantity AS \"reorderQuantity\",r.max_level AS \"maxLevel\","+
-   "COALESCE((SELECT sum(b.on_hand-b.reserved) FROM synqoria_operations.stock_balances b "+
+   "COALESCE((SELECT sum(b.on_hand-b.reserved-b.held) FROM synqoria_operations.stock_balances b "+
    " LEFT JOIN synqoria_operations.stock_lots l ON l.cell_id=b.cell_id AND l.facility_id=b.facility_id "+
    "  AND l.item_id=b.item_id AND l.lot_code=b.lot_code "+
    " WHERE b.cell_id=r.cell_id AND b.facility_id=r.facility_id AND b.item_id=r.item_id "+
@@ -151,7 +151,7 @@ public final class StockControlService {
   if(withinDays<0||withinDays>3650)throw new WorkflowViolation("invalid_range");
   return store.scoped(actor,()->jdbc.queryForList(
    "SELECT b.item_id::text AS \"itemId\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,b.lot_code AS lot,"+
-   "b.bin_code AS bin,b.on_hand AS \"onHand\",b.reserved,l.expiry_date::text AS \"expiryDate\","+
+   "b.bin_code AS bin,b.on_hand AS \"onHand\",b.reserved,b.held,l.expiry_date::text AS \"expiryDate\","+
    "CASE WHEN l.expiry_date<current_date THEN 'EXPIRED' ELSE 'EXPIRING' END AS status,"+
    "(l.expiry_date-current_date) AS \"daysToExpiry\" "+
    "FROM synqoria_operations.stock_balances b JOIN synqoria_operations.stock_lots l "+
@@ -275,6 +275,7 @@ public final class StockControlService {
     try{next=up?Math.addExact(on,qty):Math.subtractExact(on,qty);}
     catch(ArithmeticException e){throw new WorkflowViolation("stock_arithmetic_overflow");}
     if(next<res)throw new WorkflowViolation("adjustment_would_breach_reservations");
+    if(next-res<num(bal.get("held")))throw new WorkflowViolation("adjustment_would_breach_quarantine");
     if(jdbc.update("UPDATE synqoria_operations.stock_balances SET on_hand=?,version=version+1 "+
      "WHERE item_id=? AND lot_code=? AND bin_code=? AND version=?",next,itemId,lot,bin,num(bal.get("version")))!=1)
      throw new WorkflowViolation("stale_stock_balance");
@@ -322,13 +323,13 @@ public final class StockControlService {
     "VALUES (?,?,?,?,?,0,0,1) ON CONFLICT (cell_id,facility_id,item_id,lot_code,bin_code) DO NOTHING",
     actor.cell(),actor.facility(),itemId,lot,to);
    // Deterministic lock order (bin name) so concurrent opposite transfers cannot deadlock.
-   var locked=jdbc.queryForList("SELECT bin_code,on_hand,reserved,version FROM synqoria_operations.stock_balances "+
+   var locked=jdbc.queryForList("SELECT bin_code,on_hand,reserved,held,version FROM synqoria_operations.stock_balances "+
     "WHERE item_id=? AND lot_code=? AND bin_code IN (?,?) ORDER BY bin_code FOR UPDATE",itemId,lot,from,to);
    Map<String,Object> src=null,dst=null;
    for(var r:locked){if(from.equals(r.get("bin_code")))src=r;if(to.equals(r.get("bin_code")))dst=r;}
    if(src==null)throw new WorkflowViolation("stock_balance_not_found");
    if(dst==null)throw new WorkflowViolation("stock_balance_not_found");
-   if(num(src.get("on_hand"))-num(src.get("reserved"))<req.quantity())throw new WorkflowViolation("insufficient_available_stock");
+   if(num(src.get("on_hand"))-num(src.get("reserved"))-num(src.get("held"))<req.quantity())throw new WorkflowViolation("insufficient_available_stock");
    UUID tid=UUID.randomUUID();
    jdbc.update("INSERT INTO synqoria_operations.stock_transfers (transfer_id,cell_id,facility_id,item_id,lot_code,from_bin,to_bin,"+
     "quantity,reference_code,actor_id,command_id,request_hash) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -353,7 +354,7 @@ public final class StockControlService {
    "from_bin AS \"fromBin\",to_bin AS \"toBin\",quantity,reference_code AS \"referenceCode\",transferred_at::text AS \"transferredAt\" "+
    "FROM synqoria_operations.stock_transfers WHERE transfer_id=?",id);
   Map<String,Object> out=new LinkedHashMap<>(t);
-  out.put("balances",jdbc.queryForList("SELECT bin_code AS bin,on_hand AS \"onHand\",reserved,on_hand-reserved AS available,version "+
+  out.put("balances",jdbc.queryForList("SELECT bin_code AS bin,on_hand AS \"onHand\",reserved,held,on_hand-reserved-held AS available,version "+
    "FROM synqoria_operations.stock_balances WHERE item_id=? AND lot_code=? AND bin_code IN (?,?) ORDER BY bin_code",
    UUID.fromString((String)t.get("itemId")),t.get("lot"),t.get("fromBin"),t.get("toBin")));
   return out;
@@ -405,7 +406,7 @@ public final class StockControlService {
     "WHERE m.cell_id=? AND m.facility_id=? AND m.lot_code=? ORDER BY m.occurred_at DESC,m.movement_id LIMIT ?",
     actor.cell(),actor.facility(),lot,limit));
    out.put("positions",jdbc.queryForList(
-    "SELECT b.item_id::text AS \"itemId\",b.bin_code AS bin,b.on_hand AS \"onHand\",b.reserved,l.expiry_date::text AS \"expiryDate\" "+
+    "SELECT b.item_id::text AS \"itemId\",b.bin_code AS bin,b.on_hand AS \"onHand\",b.reserved,b.held,l.expiry_date::text AS \"expiryDate\" "+
     "FROM synqoria_operations.stock_balances b LEFT JOIN synqoria_operations.stock_lots l "+
     " ON l.cell_id=b.cell_id AND l.facility_id=b.facility_id AND l.item_id=b.item_id AND l.lot_code=b.lot_code "+
     "WHERE b.cell_id=? AND b.facility_id=? AND b.lot_code=? ORDER BY b.item_id,b.bin_code LIMIT 200",
@@ -415,11 +416,11 @@ public final class StockControlService {
  }
 
  // ---------------------------------------------------------------- custody: issue destination and return condition
- private static final Set<String> CONDITIONS=Set.of("SERVICEABLE","DAMAGED","EXPIRED","OPENED_OR_USED","QUARANTINE_REVIEW");
+ private static final Set<String> CONDITIONS=Set.of("SERVICEABLE","DAMAGED","EXPIRED","RECALLED","OPENED_OR_USED","QUARANTINE_REVIEW");
  public record CustodyRequest(String unitRef,String conditionCode,String note,UUID commandId){}
  /**
   * Annotates ONE existing ISSUE or RETURN ledger row with the receiving/returning unit and, for returns, the physical
-  * condition. Never moves quantity. A non-serviceable return is flagged for disposition (adjustment / quarantine review).
+  * condition. Never moves quantity. Every return is already quarantined and stays so until disposeReturn.
   */
  public Map<String,Object> recordCustody(OperationWorkflow.Actor actor,UUID movementId,CustodyRequest req){
   if(movementId==null||req==null||req.commandId()==null)throw new WorkflowViolation("invalid_stock_custody");
@@ -457,21 +458,98 @@ public final class StockControlService {
   Map<String,Object> v=new LinkedHashMap<>(jdbc.queryForMap(
    "SELECT c.custody_id::text AS \"custodyId\",c.movement_id::text AS \"movementId\",c.kind,c.reference_code AS \"referenceCode\","+
    "c.unit_ref AS \"unitRef\",c.condition_code AS \"conditionCode\",c.note,c.recorded_at::text AS \"recordedAt\","+
-   "m.lot_code AS lot,m.bin_code AS bin,m.quantity FROM synqoria_operations.stock_custody_records c "+
-   "JOIN synqoria_operations.stock_movements m ON m.movement_id=c.movement_id WHERE c.movement_id=?",movementId));
-  v.put("disposition",v.get("conditionCode")==null||"SERVICEABLE".equals(v.get("conditionCode"))?"NONE":"REVIEW_REQUIRED");
+   "m.lot_code AS lot,m.bin_code AS bin,m.quantity,h.state AS disposition FROM synqoria_operations.stock_custody_records c "+
+   "JOIN synqoria_operations.stock_movements m ON m.movement_id=c.movement_id "+
+   "LEFT JOIN synqoria_operations.stock_return_holds h ON h.movement_id=c.movement_id WHERE c.movement_id=?",movementId));
+  // No hold row: an issue, or a return recorded before V144 that was accepted or was no longer in unreserved stock.
+  Object state=v.get("disposition");
+  v.put("disposition","HELD".equals(state)||(state==null&&"RETURN".equals(v.get("kind"))&&!"SERVICEABLE".equals(v.get("conditionCode")))
+   ?"REVIEW_REQUIRED":state==null?"NONE":state);
   return v;
  }
- /** Returns whose condition is not serviceable and still need a disposition decision (adjustment / quarantine review). */
+ /**
+  * Returns waiting for a decision: everything in quarantine, inspected or not. A return recorded before V144 as unfit is
+  * also listed when no hold could be placed (heldQuantity 0: already reserved, moved, issued or written off).
+  */
  public List<Map<String,Object>> returnsNeedingReview(OperationWorkflow.Actor actor,int limit){
   actor.require("m22:read");bounded(limit);
   return store.scoped(actor,()->jdbc.queryForList(
-   "SELECT c.movement_id::text AS \"movementId\",c.item_id::text AS \"itemId\",c.reference_code AS \"referenceCode\","+
+   "SELECT m.movement_id::text AS \"movementId\",m.item_id::text AS \"itemId\",m.reference_code AS \"referenceCode\","+
    "c.unit_ref AS \"unitRef\",c.condition_code AS \"conditionCode\",m.lot_code AS lot,m.bin_code AS bin,m.quantity,"+
-   "c.recorded_at::text AS \"recordedAt\" FROM synqoria_operations.stock_custody_records c "+
-   "JOIN synqoria_operations.stock_movements m ON m.movement_id=c.movement_id "+
-   "WHERE c.cell_id=? AND c.facility_id=? AND c.kind='RETURN' AND c.condition_code<>'SERVICEABLE' "+
-   "ORDER BY c.recorded_at DESC LIMIT ?",actor.cell(),actor.facility(),limit));
+   "COALESCE(h.quantity,0) AS \"heldQuantity\",c.recorded_at::text AS \"recordedAt\",m.occurred_at::text AS \"returnedAt\" "+
+   "FROM synqoria_operations.stock_movements m "+
+   "LEFT JOIN synqoria_operations.stock_return_holds h ON h.movement_id=m.movement_id "+
+   "LEFT JOIN synqoria_operations.stock_custody_records c ON c.movement_id=m.movement_id "+
+   "WHERE m.cell_id=? AND m.facility_id=? AND m.movement='RETURN' "+
+   "AND (h.state='HELD' OR (h.movement_id IS NULL AND c.condition_code<>'SERVICEABLE')) "+
+   "ORDER BY (h.movement_id IS NULL),m.occurred_at DESC,m.movement_id LIMIT ?",actor.cell(),actor.facility(),limit));
+ }
+
+ // ---------------------------------------------------------------- disposition of quarantined returns
+ private static final Map<String,String> OUTCOMES=Map.of("RESTOCK","RETURN_RESTOCKED","DISPOSE","RETURN_DISPOSED",
+  "RETURN_TO_SUPPLIER","RETURN_TO_SUPPLIER");
+ public record DispositionRequest(String outcome,String referenceCode,String narrative,UUID commandId){}
+ /**
+  * The only way out of quarantine (WHO TRS 1025 Annex 7, returned goods): after the condition is recorded, a person other
+  * than the returner and the inspector releases the whole hold to available stock, disposes of it or sends it back to the
+  * supplier, with exactly one ledger row. Only a SERVICEABLE return, or one whose QUARANTINE_REVIEW this decision
+  * concludes, can be restocked, and never into an expired lot.
+  */
+ public Map<String,Object> disposeReturn(OperationWorkflow.Actor actor,UUID movementId,DispositionRequest req){
+  actor.require("m22:adjust");
+  if(movementId==null||req==null||req.commandId()==null||req.outcome()==null||!OUTCOMES.containsKey(req.outcome()))
+   throw new WorkflowViolation("invalid_return_disposition");
+  String state=OUTCOMES.get(req.outcome()),ref=code(req.referenceCode()),why=narrative(req.narrative());
+  boolean restock="RESTOCK".equals(req.outcome());
+  String hash=sha("return-disposition|"+movementId+"|"+state+"|"+ref+"|"+why);
+  return store.scoped(actor,()->{
+   var found=jdbc.queryForList("SELECT item_id FROM synqoria_operations.stock_return_holds WHERE movement_id=?",movementId);
+   if(found.size()!=1)throw new WorkflowViolation("not_found");
+   UUID itemId=(UUID)found.getFirst().get("item_id");
+   stockItem(itemId);
+   var h=jdbc.queryForMap("SELECT h.lot_code,h.bin_code,h.quantity,h.state,m.actor_id AS returned_by,c.actor_id AS inspected_by,"+
+    "c.condition_code FROM synqoria_operations.stock_return_holds h "+
+    "JOIN synqoria_operations.stock_movements m ON m.movement_id=h.movement_id "+
+    "LEFT JOIN synqoria_operations.stock_custody_records c ON c.movement_id=h.movement_id "+
+    "WHERE h.movement_id=? FOR UPDATE OF h",movementId);
+   var prev=jdbc.queryForList("SELECT request_hash FROM synqoria_operations.stock_return_holds WHERE decided_by=? AND command_id=?",
+    actor.actor(),req.commandId());
+   if(!prev.isEmpty()){
+    if(!hash.equals(String.valueOf(prev.getFirst().get("request_hash")).strip()))throw new WorkflowViolation("idempotency_collision");
+    return dispositionView(movementId);
+   }
+   if(!"HELD".equals(h.get("state")))throw new WorkflowViolation("return_already_decided");
+   if(h.get("inspected_by")==null)throw new WorkflowViolation("return_inspection_required");
+   if(actor.actor().equals(h.get("returned_by"))||actor.actor().equals(h.get("inspected_by")))
+    throw new WorkflowViolation("maker_checker_denied");
+   String lot=(String)h.get("lot_code"),bin=(String)h.get("bin_code");long qty=num(h.get("quantity"));
+   if(restock){
+    if(!Set.of("SERVICEABLE","QUARANTINE_REVIEW").contains(String.valueOf(h.get("condition_code"))))
+     throw new WorkflowViolation("unfit_return_restock_refused");
+    rejectExpired(itemId,lot);
+   }
+   var bal=balanceRow(itemId,lot,bin,true);
+   if(jdbc.update("UPDATE synqoria_operations.stock_balances SET on_hand=on_hand-?,held=held-?,version=version+1 "+
+     "WHERE item_id=? AND lot_code=? AND bin_code=? AND version=?",restock?0:qty,qty,itemId,lot,bin,num(bal.get("version")))!=1)
+    throw new WorkflowViolation("stale_stock_balance");
+   UUID mv=UUID.randomUUID();
+   jdbc.update("INSERT INTO synqoria_operations.stock_movements (movement_id,cell_id,facility_id,item_id,lot_code,bin_code,"+
+    "movement,quantity,actor_id,command_id,reference_code,direction) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+    mv,actor.cell(),actor.facility(),itemId,lot,bin,state,qty,actor.actor(),req.commandId(),ref,restock?null:"DECREASE");
+   if(jdbc.update("UPDATE synqoria_operations.stock_return_holds SET state=?,disposition_movement_id=?,reference_code=?,narrative=?,"+
+     "decided_by=?,command_id=?,request_hash=?,decided_at=clock_timestamp() WHERE movement_id=? AND state='HELD'",
+     state,mv,ref,why,actor.actor(),req.commandId(),hash,movementId)!=1)throw new WorkflowViolation("return_already_decided");
+   audit(actor,itemId,"STOCK_"+state,req.commandId(),"return-disposition|"+hash);
+   return dispositionView(movementId);
+  });
+ }
+ private Map<String,Object> dispositionView(UUID movementId){
+  return jdbc.queryForMap("SELECT h.movement_id::text AS \"movementId\",h.item_id::text AS \"itemId\",h.lot_code AS lot,h.bin_code AS bin,"+
+   "h.quantity,h.state AS disposition,h.disposition_movement_id::text AS \"dispositionMovementId\",h.reference_code AS \"referenceCode\","+
+   "h.narrative,h.decided_by::text AS \"decidedBy\",h.decided_at::text AS \"decidedAt\",b.on_hand AS \"onHand\",b.reserved,b.held,"+
+   "b.on_hand-b.reserved-b.held AS available FROM synqoria_operations.stock_return_holds h "+
+   "JOIN synqoria_operations.stock_balances b ON b.cell_id=h.cell_id AND b.facility_id=h.facility_id AND b.item_id=h.item_id "+
+   " AND b.lot_code=h.lot_code AND b.bin_code=h.bin_code WHERE h.movement_id=?",movementId);
  }
 
  // ---------------------------------------------------------------- classification review (read-only, decision-free)

@@ -42,7 +42,7 @@ try{
     const balances=balancesByItem.get(id)??[];
     const previous=balances.find(row=>row.lot===body.lot&&row.bin===body.bin);
     const onHand=(previous?.onHand??0)+body.quantity;
-    const balance={lot:body.lot,bin:body.bin,onHand,reserved:0,available:onHand,version:(previous?.version??0)+1};
+    const balance={lot:body.lot,bin:body.bin,onHand,reserved:0,held:0,available:onHand,version:(previous?.version??0)+1};
     balancesByItem.set(id,[...balances.filter(row=>row!==previous),balance]);
     records[records.indexOf(item)]={...item,version:item.version+1};
     await answer(route,200,balance);

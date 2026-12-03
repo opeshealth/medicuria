@@ -10,19 +10,20 @@ import java.util.Objects;
 public final class StockLedger {
  private StockLedger(){}
  public enum Movement {RECEIVE,RESERVE,ISSUE,RELEASE,RETURN,ADJUST}
- public record Balance(long onHand,long reserved,long version) {
+ /** held is the quarantined part of onHand: returned goods without an independent disposition. Never issuable. */
+ public record Balance(long onHand,long reserved,long held,long version) {
   public Balance {
-   if(onHand<0||reserved<0||reserved>onHand||version<0)
+   if(onHand<0||reserved<0||held<0||held>onHand||reserved>onHand-held||version<0)
     throw new WorkflowViolation("invalid_stock_balance");
   }
-  public long available(){return onHand-reserved;}
+  public long available(){return onHand-reserved-held;}
  }
  public static Balance apply(Balance current,Movement movement,long quantity,
                              boolean trustedReceipt,boolean trustedReturn,
                              boolean makerCheckerApproved){
   Objects.requireNonNull(current);Objects.requireNonNull(movement);
   if(quantity<1||quantity>1_000_000)throw new WorkflowViolation("invalid_stock_quantity");
-  long on=current.onHand(),reserved=current.reserved();
+  long on=current.onHand(),reserved=current.reserved(),held=current.held();
   try{
    switch(movement){
     case RECEIVE -> {
@@ -45,10 +46,11 @@ public final class StockLedger {
     case RETURN -> {
      if(!trustedReturn)throw new WorkflowViolation("return_provenance_required");
      on=Math.addExact(on,quantity);
+     held=Math.addExact(held,quantity);
     }
     case ADJUST -> throw new WorkflowViolation("signed_adjustment_review_required");
    }
-   return new Balance(on,reserved,Math.addExact(current.version(),1));
+   return new Balance(on,reserved,held,Math.addExact(current.version(),1));
   }catch(ArithmeticException e){throw new WorkflowViolation("stock_arithmetic_overflow");}
  }
 }

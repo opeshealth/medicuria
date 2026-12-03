@@ -29,7 +29,7 @@ type Item={id:string;cell:string;facility:string;module:string;recordType:string
  createdBy:string;lastActor:string;fields:Record<string,string|number>};
 type Step={from:string;action:string;to:string;permission:string;makerChecker:boolean;evidence:string};
 type Module={id:string;name:string;recordTypes:string[];allowedFields:string[];steps:Step[]};
-type Balance={lot:string;bin:string;onHand:number;reserved:number;available:number;version:number};
+type Balance={lot:string;bin:string;onHand:number;reserved:number;held:number;available:number;version:number};
 type DomainDetails={module:string;itemId:string;aggregateVersion:number;rows:Record<string,string|number|null>[]};
 type Field={key:string;label:string;kind?:"number"|"datetime"|"email"|"text";required?:boolean};
 const D=(key:string,label:string,kind:Field["kind"]="text",required=false):Field=>({key,label,kind,required});
@@ -158,9 +158,9 @@ function confirmedBalance(value:unknown,lot:string,bin:string):value is Balance{
  if(!value||typeof value!=="object"||Array.isArray(value))return false;
  const balance=value as Balance;
  return balance.lot===lot&&balance.bin===bin&&
-  [balance.onHand,balance.reserved,balance.available,balance.version].every(Number.isSafeInteger)&&
-  balance.onHand>=0&&balance.reserved>=0&&balance.reserved<=balance.onHand&&
-  balance.available===balance.onHand-balance.reserved&&balance.version>=1;
+  [balance.onHand,balance.reserved,balance.held,balance.available,balance.version].every(Number.isSafeInteger)&&
+  balance.onHand>=0&&balance.reserved>=0&&balance.held>=0&&balance.reserved<=balance.onHand-balance.held&&
+  balance.available===balance.onHand-balance.reserved-balance.held&&balance.version>=1;
 }
 
 function csrf(){
@@ -469,7 +469,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
     if(!confirmedItem(last,attempt.before,attempt.before.status,{})||!Array.isArray(balancesResult))throw Error(RESP_INVALID);
     const bound=balancesResult.find(value=>confirmedBalance(value,body.lot,body.bin));
     if(!bound||!confirmedBalance(bound,body.lot,body.bin)||
-     ["onHand","reserved","available","version"].some(key=>bound[key as keyof Balance]!==result[key as keyof Balance]))throw Error(RESP_INVALID);
+     ["onHand","reserved","held","available","version"].some(key=>bound[key as keyof Balance]!==result[key as keyof Balance]))throw Error(RESP_INVALID);
     if(!balancesResult.every(value=>value&&typeof value==="object"&&
      typeof value.lot==="string"&&typeof value.bin==="string"&&confirmedBalance(value,value.lot,value.bin)))throw Error(RESP_INVALID);
     acknowledged=last;stockRows=balancesResult as Balance[];
@@ -726,9 +726,9 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
       <h4>{t("wb.ledger")}</h4>
       {balances.length===0?<p>{t("wb.noBalance")}</p>:
        <div className={styles.opsTableWrap}><table className={styles.opsTable}><thead><tr>
-        <th>{t("wb.lot")}</th><th>{t("wb.bin")}</th><th>{t("wb.onHand")}</th><th>{t("wb.reserved")}</th><th>{t("wb.available")}</th></tr></thead>
+        <th>{t("wb.lot")}</th><th>{t("wb.bin")}</th><th>{t("wb.onHand")}</th><th>{t("wb.reserved")}</th><th>{t("wb.held")}</th><th>{t("wb.available")}</th></tr></thead>
         <tbody>{balances.map(b=><tr key={b.lot+"/"+b.bin}><td>{b.lot}</td><td>{b.bin}</td>
-         <td>{b.onHand}</td><td>{b.reserved}</td><td>{b.available}</td></tr>)}</tbody></table></div>}
+         <td>{b.onHand}</td><td>{b.reserved}</td><td>{b.held}</td><td>{b.available}</td></tr>)}</tbody></table></div>}
       <form onSubmit={e=>{e.preventDefault();submitRecord("stock");}}>
        <div className={styles.opsFields}>
         <label className={styles.opsField}>{t("wb.movement")}

@@ -295,7 +295,7 @@ public final class OperationsStore {
  /** The stock balances table is authoritative. Item.fields.quantity is only a request hint. */
  public record StockMovementRequest(String movement,String lot,String bin,long quantity,
                 String referenceCode,long expectedVersion,UUID commandId){}
- public record StockBalanceView(String lot,String bin,long onHand,long reserved,long available,long version){}
+ public record StockBalanceView(String lot,String bin,long onHand,long reserved,long held,long available,long version){}
  private static String code(String value){
   if(value==null||!value.matches("[A-Za-z0-9_.:/-]{1,160}"))
    throw new WorkflowViolation("invalid_reference");
@@ -303,10 +303,11 @@ public final class OperationsStore {
  }
  private StockBalanceView loadBalance(UUID item,String lot,String bin,boolean lock){
   List<StockBalanceView> values=jdbc.query(
-   "SELECT lot_code,bin_code,on_hand,reserved,version FROM synqoria_operations.stock_balances " +
+   "SELECT lot_code,bin_code,on_hand,reserved,held,version FROM synqoria_operations.stock_balances " +
    "WHERE item_id=? AND lot_code=? AND bin_code=?"+(lock?" FOR UPDATE":""),
    (rs,i)->new StockBalanceView(rs.getString("lot_code"),rs.getString("bin_code"),
-     rs.getLong("on_hand"),rs.getLong("reserved"),rs.getLong("on_hand")-rs.getLong("reserved"),
+     rs.getLong("on_hand"),rs.getLong("reserved"),rs.getLong("held"),
+     rs.getLong("on_hand")-rs.getLong("reserved")-rs.getLong("held"),
      rs.getLong("version")),item,lot,bin);
   if(values.size()!=1)throw new WorkflowViolation("stock_balance_not_found");
   return values.getFirst();
@@ -317,10 +318,11 @@ public final class OperationsStore {
    var item=getLocked("M22",stockItem,false);
    if(!"STOCK_ITEM".equals(item.recordType()))throw new WorkflowViolation("record_type_denied");
    return jdbc.query(
-    "SELECT lot_code,bin_code,on_hand,reserved,version FROM synqoria_operations.stock_balances " +
+    "SELECT lot_code,bin_code,on_hand,reserved,held,version FROM synqoria_operations.stock_balances " +
     "WHERE cell_id=? AND facility_id=? AND item_id=? ORDER BY lot_code,bin_code LIMIT 100",
     (rs,i)->new StockBalanceView(rs.getString("lot_code"),rs.getString("bin_code"),
-     rs.getLong("on_hand"),rs.getLong("reserved"),rs.getLong("on_hand")-rs.getLong("reserved"),
+     rs.getLong("on_hand"),rs.getLong("reserved"),rs.getLong("held"),
+     rs.getLong("on_hand")-rs.getLong("reserved")-rs.getLong("held"),
      rs.getLong("version")),actor.cell(),actor.facility(),stockItem);
   });
  }
@@ -382,18 +384,24 @@ public final class OperationsStore {
     "VALUES(?,?,?,?,?,0,0,1) ON CONFLICT (cell_id,facility_id,item_id,lot_code,bin_code) DO NOTHING",
     actor.cell(),actor.facility(),stockItem,lot,bin);
    var current=loadBalance(stockItem,lot,bin,true);
-   var b=StockLedger.apply(new StockLedger.Balance(current.onHand(),current.reserved(),
+   var b=StockLedger.apply(new StockLedger.Balance(current.onHand(),current.reserved(),current.held(),
     current.version()),movement,req.quantity(),trustedReceipt,trustedReturn,false);
    int affected=jdbc.update(
-    "UPDATE synqoria_operations.stock_balances SET on_hand=?,reserved=?,version=? " +
+    "UPDATE synqoria_operations.stock_balances SET on_hand=?,reserved=?,held=?,version=? " +
     "WHERE cell_id=? AND facility_id=? AND item_id=? AND lot_code=? AND bin_code=? AND version=?",
-    b.onHand(),b.reserved(),b.version(),actor.cell(),actor.facility(),stockItem,lot,bin,current.version());
+    b.onHand(),b.reserved(),b.held(),b.version(),actor.cell(),actor.facility(),stockItem,lot,bin,current.version());
    if(affected!=1)throw new WorkflowViolation("stale_stock_balance");
+   UUID movementId=UUID.randomUUID();
    jdbc.update("INSERT INTO synqoria_operations.stock_movements" +
     "(movement_id,cell_id,facility_id,item_id,lot_code,bin_code,movement,quantity,actor_id," +
     "command_id,reference_code) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-    UUID.randomUUID(),actor.cell(),actor.facility(),stockItem,lot,bin,movement.name(),req.quantity(),
+    movementId,actor.cell(),actor.facility(),stockItem,lot,bin,movement.name(),req.quantity(),
     actor.actor(),req.commandId(),reference);
+   // Every return is quarantined, whatever its condition, until StockControlService.disposeReturn decides it.
+   if(movement==StockLedger.Movement.RETURN)
+    jdbc.update("INSERT INTO synqoria_operations.stock_return_holds" +
+     "(movement_id,cell_id,facility_id,item_id,lot_code,bin_code,quantity) VALUES (?,?,?,?,?,?,?)",
+     movementId,actor.cell(),actor.facility(),stockItem,lot,bin,req.quantity());
    if(jdbc.update("UPDATE synqoria_operations.items SET version=?,last_actor=?,"+
      "updated_at=clock_timestamp() WHERE id=? AND module_id='M22' AND version=?",
      item.version()+1,actor.actor(),stockItem,item.version())!=1)
@@ -402,7 +410,7 @@ public final class OperationsStore {
     item.recordType(),item.status(),item.version()+1,item.createdBy(),actor.actor(),item.fields());
    recordChange(actor,req.commandId(),next,"STOCK_"+movement.name(),item.status());
    completeCommand(actor,req.commandId(),next);
-   return new StockBalanceView(lot,bin,b.onHand(),b.reserved(),b.available(),b.version());
+   return new StockBalanceView(lot,bin,b.onHand(),b.reserved(),b.held(),b.available(),b.version());
   });
  }
 
@@ -421,7 +429,7 @@ public final class OperationsStore {
     case "M21" -> jdbc.queryForList("SELECT supplier_ref,purchase_ref,amount_minor,currency,"+
      "state,receipt_ref,invoice_ref,ordered_at FROM synqoria_operations.procurement_orders "+
      "WHERE cell_id=? AND facility_id=? AND item_id=?",actor.cell(),actor.facility(),id);
-    case "M22" -> jdbc.queryForList("SELECT lot_code,bin_code,on_hand,reserved,version "+
+    case "M22" -> jdbc.queryForList("SELECT lot_code,bin_code,on_hand,reserved,held,version "+
      "FROM synqoria_operations.stock_balances WHERE cell_id=? AND facility_id=? AND item_id=? "+
      "ORDER BY lot_code,bin_code LIMIT 100",actor.cell(),actor.facility(),id);
     case "M23" -> jdbc.queryForList("SELECT asset_ref,technician_ref,inspection_ref,"+

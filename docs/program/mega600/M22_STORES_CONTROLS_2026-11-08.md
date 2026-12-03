@@ -24,3 +24,26 @@ New tables (all FORCE RLS, +4: 47 -> 51): `stock_lots`, `stock_reorder_levels`, 
 
 ## Remaining
 Count -> adjustment shortcut in UI lacks pickers (ids are pasted); no FR translation of table keys; no supplier/ERP posting (M21 owns); no barcode-driven transfer; no medication stock (M13). Browser smoke for the new panel not run.
+
+## Returned goods quarantine (V144, 2026-12-02)
+
+Engineering evidence only, author-run, synthetic data, not independently reviewed. All requirement statuses stay unverified.
+
+**Fault.** `StockLedger` added a RETURN to on-hand with no hold. The later custody record (DAMAGED, REVIEW_REQUIRED) changed no balance, so the goods could be reserved and issued. Reported as P1 by the platform audit (PR #517, `hospital.md`), reproduced on `main` `e28df8f7`: the new test found 2 units available where 0 are allowed.
+
+**Rule now.** Reference practice: WHO good storage and distribution practices for medical products (WHO Technical Report Series 1025, Annex 7), returned goods. M22 holds no medication; the same practice is applied to general stock.
+
+| Step | Behaviour |
+|---|---|
+| RETURN | Needs the same trusted return evidence as before. The whole quantity goes to `held` (quarantine) whatever its condition. Available = on hand - reserved - held |
+| Inspection | `POST /movements/{id}/custody` (`m22:return`). Closed condition list gains `RECALLED`. Releases nothing, even for SERVICEABLE |
+| Decision | `POST /returns/{movementId}/disposition` (`m22:adjust`), by a person who neither posted the return nor inspected it, with reference and narrative. RESTOCK, DISPOSE or RETURN_TO_SUPPLIER. One ledger row, audit event and outbox event; replay-safe |
+| RESTOCK limits | Only SERVICEABLE, or QUARANTINE_REVIEW when the decision concludes that review. Refused for DAMAGED, EXPIRED, RECALLED, OPENED_OR_USED and for an expired lot |
+| Other paths | RESERVE, ISSUE, transfer, count adjustments and the reorder report cannot use held stock |
+| Database | CHECK `reserved <= on_hand - held`; a RETURN without a hold, a held total that differs from the open holds, a self-decision or an unfit restock is refused even for direct SQL by the runtime role. `stock_return_holds` has FORCE RLS |
+
+**Existing data.** Returns recorded as unfit or never inspected are held up to the unreserved quantity in their lot and bin, after deducting approved DAMAGED / EXPIRED_WRITE_OFF decreases made later. On-hand and the journal do not change. Units already reserved, moved to another bin or issued before V144 cannot be held automatically. `returns-review` shows `heldQuantity` below `quantity` for them and stores staff must check the shelf. Rehearsed as a non-superuser, non-BYPASSRLS owner.
+
+**Tests** (commit `1d8583013b31aecbd6ea59c103606121dd7636e6`, Windows 10, JDK 25.0.5, PostgreSQL 18.6, restricted runtime role): `mvn clean verify` in `services/operations-core`, 386 tests, 0 failures, 0 errors, 0 skipped (StockControlPgTest 21, StockLedgerTest 5). `StockControlPgTest` gains 6 tests and `StockLedgerTest` 1.
+
+**Limits.** One condition and one decision per return row: post a mixed return as separate returns. Recall of a whole lot still on the shelf is not covered. A supplier return here does not create the M21 supplier return record. The browser flow was not run. New French text awaits native review.

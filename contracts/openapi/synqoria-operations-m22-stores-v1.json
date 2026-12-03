@@ -668,7 +668,7 @@
     "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
     "responses": {
      "201": {
-      "description": "Custody annotation recorded; no quantity moved."
+      "description": "Custody annotation recorded; no quantity moved. A return stays in quarantine until its disposition."
      },
      "400": {
       "description": "Malformed request or invalid input."
@@ -723,6 +723,79 @@
     }
    }
   },
+  "/api/v1/operations/M22/stores/returns/{movementId}/disposition": {
+   "post": {
+    "operationId": "StockControlApi_post_returns_disposition",
+    "tags": [
+     "StockControlApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "StockControlApi",
+    "x-required-permission": "m22:adjust",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "201": {
+      "description": "One independent decision for a quarantined return recorded with exactly one ledger movement."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found or deliberately concealed."
+     },
+     "409": {
+      "description": "Conflicting or stale state."
+     },
+     "422": {
+      "description": "Unprocessable command."
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "outcome": {
+          "type": "string",
+          "enum": [
+           "RESTOCK",
+           "DISPOSE",
+           "RETURN_TO_SUPPLIER"
+          ]
+         },
+         "referenceCode": {
+          "type": "string"
+         },
+         "narrative": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 500
+         },
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/operations/M22/stores/reports/returns-review": {
    "get": {
     "operationId": "StockControlApi_get_reports_returns_review",
@@ -740,7 +813,7 @@
     "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
     "responses": {
      "200": {
-      "description": "Authorized response."
+      "description": "Returns in quarantine, inspected or not, and earlier unfit returns not fully held (heldQuantity below quantity)."
      },
      "400": {
       "description": "Malformed request or invalid input."

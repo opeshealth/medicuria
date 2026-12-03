@@ -72,6 +72,11 @@ public final class StockControlApi {
  public Map<String,Object> custody(@PathVariable UUID movementId,@RequestBody StockControlService.CustodyRequest r,@AuthenticationPrincipal Jwt jwt){
   return service.recordCustody(admission.requireAuthoritativeGrant(jwt),movementId,r);
  }
+ @PostMapping("/returns/{movementId}/disposition") @ResponseStatus(HttpStatus.CREATED)
+ public Map<String,Object> disposeReturn(@PathVariable UUID movementId,@RequestBody StockControlService.DispositionRequest r,
+   @AuthenticationPrincipal Jwt jwt){
+  return service.disposeReturn(admission.requireAuthoritativeGrant(jwt),movementId,r);
+ }
  @GetMapping("/reports/returns-review")
  public List<Map<String,Object>> returnsReview(@RequestParam(defaultValue="100")int limit,@AuthenticationPrincipal Jwt jwt){
   return service.returnsNeedingReview(admission.requireAuthoritativeGrant(jwt),limit);
