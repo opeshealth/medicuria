@@ -1444,6 +1444,623 @@ paths:
               schema:
                 type: object
                 additionalProperties: true
+  /sur/conditions:
+    get:
+      operationId: surConditions
+      summary: Sur conditions
+      description: Requires programmes:surveillance:read.
+      x-permission:
+      - programmes:surveillance:read
+      parameters: []
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: surConditionCreate
+      summary: Sur condition create
+      description: Requires programmes:surveillance:command.
+      x-permission:
+      - programmes:surveillance:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConditionRequest'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /sur/conditions/{id}/decision:
+    post:
+      operationId: surConditionDecision
+      summary: Sur condition decision
+      description: Requires programmes:surveillance:approve.
+      x-permission:
+      - programmes:surveillance:approve
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Decision'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /sur/signals:
+    get:
+      operationId: surSignals
+      summary: Sur signals
+      description: Requires programmes:surveillance:read.
+      x-permission:
+      - programmes:surveillance:read
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: surSignalRaise
+      summary: Sur signal raise
+      description: Requires programmes:surveillance:command or programmes:surveillance:signal.
+      x-permission:
+      - programmes:surveillance:command
+      - programmes:surveillance:signal
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignalRequest'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /sur/signals/{id}/review:
+    post:
+      operationId: surSignalReview
+      summary: Sur signal review
+      description: Requires programmes:surveillance:command.
+      x-permission:
+      - programmes:surveillance:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Review'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /sur/cases:
+    get:
+      operationId: surCases
+      summary: Sur cases
+      description: Requires programmes:surveillance:read.
+      x-permission:
+      - programmes:surveillance:read
+      parameters:
+      - name: condition
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: programme
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /sur/cases/{id}:
+    get:
+      operationId: surCase
+      summary: Sur case
+      description: Requires programmes:surveillance:read.
+      x-permission:
+      - programmes:surveillance:read
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /sur/cases/{id}/revision:
+    post:
+      operationId: surCaseRevise
+      summary: Sur case revise
+      description: Requires programmes:surveillance:command.
+      x-permission:
+      - programmes:surveillance:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaseRevision'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /sur/cases/{id}/notification:
+    post:
+      operationId: surCaseNotify
+      summary: Sur case notify
+      description: Requires programmes:surveillance:command.
+      x-permission:
+      - programmes:surveillance:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Notify'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /sur/reports:
+    get:
+      operationId: surReports
+      summary: Sur reports
+      description: Requires programmes:surveillance:read.
+      x-permission:
+      - programmes:surveillance:read
+      parameters: []
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /sur/reports/roster:
+    post:
+      operationId: surRoster
+      summary: Sur roster
+      description: Requires programmes:surveillance:command.
+      x-permission:
+      - programmes:surveillance:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RosterRequest'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /sur/reports/drafts:
+    post:
+      operationId: surDraft
+      summary: Sur draft
+      description: Requires programmes:surveillance:command.
+      x-permission:
+      - programmes:surveillance:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DraftRequest'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /sur/reports/{id}/decision:
+    post:
+      operationId: surReportDecision
+      summary: Sur report decision
+      description: Requires programmes:surveillance:approve.
+      x-permission:
+      - programmes:surveillance:approve
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportDecision'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
 components:
   securitySchemes:
     oidc:
@@ -1785,6 +2402,155 @@ components:
           type: integer
         reason:
           type: string
+    ConditionRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+        labelEn:
+          type: string
+        labelFr:
+          type: string
+        definitionVersion:
+          type: string
+        classifications:
+          type: array
+          items:
+            type: string
+        notifyWithinHours:
+          type: integer
+        programmes:
+          type: array
+          items:
+            type: string
+        approvalRef:
+          type: string
+        reason:
+          type: string
+    SignalRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        sourceRef:
+          type: string
+        sourceVersion:
+          type: integer
+        condition:
+          type: string
+        ruleRef:
+          type: string
+        patient:
+          type: string
+          format: uuid
+        encounter:
+          type: string
+          format: uuid
+        observedAt:
+          type: string
+          format: date-time
+        signalType:
+          type: string
+        evidence:
+          type: array
+          items:
+            type: string
+        synthetic:
+          type: boolean
+    Review:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        decision:
+          type: string
+        reason:
+          type: string
+    CaseRevision:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        action:
+          type: string
+        classification:
+          type: string
+        onsetDate:
+          type: string
+          format: date
+        residenceArea:
+          type: string
+        exposureArea:
+          type: string
+        evidence:
+          type: array
+          items:
+            type: string
+        reason:
+          type: string
+    Notify:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        reportingArea:
+          type: string
+        fallbackRef:
+          type: string
+        reason:
+          type: string
+    RosterRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        reportCode:
+          type: string
+        orgUnit:
+          type: string
+        periodStart:
+          type: string
+          format: date
+        periodEnd:
+          type: string
+          format: date
+        dueAt:
+          type: string
+          format: date-time
+        conditions:
+          type: array
+          items:
+            type: string
+        routeId:
+          type: string
+          format: uuid
+        reason:
+          type: string
+    DraftRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        rosterId:
+          type: string
+          format: uuid
+        zeroAttestation:
+          type: boolean
+        reason:
+          type: string
+    ReportDecision:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        approve:
+          type: boolean
+        approvalRef:
+          type: string
+        reason:
+          type: string
 x-permissions:
 - programmes:connection:approve
 - programmes:connection:command
@@ -1811,3 +2577,7 @@ x-permissions:
 - programmes:reconciliation:command
 - programmes:reconciliation:read
 - programmes:settings:manage
+- programmes:surveillance:approve
+- programmes:surveillance:command
+- programmes:surveillance:read
+- programmes:surveillance:signal

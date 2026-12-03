@@ -178,7 +178,7 @@ public class Exchange {
    Timestamp now=Timestamp.from(db.clock.instant());
    var l=db.rows("SELECT * FROM "+S+"outbox_messages q WHERE (state IN('committed_local','queued','retry_scheduled','unknown') OR state='transmitting' AND lease_until<?) AND (next_attempt_at IS NULL OR next_attempt_at<=?) "+
     "AND NOT EXISTS(SELECT 1 FROM "+S+"outbox_messages p WHERE p.source_system=q.source_system AND p.aggregate_type=q.aggregate_type AND p.aggregate_ref=q.aggregate_ref AND p.aggregate_version<q.aggregate_version AND "+
-    "(p.state IN('committed_local','queued','retry_scheduled','unknown','transmitting') OR p.state='quarantined' AND EXISTS(SELECT 1 FROM "+S+"exchange_exceptions x WHERE x.message_ref=p.event_id AND x.status<>'RESOLVED'))) "+
+    "(p.state IN('committed_local','queued','retry_scheduled','unknown','transmitting') OR p.state='quarantined' AND EXISTS(SELECT 1 FROM "+S+"exchange_exceptions x WHERE x.message_ref=p.event_id AND x.status<>'RESOLVED' AND x.failure_code<>'receipt_overdue'))) "+
     "ORDER BY seq LIMIT 1 FOR UPDATE OF q SKIP LOCKED",now,now);
    if(l.isEmpty())return new Claim(Claimed.NONE,null);
    var r=l.getFirst();UUID id=(UUID)r.get("eventId");String dataset=(String)r.get("dataset");

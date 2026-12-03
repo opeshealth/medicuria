@@ -1562,14 +1562,24 @@
     }
    ],
    "existingScreens": [],
-   "apis": [],
+   "apis": [
+    "GET /api/v1/programmes/sur/signals",
+    "POST /api/v1/programmes/sur/signals",
+    "POST /api/v1/programmes/sur/signals/{id}/review",
+    "GET /api/v1/programmes/sur/conditions",
+    "POST /api/v1/programmes/sur/conditions",
+    "POST /api/v1/programmes/sur/conditions/{id}/decision"
+   ],
    "events": [
     "lab.result.verified",
     "diagnosis.recorded"
    ],
-   "tables": [],
-   "missing": "Signal candidates from approved rules. Ships with no rule.",
-   "status": "not-built"
+   "tables": [
+    "medicuria_programmes.sur_signals",
+    "medicuria_programmes.sur_conditions"
+   ],
+   "missing": "Built: signals, two-person conditions, routing to one open episode. Missing: the M11 and M05 relays that raise signals from approved rules; ships with no rule.",
+   "status": "built-unverified"
   },
   {
    "id": "SUR-F-P03",
@@ -1607,11 +1617,18 @@
     }
    ],
    "existingScreens": [],
-   "apis": [],
-   "events": [],
-   "tables": [],
-   "missing": "Case notification and urgent fallback. The X outbox carries it.",
-   "status": "not-built"
+   "apis": [
+    "POST /api/v1/programmes/sur/cases/{id}/notification"
+   ],
+   "events": [
+    "surveillance.case.revised.v1"
+   ],
+   "tables": [
+    "medicuria_programmes.sur_cases",
+    "medicuria_programmes.outbox_messages"
+   ],
+   "missing": "Built: notification through the X outbox in the same transaction, deadline and fallback reference. Missing: approved national condition pack (G2).",
+   "status": "built-unverified"
   },
   {
    "id": "SUR-F-P04",
@@ -1634,13 +1651,21 @@
     }
    ],
    "existingScreens": [],
-   "apis": [],
+   "apis": [
+    "GET /api/v1/programmes/sur/cases",
+    "GET /api/v1/programmes/sur/cases/{id}",
+    "POST /api/v1/programmes/sur/cases/{id}/revision"
+   ],
    "events": [
+    "surveillance.case.revised.v1",
     "lab.result.amended"
    ],
-   "tables": [],
-   "missing": "Case versions, retraction and correction. This is the only case owner in the hospital.",
-   "status": "not-built"
+   "tables": [
+    "medicuria_programmes.sur_cases",
+    "medicuria_programmes.sur_case_revisions"
+   ],
+   "missing": "Built: one case owner, immutable revisions, correction and retraction sent at once. Missing: the M11 amendment relay.",
+   "status": "built-unverified"
   },
   {
    "id": "SUR-F-P05",
@@ -1843,11 +1868,21 @@
     }
    ],
    "existingScreens": [],
-   "apis": [],
-   "events": [],
-   "tables": [],
-   "missing": "Roster, calendar, explicit zero, revisions. This is the shared report kernel.",
-   "status": "not-built"
+   "apis": [
+    "GET /api/v1/programmes/sur/reports",
+    "POST /api/v1/programmes/sur/reports/roster",
+    "POST /api/v1/programmes/sur/reports/drafts",
+    "POST /api/v1/programmes/sur/reports/{id}/decision"
+   ],
+   "events": [
+    "report.snapshot.approved.v1"
+   ],
+   "tables": [
+    "medicuria_programmes.sur_report_roster",
+    "medicuria_programmes.sur_report_revisions"
+   ],
+   "missing": "Built: roster, explicit zero, completeness, two-person submission, superseding revisions. Missing: calendar generation and the M28 indicator read.",
+   "status": "built-unverified"
   },
   {
    "id": "SUR-F-P11",

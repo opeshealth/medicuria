@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,existsSync} from "node:fs";
 import {allowed,query,safeSegments} from "../apps/web/lib/programmes/proxy-policy.ts";
-import {PAGES,WORD_KEYS,ERROR_KEYS,word,errorText} from "../apps/web/lib/programmes/pages.ts";
+import {PAGES,SUR_PAGES,WORD_KEYS,ERROR_KEYS,word,errorText} from "../apps/web/lib/programmes/pages.ts";
 
 const id="0b6f3c1e-8f1a-4d2b-9c3e-2a1b4c5d6e7f";
 test("the eight exchange pages exist with their own route and EN/FR text",()=>{
@@ -22,7 +22,7 @@ test("reads and commands are allowlisted; anything else is refused",()=>{
 });
 test("path segments refuse traversal and odd characters",()=>{
  assert.ok(safeSegments(["datasets","claims.claim.submitted.v1","switch"]));
- for(const bad of [[".."],["."],["a/b"],["%2e%2e"],[],["a","b","c","d"]])assert.ok(!safeSegments(bad),JSON.stringify(bad));
+ for(const bad of [[".."],["."],["a/b"],["%2e%2e"],[],["a","b","c","d","e"]])assert.ok(!safeSegments(bad),JSON.stringify(bad));
 });
 test("only known filters with valid values pass",()=>{
  assert.equal(query("GET","outbox",new URLSearchParams("page=0&size=25&state=queued"))?.toString(),"page=0&size=25&state=queued");
@@ -38,6 +38,20 @@ test("the proxy keeps the security of the model proxy",()=>{
  assert.ok(readFileSync("apps/web/lib/service-token-exchange.mjs","utf8").includes('programmes:"MEDICURIA_PROGRAMMES_OIDC_AUDIENCE"'));
 });
 test("no product address of OHN is written in the web code",()=>{
- for(const f of ["apps/web/lib/programmes/pages.ts","apps/web/components/programmes/ExchangeWorkspace.tsx"])
+ for(const f of ["apps/web/lib/programmes/pages.ts","apps/web/components/programmes/ExchangeWorkspace.tsx","apps/web/components/programmes/SurveillanceWorkspace.tsx"])
   assert.ok(!/opeshealthnetwork/i.test(readFileSync(f,"utf8")),f);
+});
+test("the first four surveillance pages exist with EN/FR text and their routes",()=>{
+ assert.deepEqual(SUR_PAGES.map(p=>p.id),["SUR-F-P02","SUR-F-P03","SUR-F-P04","SUR-F-P10"]);
+ for(const p of SUR_PAGES){assert.ok(p.en&&p.fr&&p.introEn&&p.introFr&&p.en!==p.fr,p.id);}
+ assert.ok(existsSync("apps/web/app/workforce/programmes/sur/[page]/page.tsx"));
+ const reg=JSON.parse(readFileSync("registers/health-programmes.json","utf8"));
+ for(const p of SUR_PAGES){const r=reg.pages.find(x=>x.id===p.id);assert.equal(r.route,"/workforce/programmes/sur/"+p.slug,p.id);}
+});
+test("surveillance commands are allowlisted and the browser cannot write a case directly",()=>{
+ assert.ok(allowed("GET","sur/cases"));assert.ok(allowed("GET","sur/cases/"+id));assert.ok(allowed("POST","sur/cases/"+id+"/revision"));assert.ok(allowed("POST","sur/cases/"+id+"/notification"));
+ assert.ok(allowed("POST","sur/signals/"+id+"/review"));assert.ok(allowed("POST","sur/reports/drafts"));assert.ok(allowed("POST","sur/reports/"+id+"/decision"));
+ assert.ok(!allowed("POST","sur/cases"),"cases open only from a reviewed signal");assert.ok(!allowed("POST","sur/cases/"+id+"/delete"));
+ assert.equal(query("GET","sur/cases",new URLSearchParams("state=confirmed&page=0"))?.toString(),"state=confirmed&page=0");
+ assert.equal(query("GET","sur/cases",new URLSearchParams("patient=x")),null);
 });

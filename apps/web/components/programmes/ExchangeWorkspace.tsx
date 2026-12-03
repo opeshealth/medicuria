@@ -9,38 +9,38 @@ import {PatientPicker} from "../shared-pickers/pickers";
 import {call,type Failure,type Result} from "../../lib/programmes/client";
 import {PAGES,errorText,word,type Lang,type Slug} from "../../lib/programmes/pages";
 
-type Row=Record<string,unknown>;
-type Ctx={lang:Lang;w:(k:string)=>string};
-const s=(v:unknown)=>v===null||v===undefined||v===""?"—":Array.isArray(v)?v.join(", "):String(v);
-const when=(lang:Lang,v:unknown)=>{if(typeof v!=="string")return "—";const d=new Date(v);return Number.isNaN(d.getTime())?v:d.toLocaleString(lang==="fr"?"fr-FR":"en-GB");};
-const lines=(t:string)=>t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+export type Row=Record<string,unknown>;
+export type Ctx={lang:Lang;w:(k:string)=>string};
+export const s=(v:unknown)=>v===null||v===undefined||v===""?"—":Array.isArray(v)?v.join(", "):String(v);
+export const when=(lang:Lang,v:unknown)=>{if(typeof v!=="string")return "—";const d=new Date(v);return Number.isNaN(d.getTime())?v:d.toLocaleString(lang==="fr"?"fr-FR":"en-GB");};
+export const lines=(t:string)=>t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
 const pairs=(t:string)=>lines(t).map(l=>{const [a,b]=l.split("|").map(x=>x.trim());return {source:a??"",target:b??""};});
 const tone=(v:unknown)=>{const x=String(v).toUpperCase();
  if(["ACTIVE","ON","PASSED","LINKED","APPLIED","RECONCILED","RESOLVED","CONFIGURED","RECEIVED"].includes(x))return styles.bOk;
  if(["FAILED","REJECTED","QUARANTINED","MISMATCH","UNAVAILABLE","REFUSED","FENCED"].includes(x))return styles.bDanger;
  if(["DRAFT","REQUESTED","PROPOSED","OPEN","PENDING","UNKNOWN","RETRY_SCHEDULED","UNLINK_PROPOSED","STORED_ONLY"].includes(x))return styles.bWarn;
  return styles.bNeutral;};
-const Badge=({v}:{v:unknown})=><span className={`${styles.badge} ${tone(v)}`}>{s(v)}</span>;
+export const Badge=({v}:{v:unknown})=><span className={`${styles.badge} ${tone(v)}`}>{s(v)}</span>;
 
-function useData<T>(path:string|null){
+export function useData<T>(path:string|null){
  const [r,setR]=useState<Result<T>|null>(null);const [tick,setTick]=useState(0);
  useEffect(()=>{let live=true;setR(null);if(path)void call<T>("GET",path).then(x=>{if(live)setR(x);});return()=>{live=false;};},[path,tick]);
  return {r,reload:useCallback(()=>setTick(t=>t+1),[])};
 }
-function Problem({c,f,onRetry}:{c:Ctx;f:Failure;onRetry?:()=>void}){
+export function Problem({c,f,onRetry}:{c:Ctx;f:Failure;onRetry?:()=>void}){
  return <div className={`${styles.banner} ${f.status===403||f.status===401?styles.bannerWarn:styles.bannerDanger}`} role="alert">
   <strong>{errorText(c.lang,f.code)}</strong>{f.details.length>0&&<p className={styles.mono}>{f.details.join(" · ")}</p>}
   {f.status===401&&<p><a className={styles.link} href="/login?workspace=operations">{c.lang==="fr"?"Se connecter":"Sign in"}</a></p>}
   {onRetry&&<div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onRetry}>{c.w("retry")}</button></div>}
  </div>;
 }
-function Loaded<T>({c,r,reload,children}:{c:Ctx;r:Result<T>|null;reload:()=>void;children:(d:T)=>ReactNode}){
+export function Loaded<T>({c,r,reload,children}:{c:Ctx;r:Result<T>|null;reload:()=>void;children:(d:T)=>ReactNode}){
  if(!r)return <div className={styles.state} role="status"><h3>{c.w("loading")}</h3></div>;
  if(!r.ok)return <Problem c={c} f={r} onRetry={reload}/>;
  return <>{children(r.data)}</>;
 }
 /** One command form: one idempotency key per attempt, kept after a lost answer so a repeat is the same command. */
-function useCommand(c:Ctx,after:()=>void){
+export function useCommand(c:Ctx,after:()=>void){
  const [busy,setBusy]=useState(false),[fail,setFail]=useState<Failure|null>(null),[ok,setOk]=useState(false);
  const [key,setKey]=useState(()=>crypto.randomUUID());
  const run=async(path:string,body:object)=>{
@@ -53,22 +53,22 @@ function useCommand(c:Ctx,after:()=>void){
  const view=<>{fail&&<Problem c={c} f={fail}/>}{ok&&<div className={`${styles.banner} ${styles.bannerOk}`} role="status">{c.w("done")}</div>}</>;
  return {run,busy,view};
 }
-function Text({id,label,value,set,area,type="text",hint}:{id:string;label:string;value:string;set:(v:string)=>void;area?:boolean;type?:string;hint?:string}){
+export function Text({id,label,value,set,area,type="text",hint}:{id:string;label:string;value:string;set:(v:string)=>void;area?:boolean;type?:string;hint?:string}){
  return <div className={`${styles.field} ${area?styles.wide:""}`}><label htmlFor={id}>{label}</label>
   {area?<textarea id={id} className={styles.input} value={value} onChange={e=>set(e.target.value)}/>:<input id={id} className={styles.input} type={type} value={value} onChange={e=>set(e.target.value)} autoComplete="off"/>}
   {hint&&<span className={styles.hint}>{hint}</span>}</div>;
 }
-function Pick({id,label,value,set,options}:{id:string;label:string;value:string;set:(v:string)=>void;options:string[]}){
+export function Pick({id,label,value,set,options}:{id:string;label:string;value:string;set:(v:string)=>void;options:string[]}){
  return <div className={styles.field}><label htmlFor={id}>{label}</label><select id={id} className={styles.input} value={value} onChange={e=>set(e.target.value)}>{options.map(o=><option key={o} value={o}>{o||"—"}</option>)}</select></div>;
 }
-function Table({rows,cols,c,action}:{rows:Row[];cols:[string,string,string][];c:Ctx;action?:(r:Row)=>ReactNode}){
+export function Table({rows,cols,c,action}:{rows:Row[];cols:[string,string,string][];c:Ctx;action?:(r:Row)=>ReactNode}){
  if(!rows.length)return <div className={styles.state} role="status"><h3>{c.w("empty")}</h3></div>;
  const cell=(r:Row,k:string)=>k.endsWith("At")||k==="createdAt"?when(c.lang,r[k]):/status|state$/i.test(k)?<Badge v={r[k]}/>:s(r[k]);
  return <div style={{overflowX:"auto"}}><table className={styles.table}><thead><tr>{cols.map(x=><th key={x[0]} scope="col">{c.lang==="fr"?x[2]:x[1]}</th>)}{action&&<th scope="col"><span className={styles.hint}>{c.w("details")}</span></th>}</tr></thead>
   <tbody>{rows.map((r,i)=><tr key={String(r.id??r.eventId??r.dataset??i)}>{cols.map(x=><td key={x[0]}>{cell(r,x[0])}</td>)}{action&&<td>{action(r)}</td>}</tr>)}</tbody></table></div>;
 }
 /** Approve or reject (or stop) a row by its version, with a reason. The service refuses the same person who drafted it. */
-function Decide({c,path,version,after,buttons}:{c:Ctx;path:string;version:unknown;after:()=>void;buttons:{label:string;body:object;danger?:boolean;to?:string}[]}){
+export function Decide({c,path,version,after,buttons}:{c:Ctx;path:string;version:unknown;after:()=>void;buttons:{label:string;body:object;danger?:boolean;to?:string}[]}){
  const [reason,setReason]=useState("");const cmd=useCommand(c,after);const id="d"+path.replace(/\W/g,"");
  return <div><Text id={id} label={c.w("reason")} value={reason} set={setReason}/>
   <div className={styles.actions}>{buttons.map(b=><button key={b.label} type="button" disabled={cmd.busy||reason.trim().length<5} className={`${styles.btn} ${b.danger?styles.btnDanger:styles.btnSecondary}`}
@@ -177,8 +177,8 @@ function FixtureForm({c,id,version,after}:{c:Ctx;id:string;version:unknown;after
 }
 
 // ---- X-F-P04
-type Paged={items:Row[];page:number;size:number;total:number};
-function Pager({c,p,set}:{c:Ctx;p:Paged;set:(n:number)=>void}){
+export type Paged={items:Row[];page:number;size:number;total:number};
+export function Pager({c,p,set}:{c:Ctx;p:Paged;set:(n:number)=>void}){
  const pages=Math.max(1,Math.ceil(p.total/p.size));
  return <div className={styles.pager}><span role="status">{c.w("page")} {p.page+1} / {pages} · {p.total}</span><span className={styles.actions}>
   <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={p.page<=0} onClick={()=>set(p.page-1)}>{c.w("previous")}</button>

@@ -60,7 +60,18 @@ const ERR:Record<string,[string,string]>={
  invalid_endpoint:["The address is not allowed.","L'adresse n'est pas autorisée."],endpoint_not_allowed:["The address is not allowed.","L'adresse n'est pas autorisée."],
  secret_not_set:["A named secret is not in the secret store.","Un secret nommé n'est pas dans le coffre."],
  csrf_denied:["The request was refused. Reload the page.","La requête a été refusée. Rechargez la page."],
- route_denied:["This action is not available.","Cette action n'est pas disponible."]
+ route_denied:["This action is not available.","Cette action n'est pas disponible."],
+ condition_not_approved:["This condition has no approved definition. Nothing is counted for it.","Cette affection n'a pas de définition approuvée. Rien n'est compté pour elle."],
+ rule_not_approved:["An automatic signal needs an approved rule.","Un signal automatique demande une règle approuvée."],
+ classification_required:["Classify the case before notifying it.","Classez le cas avant de le notifier."],
+ already_notified:["This revision was already notified.","Cette révision a déjà été notifiée."],
+ unknown_code:["This classification is not in the approved definition.","Cette classification n'est pas dans la définition approuvée."],
+ roster_exists:["This report is already expected for this period.","Ce rapport est déjà attendu pour cette période."],
+ draft_exists:["A draft already waits for approval.","Un brouillon attend déjà l'approbation."],
+ zero_not_allowed:["A zero report needs a complete period with no case.","Un rapport zéro demande une période complète sans cas."],
+ zero_attestation_required:["No case was found: confirm the zero report explicitly.","Aucun cas trouvé : confirmez explicitement le rapport zéro."],
+ source_changed:["Cases changed since the draft. Draft again.","Les cas ont changé depuis le brouillon. Refaites le brouillon."],
+ report_route_required:["No active reporting route covers this unit and period.","Aucun circuit de rapport actif ne couvre cette unité et cette période."]
 };
 export function errorText(lang:Lang,code:string){const e=ERR[code];return e?e[lang==="fr"?1:0]:(lang==="fr"?"Refusé : ":"Refused: ")+code;}
 
@@ -81,8 +92,32 @@ const W:Record<string,[string,string]>={
  unknown:["Codes that must stay unknown, one per line","Codes qui doivent rester inconnus, un par ligne"],field:["Field","Champ"],
  unlink:["Propose unlink","Proposer la suppression du lien"],settings:["Exchange settings","Paramètres d'échange"],nav:["Exchange pages","Pages d'échange"],
  eyebrow:["Health programmes · OHN exchange","Programmes de santé · échange OHN"],payloadHidden:["Your role cannot see the content.","Votre rôle ne permet pas de voir le contenu."],
- counts:["Messages by state","Messages par état"],paused:["Sending paused after repeated failures until","Envoi suspendu après des échecs répétés jusqu'au"]
+ counts:["Messages by state","Messages par état"],
+ surEyebrow:["Health programmes · Surveillance","Programmes de santé · Surveillance"],surNav:["Surveillance pages","Pages de surveillance"],
+ conditions:["Approved conditions","Affections approuvées"],condition:["Condition","Affection"],accept:["Route to a case","Rattacher à un cas"],dismiss:["Dismiss","Écarter"],
+ raise:["Record a signal","Enregistrer un signal"],classify:["Classify","Classer"],correct:["Correct","Corriger"],retract:["Retract","Retirer"],reopen:["Reopen","Rouvrir"],
+ notify:["Notify","Notifier"],overdue:["Notification overdue","Notification en retard"],history:["History","Historique"],roster:["Expected reports","Rapports attendus"],
+ draft:["Prepare draft","Préparer le brouillon"],submit:["Approve and submit","Approuver et soumettre"],zero:["I confirm there was no case (zero report)","Je confirme qu'il n'y a eu aucun cas (rapport zéro)"],
+ stale:["Cases changed after submission: a revision is needed.","Des cas ont changé après la soumission : une révision est nécessaire."],noCondition:["No condition is approved yet. The facility ships with none.","Aucune affection n'est encore approuvée. L'établissement n'en a aucune à l'installation."],paused:["Sending paused after repeated failures until","Envoi suspendu après des échecs répétés jusqu'au"]
 };
 export function word(lang:Lang,key:keyof typeof W|string){const w=W[key];return w?w[lang==="fr"?1:0]:key;}
 export const WORD_KEYS=Object.keys(W);
 export const ERROR_KEYS=Object.keys(ERR);
+
+/** The first four surveillance pages: the shared case kernel of the facility. Malaria and other programmes read these records. */
+export type SurSlug="signals"|"notification"|"line-list"|"zero-report";
+export const SUR_PAGES:{slug:SurSlug;id:string;en:string;fr:string;introEn:string;introFr:string}[]=[
+ {slug:"signals",id:"SUR-F-P02",en:"Case signals",fr:"Signaux de cas",
+  introEn:"Signals from approved diagnosis and laboratory rules, and manual signals. Each is routed to the one open case of the patient for the condition, or dismissed with a reason.",
+  introFr:"Signaux issus des règles approuvées de diagnostic et de laboratoire, et signaux manuels. Chacun est rattaché au seul cas ouvert du patient pour l'affection, ou écarté avec un motif."},
+ {slug:"notification",id:"SUR-F-P03",en:"Case notification",fr:"Notification des cas",
+  introEn:"Classified cases waiting for notification, and their deadline. Notification leaves through the exchange outbox; when it cannot wait, record the approved fallback reference.",
+  introFr:"Cas classés en attente de notification, avec leur échéance. La notification part par la file d'échange ; si elle ne peut attendre, notez la référence de la voie de secours approuvée."},
+ {slug:"line-list",id:"SUR-F-P04",en:"Case list and correction",fr:"Liste des cas et correction",
+  introEn:"The one case record of the hospital. Classification, correction and retraction add a revision; history is never edited. A notified case sends its correction at once.",
+  introFr:"Le seul dossier de cas de l'hôpital. Classement, correction et retrait ajoutent une révision ; l'historique n'est jamais modifié. Un cas notifié envoie sa correction aussitôt."},
+ {slug:"zero-report",id:"SUR-F-P10",en:"Routine, zero and missing reports",fr:"Rapports courants, zéro et manquants",
+  introEn:"Expected reports by period. A zero is explicit and possible only for a complete period; a late correction supersedes the earlier report after a second person approves.",
+  introFr:"Rapports attendus par période. Un zéro est explicite et possible seulement pour une période complète ; une correction tardive remplace le rapport précédent après l'approbation d'une seconde personne."}
+];
+export const surPageOf=(slug:string)=>SUR_PAGES.find(p=>p.slug===slug);

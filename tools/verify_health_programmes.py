@@ -98,7 +98,9 @@ def problems(reg: dict) -> list[str]:
                 bad.append(f"{p['id']}: event {event} was not found")
         if built:
             for action in page['actions']:
-                if 'permission' in action and f"programmes:{page['proposed_route'].split('/')[-1]}" not in java:
+                # Exchange pages have one permission set each; a programme domain shares one set across its pages (SUR: programmes:surveillance:*).
+                scope = {'SUR': 'surveillance'}.get(p['domain'], page['proposed_route'].split('/')[-1])
+                if 'permission' in action and f"programmes:{scope}:" not in java:
                     bad.append(f"{p['id']}: no permission in the service")
             screen = ROOT / 'apps/web/app/workforce/programmes/exchange/[page]/page.tsx'
             if not screen.exists() or p['route'].rsplit('/', 1)[-1] not in read('apps/web/lib/programmes/pages.ts'):

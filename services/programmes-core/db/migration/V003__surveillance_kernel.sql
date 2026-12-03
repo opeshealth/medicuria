@@ -67,7 +67,7 @@ CREATE TABLE medicuria_programmes.sur_report_roster(
 -- One immutable snapshot per revision. A late or corrected report is a new revision that supersedes the earlier one.
 CREATE TABLE medicuria_programmes.sur_report_revisions(
  id uuid PRIMARY KEY, cell_id uuid NOT NULL, facility_id uuid NOT NULL, roster_id uuid NOT NULL REFERENCES medicuria_programmes.sur_report_roster(id),
- revision int NOT NULL CHECK(revision>=1), status varchar(9) NOT NULL CHECK(status IN('DRAFT','SUBMITTED','REJECTED','SUPERSEDED')),
+ revision int NOT NULL CHECK(revision>=1), status varchar(10) NOT NULL CHECK(status IN('DRAFT','SUBMITTED','REJECTED','SUPERSEDED')),
  completeness varchar(10) NOT NULL CHECK(completeness IN('COMPLETE','INCOMPLETE','MISSING')), zero_attestation boolean,
  cells jsonb NOT NULL CHECK(jsonb_typeof(cells)='object'), total int NOT NULL CHECK(total>=0), watermark varchar(200) NOT NULL, gaps text[] NOT NULL DEFAULT '{}',
  reason varchar(300) NOT NULL, approval_ref varchar(120), event_id uuid,

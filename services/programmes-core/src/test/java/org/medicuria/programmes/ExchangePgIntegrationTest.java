@@ -186,7 +186,7 @@ class ExchangePgIntegrationTest {
   assertEquals("redrive_limit_reached",code(()->x.resolve(maker,k(),id(ex2),new Resolution(v(ex2),"PROPOSE","REDRIVE",null,"Again please"))));
   UUID rev=enqueue("a",2,e);peer.failWith=0;later(4000);x.send(worker);assertEquals("committed_local",state(rev),"an open exception holds the record");
   var c=b(x.resolve(maker,k(),id(ex2),new Resolution(v(ex2),"PROPOSE","REQUEST_REVISION","R-a-2","Newer revision exists")));x.resolve(checker,k(),id(c),new Resolution(v(c),"APPROVE",null,null,"Checked by another"));
-  later(60);x.send(worker);assertEquals("received",state(rev));
+  later(60);x.send(worker);assertEquals("received",state(rev),"an overdue-receipt alert does not hold later versions");
  }
  @Test void aStoppedPeerUsesNoAttemptAndPausesSending()throws Exception{
   ready("ohn_event");settings.change(maker,k(),"circuit_failures",new FacilitySettings.Change(2L,0L,"Synthetic limit"));
