@@ -128,15 +128,25 @@ final class M31TemplateDesignerPgTest {
   Map<String,Object> f=new HashMap<>(Map.of("title","Synthetic document"));f.putAll(extra);
   return s.create(maker(),"M31",new OperationsApi.NewItem("DOCUMENT",f,UUID.randomUUID()));
  }
+ /** A draft with stored content that the maker has been handed for signature. */
+ private OperationWorkflow.Item reviewed(OperationsStore s,String lang){
+  var t=saved(s,template(s),"Reason");
+  for(String step:List.of("APPROVE","PUBLISH"))t=s.transition(checker(),"M31",t.id(),new OperationsApi.TransitionItem(step,t.version(),Map.of(),UUID.randomUUID()));
+  var d=document(s,Map.of("templateRef",t.id().toString()));
+  var jdbc=new JdbcTemplate(runtime());
+  new DocumentPrintService(s,jdbc).saveContent(maker(),d.id(),new DocumentPrintService.SaveContent(Map.of("reason","x"),lang,d.version(),UUID.randomUUID()));
+  new DocumentSigningService(s,jdbc).review(maker(),d.id(),new DocumentSigningService.ReviewRequest(d.version()+1,UUID.randomUUID()));
+  return s.one(maker(),"M31",d.id());
+ }
  private M31TemplateApi api(OperationsStore s,ESignatureProvider p){return new M31TemplateApi(null,s,p);}
  @Test void signatureRequestFailsClosedWithoutProviderAndChangesNothing(){
-  ready();var s=store();var d=document(s,Map.of("contentDigest","a".repeat(64)));
+  ready();var s=store();var d=reviewed(s,"en");
   assertEquals("esignature_provider_not_configured",code(()->api(s,new ESignatureProvider.NotConfigured()).requestSignature(maker(),d.id())));
-  assertEquals(1L,admin().queryForObject("SELECT version FROM synqoria_operations.items WHERE id=?",Long.class,d.id()));
+  assertEquals(d.version(),admin().queryForObject("SELECT version FROM synqoria_operations.items WHERE id=?",Long.class,d.id()));
   assertEquals("DOCUMENT_DRAFT",admin().queryForObject("SELECT status FROM synqoria_operations.items WHERE id=?",String.class,d.id()));
  }
  @Test void signatureRequestPassesExactDigestAndCannotCompleteSigning(){
-  ready();var s=store();String digest="b".repeat(64);var d=document(s,Map.of("contentDigest",digest,"language","fr"));
+  ready();var s=store();var d=reviewed(s,"fr");Object digest=d.fields().get("contentDigest");
   List<ESignatureProvider.SignatureRequest> seen=new ArrayList<>();
   var reply=api(s,r->{seen.add(r);return new ESignatureProvider.Accepted("EXT-REF-1");}).requestSignature(maker(),d.id());
   assertEquals("PENDING_EXTERNAL_SIGNATURE",reply.get("state"));
@@ -150,7 +160,10 @@ final class M31TemplateDesignerPgTest {
   assertEquals("invalid_document_digest",code(()->api(s,ok).requestSignature(maker(),noDigest.id())));
   var t=template(s);
   assertEquals("record_type_denied",code(()->api(s,ok).requestSignature(maker(),t.id())));
-  var d=document(s,Map.of("contentDigest","c".repeat(64)));
+  var typed=document(s,Map.of("contentDigest","c".repeat(64),"language","en"));
+  assertEquals("document_rendition_not_stored",code(()->api(s,ok).requestSignature(maker(),typed.id())));
+  var d=reviewed(s,"en");
+  assertEquals("document_not_reviewed",code(()->api(s,ok).requestSignature(actor(fac,B,"m31:sign"),d.id())));
   assertThrows(RuntimeException.class,()->api(s,ok).requestSignature(actor(fac,B,"m31:read"),d.id()));
   assertThrows(WorkflowViolation.class,()->api(s,ok).requestSignature(actor(fac2,A,"m31:sign"),d.id()));
   assertEquals("esignature_provider_invalid_response",code(()->api(s,r->new ESignatureProvider.Accepted(" ")).requestSignature(maker(),d.id())));

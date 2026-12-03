@@ -74,6 +74,7 @@ import {TemplateDesigner} from "../../../../components/m31/TemplateDesigner";
 import {TemplatePreview} from "../../../../components/m31/TemplatePreview";
 import {DocumentArchive} from "../../../../components/m31/DocumentArchive";
 import {DocumentContentPanel} from "../../../../components/m31/DocumentContentPanel";
+import {DocumentSigningPanel} from "../../../../components/m31/DocumentSigningPanel";
 import {M29Hierarchy} from "../../../../components/m29/M29Hierarchy";
 import {M29ImpactScreen} from "../../../../components/m29/M29Impact";
 import {PrivacyWorkbench,type Screen as PrivacyScreen} from "../../../../components/privacy/PrivacyWorkbench";
@@ -240,6 +241,8 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
    action={opsScreen.primaryAction} inputGroups={opsScreen.dataInputGroups}>{operationsModule.id==="M25"&&<TransportBoardPanel screenId={opsScreen.id}/>}</OperationsWorkbench>;
   // M31-S04: the shared workbench creates the document; this panel stores the content that is later signed and printed.
   if(screenId==="M31-S04")return <>{workbench}<DocumentContentPanel/></>;
+  // M31-S05: the workbench keeps the record and its evidence; signing and amending use the stored document only.
+  if(screenId==="M31-S05")return <>{workbench}<DocumentSigningPanel/></>;
   // M23 only: read-only preventive-maintenance views on the existing M23-S01/S03/S05 screens (no new route).
   // M25 only: read-only dispatch board / trip timeline on the existing M25-S01/S03/S04/S05 screens (no new route).
   if(operationsModule.id==="M25")return <div className={transportStyles.workspace}>{workbench}</div>;

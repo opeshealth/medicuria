@@ -11,6 +11,7 @@ const status=(e:unknown)=>(e as {status?:number})?.status;
 /**
  * M31-S06: one document's version, status, access scope, retention and print history, and the controlled print of its
  * stored signed rendition. Permission, printability, print numbering and idempotency are decided by the server. A print
+ * window opens once per recorded print; printing again means recording another numbered copy. A print
  * whose answer was lost stays in `attempts` and is retried with the same command, so it is never counted twice.
  */
 export function DocumentPrintPanel({call,itemId,locale,onChanged,attempts}:Props){
@@ -26,6 +27,7 @@ export function DocumentPrintPanel({call,itemId,locale,onChanged,attempts}:Props
  const [release,setRelease]=useState<PrintRelease|null>(null);
  const confirmRef=useRef<HTMLButtonElement>(null);
  const frame=useRef<HTMLIFrameElement>(null);
+ const opened=useRef("");
  const base="M31/documents/"+itemId;
  const load=useCallback(async()=>{
   setFailed(false);
@@ -42,8 +44,12 @@ export function DocumentPrintPanel({call,itemId,locale,onChanged,attempts}:Props
   const view=frame.current?.contentWindow;
   try{
    if(!release||!view||view.document.body.dataset.printRelease!==release.printId)throw Error();
+   if(opened.current===release.printId)return;
+   opened.current=release.printId;
+   // once the print window closes the page is taken away: a further paper copy needs its own recorded number
+   view.addEventListener("afterprint",()=>setRelease(r=>r?.printId===release.printId?null:r));
+   setNotice(fill(t.done,{n:String(release.printSequence),c:String(release.copyNumber)}));
    view.focus();view.print();
-   setNotice(fill(t.done,{n:String(release.printSequence)}));
   }catch{setNotice(t.renderFailed);}
  };
  const send=async(body:PrintBody)=>{
@@ -102,8 +108,7 @@ export function DocumentPrintPanel({call,itemId,locale,onChanged,attempts}:Props
    </div>}
   </form>}
   {release&&<div>
-   <p><button type="button" onClick={openPrint}>{t.again}</button></p>
-   <iframe key={release.printId} ref={frame} title={t.frame} srcDoc={release.html} sandbox="allow-same-origin allow-modals" onLoad={openPrint}
+   <iframe key={release.printId} ref={frame} title={t.frame} srcDoc={release.html} sandbox="allow-same-origin allow-modals" onLoad={openPrint} className={styles.opsScreenOnly}
     style={{width:"100%",height:"60vh",border:"1px solid currentColor",background:"#fff"}}/>
   </div>}
   <h3>{t.prior}</h3>

@@ -153,11 +153,11 @@ const m31Definition=new RegExp("^M31/templates/"+uuid+"/definition$");
 const m31SignatureRequest=new RegExp("^M31/items/"+uuid+"/signature-requests$");
 extraGet.push(m31Definition);
 extraPost.push(m31Definition,m31SignatureRequest);
-// M31-S04 document content and M31-S06 archive/print release; only paging and status reach the query string.
+// M31-S04 document content, M31-S05 review/signature/amendment and M31-S06 archive/print release; only paging and status reach the query string.
 const m31Archive=/^M31\/documents$/;
 const m31Content=new RegExp("^M31/documents/"+uuid+"/content$");
 extraGet.push(m31Archive,m31Content,new RegExp("^M31/documents/"+uuid+"$"));
-extraPost.push(m31Content,new RegExp("^M31/documents/"+uuid+"/print-releases$"));
+extraPost.push(m31Content,new RegExp("^M31/documents/"+uuid+"/(?:print-releases|signing-reviews|signatures|amendments)$"));
 extraLimited.push(m31Archive);
 extraQuery.push({test:p=>m31Archive.test(p),keys:["status","offset"],validate:(sp,url)=>{
  const status=sp.get("status"),offset=sp.get("offset");

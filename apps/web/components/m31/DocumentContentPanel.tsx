@@ -77,6 +77,6 @@ export function DocumentContentPanel(){
   </form>}
   {content?.html&&<div><h3>{t.stored}</h3>
    <dl><dt>{t.digest}</dt><dd style={{overflowWrap:"anywhere"}}>{content.contentDigest}</dd><dt>{t.storageRef}</dt><dd style={{overflowWrap:"anywhere"}}>{content.storageRef}</dd></dl>
-   <iframe title={t.stored} srcDoc={content.html} sandbox="" style={{width:"100%",height:"40vh",border:"1px solid currentColor",background:"#fff"}}/></div>}
+   <iframe title={t.stored} srcDoc={content.html} sandbox="" className={styles.opsScreenOnly} style={{width:"100%",height:"40vh",border:"1px solid currentColor",background:"#fff"}}/></div>}
  </section>;
 }
