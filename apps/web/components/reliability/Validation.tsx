@@ -7,8 +7,8 @@ import {enumLabel} from "../../lib/reliability/i18n";
 
 const ITEMS=["SMOKE_TESTS","IDENTITY_CONTINUITY","CLINICAL_RECONCILIATION","FINANCIAL_RECONCILIATION","AUDIT_CONTINUITY","EGRESS_STATE"];
 type Rec={id:string;scenario:string;exercise:boolean;state:string;version:number;baseSnapshot:string;
- validations?:{itemKey:string;result:string;evidenceRef:string;residualRisk:string|null}[];measurement?:{source:string;rtoSeconds:number;rpoSeconds:number|null}|null};
-type Meas={recoveryId:string;scenario:string;source:string;rtoSeconds:number;rpoSeconds:number|null;measuredAt:string};
+ validations?:{itemKey:string;result:string;evidenceRef:string;residualRisk:string|null}[];measurement?:{source:string;rtoSeconds:number;rpoSeconds:number|null;lastRecoveredTransactionAt:string|null}|null};
+type Meas={recoveryId:string;scenario:string;source:string;rtoSeconds:number;rpoSeconds:number|null;lastRecoveredTransactionAt:string|null;measuredAt:string};
 type Board={services:{serviceKey:string;name:string}[]};
 
 function Body(){
@@ -31,7 +31,8 @@ function Body(){
  const recordWhy=!r?t("disabled.select"):r.state!=="VALIDATING"?t("disabled.status",{status:enumLabel(lang,"rec",r.state)}):recorded(item)?t("disabled.status",{status:enumLabel(lang,"result",recorded(item)!.result)}):!ev.trim()?t("disabled.input"):null;
  const reopenWhy=!r?t("disabled.select"):r.state!=="VALIDATING"?t("disabled.status",{status:enumLabel(lang,"rec",r.state)}):missing.length>0?`${t("va.missing")}: ${missing.map(k=>enumLabel(lang,"item",k)).join(", ")}`:scope.length===0?t("disabled.input"):null;
  const toggle=(k:string)=>setScope(s=>s.includes(k)?s.filter(x=>x!==k):[...s,k]);
- const mins=(s:number|null)=>s===null?"—":t("va.minutes",{n:Math.round(s/60)});
+ const mins=(s:number|null)=>s===null?t("va.unknown"):t("va.minutes",{n:Math.ceil(s/60)});
+ const lastTx=(at:string|null)=>`${t("rc.lastTx")}: ${at?fmtTime(lang,at):t("po.noEvidence")}`;
  return <>
   <section className={styles.panel} aria-labelledby="pk-h">
    <h2 id="pk-h">{t("va.pick")}</h2>
@@ -59,7 +60,7 @@ function Body(){
      {(board.data?.services??[]).map(s=><label key={s.serviceKey} className={styles.checkRow}><input type="checkbox" checked={scope.includes(s.serviceKey)} onChange={()=>toggle(s.serviceKey)}/> {s.name} <span className={styles.mono}>{s.serviceKey}</span></label>)}
     </fieldset>
     <div className={styles.actions}><ActionButton label={t("va.reopen")} busy={busy} reason={reopenWhy} onClick={()=>r&&act(call("POST",`recoveries/${r.id}/reopening`,{body:{expectedVersion:r.version,scope},key:newKey()}),t("va.reopened"))}/></div>
-    {r.measurement&&<Notice>{t("va.rto")}: {mins(r.measurement.rtoSeconds)} · {t("va.rpo")}: {mins(r.measurement.rpoSeconds)} · {enumLabel(lang,"source",r.measurement.source)}</Notice>}
+    {r.measurement&&<Notice>{t("va.rto")}: {mins(r.measurement.rtoSeconds)} · {t("va.rpo")}: {mins(r.measurement.rpoSeconds)} · {lastTx(r.measurement.lastRecoveredTransactionAt)} · {enumLabel(lang,"source",r.measurement.source)}</Notice>}
     <ActionError failure={fail} onReload={()=>{list.reload();detail.reload();}}/>
     {msg&&<Notice>{msg}</Notice>}
    </>}
@@ -71,7 +72,7 @@ function Body(){
     meas.data.items.length===0?<Empty message="va.noMeasure" hint={false}/>:
     <ul className={styles.list}>{meas.data.items.map(m=><li key={m.recoveryId} className={styles.card}>
      <strong>{enumLabel(lang,"scenario",m.scenario)}</strong> <Badge tone={m.source==="REAL"?"danger":"info"}>{enumLabel(lang,"source",m.source)}</Badge>
-     <p>{t("va.rto")}: <strong>{mins(m.rtoSeconds)}</strong> · {t("va.rpo")}: <strong>{mins(m.rpoSeconds)}</strong> · {fmtTime(lang,m.measuredAt)}</p>
+     <p>{t("va.rto")}: <strong>{mins(m.rtoSeconds)}</strong> · {t("va.rpo")}: <strong>{mins(m.rpoSeconds)}</strong> · {lastTx(m.lastRecoveredTransactionAt)} · {fmtTime(lang,m.measuredAt)}</p>
     </li>)}</ul>}
   </section>
  </>;

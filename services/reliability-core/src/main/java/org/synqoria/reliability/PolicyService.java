@@ -74,7 +74,7 @@ public class PolicyService {
   if(evidenceAt==null)return "NONE";
   return evidenceAt.plus(limit).isBefore(now)?"STALE":"FRESH";
  }
- /** Read-only posture for this cell. OK requires an active policy, fresh verified backup, fresh drill and no objective breach. */
+ /** Read-only posture for this cell. OK requires an active policy, fresh verified backup, fresh drill, no objective breach and an evidenced recovery point. */
  public Map<String,Object> posture(Actor a){
   a.require(Perm.BACKUP_READ);
   return postureInternal(a);
@@ -91,18 +91,18 @@ public class PolicyService {
    Instant lastDrill=latest("SELECT max(reopened_at) AS t FROM synqoria_reliability.recoveries WHERE exercise=true AND state='REOPENED'");
    String backup=freshness(lastBackup,Duration.ofSeconds(((Number)p.get("maxVerifiedBackupAgeSeconds")).longValue()),now);
    String drill=freshness(lastDrill,Duration.ofSeconds(((Number)p.get("drillIntervalSeconds")).longValue()),now);
-   List<Map<String,Object>> ms=db.rows("SELECT source,rto_seconds,rpo_seconds,measured_at FROM synqoria_reliability.rpo_rto_measurements ORDER BY measured_at DESC LIMIT 1");
-   boolean rtoBreach=false,rpoBreach=false;
+   List<Map<String,Object>> ms=db.rows("SELECT "+RecoveryService.MEASURED+" ORDER BY m.measured_at DESC LIMIT 1");
+   boolean rtoBreach=false;Boolean rpoBreach=null;                                        // null: the achieved recovery point is unknown, which is not a pass
    if(!ms.isEmpty()){
     Map<String,Object> x=ms.get(0);
     rtoBreach=((Number)x.get("rtoSeconds")).longValue()>((Number)p.get("rtoObjectiveSeconds")).longValue();
-    rpoBreach=x.get("rpoSeconds")!=null&&((Number)x.get("rpoSeconds")).longValue()>((Number)p.get("rpoObjectiveSeconds")).longValue();
+    if(x.get("rpoSeconds")!=null)rpoBreach=((Number)x.get("rpoSeconds")).longValue()>((Number)p.get("rpoObjectiveSeconds")).longValue();
    }
    out.put("policyId",p.get("id"));out.put("evaluatedAt",now.toString());
    out.put("backup",m("state",backup,"lastVerifiedFullAt",lastBackup==null?null:lastBackup.toString()));
    out.put("restoreDrill",m("state",drill,"lastReopenedExerciseAt",lastDrill==null?null:lastDrill.toString()));
    out.put("latestMeasurement",m("present",!ms.isEmpty(),"rtoBreached",rtoBreach,"rpoBreached",rpoBreach));
-   out.put("overall","FRESH".equals(backup)&&"FRESH".equals(drill)&&!rtoBreach&&!rpoBreach?"OK":"ATTENTION");
+   out.put("overall","FRESH".equals(backup)&&"FRESH".equals(drill)&&!rtoBreach&&Boolean.FALSE.equals(rpoBreach)?"OK":"ATTENTION");
    return out;
   });
  }

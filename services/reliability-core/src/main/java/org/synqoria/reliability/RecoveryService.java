@@ -21,19 +21,23 @@ public class RecoveryService {
  public RecoveryService(Db db,BackupService backups){this.db=db;this.backups=backups;}
  public record Plan(String scenario,boolean exercise,UUID baseBackupId,long targetLsn,Instant targetTime,Instant outageStartedAt,UUID incidentId){}
  public record Authorize(long expectedVersion){}
- public record StepRequest(long expectedVersion,String step,String evidenceRef,Boolean egressDisabled,Boolean writersStopped,Long restoredLsn,Long objectsMissing,String auditChainDigest,Long effectsPending){}
+ /** lastRecoveredTransactionAt (RESTORE_DB only): commit time of the last transaction found in the restored database, as shown by the evidence; null when not evidenced. */
+ public record StepRequest(long expectedVersion,String step,String evidenceRef,Boolean egressDisabled,Boolean writersStopped,Long restoredLsn,Long objectsMissing,String auditChainDigest,Long effectsPending,Instant lastRecoveredTransactionAt){}
  public record ValidationItem(String itemKey,String result,String evidenceRef,String residualRisk){}
  public record Reopen(long expectedVersion,List<String> scope){}
  public record Abort(long expectedVersion,String reason){}
 
  static final String REC="SELECT r.id,r.incident_id,r.scenario,r.exercise,r.base_backup_id,b.snapshot_id AS base_snapshot,r.target_lsn,r.target_time,r.outage_started_at,r.state,r.planned_by,r.authorized_by,r.abort_reason,"+
-  "r.fence_evidence,r.restored_lsn,r.restore_evidence,r.objects_evidence,r.audit_chain_digest,r.effects_evidence,r.reopen_approved_by,r.reopen_scope,r.reopened_at,r.version,r.created_at,r.updated_at "+
+  "r.fence_evidence,r.restored_lsn,r.restore_evidence,r.last_recovered_transaction_at,r.objects_evidence,r.audit_chain_digest,r.effects_evidence,r.reopen_approved_by,r.reopen_scope,r.reopened_at,r.version,r.created_at,r.updated_at "+
   "FROM synqoria_reliability.recoveries r JOIN synqoria_reliability.backups b ON b.id=r.base_backup_id";
+ /** A stored RPO counts only where a recovered transaction was evidenced; rows written before V004 came from the requested target time and read as unknown (null). */
+ static final String MEASURED="m.source,m.rto_seconds,CASE WHEN r.last_recovered_transaction_at IS NOT NULL THEN m.rpo_seconds END AS rpo_seconds,r.outage_started_at,r.last_recovered_transaction_at,m.measured_at "+
+  "FROM synqoria_reliability.rpo_rto_measurements m JOIN synqoria_reliability.recoveries r ON r.id=m.recovery_id";
  Map<String,Object> view(UUID id){
   Map<String,Object> r=new LinkedHashMap<>(db.one(REC+" WHERE r.id=?",id));
   r.put("steps",db.rows("SELECT step,evidence_ref,detail,actor_id,at FROM synqoria_reliability.recovery_steps WHERE recovery_id=? ORDER BY at,id",id));
   r.put("validations",db.rows("SELECT item_key,result,evidence_ref,residual_risk,validated_by,at FROM synqoria_reliability.recovery_validations WHERE recovery_id=? ORDER BY item_key",id));
-  r.put("measurement",db.rows("SELECT source,rto_seconds,rpo_seconds,measured_at FROM synqoria_reliability.rpo_rto_measurements WHERE recovery_id=?",id).stream().findFirst().orElse(null));
+  r.put("measurement",db.rows("SELECT "+MEASURED+" WHERE m.recovery_id=?",id).stream().findFirst().orElse(null));
   return r;
  }
  void ensureRecoverable(UUID baseId,long target){
@@ -93,7 +97,9 @@ public class RecoveryService {
     case "RESTORE_DB"->{
      need(s.evidenceRef());
      if(s.restoredLsn()==null||s.restoredLsn()!=((Number)r.get("targetLsn")).longValue())throw new Violation("restore_target_mismatch");
-     set="restored_lsn=?,restore_evidence=?";args=new Object[]{s.restoredLsn(),s.evidenceRef().trim()};detail.put("restoredLsn",s.restoredLsn());}
+     Instant last=s.lastRecoveredTransactionAt();
+     set="restored_lsn=?,restore_evidence=?,last_recovered_transaction_at=?";args=new Object[]{s.restoredLsn(),s.evidenceRef().trim(),last==null?null:Timestamp.from(last)};
+     detail.put("restoredLsn",s.restoredLsn());detail.put("lastRecoveredTransactionAt",last==null?null:last.toString());}
     case "RECONCILE_OBJECTS"->{
      need(s.evidenceRef());
      if(s.objectsMissing()==null||s.objectsMissing()!=0)throw new Violation("objects_unreconciled");
@@ -144,8 +150,8 @@ public class RecoveryService {
     var ps=c.prepareStatement("UPDATE synqoria_reliability.recoveries SET reopen_approved_by=?,reopen_scope=?,reopened_at=?,state='REOPENED',version=version+1,updated_at=clock_timestamp() WHERE id=?");
     ps.setObject(1,a.id());ps.setArray(2,c.createArrayOf("text",new TreeSet<>(o.scope()).toArray()));ps.setTimestamp(3,Timestamp.from(now));ps.setObject(4,id);return ps;});
    Instant outage=Instant.parse((String)r.get("outageStartedAt"));
-   Object tt=r.get("targetTime");
-   Long rpo=tt==null?null:Math.max(0,Duration.between(Instant.parse((String)tt),outage).getSeconds());
+   Object last=r.get("lastRecoveredTransactionAt");
+   Long rpo=Domain.achievedRpoSeconds(last==null?null:Instant.parse((String)last),outage);
    db.jdbc.update("INSERT INTO synqoria_reliability.rpo_rto_measurements(id,cell_id,facility_id,recovery_id,source,rto_seconds,rpo_seconds) VALUES (?,?,?,?,?,?,?)",
     UUID.randomUUID(),a.cell(),a.facility(),id,Boolean.TRUE.equals(r.get("exercise"))?"EXERCISE":"REAL",Math.max(0,Duration.between(outage,now).getSeconds()),rpo);
    db.audit(a,cmd,"RECOVERY",id,"REOPEN","VALIDATING","REOPENED",o.expectedVersion()+1,m("services",o.scope().size()));
@@ -174,7 +180,7 @@ public class RecoveryService {
   a.require(Perm.RECOVERY_READ);ObservabilityService.paging(page,size);
   return db.scoped(a,()->{
    long total=db.jdbc.queryForObject("SELECT count(*) FROM synqoria_reliability.rpo_rto_measurements",Long.class);
-   return db.pageOf(db.rows("SELECT m.recovery_id,m.source,m.rto_seconds,m.rpo_seconds,m.measured_at,r.scenario FROM synqoria_reliability.rpo_rto_measurements m JOIN synqoria_reliability.recoveries r ON r.id=m.recovery_id ORDER BY m.measured_at DESC LIMIT ? OFFSET ?",size,(long)page*size),page,size,total);
+   return db.pageOf(db.rows("SELECT m.recovery_id,r.scenario,"+MEASURED+" ORDER BY m.measured_at DESC LIMIT ? OFFSET ?",size,(long)page*size),page,size,total);
   });
  }
 }

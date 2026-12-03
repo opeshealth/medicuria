@@ -78,5 +78,13 @@ class DomainRulesTest {
   assertEquals("3600",PostureService.windowKey(java.time.Instant.ofEpochSecond(3600),3600));
   assertEquals("7200",PostureService.windowKey(java.time.Instant.ofEpochSecond(7200),3600));
  }
+ @Test void achievedRpoIsTheGapToTheLastEvidencedTransactionRoundedUpAndOtherwiseUnknown(){
+  var outage=java.time.Instant.parse("2026-11-07T05:30:00Z");
+  assertNull(Domain.achievedRpoSeconds(null,outage));
+  assertNull(Domain.achievedRpoSeconds(outage.plusMillis(1),outage));
+  assertEquals(0L,Domain.achievedRpoSeconds(outage,outage));
+  assertEquals(900L,Domain.achievedRpoSeconds(outage.minusSeconds(900),outage));
+  assertEquals(901L,Domain.achievedRpoSeconds(outage.minusMillis(900_001),outage));
+ }
  @Test void vocabulary(){assertEquals(19,Perm.ALL.size());}
 }

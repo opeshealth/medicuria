@@ -6,7 +6,7 @@ import type {Failure,Page} from "../../lib/reliability/client";
 import {enumLabel} from "../../lib/reliability/i18n";
 
 type Pol={id:string;basisRef:string;rpoObjectiveSeconds:number;rtoObjectiveSeconds:number;maxVerifiedBackupAgeSeconds:number;drillIntervalSeconds:number;status:string;createdBy:string;version:number};
-type Posture={overall:string;reason?:string;backup?:{state:string;lastVerifiedFullAt:string|null};restoreDrill?:{state:string;lastReopenedExerciseAt:string|null};latestMeasurement?:{present:boolean;rtoBreached:boolean;rpoBreached:boolean}};
+type Posture={overall:string;reason?:string;backup?:{state:string;lastVerifiedFullAt:string|null};restoreDrill?:{state:string;lastReopenedExerciseAt:string|null};latestMeasurement?:{present:boolean;rtoBreached:boolean;rpoBreached:boolean|null}};
 type Alarm={id:string;condition:string;windowKey:string;outcome:string;incidentId:string;evaluatedAt:string};
 type Pending={kind:"approve"|"retire"|"evaluate";policy?:Pol}|null;
 const posInt=(v:string)=>/^[0-9]{1,12}$/.test(v)&&Number(v)>0;
@@ -48,7 +48,7 @@ function Body(){
       <dt>{t("po.backup")}</dt><dd><Badge tone={toneFor(P.backup?.state==="FRESH"?"OK":"STALE")}>{enumLabel(lang,"pstate",P.backup?.state)}</Badge> {P.backup?.lastVerifiedFullAt?fmtTime(lang,P.backup.lastVerifiedFullAt):t("po.noEvidence")}</dd>
       <dt>{t("po.drill")}</dt><dd><Badge tone={toneFor(P.restoreDrill?.state==="FRESH"?"OK":"STALE")}>{enumLabel(lang,"pstate",P.restoreDrill?.state)}</Badge> {P.restoreDrill?.lastReopenedExerciseAt?fmtTime(lang,P.restoreDrill.lastReopenedExerciseAt):t("po.noEvidence")}</dd>
       <dt>{t("po.rto")}</dt><dd>{P.latestMeasurement?.present?(P.latestMeasurement.rtoBreached?t("po.yes"):t("po.no")):t("po.noEvidence")}</dd>
-      <dt>{t("po.rpo")}</dt><dd>{P.latestMeasurement?.present?(P.latestMeasurement.rpoBreached?t("po.yes"):t("po.no")):t("po.noEvidence")}</dd></>}
+      <dt>{t("po.rpo")}</dt><dd>{P.latestMeasurement?.present?(P.latestMeasurement.rpoBreached===null?t("va.unknown"):P.latestMeasurement.rpoBreached?t("po.yes"):t("po.no")):t("po.noEvidence")}</dd></>}
     </dl>
     <div className={styles.formGrid}>
      <Field id="po-sev" label={t("po.severity")}><select id="po-sev" className={styles.input} value={sev} onChange={e=>setSev(e.target.value)}>{["SEV1","SEV2","SEV3","SEV4"].map(x=><option key={x} value={x}>{enumLabel(lang,"sev",x)}</option>)}</select></Field>
