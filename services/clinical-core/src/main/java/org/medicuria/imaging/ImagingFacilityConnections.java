@@ -17,7 +17,8 @@ import org.medicuria.security.TrustedAccessContext;
 public final class ImagingFacilityConnections implements ImagingPorts.PacsViewerPort {
  /** content key, deployment setting */
  private static final Map<String,String> KEYS=Map.of("viewerUrl","MEDICURIA_M12_PACS_VIEWER_URL","dicomwebUrl","MEDICURIA_M12_PACS_DICOMWEB_URL","patientIdIssuer","MEDICURIA_M12_PACS_PATIENT_ID_ISSUER",
-  "launchSeconds","MEDICURIA_M12_PACS_LAUNCH_SECONDS","sessionSeconds","MEDICURIA_M12_PACS_SESSION_SECONDS","worklistUrl","MEDICURIA_M12_WORKLIST_URL","worklistZone","MEDICURIA_M12_WORKLIST_ZONE");
+  "launchSeconds","MEDICURIA_M12_PACS_LAUNCH_SECONDS","sessionSeconds","MEDICURIA_M12_PACS_SESSION_SECONDS","worklistUrl","MEDICURIA_M12_WORKLIST_URL","worklistZone","MEDICURIA_M12_WORKLIST_ZONE",
+  "worklistStationAeTitles","MEDICURIA_M12_WORKLIST_STATION_AE_TITLES");
  private final Function<String,String> env;private final ImagingHttpHandler.ScopedConnections connections;private final UUID tenant;private final Clock clock;private final HttpClient http;
 
  public ImagingFacilityConnections(Function<String,String> env,ImagingHttpHandler.ScopedConnections connections,UUID tenant,Clock clock){
@@ -35,6 +36,7 @@ public final class ImagingFacilityConnections implements ImagingPorts.PacsViewer
     case "sessionSeconds"->{if(!(e.getValue() instanceof Long n)||n<60||n>900)return false;}
     case "worklistZone"->ZoneId.of((String)e.getValue());
     case "patientIdIssuer"->{if(!((String)e.getValue()).matches("[A-Za-z0-9][A-Za-z0-9 ._:-]{0,63}"))return false;}
+    case "worklistStationAeTitles"->{if(!content.containsKey("worklistUrl"))return false;DicomModalityWorklist.stations((String)e.getValue());}
     default->{if(((String)e.getValue()).length()>500)return false;M02AppointmentReader.https((String)e.getValue());}
    }
   }catch(ClassCastException|NullPointerException|DateTimeException|IllegalArgumentException x){return false;}

@@ -273,6 +273,13 @@ public final class ProductionCompositionRoot {
   var viewerGate=org.medicuria.imaging.ImagingViewerGate.configured(env::get,a->()->scoped.open(a),imagingGate,cfg.tenant(),clock);
   var imaging=new ImagingHttpHandler(bearer,a->()->scoped.open(a),
     connections->new ImagingJdbc(connections,imagingGate,imagingAppointments,imagingViewer,imagingWorklist),imagingGate,clock);
+  // M12: unconfirmed scanner worklist entries are retried by the approved M12 service identity, not only by Send again.
+  var worklistWorker=ImagingWorklistWorker.configured(env::get,cfg.tenant(),
+    a->new ImagingJdbc(()->scoped.open(a),imagingGate,imagingAppointments,imagingViewer,imagingWorklist).syncModalityWorklist(a),warnings);
+  if(worklistWorker!=null){
+   String seconds=env.get("MEDICURIA_M12_WORKLIST_WORKER_SECONDS");
+   worklistWorker.start(java.time.Duration.ofSeconds(seconds!=null&&seconds.matches("[0-9]{1,4}")?Integer.parseInt(seconds):60));
+  }
 
   // Read the current published M24 roster for the authenticated caller's facility.
   var nursingShifts=M24PublishedRoster.configured(env,cfg.cell(),cfg.tenant(),clock);
