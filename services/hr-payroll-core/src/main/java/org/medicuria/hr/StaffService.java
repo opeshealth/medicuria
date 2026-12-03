@@ -26,7 +26,7 @@ public class StaffService {
  public record ContractRequest(String employerCode,String countryCode,String currency,String payBasis,String baseAmount,UUID positionId,LocalDate effectiveFrom,LocalDate effectiveTo){}
  public record AccountRequest(String accountToken,String accountMask){}
 
- LocalDate today(){return LocalDate.ofInstant(db.clock.instant(),db.zone);}
+ LocalDate today(){return LocalDate.ofInstant(db.clock.instant(),db.zone());}
 
  public Reply createDepartment(Actor a,UUID cmd,DeptRequest r){
   a.require(Perm.STAFF_MANAGE);
@@ -227,7 +227,7 @@ public class StaffService {
  }
  public Reply applyDue(Actor a,UUID cmd){
   a.require(Perm.STAFF_APPROVE);
-  return db.command(a,cmd,"APPLY_DUE",m("day",today().toString()),()->{
+  return db.command(a,cmd,"APPLY_DUE",m("day",LocalDate.ofInstant(db.clock.instant(),db.zone(a)).toString()),()->{
    int n=0;
    for(Map<String,Object> c:db.rows("SELECT id FROM medicuria_hr.staff_changes WHERE status='SCHEDULED' AND effective_date<=? ORDER BY effective_date,id FOR UPDATE",Date.valueOf(today()))){
     apply(a,cmd,(UUID)c.get("id"));n++;

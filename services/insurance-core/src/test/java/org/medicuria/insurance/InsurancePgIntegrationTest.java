@@ -125,6 +125,20 @@ class InsurancePgIntegrationTest{
   assertEquals("permission_denied",code(()->store.createPayer(new Actor(CLERK,CELL,FAC,Set.of("m20:read")),key(),"x")));
  }
 
+ /** Payer rules are financial: a change on a payer in use needs it suspended first, and only a person who did not make the change may put it back in use. */
+ @Test void payerRuleChangesNeedASuspendedPayerAndASecondPersonToReactivate(){
+  UUID payer=activePayer(true);
+  assertEquals("payer_active_suspend_first",code(()->store.addRule(who(ADMIN),key(),payer,"CODE","LOCAL","XRAY",null,null)));
+  UUID rule=(UUID)admin.queryForObject("SELECT id FROM medicuria_insurance.payer_rules WHERE payer_id=? AND code='SCAN' AND rule_kind='CODE'",UUID.class,payer);
+  assertEquals("payer_active_suspend_first",code(()->store.retireRule(who(ADMIN),key(),rule)));
+  store.setPayerStatus(who(CHECKER),key(),payer,2,"SUSPENDED");
+  store.addRule(who(CHECKER),key(),payer,"CODE","LOCAL","XRAY",null,null);
+  assertEquals("independent_checker_required",code(()->store.setPayerStatus(who(CHECKER),key(),payer,3,"ACTIVE")),"the person who changed the rules cannot put them in use");
+  UUID third=UUID.fromString("20000000-0000-4000-8000-0000000000a3");
+  store.setPayerStatus(who(third),key(),payer,3,"ACTIVE");
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_insurance.audit_events WHERE aggregate_id=? AND action='payer.rule_added' AND actor_id=?",Integer.class,payer,CHECKER));
+ }
+
  @Test void fullLifecycleEligibilityAuthorizationClaimAdjudicationAppealSettlement(){
   UUID payer=activePayer(true),cov=coverage(payer),enc=UUID.randomUUID();
   UUID el=eligible(cov);

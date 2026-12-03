@@ -203,6 +203,46 @@ final class BloodApiPgTest {
   assertThrows(Exception.class,()->rt.update("INSERT INTO medicuria_operations.blood_compat_policy (policy_id,cell_id,facility_id,product_code,recipient_group_code,unit_group_code,crossmatch_required,approved_by,source_ref,valid_from,valid_until) VALUES(gen_random_uuid(),?,?,'P','a','b',false,gen_random_uuid(),'x',now(),now()+interval '1 day')",cell,fac));
  }
 
+ /** M15 settings form: a proposal does nothing until a DIFFERENT person approves it; approval writes the authority row, revocation needs a second person too. */
+ @Test void policyProposalsNeedASecondPersonAndOnlyThenChangeTheAuthority()throws Exception{
+  pgOnly();rosterAll();var mvc=mvc();
+  UUID maker=UUID.randomUUID(),checker=UUID.randomUUID();
+  roster(maker,fac,"m15:read","m15:policy_propose","m15:policy_approve");roster(checker,fac,"m15:read","m15:policy_approve");
+  String P="/api/v1/operations/M15/policy-proposals";var json=JsonMapper.builder().build();
+  String cmd=UUID.randomUUID().toString();
+  String body=json.writeValueAsString(Map.of("commandId",cmd,"kind","STORAGE","action","ADD","body",Map.of("storageCode","STORE-SYN-1"),"sourceRef","synthetic-committee-ci",
+   "validFrom",Instant.now().minusSeconds(60).toString(),"validUntil",Instant.now().plusSeconds(86400).toString()));
+  as(checker,fac,"m15:read","m15:policy_approve");
+  mvc.perform(post(P).contentType("application/json").content(body)).andExpect(status().isForbidden());
+  as(maker,fac,"m15:read","m15:policy_propose");
+  String created=mvc.perform(post(P).contentType("application/json").content(body)).andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("PROPOSED")).andReturn().getResponse().getContentAsString();
+  String id=(String)json.readValue(created,Map.class).get("proposalId");
+  mvc.perform(post(P).contentType("application/json").content(body)).andExpect(status().isCreated()).andExpect(jsonPath("$.proposalId").value(id));
+  mvc.perform(get("/api/v1/operations/M15/policy-status")).andExpect(jsonPath("$.storageLocations").value(0));
+  String decide=P+"/"+id+"/decision";
+  as(maker,fac,"m15:read","m15:policy_propose","m15:policy_approve");
+  mvc.perform(post(decide).contentType("application/json").content("{\"expectedVersion\":1,\"approve\":true}")).andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("second_person_required"));
+  as(checker,fac,"m15:read","m15:policy_approve");
+  mvc.perform(post(decide).contentType("application/json").content("{\"expectedVersion\":2,\"approve\":true}")).andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("stale_version"));
+  mvc.perform(post(decide).contentType("application/json").content("{\"expectedVersion\":1,\"approve\":true}")).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("APPROVED"));
+  mvc.perform(get("/api/v1/operations/M15/policy-status")).andExpect(jsonPath("$.storageLocations").value(1));
+  assertEquals(checker,admin().queryForObject("SELECT approved_by FROM medicuria_operations.blood_storage_locations WHERE cell_id=? AND facility_id=? AND storage_code='STORE-SYN-1'",UUID.class,cell,fac));
+  UUID loc=admin().queryForObject("SELECT location_id FROM medicuria_operations.blood_storage_locations WHERE cell_id=? AND facility_id=? AND storage_code='STORE-SYN-1'",UUID.class,cell,fac);
+  // a compatibility rule needing a crossmatch must name the accepted result
+  as(maker,fac,"m15:read","m15:policy_propose");
+  mvc.perform(post(P).contentType("application/json").content(json.writeValueAsString(Map.of("commandId",UUID.randomUUID().toString(),"kind","COMPATIBILITY","action","ADD",
+   "body",Map.of("productCode","P","recipientGroupCode","G1","unitGroupCode","G1","crossmatchRequired",true),"sourceRef","synthetic-committee-ci",
+   "validFrom",Instant.now().toString(),"validUntil",Instant.now().plusSeconds(3600).toString())))).andExpect(status().isUnprocessableEntity());
+  // revocation is a proposal as well
+  String rv=mvc.perform(post(P).contentType("application/json").content(json.writeValueAsString(Map.of("commandId",UUID.randomUUID().toString(),"kind","STORAGE","action","REVOKE",
+   "targetPolicyId",loc.toString(),"body",Map.of(),"sourceRef","synthetic-committee-ci")))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+  as(checker,fac,"m15:read","m15:policy_approve");
+  mvc.perform(post(P+"/"+json.readValue(rv,Map.class).get("proposalId")+"/decision").contentType("application/json").content("{\"expectedVersion\":1,\"approve\":true}")).andExpect(status().isOk());
+  mvc.perform(get("/api/v1/operations/M15/policy-status")).andExpect(jsonPath("$.storageLocations").value(0));
+  mvc.perform(get(P)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+  assertThrows(Exception.class,()->admin().update("DELETE FROM medicuria_operations.blood_policy_proposals WHERE proposal_id=?::uuid",id),"proposals are permanent");
+ }
+
  @Test void idempotentReplayAndStaleVersionAndCollision()throws Exception{
   pgOnly();rosterAll();var mvc=mvc();
   policyStorage("STORE-I");policyScreening("PROD-I","T-ALPHA","R-OK");

@@ -18,7 +18,7 @@ test("M15 canonical screens are all mounted on the blood bank workbench",()=>{
  for(const needed of ['<option value="fr">Français</option>',"aria-current","aria-live",'role="status"','role="alert"',"window.confirm","bedside_identity_mismatch","not configured".slice(0,0)])assert.ok(ui.includes(needed),needed);
  assert.ok(!ui.includes("mockData")&&!ui.includes("localStorage"));
 });
-test("M15 browser BFF is authenticated, CSRF protected and exposes no policy or evidence route",async()=>{
+test("M15 browser BFF is authenticated, CSRF protected and exposes no evidence route nor a direct authority write",async()=>{
  const proxy=read(root+"app/api/m15/proxy/[...segments]/route.ts");
  for(const r of ["opsConfig","opsCheckCsrf","opsCheckOrigin","Cache-Control",'redirect:"error"',"Authorization"])assert.ok(proxy.includes(r),r);
  const {validSegments,policy,upstreamRoute,scopedQuery}=await import("../apps/web/lib/m15/proxy-policy.ts");
@@ -54,4 +54,16 @@ test("M15 French text is written with its accents (no unaccented forms of common
  for(const wrong of ["unite","unites","regle","regles","depistage","controle","controles","reaction","verifie","reference","Reference","resultat","Resultat","approuvee","approuve","independante","independant","etat","Etat","hospitaliere","Eliminer","Delivrer","reussis","expiree"])
   assert.ok(!new RegExp("(^|[^\\p{L}])"+wrong+"([^\\p{L}]|$)","u").test(all),"unaccented French word: "+wrong);
  for(const right of ["unité","règles","dépistage","contrôle","réaction","Référence","État","Éliminer"])assert.ok(all.includes(right),"accented French present: "+right);
+});
+test("M15 settings: authority rows are proposed and decided through three explicit routes; the service needs a second person",async()=>{
+ const {policy,upstreamRoute}=await import("../apps/web/lib/m15/proxy-policy.ts");
+ const U="15150000-0000-4000-8000-000000000001",b="/api/v1/operations/M15/";
+ assert.ok(policy("GET","policy-proposals")&&policy("POST","policy-proposals")&&policy("GET","policy-rows")&&policy("POST","policy-decision/"+U));
+ assert.ok(!policy("GET","policy-decision/"+U)&&!policy("POST","policy-rows")&&!policy("POST","policy-decision/x"));
+ assert.equal(upstreamRoute("policy-proposals"),b+"policy-proposals");
+ assert.equal(upstreamRoute("policy-rows"),b+"policies");
+ assert.equal(upstreamRoute("policy-decision/"+U),b+"policy-proposals/"+U+"/decision");
+ const ui=readFileSync("apps/web/components/m15/BloodPolicySettings.tsx","utf8");
+ assert.ok(readFileSync("apps/web/components/m15/BloodBankWorkbench.tsx","utf8").includes("<BloodPolicySettings"));
+ for(const s of ["Blood bank rules","Règles de la banque de sang","expectedVersion","policy-decision/","crossmatchAcceptedResult","sourceRef"])assert.ok(ui.includes(s),s);
 });

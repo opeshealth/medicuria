@@ -139,6 +139,140 @@ public final class BloodStore {
      rs.getTimestamp(7).toInstant()),a.cell(),a.facility(),id);
   });
  }
+ // ---------------------------------------------------------------- M15 settings: authority rows under a second person (V210)
+ private static final Map<String,String> POLICY_TABLE=Map.of("STORAGE","blood_storage_locations","SCREENING","blood_screening_policy","COMPATIBILITY","blood_compat_policy");
+ private static final Map<String,String> POLICY_KEY=Map.of("STORAGE","location_id","SCREENING","policy_id","COMPATIBILITY","policy_id");
+ /** The body exactly as the authority table needs it; any other key or a missing value is refused. No value is defaulted. */
+ static Map<String,Object> policyBody(String kind,String action,Map<String,Object> b){
+  if(b==null)throw new WorkflowViolation("invalid_blood_policy");
+  if("REVOKE".equals(action)){if(!b.isEmpty())throw new WorkflowViolation("invalid_blood_policy");return Map.of();}
+  Map<String,Object> out=new TreeMap<>();
+  java.util.function.BiFunction<String,String,String> s=(k,pattern)->{Object v=b.get(k);if(!(v instanceof String x)||!x.matches(pattern))throw new WorkflowViolation("invalid_blood_policy");out.put(k,x);return x;};
+  switch(kind){
+   case "STORAGE"->{if(!b.keySet().equals(Set.of("storageCode")))throw new WorkflowViolation("invalid_blood_policy");s.apply("storageCode",CODE);}
+   case "SCREENING"->{if(!b.keySet().equals(Set.of("productCode","testCode","acceptedResultCode")))throw new WorkflowViolation("invalid_blood_policy");
+    s.apply("productCode","[A-Za-z0-9_.:/-]{1,80}");s.apply("testCode","[A-Za-z0-9_.:/-]{1,80}");s.apply("acceptedResultCode","[A-Za-z0-9_.:/-]{1,80}");}
+   case "COMPATIBILITY"->{
+    Set<String> keys=b.keySet();
+    if(!keys.containsAll(Set.of("productCode","recipientGroupCode","unitGroupCode","crossmatchRequired"))||!Set.of("productCode","recipientGroupCode","unitGroupCode","crossmatchRequired","crossmatchAcceptedResult").containsAll(keys))
+     throw new WorkflowViolation("invalid_blood_policy");
+    s.apply("productCode","[A-Za-z0-9_.:/-]{1,80}");s.apply("recipientGroupCode","[A-Za-z0-9_.:/+-]{1,40}");s.apply("unitGroupCode","[A-Za-z0-9_.:/+-]{1,40}");
+    if(!(b.get("crossmatchRequired") instanceof Boolean cross))throw new WorkflowViolation("invalid_blood_policy");
+    out.put("crossmatchRequired",cross);
+    Object ok=b.get("crossmatchAcceptedResult");
+    if(cross&&ok==null)throw new WorkflowViolation("invalid_blood_policy");
+    if(ok!=null)s.apply("crossmatchAcceptedResult","[A-Za-z0-9_.:/-]{1,80}");
+   }
+   default->throw new WorkflowViolation("invalid_blood_policy");
+  }
+  return out;
+ }
+ private static Instant instant(String v){try{return Instant.parse(v);}catch(RuntimeException e){throw new WorkflowViolation("invalid_blood_policy");}}
+ public Map<String,Object> propose(OperationWorkflow.Actor a,PolicyProposal r){
+  a.require("m15:policy_propose");
+  String kind=r.kind(),action=r.action();
+  if(!POLICY_TABLE.containsKey(kind)||!Set.of("ADD","REVOKE").contains(action)||("REVOKE".equals(action))==(r.targetPolicyId()==null))throw new WorkflowViolation("invalid_blood_policy");
+  Map<String,Object> body=policyBody(kind,action,r.body());
+  if(r.sourceRef()==null||r.sourceRef().strip().length()<3||r.sourceRef().length()>160)throw new WorkflowViolation("invalid_blood_policy");
+  Instant from=null,until=null;
+  if("ADD".equals(action)){from=instant(r.validFrom());until=instant(r.validUntil());
+   if(!until.isAfter(from)||until.isAfter(from.plus(java.time.Duration.ofDays(3660))))throw new WorkflowViolation("invalid_blood_policy");}
+  else if(r.validFrom()!=null||r.validUntil()!=null)throw new WorkflowViolation("invalid_blood_policy");
+  Instant f=from,u=until;
+  return scoped(a,()->{
+   var prior=jdbc.queryForList("SELECT proposal_id,kind,action,target_policy_id,body::text AS body,source_ref,valid_from,valid_until,status,row_version FROM medicuria_operations.blood_policy_proposals "+
+    "WHERE cell_id=? AND facility_id=? AND proposed_by=? AND command_id=?",a.cell(),a.facility(),a.actor(),r.commandId());
+   if(!prior.isEmpty()){
+    var p=prior.getFirst();
+    if(!kind.equals(p.get("kind"))||!action.equals(p.get("action"))||!Objects.equals(r.targetPolicyId(),p.get("target_policy_id"))||!json.readTree((String)p.get("body")).equals(json.valueToTree(body)))
+     throw new WorkflowViolation("idempotency_collision");
+    return proposalReply(p);
+   }
+   if("REVOKE".equals(action)){
+    Long live=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations."+POLICY_TABLE.get(kind)+" WHERE cell_id=? AND facility_id=? AND "+POLICY_KEY.get(kind)+"=? AND revoked_at IS NULL",
+     Long.class,a.cell(),a.facility(),r.targetPolicyId());
+    if(live==null||live==0)throw new WorkflowViolation("not_found");
+   }
+   UUID id=UUID.randomUUID();
+   jdbc.update("INSERT INTO medicuria_operations.blood_policy_proposals(proposal_id,cell_id,facility_id,kind,action,target_policy_id,body,source_ref,valid_from,valid_until,proposed_by,command_id) "+
+    "VALUES(?,?,?,?,?,?,?::jsonb,?,?,?,?,?)",id,a.cell(),a.facility(),kind,action,r.targetPolicyId(),json.writeValueAsString(body),r.sourceRef().strip(),
+    f==null?null:java.sql.Timestamp.from(f),u==null?null:java.sql.Timestamp.from(u),a.actor(),r.commandId());
+   return proposalReply(jdbc.queryForMap("SELECT proposal_id,status,row_version FROM medicuria_operations.blood_policy_proposals WHERE proposal_id=?",id));
+  });
+ }
+ private static Map<String,Object> proposalReply(Map<String,Object> p){
+  return Map.of("proposalId",p.get("proposal_id").toString(),"status",p.get("status"),"version",((Number)p.get("row_version")).intValue());
+ }
+ public Map<String,Object> decide(OperationWorkflow.Actor a,UUID id,PolicyDecision d){
+  a.require("m15:policy_approve");
+  if(d.note()!=null&&d.note().length()>300)throw new WorkflowViolation("invalid_blood_policy");
+  if(!d.approve()&&(d.note()==null||d.note().strip().length()<3))throw new WorkflowViolation("invalid_blood_policy");
+  return scoped(a,()->{
+   Map<String,Object> p;
+   try{p=jdbc.queryForMap("SELECT proposal_id,kind,action,target_policy_id,body::text AS body,source_ref,valid_from,valid_until,proposed_by,status,row_version FROM medicuria_operations.blood_policy_proposals "+
+    "WHERE cell_id=? AND facility_id=? AND proposal_id=? FOR UPDATE",a.cell(),a.facility(),req(id));}
+   catch(org.springframework.dao.EmptyResultDataAccessException e){throw new WorkflowViolation("not_found");}
+   if(a.actor().equals(p.get("proposed_by")))throw new WorkflowViolation("second_person_required");
+   if(((Number)p.get("row_version")).intValue()!=d.expectedVersion())throw new WorkflowViolation("stale_version");
+   if(!"PROPOSED".equals(p.get("status")))throw new WorkflowViolation("proposal_already_decided");
+   String kind=(String)p.get("kind"),table=POLICY_TABLE.get(kind);
+   if(d.approve()){
+    if("REVOKE".equals(p.get("action"))){
+     if(jdbc.update("UPDATE medicuria_operations."+table+" SET revoked_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND "+POLICY_KEY.get(kind)+"=? AND revoked_at IS NULL",
+      a.cell(),a.facility(),p.get("target_policy_id"))!=1)throw new WorkflowViolation("policy_already_revoked");
+    }else{
+     @SuppressWarnings("unchecked") Map<String,Object> b=json.readValue((String)p.get("body"),Map.class);
+     UUID row=UUID.randomUUID();Object from=p.get("valid_from"),until=p.get("valid_until"),src=p.get("source_ref");
+     switch(kind){
+      case "STORAGE"->jdbc.update("INSERT INTO medicuria_operations.blood_storage_locations(location_id,cell_id,facility_id,storage_code,approved_by,source_ref,valid_from,valid_until) VALUES(?,?,?,?,?,?,?,?)",
+       row,a.cell(),a.facility(),b.get("storageCode"),a.actor(),src,from,until);
+      case "SCREENING"->jdbc.update("INSERT INTO medicuria_operations.blood_screening_policy(policy_id,cell_id,facility_id,product_code,test_code,accepted_result_code,approved_by,source_ref,valid_from,valid_until) VALUES(?,?,?,?,?,?,?,?,?,?)",
+       row,a.cell(),a.facility(),b.get("productCode"),b.get("testCode"),b.get("acceptedResultCode"),a.actor(),src,from,until);
+      default->jdbc.update("INSERT INTO medicuria_operations.blood_compat_policy(policy_id,cell_id,facility_id,product_code,recipient_group_code,unit_group_code,crossmatch_required,crossmatch_accepted_result,approved_by,source_ref,valid_from,valid_until) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+       row,a.cell(),a.facility(),b.get("productCode"),b.get("recipientGroupCode"),b.get("unitGroupCode"),b.get("crossmatchRequired"),b.get("crossmatchAcceptedResult"),a.actor(),src,from,until);
+     }
+    }
+   }
+   jdbc.update("UPDATE medicuria_operations.blood_policy_proposals SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,row_version=row_version+1 WHERE proposal_id=?",
+    d.approve()?"APPROVED":"REJECTED",a.actor(),d.note()==null?null:d.note().strip(),id);
+   return proposalReply(jdbc.queryForMap("SELECT proposal_id,status,row_version FROM medicuria_operations.blood_policy_proposals WHERE proposal_id=?",id));
+  });
+ }
+ public List<Map<String,Object>> proposals(OperationWorkflow.Actor a,int limit){
+  a.require("m15:read");
+  if(limit<1||limit>200)throw new WorkflowViolation("invalid_limit");
+  return scoped(a,()->{
+   List<Map<String,Object>> out=new ArrayList<>();
+   for(var p:jdbc.queryForList("SELECT proposal_id,kind,action,target_policy_id,body::text AS body,source_ref,valid_from,valid_until,proposed_by,proposed_at,status,decided_by,decided_at,decision_note,row_version "+
+     "FROM medicuria_operations.blood_policy_proposals WHERE cell_id=? AND facility_id=? ORDER BY proposed_at DESC,proposal_id LIMIT ?",a.cell(),a.facility(),limit)){
+    Map<String,Object> m=new LinkedHashMap<>();
+    m.put("proposalId",p.get("proposal_id").toString());m.put("kind",p.get("kind"));m.put("action",p.get("action"));
+    m.put("targetPolicyId",p.get("target_policy_id")==null?null:p.get("target_policy_id").toString());m.put("body",json.readValue((String)p.get("body"),Map.class));
+    m.put("sourceRef",p.get("source_ref"));m.put("validFrom",ts(p.get("valid_from")));m.put("validUntil",ts(p.get("valid_until")));
+    m.put("proposedBy",p.get("proposed_by").toString());m.put("proposedAt",ts(p.get("proposed_at")));m.put("status",p.get("status"));
+    m.put("decidedBy",p.get("decided_by")==null?null:p.get("decided_by").toString());m.put("decidedAt",ts(p.get("decided_at")));m.put("note",p.get("decision_note"));
+    m.put("version",((Number)p.get("row_version")).intValue());out.add(m);
+   }
+   return out;
+  });
+ }
+ /** Authority rows in force, for choosing what to revoke. */
+ public List<Map<String,Object>> policies(OperationWorkflow.Actor a){
+  a.require("m15:read");
+  return scoped(a,()->{
+   List<Map<String,Object>> out=new ArrayList<>();
+   String live=" WHERE cell_id=? AND facility_id=? AND revoked_at IS NULL ORDER BY valid_from DESC LIMIT 200";
+   for(var r:jdbc.queryForList("SELECT location_id AS id,storage_code AS label,valid_from,valid_until FROM medicuria_operations.blood_storage_locations"+live,a.cell(),a.facility()))out.add(row("STORAGE",r));
+   for(var r:jdbc.queryForList("SELECT policy_id AS id,product_code||' · '||test_code||' = '||accepted_result_code AS label,valid_from,valid_until FROM medicuria_operations.blood_screening_policy"+live,a.cell(),a.facility()))out.add(row("SCREENING",r));
+   for(var r:jdbc.queryForList("SELECT policy_id AS id,product_code||' · '||recipient_group_code||' ← '||unit_group_code||CASE WHEN crossmatch_required THEN ' · crossmatch '||crossmatch_accepted_result ELSE '' END AS label,valid_from,valid_until FROM medicuria_operations.blood_compat_policy"+live,a.cell(),a.facility()))out.add(row("COMPATIBILITY",r));
+   return out;
+  });
+ }
+ private static Map<String,Object> row(String kind,Map<String,Object> r){
+  Map<String,Object> m=new LinkedHashMap<>();m.put("kind",kind);m.put("policyId",r.get("id").toString());m.put("label",r.get("label"));m.put("validFrom",ts(r.get("valid_from")));m.put("validUntil",ts(r.get("valid_until")));return m;
+ }
+ private static String ts(Object v){return v instanceof java.sql.Timestamp t?t.toInstant().toString():v instanceof java.time.OffsetDateTime o?o.toInstant().toString():v==null?null:v.toString();}
+
  public PolicyStatus policyStatus(OperationWorkflow.Actor a){
   a.require("m15:read");
   return scoped(a,()->new PolicyStatus(

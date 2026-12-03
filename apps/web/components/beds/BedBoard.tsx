@@ -1,4 +1,5 @@
 "use client";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
 import {TransferCommandsPanel} from "../encounters/EncounterCommands";
@@ -41,6 +42,7 @@ function Field({label,value,onChange,id}:{label:string;value:string;onChange:(v:
  return <label className={styles.field} htmlFor={id}>{label}<input id={id} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
 }
 export function BedBoard({screen}:{screen:Screen}){
+ useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=dict[lang];
  const [wards,setWards]=useState<Ward[]>([]),[ward,setWard]=useState<string>(""),[beds,setBeds]=useState<Bed[]>([]),[bed,setBed]=useState<Bed|null>(null);
  const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
@@ -61,7 +63,8 @@ export function BedBoard({screen}:{screen:Screen}){
  useEffect(()=>{void load();},[load]);
  useEffect(()=>{const id=setInterval(()=>setTick(Date.now()),15000);return()=>clearInterval(id);},[]);
  const refresh=async()=>{await load();if(ward)await loadBeds(ward);};
- const feed=source&&projectionNotice(source.bedProjection,lang),read=source&&readNotice(source.asOf,source.readAt,tick,lang);
+ const at=(d:Date)=>showTime(d,{seconds:true});
+ const feed=source&&projectionNotice(source.bedProjection,lang,at),read=source&&readNotice(source.asOf,source.readAt,tick,lang,at);
  const chooseWard=async(id:string)=>{setWard(id);setBed(null);setBeds([]);if(id)await loadBeds(id);};
  const run=async(route:string,body:object)=>{
   if(busy)return;setBusy(true);setNotice("");

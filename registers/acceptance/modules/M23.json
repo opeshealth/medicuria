@@ -485,7 +485,7 @@
     }
   ],
   "missingFullSpecExtraction": true,
-  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached.",
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Update 2026-12-03 (claude/gaps-forms): M23-S03 maintenance interval form with second-person decision; the policy list shows the waiting proposal (MaintenancePgIntegrationTest). Every requirement remains unverified.",
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/M23.json",
     "extractedItems": 23,

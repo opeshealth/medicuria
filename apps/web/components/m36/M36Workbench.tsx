@@ -4,7 +4,10 @@ import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
-import {api,gatewayKey,ref,unitRe,uuid,str,when,type Row} from "../../lib/m36/client";
+import {api,gatewayKey,ref,unitRe,uuid,str,type Row} from "../../lib/m36/client";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+/** Facility time zone and format (M02 zone, M29 profile), never the browser clock. */
+const when=(v:unknown,_lang:string)=>typeof v==="string"&&!Number.isNaN(new Date(v).getTime())?showTime(v):"—";
 import styles from "./m36.module.css";
 
 import {screens,type Screen} from "../../lib/m36/screens";
@@ -433,6 +436,7 @@ function Diagnostics({t,lang}:{t:Dict;lang:Locale}){
 }
 
 export function M36Workbench({screen}:{screen:Screen}){
+ useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t:Dict=T[lang];
  const current=screens.find(s=>s.id===screen)!;
  return <section className={styles.root}>

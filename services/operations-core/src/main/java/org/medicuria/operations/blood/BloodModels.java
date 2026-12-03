@@ -22,4 +22,7 @@ public final class BloodModels {
  public record TraceView(long version,String action,String fromState,String toState,UUID actorId,UUID patientRef,Instant occurredAt){}
  /** Counts of CONFIGURED authority data so a screen can show an honest "not configured" empty state. */
  public record PolicyStatus(long storageLocations,long screeningRules,long compatibilityRules){}
+ /** M15 settings: a proposed authority row (ADD) or the revocation of one (REVOKE). Body keys depend on the kind; nothing is defaulted. */
+ public record PolicyProposal(UUID commandId,String kind,String action,UUID targetPolicyId,java.util.Map<String,Object> body,String sourceRef,String validFrom,String validUntil){}
+ public record PolicyDecision(int expectedVersion,boolean approve,String note){}
 }

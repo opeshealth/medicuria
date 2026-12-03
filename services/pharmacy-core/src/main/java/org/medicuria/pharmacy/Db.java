@@ -35,22 +35,38 @@ public class Db {
  final JsonMapper json;
  final TransactionTemplate tx;
  final Clock clock;
- final ZoneId zone;
+ /** The facility time zone belongs to M02 (M02-S05); MEDICURIA_PHARMACY_FACILITY_ZONE is only the fallback. */
+ final FacilityZones zones;
+ private final ThreadLocal<Optional<ZoneId>> current=new ThreadLocal<>();
  final PharmacyModuleGate gate;
  private final String expectedRole;
 
+ @org.springframework.beans.factory.annotation.Autowired
  public Db(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,Clock clock,PharmacyModuleGate gate,
-   @Value("${medicuria.pharmacy.db-runtime-role}")String role,@Value("${medicuria.pharmacy.facility-zone}")String zone){
+   @Value("${medicuria.pharmacy.db-runtime-role}")String role,@Value("${medicuria.pharmacy.facility-zone:}")String zone){
+  this(jdbc,json,manager,clock,gate,role,FacilityZones.from(System.getenv(),"MEDICURIA_PHARMACY_",zone,clock));
+ }
+ public Db(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,Clock clock,PharmacyModuleGate gate,String role,FacilityZones zones){
   if(!"medicuria_pharmacy_runtime".equals(role))throw new IllegalStateException("pharmacy_db_role_must_be_least_privileged");
-  this.jdbc=jdbc;this.json=json;this.tx=new TransactionTemplate(manager);this.clock=clock;this.gate=gate;this.expectedRole=role;this.zone=ZoneId.of(zone);
+  this.jdbc=jdbc;this.json=json;this.tx=new TransactionTemplate(manager);this.clock=clock;this.gate=gate;this.expectedRole=role;this.zones=zones;
  }
 
  public Instant now(){return clock.instant();}
  public OffsetDateTime ts(Instant i){return i==null?null:OffsetDateTime.ofInstant(i,ZoneOffset.UTC);}
- public LocalDate today(){return LocalDate.ofInstant(clock.instant(),zone);}
+ /** Inside {@link #scoped}: today in the facility zone resolved before the transaction opened. Without a zone the work stops; none is guessed. */
+ public LocalDate today(){
+  Optional<ZoneId> z=current.get();
+  if(z==null)throw new IllegalStateException("facility_zone_outside_scope");
+  return LocalDate.ofInstant(clock.instant(),z.orElseThrow(()->new Violation("facility_zone_not_configured")));
+ }
 
  public <T> T scoped(Actor actor,Supplier<T> op){
   gate.require();
+  Optional<ZoneId> outer=current.get();
+  current.set(outer!=null?outer:zones.read(actor.cell(),actor.facility()));
+  try{return inScope(actor,op);}finally{if(outer==null)current.remove();}
+ }
+ private <T> T inScope(Actor actor,Supplier<T> op){
   return Objects.requireNonNull(tx.execute(t->{
    Boolean safe=jdbc.queryForObject("SELECT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolbypassrls "+
     "AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication FROM pg_roles WHERE rolname=current_user",Boolean.class);

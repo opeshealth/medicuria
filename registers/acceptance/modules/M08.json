@@ -589,7 +589,7 @@
     }
   ],
   "missingFullSpecExtraction": true,
-  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. 3 December 2026, owner decisions 17 and 21: orders stay pinned to their formulary version, a recall or serious restriction holds them, and M30 answers are checked for age before commit. See docs/program/mega600/M08_ISSUE338_GAP_AND_EVIDENCE_2026-11-09.md.",
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. 3 December 2026, owner decisions 17 and 21: orders stay pinned to their formulary version, a recall or serious restriction holds them, and M30 answers are checked for age before commit. See docs/program/mega600/M08_ISSUE338_GAP_AND_EVIDENCE_2026-11-09.md. Update 2026-12-03 (claude/gaps-forms): M08-S04 settings form for the rule package and ticket policy through new closed BFF verbs; approval by a second person in the service (tests/m08_medication_web.test.mjs). Every requirement remains unverified.",
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/M08.json",
     "extractedItems": 32,

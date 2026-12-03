@@ -18,7 +18,7 @@ Screen: M29-S01 Facility hierarchy, the existing administration screen of the fa
 * The logo is PNG or JPEG, 18 KB at most, because the web proxy accepts 32 KB per request. SVG is refused because it can carry scripts.
 * The generic operations outbox needs an `items` row. The profile therefore uses its own append-only audit table, which the audit relay reads (`m29.facility-profile`), as procurement policy does.
 * Clinical settings can be proposed here but not activated here. The build tool refuses a register entry that tries.
-* M13, M20 and M23 have write APIs that their browser proxies refuse on purpose, with tests that keep it so. They are listed as gaps and were not opened.
+* M13, M20 and M23 had write APIs that their browser proxies refused on purpose. Branch claude/gaps-forms opened them for the settings forms only, with tests that pin each route.
 
 ## Settings
 
@@ -35,7 +35,7 @@ Screen: M29-S01 Facility hierarchy, the existing administration screen of the fa
 | m03.acuityPolicy | none | M03-S03 | gap | The screen reads the policy in force, but no screen can propose or review a version. |
 | m06.observationPolicy | none | M06-S03 | working | Versions are read per observation code on the owner screen. |
 | m07.safetyConfig | none | M07-S05 | working | One draft is read by its version. The API has no list. |
-| m08.ruleAndReleasePolicy | none | M08-S04 | gap | The service can propose and approve. There is no read API and no screen. |
+| m08.ruleAndReleasePolicy | none | M08-S04 | working | Proposed with an evidence reference; used only after another person approves it. |
 | m09.administrationPolicy | none | M09-S05 | working | One draft is read by its version. The API has no list. |
 | m10.taskPolicies | none | M10-S01 | form_here |  |
 | m11.config.ESCALATION_TIMER | none | M11-S01 | form_here |  |
@@ -47,10 +47,10 @@ Screen: M29-S01 Facility hierarchy, the existing administration screen of the fa
 | m12.config.SCREENING_PROTOCOL | none | M12-S02 | form_here |  |
 | m12.config.REPORT_TEMPLATE | none | M12-S06 | form_here |  |
 | m12.config.CRITICAL_FINDING_DEFINITION | none | M12-S06 | form_here |  |
-| m13.governedConfig | none | M13-S03 | gap | The API works, but the browser proxy deliberately refuses configuration writes (tests/m13_pharmacy_web.test.mjs). No form. |
+| m13.governedConfig | none | M13-S03 | working | The BFF forwards propose, review and retire; the service keeps maker-checker. |
 | m14.config | none | M14-S01 | form_here |  |
-| m15.compat | none | M15-S03 | gap | The API reports only how many rules exist. The database owner loads the content. There is no write API or form. |
-| m15.screening | none | M15-S02 | gap | The API reports only how many rules exist. The database owner loads the content. There is no write API or form. |
+| m15.compat | none | M15-S03 | working | Proposal, then a second person; approval writes the row (operations V210). |
+| m15.screening | none | M15-S02 | working | Proposal, then a second person; approval writes the row (operations V210). |
 | m17.packagesAndPathways | none | M17-S01 | working |  |
 | m18.portalCodes | none | M18-S07 | form_here |  |
 | m19.currencies | none | M19-S01 | working |  |
@@ -61,11 +61,11 @@ Screen: M29-S01 Facility hierarchy, the existing administration screen of the fa
 | m19.ledger-accounts | none | M19-S01 | working |  |
 | m19.system-accounts | none | M19-S01 | working |  |
 | m19.printTemplates | none | M19-S05 | form_here |  |
-| m20.payerRules | none | M20-S01 | gap | The API works, but the browser proxy deliberately refuses payer configuration (tests/m20_insurance_web.test.mjs). No form. |
+| m20.payerRules | none | M20-S01 | working | Rules change only on a suspended payer; another person puts it back in use. |
 | m21.procurementPolicy | none | M21-S01 | working |  |
 | m21.codeSets | none | M21-S01 | working |  |
 | m22.reorderLevels | none | M22-S01 | working |  |
-| m23.maintenancePolicy | Safe default per safety class | M23-S03 | gap | The API works and needs a second person, but the browser proxy deliberately refuses this write. No form. |
+| m23.maintenancePolicy | Safe default per safety class | M23-S03 | working | Proposal and second-person decision on M23-S03; only shorter than the safe default. |
 | m24.shiftTemplates | none | M24-S03 | working |  |
 | m24.payrollRuleSets | none | M24-S05 | working |  |
 | m28.suppressionPolicies | none | M28-S05 | working |  |
@@ -83,13 +83,13 @@ Screen: M29-S01 Facility hierarchy, the existing administration screen of the fa
 | m29.facilityProfile.email | none | M29-S01 | working |  |
 | m29.facilityProfile.logoBase64 | none | M29-S01 | working |  |
 | m31.templateDefinitions | none | M31-S02 | working |  |
-| m31.retentionCatalogue | none | M31-S06 | gap | Read only. There is no write API or form. |
+| m31.retentionCatalogue | none | M31-S06 | working | RETENTION_CODE items: draft, independent approval, publication. |
 | m32.retentionPolicies | none | M32-S05 | working |  |
 | m33.roleProfiles | none | M33-S03 | working |  |
 | m36.facilityPolicy | none | M36-S05 | working |  |
 | m37.settings | {"ackWindowMinutes": 30, "receiptWaitMinutes": 15, "defaultLocale": "en"} | M37-S03 | working |  |
 | m37.templates | none | M37-S03 | working | The API has no list of templates. |
-| m37.callbackKeys | none | M37-S04 | gap | No API reports whether it is set. |
+| m37.callbackKeys | none | M37-S03 | working | Shows only whether keys are set and how many; the keys stay in the secret store. |
 | m40.backupPolicies | none | M40-S03 | working |  |
 
 The M01 identityProof, M28 feed and M33 role profile rows describe branches claude/dec-identity and claude/dec-provisioning. They answer only after those branches are merged.
@@ -360,3 +360,27 @@ No allow-list entry is marked `to_fix`. Branches claude/dec-unhardcode and claud
 
 * The guard finds written forms: currency codes, zone names, phone numbers, hospital names, prices and durations with a unit. It does not find bare numbers passed by position, for example the defaults in `MaintenanceRules` or the per-minute rates in `NotificationConfig`.
 * Comments, tests and generated files are not scanned.
+
+## Settings forms added on 3 December (branch claude/gaps-forms)
+
+Each form sits on the module's existing screen. Every change needs a permission, carries the version it changes, is audited in the same transaction by the owner service, and is shown in English and French.
+
+| Module | Screen | What changes | Second person | Audit |
+| --- | --- | --- | --- | --- |
+| M08 | M08-S04 | Rule package and authorization ticket policy | Approver is not the proposer (clinical-core) | `medication_governed_config` versions |
+| M13 | M13-S03 | Product control, movement reasons, recipient and preparation checks, release timing | Reviewer is not the proposer | pharmacy audit in the same command |
+| M15 | M15-S02, M15-S03 | Storage locations, screening rules, compatibility rules, and their removal | Decider is not the proposer (database check) | `blood_policy_proposals` (V210), permanent |
+| M20 | M20-S01 | Payers and payer rules | Rules change only on a suspended payer; whoever changed them cannot put it back in use | insurance audit and outbox |
+| M23 | M23-S03 | Maintenance intervals per safety class | Approver is not the proposer | maintenance policy ledger |
+| M31 | M31-S06 | Retention codes and periods | Approval is independent; the catalogue refuses a publisher who created the code | item history |
+| M37 | M37-S03 | Nothing: shows whether receipt keys are set | not applicable | not applicable |
+
+Decisions, with their basis:
+* M03 triage clearance: M03 keeps no policy of its own. M19 owns the clearance policy (M19-S01, `m19_clearance_policies`, already a facility setting with a second person) and M03 asks M19 for the live answer. A second copy in M03 could disagree with billing. An emergency never waits for clearance; that rule is not a setting.
+* M15: the runtime could only read the authority tables. V210 lets it insert an approved row and set `revoked_at`, nothing else; the proposal table records who proposed, who decided and when, and cannot be changed or deleted afterwards. The bounds are the column formats of V090 and a validity window of at most about ten years. No test, result, group or crossmatch rule is suggested.
+* M20: payer rules are financial. Payer activation already needed a second person; a rule change on a payer in use could not be checked by anyone. Rule changes now need a suspended payer, and the person who changed rules since the last activation cannot activate it again.
+* M23: the policy list now also returns the proposal waiting for approval, so the reviewer sees what they approve.
+* Time zone: pharmacy-core and hr-payroll-core read the facility time zone from M02 (`FacilityZones`, as nutrition-core and analytics-core). `MEDICURIA_PHARMACY_FACILITY_ZONE` and `MEDICURIA_HR_FACILITY_ZONE` are only the fallback when M02 is not connected (`MEDICURIA_PHARMACY_SCHEDULING_*`, `MEDICURIA_HR_SCHEDULING_*`). Work that needs a zone stops when none is known; none is guessed.
+* Screens that showed the browser clock now use `showTime` with the facility zone: gate attendance, document print and signing, practitioner registry, signing settings, clinical read workspace, workspace overview, bed board, M36 devices. The patient portal (M18) still shows the browser clock because the patient session cannot read the staff facility profile.
+
+Migration versions used: operations-core V210 only. No clinical-core migration.

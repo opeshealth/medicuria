@@ -1,4 +1,5 @@
 "use client";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {operations} from "../../lib/signing/client";
@@ -18,6 +19,7 @@ function Codes({label,value,onChange}:{label:string;value:string[];onChange:(v:s
 }
 /** M31-S05, for the approving officer: who signs which document, countersignatures, provider and print branding of this facility. */
 export function SigningSettings(){
+ useFacilityProfile();
  const {locale,t,busy,notice,run}=useSigning();
  const [view,setView]=useState<View|null>(null);
  const [draft,setDraft]=useState<Settings|null>(null);
@@ -48,7 +50,7 @@ export function SigningSettings(){
  return <section className={styles.opsPanel} aria-labelledby="signing-settings" lang={locale}><h2 id="signing-settings">{t.settings}</h2><p>{t.settingsIntro}</p>
   <p>{t.secretStore}: <strong>{view.configured?t.secretSet:t.secretMissing}</strong> · {t.version} {view.version}</p>
   {view.pending&&<section aria-labelledby="pending-settings"><h3 id="pending-settings">{t.pending} ({t.version} {view.pending.version})</h3>
-   <p style={{overflowWrap:"anywhere"}}>{t.proposedBy}: {view.pending.mine?t.mine:view.pending.proposedBy} · {new Date(view.pending.proposedAt).toLocaleString(locale)}</p>
+   <p style={{overflowWrap:"anywhere"}}>{t.proposedBy}: {view.pending.mine?t.mine:view.pending.proposedBy} · {showTime(view.pending.proposedAt)}</p>
    <dl>{facts(view.pending.settings).map(([k,v],i)=><div key={i}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
    {view.pending.mine?<p>{t.otherApproves}</p>:<><button type="button" disabled={busy} onClick={()=>void decide(view.pending!.version,true)}>{t.approveSettings}</button>{" "}
     <button type="button" disabled={busy} onClick={()=>void decide(view.pending!.version,false)}>{t.reject}</button></>}</section>}

@@ -1,4 +1,5 @@
 "use client";
+import {showTime} from "../../lib/facility-profile";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import styles from "../../app/workforce/operations/operations.module.css";
@@ -25,7 +26,7 @@ export function useSigning(){
  };
  return {locale,t,busy,notice,setNotice,run};
 }
-const stamp=(v:string|null,locale:string)=>v?new Date(v).toLocaleString(locale):"—";
+const stamp=(v:string|null,_locale:string)=>v?showTime(v):"—";
 /** One-way revocation behind a disclosure, so that it is never a single click. */
 export function Revoke({t,reasons,busy,onRevoke}:{t:Record<string,string>;reasons:readonly string[];busy:boolean;onRevoke:(reason:string)=>void}){
  const [reason,setReason]=useState("");

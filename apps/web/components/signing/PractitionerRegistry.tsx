@@ -1,4 +1,5 @@
 "use client";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import type {FormEvent} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
@@ -14,6 +15,7 @@ type Details=Person&{credentials:Credential[];privileges:Privilege[]};
 const instant=(v:string)=>{if(!v)return "";const d=new Date(v);return Number.isFinite(d.getTime())?d.toISOString():null;};
 /** M33-S04: M05 practitioner registry, credentials verified by a second person, and the privileges that rest on them. The server decides who may do what. */
 export function PractitionerRegistry(){
+ useFacilityProfile();
  const {locale,t,busy,notice,setNotice,run}=useSigning();
  const [people,setPeople]=useState<Person[]|null>(null);
  const [refused,setRefused]=useState("");
@@ -41,7 +43,7 @@ export function PractitionerRegistry(){
  const input=(name:string,label:string,more:Record<string,unknown>={})=><label className={styles.opsField}><span>{label}</span><input name={name} required autoComplete="off" {...more}/></label>;
  const code={pattern:"[A-Z][A-Z0-9_]{2,63}",maxLength:64};
  const period=<>{input("validFrom",t.validFrom,{type:"datetime-local"})}{input("validUntil",t.validUntil,{type:"datetime-local",required:false})}</>;
- const when=(v:string|null)=>v?new Date(v).toLocaleString(locale):"—";
+ const when=(v:string|null)=>v?showTime(v):"—";
  const usable=detail?.credentials.filter(c=>c.status==="VERIFIED")??[];
  return <section className={styles.opsPanel} aria-labelledby="practitioner-registry" lang={locale}><h2 id="practitioner-registry">{t.registry}</h2><p>{t.registryIntro}</p>
   <div role="status" aria-live="polite">{notice&&<p className={styles.opsAlert}>{notice}</p>}</div>

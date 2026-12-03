@@ -1,12 +1,13 @@
-/** M20 browser BFF. Every route and query key is allow-listed. Payer configuration (rules, code sets, activation) is NOT reachable from the browser. */
+/** M20 browser BFF. Every route and query key is allow-listed. Payer settings (create, rules, status) are reachable only for the M20-S01 settings form; the service
+ * enforces m20:configure / m20:payer_activate, refuses rule changes on a payer in use and needs a second person to put it back in use. */
 const uuid="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 export const CLAIM_STATUSES=["DRAFT","VALIDATED","SUBMITTED","ADJUDICATED","APPEALED","SETTLED","CANCELLED"];
 export const AUTH_STATUSES=["DRAFT","SUBMITTED","APPROVED","DENIED","EXPIRED","CANCELLED"];
 const reads=new RegExp("^(rules|eligibility|authorization|auth-history|claim|claim-history)/"+uuid+"$");
 const plainReads=new Set(["payers","coverages","authorizations","claims"]);
-const idWrites=new RegExp("^(auth-submit|auth-decision|claim-revise|claim-validate|claim-submit|claim-cancel|adjudication|adjudication-confirm|appeal|appeal-decision|settlement|coverage-end)/"+uuid+"$");
+const idWrites=new RegExp("^(payer-status|rule-add|rule-retire|auth-submit|auth-decision|claim-revise|claim-validate|claim-submit|claim-cancel|adjudication|adjudication-confirm|appeal|appeal-decision|settlement|coverage-end)/"+uuid+"$");
 const closeWrite=new RegExp("^auth-close/"+uuid+"/(cancel|expire)$");
-const plainWrites=new Set(["coverage-create","eligibility-record","auth-create","claim-prepare"]);
+const plainWrites=new Set(["payer-create","coverage-create","eligibility-record","auth-create","claim-prepare"]);
 export function validSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=3&&
   parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
@@ -15,7 +16,7 @@ export function policy(method:"GET"|"POST",route:string){
  return method==="GET"?plainReads.has(route)||reads.test(route):plainWrites.has(route)||idWrites.test(route)||closeWrite.test(route);
 }
 const base="/api/v1/insurance";
-const postMap:Record<string,string>={"auth-submit":"/authorizations/#/submit","auth-decision":"/authorizations/#/decision","claim-revise":"/claims/#/revise",
+const postMap:Record<string,string>={"payer-status":"/payers/#/status","rule-add":"/payers/#/rules","rule-retire":"/rules/#/retire","auth-submit":"/authorizations/#/submit","auth-decision":"/authorizations/#/decision","claim-revise":"/claims/#/revise",
  "claim-validate":"/claims/#/validate","claim-submit":"/claims/#/submit","claim-cancel":"/claims/#/cancel","coverage-end":"/coverages/#/end",
  "appeal":"/claims/#/appeals","settlement":"/claims/#/settlement","adjudication":"/claims/#/adjudications",
  "adjudication-confirm":"/adjudications/#/confirm","appeal-decision":"/appeals/#/decision"};
@@ -23,7 +24,7 @@ const getMap:Record<string,string>={"rules":"/payers/#/rules","eligibility":"/co
  "auth-history":"/authorizations/#/history","claim":"/claims/#","claim-history":"/claims/#/history"};
 export function upstreamRoute(route:string):string|null{
  if(["payers","coverages","authorizations","claims"].includes(route))return base+"/"+route;
- const plain:Record<string,string>={"coverage-create":"/coverages","eligibility-record":"/eligibility","auth-create":"/authorizations","claim-prepare":"/claims"};
+ const plain:Record<string,string>={"payer-create":"/payers","coverage-create":"/coverages","eligibility-record":"/eligibility","auth-create":"/authorizations","claim-prepare":"/claims"};
  if(plain[route])return base+plain[route];
  let m=route.match(new RegExp("^auth-close/("+uuid+")/(cancel|expire)$"));
  if(m)return base+"/authorizations/"+m[1]+"/"+m[2];

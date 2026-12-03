@@ -216,6 +216,11 @@ public class InsuranceStore{
    String from=(String)p.get("status");
    if("ACTIVE".equals(target)){
     if(a.id().equals(p.get("created_by")))throw new Problem("independent_checker_required");
+    // Second person for financial rules: whoever added or retired a rule since the payer was last put in use cannot put it back in use.
+    Long mine=jdbc.queryForObject("SELECT count(*) FROM medicuria_insurance.audit_events e WHERE e.cell_id=? AND e.facility_id=? AND e.aggregate_id=? AND e.actor_id=? "+
+     "AND e.action IN ('payer.rule_added','payer.rule_retired') AND e.occurred_at>coalesce((SELECT max(x.occurred_at) FROM medicuria_insurance.audit_events x "+
+     "WHERE x.cell_id=e.cell_id AND x.facility_id=e.facility_id AND x.aggregate_id=e.aggregate_id AND x.action='payer.active'),'-infinity'::timestamptz)",Long.class,a.cell(),a.facility(),payer,a.id());
+    if(mine!=null&&mine>0)throw new Problem("independent_checker_required");
     if(countRules(a,payer,"CODE")==0)throw new Problem("payer_rules_not_configured");
    }
    if("DRAFT".equals(from)&&"SUSPENDED".equals(target)||from.equals(target))throw new Problem("invalid_transition");
@@ -233,7 +238,8 @@ public class InsuranceStore{
   if(description!=null&&description.length()>240)throw new Problem("invalid_request");
   Map<String,Object> payload=new LinkedHashMap<>();payload.put("p",payer);payload.put("k",kind);payload.put("s",system);payload.put("c",code);payload.put("a",requiresAuthorization);
   return command(a,key,"rule.add",payload,()->{
-   lock(a,"payers",id(payer));
+   var p=lock(a,"payers",id(payer));
+   if("ACTIVE".equals(p.get("status")))throw new Problem("payer_active_suspend_first");
    if(rule(a,payer,kind,system,code))throw new Problem("duplicate_entry");
    UUID id=UUID.randomUUID();
    jdbc.update("INSERT INTO medicuria_insurance.payer_rules(id,cell_id,facility_id,payer_id,rule_kind,code_system,code,description,requires_authorization,created_by) VALUES(?,?,?,?,?,?,?,?,?,?)",
@@ -246,6 +252,7 @@ public class InsuranceStore{
   return command(a,key,"rule.retire",Map.of("id",id(rule)),()->{
    var r=lock(a,"payer_rules",rule);
    if(r.get("retired_at")!=null)throw new Problem("invalid_transition");
+   if("ACTIVE".equals(lock(a,"payers",(UUID)r.get("payer_id")).get("status")))throw new Problem("payer_active_suspend_first");
    jdbc.update("UPDATE medicuria_insurance.payer_rules SET retired_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",rule,a.cell(),a.facility());
    event(a,key,"PAYER",(UUID)r.get("payer_id"),null,"RULE",1,"rule_retired");return ok(200,rule,"RETIRED",1);
   });

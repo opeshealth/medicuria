@@ -27,4 +27,4 @@ medicuria:
     issuer: ${MEDICURIA_PHARMACY_OIDC_ISSUER}
     audience: ${MEDICURIA_PHARMACY_OIDC_AUDIENCE}
     db-runtime-role: ${MEDICURIA_PHARMACY_DB_RUNTIME_ROLE:medicuria_pharmacy_runtime}
-    facility-zone: ${MEDICURIA_PHARMACY_FACILITY_ZONE}
+    facility-zone: ${MEDICURIA_PHARMACY_FACILITY_ZONE:}

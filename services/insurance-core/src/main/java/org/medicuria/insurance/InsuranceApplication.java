@@ -90,7 +90,7 @@ public class InsuranceApplication{
     case "grant_denied","permission_denied","independent_checker_required"->403;
     case "not_found"->404;
     case "invalid_transition","stale_version","idempotency_collision","appeal_already_open",
-         "already_settled","duplicate_entry"->409;
+         "already_settled","duplicate_entry","payer_active_suspend_first"->409;
     case "db_role_denied","billing_ledger_unavailable","payer_endpoint_not_configured","payer_gateway_failed"->503;
     default->422;
    };

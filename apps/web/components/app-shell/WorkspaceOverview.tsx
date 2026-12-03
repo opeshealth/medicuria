@@ -1,4 +1,5 @@
 "use client";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {workspaceNavigationIntent} from "../../lib/app-shell/navigation-intent";
@@ -40,7 +41,7 @@ export function OverviewContent({lang,registry,analytics,data}:{lang:Lang;regist
  const status=(p:Phase)=>p==="ready"?null:<p role="status">{t[p]}</p>;
  return <div className={styles.overviewGrid}>
   {registry&&<section className={styles.overviewPanel} aria-labelledby="overview-patients"><h3 id="overview-patients">{t.registry}</h3><p className={styles.description}>{t.page}</p>{data.registry.phase!=="ready"?status(data.registry.phase):<><dl className={styles.pageCounts}><div><dt>{t.records}</dt><dd>{data.registry.count}</dd></div><div><dt>{t.verified}</dt><dd>{data.registry.verified}</dd></div><div><dt>{t.provisional}</dt><dd>{data.registry.provisional}</dd></div></dl>{data.registry.count===0&&<p>{t.pageEmpty}</p>}{patientRoute&&<Link className={styles.overviewLink} href={patientRoute} onClick={event=>workspaceNavigationIntent(event,patientRoute)}>{t.open}</Link>}</>}</section>}
-  {analytics&&<section className={styles.overviewPanel} aria-labelledby="overview-indicators"><h3 id="overview-indicators">{t.analytics}</h3>{data.analytics.phase!=="ready"?status(data.analytics.phase):!data.analytics.tiles?.length?<p role="status">{t.empty}</p>:<ul className={styles.indicatorList}>{data.analytics.tiles.map(row=><li key={row.metricKey}><h4>{lang==="fr"?row.nameFr:row.nameEn}</h4><strong className={styles.figure}>{showValue(row,lang)}</strong><p>{enumLabel(lang,"state",row.state)}{row.stale?" · "+t.stale:""}</p><p className={styles.description}>{t.period}: {row.periodStart} → {row.periodEnd}</p><p className={styles.description}>{t.computed}: {new Date(row.computedAt).toLocaleString(lang==="fr"?"fr-FR":"en-GB")}</p></li>)}</ul>}</section>}
+  {analytics&&<section className={styles.overviewPanel} aria-labelledby="overview-indicators"><h3 id="overview-indicators">{t.analytics}</h3>{data.analytics.phase!=="ready"?status(data.analytics.phase):!data.analytics.tiles?.length?<p role="status">{t.empty}</p>:<ul className={styles.indicatorList}>{data.analytics.tiles.map(row=><li key={row.metricKey}><h4>{lang==="fr"?row.nameFr:row.nameEn}</h4><strong className={styles.figure}>{showValue(row,lang)}</strong><p>{enumLabel(lang,"state",row.state)}{row.stale?" · "+t.stale:""}</p><p className={styles.description}>{t.period}: {row.periodStart} → {row.periodEnd}</p><p className={styles.description}>{t.computed}: {showTime(row.computedAt)}</p></li>)}</ul>}</section>}
  </div>;
 }
 const loadingOverview=():OverviewState=>({registry:{phase:"loading"},analytics:{phase:"loading"}});
@@ -50,6 +51,7 @@ export function visibleOverviewData(snapshot:{context:ShellState|null;value:Over
  return snapshot.context===context?snapshot.value:loadingOverview();
 }
 export function WorkspaceOverview({lang,registry,analytics,context}:{lang:Lang;registry:boolean;analytics:boolean;context:ShellState}){
+ useFacilityProfile();
  const [snapshot,setSnapshot]=useState<{context:ShellState|null;value:OverviewState}>({context:null,value:loadingOverview()}),[refresh,setRefresh]=useState(0);const epoch=useRef(0);
  useEffect(()=>{const current=++epoch.current,controller=new AbortController();setSnapshot({context,value:loadingOverview()});void readWorkspaceOverview(registry,analytics,controller.signal).then(value=>{if(epoch.current===current&&!controller.signal.aborted)setSnapshot({context,value});}).catch(()=>{if(epoch.current===current&&!controller.signal.aborted)setSnapshot({context,value:{registry:{phase:"unavailable"},analytics:{phase:"unavailable"}}});});return()=>{epoch.current++;controller.abort();};},[context,registry,analytics,refresh]);
  if(!registry&&!analytics)return null;

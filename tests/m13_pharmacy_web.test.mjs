@@ -5,7 +5,7 @@ import * as ph from "../apps/web/lib/pharmacy/proxy-policy.ts";
 const read=p=>readFileSync(p,"utf8");
 const root="apps/web/";
 const ID="0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
-const NOT_BROWSER=new Set(["post /config/{kind}","post /config/versions/{id}/review","post /config/versions/{id}/retire","put /feed/orders/{order}","post /feed/stop-requests","post /exceptions/sweep"]);
+const NOT_BROWSER=new Set(["put /feed/orders/{order}","post /feed/stop-requests","post /exceptions/sweep"]);
 
 test("the pharmacy BFF is dark by default and needs BOTH settings",()=>{
  assert.equal(ph.pharmacyModuleState({}),"module_not_authorized");
@@ -45,9 +45,11 @@ test("the BFF allows exactly the documented browser routes",()=>{
   assert.ok(ph.policy(method.toUpperCase(),concrete),method+" "+concrete);
   assert.equal(ph.upstreamRoute(concrete),base+concrete);
  }
- assert.equal(browser,29);
- for(const r of ["feed/orders/"+ID,"feed/stop-requests","exceptions/sweep","config/versions/"+ID+"/review","config/PRODUCT_CONTROL/x","dispenses/"+ID+"/purge","dispenses/not-a-uuid","../queue","dispenses//handover"])assert.ok(!ph.policy("POST",r)&&!ph.policy("GET",r),r);
- assert.ok(!ph.policy("POST","config/PRODUCT_CONTROL"),"configuration is authored by service clients under maker-checker, not this screen");
+ assert.equal(browser,32);
+ for(const r of ["feed/orders/"+ID,"feed/stop-requests","exceptions/sweep","config/versions/"+ID+"/purge","config/versions/nope/review","config/PRODUCT_CONTROL/x","dispenses/"+ID+"/purge","dispenses/not-a-uuid","../queue","dispenses//handover"])assert.ok(!ph.policy("POST",r)&&!ph.policy("GET",r),r);
+ // Settings form on M13-S03 (gaps-forms): propose, independent review and retire go through the BFF; the service keeps maker-checker and the audit.
+ for(const r of ["config/PRODUCT_CONTROL","config/RELEASE_TIMING","config/versions/"+ID+"/review","config/versions/"+ID+"/retire"])assert.ok(ph.policy("POST",r),r);
+ assert.ok(!ph.policy("POST","config/lower_case")&&!ph.policy("POST","config/versions/"+ID));
  assert.ok(ph.validSegments(["dispenses",ID,"handover"])&&!ph.validSegments([])&&!ph.validSegments(["..",ID])&&!ph.validSegments(["a","b","c","d","e"]));
  assert.equal(ph.scopedQuery("GET",new URLSearchParams("x=1")),null);
 });
@@ -81,4 +83,16 @@ test("S01 queue opens S02 with the selected order held in memory (never in the U
  assert.match(ui,/function takeOrder\(\)[^\n]*handoff=null/,"the hand-off is read once");
  assert.ok(ui.includes('<Link href="/workforce/clinical/M13-S01">{t.backToQueue}</Link>'));
  assert.ok(ui.includes("Back to the dispensing queue")&&ui.includes("Retour à la file de dispensation"));
+});
+
+test("M13-S03 carries the bilingual settings form; values are built exactly as the service validates and nothing is pre-filled",async()=>{
+ const ui=read(root+"components/pharmacy/PharmacySettings.tsx");
+ assert.ok(read(root+"components/pharmacy/PharmacyWorkbench.tsx").includes('num==="S03"&&<><Release {...p}/><PharmacySettings'));
+ for(const needed of ["Pharmacy settings","Paramètres de la pharmacie","config/versions/","/review","sourceCitation"])assert.ok(ui.includes(needed),needed);
+ const {pharmacySettingBody}=await import("../apps/web/lib/pharmacy/settings.ts");
+ assert.deepEqual(pharmacySettingBody("RELEASE_TIMING",{unconfirmed:"300",escalation:"900"}),{unconfirmedExceptionSeconds:300,escalationSeconds:900});
+ assert.equal(pharmacySettingBody("RELEASE_TIMING",{unconfirmed:"0",escalation:"900"}),null);
+ assert.deepEqual(pharmacySettingBody("MOVEMENT_REASONS",{codes:"DAMAGED, EXPIRED"}),{codes:["DAMAGED","EXPIRED"]});
+ assert.equal(pharmacySettingBody("MOVEMENT_REASONS",{codes:"bad code"}),null);
+ assert.equal(pharmacySettingBody("PRODUCT_CONTROL",{maxQty:"",unit:"tab"}),null);
 });

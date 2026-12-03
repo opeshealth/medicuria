@@ -8,6 +8,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import {bff,uuid} from "../../lib/clinical-bff";
 import styles from "./pharmacy.module.css";
+import {PharmacySettings} from "./PharmacySettings";
 /**
  * M13 pharmacy screens S01-S07 (GATED BUILD, Issue #71: DO NOT ENABLE until the independent sign-off). Every action goes through /api/pharmacy/proxy, which answers
  * 503 module_not_authorized until enabled and authorised and 503 cell_not_integrated until a trusted origin exists; the screen then shows an unavailable state.
@@ -115,7 +116,7 @@ export function PharmacyWorkbench({screen}:{screen:Screen}){
   <ListReadContext.Provider value={reads}>{!blocked&&<fieldset key={screen} disabled={busy} className={styles.content}>
   {num==="S01"&&<Queue {...p}/>}
   {num==="S02"&&<Workbench {...p}/>}
-  {num==="S03"&&<Release {...p}/>}
+  {num==="S03"&&<><Release {...p}/><PharmacySettings lang={lang} get={get} post={post} busy={busy} setNotice={setNotice}/></>}
   {num==="S04"&&<HandoverScreen {...p}/>}
   {num==="S05"&&<Exceptions {...p}/>}
   {num==="S06"&&<Stock {...p}/>}

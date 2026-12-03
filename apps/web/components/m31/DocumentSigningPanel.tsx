@@ -1,4 +1,5 @@
 "use client";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import styles from "../../app/workforce/operations/operations.module.css";
@@ -19,6 +20,7 @@ type Pending={path:string;key:string;commandId:string};
  * bytes it displays, and only those bytes can be signed. An amendment takes its digest from the stored content; none is typed.
  */
 export function DocumentSigningPanel(){
+ useFacilityProfile();
  const [locale]=useShellLanguage();
  const t=STRINGS[locale],n=SIGNING[locale];
  const [rows,setRows]=useState<ArchiveRow[]>([]);
@@ -151,7 +153,7 @@ export function DocumentSigningPanel(){
    <div className={styles.opsTableWrap} role="region" aria-label={t.lineage} tabIndex={0}>
     <table className={styles.opsTable}><thead><tr><th scope="col">{t.version}</th><th scope="col">{t.status}</th><th scope="col">{t.digest}</th><th scope="col">{t.recorded}</th></tr></thead>
      <tbody>{detail.versions.map(v=><tr key={v.documentVersion}><td>{v.documentVersion}</td><td>{t[v.disposition]||v.disposition}</td>
-      <td title={v.contentDigest}>{v.contentDigest.slice(0,12)}…</td><td>{new Date(v.recordedAt).toLocaleString(locale)}</td></tr>)}</tbody></table></div>
+      <td title={v.contentDigest}>{v.contentDigest.slice(0,12)}…</td><td>{showTime(v.recordedAt)}</td></tr>)}</tbody></table></div>
    <SignatureTable rows={signatures} onRevoked={()=>void open(detail.itemId)}/></>}
   <SignerKeys/>
   <SigningSettings/>

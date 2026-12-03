@@ -130,3 +130,10 @@ test("M37: the loading label is localized, one language at a time",async()=>{
   assert.match(src,new RegExp(' fr:\\{language:"Langue",refresh:"Actualiser",[^\\n]*\\b'+key+':"'),"French defines "+key);
  }
 });
+test("M37-S03 shows only whether receipt keys are set; the proxy reads that status and nothing writes it",()=>{
+ const proxy=readFileSync("apps/web/app/api/operations/proxy/[...segments]/route.ts","utf8");
+ const ui=readFileSync("apps/web/components/notifications/NotificationWorkbench.tsx","utf8");
+ assert.ok(proxy.split(/\r?\n/).some(l=>l.startsWith("extraGet.push(")&&l.includes("M37")&&l.endsWith("receipt-keys$/);")),"read-only route");
+ assert.ok(!/m37Settings=.*receipt-keys/.test(proxy),"never writable");
+ for(const s of ['"connectors/M37/receipt-keys"',"Receipt keys are set","Les clés de reçu sont définies","Receipt keys are not set","Les clés de reçu ne sont pas définies"])assert.ok(ui.includes(s),s);
+});

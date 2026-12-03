@@ -8,6 +8,7 @@ import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {api,uuid,hex,ident,parseServices,parseEvidence,type Row} from "../../lib/insurance/client";
 import styles from "./insurance.module.css";
+import {PayerSettings} from "./PayerSettings";
 export type Screen="M20-S01"|"M20-S02"|"M20-S03"|"M20-S04"|"M20-S05"|"M20-S06";
 type Locale="en"|"fr";
 const screens:{id:Screen;en:string;fr:string}[]=[
@@ -247,6 +248,7 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
   </div>}
   {state==="ready"&&<div className={styles.panel}>
    {screen==="M20-S01"&&<>
+    <PayerSettings lang={lang} busy={busy} setBusy={setBusy} setNotice={setNotice}/>
     <h2>{t.coverageCreate}</h2>
     <form onSubmit={e=>{e.preventDefault();createCoverage();}}><div className={styles.grid}>
      <Field label={t.patient} value={form.patientRef} onChange={change("patientRef")}/><Field label={t.payer} value={form.payerId} onChange={change("payerId")}/>

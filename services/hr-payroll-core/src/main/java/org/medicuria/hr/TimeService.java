@@ -39,7 +39,7 @@ public class TimeService {
  public record HolidayRequest(LocalDate date,String name){}
  public record LeaveRequestIn(UUID staffId,UUID leaveTypeId,LocalDate fromDate,LocalDate toDate){}
 
- LocalDate today(){return LocalDate.ofInstant(db.clock.instant(),db.zone);}
+ LocalDate today(){return LocalDate.ofInstant(db.clock.instant(),db.zone());}
 
  private Map<String,Object> gateAuthority(){
   var rows=db.rows("SELECT witness_origin,signing_public_key FROM medicuria_hr.gate_authorities");
@@ -119,7 +119,7 @@ public class TimeService {
     visit=(UUID)visits.getFirst().get("id");
     Instant entered=Instant.parse((String)visits.getFirst().get("enteredAt"));
     if(!now.isAfter(entered))throw new Violation("invalid_transition");
-    UUID att=persistAttendance(a,cmd,new AttendanceRequest(employee,entered.atZone(db.zone).toLocalDate(),entered,now,"DEVICE",null),null,"DEVICE");
+    UUID att=persistAttendance(a,cmd,new AttendanceRequest(employee,entered.atZone(db.zone()).toLocalDate(),entered,now,"DEVICE",null),null,"DEVICE");
     db.jdbc.update("UPDATE medicuria_hr.gate_visits SET exited_at=?,exit_gate=?,exit_witness=?,exit_method=?,attendance_id=? WHERE id=?",
      Timestamp.from(now),gate,a.id(),scan.method(),att,visit);
    }
@@ -131,10 +131,11 @@ public class TimeService {
 
  public Map<String,Object> myWorkday(Actor a,LocalDate date){
   a.require(Perm.SELF_WORKDAY_READ);
-  LocalDate day=date==null?today():date;
+  java.time.ZoneId zone=db.zone(a);
+  LocalDate day=date==null?LocalDate.ofInstant(db.clock.instant(),zone):date;
   if(day.getYear()<1||day.getYear()>9999)throw new Violation("invalid_attendance");
-  Instant start=day.atStartOfDay(db.zone).toInstant();
-  Instant end=day.plusDays(1).atStartOfDay(db.zone).toInstant();
+  Instant start=day.atStartOfDay(zone).toInstant();
+  Instant end=day.plusDays(1).atStartOfDay(zone).toInstant();
   return db.scoped(a,()->{
    // One statement gives the identity binding, published roster and attendance the same database snapshot.
    var rows=db.rows("""
@@ -172,7 +173,7 @@ public class TimeService {
     if("shift".equals(row.get("kind")))shifts.add(entry);else attendance.add(entry);
    }
    var summary=rows.getFirst();
-   return m("staffNumber",summary.get("staffNumber"),"date",day.toString(),"timeZone",db.zone.getId(),"shifts",shifts,"attendance",attendance,
+   return m("staffNumber",summary.get("staffNumber"),"date",day.toString(),"timeZone",zone.getId(),"shifts",shifts,"attendance",attendance,
     "lastGate",summary.get("enteredAt")==null?null:m("enteredAt",summary.get("enteredAt"),"exitedAt",summary.get("exitedAt")),
     "witnessOrigin",summary.get("witnessOrigin"));
   });
@@ -257,7 +258,7 @@ public class TimeService {
    if(r.date().isBefore(LocalDate.parse((String)ro.get("periodStart")))||r.date().isAfter(LocalDate.parse((String)ro.get("periodEnd"))))throw new Violation("roster_conflict",List.of("OUTSIDE_PERIOD"));
    List<Map<String,Object>> tp=db.rows("SELECT start_time,duration_minutes FROM medicuria_hr.shift_templates WHERE id=?",r.templateId());
    if(tp.isEmpty())throw new Violation("not_found");
-   Instant start=LocalDateTime.of(r.date(),LocalTime.parse(String.valueOf(tp.getFirst().get("startTime")))).atZone(db.zone).toInstant();
+   Instant start=LocalDateTime.of(r.date(),LocalTime.parse(String.valueOf(tp.getFirst().get("startTime")))).atZone(db.zone()).toInstant();
    Instant end=start.plus(Duration.ofMinutes(((Number)tp.getFirst().get("durationMinutes")).longValue()));
    if(r.staffId()!=null){
     List<Map<String,Object>> st=db.rows("SELECT status FROM medicuria_hr.staff WHERE id=?",r.staffId());
@@ -307,7 +308,7 @@ public class TimeService {
   for(Map<String,Object> s:db.rows("SELECT s.staff_id,s.starts_at,s.ends_at FROM medicuria_hr.roster_shifts s JOIN medicuria_hr.rosters r ON r.id=s.roster_id "+
     "WHERE s.staff_id IN (SELECT staff_id FROM medicuria_hr.roster_shifts WHERE roster_id=? AND staff_id IS NOT NULL) AND (s.roster_id=? OR (r.status='PUBLISHED' AND NOT (r.department_id=? AND r.period_start=?))) "+
     "AND s.starts_at>=?::timestamptz-interval '2 days' AND s.starts_at<=?::timestamptz+interval '3 days'",rosterId,rosterId,dep,Date.valueOf(from),
-    Timestamp.from(from.atStartOfDay(db.zone).toInstant()),Timestamp.from(to.atStartOfDay(db.zone).toInstant())))
+    Timestamp.from(from.atStartOfDay(db.zone()).toInstant()),Timestamp.from(to.atStartOfDay(db.zone()).toInstant())))
    shifts.add(new Domain.Shift((UUID)s.get("staffId"),Instant.parse((String)s.get("startsAt")),Instant.parse((String)s.get("endsAt"))));
   List<String> out=new ArrayList<>(Domain.rosterProblems(shifts,minRest));
   for(Map<String,Object> s:db.rows("SELECT id FROM medicuria_hr.roster_shifts WHERE roster_id=? AND overtime AND overtime_authorized_by IS NULL",rosterId))out.add("OVERTIME_NOT_AUTHORIZED:"+s.get("id"));
@@ -315,7 +316,7 @@ public class TimeService {
   for(Map<String,Object> c:db.rows("SELECT template_id,min_staff FROM medicuria_hr.coverage_requirements WHERE department_id=?",dep))req.put((UUID)c.get("templateId"),((Number)c.get("minStaff")).intValue());
   List<Object[]> assigned=new ArrayList<>();
   for(Map<String,Object> s:db.rows("SELECT template_id,starts_at FROM medicuria_hr.roster_shifts WHERE roster_id=? AND staff_id IS NOT NULL",rosterId))
-   assigned.add(new Object[]{s.get("templateId"),Instant.parse((String)s.get("startsAt")).atZone(db.zone).toLocalDate()});
+   assigned.add(new Object[]{s.get("templateId"),Instant.parse((String)s.get("startsAt")).atZone(db.zone()).toLocalDate()});
   out.addAll(Domain.coverageGaps(req,assigned,from,to));
   Collections.sort(out);
   return out;
@@ -388,12 +389,12 @@ public class TimeService {
    // approved_by/approved_at = the independent roster reviewer (never the roster creator): the issuer needs a maker-checker identity and must refuse approved_by = actor_id
    List<Map<String,Object>> rows=db.rows("SELECT st.user_ref AS actor_id,s.id AS shift_id,r.id AS roster_id,r.revision,r.period_start,s.starts_at,s.ends_at,r.reviewed_by AS approved_by,r.reviewed_at AS approved_at "+
     from+"AND st.status='ACTIVE' AND (NOT s.overtime OR s.overtime_authorized_by IS NOT NULL) AND NOT "+leave+" AND r.reviewed_by IS DISTINCT FROM st.user_ref ORDER BY st.user_ref,s.starts_at",
-    lo,hi,db.zone.getId(),db.zone.getId());
+    lo,hi,db.zone().getId(),db.zone().getId());
    // shifts on a PUBLISHED roster that are deliberately NOT authorised, with a closed reason code, so an issuer can revoke an existing grant and explain why
    List<Map<String,Object>> withheld=db.rows("SELECT st.user_ref AS actor_id,s.id AS shift_id,r.id AS roster_id,r.revision,s.starts_at,s.ends_at,"+
     "CASE WHEN st.status<>'ACTIVE' THEN 'STAFF_NOT_ACTIVE' WHEN "+leave+" THEN 'ON_APPROVED_LEAVE' WHEN r.reviewed_by IS NOT DISTINCT FROM st.user_ref THEN 'SELF_REVIEWED' ELSE 'OVERTIME_NOT_AUTHORIZED' END AS reason "+
     from+"AND (st.status<>'ACTIVE' OR "+leave+" OR r.reviewed_by IS NOT DISTINCT FROM st.user_ref OR (s.overtime AND s.overtime_authorized_by IS NULL)) ORDER BY st.user_ref,s.starts_at",
-    db.zone.getId(),db.zone.getId(),lo,hi,db.zone.getId(),db.zone.getId());
+    db.zone().getId(),db.zone().getId(),lo,hi,db.zone().getId(),db.zone().getId());
    rows=snake(rows);withheld=snake(withheld);   // the published contract (and the M25 ShiftAuthorityFeed parser) is snake_case
    return m("generatedAt",now.toString(),"horizonMinutes",horizonMinutes,"validForSeconds",300,"source","M24_PUBLISHED_ROSTER","carriesPermissions",false,
     "snapshotDigest",digest(rows,withheld),"shifts",rows,"withheld",withheld);

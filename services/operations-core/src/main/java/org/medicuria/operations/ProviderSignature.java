@@ -23,6 +23,7 @@ public final class ProviderSignature {
    if(!e.getKey().matches("[A-Za-z0-9_-]{1,40}")||e.getValue().length<32)throw new IllegalArgumentException("weak_key");
   this.keys=Map.copyOf(keysById);this.skew=skew;
  }
+ public int keyCount(){return keys.size();}
  public static String sign(byte[] key,String provider,UUID cell,UUID facility,long epochSeconds,byte[] body){
   try{
    Mac mac=Mac.getInstance("HmacSHA256");mac.init(new SecretKeySpec(key,"HmacSHA256"));

@@ -170,8 +170,17 @@ public final class MaintenanceService {
    for(String cls:List.of("CRITICAL","HIGH","MEDIUM","LOW")){
     MaintenanceRules.Policy p=effectivePolicy(a,cls);
     Long approved=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.pm_policy_versions WHERE cell_id=? AND facility_id=? AND safety_class=? AND decision='APPROVED'",Long.class,a.cell(),a.facility(),cls);
-    out.add(Map.of("safetyClass",cls,"intervalDays",p.intervalDays(),"calibrationIntervalDays",p.calibrationIntervalDays(),"graceHours",p.graceHours(),
+    Map<String,Object> row=new LinkedHashMap<>(Map.of("safetyClass",cls,"intervalDays",p.intervalDays(),"calibrationIntervalDays",p.calibrationIntervalDays(),"graceHours",p.graceHours(),
       "escalateAfterHours",p.escalateAfterHours(),"source",approved!=null&&approved>0?"APPROVED_FACILITY_POLICY":"SAFE_DEFAULT"));
+    // The proposal waiting for a second person (M23-S03 settings form), so the reviewer sees exactly what they approve.
+    for(Map<String,Object> pending:jdbc.queryForList("SELECT version,interval_days,calibration_interval_days,grace_hours,escalate_after_hours,proposed_by FROM medicuria_operations.pm_policy_versions "+
+      "WHERE cell_id=? AND facility_id=? AND safety_class=? AND decision='PENDING'",a.cell(),a.facility(),cls)){
+     Map<String,Object> pv=new LinkedHashMap<>();
+     pv.put("version",pending.get("version"));pv.put("intervalDays",pending.get("interval_days"));pv.put("calibrationIntervalDays",pending.get("calibration_interval_days"));
+     pv.put("graceHours",pending.get("grace_hours"));pv.put("escalateAfterHours",pending.get("escalate_after_hours"));pv.put("proposedBy",String.valueOf(pending.get("proposed_by")));
+     row.put("pending",pv);
+    }
+    out.add(row);
    }
    return out;
   });

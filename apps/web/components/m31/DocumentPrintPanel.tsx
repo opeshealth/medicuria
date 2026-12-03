@@ -1,4 +1,5 @@
 "use client";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useRef,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {STRINGS,fill,isRelease,printKinds,printSrc,reason,uncertainOutcome,validPurpose} from "../../lib/m31/document-print";
@@ -15,6 +16,7 @@ const status=(e:unknown)=>(e as {status?:number})?.status;
  * whose answer was lost stays in `attempts` and is retried with the same command, so it is never counted twice.
  */
 export function DocumentPrintPanel({call,itemId,locale,onChanged,attempts}:Props){
+ useFacilityProfile();
  const t=STRINGS[locale];
  const [detail,setDetail]=useState<ArchiveDetail|null>(null);
  const [failed,setFailed]=useState(false);
@@ -69,7 +71,7 @@ export function DocumentPrintPanel({call,itemId,locale,onChanged,attempts}:Props
  const kinds=printKinds(detail.prints.some(p=>p.documentVersion===detail.documentVersion&&p.printKind));
  const kind=kinds.includes(chosen)?chosen:kinds[0];
  const mayPrint=detail.accessScope.canPrint&&!detail.printRefusal;
- const when=(v:string|null)=>v?new Date(v).toLocaleString(locale):"—";
+ const when=(v:string|null)=>v?showTime(v):"—";
  const pending=attempts.get(itemId);
  return <section aria-labelledby="m31-print-heading">
   <h2 id="m31-print-heading">{detail.title}</h2>

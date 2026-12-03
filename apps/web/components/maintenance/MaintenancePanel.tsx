@@ -4,6 +4,7 @@ import {useCallback,useEffect,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {useLabels,useT} from "../OpsLang";
 import type {Key} from "../../lib/ops-lang/i18n";
+import {MaintenancePolicyForm} from "./MaintenancePolicyForm";
 
 /**
  * Read-only preventive-maintenance views mounted on the EXISTING M23 canonical screens (no new route or screen):
@@ -124,7 +125,7 @@ function Queue(){
 export function MaintenancePanel({screenId}:{screenId:string}){
  useFacilityProfile();
  if(screenId==="M23-S01")return <Calendar/>;
- if(screenId==="M23-S03")return <><Health/><Calendar/><Policy/></>;
+ if(screenId==="M23-S03")return <><Health/><Calendar/><Policy/><MaintenancePolicyForm/></>;
  if(screenId==="M23-S05")return <Queue/>;
  return null;
 }

@@ -40,7 +40,7 @@ test("the proxy route refuses first, and release routes are not exposed",()=>{
 });
 test("every verb maps to a contract path with the same method and capability",()=>{
  for(const [verb,spec] of Object.entries(VERBS)){
-  const path=spec.path("{id}").replace("{id}",spec.subject==="patient"?"{patientId}":spec.subject==="order"?"{orderId}":"{reconciliationId}");
+  const path=spec.subject==="configVersion"?spec.path("{kind}/{version}"):spec.path("{id}").replace("{id}",spec.subject==="patient"?"{patientId}":spec.subject==="order"?"{orderId}":"{reconciliationId}");
   const op=SPEC.paths[path]?.[spec.method.toLowerCase()];
   assert.ok(op,verb+" "+path);assert.equal(op["x-capability"],spec.cap,verb);
  }
@@ -115,4 +115,22 @@ test("the content review takes only a command id and needs the lifecycle permiss
  assert.equal(VERBS.contentReview.cap,"medication:lifecycle");assert.equal(VERBS.contentReview.path(),"/api/v1/medication/content-review");
  assert.ok(parseBody("contentReview",{commandId:"77777777-7777-4777-8777-777777777777"}));
  assert.equal(parseBody("contentReview",{commandId:"77777777-7777-4777-8777-777777777777",orderId:"77777777-7777-4777-8777-777777777777"}),null);
+});
+
+test("M08-S04 settings: governed rule package and ticket policy go through closed BFF verbs; approval is a second person in the service",async()=>{
+ assert.equal(VERBS.configList.path(),"/api/v1/medication/config");assert.equal(VERBS.configList.method,"GET");
+ assert.equal(VERBS.configPropose.cap,"medication:config:propose");
+ assert.equal(VERBS.configApprove.path("rules-3"),"/api/v1/medication/config/M08_RULE_PACKAGE/3/approve");
+ assert.equal(VERBS.configRetire.path("policy-12"),"/api/v1/medication/config/M08_RELEASE_POLICY/12/retire");
+ assert.equal(VERBS.configApprove.cap,"medication:config:approve");
+ assert.ok(parseBody("configPropose",{kind:"M08_RELEASE_POLICY",payload:{ticketTtlSeconds:900},evidenceRef:"PT-COMMITTEE-2026-11"}));
+ assert.equal(parseBody("configPropose",{kind:"M08_RELEASE_POLICY",payload:{ticketTtlSeconds:0},evidenceRef:"PT-COMMITTEE-2026-11"}),null);
+ assert.equal(parseBody("configPropose",{kind:"M08_RELEASE_POLICY",payload:{ticketTtlSeconds:900},evidenceRef:"x"}),null,"evidence reference is required");
+ assert.ok(parseBody("configPropose",{kind:"M08_RULE_PACKAGE",payload:{requiredInputIds:["patient.weight"],rules:[{id:"r1"}],overrideReasonCodes:[]},evidenceRef:"PT-COMMITTEE-2026-11"}));
+ assert.equal(parseBody("configPropose",{kind:"M08_RULE_PACKAGE",payload:{requiredInputIds:[],rules:[{id:"r1"}],overrideReasonCodes:[]},evidenceRef:"PT-COMMITTEE-2026-11"}),null);
+ assert.equal(parseBody("configPropose",{kind:"OTHER",payload:{},evidenceRef:"PT-COMMITTEE-2026-11"}),null);
+ assert.ok(parseBody("configApprove",{}));assert.equal(parseBody("configApprove",{x:1}),null);
+ const ui=read("apps/web/components/medication/MedicationSettings.tsx");
+ assert.ok(read("apps/web/components/medication/MedicationWorkbench.tsx").includes("<MedicationSettings"));
+ for(const s of ["Medication content settings","Paramètres du contenu médicamenteux","configPropose","configApprove/","configRetire/"])assert.ok(ui.includes(s),s);
 });
