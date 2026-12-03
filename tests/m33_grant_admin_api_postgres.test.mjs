@@ -274,6 +274,40 @@ test("grant sync worker: a feed behind operations, for example after a restore, 
  assert.deepEqual(seeded.lines[0],{event:"grant_sync_rows_not_in_feed",facility:fac,rows:1});
 });
 
+test("grant sync worker: rows M33 does not know are deactivated only when switched on, never from a feed that is behind",async()=>{
+ const person=randomUUID(),stray=randomUUID(),elsewhere=randomUUID(),facX=randomUUID();
+ const on=syncEnv({MEDICURIA_GRANT_SYNC_DEACTIVATE_NOT_IN_FEED:"true"});
+ const ops=(f,a)=>`('${cell}','${f}','${a}',3,ARRAY['x'],true,now(),now()+interval '1 hour',now()+interval '1 hour','${checker}','seeded',now())`;
+ run(`INSERT INTO medicuria_identity.workforce_grants(cell_id,facility_id,actor_id,grant_revision,permissions,active,shift_from,shift_until,valid_until,approved_by,source_ref)
+  VALUES('${cell}','${fac}','${person}',1,ARRAY['ops.stock.read'],true,now(),now()+interval '1 hour',now()+interval '1 hour','${checker}','t');
+  INSERT INTO medicuria_operations.workforce_grants VALUES${ops(fac,stray)},${ops(facX,elsewhere)};`);
+ assert.equal((await worker("once")).exit,0);
+ assert.equal(opsRow(stray),"3:true","off by default");
+ run(`UPDATE medicuria_operations.workforce_grants SET grant_revision=9 WHERE actor_id='${person}';`);
+ try{
+  assert.equal((await worker("once",on)).exit,1);
+  assert.equal(opsRow(stray),"3:true","feed behind operations");
+ }finally{run(`UPDATE medicuria_operations.workforce_grants SET grant_revision=1 WHERE actor_id='${person}';`);}
+ const r=await worker("once",on);
+ assert.equal(r.exit,0);
+ assert.equal(r.lines[0].event,"grant_sync_rows_deactivated");
+ assert.equal(opsRow(stray),"3:false");
+ assert.equal(opsRow(person),"1:true");
+ assert.equal(run(`SELECT active::text FROM medicuria_operations.workforce_grants WHERE actor_id='${elsewhere}';`),"true","a facility without any feed row is left alone");
+ assert.equal((await worker("once",on)).lines.length,1,"nothing left to do");
+ assert.equal((await worker("once",syncEnv({MEDICURIA_GRANT_SYNC_DEACTIVATE_NOT_IN_FEED:"yes"}))).last.code,"invalid_setting:MEDICURIA_GRANT_SYNC_DEACTIVATE_NOT_IN_FEED");
+});
+
+test("grant sync worker: a seeded row with the same revision but other authority fails the pass instead of hiding the M33 decision",async()=>{
+ const person=randomUUID();
+ run(`INSERT INTO medicuria_operations.workforce_grants VALUES('${cell}','${fac}','${person}',1,ARRAY['x'],true,now(),now()+interval '1 hour',now()+interval '1 hour','${checker}','seeded',now());
+  INSERT INTO medicuria_identity.workforce_grants(cell_id,facility_id,actor_id,grant_revision,permissions,active,shift_from,shift_until,valid_until,approved_by,source_ref)
+  VALUES('${cell}','${fac}','${person}',1,ARRAY['ops.stock.read'],true,now(),now()+interval '1 hour',now()+interval '1 hour','${checker}','t');`);
+ assert.deepEqual((await worker("once")).last.code,"feed_revision_conflict");
+ run(`UPDATE medicuria_identity.workforce_grants SET grant_revision=2 WHERE actor_id='${person}';`);
+ assert.equal((await worker("once")).exit,0);
+});
+
 test("grant sync worker: only restricted distinct logins, safe settings and verified TLS; the preflight is read-only",async()=>{
  assert.deepEqual((await worker("check")).last,{event:"grant_sync_check",ok:true});
  const code=async over=>{const r=await worker("once",syncEnv(over));assert.equal(r.exit,1);return r.last.code;};
@@ -284,7 +318,7 @@ test("grant sync worker: only restricted distinct logins, safe settings and veri
  try{assert.equal(await code({}),"operations_login_not_restricted");}finally{run("REVOKE medicuria_operations_runtime FROM m33_test_sync_login;");}
  run("GRANT INSERT ON medicuria_operations.workforce_grants TO medicuria_operations_runtime;");
  try{assert.equal((await worker("check")).last.code,"operations_grants");}finally{run("REVOKE INSERT ON medicuria_operations.workforce_grants FROM medicuria_operations_runtime;");}
- assert.deepEqual(syncSettings({}),{interval:15,maxAge:120,statusFile:"/tmp/grant-sync-status.json"});
+ assert.deepEqual(syncSettings({}),{interval:15,maxAge:120,deactivateUnfed:false,statusFile:"/tmp/grant-sync-status.json"});
  for(const bad of [{MEDICURIA_GRANT_SYNC_INTERVAL_SECONDS:"4"},{MEDICURIA_GRANT_SYNC_INTERVAL_SECONDS:"301"},{MEDICURIA_GRANT_SYNC_MAX_AGE_SECONDS:"29"},
   {MEDICURIA_GRANT_SYNC_MAX_AGE_SECONDS:"901"},{MEDICURIA_GRANT_SYNC_INTERVAL_SECONDS:"x"}])assert.throws(()=>syncSettings(bad),/invalid_setting/);
  // the real process: no CA, then a server without the trusted certificate

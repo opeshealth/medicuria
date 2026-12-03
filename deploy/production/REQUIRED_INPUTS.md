@@ -21,7 +21,7 @@ None of these exist in this repository, and none may be invented. The chart refu
 | `database.host`, `database.port`, `database.adminUser`, `database.cidrs` | Server, admin login for provisioning, egress ranges |
 | Identity database | Applied by a DBA from `services/identity/db`; there is no ordered manifest and the files are marked for DBA review |
 | `clinicalCore.roster.jdbcUrl`, `clinicalCore.roster.username` | Identity-database login that can `SET ROLE medicuria_identity_grant_feed_reader`, with `sslmode=verify-full` |
-| `grantSync.feed.database`, `grantSync.feed.username`, `grantSync.operations.username` | Two separate logins of the M33 grant sync worker, plus one DBA script. Required while `grantSync.enabled` and operations-core are on (default). `intervalSeconds` (15) and `maxAgeSeconds` (120) have safe defaults. [Details](M33_GRANT_SYNC.md) |
+| `grantSync.feed.database`, `grantSync.feed.username`, `grantSync.operations.username` | Two separate logins of the M33 grant sync worker, plus one DBA script. Required while `grantSync.enabled` and operations-core are on (default). `intervalSeconds` (15) and `maxAgeSeconds` (120) have safe defaults. `deactivateRowsNotInFeed` is off. [Details](M33_GRANT_SYNC.md) |
 | `identityProof.*` | Optional local identity proofs for M02 booking: key id and public keys. Without it, M01 refuses to issue a proof |
 | `imaging.facilityIds`, `imaging.scheduling.*`, `imaging.pacs.*` | Optional M12 connections to M02 and the facility PACS; see `docs/program/mega600/M12_PACS_AND_SCHEDULING_INTERFACE_CONTRACT_2026-11-08.md` |
 
@@ -35,7 +35,8 @@ The migrator role needs the BYPASSRLS attribute, because FORCE RLS binds owners.
 | `oidc.jwksPins` | `kid=rfc7638-thumbprint[,...]` |
 | `oidc.maxLoginAgeSeconds` | Longest token login age. The hospital session owner decides; there is no default |
 | `services.<name>.oidcAudience`, `clinicalCore.oidcAudience` | One audience per service |
-| `web.opsOidc.clientId` | Operations BFF client, optional |
+| `web.opsOidc.clientId` | Operations BFF client. Without it every staff route answers 503 |
+| `web.m33.enabled` | M33 role approval and break-glass, on by default with `web.opsOidc.clientId`. Needs two database logins and two named operators. [Details](M33_AUTHORITY_COMMISSIONING.md) |
 | `web.identity.*` | Staff sign-in, off by default. `MEDICURIA_OIDC_*` endpoints, client, API audience, redirect URI, trusted cell origin |
 | `services.hr-payroll-core.governed.minRestHours` | Labour rule, supplied by HR governance |
 | `services.nutrition-core.governed.allergyMaxAgeHours`, `.mealWindowMinutes` | Clinical windows, supplied by clinical governance |
@@ -76,6 +77,7 @@ Each service reads the issuer's OpenID Connect discovery document before it acce
 | `clinical-core/identity-proof-key` | When `identityProof.enabled`: Ed25519 PKCS#8 PEM that signs local identity proofs. Its public key goes in `identityProof.publicKeys` |
 | `clinical-core/kms/<lowercased env name>` | One per `kms.providerSecretKeys` entry |
 | `web/ops-oidc-client-secret` | When `web.opsOidc.clientId` is set |
+| `web/identity-admin-dsn`, `web/identity-m33-screens-dsn` | When `web.opsOidc.clientId` is set and `web.m33.enabled` (default): connection strings of two separate restricted logins |
 | `web/oidc-client-secret`, `web/oidc-flow-key`, `web/staff-cookie-key`, `web/staff-token-wrap-key`, `web/identity-audit-pepper`, `web/identity-replay-dsn`, `web/identity-session-dsn`, `web/identity-audit-dsn`, `web/identity-db-ca-pem`, `web/oidc-jwks-json`, `web/role-policy-json` | When `web.identity.enabled` |
 | `<worker>/config-json` | Worker bootstrap configuration. The chart mounts it as `/run/medicuria/worker/config.json`. |
 | `<worker>/oidc-client-secret` | Confidential service client credential, mounted as `oidc-client-secret`. |

@@ -10,11 +10,19 @@
  * One facility that fails does not stop the others: every facility is tried, then the pass fails.
  * The pass also fails when operations already holds a higher revision than the feed (a stale or restored
  * feed), because a later revocation would then be ignored as "not newer". Active operations rows the feed
- * does not know are only counted (onUnfed): an operator may have seeded a service principal.
+ * does not know are only counted (onUnfed): an operator may have seeded a service principal. deactivateUnfed
+ * also marks them inactive, and keeps the revision so that later M33 revisions are not blocked further.
+ * A row with the same revision as the feed but other authority fails the pass (feed_revision_conflict):
+ * apply_workforce_grant_feed_row treats it as a replay and would silently ignore the M33 decision.
  */
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export const FEED_COLUMNS=Object.freeze(["cell_id","facility_id","actor_id","grant_revision","permissions","active",
  "shift_from","shift_until","valid_until","approved_by","source_ref","reviewed_at"]);
+// Same revision, other authority. source_ref, approved_by and reviewed_at do not change what a person may do.
+const CONFLICTS=`SELECT count(*)::int AS n FROM jsonb_to_recordset($3::jsonb)
+  AS f(actor_id uuid,grant_revision bigint,permissions text[],active boolean,shift_from timestamptz,shift_until timestamptz,valid_until timestamptz)
+  JOIN medicuria_operations.workforce_grants w ON w.cell_id=$1 AND w.facility_id=$2 AND w.actor_id=f.actor_id AND w.grant_revision=f.grant_revision
+  WHERE (w.permissions,w.active,w.shift_from,w.shift_until,w.valid_until) IS DISTINCT FROM (f.permissions,f.active,f.shift_from,f.shift_until,f.valid_until)`;
 const guc=(c,k,v)=>c.query("SELECT set_config($1,$2,true)",[k,v]);
 async function inTx(client,role,fn){
  await client.query("BEGIN");
@@ -25,7 +33,7 @@ async function inTx(client,role,fn){
   return out;
  }catch(e){try{await client.query("ROLLBACK");}catch{}throw e;}
 }
-export async function syncWorkforceGrantFeed({feedClient,writerClient,cells,onUnfed=()=>{}}){
+export async function syncWorkforceGrantFeed({feedClient,writerClient,cells,onUnfed=()=>{},deactivateUnfed=false}){
  if(!feedClient||!writerClient||feedClient===writerClient)throw new Error("distinct_feed_and_writer_clients_required");
  if(!Array.isArray(cells)||!cells.length||!cells.every(c=>typeof c==="string"&&UUID.test(c)))
   throw new Error("explicit_cell_list_required");
@@ -41,7 +49,7 @@ export async function syncWorkforceGrantFeed({feedClient,writerClient,cells,onUn
   for(const r of rows){if(!byFac.has(r.facility_id))byFac.set(r.facility_id,[]);byFac.get(r.facility_id).push(r);}
   for(const [fac,list] of byFac){
    try{
-    const held=await inTx(writerClient,"medicuria_operations_grant_sync",async()=>{
+    const {held,conflicts}=await inTx(writerClient,"medicuria_operations_grant_sync",async()=>{
      await guc(writerClient,"medicuria.cell",cell);
      await guc(writerClient,"medicuria.facility",fac);
      for(const g of list){
@@ -50,12 +58,23 @@ export async function syncWorkforceGrantFeed({feedClient,writerClient,cells,onUn
       total.read++;
       if(r.rows[0].applied)total.applied++;else total.skipped++;
      }
-     return (await writerClient.query("SELECT actor_id,grant_revision::text,active FROM medicuria_operations.workforce_grants WHERE cell_id=$1 AND facility_id=$2",[cell,fac])).rows;
+     const held=(await writerClient.query("SELECT actor_id,grant_revision::text,active FROM medicuria_operations.workforce_grants WHERE cell_id=$1 AND facility_id=$2",[cell,fac])).rows;
+     const conflicts=(await writerClient.query(CONFLICTS,[cell,fac,JSON.stringify(list)])).rows[0].n;
+     return {held,conflicts};
     });
     const fed=new Map(list.map(g=>[g.actor_id,BigInt(g.grant_revision)]));
-    if(held.some(h=>fed.has(h.actor_id)&&BigInt(h.grant_revision)>fed.get(h.actor_id)))failures.add("feed_behind_operations");
-    const unfed=held.filter(h=>h.active&&!fed.has(h.actor_id)).length;
-    if(unfed)onUnfed(fac,unfed);
+    const behind=held.some(h=>fed.has(h.actor_id)&&BigInt(h.grant_revision)>fed.get(h.actor_id));
+    if(behind)failures.add("feed_behind_operations");
+    if(conflicts)failures.add("feed_revision_conflict");
+    const unfed=held.filter(h=>h.active&&!fed.has(h.actor_id)).map(h=>h.actor_id);
+    // A feed that is behind may also have lost rows, so it is no basis for taking access away.
+    const deactivate=deactivateUnfed&&!behind&&unfed.length>0;
+    if(deactivate)await inTx(writerClient,"medicuria_operations_grant_sync",async()=>{
+     await guc(writerClient,"medicuria.cell",cell);
+     await guc(writerClient,"medicuria.facility",fac);
+     await writerClient.query("UPDATE medicuria_operations.workforce_grants SET active=false,source_ref='m33-sync:not-in-feed',reviewed_at=clock_timestamp() WHERE cell_id=$1 AND facility_id=$2 AND actor_id=ANY($3::uuid[]) AND active",[cell,fac,unfed]);
+    });
+    if(unfed.length)onUnfed(fac,unfed.length,deactivate);
    }catch(e){failures.add("operations_write_failed:"+(/^[0-9A-Z]{5}$/.test(e?.code)?e.code:"connection"));}
   }
  }

@@ -10,6 +10,9 @@
 {{- if $v.opsOidc.clientId -}}{{- $items = append $items (dict "key" "ops-oidc-client-secret" "remote" "web/ops-oidc-client-secret") -}}{{- end -}}
 {{- $identitySecrets := dict "MEDICURIA_OIDC_CLIENT_SECRET" "oidc-client-secret" "MEDICURIA_OIDC_FLOW_KEY" "oidc-flow-key" "MEDICURIA_STAFF_COOKIE_KEY" "staff-cookie-key" "MEDICURIA_STAFF_TOKEN_WRAP_KEY" "staff-token-wrap-key" "MEDICURIA_IDENTITY_AUDIT_PEPPER" "identity-audit-pepper" "MEDICURIA_IDENTITY_REPLAY_DSN" "identity-replay-dsn" "MEDICURIA_IDENTITY_SESSION_DSN" "identity-session-dsn" "MEDICURIA_IDENTITY_AUDIT_DSN" "identity-audit-dsn" "MEDICURIA_IDENTITY_DB_CA_PEM" "identity-db-ca-pem" "MEDICURIA_OIDC_JWKS_JSON" "oidc-jwks-json" "MEDICURIA_ROLE_POLICY_JSON" "role-policy-json" -}}
 {{- if $identity.enabled -}}{{- range $env, $key := $identitySecrets -}}{{- $items = append $items (dict "key" $key "remote" (printf "web/%s" $key)) -}}{{- end -}}{{- end -}}
+{{- $m33 := and $v.m33.enabled $v.opsOidc.clientId -}}
+{{- $m33Secrets := dict "MEDICURIA_IDENTITY_ADMIN_DATABASE_URL" "identity-admin-dsn" "MEDICURIA_IDENTITY_M33_SCREENS_DATABASE_URL" "identity-m33-screens-dsn" -}}
+{{- if $m33 -}}{{- range $env, $key := $m33Secrets -}}{{- $items = append $items (dict "key" $key "remote" (printf "web/%s" $key)) -}}{{- end -}}{{- $items = append $items (dict "key" "db-ca.pem" "remote" "shared/db-ca-pem") -}}{{- end -}}
 {{- $allGates := list "M07" "M08" "M09" "M10" "M11" "M12" "M13" "M14" "M15" "M17" "M18" "M19" "M20" "M36" -}}
 {{- if $items }}
 ---
@@ -90,6 +93,21 @@ spec:
               valueFrom:
                 secretKeyRef: {name: {{ $secretName }}, key: ops-oidc-client-secret}
             {{- end }}
+            {{- if $m33 }}
+            {{- range $env, $key := $m33Secrets }}
+            - name: {{ $env }}
+              valueFrom:
+                secretKeyRef: {name: {{ $secretName }}, key: {{ $key }}}
+            - name: {{ $env | replace "_URL" "_CA" }}
+              valueFrom:
+                secretKeyRef: {name: {{ $secretName }}, key: db-ca.pem}
+            {{- end }}
+            {{- end }}
+            {{- if or $v.opsOidc.clientId $identity.enabled }}
+            # Also the cache limit of exchanged clinical tokens. Without it none is cached.
+            - name: MEDICURIA_OIDC_MAX_LOGIN_AGE_SECONDS
+              value: {{ required "oidc.maxLoginAgeSeconds is required; it has no default" $root.Values.oidc.maxLoginAgeSeconds | quote }}
+            {{- end }}
             {{- if $identity.enabled }}
             - {name: MEDICURIA_IDENTITY_BOOTSTRAP_ENABLED, value: "1"}
             - {name: MEDICURIA_REQUIRE_OPAQUE_STAFF_SESSION, value: "1"}
@@ -120,8 +138,6 @@ spec:
               value: {{ required "web.identity.apiAudience is required" $identity.apiAudience | quote }}
             - name: MEDICURIA_OIDC_REDIRECT_URI
               value: {{ required "web.identity.redirectUri is required" $identity.redirectUri | quote }}
-            - name: MEDICURIA_OIDC_MAX_LOGIN_AGE_SECONDS
-              value: {{ required "oidc.maxLoginAgeSeconds is required; it has no default" $root.Values.oidc.maxLoginAgeSeconds | quote }}
             {{- range $env, $key := $identitySecrets }}
             - name: {{ $env }}
               valueFrom:
@@ -166,7 +182,7 @@ spec:
   egress:
     {{- include "medicuria.dnsEgress" $root | nindent 4 }}
     {{- include "medicuria.cidrEgress" (dict "cidrs" $root.Values.oidc.cidrs "port" 443) | nindent 4 }}
-    {{- if $identity.enabled }}
+    {{- if or $identity.enabled $m33 }}
     {{- include "medicuria.cidrEgress" (dict "cidrs" $root.Values.database.cidrs "port" $root.Values.database.port) | nindent 4 }}
     {{- end }}
     - to: {{- include "medicuria.edgePeer" $root | nindent 8 }}
