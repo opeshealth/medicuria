@@ -1,6 +1,8 @@
 export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const ref=/^[A-Za-z0-9_.:/-]{1,80}$/;
 export const unitRe=/^[A-Za-z0-9_.:/%^*-]{1,40}$/;
+/** X.509 SubjectPublicKeyInfo of an Ed25519 key (RFC 8410), base64. */
+export const gatewayKey=/^MCowBQYDK2VwAyEA[A-Za-z0-9+/]{43}=$/;
 export type Row=Record<string,unknown>;
 export type Result<T>={ok:true;status:number;data:T}|{ok:false;status:number;error:string};
 function csrf(){

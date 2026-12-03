@@ -3,7 +3,7 @@ import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
-import {api,ref,unitRe,uuid,str,when,type Row} from "../../lib/m36/client";
+import {api,gatewayKey,ref,unitRe,uuid,str,when,type Row} from "../../lib/m36/client";
 import styles from "./m36.module.css";
 
 import {screens,type Screen} from "../../lib/m36/screens";
@@ -37,7 +37,18 @@ const T={
   releaseHint:"Unit, mapping and inactive-device faults can only be rejected. Other faults need a verified association covering the device time.",
   register:"Register gateway",gatewayRef:"Gateway reference",reports:"Recent reports",reported:"Reported",drift:"Clock drift (s)",retry:"Retries",lastDelivery:"Last delivery",error:"Error",
   policy:"Clock and heartbeat policy",maxSkew:"Max clock skew (s)",stale:"Heartbeat stale after (s)",proposePolicy:"Propose policy",
-  policyNone:"No approved policy: connectivity is UNKNOWN and every reading is quarantined."},
+  policyNone:"No approved policy: connectivity is UNKNOWN and every reading is quarantined.",
+  diagnostics:"Requested diagnostics",runDiagnostic:"Run authorized diagnostic",requested:"Requested",answerBy:"Answer due by",outcome:"Outcome",
+  diagNote:"A request is not a result. A result appears here only after the gateway returns it with a valid signature.",
+  confirmDiagnostic:"Ask this gateway to run a diagnostic now?",diagSent:"Diagnostic requested. No result has been received yet.",
+  diagUnconfirmed:"The request was not confirmed. Select the button again to retry the same request safely.",
+  stREQUESTED:"Requested, waiting for the gateway",stPICKED_UP:"Picked up by the gateway, no result yet",stOBSERVED:"Signed result received",
+  stFAILED:"Gateway reported a failure",stTIMED_OUT:"Timed out, no result received",
+  errKey:"This gateway has no approved signing key. Propose a key and have another person approve it first.",
+  errOpen:"A diagnostic is already open for this gateway. Wait for its result or for it to time out.",
+  errRole:"Your role is not authorized to run gateway diagnostics.",
+  keys:"Gateway signing keys",publicKey:"Ed25519 public key (base64)",proposeKey:"Propose key",
+  invalidKey:"Enter the gateway's Ed25519 public key in base64 (60 characters). Never enter a private key."},
  fr:{language:"Langue",refresh:"Actualiser",loading:"Chargement",signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",
   unavailable:"Service d'intégration des appareils indisponible.",none:"Aucun enregistrement. Rien n'est encore configuré.",
   actionDenied:"Action refusée : ",done:"Enregistré.",invalid:"Vérifiez les valeurs : références en lettres, chiffres et . _ : / -.",
@@ -65,7 +76,18 @@ const T={
   releaseHint:"Les erreurs d'unité, de correspondance ou d'appareil inactif ne peuvent qu'être refusées. Les autres exigent une association vérifiée couvrant l'heure de l'appareil.",
   register:"Enregistrer la passerelle",gatewayRef:"Référence de la passerelle",reports:"Rapports récents",reported:"Signalé",drift:"Dérive d'horloge (s)",retry:"Reprises",lastDelivery:"Dernière livraison",error:"Erreur",
   policy:"Politique d'horloge et de signal de vie",maxSkew:"Écart d'horloge max. (s)",stale:"Signal périmé après (s)",proposePolicy:"Proposer la politique",
-  policyNone:"Aucune politique approuvée : la connectivité est INCONNUE et toute mesure est mise en quarantaine."}
+  policyNone:"Aucune politique approuvée : la connectivité est INCONNUE et toute mesure est mise en quarantaine.",
+  diagnostics:"Diagnostics demandés",runDiagnostic:"Lancer un diagnostic autorisé",requested:"Demandé",answerBy:"Réponse attendue avant",outcome:"Issue",
+  diagNote:"Une demande n'est pas un résultat. Un résultat n'apparaît ici qu'après son renvoi par la passerelle avec une signature valide.",
+  confirmDiagnostic:"Demander à cette passerelle de lancer un diagnostic maintenant ?",diagSent:"Diagnostic demandé. Aucun résultat n'a encore été reçu.",
+  diagUnconfirmed:"La demande n'a pas été confirmée. Sélectionnez de nouveau le bouton pour renvoyer la même demande sans risque.",
+  stREQUESTED:"Demandé, en attente de la passerelle",stPICKED_UP:"Pris en charge par la passerelle, pas encore de résultat",stOBSERVED:"Résultat signé reçu",
+  stFAILED:"La passerelle a signalé un échec",stTIMED_OUT:"Délai dépassé, aucun résultat reçu",
+  errKey:"Cette passerelle n'a pas de clé de signature approuvée. Proposez une clé et faites-la approuver par une autre personne.",
+  errOpen:"Un diagnostic est déjà en cours pour cette passerelle. Attendez son résultat ou l'expiration du délai.",
+  errRole:"Votre rôle n'autorise pas le diagnostic des passerelles.",
+  keys:"Clés de signature de la passerelle",publicKey:"Clé publique Ed25519 (base64)",proposeKey:"Proposer la clé",
+  invalidKey:"Saisissez la clé publique Ed25519 de la passerelle en base64 (60 caractères). Ne saisissez jamais une clé privée."}
 } as const;
 type Dict=Record<keyof (typeof T)["en"],string>;
 
@@ -301,6 +323,67 @@ function Review({t,lang}:{t:Dict;lang:Locale}){
   {r.notice&&<p className={styles.notice} role="status" aria-live="polite">{r.notice}</p>}</div>;
 }
 
+const diagState:Record<string,keyof Dict>={REQUESTED:"stREQUESTED",PICKED_UP:"stPICKED_UP",OBSERVED:"stOBSERVED",FAILED:"stFAILED",TIMED_OUT:"stTIMED_OUT"};
+const diagError:Record<string,keyof Dict>={gateway_key_required:"errKey",diagnostic_already_open:"errOpen",capability_denied:"errRole",workforce_grant_not_current:"errRole"};
+/** Operator request and its outcome. Mounted per gateway (key=gateway_id), so a pending command never crosses gateways. */
+function DiagnosticRuns({gatewayId,t,lang,onClosed}:{gatewayId:string;t:Dict;lang:Locale;onClosed:()=>void}){
+ const runs=useList("gateways/"+gatewayId+"/diagnostics",{limit:20});
+ const keys=useList("gateways/"+gatewayId+"/keys");
+ const [busy,setBusy]=useState(false);const [notice,setNotice]=useState("");
+ const [pending,setPending]=useState<string|null>(null);
+ const [pk,setPk]=useState("");
+ const k=useRunner(t,keys.reload);
+ const {reload}=runs;
+ const open=runs.rows.some(x=>x.state==="REQUESTED"||x.state==="PICKED_UP");
+ useEffect(()=>{
+  if(!open)return;
+  const timer=setInterval(()=>void reload(),10000);
+  return ()=>{clearInterval(timer);onClosed();};
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[open,reload]);
+ const request=async()=>{
+  if(busy||(!pending&&!window.confirm(t.confirmDiagnostic)))return;
+  const commandId=pending??crypto.randomUUID();
+  setBusy(true);setNotice("");setPending(commandId);
+  try{
+   const r=await api<Row>("POST","gateways/"+gatewayId+"/diagnostics",{commandId});
+   if(!r.ok&&(r.status===0||r.status>=500)){setNotice(t.diagUnconfirmed);return;}
+   setPending(null);
+   if(r.ok){setNotice(t.diagSent);}
+   else{const m=diagError[r.error];setNotice(m?t[m]:t.actionDenied+r.error.replaceAll("_"," "));}
+   await reload();
+  }finally{setBusy(false);}
+ };
+ return <>
+  <div className={styles.section}><h3>{t.diagnostics}</h3>
+   <p className={styles.muted}>{t.diagNote}</p>
+   <div className={styles.actions}><button type="button" disabled={busy||open} onClick={()=>void request()}>{t.runDiagnostic}</button>
+    <button type="button" disabled={busy} onClick={()=>void reload()}>{t.refresh}</button></div>
+   {notice&&<p className={styles.notice} role="status" aria-live="polite">{notice}</p>}
+   <Gate state={runs.state} err={runs.err} t={t}>
+    <DataTable t={t} idKey="diagnostic_id" rows={runs.rows} head={[t.requested,t.outcome,t.answerBy,t.reported,t.state,t.queue,t.retry,t.drift,t.lastDelivery,t.error]}
+     render={x=>{const m=diagState[str(x.state)];return [when(x.requested_at,lang),<span className={styles.badge} key="s">{m?t[m]:str(x.state)}</span>,
+      when(x.expires_at,lang),when(x.reported_at,lang),str(x.status_code),str(x.queue_depth),str(x.retry_count),str(x.clock_drift_seconds),
+      when(x.last_delivery_at,lang),str(x.error_code)];}}/></Gate></div>
+  <div className={styles.section}><h3>{t.keys}</h3>
+   <Gate state={keys.state} err={keys.err} t={t}>
+    <DataTable t={t} idKey="key_id" rows={keys.rows} head={[t.publicKey,t.decision,""]}
+     render={x=>[str(x.public_key),<span className={styles.badge} key="d">{str(x.decision)}</span>,
+      <span className={styles.actions} key="a">
+       {x.decision==="PENDING"&&<><button type="button" disabled={k.busy} onClick={()=>void k.run("gateway-keys/"+x.key_id+"/decision",{decision:"APPROVE"})}>{t.approve}</button>
+        <button type="button" disabled={k.busy} onClick={()=>void k.run("gateway-keys/"+x.key_id+"/decision",{decision:"REJECT"})}>{t.reject}</button></>}
+       {x.decision==="APPROVED"&&<button type="button" className={styles.danger} disabled={k.busy}
+        onClick={()=>void k.run("gateway-keys/"+x.key_id+"/decision",{decision:"RETIRE"})}>{t.retireModel}</button>}</span>]}/>
+    <p className={styles.muted}>{t.pendingHint}</p>
+    <form onSubmit={e=>{e.preventDefault();
+     if(!gatewayKey.test(pk)){k.setNotice(t.invalidKey);return;}
+     void k.run("gateways/"+gatewayId+"/keys",{publicKey:pk});}}>
+     <div className={styles.grid}><Field label={t.publicKey} value={pk} onChange={setPk} required/></div>
+     <button type="submit" disabled={k.busy}>{t.proposeKey}</button></form></Gate>
+   {k.notice&&<p className={styles.notice} role="status" aria-live="polite">{k.notice}</p>}</div>
+ </>;
+}
+
 function Diagnostics({t,lang}:{t:Dict;lang:Locale}){
  const gws=useList("gateways",{limit:100});
  const pol=useList("policy");
@@ -320,6 +403,8 @@ function Diagnostics({t,lang}:{t:Dict;lang:Locale}){
     <Gate state={reps.state} err={reps.err} t={t}>
      <DataTable t={t} idKey="report_id" rows={reps.rows} head={[t.reported,t.state,t.queue,t.retry,t.drift,t.error]}
       render={x=>[when(x.reported_at,lang),str(x.status_code),str(x.queue_depth),str(x.retry_count),str(x.clock_drift_seconds),str(x.error_code)]}/></Gate></div>}
+   {sel&&<DiagnosticRuns key={String(sel.gateway_id)} gatewayId={String(sel.gateway_id)} t={t} lang={lang}
+    onClosed={()=>{void gws.reload();void reps.reload();}}/>}
    <form className={styles.section} onSubmit={e=>{e.preventDefault();
     if(!ref.test(gref)||!ref.test(gloc)){r.setNotice(t.invalid);return;}
     void r.run("gateways",{gatewayRef:gref,locationRef:gloc});}}>

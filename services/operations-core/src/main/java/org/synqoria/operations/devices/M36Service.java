@@ -2,13 +2,20 @@ package org.synqoria.operations.devices;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.KeyFactory;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.security.PublicKey;
+import java.security.SecureRandom;
+import java.security.Signature;
+import java.security.spec.X509EncodedKeySpec;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.function.Supplier;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -29,13 +36,19 @@ public class M36Service {
  private static final String ROLE="synqoria_operations_runtime";
  private static final String CODE="[A-Za-z0-9_.:/-]{1,160}";
  private static final String UNIT="[A-Za-z0-9_.:/%^*-]{1,40}";
+ private static final SecureRandom RANDOM=new SecureRandom();
  private final JdbcTemplate jdbc;
  private final TransactionTemplate tx;
  private final JsonMapper json;
+ private final int diagnosticSeconds;
+ public M36Service(JdbcTemplate jdbc,PlatformTransactionManager manager,JsonMapper json,String role){this(jdbc,manager,json,role,300);}
+ @Autowired
  public M36Service(JdbcTemplate jdbc,PlatformTransactionManager manager,JsonMapper json,
-                   @Value("${synqoria.ops.db-runtime-role}")String role){
+                   @Value("${synqoria.ops.db-runtime-role}")String role,
+                   @Value("${synqoria.ops.m36.diagnostic-timeout-seconds:300}")int diagnosticSeconds){
   if(!ROLE.equals(role))throw new IllegalStateException("m36_non_owner_runtime_required");
-  this.jdbc=jdbc;this.tx=new TransactionTemplate(manager);this.json=json;
+  if(diagnosticSeconds<1||diagnosticSeconds>3600)throw new IllegalStateException("m36_diagnostic_timeout_invalid");
+  this.jdbc=jdbc;this.tx=new TransactionTemplate(manager);this.json=json;this.diagnosticSeconds=diagnosticSeconds;
  }
  // ---------- plumbing ----------
  private <T> T scoped(OperationWorkflow.Actor actor,String permission,Supplier<T> op){
@@ -229,23 +242,186 @@ public class M36Service {
    throw new WorkflowViolation("invalid_gateway_report");
   String err=optCode(r.errorCode(),"invalid_gateway_report"),fw=optCode(r.firmwareRef(),"invalid_gateway_report");
   if(("OK".equals(r.statusCode()))!=(err==null))throw new WorkflowViolation("invalid_gateway_report");
+  boolean answers=r.diagnosticId()!=null;
+  if(answers!=(r.keyId()!=null)||answers!=(r.signature()!=null)||answers&&(!r.signature().matches("[A-Za-z0-9+/]{86}==")||
+     r.lastDeliveryAt()!=null&&r.lastDeliveryAt().getNano()%1_000_000!=0))throw new WorkflowViolation("invalid_gateway_report");
+  if(answers)expireDiagnostics(a,"m36:gateway",gatewayId); // committed on its own, so a late result still leaves an audited timeout
   return scoped(a,"m36:gateway",()->{
-   UUID prior=begin(a,r.commandId(),hash("greport",gatewayId.toString(),r.statusCode(),""+r.queueDepth(),""+r.retryCount(),
-    String.valueOf(r.lastDeliveryAt()),String.valueOf(r.clockDriftSeconds()),fw,err));
+   String fingerprint=hash("greport",gatewayId.toString(),r.statusCode(),""+r.queueDepth(),""+r.retryCount(),
+    String.valueOf(r.lastDeliveryAt()),String.valueOf(r.clockDriftSeconds()),fw,err);
+   UUID prior=begin(a,r.commandId(),answers?hash(fingerprint,r.diagnosticId().toString(),r.keyId().toString(),r.signature()):fingerprint);
    String q="SELECT * FROM synqoria_operations.m36_gateway_reports WHERE cell_id=? AND facility_id=? AND report_id=?";
    if(prior!=null)return one(q,a.cell(),a.facility(),prior);
+   if(answers){
+    UUID redelivered=verifyDiagnosticResult(a,gatewayId,r);
+    if(redelivered!=null){finish(a,r.commandId(),redelivered,1);return one(q,a.cell(),a.facility(),redelivered);}
+   }
    one("SELECT gateway_id FROM synqoria_operations.m36_gateways WHERE cell_id=? AND facility_id=? AND gateway_id=?",
     a.cell(),a.facility(),gatewayId);
    UUID id=UUID.randomUUID();
    jdbc.update("INSERT INTO synqoria_operations.m36_gateway_reports(report_id,cell_id,facility_id,gateway_id,reported_by,status_code,"+
-    "queue_depth,retry_count,last_delivery_at,clock_drift_seconds,firmware_ref,error_code) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+    "queue_depth,retry_count,last_delivery_at,clock_drift_seconds,firmware_ref,error_code,diagnostic_id,signing_key_id,signature) "+
+    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     id,a.cell(),a.facility(),gatewayId,a.actor(),r.statusCode(),r.queueDepth(),r.retryCount(),ts(r.lastDeliveryAt()),
-    r.clockDriftSeconds(),fw,err);
+    r.clockDriftSeconds(),fw,err,r.diagnosticId(),r.keyId(),r.signature());
    finish(a,r.commandId(),id,1);
    audit(a,r.commandId(),"GATEWAY_REPORT",id,"REPORT",null,r.statusCode(),"m36.gateway.reported",
     Map.of("gatewayId",gatewayId.toString(),"status",r.statusCode()));
+   if(answers){
+    String to="ERROR".equals(r.statusCode())?"FAILED":"OBSERVED";
+    jdbc.update("UPDATE synqoria_operations.m36_gateway_diagnostics SET state=?,closed_at=clock_timestamp() WHERE cell_id=? AND facility_id=? "+
+     "AND diagnostic_id=?",to,a.cell(),a.facility(),r.diagnosticId());
+    audit(a,r.commandId(),"DIAGNOSTIC",r.diagnosticId(),"RESULT","PICKED_UP",to,"m36.diagnostic."+to.toLowerCase(Locale.ROOT),
+     Map.of("gatewayId",gatewayId.toString(),"reportId",id.toString(),"status",r.statusCode()));
+   }
    return one(q,a.cell(),a.facility(),id);
   });
+ }
+ // ---------- gateway signing keys (public keys only) ----------
+ public List<Map<String,Object>> gatewayKeys(OperationWorkflow.Actor a,UUID gatewayId){
+  return scoped(a,"m36:read",()->rows("SELECT * FROM synqoria_operations.m36_gateway_keys WHERE cell_id=? AND facility_id=? "+
+   "AND gateway_id=? ORDER BY proposed_at DESC LIMIT 20",a.cell(),a.facility(),gatewayId));
+ }
+ public Map<String,Object> proposeGatewayKey(OperationWorkflow.Actor a,UUID gatewayId,GatewayKeyReq r){
+  if(r==null||r.publicKey()==null)throw new WorkflowViolation("invalid_gateway_key");
+  publicKey(r.publicKey());
+  return scoped(a,"m36:gateway",()->{
+   UUID prior=begin(a,r.commandId(),hash("gkey",gatewayId.toString(),r.publicKey()));
+   String q="SELECT * FROM synqoria_operations.m36_gateway_keys WHERE cell_id=? AND facility_id=? AND key_id=?";
+   if(prior!=null)return one(q,a.cell(),a.facility(),prior);
+   requireGateway(a,gatewayId,"");
+   UUID id=UUID.randomUUID();
+   jdbc.update("INSERT INTO synqoria_operations.m36_gateway_keys(key_id,cell_id,facility_id,gateway_id,public_key,proposed_by) VALUES(?,?,?,?,?,?)",
+    id,a.cell(),a.facility(),gatewayId,r.publicKey(),a.actor());
+   finish(a,r.commandId(),id,1);
+   audit(a,r.commandId(),"GATEWAY_KEY",id,"PROPOSE",null,"PENDING","m36.gateway_key.proposed",Map.of("gatewayId",gatewayId.toString()));
+   return one(q,a.cell(),a.facility(),id);
+  });
+ }
+ public Map<String,Object> decideGatewayKey(OperationWorkflow.Actor a,UUID id,DecisionReq r){
+  return decide(a,"m36:policy_decide","m36_gateway_keys","key_id","GATEWAY_KEY",id,r,
+   "UPDATE synqoria_operations.m36_gateway_keys o SET decision='RETIRED' FROM synqoria_operations.m36_gateway_keys n "+
+   "WHERE n.cell_id=? AND n.facility_id=? AND n.key_id=? AND o.cell_id=n.cell_id AND o.facility_id=n.facility_id "+
+   "AND o.gateway_id=n.gateway_id AND o.decision='APPROVED'");
+ }
+ private static PublicKey publicKey(String spki){
+  try{return KeyFactory.getInstance("Ed25519").generatePublic(new X509EncodedKeySpec(Base64.getDecoder().decode(spki)));}
+  catch(GeneralSecurityException|IllegalArgumentException e){throw new WorkflowViolation("invalid_gateway_key");}
+ }
+ // ---------- operator-requested gateway diagnostics (M36-S05) ----------
+ // A request is only a request. The outcome exists only once the gateway's signed report is stored against it, or the deadline passes.
+ private static final String DIAGNOSTIC="SELECT d.diagnostic_id,d.gateway_id,CASE WHEN d.state IN('REQUESTED','PICKED_UP') AND d.expires_at<=clock_timestamp() "+
+  "THEN 'TIMED_OUT' ELSE d.state END AS state,d.requested_by,d.requested_at,d.expires_at,d.picked_up_at,d.closed_at,r.report_id,r.reported_at,r.status_code,"+
+  "r.queue_depth,r.retry_count,r.last_delivery_at,r.clock_drift_seconds,r.firmware_ref,r.error_code "+
+  "FROM synqoria_operations.m36_gateway_diagnostics d LEFT JOIN synqoria_operations.m36_gateway_reports r ON r.cell_id=d.cell_id "+
+  "AND r.facility_id=d.facility_id AND r.gateway_id=d.gateway_id AND r.diagnostic_id=d.diagnostic_id WHERE d.cell_id=? AND d.facility_id=? ";
+ private void requireGateway(OperationWorkflow.Actor a,UUID gatewayId,String lock){
+  one("SELECT gateway_id FROM synqoria_operations.m36_gateways WHERE cell_id=? AND facility_id=? AND gateway_id=?"+lock,a.cell(),a.facility(),gatewayId);
+ }
+ /** Closes an open diagnostic whose deadline passed, with its own audit and outbox rows. Runs before every request, pickup and result. */
+ private void expireDiagnostics(OperationWorkflow.Actor a,String permission,UUID gatewayId){
+  scoped(a,permission,()->{
+   for(var d:rows("SELECT diagnostic_id,state FROM synqoria_operations.m36_gateway_diagnostics WHERE cell_id=? AND facility_id=? AND gateway_id=? "+
+     "AND state IN('REQUESTED','PICKED_UP') AND expires_at<=clock_timestamp() FOR UPDATE",a.cell(),a.facility(),gatewayId)){
+    UUID id=(UUID)d.get("diagnostic_id");
+    jdbc.update("UPDATE synqoria_operations.m36_gateway_diagnostics SET state='TIMED_OUT',closed_at=clock_timestamp() WHERE cell_id=? AND facility_id=? "+
+     "AND diagnostic_id=?",a.cell(),a.facility(),id);
+    audit(a,UUID.randomUUID(),"DIAGNOSTIC",id,"TIME_OUT",(String)d.get("state"),"TIMED_OUT","m36.diagnostic.timed_out",
+     Map.of("gatewayId",gatewayId.toString()));
+   }
+   return Boolean.TRUE;
+  });
+ }
+ public Map<String,Object> requestDiagnostic(OperationWorkflow.Actor a,UUID gatewayId,DiagnosticReq r){
+  if(r==null)throw new WorkflowViolation("invalid_diagnostic");
+  need(r.commandId(),"idempotency_key_required");
+  expireDiagnostics(a,"m36:diagnose",gatewayId);
+  return scoped(a,"m36:diagnose",()->{
+   UUID prior=begin(a,r.commandId(),hash("diagnostic",gatewayId.toString()));
+   String q=DIAGNOSTIC+"AND d.diagnostic_id=?";
+   if(prior!=null)return one(q,a.cell(),a.facility(),prior);
+   requireGateway(a,gatewayId,"");
+   if(rows("SELECT key_id FROM synqoria_operations.m36_gateway_keys WHERE cell_id=? AND facility_id=? AND gateway_id=? AND decision='APPROVED'",
+     a.cell(),a.facility(),gatewayId).isEmpty())throw new WorkflowViolation("gateway_key_required");
+   UUID id=UUID.randomUUID();
+   byte[] challenge=new byte[32];RANDOM.nextBytes(challenge);
+   // One open diagnostic per gateway: a concurrent second request conflicts on the partial unique index instead of duplicating work.
+   if(jdbc.update("INSERT INTO synqoria_operations.m36_gateway_diagnostics(diagnostic_id,cell_id,facility_id,gateway_id,challenge,requested_by,"+
+     "requested_at,expires_at) SELECT ?,?,?,?,?,?,t,t+make_interval(secs=>?) FROM (SELECT clock_timestamp() AS t) n "+
+     "ON CONFLICT(cell_id,facility_id,gateway_id) WHERE state IN('REQUESTED','PICKED_UP') DO NOTHING",
+     id,a.cell(),a.facility(),gatewayId,HexFormat.of().formatHex(challenge),a.actor(),diagnosticSeconds)!=1)
+    throw new WorkflowViolation("diagnostic_already_open");
+   finish(a,r.commandId(),id,1);
+   audit(a,r.commandId(),"DIAGNOSTIC",id,"REQUEST",null,"REQUESTED","m36.diagnostic.requested",Map.of("gatewayId",gatewayId.toString()));
+   return one(q,a.cell(),a.facility(),id);
+  });
+ }
+ public List<Map<String,Object>> diagnostics(OperationWorkflow.Actor a,UUID gatewayId,int limit){
+  int n=limit(limit);
+  return scoped(a,"m36:read",()->rows(DIAGNOSTIC+"AND d.gateway_id=? ORDER BY d.requested_at DESC,d.diagnostic_id LIMIT ?",
+   a.cell(),a.facility(),gatewayId,n));
+ }
+ /** Gateway pickup. Returns the challenge the gateway must sign, or an empty object when nothing is waiting. */
+ public Map<String,Object> claimDiagnostic(OperationWorkflow.Actor a,UUID gatewayId,DiagnosticReq r){
+  if(r==null)throw new WorkflowViolation("invalid_diagnostic");
+  need(r.commandId(),"idempotency_key_required");
+  expireDiagnostics(a,"m36:gateway",gatewayId);
+  return scoped(a,"m36:gateway",()->{
+   requireGateway(a,gatewayId,"");
+   String q="SELECT diagnostic_id,gateway_id,challenge,state,expires_at FROM synqoria_operations.m36_gateway_diagnostics "+
+    "WHERE cell_id=? AND facility_id=? AND ";
+   var open=rows(q+"gateway_id=? AND (state='REQUESTED' OR (state='PICKED_UP' AND picked_up_by=?)) FOR UPDATE",
+    a.cell(),a.facility(),gatewayId,a.actor());
+   // Polling while nothing waits records no command. A gateway that lost the pickup response gets the same open request again.
+   if(open.isEmpty())return Map.of();
+   if("PICKED_UP".equals(open.getFirst().get("state")))return open.getFirst();
+   UUID id=(UUID)open.getFirst().get("diagnostic_id");
+   if(begin(a,r.commandId(),hash("diagnostic-claim",gatewayId.toString()))!=null)throw new WorkflowViolation("idempotency_collision");
+   if(jdbc.update("UPDATE synqoria_operations.m36_gateway_diagnostics SET state='PICKED_UP',picked_up_by=?,picked_up_at=clock_timestamp() "+
+     "WHERE cell_id=? AND facility_id=? AND diagnostic_id=? AND requested_by<>?",a.actor(),a.cell(),a.facility(),id,a.actor())!=1)
+    throw new WorkflowViolation("requester_cannot_report");
+   finish(a,r.commandId(),id,1);
+   audit(a,r.commandId(),"DIAGNOSTIC",id,"PICK_UP","REQUESTED","PICKED_UP","m36.diagnostic.picked_up",Map.of("gatewayId",gatewayId.toString()));
+   return one(q+"diagnostic_id=?",a.cell(),a.facility(),id);
+  });
+ }
+ /**
+  * Text the gateway signs with Ed25519 (RFC 8032), UTF-8, one field per line, "-" when absent. It binds the result to this cell, facility,
+  * gateway, request and challenge. No field can contain a line break. lastDeliveryAt is epoch milliseconds.
+  */
+ public static String diagnosticSigningText(UUID cell,UUID facility,UUID gateway,String challenge,GatewayReportReq r){
+  return String.join("\n","m36-diagnostic-result-v1",cell.toString(),facility.toString(),gateway.toString(),r.diagnosticId().toString(),challenge,
+   r.statusCode(),r.queueDepth().toString(),r.retryCount().toString(),r.lastDeliveryAt()==null?"-":""+r.lastDeliveryAt().toEpochMilli(),
+   r.clockDriftSeconds()==null?"-":r.clockDriftSeconds().toString(),r.firmwareRef()==null?"-":r.firmwareRef(),r.errorCode()==null?"-":r.errorCode());
+ }
+ /** Locks and checks the diagnostic this report answers. Returns the stored report when the gateway redelivers the same signed result. */
+ private UUID verifyDiagnosticResult(OperationWorkflow.Actor a,UUID gatewayId,GatewayReportReq r){
+  var d=one("SELECT state,challenge,requested_by,picked_up_by,expires_at<=clock_timestamp() AS expired FROM synqoria_operations.m36_gateway_diagnostics "+
+   "WHERE cell_id=? AND facility_id=? AND gateway_id=? AND diagnostic_id=? FOR UPDATE",a.cell(),a.facility(),gatewayId,r.diagnosticId());
+  if(a.actor().equals(d.get("requested_by")))throw new WorkflowViolation("requester_cannot_report");
+  var key=rows("SELECT public_key FROM synqoria_operations.m36_gateway_keys WHERE cell_id=? AND facility_id=? AND gateway_id=? AND key_id=? "+
+   "AND decision='APPROVED'",a.cell(),a.facility(),gatewayId,r.keyId());
+  boolean valid=false;
+  if(!key.isEmpty())try{
+   Signature s=Signature.getInstance("Ed25519");s.initVerify(publicKey((String)key.getFirst().get("public_key")));
+   s.update(diagnosticSigningText(a.cell(),a.facility(),gatewayId,(String)d.get("challenge"),r).getBytes(StandardCharsets.UTF_8));
+   valid=s.verify(Base64.getDecoder().decode(r.signature()));
+  }catch(GeneralSecurityException|IllegalArgumentException e){valid=false;}
+  if(!valid)throw new WorkflowViolation("diagnostic_signature_rejected");
+  return switch((String)d.get("state")){
+   case "REQUESTED"->throw new WorkflowViolation("diagnostic_not_picked_up");
+   case "TIMED_OUT"->throw new WorkflowViolation("diagnostic_expired");
+   case "PICKED_UP"->{
+    if(Boolean.TRUE.equals(d.get("expired")))throw new WorkflowViolation("diagnostic_expired");
+    yield null;
+   }
+   default->{
+    var same=rows("SELECT report_id FROM synqoria_operations.m36_gateway_reports WHERE cell_id=? AND facility_id=? AND diagnostic_id=? AND signature=?",
+     a.cell(),a.facility(),r.diagnosticId(),r.signature());
+    if(same.isEmpty())throw new WorkflowViolation("diagnostic_closed");
+    yield (UUID)same.getFirst().get("report_id");
+   }
+  };
  }
  /** S05 diagnostics: latest report per gateway plus derived connectivity (UNKNOWN when no approved policy or no report). */
  public List<Map<String,Object>> gateways(OperationWorkflow.Actor a,int limit){

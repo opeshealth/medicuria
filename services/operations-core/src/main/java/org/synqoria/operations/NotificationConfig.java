@@ -28,7 +28,9 @@ public class NotificationConfig {
    host->{try{return List.of(InetAddress.getAllByName(host));}catch(UnknownHostException e){throw new IllegalStateException("provider_endpoint_rejected");}},json);
  }
  @Bean NotificationRetryPolicy notificationRetryPolicy(){return NotificationRetryPolicy.standard();}
- @Bean NotificationRateLimiter notificationRateLimiter(){return new NotificationRateLimiter(Clock.systemUTC(),10_000);}
+ /** Shared by all instances. Limits below apply per minute within one cell and facility; every instance must be deployed with the same values. */
+ @Bean NotificationRateLimiter notificationRateLimiter(OperationsStore store,JdbcTemplate jdbc,
+  @Value("${synqoria.ops.notify.escalation-reserve-percent:20}")int reserve){return new NotificationRateLimiter(store,jdbc,reserve);}
  /** Format: keyId=base64secret(>=32 bytes),keyId2=... ; empty means callbacks are disabled (fail closed). */
  @Bean ProviderSignatures providerSignature(@Value("${synqoria.ops.notify.callback-keys:}")String spec){
   if(spec.isBlank())return new ProviderSignatures(Optional.empty());

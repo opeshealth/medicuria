@@ -73,6 +73,25 @@ public class M36Api {
  @PostMapping("/gateways/{id}/reports") @ResponseStatus(HttpStatus.CREATED) public Map<String,Object> report(@PathVariable UUID id,
    @RequestBody GatewayReportReq r,@AuthenticationPrincipal Jwt jwt){
   return svc.reportGateway(admission.requireAuthoritativeGrant(jwt),id,r);}
+ // gateway signing keys + operator-requested diagnostics (M36-S05)
+ @GetMapping("/gateways/{id}/keys") public List<Map<String,Object>> gatewayKeys(@PathVariable UUID id,@AuthenticationPrincipal Jwt jwt){
+  return svc.gatewayKeys(admission.requireAuthoritativeGrant(jwt),id);}
+ @PostMapping("/gateways/{id}/keys") @ResponseStatus(HttpStatus.CREATED) public Map<String,Object> proposeGatewayKey(@PathVariable UUID id,
+   @RequestBody GatewayKeyReq r,@AuthenticationPrincipal Jwt jwt){
+  return svc.proposeGatewayKey(admission.requireAuthoritativeGrant(jwt),id,r);}
+ @PostMapping("/gateway-keys/{id}/decision") public Map<String,Object> decideGatewayKey(@PathVariable UUID id,@RequestBody DecisionReq r,
+   @AuthenticationPrincipal Jwt jwt){
+  return svc.decideGatewayKey(admission.requireAuthoritativeGrant(jwt),id,r);}
+ @GetMapping("/gateways/{id}/diagnostics") public List<Map<String,Object>> diagnostics(@PathVariable UUID id,
+   @RequestParam(defaultValue="50")int limit,@AuthenticationPrincipal Jwt jwt){
+  return svc.diagnostics(admission.requireAuthoritativeGrant(jwt),id,limit);}
+ @PostMapping("/gateways/{id}/diagnostics") @ResponseStatus(HttpStatus.CREATED) public Map<String,Object> requestDiagnostic(@PathVariable UUID id,
+   @RequestBody DiagnosticReq r,@AuthenticationPrincipal Jwt jwt){
+  return svc.requestDiagnostic(admission.requireAuthoritativeGrant(jwt),id,r);}
+ /** Gateway only (m36:gateway, never in the browser allowlist): pick up the open request. An empty object means nothing is waiting. */
+ @PostMapping("/gateways/{id}/diagnostics/claim") public Map<String,Object> claimDiagnostic(@PathVariable UUID id,
+   @RequestBody DiagnosticReq r,@AuthenticationPrincipal Jwt jwt){
+  return svc.claimDiagnostic(admission.requireAuthoritativeGrant(jwt),id,r);}
  @GetMapping("/entities/{id}/audit") public List<Map<String,Object>> audit(@PathVariable UUID id,
    @RequestParam(defaultValue="50")int limit,@AuthenticationPrincipal Jwt jwt){
   return svc.audit(admission.requireAuthoritativeGrant(jwt),id,limit);}

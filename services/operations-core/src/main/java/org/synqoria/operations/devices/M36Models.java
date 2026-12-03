@@ -20,5 +20,14 @@ public final class M36Models {
  public record ReviewReq(String decision,UUID associationId,String noteCode,UUID commandId){}
  public record GatewayReq(String gatewayRef,String locationRef,UUID commandId){}
  public record GatewayReportReq(String statusCode,Integer queueDepth,Integer retryCount,Instant lastDeliveryAt,
-                                Integer clockDriftSeconds,String firmwareRef,String errorCode,UUID commandId){}
+                                Integer clockDriftSeconds,String firmwareRef,String errorCode,UUID commandId,
+                                UUID diagnosticId,UUID keyId,String signature){
+  /** Ordinary heartbeat report: answers no diagnostic request. */
+  public GatewayReportReq(String statusCode,Integer queueDepth,Integer retryCount,Instant lastDeliveryAt,
+                          Integer clockDriftSeconds,String firmwareRef,String errorCode,UUID commandId){
+   this(statusCode,queueDepth,retryCount,lastDeliveryAt,clockDriftSeconds,firmwareRef,errorCode,commandId,null,null,null);
+  }
+ }
+ public record GatewayKeyReq(String publicKey,UUID commandId){}
+ public record DiagnosticReq(UUID commandId){}
 }

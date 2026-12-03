@@ -76,14 +76,14 @@ final class NotificationReliabilityUnitTest {
   // French (accents in static text are fine)
   assertEquals("Alerte réf ab12",NotificationTemplates.render("Alerte réf {{reference}}",Map.of("reference","ab12"),"push"));
  }
- @Test void rateLimiterBoundsPerKeyAndFailsClosedUnderKeyFlood(){
-  var clock=new MutableClock(now);
-  var lim=new NotificationRateLimiter(clock,3);
-  assertTrue(lim.tryAcquire("a",2));assertTrue(lim.tryAcquire("a",2));assertFalse(lim.tryAcquire("a",2));
-  assertTrue(lim.tryAcquire("b",1));assertTrue(lim.tryAcquire("c",1));
-  assertFalse(lim.tryAcquire("d",1));                    // table full: refuse new keys
-  clock.advance(Duration.ofMinutes(1));
-  assertTrue(lim.tryAcquire("a",2));assertTrue(lim.tryAcquire("d",1)); // window rolled, space freed
+ /** Counting itself is proven on PostgreSQL in NotificationDeliveryPgTest; the counter no longer lives in this process. */
+ @Test void routineTrafficLeavesAReservedShareForEscalations(){
+  assertEquals(96,NotificationRateLimiter.routineCeiling(120,20));
+  assertEquals(4,NotificationRateLimiter.routineCeiling(6,20));
+  assertEquals(1,NotificationRateLimiter.routineCeiling(1,20));   // a limit of one still delivers routine messages
+  assertEquals(120,NotificationRateLimiter.routineCeiling(120,0));
+  assertEquals(0,NotificationRateLimiter.routineCeiling(0,20));   // zero means closed
+  assertThrows(IllegalStateException.class,()->new NotificationRateLimiter(null,null,51));
  }
  @Test void ssrfAddressClassification() throws Exception{
   for(String bad:List.of("127.0.0.1","10.1.2.3","192.168.0.9","172.16.5.5","169.254.169.254","100.64.0.1","0.0.0.0","::1","fd00::1","fe80::1","224.0.0.1"))
@@ -106,12 +106,5 @@ final class NotificationReliabilityUnitTest {
   var r=new NotificationDispatcher.FailClosed().dispatch(new NotificationDispatcher.DispatchRequest(
    UUID.randomUUID(),cell,facility,1,"sms","r","b","t"));
   assertInstanceOf(NotificationDispatcher.DispatchResult.NotConfigured.class,r);
- }
- private static final class MutableClock extends Clock {
-  private Instant t;MutableClock(Instant t){this.t=t;}
-  void advance(Duration d){t=t.plus(d);}
-  public ZoneId getZone(){return ZoneOffset.UTC;}
-  public Clock withZone(ZoneId z){return this;}
-  public Instant instant(){return t;}
  }
 }

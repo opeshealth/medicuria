@@ -57,7 +57,7 @@ final class NotificationDeliveryPgTest {
    };
    svc=new NotificationDeliveryService(store,jdbc,connector,d,
     new NotificationRetryPolicy(Duration.ofSeconds(30),Duration.ofMinutes(30),()->0.5),
-    new NotificationRateLimiter(Clock.systemUTC(),1000),json,Clock.systemUTC(),1000,1000,1000,directoryFactory.apply(jdbc));
+    new NotificationRateLimiter(store,jdbc,20),json,Clock.systemUTC(),1000,1000,1000,directoryFactory.apply(jdbc));
   }
  }
  private UUID job(UUID c,UUID f,String channel,String recipient,String template){return job(c,f,channel,recipient,template,UUID.randomUUID());}
@@ -247,7 +247,7 @@ final class NotificationDeliveryPgTest {
   var svc=new NotificationDeliveryService(store,jdbc,new OperationsConnectorService(store,jdbc),new NotificationDispatcher(){
    public String provider(){return "boom";}
    public DispatchResult dispatch(DispatchRequest r){throw new IllegalStateException("secret-stack-detail");}
-  },NotificationRetryPolicy.standard(),new NotificationRateLimiter(Clock.systemUTC(),100),json,Clock.systemUTC(),100,100,1,ALLOW_ALL_TEST_DOUBLE);
+  },NotificationRetryPolicy.standard(),new NotificationRateLimiter(store,jdbc,20),json,Clock.systemUTC(),100,100,1,ALLOW_ALL_TEST_DOUBLE);
   String rcpt="same-"+UUID.randomUUID();
   UUID a=job(cell,facility,"internal",rcpt,"tpl-ops"),b=job(cell,facility,"internal",rcpt,"tpl-ops");
   var r=svc.dispatchBatch(actor(),25);
@@ -257,6 +257,109 @@ final class NotificationDeliveryPgTest {
   assertEquals("dispatcher_exception",admin().queryForObject("SELECT last_error_code FROM synqoria_operations.notification_jobs WHERE item_id=?",String.class,failed));
   assertEquals("rate_limited",admin().queryForObject("SELECT last_error_code FROM synqoria_operations.notification_jobs WHERE item_id=?",String.class,limited));
   assertEquals(0,admin().queryForObject("SELECT delivery_attempts FROM synqoria_operations.notification_jobs WHERE item_id=?",Integer.class,limited));
+ }
+ /** A separate dispatcher process: its own connection, store, limiter and service. Nothing is shared in memory. */
+ private NotificationDeliveryService instance(int provider,int facilityLimit,int recipient,List<UUID> delivered){
+  DataSource ds=new DriverManagerDataSource(System.getenv("SYNQORIA_OPS_TEST_JDBC_URL"),System.getenv("SYNQORIA_OPS_TEST_DB_USER"),System.getenv("SYNQORIA_OPS_TEST_DB_PASSWORD"));
+  JdbcTemplate jdbc=new JdbcTemplate(ds);
+  OperationsStore store=new OperationsStore(jdbc,json,new DataSourceTransactionManager(ds),"synqoria_operations_runtime");
+  return new NotificationDeliveryService(store,jdbc,new OperationsConnectorService(store,jdbc),new NotificationDispatcher(){
+   public String provider(){return "testdouble";}
+   public DispatchResult dispatch(DispatchRequest r){delivered.add(r.itemId());return new DispatchResult.Accepted("prov-"+r.itemId());}
+  },NotificationRetryPolicy.standard(),new NotificationRateLimiter(store,jdbc,20),json,Clock.systemUTC(),provider,facilityLimit,recipient,ALLOW_ALL_TEST_DOUBLE);
+ }
+ private UUID job(UUID f,String recipient,String severity){
+  UUID id=job(cell,f,"internal",recipient,"tpl-ops");
+  admin().update("UPDATE synqoria_operations.items SET fields=jsonb_build_object('severity',?::text) WHERE id=?",severity,id);
+  return id;
+ }
+ /** Keeps a test inside one database minute, so a window rollover cannot change the expected count. */
+ private void freshMinute()throws InterruptedException{
+  int s=admin().queryForObject("SELECT extract(second from clock_timestamp())::int",Integer.class);
+  if(s>35)Thread.sleep((61-s)*1000L);
+ }
+ private void nextWindow(){
+  admin().execute("ALTER TABLE synqoria_operations.notification_rate_windows DISABLE TRIGGER notification_rate_window_guard");
+  try{admin().update("UPDATE synqoria_operations.notification_rate_windows SET window_start=window_start-interval '1 minute' WHERE cell_id=?",cell);}
+  finally{admin().execute("ALTER TABLE synqoria_operations.notification_rate_windows ENABLE TRIGGER notification_rate_window_guard");}
+ }
+ private void due(UUID...ids){for(UUID id:ids)admin().update("UPDATE synqoria_operations.notification_jobs SET next_attempt_at=NULL WHERE item_id=?",id);}
+ private List<String> actions(UUID id){return admin().queryForList("SELECT action FROM synqoria_operations.audit_events WHERE item_id=? ORDER BY occurred_at,event_id",String.class,id);}
+
+ @Test void twoDispatcherInstancesAndARestartShareOneFacilityLimit()throws Exception{
+  ready();activeTemplate(new Rig(null),"tpl-ops","Ops alert ref {{reference}}");freshMinute();
+  List<UUID> sent=Collections.synchronizedList(new ArrayList<>());
+  for(int i=0;i<30;i++)job(facility,"r-"+UUID.randomUUID(),"HIGH");
+  var one=instance(100,10,100,sent);var two=instance(100,10,100,sent);
+  var pool=Executors.newFixedThreadPool(2);
+  try{
+   var a=pool.submit(()->one.dispatchBatch(actor(),12));var b=pool.submit(()->two.dispatchBatch(actor(),12));
+   assertEquals(10,a.get().sent()+b.get().sent());
+   assertEquals(14,a.get().deferred()+b.get().deferred());
+  }finally{pool.shutdownNow();}
+  assertEquals(0,instance(100,10,100,sent).dispatchBatch(actor(),6).sent());   // restarted process: the window is still used up
+  assertEquals(10,sent.size());assertEquals(10,new HashSet<>(sent).size());
+  // a different facility in the same cell has its own count
+  UUID f2=UUID.randomUUID();var rig=new Rig(null);
+  int v=rig.svc.registerTemplate(actor(maker,cell,f2),"tpl-ops","en","Ops alert ref {{reference}}");rig.svc.activateTemplate(actor(checker,cell,f2),"tpl-ops","en",v);
+  job(f2,"r-"+UUID.randomUUID(),"HIGH");
+  assertEquals(1,instance(100,10,100,sent).dispatchBatch(actor(maker,cell,f2),5).sent());
+ }
+ @Test void heldMessagesAreRetriedInTheNextWindowWithoutLosingAttempts()throws Exception{
+  ready();activeTemplate(new Rig(null),"tpl-ops","Ops alert ref {{reference}}");freshMinute();
+  List<UUID> sent=new ArrayList<>();String rcpt="same-"+UUID.randomUUID();
+  UUID a=job(facility,rcpt,"HIGH"),b=job(facility,rcpt,"HIGH");
+  assertEquals(1,instance(100,100,1,sent).dispatchBatch(actor(),25).deferred());
+  UUID held=sent.contains(a)?b:a;
+  assertEquals("QUEUED",state(held));
+  assertEquals(1,admin().queryForObject("SELECT used FROM synqoria_operations.notification_rate_windows WHERE cell_id=? AND limit_key='facility'",Integer.class,cell)); // the refused message consumed nothing
+  assertTrue(admin().queryForObject("SELECT next_attempt_at<=clock_timestamp()+interval '62 seconds' FROM synqoria_operations.notification_jobs WHERE item_id=?",Boolean.class,held));
+  due(held);assertEquals(1,instance(100,100,1,sent).dispatchBatch(actor(),25).deferred());  // same window: still held
+  nextWindow();due(held);
+  assertEquals(1,instance(100,100,1,sent).dispatchBatch(actor(),25).sent());
+  assertEquals("SENT",state(held));
+  assertEquals(1,admin().queryForObject("SELECT delivery_attempts FROM synqoria_operations.notification_jobs WHERE item_id=?",Integer.class,held));
+  assertEquals(List.of("M37_ESCALATION_RATE_HELD","M37_SENT"),actions(held));                // one audited hold, not one per retry
+ }
+ @Test void escalationsKeepAReservedShareAndAreNeverDroppedSilently()throws Exception{
+  ready();var rig=new Rig(null);activeTemplate(rig,"tpl-ops","Ops alert ref {{reference}}");freshMinute();
+  List<UUID> sent=new ArrayList<>();var svc=instance(100,10,100,sent);
+  for(int i=0;i<15;i++)job(facility,"r-"+UUID.randomUUID(),i%2==0?"LOW":"");
+  assertEquals(8,svc.dispatchBatch(actor(),15).sent());                                     // routine traffic stops at 8 of 10
+  for(int i=0;i<5;i++)job(facility,"r-"+UUID.randomUUID(),"ROUTINE");                       // older than the escalations below
+  UUID critical=job(facility,"r-"+UUID.randomUUID(),"critical"),unknown=job(facility,"r-"+UUID.randomUUID(),"Urgence vitale");
+  assertEquals(2,svc.dispatchBatch(actor(),2).sent());                                      // leased ahead of the older routine messages
+  assertEquals(Set.of(critical,unknown),new HashSet<>(sent.subList(8,10)));
+  UUID third=job(facility,"r-"+UUID.randomUUID(),"CRITICAL");
+  assertEquals(1,svc.dispatchBatch(actor(),1).deferred());
+  assertEquals("QUEUED",state(third));assertEquals(List.of("M37_ESCALATION_RATE_HELD"),actions(third));
+  assertEquals(1,admin().queryForObject("SELECT count(*) FROM synqoria_operations.outbox WHERE item_id=? AND event_type='M37_ESCALATION_RATE_HELD'",Integer.class,third));
+  assertEquals(1,admin().queryForObject("SELECT count(*) FROM synqoria_operations.notification_attempts WHERE item_id=? AND error_code='rate_limited'",Integer.class,third));
+  // the escalation sweep to people does not depend on delivery capacity
+  UUID overdue=job(facility,checker.toString(),"HIGH");
+  admin().update("UPDATE synqoria_operations.notification_jobs SET state='DELIVERED',delivered_at=clock_timestamp(),ack_deadline_at=clock_timestamp()-interval '1 minute' WHERE item_id=?",overdue);
+  assertEquals(1,svc.escalateOverdue(actor(),100));assertEquals("ESCALATED",state(overdue));
+  // held past its deadline: a dead letter that the sweep raises, not an endless wait
+  admin().update("UPDATE synqoria_operations.notification_jobs SET deliver_by=clock_timestamp()-interval '1 second' WHERE item_id=?",third);due(third);
+  assertEquals(1,svc.dispatchBatch(actor(),1).deferred());
+  assertEquals("DEAD_LETTERED",state(third));
+  assertEquals(1,svc.escalateOverdue(actor(),100));
+  assertEquals(List.of("M37_ESCALATION_RATE_HELD","M37_DEAD_LETTER","M37_DEAD_LETTER_ESCALATED"),actions(third));
+  assertTrue(svc.verifyAuditChain(actor(),third));
+ }
+ @Test void runtimeRoleCannotResetOrReadAnotherFacilitysRateWindow()throws Exception{
+  ready();activeTemplate(new Rig(null),"tpl-ops","Ops alert ref {{reference}}");freshMinute();
+  job(facility,"r-"+UUID.randomUUID(),"HIGH");assertEquals(1,instance(10,10,10,new ArrayList<>()).dispatchBatch(actor(),5).sent());
+  var rt=runtime();
+  assertEquals(0,rt.queryForObject("SELECT count(*) FROM synqoria_operations.notification_rate_windows",Integer.class));
+  assertThrows(DataAccessException.class,()->rt.update("DELETE FROM synqoria_operations.notification_rate_windows"));
+  var ds=new DriverManagerDataSource(System.getenv("SYNQORIA_OPS_TEST_JDBC_URL"),System.getenv("SYNQORIA_OPS_TEST_DB_USER"),System.getenv("SYNQORIA_OPS_TEST_DB_PASSWORD"));
+  var j=new JdbcTemplate(ds);var tx=new org.springframework.transaction.support.TransactionTemplate(new DataSourceTransactionManager(ds));
+  for(UUID f:List.of(facility,UUID.randomUUID()))tx.execute(x->{
+   j.queryForObject("SELECT set_config('synqoria.cell',?,true)",String.class,cell.toString());j.queryForObject("SELECT set_config('synqoria.facility',?,true)",String.class,f.toString());
+   assertEquals(f.equals(facility)?3:0,j.queryForObject("SELECT count(*) FROM synqoria_operations.notification_rate_windows",Integer.class));
+   if(f.equals(facility))assertThrows(DataAccessException.class,()->j.update("UPDATE synqoria_operations.notification_rate_windows SET window_start=window_start-interval '1 minute'"));
+   x.setRollbackOnly();return 1;});
  }
  @Test void templateMakerCheckerAndVersioning(){
   ready();var rig=new Rig(null);String ref="tpl-"+UUID.randomUUID();

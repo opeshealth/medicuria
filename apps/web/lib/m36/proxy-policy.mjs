@@ -1,13 +1,14 @@
-// M36 browser-facing allowlist. Gateway-only writes (readings ingest, gateway reports) are deliberately NOT reachable from a browser.
+// M36 browser-facing allowlist. Gateway-only writes (readings ingest, gateway reports, diagnostic pickup) are deliberately NOT reachable from a browser.
 const uuid="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 const gets=[/^models$/,/^policy$/,/^devices$/,/^associations$/,/^readings$/,/^gateways$/,
  new RegExp("^devices/"+uuid+"$"),new RegExp("^devices/"+uuid+"/mappings$"),
- new RegExp("^gateways/"+uuid+"/reports$"),new RegExp("^entities/"+uuid+"/audit$")];
+ new RegExp("^gateways/"+uuid+"/(reports|keys|diagnostics)$"),new RegExp("^entities/"+uuid+"/audit$")];
 const posts=[/^models$/,/^policy$/,/^devices$/,/^associations$/,/^gateways$/,
  new RegExp("^models/"+uuid+"/decision$"),new RegExp("^policy/"+uuid+"/decision$"),
  new RegExp("^devices/"+uuid+"/actions$"),new RegExp("^devices/"+uuid+"/mappings$"),
  new RegExp("^mappings/"+uuid+"/decision$"),new RegExp("^associations/"+uuid+"/actions$"),
- new RegExp("^readings/"+uuid+"/review$")];
+ new RegExp("^readings/"+uuid+"/review$"),new RegExp("^gateways/"+uuid+"/(keys|diagnostics)$"),
+ new RegExp("^gateway-keys/"+uuid+"/decision$")];
 const filters={devices:["state"],readings:["status","deviceId"],associations:["deviceId"]};
 const limited=new Set(["models","devices","associations","readings","gateways"]);
 const states=["ENROLLED","MAPPED","ACTIVE","QUARANTINED","RETIRED"];
@@ -31,7 +32,7 @@ export function query(method,path,q){
  }
  if(q.has("limit")){
   const v=q.get("limit");
-  if(!limited.has(path)&&!/^gateways\/.+\/reports$/.test(path)||!/^\d{1,3}$/.test(v)||Number(v)<1||Number(v)>100)return null;
+  if(!limited.has(path)&&!/^gateways\/.+\/(reports|diagnostics)$/.test(path)||!/^\d{1,3}$/.test(v)||Number(v)<1||Number(v)>100)return null;
   out.set("limit",v);
  }
  if(q.has("state")){if(!states.includes(q.get("state")))return null;out.set("state",q.get("state"));}

@@ -55,6 +55,6 @@ public final class M36Workflow {
  public static Set<String> permissions(){
   return Set.of("m36:read","m36:model_propose","m36:model_decide","m36:policy_propose","m36:policy_decide","m36:enrol",
    "m36:map_propose","m36:map_decide","m36:lifecycle","m36:activate","m36:associate","m36:verify","m36:ingest",
-   "m36:review","m36:gateway","m36:audit");
+   "m36:review","m36:gateway","m36:diagnose","m36:audit");
  }
 }

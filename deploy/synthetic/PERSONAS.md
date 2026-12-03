@@ -119,7 +119,7 @@ M24 and M26 need governed values and stay off without them. "existing" personas 
 | M35 | `integrationengineer` | M35 integration engineer | integration | m35:read, m35:partner_create, m35:api_create, m35:event_type_create, m35:mapping_create, m35:mapping_validate, m35:replay_request, m35:app_request, m35:dead_letter_resolve |
 | M35 | `integrationapprover` | M35 integration approver | integration | m35:read, m35:partner_verify, m35:partner_enable, m35:partner_suspend, m35:api_publish, m35:event_type_activate, m35:mapping_approve, m35:app_review, m35:replay_review, m35:message_review |
 | M35 | `integrationoperator` | M35 replay operator | integration | m35:read, m35:replay_dispatch |
-| M36 | `iomtenrolment` | M36 device enrolment officer | operations | m36:read, m36:enrol, m36:associate, m36:lifecycle, m36:map_propose, m36:model_propose, m36:policy_propose |
+| M36 | `iomtenrolment` | M36 device enrolment officer | operations | m36:read, m36:enrol, m36:associate, m36:lifecycle, m36:diagnose, m36:map_propose, m36:model_propose, m36:policy_propose |
 | M36 | `iomtreviewer` | M36 device reviewer | operations | m36:read, m36:review, m36:verify, m36:map_decide, m36:model_decide, m36:policy_decide, m36:activate, m36:audit |
 | M37 | `notificationcomposer` | M37 notification composer | operations | m37:read, m37:create, m37:publish, m37:retry, m37:redrive, m37:escalate |
 | M37 | `notificationapprover` | M37 notification approver | operations | m37:read, m37:approve, m37:activate |

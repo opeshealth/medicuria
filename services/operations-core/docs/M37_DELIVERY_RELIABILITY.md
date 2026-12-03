@@ -56,7 +56,7 @@ V001–V014 applied in order; 39 tables report FORCE RLS.
 | 12 | P | generic HTTPS adapter + fail-closed default; **no vendor mapping, never exercised against a live provider** |
 | 13 | P | https-only, host allowlist, public-IP check at construction, no redirects, size/time caps tested; **DNS rebinding after construction not pinned**; HTTP layer of adapter untested |
 | 14 | P | structured logs with trace id and hashed recipient; no metrics/alarms |
-| 15 | P | per-provider/tenant/recipient limits, in-memory per instance only |
+| 15 | V | provider, facility and recipient limits shared in PostgreSQL (V151, see "Shared delivery limits") |
 | 16 | V | classified retry, backoff, dead letter, hard `deliver_by` deadline (24h default) |
 | 17 | V | replay idempotent, conflict/forgery/stale/wrong-tenant rejected, now also through the HTTP controller (MockMvc standalone) |
 | 18 | P | HMAC verification + rotation unit-tested; controller verified via standalone MockMvc; **full Spring context and the `permitAll` security rule are not exercised** |
@@ -94,3 +94,24 @@ Limits:
 * The synthetic Doctor persona is unchanged and still gets 403. `tests/demo_login.test.mjs` allows one audience per persona and the Doctor already holds the clinical one. The synthetic `notificationrecipient` persona holds `m37:acknowledge` and can open its inbox.
 
 Standard used as the default: least privilege (NIST SP 800-53 AC-6). Tests: `NotificationInboxPgTest`, `tests/m37_notifications_web.test.mjs`, `tests/ops_proxy_route_execution.test.mjs`, `tests/test_m37_notification_openapi_parity.py`.
+
+## Shared delivery limits (V151, 2026-12-03)
+
+**Scope.** Each limit is a one-minute window within one cell and one facility: `provider-per-minute` (120), `tenant-per-minute` (300, the
+facility limit) and `recipient-per-minute` (6), all under `synqoria.ops.notify.`. Facilities that share one provider account each have their own
+provider count, so set the per-facility values to fit inside the account's contract. Deploy the same values to every instance.
+
+**Counting.** `notification_rate_windows` holds one row per limit key under FORCE RLS. The row lock orders concurrent dispatchers and the database
+clock sets the window. All three permits are taken in one transaction, or none. They commit before the send, so a crash can only under-use a
+window. The runtime role cannot delete a window, lower its count or move it back.
+
+**Escalations.** A message is an escalation when its severity is anything other than blank, LOW, MEDIUM or ROUTINE. An unrecognised severity is
+treated as an escalation. Routine messages stop at 80 percent of each ceiling (`escalation-reserve-percent`, 20, allowed 0 to 50), and
+escalations may use the rest. They are leased before routine messages and retried at the next window. They do not exceed the ceiling itself.
+
+**Held messages.** A hold does not use up a delivery attempt. Each hold writes an attempt row. The first hold of a message also writes an audit and an
+outbox event in the same transaction (`M37_ESCALATION_RATE_HELD` or `M37_RATE_HELD`). A message still held after `deliver_by` becomes a dead letter,
+which the escalation sweep raises to people. The sweep itself uses no delivery capacity.
+
+**Basis.** Fixed-window limiting with criticality-based reserved capacity (Google SRE, "Handling Overload"). The percentages and limits are
+operational defaults for the facility to review, not clinical thresholds.

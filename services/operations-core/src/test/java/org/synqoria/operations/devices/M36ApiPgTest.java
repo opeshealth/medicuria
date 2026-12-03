@@ -51,6 +51,41 @@ final class M36ApiPgTest {
  }
  private static String field(String body,String key){var m=java.util.regex.Pattern.compile("\""+key+"\":\"?([^\",}]*)").matcher(body);return m.find()?m.group(1):null;}
 
+ @Test void onlyARosteredDiagnosticOperatorCanRequestAndTheGatewayPicksUpOverItsOwnRoute()throws Exception{
+  pgOnly();UUID gwActor=UUID.randomUUID();
+  roster(maker,"m36:read","m36:diagnose");roster(checker,"m36:read","m36:policy_decide");roster(gwActor,"m36:gateway");
+  var mvc=mvc();String base="/api/v1/operations/M36/";
+  as(gwActor,"m36:gateway");
+  String gid=field(mvc.perform(post(base+"gateways").contentType(MediaType.APPLICATION_JSON)
+   .content("{\"gatewayRef\":\"GW-HTTP\",\"locationRef\":\"LOC\",\"commandId\":\""+UUID.randomUUID()+"\"}")).andExpect(status().isCreated())
+   .andReturn().getResponse().getContentAsString(),"gateway_id");
+  String pk=Base64.getEncoder().encodeToString(java.security.KeyPairGenerator.getInstance("Ed25519").generateKeyPair().getPublic().getEncoded());
+  String kid=field(mvc.perform(post(base+"gateways/"+gid+"/keys").contentType(MediaType.APPLICATION_JSON)
+   .content("{\"publicKey\":\""+pk+"\",\"commandId\":\""+UUID.randomUUID()+"\"}")).andExpect(status().isCreated())
+   .andReturn().getResponse().getContentAsString(),"key_id");
+  as(maker,"m36:diagnose");
+  String body="{\"commandId\":\""+UUID.randomUUID()+"\"}";
+  mvc.perform(post(base+"gateways/"+gid+"/diagnostics").contentType(MediaType.APPLICATION_JSON).content(body))
+   .andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("gateway_key_required"));
+  as(checker,"m36:policy_decide");
+  mvc.perform(post(base+"gateway-keys/"+kid+"/decision").contentType(MediaType.APPLICATION_JSON)
+   .content("{\"decision\":\"APPROVE\",\"commandId\":\""+UUID.randomUUID()+"\"}")).andExpect(status().isOk());
+  as(checker,"m36:read");
+  mvc.perform(post(base+"gateways/"+gid+"/diagnostics").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+  as(checker,"m36:read","m36:diagnose"); // a token cannot add a grant the roster does not hold
+  mvc.perform(post(base+"gateways/"+gid+"/diagnostics").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+  as(maker,"m36:read","m36:diagnose");
+  mvc.perform(post(base+"gateways/"+gid+"/diagnostics").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isCreated())
+   .andExpect(jsonPath("$.state").value("REQUESTED")).andExpect(jsonPath("$.challenge").doesNotExist());
+  mvc.perform(post(base+"gateways/"+gid+"/diagnostics/claim").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+  as(gwActor,"m36:gateway");
+  mvc.perform(post(base+"gateways/"+gid+"/diagnostics/claim").contentType(MediaType.APPLICATION_JSON)
+   .content("{\"commandId\":\""+UUID.randomUUID()+"\"}")).andExpect(status().isOk()).andExpect(jsonPath("$.state").value("PICKED_UP"))
+   .andExpect(jsonPath("$.challenge").isString());
+  as(maker,"m36:read");
+  mvc.perform(get(base+"gateways/"+gid+"/diagnostics")).andExpect(status().isOk()).andExpect(jsonPath("$[0].state").value("PICKED_UP"))
+   .andExpect(jsonPath("$[0].status_code").isEmpty());
+ }
  @Test void httpEnforcesGrantsMakerCheckerIdempotencyAndSafeErrors()throws Exception{
   pgOnly();
   roster(maker,"m36:read","m36:model_propose");roster(checker,"m36:read","m36:model_decide");
