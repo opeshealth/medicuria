@@ -118,12 +118,12 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
   String dob=text(b,"dateOfBirth",false);
   Boolean cleared=b.get("duplicateReviewCleared") instanceof Boolean x?x:Boolean.FALSE;
   return new RegistrationDraft(text(b,"legalName",false),dob==null?null:LocalDate.parse(dob),age==null?null:Math.toIntExact((Long)age),
-   RegistrationDraft.BirthInformation.valueOf(text(b,"birthInformation",true)),text(b,"language",true),cleared);
+   RegistrationDraft.BirthInformation.valueOf(text(b,"birthInformation",true)),text(b,"language",true),cleared,RegistrationDraft.AdministrativeSex.fromCode(text(b,"administrativeSex",false)));
  }
  private byte[] fingerprint(UUID command,RegistrationDraft d){
   try{
    var mac=javax.crypto.Mac.getInstance("HmacSHA256");mac.init(new javax.crypto.spec.SecretKeySpec(fingerprintKey,"HmacSHA256"));
-   return mac.doFinal((command+"|"+d.legalName()+"|"+d.dateOfBirth()+"|"+d.estimatedAgeYears()+"|"+d.birthInformation()+"|"+d.language()).getBytes(StandardCharsets.UTF_8));
+   return mac.doFinal((command+"|"+d.legalName()+"|"+d.dateOfBirth()+"|"+d.estimatedAgeYears()+"|"+d.birthInformation()+"|"+d.language()+"|"+d.administrativeSex().code()).getBytes(StandardCharsets.UTF_8));
   }catch(java.security.GeneralSecurityException e){throw new IllegalStateException(e);}
  }
 
@@ -233,7 +233,7 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
     if(isRead&&cand){if(uri.getRawQuery()!=null)throw new IllegalArgumentException("query");Map<String,Object> o=new LinkedHashMap<>();o.put("items",svc.reviewCandidates(a,patient,20));send(x,200,render(o),rid);return;}
     if(isRead){send(x,200,render(svc.read(a,patient)),rid);return;}
     if(patient==null&&!merge){ // register
-     allow(body,"commandId","legalName","dateOfBirth","estimatedAgeYears","birthInformation","language","duplicateReviewCleared");
+     allow(body,"commandId","legalName","dateOfBirth","estimatedAgeYears","birthInformation","language","duplicateReviewCleared","administrativeSex");
      UUID command=uuid(body.get("commandId"));RegistrationDraft d=draft(body);UUID newPatient=UUID.randomUUID();
      var cmd=new RegistrationCommand(newPatient,command,rid,fingerprint(command,d),d,now);
      var r=new RegistrationJdbc(connections.forActor(a)).create(a,cmd,posture.facilityActive(a),posture.shiftValid(a,now),posture.grantsCurrent(a,now),false,now);
@@ -258,7 +258,7 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
      send(x,200,"{\"status\":"+json(ap?"APPROVED":"REJECTED")+",\"revision\":"+out.revision()+",\"replay\":"+out.replayed()+"}",rid);return;
     }
     if("demographics".equals(sub)){
-     allow(body,"commandId","expectedRevision","correction","reasonCode","legalName","dateOfBirth","estimatedAgeYears","birthInformation","language");
+     allow(body,"commandId","expectedRevision","correction","reasonCode","legalName","dateOfBirth","estimatedAgeYears","birthInformation","language","administrativeSex");
      boolean corr=body.get("correction") instanceof Boolean c&&c;
      Map<String,Object> forDraft=new LinkedHashMap<>(body);forDraft.put("duplicateReviewCleared",Boolean.TRUE);
      out=svc.changeDemographics(a,uuid(body.get("commandId")),patient,number(body,"expectedRevision"),draft(forDraft),corr,text(body,"reasonCode",true),now);

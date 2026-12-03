@@ -90,7 +90,8 @@ public final class DicomModalityWorklist implements ImagingPorts.ModalityWorklis
   String name=e.patientName()==null?"":text(e.patientName(),64);
   out.put("PatientName",name.isEmpty()?"UNKNOWN":name);
   out.put("PatientBirthDate",e.birthDate()==null?"":DATE.format(e.birthDate()));
-  out.put("PatientSex","");
+  // DICOM Type 2: present always, empty when the registered administrative sex is unknown.
+  out.put("PatientSex",e.patientSex().dicom());
   out.put("RequestedProcedureID",e.accessionNumber());
   out.put("RequestedProcedureDescription",text(e.procedureDisplay(),64));
   out.put("ScheduledProcedureStepSequence",List.of(step));
