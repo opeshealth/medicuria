@@ -123,7 +123,7 @@ Outcomes: a fired CRITICAL rule rejects the order and cannot be overridden. A fi
 
 `V147` stores the activation, its predecessor, the version and the definition hash for every assessment (`medication_content_pins`, append-only, FORCE RLS). Later activations and rollbacks do not change earlier pins. `contracts/m30-rule-engine-vectors.json` keeps this evaluator and the M30 evaluator in agreement.
 
-Tests: `MedicationContentBindingPgIntegrationTest`, `M30RuleEngineVectorsTest`, `ServiceReaderTest`. The PostgreSQL journeys use in-memory peers with the published M30 and M36 JSON shapes; no live M30 to M08 run exists. The production chart does not yet mount these settings or tokens.
+Tests: `MedicationContentBindingPgIntegrationTest`, `M30RuleEngineVectorsTest`, `ServiceReaderTest`. The PostgreSQL journeys use in-memory peers with the published M30 and M36 JSON shapes; no live M30 to M08 run exists. The production chart mounts these settings and tokens when `medicationContent` is enabled, off by default (`deploy/production/CLINICAL_OPTIONAL_CONNECTIONS.md`). Rendering is tested; no cluster has run it.
 
 ## 2026-12-03: commands stay inside the session's patients
 Every M08 command now applies the patient scope of the reads, on the server and before any lock. A session reaches the patients of its care list; an empty list is no patient. `medication:facility` opens facility-wide work and is held in addition to the capability of the action, as M11 does with `lab:facility`. Outside the scope the answer is `not_found`, nothing is written and the refusal is audited. `GET /release-decisions/by-dispense` follows the same rule.

@@ -121,12 +121,19 @@ public final class ClinicalCaseCore {
             State loadLocked();
             /** Save aggregate, linked audit, outbox and idempotency receipt in the SAME database transaction. */
             void saveAtomically(State next,Event event,Receipt receipt);
+            /** The connection of this transaction, for a check that must hold until commit; null when the store has none. */
+            default java.sql.Connection connection(){return null;}
         }
     }
     private final Persistence persistence;
     public ClinicalCaseCore(Persistence persistence){this.persistence=Objects.requireNonNull(persistence);}
     public Result execute(Scope scope,Actor actor,Command command,String capability,
                           String action,String canonicalPayload,Consumer<State> mutation){
+        return execute(scope,actor,command,capability,action,canonicalPayload,mutation,tx->{});
+    }
+    /** @param admission runs in the writing transaction with the case row locked, only for a new command; throwing refuses and writes nothing */
+    public Result execute(Scope scope,Actor actor,Command command,String capability,
+                          String action,String canonicalPayload,Consumer<State> mutation,Consumer<Persistence.Tx> admission){
         Objects.requireNonNull(scope);Objects.requireNonNull(actor);Objects.requireNonNull(command);
         Objects.requireNonNull(mutation);actor.require(capability);
         text(action,96);if(canonicalPayload==null||canonicalPayload.length()>32768)throw new IllegalArgumentException("payload");
@@ -146,6 +153,7 @@ public final class ClinicalCaseCore {
         if(source.revision!=command.expectedRevision())throw new IllegalStateException("stale revision");
         if(source.stage==Stage.DISCHARGED && !action.startsWith("note.") && !action.startsWith("observation."))
             throw new IllegalStateException("closed encounter");
+        admission.accept(tx);
         State next=new State(source);mutation.accept(next);
         if(!scope.equals(next.scope)||next.revision!=source.revision||next.events.size()!=source.events.size()||
            next.outbox.size()!=source.outbox.size()||next.receipts.size()!=source.receipts.size())

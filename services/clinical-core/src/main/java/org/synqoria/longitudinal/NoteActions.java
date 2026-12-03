@@ -1,6 +1,7 @@
 package org.synqoria.longitudinal;
 
 import java.util.*;
+import java.util.function.Consumer;
 import static org.synqoria.longitudinal.ClinicalCaseCore.*;
 import static org.synqoria.longitudinal.ClinicalActionInput.*;
 
@@ -17,6 +18,10 @@ public final class NoteActions {
  );
  public static Result run(ClinicalCaseCore core,Scope scope,Actor actor,Command command,
      String action,Map<String,String> args){
+  return run(core,scope,actor,command,action,args,tx->{});
+ }
+ static Result run(ClinicalCaseCore core,Scope scope,Actor actor,Command command,
+     String action,Map<String,String> args,Consumer<Persistence.Tx> admission){
   if(!OPERATIONS.contains(action))throw new IllegalArgumentException("unknown note action");
   Map<String,String> in=switch(action) {
             case "note.create_draft" -> validateExact(args,"noteId");
@@ -45,7 +50,7 @@ public final class NoteActions {
             case "note.entered_in_error" -> validateExact(args,"noteId","reason");
             default -> throw new IllegalArgumentException("unknown action");
         };
-  return core.execute(scope,actor,command,"note.write",action,canonical(in),s->apply(s,actor,command,action,in));
+  return core.execute(scope,actor,command,"note.write",action,canonical(in),s->apply(s,actor,command,action,in),admission);
  }
  private static Note draft(State s,UUID id){var n=note(s,id);require(n.status==Note.Status.DRAFT);return n;}
  private static Note editable(State s,UUID id){var n=note(s,id);require(!n.isImmutable()&&n.status!=Note.Status.READY);return n;}

@@ -156,6 +156,36 @@ items:
 {{- end }}
 {{- end -}}
 
+{{/*
+The two ServiceReader connections of clinical-core, as a YAML map of the enabled ones. Each gets one short-lived token per facility, mounted as a file.
+An incomplete or ambiguous connection refuses to render, because clinical-core would otherwise only log a warning and stay closed.
+*/}}
+{{- define "synqoria.peerReaders" -}}
+{{- $v := .Values -}}
+{{- $host := "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$" -}}
+{{- $all := dict "medicationContent" (dict "service" "clinical-content-core" "prefix" "SYNQORIA_M08_CONTENT_" "slug" "m08-content") "bedsideDevices" (dict "service" "operations-core" "prefix" "SYNQORIA_M09_DEVICES_" "slug" "m09-devices") -}}
+{{- $out := dict -}}
+{{- range $key := keys $all | sortAlpha -}}
+{{- $r := index $all $key -}}
+{{- $s := index $v $key -}}
+{{- if $s.enabled -}}
+{{- $peer := index $v.services $r.service -}}
+{{- if not (and $v.clinicalCore.enabled $peer.enabled) }}{{ fail (printf "%s requires clinicalCore and %s to be enabled" $key $r.service) }}{{ end -}}
+{{- if or (not (regexMatch $host $peer.host)) (gt (len $peer.host) 253) }}{{ fail (printf "%s requires the %s ingress DNS hostname" $key $r.service) }}{{ end -}}
+{{- if or (eq $peer.host $v.web.host) (eq $peer.host $v.clinicalCore.host) }}{{ fail (printf "%s requires a dedicated %s ingress hostname" $key $r.service) }}{{ end -}}
+{{- range $name, $other := $v.services }}{{ if and (ne $name $r.service) $other.enabled (eq $other.host $peer.host) }}{{ fail (printf "%s requires a dedicated %s ingress hostname" $key $r.service) }}{{ end }}{{ end -}}
+{{- if not (regexMatch "^https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?(/[a-zA-Z0-9._~/-]*)?$" $v.oidc.issuer) }}{{ fail (printf "%s requires an HTTPS issuer without userinfo, query or fragment" $key) }}{{ end -}}
+{{- if not (regexMatch "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,179}$" $peer.oidcAudience) }}{{ fail (printf "%s requires the %s resource audience" $key $r.service) }}{{ end -}}
+{{- $_ := set $out $key (merge (dict "host" $peer.host "audience" $peer.oidcAudience) $r) -}}
+{{- end -}}
+{{- end -}}
+{{- if $v.bedsideDevices.enabled -}}
+{{- if not $v.medicationContent.enabled }}{{ fail "bedsideDevices requires medicationContent: M09 stays closed with only one of them" }}{{ end -}}
+{{- range $f := $v.bedsideDevices.facilityIds }}{{ if not (has $f $v.medicationContent.facilityIds) }}{{ fail (printf "bedsideDevices facility %s is missing from medicationContent.facilityIds" $f) }}{{ end }}{{ end -}}
+{{- end -}}
+{{- toYaml $out -}}
+{{- end -}}
+
 {{/* Default-deny baseline plus DNS for a workload's egress rules. */}}
 {{- define "synqoria.dnsEgress" -}}
 - to:

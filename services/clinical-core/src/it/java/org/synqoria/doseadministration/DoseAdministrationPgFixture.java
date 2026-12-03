@@ -25,6 +25,7 @@ final class DoseAdministrationPgFixture {
  volatile Verdict verdict=Verdict.MATCH;
  volatile ContentStatus content=ContentStatus.APPROVED;
  final DoseOrderPort orderPort=new DoseOrderPort(){
+  @Override public Optional<DoseOrder> readDose(Connection c,TrustedAccessContext a,UUID d){return Optional.ofNullable(doses.get(d));}
   @Override public Optional<DoseOrder> lockDose(Connection c,TrustedAccessContext a,UUID d){return Optional.ofNullable(doses.get(d));}
   @Override public List<DoseOrder> dueDoses(Connection c,TrustedAccessContext a,UUID p){return doses.values().stream().filter(o->o.patientId().equals(p)).toList();}
  };

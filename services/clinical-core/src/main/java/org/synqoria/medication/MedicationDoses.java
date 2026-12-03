@@ -57,6 +57,11 @@ public final class MedicationDoses extends MedicationSupport {
   lockOrder(c,a,order.get());
   return SafetySql.one(c,"SELECT "+COLS+FROM+" WHERE d.tenant_id=? AND d.facility_id=? AND d.dose_id=?",MedicationDoses::view,a.tenantId(),a.facilityId(),doseId);
  }
+ /** For M09, before the safety lock: no lock. It tells which content to read early. The decision compares it with lockDose. */
+ public Optional<DoseView> readDose(Connection c,TrustedAccessContext a,UUID doseId) throws SQLException {
+  gate.authorizationRef();inTransaction(c);
+  return SafetySql.one(c,"SELECT "+COLS+FROM+" WHERE d.tenant_id=? AND d.facility_id=? AND d.dose_id=?",MedicationDoses::view,a.tenantId(),a.facilityId(),doseId);
+ }
  /** Display only: no lock, and it must not feed a decision. */
  public List<DoseView> dueDoses(Connection c,TrustedAccessContext a,UUID patient) throws SQLException {
   gate.authorizationRef();inTransaction(c);

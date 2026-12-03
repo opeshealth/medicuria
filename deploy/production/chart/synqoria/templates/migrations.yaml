@@ -20,6 +20,11 @@
 {{- $adminItems = append $adminItems (dict "key" $mig "remote" (printf "%s/migrator-password" $t.dir)) -}}
 {{- $adminItems = append $adminItems (dict "key" $t.role "remote" (printf "%s/db-password" $t.dir)) -}}
 {{- end -}}
+{{/* The bed projection worker logs in as the existing dispatcher role, so the provision job gives that role the restricted runtime attributes, a password and CONNECT. */}}
+{{- if .Values.bedProjection.enabled -}}
+{{- $manifest = printf "%ssynqoria_clinical|synqoria_clinical_migrator|synqoria_outbox_dispatcher\n" $manifest -}}
+{{- $adminItems = append $adminItems (dict "key" "synqoria_outbox_dispatcher" "remote" "clinical-core/outbox-db-password") -}}
+{{- end -}}
 ---
 {{ include "synqoria.externalSecret" (dict "root" $root "name" $admin "annotations" $hookSetup "items" $adminItems) }}
 ---

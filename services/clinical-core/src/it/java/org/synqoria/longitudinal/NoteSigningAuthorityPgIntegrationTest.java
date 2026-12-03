@@ -4,6 +4,8 @@ import java.lang.reflect.Proxy;
 import java.sql.*;
 import java.time.*;
 import java.util.*;
+import java.util.concurrent.*;
+import java.util.function.Function;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import javax.sql.DataSource;
@@ -108,6 +110,104 @@ final class NoteSigningAuthorityPgIntegrationTest {
   run(AUTHOR,"note.update_amendment",Map.of("noteId",amend.toString(),"body","Synthetic correction"));
   assertThrows(SecurityException.class,()->run(AUTHOR,"note.sign_amendment",Map.of("noteId",amend.toString())));
   assertEquals("SIGNED",status(note),"parent not amended without authority");
+ }
+
+ // ---- a privilege withdrawn while a signature is being made ----
+ @FunctionalInterface private interface Step { void run()throws Exception; }
+ private static void step(Step s){try{s.run();}catch(RuntimeException e){throw e;}catch(Exception e){throw new IllegalStateException(e);}}
+ /** The real store with one synchronization point after the gateway's registry check and before the case row is locked, and one after the revision is written and before it commits. */
+ private LongitudinalAuthenticatedGateway bracketed(Step afterRegistryCheck,Step beforeCommit){
+  var real=new LongitudinalJdbcPersistence(ds,KEYS);
+  Persistence store=new Persistence(){
+   @Override public <T> T transaction(Scope sc,Function<Persistence.Tx,T> action){
+    step(afterRegistryCheck);
+    return real.transaction(sc,tx->{T out=action.apply(tx);step(beforeCommit);return out;});
+   }
+  };
+  return new LongitudinalAuthenticatedGateway(store,new NoteSigningPolicy(ProfessionalAuthorityJdbc.scopedRegistryGate(ds),
+    Map.of("note.sign",Set.of(CODE),"note.sign_amendment",Set.of(CODE),"note.cosign",Set.of(CODE))));
+ }
+ private void sign(LongitudinalAuthenticatedGateway gw,UUID actor,String op,UUID note)throws SQLException{
+  gw.command(id(actor,CAPS),proof(actor),scope,new Command(UUID.randomUUID(),revision(),now),op,n(note),now);
+ }
+ private void revoke(UUID grant,Instant at){var c=id(CREDENTIALER,Set.of("authority:grant"));registry(c).revoke(c,grant,"SYNTHETIC_REVOKED",at);}
+ private Note stored(UUID note){return new LongitudinalJdbcPersistence(ds,KEYS).transaction(scope,tx->tx.loadLocked()).notes.get(note);}
+ private Instant revokedAt(UUID grant)throws SQLException{
+  try(Connection c=admin();PreparedStatement s=c.prepareStatement("SELECT revoked_at FROM professional_authority_grants WHERE grant_id=?")){s.setObject(1,grant);try(ResultSet r=s.executeQuery()){r.next();return r.getTimestamp(1).toInstant();}}
+ }
+ /** Waits until a backend running this statement on the grant registry is blocked on a lock. */
+ private static void awaitBlocked(String statement)throws Exception{
+  long end=System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(2500);
+  try(Connection c=admin();PreparedStatement s=c.prepareStatement("SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE ?")){
+   s.setString(1,"%professional_authority_grants%"+statement+"%");
+   while(System.nanoTime()<end){try(ResultSet r=s.executeQuery()){r.next();if(r.getLong(1)>0)return;}Thread.sleep(20);}
+  }
+  fail("no backend blocked on: "+statement);
+ }
+
+ @Test void aRevocationCommittedBetweenTheRegistryCheckAndTheRevisionRefusesEverySignature()throws Exception{
+  ready();activate();UUID note=UUID.randomUUID();readyNote(note);
+  UUID first=grant(AUTHOR,CODE,now.minusSeconds(60),null);long before=revision();
+  assertThrows(SecurityException.class,()->sign(bracketed(()->revoke(first,now),()->{}),AUTHOR,"note.sign",note));
+  assertEquals("READY",status(note));assertEquals(before,revision(),"a refused signature commits nothing");
+  // Another current grant still signs: one withdrawn grant does not cancel the rest.
+  UUID second=grant(AUTHOR,CODE,now.minusSeconds(60),null),third=grant(AUTHOR,CODE,now.minusSeconds(60),null);
+  sign(bracketed(()->revoke(second,now),()->{}),AUTHOR,"note.sign",note);assertEquals("SIGNED",status(note));
+  // Cosignature and amendment signature are bracketed the same way; the signed original is untouched.
+  run(AUTHOR,"note.request_cosign",n(note,"reviewerId",REVIEWER.toString()));
+  UUID cosigner=grant(REVIEWER,CODE,now.minusSeconds(60),null);
+  assertThrows(SecurityException.class,()->sign(bracketed(()->revoke(cosigner,now),()->{}),REVIEWER,"note.cosign",note));
+  assertNull(stored(note).cosigner);
+  UUID amend=UUID.randomUUID();
+  run(AUTHOR,"note.start_amendment",Map.of("noteId",amend.toString(),"parentId",note.toString()));run(AUTHOR,"note.update_amendment",n(amend,"body","Synthetic correction"));
+  assertThrows(SecurityException.class,()->sign(bracketed(()->revoke(third,now),()->{}),AUTHOR,"note.sign_amendment",amend));
+  assertEquals("DRAFT",status(amend));assertEquals("SIGNED",status(note));
+ }
+
+ @Test void aSignatureWaitsForARevocationInProgressAndIsThenRefused()throws Exception{
+  ready();activate();UUID note=UUID.randomUUID();readyNote(note);UUID live=grant(AUTHOR,CODE,now.minusSeconds(60),null);
+  var pool=Executors.newSingleThreadExecutor();
+  try(Connection revoking=ds.getConnection()){
+   revoking.setAutoCommit(false);ScopedDbTransaction.bind(revoking,id(CREDENTIALER,Set.of("authority:grant")));
+   var signing=new Future<?>[1];
+   try(PreparedStatement s=revoking.prepareStatement("UPDATE professional_authority_grants SET revoked_by=?,revoked_at=clock_timestamp(),revoke_reason='SYNTHETIC_REVOKED' WHERE grant_id=?")){
+    s.setObject(1,CREDENTIALER);s.setObject(2,live);assertEquals(1,s.executeUpdate());
+   }
+   signing[0]=pool.submit(()->{sign(gateway,AUTHOR,"note.sign",note);return null;});
+   awaitBlocked("FOR SHARE");
+   revoking.commit();
+   var refused=assertThrows(ExecutionException.class,()->signing[0].get(20,TimeUnit.SECONDS));
+   assertInstanceOf(SecurityException.class,refused.getCause());
+  }finally{pool.shutdownNow();}
+  assertEquals("READY",status(note));
+ }
+
+ @Test void aRevocationWaitsForASignatureBeingWrittenAndIsRecordedAfterIt()throws Exception{
+  ready();activate();UUID note=UUID.randomUUID();
+  run(AUTHOR,"note.create_draft",n(note));run(AUTHOR,"note.write_draft",n(note,"body","Synthetic narrative."));
+  run(AUTHOR,"note.add_diagnosis",n(note,"code","SYNTHETIC-DX-1"));run(AUTHOR,"note.attach_reference",n(note,"reference","synthetic-attachment-1"));
+  run(AUTHOR,"note.request_review",n(note,"reviewerId",REVIEWER.toString()));run(REVIEWER,"note.ready_to_sign",n(note));
+  UUID live=grant(AUTHOR,CODE,now.minusSeconds(60),null);
+  var pool=Executors.newSingleThreadExecutor();var revocation=new Future<?>[1];
+  try{
+   sign(bracketed(()->{},()->{
+    revocation[0]=pool.submit(()->revoke(live,now.minusSeconds(5)));
+    awaitBlocked("FOR NO KEY UPDATE");
+   }),AUTHOR,"note.sign",note);
+   revocation[0].get(20,TimeUnit.SECONDS);
+  }finally{pool.shutdownNow();}
+  Note signed=stored(note);
+  assertEquals(Note.Status.SIGNED,signed.status);assertEquals(AUTHOR,signed.signer);
+  assertFalse(revokedAt(live).isBefore(signed.signedAt),"the revocation is never dated before a signature it waited for");
+  // The next signature is refused. With a new grant the amendment signs and the original keeps its text, diagnosis and attachment.
+  UUID amend=UUID.randomUUID();
+  run(AUTHOR,"note.start_amendment",Map.of("noteId",amend.toString(),"parentId",note.toString()));run(AUTHOR,"note.update_amendment",n(amend,"body","Synthetic correction"));
+  assertThrows(SecurityException.class,()->run(AUTHOR,"note.sign_amendment",n(amend)));
+  grant(AUTHOR,CODE,now.minusSeconds(60),null);run(AUTHOR,"note.sign_amendment",n(amend));
+  Note original=stored(note);
+  assertEquals(Note.Status.AMENDED,original.status);assertEquals("Synthetic narrative.",original.body);assertEquals(signed.signedAt,original.signedAt);assertEquals(AUTHOR,original.signer);
+  assertTrue(original.diagnosisCodes.contains("SYNTHETIC-DX-1")&&original.references.contains("synthetic-attachment-1"));
+  assertEquals("Synthetic correction",stored(amend).body);assertEquals(Note.Status.SIGNED,stored(amend).status);
  }
 
  @Test void registryGrantsAreFacilityScopedSoAnotherFacilitiesGrantNeverSigns()throws Exception{

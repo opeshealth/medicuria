@@ -25,6 +25,7 @@ public final class MedicationDoseOrderAdapter implements DoseOrderPort {
   return new DoseOrder(v.doseId(),v.patientId(),v.orderId(),v.orderVersion(),"AUTHORIZED".equals(v.status())?DoseAdministrationPorts.ORDER_ACTIVE:v.status(),
    new Coded(FORMULARY_SYSTEM,v.formularyEntryId().toString()),String.valueOf(v.formularyVersion()),v.display(),v.doseValue(),new Coded(v.unitSystem(),v.unitCode()),new Coded(v.routeSystem(),v.routeCode()),v.scheduledAt(),v.alertFlags(),v.encounterId(),v.assessedPost());
  }
+ @Override public Optional<DoseOrder> readDose(Connection c,TrustedAccessContext a,UUID doseId) throws SQLException {return doses.readDose(c,a,doseId).map(MedicationDoseOrderAdapter::map);}
  @Override public Optional<DoseOrder> lockDose(Connection c,TrustedAccessContext a,UUID doseId) throws SQLException {return doses.lockDose(c,a,doseId).map(MedicationDoseOrderAdapter::map);}
  @Override public List<DoseOrder> dueDoses(Connection c,TrustedAccessContext a,UUID patientId) throws SQLException {return doses.dueDoses(c,a,patientId).stream().map(MedicationDoseOrderAdapter::map).toList();}
 }

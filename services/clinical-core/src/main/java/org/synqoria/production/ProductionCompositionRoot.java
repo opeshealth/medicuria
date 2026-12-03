@@ -202,7 +202,8 @@ public final class ProductionCompositionRoot {
   EncounterAdmissionGateway encounters=new EncounterAdmissionGateway.CaseStateGateway(new PersistenceStateLoader(persistence));
   GatedPlacementGuard.PatientGate patientGate=(a,p)->new PatientExistence(()->scoped.open(a)).requireActive(a,p);
   var provisioning=new EncounterProvisioningHttpHandler(bearer,evidence,new LongitudinalJdbcProvisioning(clinical,longitudinalKeys),patientGate,clock);
-  var bed=new BedOccupancyHttpHandler(bearer,beds,clock,new GatedPlacementGuard(encounters,clock,patientGate));
+  var projection=new BedProjectionStatus(clock);
+  var bed=new BedOccupancyHttpHandler(bearer,beds,clock,new GatedPlacementGuard(encounters,clock,patientGate),projection);
   var adt=new AdtWorkflowHttpHandler(bearer,beds,clock,encounters,patientGate);
   var encounterWorklist=new EncounterWorklistHttpHandler(bearer,beds,clock);
   DiagnosisHttpHandler.ScopedConnections diagnosesScope=a->()->scoped.open(a);
@@ -267,7 +268,7 @@ public final class ProductionCompositionRoot {
    if(!"GET".equals(x.getRequestMethod())){ClinicalResponse.send(x,405,ClinicalResponse.problem(405,"method_not_allowed"));return;}
    if(path.equals("/health/live")){ClinicalResponse.send(x,200,"{\"process\":\"alive\"}");return;}
    boolean ready=verifier.ready()&&ping(clinical)&&ping(rosterDb);
-   ClinicalResponse.send(x,ready?200:503,ready?"{\"status\":\"ready\"}":ClinicalResponse.problem(503,"not_ready"));
+   ClinicalResponse.send(x,ready?200:503,ready?"{\"status\":\"ready\",\"bedProjection\":"+projection.readinessJson()+"}":ClinicalResponse.problem(503,"not_ready"));
   };
 
   List<ProductionRouter.Route> routes=List.of(
@@ -303,6 +304,7 @@ public final class ProductionCompositionRoot {
    outbox=org.synqoria.facility.BedProjectionOutbox.runner(clinical,org.synqoria.facility.BedProjectionOutbox.connections(outboxDb),clock);
    laboratoryAlerts=org.synqoria.laboratory.LabNotificationRelay.configured(env,org.synqoria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);
   }else warnings.add("SYNQORIA_OUTBOX_DB is not configured: clinical outbox events stay pending and the bed-state projection is not updated.");
+  projection.worker(outbox);
   return new Assembly(new ProductionRouter(routes),verifier,List.copyOf(warnings),outbox,laboratoryAlerts);
  }
  private static ProductionRouter.Route route(String name,java.util.function.Predicate<URI> owns,HttpHandler handler){return new ProductionRouter.Route(name,owns,handler);}

@@ -12,6 +12,8 @@ final class MedicationContentPeers implements ServiceReader {
  static final String KEY="SYNTH-MED-RULES",GTIN="04006381333931",OTHER_GTIN="09506000134352",SCAN_CODE="SYNTH-PRODUCT-SCAN";
  final UUID entry=UUID.randomUUID(),product=UUID.randomUUID(),author=UUID.randomUUID(),clinical=UUID.randomUUID(),policy=UUID.randomUUID(),device=UUID.randomUUID(),association=UUID.randomUUID();
  final Instant now;
+ /** Runs at the start of every peer call. */
+ Runnable onCall=()->{};
  boolean down;String entryStatus="APPROVED",flags="\"NOT_HIGH_ALERT\"",packageStatus="APPROVED",hashOverride;
  Instant approvalExpires;
  int packageVersion=1;UUID packageId=UUID.randomUUID(),packageActivation=UUID.randomUUID(),packagePrevious,entryActivation=UUID.randomUUID();
@@ -49,6 +51,7 @@ final class MedicationContentPeers implements ServiceReader {
  }
  private String approval(String role,UUID who){return "{\"role\":"+q(role)+",\"decision\":\"APPROVE\",\"reviewerId\":"+q(who)+",\"expiresAt\":"+q(approvalExpires)+",\"revokedAt\":null}";}
  @Override public Optional<Object> get(TrustedAccessContext a,String path){
+  onCall.run();
   if(down)throw new SafetyRefused("unavailable");
   String body=null;
   if(path.equals("/api/v1/content/activations/active")){

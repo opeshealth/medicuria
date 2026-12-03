@@ -282,6 +282,7 @@ final class DoseAdministrationPgIntegrationTest {
   ready();m.setup(false);UUID p=assessed();var a=m.nurse();var o=m.dose(p,Set.of());
   boolean[] lockedFirst={false};
   var probing=new DoseAdministrationPorts(new DoseOrderPort(){
+   @Override public Optional<DoseOrder> readDose(Connection c,TrustedAccessContext x,UUID d)throws SQLException{return m.orderPort.readDose(c,x,d);}
    @Override public Optional<DoseOrder> lockDose(Connection c,TrustedAccessContext x,UUID d)throws SQLException{
     try(Connection other=runtime()){other.setAutoCommit(false);org.synqoria.facility.ScopedDbTransaction.bind(other,x);
      try(Statement s=other.createStatement()){s.executeQuery("SELECT 1 FROM patient_safety_state WHERE patient_id='"+p+"' FOR UPDATE NOWAIT");}
