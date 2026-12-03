@@ -22,9 +22,9 @@ BOTH = {"medicationContent": CONTENT, "bedsideDevices": DEVICES}
 ALERTS = {"enabled": True, "serviceActorId": ACTOR, "facilityIds": FACILITIES[:1]}
 RELAY = {"bedProjection": {"enabled": True}, "laboratoryAlerts": ALERTS}
 PEER = {"enabled": True, "serviceActorId": ACTOR, "facilityIds": FACILITIES}
-M06 = {"observationContent": {**PEER, "packageKey": "RENDER-ONLY"}, "observationDevices": PEER, "observationAlerts": PEER}
+M06 = {"observationContent": {**PEER, "packageKey": "RENDER-ONLY"}, "observationDevices": PEER, "observationAlerts": PEER, "paymentClearance": PEER}
 OUTBOX = {"MEDICURIA_OUTBOX_DB_URL", "MEDICURIA_OUTBOX_DB_USER", "MEDICURIA_OUTBOX_DB_PASSWORD"}
-OPTIONAL = ("MEDICURIA_M08_CONTENT_", "MEDICURIA_M09_DEVICES_", "MEDICURIA_M06_", "MEDICURIA_M11_ALERTS_")
+OPTIONAL = ("MEDICURIA_M08_CONTENT_", "MEDICURIA_M09_DEVICES_", "MEDICURIA_M06_", "MEDICURIA_M11_ALERTS_", "MEDICURIA_M03_CLEARANCE_")
 
 
 def render(values):
@@ -57,7 +57,7 @@ class OptionalClinicalConnections(unittest.TestCase):
         _, _, env = clinical(docs)
         self.assertEqual([name for name in env if name.startswith(OPTIONAL)], [])
         text = json.dumps(docs)
-        for trace in ("m08-content", "m09-devices", "m06-", "m11-alerts"):
+        for trace in ("m08-content", "m09-devices", "m06-", "m11-alerts", "m03-clearance"):
             self.assertNotIn(trace, text)
         off = {"medicationContent": {**CONTENT, "enabled": False},
                "bedsideDevices": {**DEVICES, "enabled": False}, "laboratoryAlerts": {**ALERTS, "enabled": False},
@@ -104,7 +104,8 @@ class OptionalClinicalConnections(unittest.TestCase):
                  "MEDICURIA_M06_CONTENT_": ("clinical-content-core", "CONTENT", "m06-content", FACILITIES, {"PACKAGE_KEY": "RENDER-ONLY"}),
                  "MEDICURIA_M06_DEVICES_": ("operations-core", "OPS", "m06-devices", FACILITIES, {}),
                  "MEDICURIA_M06_ALERTS_": ("operations-core", "OPS", "m06-alerts", FACILITIES, {}),
-                 "MEDICURIA_M11_ALERTS_": ("operations-core", "OPS", "m11-alerts", FACILITIES[:1], {})}
+                 "MEDICURIA_M11_ALERTS_": ("operations-core", "OPS", "m11-alerts", FACILITIES[:1], {}),
+                 "MEDICURIA_M03_CLEARANCE_": ("operations-core", "OPS", "m03-clearance", FACILITIES, {})}
         for prefix, (service, peer_prefix, slug, facilities, extra) in peers.items():
             peer = resource(docs, "Deployment", service)["spec"]["template"]["spec"]["containers"][0]
             peer_env = {entry["name"]: entry.get("value") for entry in peer["env"]}

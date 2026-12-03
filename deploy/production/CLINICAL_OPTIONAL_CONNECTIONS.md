@@ -88,6 +88,19 @@ A missing or expired token does not stop clinical-core. M08 answers `formulary_u
 
 A missing or expired token keeps the event pending with `last_error_class` `M37_UNAVAILABLE` and an ERROR log line. Alert on that line and on dead-lettered `lab_report` and `lab_critical` events.
 
+## M03 routine payment clearance from M19
+
+| Value | Meaning |
+| --- | --- |
+| `paymentClearance.enabled` | The M03 routine queue reads the M19 payment clearance of the visit from operations-core |
+| `paymentClearance.serviceActorId`, `.facilityIds`, `.refreshSeconds` | As above, with a dedicated identity |
+
+1. clinical-core receives `MEDICURIA_M03_CLEARANCE_` + `ORIGIN`, `ISSUER`, `AUDIENCE`, `SERVICE_ACTOR_ID` and `TOKEN_DIR` (`/run/medicuria/m03-clearance`).
+2. The store path is `clinical-core/m03-clearance/<facility UUID>/token`. The permission list is exactly `m19:clearance_read`. The answer carries a state and no amount.
+3. Give the service actor a current operations `workforce_grants` row with that one permission.
+
+With the connection off, or with a missing or expired token, a routine call answers `payment_clearance_unavailable` and the patient stays in the queue. A case with emergency signs is called without any read. M19 is a gated module: until it is enabled at the site, the routine call stays refused.
+
 ## Network
 
 No NetworkPolicy changes. clinical-core already reaches the database and the edge on port 443, and the edge already reaches these peers.

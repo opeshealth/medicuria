@@ -69,6 +69,61 @@ final class TriagePgIntegrationTest {
   r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.simple("TRIAGE_CLOSED")).revision();
   return r;
  }
+ /** Decision 1: first look before payment, emergency never waits for payment, and only a live M19 clearance releases a routine call. */
+ @Test void aRoutineCallNeedsTheFirstLookAndALiveClearanceWhileAnEmergencyNeedsNeither()throws Exception{
+  ready();
+  var asked=new java.util.concurrent.atomic.AtomicInteger();var answer=new java.util.concurrent.atomic.AtomicReference<>(TriagePaymentClearance.Answer.UNAVAILABLE);
+  TriagePaymentClearance m19=(a,p,c)->{
+   asked.incrementAndGet();assertEquals(patient,p);
+   // the case row is free while M19 is asked: another session can lock it at once
+   try(Connection x=admin();PreparedStatement s=x.prepareStatement("SELECT 1 FROM medicuria_triage_secure_cases_quarantine WHERE case_id=? FOR UPDATE NOWAIT")){s.setObject(1,c);s.executeQuery();}catch(SQLException e){throw new AssertionError(e);}
+   return answer.get();
+  };
+  var gated=new TriageAuthenticatedCommandGateway(coordinator,null,m19);var me=who(tenant,facility,actor,patient,CAPS);
+  java.util.function.BiFunction<UUID,Integer,java.util.function.BiFunction<String,String,TriageCommandCoordinator.Result>> run=(c,r)->(action,text)->gated.execute(me,proof(me,patient),scope(c),cmd(r),new TriageAuthenticatedCommandGateway.Input(action,text,null,null));
+  UUID c=UUID.randomUUID();int r=arrive(c).revision();
+  r=gated.execute(me,proof(me,patient),scope(c),cmd(r),TriageAuthenticatedCommandGateway.Input.reference("QUEUE_ENQUEUE",station)).revision();final int waiting=r;
+  assertEquals("first_look_required",assertThrows(TriageRoutineCallRefused.class,()->run.apply(c,waiting).apply("QUEUE_CALL",null)).code());
+  assertEquals(0,asked.get(),"money is not looked at before the first look");
+  assertThrows(IllegalArgumentException.class,()->run.apply(c,waiting).apply("FIRST_LOOK","MAYBE"));
+  r=run.apply(c,r).apply("FIRST_LOOK","NO_EMERGENCY_SIGNS").revision();final int screened=r;
+  assertEquals("payment_clearance_unavailable",assertThrows(TriageRoutineCallRefused.class,()->run.apply(c,screened).apply("QUEUE_CALL",null)).code());
+  for(String state:List.of("NO_ACCOUNT","NO_CHARGE","UNPAID","PARTIAL","DISPUTED","UNVERIFIED_ELECTRONIC")){
+   answer.set(new TriagePaymentClearance.Answer(state,false,null));
+   assertEquals("payment_not_cleared",assertThrows(TriageRoutineCallRefused.class,()->run.apply(c,screened).apply("QUEUE_CALL",null)).code(),state);
+  }
+  assertEquals(screened,(int)count("SELECT count(*) FROM medicuria_triage_secure_events_quarantine WHERE case_id=?",c),"refusals wrote nothing");
+  r=run.apply(c,r).apply("PAYMENT_CHECK",null).revision();
+  assertEquals("UNVERIFIED_ELECTRONIC",port.<TriageCase>transaction(t->t.loadLocked(scope(c))).metadata().get("paymentState"));
+  answer.set(new TriagePaymentClearance.Answer("PAID",true,"acc:3"));
+  var call=cmd(r);var done=gated.execute(me,proof(me,patient),scope(c),call,TriageAuthenticatedCommandGateway.Input.simple("QUEUE_CALL"));
+  answer.set(TriagePaymentClearance.Answer.UNAVAILABLE);int before=asked.get();
+  assertTrue(gated.execute(me,proof(me,patient),scope(c),call,TriageAuthenticatedCommandGateway.Input.simple("QUEUE_CALL")).replay());assertEquals(before,asked.get());
+  var called=port.<TriageCase>transaction(t->t.loadLocked(scope(c)));
+  assertEquals(List.of("PAID","acc:3"),List.of(called.metadata().get("paymentState"),called.metadata().get("paymentReference")));
+  // care that has begun is never interrupted by a later refund or outage
+  run.apply(c,done.revision()).apply("ASSESSMENT_BEGIN",null);
+  // an emergency first look and a manual escalation are called with M19 down and never ask it
+  for(String kind:List.of("FIRST_LOOK","ESCALATION_RAISED")){
+   UUID e=UUID.randomUUID();int q=arrive(e).revision();
+   q=gated.execute(me,proof(me,patient),scope(e),cmd(q),TriageAuthenticatedCommandGateway.Input.reference("QUEUE_ENQUEUE",station)).revision();
+   q=run.apply(e,q).apply(kind,kind.equals("FIRST_LOOK")?"EMERGENCY":null).revision();int asks=asked.get();
+   run.apply(e,q).apply("QUEUE_CALL",null);assertEquals(asks,asked.get());
+   var bypass=port.<TriageCase>transaction(t->t.loadLocked(scope(e)));
+   assertEquals(TriageCase.Stage.CALLED,bypass.stage());assertEquals("EMERGENCY_BYPASS",bypass.metadata().get("paymentState"));
+  }
+ }
+ @Test void theM19AnswerIsReadStrictly(){
+  UUID c=UUID.randomUUID();var me=who(tenant,facility,actor,patient,CAPS);
+  java.util.function.Function<Object,TriagePaymentClearance.Answer> read=body->TriagePaymentClearance.over((a,path)->{assertTrue(path.endsWith("/clearance/visits/"+c+"?patientRef="+patient));return Optional.ofNullable(body);}).current(me,patient,c);
+  assertEquals(new TriagePaymentClearance.Answer("PAID",true,"a:1"),read.apply(Map.of("visitRef",c.toString(),"state","PAID","cleared",true,"decisionRef","a:1")));
+  assertEquals("PARTIAL",read.apply(Map.of("visitRef",c.toString(),"state","PARTIAL","cleared",false,"decisionRef","a:1")).state());
+  for(Object bad:Arrays.asList(null,"x",Map.of(),Map.of("visitRef",UUID.randomUUID().toString(),"state","PAID","cleared",true,"decisionRef","a:1"),Map.of("visitRef",c.toString(),"state","PARTIAL","cleared",true,"decisionRef","a:1"),Map.of("visitRef",c.toString(),"state","PAID","cleared",true)))
+   assertEquals(TriagePaymentClearance.Answer.UNAVAILABLE,read.apply(bad));
+  assertEquals(TriagePaymentClearance.Answer.UNAVAILABLE,TriagePaymentClearance.over((a,p)->{throw new org.medicuria.safety.SafetyRefused("unavailable");}).current(me,patient,c));
+  assertSame(TriagePaymentClearance.UNCONFIGURED,TriagePaymentClearance.configured(Map.of(),cellless(),tenant,Clock.systemUTC()));
+ }
+ private static UUID cellless(){return UUID.randomUUID();}
  private int arrive0(UUID caseId){try{return arrive(caseId).revision();}catch(Exception e){throw new RuntimeException(e);}}
 
  @AfterEach void stop(){if(server!=null){server.stop(0);server=null;}}

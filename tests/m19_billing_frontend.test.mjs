@@ -54,6 +54,23 @@ test("the proxy allow-list exposes only the screens' routes and never the M20 le
  assert.equal(policy.safeQuery(new URLSearchParams("evil=1")), null);
 });
 
+test("clearance and the P11 receipt register: routes, states and the official mark", () => {
+ assert.ok(policy.isAllowed("GET", `accounts/${U}/clearance`));
+ for (const p of [`accounts/${U}/visit`, `accounts/${U}/coverages`, `coverages/${U}/decision`, `coverages/${U}/revoke`, `payments/${U}/verification`]) assert.ok(policy.isAllowed("POST", p), p);
+ assert.ok(policy.isAllowed("POST", "config/clearance-policies") && policy.isAllowed("POST", `config/clearance-policies/${U}/approve`) && policy.isAllowed("GET", "print/templates") && policy.isAllowed("POST", `print/templates/${U}/approve`));
+ assert.ok(!policy.isAllowed("POST", `print/receipts/${U}`));
+ assert.deepEqual(i18n.buildConfigBody("clearance-policies", { routineCheck: "false", maxCoverageDays: "30", basisRef: "P" }).body, { routineCheck: false, maxCoverageDays: 30, basisRef: "P" });
+ assert.ok(!policy.isAllowed("GET", `clearance/visits/${U}`), "the M03 read is service to service only");
+ const java = readFileSync(join(root, "services/operations-core/src/main/java/org/medicuria/operations/billing/PaymentClearance.java"), "utf8");
+ const states = [...java.slice(java.indexOf("static String state("), java.indexOf("private Decision derive")).matchAll(/"([A-Z_]+)"/g)].map(m => m[1]);
+ assert.equal(new Set(states).size, 9);
+ for (const l of ["en", "fr"]) for (const s of states) assert.ok(i18n.dictionaries[l]["clr.state." + s], l + s);
+ for (const k of ["APPROVE", "REJECT", "REVOKE", "VERIFY"]) assert.ok(i18n.dictionaries.fr["clr.do." + k]);
+ const s05 = readFileSync(join(web, "components/m19/Screens.tsx"), "utf8").split("export function S05")[1].split("export function S06")[0];
+ assert.match(s05, /body:\{locale:lang\}/);assert.match(s05, /srcDoc=\{printed\.html\}/);assert.match(s05, /s05\.notOfficial/);
+ assert.ok(!/sandbox="[^"]*allow-scripts/.test(s05), "the stored document never runs scripts");
+});
+
 test("money is formatted and parsed exactly, with no floating point", () => {
  assert.equal(fmt.formatMinor(123456, 2, "XTS", "en"), "1,234.56 XTS");
  assert.equal(fmt.formatMinor(5, 2), "0.05");
@@ -122,7 +139,7 @@ test("the proxy forwards only to routes the M19 service really serves", () => {
  const api = readFileSync(join(root, "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingApi.java"), "utf8");
  const mapped = [...api.matchAll(/@(Get|Post)Mapping\("([^"]+)"\)/g)].map(m => [m[1].toUpperCase(), m[2]]);
  const concretize = p => p.replace(/\{kind\}/g, "currencies").replace(/\{key\}/g, "CC1").replace(/\{id\}/g, U);
- const browserFacing = mapped.filter(([, p]) => !p.startsWith("/ledger/invoices") && !p.startsWith("/ledger/accounts") && !p.startsWith("/ledger/allocations") && !p.startsWith("/ledger/encounters") && !p.startsWith("/ledger/claims"));
+ const browserFacing = mapped.filter(([, p]) => !p.startsWith("/ledger/invoices") && !p.startsWith("/ledger/accounts") && !p.startsWith("/ledger/allocations") && !p.startsWith("/ledger/encounters") && !p.startsWith("/ledger/claims") && !p.startsWith("/clearance/visits"));
  for (const [m, p] of browserFacing) assert.ok(policy.isAllowed(m, concretize(p).slice(1)), `${m} ${p} not allowed by the proxy policy`);
  for (const [m, p] of mapped.filter(x => !browserFacing.includes(x))) assert.ok(!policy.isAllowed(m, concretize(p).slice(1)), `${m} ${p} must not be browser reachable`);
 });

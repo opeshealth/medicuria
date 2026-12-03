@@ -472,7 +472,7 @@ class HrPgIntegrationTest {
   assertEquals("APPROVED",ap.get("status"));
   assertEquals("LOCKED",st("pay_periods",p));
   assertEquals("period_locked",code(()->payroll.calculate(prep,k(),p)));
-  assertEquals("period_locked",code(()->payroll.requestAdjustment(prep,k(),new AdjustmentRequest(p,admin.queryForObject("SELECT id FROM medicuria_hr.staff",UUID.class),"BONUS","1000","late"))));
+  assertEquals("period_locked",code(()->payroll.requestAdjustment(prep,k(),new AdjustmentRequest(p,admin.queryForObject("SELECT id FROM medicuria_hr.staff",UUID.class),"BONUS","1000","late",null))));
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_hr.payroll_runs SET status='SUBMITTED' WHERE id=?",id(ap)));
   // reversal reopens the period (no money confirmed yet) and allows a fresh run
   Map<String,Object> rev=body(ok(payroll.reverse(approver,k(),id(ap),new ReverseRequest(ver(ap),"input error"))));
@@ -486,10 +486,10 @@ class HrPgIntegrationTest {
  }
  @Test void adjustmentsUnpaidLeaveAndOvertimeFlowIntoThePayslipWithIndependentApproval(){
   UUID s=activeStaff("S1","400000");approvedRules();UUID p=openPeriod();
-  Map<String,Object> adj=body(ok(payroll.requestAdjustment(prep,k(),new AdjustmentRequest(p,s,"ARREARS","20000","Q3 correction"))));
+  Map<String,Object> adj=body(ok(payroll.requestAdjustment(prep,k(),new AdjustmentRequest(p,s,"ARREARS","20000","Q3 correction",null))));
   assertEquals("approver_must_be_independent",code(()->payroll.decideAdjustment(a(prepId,Perm.PAYROLL_APPROVE),k(),id(adj),new PayrollService.Decision(ver(adj),true,null))));
   ok(payroll.decideAdjustment(approver,k(),id(adj),new PayrollService.Decision(ver(adj),true,null)));
-  Map<String,Object> pend=body(ok(payroll.requestAdjustment(prep,k(),new AdjustmentRequest(p,s,"BONUS","99999","not yet approved"))));
+  Map<String,Object> pend=body(ok(payroll.requestAdjustment(prep,k(),new AdjustmentRequest(p,s,"BONUS","99999","not yet approved",null))));
   // unpaid leave: Mon 12 and Tue 13 Oct 2026
   Map<String,Object> lt=body(ok(time.createLeaveType(manager,k(),new LeaveTypeRequest("UNPAID",false,"0","0"))));
   Map<String,Object> lr=body(ok(time.requestLeave(rosterMgr,k(),new LeaveRequestIn(s,id(lt),LocalDate.parse("2026-10-12"),LocalDate.parse("2026-10-13")))));
@@ -502,14 +502,69 @@ class HrPgIntegrationTest {
   assertTrue(bd.contains("UNPAID_LEAVE")&&bd.contains("36364"),"400000 x 2/22 = 36363.64 -> 36364: "+bd);
   assertNotNull(pend);
  }
+ void attended(UUID s,String from,String to){
+  Instant in=Instant.parse(from);
+  Map<String,Object> r=body(ok(time.capture(attendance,k(),new AttendanceRequest(s,in.atZone(java.time.ZoneOffset.UTC).toLocalDate(),in,Instant.parse(to),"MANUAL",null))));
+  ok(time.decideAttendance(attReviewer,k(),id(r),new TimeService.Decision(ver(r),true,null)));
+ }
+ @SuppressWarnings("unchecked") String breakdown(UUID run,UUID s){
+  return ((List<Map<String,Object>>)payroll.getRun(prep,run).get("lines")).stream().filter(l->s.equals(l.get("staffId"))).findFirst().orElseThrow().get("breakdown").toString();
+ }
+ /** Decision 10: authorised overtime is paid only when worked, and its hours are not paid a second time as basic. */
+ @Test void authorisedOvertimeIsPaidOnlyWhenWorkedAndNeverTwice(){
+  UUID hourly=activeStaff("H1","1000","HOURLY"),monthly=activeStaff("M1","160000"),absent=activeStaff("M2","160000");
+  Map<String,Object> rules=Map.of("schemaVersion",1,"currency",CUR,"rounding",Map.of("mode","HALF_UP","scale",0),"monthlyHours","160",
+   "components",List.of(Map.of("code","OT","kind","EARNING","type","OVERTIME","multiplier","1.5")));
+  Map<String,Object> rs=body(ok(payroll.createRuleSet(rulesMaker,k(),new RuleSetRequest(CTRY,EMP,CUR,LocalDate.parse("2026-01-01"),rules,"SYNTHETIC overtime fixture"))));
+  ok(payroll.decideRuleSet(rulesChecker,k(),id(rs),new PayrollService.Decision(ver(rs),true,null)));
+  UUID p=openPeriod();
+  UUID day=id(body(ok(time.createTemplate(rosterMgr,k(),new TemplateRequest("OTD","07:00",480)))));
+  LocalDate d=LocalDate.parse("2026-10-05");
+  Map<String,Object> ro=body(ok(time.createRoster(rosterMgr,k(),new RosterRequest(dept,d,d))));
+  for(UUID s:List.of(hourly,monthly,absent))ok(time.authorizeOvertime(rosterRev,k(),id(body(ok(time.addShift(rosterMgr,k(),id(ro),new ShiftRequest(day,s,d,true)))))));
+  Map<String,Object> sub=body(ok(time.submit(rosterMgr,k(),id(ro),new TimeService.Transition(ver(ro)))));
+  ok(time.review(rosterRev,k(),id(sub),new TimeService.Decision(ver(sub),true,null)));
+  Instant start=admin.queryForObject("SELECT min(starts_at) FROM medicuria_hr.roster_shifts WHERE roster_id=?",Timestamp.class,id(ro)).toInstant();
+  // both worked 4 hours: 1 before the overtime shift and 3 inside it
+  for(UUID s:List.of(hourly,monthly))attended(s,start.minus(Duration.ofHours(1)).toString(),start.plus(Duration.ofHours(3)).toString());
+  UUID run=id(body(ok(payroll.calculate(prep,k(),p))));
+  String h=breakdown(run,hourly),m=breakdown(run,monthly),x=breakdown(run,absent);
+  assertTrue(h.contains("=1000")&&h.contains("=4500"),"1h basic + 3h x 1.5, not 4h basic: "+h);
+  assertTrue(m.contains("=160000")&&m.contains("=4500"),"3 attended hours, not the 8 rostered: "+m);
+  assertFalse(x.contains("OT"),"rostered and authorised but not worked: "+x);
+ }
+ /** Decision 10: an approved payroll is corrected by a linked, independently approved adjustment in a later period. */
+ @Test void aFinalisedPayrollChangesOnlyThroughALinkedAdjustment(){
+  UUID s1=activeStaff("S1","400000");approvedRules();
+  UUID sept=id(body(ok(payroll.createPeriod(prep,k(),new PeriodRequest(EMP,CTRY,CUR,LocalDate.parse("2026-09-01"),LocalDate.parse("2026-09-30"))))));
+  UUID oct=openPeriod();
+  Map<String,Object> r=submittedRun(sept);
+  assertEquals("invalid_correction",code(()->payroll.requestAdjustment(prep,k(),new AdjustmentRequest(oct,s1,"CORRECTION","5000","not final yet",id(r)))));
+  Map<String,Object> fin=body(ok(payroll.decide(approver,k(),id(r),new PayrollService.Decision(ver(r),true,null))));
+  String before=payroll.getRun(prep,id(r)).get("lines").toString();
+  UUID late=activeStaff("S2","400000");
+  assertEquals("invalid_correction",code(()->payroll.requestAdjustment(prep,k(),new AdjustmentRequest(oct,late,"CORRECTION","5000","was not in that run",id(r)))));
+  Map<String,Object> adj=body(ok(payroll.requestAdjustment(prep,k(),new AdjustmentRequest(oct,s1,"CORRECTION","5000","unpaid attended time",id(r)))));
+  assertEquals(id(r),adj.get("correctsRunId"));
+  assertTrue(payroll.listAdjustments(prep,oct).toString().contains(id(adj).toString()));
+  assertEquals("reversal_requires_correction",code(()->payroll.reverse(approver,k(),id(r),new PayrollService.ReverseRequest(ver(fin),"too late"))));
+  assertEquals("approver_must_be_independent",code(()->payroll.decideAdjustment(a(prepId,Perm.PAYROLL_APPROVE),k(),id(adj),new PayrollService.Decision(ver(adj),true,null))));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_hr.pay_adjustments SET amount=1 WHERE id=?",id(adj)),"content is immutable");
+  ok(payroll.decideAdjustment(approver,k(),id(adj),new PayrollService.Decision(ver(adj),true,null)));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_hr.pay_adjustments SET status='REJECTED' WHERE id=?",id(adj)),"a decision is final");
+  assertThrows(DataAccessException.class,()->admin.update("DELETE FROM medicuria_hr.pay_adjustments WHERE id=?",id(adj)));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_hr.payroll_runs SET status='REVERSED',reversed_by=gen_random_uuid(),reversed_at=now() WHERE id=?",id(r)),"database guard");
+  assertTrue(breakdown(id(body(ok(payroll.calculate(prep,k(),oct)))),s1).contains("ADJ_CORRECTION"));
+  assertEquals(before,payroll.getRun(prep,id(r)).get("lines").toString(),"the finalised run is unchanged");
+ }
  Map<String,Object> rejectRun(Map<String,Object> run){
   Map<String,Object> sub="SUBMITTED".equals(run.get("status"))?run:body(ok(payroll.submit(prep,k(),id(run),new PayrollService.Transition(ver(run)))));
   return body(ok(payroll.decide(approver,k(),id(sub),new PayrollService.Decision(ver(sub),false,"recalculate with late items"))));
  }
  @Test void adjustmentCannotBeApprovedWhileARunIsLiveBecauseItWouldNeverBePaid(){
   UUID s=activeStaff("S1","400000");approvedRules();UUID p=openPeriod();
-  Map<String,Object> adj=body(ok(payroll.requestAdjustment(prep,k(),new AdjustmentRequest(p,s,"ARREARS","20000","late arrears"))));
-  Map<String,Object> other=body(ok(payroll.requestAdjustment(prep,k(),new AdjustmentRequest(p,s,"BONUS","1000","entered in error"))));
+  Map<String,Object> adj=body(ok(payroll.requestAdjustment(prep,k(),new AdjustmentRequest(p,s,"ARREARS","20000","late arrears",null))));
+  Map<String,Object> other=body(ok(payroll.requestAdjustment(prep,k(),new AdjustmentRequest(p,s,"BONUS","1000","entered in error",null))));
   Map<String,Object> run=body(ok(payroll.calculate(prep,k(),p)));
   assertEquals("run_already_live",code(()->payroll.decideAdjustment(approver,k(),id(adj),new PayrollService.Decision(ver(adj),true,null))),"CALCULATED run");
   ok(payroll.decideAdjustment(approver,k(),id(other),new PayrollService.Decision(ver(other),false,"entered in error")));     // refusing has no pay effect
@@ -958,7 +1013,7 @@ class HrPgIntegrationTest {
   ok(payroll.decide(approver,k(),id(s1r),new PayrollService.Decision(ver(s1r),true,null)));
   // October: a new employee, an approved arrears adjustment for S1, and S2 unchanged
   activeStaff("S3","500000");
-  Map<String,Object> adj=body(ok(payroll.requestAdjustment(prep,k(),new AdjustmentRequest(oct,s1,"ARREARS","20000","Q3 correction"))));
+  Map<String,Object> adj=body(ok(payroll.requestAdjustment(prep,k(),new AdjustmentRequest(oct,s1,"ARREARS","20000","Q3 correction",null))));
   ok(payroll.decideAdjustment(approver,k(),id(adj),new PayrollService.Decision(ver(adj),true,null)));
   Map<String,Object> r2=body(ok(payroll.calculate(prep,k(),oct)));
   Map<String,Object> v=(Map<String,Object>)payroll.getRun(prep,id(r2)).get("variance");

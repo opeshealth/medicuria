@@ -33,6 +33,15 @@ const en = {
  "s04.unknown": "The payment provider did not answer. Do NOT charge again. The amount is held; use Look up status.",
  "s04.lookup": "Look up status", "s04.change": "Change due", "s04.noShift": "Cash needs an open shift. Open one in Shift reconciliation.", "s04.businessKey": "Payment key",
  "s04.noTender": "No payment tender is configured and approved.",
+ "s01.visit": "Triage case reference (optional)",
+ "clr.title": "Routine payment clearance", "clr.note": "This state only informs the routine queue. Emergency care never waits for payment, and clearance never removes a debt.",
+ "clr.cleared": "Cleared for routine care", "clr.notCleared": "Not cleared for routine care", "clr.confirmed": "Confirmed payments", "clr.insured": "Authorised insurance", "clr.unverified": "Not yet verified", "clr.outstanding": "Still owed",
+ "clr.state.NO_CHARGE": "No charge recorded yet", "clr.state.UNPAID": "Not paid", "clr.state.PARTIAL": "Partly paid", "clr.state.DISPUTED": "Disputed invoice", "clr.state.UNVERIFIED_ELECTRONIC": "Electronic payment not verified",
+ "clr.state.PAID": "Fully paid", "clr.state.INSURED": "Covered by authorised insurance", "clr.state.CREDIT": "Approved credit", "clr.state.EXEMPT": "Approved exemption",
+ "clr.link": "Link triage case", "clr.toVerify": "Electronic payments to verify", "clr.verify": "Verify receipt of funds", "clr.coverages": "Credit and exemption", "clr.revoke": "Withdraw approval", "clr.kind": "Type", "clr.kind.CREDIT": "Credit", "clr.kind.EXEMPTION": "Exemption",
+ "clr.limit": "Credit limit", "clr.basis": "Policy or decision reference", "clr.until": "Valid until", "clr.request": "Request approval", "clr.evidence": "Statement or provider reference",
+ "clr.do.APPROVE": "Approve coverage", "clr.do.REJECT": "Reject coverage", "clr.do.REVOKE": "Withdraw approval", "clr.do.VERIFY": "Verify receipt of funds", "clr.second": "This must be done by a different person from the one who recorded it. It is written to the audit trail.",
+ "s05.copy": "Copy no. {n}", "s05.official": "Official receipt", "s05.notOfficial": "NOT OFFICIAL: no approved receipt template. The payment itself is recorded.",
  "s05.title": "Receipt", "s05.print": "Print receipt", "s05.printBody": "Every print is recorded. Copies after the first are marked DUPLICATE.", "s05.number": "Receipt no.",
  "s05.balanceAfter": "Balance after payment", "s05.duplicate": "DUPLICATE", "s05.pick": "Confirmed payment",
  "s06.title": "Refund and reversal", "s06.request": "Request refund", "s06.payment": "Confirmed payment", "s06.approve": "Approve", "s06.reject": "Reject", "s06.settle": "Settle refund",
@@ -44,11 +53,11 @@ const en = {
  "setup.empty": "Nothing configured. This facility must create and independently approve entries before billing works.",
  "setup.note": "Entries are created as drafts by one person and approved by a different person. Nothing is pre-filled.",
  "kind.currencies": "Currencies", "kind.ledger-accounts": "Ledger accounts", "kind.system-accounts": "Posting accounts", "kind.tax-rates": "Tax rates",
- "kind.charge-codes": "Charge codes", "kind.tariff-prices": "Tariff prices", "kind.tender-types": "Tender types",
+ "kind.charge-codes": "Charge codes", "kind.tariff-prices": "Tariff prices", "kind.tender-types": "Tender types", "kind.clearance-policies": "Routine clearance policy", "kind.print-templates": "Receipt and document templates",
  "status.DRAFT": "Draft", "status.CALCULATED": "Calculated", "status.OPEN": "Open", "status.ACTIVE": "Active", "status.POSTED": "Posted", "status.INVOICED": "Invoiced",
  "status.ISSUED": "Issued", "status.SETTLED": "Settled", "status.CONFIRMED": "Confirmed", "status.APPROVED": "Approved", "status.INITIATED": "Initiated",
  "status.UNKNOWN_PENDING_LOOKUP": "Unknown, pending lookup", "status.REQUESTED": "Requested", "status.REVERSED": "Reversed", "status.CANCELLED": "Cancelled",
- "status.FAILED": "Failed", "status.REJECTED": "Rejected", "status.RETIRED": "Retired", "status.CLOSED": "Closed", "status.UPHELD": "Upheld", "status.WITHDRAWN": "Withdrawn"
+ "status.FAILED": "Failed", "status.REJECTED": "Rejected", "status.RETIRED": "Retired", "status.REVOKED": "Withdrawn", "status.CLOSED": "Closed", "status.UPHELD": "Upheld", "status.WITHDRAWN": "Withdrawn"
 };
 const fr: Record<keyof typeof en, string> = {
  "app.title": "Facturation : prestations, factures et caisse", "app.subtitle": "Facturation",
@@ -83,6 +92,15 @@ const fr: Record<keyof typeof en, string> = {
  "s04.unknown": "Le prestataire de paiement n'a pas répondu. NE REDÉBITEZ PAS. Le montant est réservé ; utilisez Vérifier le statut.",
  "s04.lookup": "Vérifier le statut", "s04.change": "Monnaie à rendre", "s04.noShift": "Les espèces exigent une caisse ouverte. Ouvrez-en une dans Rapprochement de la caisse.", "s04.businessKey": "Clé du paiement",
  "s04.noTender": "Aucun mode de paiement n'est configuré et approuvé.",
+ "s01.visit": "Référence du dossier de triage (facultatif)",
+ "clr.title": "Autorisation de paiement pour les soins courants", "clr.note": "Cet état informe uniquement la file courante. Les soins d'urgence n'attendent jamais le paiement, et l'autorisation n'efface aucune dette.",
+ "clr.cleared": "Autorisé pour les soins courants", "clr.notCleared": "Non autorisé pour les soins courants", "clr.confirmed": "Paiements confirmés", "clr.insured": "Assurance autorisée", "clr.unverified": "Pas encore vérifié", "clr.outstanding": "Reste dû",
+ "clr.state.NO_CHARGE": "Aucune prestation enregistrée", "clr.state.UNPAID": "Non payé", "clr.state.PARTIAL": "Payé en partie", "clr.state.DISPUTED": "Facture contestée", "clr.state.UNVERIFIED_ELECTRONIC": "Paiement électronique non vérifié",
+ "clr.state.PAID": "Entièrement payé", "clr.state.INSURED": "Couvert par une assurance autorisée", "clr.state.CREDIT": "Crédit approuvé", "clr.state.EXEMPT": "Exonération approuvée",
+ "clr.link": "Lier le dossier de triage", "clr.toVerify": "Paiements électroniques à vérifier", "clr.verify": "Vérifier la réception des fonds", "clr.coverages": "Crédit et exonération", "clr.revoke": "Retirer l'approbation", "clr.kind": "Type", "clr.kind.CREDIT": "Crédit", "clr.kind.EXEMPTION": "Exonération",
+ "clr.limit": "Plafond de crédit", "clr.basis": "Référence de la politique ou de la décision", "clr.until": "Valable jusqu'au", "clr.request": "Demander l'approbation", "clr.evidence": "Référence du relevé ou du prestataire",
+ "clr.do.APPROVE": "Approuver la couverture", "clr.do.REJECT": "Rejeter la couverture", "clr.do.REVOKE": "Retirer l'approbation", "clr.do.VERIFY": "Vérifier la réception des fonds", "clr.second": "Une autre personne que celle qui a fait la saisie doit agir. L'action est inscrite au journal d'audit.",
+ "s05.copy": "Exemplaire n° {n}", "s05.official": "Reçu officiel", "s05.notOfficial": "NON OFFICIEL : aucun modèle de reçu approuvé. Le paiement est bien enregistré.",
  "s05.title": "Reçu", "s05.print": "Imprimer le reçu", "s05.printBody": "Chaque impression est enregistree. Les copies suivantes sont marquées DUPLICATA.", "s05.number": "N° de reçu",
  "s05.balanceAfter": "Solde après paiement", "s05.duplicate": "DUPLICATA", "s05.pick": "Paiement confirmé",
  "s06.title": "Remboursement et annulation", "s06.request": "Demander un remboursement", "s06.payment": "Paiement confirmé", "s06.approve": "Approuver", "s06.reject": "Rejeter", "s06.settle": "Régler le remboursement",
@@ -94,11 +112,11 @@ const fr: Record<keyof typeof en, string> = {
  "setup.empty": "Rien n'est configuré. L'établissement doit créer et faire approuver des entrees par une autre personne avant que la facturation fonctionne.",
  "setup.note": "Les entrees sont créées en brouillon par une personne et approuvées par une autre. Rien n'est pré-rempli.",
  "kind.currencies": "Devises", "kind.ledger-accounts": "Comptes comptables", "kind.system-accounts": "Comptes d'imputation", "kind.tax-rates": "Taux de taxe",
- "kind.charge-codes": "Codes de prestation", "kind.tariff-prices": "Prix du tarif", "kind.tender-types": "Modes de paiement",
+ "kind.charge-codes": "Codes de prestation", "kind.tariff-prices": "Prix du tarif", "kind.tender-types": "Modes de paiement", "kind.clearance-policies": "Politique d'autorisation des soins courants", "kind.print-templates": "Modèles de reçus et de documents",
  "status.DRAFT": "Brouillon", "status.CALCULATED": "Calculée", "status.OPEN": "Ouvert", "status.ACTIVE": "Actif", "status.POSTED": "Comptabilisée", "status.INVOICED": "Facturée",
  "status.ISSUED": "Émise", "status.SETTLED": "Réglée", "status.CONFIRMED": "Confirmé", "status.APPROVED": "Approuvé", "status.INITIATED": "Initié",
  "status.UNKNOWN_PENDING_LOOKUP": "Inconnu, vérification en attente", "status.REQUESTED": "Demandé", "status.REVERSED": "Annulée", "status.CANCELLED": "Annulée",
- "status.FAILED": "Échoué", "status.REJECTED": "Rejeté", "status.RETIRED": "Retiré", "status.CLOSED": "Fermé", "status.UPHELD": "Accepté", "status.WITHDRAWN": "Retiré"
+ "status.FAILED": "Échoué", "status.REJECTED": "Rejeté", "status.RETIRED": "Retiré", "status.REVOKED": "Approbation retirée", "status.CLOSED": "Fermé", "status.UPHELD": "Accepté", "status.WITHDRAWN": "Retiré"
 };
 export type Key = keyof typeof en;
 export const dictionaries: Record<Lang, Record<string, string>> = { en, fr };
@@ -145,7 +163,25 @@ export const CONFIG_FIELDS: Record<string, FieldDef[]> = {
   { name: "code", label: { en: "Tender code", fr: "Code du mode de paiement" }, type: "text" },
   { name: "kind", label: { en: "Kind", fr: "Nature" }, type: "select", options: ["CASH", "CARD", "MOBILE_MONEY", "BANK_TRANSFER", "OTHER"] },
   { name: "requiresGateway", label: { en: "Needs a payment provider", fr: "Necessite un prestataire de paiement" }, type: "bool", optional: true },
-  { name: "ledgerAccountCode", label: { en: "Receiving ledger account", fr: "Compte comptable de reception" }, type: "text" }]
+  { name: "ledgerAccountCode", label: { en: "Receiving ledger account", fr: "Compte comptable de reception" }, type: "text" }],
+ "clearance-policies": [
+  { name: "routineCheck", label: { en: "Check payment before a routine call (default yes)", fr: "Contrôler le paiement avant un appel courant (oui par défaut)" }, type: "bool", optional: true },
+  { name: "acceptInsurance", label: { en: "Accept authorised insurance (default yes)", fr: "Accepter l'assurance autorisée (oui par défaut)" }, type: "bool", optional: true },
+  { name: "acceptCredit", label: { en: "Accept approved credit (default yes)", fr: "Accepter le crédit approuvé (oui par défaut)" }, type: "bool", optional: true },
+  { name: "acceptExemption", label: { en: "Accept approved exemption (default yes)", fr: "Accepter l'exonération approuvée (oui par défaut)" }, type: "bool", optional: true },
+  { name: "maxCoverageDays", label: { en: "Longest credit or exemption, in days (1-366)", fr: "Durée maximale d'un crédit ou d'une exonération, en jours (1-366)" }, type: "int" },
+  { name: "creditCurrency", label: { en: "Credit ceiling currency (optional)", fr: "Devise du plafond de crédit (facultatif)" }, type: "text", optional: true },
+  { name: "maxCreditMinor", label: { en: "Credit ceiling, minor units (optional)", fr: "Plafond de crédit, plus petite unité (facultatif)" }, type: "minor", optional: true },
+  { name: "basisRef", label: { en: "Approved policy reference", fr: "Référence de la politique approuvée" }, type: "text" }],
+ "print-templates": [
+  { name: "docCode", label: { en: "Document (P11 = receipt, P10 = invoice)", fr: "Document (P11 = reçu, P10 = facture)" }, type: "select", options: ["P11", "P10", "DOC-M19-03", "DOC-M19-04", "DOC-M19-05", "DOC-M19-06", "DOC-M19-07", "DOC-M19-08", "DOC-M19-09"] },
+  { name: "locale", label: { en: "Language", fr: "Langue" }, type: "select", options: ["en", "fr"] },
+  { name: "issuerName", label: { en: "Hospital name on the document", fr: "Nom de l'hôpital sur le document" }, type: "text" },
+  { name: "issuerTaxId", label: { en: "Tax number (optional)", fr: "Numéro fiscal (facultatif)" }, type: "text", optional: true },
+  { name: "issuerAddress", label: { en: "Address (optional)", fr: "Adresse (facultatif)" }, type: "text", optional: true },
+  { name: "seriesLabel", label: { en: "Series label (optional)", fr: "Libellé de série (facultatif)" }, type: "text", optional: true },
+  { name: "footerText", label: { en: "Footer (optional)", fr: "Pied de page (facultatif)" }, type: "text", optional: true },
+  { name: "legalNoticeText", label: { en: "Legal notice (optional)", fr: "Mention légale (facultatif)" }, type: "text", optional: true }]
 };
 /** Builds a typed request body from form strings; returns an error code instead of guessing. */
 export function buildConfigBody(kind: string, values: Record<string, string>): { ok: true; body: Record<string, unknown> } | { ok: false; field: string } {

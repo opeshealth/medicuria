@@ -136,6 +136,7 @@ public class CashierService {
      a.cell(),a.facility(),id,invoiceId,shift,tender,amount,inv.get("currency"),received,key,ext,a.actor());
    }catch(DuplicateKeyException e){throw BillingException.conflict("idempotency_collision");}
    core.event(c,"PAYMENT",id,"INITIATED",null,"INITIATED",null,Map.of("invoiceId",invoiceId.toString(),"amountMinor",amount,"tender",tender));
+   if(gw)billing.clearance.recalculateInvoice(c,invoiceId);
    if(gw)return new Phase1(id,true,new PaymentGateway.ChargeRequest(key,tender,amount,inv.get("currency").toString(),ext));
    confirm(c,id,null);
    return new Phase1(id,false,null);
@@ -196,6 +197,7 @@ public class CashierService {
     }
    }
   }
+  billing.clearance.recalculateInvoice(c,(UUID)p.get("invoice_id"));
  }
  private boolean notFoundIsFinal(String kind,Map<String,Object> p){
   var window=gateway().notFoundFinalAfter();
@@ -224,7 +226,7 @@ public class CashierService {
    a.cell(),a.facility(),receipt,paymentId,invoiceId,inv.get("invoice_number"),amount,p.get("currency"),p.get("tender_code"),rec,rec==null?null:rec.longValue()-amount,total-paid-amount-al,a.actor());
   core.event(c,"PAYMENT",paymentId,"CONFIRMED",from,"CONFIRMED","m19.payment.confirmed",
    Map.of("invoiceId",invoiceId.toString(),"amountMinor",amount,"currency",p.get("currency").toString(),"receiptNumber",receipt));
-  billing.reconcile(c,invoiceId);
+  billing.reconcile(c,invoiceId);billing.clearance.recalculateInvoice(c,invoiceId);
  }
  public Map<String,Object> payment(OperationWorkflow.Actor a,UUID paymentId){
   a.require("m19:read");
@@ -254,17 +256,6 @@ public class CashierService {
    "FROM medicuria_operations.m19_receipts WHERE cell_id=? AND facility_id=? AND payment_id=?",a.cell(),a.facility(),paymentId);
   if(r.isEmpty())throw BillingException.notFound("not_found");
   return r.getFirst();
- }
- /** Print event: every print is audited; copies after the first are marked DUPLICATE on the printed document. */
- public Map<String,Object> printReceipt(Cmd c,UUID paymentId){
-  OperationWorkflow.Actor a=c.actor();a.require("m19:cashier");
-  return core.command(c,BillingCore.fingerprint("receipt.print","id",paymentId),()->{
-   Map<String,Object> rec=new LinkedHashMap<>(receiptRow(a,paymentId));
-   long prior=core.jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.m19_audit_events WHERE cell_id=? AND facility_id=? AND entity_type='RECEIPT' AND entity_id=? AND action='PRINTED'",Long.class,a.cell(),a.facility(),paymentId);
-   core.event(c,"RECEIPT",paymentId,"PRINTED",null,null,null,Map.of("copy",prior+1));
-   rec.put("copyNumber",prior+1);rec.put("duplicate",prior>0);
-   return rec;
-  });
  }
 
  // ------------------------------------------------------------------ refunds / reversals
@@ -298,6 +289,7 @@ public class CashierService {
    core.jdbc.update("UPDATE medicuria_operations.m19_refunds SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,version=version+1 WHERE cell_id=? AND facility_id=? AND refund_id=?",
     next,a.actor(),b.optText("note",240),a.cell(),a.facility(),refundId);
    core.event(c,"REFUND",refundId,d,"REQUESTED",next,"m19.refund."+next.toLowerCase(Locale.ROOT),Map.of("paymentId",r.get("payment_id").toString()));
+   billing.clearance.recalculateInvoice(c,(UUID)r.get("invoice_id"));
    return Map.of("refundId",refundId.toString(),"status",next);
   });
  }
@@ -323,6 +315,7 @@ public class CashierService {
     "settled_at=CASE WHEN status='SETTLED' THEN NULL ELSE settled_at END,version=version+1 WHERE cell_id=? AND facility_id=? AND invoice_id=?",amt,a.cell(),a.facility(),invoiceId);
    core.event(c,"REFUND",refundId,"SETTLED","APPROVED","SETTLED","m19.refund.settled",Map.of("invoiceId",invoiceId.toString(),"amountMinor",amt));
    if(reopens)core.event(c,"INVOICE",invoiceId,"REOPENED","SETTLED","ISSUED","m19.invoice.reopened",Map.of("reason","refund_settled"));
+   billing.clearance.recalculateInvoice(c,invoiceId);
    return Map.of("refundId",refundId.toString(),"status","SETTLED");
   });
  }

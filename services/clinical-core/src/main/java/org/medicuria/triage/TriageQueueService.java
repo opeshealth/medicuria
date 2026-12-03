@@ -9,6 +9,41 @@ public final class TriageQueueService {
  public TriageCase call(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q){
   return TriageMutation.change(a,e,c,q,"triage:queue","QUEUE_CALL",d->{d.require(TriageCase.Stage.WAITING);d.requireNotHeld();if(d.paused)throw new IllegalStateException("queue paused");d.stage=TriageCase.Stage.CALLED;});
  }
+ /** Emergency intake, an emergency first look or an open manual escalation: care is never held for payment. */
+ static boolean emergency(TriageCase c){
+  return "EMERGENCY_PROVISIONAL".equals(c.metadata().get("intakeKind"))||"EMERGENCY".equals(c.metadata().get("firstLook"))||c.escalationReason()!=null;
+ }
+ /** Routine call in the decided order: emergency bypass, then the first look, then the payment. The payment facts used are part of the audited case. */
+ public TriageCase call(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,TriagePaymentClearance.Answer payment){
+  return TriageMutation.change(a,e,c,q,"triage:queue","QUEUE_CALL",d->{
+   d.require(TriageCase.Stage.WAITING);d.requireNotHeld();if(d.paused)throw new IllegalStateException("queue paused");
+   if(emergency(c))record(d,q,"EMERGENCY_BYPASS",null);
+   else{
+    if(!d.metadata.containsKey("firstLook"))throw new TriageRoutineCallRefused(TriageRoutineCallRefused.FIRST_LOOK);
+    if(payment==null)throw new TriageRoutineCallRefused(TriageRoutineCallRefused.ASK);
+    if(!payment.cleared())throw new TriageRoutineCallRefused(payment.state().equals("UNAVAILABLE")?TriageRoutineCallRefused.UNAVAILABLE:TriageRoutineCallRefused.NOT_CLEARED);
+    record(d,q,payment.state(),payment.reference());
+   }
+   d.stage=TriageCase.Stage.CALLED;
+  });
+ }
+ private static void record(TriageMutation.Draft d,TriageCommand q,String state,String reference){
+  d.metadata("paymentState",state,40);d.metadata("paymentCheckedAt",q.trustedNow().toString(),48);
+  if(reference==null)d.metadata.remove("paymentReference");else d.metadata("paymentReference",reference,120);
+ }
+ /** Shows the cashier-pending state in the queue. It keeps the place of the patient and never authorizes a call by itself. */
+ public TriageCase recordPaymentCheck(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,TriagePaymentClearance.Answer payment){
+  return TriageMutation.change(a,e,c,q,"triage:queue","PAYMENT_CHECK",d->{d.require(TriageCase.Stage.ARRIVED,TriageCase.Stage.WAITING);record(d,q,payment.state(),payment.reference());});
+ }
+ /** Safety screening before any financial restriction. It may be repeated; an earlier EMERGENCY is withdrawn only with a recorded reason. */
+ public TriageCase firstLook(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,String outcome){
+  return TriageMutation.change(a,e,c,q,"triage:assess","FIRST_LOOK",d->{
+   d.require(TriageCase.Stage.ARRIVED,TriageCase.Stage.WAITING,TriageCase.Stage.CALLED);
+   if(!Set.of("EMERGENCY","NO_EMERGENCY_SIGNS").contains(outcome))throw new IllegalArgumentException("first look outcome");
+   if(outcome.equals("EMERGENCY")||"EMERGENCY".equals(d.metadata.get("firstLook"))){TriageMutation.requireRationale(q);d.metadata("firstLookReason",q.rationale(),500);}
+   d.metadata("firstLook",outcome,40);d.metadata("firstLookAt",q.trustedNow().toString(),48);
+  });
+ }
  public TriageCase recall(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q){
   return TriageMutation.change(a,e,c,q,"triage:queue","QUEUE_RECALL",d->{d.require(TriageCase.Stage.CALLED);d.metadata("recallAt",q.trustedNow().toString(),48);});
  }

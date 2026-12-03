@@ -71,7 +71,7 @@ Each service reads the issuer's OpenID Connect discovery document before it acce
 | `clinical-core/outbox-db-password` | When `bedProjection.enabled` (default): clinical-core and the provision job. The chart creates it when `bedProjection.generatePassword` is true |
 | `clinical-core/m11-alerts/client-secret` | When `laboratoryAlerts.clientId` is set, instead of token files. Needs `oidc.tokenEndpoint` |
 | `nutrition-delivery/writer-client-secret` | When `nutritionDelivery` is enabled: the M26 writer client. The worker gets tokens of at most 900 seconds at `oidc.tokenEndpoint` |
-| `clinical-core/<m08-content, m09-devices, m06-content, m06-devices, m06-alerts or m11-alerts>/<facility UUID>/token` | When the matching connection is enabled: one short-lived service token per facility |
+| `clinical-core/<m08-content, m09-devices, m06-content, m06-devices, m06-alerts, m11-alerts or m03-clearance>/<facility UUID>/token` | When the matching connection is enabled: one short-lived service token per facility |
 | `clinical-core/m12-scheduling/<facility>/token`; `clinical-core/m12-pacs/<facility>/token`, `.../launch-key` | Only with `imaging` enabled: M02 reader token; PACS search bearer and RSA launch-signing key |
 | `clinical-core/identity-proof-key` | When `identityProof.enabled`: Ed25519 PKCS#8 PEM that signs local identity proofs. Its public key goes in `identityProof.publicKeys` |
 | `clinical-core/kms/<lowercased env name>` | One per `kms.providerSecretKeys` entry |

@@ -8,6 +8,10 @@ import {admission,safeFetch,validUuid,reject,ok} from "./clinical-cell.mjs";
 
 /** action -> {capability (mirrors TriageAuthenticatedCommandGateway.capability), screens allowed to send it, extra members}. */
 export const TRIAGE_ACTIONS=Object.freeze({
+ FIRST_LOOK:{cap:"triage:assess",screens:["M03-S01"],shape:"text",rationale:"emergency"},
+ PAYMENT_CHECK:{cap:"triage:queue",screens:["M03-S01"],shape:"none"},
+ QUEUE_ENQUEUE:{cap:"triage:queue",screens:["M03-S01"],shape:"reference"},
+ QUEUE_CALL:{cap:"triage:queue",screens:["M03-S01"],shape:"none"},
  ASSESSMENT_BEGIN:{cap:"triage:assess",screens:["M03-S01","M03-S03"],shape:"none"},
  OBSERVATION_RECORD:{cap:"triage:assess",screens:["M03-S03"],shape:"observation"},
  ASSESSMENT_NARRATIVE:{cap:"triage:assess",screens:["M03-S03"],shape:"text"},
@@ -27,6 +31,8 @@ export const TRIAGE_ACTIONS=Object.freeze({
  RECEIVER_ACKNOWLEDGEMENT:{cap:"triage:receive",screens:["M03-S05"],shape:"none"},
  HANDOVER_FINALIZED:{cap:"triage:handover",screens:["M03-S05"],shape:"none"}
 });
+/** A routine call waits for these; an emergency never does. */
+const ROUTINE_CALL_REFUSALS=["first_look_required","payment_not_cleared","payment_clearance_unavailable"];
 const ISO=/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/;
 async function readBounded(request,max){
  if(!request.body)return null;
@@ -67,7 +73,9 @@ export function parseTriageCommand(v){
  const out={commandId:v.commandId,expectedRevision:v.expectedRevision,action:v.action};
  if(spec.shape==="text"){if(!text(v.text,spec.cap==="triage:prioritize"&&v.action.startsWith("CLINICIAN_PRIORITY")?64:2000))return null;out.text=v.text;}
  if(spec.shape==="reference"){if(!validUuid(v.reference)||v.reference!==v.reference.toLowerCase())return null;out.reference=v.reference;}
- if(spec.rationale){if(!text(v.rationale,500))return null;out.rationale=v.rationale;}
+ if(v.action==="FIRST_LOOK"&&!["EMERGENCY","NO_EMERGENCY_SIGNS"].includes(v.text))return null;
+ // a first look needs a reason only when it finds an emergency; the server asks for one again when an emergency is withdrawn
+ if(spec.rationale&&!(spec.rationale==="emergency"&&v.text!=="EMERGENCY"&&v.rationale===undefined)){if(!text(v.rationale,500))return null;out.rationale=v.rationale;}
  if(spec.shape==="observation"){
   const o=v.observation;
   if(!o||typeof o!=="object"||Array.isArray(o)||Object.keys(o).some(k=>!["id","code","value","unit","takenAt"].includes(k)))return null;
@@ -85,8 +93,8 @@ export async function writeTriageCommand(request,patientId,caseId,options={}){
  if(!cmd)return reject(400,"invalid_request");
  const scope=await admission(request,{...options,capability:TRIAGE_ACTIONS[cmd.action].cap,additionalCapabilities:["triage:read"]});
  if(scope.error)return scope.error;
- const r=await safeFetch(scope.origin,"/api/v1/triage/patients/"+encodeURIComponent(patientId)+"/cases/"+encodeURIComponent(caseId)+"/commands",scope.staff.bearer,scope.fetcher,{method:"POST",body:cmd,maxBytes:1024,passthroughStatuses:[409,412,422]});
- if(r.status===409)return reject(409,"state_conflict");
+ const r=await safeFetch(scope.origin,"/api/v1/triage/patients/"+encodeURIComponent(patientId)+"/cases/"+encodeURIComponent(caseId)+"/commands",scope.staff.bearer,scope.fetcher,{method:"POST",body:cmd,maxBytes:1024,passthroughStatuses:[409,412,422],refusalCodes:ROUTINE_CALL_REFUSALS});
+ if(r.status===409)return reject(409,r.code??"state_conflict");
  if(r.status===412)return reject(412,"stale_revision");
  if(r.status===422)return reject(422,"invalid_request");
  if(r.status!==200)return reject(r.status===401?401:r.status===404?404:503,"triage_command_unavailable");

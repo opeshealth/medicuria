@@ -18,7 +18,7 @@ States: **Merged** · **PR open** (reviewed by the integration session, waiting 
 | M24 overlapping attendance paid twice | Merged | branch `claude/m24-overlap-pay`, merge after #478; on `main` through #527 |
 | M26 invented escalation time | Merged | #526; on `main` through #527 |
 | Sample pages without invalid mark, French print text | Merged | branch `claude/print-sample-marks`. 358 other structured templates are only partly in French; on `main` through #527 |
-| Cashier receipt versus controlled P11 rules | Blocked | owner decision 11 |
+| Cashier receipt versus controlled P11 rules | Built on `claude/dec-payments`, not independently verified | P11 is the only register (operations V169); finance approves the template |
 | M31-S06 authorized print action | Merged | branch `claude/m31-authorized-print`, V146; on `main` through #527 |
 | M31 follow-up: S05 shows the signer the stored document, amendment digest computed by the server, every reprint is a counted copy, OpenAPI contract | Merged | branch `claude/m31-followup` at `2b6142e3` (contains the M31 branch, merge after it). Operations suite 420/420. No conflicts with the 15 related branches checked; on `main` through #527 |
 | Cold start, readiness, feed configuration, deployment guide | Merged | branch `claude/cold-start-recovery`; related #488 is merged. Full 28-service boot not run yet; on `main` through #527 |
@@ -28,7 +28,7 @@ States: **Merged** · **PR open** (reviewed by the integration session, waiting 
 | M01 rejected merge reversal cannot be proposed again (found during repair) | In progress | built on branch `claude/dec-identity`, V172, not merged. Reversal is open with an impact preview, a second approver and a reconciliation worklist |
 | M02 scoped booking and rescheduling | Merged | #511 |
 | M02/M04 browser sign-in and journeys | Merged | #500 |
-| M03 routine payment settlement policy | Blocked | owner decision 1 |
+| M03 routine payment settlement policy | Built on `claude/dec-payments`, not independently verified | M19 clearance (operations V168) and the M03 routine call; finance approves the policies |
 | M04 bed projection lag not visible in readiness | Merged | branch `claude/m04-m05-readiness`, overlay R152; on `main` through #527 |
 | M05 signing check race | Merged | same branch; on `main` through #527 |
 | M06 device, terminology and escalation sources | Merged | branch `claude/m06-observation-sources` at `92e9b2a6` (contains M08/M09, merge after it). 471 clinical tests: 464 passed, 7 stopped on a password missing from the local test setup, and those two classes then passed 15/15. Not run against live M30, M36 or M37; on `main` through #527 |

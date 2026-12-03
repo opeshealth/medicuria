@@ -96,6 +96,7 @@ public final class TriageCommandHttpHandler implements HttpHandler {
    ClinicalResponse.send(x,200,"{\"revision\":"+result.revision()+",\"eventDigest\":\""+result.auditDigest()+"\",\"replay\":"+result.replay()+"}",requestId);
   }catch(IllegalArgumentException ex){reply(x,422,"invalid_request",requestId);}
    catch(SecurityException ex){reply(x,404,"not_found",requestId);}
+   catch(TriageRoutineCallRefused ex){reply(x,409,ex.code(),requestId);}
    catch(TriageCommandConflict ex){reply(x,ex.staleRevision()?412:409,ex.staleRevision()?"stale_revision":"state_conflict",requestId);}
    catch(RuntimeException ex){reply(x,503,"service_unavailable",requestId);}
  }

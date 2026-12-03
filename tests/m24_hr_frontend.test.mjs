@@ -86,7 +86,7 @@ test("proxy allow-list admits only documented browser routes", () => {
  assert.equal(policy.safeQuery(new URLSearchParams("date=2026-11-09&date=2026-11-10"),"me/workday"),null);
  assert.equal(policy.safeQuery(new URLSearchParams("date=2026-11-09"),"me/workday").get("date"),"2026-11-09");
  for (const p of ["organisation", "staff", `staff/${U}`, "changes", "shift-templates", "rosters", `rosters/${U}`, `rosters/${U}/check`, "attendance", "attendance/overlaps", "leave-requests", `leave-balances/${U}`,
-  "leave-policy", "rule-sets", "periods", "runs", `runs/${U}`, `runs/${U}/payments`, `runs/${U}/reconciliation`]) assert.ok(policy.isAllowed("GET", p), p);
+  "leave-policy", "rule-sets", "periods", `periods/${U}/adjustments`, "runs", `runs/${U}`, `runs/${U}/payments`, `runs/${U}/reconciliation`]) assert.ok(policy.isAllowed("GET", p), p);
  for (const p of ["departments", "positions", "staff", `staff/${U}/changes`, `changes/${U}/decision`, "changes/apply-due", `staff/${U}/contracts`, `contracts/${U}/decision`, `staff/${U}/payment-account`,
   "shift-templates", "coverage", "rosters", `rosters/${U}/shifts`, `shifts/${U}/remove`, `shifts/${U}/overtime-authorization`, `rosters/${U}/submit`, `rosters/${U}/review`, `rosters/${U}/revise`,
   "attendance", "attendance/import", `attendance/${U}/dispute`, `attendance/${U}/correction`, `attendance/${U}/decision`, "leave-requests", `leave-requests/${U}/decision`, "leave-types", "holidays",

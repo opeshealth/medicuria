@@ -492,7 +492,7 @@
     }
   ],
   "missingFullSpecExtraction": true,
-  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached.",
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Update 2026-12-03 (owner decision 10): overtime is paid only for attended time inside an authorised shift and is not also paid as basic; a finalised run changes only by a linked, independently approved adjustment (V007). Author-run tests only. Every requirement remains unverified.",
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/M24.json",
     "extractedItems": 25,

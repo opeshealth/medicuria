@@ -11,7 +11,7 @@ const rows = fs.readFileSync(path.join(root, "init/personas.catalog"), "utf8").s
 const MAKER_CHECKER = [
   ["m14:configure", "m14:configure_approve"], ["m15:return", "m15:return_review"], ["m16:create", "m16:authorize"], ["m17:configure", "m17:approve_config"],
   ["m18:release_request", "m18:release_approve"], ["m18:correction_open", "m18:correction_resolve"], ["m18:proxy_create", "m18:proxy_verify"], ["m19:refund_request", "m19:refund_approve"],
-  ["m19:config", "m19:config_approve"], ["m20:claim_prepare", "m20:adjudicate_confirm"], ["m20:adjudicate", "m20:adjudicate_confirm"], ["m20:configure", "m20:payer_activate"],
+  ["m19:config", "m19:config_approve"], ["m19:coverage_request", "m19:coverage_approve"], ["m19:cashier", "m19:payment_verify"], ["m20:claim_prepare", "m20:adjudicate_confirm"], ["m20:adjudicate", "m20:adjudicate_confirm"], ["m20:configure", "m20:payer_activate"],
   ["m21:create", "m21:approve"], ["m22:adjust", "m22:approve"], ["m23:pm_propose", "m23:pm_approve"], ["m24:contract_manage", "m24:contract_approve"], ["m24:rules_manage", "m24:rules_approve"],
   ["m24:payroll_prepare", "m24:payroll_approve"], ["m24:payment_instruct", "m24:payment_confirm"], ["m24:staff_manage", "m24:staff_approve"], ["m24:roster_manage", "m24:roster_review"],
   ["m26:order_prescribe", "m26:order_approve"], ["m26:subst_propose", "m26:subst_decide"], ["m28:metric_manage", "m28:metric_approve"], ["m28:source_manage", "m28:source_verify"],

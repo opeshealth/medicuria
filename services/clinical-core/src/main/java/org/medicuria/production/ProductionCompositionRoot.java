@@ -254,7 +254,7 @@ public final class ProductionCompositionRoot {
   var coordinator=new TriageCommandCoordinator(triagePort,triageGate);
   var acuity=new TriageAcuityPolicyJdbc(a->()->scoped.open(a));
   var reader=new TriageAuthenticatedReadGateway(triagePort);
-  var triageCommands=new TriageCommandHttpHandler(bearer,evidence,new TriageAuthenticatedCommandGateway(coordinator,acuity),clock);
+  var triageCommands=new TriageCommandHttpHandler(bearer,evidence,new TriageAuthenticatedCommandGateway(coordinator,acuity,org.medicuria.triage.TriagePaymentClearance.configured(env,cfg.cell(),cfg.tenant(),clock)),clock);
   var triageIntake=new TriageIntakeHttpHandler(bearer,evidence,coordinator,clock);
   var triageRead=new TriageReadHttpHandler(bearer,evidence,reader,clock);
   var triageWorklist=new TriageWorklistHttpHandler(bearer,evidence,reader,clock);

@@ -60,8 +60,8 @@ M17|specialtyconfigchecker|SYNTHETIC M17 configuration checker|specialty|m17:rea
 M18|portalsupport|SYNTHETIC M18 portal support officer|portal|m18:read,m18:account_invite,m18:account_manage,m18:proxy_create,m18:appointment_decide,m18:correction_open,m18:message_reply,m18:access_evaluate,m18:release_request,m18:release_withdraw
 M18|portalverifier|SYNTHETIC M18 identity and release verifier|portal|m18:read,m18:account_verify,m18:account_activate,m18:proxy_verify,m18:proxy_activate,m18:proxy_revoke,m18:release_approve,m18:correction_resolve
 M18|portaladmin|SYNTHETIC M18 portal configuration admin|portal|m18:read,m18:config_manage
-M19|cashier|SYNTHETIC M19 cashier|operations|m19:read,m19:capture,m19:cashier,m19:invoice,m19:issue,m19:print,m19:post,m19:refund_request,m19:cancel_invoice,m19:payer,m19:dispute
-M19|billingsupervisor|SYNTHETIC M19 billing supervisor|operations|m19:read,m19:shift_approve,m19:discount_approve,m19:refund_approve,m19:reverse_charge,m19:dispute_resolve
+M19|cashier|SYNTHETIC M19 cashier|operations|m19:read,m19:capture,m19:cashier,m19:invoice,m19:issue,m19:print,m19:post,m19:refund_request,m19:cancel_invoice,m19:payer,m19:dispute,m19:coverage_request
+M19|billingsupervisor|SYNTHETIC M19 billing supervisor|operations|m19:read,m19:shift_approve,m19:discount_approve,m19:refund_approve,m19:reverse_charge,m19:dispute_resolve,m19:coverage_approve,m19:payment_verify
 M19|billingconfigmaker|SYNTHETIC M19 configuration maker|operations|m19:read,m19:config
 M19|billingconfigchecker|SYNTHETIC M19 configuration checker|operations|m19:read,m19:config_approve
 M20|insuranceclerk|SYNTHETIC M20 insurance clerk|insurance|m20:read,m20:coverage,m20:eligibility,m20:auth_request,m20:auth_record,m20:claim_prepare,m20:claim_validate,m20:claim_submit,m20:appeal,m20:cancel

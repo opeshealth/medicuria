@@ -65,6 +65,14 @@ public final class SyntheticTestCompositionRoot {
   }catch(SQLException e){throw new SyntheticDeploymentRefused("database_unavailable");}
  }
 
+ /** M03 clearance from M19. The synthetic stack also names its generated cell and tenant; without them a routine call stays refused. */
+ private static org.medicuria.triage.TriagePaymentClearance clearance(Function<String,String> env,Clock clock){
+  String prefix=org.medicuria.triage.TriagePaymentClearance.PREFIX;Map<String,String> m=new HashMap<>();
+  for(String k:List.of("ORIGIN","ISSUER","AUDIENCE","SERVICE_ACTOR_ID","TOKEN_ENDPOINT","CLIENT_ID","CLIENT_SECRET_FILE","CELL_ID","TENANT_ID")){String v=env.apply(prefix+k);if(v!=null&&!v.isBlank())m.put(prefix+k,v);}
+  if(m.isEmpty())return org.medicuria.triage.TriagePaymentClearance.UNCONFIGURED;
+  try{return org.medicuria.triage.TriagePaymentClearance.configured(m,UUID.fromString(m.get(prefix+"CELL_ID")),UUID.fromString(m.get(prefix+"TENANT_ID")),clock);}
+  catch(RuntimeException e){throw new SyntheticDeploymentRefused("m03_clearance_configuration");}
+ }
  /** Builds the handlers. Validates the database role BEFORE anything is mounted. */
  public static Assembly assemble(SyntheticDeploymentConfig cfg,DataSource ds,Clock clock){return assemble(cfg,ds,clock,org.medicuria.production.ConsentEvidencePort.UNCONFIGURED);}
  public static Assembly assemble(SyntheticDeploymentConfig cfg,DataSource ds,Clock clock,org.medicuria.production.ConsentEvidencePort consent){return assemble(cfg,ds,clock,consent,System::getenv);}
@@ -123,8 +131,9 @@ public final class SyntheticTestCompositionRoot {
   // M03 queue, intake, assessment and handover: the production triage handlers, dispatched as ProductionRouter dispatches them.
   var acuity=new org.medicuria.triage.TriageAcuityPolicyJdbc(a->()->scoped.forActor(a).open());
   var reader=new org.medicuria.triage.TriageAuthenticatedReadGateway(triagePort);
+  var clearance=clearance(env,clock);
   org.medicuria.triage.TriageCommandHttpHandler.ClinicalEvidenceSource triageEvidence=evidence::resolve;
-  var triageCommands=new org.medicuria.triage.TriageCommandHttpHandler(bearer,triageEvidence,new org.medicuria.triage.TriageAuthenticatedCommandGateway(coordinator,acuity),clock);
+  var triageCommands=new org.medicuria.triage.TriageCommandHttpHandler(bearer,triageEvidence,new org.medicuria.triage.TriageAuthenticatedCommandGateway(coordinator,acuity,clearance),clock);
   var triageIntake=new org.medicuria.triage.TriageIntakeHttpHandler(bearer,triageEvidence,coordinator,clock);
   var triageRead=new org.medicuria.triage.TriageReadHttpHandler(bearer,triageEvidence,reader,clock);
   var triageWorklist=new org.medicuria.triage.TriageWorklistHttpHandler(bearer,triageEvidence,reader,clock);

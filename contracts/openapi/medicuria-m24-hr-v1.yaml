@@ -1773,6 +1773,30 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Invalid'
+  /periods/{id}/adjustments:
+    get:
+      operationId: adjustments
+      summary: Adjustments
+      description: Requires `m24:payroll_read`.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:payroll_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
   /adjustments:
     post:
       operationId: adjustment
@@ -2600,6 +2624,9 @@ components:
           type: string
         reason:
           type: string
+        correctsRunId:
+          type: string
+          format: uuid
     ReverseRequest:
       type: object
       additionalProperties: false

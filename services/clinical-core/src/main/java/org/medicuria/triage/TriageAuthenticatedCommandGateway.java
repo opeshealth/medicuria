@@ -21,10 +21,13 @@ public final class TriageAuthenticatedCommandGateway {
  private final TriagePriorityService priority=new TriagePriorityService();
  private final TriageHandoverService handover=new TriageHandoverService();
  private final TriageAcuityPolicy.Source acuity;
+ private final TriagePaymentClearance clearance;
  /** Historical constructor: priority is an opaque clinician-entered label (no policy enforcement). Production wiring should use the policy-enforcing one. */
  public TriageAuthenticatedCommandGateway(TriageCommandCoordinator coordinator){this(coordinator,null);}
  /** Policy-enforcing constructor: a priority is accepted only if it is a label of the facility ACTIVE reviewed acuity policy; with no ACTIVE policy (or an unreachable store) the command fails closed. */
- public TriageAuthenticatedCommandGateway(TriageCommandCoordinator coordinator,TriageAcuityPolicy.Source acuity){this.coordinator=Objects.requireNonNull(coordinator);this.acuity=acuity;}
+ public TriageAuthenticatedCommandGateway(TriageCommandCoordinator coordinator,TriageAcuityPolicy.Source acuity){this(coordinator,acuity,null);}
+ /** Production constructor: a routine call also needs the first look and a live M19 payment clearance. An emergency never waits for either. */
+ public TriageAuthenticatedCommandGateway(TriageCommandCoordinator coordinator,TriageAcuityPolicy.Source acuity,TriagePaymentClearance clearance){this.coordinator=Objects.requireNonNull(coordinator);this.acuity=acuity;this.clearance=clearance;}
  private TriageAcuityPolicy activePolicy(TrustedAccessContext actor){
   return acuity.active(actor).orElseThrow(()->new IllegalArgumentException("no active acuity policy for this facility"));
  }
@@ -36,6 +39,22 @@ public final class TriageAuthenticatedCommandGateway {
   final TriageAcuityPolicy policy=acuity!=null&&priorityAction?activePolicy(actor):null;
   if(policy!=null)policy.require(input.text());
   final String policyTag=policy==null?null:policy.policyId()+"@v"+policy.version();
+  if(input.action().equals("PAYMENT_CHECK")){
+   if(clearance==null)throw new IllegalArgumentException("unsupported triage operation");
+   // the caller is authorized before M19 is asked, and M19 is asked before the case is locked
+   TriageAuthorization.require(actor,proof,scope.tenant(),scope.facility(),scope.patient(),cap,command.trustedNow());
+   var answer=clearance.current(actor,scope.patient(),scope.caseId());
+   return coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),c->queue.recordPaymentCheck(actor,proof,c,command,answer));
+  }
+  if(input.action().equals("QUEUE_CALL")&&clearance!=null){
+   try{return coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),c->queue.call(actor,proof,c,command,null));}
+   catch(TriageRoutineCallRefused first){
+    if(!first.code().equals(TriageRoutineCallRefused.ASK))throw first;
+    // the first attempt rolled back, so no case lock is held while M19 is read
+    var answer=clearance.current(actor,scope.patient(),scope.caseId());
+    return coordinator.mutate(actor,proof,scope,command,cap,input.action(),input.canonical(),c->queue.call(actor,proof,c,command,answer));
+   }
+  }
   UnaryOperator<TriageCase> action=switch(input.action()) {
    case "ARRIVAL_REASON" -> c->intake.recordArrivalReason(actor,proof,c,command,input.text());
    case "LANGUAGE" -> c->intake.recordPreferredLanguage(actor,proof,c,command,input.text());
@@ -46,6 +65,7 @@ public final class TriageAuthenticatedCommandGateway {
    case "REFERRAL_REFERENCE" -> c->intake.recordReferralReference(actor,proof,c,command,input.text());
    case "ATTENDANT_CONTACT" -> c->intake.recordAttendantContact(actor,proof,c,command,input.text());
    case "CONSENT_EVIDENCE" -> c->intake.recordConsentEvidence(actor,proof,c,command,input.text());
+   case "FIRST_LOOK" -> c->queue.firstLook(actor,proof,c,command,input.text());
    case "QUEUE_ENQUEUE" -> c->queue.enqueue(actor,proof,c,command,input.reference());
    case "QUEUE_CALL" -> c->queue.call(actor,proof,c,command);
    case "QUEUE_RECALL" -> c->queue.recall(actor,proof,c,command);
@@ -97,16 +117,16 @@ public final class TriageAuthenticatedCommandGateway {
   };
   boolean needsObs=input.action().equals("OBSERVATION_RECORD")||input.action().equals("OBSERVATION_CORRECTION");
   boolean needsText=switch(input.action()){
-   case "ARRIVAL_REASON","LANGUAGE","INTERPRETER_REQUEST","ACCESSIBILITY_SUPPORT","IDENTITY_VERIFICATION","ARRIVAL_CHANNEL","REFERRAL_REFERENCE","ATTENDANT_CONTACT","CONSENT_EVIDENCE", "ASSESSMENT_NARRATIVE","ASSESSMENT_DEVICE_SOURCE","PATIENT_STATEMENT","ALLERGY_REVIEW_REFERENCE","ASSESSMENT_ADDENDUM","MEASUREMENT_DECLINED","CLINICIAN_PRIORITY_SET","CLINICIAN_PRIORITY_REVISED","REASSESSMENT_DOCUMENTED","PRIORITY_EVIDENCE_LINK","HANDOVER_NOTE","HANDOVER_DESTINATION" -> true;
+   case "ARRIVAL_REASON","LANGUAGE","INTERPRETER_REQUEST","ACCESSIBILITY_SUPPORT","IDENTITY_VERIFICATION","ARRIVAL_CHANNEL","REFERRAL_REFERENCE","ATTENDANT_CONTACT","CONSENT_EVIDENCE", "ASSESSMENT_NARRATIVE","ASSESSMENT_DEVICE_SOURCE","PATIENT_STATEMENT","ALLERGY_REVIEW_REFERENCE","ASSESSMENT_ADDENDUM","MEASUREMENT_DECLINED","CLINICIAN_PRIORITY_SET","CLINICIAN_PRIORITY_REVISED","REASSESSMENT_DOCUMENTED","PRIORITY_EVIDENCE_LINK","HANDOVER_NOTE","HANDOVER_DESTINATION","FIRST_LOOK" -> true;
    default -> false;
   };
   if((input.reference()!=null)!=needsRef||(input.observation()!=null)!=needsObs||(input.text()!=null)!=needsText||needsText&&!TriageCase.safe(input.text(),4000))throw new IllegalArgumentException("triage command argument shape invalid");
  }
  public static String capability(String action){return switch(action){
   case "ARRIVAL_REASON","LANGUAGE","INTERPRETER_REQUEST","ACCESSIBILITY_SUPPORT","IDENTITY_VERIFICATION","ARRIVAL_CHANNEL","REFERRAL_REFERENCE","ATTENDANT_CONTACT","CONSENT_EVIDENCE" -> "triage:intake";
-  case "QUEUE_ENQUEUE","QUEUE_CALL","QUEUE_RECALL","QUEUE_RETURN","QUEUE_PAUSE","QUEUE_RESUME","QUEUE_MOVE_STATION","QUEUE_PATIENT_UNAVAILABLE" -> "triage:queue";
+  case "QUEUE_ENQUEUE","QUEUE_CALL","QUEUE_RECALL","QUEUE_RETURN","QUEUE_PAUSE","QUEUE_RESUME","QUEUE_MOVE_STATION","QUEUE_PATIENT_UNAVAILABLE","PAYMENT_CHECK" -> "triage:queue";
   case "SAFETY_HOLD","SAFETY_HOLD_RELEASE" -> "triage:manage";
-  case "ASSESSMENT_BEGIN","OBSERVATION_RECORD","OBSERVATION_CORRECTION","ASSESSMENT_NARRATIVE","ASSESSMENT_DEVICE_SOURCE","PATIENT_STATEMENT","ALLERGY_REVIEW_REFERENCE","MEASUREMENT_DECLINED" -> "triage:assess";
+  case "FIRST_LOOK","ASSESSMENT_BEGIN","OBSERVATION_RECORD","OBSERVATION_CORRECTION","ASSESSMENT_NARRATIVE","ASSESSMENT_DEVICE_SOURCE","PATIENT_STATEMENT","ALLERGY_REVIEW_REFERENCE","MEASUREMENT_DECLINED" -> "triage:assess";
   case "ASSESSMENT_ATTEST","ASSESSMENT_ADDENDUM" -> "triage:sign";
   case "CLINICIAN_PRIORITY_SET","CLINICIAN_PRIORITY_REVISED","REASSESSMENT_REQUESTED","REASSESSMENT_STARTED","REASSESSMENT_DOCUMENTED","REASSESSMENT_COMPLETED","ESCALATION_RAISED","ESCALATION_ACKNOWLEDGED","ESCALATION_RESOLVED","PRIORITY_EVIDENCE_LINK" -> "triage:prioritize";
   case "CLINICIAN_ASSIGNMENT","CLINICIAN_REASSIGNMENT","HANDOVER_REQUEST","HANDOVER_NOTE","HANDOVER_FINALIZED","TRIAGE_CLOSED","HANDOVER_DESTINATION" -> "triage:handover";

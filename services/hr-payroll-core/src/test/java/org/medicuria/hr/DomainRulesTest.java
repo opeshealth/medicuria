@@ -66,6 +66,10 @@ class DomainRulesTest {
   // hourly workers are paid for approved hours only
   PayLine hr=calc(r,"HOURLY","1500",new PeriodInputs(new BigDecimal("37.5"),BigDecimal.ZERO,BigDecimal.ZERO,new BigDecimal("20"),List.of()));
   assertEquals(new BigDecimal("56250"),hr.gross());
+  // 10 worked hours of which 2 are authorised overtime: 8 x 1500 + 2 x 1500 x 1.5, never 10 x 1500 as well
+  assertEquals(new BigDecimal("16500"),calc(r,"HOURLY","1500",new PeriodInputs(new BigDecimal("10"),new BigDecimal("2"),BigDecimal.ZERO,new BigDecimal("20"),List.of())).gross());
+  // a rule set without an overtime component still pays every worked hour
+  assertEquals(new BigDecimal("15000"),calc(rules("XAF","HALF_UP",0,"160",comp("F","EARNING","FIXED","amount","0")),"HOURLY","1500",new PeriodInputs(new BigDecimal("10"),new BigDecimal("2"),BigDecimal.ZERO,new BigDecimal("20"),List.of())).gross());
   PayLine adj=calc(r,"MONTHLY","100000",new PeriodInputs(BigDecimal.ZERO,BigDecimal.ZERO,BigDecimal.ZERO,new BigDecimal("20"),
    List.of(new Adjustment("ARREARS",new BigDecimal("5000")),new Adjustment("DEDUCTION",new BigDecimal("1200")))));
   assertEquals(new BigDecimal("105000"),adj.gross());assertEquals(new BigDecimal("103800"),adj.net());
