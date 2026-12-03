@@ -1,4 +1,4 @@
-# GitHub Actions minutes: two savings (2 December 2026)
+# GitHub Actions minutes: two savings (3 December 2026)
 
 No test, job, path filter or gate was removed. Only `on.push.branches` and a workflow-level `concurrency` block changed.
 
@@ -15,17 +15,33 @@ What this means in practice:
 - A pull request run tests the branch merged with its base, not the branch head alone. Pushes to `main` still test the exact commit.
 - Pushed tags no longer start these workflows. None of them is a release workflow.
 
-## 2. A new push to a pull request cancels its older run
+## 2. Newer code cancels the older run
 
-134 pull request workflows now have:
+134 pull request workflows and 14 push-only workflows now have:
 
 ```yaml
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 ```
 
-Runs on `main`, on a schedule or started by hand use their own run ID as the group, so they are never queued behind or cancelled by another run. Every workflow `name` must stay unique, because the name is part of the group.
+- **Pull requests:** a new push cancels the older run of the same workflow.
+- **`main` and other pushed branches:** a newer commit cancels the older run of the same workflow on that branch. When several pull requests are merged one after another, each workflow finishes on the newest commit that triggered it. That commit contains the earlier ones. An intermediate `main` commit can therefore lack a complete set of results.
+- **Scheduled and manual runs** use their own run ID, so they are never queued behind or cancelled by another run.
+
+Every workflow `name` must stay unique, because the name is part of the group.
+
+### Measured use
+
+Job times of the 1,613 runs started on 2 and 3 December 2026, 20:15 to 00:10 UTC, with each job rounded up to a whole minute. The estimate is 3,190 minutes. GitHub's usage report shows 2,989, so treat the split as approximate.
+
+| Part | Minutes |
+| --- | --- |
+| Pull request runs | 2,186 |
+| of which runs on a commit that was replaced later | 545 |
+| Runs on `main` after merges | 950 |
+| Runs on branch pushes and started by hand | 54 |
+| Lost to rounding each job up to a whole minute (included above) | about 758 |
 
 A cancelled run is not a pass. Use the run on the newest commit as evidence.
 

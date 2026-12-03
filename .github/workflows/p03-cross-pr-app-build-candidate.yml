@@ -5,6 +5,9 @@ on:
       - work/p03-b0094-b0123-runtime-build-2026-11-06
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   full-app-candidate:
     runs-on: ubuntu-latest
