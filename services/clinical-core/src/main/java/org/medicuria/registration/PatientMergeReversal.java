@@ -39,10 +39,27 @@ public final class PatientMergeReversal {
  static final Set<String> NOT_RECORDS=Set.of("allergy_list_state","encounter_worklist_index","imaging_viewer_launches","medication_dose_checks","medication_release_tickets",
   "medicuria_longitudinal_cases_quarantine","medicuria_longitudinal_outbox_quarantine","medicuria_longitudinal_receipts_quarantine","medicuria_triage_secure_cases_quarantine",
   "medicuria_triage_secure_outbox_quarantine","medicuria_triage_secure_receipts_quarantine","patient_attribute_events","patient_demographic_history","patient_identity_events",
-  "patient_identity_lookup","patient_identity_proofs","patient_master_index","patient_provisional_reasons","patient_registration_audit","patient_registration_command_claim",
+  "patient_identity_lookup","patient_identity_proof_revocations","patient_identity_proofs","patient_master_index","patient_provisional_reasons","patient_registration_audit","patient_registration_command_claim",
   "patient_registration_demographics","patient_safety_state","safety_command_audit","safety_revision_log");
  /** Services with their own database. Their records cannot be read here, so the preview names them and a person checks them. */
  static final List<String> OTHER_SERVICES=List.of("scheduling","operations","pharmacy","referrals","insurance","specialty","nutrition","portal","privacy");
+
+ /**
+  * Chart reads use these two pieces so that a record two people assigned after a reversal is shown with the patient it is about. The record itself keeps the
+  * patient it was filed under. {@code table} must be a constant from {@link #RECORDS}; {@code ref} and {@code filed} are SQL expressions of the read's own row.
+  * {@link #chartOwner} gives the patient the chart shows the record for. {@link #chartFiledUnder} lists the patients whose rows can belong to this chart and
+  * takes the chart patient twice as parameters.
+  */
+ public static String chartOwner(String table,String ref,String filed){
+  known(table);
+  return "COALESCE((SELECT ra.assigned_patient_id FROM patient_reversal_items ra WHERE ra.status='ASSIGNED' AND ra.record_type='"+table+"' AND ra.record_ref="+ref
+   +" AND ra.filed_patient_id="+filed+" ORDER BY ra.decided_at DESC LIMIT 1),"+filed+")";
+ }
+ public static String chartFiledUnder(String table){
+  known(table);
+  return "(SELECT ?::uuid UNION SELECT rf.filed_patient_id FROM patient_reversal_items rf WHERE rf.status='ASSIGNED' AND rf.record_type='"+table+"' AND rf.assigned_patient_id=?)";
+ }
+ private static void known(String table){if(RECORDS.stream().noneMatch(x->x.table().equals(table)))throw new IllegalArgumentException("not a patient record table");}
 
  public record Requested(boolean replayed,UUID requestId){}
  private record Item(String type,String ref,UUID filed,Timestamp at){}
@@ -199,6 +216,9 @@ public final class PatientMergeReversal {
    if(approve){
     if(exec(c,"UPDATE patient_master_index SET identity_status=?,merged_into_patient_id=NULL,revision=? WHERE patient_id=? AND revision=?",restore,rev,source,s.revision())!=1)throw no("stale_merge_basis");
     store(c,a,requestId,source,target,impact.ambiguous());
+    // While merged, either record may have been used for the other person, so a proof of either no longer says who is who.
+    PatientIdentityProofService.revokeOnIdentityChange(db,c,a,command,source,rev,"MERGE_REVERSED",now);
+    PatientIdentityProofService.revokeOnIdentityChange(db,c,a,command,target,t.revision(),"MERGE_REVERSED",now);
    }
    db.outbox(c,a,source,rev,approve?"patient.unmerged":"patient.unmerge.rejected",command);
    return new Outcome(false,rev);

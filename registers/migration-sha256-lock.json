@@ -81,6 +81,9 @@
     "V188__m12_viewer_launches.sql": "dd43bda83201861c01bfbf5b1487a3f60dd618e5b382e47d6274cfc40ae71716",
     "V189__m12_modality_worklist.sql": "010941a24227fde02a23eb0cbaf9bb8a25af8e472e9cc33811186b9ee56a67fe",
     "V190__m12_external_patient_identifiers.sql": "ceb104778f54d7aabbac281520f0d360640f3369b55e7dca435ab01f64369d41",
-    "V177__m05_practitioner_registry_and_credentials.sql": "8e0a436849f24f25289167cbb8095b8a090ad6729a192a841bff713061417e19"
+    "V177__m05_practitioner_registry_and_credentials.sql": "8e0a436849f24f25289167cbb8095b8a090ad6729a192a841bff713061417e19",
+    "V207__m01_identity_proof_revocation.sql": "4a66dfab80ebb172334bec17e3a52f489752b7a566e2de11fd58ba91fc22b269",
+    "V208__m33_revocation_closes_clinical_grants.sql": "5535030dca82adeacd38d82890366536f00475e934cd3c253f7e63ad648bfccc",
+    "V209__m12_viewer_launch_patient_fk.sql": "35051c1b40d64534c7368b07664aa9279fb613e479c1235859244aecb8be00c1"
   }
 }

@@ -240,6 +240,7 @@ public final class PatientIdentityJdbc {
     event(c,a,command,source,rev,kind,reasonCode,null,target,now);
     if(exec(c,"UPDATE patient_master_index SET identity_status='MERGED',merged_into_patient_id=?,revision=? WHERE patient_id=? AND revision=?",target,rev,source,s.revision())!=1)throw new Refused("stale_merge_basis");
     outbox(c,a,source,rev,"patient.merged",command);
+    PatientIdentityProofService.revokeOnIdentityChange(this,c,a,command,source,rev,"PATIENT_MERGED",now);
    }else{
     event(c,a,command,source,rev,kind,reasonCode,null,target,now);
     outbox(c,a,source,rev,"patient.merge.rejected",command);

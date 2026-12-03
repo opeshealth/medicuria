@@ -23,6 +23,7 @@ public final class DicomModalityWorklist implements ImagingPorts.ModalityWorklis
  private static final Duration TIMEOUT=Duration.ofSeconds(4);
  private static final Pattern BEARER=Pattern.compile("^[A-Za-z0-9._~+/-]{16,8192}=*$");
  private static final DateTimeFormatter DATE=DateTimeFormatter.ofPattern("yyyyMMdd"),TIME=DateTimeFormatter.ofPattern("HHmmss");
+ private final Map<String,String> stations;
  private final UUID tenant;private final String base,patientIdIssuer;private final Path credentials;private final ZoneId zone;private final HttpClient http;
 
  DicomModalityWorklist(Function<String,String> env,UUID tenant,HttpClient http){
@@ -34,6 +35,21 @@ public final class DicomModalityWorklist implements ImagingPorts.ModalityWorklis
   if(!credentials.isAbsolute())throw new IllegalArgumentException("credential directory");
   try{zone=ZoneId.of(required(env,"ZONE"));}catch(DateTimeException e){throw new IllegalArgumentException("zone");}
   patientIdIssuer=env.apply("MEDICURIA_M12_PACS_PATIENT_ID_ISSUER");
+  stations=stations(env.apply(PREFIX+"STATION_AE_TITLES"));
+ }
+ private static final Pattern STATION=Pattern.compile("([A-Za-z0-9][A-Za-z0-9._:-]{0,79})=([A-Za-z0-9_.-](?:[A-Za-z0-9 _.-]{0,14}[A-Za-z0-9_.-])?)");
+ /**
+  * The AE title of the scanner at each booked station: "station=AE_TITLE" pairs separated by commas, at most 64 (DICOM PS3.5 AE: 16 characters, no backslash or
+  * control character; the subset accepted here also avoids leading and trailing spaces). A station without an entry is sent without one. Throws on a bad value.
+  */
+ static Map<String,String> stations(String value){
+  if(value==null||value.isBlank())return Map.of();
+  Map<String,String> out=new LinkedHashMap<>();
+  for(String pair:value.split(",",-1)){
+   var m=STATION.matcher(pair.strip());
+   if(!m.matches()||out.put(m.group(1),m.group(2))!=null||out.size()>64)throw new IllegalArgumentException("station AE titles");
+  }
+  return Map.copyOf(out);
  }
  public static ImagingPorts.ModalityWorklistPort configured(Function<String,String> env,UUID tenant){
   if(KEYS.stream().allMatch(k->env.apply(PREFIX+k)==null))return new ImagingPorts.RefusingModalityWorklistPort();
@@ -63,6 +79,8 @@ public final class DicomModalityWorklist implements ImagingPorts.ModalityWorklis
   step.put("ScheduledProcedureStepID",e.accessionNumber());
   step.put("ScheduledProcedureStepDescription",text(e.procedureDisplay(),64));
   step.put("ScheduledStationName",text(e.resourceRef(),16));
+  String ae=stations.get(e.resourceRef());
+  if(ae!=null)step.put("ScheduledStationAETitle",ae);
   out.put("SpecificCharacterSet","ISO_IR 192");
   out.put("AccessionNumber",e.accessionNumber());
   String external=patientIdIssuer==null?null:e.externalIds().get(patientIdIssuer);

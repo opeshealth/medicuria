@@ -123,7 +123,10 @@ public final class MedicationJdbc extends MedicationSupport {
  }
  private static PatientFacts patientFacts(Connection c,TrustedAccessContext a,UUID patient,UUID order) throws SQLException {
   List<String> codes=new ArrayList<>();boolean uncoded=false;
-  for(String code:SafetySql.query(c,"SELECT COALESCE(v.substance_system||'|'||v.substance_code,'') FROM allergy_intolerance_versions v WHERE v.tenant_id=? AND v.patient_id=? AND v.version=(SELECT max(m.version) FROM allergy_intolerance_versions m WHERE m.tenant_id=v.tenant_id AND m.facility_id=v.facility_id AND m.allergy_id=v.allergy_id) AND COALESCE(v.clinical_status,'active')='active' AND v.verification_status NOT IN ('refuted','entered-in-error') ORDER BY 1",r->r.getString(1),a.tenantId(),patient))
+  for(String code:SafetySql.query(c,"SELECT COALESCE(v.substance_system||'|'||v.substance_code,'') FROM allergy_intolerance_versions v WHERE v.tenant_id=? AND v.patient_id IN "
+    // An allergy assigned to this patient after an M01 merge reversal is checked too. One assigned away is still checked: a check errs toward warning.
+    +org.medicuria.registration.PatientMergeReversal.chartFiledUnder("allergy_intolerance_versions")
+    +" AND (v.patient_id=? OR "+org.medicuria.registration.PatientMergeReversal.chartOwner("allergy_intolerance_versions","v.allergy_id::text||':'||v.version","v.patient_id")+"=?) AND v.version=(SELECT max(m.version) FROM allergy_intolerance_versions m WHERE m.tenant_id=v.tenant_id AND m.facility_id=v.facility_id AND m.allergy_id=v.allergy_id) AND COALESCE(v.clinical_status,'active')='active' AND v.verification_status NOT IN ('refuted','entered-in-error') ORDER BY 1",r->r.getString(1),a.tenantId(),patient,patient,patient,patient))
    if(code.isEmpty())uncoded=true;else codes.add(code);
   return new PatientFacts(codes,uncoded,SafetySql.query(c,"SELECT DISTINCT v.formulary_entry_id::text FROM medication_orders o JOIN medication_order_versions v ON v.tenant_id=o.tenant_id AND v.order_id=o.order_id AND v.version=o.current_version WHERE o.tenant_id=? AND o.patient_id=? AND o.status IN ('AUTHORIZED','HELD') AND o.order_id<>? ORDER BY 1",r->r.getString(1),a.tenantId(),patient,order));
  }

@@ -1011,6 +1011,26 @@
   }
  },
  {
+  "key": "m12.pacs.worklistStationAeTitles",
+  "module": "M12",
+  "labelEn": "Scanner AE title for each booked station",
+  "labelFr": "Titre AE du scanner pour chaque poste réservé",
+  "type": "string",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/imaging/config/pacs-connections",
+  "writeApi": "POST /api/v1/imaging/config",
+  "screenId": "M12-S05",
+  "permission": "imaging:config-draft, then imaging:config-approve by another person",
+  "effect": "immediate",
+  "basis": "DICOM PS3.4 Annex K, Scheduled Station AE Title (0040,0001); station=AE pairs, at most 64",
+  "state": "working",
+  "web": {
+   "read": "/api/imaging/proxy/config/pacs-connections"
+  }
+ },
+ {
   "key": "m12.pacs.viewerUrl",
   "module": "M12",
   "labelEn": "Viewer address",

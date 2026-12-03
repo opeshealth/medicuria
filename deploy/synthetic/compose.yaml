@@ -254,6 +254,8 @@ services:
       # Dedicated least-privilege login (db/runtime-authority/R001); password arrives in service.env.
       MEDICURIA_OPS_EVIDENCE_ISSUER_JDBC_URL: jdbc:postgresql://postgres:5432/operations_synthetic_test
       MEDICURIA_OPS_EVIDENCE_ISSUER_USERNAME: medicuria_operations_evidence_issuer
+      # M37 escalation sweep: unanswered messages are escalated without a person pressing a button. Default on; false turns it off.
+      MEDICURIA_OPS_M37_SWEEP_ENABLED: "true"
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: operations-core } }
 

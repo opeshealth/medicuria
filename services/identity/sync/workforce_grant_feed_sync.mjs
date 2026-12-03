@@ -33,11 +33,29 @@ async function inTx(client,role,fn){
   return out;
  }catch(e){try{await client.query("ROLLBACK");}catch{}throw e;}
 }
-export async function syncWorkforceGrantFeed({feedClient,writerClient,cells,onUnfed=()=>{},deactivateUnfed=false}){
+/**
+ * Optional clinical lane (V208/R208): a revoked or expired grant also closes the person's M04 ward grants and M05 professional authority grants in
+ * clinical-core, as medicuria_clinical_grant_sync. Closing is one-way and repeat-safe; the M33 person who decided the revision is recorded as revoker.
+ */
+async function closeClinical(clinicalClient,fac,list,now){
+ let closed=0;
+ const gone=list.filter(g=>!g.active||Date.parse(g.valid_until)<=now);
+ if(!gone.length)return 0;
+ await inTx(clinicalClient,"medicuria_clinical_grant_sync",async()=>{
+  await guc(clinicalClient,"app.facility_id",fac);
+  for(const g of gone){
+   const r=await clinicalClient.query("SELECT close_clinical_grants_after_m33_revocation($1,$2,$3,$4) AS closed",[fac,g.actor_id,g.approved_by,g.active?g.valid_until:(g.reviewed_at??new Date(now).toISOString())]);
+   closed+=Number(r.rows[0].closed);
+  }
+ });
+ return closed;
+}
+export async function syncWorkforceGrantFeed({feedClient,writerClient,clinicalClient=null,cells,onUnfed=()=>{},deactivateUnfed=false,now=Date.now}){
  if(!feedClient||!writerClient||feedClient===writerClient)throw new Error("distinct_feed_and_writer_clients_required");
+ if(clinicalClient&&(clinicalClient===feedClient||clinicalClient===writerClient))throw new Error("distinct_clinical_client_required");
  if(!Array.isArray(cells)||!cells.length||!cells.every(c=>typeof c==="string"&&UUID.test(c)))
   throw new Error("explicit_cell_list_required");
- const total={read:0,applied:0,skipped:0};
+ const total={read:0,applied:0,skipped:0,...(clinicalClient?{clinicalClosed:0}:{})};
  const failures=new Set();
  for(const cell of cells){
   const rows=await inTx(feedClient,"medicuria_identity_grant_feed_reader",async()=>{
@@ -76,6 +94,8 @@ export async function syncWorkforceGrantFeed({feedClient,writerClient,cells,onUn
     });
     if(unfed.length)onUnfed(fac,unfed.length,deactivate);
    }catch(e){failures.add("operations_write_failed:"+(/^[0-9A-Z]{5}$/.test(e?.code)?e.code:"connection"));}
+   if(clinicalClient)try{total.clinicalClosed+=await closeClinical(clinicalClient,fac,list,now());}
+   catch(e){failures.add("clinical_write_failed:"+(/^[0-9A-Z]{5}$/.test(e?.code)?e.code:"connection"));}
   }
  }
  if(failures.size)throw new Error([...failures].sort().join(","));

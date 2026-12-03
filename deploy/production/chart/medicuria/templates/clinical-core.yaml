@@ -242,6 +242,15 @@ spec:
             - {name: MEDICURIA_M12_WORKLIST_URL, value: {{ $img.pacs.worklistUrl | quote }}}
             - {name: MEDICURIA_M12_WORKLIST_ZONE, value: {{ required "imaging.pacs.worklistZone is required with worklistUrl" $img.pacs.worklistZone | quote }}}
             - {name: MEDICURIA_M12_WORKLIST_CREDENTIAL_DIR, value: /run/medicuria/m12-pacs}
+            {{- with $img.pacs.worklistStationAeTitles }}
+            - {name: MEDICURIA_M12_WORKLIST_STATION_AE_TITLES, value: {{ . | quote }}}
+            {{- end }}
+            {{- if $img.pacs.worklistWorkerActorId }}
+            {{- if not $img.facilityIds }}{{ fail "imaging.pacs.worklistWorkerActorId requires imaging.facilityIds" }}{{ end }}
+            - {name: MEDICURIA_M12_WORKLIST_WORKER_ACTOR_ID, value: {{ $img.pacs.worklistWorkerActorId | quote }}}
+            - {name: MEDICURIA_M12_WORKLIST_WORKER_FACILITIES, value: {{ join "," $img.facilityIds | quote }}}
+            - {name: MEDICURIA_M12_WORKLIST_WORKER_SECONDS, value: {{ default 60 $img.pacs.worklistWorkerSeconds | toString | quote }}}
+            {{- end }}
             {{- end }}
             {{- end }}
             {{- if $proof.enabled }}

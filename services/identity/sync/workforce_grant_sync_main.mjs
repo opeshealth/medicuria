@@ -11,7 +11,7 @@ import {pathToFileURL} from "node:url";
 import pg from "pg";
 import {syncWorkforceGrantFeed} from "./workforce_grant_feed_sync.mjs";
 
-const LANES={FEED:"medicuria_identity_grant_feed_reader",OPERATIONS:"medicuria_operations_grant_sync"};
+const LANES={FEED:"medicuria_identity_grant_feed_reader",OPERATIONS:"medicuria_operations_grant_sync",CLINICAL:"medicuria_clinical_grant_sync"};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const fail=code=>{throw new Error(code);};
 
@@ -42,11 +42,13 @@ function connections(env,ssl){
    connectionTimeoutMillis:5000,query_timeout:15000,statement_timeout:10000,lock_timeout:5000,idle_in_transaction_session_timeout:15000,
    application_name:"medicuria-grant-sync",
    // A hospital in an M39 fleet declares its cell and placement epochs, like every other writer of the operations database.
-   options:lane==="OPERATIONS"&&placements?"-c app.m39_cell_id="+env.MEDICURIA_CELL_ID+" -c app.m39_cell_placements="+placements:undefined};
+   options:lane!=="FEED"&&placements?"-c app.m39_cell_id="+env.MEDICURIA_CELL_ID+" -c app.m39_cell_placements="+placements:undefined};
  };
  const feed=of("FEED"),operations=of("OPERATIONS");
- if(feed.user===operations.user)fail("distinct_logins_required");
- return {cells,feed,operations};
+ // Optional third lane (V208): with its host set, a revocation also closes the person's clinical ward and authority grants.
+ const clinical=env.MEDICURIA_GRANT_SYNC_CLINICAL_HOST?of("CLINICAL"):null;
+ if(feed.user===operations.user||(clinical&&(clinical.user===feed.user||clinical.user===operations.user)))fail("distinct_logins_required");
+ return {cells,feed,operations,clinical};
 }
 // The session must be a restricted login whose only membership is the lane's role, on a primary: a standby may lag behind a revocation.
 const SAFE=`SELECT r.rolcanlogin AND NOT (r.rolinherit OR r.rolsuper OR r.rolbypassrls OR r.rolcreaterole OR r.rolcreatedb OR r.rolreplication)
@@ -67,7 +69,7 @@ async function withClients(cfg,fn){
   if(!row.is_primary)fail(lane.toLowerCase()+"_not_primary");
   return c;
  };
- try{return await fn(await connect("FEED"),await connect("OPERATIONS"));}
+ try{return await fn(await connect("FEED"),await connect("OPERATIONS"),cfg.clinical?await connect("CLINICAL"):null);}
  finally{await Promise.allSettled(open.map(c=>c.end()));}
 }
 const CHECKS={
@@ -81,10 +83,14 @@ const CHECKS={
   AND NOT has_table_privilege('medicuria_operations_runtime','medicuria_operations.workforce_grants','INSERT,UPDATE,DELETE,TRUNCATE')
   AND (SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='medicuria_operations.workforce_grants'::regclass)
   AND (SELECT count(*)=3 FROM pg_policies WHERE schemaname='medicuria_operations' AND tablename='workforce_grants' AND 'medicuria_operations_grant_sync'=ANY(roles)) AS ok`,
+ CLINICAL:`SELECT has_function_privilege(current_user,'close_clinical_grants_after_m33_revocation(uuid,uuid,uuid,timestamptz)','EXECUTE')
+  AND NOT has_table_privilege(current_user,'ward_staff_grants','INSERT,DELETE,TRUNCATE')
+  AND NOT has_table_privilege(current_user,'professional_authority_grants','INSERT,DELETE,TRUNCATE')
+  AND (SELECT bool_and(relrowsecurity AND relforcerowsecurity) FROM pg_class WHERE oid IN ('ward_staff_grants'::regclass,'professional_authority_grants'::regclass)) AS ok`,
 };
 async function check(cfg){
- await withClients(cfg,async(feed,operations)=>{
-  for(const [lane,client] of [["FEED",feed],["OPERATIONS",operations]]){
+ await withClients(cfg,async(feed,operations,clinical)=>{
+  for(const [lane,client] of [["FEED",feed],["OPERATIONS",operations],...(clinical?[["CLINICAL",clinical]]:[])]){
    let ok=false;
    await client.query("BEGIN READ ONLY");
    try{
@@ -101,7 +107,7 @@ async function check(cfg){
 export async function main(mode,env=process.env,{ssl,log=m=>console.log(JSON.stringify(m)),clock=Date.now,sleep=ms=>new Promise(r=>setTimeout(r,ms)),stopped=()=>false}={}){
  let cfg;
  const safe=e=>/^[a-z_]+(:[A-Za-z0-9_]+)?(,[a-z_]+(:[A-Za-z0-9_]+)?)*$/.test(e?.message)?e.message:"feed_unreadable"+(/^[0-9A-Z]{5}$/.test(e?.code)?":"+e.code:"");
- const pass=()=>withClients(cfg,(feedClient,writerClient)=>syncWorkforceGrantFeed({feedClient,writerClient,cells:cfg.cells,deactivateUnfed:settings(env).deactivateUnfed,
+ const pass=()=>withClients(cfg,(feedClient,writerClient,clinicalClient)=>syncWorkforceGrantFeed({feedClient,writerClient,clinicalClient,cells:cfg.cells,deactivateUnfed:settings(env).deactivateUnfed,
   onUnfed:(facility,rows,deactivated)=>log({event:deactivated?"grant_sync_rows_deactivated":"grant_sync_rows_not_in_feed",facility,rows})}));
  try{
   const s=settings(env);
