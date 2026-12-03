@@ -15,7 +15,7 @@ Builds on `docs/program/recovery/M19_SOURCE_RECOVERY_2026-11-08.md` (no prior M1
 * Ledger: append-only journals; deferred constraint triggers require every journal to balance (debits = credits, at least two lines) at commit; lines can only be added in the journal's own transaction; POSTED charge, CONFIRMED payment and SETTLED refund each require their journal in the same transaction. Reversals are mirror journals linked by `reverses_journal_id`.
 * Payment (H03): unique stable `businessKey` per facility, so a lost response / retry can never create a second charge or receipt. Gateway tenders are two-phase (row committed as `INITIATED`, provider called outside any transaction, outcome recorded). Timeout, error, crash or unconfirmed amount -> `UNKNOWN_PENDING_LOOKUP`: the amount stays reserved (no second charge), the invoice is not marked paid, and only a provider status lookup resolves it. A provider-confirmed amount that differs from the request is never auto-confirmed.
 * Refund: `REQUESTED -> APPROVED|REJECTED -> SETTLED`; approver differs from requester; cumulative refunds cannot exceed the payment (trigger).
-* Shift: one open shift per cashier; cash payments need it; closing needs an independent closer, the counted cash, and a reason when the variance is non-zero. Expected cash = opening float + confirmed cash receipts - settled cash refunds.
+* Shift: one open shift per cashier; cash payments need it; closing needs an independent closer, the counted cash, and a reason when the variance is non-zero. Expected cash = opening float + confirmed cash receipts - settled cash refunds. Each drawer holds one ISO 4217 currency: cash receipts and cash refunds need the acting cashier's own open drawer in the same currency, else `shift_currency_mismatch` (409) or `open_shift_required` (409); no conversion. `V150` enforces the same rule in the database.
 * Every state change writes `m19_audit_events` and (when it is an integration event) `m19_outbox` in the same transaction.
 
 ## Ships EMPTY (fail closed until the facility configures and independently approves them in Setup)
@@ -44,3 +44,14 @@ Grants introduced: `m19:read config config_approve capture discount_approve post
 
 ## Verification (this machine)
 PostgreSQL 16.2, not 18.6; CI pending. See the PR for exact counts.
+
+## 2026-12-02: cash refunds and drawer currency
+Fault: `settleRefund` checked only that the cashier had an open shift, so an XTS refund could be booked on, and subtracted from, an XAF drawer. Receipts already compared currencies but answered with the misleading `open_shift_required`. Both now use one check. The drawer row is locked `FOR SHARE`, so a refund or receipt cannot enter a drawer while it is being closed. Non-cash refunds still need no drawer.
+
+`V150__m19_cash_drawer_currency.sql` refuses, for the runtime role too, cash against a missing, closed, other cashier's or other-currency drawer. It does not rewrite existing rows. Close-out and DOC-M19-03 count only refunds in the drawer's currency. A shift already closed with a mismatched refund keeps its stored figures (closed shifts are immutable); find such rows for finance review with:
+
+    SELECT r.refund_id,r.currency,s.shift_id,s.currency,s.status FROM synqoria_operations.m19_refunds r JOIN synqoria_operations.m19_shifts s USING(cell_id,facility_id,shift_id) WHERE r.currency<>s.currency;
+
+Basis: ISO 4217 currency codes; per-currency cash count and segregation of duties are general internal-control practice (COSO). The finance owner must confirm them as site policy.
+
+Author-run verification at `31244de3934af403fade9b96e3afc1373941d03a` on PostgreSQL 18.6: 385 tests, 0 failures, 0 errors, 0 skipped, including BillingPgTest 21 and 33 other billing tests; without the fix 5 of the 20 tests then in BillingPgTest failed. Status stays unverified; Issue #71 review is still required.

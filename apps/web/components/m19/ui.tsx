@@ -47,7 +47,7 @@ export function Field({id,label,children}:{id:string;label:string;children:React
 }
 export function FailureView({failure,onRetry}:{failure:Failure;onRetry?:()=>void}){
  const {t}=useBilling();
- const key=failure.kind==="offline"?"state.offline":"state."+failure.kind;
+ const key=failure.code==="shift_currency_mismatch"?"conflict.shift_currency_mismatch":"state."+failure.kind;
  const tone=failure.kind==="conflict"||failure.kind==="notconfigured"||failure.kind==="invalid"?styles.noticeWarn:styles.noticeBad;
  return <div role="alert" className={`${styles.notice} ${tone}`}>
   <p>{t(key,{code:failure.code.replaceAll("_"," ")})}</p>

@@ -47,8 +47,19 @@ public class CashierService {
   long in=core.jdbc.queryForObject("SELECT COALESCE(sum(p.amount_minor),0) FROM synqoria_operations.m19_payments p JOIN synqoria_operations.m19_tender_types t ON t.cell_id=p.cell_id AND t.facility_id=p.facility_id AND t.code=p.tender_code "+
    "WHERE p.cell_id=? AND p.facility_id=? AND p.shift_id=? AND p.status='CONFIRMED' AND t.kind='CASH'",Long.class,a.cell(),a.facility(),shiftId);
   long out=core.jdbc.queryForObject("SELECT COALESCE(sum(r.amount_minor),0) FROM synqoria_operations.m19_refunds r JOIN synqoria_operations.m19_payments p ON p.cell_id=r.cell_id AND p.facility_id=r.facility_id AND p.payment_id=r.payment_id "+
-   "JOIN synqoria_operations.m19_tender_types t ON t.cell_id=p.cell_id AND t.facility_id=p.facility_id AND t.code=p.tender_code WHERE r.cell_id=? AND r.facility_id=? AND r.shift_id=? AND r.status='SETTLED' AND t.kind='CASH'",Long.class,a.cell(),a.facility(),shiftId);
+   "JOIN synqoria_operations.m19_tender_types t ON t.cell_id=p.cell_id AND t.facility_id=p.facility_id AND t.code=p.tender_code JOIN synqoria_operations.m19_shifts s ON s.cell_id=r.cell_id AND s.facility_id=r.facility_id AND s.shift_id=r.shift_id AND s.currency=r.currency "+
+   "WHERE r.cell_id=? AND r.facility_id=? AND r.shift_id=? AND r.status='SETTLED' AND t.kind='CASH'",Long.class,a.cell(),a.facility(),shiftId);
   return opening+in-out;
+ }
+ /**
+  * The cashier's own OPEN drawer, which must hold the currency of the cash moving in or out (one ISO 4217 currency per drawer; no conversion).
+  * FOR SHARE makes a close-out in progress and this cash movement take turns, so a closed drawer's expected cash never changes.
+  */
+ private UUID cashDrawer(OperationWorkflow.Actor a,Object currency){
+  Map<String,Object> s=one("SELECT shift_id,currency FROM synqoria_operations.m19_shifts WHERE cell_id=? AND facility_id=? AND cashier_id=? AND status='OPEN' FOR SHARE",a,a.actor());
+  if(s==null)throw BillingException.conflict("open_shift_required");
+  if(!s.get("currency").equals(currency))throw BillingException.conflict("shift_currency_mismatch");
+  return (UUID)s.get("shift_id");
  }
  /** Independent approver closes the shift against the counted cash; a non-zero variance needs a recorded reason. */
  public Map<String,Object> closeShift(Cmd c,UUID shiftId,Map<String,Object> raw){
@@ -112,10 +123,8 @@ public class CashierService {
    String kind=(String)t.get("kind");boolean gw=Boolean.TRUE.equals(t.get("requires_gateway"));
    UUID shift=null;
    if("CASH".equals(kind)){
-    Map<String,Object> s=one("SELECT * FROM synqoria_operations.m19_shifts WHERE cell_id=? AND facility_id=? AND cashier_id=? AND status='OPEN'",a,a.actor());
-    if(s==null||!s.get("currency").toString().equals(inv.get("currency").toString()))throw BillingException.conflict("open_shift_required");
+    shift=cashDrawer(a,inv.get("currency"));
     if(received==null||received<amount)throw BillingException.bad("invalid_receivedMinor");
-    shift=(UUID)s.get("shift_id");
    }else{
     if(received!=null)throw BillingException.bad("invalid_receivedMinor");
     if(ext==null&&!gw)throw BillingException.bad("invalid_externalRef");
@@ -303,12 +312,7 @@ public class CashierService {
    Map<String,Object> p=one("SELECT * FROM synqoria_operations.m19_payments WHERE cell_id=? AND facility_id=? AND payment_id=?",a,r.get("payment_id"));
    Map<String,Object> t=one("SELECT * FROM synqoria_operations.m19_tender_types WHERE cell_id=? AND facility_id=? AND code=?",a,p.get("tender_code"));
    if(Boolean.TRUE.equals(t.get("requires_gateway")))throw BillingException.notConfigured("gateway_refund_not_configured");
-   UUID shift=null;
-   if("CASH".equals(t.get("kind"))){
-    Map<String,Object> s=one("SELECT * FROM synqoria_operations.m19_shifts WHERE cell_id=? AND facility_id=? AND cashier_id=? AND status='OPEN'",a,a.actor());
-    if(s==null)throw BillingException.conflict("open_shift_required");
-    shift=(UUID)s.get("shift_id");
-   }
+   UUID shift="CASH".equals(t.get("kind"))?cashDrawer(a,r.get("currency")):null;
    long amt=((Number)r.get("amount_minor")).longValue();
    core.post(a,"REFUND","REFUND",refundId,r.get("currency").toString(),null,
     List.of(new Line(core.systemAccount(a,"PATIENT_RECEIVABLE"),amt,0),new Line((String)t.get("ledger_account_code"),0,amt)));
