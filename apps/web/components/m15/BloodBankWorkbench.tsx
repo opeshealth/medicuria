@@ -8,6 +8,8 @@ import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {api,uuid,ref,type Unit,type Screening,type TxEvent,type Trace,type PolicyStatus} from "../../lib/m15/client";
 import styles from "./blood-bank.module.css";
+import {BloodPolicySettings} from "./BloodPolicySettings";
+const S02_RULES=["STORAGE","SCREENING"] as ("STORAGE"|"SCREENING")[],S03_RULES=["COMPATIBILITY"] as "COMPATIBILITY"[];
 import {SCREEN_IDS,type Screen} from "../../lib/m15/screens";
 export type {Screen};
 type Locale="en"|"fr";
@@ -251,6 +253,8 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
    {screen==="M15-S06"&&<><h3>{t.timeline}</h3>
     {unread.events?<UnreadList failure={unread.events}/>:!events.length?<p role="status">{t.noEvents}</p>:<div className={styles.tableWrap}><table className={styles.table}><tbody>{events.map((x,i)=><tr key={i}><td>{x.kind}</td><td>{x.observationCode??"-"}</td><td>{x.observationRef??"-"}</td><td>{showTime(x.recordedAt,{seconds:true})}</td></tr>)}</tbody></table></div>}</>}
   </div>}
+  {state==="ready"&&screen==="M15-S02"&&<BloodPolicySettings lang={lang} kinds={S02_RULES}/>}
+  {state==="ready"&&screen==="M15-S03"&&<BloodPolicySettings lang={lang} kinds={S03_RULES}/>}
   {state==="ready"&&screen==="M15-S02"&&<div className={styles.panel}>
    <h2>{t.intake}</h2>
    <form onSubmit={e=>{e.preventDefault();intake();}}><div className={styles.grid}>

@@ -20,6 +20,21 @@ public final class BloodApi {
  public List<UnitView> list(@RequestParam(required=false)String state,@RequestParam(defaultValue="50")int limit,@AuthenticationPrincipal Jwt jwt){
   return store.list(admission.requireAuthoritativeGrant(jwt),state,limit);
  }
+ /** M15 settings form: blood bank authority rows are proposed here and used only after a second person approves them. */
+ @GetMapping("/policy-proposals")
+ public List<java.util.Map<String,Object>> proposals(@RequestParam(defaultValue="50")int limit,@AuthenticationPrincipal Jwt jwt){return store.proposals(admission.requireAuthoritativeGrant(jwt),limit);}
+ @GetMapping("/policies")
+ public List<java.util.Map<String,Object>> policies(@AuthenticationPrincipal Jwt jwt){return store.policies(admission.requireAuthoritativeGrant(jwt));}
+ @PostMapping("/policy-proposals") @ResponseStatus(HttpStatus.CREATED)
+ public java.util.Map<String,Object> propose(@RequestBody PolicyProposal request,@AuthenticationPrincipal Jwt jwt){
+  if(request==null||request.commandId()==null)throw new WorkflowViolation("idempotency_key_required");
+  return store.propose(admission.requireAuthoritativeGrant(jwt),request);
+ }
+ @PostMapping("/policy-proposals/{id}/decision")
+ public java.util.Map<String,Object> decide(@PathVariable UUID id,@RequestBody PolicyDecision request,@AuthenticationPrincipal Jwt jwt){
+  if(request==null||request.expectedVersion()<1)throw new WorkflowViolation("invalid_blood_action");
+  return store.decide(admission.requireAuthoritativeGrant(jwt),id,request);
+ }
  @GetMapping("/policy-status")
  public PolicyStatus policy(@AuthenticationPrincipal Jwt jwt){return store.policyStatus(admission.requireAuthoritativeGrant(jwt));}
  @GetMapping("/units/{id}")

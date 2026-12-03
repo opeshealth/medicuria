@@ -1,20 +1,26 @@
-/** M15 browser BFF allow-list. Every route and query key is explicit; nothing is passed through. No policy, evidence or authority route is reachable from the browser. */
+/** M15 browser BFF allow-list. Every route and query key is explicit; nothing is passed through. No evidence route is reachable from the browser. Authority rows
+ * (storage, screening, compatibility) are reachable only as proposals and decisions for the M15 settings form: the service needs a second person (V210). */
 const uuid="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 export const STATES=["RECEIVED","QUARANTINED","AVAILABLE","RESERVED","ISSUED","ADMINISTERED","RETURNED","DISCARDED"];
 const reads=new RegExp("^(unit|screening|transfusion|trace)/"+uuid+"$");
 const writes=new RegExp("^action/"+uuid+"$");
+const decision=new RegExp("^policy-decision/"+uuid+"$");
 export function validSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=2&&
   parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
 }
 export function policy(method:"GET"|"POST",route:string){
- return method==="GET"?route==="units"||route==="policy"||reads.test(route):route==="receive"||writes.test(route);
+ return method==="GET"?route==="units"||route==="policy"||route==="policy-proposals"||route==="policy-rows"||reads.test(route):route==="receive"||route==="policy-proposals"||writes.test(route)||decision.test(route);
 }
 export function upstreamRoute(route:string){
  const base="/api/v1/operations/M15";
  if(route==="units")return base+"/units";
  if(route==="policy")return base+"/policy-status";
  if(route==="receive")return base+"/units";
+ if(route==="policy-proposals")return base+"/policy-proposals";
+ if(route==="policy-rows")return base+"/policies";
+ const d=route.match(new RegExp("^policy-decision/("+uuid+")$"));
+ if(d)return base+"/policy-proposals/"+d[1]+"/decision";
  let m=route.match(new RegExp("^(unit|screening|transfusion|trace)/("+uuid+")$"));
  if(m)return base+"/units/"+m[2]+(m[1]==="unit"?"":"/"+m[1]);
  m=route.match(new RegExp("^action/("+uuid+")$"));
