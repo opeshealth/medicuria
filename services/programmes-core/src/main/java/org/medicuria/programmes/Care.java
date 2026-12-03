@@ -20,8 +20,8 @@ import org.medicuria.programmes.Db.Reply;
 @Service
 public class Care {
  static final String S="medicuria_programmes.",PRODUCT_DATASET="programme.intervention.recorded.v1";
- private final Db db;private final Exchange exchange;private final Surveillance sur;
- public Care(Db db,Exchange exchange,Surveillance sur){this.db=db;this.exchange=exchange;this.sur=sur;}
+ private final Db db;private final Exchange exchange;private final Surveillance sur;private final OwnerRecords owners;
+ public Care(Db db,Exchange exchange,Surveillance sur,OwnerRecords owners){this.db=db;this.exchange=exchange;this.sur=sur;this.owners=owners;}
 
  private static long version(Map<String,Object> r){return ((Number)r.get("version")).longValue();}
  private static void at(Map<String,Object> row,Long expected){if(expected==null||version(row)!=expected)throw new Violation("stale_version");}
@@ -127,6 +127,8 @@ public class Care {
   boolean lab="LAB_ORDER".equals(q.kind());
   String test=lab?code(q.testCode(),"testCode"):null;
   if(!lab&&q.testCode()!=null)throw new Violation("invalid_field",List.of("testCode"));
+  // The owner confirms the record before anything is written; an owner that cannot answer refuses the link.
+  OwnerRecords.require(owners,a,q.kind(),q.targetRef(),q.patientRef());
   return db.command(a,cmd,"CARE_LINK",q,()->{
    if(q.caseId()!=null)malariaCase(q.caseId(),q.patientRef());
    if(lab)approved("MAL","TEST",test,"testCode");
@@ -278,6 +280,7 @@ public class Care {
   if(anc){need(q.patientRef(),"patientRef");code(q.obstetricEpisodeRef(),"obstetricEpisodeRef");}else code(q.campaignRound(),"campaignRound");
   String missed="NOT_DELIVERED".equals(q.deliveryStatus())?code(q.notDeliveredReason(),"notDeliveredReason"):null;
   String why=reason(q.reason());
+  if(anc)OwnerRecords.require(owners,a,"ANC_EPISODE",q.obstetricEpisodeRef(),q.patientRef());
   return db.command(a,cmd,"INTERVENTION",q,()->{
    if(q.deliveredAt().isAfter(db.clock.instant().plusSeconds(300)))throw new Violation("invalid_field",List.of("deliveredAt"));
    var list=approved("MAL","PRODUCT",q.productCode(),"productCode");

@@ -55,7 +55,7 @@ public class Api {
  @GetMapping("/exceptions") public ResponseEntity<Map<String,Object>> exceptions(@RequestParam(required=false)String status,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(x.exceptions(actor(j),status,page,size));}
  @PostMapping("/exceptions/{id}/resolution") public ResponseEntity<Object> resolve(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody Exchange.Resolution b,@AuthenticationPrincipal Jwt j){return out(x.resolve(actor(j),key(k),id,req(b)));}
  // ---- X-F-P06
- @GetMapping("/inbox") public ResponseEntity<Map<String,Object>> inbox(@RequestParam(required=false)String state,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(x.inbox(actor(j),state,page,size));}
+ @GetMapping("/inbox") public ResponseEntity<Map<String,Object>> inbox(@RequestParam(required=false)String state,@RequestParam(required=false)String dataset,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(x.inbox(actor(j),state,dataset,page,size));}
  @GetMapping("/inbox/{id}") public ResponseEntity<Map<String,Object>> feedback(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(x.feedback(actor(j),id));}
  @PostMapping("/inbox/{id}/decision") public ResponseEntity<Object> feedbackDecision(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody Exchange.FeedbackDecision b,@AuthenticationPrincipal Jwt j){return out(x.decideFeedback(actor(j),key(k),id,req(b)));}
  // ---- X-F-P07

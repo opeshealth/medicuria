@@ -402,7 +402,9 @@ class ExchangePgIntegrationTest {
  }
  @SuppressWarnings("unchecked")
  // ---- malaria care pages (MAL-F-P01..P04, P07..P10, P12): references, approved code lists and two-person outcomes
- Care care(Surveillance s){return new Care(db,x,s);}
+ volatile OwnerRecords.Answer owner=OwnerRecords.Answer.FOUND;
+ OwnerRecords owners(){return (a,kind,ref,patient)->ref!=null&&ref.startsWith("MISSING")?OwnerRecords.Answer.ABSENT:owner;}
+ Care care(Surveillance s){return new Care(db,x,s,owners());}
  Map<String,Object> activeList(Care c,String programme,String purpose,String... codes){
   var l=b(c.proposeCodeList(maker,k(),new Care.CodeListRequest(programme,purpose,List.of(codes),"APP-SYN-LIST","Synthetic list")));
   assertEquals("second_person_required",code(()->c.decideCodeList(maker,k(),id(l),new Care.CodeListDecision(v(l),true,"Synthetic approval"))));
@@ -414,6 +416,11 @@ class ExchangePgIntegrationTest {
   approvedCondition(s,"SYN-COND");UUID kase=accepted(s,"C1",patient);
   var triage=b(c.link(maker,k(),new Care.CareLinkRequest("MAL-F-P02",kase,patient,"TRIAGE","TRIAGE-SYN-1",null,null,"Synthetic triage link")));
   assertEquals("M03",triage.get("targetModule"));
+  assertEquals("owner_record_not_found",code(()->c.link(maker,k(),new Care.CareLinkRequest("MAL-F-P02",kase,patient,"DIAGNOSIS","MISSING-1",null,null,"Synthetic missing record"))));
+  owner=OwnerRecords.Answer.UNAVAILABLE;
+  assertEquals("owner_unavailable",code(()->c.link(maker,k(),new Care.CareLinkRequest("MAL-F-P02",kase,patient,"DIAGNOSIS","ENC-1",null,null,"Synthetic owner down"))));
+  owner=OwnerRecords.Answer.FOUND;
+  assertEquals(1L,count("SELECT count(*) FROM "+T+"care_links"),"a refused check writes nothing");
   assertEquals("already_linked",code(()->c.link(maker,k(),new Care.CareLinkRequest("MAL-F-P02",kase,patient,"TRIAGE","TRIAGE-SYN-1",null,null,"Synthetic triage link"))));
   assertEquals("invalid_field",code(()->c.link(maker,k(),new Care.CareLinkRequest("MAL-F-P02",kase,patient,"ADMISSION","ADM-1",null,null,"Synthetic wrong page"))));
   assertEquals("patient_mismatch",code(()->c.link(maker,k(),new Care.CareLinkRequest("MAL-F-P08",kase,k(),"ADMISSION","ADM-1",null,null,"Synthetic other patient"))));
@@ -462,6 +469,7 @@ class ExchangePgIntegrationTest {
   Care.InterventionRequest anc=new Care.InterventionRequest("ANTENATAL",patient,"M17-EP-SYN-1",null,"SYN-PROD","1","dose_unit","DELIVERED",null,clock.now.minusSeconds(60),"POL-SYN-1",true,"Synthetic delivery");
   assertEquals("code_list_not_approved",code(()->c.recordIntervention(maker,k(),anc)));
   activeList(c,"MAL","PRODUCT","SYN-PROD");
+  owner=OwnerRecords.Answer.UNAVAILABLE;assertEquals("owner_unavailable",code(()->c.recordIntervention(maker,k(),anc)));owner=OwnerRecords.Answer.FOUND;
   assertEquals("invalid_field",code(()->c.recordIntervention(maker,k(),new Care.InterventionRequest("ANTENATAL",patient,null,null,"SYN-PROD","1","dose_unit","DELIVERED",null,clock.now,"POL-SYN-1",true,"Synthetic delivery"))));
   var d=b(c.recordIntervention(maker,k(),anc));
   assertEquals("programme.intervention.recorded.v1",admin.queryForObject("SELECT dataset FROM "+T+"outbox_messages WHERE event_id=?",String.class,d.get("eventId")));
@@ -475,7 +483,7 @@ class ExchangePgIntegrationTest {
 
  // ---- coverage and finance (UHC-F-P01, P03, P09, P10, P11; FIN-F-P09, P11, P13)
  @Test void coverageRequestsAreDecidedByAnotherPersonWithTheAuthorityReference(){
-  var cov=new Coverage(db);UUID patient=k();
+  var cov=new Coverage(db,owners());UUID patient=k();
   assertEquals("invalid_field",code(()->cov.submit(maker,k(),new Coverage.ApplicationRequest("ENROLMENT",patient,"CSU-SYN",null,List.of("DOC-1"),null,null,"Synthetic enrolment"))));
   assertEquals("invalid_field",code(()->cov.submit(maker,k(),new Coverage.ApplicationRequest("ENROLMENT",patient,"CSU-SYN","Enrolment of a synthetic patient",List.of(),null,null,"Synthetic enrolment"))));
   var e=b(cov.submit(maker,k(),new Coverage.ApplicationRequest("ENROLMENT",patient,"CSU-SYN","Enrolment of a synthetic patient",List.of("DOC-1"),null,null,"Synthetic enrolment")));
@@ -497,12 +505,16 @@ class ExchangePgIntegrationTest {
   assertEquals(3,((List<?>)cov.applications(maker,null,patient,null).get("items")).size());
   assertEquals("permission_denied",code(()->cov.applications(new Actor(k(),cell,facility,Set.of(Perm.SURVEILLANCE_READ)),null,null,null)));
   assertThrows(DataAccessException.class,()->admin.update("UPDATE "+T+"application_events SET reason='x'"));
+  assertEquals(0L,((Number)x.inbox(maker,null,"coverage.eligibility.decided.v1",0,25).get("total")).longValue());
+  assertEquals("unknown_dataset",code(()->x.inbox(maker,null,"claims.claim.submitted.v1",0,25)));
+  assertEquals("unknown_dataset",code(()->x.inbox(maker,null,"no.such.v1",0,25)));
  }
  @Test void remittanceDifferencesWaitForASecondPersonAndCostSnapshotsSupersede(){
-  var cov=new Coverage(db);
+  var cov=new Coverage(db,owners());
   var rm=b(cov.recordRemittance(maker,k(),new Coverage.RemittanceRequest("PAYER-SYN","RA-SYN-1",LocalDate.of(2026,6,1),"XAF",
    List.of(new Coverage.RemittanceLine("CLM-1",1000L,1000L),new Coverage.RemittanceLine("CLM-2",2000L,1500L)),"Synthetic remittance")));
   assertEquals(1,((Number)rm.get("differences")).intValue());
+  assertEquals("owner_record_not_found",code(()->cov.recordRemittance(maker,k(),new Coverage.RemittanceRequest("PAYER-SYN","RA-SYN-2",LocalDate.of(2026,6,1),"XAF",List.of(new Coverage.RemittanceLine("MISSING-CLM",1L,1L)),"Synthetic remittance"))));
   assertEquals("already_recorded",code(()->cov.recordRemittance(maker,k(),new Coverage.RemittanceRequest("PAYER-SYN","RA-SYN-1",LocalDate.of(2026,6,1),"XAF",List.of(new Coverage.RemittanceLine("CLM-1",1L,1L)),"Synthetic remittance"))));
   var line=admin.queryForMap("SELECT id,version FROM "+T+"remittance_lines WHERE claim_ref='CLM-2'");UUID lid=(UUID)line.get("id");
   var pr=b(cov.proposeLine(maker,k(),lid,new Coverage.LineProposal(1L,"DENIAL_APPEAL","M20-APPEAL-SYN-1","Synthetic appeal")));

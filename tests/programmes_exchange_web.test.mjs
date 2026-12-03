@@ -103,5 +103,7 @@ test("care, coverage and finance commands are allowlisted; owner relays stay out
  assert.equal(query("GET","mal/links",new URLSearchParams("page=MAL-F-P03"))?.toString(),"page=MAL-F-P03");
  assert.equal(query("GET","mal/links",new URLSearchParams("page=X")),null);
  assert.equal(query("GET","code-lists",new URLSearchParams("programme=SUR")),null);
+ assert.equal(query("GET","inbox",new URLSearchParams("page=0&size=100&dataset=coverage.eligibility.decided.v1"))?.toString(),"page=0&size=100&dataset=coverage.eligibility.decided.v1");
+ for(const f of ["UhcWorkspace","FinanceWorkspace"])assert.ok(!/items\.filter\(x=>x\.dataset/.test(readFileSync("apps/web/components/programmes/"+f+".tsx","utf8")),f+" filters on the server");
  for(const k of ["code_list_not_approved","code_not_approved","patient_mismatch","independent_reviewer_required"])assert.notEqual(errorText("en",k),errorText("fr",k),k);
 });

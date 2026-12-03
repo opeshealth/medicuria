@@ -464,11 +464,15 @@ public class Exchange {
   }
  }
  private static final String INBOX="SELECT id,sender,event_id,digest,dataset,aggregate_type,source_version,correlation_id,owner_module,state,failure_code,owner_record_ref,reason,ack_state,received_at,decided_at,decided_by,version FROM "+S+"inbox_messages ";
- public Map<String,Object> inbox(Actor a,String state,int page,int size){
+ public Map<String,Object> inbox(Actor a,String state,int page,int size){return inbox(a,state,null,page,size);}
+ /** Feedback by state and message type (for example coverage.eligibility.decided.v1). An unknown or outbound type is refused, never guessed. */
+ public Map<String,Object> inbox(Actor a,String state,String dataset,int page,int size){
   a.require(Perm.INBOX_READ);
   if(page<0||page>10000||size<1||size>100)throw new Violation("invalid_field",List.of("page"));
-  return db.scoped(a,()->db.pageOf(db.rows(INBOX+"WHERE (?::text IS NULL OR state=?) ORDER BY received_at DESC LIMIT ? OFFSET ?",state,state,size,(long)page*size),page,size,
-   db.jdbc.queryForObject("SELECT count(*) FROM "+S+"inbox_messages WHERE (?::text IS NULL OR state=?)",Long.class,state,state)));
+  if(dataset!=null&&dataset(dataset).outbound())throw new Violation("unknown_dataset");
+  String where="WHERE (?::text IS NULL OR state=?) AND (?::text IS NULL OR dataset=?) ";
+  return db.scoped(a,()->db.pageOf(db.rows(INBOX+where+"ORDER BY received_at DESC LIMIT ? OFFSET ?",state,state,dataset,dataset,size,(long)page*size),page,size,
+   db.jdbc.queryForObject("SELECT count(*) FROM "+S+"inbox_messages "+where,Long.class,state,state,dataset,dataset)));
  }
  /** The payload is returned only to a holder of the permission of its data class. */
  public Map<String,Object> feedback(Actor a,UUID id){

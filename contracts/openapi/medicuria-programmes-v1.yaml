@@ -987,11 +987,16 @@ paths:
     get:
       operationId: inbox
       summary: Inbox
-      description: Requires programmes:inbox:read.
+      description: Requires the permission of the dataset.
       x-permission:
-      - programmes:inbox:read
+      - the permission of the dataset
       parameters:
       - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: dataset
         in: query
         required: false
         schema:

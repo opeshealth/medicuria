@@ -23,8 +23,8 @@ function ClaimMessages({c}:{c:Ctx}){
   <p><a className={styles.link} href="/workforce/programmes/exchange/outbox">X-F-P04</a></p></section>;
 }
 function ClaimDecisions({c}:{c:Ctx}){
- const {r,reload}=useData<Paged>("inbox?page=0&size=100");
- return <section className={styles.panel}><Loaded c={c} r={r} reload={reload}>{d=><Table c={c} rows={d.items.filter(x=>x.dataset===CLAIM_DECIDED)} cols={[["receivedAt","Received","Reçu"],["eventId","Message","Message"],["sourceVersion","Version","Version"],["state","State","État"],["ownerRecordRef","M20 record","Enregistrement M20"]]}/>}</Loaded>
+ const {r,reload}=useData<Paged>("inbox?page=0&size=100&dataset="+CLAIM_DECIDED);
+ return <section className={styles.panel}><Loaded c={c} r={r} reload={reload}>{d=><Table c={c} rows={d.items} cols={[["receivedAt","Received","Reçu"],["eventId","Message","Message"],["sourceVersion","Version","Version"],["state","State","État"],["ownerRecordRef","M20 record","Enregistrement M20"]]}/>}</Loaded>
   <p><a className={styles.link} href="/workforce/programmes/exchange/inbox">X-F-P06</a></p></section>;
 }
 

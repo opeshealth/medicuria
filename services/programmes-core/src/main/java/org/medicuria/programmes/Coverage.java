@@ -17,8 +17,8 @@ import org.medicuria.programmes.Db.Reply;
 @Service
 public class Coverage {
  static final String S="medicuria_programmes.";
- private final Db db;
- public Coverage(Db db){this.db=db;}
+ private final Db db;private final OwnerRecords owners;
+ public Coverage(Db db,OwnerRecords owners){this.db=db;this.owners=owners;}
 
  private static long version(Map<String,Object> r){return ((Number)r.get("version")).longValue();}
  private static void at(Map<String,Object> row,Long expected){if(expected==null||version(row)!=expected)throw new Violation("stale_version");}
@@ -121,6 +121,9 @@ public class Coverage {
  /** After an approved subsidy or contribution, the M19 record that applied it (discount, allocation or receipt) is linked here. Money moves only in M19. */
  public Reply ownerRecord(Actor a,UUID cmd,UUID id,OwnerRecord q){
   a.require(Perm.COVERAGE_COMMAND);code(q.ownerRecordRef(),"ownerRecordRef");String why=reason(q.reason());
+  // A subsidy is applied on an M19 invoice and a contribution is collected as an M19 payment: the record must exist there.
+  String kind=db.scoped(a,()->(String)db.one("SELECT kind FROM "+S+"applications WHERE id=?",id).get("kind"));
+  OwnerRecords.require(owners,a,"SUBSIDY".equals(kind)?"M19_INVOICE":"M19_PAYMENT",q.ownerRecordRef(),null);
   return db.command(a,cmd,"APPLICATION_OWNER|"+id,q,()->{
    var r=db.one("SELECT * FROM "+S+"applications WHERE id=? FOR UPDATE",id);
    at(r,q.expectedVersion());
@@ -164,6 +167,7 @@ public class Coverage {
    minor(l.claimedMinor(),"claimedMinor");total=Math.addExact(total,minor(l.paidMinor(),"paidMinor"));
   }
   final long sum=total;
+  for(String claim:claims)OwnerRecords.require(owners,a,"M20_CLAIM",claim,null);
   return db.command(a,cmd,"REMITTANCE",q,()->{
    if(q.valueDate().isAfter(LocalDate.ofInstant(db.clock.instant(),java.time.ZoneOffset.UTC).plusDays(1)))throw new Violation("invalid_field",List.of("valueDate"));
    if(!db.rows("SELECT id FROM "+S+"remittances WHERE payer_ref=? AND remittance_ref=?",q.payerRef(),q.remittanceRef()).isEmpty())throw new Violation("already_recorded");
@@ -184,6 +188,7 @@ public class Coverage {
  public Reply proposeLine(Actor a,UUID cmd,UUID id,LineProposal q){
   a.require(Perm.FINANCE_COMMAND);
   oneOf(q.resolution(),"resolution","DENIAL_APPEAL","PARTIAL_ACCEPTED","PAYER_ERROR","POSTED");code(q.ownerRecordRef(),"ownerRecordRef");String why=reason(q.reason());
+  OwnerRecords.require(owners,a,"POSTED".equals(q.resolution())?"M19_PAYMENT":"M20_CLAIM",q.ownerRecordRef(),null);
   return db.command(a,cmd,"REMITTANCE_LINE|"+id,q,()->{
    var r=db.one("SELECT * FROM "+S+"remittance_lines WHERE id=? FOR UPDATE",id);
    at(r,q.expectedVersion());

@@ -73,8 +73,8 @@ function Dashboard({c}:{c:Ctx}){
 }
 /** Coverage messages from the authority (eligibility, reservation), as received on X-F-P06. No payload is shown. */
 function Feedback({c,dataset}:{c:Ctx;dataset:string}){
- const {r,reload}=useData<Paged>("inbox?page=0&size=100");
- return <section className={styles.panel}><h2>{c.w("feedback")}</h2><Loaded c={c} r={r} reload={reload}>{d=><Table c={c} rows={d.items.filter(x=>x.dataset===dataset)}
+ const {r,reload}=useData<Paged>("inbox?page=0&size=100&dataset="+dataset);
+ return <section className={styles.panel}><h2>{c.w("feedback")}</h2><Loaded c={c} r={r} reload={reload}>{d=><Table c={c} rows={d.items}
   cols={[["receivedAt","Received","Reçu"],["eventId","Message","Message"],["sourceVersion","Version","Version"],["state","State","État"],["ownerRecordRef","M20 record","Enregistrement M20"]]}/>}</Loaded>
   <p><a className={styles.link} href="/workforce/programmes/exchange/inbox">X-F-P06</a></p></section>;
 }

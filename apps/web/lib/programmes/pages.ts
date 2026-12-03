@@ -83,7 +83,10 @@ const ERR:Record<string,[string,string]>={
  already_linked:["This record is already linked.","Cet enregistrement est déjà lié."],
  patient_mismatch:["The record belongs to another patient than the case.","L'enregistrement concerne un autre patient que le cas."],
  independent_reviewer_required:["Only the independent reviewer can decide this grievance.","Seul le réviseur indépendant peut décider cette réclamation."],
- already_recorded:["This was already recorded.","Ceci a déjà été enregistré."]
+ already_recorded:["This was already recorded.","Ceci a déjà été enregistré."],
+ owner_record_not_found:["The owner module does not know this record. Check the reference.","Le module responsable ne connaît pas cet enregistrement. Vérifiez la référence."],
+ owner_unavailable:["The owner module could not confirm the record. Nothing was linked; try again later.","Le module responsable n'a pas pu confirmer l'enregistrement. Rien n'a été lié ; réessayez plus tard."],
+ unknown_dataset:["Unknown message type.","Type de message inconnu."]
 };
 export function errorText(lang:Lang,code:string){const e=ERR[code];return e?e[lang==="fr"?1:0]:(lang==="fr"?"Refusé : ":"Refused: ")+code;}
 
