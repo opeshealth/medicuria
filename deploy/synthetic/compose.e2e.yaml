@@ -101,7 +101,7 @@ services:
       backend:
         aliases: [oidc-synthetic.test]
       edge: {}
-    ports: ["127.0.0.1:${MEDICURIA_SYNTHETIC_OIDC_PORT:-13444}:443"]
+    ports: ["${MEDICURIA_SYNTHETIC_BIND_ADDRESS:-127.0.0.1}:${MEDICURIA_SYNTHETIC_OIDC_PORT:-13444}:443"]
 
   tls-edge:
     image: medicuria-synthetic/web
@@ -118,7 +118,7 @@ services:
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
-    ports: ["127.0.0.1:${MEDICURIA_SYNTHETIC_WEB_PORT:-13443}:8443"]
+    ports: ["${MEDICURIA_SYNTHETIC_BIND_ADDRESS:-127.0.0.1}:${MEDICURIA_SYNTHETIC_WEB_PORT:-13443}:8443"]
     healthcheck:
       test: ["CMD", "node", "-e", "require('net').connect(8443,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
       interval: 5s
