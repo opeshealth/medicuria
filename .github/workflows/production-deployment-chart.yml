@@ -1,26 +1,54 @@
-name: Production deployment chart (render validation only)
+name: Production deployment chart and isolated worker startup
 on:
   push:
     branches: [main]
     paths:
       - 'deploy/production/**'
       - 'services/clinical-core/Dockerfile.production'
+      - 'services/analytics-feed/**'
+      - 'services/audit-relay/**'
+      - 'services/privacy-core/db/**'
+      - 'services/insurance-core/Dockerfile'
+      - 'services/specialty-core/Dockerfile'
       - '.github/workflows/production-deployment-chart.yml'
   pull_request:
     paths:
       - 'deploy/production/**'
       - 'services/clinical-core/Dockerfile.production'
+      - 'services/analytics-feed/**'
+      - 'services/audit-relay/**'
+      - 'services/privacy-core/db/**'
+      - 'services/insurance-core/Dockerfile'
+      - 'services/specialty-core/Dockerfile'
       - '.github/workflows/production-deployment-chart.yml'
 permissions:
   contents: read
 jobs:
   chart:
     runs-on: ubuntu-latest
+    outputs:
+      worker_startup: ${{ steps.worker_changes.outputs.run }}
     timeout-minutes: 15
     env:
       CHART: deploy/production/chart/synqoria
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Check for changes to worker deployment and process startup
+        id: worker_changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if git rev-parse --verify "$BASE^{commit}" >/dev/null 2>&1 &&
+             git diff --quiet "$BASE" "$HEAD" -- deploy/production/chart/synqoria deploy/production/tests/worker_image_bootstrap.py \
+               services/analytics-feed services/audit-relay services/insurance-core/Dockerfile services/specialty-core/Dockerfile \
+               services/privacy-core/db .github/workflows/production-deployment-chart.yml; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Install helm and kubeconform at pinned checksums
         run: |
           set -euo pipefail
@@ -63,3 +91,30 @@ jobs:
           ! $H template rel "$CHART" -f "$V" --set kms.provider=file-nonprod >/dev/null 2>&1
       - name: Explicit denial
         run: echo "Rendered manifests only. Nothing was deployed; no production, clinical or security acceptance is implied."
+  worker-startup:
+    needs: chart
+    if: needs.chart.outputs.worker_startup == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Render both workers with the verified Helm version
+        run: |
+          set -euo pipefail
+          curl -fsSL -o helm.tgz https://get.helm.sh/helm-v3.19.0-linux-amd64.tar.gz
+          echo "a7f81ce08007091b86d8bd696eb4d86b8d0f2e1b9f6c714be62f82f96a594496  helm.tgz" | sha256sum -c
+          tar xzf helm.tgz linux-amd64/helm
+          chart=deploy/production/chart/synqoria
+          ./linux-amd64/helm template rel "$chart" -f "$chart/ci/render-values.yaml" > workers.yaml
+          for worker in analytics-feed audit-relay; do
+            if ./linux-amd64/helm template rel "$chart" -f "$chart/ci/render-values.yaml" \
+                --set-json "workers.$worker.sourceReaders=[]" >/dev/null 2>&1; then exit 1; fi
+          done
+      - name: Build the four pinned images and exercise their startup
+        run: |
+          set -euo pipefail
+          for service in analytics-feed audit-relay insurance-core specialty-core; do
+            docker build -t "synqoria-review/chart-$service:local" "services/$service"
+          done
+          pip install --quiet pyyaml==6.0.2
+          python3 deploy/production/tests/worker_image_bootstrap.py workers.yaml
