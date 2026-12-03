@@ -17,7 +17,8 @@ States: **Merged** · **PR open** (reviewed by the integration session, waiting 
 | M22 damaged returns issued again | PR open | #522 |
 | M24 overlapping attendance paid twice | Held | branch `claude/m24-overlap-pay`, merge after #478 |
 | M26 invented escalation time | PR open | #526 |
-| Sample pages without invalid mark, French print text, cashier versus P11 rules | In progress | branch `claude/print-sample-marks` |
+| Sample pages without invalid mark, French print text | Held | branch `claude/print-sample-marks`. 358 other structured templates are only partly in French |
+| Cashier receipt versus controlled P11 rules | Blocked | owner decision 11 |
 | M31-S06 authorized print action | In progress | branch `claude/m31-authorized-print` |
 | Cold start, readiness, feed configuration, deployment guide | Held | branch `claude/cold-start-recovery`; related #488 is merged. Full 28-service boot not run yet |
 | M28 feed scan resume | Merged | #485 |
@@ -70,6 +71,7 @@ Re-checked on 3 December 2026 at 03:21 UTC: one refused job was run again and go
 8. **M28 feed sources.** Two different people must register and approve each analytics source. An operator then puts the issued id in the feed configuration and restarts the worker.
 9. **Installed demo.** Its services that stopped on 2 December stay down until it is rebuilt from the cold-start branch.
 10. **M24 payroll review.** Payroll checks `/attendance/overlaps` at each site, corrects periods already paid, and confirms whether authorised overtime shifts are meant to be paid on top of attended hours. Stop the HR service while V005 is applied.
+11. **Cashier receipt versus P11 (M19/M31).** The cashier print uses no reviewed template and appears to count copies separately from P11. P11 templates ship empty and refuse to print, so switching would stop cashier printing until a site approves one. The owner chooses the rule.
 
 ## Where to resume
 
