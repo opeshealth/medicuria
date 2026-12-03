@@ -80,7 +80,7 @@ public final class M14Service {
   return null;
  }
  /** Runs one idempotent command inside the scoped transaction; DB-trigger refusals become stable m14_* error codes. */
- private Map<String,Object> cmd(Actor a,Object commandId,String kind,Map<String,Object> req,Supplier<Map<String,Object>> op){
+ Map<String,Object> cmd(Actor a,Object commandId,String kind,Map<String,Object> req,Supplier<Map<String,Object>> op){
   UUID command=uuid(commandId,"idempotency_key_required");
   String hash=sha(kind+"|"+json.writeValueAsString(new TreeMap<>(req)));
   return store.scoped(a,()->{
@@ -100,7 +100,7 @@ public final class M14Service {
    return result;
   });
  }
- private void audit(Actor a,Object commandId,UUID caseId,String subject,String action,String from,String to,Long ver,Map<String,Object> detail){
+ void audit(Actor a,Object commandId,UUID caseId,String subject,String action,String from,String to,Long ver,Map<String,Object> detail){
   audit(a,commandId,caseId,subject,action,from,to,ver,detail,Map.of());
  }
  /** routing: opaque identifiers only (never clinical text) that let an outbox consumer reach the right person. */
@@ -112,7 +112,7 @@ public final class M14Service {
   jdbc.update("INSERT INTO medicuria_operations.m14_outbox(event_id,cell_id,facility_id,event_type,payload) VALUES(?,?,?,?,?::jsonb)",
    id,a.cell(),a.facility(),"m14."+action.toLowerCase(Locale.ROOT),json.writeValueAsString(p));
  }
- private Map<String,Object> lockCase(Actor a,UUID caseId,boolean lock){
+ Map<String,Object> lockCase(Actor a,UUID caseId,boolean lock){
   var r=jdbc.queryForList("SELECT * FROM medicuria_operations.m14_cases WHERE cell_id=? AND facility_id=? AND case_id=?"+(lock?" FOR UPDATE":""),a.cell(),a.facility(),caseId);
   if(r.size()!=1)throw new WorkflowViolation("not_found");return r.getFirst();
  }

@@ -1,0 +1,1662 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Medicuria native document signatures",
+  "version": "1.0.0",
+  "description": "Engineering contract of the internal signature provider (V181, V182). Ed25519 signatures of the JDK over a canonical text that names the stored content by SHA-256. External providers stay optional. Not a legal qualification of the signature."
+ },
+ "paths": {
+  "/api/v1/operations/M31/signer-credentials": {
+   "get": {
+    "operationId": "NativeSigningApi_get_M_signer_credentials",
+    "summary": "Keys of the caller; an approving officer sees those of the facility.",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "NativeSigningApi",
+    "x-required-permission": "m31:sign, m14:sign or m31:approve",
+    "responses": {
+     "200": {
+      "description": "Authorized response. Never cached."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "400": {
+      "description": "Invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Missing permission, privilege, valid attestation or second person.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in the caller facility.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "State, version, content, key or idempotency conflict.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Not configured, clock fault or database unavailable (fail closed).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "NativeSigningApi_post_M_signer_credentials",
+    "summary": "Create a key pair for the caller. A second person must activate it.",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "NativeSigningApi",
+    "x-required-permission": "m31:sign or m14:sign",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CommandRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response. Never cached."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "400": {
+      "description": "Invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Missing permission, privilege, valid attestation or second person.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in the caller facility.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "State, version, content, key or idempotency conflict.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Not configured, clock fault or database unavailable (fail closed).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M31/signer-credentials/{credentialId}/decision": {
+   "post": {
+    "operationId": "NativeSigningApi_post_M_signer_credentials_credentialId_decision",
+    "summary": "Activate or reject a requested key. Never by its signer.",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "NativeSigningApi",
+    "x-required-permission": "m31:approve",
+    "parameters": [
+     {
+      "name": "credentialId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DecisionRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response. Never cached."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "400": {
+      "description": "Invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Missing permission, privilege, valid attestation or second person.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in the caller facility.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "State, version, content, key or idempotency conflict.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Not configured, clock fault or database unavailable (fail closed).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M31/signer-credentials/{credentialId}/revocation": {
+   "post": {
+    "operationId": "NativeSigningApi_post_M_signer_credentials_credentialId_revocation",
+    "summary": "One way. KEY_COMPROMISE also invalidates every signature of the key.",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "NativeSigningApi",
+    "x-required-permission": "own key, or m31:approve",
+    "parameters": [
+     {
+      "name": "credentialId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RevokeRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response. Never cached."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "400": {
+      "description": "Invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Missing permission, privilege, valid attestation or second person.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in the caller facility.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "State, version, content, key or idempotency conflict.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Not configured, clock fault or database unavailable (fail closed).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M31/documents/{itemId}/signatures": {
+   "get": {
+    "operationId": "NativeSigningApi_get_M_documents_itemId_signatures",
+    "summary": "Verify every native signature again from the stored bytes and public material.",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "NativeSigningApi",
+    "x-required-permission": "m31:read",
+    "parameters": [
+     {
+      "name": "itemId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Authorized response. Never cached."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "400": {
+      "description": "Invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Missing permission, privilege, valid attestation or second person.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in the caller facility.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "State, version, content, key or idempotency conflict.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Not configured, clock fault or database unavailable (fail closed).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M31/documents/{itemId}/native-signatures": {
+   "post": {
+    "operationId": "NativeSigningApi_post_M_documents_itemId_native_signatures",
+    "summary": "Author signature of the reviewed draft or amendment.",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "NativeSigningApi",
+    "x-required-permission": "m31:sign",
+    "parameters": [
+     {
+      "name": "itemId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SignRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response. Never cached."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "400": {
+      "description": "Invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Missing permission, privilege, valid attestation or second person.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in the caller facility.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "State, version, content, key or idempotency conflict.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Not configured, clock fault or database unavailable (fail closed).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M31/documents/{itemId}/countersigning-reviews": {
+   "post": {
+    "operationId": "NativeSigningApi_post_M_documents_itemId_countersigning_reviews",
+    "summary": "Hand over and record the version in force before a countersignature.",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "NativeSigningApi",
+    "x-required-permission": "m31:sign",
+    "parameters": [
+     {
+      "name": "itemId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReviewRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response. Never cached."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "400": {
+      "description": "Invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Missing permission, privilege, valid attestation or second person.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in the caller facility.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "State, version, content, key or idempotency conflict.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Not configured, clock fault or database unavailable (fail closed).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M31/documents/{itemId}/countersignatures": {
+   "post": {
+    "operationId": "NativeSigningApi_post_M_documents_itemId_countersignatures",
+    "summary": "Further signature of the version in force by another person.",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "NativeSigningApi",
+    "x-required-permission": "m31:sign",
+    "parameters": [
+     {
+      "name": "itemId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SignRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response. Never cached."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "400": {
+      "description": "Invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Missing permission, privilege, valid attestation or second person.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in the caller facility.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "State, version, content, key or idempotency conflict.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Not configured, clock fault or database unavailable (fail closed).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M31/signatures/{signatureId}/revocation": {
+   "post": {
+    "operationId": "NativeSigningApi_post_M_signatures_signatureId_revocation",
+    "summary": "One way; printing stops when the author signature is revoked.",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "NativeSigningApi",
+    "x-required-permission": "own signature, or m31:approve",
+    "parameters": [
+     {
+      "name": "signatureId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RevokeRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response. Never cached."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "400": {
+      "description": "Invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Missing permission, privilege, valid attestation or second person.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in the caller facility.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "State, version, content, key or idempotency conflict.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Not configured, clock fault or database unavailable (fail closed).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M14/cases/{caseId}/operative-summary": {
+   "get": {
+    "operationId": "M14OperativeSummaryApi_get_M_cases_caseId_operative_summary",
+    "summary": "Current exact text, with every signature verified.",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "M14OperativeSummaryApi",
+    "x-required-permission": "m14:read",
+    "parameters": [
+     {
+      "name": "caseId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Authorized response. Never cached."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "400": {
+      "description": "Invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Missing permission, privilege, valid attestation or second person.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in the caller facility.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "State, version, content, key or idempotency conflict.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Not configured, clock fault or database unavailable (fail closed).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "M14OperativeSummaryApi_post_M_cases_caseId_operative_summary",
+    "summary": "Store the next version of the text from the recorded case.",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "M14OperativeSummaryApi",
+    "x-required-permission": "m14:intraop or m14:sign",
+    "parameters": [
+     {
+      "name": "caseId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SummaryPrepareRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response. Never cached."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "400": {
+      "description": "Invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Missing permission, privilege, valid attestation or second person.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in the caller facility.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "State, version, content, key or idempotency conflict.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Not configured, clock fault or database unavailable (fail closed).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M14/cases/{caseId}/operative-summary/signatures": {
+   "post": {
+    "operationId": "M14OperativeSummaryApi_post_M_cases_caseId_operative_summary_signatures",
+    "summary": "Sign the current version.",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "M14OperativeSummaryApi",
+    "x-required-permission": "m14:sign and responsible surgeon of the case",
+    "parameters": [
+     {
+      "name": "caseId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SummarySignRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response. Never cached."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "400": {
+      "description": "Invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Missing permission, privilege, valid attestation or second person.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in the caller facility.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "State, version, content, key or idempotency conflict.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Not configured, clock fault or database unavailable (fail closed).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M31/signing-settings": {
+   "get": {
+    "operationId": "NativeSigningApi_get_M_signing_settings",
+    "summary": "Settings of the facility for signatures and print branding. Shows only whether keys are mounted.",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "NativeSigningApi",
+    "x-required-permission": "m31:sign, m14:sign or m31:approve",
+    "responses": {
+     "200": {
+      "description": "Authorized response. Never cached."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "400": {
+      "description": "Invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Missing permission, privilege, valid attestation or second person.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in the caller facility.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "State, version, content, key or idempotency conflict.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Not configured, clock fault or database unavailable (fail closed).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "NativeSigningApi_post_M_signing_settings",
+    "summary": "Store the next version of the settings. It applies at once.",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "NativeSigningApi",
+    "x-required-permission": "m31:approve",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SettingsRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Authorized response. Never cached."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "400": {
+      "description": "Invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Missing permission, privilege, valid attestation or second person.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in the caller facility.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "State, version, content, key or idempotency conflict.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Not configured, clock fault or database unavailable (fail closed).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M31/print-branding": {
+   "get": {
+    "operationId": "NativeSigningApi_get_M_print_branding",
+    "summary": "Letterhead of the facility.",
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "NativeSigningApi",
+    "x-required-permission": "any admitted staff member",
+    "responses": {
+     "200": {
+      "description": "Authorized response. Never cached."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "400": {
+      "description": "Invalid input.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Missing permission, privilege, valid attestation or second person.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found in the caller facility.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "State, version, content, key or idempotency conflict.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Not configured, clock fault or database unavailable (fail closed).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "hospitalWorkforceBearer": {
+    "type": "http",
+    "scheme": "bearer",
+    "bearerFormat": "JWT"
+   }
+  },
+  "schemas": {
+   "CommandRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "commandId"
+    ],
+    "properties": {
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   },
+   "DecisionRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "approve",
+     "commandId"
+    ],
+    "properties": {
+     "approve": {
+      "type": "boolean"
+     },
+     "validDays": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 365,
+      "description": "Given only with approve=true"
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   },
+   "RevokeRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "reasonCode",
+     "commandId"
+    ],
+    "properties": {
+     "reasonCode": {
+      "type": "string",
+      "description": "Keys: SIGNER_LEFT, REPLACED, PRIVILEGE_ENDED, KEY_COMPROMISE. Signatures: SIGNED_IN_ERROR, WRONG_CONTENT, WRONG_PERSON, SIGNER_NOT_AUTHORISED"
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   },
+   "ReviewRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "expectedVersion",
+     "commandId"
+    ],
+    "properties": {
+     "expectedVersion": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   },
+   "SignRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "expectedVersion",
+     "contentDigest",
+     "attestation",
+     "commandId"
+    ],
+    "properties": {
+     "expectedVersion": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "contentDigest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+     },
+     "attestation": {
+      "type": "string",
+      "description": "M05 signing attestation of the caller, at most 60 seconds old"
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   },
+   "SummaryPrepareRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "language",
+     "expectedVersion",
+     "commandId"
+    ],
+    "properties": {
+     "language": {
+      "type": "string",
+      "enum": [
+       "en",
+       "fr"
+      ]
+     },
+     "amendment": {
+      "type": "string",
+      "maxLength": 2000,
+      "description": "Required from version 2"
+     },
+     "expectedVersion": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of stored versions"
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   },
+   "SummarySignRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "summaryVersion",
+     "contentDigest",
+     "attestation",
+     "commandId"
+    ],
+    "properties": {
+     "summaryVersion": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "contentDigest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+     },
+     "attestation": {
+      "type": "string"
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   },
+   "Signature": {
+    "type": "object",
+    "properties": {
+     "signatureId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "version": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "role": {
+      "type": "string",
+      "enum": [
+       "AUTHOR",
+       "COUNTERSIGN"
+      ]
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "VALID",
+       "INVALID",
+       "REVOKED",
+       "KEY_COMPROMISED"
+      ]
+     },
+     "signerId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "privilege": {
+      "type": "string"
+     },
+     "signedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "revokeReason": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "contentDigest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+     },
+     "payload": {
+      "type": "string",
+      "description": "The exact text that was signed"
+     },
+     "signature": {
+      "type": "string",
+      "description": "Base64 Ed25519 signature of payload"
+     },
+     "publicKey": {
+      "type": "string",
+      "description": "Base64 SubjectPublicKeyInfo"
+     },
+     "canRevoke": {
+      "type": "boolean"
+     }
+    }
+   },
+   "Error": {
+    "type": "object",
+    "required": [
+     "error"
+    ],
+    "properties": {
+     "error": {
+      "type": "string"
+     }
+    }
+   },
+   "SettingsRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "expectedVersion",
+     "settings",
+     "commandId"
+    ],
+    "properties": {
+     "expectedVersion": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "settings": {
+      "$ref": "#/components/schemas/SigningSettings"
+     },
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   },
+   "SigningSettings": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "nativeProvider",
+     "externalProvider",
+     "keyDaysMax",
+     "operativePrivileges",
+     "documentRules",
+     "branding"
+    ],
+    "properties": {
+     "nativeProvider": {
+      "type": "boolean"
+     },
+     "externalProvider": {
+      "type": "boolean"
+     },
+     "keyDaysMax": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 365
+     },
+     "operativePrivileges": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+       "type": "string",
+       "pattern": "^[A-Za-z0-9_.:-]{1,64}$"
+      }
+     },
+     "documentRules": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "templateRef",
+        "authorPrivileges",
+        "countersignPrivileges",
+        "countersignatures"
+       ],
+       "properties": {
+        "templateRef": {
+         "type": [
+          "string",
+          "null"
+         ],
+         "format": "uuid"
+        },
+        "authorPrivileges": {
+         "type": "array",
+         "maxItems": 20,
+         "items": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.:-]{1,64}$"
+         }
+        },
+        "countersignPrivileges": {
+         "type": "array",
+         "maxItems": 20,
+         "items": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.:-]{1,64}$"
+         }
+        },
+        "countersignatures": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 5
+        }
+       }
+      }
+     },
+     "branding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "nameEn",
+       "nameFr",
+       "address",
+       "contact",
+       "footerEn",
+       "footerFr"
+      ],
+      "properties": {
+       "nameEn": {
+        "type": "string",
+        "maxLength": 300
+       },
+       "nameFr": {
+        "type": "string",
+        "maxLength": 300
+       },
+       "address": {
+        "type": "string",
+        "maxLength": 300
+       },
+       "contact": {
+        "type": "string",
+        "maxLength": 300
+       },
+       "footerEn": {
+        "type": "string",
+        "maxLength": 300
+       },
+       "footerFr": {
+        "type": "string",
+        "maxLength": 300
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

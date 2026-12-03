@@ -87,6 +87,8 @@ on:
       - 'apps/web/components/m31/TemplateDesigner.tsx'
       - 'apps/web/components/m31/Document*.tsx'
       - 'apps/web/lib/m31/document-print.ts'
+      - 'apps/web/lib/signing/**'
+      - 'apps/web/components/signing/**'
       - 'tests/m31_document_print*'
       - 'tests/m31_document_signing*'
       - 'apps/web/lib/app-shell/lang-sync.ts'

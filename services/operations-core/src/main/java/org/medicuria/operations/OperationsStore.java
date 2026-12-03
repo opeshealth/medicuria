@@ -173,6 +173,16 @@ public final class OperationsStore {
    current.fields().get(referenceField);
   if(referenceField!=null&&(!(reference instanceof String value)||value.isBlank()))
    throw new WorkflowViolation("trusted_evidence_reference_required");
+  // a native signature (V181) is its own evidence: stored by this signer for exactly this version and digest, verified before it was stored
+  if("verified_signature".equals(step.evidence())&&String.valueOf(reference).startsWith(NATIVE_SIGNATURE)){
+   Long stored=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.m31_signatures s WHERE s.cell_id=? AND s.facility_id=? AND s.subject_type='M31_DOCUMENT' "+
+    "AND s.subject_id=? AND s.subject_version=? AND s.signature_role='AUTHOR' AND s.content_digest=? AND s.signer_id=? AND ?||s.signature_id=? "+
+    "AND NOT EXISTS(SELECT 1 FROM medicuria_operations.m31_signature_revocations r WHERE r.signature_id=s.signature_id)",Long.class,actor.cell(),actor.facility(),
+    current.id(),current.version()+1,incoming.get("contentDigest"),actor.actor(),NATIVE_SIGNATURE,reference);
+   if(stored==null||stored<1)throw new WorkflowViolation("trusted_evidence_required");
+   return new OperationWorkflow.TrustedEvidence(Set.of(step.evidence()));
+  }
+  if("verified_signature".equals(step.evidence())&&"M31".equals(current.module())&&!signingSettings(actor,null).externalProvider())throw new WorkflowViolation("signature_provider_disabled");
   Long count=jdbc.queryForObject(
    "SELECT count(*) FROM medicuria_operations.external_evidence " +
    "WHERE cell_id=? AND facility_id=? AND item_id=? AND for_action=? AND expected_version=? " +
@@ -267,7 +277,13 @@ public final class OperationsStore {
     (String)row.get("field_schema_digest"),(String)row.get("render_version"),templateStorageRef(id,version));
   });
  }
- static final String SIGNING_REVIEW="REVIEW_FOR_SIGNATURE";
+ /** Settings of this facility in force at an instant (null: now). Read in the caller's transaction, so a change applies to the next command without a restart. */
+ SigningSettings signingSettings(OperationWorkflow.Actor a,java.sql.Timestamp at){
+  var rows=jdbc.queryForList("SELECT settings::text FROM medicuria_operations.m31_signing_settings WHERE cell_id=? AND facility_id=? AND (?::timestamptz IS NULL OR changed_at<=?) "+
+   "ORDER BY settings_version DESC LIMIT 1",String.class,a.cell(),a.facility(),at,at);
+  return rows.isEmpty()?SigningSettings.DEFAULT:json.convertValue(decode(rows.getFirst()),SigningSettings.class);
+ }
+ static final String SIGNING_REVIEW="REVIEW_FOR_SIGNATURE",NATIVE_SIGNATURE="native:";
  /** The exact stored bytes a document is signed with. The digest is recomputed; missing or different bytes cannot be signed. */
  Map<String,Object> signableRendition(OperationWorkflow.Actor actor,OperationWorkflow.Item item){
   if(!Set.of("DOCUMENT_DRAFT","DOCUMENT_AMENDED").contains(item.status()))throw new WorkflowViolation("document_not_signable");
@@ -284,10 +300,11 @@ public final class OperationsStore {
  void requireReviewed(OperationWorkflow.Actor actor,OperationWorkflow.Item item){
   if(!reviewed(actor,item))throw new WorkflowViolation("document_not_reviewed");
  }
- boolean reviewed(OperationWorkflow.Actor actor,OperationWorkflow.Item item){
+ boolean reviewed(OperationWorkflow.Actor actor,OperationWorkflow.Item item){return reviewed(actor,item,SIGNING_REVIEW);}
+ boolean reviewed(OperationWorkflow.Actor actor,OperationWorkflow.Item item,String review){
   Long seen=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE cell_id=? AND facility_id=? AND item_id=? "+
    "AND action=? AND actor_id=? AND item_version=? AND field_digest=?",Long.class,actor.cell(),actor.facility(),item.id(),
-   SIGNING_REVIEW,actor.actor(),item.version(),sha(encode(new TreeMap<>(item.fields()))));
+   review,actor.actor(),item.version(),sha(encode(new TreeMap<>(item.fields()))));
   return seen!=null&&seen>0;
  }
  ESignatureProvider.SignatureRequest signatureRequest(OperationWorkflow.Actor actor,UUID id){

@@ -22,9 +22,10 @@ public class OperationsErrors {
         "evidence_request_already_pending","evidence_item_version_changed",
         "document_not_signed","document_version_superseded","document_not_printable","document_signature_revoked",
         "document_signature_unverified","document_rendition_not_stored","document_print_release_required",
-        "document_signing_review_required","document_not_reviewed","document_content_changed",
-        "document_signature_digest_mismatch","document_amendment_not_stored","document_print_kind_invalid","document_content_frozen","document_template_definition_missing"->HttpStatus.CONFLICT;
-   case "invalid_document_content","required_document_field_missing","invalid_print_request","invalid_signing_request",
+        "document_signing_review_required","document_countersignature_missing","signature_provider_disabled","document_not_reviewed","document_content_changed",
+        "document_signature_digest_mismatch","document_amendment_not_stored","document_print_kind_invalid","document_content_frozen","document_template_definition_missing",
+        "signer_credential_exists","signer_credential_missing","signer_credential_decided","signature_already_recorded","signature_already_revoked"->HttpStatus.CONFLICT;
+   case "invalid_document_content","required_document_field_missing","invalid_print_request","invalid_signing_settings","signer_key_validity_too_long","invalid_signing_request",
         "invalid_template_definition","invalid_mortuary_action","invalid_mortuary_reference",
         "missing_required_identifier","invalid_mortuary_intake","invalid_limit","invalid_range","invalid_horizon",
         "invalid_interval","invalid_calibration_interval","invalid_schedule","invalid_timezone","invalid_service_type",
@@ -33,7 +34,7 @@ public class OperationsErrors {
         "invalid_evidence_request","evidence_reject_reason_required"->HttpStatus.BAD_REQUEST;
    case "not_found"->HttpStatus.NOT_FOUND;
    case "workforce_grant_source_not_integrated","database_role_denied","evidence_issuer_not_configured","external_integration_not_connected",
-        "esignature_provider_not_configured","esignature_provider_invalid_response","patient_identity_unavailable","patient_identity_gate_not_configured","patient_identity_stale"->HttpStatus.SERVICE_UNAVAILABLE;
+        "esignature_provider_not_configured","esignature_provider_invalid_response","native_signing_not_configured","native_signing_unavailable","signing_clock_fault","patient_identity_unavailable","patient_identity_gate_not_configured","patient_identity_stale"->HttpStatus.SERVICE_UNAVAILABLE;
    default->HttpStatus.FORBIDDEN;
   };
   return ResponseEntity.status(status).body(Map.of("error",code));

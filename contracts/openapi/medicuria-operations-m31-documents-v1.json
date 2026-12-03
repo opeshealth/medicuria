@@ -1335,6 +1335,7 @@
      "document_not_printable",
      "document_signature_unverified",
      "document_signature_revoked",
+     "document_countersignature_missing",
      "document_rendition_not_stored",
      "document_print_kind_invalid"
     ]
@@ -1878,6 +1879,7 @@
      "document_not_signed",
      "document_version_superseded",
      "document_signature_revoked",
+     "document_countersignature_missing",
      "document_not_printable"
     ]
    }
