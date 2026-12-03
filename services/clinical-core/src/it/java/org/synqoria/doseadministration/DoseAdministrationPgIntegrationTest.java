@@ -43,7 +43,7 @@ final class DoseAdministrationPgIntegrationTest {
   ready();m.setup(false);var a=m.nurse();UUID p=assessed();var o=m.dose(p,Set.of());
   var dark=new DoseAdministrationJdbc(fx.scoped(a),m.on,DoseAdministrationPorts.unintegrated());
   refused("dose_source_unavailable",()->dark.check(a,UUID.randomUUID(),check(o),fx.now));
-  refused("dose_source_unavailable",()->dark.administrationRecord(a,p,fx.now));
+  refused("dose_source_unavailable",()->dark.administrationRecord(seeing(a,p),p,fx.now));
   var unknown=check(new DoseOrder(UUID.randomUUID(),p,UUID.randomUUID(),1,"ACTIVE",MED,null,null,DOSE,UNIT,ROUTE,fx.now,Set.of(),null,ASSESSED_AT_ANY_REVISION));
   refused("not_found",()->m.svc(a).check(a,UUID.randomUUID(),unknown,fx.now));
  }
@@ -132,7 +132,7 @@ final class DoseAdministrationPgIntegrationTest {
   var d=m.dose(p,Set.of());assertEquals("DUE",status(a,p,d.doseId()));checked(a,d);assertEquals("CHECKED",status(a,p,d.doseId()));
  }
  @SuppressWarnings("unchecked") private String status(TrustedAccessContext a,UUID p,UUID d){
-  for(Object o:(List<Object>)m.svc(a).administrationRecord(a,p,fx.now).get("doses")){var x=(Map<String,Object>)o;if(d.toString().equals(x.get("doseId")))return (String)x.get("status");}
+  for(Object o:(List<Object>)m.svc(a).administrationRecord(seeing(a,p),p,fx.now).get("doses")){var x=(Map<String,Object>)o;if(d.toString().equals(x.get("doseId")))return (String)x.get("status");}
   return null;
  }
 
@@ -154,7 +154,7 @@ final class DoseAdministrationPgIntegrationTest {
   var err=new CorrectionInput("ENTERED_IN_ERROR","SYNTHETIC_FIX",null,null,null,null,null,witnessFor(w,o,"CORRECTION",null));
   assertEquals(2,m.svc(a).correct(a,UUID.randomUUID(),d,1,err,fx.now).correctionSeq());
   refused("record_closed",()->m.svc(a).correct(a,UUID.randomUUID(),d,2,err,fx.now));
-  assertEquals("entered-in-error",m.svc(a).fhir(a,d,fx.now).get("status"));
+  assertEquals("entered-in-error",m.svc(a).fhir(seeing(a,p),d,fx.now).get("status"));
   try(Connection c=fx.scoped(a).open()){
    for(String sql:List.of("UPDATE medication_dose_records SET reason_code='X_Y_Z' WHERE dose_id='"+d+"'","DELETE FROM medication_dose_records WHERE dose_id='"+d+"'","UPDATE medication_dose_corrections SET reason_code='X_Y_Z' WHERE dose_id='"+d+"'","DELETE FROM medication_dose_checks WHERE dose_id='"+d+"'")){
     try(Statement s=c.createStatement()){s.execute("SAVEPOINT x");var e=assertThrows(SQLException.class,()->s.executeUpdate(sql),sql);assertEquals("42501",e.getSQLState(),sql);s.execute("ROLLBACK TO x");}
@@ -189,9 +189,19 @@ final class DoseAdministrationPgIntegrationTest {
   var o2=m.dose(p,Set.of());var ck2=checked(a,o2);refused("check_not_own",()->m.svc(w).administer(w,UUID.randomUUID(),give(o2,ck2.checkId(),ck2.safetyRevision(),null,fx.now),fx.now));
  }
 
+ @Test void readsStayInsideTheCareScopeOfTheSession()throws Exception{
+  ready();m.setup(false);UUID p=assessed();var a=m.nurse();var o=m.dose(p,Set.of());UUID d=given(a,o);
+  var doctor=seeing(fx.who(Set.of("medication:read")),p);
+  assertEquals("ADMINISTERED",status(doctor,p,d));assertNotNull(m.svc(doctor).history(doctor,d,fx.now).get("record"));assertEquals("completed",m.svc(doctor).fhir(doctor,d,fx.now).get("status"));
+  for(var x:List.of(fx.who(Set.of("medication:read")),seeing(fx.who(Set.of("medication:read")),UUID.randomUUID()))){
+   refused("not_found",()->m.svc(x).administrationRecord(x,p,fx.now));refused("not_found",()->m.svc(x).history(x,d,fx.now));refused("not_found",()->m.svc(x).fhir(x,d,fx.now));
+  }
+  var due=m.dose(p,Set.of());refused("permission_denied",()->m.svc(doctor).check(doctor,UUID.randomUUID(),check(due),fx.now));
+ }
+
  @Test void t09CrossTenantFacilityAndPatientIsolation()throws Exception{
   ready();m.setup(false);UUID p=assessed();var a=m.nurse();var o=m.dose(p,Set.of());UUID d=given(a,o);
-  var fac2=m.nurse(fx.tenant,fx.fac2);var other=m.nurse(fx.tenant2,fx.fac3);
+  var fac2=seeing(m.nurse(fx.tenant,fx.fac2),p);var other=seeing(m.nurse(fx.tenant2,fx.fac3),p);
   for(var x:List.of(fac2,other)){
    refused("not_found",()->m.svc(x).history(x,d,fx.now));refused("not_found",()->m.svc(x).fhir(x,d,fx.now));refused("not_found",()->m.svc(x).administrationRecord(x,p,fx.now));
   }
@@ -317,15 +327,15 @@ final class DoseAdministrationPgIntegrationTest {
   ready();m.setup(true);UUID p=assessed();var a=m.nurse();var w=m.nurse();var o=m.dose(p,Set.of(FLAG));var ck=checked(a,o);UUID att=witnessFor(w,o,"ADMINISTRATION",ck.checkId());
   var r=m.svc(a).administer(a,UUID.randomUUID(),give(o,ck.checkId(),ck.safetyRevision(),att,fx.now),fx.now);
   assertEquals(ck.safetyRevision()+1,r.committedSafetyRevision(),"the registry names m09.dose_event, so the revision advances");
-  m.svc(a).administrationRecord(a,p,fx.now);
-  var f=m.svc(a).fhir(a,o.doseId(),fx.now);
+  m.svc(a).administrationRecord(seeing(a,p),p,fx.now);
+  var f=m.svc(a).fhir(seeing(a,p),o.doseId(),fx.now);
   assertEquals("MedicationAdministration",f.get("resourceType"));assertEquals("completed",f.get("status"));
   assertEquals(2,((List<?>)f.get("performer")).size());assertTrue(SafetyJson.render(f).contains("\"witness\""));assertTrue(SafetyJson.render(f).contains("\"value\":7"),SafetyJson.render(f));
   assertEquals(AUTH,str("SELECT authorization_ref FROM medication_dose_records WHERE dose_id=?",o.doseId()));
   assertTrue(count("SELECT count(*) FROM safety_command_audit WHERE patient_id=? AND module='M09' AND operation='medication.read.mar'",p)==1);
   try(Connection c=admin()){assertNull(SafetyAudit.firstBreak(c,fx.tenant,fx.fac,p),"hash chain intact");}
   var d=m.dose(p,Set.of());m.svc(a).recordNotGiven(a,UUID.randomUUID(),new NotGivenInput(d.doseId(),p,1,"REFUSED","SYNTHETIC_REFUSE",null,null,fx.now),fx.now);
-  var nd=m.svc(a).fhir(a,d.doseId(),fx.now);assertEquals("not-done",nd.get("status"));assertNull(nd.get("dosage"));
+  var nd=m.svc(a).fhir(seeing(a,p),d.doseId(),fx.now);assertEquals("not-done",nd.get("status"));assertNull(nd.get("dosage"));
  }
 
  @Test void theSchemaHasNoDefaultOnAnyClinicalColumnAndForceRlsEverywhere()throws Exception{

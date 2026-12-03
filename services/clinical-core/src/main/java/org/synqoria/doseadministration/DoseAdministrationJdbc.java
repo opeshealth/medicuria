@@ -449,6 +449,7 @@ public final class DoseAdministrationJdbc {
  public Map<String,Object> administrationRecord(TrustedAccessContext a,UUID patient,Instant now){
   String auth=gate.authorizationRef();
   return guarded(a,patient,"medication.read.mar",null,auth,DoseAdministrationModel.CAP_READ,c->{
+   if(!a.permittedPatientIds().contains(patient))throw new SafetyRefused("not_found");   // an empty list means no patient (PatientCareScopePort)
    patientVisible(c,a,patient);
    Policy p=policy(c,a);
    List<DoseOrder> doses=ports.orders().dueDoses(c,a,patient);
@@ -477,7 +478,7 @@ public final class DoseAdministrationJdbc {
 
  private UUID patientOf(TrustedAccessContext a,UUID dose){
   UUID p=tx(c->SafetySql.one(c,"SELECT patient_id FROM medication_dose_records WHERE tenant_id=? AND dose_id=?",r->r.getObject(1,UUID.class),a.tenantId(),dose).orElse(null));
-  if(p==null)throw new SafetyRefused("not_found");
+  if(p==null||!a.permittedPatientIds().contains(p))throw new SafetyRefused("not_found");
   return p;
  }
 
