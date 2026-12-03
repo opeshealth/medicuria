@@ -78,9 +78,29 @@ Windows 10, Java 25 and a disposable PostgreSQL 18.6 container, with restricted 
 
 The probe was run with the commands of the M07 workflow, not with `tools/verify_m07_m26_withdrawal.py`, because PostgreSQL server binaries are not installed on that computer.
 
+## Verified on 3 December 2026
+
+Commit `a9bb7c53`, Windows 10, Java 25 and a disposable PostgreSQL 18.6 container with every clinical migration and overlay and restricted NOBYPASSRLS roles. Synthetic data only. Main was merged afterwards (`3875e556`) as `cdc30fba`, which changes no clinical-core, pharmacy-core or nutrition-core file. On that merge only the wiring (7 passed) and patient reference integrity (4 passed) classes were repeated.
+
+`m07_nutrition_feed_events` now has the `(tenant_id, patient_id)` foreign key to `patient_master_index` that the other M07 tables have (referential integrity, ISO/IEC 9075). A patient merge keeps the source row and its `patient_id`, so stored projections stay valid through merge and unmerge. The M13 job applied only the `V0`/`R0` files, so the real M08 harness had no projection table. The M13, M07 and M08 jobs and the verification tool now apply the full set.
+
+| Check | Result |
+| --- | --- |
+| Patient reference integrity without the key | 1 of 4 failed, naming the missing key |
+| Patient reference integrity with the key | 4 passed |
+| M07, safety, M08, M09, merge and unmerge, composition root | 160 run, 159 passed, 1 error. The local harness had not passed the dispatcher password. That class then passed 7 of 7 |
+| M13 release authority on the old migration list | 14 of 14 failed |
+| M13 suite on the full set | 69 passed, including release authority 14 of 14 |
+| M07 to M26 probe, withdrawal, restart and signed HTTPS delivery | 3 phases pass |
+| M26 suite | 70 passed |
+
+Hosted CI, Helm rendering and `tools/verify_m07_m26_withdrawal.py` end to end were not run.
+
 ## Commissioning and remaining gates
 
 1. Apply nutrition V003 and deploy the new M26 application to every reader and writer. Drain old instances before admitting withdrawals. The old API enforces `spring.jackson.deserialization.fail-on-unknown-properties` in `services/nutrition-core/src/main/resources/application.yml` and refuses the added field. Rollback to an older reader after any persisted withdrawal needs separate migration and clinical review.
 2. Apply clinical V141 and V142, then R141 and R142, before deploying the M07 writer. Existing historical outbox events have no recipient projection or newly minted source proof. Reconcile existing deployments through an approved cutover process. This migration preserves their history.
 3. Independently commission recipient-specific event reading, current consent/recipient authorization, target credentials, delivery receipts, outage/retry and monitoring. The local test uses privileged fixture observation for source assertions and the restricted service roles for clinical operations. A separate transport workstream owns authenticated automated delivery and its tests.
 4. Obtain the hospital's approved terminology, feed policy, privileges, deployment verification and independent clinical/source authorization under [Issue #71](https://github.com/Opesware-Technologies/synqoria/issues/71). The module acceptance statuses remain unverified.
+5. The delivery job reads a writer token that may be valid for at most 15 minutes. Nothing in this repository issues or renews it. The hospital's secret store must do so, otherwise delivery stops with `WRITER_UNAVAILABLE`.
+6. The synthetic stack does not run the delivery job. Changes only to `events/nutrition/**` or `tests/integration/M07M26Delivery.java` do not start the M07 workflow.

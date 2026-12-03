@@ -56,7 +56,7 @@ spec:
                 name: {{ required "nutritionDelivery.policyConfigMap is required" $v.policyConfigMap | quote }}
                 items: [{key: m32-policy, path: m32-policy}]
             - name: trust
-              secret: {{- include "synqoria.jvmTrustVolume" (dict "root" . "optionsFile" true) | nindent 16 }}
+              secret: {{- include "synqoria.jvmTrustVolume" (dict "root" .) | nindent 16 }}
             - name: tmp
               emptyDir: {sizeLimit: 64Mi}
 ---
