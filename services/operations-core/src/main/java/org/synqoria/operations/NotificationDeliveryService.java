@@ -6,6 +6,7 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -178,10 +179,18 @@ public final class NotificationDeliveryService {
     case "TRANSIENT"->failTransient(a,j,code,trace,now);
     case "PERMANENT"->move(a,j,"DEAD_LETTERED","M37_DEAD_LETTER",code,"PERMANENT",null,trace);
     default->{ // CONFIG / backpressure: do not burn an attempt
+     boolean limited="rate_limited".equals(code),escalation=limited&&escalation(a,item);
+     String before=limited?jdbc.queryForObject("SELECT COALESCE(last_error_code,'') FROM synqoria_operations.notification_jobs WHERE cell_id=? "+
+      "AND facility_id=? AND item_id=?",String.class,a.cell(),a.facility(),item):null;
      jdbc.update("UPDATE synqoria_operations.notification_jobs SET delivery_attempts=GREATEST(delivery_attempts-1,0),"+
       "lease_id=NULL,lease_until=NULL,next_attempt_at=?,last_error_code=?,last_error_class='CONFIG',updated_at=clock_timestamp() "+
       "WHERE cell_id=? AND facility_id=? AND item_id=?",
-      ts(now.plus("rate_limited".equals(code)?BACKPRESSURE:CONFIG_WAIT)),code,a.cell(),a.facility(),item);}
+      ts(escalation?now.truncatedTo(ChronoUnit.MINUTES).plusSeconds(61):now.plus(limited?BACKPRESSURE:CONFIG_WAIT)),code,a.cell(),a.facility(),item);
+     // A held message is never silent: the first hold is audited and published, and a hold past the deadline becomes a dead letter,
+     // which the escalation sweep raises to people. Without this a message could wait behind the limit for ever.
+     if(limited&&late(a,item))move(a,j,"DEAD_LETTERED","M37_DEAD_LETTER","deadline_exceeded","CONFIG",null,trace);
+     else if(limited&&!"rate_limited".equals(before))
+      audit(a,item,escalation?"M37_ESCALATION_RATE_HELD":"M37_RATE_HELD",j.state(),j.state(),code,trace);}
    }
    return Boolean.TRUE;
   });
@@ -197,10 +206,16 @@ public final class NotificationDeliveryService {
    return Boolean.TRUE;
   });
  }
+ private boolean late(OperationWorkflow.Actor a,UUID item){
+  return Boolean.TRUE.equals(jdbc.queryForObject("SELECT COALESCE(deliver_by<clock_timestamp(),false) FROM synqoria_operations.notification_jobs "+
+   "WHERE cell_id=? AND facility_id=? AND item_id=?",Boolean.class,a.cell(),a.facility(),item));
+ }
+ private boolean escalation(OperationWorkflow.Actor a,UUID item){
+  return Boolean.TRUE.equals(jdbc.queryForObject("SELECT "+OperationsConnectorService.ESCALATION+" FROM synqoria_operations.items i "+
+   "WHERE i.cell_id=? AND i.facility_id=? AND i.id=?",Boolean.class,a.cell(),a.facility(),item));
+ }
  private void failTransient(OperationWorkflow.Actor a,Job j,String code,String trace,Instant now){
-  Boolean late=jdbc.queryForObject("SELECT COALESCE(deliver_by<clock_timestamp(),false) FROM synqoria_operations.notification_jobs "+
-   "WHERE cell_id=? AND facility_id=? AND item_id=?",Boolean.class,a.cell(),a.facility(),j.item());
-  if(Boolean.TRUE.equals(late))move(a,j,"DEAD_LETTERED","M37_DEAD_LETTER","deadline_exceeded","TRANSIENT",null,trace);
+  if(late(a,j.item()))move(a,j,"DEAD_LETTERED","M37_DEAD_LETTER","deadline_exceeded","TRANSIENT",null,trace);
   else if(j.attempts()>=j.max())move(a,j,"DEAD_LETTERED","M37_DEAD_LETTER","retries_exhausted:"+code,"TRANSIENT",null,trace);
   else move(a,j,"RETRYING","M37_RETRY",code,"TRANSIENT",now.plus(retry.delayAfter(j.attempts())),trace);
  }
@@ -293,7 +308,7 @@ public final class NotificationDeliveryService {
    try{
     Prepared p=store.scoped(a,()->prepare(a,l));
     if(p.refusal()!=null){refuse(a,l.itemId(),l.leaseId(),p.refusal(),trace);refused++;continue;}
-    String rate=rateCheck(a,l);
+    String rate=rateCheck(a,l,p.escalation());
     if(rate!=null){complete(a,l.itemId(),l.leaseId(),new DispatchResult.NotConfigured(rate),trace);deferred++;continue;}
     DispatchResult r;
     try{r=dispatcher.dispatch(new NotificationDispatcher.DispatchRequest(l.itemId(),a.cell(),a.facility(),
@@ -310,13 +325,13 @@ public final class NotificationDeliveryService {
   }
   return new BatchResult(leases.size(),sent,retried,refused,deferred);
  }
- private String rateCheck(OperationWorkflow.Actor a,NotificationLease l){
-  if(!limiter.tryAcquire("provider:"+dispatcher.provider(),providerPerMinute)||
-     !limiter.tryAcquire("tenant:"+a.cell()+":"+a.facility(),tenantPerMinute)||
-     !limiter.tryAcquire("recipient:"+sha(l.recipientRef()),recipientPerMinute))return "rate_limited";
-  return null;
+ private String rateCheck(OperationWorkflow.Actor a,NotificationLease l,boolean escalation){
+  return limiter.tryAcquire(a,escalation,dispatcher.provider(),providerPerMinute,tenantPerMinute,sha(l.recipientRef()),recipientPerMinute)
+   ?null:"rate_limited";
  }
- private record Prepared(String body,String refusal){}
+ private record Prepared(String body,String refusal,boolean escalation){
+  Prepared(String body,String refusal){this(body,refusal,false);}
+ }
  private Prepared prepare(OperationWorkflow.Actor a,NotificationLease l){
   Job j=lockJob(a,l.itemId(),"AND lease_id=?",l.leaseId());
   if(j==null)return new Prepared(null,"lease_lost");
@@ -346,7 +361,7 @@ public final class NotificationDeliveryService {
    if(f.getFirst().get("severity")!=null)vars.put("severity",f.getFirst().get("severity").toString());
    if(f.getFirst().get("due")!=null)vars.put("dueAt",f.getFirst().get("due").toString());
   }
-  try{return new Prepared(NotificationTemplates.render(bodies.getFirst(),vars,j.channel()),null);}
+  try{return new Prepared(NotificationTemplates.render(bodies.getFirst(),vars,j.channel()),null,escalation(a,j.item()));}
   catch(WorkflowViolation e){return new Prepared(null,e.getMessage());}
  }
 

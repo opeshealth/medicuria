@@ -242,6 +242,11 @@ public final class OperationsConnectorService {
  public record NotificationLease(UUID itemId,UUID leaseId,String channel,String recipientRef,
   String templateRef,int attempt,Instant leaseUntil){}
  /**
+  * M37 escalation class of a message: any severity other than blank, LOW, MEDIUM or ROUTINE. An unrecognised severity counts as an
+  * escalation, because delivering early is safer than holding an urgent message. It orders the queue and opens the reserved rate share.
+  */
+ static final String ESCALATION="(upper(btrim(COALESCE(i.fields->>'severity',''))) NOT IN('','LOW','MEDIUM','ROUTINE'))";
+ /**
   * M37 bounded worker leasing. This only claims delivery jobs; it does NOT
   * send email/SMS/push, record provider success or forge evidence.
   */
@@ -258,7 +263,7 @@ public final class OperationsConnectorService {
     "AND i.record_type='MESSAGE' AND n.state IN ('QUEUED','FAILED','RETRYING') "+
     "AND n.delivery_attempts<20 AND (n.next_attempt_at IS NULL OR n.next_attempt_at<=clock_timestamp()) "+
     "AND (n.lease_until IS NULL OR n.lease_until<clock_timestamp()) "+
-    "ORDER BY n.created_at,n.item_id LIMIT ? FOR UPDATE OF n SKIP LOCKED) "+
+    "ORDER BY "+ESCALATION+" DESC,n.created_at,n.item_id LIMIT ? FOR UPDATE OF n SKIP LOCKED) "+
     "UPDATE synqoria_operations.notification_jobs n SET lease_id=?, "+
     "lease_until=clock_timestamp()+interval '90 seconds', "+
     "next_attempt_at=clock_timestamp()+interval '5 minutes', "+
