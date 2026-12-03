@@ -36,7 +36,8 @@ export function Revoke({t,reasons,busy,onRevoke}:{t:Record<string,string>;reason
   <button type="button" disabled={busy||!reason} onClick={()=>onRevoke(reason)}>{t.confirmRevoke}</button></details>;
 }
 /** Verified again by the server at every read; the evidence lets anyone repeat the check elsewhere. */
-export function SignatureTable({rows,onRevoked}:{rows:SignatureRow[];onRevoked:()=>void}){
+/** reasons: the facility's own list from the server; the built-in list only until it arrives. */
+export function SignatureTable({rows,onRevoked,reasons=SIGNATURE_REASONS}:{rows:SignatureRow[];onRevoked:()=>void;reasons?:readonly string[]}){
  const {locale,t,busy,notice,run}=useSigning();
  const revoke=async(id:string,reasonCode:string)=>{
   if(await run("signature"+id+reasonCode,commandId=>operations("M31/signatures/"+id+"/revocation",{reasonCode,commandId}),t.revoked))onRevoked();
@@ -49,13 +50,13 @@ export function SignatureTable({rows,onRevoked}:{rows:SignatureRow[];onRevoked:(
      <td style={{overflowWrap:"anywhere"}}>{s.signerId}</td><td>{s.privilege}</td><td>{stamp(s.signedAt,locale)}</td>
      <td><details><summary>{t.evidence}</summary><p>{t.evidenceHelp}</p><dl style={{overflowWrap:"anywhere"}}><dt>{t.payload}</dt><dd><pre style={{whiteSpace:"pre-wrap"}}>{s.payload}</pre></dd>
        <dt>{t.signature}</dt><dd>{s.signature}</dd><dt>{t.publicKey}</dt><dd>{s.publicKey}</dd></dl></details>
-      {s.canRevoke&&<Revoke t={t} reasons={SIGNATURE_REASONS} busy={busy} onRevoke={r=>void revoke(s.signatureId,r)}/>}</td></tr>)}</tbody></table></div>}
+      {s.canRevoke&&<Revoke t={t} reasons={reasons} busy={busy} onRevoke={r=>void revoke(s.signatureId,r)}/>}</td></tr>)}</tbody></table></div>}
  </section>;
 }
 /** Request, activation by a second person and revocation of signing keys. Hidden while the account holds no signing permission. */
 export function SignerKeys(){
  const {locale,t,busy,notice,run}=useSigning();
- const [data,setData]=useState<{configured:boolean;canDecide:boolean;credentials:SignerKey[]}|null>(null);
+ const [data,setData]=useState<{configured:boolean;canDecide:boolean;revocationReasons?:string[];credentials:SignerKey[]}|null>(null);
  const [days,setDays]=useState("365");
  const load=useCallback(async()=>{
   try{const d=await operations<{configured:boolean;canDecide:boolean;credentials:SignerKey[]}>("M31/signer-credentials");setData(Array.isArray(d.credentials)?d:null);}catch{setData(null);}
@@ -74,7 +75,7 @@ export function SignerKeys(){
       {data.canDecide&&!k.mine&&k.status==="REQUESTED"&&<><label className={styles.opsField}><span>{t.days}</span><input type="number" min={1} max={365} value={days} onChange={e=>setDays(e.target.value)}/></label>
        <button type="button" disabled={busy||!valid} onClick={()=>void act("a","/"+k.credentialId+"/decision",{approve:true,validDays:+days})}>{t.activate}</button>
        <button type="button" disabled={busy} onClick={()=>void act("r","/"+k.credentialId+"/decision",{approve:false})}>{t.reject}</button></>}
-      {(k.mine||data.canDecide)&&k.status==="ACTIVE"&&<Revoke t={t} reasons={KEY_REASONS} busy={busy} onRevoke={r=>void act("v","/"+k.credentialId+"/revocation",{reasonCode:r})}/>}</td></tr>)}</tbody></table></div>}
+      {(k.mine||data.canDecide)&&k.status==="ACTIVE"&&<Revoke t={t} reasons={data.revocationReasons??KEY_REASONS} busy={busy} onRevoke={r=>void act("v","/"+k.credentialId+"/revocation",{reasonCode:r})}/>}</td></tr>)}</tbody></table></div>}
   {data.configured&&!data.credentials.some(k=>k.mine&&["REQUESTED","ACTIVE"].includes(k.status))&&<button type="button" disabled={busy} onClick={()=>void act("k","",{})}>{t.requestKey}</button>}
  </section>;
 }

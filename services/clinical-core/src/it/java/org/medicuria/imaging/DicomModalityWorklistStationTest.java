@@ -15,8 +15,19 @@ final class DicomModalityWorklistStationTest {
   if(stations!=null)env.put("MEDICURIA_M12_WORKLIST_STATION_AE_TITLES",stations);
   return new DicomModalityWorklist(env::get,TENANT,HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build());
  }
- private static ImagingPorts.ModalityWorklistPort.WorklistEntry entry(String station){
-  return new ImagingPorts.ModalityWorklistPort.WorklistEntry(UUID.randomUUID(),"000000000001",UUID.randomUUID(),Map.of(),"Synthetic Patient",LocalDate.of(1990,5,17),"CT","CT-HEAD","CT head",station,Instant.parse("2026-12-03T08:00:00Z"));
+ private static ImagingPorts.ModalityWorklistPort.WorklistEntry entry(String station){return entry(station,null);}
+ private static ImagingPorts.ModalityWorklistPort.WorklistEntry entry(String station,org.medicuria.registration.RegistrationDraft.AdministrativeSex sex){
+  return new ImagingPorts.ModalityWorklistPort.WorklistEntry(UUID.randomUUID(),"000000000001",UUID.randomUUID(),Map.of(),"Synthetic Patient",LocalDate.of(1990,5,17),sex,"CT","CT-HEAD","CT head",station,Instant.parse("2026-12-03T08:00:00Z"));
+ }
+
+ @Test void patientSexCarriesTheRegisteredAdministrativeSexAndStaysEmptyWhenUnknown(){
+  var w=worklist(null);
+  var S=org.medicuria.registration.RegistrationDraft.AdministrativeSex.class.getEnumConstants();
+  Map<String,String> expected=Map.of("MALE","M","FEMALE","F","OTHER","O","UNKNOWN","");
+  for(var sex:S)assertEquals(expected.get(sex.name()),w.tags(entry("CT-ROOM-1",sex)).get("PatientSex"),sex.name());
+  // Type 2: the attribute is always present, empty when nothing was recorded.
+  var tags=w.tags(entry("CT-ROOM-1",null));
+  assertTrue(tags.containsKey("PatientSex"));assertEquals("",tags.get("PatientSex"));
  }
  @SuppressWarnings("unchecked")
  private static Map<String,Object> step(Map<String,Object> tags){return ((List<Map<String,Object>>)tags.get("ScheduledProcedureStepSequence")).get(0);}

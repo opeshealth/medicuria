@@ -77,6 +77,20 @@
                   },
                   "duplicateReviewCleared": {
                     "type": "boolean"
+                  },
+                  "administrativeSex": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "male",
+                      "female",
+                      "other",
+                      "unknown",
+                      null
+                    ],
+                    "description": "HL7 FHIR AdministrativeGender. Absent or null is stored as unknown; never inferred. Sent to imaging worklists as DICOM PatientSex (M, F, O, empty)."
                   }
                 }
               }
@@ -287,6 +301,20 @@
                       "en",
                       "fr"
                     ]
+                  },
+                  "administrativeSex": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "male",
+                      "female",
+                      "other",
+                      "unknown",
+                      null
+                    ],
+                    "description": "HL7 FHIR AdministrativeGender. Absent or null is stored as unknown; never inferred. Sent to imaging worklists as DICOM PatientSex (M, F, O, empty)."
                   }
                 }
               }

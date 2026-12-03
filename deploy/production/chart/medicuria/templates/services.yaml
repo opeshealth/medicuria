@@ -5,6 +5,8 @@
 {{- $v := index $root.Values.services $name }}
 {{- if $v.enabled }}
 {{- $proof := and (eq $name "scheduling-core") $root.Values.identityProof.enabled }}
+{{- $signing := and (eq $name "operations-core") $root.Values.nativeSigning.enabled }}
+{{- if and $signing (not (has $root.Values.nativeSigning.kekId $root.Values.nativeSigning.kekIds)) }}{{ fail "nativeSigning.kekId must be one of nativeSigning.kekIds" }}{{ end }}
 {{- $structuredJvm := has $name (list "insurance-core" "specialty-core") }}
 {{- $selector := dict "root" $root "name" $name }}
 {{- $secretName := printf "%s-%s" (include "medicuria.name" $root) $name }}
@@ -29,6 +31,21 @@ metadata:
 data:
   {{- range $root.Values.identityProof.publicKeys }}
   {{ .keyId }}.pem: {{ .pem | quote }}
+  {{- end }}
+{{- end }}
+{{- if $signing }}
+---
+{{- $keks := list }}{{ range $root.Values.nativeSigning.kekIds }}{{ $keks = append $keks (dict "key" . "remote" (printf "operations-core/signing-kek/%s" .)) }}{{ end }}
+{{ include "medicuria.externalSecret" (dict "root" $root "name" (printf "%s-signing-keks" $secretName) "items" $keks) }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $secretName }}-signing-attestors
+  labels: {{- include "medicuria.labels" $selector | nindent 4 }}
+data:
+  {{- range $root.Values.nativeSigning.attestationKeys }}
+  {{ .keyId }}: {{ .pem | quote }}
   {{- end }}
 {{- end }}
 ---
@@ -98,6 +115,12 @@ spec:
             # M37 escalation sweep (NotificationSweepWorker), on by default.
             - {name: MEDICURIA_OPS_M37_SWEEP_ENABLED, value: {{ ternary "true" "false" (ne $root.Values.m37Sweep.enabled false) | quote }}}
             {{- end }}
+            {{- if $signing }}
+            # M31 native signing: SigningKeys reads one file per key; the file name is the key id.
+            - {name: MEDICURIA_OPS_SIGNING_KEKDIRECTORY, value: /run/medicuria/signing-keks}
+            - {name: MEDICURIA_OPS_SIGNING_KEKID, value: {{ $root.Values.nativeSigning.kekId | quote }}}
+            - {name: MEDICURIA_OPS_SIGNING_ATTESTATIONDIRECTORY, value: /run/medicuria/signing-attestors}
+            {{- end }}
             {{- if $f.zone }}
             - name: MEDICURIA_{{ $f.prefix }}_FACILITY_ZONE
               value: {{ required "cell.facilityZone is required" $root.Values.cell.facilityZone | quote }}
@@ -146,6 +169,10 @@ spec:
             {{- if $proof }}
             - {name: identity-proof-keys, mountPath: /run/medicuria/identity-proof-keys, readOnly: true}
             {{- end }}
+            {{- if $signing }}
+            - {name: signing-keks, mountPath: /run/medicuria/signing-keks, readOnly: true}
+            - {name: signing-attestors, mountPath: /run/medicuria/signing-attestors, readOnly: true}
+            {{- end }}
             - {name: tmp, mountPath: /tmp}
       volumes:
         - name: trust
@@ -153,6 +180,12 @@ spec:
         {{- if $proof }}
         - name: identity-proof-keys
           configMap: {name: {{ $secretName }}-identity-proof-keys}
+        {{- end }}
+        {{- if $signing }}
+        - name: signing-keks
+          secret: {secretName: {{ $secretName }}-signing-keks, defaultMode: 0440}
+        - name: signing-attestors
+          configMap: {name: {{ $secretName }}-signing-attestors}
         {{- end }}
         - name: tmp
           emptyDir: {sizeLimit: 256Mi}

@@ -102,6 +102,16 @@ m37Sweep:
   enabled: true
 
 # Local identity proofs (M01 signs, M02 checks). Both services are needed. Keep the previous public key in publicKeys while its proofs can still be presented.
+# M31 native signing in operations-core: key-encryption keys (secret store, one entry per id under operations-core/signing-kek/<id>) and the
+# public keys of the identity attestation issuers. Off: M31 answers native_signing_not_configured and nobody signs internally.
+nativeSigning:
+  enabled: false
+  # The KEK that wraps new signer keys; keep older ids listed until no key wrapped with them remains.
+  kekId: ""
+  kekIds: []
+  # - {keyId: "", pem: "-----BEGIN PUBLIC KEY-----..."}
+  attestationKeys: []
+
 identityProof:
   enabled: false
   keyId: ""

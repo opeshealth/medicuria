@@ -167,8 +167,15 @@ final class M31NativeSigningPgTest {
   reviewed(amended);signing.signDocument(checker,d.id(),by(checker,amended));
   assertEquals(List.of("AUTHOR:VALID","AUTHOR:REVOKED"),states(d));assertNull(service.document(checker,d.id()).get("printRefusal"));
   // an ordinary end of the key keeps earlier signatures; a leak reported later does not
-  signing.revokeKey(checker,key,reason("SIGNER_LEFT"));assertEquals("AUTHOR:VALID",states(d).getFirst());assertNull(service.document(checker,d.id()).get("printRefusal"));
-  assertEquals("signer_credential_decided",code(()->signing.revokeKey(approver,key,reason("REPLACED"))));
+  // the reasons offered are the facility's own list; KEY_COMPROMISE keeps its fixed effect and cannot be left out
+  var base=NativeSigningFixture.settings(0,List.of());
+  save(approver,new SigningSettings(base.nativeProvider(),base.externalProvider(),base.keyDaysMax(),base.operativePrivileges(),base.documentRules(),List.of("SIGNER_RETIRED","KEY_COMPROMISE"),List.of("DUPLICATE_SIGNATURE")));
+  assertEquals(List.of("SIGNER_RETIRED","KEY_COMPROMISE"),signing.credentials(checker).get("revocationReasons"));
+  assertEquals(List.of("DUPLICATE_SIGNATURE"),signing.documentSignatures(checker,d.id()).get("revocationReasons"));
+  assertEquals(List.of("Discharge summary","Résumé de sortie"),((SigningSettings)signing.settings(approver).get("settings")).summaryTitles(),"the shipped titles until a facility sets its own");
+  assertEquals("invalid_signing_request",code(()->signing.revokeKey(checker,key,reason("SIGNER_LEFT"))),"a code the facility removed is refused");
+  signing.revokeKey(checker,key,reason("SIGNER_RETIRED"));assertEquals("AUTHOR:VALID",states(d).getFirst());assertNull(service.document(checker,d.id()).get("printRefusal"));
+  assertEquals("signer_credential_decided",code(()->signing.revokeKey(approver,key,reason("SIGNER_RETIRED"))));
   signing.revokeKey(approver,key,reason("KEY_COMPROMISE"));assertEquals("AUTHOR:KEY_COMPROMISED",states(d).getFirst());
   assertEquals("document_signature_revoked",service.document(checker,d.id()).get("printRefusal"));
  }
@@ -234,7 +241,10 @@ final class M31NativeSigningPgTest {
   assertTrue(((String)service.release(checker,d.id(),release).get("html")).contains("Hôpital synthétique"));
   for(int minutes:List.of(0,61))assertEquals("invalid_signing_settings",code(()->signing.savePrintSettings(approver,new PrintSettingsRequest(2L,new SigningSettings.Print(plain,minutes),UUID.randomUUID()))));
   for(var bad:List.of(new SigningSettings(true,true,366,List.of(),List.of()),new SigningSettings(false,true,9,List.of(),List.of(new SigningSettings.Rule(null,List.of(),List.of("X"),1))),
-    new SigningSettings(true,true,9,List.of(),List.of(new SigningSettings.Rule(null,List.of(),List.of(),6))),new SigningSettings(true,true,9,List.of("a b"),List.of())))
+    new SigningSettings(true,true,9,List.of(),List.of(new SigningSettings.Rule(null,List.of(),List.of(),6))),new SigningSettings(true,true,9,List.of("a b"),List.of()),
+    new SigningSettings(true,true,9,List.of(),List.of(),List.of("SIGNER_LEFT"),null),new SigningSettings(true,true,9,List.of(),List.of(),null,List.of()),
+    new SigningSettings(true,true,9,List.of(),List.of(),null,List.of("lower case")),
+    new SigningSettings(true,true,9,List.of(),List.of(),null,null,List.of()),new SigningSettings(true,true,9,List.of(),List.of(),null,null,List.of("x"))))
    assertEquals("invalid_signing_settings",code(()->save(approver,bad)));
  }
  @Test void aChangeOfWhoSignsCountsOnlyAfterADifferentOfficerApprovesThatVersion(){

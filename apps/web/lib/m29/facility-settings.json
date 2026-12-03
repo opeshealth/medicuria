@@ -200,6 +200,26 @@
   }
  },
  {
+  "key": "m02.staffResourceMap",
+  "module": "M02",
+  "labelEn": "Staff to bookable resource",
+  "labelFr": "Personnel vers ressource réservable",
+  "type": "object",
+  "default": {},
+  "scope": "facility",
+  "ownerService": "scheduling-core",
+  "readApi": "GET /api/v1/scheduling/staff-resources",
+  "writeApi": "POST /api/v1/scheduling/staff-resources",
+  "screenId": "M02-S01",
+  "permission": "m02:facility_settings",
+  "effect": "immediate",
+  "basis": "Maps an M24 staff id to the roster-bound resource whose shifts it supplies. Empty by default: nothing is ingested and roster-bound resources stay unbookable.",
+  "state": "working",
+  "web": {
+   "read": "/api/scheduling/proxy/staff-resources"
+  }
+ },
+ {
   "key": "m03.acuityPolicy",
   "module": "M03",
   "labelEn": "Triage acuity policy",
@@ -3058,6 +3078,81 @@
   "clinical": false,
   "web": {
    "read": "/api/operations/proxy/M31/retention/catalogue"
+  }
+ },
+ {
+  "key": "m31.keyRevocationReasons",
+  "module": "M31",
+  "labelEn": "Key revocation reasons",
+  "labelFr": "Motifs de révocation de clé",
+  "type": "string[]",
+  "default": [
+   "SIGNER_LEFT",
+   "REPLACED",
+   "PRIVILEGE_ENDED",
+   "KEY_COMPROMISE"
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/operations/proxy/M31/signing-settings",
+  "writeApi": "POST /api/operations/proxy/M31/signing-settings",
+  "screenId": "M31-S05",
+  "permission": "m31:approve",
+  "effect": "immediate",
+  "basis": "Two-person approved. KEY_COMPROMISE is always required. Engineering starting values.",
+  "allowed": "^[A-Z][A-Z0-9_]{2,39}$",
+  "state": "working",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m31.signatureRevocationReasons",
+  "module": "M31",
+  "labelEn": "Signature revocation reasons",
+  "labelFr": "Motifs de révocation de signature",
+  "type": "string[]",
+  "default": [
+   "SIGNED_IN_ERROR",
+   "WRONG_CONTENT",
+   "WRONG_PERSON",
+   "SIGNER_NOT_AUTHORISED"
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/operations/proxy/M31/signing-settings",
+  "writeApi": "POST /api/operations/proxy/M31/signing-settings",
+  "screenId": "M31-S05",
+  "permission": "m31:approve",
+  "effect": "immediate",
+  "basis": "Two-person approved. Engineering starting values.",
+  "allowed": "^[A-Z][A-Z0-9_]{2,39}$",
+  "state": "working",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "m31.dischargeSummaryTitles",
+  "module": "M31",
+  "labelEn": "Discharge summary titles",
+  "labelFr": "Titres du résumé de sortie",
+  "type": "string[]",
+  "default": [
+   "Discharge summary",
+   "Résumé de sortie"
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/operations/proxy/M31/signing-settings",
+  "writeApi": "POST /api/operations/proxy/M31/signing-settings",
+  "screenId": "M31-S05",
+  "permission": "m31:approve",
+  "effect": "immediate",
+  "basis": "Printed titles, EN then FR. Two-person approved.",
+  "state": "working",
+  "web": {
+   "read": ""
   }
  },
  {

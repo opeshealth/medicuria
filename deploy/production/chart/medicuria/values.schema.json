@@ -476,6 +476,19 @@
     }
    }
   },
+  "nativeSigning": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["enabled", "kekId", "kekIds", "attestationKeys"],
+   "properties": {
+    "enabled": {"type": "boolean"},
+    "kekId": {"type": "string", "pattern": "^[A-Za-z0-9_-]{0,40}$"},
+    "kekIds": {"type": "array", "maxItems": 6, "uniqueItems": true, "items": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,40}$"}},
+    "attestationKeys": {"type": "array", "maxItems": 6, "items": {"type": "object", "additionalProperties": false, "required": ["keyId", "pem"], "properties": {"keyId": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,40}$"}, "pem": {"type": "string", "pattern": "^-----BEGIN PUBLIC KEY-----"}}}}
+   },
+   "if": {"properties": {"enabled": {"const": true}}},
+   "then": {"properties": {"kekId": {"minLength": 1}, "kekIds": {"minItems": 1}, "attestationKeys": {"minItems": 1}}}
+  },
   "identityProof": {
    "type": "object",
    "additionalProperties": false,

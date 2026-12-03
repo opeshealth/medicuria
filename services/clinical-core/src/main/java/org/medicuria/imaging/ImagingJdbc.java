@@ -567,13 +567,14 @@ public final class ImagingJdbc {
   if(w==null)return null;
   long revision=((Number)w.get("revision")).longValue();
   if("ABSENT".equals(w.get("wanted")))return new Claim(request,lease,revision,null);
-  var e=one(c,"SELECT r.accession_number,r.patient_id,r.modality_code,r.procedure_code,r.procedure_display,b.resource_ref,b.starts_at,d.legal_name,d.date_of_birth FROM imaging_requests r"
+  var e=one(c,"SELECT r.accession_number,r.patient_id,r.modality_code,r.procedure_code,r.procedure_display,b.resource_ref,b.starts_at,d.legal_name,d.date_of_birth,d.administrative_sex FROM imaging_requests r"
    +" JOIN imaging_bookings b ON b.tenant_id=r.tenant_id AND b.facility_id=r.facility_id AND b.request_id=r.request_id AND b.status='ACTIVE'"
    +" LEFT JOIN patient_registration_demographics d ON d.tenant_id=r.tenant_id AND d.patient_id=r.patient_id WHERE r.request_id=?",request);
   if(e==null)throw new ImagingRefusal("illegal_state");
   UUID patient=uid(e.get("patientId"));
   return new Claim(request,lease,revision,new ModalityWorklistPort.WorklistEntry(request,str(e.get("accessionNumber")),patient,externalIds(c,patient),str(e.get("legalName")),
-   e.get("dateOfBirth")==null?null:java.time.LocalDate.parse(str(e.get("dateOfBirth"))),str(e.get("modalityCode")),str(e.get("procedureCode")),str(e.get("procedureDisplay")),str(e.get("resourceRef")),Instant.parse(str(e.get("startsAt")))));
+   e.get("dateOfBirth")==null?null:java.time.LocalDate.parse(str(e.get("dateOfBirth"))),
+   e.get("administrativeSex")==null?null:org.medicuria.registration.RegistrationDraft.AdministrativeSex.fromCode(str(e.get("administrativeSex"))),str(e.get("modalityCode")),str(e.get("procedureCode")),str(e.get("procedureDisplay")),str(e.get("resourceRef")),Instant.parse(str(e.get("startsAt")))));
  }
  /** "confirmed", "nothing_to_do" or the reason the worklist server could not be brought up to date. A newer booking during the call keeps the entry unconfirmed. */
  private String deliver(TrustedAccessContext a,UUID request){

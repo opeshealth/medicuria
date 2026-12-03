@@ -33,7 +33,7 @@ export function DocumentSigningPanel(){
  const [reference,setReference]=useState("");
  const [why,setWhy]=useState("");
  const [countersigning,setCountersigning]=useState(false);
- const [signatures,setSignatures]=useState<SignatureRow[]>([]);
+ const [signatures,setSignatures]=useState<SignatureRow[]>([]),[reasons,setReasons]=useState<string[]|undefined>();
  const [busy,setBusy]=useState(false);
  const [notice,setNotice]=useState("");
  const pending=useRef<Pending|null>(null);
@@ -50,7 +50,7 @@ export function DocumentSigningPanel(){
   setSelected(id);setDetail(null);setSignatures([]);pending.current=null;clear();
   if(!id)return;
   try{const d=await call<ArchiveDetail>("M31/documents/"+id);if(mine===epoch.current)setDetail(d);
-   const found=await call<{signatures:SignatureRow[]}>("M31/documents/"+id+"/signatures").catch(()=>null);if(mine===epoch.current)setSignatures(found?.signatures??[]);}
+   const found=await call<{signatures:SignatureRow[];revocationReasons?:string[]}>("M31/documents/"+id+"/signatures").catch(()=>null);if(mine===epoch.current){setSignatures(found?.signatures??[]);setReasons(found?.revocationReasons);}}
   catch(e){if(mine===epoch.current)setNotice(reason(e instanceof Error?e.message:"",STRINGS[locale]));}
  },[locale]);
  const show=async(mine:number,d:Stored)=>{
@@ -154,7 +154,7 @@ export function DocumentSigningPanel(){
     <table className={styles.opsTable}><thead><tr><th scope="col">{t.version}</th><th scope="col">{t.status}</th><th scope="col">{t.digest}</th><th scope="col">{t.recorded}</th></tr></thead>
      <tbody>{detail.versions.map(v=><tr key={v.documentVersion}><td>{v.documentVersion}</td><td>{t[v.disposition]||v.disposition}</td>
       <td title={v.contentDigest}>{v.contentDigest.slice(0,12)}…</td><td>{showTime(v.recordedAt)}</td></tr>)}</tbody></table></div>
-   <SignatureTable rows={signatures} onRevoked={()=>void open(detail.itemId)}/></>}
+   <SignatureTable rows={signatures} reasons={reasons} onRevoked={()=>void open(detail.itemId)}/></>}
   <SignerKeys/>
   <SigningSettings/>
  </section>;

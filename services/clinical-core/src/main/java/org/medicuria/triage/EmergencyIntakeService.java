@@ -50,7 +50,7 @@ public final class EmergencyIntakeService {
   if(!actor.capabilities().contains("triage:intake")||!actor.capabilities().contains("triage:emergency-intake"))throw new SecurityException("emergency intake unavailable");
   byte[] fp=fingerprint(actor,draft,arrivalMode);
   // Emergency: duplicate review is deferred to reconciliation, so the gate is evaluated with review marked as deferred (never auto-merge).
-  var deferred=new RegistrationDraft(draft.legalName(),draft.dateOfBirth(),draft.estimatedAgeYears(),draft.birthInformation(),draft.language(),true);
+  var deferred=new RegistrationDraft(draft.legalName(),draft.dateOfBirth(),draft.estimatedAgeYears(),draft.birthInformation(),draft.language(),true,draft.administrativeSex());
   UUID patientId=UUID.randomUUID(),caseId=UUID.randomUUID();
   var registration=new RegistrationCommand(patientId,commandId,UUID.randomUUID(),fp,deferred,now);
   if(!RegistrationRequestPolicy.allowed(actor,registration,gate.activeFacility(),gate.validShift(),gate.currentGrants(),false,false,now))throw new SecurityException("emergency intake unavailable");

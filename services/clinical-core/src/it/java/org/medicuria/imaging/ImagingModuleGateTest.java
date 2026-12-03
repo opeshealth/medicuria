@@ -59,7 +59,7 @@ final class ImagingModuleGateTest {
   var out=new RefusingPacsViewerPort().launch(a,new PacsViewerPort.StudyReference("000000000001","1.2.3",UUID.randomUUID()));
   assertFalse(out.available());assertEquals("pacs_adapter_not_configured",out.reason());assertTrue(out.launchReference().isEmpty());
   assertEquals("worklist_adapter_not_configured",assertThrows(ImagingRefusal.class,()->new RefusingModalityWorklistPort().publish(a,
-   new ModalityWorklistPort.WorklistEntry(UUID.randomUUID(),"000000000001",UUID.randomUUID(),java.util.Map.of(),"Synthetic Patient",null,"CT","SYN-1","Synthetic","ROOM",Instant.now()))).code());
+   new ModalityWorklistPort.WorklistEntry(UUID.randomUUID(),"000000000001",UUID.randomUUID(),java.util.Map.of(),"Synthetic Patient",null,null,"CT","SYN-1","Synthetic","ROOM",Instant.now()))).code());
  }
 
  @Test void anAbsentPartialOrUnsafeConfigurationKeepsBothSeamsRefusing(){

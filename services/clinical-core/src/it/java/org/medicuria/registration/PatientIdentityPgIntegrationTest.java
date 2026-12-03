@@ -60,6 +60,28 @@ final class PatientIdentityPgIntegrationTest {
   var read=s.read(reg,p);assertEquals(2L,read.get("revision"));assertEquals(1,((List<?>)read.get("history")).size());
  }
 
+ private static RegistrationDraft knownSex(String name,RegistrationDraft.AdministrativeSex sex){return new RegistrationDraft(name,LocalDate.of(1990,5,17),null,RegistrationDraft.BirthInformation.KNOWN,"en",true,sex);}
+ @Test void administrativeSexIsRegisteredKeptInHistoryAndChangedOnAVerifiedRecordOnlyByCorrection()throws Exception{
+  ready();fixtures();var reg=who(ALL);
+  var cmd=new RegistrationCommand(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),new byte[32],knownSex("Mary Seacole",RegistrationDraft.AdministrativeSex.FEMALE),now);
+  assertEquals(RegistrationJdbc.State.COMMITTED,new RegistrationJdbc(scopedFor(new TrustedAccessContext[]{reg})).create(reg,cmd,true,true,true,false,now).state());
+  UUID p=cmd.patientId();var s=svc(reg);
+  assertEquals("female",s.read(reg,p).get("administrativeSex"));
+  UUID first=UUID.randomUUID();
+  assertEquals(2L,s.changeDemographics(reg,first,p,1,knownSex("Mary Seacole",RegistrationDraft.AdministrativeSex.UNKNOWN),false,"DATA_ENTRY_ERROR",now).revision());
+  assertTrue(s.changeDemographics(reg,first,p,1,knownSex("Mary Seacole",RegistrationDraft.AdministrativeSex.UNKNOWN),false,"DATA_ENTRY_ERROR",now).replayed());
+  refused("command_id_reused",()->s.changeDemographics(reg,first,p,1,knownSex("Mary Seacole",RegistrationDraft.AdministrativeSex.OTHER),false,"DATA_ENTRY_ERROR",now));
+  assertEquals("female",str("SELECT administrative_sex FROM patient_demographic_history WHERE patient_id=? AND revision=1",p),"the superseded value is kept");
+  var read=s.read(reg,p);assertEquals("unknown",read.get("administrativeSex"));
+  assertEquals("female",((Map<?,?>)((List<?>)read.get("history")).get(0)).get("administrativeSex"));
+  var checker=who(ALL);assertEquals(3L,svc(checker).verifyIdentity(checker,UUID.randomUUID(),p,2,"evidence:passport-scan-01",now).revision());
+  refused("verified_requires_correction",()->s.changeDemographics(reg,UUID.randomUUID(),p,3,knownSex("Mary Seacole",RegistrationDraft.AdministrativeSex.FEMALE),false,"DATA_ENTRY_ERROR",now));
+  assertEquals(4L,s.changeDemographics(reg,UUID.randomUUID(),p,3,knownSex("Mary Seacole",RegistrationDraft.AdministrativeSex.FEMALE),true,"DATA_ENTRY_ERROR",now).revision());
+  assertEquals("female",str("SELECT administrative_sex FROM patient_registration_demographics WHERE patient_id=?",p));
+  // The database refuses a value outside HL7 AdministrativeGender, whatever the application sends.
+  try(Connection c=admin()){assertThrows(SQLException.class,()->exec(c,"UPDATE patient_registration_demographics SET administrative_sex='F' WHERE patient_id=?",p));}
+ }
+
  @Test void aListedPatientWithoutRecordedDemographicsIsReadableWithoutInventedIdentity()throws Exception{
   ready();fixtures();var reg=who(Set.of("patient:read"));UUID p=UUID.randomUUID();
   try(Connection c=admin()){exec(c,"INSERT INTO patient_master_index(tenant_id,patient_id,home_facility_id,identity_status,revision) VALUES(?,?,?,'PROVISIONAL',1)",tenant,p,fac);}

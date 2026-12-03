@@ -121,4 +121,21 @@ class SchedulingLocalProofIntegrationTest {
   assertThrows(DataAccessException.class,()->store.scoped(clerk,()->run.update("UPDATE medicuria_schedule.patient_proofs SET valid_until=valid_until WHERE proof_id=?",p)));
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_schedule.patient_proofs SET presented_by=? WHERE proof_id=?",key(),p));
  }
+ @Test void anM01MergeOrReversalRevokesEveryProofOfThePatientOnceAndOnlyInThisFacility(){
+  UUID p=redeem(clerk,token(clerk,"BOOK")),p2=redeem(clerk,token(clerk,"WAITLIST"));
+  UUID appt=id(store.book(clerk,key(),new Booking(patient,p,slot(resource(),2))));
+  Actor relay=new Actor(UUID.randomUUID(),cell,fac,Set.of("m02:proof_revoke"));UUID event=key(),k=key();
+  assertEquals("permission_denied",code(()->store.revokePatientProofs(clerk,key(),new ProofRevocation(patient,"PATIENT_MERGED",event))),"a clerk cannot revoke");
+  assertEquals("invalid_revocation",code(()->store.revokePatientProofs(relay,key(),new ProofRevocation(patient,"BECAUSE",event))));
+  var first=store.revokePatientProofs(relay,k,new ProofRevocation(patient,"PATIENT_MERGED",event));
+  assertEquals(Map.of("status","REVOKED","revoked",2),first.body());
+  assertEquals(first.body(),store.revokePatientProofs(relay,k,new ProofRevocation(patient,"PATIENT_MERGED",event)).body(),"the same command answers the same");
+  assertEquals(Map.of("status","DUPLICATE","revoked",0),store.revokePatientProofs(relay,key(),new ProofRevocation(patient,"PATIENT_MERGED",event)).body(),"a redelivered event changes nothing");
+  assertEquals(2,admin.queryForObject("SELECT count(*) FROM medicuria_schedule.patient_proofs WHERE patient_ref=? AND revoked_at IS NOT NULL",Integer.class,patient));
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_schedule.audit_events WHERE aggregate_id=? AND action='REVOKE_PATIENT_MERGED'",Integer.class,event));
+  assertEquals("evidence_unavailable",code(()->store.appointmentAction(clerk,key(),appt,"confirm",new Closure(1,null))),"the booking needs a new proof");
+  // Another facility's relay sees nothing of this one.
+  Actor elsewhere=new Actor(UUID.randomUUID(),cell,UUID.randomUUID(),Set.of("m02:proof_revoke"));
+  assertEquals(Map.of("status","REVOKED","revoked",0),store.revokePatientProofs(elsewhere,key(),new ProofRevocation(patient,"MERGE_REVERSED",key())).body());
+ }
 }
