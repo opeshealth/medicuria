@@ -8,6 +8,7 @@
   {"key": "m35.integration", "table": "medicuria_integration.outbox", "eventId": "id", "eventType": "event_type", "occurredAt": "created_at"},
   {"key": "m26.nutrition", "table": "medicuria_nutrition.outbox", "eventId": "event_id", "eventType": "event_type", "occurredAt": "created_at"},
   {"key": "m38.offline", "table": "medicuria_offline.outbox", "eventId": "event_id", "eventType": "event_type", "occurredAt": "created_at"},
+  {"key": "programmes.exchange", "table": "medicuria_programmes.outbox", "eventId": "event_id", "eventType": "event_type", "occurredAt": "created_at"},
   {"key": "ops.outbox", "table": "medicuria_operations.outbox", "eventId": "event_id", "eventType": "event_type", "occurredAt": "created_at"},
   {"key": "m14.surgery", "table": "medicuria_operations.m14_outbox", "eventId": "event_id", "eventType": "event_type", "occurredAt": "created_at"},
   {"key": "m15.blood", "table": "medicuria_operations.blood_outbox", "eventId": "event_id", "eventType": "event_type", "occurredAt": "created_at"},
@@ -22,6 +23,7 @@
   {"key": "m02.schedule", "table": "medicuria_schedule.outbox", "eventId": "id", "eventType": "event_type", "occurredAt": "created_at"}
  ],
  "excluded": {
+  "medicuria_programmes.outbox_messages": "Signed OHN envelopes with their own receipts; the programme events of medicuria_programmes.outbox are the feed",
   "medicuria_pharmacy.outbox": "M13 is a dark gated build (Issue #71): no analytics feed is authorized for pharmacy events until enablement review decides one",
   "medicuria_analytics.outbox": "M28 itself; feeding it back would loop",
   "medicuria_audit.outbox": "M34 events are evidence bookkeeping, not an operational measure",

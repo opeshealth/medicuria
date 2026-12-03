@@ -1,0 +1,23 @@
+/** Routes of /api/v1/programmes that a signed-in browser may call. Events of owner modules are posted by their relay, never by the browser. */
+const id="[a-fA-F0-9]{8}-(?:[a-fA-F0-9]{4}-){3}[a-fA-F0-9]{12}",code="[A-Za-z0-9_.:-]{1,80}",whole="\d{1,5}",instant="\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z";
+const reads:Record<string,Record<string,string>>={
+ "facility-settings":{},connection:{},policies:{},mappings:{},["mappings/"+id]:{},
+ outbox:{from:instant,to:instant,dataset:code,state:code,correlation:id,page:whole,size:whole},["outbox/"+id]:{},
+ exceptions:{status:code,page:whole,size:whole},inbox:{state:code,page:whole,size:whole},["inbox/"+id]:{},
+ reconciliations:{dataset:code},"report-routes":{},"identity-links":{patient:id}
+};
+const writes=["facility-settings/[a-z][a-z0-9_]{2,59}","connection","connection/"+id+"/(?:handshake|decision|stop)","datasets/[a-z][a-z0-9_.]{2,79}/switch","policies","policies/"+id+"/(?:decision|stop)",
+ "mappings","mappings/"+id+"/(?:test|decision)","exceptions/"+id+"/resolution","inbox/"+id+"/decision","reconciliations","report-routes","report-routes/"+id+"/decision","identity-links","identity-links/"+id+"/decision"];
+const full=(pattern:string,value:string)=>new RegExp("^(?:"+pattern+")$").test(value);
+export function safeSegments(parts:unknown):parts is string[]{
+ return Array.isArray(parts)&&parts.length>=1&&parts.length<=3&&parts.every(x=>typeof x==="string"&&/^[A-Za-z0-9_.-]{1,80}$/.test(x)&&!/^\.+$/.test(x));
+}
+export function allowed(method:"GET"|"POST",path:string):boolean{
+ return (method==="GET"?Object.keys(reads):writes).some(p=>full(p,path));
+}
+export function query(method:"GET"|"POST",path:string,q:URLSearchParams):URLSearchParams|null{
+ const rules=method==="GET"?reads[Object.keys(reads).find(p=>full(p,path))??""]??{}:{};
+ const out=new URLSearchParams();
+ for(const [k,v] of q){if(!Object.hasOwn(rules,k)||out.has(k)||!full(rules[k],v))return null;out.set(k,v);}
+ return out;
+}

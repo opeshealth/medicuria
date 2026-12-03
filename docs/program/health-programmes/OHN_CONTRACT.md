@@ -1,0 +1,122 @@
+# What OHN must offer to Medicuria
+
+For the OHN team. Source: specification OPES-MEDICURIA-OHN-NHP-003 v2.0, sections 9 to 11, and a read of the OHN source at commit `db73e020c1` on 3 December 2026.
+Nothing was changed or called in OHN. Medicuria was tested only against a peer inside its own test tree. A live test with OHN has not been done.
+
+Machine form of the specification paths: `contracts/openapi/medicuria-ohn-exchange-v1.yaml`.
+
+## 1. What OHN accepts today
+
+| Need | OHN module | Path below `/api/ohn/v1` | State |
+|---|---|---|---|
+| Publish an event | OHN-24 | `POST /events` | Present. Used by destination profile `ohn_event`. |
+| Register the event schema first | OHN-24 | `POST /event-schemas` | Present. An OHN integration engineer registers the 7 outbound schemas of section 5. |
+| Read feedback | OHN-24 | `POST /subscriptions/{id}/pull` | Path, role and `limit` confirmed. The answer shape was not in the copied files. See section 4. |
+| Confirm storage of a delivery | OHN-24 | `POST /deliveries/{id}/acknowledge` | Present. It takes no business result. |
+| Claims and prior authorisation | OHN-51 | own routes | Present in OHN. Not used by this foundation; UHC decides. |
+| Eligibility | OHN-30 | own routes | Not used by this foundation; UHC decides. |
+| FHIR R4 | OHN-21, OHN-41 | `/fhir/R4` | Not used by this foundation. |
+| HL7 v2 | OHN-22 | `POST /legacy/messages` | Not used. Role `integration_engineer`, purpose `legacy_integration`. |
+| Case reports from a hospital | OHN-56 | none | **Missing.** OHN-56 counts by pulling OHN-11, OHN-09 and OHN-10 (its ADR 0001). The ADR names OHN-24 as a later push path. |
+| Specification exchange paths | none | `/api/health-exchange/v1` | **Missing.** |
+
+## 2. Identity
+
+Medicuria uses the client credentials grant at the token address of the connection. The client authenticates with HTTP Basic.
+The form also carries `role`, `purpose`, `jurisdiction` and `organization`. **To confirm by OHN:** the token service must accept these four values or fix them for the client. The OHN token service was not in the copied files.
+
+The token must hold subject, jurisdiction and organization as UUIDs (versions 1 to 8), and role and purpose. OHN-24 checks role and purpose together:
+
+| Use | Role | Purpose | Allows |
+|---|---|---|---|
+| Publish | `event_publisher` | `event_publication` | `POST /events` only |
+| Feedback | `event_subscriber` | `event_consumption` | pull and acknowledge only |
+
+So Medicuria asks for two tokens. Role and purpose are settings of the connection, not code.
+
+Settings that the hospital enters on X-F-P01: base address, token address, issuer code of OHN, client id, jurisdiction id, organization id, OHN facility id, source system id, the two roles and purposes, subscription id, authority epoch, dataset scope and the names of the secrets. Two people approve a change. The secrets stay in the secret store. Example host: `https://ohn.example.org/api/ohn/v1`.
+
+The handshake sends `POST /events` with `{}`. OHN-24 answers 422 only after it accepted the token, the role and the purpose. Nothing is stored.
+
+## 3. Envelope
+
+Medicuria builds the section 11 envelope once and freezes its bytes at the first transmission. Each resend has the same bytes.
+
+| Field | Content |
+|---|---|
+| `schema_version` | semantic version, for example `1.0.0` |
+| `event_id` | UUID, never reused |
+| `event_type` | dataset code of section 5 |
+| `source_system` | `{source system id given by OHN}/{Medicuria module}` |
+| `source_record_ref`, `aggregate_type`, `aggregate_ref` | opaque references |
+| `aggregate_version` | integer, rises by one for each change of the record |
+| `supersedes_event_id` | needed for `correct` and `retract` |
+| `operation` | `upsert`, `correct` or `retract` |
+| `tenant_ref`, `jurisdiction_ref`, `facility_ref` | ids given by OHN |
+| `authority_epoch` | epoch of the connection; for a report, epoch of the reporting route |
+| `purpose`, `legal_basis_ref`, `policy_version` | from the approved sharing policy |
+| `observed_at`, `recorded_at` | RFC 3339 in UTC |
+| `correlation_id`, `causation_id` | UUID; causation is optional |
+| `payload_digest` | SHA-256 hex of the canonical payload |
+| `signature_ref` | `{key name};ed25519;{base64 signature}` |
+| `payload` | only the fields of section 5 that the policy allows |
+
+**Canonical JSON:** UTF-8, keys in ascending order, no white space, escapes only for `"`, `\` and control characters (`\u00xx`), integers only. Decimals, money and quantities with decimals are text.
+**Signature:** Ed25519 over the canonical envelope without `signature_ref`. The public keys are exchanged outside this interface.
+
+### As an OHN-24 event (`ohn_event`)
+
+| OHN-24 field | Value |
+|---|---|
+| `event_type`, `schema_version` | as in the envelope |
+| `occurred_at` | `observed_at` |
+| `aggregate_id` | name-based UUID of `source_system`, `aggregate_type` and `aggregate_ref`, joined by a vertical bar |
+| `aggregate_version`, `correlation_id` | as in the envelope |
+| `causation_id` | envelope value, or `event_id` when there is none, because OHN-24 requires it |
+| `data_classification` | from the sharing policy. **To confirm by OHN:** the list of values. Only `phi` was seen. |
+| `payload` | the complete signed envelope |
+| `source_system_id` | source system id given by OHN |
+| `source_event_id` | `event_id` |
+
+The body is at most 512 KiB and has no other key. OHN-24 must treat `source_system_id` plus `source_event_id` as the duplicate key: 201 for a new event, 200 with `duplicate: true` for the same event.
+
+## 4. Receipt, feedback, reconciliation
+
+| Answer | Medicuria state |
+|---|---|
+| OHN-24 201 or 200 duplicate | `received`. It proves storage, not use. |
+| Section 11 receipt `applied` with the same `event_id`, `digest` and `applied_version` | `applied` |
+| `rejected` | `rejected`, with an exception |
+| `quarantined` | `quarantined`, with an exception |
+| No answer, or an unreadable 2xx | `unknown`; the same bytes are sent again |
+| 401, 408, 425, 429, 5xx | retry with growing waits; `Retry-After` is obeyed |
+| Other 3xx or 4xx | `quarantined`; redirects are not followed |
+
+**Feedback.** Medicuria polls; it opens no public port. Expected pull answer: `{"deliveries":[{"delivery_id":"...","event":{"payload":{ envelope }}}]}`. Any other shape is refused and nothing is acknowledged. **To confirm by OHN.**
+A received envelope must come from the issuer code of the connection (`{issuer}` or `{issuer}/{module}`), name the same tenant, jurisdiction, facility and epoch, carry a correct digest and signature, and follow the order 1, 2, 3 for each record. Otherwise it is quarantined.
+On OHN-24 the acknowledgement means stored in the Medicuria inbox. The decision of the local owner cannot be returned there.
+
+**Reconciliation.** OHN-24 has no comparison. Medicuria offers the same events again and counts the duplicates. The result is `STORED_ONLY`, never `RECONCILED`. An event that OHN had lost is stored again by this and raised as an exception.
+
+## 5. Datasets
+
+Outbound, so OHN registers their schemas: `clinical.diagnostic.verified.v1`, `clinical.diagnostic.corrected.v1`, `surveillance.case.revised.v1`, `programme.intervention.recorded.v1`, `report.snapshot.approved.v1`, `report.snapshot.revised.v1`, `claims.claim.submitted.v1`.
+
+Inbound: `claims.claim.adjudicated.v1`, `coverage.eligibility.decided.v1`, `coverage.reservation.changed.v1`, `finance.settlement.confirmed.v1`, `finance.settlement.reversed.v1`, `surveillance.task.assigned.v1`, `surveillance.task.feedback.v1`, `policy.pack.published.v1`.
+
+The exact fields are in `Domain.java` of `services/programmes-core` and come from section 11. The specification names the task events `surveillance.task.assigned.v1 / feedback.v1`; Medicuria reads the second as `surveillance.task.feedback.v1`. OHN-24 event names allow this form.
+
+## 6. What OHN must add
+
+1. Confirm the token request, the classification values and the pull answer (sections 2 to 4).
+2. Register the outbound schemas and give each hospital its client, ids, subscription and public key.
+3. A subscriber in OHN-56 that takes `surveillance.case.revised.v1` and `clinical.diagnostic.*`, so a hospital push reaches the case table without double counting the present pull.
+4. Consumers for `programme.intervention.recorded.v1` and `report.snapshot.*`.
+5. A business receipt for each event (`applied`, `rejected`, `quarantined`). OHN-24 tells a publisher only that the event was stored.
+6. The signed feedback events of section 5, published in order for each record.
+7. A comparison of ids, digests and applied versions for a dataset and a period.
+8. A business answer to feedback: applied or refused.
+9. Points 5 to 8 exist together when OHN serves the specification paths in `contracts/openapi/medicuria-ohn-exchange-v1.yaml`. The hospital then changes the destination profile to `health_exchange_v1`. No Medicuria release is needed for that.
+10. An identity link event type. The specification has none, so identity links stay local.
+
+Destination profile `disabled` is the first choice on X-F-P01 and can never be activated. With no active connection Medicuria reports `not configured`, local work continues and messages wait.

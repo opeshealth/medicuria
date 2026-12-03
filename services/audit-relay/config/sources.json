@@ -9,6 +9,7 @@
   {"key": "m35.integration", "service": "integration-management-core", "table": "medicuria_integration.audit_events", "eventId": "id", "actor": "actor_id", "action": "action", "occurredAt": "created_at"},
   {"key": "m26.nutrition", "service": "nutrition-core", "table": "medicuria_nutrition.audit_events", "eventId": "event_id", "actor": "actor_id", "action": "action", "occurredAt": "occurred_at"},
   {"key": "m38.offline", "service": "offline-sync-core", "table": "medicuria_offline.audit_events", "eventId": "event_id", "actor": "actor_id", "action": "action", "occurredAt": "occurred_at"},
+  {"key": "programmes.exchange", "service": "programmes-core", "table": "medicuria_programmes.audit_events", "eventId": "event_id", "actor": "actor_id", "action": "action", "occurredAt": "occurred_at"},
   {"key": "ops.audit", "service": "operations-core", "table": "medicuria_operations.audit_events", "eventId": "event_id", "actor": "actor_id", "action": "action", "occurredAt": "occurred_at"},
   {"key": "m27.mortuary", "service": "operations-core", "table": "medicuria_operations.mortuary_audit_events", "eventId": "event_id", "actor": "actor_id", "action": "action", "occurredAt": "occurred_at"},
   {"key": "m23.procurement-policy", "service": "operations-core", "table": "medicuria_operations.procurement_policy_audit", "eventId": "audit_id", "actor": "actor_id", "action": "event", "occurredAt": "occurred_at"},
