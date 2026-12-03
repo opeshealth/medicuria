@@ -52,7 +52,7 @@ test("transfer and discharge inputs stay closed and bounded",async()=>{
  assert.equal(c.calls.length,0);
 });
 
-const row={patientId:P,caseId:E,stage:"WAITING",revision:2,station:null,assignee:null,arrivedAt:"2026-11-09T10:00:00Z",paused:false,safetyHold:false,manualEscalation:false};
+const row={patientId:P,caseId:E,stage:"WAITING",revision:2,station:null,assignee:null,arrivedAt:"2026-11-09T10:00:00Z",paused:false,safetyHold:false,manualEscalation:false,emergency:false,firstLook:null,paymentState:null,paymentCheckedAt:null};
 const queueReq=q=>new Request(WEB+"/api/clinical/triage/facility-queue"+q);
 const QUEUE=["patient:view","triage:queue"];
 test("facility queue passes the row's patient through and keeps truncation honest",async()=>{

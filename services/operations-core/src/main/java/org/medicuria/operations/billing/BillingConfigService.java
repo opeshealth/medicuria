@@ -21,6 +21,7 @@ public class BillingConfigService {
   "tax-rates",new Kind("m19_tax_rates","code",false),
   "charge-codes",new Kind("m19_charge_codes","code",false),
   "tariff-prices",new Kind("m19_tariff_prices","price_id",true),
+  "clearance-policies",new Kind("m19_clearance_policies","policy_id",true),
   "tender-types",new Kind("m19_tender_types","code",false));
  private final BillingCore core;
  public BillingConfigService(BillingCore core){this.core=core;}
@@ -47,6 +48,7 @@ public class BillingConfigService {
    case "tax-rates"->Body.of(raw,"code","rateBp","basisRef");
    case "charge-codes"->Body.of(raw,"code","description","currency","taxCode","revenueAccountCode","codeSystem");
    case "tariff-prices"->Body.of(raw,"chargeCode","currency","unitPriceMinor","effectiveFrom","effectiveUntil","basisRef");
+   case "clearance-policies"->Body.of(raw,"routineCheck","acceptInsurance","acceptCredit","acceptExemption","maxCoverageDays","creditCurrency","maxCreditMinor","basisRef");
    default->Body.of(raw,"code","kind","requiresGateway","ledgerAccountCode");
   };
   String req=BillingCore.fingerprint("config.create:"+kindName,"body",new TreeMap<>(raw));
@@ -85,6 +87,13 @@ public class BillingConfigService {
       java.sql.Timestamp.from(b.instant("effectiveFrom")),b.optInstant("effectiveUntil")==null?null:java.sql.Timestamp.from(b.optInstant("effectiveUntil")),
       b.text("basisRef",160),a.actor());
     }
+    case "clearance-policies"->{
+     UUID id=UUID.randomUUID();key=id;
+     String cur=b.optText("creditCurrency",3);Long max=b.optMinor("maxCreditMinor");
+     if((cur==null)!=(max==null)||max!=null&&(max==0||!cur.matches("[A-Z]{3}")))throw BillingException.bad("invalid_maxCreditMinor");
+     core.jdbc.update("INSERT INTO medicuria_operations.m19_clearance_policies(cell_id,facility_id,policy_id,routine_check,accept_insurance,accept_credit,accept_exemption,max_coverage_days,credit_currency,max_credit_minor,basis_ref,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+      a.cell(),a.facility(),id,b.optBool("routineCheck",true),b.optBool("acceptInsurance",true),b.optBool("acceptCredit",true),b.optBool("acceptExemption",true),b.integer("maxCoverageDays",1,366),cur,max,b.text("basisRef",160),a.actor());
+    }
     default->{
      key=b.code("code");
      core.jdbc.update("INSERT INTO medicuria_operations.m19_tender_types(cell_id,facility_id,code,kind,requires_gateway,ledger_account_code,created_by) VALUES(?,?,?,?,?,?,?)",
@@ -107,6 +116,8 @@ public class BillingConfigService {
    if(a.actor().equals(row.get("created_by")))throw BillingException.denied("maker_checker_violation");
    switch(kindName){
     case "ledger-accounts","currencies","tax-rates"->{}
+    // one policy applies at a time: the approved one replaces its predecessor in the same transaction
+    case "clearance-policies"->core.jdbc.update("UPDATE medicuria_operations.m19_clearance_policies SET status='RETIRED',retired_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND status='ACTIVE'",a.cell(),a.facility());
     case "system-accounts"->requireActive(a,"m19_ledger_accounts","code",row.get("account_code"),"ledger_account_not_active");
     case "charge-codes"->{
      requireActive(a,"m19_currencies","code",row.get("currency"),"currency_not_active");

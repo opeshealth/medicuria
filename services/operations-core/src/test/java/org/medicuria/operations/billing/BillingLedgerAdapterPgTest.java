@@ -46,7 +46,7 @@ final class BillingLedgerAdapterPgTest {
   var core=new BillingCore(jdbc,JsonMapper.builder().build(),tm,"medicuria_operations_runtime");
   var billing=new BillingService(core);
   var api=new BillingApi(new BillingAdmission(jdbc,tm),new BillingConfigService(core),billing,
-   new CashierService(core,billing,new StaticListableBeanFactory().getBeanProvider(PaymentGateway.class)));
+   new CashierService(core,billing,new StaticListableBeanFactory().getBeanProvider(PaymentGateway.class)),new BillingPrintService(core,billing),billing.clearance);
   return MockMvcBuilders.standaloneSetup(api).setControllerAdvice(new BillingErrors(),new OperationsErrors())
    .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
  }

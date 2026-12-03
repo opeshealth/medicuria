@@ -5,8 +5,9 @@ import java.util.*;
 import java.util.function.*;
 /** Security-filtered read projections only; not a cache, HTTP handler or authorized replacement for PostgreSQL RLS. */
 public final class TriageReadService {
- public record Summary(UUID id,TriageCase.Stage stage,UUID station,UUID assignee,int revision,Instant arrivedAt,boolean paused,boolean safetyHold,boolean manuallyEscalated){}
- private Summary project(TriageCase c){return new Summary(c.id(),c.stage(),c.station(),c.assignee(),c.revision(),c.arrivedAt(),c.paused(),c.safetyHold(),c.escalationReason()!=null);}
+ public record Summary(UUID id,TriageCase.Stage stage,UUID station,UUID assignee,int revision,Instant arrivedAt,boolean paused,boolean safetyHold,boolean manuallyEscalated,String firstLook,String paymentState,Instant paymentCheckedAt,boolean emergency){}
+ private Summary project(TriageCase c){return new Summary(c.id(),c.stage(),c.station(),c.assignee(),c.revision(),c.arrivedAt(),c.paused(),c.safetyHold(),c.escalationReason()!=null,
+  c.metadata().get("firstLook"),c.metadata().get("paymentState"),c.metadata().containsKey("paymentCheckedAt")?Instant.parse(c.metadata().get("paymentCheckedAt")):null,TriageQueueService.emergency(c));}
  private boolean allowed(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,Instant now){
   if(c==null)return false;
   return ClinicalAccessPolicy.authorize(a,e,c.tenant(),c.facility(),c.patient(),"triage:read",now)==ClinicalAccessPolicy.Decision.ALLOWED;

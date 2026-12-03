@@ -15,7 +15,8 @@ import org.medicuria.operations.domain.OperationWorkflow;
 @Service
 public class BillingService implements BillingLedgerPort {
  private final BillingCore core;
- public BillingService(BillingCore core){this.core=core;}
+ final PaymentClearance clearance;
+ public BillingService(BillingCore core){this.core=core;this.clearance=new PaymentClearance(core);}
 
  static final String INVOICE_SQL="SELECT i.invoice_id AS \"invoiceId\",i.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",a.encounter_ref AS \"encounterRef\","+
   "i.status,i.invoice_number AS \"invoiceNumber\",i.currency,i.subtotal_minor AS \"subtotalMinor\",i.tax_minor AS \"taxMinor\",i.total_minor AS \"totalMinor\","+
@@ -27,16 +28,17 @@ public class BillingService implements BillingLedgerPort {
  // ------------------------------------------------------------------ accounts
  public Map<String,Object> openAccount(Cmd c,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:capture");
-  Body b=Body.of(raw,"patientRef","encounterRef","currency");
+  Body b=Body.of(raw,"patientRef","encounterRef","visitRef","currency");
   return core.command(c,BillingCore.fingerprint("account.open","body",new TreeMap<>(raw)),()->{
    String cur=b.currency("currency");
    if(!active(a,"m19_currencies","code",cur))throw BillingException.notConfigured("currency_not_configured");
    UUID id=UUID.randomUUID();
    try{
-    core.jdbc.update("INSERT INTO medicuria_operations.m19_accounts(cell_id,facility_id,account_id,patient_ref,encounter_ref,currency,created_by) VALUES(?,?,?,?,?,?,?)",
-     a.cell(),a.facility(),id,b.uuid("patientRef"),b.optUuid("encounterRef"),cur,a.actor());
+    core.jdbc.update("INSERT INTO medicuria_operations.m19_accounts(cell_id,facility_id,account_id,patient_ref,encounter_ref,visit_ref,currency,created_by) VALUES(?,?,?,?,?,?,?,?)",
+     a.cell(),a.facility(),id,b.uuid("patientRef"),b.optUuid("encounterRef"),b.optUuid("visitRef"),cur,a.actor());
    }catch(org.springframework.dao.DuplicateKeyException e){throw BillingException.conflict("account_already_open");}
    core.event(c,"ACCOUNT",id,"OPENED",null,"OPEN",null,Map.of("currency",cur));
+   clearance.recalculate(c,id);
    return Map.of("accountId",id.toString(),"status","OPEN","currency",cur,"version",1);
   });
  }
@@ -57,7 +59,7 @@ public class BillingService implements BillingLedgerPort {
  }
  public List<Map<String,Object>> accounts(OperationWorkflow.Actor a,String status,int limit){
   a.require("m19:read");limit(limit);
-  return core.scoped(a,()->core.jdbc.queryForList("SELECT a.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",a.encounter_ref AS \"encounterRef\",a.currency,a.status,a.version,a.created_at AS \"createdAt\","+
+  return core.scoped(a,()->core.jdbc.queryForList("SELECT a.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",a.encounter_ref AS \"encounterRef\",a.visit_ref AS \"visitRef\",a.currency,a.status,a.version,a.created_at AS \"createdAt\","+
    "(SELECT COALESCE(sum(c.net_minor+c.tax_minor),0) FROM medicuria_operations.m19_charges c WHERE c.cell_id=a.cell_id AND c.facility_id=a.facility_id AND c.account_id=a.account_id AND c.status IN('POSTED','INVOICED')) AS \"chargedMinor\" "+
    "FROM medicuria_operations.m19_accounts a WHERE a.cell_id=? AND a.facility_id=? AND (?::text IS NULL OR a.status=?) ORDER BY a.created_at DESC,a.account_id LIMIT ?",
    a.cell(),a.facility(),status,status,limit));
@@ -107,6 +109,7 @@ public class BillingService implements BillingLedgerPort {
      b.code("sourceKind"),b.text("sourceRef",120),a.actor());
    }catch(org.springframework.dao.DuplicateKeyException e){throw BillingException.conflict("charge_already_captured");}
    core.event(c,"CHARGE",id,"CALCULATED",null,"CALCULATED",null,Map.of("netMinor",net,"taxMinor",tax));
+   clearance.recalculate(c,accountId);
    return Map.of("chargeId",id.toString(),"status","CALCULATED","unitPriceMinor",unit,"netMinor",net,"taxMinor",tax,"version",1);
   });
  }
@@ -127,6 +130,7 @@ public class BillingService implements BillingLedgerPort {
    core.jdbc.update("UPDATE medicuria_operations.m19_charges SET discount_minor=?,discount_basis_ref=?,discount_approved_by=?,net_minor=?,tax_minor=?,version=version+1 "+
     "WHERE cell_id=? AND facility_id=? AND charge_id=?",disc,disc==0?null:b.text("basisRef",160),disc==0?null:a.actor(),net,tax,a.cell(),a.facility(),chargeId);
    core.event(c,"CHARGE",chargeId,"DISCOUNT_APPLIED","CALCULATED","CALCULATED",null,Map.of("discountMinor",disc));
+   clearance.recalculate(c,(UUID)ch.get("account_id"));
    return Map.of("chargeId",chargeId.toString(),"status","CALCULATED","netMinor",net,"taxMinor",tax);
   });
  }
@@ -168,6 +172,7 @@ public class BillingService implements BillingLedgerPort {
    core.jdbc.update("UPDATE medicuria_operations.m19_charges SET status='REVERSED',reversed_by=?,reversed_at=clock_timestamp(),reverse_reason=?,version=version+1 WHERE cell_id=? AND facility_id=? AND charge_id=?",
     a.actor(),b.text("reason",240),a.cell(),a.facility(),chargeId);
    core.event(c,"CHARGE",chargeId,"REVERSED","POSTED","REVERSED","m19.charge.reversed",Map.of("accountId",ch.get("account_id").toString()));
+   clearance.recalculate(c,(UUID)ch.get("account_id"));
    return Map.of("chargeId",chargeId.toString(),"status","REVERSED");
   });
  }
@@ -293,6 +298,7 @@ public class BillingService implements BillingLedgerPort {
    }catch(org.springframework.dao.DuplicateKeyException e){throw BillingException.conflict("dispute_already_open");}
    core.jdbc.update("UPDATE medicuria_operations.m19_invoices SET dispute_open=true,version=version+1 WHERE cell_id=? AND facility_id=? AND invoice_id=?",a.cell(),a.facility(),invoiceId);
    core.event(c,"DISPUTE",id,"RAISED",null,"OPEN","m19.dispute.raised",Map.of("invoiceId",invoiceId.toString()));
+   clearance.recalculateInvoice(c,invoiceId);
    return Map.of("disputeId",id.toString(),"status","OPEN");
   });
  }
@@ -313,6 +319,7 @@ public class BillingService implements BillingLedgerPort {
     outcome,a.actor(),b.text("resolutionRef",160),a.cell(),a.facility(),disputeId);
    core.jdbc.update("UPDATE medicuria_operations.m19_invoices SET dispute_open=false,version=version+1 WHERE cell_id=? AND facility_id=? AND invoice_id=?",a.cell(),a.facility(),invoiceId);
    core.event(c,"DISPUTE",disputeId,"RESOLVED","OPEN",outcome,"m19.dispute.resolved",Map.of("invoiceId",invoiceId.toString(),"outcome",outcome));
+   clearance.recalculateInvoice(c,invoiceId);
    return Map.of("disputeId",disputeId.toString(),"status",outcome);
   });
  }
@@ -391,6 +398,7 @@ public class BillingService implements BillingLedgerPort {
    core.post(a,"PAYER_ALLOCATION","PAYER_ALLOCATION",id,inv.get("currency").toString(),null,List.of(new Line(payer,amountMinor,0),new Line(patient,0,amountMinor)));
    core.jdbc.update("UPDATE medicuria_operations.m19_invoices SET payer_allocated_minor=payer_allocated_minor+?,version=version+1 WHERE cell_id=? AND facility_id=? AND invoice_id=?",amountMinor,a.cell(),a.facility(),invoiceId);
    core.event(c,"PAYER_ALLOCATION",id,"ALLOCATED",null,"ALLOCATED","m19.payer_allocation.allocated",Map.of("invoiceId",invoiceId.toString(),"payerRef",payerRef,"amountMinor",amountMinor));
+   clearance.recalculateInvoice(c,invoiceId);
    return Map.of("allocationId",id.toString());
   });
   return allocation(a,UUID.fromString((String)out.get("allocationId")));
@@ -470,7 +478,7 @@ public class BillingService implements BillingLedgerPort {
     a.actor(),settlementRef,a.cell(),a.facility(),allocationId);
    core.jdbc.update("UPDATE medicuria_operations.m19_invoices SET payer_settled_minor=payer_settled_minor+?,version=version+1 WHERE cell_id=? AND facility_id=? AND invoice_id=?",amt,a.cell(),a.facility(),invoiceId);
    core.event(c,"PAYER_ALLOCATION",allocationId,"SETTLED","ALLOCATED","SETTLED","m19.payer_allocation.settled",Map.of("invoiceId",invoiceId.toString(),"amountMinor",amt));
-   reconcile(c,invoiceId);
+   reconcile(c,invoiceId);clearance.recalculateInvoice(c,invoiceId);
    return Map.of("allocationId",allocationId.toString());
  }
  @Override public AllocationView releasePayerShare(Cmd c,UUID allocationId,String reason){
@@ -487,6 +495,7 @@ public class BillingService implements BillingLedgerPort {
     a.actor(),reason,a.cell(),a.facility(),allocationId);
    core.jdbc.update("UPDATE medicuria_operations.m19_invoices SET payer_allocated_minor=payer_allocated_minor-?,version=version+1 WHERE cell_id=? AND facility_id=? AND invoice_id=?",amt,a.cell(),a.facility(),invoiceId);
    core.event(c,"PAYER_ALLOCATION",allocationId,"RELEASED","ALLOCATED","RELEASED","m19.payer_allocation.released",Map.of("invoiceId",invoiceId.toString(),"amountMinor",amt));
+   clearance.recalculateInvoice(c,invoiceId);
    return Map.of("allocationId",allocationId.toString());
   });
   return allocation(a,allocationId);
@@ -506,7 +515,7 @@ public class BillingService implements BillingLedgerPort {
   catch(EmptyResultDataAccessException e){throw BillingException.notFound("not_found");}
  }
  private Map<String,Object> account(OperationWorkflow.Actor a,UUID id,boolean lock){
-  try{return core.jdbc.queryForMap("SELECT * FROM medicuria_operations.m19_accounts WHERE cell_id=? AND facility_id=? AND account_id=?"+(lock?" FOR UPDATE":""),a.cell(),a.facility(),id);}
+  try{return core.jdbc.queryForMap("SELECT * FROM medicuria_operations.m19_accounts WHERE cell_id=? AND facility_id=? AND account_id=?"+(lock?" FOR NO KEY UPDATE":""),a.cell(),a.facility(),id);}
   catch(EmptyResultDataAccessException e){throw BillingException.notFound("not_found");}
  }
  private Map<String,Object> charge(OperationWorkflow.Actor a,UUID id,boolean lock){

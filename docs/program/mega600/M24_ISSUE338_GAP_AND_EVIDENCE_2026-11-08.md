@@ -166,3 +166,18 @@ Issue #71 does not gate M24 (it is not one of M07-M13).
 5. The P03 decisions in 3.3, the fetcher ownership in 3.2, and the legal ownership of rule sets in 3.4.
 6. UX09 (clinical safety) stays blocked/unrecorded: no reviewer can be named yet. Run the missing browser/AT/responsive work (UX03-UX05).
 7. Before any statuses move in `registers/acceptance/modules/M24.json`: record commit, command, environment, artifact URL and reviewer for each item.
+
+## 9. Attended time, overtime and corrections (owner decision 10, 2026-12-03, V007)
+
+V005 already approves and pays each attended minute once. This change adds the other two rules.
+
+| Rule | Implementation |
+| --- | --- |
+| Authorised overtime is paid only when worked | Overtime is the approved attendance inside an authorised overtime shift of a published roster, outside every ordinary published shift. A rostered but unworked shift pays nothing |
+| No base hour is paid twice | For `HOURLY` pay the basic leaves out the hours that an `OVERTIME` component pays at its full multiplier. Without such a component the basic pays every worked hour. `MONTHLY` pay adds overtime to the salary |
+| A finalised payroll changes only by an adjustment | `pay_adjustments.corrects_run_id` names an approved or reconciled run of an earlier period that paid the employee. The correction is paid in a later open period after a second person approves it. Content and decision are immutable |
+| No double correction | A run with a live correction cannot be reversed (service and database guard) |
+
+Defaults and basis: the multiplier is the whole rate for an overtime hour (the meaning it already had for monthly pay). Standby, leave and premiums stay separate rule components or adjustments. No legal rate is supplied. Existing runs are not recalculated; a run calculated but not yet approved should be rejected and recalculated after V007.
+
+`GET /periods/{id}/adjustments` lists pending adjustments on M24-S05, so they can be decided before the run is calculated. The payroll lead still validates contractual and statutory rules and the actual historical corrections.

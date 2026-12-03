@@ -39,19 +39,20 @@ function Listing({load,empty,children}:{load:{loading:boolean;failure?:Failure;d
 export function S01(){
  const {t}=useBilling();const act=useAction();
  const [status,setStatus]=useState("OPEN");const [sel,setSel]=useState("");
- const [patient,setPatient]=useState("");const [enc,setEnc]=useState("");const [cur,setCur]=useState("");
+ const [patient,setPatient]=useState("");const [enc,setEnc]=useState("");const [visit,setVisit]=useState("");const [cur,setCur]=useState("");
  const [dlg,setDlg]=useState<""|"draft"|"close">("");
  const accounts=useLoad<Row[]>(s=>call("GET","accounts",{signal:s,query:{status:status||undefined,limit:50}}),[status,act.done]);
  const currencies=useLoad<Row[]>(s=>call("GET","config/currencies",{signal:s}),[]);
  const detail=useLoad<Row>(s=>sel?call("GET","accounts/"+sel,{signal:s}):Promise.resolve({ok:true as const,status:200,data:{}}),[sel,act.done]);
  const active=(currencies.data??[]).filter(c=>c.status==="ACTIVE");
- const reason=!UUID_RE.test(patient)||(enc!==""&&!UUID_RE.test(enc))||!cur?t("state.invalid",{code:"input"}):null;
+ const reason=!UUID_RE.test(patient)||(enc!==""&&!UUID_RE.test(enc))||(visit!==""&&!UUID_RE.test(visit))||!cur?t("state.invalid",{code:"input"}):null;
  return <>
   <section className={styles.panel} aria-labelledby="s01-open"><h2 id="s01-open">{t("s01.open")}</h2>
    {currencies.loading?<Loading/>:active.length===0?<p className={`${styles.notice} ${styles.noticeWarn}`}>{t("state.notconfigured",{code:"currency"})}</p>:
-   <form className={styles.grid} onSubmit={e=>{e.preventDefault();if(reason)return;void act.run(k=>call("POST","accounts",{key:k,body:{patientRef:patient,encounterRef:enc||undefined,currency:cur}}),()=>{setPatient("");setEnc("");});}}>
+   <form className={styles.grid} onSubmit={e=>{e.preventDefault();if(reason)return;void act.run(k=>call("POST","accounts",{key:k,body:{patientRef:patient,encounterRef:enc||undefined,visitRef:visit||undefined,currency:cur}}),()=>{setPatient("");setEnc("");setVisit("");});}}>
     <Field id="s01-p" label={t("common.patient")}><input id="s01-p" className={styles.input} value={patient} onChange={e=>{setPatient(e.target.value);act.fresh();}} required inputMode="text" autoComplete="off"/></Field>
     <Field id="s01-e" label={t("common.encounter")}><input id="s01-e" className={styles.input} value={enc} onChange={e=>{setEnc(e.target.value);act.fresh();}} autoComplete="off"/></Field>
+    <Field id="s01-v" label={t("s01.visit")}><input id="s01-v" className={styles.input} value={visit} onChange={e=>{setVisit(e.target.value);act.fresh();}} autoComplete="off"/></Field>
     <Field id="s01-c" label={t("common.currency")}><select id="s01-c" className={styles.input} value={cur} onChange={e=>{setCur(e.target.value);act.fresh();}} required>
      <option value="">{t("common.select")}</option>{active.map(c=><option key={c.code} value={c.code}>{c.code}</option>)}</select></Field>
     <button className={styles.btn} type="submit" disabled={!!reason||act.busy}>{act.busy?t("common.working"):t("s01.open")}</button>
@@ -82,11 +83,49 @@ export function S01(){
    </Listing>
    <Status a={act}/>
   </section>}
+  {sel&&<Clearance key={sel} account={sel} open={detail.data?.status==="OPEN"}/>}
   <Confirm open={dlg==="draft"} title={t("s01.review")} body={t("s01.reviewBody")} confirmLabel={t("common.confirm")} busy={act.busy} onCancel={()=>setDlg("")}
    onConfirm={()=>void act.run(k=>call("POST","accounts/"+sel+"/invoices",{key:k}),()=>setDlg(""))}/>
   <Confirm open={dlg==="close"} title={t("s01.close")} body={t("s01.closeBody")} confirmLabel={t("s01.close")} danger busy={act.busy} onCancel={()=>setDlg("")}
    onConfirm={()=>void act.run(k=>call("POST","accounts/"+sel+"/close",{key:k}),()=>setDlg(""))}/>
  </>;
+}
+/** Decision 1: the routine payment state of one account. It informs the routine queue only; emergency care never waits for it and the debt stays. */
+function Clearance({account,open}:{account:string;open:boolean}){
+ const {t,digits}=useBilling();const act=useAction();
+ const [visit,setVisit]=useState("");const [kind,setKind]=useState("CREDIT");const [limit,setLimit]=useState("");const [basis,setBasis]=useState("");const [until,setUntil]=useState("");
+ const [dlg,setDlg]=useState<{kind:"APPROVE"|"REJECT"|"REVOKE"|"VERIFY";id:string;version?:number}|null>(null);const [note,setNote]=useState("");
+ const load=useLoad<Row>(s=>call("GET","accounts/"+account+"/clearance",{signal:s}),[account,act.done]);
+ const d=load.data??{};const cur=String(d.currency??"");const minor=limit===""?null:parseMajor(limit,digits[cur]??2);
+ const bad=basis.trim()===""||!until||(kind==="CREDIT"&&(minor===null||minor<=0));
+ const ask=(k:"APPROVE"|"REJECT"|"REVOKE"|"VERIFY",id:string,version?:number)=>{setNote("");act.fresh();setDlg({kind:k,id,version});};
+ const confirm=()=>{const x=dlg!;const n=note.trim();
+  const [path,body]:[string,Row]=x.kind==="VERIFY"?["payments/"+x.id+"/verification",{evidenceRef:n}]:x.kind==="REVOKE"?["coverages/"+x.id+"/revoke",{reason:n,expectedVersion:x.version}]:["coverages/"+x.id+"/decision",{decision:x.kind,note:n||undefined,expectedVersion:x.version}];
+  void act.run(k=>call("POST",path,{key:k,body}),()=>setDlg(null));};
+ return <section className={styles.panel} aria-labelledby="s01-cl"><h2 id="s01-cl">{t("clr.title")}</h2>
+  <p className={styles.hint}>{t("clr.note")}</p>
+  <Listing load={load} empty={!d.state}>
+   <p className={`${styles.notice} ${d.cleared?"":styles.noticeWarn}`} role="status"><strong>{d.cleared?t("clr.cleared"):t("clr.notCleared")}</strong> · {t("clr.state."+d.state)}</p>
+   <p>{t("common.total")}: <Money minor={d.obligationMinor??0} currency={cur}/> · {t("clr.confirmed")}: <Money minor={d.confirmedMinor??0} currency={cur}/> · {t("clr.insured")}: <Money minor={d.insuredMinor??0} currency={cur}/> · {t("clr.unverified")}: <Money minor={d.unverifiedMinor??0} currency={cur}/> · {t("clr.outstanding")}: <strong><Money minor={d.outstandingMinor??0} currency={cur}/></strong></p>
+   {d.visitRef?<p className={styles.hint}>{t("s01.visit")}: {d.visitRef}</p>:open&&<form className={styles.grid} onSubmit={e=>{e.preventDefault();if(UUID_RE.test(visit))void act.run(k=>call("POST","accounts/"+account+"/visit",{key:k,body:{visitRef:visit}}),()=>setVisit(""));}}>
+    <Field id="clr-v" label={t("s01.visit")}><input id="clr-v" className={styles.input} value={visit} onChange={e=>{setVisit(e.target.value);act.fresh();}} autoComplete="off"/></Field>
+    <button className={styles.btn} type="submit" disabled={!UUID_RE.test(visit)||act.busy}>{t("clr.link")}</button></form>}
+   {(d.unverifiedPayments??[]).length>0&&<><h3>{t("clr.toVerify")}</h3><ul>{(d.unverifiedPayments as Row[]).map(p=><li key={p.paymentId}>#{p.receiptNumber} · {p.tenderCode} · <Money minor={p.amountMinor} currency={cur}/> · {p.externalRef??"—"} <button type="button" className={styles.btn} onClick={()=>ask("VERIFY",p.paymentId)}>{t("clr.verify")}</button></li>)}</ul></>}
+   <h3>{t("clr.coverages")}</h3>
+   {(d.coverages??[]).length===0?<Empty/>:<ul>{(d.coverages as Row[]).map(c=><li key={c.coverageId}>{t("clr.kind."+c.kind)} {c.limitMinor!=null&&<Money minor={c.limitMinor} currency={cur}/>} · <Badge status={c.status}/> · {c.basisRef} · {t("clr.until")} {String(c.validUntil).slice(0,16).replace("T"," ")}{" "}
+    {c.status==="REQUESTED"&&<><button type="button" className={styles.btn} onClick={()=>ask("APPROVE",c.coverageId,c.version)}>{t("s06.approve")}</button> <button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={()=>ask("REJECT",c.coverageId,c.version)}>{t("s06.reject")}</button></>}
+    {c.status==="APPROVED"&&<button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={()=>ask("REVOKE",c.coverageId,c.version)}>{t("clr.revoke")}</button>}</li>)}</ul>}
+   {open&&<form className={styles.grid} onSubmit={e=>{e.preventDefault();if(bad)return;void act.run(k=>call("POST","accounts/"+account+"/coverages",{key:k,body:{kind,limitMinor:kind==="CREDIT"?minor:undefined,basisRef:basis.trim(),validUntil:new Date(until).toISOString()}}),()=>{setLimit("");setBasis("");setUntil("");});}}>
+    <Field id="clr-k" label={t("clr.kind")}><select id="clr-k" className={styles.input} value={kind} onChange={e=>{setKind(e.target.value);act.fresh();}}><option value="CREDIT">{t("clr.kind.CREDIT")}</option><option value="EXEMPTION">{t("clr.kind.EXEMPTION")}</option></select></Field>
+    {kind==="CREDIT"&&<Field id="clr-l" label={`${t("clr.limit")} ${cur}`}><input id="clr-l" className={styles.input} inputMode="decimal" value={limit} onChange={e=>{setLimit(e.target.value);act.fresh();}} required/></Field>}
+    <Field id="clr-b" label={t("clr.basis")}><input id="clr-b" className={styles.input} value={basis} maxLength={160} onChange={e=>{setBasis(e.target.value);act.fresh();}} required/></Field>
+    <Field id="clr-u" label={t("clr.until")}><input id="clr-u" type="datetime-local" className={styles.input} value={until} onChange={e=>{setUntil(e.target.value);act.fresh();}} required/></Field>
+    <button className={styles.btn} type="submit" disabled={bad||act.busy}>{t("clr.request")}</button></form>}
+  </Listing>
+  {!dlg&&<Status a={act}/>}
+  <Confirm open={!!dlg} title={dlg?t("clr.do."+dlg.kind):""} body={t("clr.second")} confirmLabel={dlg?t("clr.do."+dlg.kind):""} danger={dlg?.kind==="REJECT"||dlg?.kind==="REVOKE"} busy={act.busy} disabled={dlg?.kind!=="APPROVE"&&dlg?.kind!=="REJECT"&&note.trim()===""} onCancel={()=>setDlg(null)} onConfirm={confirm}>
+   <Field id="clr-n" label={dlg?.kind==="VERIFY"?t("clr.evidence"):t("common.reason")}><input id="clr-n" className={styles.input} value={note} maxLength={160} onChange={e=>setNote(e.target.value)}/></Field><Status a={act}/></Confirm>
+ </section>;
 }
 function ChargeTable({rows,currency}:{rows:Row[];currency:string}){
  const {t}=useBilling();
@@ -250,18 +289,19 @@ export function S04(){
 
 /* ------------------------------------------------------------------ S05 receipt */
 export function S05(){
- const {t}=useBilling();const act=useAction();
+ const {t,lang}=useBilling();const frame=useRef<HTMLIFrameElement>(null);const act=useAction();
  const [sel,setSel]=useState("");const [dlg,setDlg]=useState(false);const [printed,setPrinted]=useState<Row|null>(null);
  const pays=useLoad<Row[]>(s=>call("GET","payments",{signal:s,query:{status:"CONFIRMED"}}),[]);
  const rec=useLoad<Row>(s=>sel?call("GET","payments/"+sel+"/receipt",{signal:s}):Promise.resolve({ok:true as const,status:200,data:{}}),[sel]);
- const r=printed??rec.data??{};
+ const r=rec.data??{};
  return <section className={styles.panel} aria-labelledby="s05-t"><h2 id="s05-t">{t("s05.title")}</h2>
   <Field id="s05-p" label={t("s05.pick")}><select id="s05-p" className={styles.input} value={sel} onChange={e=>{setSel(e.target.value);setPrinted(null);}}>
    <option value="">{t("common.select")}</option>{(pays.data??[]).map(p=><option key={p.paymentId} value={p.paymentId}>#{p.receiptNumber} · {p.tenderCode}</option>)}</select></Field>
   {pays.failure&&<FailureView failure={pays.failure} onRetry={pays.reload}/>}
   {sel&&<Listing load={rec} empty={!rec.data?.receiptNumber}>
+   {printed&&<><p role="status" className={`${styles.notice} ${printed.official?"":styles.noticeWarn}`}><strong>{t("s05.copy",{n:printed.copyNo})}</strong>{printed.duplicate?` · ${t("s05.duplicate")}`:""} · {printed.official?t("s05.official"):t("s05.notOfficial")}</p>
+    <iframe ref={frame} title={t("s05.title")} sandbox="allow-same-origin allow-modals" srcDoc={printed.html} style={{width:"100%",height:480,border:"1px solid currentColor",background:"#fff"}} onLoad={()=>frame.current?.contentWindow?.print()}/></>}
    <div className={styles.receipt} aria-label={t("s05.title")}>
-    {printed?.duplicate&&<p><strong>{t("s05.duplicate")}</strong></p>}
     <p>{t("s05.number")}: <strong>{r.receiptNumber}</strong> · {t("s03.number")}: {r.invoiceNumber}</p>
     <p>{t("common.amount")}: <Money minor={r.amountMinor??0} currency={r.currency}/> ({r.tenderCode})</p>
     {r.changeMinor!=null&&<p>{t("s04.change")}: <Money minor={r.changeMinor} currency={r.currency}/></p>}
@@ -270,7 +310,7 @@ export function S05(){
    <div className={`${styles.row} ${styles.noPrint}`}><button type="button" className={styles.btn} onClick={()=>setDlg(true)}>{t("s05.print")}</button></div>
    <Status a={act}/></Listing>}
   <Confirm open={dlg} title={t("s05.print")} body={t("s05.printBody")} confirmLabel={t("s05.print")} busy={act.busy} onCancel={()=>setDlg(false)}
-   onConfirm={()=>void act.run(k=>call<Row>("POST","payments/"+sel+"/receipt/print",{key:k}),p=>{setPrinted(p);setDlg(false);setTimeout(()=>window.print(),50);})}/>
+   onConfirm={()=>void act.run(k=>call<Row>("POST","payments/"+sel+"/receipt/print",{key:k,body:{locale:lang}}),p=>{setPrinted(p);setDlg(false);})}/>
  </section>;
 }
 
@@ -343,18 +383,21 @@ export function S07(){
 }
 
 /* ------------------------------------------------------------------ Setup (maker-checker configuration) */
-const KINDS=["currencies","ledger-accounts","system-accounts","tax-rates","charge-codes","tariff-prices","tender-types"];
-const keyOf=(kind:string,r:Row)=>kind==="system-accounts"?r.role:kind==="tariff-prices"?r.price_id:r.code;
+const KINDS=["currencies","ledger-accounts","system-accounts","tax-rates","charge-codes","tariff-prices","tender-types","clearance-policies","print-templates"];
+/** Receipt and invoice templates have their own service routes with the same create, approve and retire steps. */
+const configPath=(kind:string)=>kind==="print-templates"?"print/templates":"config/"+kind;
+const keyOf=(kind:string,r:Row)=>kind==="system-accounts"?r.role:kind==="tariff-prices"?r.price_id:kind==="clearance-policies"?r.policy_id:kind==="print-templates"?r.templateId:r.code;
+const nameOf=(kind:string,r:Row)=>kind==="clearance-policies"?`${r.basis_ref} · ${String(r.policy_id).slice(0,8)}`:kind==="print-templates"?`${r.docCode} ${r.locale} · ${r.issuerName}`:String(keyOf(kind,r));
 export function Setup(){
  const {t,lang}=useBilling();const act=useAction();const rowAct=useAction();
  const [kind,setKind]=useState(KINDS[0]);const [vals,setVals]=useState<Record<string,string>>({});const [dlg,setDlg]=useState<{op:"approve"|"retire";key:string}|null>(null);
- const list=useLoad<Row[]>(s=>call("GET","config/"+kind,{signal:s}),[kind,act.done,rowAct.done]);
+ const list=useLoad<Row[]>(s=>call("GET",configPath(kind),{signal:s}),[kind,act.done,rowAct.done]);
  const built=useMemo(()=>buildConfigBody(kind,vals),[kind,vals]);
  useEffect(()=>setVals({}),[kind]);
  return <>
   <section className={styles.panel} aria-labelledby="su-t"><h2 id="su-t">{t("setup.title")}</h2><p className={styles.hint}>{t("setup.note")}</p>
    <Field id="su-k" label={t("setup.kind")}><select id="su-k" className={styles.input} value={kind} onChange={e=>setKind(e.target.value)}>{KINDS.map(k=><option key={k} value={k}>{t("kind."+k)}</option>)}</select></Field>
-   <form className={styles.grid} onSubmit={e=>{e.preventDefault();if(!built.ok)return;const body=built.body;void act.run(k=>call("POST","config/"+kind,{key:k,body}),()=>setVals({}));}}>
+   <form className={styles.grid} onSubmit={e=>{e.preventDefault();if(!built.ok)return;const body=built.body;void act.run(k=>call("POST",configPath(kind),{key:k,body}),()=>setVals({}));}}>
     {CONFIG_FIELDS[kind].map(f=><Field key={f.name} id={"su-"+f.name} label={f.label[lang]}>
      {f.type==="select"?<select id={"su-"+f.name} className={styles.input} value={vals[f.name]??""} onChange={e=>{setVals({...vals,[f.name]:e.target.value});act.fresh();}} required={!f.optional}><option value="">{t("common.select")}</option>{f.options!.map(o=><option key={o} value={o}>{o}</option>)}</select>
      :f.type==="bool"?<select id={"su-"+f.name} className={styles.input} value={vals[f.name]??""} onChange={e=>{setVals({...vals,[f.name]:e.target.value});act.fresh();}}><option value="">—</option><option value="true">true</option><option value="false">false</option></select>
@@ -365,13 +408,13 @@ export function Setup(){
    <Listing load={list} empty={(list.data??[]).length===0}>
     <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("kind."+kind)}</caption>
      <thead><tr><th scope="col">{t("common.reference")}</th><th scope="col">{t("common.status")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
-     <tbody>{(list.data??[]).map(r=><tr key={String(keyOf(kind,r))}><td>{String(keyOf(kind,r)).slice(0,40)}</td><td><Badge status={r.status}/></td><td>
+     <tbody>{(list.data??[]).map(r=><tr key={String(keyOf(kind,r))}><td>{nameOf(kind,r).slice(0,60)}</td><td><Badge status={r.status}/></td><td>
       {r.status==="DRAFT"&&<button type="button" className={styles.btn} onClick={()=>setDlg({op:"approve",key:String(keyOf(kind,r))})}>{t("setup.approve")}</button>}
       {r.status==="ACTIVE"&&<button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={()=>setDlg({op:"retire",key:String(keyOf(kind,r))})}>{t("setup.retire")}</button>}</td></tr>)}</tbody></table></div>
    </Listing>
    {!list.loading&&!list.failure&&(list.data??[]).length===0&&<p className={`${styles.notice} ${styles.noticeWarn}`}>{t("setup.empty")}</p>}
    <Status a={rowAct}/></section>
   <Confirm open={!!dlg} title={dlg?.op==="approve"?t("setup.approve"):t("setup.retire")} body={`${t("kind."+kind)}: ${dlg?.key??""}`} confirmLabel={dlg?.op==="approve"?t("setup.approve"):t("setup.retire")} danger={dlg?.op==="retire"} busy={rowAct.busy} onCancel={()=>setDlg(null)}
-   onConfirm={()=>void rowAct.run(k=>call("POST",`config/${kind}/${encodeURIComponent(dlg!.key)}/${dlg!.op}`,{key:k}),()=>setDlg(null))}/>
+   onConfirm={()=>void rowAct.run(k=>call("POST",`${configPath(kind)}/${encodeURIComponent(dlg!.key)}/${dlg!.op}`,{key:k}),()=>setDlg(null))}/>
  </>;
 }

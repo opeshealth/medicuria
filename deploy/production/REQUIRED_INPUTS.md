@@ -66,7 +66,7 @@ Each service reads the issuer's OpenID Connect discovery document before it acce
 | `cell-lifecycle-core/routing-key` | Fleet routing key |
 | `clinical-core/roster-db-password` | Roster login |
 | `clinical-core/outbox-db-password` | When `bedProjection.enabled`: clinical-core and the provision job |
-| `clinical-core/<m08-content, m09-devices, m06-content, m06-devices, m06-alerts or m11-alerts>/<facility UUID>/token` | When the matching connection is enabled: one short-lived service token per facility |
+| `clinical-core/<m08-content, m09-devices, m06-content, m06-devices, m06-alerts, m11-alerts or m03-clearance>/<facility UUID>/token` | When the matching connection is enabled: one short-lived service token per facility |
 | `clinical-core/m12-scheduling/<facility>/token`; `clinical-core/m12-pacs/<facility>/token`, `.../launch-key` | Only with `imaging` enabled: M02 reader token; PACS search bearer and RSA launch-signing key |
 | `clinical-core/kms/<lowercased env name>` | One per `kms.providerSecretKeys` entry |
 | `web/ops-oidc-client-secret` | When `web.opsOidc.clientId` is set |

@@ -12,13 +12,15 @@ function Inner(){
  const {t,lang}=useHr();
  const [rf,setRf]=useState({country:"",employer:"",currency:"",from:new Date().toISOString().slice(0,10),source:"",json:EXAMPLE_RULES});
  const [pf,setPf]=useState({employer:"",country:"",currency:"",start:"",end:""});
- const [af,setAf]=useState({period:"",staff:"",kind:"ARREARS",amount:"",reason:""});const [staffQ,setStaffQ]=useState("");
+ const [af,setAf]=useState({corrects:"",period:"",staff:"",kind:"ARREARS",amount:"",reason:""});const [staffQ,setStaffQ]=useState("");
  const [sel,setSel]=useState<string|null>(null);const [page,setPage]=useState(0);
  const [rej,setRej]=useState<{kind:"rules"|"adj";id:string;version:number}|null>(null);const [rejNote,setRejNote]=useState("");
  const [failure,setFailure]=useState<Failure|null>(null);const [done,setDone]=useState<string|null>(null);const [busy,setBusy]=useState(false);
  const k1=useRef(newKey());const k2=useRef(newKey());const k3=useRef(newKey());
  const rules=useLoad<any[]>(s=>call("GET","rule-sets",{signal:s}),[done]);
  const periods=useLoad<{items:any[]}>(s=>call("GET","periods",{signal:s}),[done]);
+ const finals=useLoad<Page<any>>(s=>call("GET","runs",{signal:s,query:{page:0,size:100}}),[done]);
+ const posted=useLoad<{items:any[]}>(s=>UUID_RE.test(af.period)?call("GET",`periods/${af.period}/adjustments`,{signal:s}):Promise.resolve({ok:true,status:200,data:{items:[]}}),[af.period,done]);
  const runs=useLoad<Page<any>>(s=>call("GET","runs",{signal:s,query:{page,size:25}}),[page,done]);
  const detail=useLoad<any>(s=>sel?call("GET",`runs/${sel}`,{signal:s}):Promise.resolve({ok:false,kind:"notfound",status:0,code:"none",details:[]} as Failure),[sel,done]);
  const hits=useLoad<Page<any>>(s=>staffQ.trim().length>=2?call("GET","staff",{signal:s,query:{q:staffQ.trim(),size:8}}):Promise.resolve({ok:true,status:200,data:{items:[],page:0,size:8,total:0}}),[staffQ]);
@@ -36,6 +38,15 @@ function Inner(){
  const adjReason=!UUID_RE.test(af.period)||!UUID_RE.test(af.staff)||!validMoney(af.amount)||!af.reason.trim()?t("disabled.input"):null;
  const why=(allowed:string[]):string|null=>!run0?t("disabled.select"):allowed.includes(run0.status)?null:t("disabled.status",{status:enumLabel(lang,"run",run0.status)});
  const problems=failure?.code==="invalid_rule_set"?failure.details:[];
+ const runName=(id:string)=>{const r=(finals.data?.items??[]).find((x:any)=>x.id===id);return r?`${r.periodStart} → ${r.periodEnd} · ${t("pp.runNo",{n:r.runNo})}`:id;};
+ const target=(periods.data?.items??[]).find((p:any)=>p.id===af.period);
+ const correctable=target?(finals.data?.items??[]).filter((r:any)=>["APPROVED","RECONCILED"].includes(r.status)&&r.periodEnd<target.periodStart&&r.employerCode===target.employerCode&&r.countryCode===target.countryCode):[];
+ const adjustments=(list:any[])=>list.length===0?<p>{t("common.none")}</p>:<ul className={styles.list}>{list.map((a:any)=><li key={a.id} className={styles.card}>
+      <Badge tone={toneFor(a.status)}>{a.status}</Badge> {enumLabel(lang,"adj",a.kind)} · {showMoney(a.amount,lang)} <span className={styles.hint}>{a.staffNumber?`${a.familyName} ${a.staffNumber} · `:""}{a.reason}{a.correctsRunId?` · ${t("pp.correctsLinked")} ${runName(a.correctsRunId)}`:""}</span>
+      <div className={styles.actions}>
+       <ActionButton label={t("common.approve")} busy={busy} reason={a.status==="REQUESTED"?null:t("disabled.status",{status:a.status})} onClick={()=>void run(()=>call("POST",`adjustments/${a.id}/decision`,{body:{expectedVersion:a.version??1,approve:true}}),()=>setDone(t("common.approve")))}/>
+       <ActionButton label={t("common.reject")} tone="secondary" reason={a.status==="REQUESTED"?null:t("disabled.status",{status:a.status})} onClick={()=>{setRej({kind:"adj",id:a.id,version:a.version??1});setRejNote("");}}/>
+      </div></li>)}</ul>;
 
  return <div className={styles.cols}>
   <div>
@@ -80,7 +91,7 @@ function Inner(){
      <Badge tone={toneFor(p.status)}>{enumLabel(lang,"period",p.status)}</Badge> <strong>{p.employerCode} · {p.countryCode}</strong> {p.periodStart} → {p.periodEnd}
      <div className={styles.actions}><ActionButton label={t("pp.calculate")} busy={busy} reason={p.status==="OPEN"?null:t("disabled.status",{status:enumLabel(lang,"period",p.status)})}
       onClick={()=>void run<any>(()=>call("POST",`periods/${p.id}/runs`,{body:{}}),d=>{setSel(d.id);setDone(t("pp.calculate"));})}/>
-      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setAf({...af,period:p.id})}>{t("pp.adjust")}</button></div></li>)}</ul>}
+      <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setAf({...af,period:p.id,corrects:""})}>{t("pp.adjust")}</button></div></li>)}</ul>}
     <h3>{t("pp.periodNew")}</h3>
     <div className={styles.formGrid}>
      <Field id="pd-e" label={t("pp.employer")}><input id="pd-e" className={styles.input} maxLength={32} value={pf.employer} onChange={e=>{setPf({...pf,employer:e.target.value.trim().toUpperCase()});k2.current=newKey();}}/></Field>
@@ -94,12 +105,15 @@ function Inner(){
     <div className={styles.formGrid}>
      <Field id="aj-q" label={t("common.staff")} wide><input id="aj-q" type="search" className={styles.input} value={staffQ} onChange={e=>{setStaffQ(e.target.value);setAf({...af,staff:""});}}/></Field>
      {hits.data&&hits.data.items.length>0&&<ul className={styles.list} style={{gridColumn:"1/-1"}}>{hits.data.items.map((x:any)=><li key={x.id}><button type="button" className={styles.row} aria-pressed={af.staff===x.id} onClick={()=>setAf({...af,staff:x.id})}>{x.familyName}, {x.givenName} <span className={styles.mono}>{x.staffNumber}</span></button></li>)}</ul>}
-     <Field id="aj-p" label={t("pp.periods")}><select id="aj-p" className={styles.input} value={af.period} onChange={e=>setAf({...af,period:e.target.value})}><option value="">—</option>{(periods.data?.items??[]).map((p:any)=><option key={p.id} value={p.id}>{p.periodStart} → {p.periodEnd}</option>)}</select></Field>
+     <Field id="aj-p" label={t("pp.periods")}><select id="aj-p" className={styles.input} value={af.period} onChange={e=>setAf({...af,period:e.target.value,corrects:""})}><option value="">—</option>{(periods.data?.items??[]).map((p:any)=><option key={p.id} value={p.id}>{p.periodStart} → {p.periodEnd}</option>)}</select></Field>
+     <Field id="aj-c" label={t("pp.corrects")} wide><select id="aj-c" className={styles.input} value={af.corrects} onChange={e=>{setAf({...af,corrects:e.target.value});k3.current=newKey();}}><option value="">{t("pp.correctsNone")}</option>{correctable.map((r:any)=><option key={r.id} value={r.id}>{runName(r.id)}</option>)}</select><span className={styles.hint}>{t("pp.correctsHelp")}</span></Field>
      <Field id="aj-k" label={t("pp.adjustKind")}><select id="aj-k" className={styles.input} value={af.kind} onChange={e=>setAf({...af,kind:e.target.value})}>{["ARREARS","BONUS","CORRECTION","ALLOWANCE","BENEFIT","DEDUCTION"].map(x=><option key={x} value={x}>{enumLabel(lang,"adj",x)}</option>)}</select></Field>
      <Field id="aj-a" label={t("pp.amount")}><input id="aj-a" inputMode="decimal" className={`${styles.input} ${styles.mono}`} value={af.amount} onChange={e=>{setAf({...af,amount:e.target.value.trim()});k3.current=newKey();}}/></Field>
      <Field id="aj-r" label={t("common.reason")}><input id="aj-r" className={styles.input} maxLength={300} value={af.reason} onChange={e=>{setAf({...af,reason:e.target.value});k3.current=newKey();}}/></Field>
     </div>
-    <div className={styles.actions}><ActionButton label={t("pp.adjustRequest")} reason={adjReason} busy={busy} onClick={()=>void run(()=>call("POST","adjustments",{key:k3.current,body:{periodId:af.period,staffId:af.staff,kind:af.kind,amount:af.amount,reason:af.reason.trim()}}),()=>{k3.current=newKey();setAf({...af,amount:"",reason:""});setDone(t("pp.adjustRequest"));})}/></div>
+    <div className={styles.actions}><ActionButton label={t("pp.adjustRequest")} reason={adjReason} busy={busy} onClick={()=>void run(()=>call("POST","adjustments",{key:k3.current,body:{periodId:af.period,staffId:af.staff,kind:af.kind,amount:af.amount,reason:af.reason.trim(),...(af.corrects?{correctsRunId:af.corrects}:{})}}),()=>{k3.current=newKey();setAf({...af,amount:"",reason:""});setDone(t("pp.adjustRequest"));})}/></div>
+    {af.period&&posted.phase==="failed"&&posted.failure&&<FailureView failure={posted.failure} onRetry={posted.reload}/>}
+    {af.period&&posted.data&&posted.phase!=="failed"&&<><h3>{t("pp.adjustPosted")}</h3>{adjustments(posted.data.items)}</>}
    </section>
   </div>
 
@@ -125,12 +139,7 @@ function Inner(){
      <dl className={styles.kv}><dt>{t("pp.totalNet")}</dt><dd><strong>{showMoney(run0.totalNet,lang)} {String(run0.currency).trim()}</strong></dd><dt>{t("pp.hash")}</dt><dd className={styles.mono}>{String(run0.batchHash).trim()}</dd></dl>
      <div className={styles.actions}><ActionButton label={t("pp.submit")} busy={busy} reason={why(["CALCULATED"])} onClick={()=>void run(()=>call("POST",`runs/${run0.id}/submit`,{body:{expectedVersion:run0.version}}),()=>setDone(t("pp.submit")))}/></div>
      <h3>{t("pp.adjust")}</h3>
-     {(run0.adjustments??[]).length===0?<p>{t("common.none")}</p>:<ul className={styles.list}>{run0.adjustments.map((a:any)=><li key={a.id} className={styles.card}>
-      <Badge tone={toneFor(a.status)}>{a.status}</Badge> {enumLabel(lang,"adj",a.kind)} · {showMoney(a.amount,lang)} <span className={styles.hint}>{a.reason}</span>
-      <div className={styles.actions}>
-       <ActionButton label={t("common.approve")} busy={busy} reason={a.status==="REQUESTED"?null:t("disabled.status",{status:a.status})} onClick={()=>void run(()=>call("POST",`adjustments/${a.id}/decision`,{body:{expectedVersion:a.version??1,approve:true}}),()=>setDone(t("common.approve")))}/>
-       <ActionButton label={t("common.reject")} tone="secondary" reason={a.status==="REQUESTED"?null:t("disabled.status",{status:a.status})} onClick={()=>{setRej({kind:"adj",id:a.id,version:a.version??1});setRejNote("");}}/>
-      </div></li>)}</ul>}
+     {adjustments(run0.adjustments??[])}
      <h3>{t("pp.lines")}</h3>
      <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">{t("common.staff")}</th><th scope="col">{t("pp.gross")}</th><th scope="col">{t("pp.deductions")}</th><th scope="col">{t("pp.net")}</th></tr></thead>
       <tbody>{run0.lines.map((l:any)=><tr key={l.id}><th scope="row">{l.familyName} <span className={styles.mono}>{l.staffNumber}</span></th><td className={styles.mono}>{showMoney(l.gross,lang)}</td><td className={styles.mono}>{showMoney(l.totalDeductions,lang)}</td><td className={styles.mono}><strong>{showMoney(l.net,lang)}</strong></td></tr>)}</tbody></table></div>

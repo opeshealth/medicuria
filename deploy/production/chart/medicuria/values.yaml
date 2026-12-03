@@ -55,6 +55,13 @@ observationAlerts:
   facilityIds: []
   refreshSeconds: 30
 
+# M03 routine queue: reads the M19 payment clearance. Off means every routine (non-emergency) triage call is refused; emergency calls never depend on it.
+paymentClearance:
+  enabled: false
+  serviceActorId: ""
+  facilityIds: []
+  refreshSeconds: 30
+
 # Optional relay of M11 report and critical alert events to M37. Needs bedProjection, which supplies the outbox login. See CLINICAL_OPTIONAL_CONNECTIONS.md.
 laboratoryAlerts:
   enabled: false

@@ -516,7 +516,7 @@
     }
   ],
   "missingFullSpecExtraction": true,
-  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached.",
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Update 2026-12-03 (owner decision 11): P11 is the only receipt issuance and reprint register; see docs/program/m19/M19_CLEARANCE_AND_RECEIPT_REGISTER_2026-12-03.md. Author-run tests only. Every requirement remains unverified.",
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/M31.json",
     "extractedItems": 27,

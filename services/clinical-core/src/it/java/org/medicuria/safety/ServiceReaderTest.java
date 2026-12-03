@@ -45,7 +45,7 @@ final class ServiceReaderTest {
   List<String> seen=Collections.synchronizedList(new ArrayList<>()),bodies=Collections.synchronizedList(new ArrayList<>());
   server.createContext("/",x->{
    seen.add(x.getRequestHeaders().getFirst("Authorization"));if(x.getRequestMethod().equals("POST"))bodies.add(x.getRequestHeaders().getFirst("Content-Type")+" "+new String(x.getRequestBody().readAllBytes(),StandardCharsets.UTF_8));String path=x.getRequestURI().getPath();
-   byte[] body=(path.endsWith("broken")?"{\"a\":":"{\"a\":1.50}").getBytes(StandardCharsets.UTF_8);
+   byte[] body=(path.equals("/token")?"{\"access_token\":\""+Files.readString(dir.resolve(FACILITY+".jwt"))+"\"}":path.endsWith("broken")?"{\"a\":":"{\"a\":1.50}").getBytes(StandardCharsets.UTF_8);
    x.getResponseHeaders().set("Content-Type",path.endsWith("html")?"text/html":"application/json");
    x.sendResponseHeaders(path.endsWith("missing")?404:path.endsWith("denied")?403:path.endsWith("error")?503:path.endsWith("created")?201:path.endsWith("conflict")?409:200,body.length);x.getResponseBody().write(body);x.close();
   });
@@ -71,6 +71,18 @@ final class ServiceReaderTest {
    token("\"m36:read\"",FACILITY,-1);assertThrows(SafetyRefused.class,()->reader.get(actor,"/api/v1/x"));assertThrows(SafetyRefused.class,()->reader.post(actor,"/api/v1/created",Map.of()));
    token("\"m36:read\"",FACILITY,3600);assertThrows(SafetyRefused.class,()->reader.get(actor,"/api/v1/x"));
    assertEquals(sent,seen.size(),"no request leaves without a valid token for this facility");
+   // client credentials: the issuer supplies the token and it passes the same checks
+   Path secret=dir.resolve("client_secret");Files.writeString(secret,"synthetic secret
+");
+   String origin="https://127.0.0.1:"+server.getAddress().getPort();
+   var e=env(origin);e.remove("P_TOKEN_DIR");e.put("P_TOKEN_ENDPOINT",origin+"/token");e.put("P_CLIENT_ID","synthetic-client");e.put("P_CLIENT_SECRET_FILE",secret.toAbsolutePath().toString());
+   var issued=new ServiceReader.Https(e,"P_",Set.of("m36:read"),CELL,TENANT,CLOCK,HttpClient.newBuilder().sslContext(tls).build());
+   token("\"m36:read\"",FACILITY,300);bodies.clear();
+   assertTrue(issued.get(actor,"/api/v1/x").isPresent());
+   assertEquals("application/x-www-form-urlencoded grant_type=client_credentials&client_id=synthetic-client&client_secret=synthetic+secret&audience=synth-aud&medicuria_facility="+FACILITY,bodies.getFirst());
+   token("\"m36:read\",\"m36:verify\"",FACILITY,300);sent=seen.size();
+   assertThrows(SafetyRefused.class,()->issued.get(actor,"/api/v1/x"));
+   assertEquals(sent+1,seen.size(),"only the token request left");
   }finally{server.stop(0);}
  }
  @Test void absentOrPartialContentSettingsKeepTheRefusingAdapters(){

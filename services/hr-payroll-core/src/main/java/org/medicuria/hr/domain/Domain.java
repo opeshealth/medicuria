@@ -157,7 +157,10 @@ public final class Domain {
   if(!rs.currency().equals(contractCurrency))throw new Violation("currency_mismatch");
   List<LineItem> items=new ArrayList<>();
   BigDecimal hourly=payBasis.equals("HOURLY")?base:base.divide(rs.monthlyHours(),20,RoundingMode.HALF_EVEN);
-  BigDecimal basic=payBasis.equals("HOURLY")?r(rs,base.multiply(in.hoursWorked())):r(rs,base);
+  // An overtime component pays its hours in full (multiplier x hourly rate), so an hourly basic leaves them out: no hour is paid twice.
+  // Without an overtime component the basic still pays every worked hour.
+  boolean paysOvertime=rs.components().stream().anyMatch(c->"OVERTIME".equals(c.get("type")));
+  BigDecimal basic=payBasis.equals("HOURLY")?r(rs,base.multiply(paysOvertime?in.hoursWorked().subtract(in.overtimeHours()).max(BigDecimal.ZERO):in.hoursWorked())):r(rs,base);
   BigDecimal gross=BigDecimal.ZERO;
   items.add(new LineItem("BASIC","EARNING",basic));gross=gross.add(basic);
   for(Map<String,Object> c:rs.components()){

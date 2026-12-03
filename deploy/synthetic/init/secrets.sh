@@ -111,7 +111,19 @@ grant.1.facilityActive=true
 grant.1.shiftActive=true
 grant.1.revoked=false
 EOF
+# M03 asks M19 for the routine payment state as its own service principal. Its only grant is m19:clearance_read (seed.sh writes the workforce_grants row).
+CLEARANCESVC=$(uuid); CLEARANCE_CLIENT_SECRET=$(hex)
+printf '%s' "$CLEARANCE_CLIENT_SECRET" > "$OUT/clinical-core/m03_clearance_client_secret"
 cat > "$OUT/clinical-core/service.env" <<EOF
+export MEDICURIA_M03_CLEARANCE_ORIGIN='https://ops-api-synthetic.test:8443'
+export MEDICURIA_M03_CLEARANCE_ISSUER='$ISSUER'
+export MEDICURIA_M03_CLEARANCE_AUDIENCE='medicuria-synthetic-operations'
+export MEDICURIA_M03_CLEARANCE_SERVICE_ACTOR_ID='$CLEARANCESVC'
+export MEDICURIA_M03_CLEARANCE_TOKEN_ENDPOINT='$ISSUER/token'
+export MEDICURIA_M03_CLEARANCE_CLIENT_ID='medicuria-synthetic-m03-clearance'
+export MEDICURIA_M03_CLEARANCE_CLIENT_SECRET_FILE='/run/medicuria/m03_clearance_client_secret'
+export MEDICURIA_M03_CLEARANCE_CELL_ID='$CELL'
+export MEDICURIA_M03_CLEARANCE_TENANT_ID='$TENANT'
 export MEDICURIA_TEST_DB_PASSWORD='$CC_PW'
 export MEDICURIA_TEST_ISSUER_JWK_N='$N'
 export MEDICURIA_TEST_ISSUER_JWK_THUMBPRINT='$THUMB'
@@ -143,6 +155,7 @@ AUDIT_RELAY_SECRET=$(hex); ANALYTICS_FEED_SECRET=$(hex); M13_FEED_SECRET=$(hex)
 # M20 reads and settles against the M19 ledger as a service principal; its m19 grants are the workforce_grants row seed.sh writes.
 BILLINGSVC=$(uuid); BILLING_CLIENT_SECRET=$(hex)
 printf 'medicuria-synthetic-m20-ledger|%s|medicuria-synthetic-operations|%s|%s|m19:read,m19:payer|%s\n' "$BILLING_CLIENT_SECRET" "$CELL" "$FACILITY" "$BILLINGSVC" >> "$OUT/issuer/service_clients"
+printf 'medicuria-synthetic-m03-clearance|%s|medicuria-synthetic-operations|%s|%s|m19:clearance_read|%s\n' "$CLEARANCE_CLIENT_SECRET" "$CELL" "$FACILITY" "$CLEARANCESVC" >> "$OUT/issuer/service_clients"
 printf '%s' "$BILLING_CLIENT_SECRET" > "$OUT/insurance-core/ledger_client_secret"
 printf '%s' "$M32_CLIENT_SECRET" > "$OUT/clinical-core/m32_client_secret"
 printf 'https://web-synthetic.test:%s/api/operations/auth/callback' "$WEB_PORT" > "$OUT/issuer/redirect_uri"
@@ -162,8 +175,8 @@ SURGP="m14:read,m14:book,m14:schedule,m14:checklist,m14:readiness,m14:intraop,m1
 SURGCP="m14:read,m14:configure,m14:configure_approve,m14:emergency_approve,m14:emergency_record"
 BBP="m15:read,m15:intake,m15:reserve,m15:issue,m15:return,m15:discard,m15:bedside_verify,m15:administer,m15:monitor,m15:custody_receive"
 BBR="m15:read,m15:screen_review,m15:return_review,m15:reaction_review,m15:audit"
-BILLP="m19:read,m19:capture,m19:invoice,m19:issue,m19:post,m19:cashier,m19:print,m19:dispute,m19:refund_request,m19:reverse_charge,m19:config"
-BILLA="m19:read,m19:config_approve,m19:discount_approve,m19:refund_approve,m19:dispute_resolve,m19:shift_approve,m19:cancel_invoice,m19:relay_admin"
+BILLP="m19:read,m19:capture,m19:invoice,m19:issue,m19:post,m19:cashier,m19:print,m19:dispute,m19:refund_request,m19:reverse_charge,m19:config,m19:coverage_request"
+BILLA="m19:read,m19:config_approve,m19:discount_approve,m19:refund_approve,m19:dispute_resolve,m19:shift_approve,m19:cancel_invoice,m19:relay_admin,m19:coverage_approve,m19:payment_verify"
 DEVP="m36:read,m36:enrol,m36:associate,m36:ingest,m36:review,m36:gateway,m36:lifecycle,m36:map_propose,m36:model_propose,m36:policy_propose"
 DEVA="m36:read,m36:activate,m36:verify,m36:map_decide,m36:model_decide,m36:policy_decide,m36:audit"
 CLAIMP="m20:read,m20:coverage,m20:eligibility,m20:auth_request,m20:claim_prepare,m20:claim_validate,m20:claim_submit,m20:appeal,m20:cancel,m20:configure"
@@ -475,6 +488,7 @@ $BILLAPPROVER|$BILLA
 $DEVTECH|$DEVP
 $DEVAPPROVER|$DEVA
 $BILLINGSVC|m19:read,m19:payer
+$CLEARANCESVC|m19:clearance_read
 $STORESCLERK|$STOREP
 $ASSETOFFICER|$ASSETP
 $MORTINTAKE|$MORTI

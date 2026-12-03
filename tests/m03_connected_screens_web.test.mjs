@@ -29,7 +29,7 @@ test("every command action mirrors the Java capability map and carries no clinic
   const line=java.split("\n").find(l=>l.includes('"'+action+'"')&&l.includes("-> \"triage:"));
   assert.ok(line,action);assert.ok(line.includes('-> "'+spec.cap+'"'),action+" capability");
  }
- assert.ok(!Object.keys(TRIAGE_ACTIONS).some(a=>/^(QUEUE|SAFETY|ESCALATION|TRIAGE_CLOSED|ARRIVAL)/.test(a)),"only the S01/S03/S04/S05 actions are exposed");
+ assert.ok(!Object.keys(TRIAGE_ACTIONS).some(a=>/^(QUEUE_(?!ENQUEUE|CALL)|SAFETY|ESCALATION|TRIAGE_CLOSED|ARRIVAL)/.test(a)),"only the S01/S03/S04/S05 actions are exposed");
 });
 test("parseTriageCommand refuses scope, time, other-screen actions and malformed members",()=>{
  assert.ok(parseTriageCommand(cmd()));
@@ -38,7 +38,7 @@ test("parseTriageCommand refuses scope, time, other-screen actions and malformed
  assert.ok(parseTriageCommand(cmd({screen:"M03-S05",action:"CLINICIAN_ASSIGNMENT",reference:actor})));
  for(const extra of [{tenantId:tenant},{facilityId:facility},{actorId:actor},{patientId:patient},{at:"2026-01-01T00:00:00Z"},{appointment:patient},{text:"x"},{reference:actor}])
   assert.equal(parseTriageCommand(cmd(extra)),null,Object.keys(extra)[0]);
- assert.equal(parseTriageCommand(cmd({action:"QUEUE_CALL"})),null,"not exposed");
+ assert.equal(parseTriageCommand(cmd({action:"QUEUE_CALL"})),null,"queue commands belong to S01");
  assert.equal(parseTriageCommand(cmd({action:"__proto__"})),null);
  assert.equal(parseTriageCommand(cmd({screen:"M03-S05",action:"CLINICIAN_PRIORITY_SET",text:"x"})),null,"wrong screen");
  assert.equal(parseTriageCommand(cmd({screen:"M03-S01",action:"OBSERVATION_RECORD"})),null);
@@ -84,6 +84,22 @@ test("a valid command is forwarded with the allowlisted body and staff bearer; t
   const x=await writeTriageCommand(req(cmd()),patient,kase,{env,fetcher:upstream([],json({code:"x"},up))});
   assert.equal(x.status,want,String(up));if(code)assert.equal((await x.json()).code,code);
  }
+});
+test("M03-S01 routine call: first look, payment check and call are strict, and the refusal reason reaches the nurse",async()=>{
+ const s1=(o)=>parseTriageCommand(cmd({screen:"M03-S01",...o}));
+ assert.ok(s1({action:"QUEUE_CALL"}));assert.ok(s1({action:"PAYMENT_CHECK"}));assert.ok(s1({action:"QUEUE_ENQUEUE",reference:actor}));
+ assert.ok(s1({action:"FIRST_LOOK",text:"NO_EMERGENCY_SIGNS"}));assert.ok(s1({action:"FIRST_LOOK",text:"NO_EMERGENCY_SIGNS",rationale:"withdrawn"}));assert.ok(s1({action:"FIRST_LOOK",text:"EMERGENCY",rationale:"chest pain"}));
+ assert.equal(s1({action:"FIRST_LOOK",text:"EMERGENCY"}),null,"an emergency needs a reason");assert.equal(s1({action:"FIRST_LOOK",text:"MAYBE",rationale:"x"}),null);
+ assert.equal(s1({action:"QUEUE_CALL",paymentState:"PAID"}),null,"the browser never states a payment");
+ const caps=["triage:read","triage:queue"];
+ for(const code of ["first_look_required","payment_not_cleared","payment_clearance_unavailable"]){
+  const r=await writeTriageCommand(req(cmd({screen:"M03-S01",action:"QUEUE_CALL"}),{caps}),patient,kase,{env,fetcher:upstream([],json({status:409,code},409))});
+  assert.equal(r.status,409);assert.equal((await r.json()).code,code);
+ }
+ const page=read("apps/web/app/workforce/clinical/TriageQueueWorkspace.tsx");
+ const block=l=>page.slice(page.indexOf("\n "+l+":{emergency:")).split("\n }")[0].split(/\n [a-z]{2}:\{(?!emergency)/)[0];
+ const keys=s=>[...s.slice(0,s.indexOf("EXEMPT:")+8).matchAll(/(?:[{,]|\n  )([A-Za-z_]+):"/g)].map(m=>m[1]).sort();
+ assert.ok(keys(block("en")).length>25);assert.deepEqual(keys(block("en")),keys(block("fr")),"EN and FR have the same texts");
 });
 test("annotations: explicit case ids only, strict response validation, overdue route selected by a flag",async()=>{
  const calls=[];const ok1=json({policy:{policyId,version:1},cases:[ann()]});

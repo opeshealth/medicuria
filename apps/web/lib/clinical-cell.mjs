@@ -314,7 +314,8 @@ export async function readTriageAudit(request,patientId,caseId,options={}){
 }
 
 const FACILITY_QUEUE_VIEWS=new Set(["FACILITY_QUEUE","STATION_QUEUE","PENDING_HANDOVERS","MANUAL_ESCALATIONS","PENDING_REASSESSMENTS","SAFETY_HOLDS","CLINICIAN_WORKLIST","ARRIVALS_SINCE"]);
-const QUEUE_ITEM_KEYS="arrivedAt,assignee,caseId,manualEscalation,patientId,paused,revision,safetyHold,stage,station";
+const QUEUE_ITEM_KEYS="arrivedAt,assignee,caseId,emergency,firstLook,manualEscalation,patientId,paused,paymentCheckedAt,paymentState,revision,safetyHold,stage,station";
+const QUEUE_PAYMENT=new Set([null,"EMERGENCY_BYPASS","UNAVAILABLE","NO_ACCOUNT","NO_CHARGE","UNPAID","PARTIAL","DISPUTED","UNVERIFIED_ELECTRONIC","PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED"]);
 /** M03-S01 facility queue. Query is a closed allowlist; the service lists only patients in the verified actor's care scope, each with its own evidence. */
 export async function readFacilityTriageQueue(request,options={}){
  const params=new URL(request.url).searchParams;
@@ -332,7 +333,8 @@ export async function readFacilityTriageQueue(request,options={}){
  if(Object.keys(b).sort().join(",")!=="items,truncated"||!Array.isArray(b.items)||b.items.length>200||typeof b.truncated!=="boolean")return reject(503,"invalid_source_record");
  for(const row of b.items){
   if(!row||Object.keys(row).sort().join(",")!==QUEUE_ITEM_KEYS||!validUuid(row.patientId))return reject(503,"invalid_source_record");
-  const {patientId:_patient,...summary}=row;
+  const {patientId:_patient,emergency,firstLook,paymentState,paymentCheckedAt,...summary}=row;
+  if(typeof emergency!=="boolean"||![null,"EMERGENCY","NO_EMERGENCY_SIGNS"].includes(firstLook)||!QUEUE_PAYMENT.has(paymentState)||!(paymentCheckedAt===null||typeof paymentCheckedAt==="string"&&Number.isFinite(Date.parse(paymentCheckedAt))))return reject(503,"invalid_source_record");
   if(!verifyTriageCase({case:summary},row.caseId))return reject(503,"invalid_source_record");
  }
  return ok({items:b.items,truncated:b.truncated,facilityId:scope.staff.facilityId,view});

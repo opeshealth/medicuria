@@ -21,5 +21,5 @@ export function parseMajor(input: string, digits: number): number | null {
 }
 export const STATUS_TONE: Record<string, "ok" | "warn" | "bad" | "info"> = {
  DRAFT: "info", CALCULATED: "info", OPEN: "info", ACTIVE: "ok", POSTED: "ok", INVOICED: "ok", ISSUED: "ok", SETTLED: "ok", CONFIRMED: "ok", APPROVED: "ok",
- INITIATED: "warn", UNKNOWN_PENDING_LOOKUP: "warn", REQUESTED: "warn", REVERSED: "bad", CANCELLED: "bad", FAILED: "bad", REJECTED: "bad", RETIRED: "bad", CLOSED: "info"
+ INITIATED: "warn", UNKNOWN_PENDING_LOOKUP: "warn", REQUESTED: "warn", REVERSED: "bad", CANCELLED: "bad", FAILED: "bad", REJECTED: "bad", RETIRED: "bad", REVOKED: "bad", CLOSED: "info"
 };

@@ -1,17 +1,17 @@
 // Allow-list for the M19 browser-to-service proxy (pure functions, unit-tested). The M20 ledger routes
 // (/ledger/invoices, /ledger/allocations) and everything else are deliberately NOT reachable from the browser.
 const uuid = "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
-const kind = "(?:currencies|ledger-accounts|system-accounts|tax-rates|charge-codes|tariff-prices|tender-types)";
+const kind = "(?:currencies|ledger-accounts|system-accounts|tax-rates|charge-codes|tariff-prices|tender-types|clearance-policies)";
 const key = "[A-Za-z0-9_.:-]{1,40}";
 const re = (p: string) => new RegExp("^" + p + "$");
 const GET_ROUTES = [
- `config/${kind}`, "accounts", `accounts/${uuid}`, "invoices", `invoices/${uuid}`, "disputes", "shifts", "payments", `payments/${uuid}`,
+ `config/${kind}`, "print/templates", "accounts", `accounts/${uuid}`, `accounts/${uuid}/clearance`, "invoices", `invoices/${uuid}`, "disputes", "shifts", "payments", `payments/${uuid}`,
  `payments/${uuid}/receipt`, "refunds", "ledger/trial-balance", "ledger/journals"
 ].map(re);
 const POST_ROUTES = [
- `config/${kind}`, `config/${kind}/${key}/(?:approve|retire)`, "accounts", `accounts/${uuid}/(?:close|invoices)`, "charges", `charges/${uuid}/(?:discount|post|reverse)`,
+ `config/${kind}`, `config/${kind}/${key}/(?:approve|retire)`, "print/templates", `print/templates/${uuid}/(?:approve|retire)`, "accounts", `accounts/${uuid}/(?:close|invoices|visit|coverages)`, `coverages/${uuid}/(?:decision|revoke)`, "charges", `charges/${uuid}/(?:discount|post|reverse)`,
  `invoices/${uuid}/(?:issue|cancel|disputes)`, `disputes/${uuid}/resolve`, "shifts", `shifts/${uuid}/close`, "payments",
- `payments/${uuid}/(?:lookup|refunds|receipt/print)`, `refunds/${uuid}/(?:decision|settle)`
+ `payments/${uuid}/(?:lookup|refunds|receipt/print|verification)`, `refunds/${uuid}/(?:decision|settle)`
 ].map(re);
 export function isAllowed(method: string, path: string): boolean {
  if (method === "GET") return GET_ROUTES.some(r => r.test(path));

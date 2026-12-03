@@ -80,9 +80,10 @@ public class BillingPrintService {
   return r.getFirst();
  }
  private Map<String,Object> activeTemplate(OperationWorkflow.Actor a,String docCode,String locale){
-  List<Map<String,Object>> r=core.jdbc.queryForList("SELECT * FROM medicuria_operations.m19_print_templates WHERE cell_id=? AND facility_id=? AND doc_code=? AND locale=? AND status='ACTIVE'",a.cell(),a.facility(),docCode,locale);
-  if(r.isEmpty())throw BillingException.notConfigured("print_template_not_configured:"+docCode+":"+locale);
-  return r.getFirst();
+  return templateRow(a,docCode,locale).orElseThrow(()->BillingException.notConfigured("print_template_not_configured:"+docCode+":"+locale));
+ }
+ private Optional<Map<String,Object>> templateRow(OperationWorkflow.Actor a,String docCode,String locale){
+  return core.jdbc.queryForList("SELECT * FROM medicuria_operations.m19_print_templates WHERE cell_id=? AND facility_id=? AND doc_code=? AND locale=? AND status='ACTIVE'",a.cell(),a.facility(),docCode,locale).stream().findFirst();
  }
  private static String locale(String l){
   if(!"en".equals(l)&&!"fr".equals(l))throw BillingException.bad("invalid_locale");
@@ -120,15 +121,16 @@ public class BillingPrintService {
   });
  }
 
- // ------------------------------------------------------------------ P11 receipt
+ // ------------------------------------------------------------------ P11 receipt: the only receipt issuance and reprint register
+ /** Prints for the cashier and for the print desk. Without an approved template the copy is stored and marked as not official. */
  public Map<String,Object> printReceipt(Cmd c,UUID paymentId,String loc){
-  OperationWorkflow.Actor a=c.actor();a.require("m19:print");String locale=locale(loc);
+  OperationWorkflow.Actor a=c.actor();if(!a.permissions().contains("m19:cashier"))a.require("m19:print");String locale=locale(loc);
   return core.command(c,BillingCore.fingerprint("print.receipt","id",paymentId,"loc",locale),()->{
    List<Map<String,Object>> pr=core.jdbc.queryForList("SELECT * FROM medicuria_operations.m19_payments WHERE cell_id=? AND facility_id=? AND payment_id=? FOR UPDATE",a.cell(),a.facility(),paymentId);
    if(pr.isEmpty())throw BillingException.notFound("not_found");
    Map<String,Object> p=pr.getFirst();
    if(!"CONFIRMED".equals(p.get("status")))throw BillingException.conflict("payment_not_printable");
-   Map<String,Object> t=activeTemplate(a,"P11",locale);
+   Map<String,Object> t=templateRow(a,"P11",locale).orElse(Map.of());
    String cur=p.get("currency").toString().trim();int dg=digits(a,cur);
    Map<String,Object> rc=core.jdbc.queryForMap("SELECT receipt_number,invoice_number,amount_minor,tender_code,received_minor,change_minor,balance_after_minor,issued_by,issued_at FROM medicuria_operations.m19_receipts WHERE cell_id=? AND facility_id=? AND payment_id=?",a.cell(),a.facility(),paymentId);
    List<UUID> journal=core.jdbc.queryForList("SELECT journal_id FROM medicuria_operations.m19_journals WHERE cell_id=? AND facility_id=? AND kind='PAYMENT' AND source_id=?",UUID.class,a.cell(),a.facility(),paymentId);
@@ -337,7 +339,7 @@ public class BillingPrintService {
  public Map<String,Object> document(OperationWorkflow.Actor a,UUID documentId){
   a.require("m19:read");
   return core.scoped(a,()->{
-   List<Map<String,Object>> r=core.jdbc.queryForList("SELECT document_id AS \"documentId\",doc_code AS \"docCode\",locale,source_type AS \"sourceType\",source_id AS \"sourceId\",copy_no AS \"copyNo\","+
+   List<Map<String,Object>> r=core.jdbc.queryForList("SELECT document_id AS \"documentId\",doc_code AS \"docCode\",locale,source_type AS \"sourceType\",source_id AS \"sourceId\",copy_no AS \"copyNo\",official,"+
     "content_digest AS \"contentDigest\",body_html AS html,snapshot::text AS snapshot,generated_by AS \"generatedBy\",generated_at AS \"generatedAt\" "+
     "FROM medicuria_operations.m19_print_documents WHERE cell_id=? AND facility_id=? AND document_id=?",a.cell(),a.facility(),documentId);
    if(r.isEmpty())throw BillingException.notFound("not_found");
@@ -349,7 +351,7 @@ public class BillingPrintService {
  }
  public List<Map<String,Object>> documents(OperationWorkflow.Actor a,String sourceType,UUID sourceId){
   a.require("m19:read");
-  return core.scoped(a,()->core.jdbc.queryForList("SELECT document_id AS \"documentId\",doc_code AS \"docCode\",locale,source_type AS \"sourceType\",source_id AS \"sourceId\",copy_no AS \"copyNo\","+
+  return core.scoped(a,()->core.jdbc.queryForList("SELECT document_id AS \"documentId\",doc_code AS \"docCode\",locale,source_type AS \"sourceType\",source_id AS \"sourceId\",copy_no AS \"copyNo\",official,"+
    "content_digest AS \"contentDigest\",generated_at AS \"generatedAt\" FROM medicuria_operations.m19_print_documents WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR source_type=?) AND (?::uuid IS NULL OR source_id=?) "+
    "ORDER BY generated_at DESC,document_id LIMIT 200",a.cell(),a.facility(),sourceType,sourceType,sourceId,sourceId));
  }
@@ -360,17 +362,19 @@ public class BillingPrintService {
 
  private Map<String,Object> store(Cmd c,OperationWorkflow.Actor a,String docCode,String sourceType,UUID sourceId,String locale,Map<String,Object> t,Map<String,Object> snapshot,
    Timestamp from,Timestamp until,int digits,String currency){
-  Long prior=core.jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.m19_print_documents WHERE cell_id=? AND facility_id=? AND doc_code=? AND source_type=? AND source_id=?",
-   Long.class,a.cell(),a.facility(),docCode,sourceType,sourceId);
+  Long prior=core.jdbc.queryForObject("SELECT GREATEST(count(*)+(SELECT count(*) FROM medicuria_operations.m19_audit_events WHERE ?='P11' AND cell_id=? AND facility_id=? AND entity_type='RECEIPT' AND entity_id=? AND action='PRINTED'),COALESCE(max(copy_no),0)) "+
+   "FROM medicuria_operations.m19_print_documents WHERE cell_id=? AND facility_id=? AND doc_code=? AND source_type=? AND source_id=?",   // the former cashier counter is carried over (V169)
+   Long.class,docCode,a.cell(),a.facility(),sourceId,a.cell(),a.facility(),docCode,sourceType,sourceId);
+  boolean official=t.get("template_id")!=null;
   int copy=(int)(prior==null?0:prior)+1;
   UUID id=UUID.randomUUID();
   String html=PrintRender.html(docCode,locale,t,snapshot,copy,digits,currency);
   String digest=BillingCore.sha(html);
-  core.jdbc.update("INSERT INTO medicuria_operations.m19_print_documents(cell_id,facility_id,document_id,doc_code,locale,source_type,source_id,copy_no,template_id,period_from,period_until,snapshot,body_html,content_digest,generated_by) "+
-   "VALUES(?,?,?,?,?,?,?,?,?,?,?,?::jsonb,?,?,?)",a.cell(),a.facility(),id,docCode,locale,sourceType,sourceId,copy,t.get("template_id"),from,until,core.encode(snapshot),html,digest,a.actor());
-  core.event(c,"PRINT_DOCUMENT",id,"GENERATED",null,null,null,Map.of("docCode",docCode,"copyNo",copy,"digest",digest));
+  core.jdbc.update("INSERT INTO medicuria_operations.m19_print_documents(cell_id,facility_id,document_id,doc_code,locale,source_type,source_id,copy_no,template_id,official,period_from,period_until,snapshot,body_html,content_digest,generated_by) "+
+   "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb,?,?,?)",a.cell(),a.facility(),id,docCode,locale,sourceType,sourceId,copy,t.get("template_id"),official,from,until,core.encode(snapshot),html,digest,a.actor());
+  core.event(c,"PRINT_DOCUMENT",id,"GENERATED",null,null,null,Map.of("docCode",docCode,"copyNo",copy,"official",official,"digest",digest));
   Map<String,Object> out=new LinkedHashMap<>();
-  out.put("documentId",id.toString());out.put("docCode",docCode);out.put("locale",locale);out.put("copyNo",copy);out.put("duplicate",copy>1);
+  out.put("documentId",id.toString());out.put("docCode",docCode);out.put("locale",locale);out.put("copyNo",copy);out.put("duplicate",copy>1);out.put("official",official);
   out.put("contentDigest",digest);out.put("html",html);
   return out;
  }
@@ -391,6 +395,7 @@ public class BillingPrintService {
    put("decisionNote","Decision note","Note de décision");put("settledBy","Settled by","Réglé par");put("settlementRef","Settlement reference","Référence de règlement");
    put("authorizedAmount","Authorized amount","Montant autorisé");put("tenderKind","Payment method kind","Nature du mode de paiement");
    put("invoicesIssued","Invoices issued","Factures émises");put("shifts","Shifts","Postes de caisse");put("netByCurrency","Net collected","Net encaissé");put("truncated","List truncated","Liste tronquée");
+   put("notOfficial","NOT OFFICIAL - receipt template not approved","NON OFFICIEL - modèle de reçu non approuvé");
    put("duplicate","DUPLICATE","DUPLICATA");put("issuer","Issuer","Émetteur");put("taxId","Tax identifier","Identifiant fiscal");put("series","Series","Série");
    put("invoiceNo","Invoice number","Numéro de facture");put("receiptNo","Receipt number","Numéro de reçu");put("issuedAt","Issued","Émise");put("status","Status","Statut");
    put("patient","Patient reference","Référence patient");put("encounter","Encounter reference","Référence de la rencontre");
@@ -420,10 +425,12 @@ public class BillingPrintService {
    java.util.function.Function<String,String> l=k->esc(L.get(k)[i]);
    StringBuilder h=new StringBuilder();
    h.append("<!doctype html><html lang=\"").append(loc).append("\"><head><meta charset=\"utf-8\"><title>").append(l.apply(code)).append("</title></head><body>");
+   // a fixed element repeats on every printed page
+   if(t.get("template_id")==null)h.append("<p data-not-official=\"true\" style=\"position:fixed;top:0;left:0;right:0;margin:0;padding:4px;border:2px solid #000;background:#fff;text-align:center;font-weight:bold\">").append(l.apply("notOfficial")).append("</p><div style=\"height:36px\"></div>");
    h.append("<article data-doc=\"").append(esc(code)).append("\" data-copy=\"").append(copy).append("\">");
    if(copy>1)h.append("<p><strong>").append(l.apply("duplicate")).append(" ").append(copy).append("</strong></p>");
    h.append("<h1>").append(l.apply(code)).append("</h1>");
-   h.append("<section><h2>").append(l.apply("issuer")).append("</h2><p>").append(esc(t.get("issuer_name"))).append("</p>");
+   h.append("<section><h2>").append(l.apply("issuer")).append("</h2><p>").append(esc(t.get("issuer_name")==null?L.get("notOfficial")[i]:t.get("issuer_name"))).append("</p>");
    if(t.get("issuer_tax_id")!=null)h.append("<p>").append(l.apply("taxId")).append(": ").append(esc(t.get("issuer_tax_id"))).append("</p>");
    if(t.get("issuer_address")!=null)h.append("<p>").append(esc(t.get("issuer_address"))).append("</p>");
    if(t.get("series_label")!=null)h.append("<p>").append(l.apply("series")).append(": ").append(esc(t.get("series_label"))).append("</p>");

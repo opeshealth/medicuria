@@ -30,11 +30,13 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
  private static void fail(HttpExchange x,int code,String reason,UUID rid)throws IOException{ClinicalResponse.send(x,code,ClinicalResponse.problem(code,reason),rid);}
  private record Item(UUID patient,TriageReadService.Summary summary){}
  private static String quote(String s){return TriageReadHttpHandler.quoteJson(s);}
+ private static String text(String s){return s==null?"null":quote(s);}
  private static String nullable(UUID u){return u==null?"null":quote(u.toString());}
  private static String render(Item i){
   var s=i.summary();
   return "{\"patientId\":"+quote(i.patient().toString())+",\"caseId\":"+quote(s.id().toString())+",\"stage\":"+quote(s.stage().name())+",\"revision\":"+s.revision()+",\"station\":"+nullable(s.station())+
-   ",\"assignee\":"+nullable(s.assignee())+",\"arrivedAt\":"+quote(s.arrivedAt().toString())+",\"paused\":"+s.paused()+",\"safetyHold\":"+s.safetyHold()+",\"manualEscalation\":"+s.manuallyEscalated()+"}";
+   ",\"assignee\":"+nullable(s.assignee())+",\"arrivedAt\":"+quote(s.arrivedAt().toString())+",\"paused\":"+s.paused()+",\"safetyHold\":"+s.safetyHold()+",\"manualEscalation\":"+s.manuallyEscalated()+
+   ",\"emergency\":"+s.emergency()+",\"firstLook\":"+text(s.firstLook())+",\"paymentState\":"+text(s.paymentState())+",\"paymentCheckedAt\":"+text(s.paymentCheckedAt()==null?null:s.paymentCheckedAt().toString())+"}";
  }
  @Override public void handle(HttpExchange x)throws IOException{
   UUID rid=UUID.randomUUID();
