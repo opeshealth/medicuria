@@ -31,7 +31,7 @@ final class M33RevocationClosesGrantsPgIntegrationTest {
    exec(c,"INSERT INTO hospital_cells(cell_id,cell_status) VALUES(?,'ACTIVE')",cell);
    exec(c,"INSERT INTO hospital_tenants(tenant_id,cell_id,tenant_status) VALUES(?,?,'ACTIVE')",tenant,cell);
    for(UUID f:List.of(fac,fac2))exec(c,"INSERT INTO hospital_facilities(tenant_id,cell_id,facility_id,facility_code,facility_status) VALUES(?,?,?,?,'ACTIVE')",tenant,cell,f,"G-"+f);
-   for(Object[] w:new Object[][]{{fac,ward},{fac2,ward2}})exec(c,"INSERT INTO ward_units(tenant_id,facility_id,ward_id,ward_code,ward_name,status,revision,created_at) VALUES(?,?,?,?,'Synthetic ward','ACTIVE',1,now())",tenant,w[0],w[1],"W"+UUID.randomUUID().toString().substring(0,6));
+   for(Object[] w:new Object[][]{{fac,ward},{fac2,ward2}})exec(c,"INSERT INTO ward_units(tenant_id,facility_id,ward_id,ward_code,ward_name,status,revision,created_at) VALUES(?,?,?,?,'Synthetic ward','ACTIVE',1,now())",tenant,w[0],w[1],"W"+UUID.randomUUID().toString().substring(0,6).toUpperCase());
    for(Object[] g:new Object[][]{{fac,ward,nurse},{fac,ward,colleague},{fac2,ward2,nurse}})
     exec(c,"INSERT INTO ward_staff_grants(tenant_id,facility_id,grant_id,ward_id,staff_id,privilege,granted_by,granted_at) VALUES(?,?,?,?,?,'ADMIT',?,now()-interval '1 day')",tenant,g[0],UUID.randomUUID(),g[1],g[2],decider);
    for(UUID p:List.of(nurse,colleague))

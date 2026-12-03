@@ -13,7 +13,8 @@ CREATE TABLE patient_identity_proof_revocations (
  revoked_by uuid NOT NULL,
  revoked_at timestamptz NOT NULL,
  PRIMARY KEY (tenant_id, facility_id, proof_id),
- FOREIGN KEY (tenant_id, facility_id, proof_id) REFERENCES patient_identity_proofs(tenant_id, facility_id, proof_id)
+ FOREIGN KEY (tenant_id, facility_id, proof_id) REFERENCES patient_identity_proofs(tenant_id, facility_id, proof_id),
+ FOREIGN KEY (tenant_id, patient_id) REFERENCES patient_master_index(tenant_id, patient_id)
 );
 CREATE INDEX patient_identity_proof_revocations_patient_idx ON patient_identity_proof_revocations(tenant_id, patient_id, revoked_at);
 CREATE TRIGGER patient_identity_proof_revocations_append_only BEFORE UPDATE OR DELETE ON patient_identity_proof_revocations FOR EACH ROW EXECUTE FUNCTION patient_identity_append_only();
