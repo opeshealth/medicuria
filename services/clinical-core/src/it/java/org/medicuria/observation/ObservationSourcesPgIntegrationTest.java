@@ -289,7 +289,7 @@ final class ObservationSourcesPgIntegrationTest {
   var a=alert(id);var who=duty(doctor);var acked=alerts(who).acknowledge(who,a.alertId(),UUID.randomUUID(),a.version(),now());
   alerts(who).act(who,a.alertId(),UUID.randomUUID(),acked.version(),"PATIENT_ASSESSED",null,now());
   round(relay);round(relay);int sent=peers.messages.size();for(int i=0;i<4;i++)round(relay);assertEquals(sent,peers.messages.size());
-  assertEquals(0L,count("SELECT count(*) FROM clinical_outbox WHERE tenant_id=? AND delivered_at IS NULL",tenant),"a resolved alert ends its reminder");
+  assertEquals(0L,count("SELECT count(*) FROM clinical_outbox WHERE tenant_id=? AND aggregate_type LIKE 'observation_alert%' AND delivered_at IS NULL",tenant),"a resolved alert ends its reminder");
  }
 
  @Test void theValueItsAlertAndTheOutboxEventCommitTogetherOrNotAtAll()throws Exception{

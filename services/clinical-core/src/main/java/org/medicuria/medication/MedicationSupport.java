@@ -12,7 +12,7 @@ abstract class MedicationSupport {
  MedicationSupport(BedOccupancyJdbc.Connections connections,ModuleGate gate){this.connections=Objects.requireNonNull(connections);this.gate=Objects.requireNonNull(gate);}
 
  /** Test seam. */
- java.util.function.LongSupplier ticks=System::nanoTime;
+ public java.util.function.LongSupplier ticks=System::nanoTime;
  interface Work<T>{T run(Connection c) throws SQLException;}
  record OrderHead(UUID orderId,UUID patientId,UUID encounterId,UUID prescriberId,int version,String status,UUID authorizedBy,Long assessedPost){}
 

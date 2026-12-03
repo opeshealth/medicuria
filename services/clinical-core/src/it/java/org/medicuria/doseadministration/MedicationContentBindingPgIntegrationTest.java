@@ -200,6 +200,11 @@ final class MedicationContentBindingPgIntegrationTest {
   var e=dose();var late=new DoseAdministrationJdbc(fx.scoped(a),m.on,ports,p->{if(p.equals("after_lock"))nanos.addAndGet(Duration.ofSeconds(2).toNanos());});late.ticks=nanos::get;
   refused("evidence_expired",()->late.check(a,UUID.randomUUID(),check(e,peers.scan(e.patient(),MedicationContentPeers.GTIN,fx.now.minusSeconds(299))),fx.now));
   late.check(a,UUID.randomUUID(),check(e,goodScan(e)),fx.now);
+  // the facility's own scan age replaces the deployment value at once
+  var g=dose();var chief=new TrustedAccessContext(a.tenantId(),a.facilityId(),a.actorId(),java.util.Set.of(FacilitySafetySettings.MANAGE),java.util.Set.of());
+  FacilitySafetySettings.change(fx.scoped(chief),chief,UUID.randomUUID(),0,new FacilitySafetySettings.Values("TEAM_A","TEMPLATE_A",15,120,30),fx.now);
+  refused("bedside_verification_unavailable",()->m09(a).check(a,UUID.randomUUID(),check(g,peers.scan(g.patient(),MedicationContentPeers.GTIN,fx.now.minusSeconds(60))),fx.now));
+  m09(a).check(a,UUID.randomUUID(),check(g,peers.scan(g.patient(),MedicationContentPeers.GTIN,fx.now.minusSeconds(5))),fx.now);
   // M08 authorization
   UUID p=assessed(),o=draft(p);var m08svc=orders(prescriber);m08svc.ticks=()->nanos.getAndAdd(Duration.ofSeconds(6).toNanos());
   long basis=rev(p);refused("evidence_expired",()->m08svc.authorize(prescriber,UUID.randomUUID(),o,1,basis,null,fx.now));
