@@ -20,7 +20,7 @@ Shared-file edits (owner-collision notice for the integration lead):
 No OpenAPI contract, #70 file, other module, or screen was modified.
 
 ## State model
-`QUEUED -> (lease) -> SENT` (provider *accepted*) `-> DELIVERED` (only via verified signed receipt) `-> ACKNOWLEDGED` (human, `m37:acknowledge`).
+`QUEUED -> (lease) -> SENT` (provider *accepted*) `-> DELIVERED` (external channels: only via verified signed receipt; internal channel: when the message is in the local inbox) `-> ACKNOWLEDGED` (human, `m37:acknowledge`).
 Transient failure: `RETRYING` with exponential backoff + jitter; attempts exhausted or permanent/policy refusal: `DEAD_LETTERED` (then raised to humans by the escalation sweep).
 Overdue acknowledgement: `ESCALATED`. A late `BOUNCED` after `DELIVERED` is recorded (`applied=false`) and never regresses state. Delivery is never equated with clinical review.
 
@@ -115,3 +115,26 @@ which the escalation sweep raises to people. The sweep itself uses no delivery c
 
 **Basis.** Fixed-window limiting with criticality-based reserved capacity (Google SRE, "Handling Overload"). The percentages and limits are
 operational defaults for the facility to review, not clinical thresholds.
+
+## Provider account quota, allocation and local escalation (V191, V192, 2026-12-03)
+
+**Account quota.** One provider account is normally shared by every facility. `notification_provider_windows` holds one count per provider for the whole
+database. Permits are taken only through `take_notification_provider_permit`, in the same transaction as the V151 facility permits. The row lock orders
+processes. The runtime role has no privilege on the table. Routine messages stop at 80 percent, only escalations use the last 20 percent.
+
+**Allocation.** `GET` and `PUT /connectors/M37/allocation` read and set the share of one facility, with an optimistic revision and an append-only history row (who, what, when).
+The sum of the shares stays inside the account. A facility without a share uses what no facility was promised.
+
+**Facility settings (V193, M37-S03).** `GET` and `PUT /connectors/M37/limits` hold messages per minute for the hospital (default 300) and for one receiver (6), the
+share kept for urgent messages (20 percent, 5 to 50) and the routine severities (LOW, MEDIUM, ROUTINE). A severity outside that list is urgent. CRITICAL and
+EMERGENCY can never be routine. A change applies to the next message. Each change is a new append-only row that records the person and time. The V001 audit and
+outbox tables need an M37 item, so a settings change has no outbox event. The shared account keeps at least the deployment share (20 percent), so one
+hospital cannot use the urgent part of the others. The account ceiling itself belongs to the provider contract and stays a deployment value.
+
+**Independent of SMS, email and internet.** The `internal` channel is delivered by a database write and takes no provider permit. Its receiver must be a
+staff address. An urgent external message that is held, refused, failed, or still without a receipt at the sweep is also raised in the local inbox
+(`M37_LOCAL_ESCALATION`, one time). Holders of `m37:acknowledge` see it. The transport state does not change, so a local raise is never shown as a
+delivery. A failure raises at once. A silent provider is found by the escalation sweep, so the sweep must be scheduled.
+
+**Basis.** Token and window quotas with criticality-based reserve (Google SRE, "Handling Overload"); escalation that does not depend on one
+transport (ISO 27799 availability, IEC 80001-1 risk management of clinical networks). The numbers are operational defaults for the facility to review.

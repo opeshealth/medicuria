@@ -13,7 +13,7 @@ def java_routes():
     out = set()
     reads = {'WORKLIST', 'REQUEST', 'CONFIG_LIST'}
     for name, raw in re.findall(r'Pattern (\w+)=Pattern\.compile\(P\+(.*?)\);', JAVA):
-        if name not in {'WORKLIST', 'REQUEST', 'REQUESTS', 'REQUEST_CMD', 'REPORT_CMD', 'CONFIG_LIST', 'CONFIG', 'CONFIG_CMD'}:
+        if name not in {'WORKLIST', 'REQUEST', 'REQUESTS', 'REQUEST_CMD', 'REPORT_CMD', 'CONFIG_LIST', 'CONFIG', 'CONFIG_CMD', 'SYNC', 'PATIENT_ID', 'PATIENT_ID_CMD'}:
             continue
         s = raw.replace('"+U+"', '{id}').strip()
         s = re.sub(r'^"|"$', '', s).rstrip('$')
@@ -30,7 +30,7 @@ def java_routes():
 def spec_routes():
     out = set()
     for path, ops in SPEC['paths'].items():
-        norm = re.sub(r'\{(requestId|reportId|configId)\}', '{id}', path)
+        norm = re.sub(r'\{(requestId|reportId|configId|mappingId)\}', '{id}', path)
         for method, op in ops.items():
             enums = [p['schema']['enum'] for p in op.get('parameters', []) if p['name'] in ('name', 'kind')]
             if enums:
@@ -64,14 +64,14 @@ class Parity(unittest.TestCase):
         got, want = spec_routes(), java_routes()
         self.assertEqual(got - want, set(), 'documented but not handled')
         self.assertEqual(want - got, set(), 'handled but not documented')
-        self.assertEqual(len(want), 26)
+        self.assertEqual(len(want), 33)
 
     def test_closed_field_sets_equal_in_both_directions(self):
         spec = set(spec_field_sets().values())
         java = java_field_sets()
         self.assertEqual(spec - java, set(), 'documented body fields the handler does not accept')
         self.assertEqual(java - spec, set(), 'handler fields missing from the contract')
-        self.assertEqual(len(spec_field_sets()), 15)
+        self.assertEqual(len(spec_field_sets()), 19)
 
     def test_no_scope_state_or_provenance_field_exists_and_bodies_are_closed(self):
         banned = {'tenantId', 'facilityId', 'actorId', 'requesterId', 'authorId', 'verifiedBy', 'reviewerId', 'status', 'lifecycleState', 'screeningState', 'accessionNumber', 'authorizationRef', 'pixelData', 'studyBytes'}

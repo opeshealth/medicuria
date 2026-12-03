@@ -344,7 +344,7 @@ final class ImagingPgIntegrationTest {
   refused("viewer_launch_already_used",()->s.svc(rg()).launchViewer(rg(),cmd,req,s.now));
   assertEquals(1L,s.count("SELECT count(*) FROM imaging_events WHERE request_id=? AND event_type='PACS_LAUNCH_REFUSED'",req),"the same command is audited once");
   // a hypothetical working adapter returns only an opaque reference and the launch is audited
-  PacsViewerPort fake=(actor,ref)->new PacsViewerPort.Outcome(true,"ok",Optional.of("opaque-ref-1"),Optional.of("jti-1"));
+  PacsViewerPort fake=(actor,ref)->new PacsViewerPort.Outcome(true,"ok",Optional.of("opaque-ref-1"),Optional.of("00000000-0000-4000-8000-000000000001"));
   var ok=new ImagingJdbc(s.scoped(rg()),OPEN,s.scheduling,fake).launchViewer(rg(),UUID.randomUUID(),req,s.now);
   @SuppressWarnings("unchecked") var okPacs=(Map<String,Object>)ok.get("pacs");assertEquals("opaque-ref-1",okPacs.get("launchReference"));
   assertEquals(1L,s.count("SELECT count(*) FROM imaging_events WHERE request_id=? AND event_type='PACS_LAUNCHED'",req));

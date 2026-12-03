@@ -20,7 +20,7 @@ import org.medicuria.security.TrustedAccessContext;
  * every method, answers 503 {"code":"module_not_authorized"} before any header, token or body is looked at.
  * Scope (tenant, facility, actor, capabilities) comes only from the verified bearer; scope headers and scope fields are refused. Closed JSON bodies, bounded size.
  *
- *   GET  /api/v1/imaging/worklists/{requests|screening|schedule|acquisition|verification|results}
+ *   GET  /api/v1/imaging/worklists/{requests|screening|schedule|acquisition|verification|results|modality-worklist|patient-identifiers}
  *   GET  /api/v1/imaging/requests/{id}                         request, bookings, acquisition, report versions, hash-chained history
  *   POST /api/v1/imaging/requests                              S02 submit request (+ screening outcome)
  *   POST /api/v1/imaging/requests/{id}/screening-review        reviewer decision on a referred screening
@@ -30,7 +30,10 @@ import org.medicuria.security.TrustedAccessContext;
  *   POST /api/v1/imaging/requests/{id}/reports                 S06 new report draft or amendment draft
  *   POST /api/v1/imaging/requests/{id}/viewer-launch           S05 PACS launch (refuses until the facility configures it)
  *   POST /api/v1/imaging/reports/{id}/{edit|submit|verify|return|acknowledge}
- *   GET  /api/v1/imaging/config/{screening-protocols|report-templates|critical-finding-definitions|scheduling-resources}
+ *   POST /api/v1/imaging/modality-worklist/sync                S03/S04 send unconfirmed examinations to the modality worklist again
+ *   POST /api/v1/imaging/patient-identifiers                   propose the Patient ID one PACS uses for a patient
+ *   POST /api/v1/imaging/patient-identifiers/{id}/{approve|retire}
+ *   GET  /api/v1/imaging/config/{screening-protocols|report-templates|critical-finding-definitions|scheduling-resources|pacs-connections}
  *   POST /api/v1/imaging/config                                draft governed configuration
  *   POST /api/v1/imaging/config/{id}/{approve|retire}
  */
@@ -42,12 +45,15 @@ public final class ImagingHttpHandler implements HttpHandler {
  static final int MAX_BODY=65536;
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final String P="^/api/v1/imaging/";
- private static final Pattern WORKLIST=Pattern.compile(P+"worklists/(requests|screening|schedule|acquisition|verification|results)$");
+ private static final Pattern WORKLIST=Pattern.compile(P+"worklists/(requests|screening|schedule|acquisition|verification|results|modality-worklist|patient-identifiers)$");
  private static final Pattern REQUEST=Pattern.compile(P+"requests/("+U+")$");
  private static final Pattern REQUESTS=Pattern.compile(P+"requests$");
  private static final Pattern REQUEST_CMD=Pattern.compile(P+"requests/("+U+")/(screening-review|book|acquire|cancel|reports|viewer-launch)$");
  private static final Pattern REPORT_CMD=Pattern.compile(P+"reports/("+U+")/(edit|submit|verify|return|acknowledge)$");
- private static final Pattern CONFIG_LIST=Pattern.compile(P+"config/(screening-protocols|report-templates|critical-finding-definitions|scheduling-resources)$");
+ private static final Pattern CONFIG_LIST=Pattern.compile(P+"config/(screening-protocols|report-templates|critical-finding-definitions|scheduling-resources|pacs-connections)$");
+ private static final Pattern SYNC=Pattern.compile(P+"modality-worklist/sync$");
+ private static final Pattern PATIENT_ID=Pattern.compile(P+"patient-identifiers$");
+ private static final Pattern PATIENT_ID_CMD=Pattern.compile(P+"patient-identifiers/("+U+")/(approve|retire)$");
  private static final Pattern CONFIG=Pattern.compile(P+"config$");
  private static final Pattern CONFIG_CMD=Pattern.compile(P+"config/("+U+")/(approve|retire)$");
  private static final List<String> FORBIDDEN_HEADERS=List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User");
@@ -78,8 +84,8 @@ public final class ImagingHttpHandler implements HttpHandler {
    case "permission_denied","forbidden","separation_of_duties"->403;
    case "not_found"->404;
    case "stale_version","command_id_reused","conflict","illegal_state","patient_merged","request_cancelled","appointment_already_linked","report_already_open","report_already_decided",
-        "study_already_recorded","viewer_launch_already_used","screening_pending","screening_declined","study_not_acquired"->409;
-   case "invalid_request","invalid_review","invalid_booking","invalid_acquisition","invalid_reason","invalid_report","invalid_configuration","report_incomplete","constraint_violation",
+        "study_already_recorded","viewer_launch_already_used","patient_identifier_conflict","screening_pending","screening_declined","study_not_acquired"->409;
+   case "invalid_request","invalid_review","invalid_booking","invalid_acquisition","invalid_reason","invalid_report","invalid_configuration","invalid_patient_identifier","report_incomplete","constraint_violation",
         "configuration_not_active","screening_protocol_not_configured","report_template_not_configured","appointment_not_found","appointment_not_active","appointment_patient_mismatch","appointment_not_usable","appointment_procedure_mismatch","imaging_resource_not_configured"->422;
    default->503; // module_not_authorized, scheduling_unavailable, worklist/pacs unavailable, unavailable
   };
@@ -96,10 +102,10 @@ public final class ImagingHttpHandler implements HttpHandler {
    if(uri.getRawFragment()!=null||uri.getRawQuery()!=null||uri.getRawPath()==null){send(x,404,problem(404,"not_found"),rid);return;}
    String path=uri.getRawPath(),method=x.getRequestMethod();
    Matcher worklist=WORKLIST.matcher(path),request=REQUEST.matcher(path),requests=REQUESTS.matcher(path),requestCmd=REQUEST_CMD.matcher(path),reportCmd=REPORT_CMD.matcher(path),
-     configList=CONFIG_LIST.matcher(path),config=CONFIG.matcher(path),configCmd=CONFIG_CMD.matcher(path);
+     configList=CONFIG_LIST.matcher(path),config=CONFIG.matcher(path),configCmd=CONFIG_CMD.matcher(path),patientId=PATIENT_ID.matcher(path),patientIdCmd=PATIENT_ID_CMD.matcher(path);
    boolean isWorklist=worklist.matches(),isRequest=request.matches(),isRequests=requests.matches(),isRequestCmd=requestCmd.matches(),isReportCmd=reportCmd.matches(),
-     isConfigList=configList.matches(),isConfig=config.matches(),isConfigCmd=configCmd.matches();
-   if(!(isWorklist||isRequest||isRequests||isRequestCmd||isReportCmd||isConfigList||isConfig||isConfigCmd)){send(x,404,problem(404,"not_found"),rid);return;}
+     isConfigList=configList.matches(),isConfig=config.matches(),isConfigCmd=configCmd.matches(),isSync=SYNC.matcher(path).matches(),isPatientId=patientId.matches(),isPatientIdCmd=patientIdCmd.matches();
+   if(!(isWorklist||isRequest||isRequests||isRequestCmd||isReportCmd||isConfigList||isConfig||isConfigCmd||isSync||isPatientId||isPatientIdCmd)){send(x,404,problem(404,"not_found"),rid);return;}
    boolean read=isWorklist||isRequest||isConfigList;
    if(!method.equals(read?"GET":"POST")){send(x,405,problem(405,"method_not_allowed"),rid);return;}
    var h=x.getRequestHeaders();
@@ -128,8 +134,9 @@ public final class ImagingHttpHandler implements HttpHandler {
     if(isWorklist)send(x,200,"{\"items\":"+ImagingJson.render(svc.list(a,worklist.group(1)))+"}",rid);
     else if(isRequest)send(x,200,ImagingJson.render(svc.detail(a,UUID.fromString(request.group(1)))),rid);
     else if(isConfigList){
-     String kind=switch(configList.group(1)){case "screening-protocols"->"SCREENING_PROTOCOL";case "report-templates"->"REPORT_TEMPLATE";case "scheduling-resources"->"SCHEDULING_RESOURCE";default->"CRITICAL_FINDING_DEFINITION";};
-     send(x,200,"{\"items\":"+ImagingJson.render(svc.listConfig(a,kind))+"}",rid);
+     String kind=switch(configList.group(1)){case "screening-protocols"->"SCREENING_PROTOCOL";case "report-templates"->"REPORT_TEMPLATE";case "scheduling-resources"->"SCHEDULING_RESOURCE";case "pacs-connections"->"PACS_CONNECTION";default->"CRITICAL_FINDING_DEFINITION";};
+     String items=ImagingJson.render(svc.listConfig(a,kind));
+     send(x,200,"{\"items\":"+items+("PACS_CONNECTION".equals(kind)?",\"credentials\":"+ImagingJson.render(svc.pacsCredentials(a)):"")+"}",rid);
     }else if(isRequests){
      allow(body,Set.of("commandId","patientId","encounterId","procedureSystem","procedureCode","procedureDisplay","modalityCode","priority","indication","contrastRequired","screeningOutcome","screeningAnswers"),Set.of());
      var r=svc.createRequest(a,uuid(body.get("commandId")),new ImagingJdbc.RequestInput(uuid(body.get("patientId")),uuid(body.get("encounterId")),text(body,"procedureSystem"),text(body,"procedureCode"),
@@ -140,6 +147,15 @@ public final class ImagingHttpHandler implements HttpHandler {
     else if(isConfig){
      allow(body,Set.of("commandId","kind","key","content"),Set.of());
      reply(x,svc.draftConfig(a,uuid(body.get("commandId")),text(body,"kind"),text(body,"key"),object(body,"content"),now),"configId",rid);
+    }else if(isSync){
+     allow(body,Set.of(),Set.of());
+     send(x,200,ImagingJson.render(svc.syncModalityWorklist(a)),rid);
+    }else if(isPatientId){
+     allow(body,Set.of("commandId","patientId","issuer","externalId"),Set.of());
+     reply(x,svc.proposePatientIdentifier(a,uuid(body.get("commandId")),uuid(body.get("patientId")),text(body,"issuer"),text(body,"externalId"),now),"mappingId",rid);
+    }else if(isPatientIdCmd){
+     allow(body,Set.of(),Set.of());
+     reply(x,svc.decidePatientIdentifier(a,UUID.fromString(patientIdCmd.group(1)),patientIdCmd.group(2).equals("approve"),now),"mappingId",rid);
     }else{
      allow(body,Set.of(),Set.of());
      UUID id=UUID.fromString(configCmd.group(1));
@@ -165,14 +181,17 @@ public final class ImagingHttpHandler implements HttpHandler {
     reply(x,svc.reviewScreening(a,uuid(b.get("commandId")),id,text(b,"decision"),text(b,"reasonCode"),now),"requestId",rid);}
    case "book"->{
     allow(b,Set.of("commandId","appointmentRef","expectedVersion"),Set.of());
-    reply(x,svc.book(a,uuid(b.get("commandId")),id,uuid(b.get("appointmentRef")),integer(b,"expectedVersion"),now),"bookingId",rid);}
+    var booked=svc.book(a,uuid(b.get("commandId")),id,uuid(b.get("appointmentRef")),integer(b,"expectedVersion"),now);
+    svc.afterScheduleChange(a,id);reply(x,booked,"bookingId",rid);}
    case "acquire"->{
     allow(b,Set.of("commandId","studyInstanceUid","outcome","modalityCode","numberOfSeries","numberOfInstances","performedAt","identityConfirmed","expectedVersion"),Set.of());
-    reply(x,svc.acquire(a,uuid(b.get("commandId")),id,new ImagingJdbc.AcquisitionInput(text(b,"studyInstanceUid"),text(b,"outcome"),text(b,"modalityCode"),integer(b,"numberOfSeries"),
-      integer(b,"numberOfInstances"),instant(b,"performedAt"),bool(b,"identityConfirmed")),integer(b,"expectedVersion"),now),"acquisitionId",rid);}
+    var acquired=svc.acquire(a,uuid(b.get("commandId")),id,new ImagingJdbc.AcquisitionInput(text(b,"studyInstanceUid"),text(b,"outcome"),text(b,"modalityCode"),integer(b,"numberOfSeries"),
+      integer(b,"numberOfInstances"),instant(b,"performedAt"),bool(b,"identityConfirmed")),integer(b,"expectedVersion"),now);
+    svc.afterScheduleChange(a,id);reply(x,acquired,"acquisitionId",rid);}
    case "cancel"->{
     allow(b,Set.of("commandId","reasonCode","expectedVersion"),Set.of());
-    reply(x,svc.cancel(a,uuid(b.get("commandId")),id,text(b,"reasonCode"),integer(b,"expectedVersion"),now),"requestId",rid);}
+    var cancelled=svc.cancel(a,uuid(b.get("commandId")),id,text(b,"reasonCode"),integer(b,"expectedVersion"),now);
+    svc.afterScheduleChange(a,id);reply(x,cancelled,"requestId",rid);}
    case "reports"->{
     allow(b,Set.of("commandId","findings","impression","comparison","criticalFinding"),Set.of("criticalDefinitionId","amendsVersionId","amendmentReasonCode"));
     reply(x,svc.draftReport(a,uuid(b.get("commandId")),id,report(b),optUuid(b,"amendsVersionId"),optText(b,"amendmentReasonCode"),now),"versionId",rid);}

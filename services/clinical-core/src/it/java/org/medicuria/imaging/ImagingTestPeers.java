@@ -26,6 +26,8 @@ final class ImagingTestPeers implements AutoCloseable {
  private HttpsServer web;private Process m02;private String base;
  HttpClient client;String origin;
  /** Synthetic PACS state: status, body and what it was asked. */
+ /** Synthetic modality worklist server: the entries it holds and the answer it gives. */
+ volatile int worklistStatus=200;final Map<String,String> worklist=new java.util.concurrent.ConcurrentHashMap<>();final List<String> worklistCalls=Collections.synchronizedList(new ArrayList<>());
  volatile int pacsStatus=200;volatile String pacsBody="[]";final List<String> pacsRequests=Collections.synchronizedList(new ArrayList<>());final List<String> pacsBearers=Collections.synchronizedList(new ArrayList<>());
 
  ImagingTestPeers(Path temp)throws Exception{
@@ -65,7 +67,13 @@ final class ImagingTestPeers implements AutoCloseable {
      if(pacsStatus==302)x.getResponseHeaders().set("Location",base+"/elsewhere");
      reply(x,pacsStatus,"application/dicom+json",pacsBody);
     }
-    default->x.sendResponseHeaders(404,-1);
+    default->{
+     String path=x.getRequestURI().getPath();
+     if(!path.startsWith("/worklists/")){x.sendResponseHeaders(404,-1);return;}
+     String id=path.substring(11);worklistCalls.add(x.getRequestMethod()+" "+x.getRequestHeaders().getFirst("Authorization"));
+     if(worklistStatus==200){if("PUT".equals(x.getRequestMethod()))worklist.put(id,new String(x.getRequestBody().readAllBytes(),StandardCharsets.UTF_8));else worklist.remove(id);}
+     reply(x,worklistStatus,"application/json","{}");
+    }
    }
   }});
   web.start();
@@ -96,6 +104,7 @@ final class ImagingTestPeers implements AutoCloseable {
   }
   throw new IOException("M02 did not start: "+Files.readString(dir.resolve("m02.log")).replace(password,"[redacted]").replace(dbPassword,"[redacted]").lines().filter(l->l.contains("Caused by:")).limit(10).toList());
  }
+ Map<String,String> worklistSettings(){return Map.of("MEDICURIA_M12_WORKLIST_URL",base,"MEDICURIA_M12_WORKLIST_CREDENTIAL_DIR",dir.toString(),"MEDICURIA_M12_WORKLIST_ZONE","Africa/Douala","MEDICURIA_M12_PACS_PATIENT_ID_ISSUER","SYNTH-PACS");}
  void stopM02()throws InterruptedException{if(m02!=null){m02.destroy();if(!m02.waitFor(10,TimeUnit.SECONDS)){m02.destroyForcibly();m02.waitFor(10,TimeUnit.SECONDS);}m02=null;}}
 
  String token(Map<String,Object> override,PrivateKey signer,UUID cell,UUID facility,UUID subject,String... permissions)throws Exception{

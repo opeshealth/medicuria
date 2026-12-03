@@ -18,9 +18,10 @@ public class Api {
  private final FormularyService formulary;
  private final PackageService packages;
  private final ActivationService activations;
+ private final GovernanceService governance;
 
- public Api(Clock clock,TerminologyService terms,FormularyService formulary,PackageService packages,ActivationService activations){
-  this.clock=clock;this.terms=terms;this.formulary=formulary;this.packages=packages;this.activations=activations;
+ public Api(Clock clock,TerminologyService terms,FormularyService formulary,PackageService packages,ActivationService activations,GovernanceService governance){
+  this.clock=clock;this.terms=terms;this.formulary=formulary;this.packages=packages;this.activations=activations;this.governance=governance;
  }
  private Actor actor(Jwt jwt){return Platform.actorFrom(jwt,clock.instant());}
  private static UUID key(String h){
@@ -134,6 +135,42 @@ public class Api {
  @PostMapping("/approvals/{id}/revoke")
  public ResponseEntity<Object> revokeApproval(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody PackageService.RevokeRequest b,@AuthenticationPrincipal Jwt j){
   return out(packages.revoke(actor(j),key(k),id,req(b)));
+ }
+
+ // ---------------------------------------------------------------- M30-S04 clinical governance of the gated modules
+ @GetMapping("/governance/modules")
+ public ResponseEntity<Map<String,Object>> governedModules(@AuthenticationPrincipal Jwt j){return ok(governance.modules(actor(j)));}
+ @GetMapping("/governance/settings")
+ public ResponseEntity<Map<String,Object>> governanceSettings(@AuthenticationPrincipal Jwt j){return ok(governance.settings(actor(j)));}
+ @PostMapping("/governance/settings")
+ public ResponseEntity<Object> putGovernanceSettings(@RequestHeader(value=K,required=false)String k,@RequestBody GovernanceService.SettingsRequest b,@AuthenticationPrincipal Jwt j){
+  return out(governance.putSettings(actor(j),key(k),req(b)));
+ }
+ @GetMapping("/governance/submissions")
+ public ResponseEntity<Map<String,Object>> governanceSubmissions(@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(governance.submissions(actor(j),page,size));}
+ @PostMapping("/governance/submissions")
+ public ResponseEntity<Object> submitGovernance(@RequestHeader(value=K,required=false)String k,@RequestBody GovernanceService.SubmissionRequest b,@AuthenticationPrincipal Jwt j){
+  return out(governance.submit(actor(j),key(k),req(b)));
+ }
+ @GetMapping("/governance/submissions/{id}")
+ public ResponseEntity<Map<String,Object>> governanceSubmission(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(governance.get(actor(j),id));}
+ @PostMapping("/governance/submissions/{id}/decision")
+ public ResponseEntity<Object> decideGovernance(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody GovernanceService.DecisionRequest b,@AuthenticationPrincipal Jwt j){
+  return out(governance.decide(actor(j),key(k),id,req(b)));
+ }
+ @PostMapping("/governance/decisions/{id}/revoke")
+ public ResponseEntity<Object> revokeGovernance(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody GovernanceService.RevokeRequest b,@AuthenticationPrincipal Jwt j){
+  return out(governance.revokeDecision(actor(j),key(k),id,req(b)));
+ }
+ @GetMapping("/governance/competencies")
+ public ResponseEntity<Map<String,Object>> competencies(@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(governance.competencies(actor(j),page,size));}
+ @PostMapping("/governance/competencies")
+ public ResponseEntity<Object> confirmCompetency(@RequestHeader(value=K,required=false)String k,@RequestBody GovernanceService.CompetencyRequest b,@AuthenticationPrincipal Jwt j){
+  return out(governance.confirmCompetency(actor(j),key(k),req(b)));
+ }
+ @PostMapping("/governance/competencies/{id}/revoke")
+ public ResponseEntity<Object> revokeCompetency(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody GovernanceService.RevokeRequest b,@AuthenticationPrincipal Jwt j){
+  return out(governance.revokeCompetency(actor(j),key(k),id,req(b)));
  }
 
  // ---------------------------------------------------------------- M30-S05 activation

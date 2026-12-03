@@ -192,6 +192,7 @@ public final class NotificationDeliveryService {
      else if(limited&&!"rate_limited".equals(before))
       audit(a,item,escalation?"M37_ESCALATION_RATE_HELD":"M37_RATE_HELD",j.state(),j.state(),code,trace);}
    }
+   if(!"ACCEPTED".equals(outcome))raiseLocally(a,item,code,trace);
    return Boolean.TRUE;
   });
  }
@@ -203,8 +204,35 @@ public final class NotificationDeliveryService {
    if(j==null)throw new WorkflowViolation("lease_lost");
    writeAttempt(a,j,leaseId,"POLICY",code,null,trace);
    move(a,j,"DEAD_LETTERED","M37_DEAD_LETTER",code,"POLICY",null,trace);
+   raiseLocally(a,item,code,trace);
    return Boolean.TRUE;
   });
+ }
+ /**
+  * Internal messages never leave the hospital: the local inbox is the delivery, in one database transaction, with no provider, no provider
+  * quota and no internet. Human acknowledgement stays separate.
+  */
+ private void deliverLocally(OperationWorkflow.Actor a,NotificationLease l,String trace){
+  store.scoped(a,()->{
+   Job j=lockJob(a,l.itemId(),"AND lease_id=? AND lease_until>clock_timestamp() AND state IN('QUEUED','FAILED','RETRYING')",l.leaseId());
+   if(j==null)throw new WorkflowViolation("lease_lost");
+   writeAttempt(a,j,l.leaseId(),"ACCEPTED",null,null,trace,LOCAL_INBOX);
+   jdbc.update("UPDATE medicuria_operations.notification_jobs SET sent_at=clock_timestamp(),delivered_at=clock_timestamp(),"+
+    "ack_deadline_at=clock_timestamp()+make_interval(mins=>?) WHERE cell_id=? AND facility_id=? AND item_id=?",
+    settings(a).ack(),a.cell(),a.facility(),l.itemId());
+   move(a,j,"DELIVERED","M37_DELIVERED_LOCAL",null,null,null,trace);
+   return Boolean.TRUE;
+  });
+ }
+ static final String LOCAL_INBOX="local-inbox";
+ /** Raises an urgent external message in the local inbox once. The caller holds the job row lock. The transport state is not changed. */
+ private boolean raiseLocally(OperationWorkflow.Actor a,UUID item,String code,String trace){
+  if(!escalation(a,item)||jdbc.update("UPDATE medicuria_operations.notification_jobs SET local_escalated_at=clock_timestamp() WHERE cell_id=? "+
+    "AND facility_id=? AND item_id=? AND local_escalated_at IS NULL AND channel<>'internal' AND state<>'ACKNOWLEDGED'",a.cell(),a.facility(),item)!=1)return false;
+  String state=jdbc.queryForObject("SELECT state FROM medicuria_operations.notification_jobs WHERE cell_id=? AND facility_id=? AND item_id=?",
+   String.class,a.cell(),a.facility(),item);
+  audit(a,item,"M37_LOCAL_ESCALATION",state,state,code,trace);
+  return true;
  }
  private boolean late(OperationWorkflow.Actor a,UUID item){
   return Boolean.TRUE.equals(jdbc.queryForObject("SELECT COALESCE(deliver_by<clock_timestamp(),false) FROM medicuria_operations.notification_jobs "+
@@ -218,11 +246,15 @@ public final class NotificationDeliveryService {
   if(late(a,j.item()))move(a,j,"DEAD_LETTERED","M37_DEAD_LETTER","deadline_exceeded","TRANSIENT",null,trace);
   else if(j.attempts()>=j.max())move(a,j,"DEAD_LETTERED","M37_DEAD_LETTER","retries_exhausted:"+code,"TRANSIENT",null,trace);
   else move(a,j,"RETRYING","M37_RETRY",code,"TRANSIENT",now.plus(retry.delayAfter(j.attempts())),trace);
+  raiseLocally(a,j.item(),code,trace);
  }
  private void writeAttempt(OperationWorkflow.Actor a,Job j,UUID lease,String outcome,String code,String providerRef,String trace){
+  writeAttempt(a,j,lease,outcome,code,providerRef,trace,dispatcher.provider());
+ }
+ private void writeAttempt(OperationWorkflow.Actor a,Job j,UUID lease,String outcome,String code,String providerRef,String trace,String provider){
   jdbc.update("INSERT INTO medicuria_operations.notification_attempts(attempt_id,cell_id,facility_id,item_id,lease_id,"+
    "attempt_no,provider,outcome,error_code,provider_ref_hash,trace_id,actor_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
-   UUID.randomUUID(),a.cell(),a.facility(),j.item(),lease,Math.max(1,j.attempts()),dispatcher.provider(),outcome,code,
+   UUID.randomUUID(),a.cell(),a.facility(),j.item(),lease,Math.max(1,j.attempts()),provider,outcome,code,
    providerRef==null?null:sha(providerRef),trace,a.actor());
  }
 
@@ -259,6 +291,54 @@ public final class NotificationDeliveryService {
   });
  }
 
+ /** Share of the provider account for this facility. No row means the facility uses what no facility was promised. */
+ public record ProviderAllocation(String provider,int accountPerMinute,int reservePercent,Integer perMinute,long allocatedElsewhere,long revision){}
+ public ProviderAllocation getAllocation(OperationWorkflow.Actor a){a.require("m37:deliver");return store.scoped(a,()->allocation(a));}
+ private ProviderAllocation allocation(OperationWorkflow.Actor a){
+  String p=dispatcher.provider();
+  var r=jdbc.queryForList("SELECT per_minute,revision FROM medicuria_operations.notification_provider_allocations WHERE cell_id=? AND facility_id=? AND provider=?",
+   a.cell(),a.facility(),p);
+  long other=Optional.ofNullable(jdbc.queryForObject("SELECT medicuria_operations.notification_allocated_elsewhere(?)",Long.class,p)).orElseThrow();
+  return new ProviderAllocation(p,providerPerMinute,limiter.limits(a,tenantPerMinute,recipientPerMinute).reservePercent(),r.isEmpty()?null:((Number)r.getFirst().get("per_minute")).intValue(),
+   other,r.isEmpty()?0:((Number)r.getFirst().get("revision")).longValue());
+ }
+ /** The sum of all allocations never exceeds the account, so an allocation is a real share and not a wish. */
+ public long putAllocation(OperationWorkflow.Actor a,int perMinute,long expectedRevision){
+  a.require("m37:approve");
+  if(perMinute<0||perMinute>100000)throw new WorkflowViolation("invalid_settings");
+  return store.scoped(a,()->{
+   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext(?))::text","m37allocation|"+dispatcher.provider());
+   ProviderAllocation cur=allocation(a);
+   if(cur.revision()!=expectedRevision)throw new WorkflowViolation("stale_revision");
+   if(perMinute+cur.allocatedElsewhere()>cur.accountPerMinute())throw new WorkflowViolation("allocation_exceeds_account");
+   jdbc.update("INSERT INTO medicuria_operations.notification_provider_allocations(cell_id,facility_id,provider,per_minute,updated_by) VALUES(?,?,?,?,?) "+
+    "ON CONFLICT(cell_id,facility_id,provider) DO UPDATE SET per_minute=EXCLUDED.per_minute,revision=notification_provider_allocations.revision+1,"+
+    "updated_by=EXCLUDED.updated_by,updated_at=clock_timestamp()",a.cell(),a.facility(),cur.provider(),perMinute,a.actor());
+   jdbc.update("INSERT INTO medicuria_operations.notification_allocation_history(cell_id,facility_id,provider,revision,per_minute,actor_id) VALUES(?,?,?,?,?,?)",
+    a.cell(),a.facility(),cur.provider(),cur.revision()+1,perMinute,a.actor());
+   return cur.revision()+1;
+  });
+ }
+
+ /** Delivery limits of this facility. Revision 0 means the deployment defaults apply. */
+ public NotificationRateLimiter.Limits getLimits(OperationWorkflow.Actor a){a.require("m37:deliver");return store.scoped(a,()->limiter.limits(a,tenantPerMinute,recipientPerMinute));}
+ public long putLimits(OperationWorkflow.Actor a,int facilityPerMinute,int recipient,int reservePercent,List<String> routineSeverities,long expectedRevision){
+  a.require("m37:approve");
+  if(facilityPerMinute<1||facilityPerMinute>100000||recipient<1||recipient>60||reservePercent<5||reservePercent>50||routineSeverities==null||routineSeverities.size()>10)throw new WorkflowViolation("invalid_settings");
+  String[] routine=routineSeverities.stream().map(v->v==null?"":v.strip().toUpperCase(Locale.ROOT)).distinct().toArray(String[]::new);
+  for(String v:routine)if(!v.matches("[A-Z][A-Z0-9_]{0,19}")||Set.of("CRITICAL","EMERGENCY").contains(v))throw new WorkflowViolation("invalid_settings");
+  return store.scoped(a,()->{
+   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext(?))::text","m37limits|"+a.cell()+"|"+a.facility());
+   long revision=limiter.limits(a,tenantPerMinute,recipientPerMinute).revision();
+   if(revision!=expectedRevision)throw new WorkflowViolation("stale_revision");
+   jdbc.update(c->{
+    var p=c.prepareStatement("INSERT INTO medicuria_operations.notification_limit_settings(cell_id,facility_id,revision,facility_per_minute,recipient_per_minute,reserve_percent,routine_severities,actor_id) VALUES(?,?,?,?,?,?,?,?)");
+    p.setObject(1,a.cell());p.setObject(2,a.facility());p.setLong(3,revision+1);p.setInt(4,facilityPerMinute);p.setInt(5,recipient);p.setInt(6,reservePercent);
+    p.setArray(7,c.createArrayOf("text",routine));p.setObject(8,a.actor());return p;});
+   return revision+1;
+  });
+ }
+
  // ---------------------------------------------------------------- scheduling and authorized redrive
  /** Schedules a still-QUEUED message for a future instant (max 30 days). Lease already honours next_attempt_at. */
  public void schedule(OperationWorkflow.Actor a,UUID item,Instant at){
@@ -290,7 +370,7 @@ public final class NotificationDeliveryService {
     String.class,a.cell(),a.facility(),item);
    jdbc.update("INSERT INTO medicuria_operations.notification_redrives(redrive_id,cell_id,facility_id,item_id,actor_id,reason,previous_error_code) VALUES(?,?,?,?,?,?,?)",
     UUID.randomUUID(),a.cell(),a.facility(),item,a.actor(),reason.strip(),prev);
-   jdbc.update("UPDATE medicuria_operations.notification_jobs SET state='QUEUED',delivery_attempts=0,dead_lettered_at=NULL,escalated_at=NULL,delivery_ref=NULL,"+
+   jdbc.update("UPDATE medicuria_operations.notification_jobs SET state='QUEUED',delivery_attempts=0,dead_lettered_at=NULL,escalated_at=NULL,local_escalated_at=NULL,delivery_ref=NULL,"+
     "deliver_by=clock_timestamp()+interval '24 hours' WHERE cell_id=? AND facility_id=? AND item_id=?",a.cell(),a.facility(),item);
    move(a,j,"QUEUED","M37_REDRIVE",null,null,null,UUID.randomUUID().toString());
    return Boolean.TRUE;
@@ -308,6 +388,7 @@ public final class NotificationDeliveryService {
    try{
     Prepared p=store.scoped(a,()->prepare(a,l));
     if(p.refusal()!=null){refuse(a,l.itemId(),l.leaseId(),p.refusal(),trace);refused++;continue;}
+    if("internal".equals(l.channel())){deliverLocally(a,l,trace);sent++;continue;}
     String rate=rateCheck(a,l,p.escalation());
     if(rate!=null){complete(a,l.itemId(),l.leaseId(),new DispatchResult.NotConfigured(rate),trace);deferred++;continue;}
     DispatchResult r;
@@ -325,6 +406,9 @@ public final class NotificationDeliveryService {
   }
   return new BatchResult(leases.size(),sent,retried,refused,deferred);
  }
+ private static boolean person(String recipient){
+  try{return UUID.fromString(recipient.startsWith("staff:")?recipient.substring(6):recipient)!=null;}catch(IllegalArgumentException e){return false;}
+ }
  private String rateCheck(OperationWorkflow.Actor a,NotificationLease l,boolean escalation){
   return limiter.tryAcquire(a,escalation,dispatcher.provider(),providerPerMinute,tenantPerMinute,sha(l.recipientRef()),recipientPerMinute)
    ?null:"rate_limited";
@@ -337,6 +421,8 @@ public final class NotificationDeliveryService {
   if(j==null)return new Prepared(null,"lease_lost");
   boolean external=!"internal".equals(j.channel());
   if(!settings(a).enabled(j.channel()))return new Prepared(null,"channel_disabled");
+  // An inbox belongs to a person. A message nobody could open is refused and raised, not reported as delivered.
+  if(!external&&!person(j.recipient()))return new Prepared(null,"recipient_unresolved");
   if(external){
    var denied=directory.refusal(a,j.recipient(),j.channel());
    if(denied.isPresent())return new Prepared(null,denied.get());
@@ -401,7 +487,7 @@ public final class NotificationDeliveryService {
      "WHERE cell_id=? AND facility_id=? AND item_id=?",ts(now.plus(Duration.ofMinutes(settings(a).ack()))),cell,facility,item);
     move(a,j,"DELIVERED","M37_DELIVERED",null,null,null,trace);applied=true;
    }else if("BOUNCED".equals(type)&&Set.of("SENT","RETRYING","QUEUED").contains(j.state())){
-    move(a,j,"DEAD_LETTERED","M37_DEAD_LETTER","provider_bounce","PERMANENT",null,trace);applied=true;
+    move(a,j,"DEAD_LETTERED","M37_DEAD_LETTER","provider_bounce","PERMANENT",null,trace);raiseLocally(a,item,"provider_bounce",trace);applied=true;
    }else if("FAILED".equals(type)&&"SENT".equals(j.state())){
     failTransient(a,j,"provider_reported_failure",trace,now);applied=true;
    }
@@ -429,9 +515,10 @@ public final class NotificationDeliveryService {
    Job j=lockJob(a,item,"");
    if(j==null||(!accountable&&!own(a,j.recipient())))throw new WorkflowViolation("not_found");
    if("ACKNOWLEDGED".equals(j.state()))return Boolean.TRUE; // idempotent
-   if(!Set.of("DELIVERED","ESCALATED").contains(j.state()))throw new WorkflowViolation("not_delivered");
+   boolean local=localEscalated(a,item);
+   if(!local&&!Set.of("DELIVERED","ESCALATED").contains(j.state()))throw new WorkflowViolation("not_delivered");
    // The addressed recipient acknowledges a delivered message; once escalated, any accountable m37:acknowledge holder may take it.
-   if("DELIVERED".equals(j.state())&&!own(a,j.recipient()))
+   if(!local&&"DELIVERED".equals(j.state())&&!own(a,j.recipient()))
     throw new WorkflowViolation("notification_recipient_mismatch");
    jdbc.update("UPDATE medicuria_operations.notification_jobs SET acknowledged_by=? WHERE cell_id=? AND facility_id=? AND item_id=?",
     a.actor(),a.cell(),a.facility(),item);
@@ -439,7 +526,14 @@ public final class NotificationDeliveryService {
    return Boolean.TRUE;
   });
  }
- /** Raises overdue deliveries and dead letters to humans. No automatic clinical decision is made. */
+ private boolean localEscalated(OperationWorkflow.Actor a,UUID item){
+  return Boolean.TRUE.equals(jdbc.queryForObject("SELECT local_escalated_at IS NOT NULL FROM medicuria_operations.notification_jobs WHERE cell_id=? AND facility_id=? "+
+   "AND item_id=?",Boolean.class,a.cell(),a.facility(),item));
+ }
+ /**
+  * Raises overdue deliveries, dead letters and urgent external messages without a confirmed delivery after the acknowledgement window to humans.
+  * It needs only the database: no SMS, e-mail, internet or dispatcher. No automatic clinical decision is made.
+  */
  public int escalateOverdue(OperationWorkflow.Actor a,int max){
   a.require("m37:escalate");bounded(max);
   return store.scoped(a,()->{
@@ -453,7 +547,16 @@ public final class NotificationDeliveryService {
     if("DELIVERED".equals(j.state()))move(a,j,"ESCALATED","M37_ESCALATED","ack_deadline_passed",null,null,trace);
     else audit(a,id,"M37_DEAD_LETTER_ESCALATED",j.state(),j.state(),null,trace);
    }
-   return due.size();
+   if(due.size()>=max)return due.size();
+   List<UUID> silent=jdbc.queryForList("SELECT n.item_id FROM medicuria_operations.notification_jobs n JOIN medicuria_operations.items i ON i.cell_id=n.cell_id "+
+    "AND i.facility_id=n.facility_id AND i.id=n.item_id WHERE n.cell_id=? AND n.facility_id=? AND n.channel<>'internal' AND n.local_escalated_at IS NULL "+
+    "AND n.state IN('QUEUED','FAILED','RETRYING','SENT','DEAD_LETTERED') AND "+OperationsConnectorService.ESCALATION+
+    " AND n.created_at<clock_timestamp()-make_interval(mins=>?) AND NOT(n.delivery_attempts=0 AND n.last_error_code IS NULL AND "+
+    "COALESCE(n.next_attempt_at>clock_timestamp(),false)) ORDER BY n.created_at,n.item_id LIMIT ? FOR UPDATE OF n SKIP LOCKED",
+    UUID.class,a.cell(),a.facility(),settings(a).ack(),max-due.size());
+   int raised=0;
+   for(UUID id:silent)if(raiseLocally(a,id,"delivery_not_confirmed",UUID.randomUUID().toString()))raised++;
+   return due.size()+raised;
   });
  }
  /** SENT without a receipt past the wait window is treated as a transient failure (may duplicate: at-least-once). */
@@ -476,12 +579,12 @@ public final class NotificationDeliveryService {
   Instant after;
   try{after=afterAt==null?null:Instant.parse(afterAt);}catch(RuntimeException e){throw new WorkflowViolation("invalid_cursor");}
   return store.scoped(a,()->jdbc.queryForList("SELECT item_id,channel,state,template_ref,delivery_attempts,max_attempts,"+
-   "next_attempt_at,last_error_code,last_error_class,sent_at,delivered_at,ack_deadline_at,escalated_at,dead_lettered_at,created_at "+
+   "next_attempt_at,last_error_code,last_error_class,local_escalated_at,sent_at,delivered_at,ack_deadline_at,escalated_at,dead_lettered_at,created_at "+
    "FROM medicuria_operations.notification_jobs WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR state=?) "+
    "AND (?::timestamptz IS NULL OR (created_at,item_id)>(?::timestamptz,?::uuid)) ORDER BY created_at,item_id LIMIT ?",
    a.cell(),a.facility(),state,state,after==null?null:ts(after),after==null?null:ts(after),afterId,limit));
  }
- /** Messages addressed to the signed-in person and nobody else, newest first. There is no parameter that names another recipient. The cursor has millisecond precision, as browsers do. */
+ /** Messages addressed to the signed-in person, newest first. An m37:acknowledge holder also sees escalated messages of the facility, because an escalation is theirs to take. There is no parameter that names another recipient. The cursor has millisecond precision, as browsers do. */
  public List<Map<String,Object>> inbox(OperationWorkflow.Actor a,String beforeAt,UUID beforeId,int limit){
   if(!a.permissions().contains("m37:acknowledge"))a.require("m37:inbox");
   bounded(limit);
@@ -489,11 +592,11 @@ public final class NotificationDeliveryService {
   Instant before;
   try{before=beforeAt==null?null:Instant.parse(beforeAt);}catch(RuntimeException e){throw new WorkflowViolation("invalid_cursor");}
   return store.scoped(a,()->jdbc.queryForList("SELECT n.item_id,i.fields->>'title' AS title,i.fields->>'severity' AS severity,i.fields->>'escalationRef' AS reference,"+
-   "n.template_ref,n.channel,n.state,n.ack_deadline_at,n.created_at FROM medicuria_operations.notification_jobs n "+
+   "n.template_ref,n.channel,n.state,n.local_escalated_at,n.ack_deadline_at,n.created_at FROM medicuria_operations.notification_jobs n "+
    "JOIN medicuria_operations.items i ON i.cell_id=n.cell_id AND i.facility_id=n.facility_id AND i.id=n.item_id "+
-   "WHERE n.cell_id=? AND n.facility_id=? AND n.recipient_ref IN (?,?) "+
+   "WHERE n.cell_id=? AND n.facility_id=? AND (n.recipient_ref IN (?,?) OR (? AND (n.state='ESCALATED' OR (n.state<>'ACKNOWLEDGED' AND (n.local_escalated_at IS NOT NULL OR (n.state='DEAD_LETTERED' AND "+OperationsConnectorService.ESCALATION+")))))) "+
    "AND (?::timestamptz IS NULL OR (date_trunc('milliseconds',n.created_at),n.item_id)<(?::timestamptz,?::uuid)) ORDER BY date_trunc('milliseconds',n.created_at) DESC,n.item_id DESC LIMIT ?",
-   a.cell(),a.facility(),a.actor().toString(),"staff:"+a.actor(),before==null?null:ts(before),before==null?null:ts(before),beforeId,limit));
+   a.cell(),a.facility(),a.actor().toString(),"staff:"+a.actor(),a.permissions().contains("m37:acknowledge"),before==null?null:ts(before),before==null?null:ts(before),beforeId,limit));
  }
  public List<Map<String,Object>> attempts(OperationWorkflow.Actor a,UUID item,int limit){
   a.require("m37:deliver");bounded(limit);

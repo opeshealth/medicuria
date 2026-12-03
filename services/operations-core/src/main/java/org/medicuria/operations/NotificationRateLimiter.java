@@ -6,7 +6,8 @@ import org.medicuria.operations.domain.WorkflowViolation;
 
 /**
  * One-minute fixed windows held in PostgreSQL (V151), so every dispatcher instance draws on the same count and a restart keeps it.
- * Every limit applies within one cell and facility. Window time is the database clock, never an instance clock.
+ * The facility and recipient limits apply within one cell and facility. The provider limit is the account ceiling shared by all facilities (V191);
+ * a facility with an allocation is also held to that allocation. Window time is the database clock, never an instance clock.
  * Routine messages stop short of each ceiling; the last share is kept for escalations. Escalations never exceed the ceiling itself.
  */
 public final class NotificationRateLimiter {
@@ -25,9 +26,14 @@ public final class NotificationRateLimiter {
   try{
    // Same key order in every instance, so two dispatchers cannot deadlock.
    return store.scoped(a,()->{
-    take(a,"facility",facilityPerMinute,escalation);
-    take(a,"provider:"+provider,providerPerMinute,escalation);
-    take(a,"recipient:"+recipientSha256,recipientPerMinute,escalation);
+    Limits l=limits(a,facilityPerMinute,recipientPerMinute);
+    take(a,"facility",l.facilityPerMinute(),l.reservePercent(),escalation);
+    Integer own=allocation(a,provider);
+    take(a,"provider:"+provider,own==null?providerPerMinute:Math.min(own,providerPerMinute),l.reservePercent(),escalation);
+    take(a,"recipient:"+recipientSha256,l.recipientPerMinute(),l.reservePercent(),escalation);
+    // The account row is shared by all facilities, so it is locked last and for the shortest time.
+    if(!Boolean.TRUE.equals(jdbc.queryForObject("SELECT medicuria_operations.take_notification_provider_permit(?,?,?,?)",Boolean.class,
+      provider,providerPerMinute,Math.max(escalationReservePercent,l.reservePercent()),escalation)))throw new WorkflowViolation("rate_limited");
     return Boolean.TRUE;
    });
   }catch(WorkflowViolation e){
@@ -35,8 +41,21 @@ public final class NotificationRateLimiter {
    throw e;
   }
  }
- private void take(OperationWorkflow.Actor a,String key,int perMinute,boolean escalation){
-  int ceiling=escalation?perMinute:routineCeiling(perMinute,escalationReservePercent);
+ private Integer allocation(OperationWorkflow.Actor a,String provider){
+  var r=jdbc.queryForList("SELECT per_minute FROM medicuria_operations.notification_provider_allocations WHERE cell_id=? AND facility_id=? AND provider=?",
+   Integer.class,a.cell(),a.facility(),provider);
+  return r.isEmpty()?null:r.getFirst();
+ }
+ /** The facility's own limits (V193), read for every message. One facility cannot lower the share that the account keeps for urgent messages of all facilities. */
+ public record Limits(int facilityPerMinute,int recipientPerMinute,int reservePercent,java.util.List<String> routineSeverities,long revision){}
+ Limits limits(OperationWorkflow.Actor a,int facilityDefault,int recipientDefault){
+  var r=jdbc.query("SELECT facility_per_minute,recipient_per_minute,reserve_percent,routine_severities,revision FROM medicuria_operations.notification_limit_settings "+
+   "WHERE cell_id=? AND facility_id=? ORDER BY revision DESC LIMIT 1",(x,n)->new Limits(x.getInt(1),x.getInt(2),x.getInt(3),
+   java.util.List.of((String[])x.getArray(4).getArray()),x.getLong(5)),a.cell(),a.facility());
+  return r.isEmpty()?new Limits(facilityDefault,recipientDefault,escalationReservePercent,java.util.List.of("LOW","MEDIUM","ROUTINE"),0):r.getFirst();
+ }
+ private void take(OperationWorkflow.Actor a,String key,int perMinute,int reservePercent,boolean escalation){
+  int ceiling=escalation?perMinute:routineCeiling(perMinute,reservePercent);
   // The row lock serialises instances. An instance that waited across a minute boundary counts against the newer window, never an older one.
   if(ceiling<1||jdbc.update("INSERT INTO medicuria_operations.notification_rate_windows AS w(cell_id,facility_id,limit_key,window_start,used) "+
     "VALUES(?,?,?,date_trunc('minute',clock_timestamp()),1) ON CONFLICT(cell_id,facility_id,limit_key) DO UPDATE SET "+

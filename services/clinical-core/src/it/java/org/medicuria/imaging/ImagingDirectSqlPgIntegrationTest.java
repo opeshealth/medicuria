@@ -17,7 +17,7 @@ import static org.medicuria.imaging.ImagingPgSupport.*;
 final class ImagingDirectSqlPgIntegrationTest {
  private static void ready(){Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_CC_PG_TEST")));}
  private final ImagingPgSupport s=new ImagingPgSupport();
- private static final List<String> TABLES=List.of("imaging_config_items","imaging_accession_counters","imaging_requests","imaging_screening_reviews","imaging_bookings","imaging_acquisitions","imaging_report_versions","imaging_events");
+ private static final List<String> TABLES=List.of("imaging_config_items","imaging_accession_counters","imaging_requests","imaging_screening_reviews","imaging_bookings","imaging_acquisitions","imaging_report_versions","imaging_events","imaging_viewer_launches","imaging_worklist_entries","imaging_patient_identifiers");
 
  private Connection as(TrustedAccessContext a)throws SQLException{Connection c=ImagingPgSupport.runtime();c.setAutoCommit(false);ScopedDbTransaction.bind(c,a);return c;}
  /** True when the statement is refused outright or silently matches no row (an RLS USING filter); the caller then re-checks the stored state. */

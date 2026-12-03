@@ -3,6 +3,7 @@ import {useState} from "react";
 import {call,newKey} from "../../lib/content/client";
 import type {Failure,Page} from "../../lib/content/client";
 import {enumLabel,safetyLabel} from "../../lib/content/i18n";
+import {GovernancePanel} from "./Governance";
 import {ActionButton,ActionError,Badge,ContentFrame,Empty,FailureView,Field,fmtTime,Loading,Notice,Pager,styles,toneFor,useContent,useLoad} from "./ui";
 
 type Pkg={id:string;packageKey:string;versionNo:number;status:string;definitionHash:string;authorId:string;version:number;updatedAt:string;
@@ -115,4 +116,4 @@ function Inner(){
   </div>
  </div>;
 }
-export function Approvals(){return <ContentFrame active="approvals" title="ap.title" intro="ap.intro"><Inner/></ContentFrame>;}
+export function Approvals(){return <ContentFrame active="approvals" title="ap.title" intro="ap.intro"><Inner/><GovernancePanel/></ContentFrame>;}

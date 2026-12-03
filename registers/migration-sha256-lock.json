@@ -77,6 +77,9 @@
     "V186__m07_nutrition_receipt_patient.sql": "e9d0c27e6c151d62b80f1cd93f40a961884d607a285a42ed92ff84d164948eb4",
     "V160__m06_observation_alerts.sql": "fba9e103e373d0ecaaf94a182cd3f1384103117259ebabdfcdd06e6e72c46945",
     "V161__m09_controlled_manual_verification.sql": "261a8424e5f10e5270f7b3b0fc934aceed716de0dfd8a8bccc3f1d640cc646fb",
-    "V162__m06_m09_facility_safety_settings.sql": "26b506006809cdc12414a964a24ac345cdd8ccec3cd94dec5eaf4b1449b42caa"
+    "V162__m06_m09_facility_safety_settings.sql": "26b506006809cdc12414a964a24ac345cdd8ccec3cd94dec5eaf4b1449b42caa",
+    "V188__m12_viewer_launches.sql": "dd43bda83201861c01bfbf5b1487a3f60dd618e5b382e47d6274cfc40ae71716",
+    "V189__m12_modality_worklist.sql": "010941a24227fde02a23eb0cbaf9bb8a25af8e472e9cc33811186b9ee56a67fe",
+    "V190__m12_external_patient_identifiers.sql": "ceb104778f54d7aabbac281520f0d360640f3369b55e7dca435ab01f64369d41"
   }
 }

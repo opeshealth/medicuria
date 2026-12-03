@@ -4,14 +4,17 @@
  */
 const U="[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}";
 const GET_RES=[
- /^worklists\/(requests|screening|schedule|acquisition|verification|results)$/,
+ /^worklists\/(requests|screening|schedule|acquisition|verification|results|modality-worklist|patient-identifiers)$/,
  new RegExp("^requests/"+U+"$","i"),
- /^config\/(screening-protocols|report-templates|critical-finding-definitions|scheduling-resources)$/
+ /^config\/(screening-protocols|report-templates|critical-finding-definitions|scheduling-resources|pacs-connections)$/
 ];
 const POST_RES=[
  /^requests$/,
  new RegExp("^requests/"+U+"/(screening-review|book|acquire|cancel|reports|viewer-launch)$","i"),
  new RegExp("^reports/"+U+"/(edit|submit|verify|return|acknowledge)$","i"),
+ /^modality-worklist\/sync$/,
+ /^patient-identifiers$/,
+ new RegExp("^patient-identifiers/"+U+"/(approve|retire)$","i"),
  /^config$/,
  new RegExp("^config/"+U+"/(approve|retire)$","i")
 ];

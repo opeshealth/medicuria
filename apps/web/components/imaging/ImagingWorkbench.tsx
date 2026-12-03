@@ -6,6 +6,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import {imaging,uuid,reason} from "../../lib/imaging/client";
+import {PacsConnection,PacsPatientNumbers,ScannerWorklist} from "./ImagingCommissioning";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 /** M12 imaging and radiology workflow screens S01-S07 on the canonical /workforce/clinical/M12-S0x routes (GATED BUILD, Issue #71).
  * Dark by default: the BFF answers 503 module_not_authorized until the module flag and authorization reference are configured, and 503 cell_not_integrated until a trusted cell exists.
@@ -217,6 +218,9 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
      <label className={styles.field} htmlFor="im-id">{t.identity}<input id="im-id" type="checkbox" checked={f.identity} onChange={e=>set("identity")(e.target.checked)}/></label></div>
     {requestTable(r=><button type="button" disabled={busy} onClick={()=>acquire(r)}>{t.s04a}</button>)}</>}
   </div>}
+
+  {(screen==="M12-S03"||screen==="M12-S04")&&<ScannerWorklist key={screen} lang={lang}/>}
+  {screen==="M12-S05"&&<><PacsPatientNumbers lang={lang}/><PacsConnection lang={lang}/></>}
 
   {screen==="M12-S01"&&<div className={styles.panel}><h2>{t.results}</h2><p>{t.readFirst}</p>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void loadResults()}>{t.refresh}</button></div>

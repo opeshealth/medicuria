@@ -28,19 +28,23 @@ public final class ImagingJdbc {
 
  private static final Set<String> PROC_SYSTEMS=Set.of("LOINC","SNOMED-CT","RADLEX","LOCAL");
  private static final Set<String> PRIORITIES=Set.of("ROUTINE","URGENT","ASAP","STAT");
- private static final Set<String> CONFIG_KINDS=Set.of("SCREENING_PROTOCOL","REPORT_TEMPLATE","CRITICAL_FINDING_DEFINITION","SCHEDULING_RESOURCE");
- private static final Set<String> LISTS=Set.of("requests","screening","schedule","acquisition","verification","results");
+ private static final Set<String> CONFIG_KINDS=Set.of("SCREENING_PROTOCOL","REPORT_TEMPLATE","CRITICAL_FINDING_DEFINITION","SCHEDULING_RESOURCE","PACS_CONNECTION");
+ private static final Set<String> LISTS=Set.of("requests","screening","schedule","acquisition","verification","results","modality-worklist","patient-identifiers");
  private static final Pattern CODE=Pattern.compile("^[A-Za-z0-9][A-Za-z0-9.\\-]{0,31}$");
  private static final Pattern MODALITY=Pattern.compile("^[A-Z]{1,4}$");
  private static final Pattern REASON=Pattern.compile("^[A-Z][A-Z0-9_]{2,63}$");
  private static final Pattern KEY=Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$");
+ private static final Pattern ISSUER=Pattern.compile("^[A-Za-z0-9][A-Za-z0-9 ._:-]{0,63}$"),EXTERNAL_ID=Pattern.compile("^(?:[A-Za-z0-9]|[A-Za-z0-9][A-Za-z0-9 ._:/-]{0,62}[A-Za-z0-9])$");
  private static final Pattern STUDY_UID=Pattern.compile("^[0-9]+(\\.[0-9]+)*$");
 
  private final BedOccupancyJdbc.Connections connections;
  private final ImagingModuleGate gate;
  private final SchedulingReadContract scheduling;
  private final PacsViewerPort pacs;
- public ImagingJdbc(BedOccupancyJdbc.Connections connections,ImagingModuleGate gate,SchedulingReadContract scheduling,PacsViewerPort pacs){
+ private final ModalityWorklistPort worklist;
+ public ImagingJdbc(BedOccupancyJdbc.Connections connections,ImagingModuleGate gate,SchedulingReadContract scheduling,PacsViewerPort pacs){this(connections,gate,scheduling,pacs,new RefusingModalityWorklistPort());}
+ public ImagingJdbc(BedOccupancyJdbc.Connections connections,ImagingModuleGate gate,SchedulingReadContract scheduling,PacsViewerPort pacs,ModalityWorklistPort worklist){
+  this.worklist=Objects.requireNonNull(worklist);
   this.connections=Objects.requireNonNull(connections);this.gate=Objects.requireNonNull(gate);
   this.scheduling=Objects.requireNonNull(scheduling);this.pacs=Objects.requireNonNull(pacs);
  }
@@ -63,7 +67,7 @@ public final class ImagingJdbc {
    if(m.contains("imaging_booking_one_active_per_request"))return "conflict";
    if(m.contains("imaging_report_one_open"))return "report_already_open";
    if(m.contains("imaging_acq_study_uid_unique"))return "study_already_recorded";
-   if(m.contains("imaging_config_one_active"))return "conflict";
+   if(m.contains("imaging_patient_identifier_one"))return "patient_identifier_conflict";
    return "conflict";
   }
   if(state.equals("23514")){
@@ -108,7 +112,7 @@ public final class ImagingJdbc {
  }
  private static Map<String,Object> one(Connection c,String sql,Object... binds) throws SQLException {var l=rows(c,sql,binds);return l.isEmpty()?null:l.get(0);}
 
- private void event(Connection c,TrustedAccessContext a,String ref,UUID request,UUID command,String type,Instant now,Map<String,Object> detail) throws SQLException {
+ private static void event(Connection c,TrustedAccessContext a,String ref,UUID request,UUID command,String type,Instant now,Map<String,Object> detail) throws SQLException {
   exec(c,"INSERT INTO imaging_events (tenant_id,facility_id,event_id,request_id,command_id,event_type,actor_id,authorization_ref,occurred_at,detail) VALUES (?,?,?,?,?,?,?,?,?,?::jsonb)",
    a.tenantId(),a.facilityId(),UUID.randomUUID(),request,command,type,a.actorId(),ref,now,ImagingJson.render(detail));
  }
@@ -150,6 +154,8 @@ public final class ImagingJdbc {
  }
 
  /** {"<modality>":{"<procedure system>":["<code>",...]}}: the examinations one M02 imaging resource performs. */
+ /** Which credentials of this facility are present in the secret store. Never the values. */
+ public Map<String,Boolean> pacsCredentials(TrustedAccessContext a){return pacs.credentials(a);}
  private static boolean validResource(Map<String,Object> content){
   return content.entrySet().stream().allMatch(e->MODALITY.matcher(e.getKey()).matches()&&e.getValue() instanceof Map<?,?> systems&&!systems.isEmpty()
    &&systems.entrySet().stream().allMatch(x->PROC_SYSTEMS.contains(x.getKey())&&x.getValue() instanceof List<?> codes&&!codes.isEmpty()&&codes.stream().allMatch(v->v instanceof String code&&CODE.matcher(code).matches())));
@@ -157,7 +163,8 @@ public final class ImagingJdbc {
  // ---- governed configuration (empty by default; maker-checker) ------------------------------------------------------------------------------------------
  public Result draftConfig(TrustedAccessContext a,UUID command,String kind,String key,Map<String,Object> content,Instant now){
   need(a,"imaging:config-draft");
-  if(!CONFIG_KINDS.contains(kind)||key==null||!KEY.matcher(key).matches()||content==null||content.isEmpty()||("SCHEDULING_RESOURCE".equals(kind)&&!validResource(content)))throw new ImagingRefusal("invalid_configuration");
+  if(!CONFIG_KINDS.contains(kind)||key==null||!KEY.matcher(key).matches()||content==null||content.isEmpty()||("SCHEDULING_RESOURCE".equals(kind)&&!validResource(content))
+    ||("PACS_CONNECTION".equals(kind)&&!("default".equals(key)&&ImagingFacilityConnections.valid(content))))throw new ImagingRefusal("invalid_configuration");
   String json=ImagingJson.render(content);
   if(json.length()>60000)throw new ImagingRefusal("invalid_configuration");
   return tx((c,ref)->{
@@ -184,6 +191,8 @@ public final class ImagingJdbc {
    if(a.actorId().toString().equals(cfg.get("draftedBy")))throw new ImagingRefusal("separation_of_duties");
    exec(c,"UPDATE imaging_config_items SET status='RETIRED',retired_by=?,retired_at=? WHERE config_kind=? AND config_key=? AND status='ACTIVE'",a.actorId(),now,cfg.get("configKind"),cfg.get("configKey"));
    if(exec(c,"UPDATE imaging_config_items SET status='ACTIVE',approved_by=?,approved_at=?,approve_authorization_ref=? WHERE config_id=? AND status='DRAFT'",a.actorId(),now,ref,configId)!=1)throw new ImagingRefusal("illegal_state");
+   // Another worklist server does not know the booked examinations yet.
+   if("PACS_CONNECTION".equals(cfg.get("configKind")))exec(c,"UPDATE imaging_worklist_entries SET revision=revision+1,updated_at=? WHERE wanted='PRESENT'",now);
    return new Result(configId,false);
   });
  }
@@ -280,6 +289,7 @@ public final class ImagingJdbc {
    exec(c,"INSERT INTO imaging_bookings (tenant_id,facility_id,booking_id,command_id,request_id,appointment_ref,resource_ref,starts_at,ends_at,status,booked_by,booked_at,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,'ACTIVE',?,?,?)",
     a.tenantId(),a.facilityId(),id,command,requestId,appointmentRef,appt.resourceRef(),appt.startsAt(),appt.endsAt(),a.actorId(),now,ref);
    int v=touch(c,a,requestId,r,"SCHEDULED",now);
+   want(c,a,requestId,"PRESENT",now);
    event(c,a,ref,requestId,command,"BOOKED",now,m("bookingId",id.toString(),"appointmentRef",appointmentRef.toString(),"resourceRef",appt.resourceRef()));
    outbox(c,a,ref,requestId,v,"imaging.scheduled",command,m("requestId",requestId.toString(),"accessionNumber",r.accession(),"patientId",r.patientId().toString(),"modality",r.modality(),
     "appointmentRef",appointmentRef.toString(),"startsAt",appt.startsAt().toString()));
@@ -319,6 +329,7 @@ public final class ImagingJdbc {
    exec(c,"INSERT INTO imaging_acquisitions (tenant_id,facility_id,acquisition_id,command_id,request_id,performed_by,outcome,modality_code,study_instance_uid,number_of_series,number_of_instances,identity_confirmed,performed_at,recorded_at,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?,true,?,?,?)",
     a.tenantId(),a.facilityId(),id,command,requestId,a.actorId(),in.outcome(),in.modalityCode(),in.studyInstanceUid(),in.seriesCount(),in.instanceCount(),in.performedAt(),now,ref);
    int v=touch(c,a,requestId,r,"ACQUIRED",now);
+   want(c,a,requestId,"ABSENT",now);
    event(c,a,ref,requestId,command,"ACQUIRED",now,m("acquisitionId",id.toString(),"outcome",in.outcome(),"studyInstanceUid",in.studyInstanceUid(),"appointmentCheck",appointmentCheck));
    outbox(c,a,ref,requestId,v,"imaging.acquired",command,m("requestId",requestId.toString(),"accessionNumber",r.accession(),"patientId",r.patientId().toString(),"studyInstanceUid",in.studyInstanceUid(),"outcome",in.outcome()));
    return new Result(id,false);
@@ -340,6 +351,7 @@ public final class ImagingJdbc {
     event(c,a,ref,requestId,null,"BOOKING_RELEASED",now,m("bookingId",booking.get("bookingId"),"reasonCode",reasonCode));
    }
    if(exec(c,"UPDATE imaging_requests SET cancelled_at=?,cancelled_by=?,cancel_reason_code=?,version=?,updated_at=? WHERE request_id=? AND version=?",now,a.actorId(),reasonCode,r.version()+1,now,requestId,r.version())!=1)throw new ImagingRefusal("stale_version");
+   if(booking!=null)want(c,a,requestId,"ABSENT",now);
    event(c,a,ref,requestId,command,"CANCELLED",now,m("reasonCode",reasonCode,"fromState",r.lifecycle()));
    outbox(c,a,ref,requestId,r.version()+1,"imaging.cancelled",command,m("requestId",requestId.toString(),"accessionNumber",r.accession(),"patientId",r.patientId().toString(),"reasonCode",reasonCode));
    return new Result(requestId,false);
@@ -503,7 +515,7 @@ public final class ImagingJdbc {
    unusedLaunch(c,a,command,"PACS_LAUNCHED",requestId);
    var acq=one(c,"SELECT study_instance_uid,number_of_series,number_of_instances,outcome FROM imaging_acquisitions WHERE request_id=?",requestId);
    if(acq==null)throw new ImagingRefusal("study_not_acquired");
-   return new Study(new PacsViewerPort.StudyReference(r.accession(),str(acq.get("studyInstanceUid")),r.patientId()),
+   return new Study(new PacsViewerPort.StudyReference(r.accession(),str(acq.get("studyInstanceUid")),r.patientId(),externalIds(c,r.patientId())),
     m("accessionNumber",r.accession(),"studyInstanceUid",acq.get("studyInstanceUid"),"numberOfSeries",acq.get("numberOfSeries"),"numberOfInstances",acq.get("numberOfInstances"),"outcome",acq.get("outcome")));
   });
   var outcome=pacs.launch(a,study.reference());
@@ -514,10 +526,117 @@ public final class ImagingJdbc {
    if(!outcome.available())unusedLaunch(c,a,command,type,requestId);
    Map<String,Object> audit=m("reason",outcome.reason());
    outcome.launchId().ifPresent(id->audit.put("jti",id));
+   // The row the viewer gateway uses once (V188). 300 seconds is the longest launch token; the token's own expiry is checked as well.
+   if(outcome.available()){
+    Instant issued=Instant.now();
+    exec(c,"INSERT INTO imaging_viewer_launches (tenant_id,facility_id,launch_id,request_id,patient_id,actor_id,study_instance_uid,issued_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?)",
+     a.tenantId(),a.facilityId(),UUID.fromString(outcome.launchId().get()),requestId,study.reference().patientId(),a.actorId(),study.reference().studyInstanceUid(),issued,issued.plusSeconds(300));
+   }
    event(c,a,ref,requestId,command,type,now,audit);
    Map<String,Object> pac=m("available",outcome.available(),"reason",outcome.reason());
    outcome.launchReference().ifPresent(l->pac.put("launchReference",l));
    return m("pacs",pac,"study",study.metadata());
+  });
+ }
+
+ /** Ledger entry of the viewer gateway, in the transaction that uses the launch. */
+ static void viewerOpened(Connection c,TrustedAccessContext a,String ref,UUID request,UUID launch,Instant now) throws SQLException {event(c,a,ref,request,null,"VIEWER_OPENED",now,m("jti",launch.toString()));}
+
+ // ---- modality worklist (DICOM PS3.4 Annex K; IHE SWF). The wanted state commits with the booking, acquisition or cancellation; the server is called afterwards under a lease.
+ private void want(Connection c,TrustedAccessContext a,UUID request,String state,Instant now) throws SQLException {
+  exec(c,"INSERT INTO imaging_worklist_entries AS w (tenant_id,facility_id,request_id,wanted,revision,updated_at) VALUES (?,?,?,?,1,?) ON CONFLICT (tenant_id,facility_id,request_id) DO UPDATE SET wanted=EXCLUDED.wanted,revision=w.revision+1,updated_at=EXCLUDED.updated_at",
+   a.tenantId(),a.facilityId(),request,state,now);
+ }
+ private record Claim(UUID request,UUID lease,long revision,ModalityWorklistPort.WorklistEntry entry){}
+ private static Map<String,String> externalIds(Connection c,UUID patient) throws SQLException {
+  Map<String,String> out=new LinkedHashMap<>();
+  for(var r:rows(c,"SELECT issuer,external_id FROM imaging_patient_identifiers WHERE patient_id=? AND status='ACTIVE'",patient))out.put(str(r.get("issuer")),str(r.get("externalId")));
+  return out;
+ }
+ private Claim claim(Connection c,UUID request) throws SQLException {
+  UUID lease=UUID.randomUUID();
+  var w=one(c,"UPDATE imaging_worklist_entries SET lease_id=?,lease_until=clock_timestamp()+interval '30 seconds',attempts=attempts+1 WHERE request_id=? AND confirmed_revision<revision AND (lease_until IS NULL OR lease_until<clock_timestamp()) RETURNING wanted,revision",lease,request);
+  if(w==null)return null;
+  long revision=((Number)w.get("revision")).longValue();
+  if("ABSENT".equals(w.get("wanted")))return new Claim(request,lease,revision,null);
+  var e=one(c,"SELECT r.accession_number,r.patient_id,r.modality_code,r.procedure_code,r.procedure_display,b.resource_ref,b.starts_at,d.legal_name,d.date_of_birth FROM imaging_requests r"
+   +" JOIN imaging_bookings b ON b.tenant_id=r.tenant_id AND b.facility_id=r.facility_id AND b.request_id=r.request_id AND b.status='ACTIVE'"
+   +" LEFT JOIN patient_registration_demographics d ON d.tenant_id=r.tenant_id AND d.patient_id=r.patient_id WHERE r.request_id=?",request);
+  if(e==null)throw new ImagingRefusal("illegal_state");
+  UUID patient=uid(e.get("patientId"));
+  return new Claim(request,lease,revision,new ModalityWorklistPort.WorklistEntry(request,str(e.get("accessionNumber")),patient,externalIds(c,patient),str(e.get("legalName")),
+   e.get("dateOfBirth")==null?null:java.time.LocalDate.parse(str(e.get("dateOfBirth"))),str(e.get("modalityCode")),str(e.get("procedureCode")),str(e.get("procedureDisplay")),str(e.get("resourceRef")),Instant.parse(str(e.get("startsAt")))));
+ }
+ /** "confirmed", "nothing_to_do" or the reason the worklist server could not be brought up to date. A newer booking during the call keeps the entry unconfirmed. */
+ private String deliver(TrustedAccessContext a,UUID request){
+  Claim claim=tx((c,ref)->claim(c,request));
+  if(claim==null)return "nothing_to_do";
+  String reason;
+  try{if(claim.entry()==null)worklist.withdraw(a,request);else worklist.publish(a,claim.entry());reason=null;}
+  catch(ImagingRefusal e){reason=e.code();}
+  catch(RuntimeException e){reason="worklist_unavailable";}
+  String failed=reason;
+  return tx((c,ref)->{
+   boolean held=exec(c,"UPDATE imaging_worklist_entries SET confirmed_revision=CASE WHEN ? THEN ? ELSE confirmed_revision END,last_reason=?,lease_id=NULL,lease_until=NULL,updated_at=clock_timestamp() WHERE request_id=? AND lease_id=?",failed==null,claim.revision(),failed,request,claim.lease())==1;
+   if(!held)return "worklist_lease_lost";
+   if(failed!=null)return failed;
+   event(c,a,ref,request,null,claim.entry()==null?"WORKLIST_WITHDRAWN":"WORKLIST_PUBLISHED",Instant.now(),m("revision",claim.revision()));
+   return "confirmed";
+  });
+ }
+ /** First attempt right after the command committed. The command already succeeded, so a worklist problem is recorded on the entry and never fails it. */
+ void afterScheduleChange(TrustedAccessContext a,UUID request){try{deliver(a,request);}catch(ImagingRefusal recorded){/* the entry stays unconfirmed and is listed in modality-worklist */}}
+ /** Repeats the delivery of up to 25 unconfirmed entries, oldest first. Stops at the first server failure so an outage is not multiplied by the batch. */
+ public Map<String,Object> syncModalityWorklist(TrustedAccessContext a){
+  need(a,"imaging:schedule");
+  var due=tx((c,ref)->rows(c,"SELECT request_id FROM imaging_worklist_entries WHERE confirmed_revision<revision AND (lease_until IS NULL OR lease_until<clock_timestamp()) ORDER BY updated_at,request_id LIMIT 25"));
+  int confirmed=0;String reason=null;
+  for(var r:due){
+   String result=deliver(a,uid(r.get("requestId")));
+   if("confirmed".equals(result))confirmed++;
+   else if(!Set.of("nothing_to_do","worklist_lease_lost").contains(result)){reason=result;break;}
+  }
+  return m("confirmed",confirmed,"due",due.size(),"reason",reason);
+ }
+
+ // ---- external patient identifiers (V190): the Medicuria patient UUID stays canonical; a PACS number is used only after a second person approved it
+ public Result proposePatientIdentifier(TrustedAccessContext a,UUID command,UUID patient,String issuer,String externalId,Instant now){
+  need(a,"imaging:config-draft");
+  if(patient==null||issuer==null||!ISSUER.matcher(issuer).matches()||externalId==null||!EXTERNAL_ID.matcher(externalId).matches())throw new ImagingRefusal("invalid_patient_identifier");
+  return tx((c,ref)->{
+   var done=one(c,"SELECT mapping_id,patient_id,issuer,external_id,proposed_by FROM imaging_patient_identifiers WHERE command_id=?",command);
+   if(done!=null){
+    if(!patient.toString().equals(done.get("patientId"))||!issuer.equals(done.get("issuer"))||!externalId.equals(done.get("externalId"))||!a.actorId().toString().equals(done.get("proposedBy")))throw new ImagingRefusal("command_id_reused");
+    return new Result(uid(done.get("mappingId")),true);
+   }
+   checkPatient(c,patient);
+   UUID id=UUID.randomUUID();
+   exec(c,"INSERT INTO imaging_patient_identifiers (tenant_id,facility_id,mapping_id,command_id,patient_id,issuer,external_id,status,proposed_by,proposed_at) VALUES (?,?,?,?,?,?,?,'PROPOSED',?,?)",a.tenantId(),a.facilityId(),id,command,patient,issuer,externalId,a.actorId(),now);
+   return new Result(id,false);
+  });
+ }
+ public Result decidePatientIdentifier(TrustedAccessContext a,UUID mapping,boolean approve,Instant now){
+  need(a,"imaging:config-approve");
+  return tx((c,ref)->{
+   var row=one(c,"SELECT patient_id,status,proposed_by,approved_by FROM imaging_patient_identifiers WHERE mapping_id=? FOR UPDATE",mapping);
+   if(row==null){
+    // FORCE RLS hides a RETIRED row from a row lock; a plain read tells a repeated retirement from an unknown id.
+    var retired=one(c,"SELECT 1 AS found FROM imaging_patient_identifiers WHERE mapping_id=?",mapping);
+    if(retired==null)throw new ImagingRefusal("not_found");
+    if(approve)throw new ImagingRefusal("illegal_state");
+    return new Result(mapping,true);
+   }
+   String status=str(row.get("status"));
+   if(approve){
+    if("ACTIVE".equals(status)&&a.actorId().toString().equals(row.get("approvedBy")))return new Result(mapping,true);
+    if(!"PROPOSED".equals(status))throw new ImagingRefusal("illegal_state");
+    if(a.actorId().toString().equals(row.get("proposedBy")))throw new ImagingRefusal("separation_of_duties");
+    checkPatient(c,uid(row.get("patientId")));
+    exec(c,"UPDATE imaging_patient_identifiers SET status='ACTIVE',approved_by=?,approved_at=? WHERE mapping_id=?",a.actorId(),now,mapping);
+   }else exec(c,"UPDATE imaging_patient_identifiers SET status='RETIRED',retired_by=?,retired_at=? WHERE mapping_id=?",a.actorId(),now,mapping);
+   // Booked examinations of this patient are sent to the scanners again with the identifier that now applies.
+   exec(c,"UPDATE imaging_worklist_entries SET revision=revision+1,updated_at=? WHERE wanted='PRESENT' AND request_id IN (SELECT request_id FROM imaging_requests WHERE patient_id=?)",now,uid(row.get("patientId")));
+   return new Result(mapping,false);
   });
  }
 
@@ -531,6 +650,8 @@ public final class ImagingJdbc {
     +" CROSS JOIN LATERAL (SELECT * FROM imaging_report_versions x WHERE x.tenant_id=r.tenant_id AND x.facility_id=r.facility_id AND x.request_id=r.request_id AND x.status='VERIFIED' ORDER BY x.version_no DESC LIMIT 1) v"
     +" WHERE r.requester_id=? AND NOT EXISTS (SELECT 1 FROM imaging_events e WHERE e.tenant_id=r.tenant_id AND e.facility_id=r.facility_id AND e.request_id=r.request_id AND e.event_type='REPORT_ACKNOWLEDGED' AND e.detail->>'versionId'=v.version_id::text)"
     +" ORDER BY v.critical_finding DESC,v.verified_at,v.version_id LIMIT 200",a.actorId());
+   case "modality-worklist"->rows(c,"SELECT w.request_id,r.accession_number,r.procedure_display,w.wanted,w.attempts,w.last_reason,w.updated_at FROM imaging_worklist_entries w JOIN imaging_requests r ON r.tenant_id=w.tenant_id AND r.facility_id=w.facility_id AND r.request_id=w.request_id WHERE w.confirmed_revision<w.revision ORDER BY w.updated_at,w.request_id LIMIT 200");
+   case "patient-identifiers"->rows(c,"SELECT mapping_id,patient_id,issuer,external_id,status,proposed_by,proposed_at,approved_by,approved_at,retired_at FROM imaging_patient_identifiers ORDER BY (status='PROPOSED') DESC,proposed_at DESC,mapping_id LIMIT 200");
    case "requests"->rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests ORDER BY created_at DESC,request_id LIMIT 200");
    case "screening"->rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE screening_state='PENDING_REVIEW' AND cancelled_at IS NULL ORDER BY created_at,request_id LIMIT 200");
    case "schedule"->rows(c,"SELECT "+REQ_COLS+" FROM imaging_requests WHERE cancelled_at IS NULL AND lifecycle_state IN ('REQUESTED','SCHEDULED') AND screening_state IN ('CLEARED','REVIEW_APPROVED') ORDER BY created_at,request_id LIMIT 200");

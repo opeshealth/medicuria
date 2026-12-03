@@ -21,7 +21,7 @@ public final class PatientMergeReversal {
   new Source("admission_consents","consent_id::text","recorded_at"),new Source("allergy_assessments","assessment_id::text","recorded_at"),
   new Source("allergy_intolerance_versions","allergy_id::text||':'||version","recorded_at"),new Source("allergy_reconciliations","reconciliation_id::text","prepared_at"),
   new Source("bed_assignments","assignment_id::text","assigned_at"),new Source("encounter_diagnoses","diagnosis_id::text","recorded_at"),
-  new Source("encounter_outcomes","outcome_id::text","proposed_at"),new Source("imaging_requests","request_id::text","created_at"),
+  new Source("encounter_outcomes","outcome_id::text","proposed_at"),new Source("imaging_patient_identifiers","mapping_id::text","proposed_at"),new Source("imaging_requests","request_id::text","created_at"),
   new Source("lab_orders","order_id::text","requested_at"),new Source("lab_specimens","specimen_id::text","created_at"),
   new Source("lab_results","result_id::text","entered_at"),new Source("lab_reports","report_id::text","released_at"),
   new Source("lab_critical_notifications","notification_id::text","created_at"),new Source("m03_emergency_intakes","command_id::text","created_at"),
@@ -36,7 +36,7 @@ public final class PatientMergeReversal {
  /** Notes and encounter events are visible one encounter at a time, so they are read per encounter of the patient. */
  static final Source ENCOUNTER=new Source("medicuria_longitudinal_events_quarantine","encounter_id::text||':'||revision","occurred_at");
  /** Tables that name a patient but hold no separate record of care: identity rows, audit and command logs, outboxes, receipts, projections and expiring technical checks. */
- static final Set<String> NOT_RECORDS=Set.of("allergy_list_state","encounter_worklist_index","medication_dose_checks","medication_release_tickets",
+ static final Set<String> NOT_RECORDS=Set.of("allergy_list_state","encounter_worklist_index","imaging_viewer_launches","medication_dose_checks","medication_release_tickets",
   "medicuria_longitudinal_cases_quarantine","medicuria_longitudinal_outbox_quarantine","medicuria_longitudinal_receipts_quarantine","medicuria_triage_secure_cases_quarantine",
   "medicuria_triage_secure_outbox_quarantine","medicuria_triage_secure_receipts_quarantine","patient_attribute_events","patient_demographic_history","patient_identity_events",
   "patient_identity_lookup","patient_identity_proofs","patient_master_index","patient_provisional_reasons","patient_registration_audit","patient_registration_command_claim",

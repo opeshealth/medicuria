@@ -88,7 +88,7 @@ public class Platform {
     case "database_role_denied"->HttpStatus.SERVICE_UNAVAILABLE;
     case "identity_denied","grant_expired"->HttpStatus.UNAUTHORIZED;
     case "permission_denied","grant_denied","reviewer_must_be_independent","approver_must_be_independent",
-     "activator_must_be_independent"->HttpStatus.FORBIDDEN;
+     "activator_must_be_independent","competency_required"->HttpStatus.FORBIDDEN;
     default->HttpStatus.UNPROCESSABLE_ENTITY;
    };
   }

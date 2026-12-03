@@ -92,6 +92,13 @@ imaging:
     dicomwebUrl: ""
     launchAudience: ""
     launchSeconds: 120
+    # Viewer session after a one-use launch (60 to 900). Used when the viewer gateway asks clinical-core, see deploy/pacs.
+    sessionSeconds: 900
+    # Issuer of Patient ID (0010,0021) when the PACS uses its own patient numbers. Empty: the Medicuria patient UUID only.
+    patientIdIssuer: ""
+    # Modality worklist server (Orthanc worklist REST interface) and the time zone of the scanners. Empty: not connected.
+    worklistUrl: ""
+    worklistZone: ""
     cidrs: []
     port: 443
 

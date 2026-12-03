@@ -20,7 +20,9 @@
 {{- if $img.scheduling.enabled }}{{ $imgSources = append $imgSources (dict "name" "m12-scheduling" "files" (list (dict "key" "token" "ext" "jwt"))) }}
 {{- if not (and $v.enabled $m02.enabled $m02.host $m02.oidcAudience) }}{{ fail "imaging.scheduling requires clinicalCore and scheduling-core to be enabled with a host and audience" }}{{ end }}
 {{- end }}
-{{- if $img.pacs.enabled }}{{ $imgSources = append $imgSources (dict "name" "m12-pacs" "files" (list (dict "key" "token" "ext" "token") (dict "key" "launch-key" "ext" "pem"))) }}
+{{- if $img.pacs.enabled }}{{ $pacsFiles := list (dict "key" "token" "ext" "token") (dict "key" "launch-key" "ext" "pem") }}
+{{- if $img.pacs.worklistUrl }}{{ $pacsFiles = append $pacsFiles (dict "key" "worklist-token" "ext" "worklist-token") }}{{ end }}
+{{- $imgSources = append $imgSources (dict "name" "m12-pacs" "files" $pacsFiles) }}
 {{- if not $v.enabled }}{{ fail "imaging.pacs requires clinicalCore to be enabled" }}{{ end }}
 {{- end }}
 {{- if $v.enabled }}
@@ -232,6 +234,15 @@ spec:
             - {name: MEDICURIA_M12_PACS_LAUNCH_ISSUER, value: {{ printf "https://%s" (required "clinicalCore.host is required" $v.host) | quote }}}
             - {name: MEDICURIA_M12_PACS_LAUNCH_AUDIENCE, value: {{ $img.pacs.launchAudience | quote }}}
             - {name: MEDICURIA_M12_PACS_LAUNCH_SECONDS, value: {{ $img.pacs.launchSeconds | toString | quote }}}
+            - {name: MEDICURIA_M12_PACS_SESSION_SECONDS, value: {{ $img.pacs.sessionSeconds | toString | quote }}}
+            {{- with $img.pacs.patientIdIssuer }}
+            - {name: MEDICURIA_M12_PACS_PATIENT_ID_ISSUER, value: {{ . | quote }}}
+            {{- end }}
+            {{- if $img.pacs.worklistUrl }}
+            - {name: MEDICURIA_M12_WORKLIST_URL, value: {{ $img.pacs.worklistUrl | quote }}}
+            - {name: MEDICURIA_M12_WORKLIST_ZONE, value: {{ required "imaging.pacs.worklistZone is required with worklistUrl" $img.pacs.worklistZone | quote }}}
+            - {name: MEDICURIA_M12_WORKLIST_CREDENTIAL_DIR, value: /run/medicuria/m12-pacs}
+            {{- end }}
             {{- end }}
             {{- if $proof.enabled }}
             - {name: MEDICURIA_IDENTITY_PROOF_KEY_ID, value: {{ $proof.keyId | quote }}}

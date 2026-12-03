@@ -1,0 +1,91 @@
+{
+	admin off
+	auto_https off
+	# Request addresses can carry a one-use launch token or patient search values, so nothing about requests is logged here. clinical-core keeps the ledger.
+	log default {
+		exclude http.log.error http.log.access http.handlers.reverse_proxy
+	}
+	servers {
+		protocols h1 h2
+	}
+}
+
+# The viewer. Every request is decided by clinical-core; without its answer nothing is forwarded.
+https://{$PACS_VIEWER_HOST}:8443 {
+	tls /run/tls/tls.crt /run/tls/tls.key
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Cache-Control no-store
+		-Server
+	}
+	handle /IHEInvokeImageDisplay {
+		@get method GET
+		handle @get {
+			rewrite * /api/v1/imaging/viewer-gate/redeem
+			reverse_proxy {$PACS_CLINICAL_ORIGIN} {
+				header_up Host {upstream_hostport}
+				header_up -Cookie
+				header_up -Authorization
+			}
+		}
+		respond 405
+	}
+	handle {
+		forward_auth {$PACS_CLINICAL_ORIGIN} {
+			uri /api/v1/imaging/viewer-gate/check
+			header_up Host {upstream_hostport}
+			header_up -Authorization
+		}
+		handle /dicom-web/* {
+			reverse_proxy http://orthanc:8042 {
+				header_up Authorization "Basic {file./run/pacs/orthanc-basic}"
+				header_up -Cookie
+			}
+		}
+		handle {
+			reverse_proxy http://ohif:80 {
+				header_up -Cookie
+				header_up -Authorization
+			}
+		}
+	}
+	handle_errors {
+		respond 503
+	}
+}
+
+# clinical-core to the archive: study search with one credential, worklist entries with another. Nothing else of Orthanc is reachable.
+https://{$PACS_API_HOST}:9443 {
+	tls /run/tls/tls.crt /run/tls/tls.key
+	@study {
+		method GET
+		path /dicom-web/studies
+		header Authorization "Bearer {file./run/pacs/qido-token}"
+	}
+	@worklist {
+		method PUT DELETE
+		path_regexp ^/worklists/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+		header Authorization "Bearer {file./run/pacs/worklist-token}"
+	}
+	handle @study {
+		reverse_proxy http://orthanc:8042 {
+			header_up Authorization "Basic {file./run/pacs/orthanc-basic}"
+		}
+	}
+	handle @worklist {
+		request_body {
+			max_size 64KB
+		}
+		reverse_proxy http://orthanc:8042 {
+			header_up Authorization "Basic {file./run/pacs/orthanc-basic}"
+		}
+	}
+	handle {
+		respond 403
+	}
+	handle_errors {
+		respond 503
+	}
+}

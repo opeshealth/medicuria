@@ -1,0 +1,19 @@
+{
+  "Name": "MEDICURIA",
+  "DicomAet": "MEDICURIA",
+  "DicomPort": 4242,
+  "DicomCheckCalledAet": true,
+  "DicomAlwaysAllowEcho": false,
+  "DicomAlwaysAllowStore": false,
+  "DicomAlwaysAllowFind": false,
+  "DicomAlwaysAllowFindWorklist": false,
+  "DicomAlwaysAllowGet": false,
+  "DicomAlwaysAllowMove": false,
+  "DicomCheckModalityHost": true,
+  "RemoteAccessAllowed": true,
+  "AuthenticationEnabled": true,
+  "OverwriteInstances": false,
+  "StorageDirectory": "/var/lib/orthanc/db",
+  "DicomWeb": {"Enable": true, "Root": "/dicom-web/", "EnableWado": false},
+  "Worklists": {"Enable": true, "SaveInOrthancDatabase": true, "FilterIssuerAet": false}
+}

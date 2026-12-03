@@ -175,3 +175,19 @@ test("retire and expiry-sweep are allow-listed only as POST and have EN/FR text 
  assert.ok(read("components/content/Approvals.tsx").includes("ap.retireConfirm"));
  assert.ok(read("components/content/Activation.tsx").includes("window.confirm"));
 });
+
+test("governance of gated modules: documented routes only, no pre-filled approval, every refusal translated", () => {
+ for (const p of ["governance/modules", "governance/submissions", `governance/submissions/${U}`, "governance/competencies"]) assert.ok(policy.isAllowed("GET", p), p);
+ for (const p of ["governance/submissions", `governance/submissions/${U}/decision`, `governance/decisions/${U}/revoke`, "governance/competencies", `governance/competencies/${U}/revoke`]) assert.ok(policy.isAllowed("POST", p), p);
+ for (const p of [`governance/submissions/${U}/approve`, "governance/modules"]) assert.ok(!policy.isAllowed("POST", p), p);
+ const ui = read("components/content/Governance.tsx");
+ assert.ok(ui.includes('const NEW_DEC={choice:"",conditions:"",rationale:"",evidence:"",days:""}'), "the reviewer chooses, nothing is chosen for them");
+ assert.ok(!/approve:true/.test(ui) && read("components/content/Approvals.tsx").includes("<GovernancePanel/>"));
+ const java = readFileSync(join(root, "services/clinical-content-core/src/main/java/org/medicuria/content/GovernanceService.java"), "utf8");
+ for (const m of java.matchAll(/Violation\("([a-z_]+)"\)/g)) assert.notEqual(i18n.errorKey(m[1]), m[1] === "not_found" ? "" : "err.generic", m[1]);
+ for (const s of java.matchAll(/"(NOT_SUBMITTED|REPLACED|REJECTED|CURRENT|WAITING|LAPSED)"/g)) assert.ok(i18n.dictionaries.fr[`enum.review.${s[1]}`], s[1]);
+ const gated = [...java.match(/GATED=List\.of\(([^)]+)\)/)[1].matchAll(/M\d\d/g)].map(x => x[0]);
+ assert.deepEqual([...ui.match(/const MODULES=\[([^\]]+)\]/)[1].matchAll(/M\d\d/g)].map(x => x[0]), gated);
+ assert.equal(gated.length, 14);
+ assert.ok(!/MEDICURIA_M\d\d/.test(java), "the service never touches a module gate");
+});

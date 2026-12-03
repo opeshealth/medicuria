@@ -440,6 +440,10 @@
       "dicomwebUrl": {"type": "string"},
       "launchAudience": {"type": "string"},
       "launchSeconds": {"type": "integer", "minimum": 30, "maximum": 300},
+      "sessionSeconds": {"type": "integer", "minimum": 60, "maximum": 900},
+      "patientIdIssuer": {"type": "string", "pattern": "^([A-Za-z0-9][A-Za-z0-9 ._:-]{0,63})?$"},
+      "worklistUrl": {"type": "string", "pattern": "^$|https://[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?(:[0-9]{1,5})?(/[a-zA-Z0-9._~/-]*)?$"},
+      "worklistZone": {"type": "string", "pattern": "^([A-Za-z0-9_+/-]{1,64})?$"},
       "cidrs": {"type": "array", "items": {"type": "string"}},
       "port": {"type": "integer", "minimum": 1, "maximum": 65535}
      },

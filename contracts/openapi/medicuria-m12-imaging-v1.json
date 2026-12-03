@@ -17,7 +17,7 @@
   "/api/v1/imaging/worklists/{name}": {
    "get": {
     "operationId": "listWorklist",
-    "summary": "Worklist of requests (S01), screening reviews, schedule (S03), acquisition (S04) or report verification (S07); results lists the caller's own verified or amended reports that still need a receipt",
+    "summary": "Worklist of requests (S01), screening reviews, schedule (S03), acquisition (S04) or report verification (S07); results lists the caller's own verified or amended reports that still need a receipt; modality-worklist lists examinations the worklist server has not confirmed; patient-identifiers lists the patient numbers a PACS uses",
     "security": [
      {
       "bearerAuth": []
@@ -36,7 +36,9 @@
         "schedule",
         "acquisition",
         "verification",
-        "results"
+        "results",
+        "modality-worklist",
+        "patient-identifiers"
        ]
       }
      }
@@ -1204,7 +1206,8 @@
         "screening-protocols",
         "report-templates",
         "critical-finding-definitions",
-        "scheduling-resources"
+        "scheduling-resources",
+        "pacs-connections"
        ]
       }
      }
@@ -1263,7 +1266,8 @@
            "SCREENING_PROTOCOL",
            "REPORT_TEMPLATE",
            "CRITICAL_FINDING_DEFINITION",
-           "SCHEDULING_RESOURCE"
+           "SCHEDULING_RESOURCE",
+           "PACS_CONNECTION"
           ]
          },
          "key": {
@@ -1394,6 +1398,268 @@
       "in": "path",
       "required": true,
       "description": "Configuration id",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Accepted (a read, or the replay of an already applied command)"
+     },
+     "201": {
+      "description": "Command applied"
+     },
+     "400": {
+      "description": "Malformed request, unknown field, caller-supplied scope header, or Idempotency-Key different from commandId"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, or separation of duties (a verifier, reviewer or approver is never the author, requester or drafter)"
+     },
+     "404": {
+      "description": "Unknown or out of scope (tenant, facility)"
+     },
+     "409": {
+      "description": "Stale version, illegal state, replay with a different payload, double link of an M02 appointment, report already decided"
+     },
+     "422": {
+      "description": "Invalid values, or governed configuration is empty or not active (the module refuses to act)"
+     },
+     "503": {
+      "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
+     }
+    }
+   }
+  },
+  "/api/v1/imaging/modality-worklist/sync": {
+   "post": {
+    "operationId": "syncModalityWorklist",
+    "summary": "Sends up to 25 unconfirmed examinations to the modality worklist again, oldest first, and stops at the first server failure",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Accepted (a read, or the replay of an already applied command)"
+     },
+     "201": {
+      "description": "Command applied"
+     },
+     "400": {
+      "description": "Malformed request, unknown field, caller-supplied scope header, or Idempotency-Key different from commandId"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, or separation of duties (a verifier, reviewer or approver is never the author, requester or drafter)"
+     },
+     "404": {
+      "description": "Unknown or out of scope (tenant, facility)"
+     },
+     "409": {
+      "description": "Stale version, illegal state, replay with a different payload, double link of an M02 appointment, report already decided"
+     },
+     "422": {
+      "description": "Invalid values, or governed configuration is empty or not active (the module refuses to act)"
+     },
+     "503": {
+      "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
+     }
+    }
+   }
+  },
+  "/api/v1/imaging/patient-identifiers": {
+   "post": {
+    "operationId": "proposePatientIdentifier",
+    "summary": "Proposes the Patient ID (0010,0020) that one issuer (0010,0021) uses for a patient; it changes nothing until a second person approves it",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "patientId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "issuer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+         },
+         "externalId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+         }
+        },
+        "required": [
+         "commandId",
+         "patientId",
+         "issuer",
+         "externalId"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Accepted (a read, or the replay of an already applied command)"
+     },
+     "201": {
+      "description": "Command applied"
+     },
+     "400": {
+      "description": "Malformed request, unknown field, caller-supplied scope header, or Idempotency-Key different from commandId"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, or separation of duties (a verifier, reviewer or approver is never the author, requester or drafter)"
+     },
+     "404": {
+      "description": "Unknown or out of scope (tenant, facility)"
+     },
+     "409": {
+      "description": "Stale version, illegal state, replay with a different payload, double link of an M02 appointment, report already decided"
+     },
+     "422": {
+      "description": "Invalid values, or governed configuration is empty or not active (the module refuses to act)"
+     },
+     "503": {
+      "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
+     }
+    }
+   }
+  },
+  "/api/v1/imaging/patient-identifiers/{mappingId}/approve": {
+   "post": {
+    "operationId": "approvePatientIdentifier",
+    "summary": "A second person approves the number; 409 patient_identifier_conflict when it already belongs to another patient",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "mappingId",
+      "in": "path",
+      "required": true,
+      "description": "Mapping id",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Accepted (a read, or the replay of an already applied command)"
+     },
+     "201": {
+      "description": "Command applied"
+     },
+     "400": {
+      "description": "Malformed request, unknown field, caller-supplied scope header, or Idempotency-Key different from commandId"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Missing capability, or separation of duties (a verifier, reviewer or approver is never the author, requester or drafter)"
+     },
+     "404": {
+      "description": "Unknown or out of scope (tenant, facility)"
+     },
+     "409": {
+      "description": "Stale version, illegal state, replay with a different payload, double link of an M02 appointment, report already decided"
+     },
+     "422": {
+      "description": "Invalid values, or governed configuration is empty or not active (the module refuses to act)"
+     },
+     "503": {
+      "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
+     }
+    }
+   }
+  },
+  "/api/v1/imaging/patient-identifiers/{mappingId}/retire": {
+   "post": {
+    "operationId": "retirePatientIdentifier",
+    "summary": "Retires a proposed or active number",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "mappingId",
+      "in": "path",
+      "required": true,
+      "description": "Mapping id",
       "schema": {
        "type": "string",
        "format": "uuid"

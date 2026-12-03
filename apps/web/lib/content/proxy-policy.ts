@@ -5,13 +5,15 @@ const GET_ROUTES = [
  "code-systems", `code-systems/${uuid}/versions`, "concepts", `code-system-versions/${uuid}/roots`,
  `code-system-versions/${uuid}/concepts/[A-Za-z0-9._-]{1,64}`, "mappings",
  "formulary", `formulary/${uuid}`, "packages", `packages/${uuid}`,
- "activations/active", "activations", "activations/impact"
+ "activations/active", "activations", "activations/impact",
+ "governance/modules", "governance/settings", "governance/submissions", `governance/submissions/${uuid}`, "governance/competencies"
 ].map(re);
 const POST_ROUTES = [
  "code-systems", `code-systems/${uuid}/imports`, "mappings", `mappings/${uuid}/decision`,
  "formulary", `formulary/${uuid}/(?:update|submit|withdraw|decision)`,
  "packages", `packages/${uuid}/(?:validate|submit|review|evaluate|retire)`, `approvals/${uuid}/revoke`,
- "activations", "activations/expiry-sweep", `activations/${uuid}/rollback`
+ "activations", "activations/expiry-sweep", `activations/${uuid}/rollback`,
+ "governance/settings", "governance/submissions", `governance/submissions/${uuid}/decision`, `governance/decisions/${uuid}/revoke`, "governance/competencies", `governance/competencies/${uuid}/revoke`
 ].map(re);
 export function isAllowed(method: string, path: string): boolean {
  if (method === "GET") return GET_ROUTES.some(r => r.test(path));

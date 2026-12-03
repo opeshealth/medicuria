@@ -1,0 +1,1 @@
+{"DicomModalities": {"ct1": {"AET": "CT1", "Host": "10.0.40.21", "Port": 104, "AllowEcho": true, "AllowStore": true, "AllowFind": false, "AllowFindWorklist": true, "AllowGet": false, "AllowMove": false}}}
