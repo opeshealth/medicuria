@@ -1,4 +1,5 @@
 "use client";
+import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {OutsideShell} from "../../../components/app-shell/ShellControls";
 import {PatientPicker,TriageCasePicker} from "../../../components/shared-pickers/pickers";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
@@ -26,6 +27,7 @@ const messages={
 } as const;
 
 export default function ClinicalReadWorkspace({screenId}:{screenId:LiveScreenId}){
+ useFacilityProfile();
  const info=definitions[screenId];
  const [lang,setLang]=useShellLanguage(),t=messages[lang];
  const [patientId,setPatientId]=useState(""),[caseId,setCaseId]=useState("");
@@ -54,7 +56,7 @@ export default function ClinicalReadWorkspace({screenId}:{screenId:LiveScreenId}
     info.mode==="patient"?d.patientId===patientId&&typeof d.facilityId==="string"&&["verified","provisional","merged"].includes(String(d.identityStatus))&&Number.isSafeInteger(d.revision):
     !!d.case&&typeof d.case==="object"&&!!(d.case as Record<string,unknown>).revision&&(d.case as Record<string,unknown>).caseId===caseId&&typeof d.facilityId==="string";
    if(!valid){setStatus("unavailable");return;}
-   setData(raw as Facility|Patient|Triage|Health);setCheckedAt(new Date().toLocaleTimeString(lang==="fr"?"fr-FR":"en-GB"));setStatus("ready");
+   setData(raw as Facility|Patient|Triage|Health);setCheckedAt(showTime(Date.now(),{seconds:true}));setStatus("ready");
   }catch{if(!abort.signal.aborted)setStatus("unavailable");}
  },[caseId,info.mode,lang,patientId]);
  const clear=useCallback(()=>{current.current?.abort();current.current=null;setPatientId("");setCaseId("");setData(null);setCheckedAt("");setStatus("idle");},[]);

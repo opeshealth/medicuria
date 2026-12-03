@@ -1,4 +1,5 @@
 "use client";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useEffect,useRef,useState} from "react";
 import {call,newKey,UUID_RE} from "../../lib/hr/client";
 import {scanType,witness,type ScanType} from "../../lib/hr/gate-witness";
@@ -27,6 +28,7 @@ type Pending={scan:string;direction:Direction;key:string;proof?:string};
 type Receipt={visitId:string;at:string;direction:Direction;gate:string;commandId:string;staffNumber:string};
 
 export function GateAttendance({lang,kind="BADGE",next,onRecorded}:{lang:Lang;kind?:ScanType;next?:Direction;onRecorded?:()=>void}){
+ useFacilityProfile();
  const t=labels[lang];
  const [camera,setCamera]=useState<Direction|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
  const pending=useRef<Pending|null>(null),locked=useRef(false),mounted=useRef(false);
@@ -52,7 +54,7 @@ export function GateAttendance({lang,kind="BADGE",next,onRecorded}:{lang:Lang;ki
    if(r.ok&&r.data?.commandId===action.key&&r.data.direction===action.direction&&UUID_RE.test(r.data.visitId)&&
     typeof r.data.gate==="string"&&r.data.gate.length>0&&typeof r.data.staffNumber==="string"&&r.data.staffNumber.length>0&&Number.isFinite(Date.parse(r.data.at))){
     pending.current=null;
-    setMessage([action.direction==="IN"?t.entered:t.exited,(lang==="fr"?"Matricule ":"Staff ID ")+r.data.staffNumber,new Date(r.data.at).toLocaleString(lang)].join(" · "));
+    setMessage([action.direction==="IN"?t.entered:t.exited,(lang==="fr"?"Matricule ":"Staff ID ")+r.data.staffNumber,showTime(r.data.at)].join(" · "));
     onRecorded?.();return;
    }
    if(!r.ok&&r.code==="gate_proof_denied"){delete action.proof;setMessage(t.verify);return;}
