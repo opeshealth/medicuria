@@ -72,7 +72,10 @@ public class OhnClient {
  }
 
  private Result call(UUID facility,Map<String,Object> c,String method,String url,String contentType,String body,String bearer,String basic,long timeout){
-  URI u=address(url,Boolean.TRUE.equals(c.get("privateNetworkApproved")));
+  // The configured address is checked without the query that a feed cursor adds; the cursor itself is percent-encoded by the caller.
+  int q=url==null?-1:url.indexOf('?');
+  URI u=address(q<0?url:url.substring(0,q),Boolean.TRUE.equals(c.get("privateNetworkApproved")));
+  if(q>=0)try{u=new URI(url);}catch(java.net.URISyntaxException e){throw new Violation("invalid_endpoint");}
   if(body!=null&&body.getBytes(StandardCharsets.UTF_8).length>MAX_BODY)return new Result(Kind.REJECTED,0,"payload_too_large",Map.of(),0);
   try{
    for(InetAddress a:InetAddress.getAllByName(u.getHost()))refuse(a,Boolean.TRUE.equals(c.get("privateNetworkApproved")));

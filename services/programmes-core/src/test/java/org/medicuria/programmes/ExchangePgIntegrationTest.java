@@ -342,4 +342,92 @@ class ExchangePgIntegrationTest {
   assertEquals("invalid_setting_value",code(()->{settings.change(maker,k(),"retry_base_seconds",new FacilitySettings.Change(3600L,0L,"Synthetic change"));settings.change(maker,k(),"retry_max_seconds",new FacilitySettings.Change(60L,0L,"Synthetic change"));}));
   assertThrows(DataAccessException.class,()->admin.update("DELETE FROM "+T+"facility_setting_history"));
  }
+
+ // ---- surveillance kernel (SUR-F-P02, P03, P04, P10)
+ static final List<String> CLASSES=List.of("SYN-suspected","SYN-confirmed","SYN-discarded");
+ Surveillance sur(){clock.now=Instant.parse("2026-06-15T10:00:00Z");return new Surveillance(db,x);}
+ Map<String,Object> approvedCondition(Surveillance s,String code){
+  var c=b(s.proposeCondition(maker,k(),new Surveillance.ConditionRequest(code,"Synthetic condition","Affection synthetique","DEF-SYN-1",CLASSES,24,List.of("MAL"),"APP-SYN-9","Synthetic definition")));
+  assertEquals("second_person_required",code(()->s.decideCondition(maker,k(),id(c),new Surveillance.Decision(v(c),true,"Synthetic approval"))));
+  return b(s.decideCondition(checker,k(),id(c),new Surveillance.Decision(v(c),true,"Synthetic approval")));
+ }
+ Map<String,Object> signal(Surveillance s,String source,UUID patient,String type,String rule){
+  return b(s.raiseSignal(maker,k(),new Surveillance.SignalRequest(source,1,"SYN-COND",rule,patient,null,clock.now.minusSeconds(60),type,List.of("EV-"+source),true)));
+ }
+ UUID accepted(Surveillance s,String source,UUID patient){
+  var g1=signal(s,source,patient,"MANUAL",null);
+  var r=b(s.reviewSignal(maker,k(),id(g1),new Surveillance.Review(v(g1),"ACCEPT","Synthetic review")));
+  return UUID.fromString(String.valueOf(r.get("caseId")));
+ }
+ @Test void signalsNeedAnApprovedConditionAndRuleAndNeverDuplicateACase(){
+  var s=sur();UUID patient=k();
+  assertEquals("condition_not_approved",code(()->signal(s,"S0",patient,"MANUAL",null)));
+  approvedCondition(s,"SYN-COND");
+  assertEquals("rule_not_approved",code(()->signal(s,"S1",patient,"LAB",null)));
+  var first=signal(s,"S2",patient,"LAB","RULE-SYN-1");assertEquals(id(first),id(signal(s,"S2",patient,"LAB","RULE-SYN-1")),"a repeated feed adds nothing");
+  assertEquals("invalid_field",code(()->s.reviewSignal(maker,k(),id(first),new Surveillance.Review(v(first),"DISMISS",""))));
+  var dismissed=b(s.reviewSignal(maker,k(),id(first),new Surveillance.Review(v(first),"DISMISS","Synthetic other cause")));
+  assertEquals("DISMISSED",dismissed.get("status"));
+  UUID c1=accepted(s,"S3",patient),c2=accepted(s,"S4",patient);
+  assertEquals(c1,c2,"one open episode per patient and condition");
+  assertEquals(1,count("SELECT count(*) FROM "+T+"sur_cases"));
+  assertEquals("under_review",s.caseDetail(maker,c1).get("state"));
+  assertEquals("permission_denied",code(()->s.raiseSignal(new Actor(k(),cell,facility,Set.of(Perm.SURVEILLANCE_READ)),k(),
+   new Surveillance.SignalRequest("S5",1,"SYN-COND",null,patient,null,clock.now,"MANUAL",List.of("E"),true))));
+ }
+ @Test void notificationLeavesThroughTheOutboxAndCorrectionsSupersedeIt(){
+  var s=sur();approvedCondition(s,"SYN-COND");UUID c=accepted(s,"N1",k());
+  var k0=s.caseDetail(maker,c);
+  assertEquals("classification_required",code(()->s.notifyCase(maker,k(),c,new Surveillance.Notify(v(k0),"AREA-1",null,"Synthetic notification"))));
+  assertEquals("unknown_code",code(()->s.reviseCase(maker,k(),c,new Surveillance.CaseRevision(v(k0),"CLASSIFY","SYN-other",null,null,null,null,"Synthetic classification"))));
+  var k1=b(s.reviseCase(maker,k(),c,new Surveillance.CaseRevision(v(k0),"CLASSIFY","SYN-confirmed",null,null,null,null,"Synthetic classification")));
+  assertEquals("confirmed",k1.get("state"));
+  var sent=b(s.notifyCase(maker,k(),c,new Surveillance.Notify(v(k1),"AREA-1","PHONE-SYN-1","Synthetic notification")));
+  UUID first=UUID.fromString((String)sent.get("eventId"));
+  assertEquals("committed_local",state(first));
+  assertEquals(Surveillance.CASE_DATASET,admin.queryForObject("SELECT dataset FROM "+T+"outbox_messages WHERE event_id=?",String.class,first));
+  var k2=s.caseDetail(maker,c);
+  assertEquals("already_notified",code(()->s.notifyCase(maker,k(),c,new Surveillance.Notify(v(k2),"AREA-1",null,"Synthetic notification"))));
+  s.reviseCase(maker,k(),c,new Surveillance.CaseRevision(v(k2),"CORRECT",null,LocalDate.of(2026,6,10),null,null,null,"Synthetic onset correction"));
+  assertEquals(2L,count("SELECT count(*) FROM "+T+"outbox_messages WHERE aggregate_ref=?",c.toString()));
+  assertEquals("correct",admin.queryForObject("SELECT operation FROM "+T+"outbox_messages WHERE aggregate_ref=? AND aggregate_version=2",String.class,c.toString()));
+  assertEquals(first,admin.queryForObject("SELECT supersedes_event_id FROM "+T+"outbox_messages WHERE aggregate_ref=? AND aggregate_version=2",UUID.class,c.toString()));
+  var k3=s.caseDetail(maker,c);
+  s.reviseCase(maker,k(),c,new Surveillance.CaseRevision(v(k3),"RETRACT",null,null,null,null,null,"Synthetic entered in error"));
+  assertEquals("retract",admin.queryForObject("SELECT operation FROM "+T+"outbox_messages WHERE aggregate_ref=? AND aggregate_version=3",String.class,c.toString()));
+  assertEquals("stale_version",code(()->s.reviseCase(maker,k(),c,new Surveillance.CaseRevision(v(k3),"REOPEN",null,null,null,null,null,"Synthetic reopen"))));
+  assertTrue(count("SELECT count(*) FROM "+T+"sur_case_revisions WHERE case_id=?",c)>=6);
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE "+T+"sur_case_revisions SET reason='x' WHERE case_id=?",c));
+  assertThrows(DataAccessException.class,()->admin.update("DELETE FROM "+T+"sur_cases WHERE id=?",c));
+ }
+ @SuppressWarnings("unchecked")
+ @Test void routineReportsCountCasesAttestZeroAndSupersedeLateRevisions(){
+  connect("ohn_event",REPORT);policy(REPORT,"STATUTORY");on(REPORT);
+  var r=route("OHN_PROXY",null);g.decideRoute(checker,k(),id(r),yes(r));
+  var s=sur();approvedCondition(s,"SYN-COND");
+  var roster=b(s.addRoster(maker,k(),new Surveillance.RosterRequest("WEEKLY-SYN","UNIT-1",LocalDate.of(2026,6,8),LocalDate.of(2026,6,15),Instant.parse("2026-06-16T12:00:00Z"),List.of("SYN-COND"),id(r),"Synthetic roster")));
+  assertEquals("roster_exists",code(()->s.addRoster(maker,k(),new Surveillance.RosterRequest("WEEKLY-SYN","UNIT-1",LocalDate.of(2026,6,8),LocalDate.of(2026,6,15),Instant.parse("2026-06-16T12:00:00Z"),List.of("SYN-COND"),null,"Synthetic roster"))));
+  assertEquals("zero_attestation_required",code(()->s.draftReport(maker,k(),new Surveillance.DraftRequest(id(roster),null,"Synthetic draft"))));
+  var zero=b(s.draftReport(maker,k(),new Surveillance.DraftRequest(id(roster),true,"Synthetic zero report")));
+  assertEquals("COMPLETE",zero.get("completeness"));assertEquals(0,((Number)zero.get("total")).intValue());
+  assertEquals("second_person_required",code(()->s.decideReport(maker,k(),id(zero),new Surveillance.ReportDecision(v(zero),true,"APP-SYN-R1","Synthetic submit"))));
+  var submitted=b(s.decideReport(checker,k(),id(zero),new Surveillance.ReportDecision(v(zero),true,"APP-SYN-R1","Synthetic submit")));
+  assertEquals("SUBMITTED",submitted.get("status"));UUID e1=UUID.fromString(String.valueOf(submitted.get("eventId")));
+  assertEquals(REPORT,admin.queryForObject("SELECT dataset FROM "+T+"outbox_messages WHERE event_id=?",String.class,e1));
+  // A late case: an open signal makes the period incomplete, so zero is refused until it is reviewed.
+  clock.now=Instant.parse("2026-06-12T10:00:00Z");
+  var open=signal(s,"L1",k(),"MANUAL",null);
+  assertEquals("zero_not_allowed",code(()->s.draftReport(maker,k(),new Surveillance.DraftRequest(id(roster),true,"Synthetic zero report"))));
+  var cs=b(s.reviewSignal(maker,k(),id(open),new Surveillance.Review(v(open),"ACCEPT","Synthetic review")));UUID c=UUID.fromString(String.valueOf(cs.get("caseId")));
+  var kk=s.caseDetail(maker,c);s.reviseCase(maker,k(),c,new Surveillance.CaseRevision(v(kk),"CLASSIFY","SYN-confirmed",null,null,null,null,"Synthetic classification"));
+  var listed=(List<Map<String,Object>>)s.reports(maker).get("items");assertEquals(Boolean.TRUE,listed.getFirst().get("stale"),"the submitted zero no longer matches the cases");
+  var late=b(s.draftReport(maker,k(),new Surveillance.DraftRequest(id(roster),null,"Synthetic late revision")));
+  assertEquals("COMPLETE",late.get("completeness"));assertEquals(1,((Number)late.get("total")).intValue());
+  assertEquals(1,((Number)((Map<String,Object>)((Map<String,Object>)late.get("cells")).get("SYN-COND")).get("SYN-confirmed")).intValue());
+  var second=b(s.decideReport(checker,k(),id(late),new Surveillance.ReportDecision(v(late),true,"APP-SYN-R2","Synthetic resubmit")));
+  assertEquals("SUPERSEDED",admin.queryForObject("SELECT status FROM "+T+"sur_report_revisions WHERE id=?",String.class,id(zero)));
+  UUID e2=UUID.fromString(String.valueOf(second.get("eventId")));
+  assertEquals(e1,admin.queryForObject("SELECT supersedes_event_id FROM "+T+"outbox_messages WHERE event_id=?",UUID.class,e2));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE "+T+"sur_report_revisions SET total=5 WHERE id=?",id(late)));
+ }
 }

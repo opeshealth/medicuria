@@ -96,7 +96,7 @@ final class TestPeer implements AutoCloseable {
  @SuppressWarnings("unchecked")
  private boolean validAssertion(String jwt){
   try{
-   String[] p=jwt.split("\.");if(p.length!=3)return false;
+   String[] p=jwt.split("[.]");if(p.length!=3)return false;
    var d=Base64.getUrlDecoder();
    var s=java.security.Signature.getInstance("SHA256withECDSAinP1363Format");s.initVerify(assertionKey);s.update((p[0]+"."+p[1]).getBytes(StandardCharsets.UTF_8));
    if(!s.verify(d.decode(p[2])))return false;
