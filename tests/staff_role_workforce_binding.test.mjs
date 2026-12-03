@@ -4,7 +4,7 @@ import {resolveStaffWorkforceGrant,WorkforceAuthorizationError} from "../apps/we
 import {parseStaffRolePolicy} from "../apps/web/lib/staff-role-capability-policy.mjs";
 const tenant="11111111-1111-4111-8111-111111111111";
 const facility="22222222-2222-4222-8222-222222222222";
-const issuer="https://identity.synqoria.org/realms/hospital";
+const issuer="https://identity.medicuria.org/realms/hospital";
 const policy=parseStaffRolePolicy(JSON.stringify({tenantId:tenant,version:12,
  roles:{nurse:["patient:view","facility:view"]}}),tenant);
 const dto={actorId:"33333333-3333-4333-8333-333333333333",tenantId:tenant,facilityId:facility,
@@ -14,7 +14,7 @@ const dto={actorId:"33333333-3333-4333-8333-333333333333",tenantId:tenant,facili
  capabilities:["patient:view"]};
 const run=grant=>resolveStaffWorkforceGrant({subject:dto.subject,
  accessScopes:["patient:view","facility:view","encounter:write"]},"aaa.bbb.ccc",
- {issuer,workforceOrigin:"https://workforce.synqoria-clinical.org/",
+ {issuer,workforceOrigin:"https://workforce.medicuria-clinical.org/",
  expectedTenantId:tenant,expectedFacilityId:facility,rolePolicy:policy},{
  nowMs:Date.parse("2026-11-05T21:50:00Z"),
  fetcher:async()=>new Response(JSON.stringify(grant),{headers:{

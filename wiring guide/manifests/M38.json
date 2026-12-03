@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "synqoria.wiring.v3",
+  "schemaVersion": "medicuria.wiring.v3",
   "moduleId": "M38",
   "owner": "claude_newest",
   "sourceMainSha": "153ee02941e1f4074e2eb3751a38c4cf12eb86ea",
@@ -12,7 +12,7 @@
   "screens": [
     {
       "id": "M38-S01",
-      "route": "/workforce/offline/status",
+      "route": "/workforce/clinical/M38-S01",
       "name": "Offline synchronization status",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -58,7 +58,7 @@
     },
     {
       "id": "M38-S02",
-      "route": "/workforce/offline/queue",
+      "route": "/workforce/clinical/M38-S02",
       "name": "Pending changes queue",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -104,7 +104,7 @@
     },
     {
       "id": "M38-S03",
-      "route": "/workforce/offline/conflicts",
+      "route": "/workforce/clinical/M38-S03",
       "name": "Synchronization conflict review",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -150,7 +150,7 @@
     },
     {
       "id": "M38-S04",
-      "route": "/workforce/offline/transfers",
+      "route": "/workforce/clinical/M38-S04",
       "name": "Ownership transfer review",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -196,7 +196,7 @@
     },
     {
       "id": "M38-S05",
-      "route": "/workforce/offline/history",
+      "route": "/workforce/clinical/M38-S05",
       "name": "Reconciliation history",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,

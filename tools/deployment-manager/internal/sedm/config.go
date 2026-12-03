@@ -112,10 +112,10 @@ func Decode(data []byte, schemaPath string) (Deployment, error) {
 	if err != nil {
 		return config, err
 	}
-	if err = compiler.AddResource("https://deployment.synqoria.io/schema/v1", bytes.NewReader(schemaBytes)); err != nil {
+	if err = compiler.AddResource("https://deployment.medicuria.io/schema/v1", bytes.NewReader(schemaBytes)); err != nil {
 		return config, err
 	}
-	schema, err := compiler.Compile("https://deployment.synqoria.io/schema/v1")
+	schema, err := compiler.Compile("https://deployment.medicuria.io/schema/v1")
 	if err != nil {
 		return config, err
 	}

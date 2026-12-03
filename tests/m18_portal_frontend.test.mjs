@@ -11,7 +11,7 @@ test("M18 proxy policy allows only staff administration routes and known actions
 test("M18 proxy route enforces auth, csrf, origin, idempotency and no redirects",()=>{
  const p=read(root+"app/api/m18/proxy/[...segments]/route.ts");
  for(const x of ["opsCheckCsrf","opsCheckOrigin","Idempotency-Key",'redirect:"error"',"Cache-Control",
-   "portalOrigin","SYNQORIA_PORTAL_API_ORIGIN","/api/v1/portal/"])assert.ok(p.includes(x),x);
+   "portalOrigin","MEDICURIA_PORTAL_API_ORIGIN","/api/v1/portal/"])assert.ok(p.includes(x),x);
  assert.ok(!p.includes("privacy"));
 });
 test("M18-S07 workbench is bilingual, has all states and confirms revocation, no mock data",()=>{

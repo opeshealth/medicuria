@@ -1,5 +1,6 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
+import {UnreadList,type ReadFailure} from "./app-shell/ListRead";
 import {codeLabel,useT} from "./OpsLang";
 import styles from "../app/workforce/operations/operations.module.css";
 
@@ -38,15 +39,15 @@ export function EvidencePanel({call,moduleId,itemId,status,version,steps}:{call:
  const L=TEXT[lang];
  const options=[...steps.filter(s=>s.from===status&&s.evidence).map(s=>({action:s.action,evidence:s.evidence as string})),...(DIRECT[moduleId]||[])];
  const [rows,setRows]=useState<Request[]|null>(null);
- const [denied,setDenied]=useState(false);
+ const [denied,setDenied]=useState(false),[failure,setFailure]=useState<ReadFailure|null>(null);
  const [notice,setNotice]=useState("");
  const [busy,setBusy]=useState(false);
  const [form,setForm]=useState({choice:"",ref:"",issuer:"",digest:"",from:"",until:""});
  const [reasons,setReasons]=useState<Record<string,string>>({});
  const path=moduleId+"/items/"+itemId+"/evidence-requests";
  const load=useCallback(async()=>{
-  try{setRows(await call<Request[]>(path));setDenied(false);}
-  catch(e){const status=(e as {status?:number}).status;if(status===403||status===401)setDenied(true);setRows([]);}
+  try{setRows(await call<Request[]>(path));setDenied(false);setFailure(null);}
+  catch(e){const status=(e as {status?:number}).status;if(status===403||status===401)setDenied(true);setRows(null);setFailure({status,code:(e as Error).message});}
  },[call,path]);
  useEffect(()=>{void load();},[load,version]);
  const run=async(work:()=>Promise<unknown>)=>{
@@ -85,7 +86,7 @@ export function EvidencePanel({call,moduleId,itemId,status,version,steps}:{call:
    <button type="button" disabled={busy} onClick={submit}>{L.request}</button>
   </div>}
   <h5>{L.requests}</h5>
-  {rows===null?null:rows.length===0?<p>{L.noRequests}</p>:<ul>{rows.map(r=><li key={r.request_id}>
+  {rows===null?<UnreadList failure={failure} reading={!failure}/>:rows.length===0?<p>{L.noRequests}</p>:<ul>{rows.map(r=><li key={r.request_id}>
    <p>{codeLabel(t,r.for_action)} · {r.evidence_kind} · {r.external_ref} · {L.state}: {codeLabel(t,r.state)}</p>
    {r.decision_reason&&<p className={styles.caption}>{r.decision_reason}</p>}
    {r.state==="PENDING"&&<div className={styles.opsActions}>

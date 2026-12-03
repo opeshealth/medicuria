@@ -24,7 +24,7 @@ test("gated BFFs exchange the session token for the service audience and keep th
   assert.ok(!/Authorization":"Bearer "\+request\.cookies/.test(s));
  }
  const ex=read("apps/web/lib/service-token-exchange.mjs");
- assert.ok(ex.includes('SYNQORIA_INSURANCE_OIDC_AUDIENCE')&&ex.includes('SYNQORIA_SPECIALTY_OIDC_AUDIENCE'));
+ assert.ok(ex.includes('MEDICURIA_INSURANCE_OIDC_AUDIENCE')&&ex.includes('MEDICURIA_SPECIALTY_OIDC_AUDIENCE'));
 });
 test("evidence panel is bilingual, posts only to the allow-listed routes and is limited to the six modules",()=>{
  const p=read("apps/web/components/EvidencePanel.tsx"),w=read("apps/web/components/OperationsWorkbench.tsx");
@@ -36,14 +36,14 @@ test("evidence panel is bilingual, posts only to the allow-listed routes and is 
 });
 test("synthetic deployment supplies the evidence issuer, a separate ledger principal and two-person evidence personas",()=>{
  const compose=read("deploy/synthetic/compose.yaml"),e2e=read("deploy/synthetic/compose.e2e.yaml"),secrets=read("deploy/synthetic/init/secrets.sh"),seed=read("deploy/synthetic/init/seed.sh");
- assert.ok(compose.includes("SYNQORIA_OPS_EVIDENCE_ISSUER_JDBC_URL")&&compose.includes("synqoria_operations_evidence_issuer"));
- assert.ok(secrets.includes("SYNQORIA_OPS_EVIDENCE_ISSUER_PASSWORD"));
+ assert.ok(compose.includes("MEDICURIA_OPS_EVIDENCE_ISSUER_JDBC_URL")&&compose.includes("medicuria_operations_evidence_issuer"));
+ assert.ok(secrets.includes("MEDICURIA_OPS_EVIDENCE_ISSUER_PASSWORD"));
  assert.ok(!/evidence_request[^"\n]*evidence_issue|evidence_issue[^"\n]*evidence_request/.test(secrets),"no persona both requests and issues");
- assert.ok(e2e.includes("SYNQORIA_INSURANCE_BILLING_LEDGER_TOKEN_ENDPOINT"));
+ assert.ok(e2e.includes("MEDICURIA_INSURANCE_BILLING_LEDGER_TOKEN_ENDPOINT"));
  // M20 stays dark in the default stack; only the CI e2e overlay opens it, and only with the reference that says it is not an authorization.
- assert.ok(!compose.includes("SYNQORIA_M20_ENABLED: \"true\"")&&compose.includes("SYNQORIA_M20_ENABLED: ${SYNQORIA_M20_ENABLED:-}"),"M20 stays dark by default");
- assert.ok(!read("deploy/synthetic/up.sh").includes("SYNQORIA_M20_ENABLED=true"),"M20 stays dark in up.sh");
- assert.match(e2e,/SYNQORIA_M20_ENABLED: "true"\r?\n\s+SYNQORIA_M20_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED\r?\n/,"e2e opens M20 only with the not-authorized CI reference");
+ assert.ok(!compose.includes("MEDICURIA_M20_ENABLED: \"true\"")&&compose.includes("MEDICURIA_M20_ENABLED: ${MEDICURIA_M20_ENABLED:-}"),"M20 stays dark by default");
+ assert.ok(!read("deploy/synthetic/up.sh").includes("MEDICURIA_M20_ENABLED=true"),"M20 stays dark in up.sh");
+ assert.match(e2e,/MEDICURIA_M20_ENABLED: "true"\r?\n\s+MEDICURIA_M20_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED\r?\n/,"e2e opens M20 only with the not-authorized CI reference");
  assert.ok(seed.includes("ops_grants.txt"));
  assert.ok(secrets.includes("m19:read,m19:payer"));
 });

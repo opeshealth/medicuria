@@ -5,10 +5,10 @@ import {spawnSync} from "node:child_process";
 import {IDENTITY_ROLE_PROBE_SQL,verifyIdentitySqlClients,IdentityRoleVerificationError}
  from "../apps/web/lib/identity-db-role-verification.mjs";
 
-if(process.env.SYNQORIA_POSTGRES_INTEGRATION!=="1")
+if(process.env.MEDICURIA_POSTGRES_INTEGRATION!=="1")
  throw Error("Requires a disposable PostgreSQL 16 service");
 const env={...process.env,PGHOST:"127.0.0.1",PGPORT:"5432",PGUSER:"postgres",
- PGPASSWORD:"test-only-never-use-production",PGDATABASE:"synqoria_oidc_test",
+ PGPASSWORD:"test-only-never-use-production",PGDATABASE:"medicuria_oidc_test",
  PGOPTIONS:"-c statement_timeout=10000"};
 const cmd="psql",args=["-X","-A","-t","-v","ON_ERROR_STOP=1"];
 function execSql(source,{fail=false}={}){
@@ -17,7 +17,7 @@ function execSql(source,{fail=false}={}){
  assert.equal(out.status,0,(out.stderr||"SQL failure")+"\n"+source);
  return out.stdout;
 }
-const roles=["synqoria_oidc_replay_runtime","synqoria_staff_session_runtime","synqoria_identity_audit_writer"];
+const roles=["medicuria_oidc_replay_runtime","medicuria_staff_session_runtime","medicuria_identity_audit_writer"];
 const headers=["role_name","superuser","bypass_rls","create_role","create_db","row_security","cross_role_member"];
 function client(role){
  return {query:async(sql,params)=>{
@@ -62,12 +62,12 @@ test("P03-B0053 privileged DBA, wrong current_user and forced row_security=off f
  }),IdentityRoleVerificationError);
 });
 test("P03-B0053 forbidden identity role membership is detected from real catalog",async()=>{
- execSql("GRANT synqoria_staff_session_runtime TO synqoria_oidc_replay_runtime;");
+ execSql("GRANT medicuria_staff_session_runtime TO medicuria_oidc_replay_runtime;");
  try{
   await assert.rejects(()=>verifyIdentitySqlClients({
    replaySql:client(roles[0]),sessionSql:client(roles[1]),auditSql:client(roles[2])
   }),IdentityRoleVerificationError);
  }finally{
-  execSql("REVOKE synqoria_staff_session_runtime FROM synqoria_oidc_replay_runtime;");
+  execSql("REVOKE medicuria_staff_session_runtime FROM medicuria_oidc_replay_runtime;");
  }
 });

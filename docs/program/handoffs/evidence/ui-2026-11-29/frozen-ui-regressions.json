@@ -29,7 +29,7 @@
     "chrome": "158.0.8127.88",
     "nodeTestConcurrency": 1,
     "standaloneChromeLaunches": "sequential",
-    "runtimeEnvironment": "All SYNQORIA/E2E/OIDC/clinical/operations deployment variables removed; only explicit synthetic-test driver/artifact flags supplied",
+    "runtimeEnvironment": "All former-product/E2E/OIDC/clinical/operations deployment variables removed; only explicit synthetic-test driver/artifact flags supplied",
     "desktopServicesAndDocker": "not modified"
   },
   "nodeSummary": {
@@ -110,7 +110,7 @@
         "tests/hr_employment_persistence.test.mjs"
       ],
       "flags": {
-        "SYNQORIA_HR_BROWSER_TESTS": "1"
+        "former-product_HR_BROWSER_TESTS": "1"
       },
       "exitCode": 0,
       "timedOut": false,
@@ -134,7 +134,7 @@
         "tests/m10_nurse_workspace_navigation.test.mjs"
       ],
       "flags": {
-        "SYNQORIA_M10_BROWSER_TESTS": "1"
+        "former-product_M10_BROWSER_TESTS": "1"
       },
       "exitCode": 0,
       "timedOut": false,
@@ -159,7 +159,7 @@
         "tests/login_workspace_ui.test.mjs"
       ],
       "flags": {
-        "SYNQORIA_LOGIN_UI_BROWSER": "1"
+        "former-product_LOGIN_UI_BROWSER": "1"
       },
       "exitCode": 0,
       "timedOut": false,
@@ -406,7 +406,7 @@
       "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "stderrSha256": "eeb53dda99abbb3fc11f05a00633b5ccdc682aba7928799e8ce11c3281dc0e7c",
       "reported": [],
-      "failure": "\nnode:internal/modules/cjs/loader:1603\n  const err = new Error(message);\n              ^\n\nError: Cannot find module '../../lib/app-shell/request-language'\nRequire stack:\n- <PRIVATE_COPY>\\repo\\tests\\m18_portal_navigation.browser.mjs\n    at Module._resolveFilename (node:internal/modules/cjs/loader:1603:15)\n    at wrapResolveFilename (node:internal/modules/cjs/loader:1145:27)\n    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1169:10)\n    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1196:12)\n    at Module._load (node:internal/modules/cjs/loader:1370:5)\n    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)\n    at Module.require (node:internal/modules/cjs/loader:1713:12)\n    at require (node:internal/modules/helpers:318:16)\n    at file:///C:/Users/FLEXNE%7E1/AppData/Local/Temp/synqoria-final-ui-host-mfz32998/repo/tests/m18_portal_navigation.browser.mjs:5:516\n    at eval (eval at front (file:///C:/Users/FLEXNE%7E1/AppData/Local/Temp/synqoria-final-ui-host-mfz32998/repo/tests/m18_portal_navigation.browser.mjs:5:252), <anonymous>:49:26) {\n  code: 'MODULE_NOT_FOUND',\n  requireStack: [\n    '<PRIVATE_COPY>/repo/tests\\\\m18_portal_navigation.browser.mjs'\n  ]\n}\n\nNode.js v26.13.0\n"
+      "failure": "\nnode:internal/modules/cjs/loader:1603\n  const err = new Error(message);\n              ^\n\nError: Cannot find module '../../lib/app-shell/request-language'\nRequire stack:\n- <PRIVATE_COPY>\\repo\\tests\\m18_portal_navigation.browser.mjs\n    at Module._resolveFilename (node:internal/modules/cjs/loader:1603:15)\n    at wrapResolveFilename (node:internal/modules/cjs/loader:1145:27)\n    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1169:10)\n    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1196:12)\n    at Module._load (node:internal/modules/cjs/loader:1370:5)\n    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)\n    at Module.require (node:internal/modules/cjs/loader:1713:12)\n    at require (node:internal/modules/helpers:318:16)\n    at file:///C:/Users/FLEXNE%7E1/AppData/Local/Temp/former-product-final-ui-host-mfz32998/repo/tests/m18_portal_navigation.browser.mjs:5:516\n    at eval (eval at front (file:///C:/Users/FLEXNE%7E1/AppData/Local/Temp/former-product-final-ui-host-mfz32998/repo/tests/m18_portal_navigation.browser.mjs:5:252), <anonymous>:49:26) {\n  code: 'MODULE_NOT_FOUND',\n  requireStack: [\n    '<PRIVATE_COPY>/repo/tests\\\\m18_portal_navigation.browser.mjs'\n  ]\n}\n\nNode.js v26.13.0\n"
     },
     {
       "kind": "standalone",
@@ -442,7 +442,7 @@
       "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "stderrSha256": "09cc95fa271225f5b8e3f0c23991f1a3a240c96e490aad4fa036a05f927478d7",
       "reported": [],
-      "failure": "\nnode:internal/modules/run_main:111\n    triggerUncaughtException(\n    ^\n\nAssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n0 !== 1\n\n    at file:///C:/Users/FLEXNE%7E1/AppData/Local/Temp/synqoria-final-ui-host-mfz32998/repo/tests/portal_triage_locale.browser.mjs:45:9 {\n  generatedMessage: true,\n  code: 'ERR_ASSERTION',\n  actual: 0,\n  expected: 1,\n  operator: 'strictEqual',\n  diff: 'simple'\n}\n\nNode.js v26.13.0\n"
+      "failure": "\nnode:internal/modules/run_main:111\n    triggerUncaughtException(\n    ^\n\nAssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n0 !== 1\n\n    at file:///C:/Users/FLEXNE%7E1/AppData/Local/Temp/former-product-final-ui-host-mfz32998/repo/tests/portal_triage_locale.browser.mjs:45:9 {\n  generatedMessage: true,\n  code: 'ERR_ASSERTION',\n  actual: 0,\n  expected: 1,\n  operator: 'strictEqual',\n  diff: 'simple'\n}\n\nNode.js v26.13.0\n"
     },
     {
       "kind": "standalone",
@@ -605,7 +605,7 @@
       "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "stderrSha256": "fec793a177465a4873102a053d699d45353f2b151de84b0af3651baa2b59d00b",
       "reported": [],
-      "failure": "\nnode:internal/modules/run_main:111\n    triggerUncaughtException(\n    ^\n\nlocator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Load diagnoses', exact: true })\n\n    at open (<PRIVATE_COPY>\\repo\\tests\\m05_diagnosis_editor_persistence.browser.mjs:54:434)\n    at <PRIVATE_COPY>\\repo\\async file:\\C:\\Users\\FLEXNE%7E1\\AppData\\Local\\Temp\\synqoria-final-ui-host-mfz32998\\repo\\tests\\m05_diagnosis_editor_persistence.browser.mjs:85:2 {\n  name: 'TimeoutError'\n}\n\nNode.js v26.13.0\n"
+      "failure": "\nnode:internal/modules/run_main:111\n    triggerUncaughtException(\n    ^\n\nlocator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Load diagnoses', exact: true })\n\n    at open (<PRIVATE_COPY>\\repo\\tests\\m05_diagnosis_editor_persistence.browser.mjs:54:434)\n    at <PRIVATE_COPY>\\repo\\async file:\\C:\\Users\\FLEXNE%7E1\\AppData\\Local\\Temp\\former-product-final-ui-host-mfz32998\\repo\\tests\\m05_diagnosis_editor_persistence.browser.mjs:85:2 {\n  name: 'TimeoutError'\n}\n\nNode.js v26.13.0\n"
     },
     {
       "kind": "standalone",

@@ -1,4 +1,4 @@
--- SYNQORIA V080 - M10 nursing: governed TASK POLICY store (GATED BUILD, Issue #71; disabled by default in the application layer).
+-- MEDICURIA V080 - M10 nursing: governed TASK POLICY store (GATED BUILD, Issue #71; disabled by default in the application layer).
 -- Additive and authority-free like V001-V050 (grants and policies live in db/runtime-authority/R080).
 --
 -- NO CLINICAL CONTENT IS SHIPPED: this migration inserts no row. Due/overdue grace, criticality, escalation delay and the

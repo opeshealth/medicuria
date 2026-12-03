@@ -1,5 +1,6 @@
+Historical transcription. Original Git blob 2f0ee592d225007e21d4a6fc3f51ce586f919de9. See evidence/ARCHIVE.md.
 P07-B0144 | ProjectionCompareSwap
-INDIVIDUAL_TEST_CMD: java -cp .classes/144 org.synqoria.longitudinal.inboxops.InboxProjectionCompareSwapTest
+INDIVIDUAL_TEST_CMD: java -cp .classes/144 org.former-product.longitudinal.inboxops.InboxProjectionCompareSwapTest
 EXIT_CODE: 0
 PASS P07-B0144 ProjectionCompareSwap assertions=6
 TEST_ENV: Java 21, isolated pure policy boundary; NO live PostgreSQL, Kafka, OIDC, KMS or production clinical verification

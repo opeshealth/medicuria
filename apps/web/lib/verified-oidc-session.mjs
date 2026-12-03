@@ -59,14 +59,14 @@ export function verifyOperationsJwt(token,{issuer,audience,jwks,now=Date.now(),e
     !integerSeconds(payload.iat)||payload.iat>epoch+30||
     payload.exp-payload.iat>900||
     (payload.nbf!==undefined&&(!integerSeconds(payload.nbf)||payload.nbf>epoch+30))||
-    !validUuid(payload.sub)||!validUuid(payload.synqoria_cell)||!validUuid(payload.synqoria_facility)||
-    (expectedCell!==undefined&&payload.synqoria_cell!==expectedCell)||
-    (expectedFacility!==undefined&&payload.synqoria_facility!==expectedFacility))deny();
- if(!integerSeconds(payload.synqoria_grant_expires)||
-    payload.synqoria_grant_expires<=epoch||
-    payload.synqoria_grant_expires>epoch+900||
-    payload.synqoria_grant_expires>payload.exp)deny("grant_expired");
- const grants=payload.synqoria_permissions;
+    !validUuid(payload.sub)||!validUuid(payload.medicuria_cell)||!validUuid(payload.medicuria_facility)||
+    (expectedCell!==undefined&&payload.medicuria_cell!==expectedCell)||
+    (expectedFacility!==undefined&&payload.medicuria_facility!==expectedFacility))deny();
+ if(!integerSeconds(payload.medicuria_grant_expires)||
+    payload.medicuria_grant_expires<=epoch||
+    payload.medicuria_grant_expires>epoch+900||
+    payload.medicuria_grant_expires>payload.exp)deny("grant_expired");
+ const grants=payload.medicuria_permissions;
  if(!Array.isArray(grants)||!grants.length||grants.length>64||
     !grants.every(p=>typeof p==="string"&&PERM.test(p))||
     new Set(grants).size!==grants.length)deny("grant_denied");
@@ -82,10 +82,10 @@ export function verifyOperationsJwt(token,{issuer,audience,jwks,now=Date.now(),e
  if(!verifySignature("RSA-SHA256",Buffer.from(parts[0]+"."+parts[1],"ascii"),key,sig))deny("signature_denied");
  return Object.freeze({
   userId:payload.sub,
-  scope:payload.synqoria_cell+"/"+payload.synqoria_facility,
-  cell:payload.synqoria_cell,
-  facility:payload.synqoria_facility,
-  expiresAt:Math.min(payload.exp,payload.synqoria_grant_expires)*1000,
+  scope:payload.medicuria_cell+"/"+payload.medicuria_facility,
+  cell:payload.medicuria_cell,
+  facility:payload.medicuria_facility,
+  expiresAt:Math.min(payload.exp,payload.medicuria_grant_expires)*1000,
   grants:Object.freeze([...grants]),
  });
 }

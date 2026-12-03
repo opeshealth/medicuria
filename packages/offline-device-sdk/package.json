@@ -1,5 +1,5 @@
 {
-  "name": "@synqoria/offline-device-sdk",
+  "name": "@medicuria/offline-device-sdk",
   "version": "0.1.0",
   "private": true,
   "type": "module",

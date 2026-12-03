@@ -9,8 +9,8 @@ import unittest
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
-JAVA=ROOT/"services/operations-core/src/main/java/org/synqoria/operations"
-CONTRACT=ROOT/"contracts/openapi/synqoria-operations-shared-v1.json"
+JAVA=ROOT/"services/operations-core/src/main/java/org/medicuria/operations"
+CONTRACT=ROOT/"contracts/openapi/medicuria-operations-shared-v1.json"
 CONTROLLERS=("OperationsApi","OperationsIntegrationApi","OperationsConnectorApi")
 FIXED={
  "GET /api/v1/operations/integrations/M21/procurement-reconciliation":"m21:read",
@@ -58,10 +58,10 @@ class OperationsContractParity(unittest.TestCase):
         for (method,path),op in self.endpoints.items():
             with self.subTest(method=method,path=path):
                 self.assertEqual(op.get("security"),[{"facilityStaffJwt":[]}])
-                self.assertIs(op.get("x-synqoria-current-workforce-admission"),True)
-                self.assertIs(op.get("x-synqoria-cell-and-facility-rls"),True)
-                self.assertEqual(op.get("x-synqoria-deployment-status"),"source-integrated-not-hospital-accepted")
-                self.assertTrue(op.get("x-synqoria-required-grant"))
+                self.assertIs(op.get("x-medicuria-current-workforce-admission"),True)
+                self.assertIs(op.get("x-medicuria-cell-and-facility-rls"),True)
+                self.assertEqual(op.get("x-medicuria-deployment-status"),"source-integrated-not-hospital-accepted")
+                self.assertTrue(op.get("x-medicuria-required-grant"))
                 self.assertIn("401",op["responses"])
                 self.assertIn("403",op["responses"])
                 self.assertIn("503",op["responses"])
@@ -72,7 +72,7 @@ class OperationsContractParity(unittest.TestCase):
         for key,required in FIXED.items():
             method,path=key.split(" ",1)
             with self.subTest(key=key):
-                self.assertEqual(self.endpoints[(method,path)]["x-synqoria-required-grant"],required)
+                self.assertEqual(self.endpoints[(method,path)]["x-medicuria-required-grant"],required)
         self.assertIn("m22:receive", (JAVA/"OperationsStore.java").read_text(encoding="utf-8"))
         self.assertIn('actor.require("m25:assign")',(JAVA/"OperationsConnectorService.java").read_text(encoding="utf-8"))
 
@@ -90,7 +90,7 @@ class OperationsContractParity(unittest.TestCase):
                 self.assertEqual(set(schema["properties"]),fields,"Java DTO contract drift in "+name)
 
     def test_no_duplicate_m27_mortuary_contract(self):
-        self.assertTrue((ROOT/"contracts/openapi/synqoria-m27-mortuary-v1.yaml").exists())
+        self.assertTrue((ROOT/"contracts/openapi/medicuria-m27-mortuary-v1.yaml").exists())
         self.assertFalse(any("/M27/cases" in path for method,path in self.endpoints))
         self.assertFalse(any("M38" in path for method,path in self.endpoints))
 

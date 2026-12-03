@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0047: privacy-preserving denied patient-disclosure audit.
+ * Medicuria P03-B0047: privacy-preserving denied patient-disclosure audit.
  *
  * A missing patient policy, DENY decision, source outage, malformed response
  * or missing audit authority NEVER permits a patient read. Audit records only

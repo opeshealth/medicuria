@@ -12,7 +12,7 @@
 | Blocked | 6 |
 | **Total** | **32** |
 
-Paths are under `services/clinical-core` unless they start with `apps/`, `tests/` or `contracts/`. `PG` = `src/it/java/org/synqoria/medication/MedicationPgIntegrationTest.java`, `HTTP` = `MedicationHttpPgIntegrationTest.java`, `WEB` = `tests/m08_medication_web.test.mjs`.
+Paths are under `services/clinical-core` unless they start with `apps/`, `tests/` or `contracts/`. `PG` = `src/it/java/org/medicuria/medication/MedicationPgIntegrationTest.java`, `HTTP` = `MedicationHttpPgIntegrationTest.java`, `WEB` = `tests/m08_medication_web.test.mjs`.
 
 | Requirement | Source | Test | Status |
 |---|---|---|---|
@@ -25,7 +25,7 @@ Paths are under `services/clinical-core` unless they start with `apps/`, `tests/
 | M08-FLOW-W05 | M08 side of the journey | PG, HTTP | Partial: M13 and M09 are not connected |
 | M08-S01..S07 FIELDS and ACTION (14) | `apps/web/components/medication/`, BFF, handler | WEB, `tsc`, PG/HTTP for the server side | Partial: no browser run and no trusted cell; S05 administrations are "not available" until M09 |
 | M08-UX01 scope | seven canonical screen ids | WEB | Partial: whole-spec review pending |
-| M08-UX02 contracts | `contracts/openapi/synqoria-m08-medication-v1.json` | `tests/test_m08_medication_contract.py` | Partial: field dictionary and code systems need review |
+| M08-UX02 contracts | `contracts/openapi/medicuria-m08-medication-v1.json` | `tests/test_m08_medication_contract.py` | Partial: field dictionary and code systems need review |
 | M08-UX06 localization | `medication-i18n.ts` | WEB key parity | Partial: no long-label or rendered checks |
 | M08-UX07 workflow paths | handler, screens | PG, HTTP | Partial: offline and browser paths not run |
 | M08-UX08 security | RLS, bearer-only scope | PG, HTTP | Partial: telemetry and proxy expiry not covered |
@@ -35,7 +35,7 @@ Paths are under `services/clinical-core` unless they start with `apps/`, `tests/
 | M08-UX10 operations | none | none | Blocked: no production wiring |
 
 ## (b) Test commands and results
-Environment: Windows, JDK 25.0.5, PostgreSQL 18.6 (container `m26-pg`), own database `w_m08_build` dropped afterwards, runtime role `synqoria_clinical_runtime` (NOSUPERUSER, NOBYPASSRLS, non-owner), every V0xx/V1xx migration then every R overlay.
+Environment: Windows, JDK 25.0.5, PostgreSQL 18.6 (container `m26-pg`), own database `w_m08_build` dropped afterwards, runtime role `medicuria_clinical_runtime` (NOSUPERUSER, NOBYPASSRLS, non-owner), every V0xx/V1xx migration then every R overlay.
 
 | Suite | Command | Result |
 |---|---|---|
@@ -57,8 +57,8 @@ Branch `gated/m08-medication`. The PR and exact head SHA are in the PR itself; C
 |---|---|
 | `PatientSafetyState` (V051, R051) | merged, consumed through `lock`, `lockAndRead`, `advance` |
 | M07 allergies | merged |
-| M30 formulary | no read adapter: `DrugReferencePort` refuses |
-| Rule engine | none: `RuleEvaluator` refuses |
+| M30 formulary | read adapter `M30MedicationContent`; refuses until configured (2026-12-03 section below) |
+| Rule engine | evaluates the active M30 package; refuses until configured and approved |
 | M13 | consumes `M08_RELEASE_TICKET_CONTRACT_2026-11-09.md` |
 | M09 | `MedicationDoses` matches its `DoseOrderPort`; the adapter is added once both PRs are on main |
 | Production OIDC and database wiring | integration lead |
@@ -72,7 +72,7 @@ Blocked in the shipped configuration: every workflow, by design. The module gate
 
 ### SAFE TO ENABLE IN SYNTHETIC-DATA TESTING ONLY
 Nothing is enableable from configuration alone. A synthetic-data deployment would need all of these, none of which this PR supplies:
-* `SYNQORIA_M08_ENABLED=true` and `SYNQORIA_M08_AUTHORIZATION_REF=<written authorization reference>`
+* `MEDICURIA_M08_ENABLED=true` and `MEDICURIA_M08_AUTHORIZATION_REF=<written authorization reference>`
 * a composition root that supplies synthetic `DrugReferencePort` and `RuleEvaluator` adapters
 * synthetic, maker-checker-activated `SAFETY_INPUT_REGISTRY` (with sourceModule M08 entries for `medication.active_orders` and `medication.reconciled_history`), `M08_RULE_PACKAGE` and `M08_RELEASE_POLICY`
 
@@ -81,7 +81,7 @@ Nothing is enableable from configuration alone. A synthetic-data deployment woul
 |---|---|
 | Any use on real patients | Issue #71 |
 | Authorization and release with real content | missing configuration: no approved rule package, engine, registry or ticket lifetime |
-| Drug selection | missing production wiring: no M30 read adapter |
+| Drug selection | M30 read adapter built; no reviewed content is supplied |
 | Dispensing and administration | M13 and M09 not connected |
 | Encounter validation | encounter ids are opaque; M08 stores the reference and cannot check it until a validated interface exists |
 | Printables P06, DOC-M08-02..08 | missing external input: clinical template sign-off |
@@ -101,3 +101,37 @@ Nothing is enableable from configuration alone. A synthetic-data deployment woul
 * R02 is covered except for losing each response in turn; replay and by-dispense queries are tested separately.
 * No browser, 320px or screenshot evidence.
 * No outbox dispatcher or inbox test for M08 events (plan item E7).
+
+## 2026-12-03: M30 content binding (dark, no clinical content)
+`ProductionCompositionRoot` uses the M30 adapter when every setting below is present. With any setting absent or malformed, the refusing adapters stay in place. The Issue #71 gate is checked first, as before.
+
+| Setting (`MEDICURIA_M08_CONTENT_` prefix) | Meaning |
+|---|---|
+| `ORIGIN` | HTTPS origin of clinical-content-core |
+| `ISSUER`, `AUDIENCE`, `SERVICE_ACTOR_ID` | expected claims of the dedicated read-only service identity |
+| `TOKEN_DIR` | absolute directory holding one short-lived `<facility UUID>.jwt` per facility |
+| `PACKAGE_KEY` | M30 rule package key |
+
+The token carries exactly the M30 activation, formulary, package and terminology read permissions. The governed `M08_RULE_PACKAGE` configuration must name the same package: `"rules":[{"m30PackageKey":"<key>"}]`.
+
+What a decision requires:
+* an ACTIVE activation of an APPROVED, effective package whose definition hash matches its validated hash, with unexpired clinical and policy approvals by reviewers other than the author;
+* an ACTIVE activation of an APPROVED formulary version that explicitly states `HIGH_ALERT` or `NOT_HIGH_ALERT`;
+* units, routes and frequencies listed in the package `codeRefs`.
+
+Outcomes: a fired CRITICAL rule rejects the order and cannot be overridden. A fired WARNING needs a reviewed override reason. A WARNING or CRITICAL rule that cannot be decided blocks and cannot be overridden. An active allergy without a code needs an override reason. A route different from the formulary route rejects.
+
+`V147` stores the activation, its predecessor, the version and the definition hash for every assessment (`medication_content_pins`, append-only, FORCE RLS). Later activations and rollbacks do not change earlier pins. `contracts/m30-rule-engine-vectors.json` keeps this evaluator and the M30 evaluator in agreement.
+
+Tests: `MedicationContentBindingPgIntegrationTest`, `M30RuleEngineVectorsTest`, `ServiceReaderTest`. The PostgreSQL journeys use in-memory peers with the published M30 and M36 JSON shapes; no live M30 to M08 run exists. The production chart mounts these settings and tokens when `medicationContent` is enabled, off by default (`deploy/production/CLINICAL_OPTIONAL_CONNECTIONS.md`). Rendering is tested; no cluster has run it.
+
+## 2026-12-03: commands stay inside the session's patients
+Every M08 command now applies the patient scope of the reads, on the server and before any lock. A session reaches the patients of its care list; an empty list is no patient. `medication:facility` opens facility-wide work and is held in addition to the capability of the action, as M11 does with `lab:facility`. Outside the scope the answer is `not_found`, nothing is written and the refusal is audited. `GET /release-decisions/by-dispense` follows the same rule.
+
+The scope is decided before M30 or M36 is asked, so an outage or a withdrawn medicine never answers for a patient outside it.
+
+An actor can replay its own committed command after the patient left its list. It gets the stored result. A new command, a changed request or another actor gets a refusal.
+
+**Before enabling M08:** grant `medication:facility` to pharmacy and release staff and to any service identity that calls the release routes. Prescribers keep their care list. The synthetic prescriber already holds a care list, so no synthetic persona changes. The synthetic pharmacist has no clinical roster entry.
+
+Standards used as the default: HL7 FHIR R4 patient compartment, and least privilege (NIST SP 800-53 AC-6). Tests: `MedicationPgIntegrationTest.everyCommandStaysInsideTheCareScopeOfTheSession` and `anActorReplaysOnlyItsOwnCommandAfterThePatientLeftItsList`.

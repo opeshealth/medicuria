@@ -1,13 +1,13 @@
-# SYNQORIA — Hospital Document & Form Library v0.1
+# MEDICURIA — Hospital Document & Form Library v0.1
 
-**Product:** SYNQORIA — Africa medical intelligence synchronized.  
+**Product:** MEDICURIA — Africa medical intelligence synchronized.\
 **Scope:** 376 distinct coded, blank, printable **design specimens** across 24 service groups.  
-**Repository lineage:** stacked on SYNQORIA UI PR #14.  
+**Repository lineage:** stacked on MEDICURIA UI PR #14.\
 **Clinical, legal, financial and release status:** **NOT APPROVED. NO LIVE ISSUANCE.**
 
 ## 1. Authority and scope
 
-This library extends the 18 mandatory printable outputs enumerated in `docs/authority/SYNQORIA_UIUX_Master_v1.1.md` §13. It does **not** add navigable clinical screens or change the canonical 40 modules / 261 screens. The register is a broad multinational hospital baseline, not a claim that all hospitals, ministries, professional bodies, insurers, laboratories or specialties use identical forms.
+This library extends the 18 mandatory printable outputs enumerated in `docs/authority/MEDICURIA_UIUX_Master_v1.1.md` §13. It does **not** add navigable clinical screens or change the canonical 40 modules / 261 screens. The register is a broad multinational hospital baseline, not a claim that all hospitals, ministries, professional bodies, insurers, laboratories or specialties use identical forms.
 
 Every definition has a stable template code, English and French document title, department and canonical module, layout kind, subject context, 2–4+ separately authored information sections, and associated fields. A single generic document masquerading as many specialized documents is not accepted.
 

@@ -2,14 +2,14 @@
 -- Applied by migration admin. Never apply from a runtime owner or a hospital-cell API token.
 BEGIN;
 DO $guard$ BEGIN
- IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='synqoria_privacy_runtime'
+ IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_privacy_runtime'
   AND rolcanlogin AND NOT rolsuper AND NOT rolbypassrls AND NOT rolinherit
   AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication)
  THEN RAISE EXCEPTION 'missing_restricted_privacy_runtime_role'; END IF;
 END $guard$;
-CREATE SCHEMA synqoria_privacy;
-REVOKE ALL ON SCHEMA synqoria_privacy FROM PUBLIC;
-CREATE TABLE synqoria_privacy.authority_evidence(
+CREATE SCHEMA medicuria_privacy;
+REVOKE ALL ON SCHEMA medicuria_privacy FROM PUBLIC;
+CREATE TABLE medicuria_privacy.authority_evidence(
  proof_id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,facility_id uuid NOT NULL,subject_ref uuid NOT NULL,
  purpose varchar(64) NOT NULL,recipient varchar(64) NOT NULL,operation varchar(64) NOT NULL,
@@ -23,7 +23,7 @@ CREATE TABLE synqoria_privacy.authority_evidence(
  CHECK(recipient ~ '^[A-Z][A-Z0-9_]{1,63}$'),
  CHECK(operation ~ '^[A-Z][A-Z0-9_]{1,63}$')
 );
-CREATE TABLE synqoria_privacy.directives(
+CREATE TABLE medicuria_privacy.directives(
  id uuid PRIMARY KEY,cell_id uuid NOT NULL,facility_id uuid NOT NULL,
  subject_ref uuid NOT NULL,purpose varchar(64) NOT NULL,recipient varchar(64) NOT NULL,
  operation varchar(64) NOT NULL,effective_at timestamptz NOT NULL,
@@ -34,7 +34,7 @@ CREATE TABLE synqoria_privacy.directives(
  revoked_at timestamptz,created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  UNIQUE(cell_id,facility_id,id),
- FOREIGN KEY(cell_id,facility_id,proof_id) REFERENCES synqoria_privacy.authority_evidence(cell_id,facility_id,proof_id),
+ FOREIGN KEY(cell_id,facility_id,proof_id) REFERENCES medicuria_privacy.authority_evidence(cell_id,facility_id,proof_id),
  CHECK(expires_at>effective_at),
  CHECK(purpose ~ '^[A-Z][A-Z0-9_]{1,63}$'),
  CHECK(recipient ~ '^[A-Z][A-Z0-9_]{1,63}$'),
@@ -46,9 +46,9 @@ CREATE TABLE synqoria_privacy.directives(
  CHECK(status NOT IN ('ACTIVE','REVOKED') OR activated_by IS NOT NULL),
  CHECK((status='REVOKED')=(revoked_at IS NOT NULL AND revoked_by IS NOT NULL))
 );
-CREATE INDEX m32_directive_subject ON synqoria_privacy.directives
+CREATE INDEX m32_directive_subject ON medicuria_privacy.directives
  (cell_id,facility_id,subject_ref,status,updated_at DESC,id);
-CREATE TABLE synqoria_privacy.disclosures(
+CREATE TABLE medicuria_privacy.disclosures(
  id uuid PRIMARY KEY,cell_id uuid NOT NULL,facility_id uuid NOT NULL,
  subject_ref uuid NOT NULL,directive_id uuid NOT NULL,
  purpose varchar(64) NOT NULL,recipient varchar(64) NOT NULL,operation varchar(64) NOT NULL,
@@ -59,15 +59,15 @@ CREATE TABLE synqoria_privacy.disclosures(
  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  reviewed_at timestamptz,
  UNIQUE(cell_id,facility_id,id),
- FOREIGN KEY(cell_id,facility_id,directive_id) REFERENCES synqoria_privacy.directives(cell_id,facility_id,id),
+ FOREIGN KEY(cell_id,facility_id,directive_id) REFERENCES medicuria_privacy.directives(cell_id,facility_id,id),
  CHECK(reviewer_id IS NULL OR reviewer_id<>requester_id),
  CHECK((status='PENDING')=(reviewer_id IS NULL AND reviewed_at IS NULL)),
  CHECK(status<>'AUTHORIZED' OR reason='AUTHORIZED'),
  CHECK(status<>'DENIED' OR reason IS NOT NULL)
 );
-CREATE INDEX m32_disclosure_pending ON synqoria_privacy.disclosures
+CREATE INDEX m32_disclosure_pending ON medicuria_privacy.disclosures
  (cell_id,facility_id,status,created_at DESC,id);
-CREATE TABLE synqoria_privacy.privacy_cases(
+CREATE TABLE medicuria_privacy.privacy_cases(
  id uuid PRIMARY KEY,cell_id uuid NOT NULL,facility_id uuid NOT NULL,
  subject_ref uuid NOT NULL,category varchar(16) NOT NULL
  CHECK(category IN ('ACCESS','CORRECTION','COMPLAINT','INCIDENT')),
@@ -80,9 +80,9 @@ CREATE TABLE synqoria_privacy.privacy_cases(
  CHECK((status='CLOSED')=(closed_by IS NOT NULL AND close_reason IS NOT NULL AND closed_at IS NOT NULL)),
  CHECK(closed_by IS NULL OR closed_by<>opened_by)
 );
-CREATE INDEX m32_privacy_cases ON synqoria_privacy.privacy_cases
+CREATE INDEX m32_privacy_cases ON medicuria_privacy.privacy_cases
  (cell_id,facility_id,status,created_at DESC,id);
-CREATE TABLE synqoria_privacy.commands(
+CREATE TABLE medicuria_privacy.commands(
  cell_id uuid NOT NULL,facility_id uuid NOT NULL,actor_id uuid NOT NULL,
  command_id uuid NOT NULL,request_hash char(64) NOT NULL CHECK(request_hash ~ '^[0-9a-f]{64}$'),
  response jsonb,http_status int CHECK(http_status BETWEEN 100 AND 599),
@@ -90,7 +90,7 @@ CREATE TABLE synqoria_privacy.commands(
  PRIMARY KEY(cell_id,facility_id,actor_id,command_id),
  CHECK((response IS NULL)=(http_status IS NULL))
 );
-CREATE TABLE synqoria_privacy.audit_events(
+CREATE TABLE medicuria_privacy.audit_events(
  event_id uuid PRIMARY KEY,cell_id uuid NOT NULL,facility_id uuid NOT NULL,
  aggregate_type varchar(24) NOT NULL,aggregate_id uuid NOT NULL,
  action varchar(48) NOT NULL,aggregate_version bigint NOT NULL,
@@ -99,20 +99,20 @@ CREATE TABLE synqoria_privacy.audit_events(
  occurred_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  UNIQUE(cell_id,facility_id,event_id)
 );
-CREATE TABLE synqoria_privacy.outbox(
+CREATE TABLE medicuria_privacy.outbox(
  event_id uuid PRIMARY KEY,cell_id uuid NOT NULL,facility_id uuid NOT NULL,
  aggregate_id uuid NOT NULL,event_type varchar(80) NOT NULL,
  payload jsonb NOT NULL CHECK(jsonb_typeof(payload)='object'),
  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),published_at timestamptz,
- FOREIGN KEY(cell_id,facility_id,event_id) REFERENCES synqoria_privacy.audit_events(cell_id,facility_id,event_id)
+ FOREIGN KEY(cell_id,facility_id,event_id) REFERENCES medicuria_privacy.audit_events(cell_id,facility_id,event_id)
 );
-CREATE FUNCTION synqoria_privacy.immutable_audit() RETURNS trigger LANGUAGE plpgsql AS $f$
+CREATE FUNCTION medicuria_privacy.immutable_audit() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN RAISE EXCEPTION 'privacy_audit_immutable' USING ERRCODE='23514';END $f$;
-CREATE TRIGGER m32_audit_no_rewrite BEFORE UPDATE OR DELETE ON synqoria_privacy.audit_events
- FOR EACH ROW EXECUTE FUNCTION synqoria_privacy.immutable_audit();
-CREATE TRIGGER m32_audit_no_truncate BEFORE TRUNCATE ON synqoria_privacy.audit_events
- FOR EACH STATEMENT EXECUTE FUNCTION synqoria_privacy.immutable_audit();
-CREATE FUNCTION synqoria_privacy.proof_immutable() RETURNS trigger LANGUAGE plpgsql AS $f$
+CREATE TRIGGER m32_audit_no_rewrite BEFORE UPDATE OR DELETE ON medicuria_privacy.audit_events
+ FOR EACH ROW EXECUTE FUNCTION medicuria_privacy.immutable_audit();
+CREATE TRIGGER m32_audit_no_truncate BEFORE TRUNCATE ON medicuria_privacy.audit_events
+ FOR EACH STATEMENT EXECUTE FUNCTION medicuria_privacy.immutable_audit();
+CREATE FUNCTION medicuria_privacy.proof_immutable() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'privacy_evidence_not_deletable' USING ERRCODE='23514';END IF;
  IF ROW(NEW.proof_id,NEW.cell_id,NEW.facility_id,NEW.subject_ref,NEW.purpose,NEW.recipient,
@@ -125,9 +125,9 @@ BEGIN
  END IF;
  RETURN NEW;
 END $f$;
-CREATE TRIGGER m32_proof_guard BEFORE UPDATE OR DELETE ON synqoria_privacy.authority_evidence
- FOR EACH ROW EXECUTE FUNCTION synqoria_privacy.proof_immutable();
-CREATE FUNCTION synqoria_privacy.directive_transition_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
+CREATE TRIGGER m32_proof_guard BEFORE UPDATE OR DELETE ON medicuria_privacy.authority_evidence
+ FOR EACH ROW EXECUTE FUNCTION medicuria_privacy.proof_immutable();
+CREATE FUNCTION medicuria_privacy.directive_transition_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'privacy_directive_no_delete' USING ERRCODE='23514';END IF;
  IF ROW(NEW.id,NEW.cell_id,NEW.facility_id,NEW.subject_ref,NEW.purpose,
@@ -145,9 +145,9 @@ BEGIN
  END IF;
  RETURN NEW;
 END $f$;
-CREATE TRIGGER m32_directive_guard BEFORE UPDATE OR DELETE ON synqoria_privacy.directives
- FOR EACH ROW EXECUTE FUNCTION synqoria_privacy.directive_transition_guard();
-CREATE FUNCTION synqoria_privacy.disclosure_transition_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
+CREATE TRIGGER m32_directive_guard BEFORE UPDATE OR DELETE ON medicuria_privacy.directives
+ FOR EACH ROW EXECUTE FUNCTION medicuria_privacy.directive_transition_guard();
+CREATE FUNCTION medicuria_privacy.disclosure_transition_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'privacy_disclosure_no_delete' USING ERRCODE='23514';END IF;
  IF OLD.status<>'PENDING' OR NEW.status NOT IN('AUTHORIZED','DENIED') OR
@@ -160,9 +160,9 @@ BEGIN
  END IF;
  RETURN NEW;
 END $f$;
-CREATE TRIGGER m32_disclosure_guard BEFORE UPDATE OR DELETE ON synqoria_privacy.disclosures
- FOR EACH ROW EXECUTE FUNCTION synqoria_privacy.disclosure_transition_guard();
-CREATE FUNCTION synqoria_privacy.case_transition_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
+CREATE TRIGGER m32_disclosure_guard BEFORE UPDATE OR DELETE ON medicuria_privacy.disclosures
+ FOR EACH ROW EXECUTE FUNCTION medicuria_privacy.disclosure_transition_guard();
+CREATE FUNCTION medicuria_privacy.case_transition_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'privacy_case_no_delete' USING ERRCODE='23514';END IF;
  IF OLD.status<>'OPEN' OR NEW.status<>'CLOSED' OR NEW.version<>OLD.version+1 OR
@@ -171,29 +171,29 @@ BEGIN
  THEN RAISE EXCEPTION 'privacy_case_transition_denied' USING ERRCODE='23514';END IF;
  RETURN NEW;
 END $f$;
-CREATE TRIGGER m32_case_guard BEFORE UPDATE OR DELETE ON synqoria_privacy.privacy_cases
- FOR EACH ROW EXECUTE FUNCTION synqoria_privacy.case_transition_guard();
+CREATE TRIGGER m32_case_guard BEFORE UPDATE OR DELETE ON medicuria_privacy.privacy_cases
+ FOR EACH ROW EXECUTE FUNCTION medicuria_privacy.case_transition_guard();
 
 DO $policy$ DECLARE name text; BEGIN
  FOREACH name IN ARRAY ARRAY['authority_evidence','directives','disclosures',
    'privacy_cases','commands','audit_events','outbox'] LOOP
-  EXECUTE format('ALTER TABLE synqoria_privacy.%I ENABLE ROW LEVEL SECURITY',name);
-  EXECUTE format('ALTER TABLE synqoria_privacy.%I FORCE ROW LEVEL SECURITY',name);
-  EXECUTE format('CREATE POLICY cell_facility_boundary ON synqoria_privacy.%I USING
-   (cell_id::text=current_setting(''synqoria.cell'',true) AND
-    facility_id::text=current_setting(''synqoria.facility'',true))
-   WITH CHECK (cell_id::text=current_setting(''synqoria.cell'',true) AND
-    facility_id::text=current_setting(''synqoria.facility'',true))',name);
+  EXECUTE format('ALTER TABLE medicuria_privacy.%I ENABLE ROW LEVEL SECURITY',name);
+  EXECUTE format('ALTER TABLE medicuria_privacy.%I FORCE ROW LEVEL SECURITY',name);
+  EXECUTE format('CREATE POLICY cell_facility_boundary ON medicuria_privacy.%I USING
+   (cell_id::text=current_setting(''medicuria.cell'',true) AND
+    facility_id::text=current_setting(''medicuria.facility'',true))
+   WITH CHECK (cell_id::text=current_setting(''medicuria.cell'',true) AND
+    facility_id::text=current_setting(''medicuria.facility'',true))',name);
  END LOOP;
 END $policy$;
-GRANT USAGE ON SCHEMA synqoria_privacy TO synqoria_privacy_runtime;
-GRANT SELECT ON ALL TABLES IN SCHEMA synqoria_privacy TO synqoria_privacy_runtime;
-GRANT INSERT,UPDATE ON synqoria_privacy.directives,synqoria_privacy.disclosures,
- synqoria_privacy.privacy_cases,synqoria_privacy.commands TO synqoria_privacy_runtime;
-GRANT INSERT ON synqoria_privacy.audit_events,synqoria_privacy.outbox TO synqoria_privacy_runtime;
-REVOKE ALL ON FUNCTION synqoria_privacy.immutable_audit() FROM PUBLIC;
-REVOKE ALL ON FUNCTION synqoria_privacy.proof_immutable() FROM PUBLIC;
-REVOKE ALL ON FUNCTION synqoria_privacy.directive_transition_guard() FROM PUBLIC;
-REVOKE ALL ON FUNCTION synqoria_privacy.disclosure_transition_guard() FROM PUBLIC;
-REVOKE ALL ON FUNCTION synqoria_privacy.case_transition_guard() FROM PUBLIC;
+GRANT USAGE ON SCHEMA medicuria_privacy TO medicuria_privacy_runtime;
+GRANT SELECT ON ALL TABLES IN SCHEMA medicuria_privacy TO medicuria_privacy_runtime;
+GRANT INSERT,UPDATE ON medicuria_privacy.directives,medicuria_privacy.disclosures,
+ medicuria_privacy.privacy_cases,medicuria_privacy.commands TO medicuria_privacy_runtime;
+GRANT INSERT ON medicuria_privacy.audit_events,medicuria_privacy.outbox TO medicuria_privacy_runtime;
+REVOKE ALL ON FUNCTION medicuria_privacy.immutable_audit() FROM PUBLIC;
+REVOKE ALL ON FUNCTION medicuria_privacy.proof_immutable() FROM PUBLIC;
+REVOKE ALL ON FUNCTION medicuria_privacy.directive_transition_guard() FROM PUBLIC;
+REVOKE ALL ON FUNCTION medicuria_privacy.disclosure_transition_guard() FROM PUBLIC;
+REVOKE ALL ON FUNCTION medicuria_privacy.case_transition_guard() FROM PUBLIC;
 COMMIT;

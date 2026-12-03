@@ -2,7 +2,7 @@
 
 Worker 3 (original Claude), branch `w3/m03-issue338`, started from origin/main `976325009555ca6c219f61a9bc0a1b5d76a06b80`. Engineering evidence only. No clinical, security, privacy or operational acceptance is claimed, and nothing here says the module is ready for production or for patients. The independent reviewer section (g) lists what remains to be checked by someone else.
 
-PR and head SHA: recorded in the PR body (https://github.com/exerateanalytical/synqoria/pull/347, code source SHA 7d572f6cb903a732a6525fe624d8e7a10f7ee3a4; later commits on the branch change only CI list files and this document; the final head and its CI are in the PR body). CI on that exact head is read and reported in the PR, not here.
+PR and head SHA: recorded in the PR body (https://github.com/Opesware-Technologies/medicuria/pull/347, code source SHA 7d572f6cb903a732a6525fe624d8e7a10f7ee3a4; later commits on the branch change only CI list files and this document; the final head and its CI are in the PR body). CI on that exact head is read and reported in the PR, not here.
 
 ## (a) Requirement to source to test to status
 
@@ -41,7 +41,7 @@ Denominator: 24 specification ids. verified 0, partial 18, blocked 3, unverified
 
 | Item | Source | Test | Status |
 |---|---|---|---|
-| Wait duration and recorded priority with governed EN/FR label, additive beside the pinned eight views | `TriageQueueAnnotationHttpHandler`, `TriageReadService.annotations`, `TriageAuthenticatedReadGateway.annotate`, `synqoria-m03-queue-annotations-v1.yaml` | synthetic flow, contract test | verified (engineering) |
+| Wait duration and recorded priority with governed EN/FR label, additive beside the pinned eight views | `TriageQueueAnnotationHttpHandler`, `TriageReadService.annotations`, `TriageAuthenticatedReadGateway.annotate`, `medicuria-m03-queue-annotations-v1.yaml` | synthetic flow, contract test | verified (engineering) |
 | Overdue reassessment over HTTP (`/overdue-reassessments`) | same | synthetic flow after the 3 s interval elapses | verified (engineering) |
 | Fail-closed arrival gate: merged, foreign-scope and unknown patients refused with one non-leaking error, merge target never exposed | `TriagePatientGate`, `TriageCommandCoordinator` (two-argument constructor), `PatientExistenceAccess` | `TriageArrivalGatePgIntegrationTest` | verified (engineering) |
 | Command, annotation and active-label BFFs with strict allowlists | `apps/web/lib/triage-connected.mjs` and three route files | `m03_connected_screens_web.test.mjs` (7 tests) | verified (static, fail-closed) |
@@ -52,12 +52,12 @@ Arrival-gate note: the arrival gate is mandatory. `TriageCommandCoordinator` has
 
 ## (b) Test commands and real results
 
-Environment: Windows 10, JDK 25.0.5+8, Maven 3.9.16, Docker container `m26-pg` (PostgreSQL 18.6, Debian), database `w3_triage` created for this work, schema from `services/clinical-core/db/migration/V0*.sql` then `db/runtime-authority/R0*.sql` exactly as `.github/workflows/m03-triage-pg18.yml` does, runtime role `synqoria_clinical_runtime` (LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS, not an owner), admin role only for fixtures and counting. Env: `SYNQORIA_CC_PG_TEST=1`, `SYNQORIA_CC_TEST_JDBC_URL`, `SYNQORIA_CC_TEST_DB_USER`, `SYNQORIA_CC_TEST_DB_PASSWORD`, `SYNQORIA_CC_TEST_ADMIN_*`.
+Environment: Windows 10, JDK 25.0.5+8, Maven 3.9.16, Docker container `m26-pg` (PostgreSQL 18.6, Debian), database `w3_triage` created for this work, schema from `services/clinical-core/db/migration/V0*.sql` then `db/runtime-authority/R0*.sql` exactly as `.github/workflows/m03-triage-pg18.yml` does, runtime role `medicuria_clinical_runtime` (LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS, not an owner), admin role only for fixtures and counting. Env: `MEDICURIA_CC_PG_TEST=1`, `MEDICURIA_CC_TEST_JDBC_URL`, `MEDICURIA_CC_TEST_DB_USER`, `MEDICURIA_CC_TEST_DB_PASSWORD`, `MEDICURIA_CC_TEST_ADMIN_*`.
 
 | Command (working directory) | Result |
 |---|---|
 | `mvn -B -ntp -o test -Dtest=TriagePgIntegrationTest,TriageAcuityPolicyPgIntegrationTest,EmergencyIntakePgIntegrationTest,EmergencyIntakeHttpPgIntegrationTest,TriageSyntheticFlowPgIntegrationTest,TriageArrivalGatePgIntegrationTest` (`services/clinical-core`) | 23 run, 0 failed, 0 skipped (7 + 1 + 3 + 3 + 8 + 1) |
-| `mvn -B -ntp -o test -Dtest='org.synqoria.triage.*Test,org.synqoria.registration.*Test'` (same env) | 65 run, 0 failed, 3 skipped (the skips are `PatientLookupIndexPgIntegrationTest`, an M01 class that needs another role) |
+| `mvn -B -ntp -o test -Dtest='org.medicuria.triage.*Test,org.medicuria.registration.*Test'` (same env) | 65 run, 0 failed, 3 skipped (the skips are `PatientLookupIndexPgIntegrationTest`, an M01 class that needs another role) |
 | `python -m unittest tests.test_m03_queue_annotations_contract tests.test_m03_acuity_policy_contract tests.test_m03_emergency_intake_contract` | 17 run, OK |
 | `node --test tests/m03_connected_screens_web.test.mjs tests/m03_emergency_intake_web.test.mjs` | 13 pass, 0 fail |
 | `node --test tests/real_clinical_screen_runtime.test.mjs` | 14 pass, 0 fail |
@@ -84,7 +84,7 @@ See the PR body. Shared-file leases (minimal hunks): `apps/web/app/workforce/cli
 | Governed acuity policy content | external, entered through the existing maker-checker API; none is shipped |
 | Production OIDC, DB wiring, KMS custody of the triage handlers | integration lead (P03); handlers accept injected admission and evidence sources |
 | M04 emergency encounter command service | not integrated; blocks "Open emergency encounter" and disposition |
-| Signed-in trusted clinical cell for the BFFs | `SYNQORIA_TRUSTED_CELL_ORIGIN` etc.; until set every BFF answers 503 `cell_not_integrated` |
+| Signed-in trusted clinical cell for the BFFs | `MEDICURIA_TRUSTED_CELL_ORIGIN` etc.; until set every BFF answers 503 `cell_not_integrated` |
 
 ## (e) Blocked and unblocked workflows
 
@@ -97,7 +97,7 @@ Everything below is for a disposable test cell with synthetic patients only. Not
 
 | Flow | Exact configuration needed |
 |---|---|
-| Emergency intake (S02) | clinical-core handlers mounted with a verified bearer source; session capabilities `patient:register`, `patient:identity-review`, `triage:emergency-intake`, `triage:intake`; BFF env `SYNQORIA_TRUSTED_CELL_ORIGIN` (https, non-local), `SYNQORIA_WEB_PUBLIC_ORIGIN`, `SYNQORIA_STAFF_COOKIE_KEY` |
+| Emergency intake (S02) | clinical-core handlers mounted with a verified bearer source; session capabilities `patient:register`, `patient:identity-review`, `triage:emergency-intake`, `triage:intake`; BFF env `MEDICURIA_TRUSTED_CELL_ORIGIN` (https, non-local), `MEDICURIA_WEB_PUBLIC_ORIGIN`, `MEDICURIA_STAFF_COOKIE_KEY` |
 | Queue, call, assess, attest (S01/S03) | capabilities `triage:read`, `triage:queue`, `triage:assess`, `triage:sign` |
 | Priority entry (S03) and reassessment revision (S04) | an ACTIVE acuity policy must exist. Supply it as SYNTHETIC TEST CONFIGURATION through the governance API (`POST /api/v1/triage/acuity-policy`, activated by a different person; capabilities `triage:policy_propose`, `triage:policy_review`), with obviously fake labels such as the test's `SYN-A` and `SYN-B`. Without it every priority command is refused (422) and the screen says so. Never put a clinical scale in a shipped seed, default or migration; the contract test fails if one appears |
 | Queue priority and wait columns, overdue list | `triage:read`; with no policy the labels, due time and overdue are null/false. Overdue needs a per-label `reassessAfterSeconds` in the synthetic policy |

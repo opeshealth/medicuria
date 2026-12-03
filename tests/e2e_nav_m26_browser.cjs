@@ -7,8 +7,8 @@ const path = require("node:path");
 const fs = require("node:fs");
 
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
-const WEB_PORT = process.env.SYNQORIA_SYNTHETIC_WEB_PORT || "13443";
-const OIDC_PORT = process.env.SYNQORIA_SYNTHETIC_OIDC_PORT || "13444";
+const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
+const OIDC_PORT = process.env.MEDICURIA_SYNTHETIC_OIDC_PORT || "13444";
 const WEB = `https://web-synthetic.test:${WEB_PORT}`;
 const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const OUT = process.env.E2E_OUT || path.join(process.cwd(), "e2e-nav-m26-results");
@@ -37,9 +37,8 @@ async function signIn(page, persona) {
   if (!page.url().includes("/workforce")) throw new Blocked("sign-in did not reach the workforce area");
 }
 async function setLang(page, lang) {
-  const sel = page.locator("#m26-lang");
-  await sel.waitFor({ timeout: 15000 });
-  await sel.selectOption(lang);
+  // The shared shell owns the language switch on every workforce page.
+  await page.locator("header").getByRole("button", { name: lang === "fr" ? /^FR,/ : /^EN,/ }).click();
   await page.waitForFunction(l => document.documentElement.lang === l, lang, { timeout: 10000 });
 }
 async function expectTitle(page, lang, screen) {

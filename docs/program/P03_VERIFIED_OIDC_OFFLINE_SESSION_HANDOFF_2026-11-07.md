@@ -10,7 +10,7 @@
 1. Derive issuer and audience from **trusted server configuration** and approved P03 identity contracts. Do not take them from user input or JWT header.
 2. Server-side obtain JWKS from `fetchIssuerJwks(issuer)`. Cache per trusted issuer for a bounded key-rotation TTL; fail closed on expired/unavailable keys. Never let a browser access signing keys or the bearer cookie. Test key rollover.
 3. In `apps/web/app/api/offline/session/route.ts` (currently owned by Claude PR #56), call `verifyOperationsJwt(token,{issuer,audience,jwks})`; return only verified userId, hospital scope and bounded expiresAt, all `Cache-Control:no-store`. **Do not merge the original unverified session decoder.**
-4. Verify the same OIDC issuer/audience and synqoria scope configuration in M38 Spring backend and operations auth; run real HTTPS Next cookie + CSRF + proxy + M38 PostgreSQL E2E.
+4. Verify the same OIDC issuer/audience and medicuria scope configuration in M38 Spring backend and operations auth; run real HTTPS Next cookie + CSRF + proxy + M38 PostgreSQL E2E.
 5. Separate identity validation from clinical authorization and server-side row-level policy. A cryptographically valid JWT is not sufficient permission to change medical records.
 6. Exact JWT grant format and token lifetimes must match P03 production profile. The library's 900s maximum access-token lifetime is an explicit conservative design requirement and must be policy-approved before shipping.
 

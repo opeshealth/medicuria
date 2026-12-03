@@ -9,9 +9,9 @@ const actor="11111111-1111-4111-8111-111111111111",tenant="22222222-2222-4222-82
  facility="33333333-3333-4333-8333-333333333333",patient="44444444-4444-4444-8444-444444444444",
  encounter="55555555-5555-4555-8555-555555555555",noteId="66666666-6666-4666-8666-666666666666",
  cmdId="77777777-7777-4777-8777-777777777777";
-const env={SYNQORIA_STAFF_COOKIE_KEY:randomBytes(32).toString("hex"),SYNQORIA_TRUSTED_CELL_ORIGIN:"https://clinical.examplehospital.cm/",SYNQORIA_WEB_PUBLIC_ORIGIN:"https://staff.examplehospital.cm"};
+const env={MEDICURIA_STAFF_COOKIE_KEY:randomBytes(32).toString("hex"),MEDICURIA_TRUSTED_CELL_ORIGIN:"https://clinical.examplehospital.cm/",MEDICURIA_WEB_PUBLIC_ORIGIN:"https://staff.examplehospital.cm"};
 const stamp=Date.now(),token="VerifiedOpaqueToken1234567890";
-const cookie=caps=>sealStaffSession({issuer:"SYNQORIA_OIDC_VERIFIED_V1",actorId:actor,tenantId:tenant,facilityId:facility,bearer:token,issuedAt:stamp-2000,expiresAt:stamp+600000,capabilities:caps},{env,now:stamp});
+const cookie=caps=>sealStaffSession({issuer:"MEDICURIA_OIDC_VERIFIED_V1",actorId:actor,tenantId:tenant,facilityId:facility,bearer:token,issuedAt:stamp-2000,expiresAt:stamp+600000,capabilities:caps},{env,now:stamp});
 const all=["patient:view","note.write","note.sign"];
 const cmd=(operation="note.write_draft",inputs={noteId,body:"Synthetic text"})=>({commandId:cmdId,expectedRevision:3,operation,inputs});
 function req(body,{caps=all,origin="https://staff.examplehospital.cm",type="application/json"}={}){
@@ -29,7 +29,7 @@ function upstream(calls,result={revision:4,auditDigest:"a".repeat(64),replay:fal
  };
 }
 test("allowlist matches the 24 NoteActions operations exactly",()=>{
- const java=readFileSync("services/clinical-core/src/main/java/org/synqoria/longitudinal/NoteActions.java","utf8");
+ const java=readFileSync("services/clinical-core/src/main/java/org/medicuria/longitudinal/NoteActions.java","utf8");
  const ops=[...java.matchAll(/case "(note\.[a-z_]+)" -> validateExact\(args((?:,"[A-Za-z]+")*)\)/g)];
  assert.equal(ops.length,24);assert.equal(Object.keys(NOTE_COMMANDS).length,24);
  for(const m of ops){
@@ -56,7 +56,7 @@ test("parseNoteCommand refuses scope fields, extras, bad ids, oversize and unkno
  assert.equal(parseNoteCommand([]),null);
 });
 test("fails closed when the clinical cell is not configured",async()=>{
- const r=await writeNoteCommand(req(cmd()),patient,encounter,{env:{...env,SYNQORIA_TRUSTED_CELL_ORIGIN:undefined},fetcher:async()=>{throw new Error("must not fetch");}});
+ const r=await writeNoteCommand(req(cmd()),patient,encounter,{env:{...env,MEDICURIA_TRUSTED_CELL_ORIGIN:undefined},fetcher:async()=>{throw new Error("must not fetch");}});
  assert.equal(r.status,503);assert.equal((await r.json()).code,"cell_not_integrated");
 });
 test("origin, content type, authentication and capabilities are enforced before any upstream write",async()=>{
@@ -101,10 +101,14 @@ test("screens M05-S02/S04/S05 route to the note workbench on the existing canoni
  assert.ok(!/tenantId|facilityId|actorId|localStorage/.test(ui));
 });
 test("note read validation requires bounded, well-formed sections",()=>{
- const note={id:noteId,status:"DRAFT",author:actor,title:"t",body:"b",confidential:false,sections:{plan:"synthetic"}};
+ const note={id:noteId,status:"DRAFT",author:actor,title:"t",body:"b",confidential:false,signer:null,signedAt:null,cosignPending:false,sections:{plan:"synthetic"}};
  const ok=(n)=>validateLongitudinalSource("note",n,{},{memberId:noteId});
  assert.equal(ok(note),true);assert.equal(ok({...note,sections:{}}),true);
  const {sections:_gone,...withoutSections}=note;assert.equal(ok(withoutSections),false);
+ for(const bad of [{signer:"x"},{signedAt:"yesterday"},{cosignPending:null}])assert.equal(ok({...note,...bad}),false,JSON.stringify(bad));
+ const {cosignPending:_c,...withoutCosign}=note;assert.equal(ok(withoutCosign),false);
+ const index=parent=>validateLongitudinalSource("note-index",{notes:[{id:noteId,status:"SIGNED",title:"t",confidential:false,parent}],nextId:null},{limit:50},{});
+ assert.ok(index(null)&&index(actor));assert.ok(!index("x")&&!index(undefined));
  for(const sections of [null,[],"x",{plan:1},{plan:""},{plan:"x".repeat(4097)},{["k".repeat(81)]:"x"},Object.fromEntries(Array.from({length:17},(_,i)=>["s"+i,"x"]))])
   assert.equal(ok({...note,sections}),false,JSON.stringify(sections).slice(0,40));
 });
@@ -113,7 +117,7 @@ test("M05-S01 hands off to the note editor without identifiers in the URL",()=>{
  const ui=readFileSync("apps/web/components/notes/NoteWorkbench.tsx","utf8");
  assert.ok(ws.includes('href="/workforce/clinical/M05-S02"')&&ws.includes("Start clinical note")&&ws.includes("Commencer une note clinique"));
  assert.ok(!/M05-S02[?]/.test(ws),"no query string on the hand-off link");
- assert.ok(ws.includes("synqoria.m05.startNote")&&ui.includes("synqoria.m05.startNote")&&ui.includes("sessionStorage.removeItem"));
+ assert.ok(ws.includes("medicuria.m05.startNote")&&ui.includes("medicuria.m05.startNote")&&ui.includes("sessionStorage.removeItem"));
 });
 test("M05-S02 edits the four specified sections through set_section and remove_section and can start a draft",()=>{
  const ui=readFileSync("apps/web/components/notes/NoteWorkbench.tsx","utf8");

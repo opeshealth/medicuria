@@ -4,7 +4,7 @@ The specialty workspace saves an external order, result or referral only after t
 
 ## Producer contract
 
-V102 adds `synqoria_specialty.correlation_issuers` and `synqoria_specialty.record_correlations`. Both enforce row-level security. The database migration starts with an empty issuer register. The release operator binds one dedicated, restricted PostgreSQL login to one source module, cell and facility using its role OID and name. Connect the owner integration over the site's authenticated TLS network. Use a separate login for every approved scope.
+V102 adds `medicuria_specialty.correlation_issuers` and `medicuria_specialty.record_correlations`. Both enforce row-level security. The database migration starts with an empty issuer register. The release operator binds one dedicated, restricted PostgreSQL login to one source module, cell and facility using its role OID and name. Connect the owner integration over the site's authenticated TLS network. Use a separate login for every approved scope.
 
 The issuer needs schema USAGE, SELECT on its own issuer binding, and column-level INSERT on `record_correlations(cell_id, facility_id, patient_ref, episode_id, owner_module, link_kind, external_ref, source_revision, expires_at, confirmed)`. The authenticated database session supplies the issuer identity. Only the release operator manages the binding. The publisher confirms correlation from its own authoritative record and the episode association. Browser submissions and identifiers alone do not establish either fact.
 

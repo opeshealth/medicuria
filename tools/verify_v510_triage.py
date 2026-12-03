@@ -32,13 +32,13 @@ if not compile['passed']:
 
 for i in range(94,154):
     batch=f'P06-B{i:04d}'
-    result=run(batch,['java','-cp',CLASSPATH,'org.synqoria.triage.TriageWorkflowBatchesTest',batch],25)
+    result=run(batch,['java','-cp',CLASSPATH,'org.medicuria.triage.TriageWorkflowBatchesTest',batch],25)
     if not result['passed'] or f'{batch} PASS' not in (EV/(batch+'.log')).read_text():
         print('FAIL',batch,flush=True)
     elif i%10==3:print('Individually verified',i-93,'of 60',flush=True)
 
-run('triage_60_feature_regression',['java','-cp',CLASSPATH,'org.synqoria.triage.TriageWorkflowBatchesTest'],30)
-run('triage_full_journey',['java','-cp',CLASSPATH,'org.synqoria.triage.TriageJourneyIntegrationTest'],30)
+run('triage_60_feature_regression',['java','-cp',CLASSPATH,'org.medicuria.triage.TriageWorkflowBatchesTest'],30)
+run('triage_full_journey',['java','-cp',CLASSPATH,'org.medicuria.triage.TriageJourneyIntegrationTest'],30)
 run('triage_sql_adversarial',['python','-m','unittest','discover','-s','tests','-p','test_triage_migration_gate.py','-v'],30)
 run('legacy_appointment_sql_adversarial',['python','-m','unittest','discover','-s','tests','-p','appointment_migration_gate_test.py','-v'],30)
 run('flyway_inventory',['python','tools/migration_inventory_gate.py',str(DB)],30)
@@ -48,11 +48,11 @@ run('triage_sql_audit',['python','tools/triage_migration_gate.py',str(DB/'V015__
 run('npm_ux_core',['npm','run','check:ux'],90)
 run('npm_source_contracts',['npm','run','check:source'],90)
 run('existing_source_register_checks',['npm','run','check:registers'],90)
-for klass in ['org.synqoria.scheduling.AppointmentLocalTimeResolverTest',
-              'org.synqoria.scheduling.AppointmentWindowConflictPolicyTest',
-              'org.synqoria.scheduling.AppointmentBookingHorizonPolicyTest',
-              'org.synqoria.scheduling.AppointmentPatientConflictPolicyTest',
-              'org.synqoria.scheduling.AppointmentTransitionServiceTest']:
+for klass in ['org.medicuria.scheduling.AppointmentLocalTimeResolverTest',
+              'org.medicuria.scheduling.AppointmentWindowConflictPolicyTest',
+              'org.medicuria.scheduling.AppointmentBookingHorizonPolicyTest',
+              'org.medicuria.scheduling.AppointmentPatientConflictPolicyTest',
+              'org.medicuria.scheduling.AppointmentTransitionServiceTest']:
     # Confirm class was in original source instead of fabricating a class path.
     path=ROOT/'services/clinical-core/src/main/java'/Path(klass.replace('.','/')+'.java')
     if path.exists():run('legacy_'+klass.split('.')[-1],['java','-cp',CLASSPATH,klass],60)

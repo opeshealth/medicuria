@@ -1,4 +1,4 @@
-module github.com/exerateanalytical/synqoria/tools/deployment-manager
+module github.com/Opesware-Technologies/medicuria/tools/deployment-manager
 
 go 1.27.0
 

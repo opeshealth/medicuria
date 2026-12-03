@@ -2,7 +2,7 @@
 from pathlib import Path
 import zipfile,hashlib,json,datetime
 root=Path(__file__).resolve().parents[1]
-seed=Path('/mnt/data/synqoria_run/SYNQORIA_v0.40.0_cumulative.zip')
+seed=Path('/mnt/data/medicuria_run/MEDICURIA_v0.40.0_cumulative.zip')
 with zipfile.ZipFile(seed) as z:
  data=json.loads(z.read('evidence/CUMULATIVE_FILE_SHA256.json'))
  previous=data.get('files',data)

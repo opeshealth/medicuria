@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "synqoria.local-preview-tls-repair.v1",
+  "schemaVersion": "medicuria.local-preview-tls-repair.v1",
   "date": "2026-11-28",
   "scope": "Existing local synthetic preview only; no institutional deployment or production acceptance",
   "previewOrigin": "https://web-synthetic.test:13443",
@@ -9,18 +9,18 @@
     "databaseInitialization": "Existing db-init is not idempotent and failed on an already-existing role; it must not be rerun to repair TLS"
   },
   "repair": {
-    "executedBy": "Coordinating agent on the authorized existing synqoria-local preview",
+    "executedBy": "Coordinating agent on the authorized existing medicuria-local preview",
     "replacementFileCount": 21,
     "replacedKinds": ["issuer TLS PKCS12", "edge TLS PKCS12", "web public CA PEM", "18 JVM truststores"],
     "existingPasswordsPreserved": true,
     "nonTlsCredentialDigestUnchanged": true,
     "credentialEvidence": "Coordinator reported exact renewal result: TLS_RENEWED files=21 credentials_unchanged=true",
     "tlsBackupLocation": "/secrets/.tls-renewal-20261128T220857-c95f2caf-2104-4330-8ccd-5f5368c56fa4",
-    "secretVolume": "synqoria-local_secrets",
+    "secretVolume": "medicuria-local_secrets",
     "databaseVolumesResetOrReseeded": false,
     "jwtSigningKeysRotated": false,
     "windowsTrustScope": "CurrentUser Root only",
-    "caSubject": "CN=SYNQORIA LOCAL TEST CA 2026-11-28",
+    "caSubject": "CN=MEDICURIA LOCAL TEST CA 2026-11-28",
     "caCertificateSha256": "88C39C0EC594CF5C14256F4EC412D508123831906089F50DA837BF8072072180",
     "caCertificateThumbprintSha1": "CAAAEA0E7B6CA8A700663588BAABC23D544FBD28",
     "caNotBeforeUtc": "2026-11-28T22:09:01Z",
@@ -28,17 +28,17 @@
     "leafValidityDays": 90
   },
   "issuerPortForward": {
-    "container": "synqoria-local-oidc-browser-443",
+    "container": "medicuria-local-oidc-browser-443",
     "hostBinding": "127.0.0.1:443",
     "containerListener": 8444,
-    "upstream": "synqoria-local-oidc-issuer-1:443",
+    "upstream": "medicuria-local-oidc-issuer-1:443",
     "transport": "Raw TCP forwarding preserves end-to-end TLS; no TLS interception or certificate bypass",
     "readOnlyRootFilesystem": true,
     "allCapabilitiesDropped": true,
     "noNewPrivileges": true,
     "scriptMountReadOnly": true,
     "secretVolumeMounted": false,
-    "network": "synqoria-local_edge"
+    "network": "medicuria-local_edge"
   },
   "observedChecks": [
     {"check": "Web-container fetch of issuer discovery", "result": "PASS", "httpStatus": 200, "issuer": "https://oidc-synthetic.test", "nodeTlsVerificationDisabled": false, "observer": "Review agent, live read-only check"},

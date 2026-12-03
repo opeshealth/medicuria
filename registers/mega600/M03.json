@@ -1,5 +1,5 @@
 {
- "schemaVersion": "synqoria.mega600.module.v1",
+ "schemaVersion": "medicuria.mega600.module.v1",
  "module": "M03",
  "issue": 338,
  "baselineSha": "9763250",
@@ -42,8 +42,8 @@
    "status": "partial",
    "rationale": "lifecycle guards and M01 PatientExistence reuse are in place; the M04 encounter link and the clinically approved priority rules are external",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/triage/TriageCase.java",
-    "services/clinical-core/src/main/java/org/synqoria/triage/TriagePatientGate.java"
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageCase.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriagePatientGate.java"
    ],
    "remaining": "M04 emergency encounter command service; clinically approved acuity policy content"
   },
@@ -53,8 +53,8 @@
    "status": "partial",
    "rationale": "full ARRIVED..CLOSED path plus pause, hold, escalation, reassessment exercised over HTTP on PG18.6 | DOWNGRADED on re-audit: the synthetic flow covers the main path, pause and overdue; expiry, cancellation and correction paths are not exercised in it",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/triage/TriageSyntheticFlowPgIntegrationTest.java",
-    "services/clinical-core/src/it/java/org/synqoria/triage/TriagePgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageSyntheticFlowPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriagePgIntegrationTest.java"
    ],
    "remaining": "the synthetic flow covers the main path, pause and overdue; expiry, cancellation and correction paths are not exercised in it"
   },
@@ -64,7 +64,7 @@
    "status": "blocked",
    "rationale": "handlers take injected BearerAdmission and evidence sources; production OIDC and DB wiring belongs to the integration lead",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java"
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java"
    ],
    "remaining": "production OIDC/DB wiring of the triage handlers (integration lead P03)"
   },
@@ -74,8 +74,8 @@
    "status": "verified_new",
    "rationale": "synthetic flow asserts the runtime role is non-owner, NOBYPASSRLS, non-superuser with FORCE RLS and zero rows without a bound scope",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/triage/TriageSyntheticFlowPgIntegrationTest.java",
-    "services/clinical-core/src/it/java/org/synqoria/triage/TriagePgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageSyntheticFlowPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriagePgIntegrationTest.java"
    ]
   },
   {
@@ -95,7 +95,7 @@
    "status": "partial",
    "rationale": "replay, six-way same-revision race (exactly one writer) and outbox row counts verified on PG18.6 | DOWNGRADED on re-audit: outbox and replay and race are exercised; the inbox side is not exercised by M03 tests",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/triage/TriageSyntheticFlowPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageSyntheticFlowPgIntegrationTest.java"
    ],
    "remaining": "outbox and replay and race are exercised; the inbox side is not exercised by M03 tests"
   },
@@ -105,8 +105,8 @@
    "status": "partial",
    "rationale": "hash-chained audit and maker-checker acuity policy verified; patient consent evidence capture exists as a command but consent interpretation is not claimed",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/triage/TriageAudit.java",
-    "services/clinical-core/src/main/java/org/synqoria/triage/TriageAcuityPolicyJdbc.java"
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageAudit.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageAcuityPolicyJdbc.java"
    ],
    "remaining": "consent and redaction review by privacy officer"
   },
@@ -116,8 +116,8 @@
    "status": "partial",
    "rationale": "emergency intake creates a PROVISIONAL patient and case in one idempotent transaction (PRs #268/#277) | DOWNGRADED on re-audit: demographic registration itself is M01 evidence; M03 evidence covers only the provisional-identity emergency path",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/registration/EmergencyIntakePgIntegrationTest.java",
-    "services/clinical-core/src/it/java/org/synqoria/triage/EmergencyIntakeHttpPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/registration/EmergencyIntakePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/EmergencyIntakeHttpPgIntegrationTest.java"
    ],
    "remaining": "demographic registration itself is M01 evidence; M03 evidence covers only the provisional-identity emergency path"
   },
@@ -127,7 +127,7 @@
    "status": "partial",
    "rationale": "owned by M01; M03 now refuses arrivals for merged or unknown patients",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/registration/TriageArrivalGatePgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/registration/TriageArrivalGatePgIntegrationTest.java"
    ],
    "remaining": "M01 identifier uniqueness and proof lineage are M01 evidence"
   },
@@ -137,9 +137,9 @@
    "status": "verified_new",
    "rationale": "TriagePatientGate over M01 PatientExistence refuses with one non-leaking error; the coordinator has no constructor without a gate (TriageCoordinatorGateMandatoryTest); cross-facility and merge-target non-disclosure tested on PG18.6",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/triage/TriagePatientGate.java",
-    "services/clinical-core/src/it/java/org/synqoria/registration/TriageArrivalGatePgIntegrationTest.java",
-    "services/clinical-core/src/it/java/org/synqoria/triage/TriageCoordinatorGateMandatoryTest.java"
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriagePatientGate.java",
+    "services/clinical-core/src/it/java/org/medicuria/registration/TriageArrivalGatePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageCoordinatorGateMandatoryTest.java"
    ]
   },
   {
@@ -148,9 +148,9 @@
    "status": "verified_reused",
    "rationale": "maker-checker policy store, enforcing gateway and no seeded scale (PR #238); synthetic policy is supplied by tests only",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/triage/TriageAcuityPolicy.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageAcuityPolicy.java",
     "tests/test_m03_acuity_policy_contract.py",
-    "services/clinical-core/src/it/java/org/synqoria/triage/TriageAcuityPolicyPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageAcuityPolicyPgIntegrationTest.java"
    ]
   },
   {
@@ -159,8 +159,8 @@
    "status": "partial",
    "rationale": "commands verified on main; reassessment cycle re-run in the synthetic flow | DOWNGRADED on re-audit: manual escalation raise, acknowledge and resolve are covered only by the javac-lane unit tests, not by a PG test on this head",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/triage/TriagePriorityService.java",
-    "services/clinical-core/src/it/java/org/synqoria/triage/TriageSyntheticFlowPgIntegrationTest.java"
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriagePriorityService.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageSyntheticFlowPgIntegrationTest.java"
    ],
    "remaining": "manual escalation raise, acknowledge and resolve are covered only by the javac-lane unit tests, not by a PG test on this head"
   },
@@ -170,9 +170,9 @@
    "status": "verified_new",
    "rationale": "new /overdue-reassessments route; nothing is overdue without an active policy or interval; completed reassessment restarts the clock",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/triage/TriageQueueAnnotationHttpHandler.java",
-    "services/clinical-core/src/main/java/org/synqoria/triage/TriageReadService.java",
-    "services/clinical-core/src/it/java/org/synqoria/triage/TriageSyntheticFlowPgIntegrationTest.java"
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageQueueAnnotationHttpHandler.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadService.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageSyntheticFlowPgIntegrationTest.java"
    ]
   },
   {
@@ -181,8 +181,8 @@
    "status": "verified_new",
    "rationale": "new /queue-annotations route; worklist member set asserted unchanged over HTTP and in the contract test",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/triage/TriageQueueAnnotationHttpHandler.java",
-    "contracts/openapi/synqoria-m03-queue-annotations-v1.yaml",
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageQueueAnnotationHttpHandler.java",
+    "contracts/openapi/medicuria-m03-queue-annotations-v1.yaml",
     "tests/test_m03_queue_annotations_contract.py"
    ]
   },
@@ -192,8 +192,8 @@
    "status": "verified_reused",
    "rationale": "handover chain including requester-cannot-accept negative case verified on PG18.6",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/triage/TriageHandoverService.java",
-    "services/clinical-core/src/it/java/org/synqoria/triage/TriageSyntheticFlowPgIntegrationTest.java"
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageHandoverService.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageSyntheticFlowPgIntegrationTest.java"
    ]
   },
   {
@@ -202,7 +202,7 @@
    "status": "verified_new",
    "rationale": "requester acceptance refused (404) and receiver acceptance admitted in the synthetic flow",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/triage/TriageSyntheticFlowPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageSyntheticFlowPgIntegrationTest.java"
    ]
   },
   {
@@ -211,7 +211,7 @@
    "status": "blocked",
    "rationale": "emergency encounter opening needs the M04 command service, which is not integrated",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/registration/EmergencyIntakePgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/registration/EmergencyIntakePgIntegrationTest.java"
    ],
    "remaining": "M04 encounter command wiring"
   },
@@ -231,7 +231,7 @@
    "status": "partial",
    "rationale": "other-facility actor with the patient granted gets 404 on commands and an empty or 404 annotation answer; annotation rows carry no scope fields | DOWNGRADED on re-audit: cross-facility command and annotation denial is tested, but no patient lookup or minimum-necessary disclosure test exists",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/triage/TriageSyntheticFlowPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageSyntheticFlowPgIntegrationTest.java"
    ],
    "remaining": "cross-facility command and annotation denial is tested, but no patient lookup or minimum-necessary disclosure test exists"
   },
@@ -241,8 +241,8 @@
    "status": "partial",
    "rationale": "explicit-case bounded reads (max 50) with strict members; no facility-wide listing | DOWNGRADED on re-audit: reads are explicit-case bounded lists, not cursor-based, and no browser or load check was run",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/triage/TriageQueueAnnotationHttpHandler.java",
-    "services/clinical-core/src/main/java/org/synqoria/triage/TriageWorklistHttpHandler.java"
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageQueueAnnotationHttpHandler.java",
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageWorklistHttpHandler.java"
    ],
    "remaining": "reads are explicit-case bounded lists, not cursor-based, and no browser or load check was run"
   },
@@ -252,8 +252,8 @@
    "status": "verified_new",
    "rationale": "command route enforces per-action capability, forged scope headers and members refused",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
-    "services/clinical-core/src/it/java/org/synqoria/triage/TriageSyntheticFlowPgIntegrationTest.java"
+    "services/clinical-core/src/main/java/org/medicuria/triage/TriageCommandHttpHandler.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageSyntheticFlowPgIntegrationTest.java"
    ]
   },
   {
@@ -262,7 +262,7 @@
    "status": "verified_new",
    "rationale": "queue annotations contract and parity test added; existing contracts unchanged",
    "evidence": [
-    "contracts/openapi/synqoria-m03-queue-annotations-v1.yaml",
+    "contracts/openapi/medicuria-m03-queue-annotations-v1.yaml",
     "tests/test_m03_queue_annotations_contract.py"
    ]
   },
@@ -291,10 +291,10 @@
    "id": "M03-28",
    "title": "Run real Java25/PostgreSQL18.6 domain/RLS integration suite",
    "status": "verified_new",
-   "rationale": "65 tests, 0 failures, 3 skipped on PG 18.6 as synqoria_clinical_runtime (see the evidence document for the command)",
+   "rationale": "65 tests, 0 failures, 3 skipped on PG 18.6 as medicuria_clinical_runtime (see the evidence document for the command)",
    "evidence": [
     "docs/program/mega600/M03_ISSUE338_GAP_AND_EVIDENCE_2026-11-08.md",
-    "services/clinical-core/src/it/java/org/synqoria/triage/TriageSyntheticFlowPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageSyntheticFlowPgIntegrationTest.java"
    ]
   },
   {
@@ -303,7 +303,7 @@
    "status": "verified_new",
    "rationale": "IDOR across facility, forged headers and members, wrong role, replay and race cases in one PG-backed suite",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/triage/TriageSyntheticFlowPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/triage/TriageSyntheticFlowPgIntegrationTest.java",
     "tests/m03_connected_screens_web.test.mjs"
    ]
   },

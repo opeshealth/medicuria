@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "synqoria.ownership.v1",
+  "schemaVersion": "medicuria.ownership.v1",
   "updatedOn": "2026-11-07",
   "policy": "Ownership is exclusive per path/workstream; every job must query main, open PRs and the reconciliation report before writing. Do not convert code, screens or test counts into module completion or clinical acceptance.",
   "activeWork": {

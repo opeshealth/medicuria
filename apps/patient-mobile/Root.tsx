@@ -32,7 +32,7 @@ export default function Root() {
  const portalReady = snap.status === 'READY' || (snap.status === 'NOT_ENROLLED' && snap.userId !== null);
  if (!portalReady || !foreground) return <App initialLocale={locale} onLocale={setLocale} gate={l => <SessionCard controller={controller} locale={l} />} />;
  return <SafeAreaProvider><SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={s.safe}><StatusBar barStyle="dark-content" backgroundColor={colors.surface} />
-  <View style={s.header}><Text style={s.brand}>SYNQORIA</Text><Chips items={[{ id: 'en', label: 'EN' }, { id: 'fr', label: 'FR' }]} active={locale} onSelect={setLocale} /></View>
+  <View style={s.header}><Text style={s.brand}>Medicuria</Text><Chips items={[{ id: 'en', label: 'EN' }, { id: 'fr', label: 'FR' }]} active={locale} onSelect={setLocale} /></View>
   <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
    <SessionCard controller={controller} locale={locale} />
    <PatientHome controller={controller} locale={locale} />

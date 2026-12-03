@@ -36,8 +36,8 @@
         "java",
         "-ea",
         "-cp",
-        "/tmp/synqoria-security-classes",
-        "org.synqoria.events.IdempotencyGuardTest"
+        "/tmp/former-product-security-classes",
+        "org.former-product.events.IdempotencyGuardTest"
       ],
       "scope": "java_unit_in_memory",
       "exit_code": 0,
@@ -51,8 +51,8 @@
         "java",
         "-ea",
         "-cp",
-        "/tmp/synqoria-security-classes",
-        "org.synqoria.events.OutboxClaimLedgerTest"
+        "/tmp/former-product-security-classes",
+        "org.former-product.events.OutboxClaimLedgerTest"
       ],
       "scope": "java_unit_in_memory",
       "exit_code": 0,
@@ -92,8 +92,8 @@
         "java",
         "-ea",
         "-cp",
-        "/tmp/synqoria-security-classes",
-        "org.synqoria.security.TrustedSessionAdmissionTest"
+        "/tmp/former-product-security-classes",
+        "org.former-product.security.TrustedSessionAdmissionTest"
       ],
       "scope": "java_unit_mock_verifier",
       "exit_code": 0,
@@ -107,8 +107,8 @@
         "java",
         "-ea",
         "-cp",
-        "/tmp/synqoria-security-classes",
-        "org.synqoria.consent.ConsentScopePolicyTest"
+        "/tmp/former-product-security-classes",
+        "org.former-product.consent.ConsentScopePolicyTest"
       ],
       "scope": "java_unit_no_legal_approval",
       "exit_code": 0,
@@ -122,8 +122,8 @@
         "java",
         "-ea",
         "-cp",
-        "/tmp/synqoria-security-classes",
-        "org.synqoria.facility.FacilityLifecycleTest"
+        "/tmp/former-product-security-classes",
+        "org.former-product.facility.FacilityLifecycleTest"
       ],
       "scope": "java_unit_in_memory",
       "exit_code": 0,
@@ -137,8 +137,8 @@
         "java",
         "-ea",
         "-cp",
-        "/tmp/synqoria-security-classes",
-        "org.synqoria.facility.CellRouteDirectoryTest"
+        "/tmp/former-product-security-classes",
+        "org.former-product.facility.CellRouteDirectoryTest"
       ],
       "scope": "java_unit_no_network",
       "exit_code": 0,

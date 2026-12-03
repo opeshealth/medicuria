@@ -3,13 +3,13 @@
 from pathlib import Path
 import subprocess,json,datetime,sys
 r=Path(__file__).resolve().parents[3]
-source=r/'services/clinical-core/src/main/java';tests=r/'services/clinical-core/src/test/java';classes='/tmp/synqoria-v0271-classes'
+source=r/'services/clinical-core/src/main/java';tests=r/'services/clinical-core/src/test/java';classes='/tmp/medicuria-v0271-classes'
 files=sorted(map(str,source.rglob('*.java')))+sorted(map(str,tests.rglob('*.java')))
 compile=subprocess.run(['javac','-d',classes,*files],cwd=r,text=True,capture_output=True,timeout=120)
 if compile.returncode:print(compile.stderr[-8000:]);sys.exit(compile.returncode)
 records=[]
 for x in range(10,20):
- batch=f'P06-B{x:04d}';cmd=['java','-ea','-cp',classes,'org.synqoria.scheduling.V030SchedulingRecoveryTest',batch]
+ batch=f'P06-B{x:04d}';cmd=['java','-ea','-cp',classes,'org.medicuria.scheduling.V030SchedulingRecoveryTest',batch]
  try:
   proc=subprocess.run(cmd,cwd=r,text=True,capture_output=True,timeout=25)
   code=proc.returncode;out=proc.stdout;err=proc.stderr

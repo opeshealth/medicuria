@@ -1,11 +1,11 @@
 {
-  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "schemaVersion": "medicuria.extracted-module-spec.v1",
   "moduleId": "M23",
   "name": "Assets, biomedical maintenance and facilities",
   "owner": "claude_original",
   "originalRequirementsSource": [
-    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+    "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+    "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
   ],
   "screenIds": [
     "M23-S01",
@@ -20,7 +20,7 @@
       "kind": "domain_lifecycle",
       "description": "registered → commissioned → active → maintenance → returned/retired; unsafe devices unavailable",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 340,
         "verbatim": "| M23 | Assets, biomedical maintenance and facilities | Engineering / service | B | registered → commissioned → active → maintenance → returned/retired; unsafe devices unavailable |"
       },
@@ -32,7 +32,7 @@
       "kind": "role_scope",
       "description": "Eligible personas: **Biomedical engineer; facilities officer**. Navigation icon: **Wrench**. Screens: **5**.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 846,
         "verbatim": "Eligible personas: **Biomedical engineer; facilities officer**. Navigation icon: **Wrench**. Screens: **5**."
       },
@@ -44,7 +44,7 @@
       "kind": "workflow",
       "description": "Workflow: Register, commission, maintain and release asset; unsafe equipment is blocked from allocation.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 848,
         "verbatim": "Workflow: Register, commission, maintain and release asset; unsafe equipment is blocked from allocation."
       },
@@ -56,7 +56,7 @@
       "kind": "screen_fields",
       "description": "Asset register: Asset ID, type, location, operational status and next maintenance",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 852,
         "verbatim": "| M23-S01 | Asset register | L | Asset ID, type, location, operational status and next maintenance | Open asset |"
       },
@@ -69,7 +69,7 @@
       "kind": "screen_primary_action",
       "description": "Asset register: Open asset",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 852,
         "verbatim": "| M23-S01 | Asset register | L | Asset ID, type, location, operational status and next maintenance | Open asset |"
       },
@@ -82,7 +82,7 @@
       "kind": "screen_fields",
       "description": "Asset detail and commissioning: Serial, supplier, warranty, installation, commissioning evidence and safety status",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 853,
         "verbatim": "| M23-S02 | Asset detail and commissioning | D | Serial, supplier, warranty, installation, commissioning evidence and safety status | Record commissioning decision |"
       },
@@ -95,7 +95,7 @@
       "kind": "screen_primary_action",
       "description": "Asset detail and commissioning: Record commissioning decision",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 853,
         "verbatim": "| M23-S02 | Asset detail and commissioning | D | Serial, supplier, warranty, installation, commissioning evidence and safety status | Record commissioning decision |"
       },
@@ -108,7 +108,7 @@
       "kind": "screen_fields",
       "description": "Maintenance work orders: Asset, fault, severity, technician, due time and downtime",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 854,
         "verbatim": "| M23-S03 | Maintenance work orders | L | Asset, fault, severity, technician, due time and downtime | Open work order |"
       },
@@ -121,7 +121,7 @@
       "kind": "screen_primary_action",
       "description": "Maintenance work orders: Open work order",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 854,
         "verbatim": "| M23-S03 | Maintenance work orders | L | Asset, fault, severity, technician, due time and downtime | Open work order |"
       },
@@ -134,7 +134,7 @@
       "kind": "screen_fields",
       "description": "Maintenance execution: Findings, work, parts, calibration, tests and technician",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 855,
         "verbatim": "| M23-S04 | Maintenance execution | F | Findings, work, parts, calibration, tests and technician | Submit maintenance record |"
       },
@@ -147,7 +147,7 @@
       "kind": "screen_primary_action",
       "description": "Maintenance execution: Submit maintenance record",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 855,
         "verbatim": "| M23-S04 | Maintenance execution | F | Findings, work, parts, calibration, tests and technician | Submit maintenance record |"
       },
@@ -160,7 +160,7 @@
       "kind": "screen_fields",
       "description": "Asset return to service or retirement: Safety tests, reviewer, restrictions, disposal evidence and status",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 856,
         "verbatim": "| M23-S05 | Asset return to service or retirement | X | Safety tests, reviewer, restrictions, disposal evidence and status | Approve asset disposition |"
       },
@@ -173,7 +173,7 @@
       "kind": "screen_primary_action",
       "description": "Asset return to service or retirement: Approve asset disposition",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 856,
         "verbatim": "| M23-S05 | Asset return to service or retirement | X | Safety tests, reviewer, restrictions, disposal evidence and status | Approve asset disposition |"
       },
@@ -186,7 +186,7 @@
       "kind": "ux_acceptance",
       "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1193,
         "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
       },
@@ -199,7 +199,7 @@
       "kind": "ux_acceptance",
       "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1194,
         "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
       },
@@ -212,7 +212,7 @@
       "kind": "ux_acceptance",
       "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1195,
         "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
       },
@@ -225,7 +225,7 @@
       "kind": "ux_acceptance",
       "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1196,
         "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
       },
@@ -238,7 +238,7 @@
       "kind": "ux_acceptance",
       "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1197,
         "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
       },
@@ -251,7 +251,7 @@
       "kind": "ux_acceptance",
       "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1198,
         "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
       },
@@ -264,7 +264,7 @@
       "kind": "ux_acceptance",
       "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1199,
         "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
       },
@@ -277,7 +277,7 @@
       "kind": "ux_acceptance",
       "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1200,
         "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
       },
@@ -290,7 +290,7 @@
       "kind": "ux_acceptance",
       "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1201,
         "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
       },
@@ -303,7 +303,7 @@
       "kind": "ux_acceptance",
       "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1202,
         "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
       },

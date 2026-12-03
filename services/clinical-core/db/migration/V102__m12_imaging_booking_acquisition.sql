@@ -1,4 +1,4 @@
--- SYNQORIA V102 - M12 imaging scheduling LINK and acquisition (DICOM/IHE references only: no pixel data, no study bytes).
+-- MEDICURIA V102 - M12 imaging scheduling LINK and acquisition (DICOM/IHE references only: no pixel data, no study bytes).
 -- Scheduling is owned by M02 (scheduling-core): a booking here is a REFERENCE to an M02 appointment/resource plus the time window read through the M02 read contract at booking time.
 -- Nothing in this file models rooms, slots or availability. Acquisition records the outcome and the DICOM Study Instance UID (a reference string) and series/instance COUNTS
 -- (FHIR R4 ImagingStudy.numberOfSeries/numberOfInstances); the images themselves live in the PACS/object service and never in these tables or in events.

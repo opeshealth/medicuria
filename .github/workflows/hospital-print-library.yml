@@ -1,4 +1,4 @@
-name: SYNQORIA hospital printable document library
+name: Medicuria hospital printable document library
 on:
   push:
     branches: [work/hospital-document-library-2026-11-05]
@@ -6,10 +6,15 @@ on:
     paths:
       - '.github/workflows/hospital-print-library.yml'
       - 'apps/web/app/ui/printables/**'
+      - 'apps/web/lib/print-bound/**'
+      - 'apps/web/components/print-bound/**'
       - 'tests/print_*.test.mjs'
       - 'tests/print_browser_audit.mjs'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   print-library-build-and-browser:
     runs-on: ubuntu-24.04
@@ -20,7 +25,7 @@ jobs:
         with:
           node-version: '22'
       - name: Prove all hospital document source contracts
-        run: node --test tests/print_catalog_contracts.test.mjs
+        run: node --test tests/print_catalog_contracts.test.mjs tests/print_bound_sources.test.mjs
       - name: Install workspace dependencies
         run: npm install --ignore-scripts --no-audit --no-fund
       - name: Build UX-core shared types
@@ -35,12 +40,12 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Start production web UI on loopback
         run: |
-          (cd apps/web && ../../node_modules/.bin/next start --port 3000) > /tmp/synqoria-print-next.log 2>&1 &
+          (cd apps/web && ../../node_modules/.bin/next start --port 3000) > /tmp/medicuria-print-next.log 2>&1 &
           for i in $(seq 1 60); do
             if curl -fsS http://127.0.0.1:3000/ui/printables >/dev/null; then exit 0; fi
             sleep 2
           done
-          cat /tmp/synqoria-print-next.log
+          cat /tmp/medicuria-print-next.log
           exit 1
       - name: Exercise all 376 documents and inspect print media
         run: node tests/print_browser_audit.mjs
@@ -48,8 +53,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: synqoria-hospital-print-blank-evidence
-          path: /tmp/synqoria-print-browser/
+          name: medicuria-hospital-print-blank-evidence
+          path: /tmp/medicuria-print-browser/
           if-no-files-found: warn
           retention-days: 7
       - name: Safety declaration

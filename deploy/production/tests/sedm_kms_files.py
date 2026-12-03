@@ -21,21 +21,21 @@ class KmsFileMountTests(unittest.TestCase):
             override = Path(directory) / "values.json"
             override.write_text(json.dumps(values), encoding="utf-8")
             return subprocess.run(
-                [HELM, "template", "sedm", str(ROOT / "deploy/production/chart/synqoria"),
-                 "-f", str(ROOT / "deploy/production/chart/synqoria/ci/render-values.yaml"),
+                [HELM, "template", "sedm", str(ROOT / "deploy/production/chart/medicuria"),
+                 "-f", str(ROOT / "deploy/production/chart/medicuria/ci/render-values.yaml"),
                  "-f", str(override)], capture_output=True, text=True, timeout=60,
             )
 
     def test_projected_file_is_read_only_scoped_and_external(self):
-        result = self.render([{"name": "SYNQORIA_KMS_TRANSIT_TOKEN_FILE", "fileName": "transit-token"},
-                              {"name": "SYNQORIA_KMS_TRANSIT_CLIENT_KEYSTORE_FILE", "fileName": "client-keystore", "binary": True}])
+        result = self.render([{"name": "MEDICURIA_KMS_TRANSIT_TOKEN_FILE", "fileName": "transit-token"},
+                              {"name": "MEDICURIA_KMS_TRANSIT_CLIENT_KEYSTORE_FILE", "fileName": "client-keystore", "binary": True}])
         self.assertEqual(result.returncode, 0, result.stderr)
         documents = list(yaml.safe_load_all(result.stdout))
         deployment = next(item for item in documents if item.get("kind") == "Deployment" and item["metadata"]["name"].endswith("clinical-core"))
         pod = deployment["spec"]["template"]["spec"]
         container = pod["containers"][0]
         environment = {entry["name"]: entry for entry in container["env"]}
-        self.assertEqual(environment["SYNQORIA_KMS_TRANSIT_TOKEN_FILE"]["value"], "/run/synqoria/kms/transit-token")
+        self.assertEqual(environment["MEDICURIA_KMS_TRANSIT_TOKEN_FILE"]["value"], "/run/medicuria/kms/transit-token")
         mount = next(item for item in container["volumeMounts"] if item["name"] == "kms-provider-files")
         self.assertTrue(mount["readOnly"])
         self.assertNotIn("subPath", mount)
@@ -43,14 +43,14 @@ class KmsFileMountTests(unittest.TestCase):
         self.assertEqual(volume["secret"]["defaultMode"], 0o440)
         external = next(item for item in documents if item.get("kind") == "ExternalSecret" and item["metadata"]["name"].endswith("clinical-core"))
         references = {entry["secretKey"]: entry["remoteRef"] for entry in external["spec"]["data"]}
-        self.assertTrue(references["kms-file-transit-token"]["key"].endswith("clinical-core/kms/synqoria_kms_transit_token_file"))
+        self.assertTrue(references["kms-file-transit-token"]["key"].endswith("clinical-core/kms/medicuria_kms_transit_token_file"))
         self.assertEqual(references["kms-file-client-keystore"]["decodingStrategy"], "Base64")
 
     def test_traversal_and_environment_aliases_are_refused(self):
         cases = [
-            ([{"name": "SYNQORIA_KMS_TOKEN_FILE", "fileName": "../escape"}], []),
-            ([{"name": "SYNQORIA_KMS_TOKEN_FILE", "fileName": "token"}, {"name": "SYNQORIA_KMS_OTHER_FILE", "fileName": "token"}], []),
-            ([{"name": "SYNQORIA_KMS_TOKEN_FILE", "fileName": "token"}], [{"name": "SYNQORIA_KMS_TOKEN_FILE", "value": "ambiguous"}]),
+            ([{"name": "MEDICURIA_KMS_TOKEN_FILE", "fileName": "../escape"}], []),
+            ([{"name": "MEDICURIA_KMS_TOKEN_FILE", "fileName": "token"}, {"name": "MEDICURIA_KMS_OTHER_FILE", "fileName": "token"}], []),
+            ([{"name": "MEDICURIA_KMS_TOKEN_FILE", "fileName": "token"}], [{"name": "MEDICURIA_KMS_TOKEN_FILE", "value": "ambiguous"}]),
             ([{"name": "JAVA_OPTS", "fileName": "token"}], []),
         ]
         for files, settings in cases:

@@ -2,18 +2,18 @@
 from pathlib import Path
 import subprocess,datetime,json
 root=Path(__file__).resolve().parents[1]
-java=['java','-ea','-cp','/tmp/synqoria-security-classes']
+java=['java','-ea','-cp','/tmp/medicuria-security-classes']
 checks=[
  ('P01-B0004',['python','tests/test_sql_outbox.py'],'static_sql_only'),
  ('P01-B0005',['python','tests/test_sql_identity.py'],'static_sql_only'),
- ('P01-B0006',java+['org.synqoria.events.IdempotencyGuardTest'],'java_unit_in_memory'),
- ('P01-B0007',java+['org.synqoria.events.OutboxClaimLedgerTest'],'java_unit_in_memory'),
+ ('P01-B0006',java+['org.medicuria.events.IdempotencyGuardTest'],'java_unit_in_memory'),
+ ('P01-B0007',java+['org.medicuria.events.OutboxClaimLedgerTest'],'java_unit_in_memory'),
  ('P02-B0005',['node','--test','packages/ux-core/tests/route-boundary.test.cjs'],'typescript_unit'),
  ('P02-B0006',['node','--test','packages/ux-core/tests/patient-switch-coordinator.test.cjs'],'typescript_async_unit'),
- ('P03-B0004',java+['org.synqoria.security.TrustedSessionAdmissionTest'],'java_unit_mock_verifier'),
- ('P03-B0005',java+['org.synqoria.consent.ConsentScopePolicyTest'],'java_unit_no_legal_approval'),
- ('P04-B0002',java+['org.synqoria.facility.FacilityLifecycleTest'],'java_unit_in_memory'),
- ('P04-B0003',java+['org.synqoria.facility.CellRouteDirectoryTest'],'java_unit_no_network'),
+ ('P03-B0004',java+['org.medicuria.security.TrustedSessionAdmissionTest'],'java_unit_mock_verifier'),
+ ('P03-B0005',java+['org.medicuria.consent.ConsentScopePolicyTest'],'java_unit_no_legal_approval'),
+ ('P04-B0002',java+['org.medicuria.facility.FacilityLifecycleTest'],'java_unit_in_memory'),
+ ('P04-B0003',java+['org.medicuria.facility.CellRouteDirectoryTest'],'java_unit_no_network'),
 ]
 results=[]
 for batch,cmd,scope in checks:

@@ -14,7 +14,7 @@ const require=createRequire(import.meta.url);
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const webpack=require("next/dist/compiled/webpack/webpack").webpack;
 const playwright=require(process.env.PLAYWRIGHT_CORE_PATH||"playwright-core");
-const temporary=await mkdtemp(path.join(tmpdir(),"synqoria-m05-editor-"));
+const temporary=await mkdtemp(path.join(tmpdir(),"medicuria-m05-editor-"));
 const source=path.join(root,"apps/web/components/notes/NoteWorkbench.tsx");
 const reactRoot=path.dirname(require.resolve("react/package.json",{paths:[path.join(root,"apps/web")]}));
 const reactDomRoot=path.dirname(require.resolve("react-dom/package.json",{paths:[path.join(root,"apps/web")]}));
@@ -22,7 +22,7 @@ const ts=require.resolve("typescript");
 const P="11111111-1111-4111-8111-111111111111",P2="22222222-2222-4222-8222-222222222222",E="33333333-3333-4333-8333-333333333333",N="44444444-4444-4444-8444-444444444444",REVIEWER="55555555-5555-4555-8555-555555555555";
 let assertions=0,server,browser;
 const pass=()=>{assertions++;};
-const fresh=()=>({revision:1,notes:new Map([[N,{id:N,status:"DRAFT",author:REVIEWER,title:"Synthetic stored title",body:"Synthetic stored body",confidential:false,sections:{history:"Synthetic stored history",assessment:"Synthetic stored assessment"}}]]),commands:[],ledger:new Map(),nextStatus:0,invalidRevision:false,failAfterCommit:false,noteReadStatus:0,summaryReadStatus:0,concurrentReadWrite:false,commandHold:null,readHold:null});
+const fresh=()=>({revision:1,notes:new Map([[N,{id:N,status:"DRAFT",author:REVIEWER,title:"Synthetic stored title",body:"Synthetic stored body",confidential:false,signer:null,signedAt:null,cosignPending:false,sections:{history:"Synthetic stored history",assessment:"Synthetic stored assessment"}}]]),commands:[],ledger:new Map(),nextStatus:0,invalidRevision:false,failAfterCommit:false,noteReadStatus:0,summaryReadStatus:0,concurrentReadWrite:false,commandHold:null,readHold:null});
 let fixture=fresh();
 const defer=()=>{let resolve;const promise=new Promise(r=>{resolve=r;});return {promise,resolve};};
 const reply=(res,status,value)=>{if(res.destroyed)return;res.writeHead(status,{"content-type":"application/json","cache-control":"no-store"});res.end(JSON.stringify(value));};
@@ -44,7 +44,7 @@ try{
    if(url.pathname.startsWith("/api/beds/proxy/encounter-worklist-patient/")){reply(res,200,{items:[{patientId:P,encounterId:E,stage:"ACTIVE",revision:fixture.revision,startedAt:null,updatedAt:"2026-11-28T00:00:00Z"}]});return;}
    const base=`/api/clinical/longitudinal/${P}/${E}`;
    if(url.pathname===base+"/note-index"){
-    const notes=[...fixture.notes.values()].map(({id,status,title,confidential})=>({id,status,title,confidential}));
+    const notes=[...fixture.notes.values()].map(({id,status,title,confidential,parent=null})=>({id,status,title,confidential,parent}));
     reply(res,200,{resource:"note-index",patientId:P,encounterId:E,data:{notes,nextId:null}});return;
    }
    if(req.method==="GET"&&(url.pathname===base+"/summary"||url.pathname.startsWith(base+"/notes/"))){
@@ -63,7 +63,7 @@ try{
     if(fixture.invalidRevision){const value=typeof fixture.invalidRevision==="object"?fixture.invalidRevision.value:null;fixture.invalidRevision=false;reply(res,200,{revision:value});return;}
     if(command.expectedRevision!==fixture.revision){reply(res,409,{error:"synthetic_revision_conflict"});return;}
     const inputs=command.inputs;
-    if(command.operation==="note.create_draft"||command.operation==="note.start_amendment")fixture.notes.set(inputs.noteId,{id:inputs.noteId,status:"DRAFT",author:REVIEWER,title:"Synthetic new draft",body:"",confidential:false,sections:{}});
+    if(command.operation==="note.create_draft"||command.operation==="note.start_amendment")fixture.notes.set(inputs.noteId,{id:inputs.noteId,status:"DRAFT",author:REVIEWER,title:"Synthetic new draft",body:"",confidential:false,signer:null,signedAt:null,cosignPending:false,sections:{}});
     const note=fixture.notes.get(inputs.noteId);
     if(!note){reply(res,404,{error:"synthetic_not_found"});return;}
     if(command.operation==="note.title_draft")note.title=inputs.title;
@@ -82,7 +82,7 @@ try{
  const origin=`http://127.0.0.1:${server.address().port}`;
  browser=await playwright.chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:"chrome"})});
  const context=await browser.newContext();
- await context.addInitScript(({P,E,N})=>sessionStorage.setItem("synqoria.m05.taskContext",JSON.stringify({patient:P,encounter:E,note:N,at:Date.now()})),{P,E,N});
+ await context.addInitScript(({P,E,N})=>sessionStorage.setItem("medicuria.m05.taskContext",JSON.stringify({patient:P,encounter:E,note:N,at:Date.now()})),{P,E,N});
  const page=await context.newPage();const clientErrors=[];page.on("pageerror",error=>clientErrors.push(error.name+": "+error.message));let dialogMode="accept",dialogs=0;const navigationMessages=[];
  page.on("dialog",async dialog=>{dialogs++;navigationMessages.push(dialog.message());await(dialogMode==="dismiss"?dialog.dismiss():dialog.accept());});
  const ready=()=>page.locator('[data-clinical-status="ready"]').waitFor();
@@ -150,7 +150,7 @@ try{
   document.querySelector("#navigation-fixture")?.remove();const holder=document.createElement("nav");holder.id="navigation-fixture";
   for(const [id,href,target] of [["spa","/synthetic-spa-target",""],["native","/synthetic-native-target",""],["blank","/synthetic-new-tab","_blank"],["hash","#synthetic-anchor",""]]){
    const anchor=document.createElement("a");anchor.id="navigation-"+id;anchor.href=href;anchor.target=target;anchor.textContent="Synthetic "+id;
-   if(id==="spa"||id==="blank")anchor.addEventListener("click",event=>{if(event.defaultPrevented)return;event.preventDefault();window.__fixtureAllowedActivation=true;if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||target==="_blank")return;window.dispatchEvent(new CustomEvent("synqoria:navigation-intent",{detail:href}));history.pushState({},"",href);});
+   if(id==="spa"||id==="blank")anchor.addEventListener("click",event=>{if(event.defaultPrevented)return;event.preventDefault();window.__fixtureAllowedActivation=true;if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||target==="_blank")return;window.dispatchEvent(new CustomEvent("medicuria:navigation-intent",{detail:href}));history.pushState({},"",href);});
    holder.append(anchor);
   }document.body.prepend(holder);
  });

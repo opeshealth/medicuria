@@ -324,9 +324,9 @@
     "launches": "serialized",
     "browserEnvironmentVariants": [
       "PLAYWRIGHT_CORE_PATH",
-      "SYNQORIA_PLAYWRIGHT_CORE",
+      "former-product_PLAYWRIGHT_CORE",
       "CHROME_PATH",
-      "SYNQORIA_CHROME_EXECUTABLE"
+      "former-product_CHROME_EXECUTABLE"
     ],
     "freshArtifacts": true
   },

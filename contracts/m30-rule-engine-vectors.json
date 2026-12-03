@@ -1,0 +1,22 @@
+{
+  "note": "SYNTHETIC rule semantics vectors, not clinical content. clinical-content-core (authoring and golden cases) and clinical-core (M08 evaluation under the patient lock) must both answer exactly this.",
+  "definition": {
+    "schemaVersion": 1,
+    "codeRefs": [],
+    "scale": 1.50,
+    "rules": [
+      {"id": "A_all", "when": {"all": [{"field": "order.dose.unit", "op": "eq", "value": "SU"}, {"field": "order.dose.value", "op": "gt", "value": 99.50}]}, "advise": {"code": "SYNTH_A", "severity": "CRITICAL", "text": {"en": "Synthetic \"A\"\tline", "fr": "Synthétique A"}}},
+      {"id": "B_any", "when": {"any": [{"field": "order.weight.value", "op": "lte", "value": 3}, {"field": "order.priority", "op": "in", "value": ["stat", "asap"]}]}, "advise": {"code": "SYNTH_B", "severity": "WARNING", "text": {"en": "Synthetic B", "fr": "Synthétique B"}}},
+      {"id": "C_contains", "when": {"all": [{"field": "patient.allergy_codes", "op": "contains", "value": "urn:synthetic:substances|S1"}]}, "advise": {"code": "SYNTH_C", "severity": "CRITICAL", "text": {"en": "Synthetic C", "fr": "Synthétique C"}}},
+      {"id": "D_exists", "when": {"all": [{"field": "order.weight", "op": "exists"}, {"field": "order.weight.value", "op": "lt", "value": 5}]}, "advise": {"code": "SYNTH_D", "severity": "INFO", "text": {"en": "Synthetic D", "fr": "Synthétique D"}}},
+      {"id": "E_neq", "when": {"all": [{"field": "order.route", "op": "neq", "value": "SR"}, {"field": "order.dose.unit", "op": "gte", "value": 1}]}, "advise": {"code": "SYNTH_E", "severity": "INFO", "text": {"en": "Synthetic E", "fr": "Synthétique E"}}}
+    ]
+  },
+  "canonicalSha256": "66e1d6f2b93cb53d8083c5280111e512782fc484006a695890d3ba3729e99ab6",
+  "cases": [
+    {"facts": {}, "expected": {"A_all": "INDETERMINATE", "B_any": "INDETERMINATE", "C_contains": "INDETERMINATE", "D_exists": "NOT_FIRED", "E_neq": "INDETERMINATE"}},
+    {"facts": {"order": {"dose": {"value": 100, "unit": "SU"}, "weight": {"value": 4.0}, "priority": "stat", "route": "SX"}, "patient": {"allergy_codes": ["urn:synthetic:substances|S1"]}}, "expected": {"A_all": "FIRED", "B_any": "FIRED", "C_contains": "FIRED", "D_exists": "FIRED", "E_neq": "NOT_FIRED"}},
+    {"facts": {"order": {"dose": {"value": 99.5, "unit": "SU"}, "weight": {"value": 70}, "priority": "routine", "route": "SR"}, "patient": {"allergy_codes": []}}, "expected": {"A_all": "NOT_FIRED", "B_any": "NOT_FIRED", "C_contains": "NOT_FIRED", "D_exists": "NOT_FIRED", "E_neq": "NOT_FIRED"}},
+    {"facts": {"order": {"dose": {"unit": "SU"}, "priority": "stat"}, "patient": {"allergy_codes": "urn:synthetic:substances|S1"}}, "expected": {"A_all": "INDETERMINATE", "B_any": "FIRED", "C_contains": "NOT_FIRED", "D_exists": "NOT_FIRED", "E_neq": "NOT_FIRED"}}
+  ]
+}

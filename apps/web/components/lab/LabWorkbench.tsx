@@ -1,5 +1,7 @@
 "use client";
+import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
+import {isOutage,ListReadContext,UnreadList,useListReads} from "../app-shell/ListRead";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import Link from "next/link";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -22,25 +24,25 @@ type Row=Record<string,unknown>;
 const dict={
  en:{language:"Language",warning:"Gated build: not clinically certified and disabled until the independent review. Tests, reasons, reference intervals and critical limits are governed configuration; with none configured results stay raw and are never flagged.",
   names:{"M11-S01":"Laboratory orders","M11-S02":"Laboratory request","M11-S03":"Specimen collection","M11-S04":"Specimen receipt and rejection","M11-S05":"Laboratory bench worklist","M11-S06":"Result entry","M11-S07":"Result verification and release","M11-S08":"Critical result acknowledgement","M11-S09":"Laboratory report and amendment"} as Record<Screen,string>,
-  order:"Order UUID",patient:"Patient UUID",encounter:"Encounter UUID",load:"Load",status:"Status",priority:"Priority",tests:"Tests",testsHint:"Test codes (space separated)",activeTests:"Active test catalogue",none:"None configured. Ordering is refused until a reviewed test catalogue exists.",
+  order:"Order UUID",patient:"Patient UUID",encounter:"Encounter UUID",load:"Load",status:"Status",priority:"Priority",tests:"Tests",panelRequired:"Required analytes",panelPending:"Awaiting verification",panelMissing:"Reviewed panel unavailable",testsHint:"Test codes (space separated)",activeTests:"Active test catalogue",none:"None configured. Ordering is refused until a reviewed test catalogue exists.",
   indication:"Indication (optional)",constraints:"Collection constraints (optional)",submit:"Submit laboratory request",openRequest:"Open laboratory request",accept:"Accept order",cancel:"Cancel order",cancelReason:"Reason code",
   specimen:"Specimen",accession:"Accession",type:"Type",identifiers:"Verified patient identifiers (at least two different, space separated)",readback:"Label accession read back",container:"Container code",collectedAt:"Collection time",
   collect:"Confirm collection",labelNote:"Label printing stays unavailable until barcode printer validation (P03). The accession above is the label content.",condition:"Specimen condition acceptable",receive:"Record receipt",reject:"Reject specimen",rejectReason:"Rejection reason (governed set)",
   noReasons:"No rejection reasons configured: rejection is refused.",note:"Note (optional)",worklist:"Received specimens",openEntry:"Open result entry",test:"Test",analyte:"Analyte code",kind:"Value kind",value:"Value",unit:"Unit",method:"Method code (optional)",observed:"Observed at",enter:"Submit for verification",
   correct:"Correct selected entry",results:"Results",interp:"Interpretation",source:"Source",enteredBy:"Entered by",verifiedBy:"Verified by",verify:"Verify",returnIt:"Return for re-entry",returnNote:"Reason for return",release:"Verify and release report",m31:"M31 document id (optional)",m31v:"M31 document version",m31d:"M31 content digest",
-  delta:"Delta check",qc:"Quality control",notConfigured:"NOT CONFIGURED",notEvaluated:"NOT EVALUATED (no governed policy matched)",critical:"Critical findings",recipient:"Recipient",due:"Due",attempts:"Attempts",method2:"Method code",outcome:"Outcome code",attempt:"Record attempt",
+  delta:"Delta check",qc:"Quality control",notConfigured:"NOT CONFIGURED",notPerformed:"Not performed (reason code)",notEvaluated:"NOT EVALUATED (no governed policy matched)",critical:"Critical findings",recipient:"Recipient",due:"Due",attempts:"Attempts",method2:"Method code",outcome:"Outcome code",attempt:"Record attempt",
   readbackOk:"Read-back confirmed",ack:"Record clinical acknowledgement",sweep:"Record escalation of overdue",noTimeout:"Time alone never closes a critical result: an elapsed escalation timer only triggers escalation; only a recorded clinical acknowledgement closes it.",m37:"Delivery and escalation are carried out by M37; publishing an event is not acceptance.",
   reports:"Report versions",amendResult:"Amend selected verified result",reasonCode:"Reason code",amendReport:"Create report amendment",original:"The original report is never changed; an amendment is a new version and affected recipients are re-notified.",select:"Select",empty:"Nothing to show.",
   invalid:"Check the entered values.",denied:"Action refused: ",ok:"The server accepted the action.",signin:"Hospital sign-in required.",forbidden:"Your role cannot access this.",dark:"The laboratory module is not authorized in this deployment (gated build).",noCell:"No trusted clinical cell is connected.",offline:"Offline: actions are unavailable."},
  fr:{language:"Langue",warning:"Version sous réserve : non certifiée cliniquement et désactivée jusqu'à la revue indépendante. Les examens, motifs, intervalles de référence et limites critiques sont une configuration gouvernée ; sans configuration, les résultats restent bruts et ne sont jamais signalés.",
   names:{"M11-S01":"Demandes de laboratoire","M11-S02":"Demande de laboratoire","M11-S03":"Prélèvement d'échantillon","M11-S04":"Réception et rejet d'échantillon","M11-S05":"Liste de travail de paillasse","M11-S06":"Saisie des résultats","M11-S07":"Vérification et validation des résultats","M11-S08":"Accusé de réception des résultats critiques","M11-S09":"Rapport de laboratoire et rectification"} as Record<Screen,string>,
-  order:"UUID de la demande",patient:"UUID du patient",encounter:"UUID du séjour",load:"Charger",status:"État",priority:"Priorité",tests:"Examens",testsHint:"Codes d'examen (séparés par des espaces)",activeTests:"Catalogue d'examens actif",none:"Aucun configuré. La demande est refusée tant qu'un catalogue revu n'existe pas.",
+  order:"UUID de la demande",patient:"UUID du patient",encounter:"UUID du séjour",load:"Charger",status:"État",priority:"Priorité",tests:"Examens",panelRequired:"Analytes requis",panelPending:"En attente de vérification",panelMissing:"Panel approuvé indisponible",testsHint:"Codes d'examen (séparés par des espaces)",activeTests:"Catalogue d'examens actif",none:"Aucun configuré. La demande est refusée tant qu'un catalogue revu n'existe pas.",
   indication:"Indication (facultatif)",constraints:"Contraintes de prélèvement (facultatif)",submit:"Soumettre la demande de laboratoire",openRequest:"Ouvrir une demande de laboratoire",accept:"Accepter la demande",cancel:"Annuler la demande",cancelReason:"Code du motif",
   specimen:"Échantillon",accession:"Numéro d'accession",type:"Type",identifiers:"Identifiants patient vérifiés (au moins deux différents, séparés par des espaces)",readback:"Numéro d'accession relu sur l'étiquette",container:"Code du contenant",collectedAt:"Heure du prélèvement",
   collect:"Confirmer le prélèvement",labelNote:"L'impression de l'étiquette reste indisponible jusqu'à la validation de l'imprimante de codes-barres (P03). Le numéro d'accession ci-dessus est le contenu de l'étiquette.",condition:"État de l'échantillon acceptable",receive:"Enregistrer la réception",reject:"Rejeter l'échantillon",rejectReason:"Motif de rejet (ensemble gouverné)",
   noReasons:"Aucun motif de rejet configuré : le rejet est refusé.",note:"Note (facultatif)",worklist:"Échantillons reçus",openEntry:"Ouvrir la saisie des résultats",test:"Examen",analyte:"Code de l'analyte",kind:"Type de valeur",value:"Valeur",unit:"Unité",method:"Code de méthode (facultatif)",observed:"Observé le",enter:"Soumettre pour vérification",
   correct:"Corriger la saisie sélectionnée",results:"Résultats",interp:"Interprétation",source:"Source",enteredBy:"Saisi par",verifiedBy:"Vérifié par",verify:"Vérifier",returnIt:"Renvoyer pour nouvelle saisie",returnNote:"Motif du renvoi",release:"Vérifier et valider le rapport",m31:"Identifiant du document M31 (facultatif)",m31v:"Version du document M31",m31d:"Empreinte du contenu M31",
-  delta:"Contrôle delta",qc:"Contrôle qualité",notConfigured:"NON CONFIGURÉ",notEvaluated:"NON ÉVALUÉ (aucune règle gouvernée applicable)",critical:"Résultats critiques",recipient:"Destinataire",due:"Échéance",attempts:"Tentatives",method2:"Code du moyen",outcome:"Code du résultat",attempt:"Enregistrer la tentative",
+  delta:"Contrôle delta",qc:"Contrôle qualité",notConfigured:"NON CONFIGURÉ",notPerformed:"Non réalisé (motif codé)",notEvaluated:"NON ÉVALUÉ (aucune règle gouvernée applicable)",critical:"Résultats critiques",recipient:"Destinataire",due:"Échéance",attempts:"Tentatives",method2:"Code du moyen",outcome:"Code du résultat",attempt:"Enregistrer la tentative",
   readbackOk:"Relecture confirmée",ack:"Enregistrer l'accusé de réception clinique",sweep:"Escalader les retards",noTimeout:"Le temps seul ne clôt jamais un résultat critique : une minuterie écoulée ne fait que déclencher l'escalade ; seul un accusé de réception clinique enregistré le clôt.",m37:"L'acheminement et l'escalade relèvent de M37 ; publier un événement n'est pas une acceptation.",
   reports:"Versions du rapport",amendResult:"Rectifier le résultat vérifié sélectionné",reasonCode:"Code du motif",amendReport:"Créer une rectification du rapport",original:"Le rapport d'origine n'est jamais modifié ; une rectification est une nouvelle version et les destinataires concernés sont de nouveau notifiés.",select:"Sélectionner",empty:"Rien à afficher.",
   invalid:"Vérifiez les valeurs saisies.",denied:"Action refusée : ",ok:"Action acceptée par le serveur.",signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",dark:"Le module de laboratoire n'est pas autorisé dans ce déploiement (version sous réserve).",noCell:"Aucune cellule clinique de confiance n'est connectée.",offline:"Hors ligne : actions indisponibles."}
@@ -56,7 +58,8 @@ function TaskReturn({order,t}:{order?:string;t:T}){return <div className={worksp
 function Field({id,label,value,onChange}:{id:string;label:string;value:string;onChange:(v:string)=>void}){
  return <label className={styles.field} htmlFor={id}>{label}<input id={id} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
 }
-function Table({head,rows,pick,selected,idKey,empty}:{head:string[];rows:ReactNode[][];pick?:(i:number)=>void;selected?:number;idKey?:string;empty:string}){
+function Table({head,rows,pick,selected,idKey,empty}:{head:string[];rows:ReactNode[][]|undefined;pick?:(i:number)=>void;selected?:number;idKey?:string;empty:string}){
+ if(!rows)return <UnreadList/>;
  if(!rows.length)return <p role="status">{empty}</p>;
  return <div className={styles.tableWrap}><table className={styles.table}><thead><tr>{pick&&<th scope="col">{idKey}</th>}{head.map(h=><th scope="col" key={h}>{h}</th>)}</tr></thead>
   <tbody>{rows.map((r,i)=><tr key={i}>{pick&&<td><button type="button" aria-pressed={selected===i} onClick={()=>pick(i)}>{idKey}</button></td>}{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table></div>;
@@ -66,6 +69,8 @@ export function LabWorkbench({screen}:{screen:Screen}){
  const activeScreen=useRef(screen);activeScreen.current=screen;
  const commandPending=useRef(false);
  const [notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[blocked,setBlocked]=useState<""|"signin"|"forbidden"|"dark"|"nocell">("");
+ const {value:reads,track,reset}=useListReads();
+ useEffect(()=>()=>{reset();},[screen,reset]);
  const explain=useCallback((status:number,error:string)=>{
   if(error==="module_not_authorized"){setBlocked("dark");return;}
   if(error==="cell_not_integrated"){setBlocked("nocell");return;}
@@ -75,11 +80,12 @@ export function LabWorkbench({screen}:{screen:Screen}){
  },[t.denied]);
  const get=useCallback(async<T,>(route:string):Promise<T|null>=>{
   const requestedScreen=activeScreen.current;
-  const r=await bff<T>("lab","GET",route);
+  const r=await track(route,bff<T>("lab","GET",route));
   if(activeScreen.current!==requestedScreen)return null;
   if(r.ok)return r.data;
-  explain(r.status,r.error);return null;
- },[explain]);
+  if(r.error==="cell_not_integrated"||!isOutage({status:r.status,code:r.error}))explain(r.status,r.error);
+  return null;
+ },[explain,track]);
  const post=async(route:string,body:Record<string,unknown>):Promise<boolean>=>{
   if(commandPending.current||blocked)return false;commandPending.current=true;setBusy(true);setNotice("");
   try{
@@ -92,7 +98,7 @@ export function LabWorkbench({screen}:{screen:Screen}){
  const num=screen.slice(4);
  return <main className={styles.root} lang={lang} data-testid={"lab-"+screen} data-real-screen-id={screen}>
   <div className={styles.head}><div><p className={workspace.context}><FlaskConical size={28} aria-hidden="true"/>{lang==="fr"?"Laboratoire":"Laboratory"}</p><h1>{t.names[screen]}</h1></div>
-   <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
+   <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={workspace.intro}>{lang==="fr"?"Suivez la demande et son échantillon jusqu’au résultat vérifié. Vérifiez le contexte avant chaque action.":"Follow the request and its specimen through to a verified result. Confirm the context before each action."}</p>
   <p className={styles.warning} role="note">{t.warning}</p>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
@@ -100,7 +106,8 @@ export function LabWorkbench({screen}:{screen:Screen}){
   {blocked==="nocell"&&<div role="alert"><RefusalState kind="setup"/></div>}
   {blocked==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
   {blocked==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
-  <fieldset disabled={busy} aria-busy={busy}>
+  {!blocked&&reads.failure&&isOutage(reads.failure)&&<div role="alert"><RefusalState status={reads.failure.status} code={reads.failure.code}/></div>}
+  <ListReadContext.Provider value={reads}><fieldset disabled={busy} aria-busy={busy}>
   {!blocked&&num==="S01"&&<Orders t={t} get={get} post={post} busy={busy} setNotice={setNotice}/>}
   {!blocked&&num==="S02"&&<Request t={t} get={get} post={post} busy={busy} setNotice={setNotice}/>}
   {!blocked&&num==="S03"&&<Collection t={t} get={get} post={post} busy={busy} setNotice={setNotice}/>}
@@ -110,7 +117,7 @@ export function LabWorkbench({screen}:{screen:Screen}){
   {!blocked&&num==="S07"&&<Verification t={t} get={get} post={post} busy={busy} setNotice={setNotice}/>}
   {!blocked&&num==="S08"&&<Critical t={t} get={get} post={post} busy={busy} setNotice={setNotice}/>}
   {!blocked&&num==="S09"&&<ReportScreen t={t} get={get} post={post} busy={busy} setNotice={setNotice}/>}
-  </fieldset>
+  </fieldset></ListReadContext.Provider>
   {blocked&&<button type="button" onClick={()=>{setBlocked("");setNotice("");}}>{lang==="fr"?"Réessayer la connexion":"Retry connection"}</button>}
  </main>;
 }
@@ -119,13 +126,13 @@ type Props={t:T;get:<X,>(route:string)=>Promise<X|null>;post:(route:string,body:
 const codes=(v:string)=>v.split(/\s+/).map(x=>x.trim()).filter(Boolean);
 
 function Orders({t,get,post,busy,setNotice}:Props){
- const [status,setStatus]=useState("");const [rows,setRows]=useState<Row[]>([]);const [sel,setSel]=useState(-1);const [detail,setDetail]=useState<Row|null>(null);const [cancel,setCancel]=useState("");
+ const [status,setStatus]=useState("");const [rows,setRows]=useState<Row[]>([]),[read,setRead]=useState(false);const [sel,setSel]=useState(-1);const [detail,setDetail]=useState<Row|null>(null);const [cancel,setCancel]=useState("");
  const sequence=useRef(0),handedContext=useRef<LabContext|null>(null);
  const load=useCallback(async(initial?:string)=>{
-  const request=++sequence.current;setRows([]);setSel(-1);setDetail(null);
+  const request=++sequence.current;setRows([]);setRead(false);setSel(-1);setDetail(null);
   const r=await get<{orders:Row[]}>(status?"orders/status/"+status:"orders");
   if(request!==sequence.current||!r||!Array.isArray(r.orders))return;
-  setRows(r.orders);
+  setRows(r.orders);setRead(true);
   if(initial){const i=r.orders.findIndex(row=>s(row.orderId)===initial);if(i>=0){setSel(i);const d=await get<Row>("orders/"+initial);if(request===sequence.current&&d&&s(d.orderId)===initial){setDetail(d);handedContext.current=null;}}}
  },[get,status]);
  useEffect(()=>{handedContext.current=takeLabTask("M11-S01")??handedContext.current;void load(handedContext.current?.order);return()=>{sequence.current++;};},[load]);
@@ -135,7 +142,7 @@ function Orders({t,get,post,busy,setNotice}:Props){
   <div className={styles.panel}><div className={styles.grid}>
    <label className={styles.field} htmlFor="lo-status">{t.status}<select id="lo-status" value={status} onChange={e=>setStatus(e.target.value)}><option value="">—</option>{["REQUESTED","ACCEPTED","COLLECTED","RECEIVED","PROCESSED","VERIFIED","RECOLLECT_REQUIRED","CANCELLED"].map(x=><option key={x} value={x}>{x.replaceAll("_"," ")}</option>)}</select></label></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button><TaskLink screen="M11-S02">{t.openRequest}</TaskLink></div></div>
-  <Table head={[t.patient,t.priority,t.status]} idKey={t.select} selected={sel} pick={i=>void open(i)} empty={t.empty} rows={rows.map(r=>[s(r.patientId).slice(0,8),s(r.priority),s(r.status).replaceAll("_"," ")])}/>
+  <Table head={[t.patient,t.priority,t.status]} idKey={t.select} selected={sel} pick={i=>void open(i)} empty={t.empty} rows={!read?undefined:rows.map(r=>[s(r.patientId).slice(0,8),s(r.priority),s(r.status).replaceAll("_"," ")])}/>
   {detail&&<div className={styles.panel}><h2>{t.names["M11-S02"]}</h2><p>{t.order}: <bdi>{id}</bdi></p><p>{t.tests}: {((detail.tests??[]) as string[]).join(", ")}</p>
    <Table head={[t.accession,t.type,t.status]} empty={t.empty} rows={((detail.specimens??[]) as Row[]).map(x=>[s(x.accessionNo),s(x.specimenTypeCode),s(x.status).replaceAll("_"," ")])}/>
    <div className={workspace.links}>
@@ -153,7 +160,7 @@ function Orders({t,get,post,busy,setNotice}:Props){
 function Request({t,get,post,busy,setNotice}:Props){
  const [f,setF]=useState({patient:"",encounter:"",priority:"ROUTINE",tests:"",indication:"",constraints:""});
  const [catalog,setCatalog]=useState<Row[]|null>(null);
- useEffect(()=>{void get<{versions:Row[]}>("config/TEST").then(r=>setCatalog(r?r.versions.filter(v=>v.status==="ACTIVE"):null));},[get]);
+ useEffect(()=>{void get<{versions:Row[]}>("config/TEST").then(r=>setCatalog(r?r.versions.filter(v=>v.status==="ACTIVE"&&Array.isArray(v.requiredAnalytes)&&v.requiredAnalytes.length>0):null));},[get]);
  const set=(k:keyof typeof f)=>(v:string)=>setF(x=>({...x,[k]:v}));
  const submit=()=>{
   const list=codes(f.tests);
@@ -161,7 +168,7 @@ function Request({t,get,post,busy,setNotice}:Props){
   void post("orders",{patientId:f.patient.toLowerCase(),encounterId:f.encounter.toLowerCase(),priority:f.priority,tests:list,...(f.indication.trim()?{indication:f.indication.trim()}:{}),...(f.constraints.trim()?{collectionConstraints:f.constraints.trim()}:{})});
  };
  return <>
-  <div className={styles.panel}><h2>{t.activeTests}</h2>{catalog&&catalog.length===0?<p role="status">{t.none}</p>:<ul>{(catalog??[]).map(c=><li key={s(c.configId)}>{s(c.testCode)} · {s(c.display)}</li>)}</ul>}</div>
+  <div className={styles.panel}><h2>{t.activeTests}</h2>{!catalog?<UnreadList/>:catalog.length===0?<p role="status">{t.none}</p>:<ul>{catalog.map(c=><li key={s(c.configId)}>{s(c.testCode)} · {s(c.display)} · {t.panelRequired}: {(c.requiredAnalytes as string[]).join(", ")}</li>)}</ul>}</div>
   <div className={styles.panel}><div className={styles.grid}>
    <Field id="lr-pat" label={t.patient} value={f.patient} onChange={set("patient")}/>
    <Field id="lr-enc" label={t.encounter} value={f.encounter} onChange={set("encounter")}/>
@@ -192,7 +199,7 @@ function Collection({t,get,post,busy,setNotice}:Props){
  return <><TaskReturn t={t} order={orderId}/><div className={styles.panel}><div className={styles.grid}>
    <Field id="lc-ord" label={t.order} value={orderId} onChange={value=>{setOrderId(value);setSpec("");setIds("");setRb("");setCont("");}}/></div>
   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button></div>
-  <Table head={[t.accession,t.type,t.status]} idKey={t.select} selected={specimens.findIndex(x=>s(x.specimenId)===spec)} pick={i=>setSpec(s(specimens[i].specimenId))} empty={t.empty} rows={specimens.map(x=>[s(x.accessionNo),s(x.specimenTypeCode),s(x.status).replaceAll("_"," ")])}/>
+  <Table head={[t.accession,t.type,t.status]} idKey={t.select} selected={specimens.findIndex(x=>s(x.specimenId)===spec)} pick={i=>setSpec(s(specimens[i].specimenId))} empty={t.empty} rows={!order?undefined:specimens.map(x=>[s(x.accessionNo),s(x.specimenTypeCode),s(x.status).replaceAll("_"," ")])}/>
   <div className={styles.grid}><Field id="lc-ids" label={t.identifiers} value={ids} onChange={setIds}/><Field id="lc-rb" label={t.readback} value={rb} onChange={setRb}/>
    <Field id="lc-cont" label={t.container} value={cont} onChange={setCont}/><Field id="lc-at" label={t.collectedAt} value={at} onChange={setAt}/></div>
   <p>{t.labelNote}</p>
@@ -201,28 +208,28 @@ function Collection({t,get,post,busy,setNotice}:Props){
 function Receipt({t,get,post,busy,setNotice}:Props){
  const {orderId,setOrderId,order,load}=useOrder(get,"M11-S04");
  const [spec,setSpec]=useState("");const [rb,setRb]=useState("");const [ok,setOk]=useState(false);const [why,setWhy]=useState("");const [note,setNote]=useState("");
- const [reasons,setReasons]=useState<Row[]>([]);
- useEffect(()=>{void get<{versions:Row[]}>("config/REJECTION_REASON").then(r=>setReasons(r?r.versions.filter(v=>v.status==="ACTIVE"):[]));},[get]);
+ const [reasons,setReasons]=useState<Row[]>([]),[reasonsRead,setReasonsRead]=useState(false);
+ useEffect(()=>{void get<{versions:Row[]}>("config/REJECTION_REASON").then(r=>{setReasons(r?r.versions.filter(v=>v.status==="ACTIVE"):[]);setReasonsRead(!!r);});},[get]);
  const specimens=((order?.specimens??[]) as Row[]).filter(x=>x.status==="COLLECTED");
  const chosen=specimens.some(row=>s(row.specimenId)===spec);
  return <><TaskReturn t={t} order={orderId}/><div className={styles.panel}><div className={styles.grid}><Field id="lp-ord" label={t.order} value={orderId} onChange={value=>{setOrderId(value);setSpec("");setRb("");setOk(false);setWhy("");setNote("");}}/></div>
   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button></div>
-  <Table head={[t.accession,t.type,t.status]} idKey={t.select} selected={specimens.findIndex(x=>s(x.specimenId)===spec)} pick={i=>setSpec(s(specimens[i].specimenId))} empty={t.empty} rows={specimens.map(x=>[s(x.accessionNo),s(x.specimenTypeCode),s(x.status).replaceAll("_"," ")])}/>
+  <Table head={[t.accession,t.type,t.status]} idKey={t.select} selected={specimens.findIndex(x=>s(x.specimenId)===spec)} pick={i=>setSpec(s(specimens[i].specimenId))} empty={t.empty} rows={!order?undefined:specimens.map(x=>[s(x.accessionNo),s(x.specimenTypeCode),s(x.status).replaceAll("_"," ")])}/>
   <div className={styles.grid}><Field id="lp-rb" label={t.readback} value={rb} onChange={setRb}/>
    <label className={styles.field} htmlFor="lp-ok"><span>{t.condition}</span><input id="lp-ok" type="checkbox" checked={ok} onChange={e=>setOk(e.target.checked)}/></label>
    <label className={styles.field} htmlFor="lp-why">{t.rejectReason}<select id="lp-why" value={why} disabled={!reasons.length} onChange={e=>setWhy(e.target.value)}><option value="">—</option>{reasons.map(r=><option key={s(r.configId)} value={s(r.reasonCode)}>{s(r.display)}</option>)}</select></label>
    <Field id="lp-note" label={t.note} value={note} onChange={setNote}/></div>
-  {!reasons.length&&<p role="status">{t.noReasons}</p>}
+  {reasonsRead&&!reasons.length&&<p role="status">{t.noReasons}</p>}
   <div className={styles.actions}>
    <button type="button" disabled={busy||!chosen||!ok} onClick={()=>void post("specimens/"+spec+"/receive",{labelReadback:rb,conditionAcceptable:true}).then(d=>{if(d)void load();})}>{t.receive}</button>
    <button type="button" disabled={busy||!chosen||!why} onClick={()=>{if(!reason.test(why)){setNotice(t.invalid);return;}void post("specimens/"+spec+"/reject",{reasonCode:why,...(note.trim()?{note:note.trim()}:{})}).then(d=>{if(d)void load();});}}>{t.reject}</button></div></div>{order&&<div className={workspace.links}><TaskLink screen="M11-S05" context={{order:orderId}}>{t.names["M11-S05"]}</TaskLink><TaskLink screen="M11-S03" context={{order:orderId}}>{t.names["M11-S03"]}</TaskLink></div>}</>;
 }
 function Worklist({t,get}:{t:T;get:Props["get"]}){
- const [rows,setRows]=useState<Row[]>([]);const [sel,setSel]=useState(-1);const context=useRef<LabContext|null>(null);const sequence=useRef(0);
- const load=useCallback(async()=>{const request=++sequence.current;setRows([]);setSel(-1);const r=await get<{specimens:Row[]}>("worklist");if(request===sequence.current&&r&&Array.isArray(r.specimens)){setRows(r.specimens);if(context.current)setSel(r.specimens.findIndex(row=>s(row.orderId)===context.current?.order));}},[get]);
+ const [rows,setRows]=useState<Row[]>([]),[read,setRead]=useState(false);const [sel,setSel]=useState(-1);const context=useRef<LabContext|null>(null);const sequence=useRef(0);
+ const load=useCallback(async()=>{const request=++sequence.current;setRows([]);setRead(false);setSel(-1);const r=await get<{specimens:Row[]}>("worklist");if(request===sequence.current&&r&&Array.isArray(r.specimens)){setRows(r.specimens);setRead(true);if(context.current)setSel(r.specimens.findIndex(row=>s(row.orderId)===context.current?.order));}},[get]);
  useEffect(()=>{context.current=takeLabTask("M11-S05")??context.current;void load();return()=>{sequence.current++;};},[load]);
  return <><TaskReturn t={t} order={context.current?.order}/><div className={styles.panel}><h2>{t.worklist}</h2>
-  <Table head={[t.accession,t.type,t.priority,t.status]} idKey={t.select} selected={sel} pick={setSel} empty={t.empty} rows={rows.map(r=>[s(r.accessionNo),s(r.specimenTypeCode),s(r.priority),s(r.orderStatus).replaceAll("_"," ")])}/>
+  <Table head={[t.accession,t.type,t.priority,t.status]} idKey={t.select} selected={sel} pick={setSel} empty={t.empty} rows={!read?undefined:rows.map(r=>[s(r.accessionNo),s(r.specimenTypeCode),s(r.priority),s(r.orderStatus).replaceAll("_"," ")])}/>
   <div className={styles.actions}><button type="button" onClick={()=>void load()}>{t.load}</button>
    {sel>=0?<TaskLink screen="M11-S06" context={{specimen:s(rows[sel].specimenId),order:s(rows[sel].orderId)}}>{t.openEntry}</TaskLink>:<span>{t.openEntry}</span>}</div></div></>;
 }
@@ -245,15 +252,18 @@ function Entry({t,get,post,busy,setNotice}:Props){
   const r=await get<{results:Row[]}>("orders/"+id+"/results");if(request!==sequence.current||!r||!Array.isArray(r.results))return;
   setOrder(d);setResults(r.results);handedContext.current=null;
  },[get,orderId]);
+ const panel=((order?.panels??[]) as Row[]).find(row=>s(row.testCode)===f.test);
+ const analytes=Array.isArray(panel?.requiredAnalytes)?panel.requiredAnalytes.filter((code):code is string=>typeof code==="string"):[];
  const body=()=>({testCode:f.test.trim(),analyteCode:f.analyte.trim(),valueKind:f.kind,value:f.value.trim(),observedAt:new Date(f.at).toISOString(),...(f.kind==="QUANTITY"?{unit:f.unit.trim()}:{}),...(f.method.trim()?{methodCode:f.method.trim()}:{})});
- const valid=()=>order&&s(order.orderId)===orderId.toLowerCase()&&((order.specimens??[]) as Row[]).some(row=>s(row.specimenId)===spec)&&uuid.test(spec)&&f.test.trim()&&f.analyte.trim()&&f.value.trim()&&!Number.isNaN(Date.parse(f.at))&&(f.kind==="TEXT"||f.unit.trim());
+ const valid=()=>order&&s(order.orderId)===orderId.toLowerCase()&&((order.specimens??[]) as Row[]).some(row=>s(row.specimenId)===spec)&&uuid.test(spec)&&f.test.trim()&&analytes.includes(f.analyte.trim())&&f.value.trim()&&!Number.isNaN(Date.parse(f.at))&&(f.kind==="TEXT"||f.unit.trim());
  return <><TaskReturn t={t} order={orderId}/>
   <div className={styles.panel}><div className={styles.grid}><Field id="le-ord" label={t.order} value={orderId} onChange={value=>{handedContext.current=null;sequence.current++;setOrderId(value);setOrder(null);setResults([]);setSel(-1);setSpec("");}}/><Field id="le-spec" label={t.specimen+" UUID"} value={spec} onChange={setSpec}/></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button></div></div>
   <div className={styles.panel}><div className={styles.grid}>
-   <label className={styles.field} htmlFor="le-test">{t.test}<select id="le-test" value={f.test} onChange={e=>set("test")(e.target.value)}><option value="">—</option>{((order?.tests??[]) as string[]).map(x=><option key={x}>{x}</option>)}</select></label>
-   <Field id="le-an" label={t.analyte} value={f.analyte} onChange={set("analyte")}/>
-   <label className={styles.field} htmlFor="le-kind">{t.kind}<select id="le-kind" value={f.kind} onChange={e=>set("kind")(e.target.value)}><option>QUANTITY</option><option>TEXT</option></select></label>
+   <label className={styles.field} htmlFor="le-test">{t.test}<select id="le-test" value={f.test} onChange={e=>setF({...f,test:e.target.value,analyte:""})}><option value="">—</option>{((order?.tests??[]) as string[]).map(x=><option key={x}>{x}</option>)}</select></label>
+   <label className={styles.field} htmlFor="le-an">{t.analyte}<select id="le-an" value={f.analyte} disabled={!analytes.length} onChange={e=>set("analyte")(e.target.value)}>
+    <option value="">—</option>{analytes.map(code=><option key={code}>{code}</option>)}</select></label>
+   <label className={styles.field} htmlFor="le-kind">{t.kind}<select id="le-kind" value={f.kind} onChange={e=>set("kind")(e.target.value)}><option>QUANTITY</option><option>TEXT</option><option value="NOT_PERFORMED">{t.notPerformed}</option></select></label>
    <Field id="le-val" label={t.value} value={f.value} onChange={set("value")}/>
    <Field id="le-unit" label={t.unit} value={f.unit} onChange={set("unit")}/>
    <Field id="le-meth" label={t.method} value={f.method} onChange={set("method")}/>
@@ -261,14 +271,14 @@ function Entry({t,get,post,busy,setNotice}:Props){
    <div className={styles.actions}>
     <button type="button" disabled={busy} onClick={()=>{if(!valid()){setNotice(t.invalid);return;}void post("specimens/"+spec+"/results",body()).then(ok=>{if(ok)void load();});}}>{t.enter}</button>
     <button type="button" disabled={busy||sel<0||results[sel]?.status!=="ENTERED"} onClick={()=>{if(!valid()){setNotice(t.invalid);return;}void post("results/"+s(results[sel].resultId)+"/supersede",body()).then(ok=>{if(ok)void load();});}}>{t.correct}</button></div></div>
-  <ResultsTable t={t} results={results} sel={sel} setSel={setSel}/>
+  <ResultsTable t={t} read={!!order} results={results} sel={sel} setSel={setSel}/>
   {order&&<div className={workspace.links}><TaskLink screen="M11-S05" context={{order:orderId}}>{t.names["M11-S05"]}</TaskLink><TaskLink screen="M11-S07" context={{order:orderId}}>{t.names["M11-S07"]}</TaskLink></div>}
  </>;
 }
-function ResultsTable({t,results,sel,setSel}:{t:T;results:Row[];sel:number;setSel:(i:number)=>void}){
+function ResultsTable({t,read,results,sel,setSel}:{t:T;read:boolean;results:Row[];sel:number;setSel:(i:number)=>void}){
  return <div className={styles.panel}><h2>{t.results}</h2>
   <Table head={[t.test,t.analyte,t.value,t.unit,t.interp,t.source,t.status]} idKey={t.select} selected={sel} pick={setSel} empty={t.empty}
-   rows={results.map(r=>[s(r.testCode),s(r.analyteCode),s(r.valueNumeric??r.valueText),s(r.unit),s(r.interpretation)==="NOT_EVALUATED"?t.notEvaluated:s(r.interpretation).replaceAll("_"," "),s(r.sourceSystem||r.source).replaceAll("_"," "),s(r.status)])}/>
+   rows={!read?undefined:results.map(r=>[s(r.testCode),s(r.analyteCode),(r.valueKind==="NOT_PERFORMED"?t.notPerformed+": ":"")+s(r.valueNumeric??r.valueText),s(r.unit),s(r.interpretation)==="NOT_EVALUATED"?t.notEvaluated:s(r.interpretation).replaceAll("_"," "),s(r.sourceSystem||r.source).replaceAll("_"," "),s(r.status)])}/>
   <p>{t.delta}: {t.notConfigured} · {t.qc}: {t.notConfigured}</p></div>;
 }
 function Verification({t,get,post,busy,setNotice}:Props){
@@ -281,30 +291,35 @@ function Verification({t,get,post,busy,setNotice}:Props){
   const d=await get<Row>("orders/"+id);if(request!==sequence.current||!d||s(d.orderId)!==id)return;
   const r=await get<{results:Row[]}>("orders/"+id+"/results");if(request===sequence.current&&r&&Array.isArray(r.results)){setOrder(d);setResults(r.results);handedContext.current=null;}
  },[get,orderId]);
+ const panels=(order?.panels??[]) as Row[];
+ const panelReady=panels.length>0&&panels.every(p=>Array.isArray(p.requiredAnalytes)&&p.requiredAnalytes.length>0&&Array.isArray(p.missingAnalytes)&&p.missingAnalytes.length===0);
  const rid=sel>=0?s(results[sel]?.resultId):"";const isEntered=sel>=0&&results[sel]?.status==="ENTERED";
  const link=()=>m31.id.trim()?{m31DocumentId:m31.id.trim().toLowerCase(),m31DocumentVersion:Number(m31.version),m31ContentDigest:m31.digest.trim()}:{};
  return <><TaskReturn t={t} order={orderId}/>
   <div className={styles.panel}><div className={styles.grid}><Field id="lv-ord" label={t.order} value={orderId} onChange={value=>{handedContext.current=null;sequence.current++;setOrderId(value);setOrder(null);setResults([]);setSel(-1);setNote("");setM31({id:"",version:"",digest:""});}}/></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button></div></div>
-  <ResultsTable t={t} results={results} sel={sel} setSel={setSel}/>
+  <ResultsTable t={t} read={!!order} results={results} sel={sel} setSel={setSel}/>
+  {order&&<Table head={[t.test,"v",t.panelRequired,t.panelPending]} empty={t.panelMissing}
+   rows={panels.map(p=>[s(p.testCode),s(p.version),Array.isArray(p.requiredAnalytes)?p.requiredAnalytes.join(", "):t.panelMissing,
+    Array.isArray(p.requiredAnalytes)&&Array.isArray(p.missingAnalytes)?p.missingAnalytes.join(", ")||"—":t.panelMissing])}/>}
   <div className={styles.panel}><div className={styles.grid}><Field id="lv-note" label={t.returnNote} value={note} onChange={setNote}/></div>
    <div className={styles.actions}>
     <button type="button" disabled={busy||!isEntered} onClick={()=>void post("results/"+rid+"/verifications",{decision:"VERIFIED"}).then(ok=>{if(ok)void load();})}>{t.verify}</button>
     <button type="button" disabled={busy||!isEntered} onClick={()=>{if(!note.trim()){setNotice(t.invalid);return;}void post("results/"+rid+"/verifications",{decision:"RETURNED",note:note.trim()}).then(ok=>{if(ok)void load();});}}>{t.returnIt}</button></div></div>
   <div className={styles.panel}><div className={styles.grid}><Field id="lv-m31" label={t.m31} value={m31.id} onChange={v=>setM31(x=>({...x,id:v}))}/><Field id="lv-m31v" label={t.m31v} value={m31.version} onChange={v=>setM31(x=>({...x,version:v}))}/><Field id="lv-m31d" label={t.m31d} value={m31.digest} onChange={v=>setM31(x=>({...x,digest:v}))}/></div>
-   <div className={styles.actions}><button type="button" disabled={busy||order?.status!=="VERIFIED"} onClick={()=>{if(m31.id.trim()&&(!uuid.test(m31.id.trim())||!/^\d+$/.test(m31.version)||!/^[0-9a-f]{64}$/.test(m31.digest.trim()))){setNotice(t.invalid);return;}void post("orders/"+orderId.toLowerCase()+"/report",link()).then(ok=>{if(ok)void load();});}}>{t.release}</button></div></div>
+   <div className={styles.actions}><button type="button" disabled={busy||order?.status!=="VERIFIED"||!panelReady||results.some(r=>r.status==="ENTERED")} onClick={()=>{if(m31.id.trim()&&(!uuid.test(m31.id.trim())||!/^\d+$/.test(m31.version)||!/^[0-9a-f]{64}$/.test(m31.digest.trim()))){setNotice(t.invalid);return;}void post("orders/"+orderId.toLowerCase()+"/report",link()).then(ok=>{if(ok)void load();});}}>{t.release}</button></div></div>
   {order&&<div className={workspace.links}><TaskLink screen="M11-S06" context={{order:orderId}}>{t.names["M11-S06"]}</TaskLink><TaskLink screen="M11-S09" context={{order:orderId}}>{t.names["M11-S09"]}</TaskLink></div>}
  </>;
 }
 function Critical({t,get,post,busy,setNotice}:Props){
- const [rows,setRows]=useState<Row[]>([]);const [sel,setSel]=useState(-1);const [method,setMethod]=useState("");const [outcome,setOutcome]=useState("");const [rb,setRb]=useState(false);const [note,setNote]=useState("");
- const load=useCallback(async()=>{const r=await get<{notifications:Row[]}>("critical/open");if(r){setRows(r.notifications);setSel(-1);}},[get]);
+ const [rows,setRows]=useState<Row[]>([]),[read,setRead]=useState(false);const [sel,setSel]=useState(-1);const [method,setMethod]=useState("");const [outcome,setOutcome]=useState("");const [rb,setRb]=useState(false);const [note,setNote]=useState("");
+ const load=useCallback(async()=>{const r=await get<{notifications:Row[]}>("critical/open");setRows(r?.notifications??[]);setRead(!!r);setSel(-1);},[get]);
  useEffect(()=>{void load();},[load]);
  const id=sel>=0?s(rows[sel]?.notificationId):"";
  return <>
   <div className={styles.panel}><h2>{t.critical}</h2>
    <Table head={[t.patient,t.interp,t.recipient,t.status,t.due,t.attempts]} idKey={t.select} selected={sel} pick={setSel} empty={t.empty}
-    rows={rows.map(r=>[s(r.patientId).slice(0,8),s(r.interpretation).replaceAll("_"," "),s(r.recipientId).slice(0,8),s(r.status),s(r.dueAt)||"—",s(r.attempts)])}/>
+    rows={!read?undefined:rows.map(r=>[s(r.patientId).slice(0,8),s(r.interpretation).replaceAll("_"," "),s(r.recipientId).slice(0,8),s(r.status),s(r.dueAt)||"—",s(r.attempts)])}/>
    <p>{t.m37}</p><div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button>
     <button type="button" disabled={busy} onClick={()=>void post("critical/sweep",{}).then(ok=>{if(ok)void load();})}>{t.sweep}</button></div></div>
   <div className={styles.panel}><div className={styles.grid}><Field id="lk-m" label={t.method2} value={method} onChange={setMethod}/><Field id="lk-o" label={t.outcome} value={outcome} onChange={setOutcome}/>
@@ -317,26 +332,26 @@ function Critical({t,get,post,busy,setNotice}:Props){
  </>;
 }
 function ReportScreen({t,get,post,busy,setNotice}:Props){
- const [orderId,setOrderId]=useState("");const [reports,setReports]=useState<Row[]>([]);const [results,setResults]=useState<Row[]>([]);const [sel,setSel]=useState(-1);
+ const [orderId,setOrderId]=useState("");const [reports,setReports]=useState<Row[]>([]),[read,setRead]=useState(false);const [results,setResults]=useState<Row[]>([]);const [sel,setSel]=useState(-1);
  const sequence=useRef(0),handedContext=useRef<LabContext|null>(null);
  useEffect(()=>{handedContext.current=takeLabTask("M11-S09")??handedContext.current;const context=handedContext.current;if(context){setOrderId(context.order);void load(context.order);}return()=>{sequence.current++;};},[]);
  const [f,setF]=useState({reason:"",note:"",test:"",analyte:"",kind:"QUANTITY",value:"",unit:"",at:new Date().toISOString()});
  const set=(k:keyof typeof f)=>(v:string)=>setF(x=>({...x,[k]:v}));
  const load=useCallback(async(initial?:string)=>{
-  const id=(initial??orderId).toLowerCase();if(!uuid.test(id))return;const request=++sequence.current;setReports([]);setResults([]);setSel(-1);
+  const id=(initial??orderId).toLowerCase();if(!uuid.test(id))return;const request=++sequence.current;setReports([]);setResults([]);setRead(false);setSel(-1);
   const r=await get<{reports:Row[]}>("orders/"+id+"/reports");if(request!==sequence.current||!r||!Array.isArray(r.reports))return;
-  const x=await get<{results:Row[]}>("orders/"+id+"/results");if(request===sequence.current&&x&&Array.isArray(x.results)){setReports(r.reports);setResults(x.results.filter(y=>y.status==="VERIFIED"));handedContext.current=null;}
+  const x=await get<{results:Row[]}>("orders/"+id+"/results");if(request===sequence.current&&x&&Array.isArray(x.results)){setReports(r.reports);setRead(true);setResults(x.results.filter(y=>y.status==="VERIFIED"));handedContext.current=null;}
  },[get,orderId]);
  const latest=reports.length?reports[reports.length-1]:null;
  return <><TaskReturn t={t} order={orderId}/>
-  <div className={styles.panel}><div className={styles.grid}><Field id="lm-ord" label={t.order} value={orderId} onChange={value=>{handedContext.current=null;sequence.current++;setOrderId(value);setReports([]);setResults([]);setSel(-1);}}/></div>
+  <div className={styles.panel}><div className={styles.grid}><Field id="lm-ord" label={t.order} value={orderId} onChange={value=>{handedContext.current=null;sequence.current++;setOrderId(value);setReports([]);setResults([]);setRead(false);setSel(-1);}}/></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button></div></div>
   <div className={styles.panel}><h2>{t.reports}</h2>
-   <Table head={["v",t.status,t.reasonCode,"M31"]} empty={t.empty} rows={reports.map(r=>[s(r.reportVersion),s(r.releasedAt),s(r.amendmentReasonCode)||"—",s(r.m31DocumentId)?s(r.m31DocumentId).slice(0,8)+" v"+s(r.m31DocumentVersion):"—"])}/>
+   <Table head={["v",t.status,t.reasonCode,"M31"]} empty={t.empty} rows={!read?undefined:reports.map(r=>[s(r.reportVersion),s(r.releasedAt),s(r.amendmentReasonCode)||"—",s(r.m31DocumentId)?s(r.m31DocumentId).slice(0,8)+" v"+s(r.m31DocumentVersion):"—"])}/>
    <p>{t.original}</p></div>
   <div className={styles.panel}><h2>{t.results}</h2>
    <Table head={[t.test,t.analyte,t.value,t.unit,t.interp]} idKey={t.select} selected={sel} pick={setSel} empty={t.empty}
-    rows={results.map(r=>[s(r.testCode),s(r.analyteCode),s(r.valueNumeric??r.valueText),s(r.unit),s(r.interpretation)==="NOT_EVALUATED"?t.notEvaluated:s(r.interpretation).replaceAll("_"," ")])}/>
+    rows={!read?undefined:results.map(r=>[s(r.testCode),s(r.analyteCode),(r.valueKind==="NOT_PERFORMED"?t.notPerformed+": ":"")+s(r.valueNumeric??r.valueText),s(r.unit),s(r.interpretation)==="NOT_EVALUATED"?t.notEvaluated:s(r.interpretation).replaceAll("_"," ")])}/>
    <div className={styles.grid}><Field id="lm-val" label={t.value} value={f.value} onChange={set("value")}/><Field id="lm-unit" label={t.unit} value={f.unit} onChange={set("unit")}/>
     <Field id="lm-rs" label={t.reasonCode} value={f.reason} onChange={set("reason")}/><Field id="lm-note" label={t.note} value={f.note} onChange={set("note")}/></div>
    <div className={styles.actions}>

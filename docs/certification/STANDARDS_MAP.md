@@ -1,4 +1,4 @@
-# SYNQORIA standards map (certification-readiness)
+# MEDICURIA standards map (certification-readiness)
 
 **Engineering evidence is not certification.** Nothing in this repository, including this map, the generated traceability matrix, the SBOMs or the
 dependency audit, constitutes or claims IEC 62304 / IEC 82304-1 conformity, an ISO 14971 risk-management file, ISO/IEC 27001 certification, OWASP ASVS
@@ -18,7 +18,7 @@ Hazard log skeleton: `docs/certification/HAZARD_LOG.md`.
 
 | Clause area | Exists in repo | Missing | Who |
 |---|---|---|---|
-| Software safety classification (62304 4.3) | Hazard register in `docs/authority/SYNQORIA_Platform_Architecture_v2.1.md` s22.3 (H01-H10); `docs/certification/HAZARD_LOG.md` skeleton | Per-software-item class A/B/C assignment, rationale and review; intended-use statement and qualification (is each module a medical device?) | H (clinical safety officer, regulatory affairs), R (qualification decision) |
+| Software safety classification (62304 4.3) | Hazard register in `docs/authority/MEDICURIA_Platform_Architecture_v2.1.md` s22.3 (H01-H10); `docs/certification/HAZARD_LOG.md` skeleton | Per-software-item class A/B/C assignment, rationale and review; intended-use statement and qualification (is each module a medical device?) | H (clinical safety officer, regulatory affairs), R (qualification decision) |
 | Development planning (5.1) | `docs/authority/*`, `docs/quality/MODULE_ACCEPTANCE_POLICY.md`, `registers/phases.json`, `AGENTS.md`, per-module `docs/program/mega600/*` | Formal Software Development Plan (standards, tools, configuration management, problem resolution); QMS (ISO 13485) around it | H |
 | Requirements analysis (5.2) | `registers/canonical-modules.json`, `canonical-screens.json`, acceptance registers (every module carries `missingFullSpecExtraction: true`, i.e. extraction is explicitly incomplete) | Complete requirements extraction, user-needs vs software-requirements split, risk-control requirements derived from the hazard log | E + H (clinical owner approval) |
 | Architecture / detailed design (5.3, 5.4) | `docs/authority` architecture v2.1, `docs/engineering/*`, OpenAPI under `contracts/openapi/`, SQL migrations with RLS | SOUP-aware architecture with segregation rationale per safety class; design review records | E + H |
@@ -77,8 +77,8 @@ An ISMS (scope, policy, risk assessment, Statement of Applicability, internal au
 
 | Standard | Exists | Missing | Who |
 |---|---|---|---|
-| HL7 FHIR R4 | M35 partner-integration control plane (`services/integration-management-core`, `contracts/openapi/synqoria-m35-integrations-v1.yaml`), outbox/inbox event contracts; architecture s28 R18 expects pinned FHIR packages | No FHIR resource server or mapper (no Patient/Encounter/Observation resources, CapabilityStatement, profile validation, terminology binding to SNOMED/LOINC/ICD) | E (build), V (partner profiles), H (terminology licences) |
-| HL7 v2 (ADT / ORU / ORM) | M04 ADT workflow contract (`contracts/openapi/synqoria-m04-adt-workflow-v1.json`) as an internal API only | No v2 parser / MLLP endpoint, message profiles, ACK/NACK handling or conformance statement | E, V |
+| HL7 FHIR R4 | M35 partner-integration control plane (`services/integration-management-core`, `contracts/openapi/medicuria-m35-integrations-v1.yaml`), outbox/inbox event contracts; architecture s28 R18 expects pinned FHIR packages | No FHIR resource server or mapper (no Patient/Encounter/Observation resources, CapabilityStatement, profile validation, terminology binding to SNOMED/LOINC/ICD) | E (build), V (partner profiles), H (terminology licences) |
+| HL7 v2 (ADT / ORU / ORM) | M04 ADT workflow contract (`contracts/openapi/medicuria-m04-adt-workflow-v1.json`) as an internal API only | No v2 parser / MLLP endpoint, message profiles, ACK/NACK handling or conformance statement | E, V |
 | DICOM | Gated imaging module M12 (dossier / code-map under `docs/program/mega600/`), no implementation | No C-STORE / QIDO-RS / WADO-RS, DICOM conformance statement, PACS/VNA integration, de-identification profile | V (PACS), E, H |
 | Conformance evidence | none | Connectathon / partner certification, conformance statements, interoperability test reports | V, R (national eHealth bodies) |
 
@@ -86,7 +86,7 @@ An ISMS (scope, policy, risk assessment, Statement of Applicability, internal au
 
 | Exists | Missing | Who |
 |---|---|---|
-| Consent and proxy model (architecture s23.2); `services/privacy-core` V001-V003 (consent governance, evidence revocation, retention / erasure / legal hold); `contracts/openapi/synqoria-m32-privacy-v1.yaml`; M32 PG18 workflow; break-glass M33; audit M34 incl. legal hold; document retention catalogue (operations-core V071) | Lawful-basis register and ROPA, DPIA, DPO appointment, end-to-end data-subject-request procedures (access, portability, rectification, erasure including backup propagation), cross-border transfer assessment, breach-notification process, legally approved retention schedules, processor agreements, jurisdiction mapping | H (DPO, legal), R (supervisory authority) |
+| Consent and proxy model (architecture s23.2); `services/privacy-core` V001-V003 (consent governance, evidence revocation, retention / erasure / legal hold); `contracts/openapi/medicuria-m32-privacy-v1.yaml`; M32 PG18 workflow; break-glass M33; audit M34 incl. legal hold; document retention catalogue (operations-core V071) | Lawful-basis register and ROPA, DPIA, DPO appointment, end-to-end data-subject-request procedures (access, portability, rectification, erasure including backup propagation), cross-border transfer assessment, breach-notification process, legally approved retention schedules, processor agreements, jurisdiction mapping | H (DPO, legal), R (supervisory authority) |
 
 ## Items only humans, regulators or vendors can provide
 

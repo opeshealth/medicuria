@@ -26,7 +26,7 @@ test("binding never approves a template: statuses stay blank/unapproved and the 
 });
 
 test("binding endpoints exist in the M26 OpenAPI contract and are GET-only data models", () => {
-  const spec = read("contracts/openapi/synqoria-m26-nutrition-v1.yaml");
+  const spec = read("contracts/openapi/medicuria-m26-nutrition-v1.yaml");
   assert.match(spec, /\/print\/orders\/\{orderId\}:\r?\n\s+get:/);
   assert.match(spec, /\/print\/trays\/\{trayId\}:\r?\n\s+get:/);
   assert.match(spec, /issuable: \{type: boolean, enum: \[false\]\}/);

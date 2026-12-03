@@ -12,8 +12,8 @@ BATCHES=[
  ('P02-B0090',['python','tests/test_v270_browser.py','P02-B0090'],'responsive fixed mobile More disclosure, safe scrolling and focus; Chromium static specimen'),
  ('P02-B0091',['python','tests/test_v270_shell_sources.py','Shell.test_locale_propagation','-v'],'EN/FR URL propagation between three web shells without persisting clinical state'),
  ('P02-B0092',['python','tests/test_v270_browser.py','P02-B0092'],'Chromium nine-width French, 200% typography, locked action and four mobile destinations; static specimen'),
- ('P05-B0062',['java','-ea','-cp','/tmp/synqoria-v27-classes','org.synqoria.registration.V270EvidenceReconciliationTest','P05-B0062'],'tenant/facility scoped event-audit-outbox integrity reconciliation; mock JDBC'),
- ('P05-B0063',['java','-ea','-cp','/tmp/synqoria-v27-classes','org.synqoria.registration.V270EvidenceReconciliationTest','P05-B0063'],'serializable tenant/facility reviewer command replay preflight; mock JDBC only'),
+ ('P05-B0062',['java','-ea','-cp','/tmp/medicuria-v27-classes','org.medicuria.registration.V270EvidenceReconciliationTest','P05-B0062'],'tenant/facility scoped event-audit-outbox integrity reconciliation; mock JDBC'),
+ ('P05-B0063',['java','-ea','-cp','/tmp/medicuria-v27-classes','org.medicuria.registration.V270EvidenceReconciliationTest','P05-B0063'],'serializable tenant/facility reviewer command replay preflight; mock JDBC only'),
 ]
 def main():
  outdir=ROOT/'evidence/batches';outdir.mkdir(exist_ok=True,parents=True);results=[]

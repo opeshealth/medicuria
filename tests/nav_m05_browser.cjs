@@ -3,14 +3,14 @@
 // Drives system Chrome through the deploy/synthetic e2e stack: shell group -> module -> screen clicks, deep link, refresh,
 // Back/Forward, single active item and breadcrumb, M04 -> M05 journey with persisted readback, next-task hand-off, unsaved-change
 // guard, role refusal, expired session, offline, EN/FR and a mobile viewport. Each case reports PASS, FAIL or BLOCKED with its reason.
-// Start an isolated stack with SYNQORIA_M05_TEST_CHARTER=1 before running node tests/nav_m05_browser.cjs [--lang en|fr|both].
+// Start an isolated stack with MEDICURIA_M05_TEST_CHARTER=1 before running node tests/nav_m05_browser.cjs [--lang en|fr|both].
 const path = require("node:path");
 const fs = require("node:fs");
 const { execFileSync } = require("node:child_process");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
 
-const WEB_PORT = process.env.SYNQORIA_SYNTHETIC_WEB_PORT || "13443";
-const OIDC_PORT = process.env.SYNQORIA_SYNTHETIC_OIDC_PORT || "13444";
+const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
+const OIDC_PORT = process.env.MEDICURIA_SYNTHETIC_OIDC_PORT || "13444";
 const WEB = `https://web-synthetic.test:${WEB_PORT}`;
 const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const OUT = process.env.E2E_OUT || path.join(process.cwd(), "nav-m05-results");
@@ -24,7 +24,7 @@ const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
 function sql(db, q) {
   return execFileSync("docker", [...COMPOSE, "exec", "-T", "postgres", "sh", "-c",
-    `PGPASSWORD=$(cat /run/synqoria/postgres_password) psql -U postgres -d ${db} -At -v ON_ERROR_STOP=1 -c "${q}"`], { encoding: "utf8" }).trim();
+    `PGPASSWORD=$(cat /run/medicuria/postgres_password) psql -U postgres -d ${db} -At -v ON_ERROR_STOP=1 -c "${q}"`], { encoding: "utf8" }).trim();
 }
 class Blocked extends Error {}
 const results = [];
@@ -120,8 +120,8 @@ async function csrfPost(page, url, body) {
 // The synthetic patient's disclosure directive, through the real M32 create/verify/activate API with three separate synthetic actors (as tests/e2e_synthetic_browser.cjs
 // does). Only the authority evidence row is seeded by the stack; without an active directive every encounter read is refused, which is the correct consent behaviour.
 async function directive(page) {
-  if (sql("privacy_synthetic_test", "SELECT count(*) FROM synqoria_privacy.directives WHERE status='ACTIVE'") !== "0") return "already active";
-  const [subjectRef, evidenceId] = sql("privacy_synthetic_test", "SELECT subject_ref||'|'||proof_id FROM synqoria_privacy.authority_evidence LIMIT 1").split("|");
+  if (sql("privacy_synthetic_test", "SELECT count(*) FROM medicuria_privacy.directives WHERE status='ACTIVE'") !== "0") return "already active";
+  const [subjectRef, evidenceId] = sql("privacy_synthetic_test", "SELECT subject_ref||'|'||proof_id FROM medicuria_privacy.authority_evidence LIMIT 1").split("|");
   const answer = (name, r, want) => { if (r.status !== want) throw new Blocked(`directive ${name} answered ${r.status}`); return JSON.parse(r.text); };
   await signIn(page, "directivemaker");
   const d = answer("create", await csrfPost(page, "/api/privacy/proxy/directives", { subjectRef, purpose: "SYNTHETIC_E2E_CARE", recipient: "SYNTHETIC_CARE_TEAM", operation: "READ", effectiveAt: new Date(Date.now() - 60000).toISOString(), expiresAt: new Date(Date.now() + 7 * 864e5).toISOString() }), 201);
@@ -133,7 +133,7 @@ async function directive(page) {
 }
 // Encounter from the M04 screens (worklist provisioning, check-in, activation): the linked journey into M05.
 async function encounterFromM04(page, lang) {
-  const patient = sql("privacy_synthetic_test", "SELECT subject_ref FROM synqoria_privacy.authority_evidence LIMIT 1");
+  const patient = sql("privacy_synthetic_test", "SELECT subject_ref FROM medicuria_privacy.authority_evidence LIMIT 1");
   if (!patient) throw new Blocked("no seeded synthetic patient");
   await signIn(page, "wardclerk");
   await page.goto(WEB + "/workforce/clinical/M04-S01", { waitUntil: "domcontentloaded" });
@@ -200,7 +200,7 @@ async function journey(page, lang, ctx) {
   if ((await saved).status() !== 200) throw new Error("note.title_draft refused");
   await main.locator('[data-clinical-status="ready"]').waitFor({ timeout: 15000 });
   // Persisted readback through the database (admin read of the case row) and through the next screen's own GET.
-  if (sql("clinical_synthetic_test", `SELECT count(*) FROM synqoria_longitudinal_cases_quarantine WHERE patient_id='${ctx.patient}' AND encounter_id='${ctx.encounter}'`) !== "1") throw new Error("case row not in database");
+  if (sql("clinical_synthetic_test", `SELECT count(*) FROM medicuria_longitudinal_cases_quarantine WHERE patient_id='${ctx.patient}' AND encounter_id='${ctx.encounter}'`) !== "1") throw new Error("case row not in database");
   const read = awaitResponse(page, r => new URL(r.url()).pathname.endsWith(`/notes/${noteId}`) && r.request().method() === "GET");
   await main.locator('[data-m05-target="M05-S04"]').click();
   await assertActive(page, "M05-S04", lang);
@@ -209,7 +209,7 @@ async function journey(page, lang, ctx) {
   const s04 = page.locator('main[data-real-screen-id="M05-S04"]');
   await s04.locator('[data-clinical-status="ready"]').waitFor({ timeout: 15000 });
   if ((await s04.locator("#note-id").inputValue()) !== noteId) throw new Error("note context not carried to S04");
-  if (await page.evaluate(() => sessionStorage.getItem("synqoria.m05.taskContext"))) throw new Error("hand-off not consumed");
+  if (await page.evaluate(() => sessionStorage.getItem("medicuria.m05.taskContext"))) throw new Error("hand-off not consumed");
   await s04.locator('[data-m05-target="M05-S05"]').click();
   await assertActive(page, "M05-S05", lang);
   const s05 = page.locator('main[data-real-screen-id="M05-S05"]');

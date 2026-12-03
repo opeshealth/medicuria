@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {ops001PublicStatusResponse,ops001ServerAction,ops001RuntimeStatus,
  installOps001VerifiedRuntime,Ops001RuntimeInstallationError}
  from "../apps/web/lib/ops001-runtime-bridge.mjs";
-const req=(method="GET")=>new Request("https://staff.synqoria.org/api/auth/status",{method});
+const req=(method="GET")=>new Request("https://staff.medicuria.org/api/auth/status",{method});
 test("OPS001 without verified server installation denies all sensitive routes",async()=>{
  assert.deepEqual(ops001RuntimeStatus(),{ready:false});
  const status=ops001PublicStatusResponse();
@@ -27,7 +27,7 @@ test("OPS001 request/user-provided fake identity implementation cannot bootstrap
    logout:async()=>new Response(null,{status:204})},
   authorize:async()=>true,
   auditWriter:{append:async()=>true}
- },{SYNQORIA_RUNTIME_MODE:"production"}),Ops001RuntimeInstallationError);
+ },{MEDICURIA_RUNTIME_MODE:"production"}),Ops001RuntimeInstallationError);
  assert.equal(ops001RuntimeStatus().ready,false);
 });
 test("OPS001 unsupported methods do not trigger a non-existent privileged action",async()=>{

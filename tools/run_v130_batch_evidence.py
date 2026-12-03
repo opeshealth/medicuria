@@ -2,20 +2,20 @@
 from pathlib import Path
 import subprocess,json,datetime
 root=Path(__file__).resolve().parents[1]
-java=['java','-ea','-cp','/mnt/data/synqoria_v013_test_classes','org.synqoria.registration.V130RegistrationSafetyTest']
+java=['java','-ea','-cp','/mnt/data/medicuria_v013_test_classes','org.medicuria.registration.V130RegistrationSafetyTest']
 node=['node','--test']
 source=['python','tests/test_v130_registration_source.py']
 work=[
- ('P05-B0006',[java+['P05-B0006']],['services/clinical-core/src/main/java/org/synqoria/registration/RegistrationFingerprint.java']),
- ('P05-B0007',[java+['P05-B0007']],['services/clinical-core/src/main/java/org/synqoria/registration/RegistrationCommandIssuer.java']),
- ('P05-B0008',[java+['P05-B0008']],['services/clinical-core/src/main/java/org/synqoria/registration/RegistrationReviewPermit.java']),
- ('P05-B0009',[java+['P05-B0009']],['services/clinical-core/src/main/java/org/synqoria/registration/RegistrationReplayDecision.java']),
- ('P05-B0010',[java+['P05-B0010'],source],['services/clinical-core/src/main/java/org/synqoria/registration/DuplicateCandidateQuery.java','services/clinical-core/db/migration/V006__identity_lookup_quarantine.sql']),
- ('P04-B0012',[java+['P04-B0012']],['services/clinical-core/src/main/java/org/synqoria/facility/ScopedDbTransaction.java']),
+ ('P05-B0006',[java+['P05-B0006']],['services/clinical-core/src/main/java/org/medicuria/registration/RegistrationFingerprint.java']),
+ ('P05-B0007',[java+['P05-B0007']],['services/clinical-core/src/main/java/org/medicuria/registration/RegistrationCommandIssuer.java']),
+ ('P05-B0008',[java+['P05-B0008']],['services/clinical-core/src/main/java/org/medicuria/registration/RegistrationReviewPermit.java']),
+ ('P05-B0009',[java+['P05-B0009']],['services/clinical-core/src/main/java/org/medicuria/registration/RegistrationReplayDecision.java']),
+ ('P05-B0010',[java+['P05-B0010'],source],['services/clinical-core/src/main/java/org/medicuria/registration/DuplicateCandidateQuery.java','services/clinical-core/db/migration/V006__identity_lookup_quarantine.sql']),
+ ('P04-B0012',[java+['P04-B0012']],['services/clinical-core/src/main/java/org/medicuria/facility/ScopedDbTransaction.java']),
  ('P02-B0030',[node+['--test-name-pattern=P02-B0030','packages/ux-core/tests/v130-intake.test.cjs']],['packages/ux-core/src/registration-draft-session.ts']),
  ('P02-B0031',[node+['--test-name-pattern=P02-B0031','packages/ux-core/tests/v130-intake.test.cjs'],source],['packages/ux-core/src/registration-error-copy.ts','apps/web/app/workforce/patients/new/page.tsx']),
  ('P02-B0032',[node+['--test-name-pattern=P02-B0032','packages/ux-core/tests/v130-intake.test.cjs'],source],['packages/ux-core/src/registration-native-model.ts','apps/staff-mobile/RegistrationPreview.tsx']),
- ('P01-B0029',[['python','tests/test_v130_registration_contract.py']],['contracts/openapi/synqoria-registration-draft.yaml'])
+ ('P01-B0029',[['python','tests/test_v130_registration_contract.py']],['contracts/openapi/medicuria-registration-draft.yaml'])
 ]
 results=[]
 for ident,commands,files in work:

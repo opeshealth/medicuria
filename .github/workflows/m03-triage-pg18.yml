@@ -2,22 +2,22 @@ name: M03 triage - Java25 / PostgreSQL18.6 / FORCE RLS restricted runtime role (
 on:
   pull_request:
     paths:
-      - 'services/clinical-core/src/main/java/org/synqoria/triage/**'
-      - 'services/clinical-core/src/it/java/org/synqoria/triage/**'
-      - 'services/clinical-core/src/it/java/org/synqoria/registration/EmergencyIntakePgIntegrationTest.java'
-      - 'services/clinical-core/src/it/java/org/synqoria/registration/TriageArrivalGatePgIntegrationTest.java'
-      - 'services/clinical-core/src/it/java/org/synqoria/registration/TriageEvidenceGatePgIntegrationTest.java'
-      - 'services/clinical-core/src/main/java/org/synqoria/registration/**'
+      - 'services/clinical-core/src/main/java/org/medicuria/triage/**'
+      - 'services/clinical-core/src/it/java/org/medicuria/triage/**'
+      - 'services/clinical-core/src/it/java/org/medicuria/registration/EmergencyIntakePgIntegrationTest.java'
+      - 'services/clinical-core/src/it/java/org/medicuria/registration/TriageArrivalGatePgIntegrationTest.java'
+      - 'services/clinical-core/src/it/java/org/medicuria/registration/TriageEvidenceGatePgIntegrationTest.java'
+      - 'services/clinical-core/src/main/java/org/medicuria/registration/**'
       - 'services/clinical-core/db/**'
       - 'services/clinical-core/pom.xml'
       - '.github/workflows/m03-triage-pg18.yml'
-      - 'contracts/openapi/synqoria-m03-acuity-policy-v1.yaml'
+      - 'contracts/openapi/medicuria-m03-acuity-policy-v1.yaml'
       - 'tests/test_m03_acuity_policy_contract.py'
       - 'tests/test_m03_queue_annotations_contract.py'
-      - 'contracts/openapi/synqoria-m03-queue-annotations-v1.yaml'
+      - 'contracts/openapi/medicuria-m03-queue-annotations-v1.yaml'
       - 'tests/m03_connected_screens_web.test.mjs'
       - 'apps/web/lib/triage-connected.mjs'
-      - 'contracts/openapi/synqoria-m03-emergency-intake-v1.yaml'
+      - 'contracts/openapi/medicuria-m03-emergency-intake-v1.yaml'
       - 'tests/test_m03_emergency_intake_contract.py'
       - 'tests/m03_emergency_intake_web.test.mjs'
       - 'apps/web/lib/triage-emergency-intake.mjs'
@@ -25,28 +25,31 @@ on:
   push:
     branches: [main]
     paths:
-      - 'services/clinical-core/src/main/java/org/synqoria/triage/**'
-      - 'services/clinical-core/src/it/java/org/synqoria/triage/**'
-      - 'services/clinical-core/src/it/java/org/synqoria/registration/EmergencyIntakePgIntegrationTest.java'
-      - 'services/clinical-core/src/it/java/org/synqoria/registration/TriageArrivalGatePgIntegrationTest.java'
-      - 'services/clinical-core/src/it/java/org/synqoria/registration/TriageEvidenceGatePgIntegrationTest.java'
-      - 'services/clinical-core/src/main/java/org/synqoria/registration/**'
+      - 'services/clinical-core/src/main/java/org/medicuria/triage/**'
+      - 'services/clinical-core/src/it/java/org/medicuria/triage/**'
+      - 'services/clinical-core/src/it/java/org/medicuria/registration/EmergencyIntakePgIntegrationTest.java'
+      - 'services/clinical-core/src/it/java/org/medicuria/registration/TriageArrivalGatePgIntegrationTest.java'
+      - 'services/clinical-core/src/it/java/org/medicuria/registration/TriageEvidenceGatePgIntegrationTest.java'
+      - 'services/clinical-core/src/main/java/org/medicuria/registration/**'
       - 'services/clinical-core/db/**'
       - 'services/clinical-core/pom.xml'
       - '.github/workflows/m03-triage-pg18.yml'
-      - 'contracts/openapi/synqoria-m03-acuity-policy-v1.yaml'
+      - 'contracts/openapi/medicuria-m03-acuity-policy-v1.yaml'
       - 'tests/test_m03_acuity_policy_contract.py'
       - 'tests/test_m03_queue_annotations_contract.py'
-      - 'contracts/openapi/synqoria-m03-queue-annotations-v1.yaml'
+      - 'contracts/openapi/medicuria-m03-queue-annotations-v1.yaml'
       - 'tests/m03_connected_screens_web.test.mjs'
       - 'apps/web/lib/triage-connected.mjs'
-      - 'contracts/openapi/synqoria-m03-emergency-intake-v1.yaml'
+      - 'contracts/openapi/medicuria-m03-emergency-intake-v1.yaml'
       - 'tests/test_m03_emergency_intake_contract.py'
       - 'tests/m03_emergency_intake_web.test.mjs'
       - 'apps/web/lib/triage-emergency-intake.mjs'
       - 'apps/web/components/triage/EmergencyIntakeWorkbench.tsx'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   triage-pg18:
     name: M03 triage over HTTP handlers -> coordinator -> JDBC -> PostgreSQL 18.6 as a restricted non-owner NOBYPASSRLS role
@@ -73,27 +76,27 @@ jobs:
       - name: Disposable PostgreSQL18.6, restricted roles, V001-V0xx then the R-overlays
         run: |
           set -euo pipefail
-          docker run -d --name synqoria-m03-pg -e POSTGRES_PASSWORD=cc-ci-admin -e POSTGRES_DB=cc_ci -p 127.0.0.1:5432:5432 postgres:18.6
+          docker run -d --name medicuria-m03-pg -e POSTGRES_PASSWORD=cc-ci-admin -e POSTGRES_DB=cc_ci -p 127.0.0.1:5432:5432 postgres:18.6
           for i in $(seq 1 60); do
-            docker exec synqoria-m03-pg psql -U postgres -d cc_ci -Atc 'SELECT 1' 2>/dev/null | grep -qx 1 && break
+            docker exec medicuria-m03-pg psql -U postgres -d cc_ci -Atc 'SELECT 1' 2>/dev/null | grep -qx 1 && break
             sleep 1
           done
-          for role in synqoria_clinical_runtime synqoria_outbox_dispatcher; do
-            docker exec synqoria-m03-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE $role LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
+          for role in medicuria_clinical_runtime medicuria_outbox_dispatcher; do
+            docker exec medicuria-m03-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE $role LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
           done
           for migration in services/clinical-core/db/migration/V0*.sql services/clinical-core/db/runtime-authority/R0*.sql; do
-            docker exec -i synqoria-m03-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -q < "$migration"
+            docker exec -i medicuria-m03-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -q < "$migration"
           done
       - name: M03 triage PostgreSQL integration tests (restricted role)
         working-directory: services/clinical-core
         env:
-          SYNQORIA_CC_PG_TEST: '1'
-          SYNQORIA_CC_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
-          SYNQORIA_CC_TEST_DB_USER: synqoria_clinical_runtime
-          SYNQORIA_CC_TEST_DB_PASSWORD: cc-ci-only
-          SYNQORIA_CC_TEST_ADMIN_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
-          SYNQORIA_CC_TEST_ADMIN_USER: postgres
-          SYNQORIA_CC_TEST_ADMIN_PASSWORD: cc-ci-admin
+          MEDICURIA_CC_PG_TEST: '1'
+          MEDICURIA_CC_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
+          MEDICURIA_CC_TEST_DB_USER: medicuria_clinical_runtime
+          MEDICURIA_CC_TEST_DB_PASSWORD: cc-ci-only
+          MEDICURIA_CC_TEST_ADMIN_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
+          MEDICURIA_CC_TEST_ADMIN_USER: postgres
+          MEDICURIA_CC_TEST_ADMIN_PASSWORD: cc-ci-admin
         run: mvn -B -ntp test -Dtest=TriagePgIntegrationTest,TriageAcuityPolicyPgIntegrationTest,EmergencyIntakePgIntegrationTest,EmergencyIntakeHttpPgIntegrationTest,TriageSyntheticFlowPgIntegrationTest,TriageArrivalGatePgIntegrationTest,TriageEvidenceGatePgIntegrationTest,TriageCoordinatorGateMandatoryTest
       - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
         run: python3 tools/assert_surefire_ran.py services/clinical-core/target/surefire-reports --required tools/pg_required/m03-triage.txt --allow tools/pg_skip_allowlist.txt

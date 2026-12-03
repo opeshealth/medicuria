@@ -8,8 +8,8 @@ on:
       - 'apps/web/app/workforce/clinical/**'
       - 'tests/m37_notifications_web.test.mjs'
       - 'tests/test_m37_notification_openapi_parity.py'
-      - 'contracts/openapi/synqoria-m37-notification-delivery-v1.json'
-      - 'services/operations-core/src/main/java/org/synqoria/operations/NotificationDeliveryApi.java'
+      - 'contracts/openapi/medicuria-m37-notification-delivery-v1.json'
+      - 'services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryApi.java'
       - '.github/workflows/m37-notifications-web.yml'
   pull_request:
     paths:
@@ -18,11 +18,14 @@ on:
       - 'apps/web/app/workforce/clinical/**'
       - 'tests/m37_notifications_web.test.mjs'
       - 'tests/test_m37_notification_openapi_parity.py'
-      - 'contracts/openapi/synqoria-m37-notification-delivery-v1.json'
-      - 'services/operations-core/src/main/java/org/synqoria/operations/NotificationDeliveryApi.java'
+      - 'contracts/openapi/medicuria-m37-notification-delivery-v1.json'
+      - 'services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryApi.java'
       - '.github/workflows/m37-notifications-web.yml'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   m37-contract:
     runs-on: ubuntu-latest

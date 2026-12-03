@@ -1,4 +1,4 @@
-# SYNQORIA v0.61.0 — M04/M05/M06 authenticated HTTP vertical slice
+# MEDICURIA v0.61.0 — M04/M05/M06 authenticated HTTP vertical slice
 
 **Status:** implementation + synthetic loopback integration tests; **not** production qualified, not certified.
 
@@ -8,7 +8,7 @@
 - `LongitudinalStrictJson.java` is a purpose-built, size-bounded, duplicate-rejecting JSON decoder. It refuses actor/tenant/facility evidence from client bodies; command ID, revision, operation and `inputs` are the only allowed root fields. It is not a general JSON library.
 - `LongitudinalHttpHandler.java` is an **opt-in** HTTP boundary using injected `BearerAdmission` and server-side `ClinicalEvidenceSource`; exact scoped paths only, no credential cookies or tenant headers, `Cache-Control: no-store`, error-suppressed clinical existence and explicit stale-revision responses. It does not install a real production servlet/router/OIDC/RLS adapter.
 - `packages/ux-core/src/longitudinal-client.ts` provides a typed, in-memory-token staff transport with offline prohibition, cancellation/scope-switch fences, response-envelope privacy checks and strict read-model decoders. No live Next.js or Expo builds were executed.
-- `contracts/openapi/synqoria-m040506-restricted-v1.json` is the versioned, authenticated command/read contract with no client-authoritative actor scope.
+- `contracts/openapi/medicuria-m040506-restricted-v1.json` is the versioned, authenticated command/read contract with no client-authoritative actor scope.
 - `LongitudinalHttpBoundaryTest.java` uses a **synthetic** trusted session and in-test atomic store, running against a live loopback HTTP server. This is not real OIDC, a deployed API, PostgreSQL or clinical certification.
 
 ## Evidence, changed files and batches

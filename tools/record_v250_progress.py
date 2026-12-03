@@ -36,7 +36,7 @@ for x in report['results']:
   'clinical_screen_implementation':False,'integration_tested':False,'independently_reviewed':False,'clinically_reviewed':False,'accepted':False,'external_certification':False})
 ledger['version']='0.25.0';ledger['next_batch']='P05-B0027 BLOCKED live PostgreSQL + restricted role/RLS. Next unblocked: P01-B0036 application build reproducibility or P02-B0086 accessible mobile app validation.'
 ledger['release_status']='NOT_CERTIFIED'
-ledger['merge_provenance']={'source':'SYNQORIA_v0.24.0_cumulative.zip','source_manifest_verified':True,'batch_evidence':'evidence/batches/P01-P02-P05-v250-ten-batches.json','clinical_release':'DENIED'}
+ledger['merge_provenance']={'source':'MEDICURIA_v0.24.0_cumulative.zip','source_manifest_verified':True,'batch_evidence':'evidence/batches/P01-P02-P05-v250-ten-batches.json','clinical_release':'DENIED'}
 write('registers/batch-ledger.json',ledger)
 phases=read('registers/phases.json');phases['version']='0.25.0';phases['checkpoint']='v0.25.0'
 for p in phases['phases']:

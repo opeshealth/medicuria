@@ -1,6 +1,6 @@
--- SYNQORIA V051 - PLATFORM patient_safety_state (architecture v2.1 sections 7 and 22.1; hazards H03, H04; test R01). [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
+-- MEDICURIA V051 - PLATFORM patient_safety_state (architecture v2.1 sections 7 and 22.1; hazards H03, H04; test R01). [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
 -- One shared safety row per (tenant, patient), the versioned rule-input registry, the append-only revision log, the current per-input state used by the
--- snapshot reader, and a hash-chained command audit. M07/M08/M09/M13 consume this through org.synqoria.safety.PatientSafetyState; none keeps a private
+-- snapshot reader, and a hash-chained command audit. M07/M08/M09/M13 consume this through org.medicuria.safety.PatientSafetyState; none keeps a private
 -- safety store. NO clinical content is authored here: the registry, freshness rules and every other governed configuration ship EMPTY, and a module that
 -- finds its configuration empty refuses to act (never "no rule = allow").
 -- Additive; authority-free (GRANT / CREATE POLICY live in db/runtime-authority/R051). Standards: HL7 FHIR R4 (state vocabulary left to modules), ISO 14971 hazard linkage.
@@ -102,7 +102,7 @@ ALTER TABLE safety_command_audit FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON safety_command_audit FROM PUBLIC;
 
 -- Governed configuration: reviewed, versioned, maker-checker, immutable once ACTIVE. EMPTY by default. Kinds are listed here; their payload schemas are
--- validated by the Java writers (org.synqoria.safety.SafetyGovernedConfig) and consumed fail-closed.
+-- validated by the Java writers (org.medicuria.safety.SafetyGovernedConfig) and consumed fail-closed.
 CREATE TABLE safety_governed_config (
  tenant_id uuid NOT NULL,
  config_kind text NOT NULL CHECK (config_kind IN ('SAFETY_INPUT_REGISTRY','SAFETY_FRESHNESS_RULES','M07_TERMINOLOGY_BINDINGS','M07_FEED_POLICY','M07_FEED_CODE_MAP')),

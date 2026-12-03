@@ -6,7 +6,7 @@
     "skipLibCheck": true,
     "allowImportingTsExtensions": true,
     "baseUrl": ".",
-    "paths": { "@synqoria/ux-core": ["../../packages/ux-core/src/index.ts"] }
+    "paths": { "@medicuria/ux-core": ["../../packages/ux-core/src/index.ts"] }
   },
   "include": ["*.ts", "*.tsx", "../../packages/mobile-runtime/src/**/*.ts", "../../packages/mobile-runtime/ui/**/*.tsx"]
 }

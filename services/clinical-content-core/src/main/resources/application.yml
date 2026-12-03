@@ -1,5 +1,5 @@
 server:
-  port: ${SYNQORIA_CONTENT_PORT:8096}
+  port: ${MEDICURIA_CONTENT_PORT:8096}
   error:
     include-message: never
     include-stacktrace: never
@@ -9,7 +9,7 @@ server:
     max-swallow-size: 8MB
 spring:
   application:
-    name: synqoria-clinical-content-core
+    name: medicuria-clinical-content-core
   servlet:
     multipart:
       enabled: false
@@ -17,9 +17,9 @@ spring:
     deserialization:
       fail-on-unknown-properties: true
   datasource:
-    url: ${SYNQORIA_CONTENT_JDBC_URL}
-    username: ${SYNQORIA_CONTENT_DB_USERNAME}
-    password: ${SYNQORIA_CONTENT_DB_PASSWORD}
+    url: ${MEDICURIA_CONTENT_JDBC_URL}
+    username: ${MEDICURIA_CONTENT_DB_USERNAME}
+    password: ${MEDICURIA_CONTENT_DB_PASSWORD}
     hikari:
       maximum-pool-size: 8
       minimum-idle: 0
@@ -27,9 +27,9 @@ spring:
   sql:
     init:
       mode: never
-synqoria:
+medicuria:
   content:
-    issuer: ${SYNQORIA_CONTENT_OIDC_ISSUER}
-    audience: ${SYNQORIA_CONTENT_OIDC_AUDIENCE}
-    db-runtime-role: ${SYNQORIA_CONTENT_DB_RUNTIME_ROLE:synqoria_content_runtime}
-    facility-zone: ${SYNQORIA_CONTENT_FACILITY_ZONE:UTC}
+    issuer: ${MEDICURIA_CONTENT_OIDC_ISSUER}
+    audience: ${MEDICURIA_CONTENT_OIDC_AUDIENCE}
+    db-runtime-role: ${MEDICURIA_CONTENT_DB_RUNTIME_ROLE:medicuria_content_runtime}
+    facility-zone: ${MEDICURIA_CONTENT_FACILITY_ZONE:UTC}

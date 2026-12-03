@@ -1,6 +1,6 @@
 # Commission the M10 published roster reader
 
-The clinical process uses the M24 published roster to check an employee's shift before certain nursing actions. The reader is implemented in [PR #479](https://github.com/exerateanalytical/synqoria/pull/479). Install an image containing that change before commissioning this integration. The nursing module's independent clinical authorization is governed by the existing `gatedModules.M10` setting.
+The clinical process uses the M24 published roster to check an employee's shift before certain nursing actions. The reader is implemented in [PR #479](https://github.com/Opesware-Technologies/medicuria/pull/479). Install an image containing that change before commissioning this integration. The nursing module's independent clinical authorization is governed by the existing `gatedModules.M10` setting.
 
 ## Site values
 
@@ -10,11 +10,11 @@ Keep credential values in the site's external secret store. Enable the existing 
 
 | Clinical environment input | Source |
 | --- | --- |
-| `SYNQORIA_M10_ROSTER_ORIGIN` | HTTPS origin from `services.hr-payroll-core.host` |
-| `SYNQORIA_M10_ROSTER_ISSUER` | The same `oidc.issuer` used by HR |
-| `SYNQORIA_M10_ROSTER_AUDIENCE` | The same `services.hr-payroll-core.oidcAudience` used by HR |
-| `SYNQORIA_M10_ROSTER_SERVICE_ACTOR_ID` | `nursingRoster.serviceActorId` |
-| `SYNQORIA_M10_ROSTER_TOKEN_DIR` | `/run/synqoria/m10-roster` |
+| `MEDICURIA_M10_ROSTER_ORIGIN` | HTTPS origin from `services.hr-payroll-core.host` |
+| `MEDICURIA_M10_ROSTER_ISSUER` | The same `oidc.issuer` used by HR |
+| `MEDICURIA_M10_ROSTER_AUDIENCE` | The same `services.hr-payroll-core.oidcAudience` used by HR |
+| `MEDICURIA_M10_ROSTER_SERVICE_ACTOR_ID` | `nursingRoster.serviceActorId` |
+| `MEDICURIA_M10_ROSTER_TOKEN_DIR` | `/run/medicuria/m10-roster` |
 
 ## Rotate and withdraw a facility credential
 

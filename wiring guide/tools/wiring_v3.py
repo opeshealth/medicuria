@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SYNQORIA v3 source-backed wiring inventory and evidence *metadata* validator.
+"""MEDICURIA v3 source-backed wiring inventory and evidence *metadata* validator.
 
 No clinical approval, live environment access or source code is inferred. Structural
 validation is not functional acceptance; runtime proof requires independent tests.
@@ -81,7 +81,7 @@ def make_manifest(module, rows, navs, workflows, root):
                          "request": {"method": "", "route": "", "role": "", "patientScope": "", "tenantCellScope": "", "idempotency": "NOT_ASSESSED"},
                          "proof": [], "reason": "", "exceptionOwner": ""}]
         })
-    return {"schemaVersion": "synqoria.wiring.v3", "moduleId": module, "owner": ownership(module) if module != "SHARED" else "p03_shared_integration",
+    return {"schemaVersion": "medicuria.wiring.v3", "moduleId": module, "owner": ownership(module) if module != "SHARED" else "p03_shared_integration",
             "sourceMainSha": "", "testedHeadSha": "", "sourceComparedWithMain": False, "fullRequirementsCrosswalkReviewed": False,
             "migrationVersionsReviewed": False, "sharedFilesLeaseReviewed": False,
             "dependencyContracts": [], "screens": screens, "crossModuleJourneys": [w["id"] for w in workflows if any(s["id"] in w.get("ids", []) for s in screens)],
@@ -136,7 +136,7 @@ def audit(args):
         m = jload(file)
         expected = [s["id"] for s in screens if s["module"] == mid]
         got = [s.get("id") for s in m.get("screens", [])]
-        if m.get("schemaVersion") != "synqoria.wiring.v3": errors.append(f"{mid}: schema version mismatch")
+        if m.get("schemaVersion") != "medicuria.wiring.v3": errors.append(f"{mid}: schema version mismatch")
         if m.get("moduleId") != mid: errors.append(f"{mid}: moduleId mismatch")
         if m.get("owner") != (ownership(mid) if mid != "SHARED" else "p03_shared_integration"): errors.append(f"{mid}: exclusive ownership mismatch")
         if len(got) != len(expected) or Counter(got) != Counter(expected): errors.append(f"{mid}: canonical screen coverage mismatch")

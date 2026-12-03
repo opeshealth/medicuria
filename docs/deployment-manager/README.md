@@ -1,8 +1,10 @@
-# SYNQORIA Enterprise Deployment Manager
+# Medicuria Enterprise Deployment Manager
 
-The SYNQORIA Enterprise Deployment Manager (SEDM) is a local administration service designed for one standalone hospital installation. It extends the existing production Helm chart, scoped migration tooling and M40 recovery tools. Run it separately from the workforce Docker demo. [Platform deployment status](../program/STATUS.md)
+The Medicuria Enterprise Deployment Manager (SEDM) is a local administration service designed for one standalone hospital installation. It extends the existing production Helm chart, scoped migration tooling and M40 recovery tools. Run it separately from the workforce Docker demo. [Platform deployment status](../program/STATUS.md)
 
 The local service and React interface support persistent wizard drafts, signed offline packaging, operation planning and a bounded Helm execution engine. A lab operator can build the tools and evaluate these operations today. Clean-server installation, the complete offline payload, production administrator federation, failover and facility commissioning remain open. [Implementation status and evidence](IMPLEMENTATION_STATUS.json)
+
+The command is `medicuriactl`. A fresh installation creates its own private operation and signing state.
 
 ## Build and run
 
@@ -11,11 +13,11 @@ The portable CLI uses Go 1.27.4, with timezone data embedded for offline Windows
 ```sh
 cd tools/deployment-manager
 go test ./...
-go build -trimpath -o bin/synqoriactl ./cmd/synqoriactl
+go build -trimpath -o bin/medicuriactl ./cmd/medicuriactl
 cd ../../apps/deployment-manager
 npm run build
 cd ../..
-tools/deployment-manager/bin/synqoriactl serve --root . --state-dir /secure/sedm-state
+tools/deployment-manager/bin/medicuriactl serve --root . --state-dir /secure/sedm-state
 ```
 
 The listener defaults to `127.0.0.1:8765`. SEDM writes a one-use bootstrap credential into a private file named on stderr. The credential expires after ten minutes. It establishes a fifteen-minute HttpOnly, SameSite=Strict session, with CSRF verification for mutations. Retrieve the credential locally as the owning OS administrator. Never place it in URLs, Git, screenshots or support bundles. The bootstrap service is intended for restricted local setup. Production administrator federation/MFA and post-commissioning administration require the approved identity integration.
@@ -25,16 +27,16 @@ The management interface has twenty installation stages and twenty-two operation
 ## CLI examples
 
 ```sh
-synqoriactl version --json
-synqoriactl doctor --json
-synqoriactl inventory --root . --json
-synqoriactl preflight --root . --config hospital.json --json
-synqoriactl plan --root . --config hospital.json --state-dir /secure/sedm-state
-synqoriactl status --state-dir /secure/sedm-state --json
-synqoriactl install --operation OPERATION_ID --root . --state-dir /secure/sedm-state --authorize-host-changes
-synqoriactl diagnostics --json
-synqoriactl support bundle --output sanitized-support.json
-synqoriactl acceptance status --json
+medicuriactl version --json
+medicuriactl doctor --json
+medicuriactl inventory --root . --json
+medicuriactl preflight --root . --config hospital.json --json
+medicuriactl plan --root . --config hospital.json --state-dir /secure/sedm-state
+medicuriactl status --state-dir /secure/sedm-state --json
+medicuriactl install --operation OPERATION_ID --root . --state-dir /secure/sedm-state --authorize-host-changes
+medicuriactl diagnostics --json
+medicuriactl support bundle --output sanitized-support.json
+medicuriactl acceptance status --json
 ```
 
 `--dry-run` on installation creates a saved plan. Executing a plan additionally requires explicit host-change authorization, an independent operation-bound signed approval, a separately trusted signed release manifest, exact values/manifest checksums and the existing chart's required production inputs. The local web server requires `--authorize-host-changes` at startup before it permits execution requests. Confirmation text in the browser cannot establish approval authority.
@@ -48,7 +50,7 @@ Check expected audit sources against active worker configuration and scoped runt
 The private state directory holds `release-trust.pub`, an independently supplied Ed25519 PKIX PEM public key, and `approval-authority.json`, containing the separate approving actor and PKIX PEM public key. Approval files are named `<operation-id>.approval`. They bind the operation ID, immutable plan digest, configuration fingerprint, independent approver and expiry of at most one hour.
 
 ```sh
-synqoriactl approval sign --state-dir /secure/sedm-state --operation OPERATION_ID \
+medicuriactl approval sign --state-dir /secure/sedm-state --operation OPERATION_ID \
   --approver APPROVED_ACTOR --key /custodied/approval-signing-key.pem \
   --output /secure/sedm-state/OPERATION_ID.approval
 ```
@@ -58,12 +60,12 @@ Use approved local key custody and a separately controlled approving identity. P
 ## Offline packages
 
 ```sh
-synqoriactl offline bundle build --input approved-release-directory \
-  --bundle synqoria-offline-bundle.tar.zst --key /custodied/release-signing-key.pem --release RELEASE
-synqoriactl offline bundle import --bundle synqoria-offline-bundle.tar.zst \
+medicuriactl offline bundle build --input approved-release-directory \
+  --bundle medicuria-offline-bundle.tar.zst --key /custodied/release-signing-key.pem --release RELEASE
+medicuriactl offline bundle import --bundle medicuria-offline-bundle.tar.zst \
   --output /staging/new-release --key /trusted/release-public-key.pem
-synqoriactl offline bundle verify --root /staging/new-release \
-  --manifest /staging/new-release/synqoria-deployment-manifest.json --key /trusted/release-public-key.pem
+medicuriactl offline bundle verify --root /staging/new-release \
+  --manifest /staging/new-release/medicuria-deployment-manifest.json --key /trusted/release-public-key.pem
 ```
 
 Packages support deterministic Zstandard/tar and gzip/tar, with an Ed25519-signed SHA-256 manifest. The complete approved OS/Kubernetes/image/provider payload remains pending. Import authenticates the manifest before extracting payload, bounds decompression and declared sizes, checks the compression footer and every artifact hash, then publishes a new private staging directory. Traversal, symlinks, duplicates, device paths and unsigned extras are refused. Package signatures establish artifact authenticity and integrity. Hospital production authorization follows its separate acceptance process.

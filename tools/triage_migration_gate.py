@@ -2,7 +2,7 @@
 from pathlib import Path
 import re
 
-TABLES=("synqoria_triage_cases_quarantine","synqoria_triage_events_quarantine","synqoria_triage_outbox_quarantine")
+TABLES=("medicuria_triage_cases_quarantine","medicuria_triage_events_quarantine","medicuria_triage_outbox_quarantine")
 
 def audit(source):
     clean='\n'.join(line.split('--')[0] for line in Path(source).read_text().splitlines())

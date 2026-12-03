@@ -1,4 +1,5 @@
 "use client";
+import {OutsideShell} from "../app-shell/ShellControls";
 import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
 import {TransferCommandsPanel} from "../encounters/EncounterCommands";
 import {RefusalState} from "../app-shell/RefusalState";
@@ -6,6 +7,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {bff,uuid} from "../../lib/clinical-bff";
+import {projectionNotice,readNotice,type BedProjection} from "../../lib/beds/projection-status";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import {CensusPanel,DispositionPanel} from "./AdtPanel";
 import {WardAdminPanel} from "./WardAdminPanel";
@@ -43,18 +45,23 @@ export function BedBoard({screen}:{screen:Screen}){
  const [wards,setWards]=useState<Ward[]>([]),[ward,setWard]=useState<string>(""),[beds,setBeds]=useState<Bed[]>([]),[bed,setBed]=useState<Bed|null>(null);
  const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState("");
+ const [source,setSource]=useState<{asOf?:string;bedProjection?:BedProjection;readAt:number}|null>(null),[tick,setTick]=useState(()=>Date.now());
  const [f,setF]=useState({encounter:"",patient:"",releaseReason:"DISCHARGED" as typeof RELEASE[number],transferReason:"BED_CHANGE" as "BED_CHANGE"|"TRANSFERRED",lookup:""});
  const current=screens.find(x=>x.id===screen)!;
  const loadBeds=useCallback(async(id:string)=>{
   const r=await bff<{beds:Bed[]}>("beds","GET","board/"+id);
-  if(r.ok){setBeds(r.data.beds);setBed(p=>r.data.beds.find(b=>b.bedId===p?.bedId)||null);}else setNotice(t.denied+r.error);
+  if(r.ok){setBeds(r.data.beds);setBed(p=>r.data.beds.find(b=>b.bedId===p?.bedId)||null);}
+  else{setBeds([]);setBed(null);setWard("");setNotice(t.denied+r.error);} // never leave an earlier bed list on screen after a failed read
  },[t.denied]);
  const load=useCallback(async()=>{
-  const r=await bff<{wards:Ward[]}>("beds","GET","occupancy");
-  if(r.ok){setWards(r.data.wards);setState("ready");}
-  else{setWards([]);setNotice(r.error);setState(r.status===401?"signin":r.status===403?"forbidden":"error");}
+  const r=await bff<{wards:Ward[];asOf?:string;bedProjection?:BedProjection}>("beds","GET","occupancy");
+  if(r.ok){const readAt=Date.now();setWards(r.data.wards);setSource({asOf:r.data.asOf,bedProjection:r.data.bedProjection,readAt});setTick(readAt);setState("ready");}
+  else{setWards([]);setWard("");setBeds([]);setBed(null);setSource(null);setNotice(r.error);setState(r.status===401?"signin":r.status===403?"forbidden":"error");}
  },[]);
  useEffect(()=>{void load();},[load]);
+ useEffect(()=>{const id=setInterval(()=>setTick(Date.now()),15000);return()=>clearInterval(id);},[]);
+ const refresh=async()=>{await load();if(ward)await loadBeds(ward);};
+ const feed=source&&projectionNotice(source.bedProjection,lang),read=source&&readNotice(source.asOf,source.readAt,tick,lang);
  const chooseWard=async(id:string)=>{setWard(id);setBed(null);setBeds([]);if(id)await loadBeds(id);};
  const run=async(route:string,body:object)=>{
   if(busy)return;setBusy(true);setNotice("");
@@ -79,15 +86,18 @@ export function BedBoard({screen}:{screen:Screen}){
  };
  return <main className={styles.root} lang={lang} data-screen-id={screen}>
   <div className={styles.head}><div><h1>{current[lang]}</h1></div>
-   <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
+   <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.warning}</p>
   <nav className={styles.nav} data-workspace-peer-navigation aria-label={lang==="fr"?"Gestion des lits":"Bed management"}>{screens.map(s=><Link key={s.id} data-screen-id={s.id} href={"/workforce/clinical/"+s.id} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}</nav>
-  <div className={styles.head}><h2>{t.wards}</h2><button type="button" disabled={busy} onClick={()=>void load()}>{t.refresh}</button></div>
+  <div className={styles.head}><h2>{t.wards}</h2><button type="button" disabled={busy} onClick={()=>void refresh()}>{t.refresh}</button></div>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {state==="loading"&&<p role="status">Loading / Chargement</p>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}
+  {state==="ready"&&feed&&read&&<div aria-live="polite" data-bed-projection-state={feed.state} data-bed-figures-old={read.old}>
+   <p className={read.old?styles.warning:styles.notice}>{read.message}</p>
+   <p className={feed.warn?styles.warning:styles.notice}>{feed.message}</p></div>}
   {state==="ready"&&<div className={styles.panel}>
    {!wards.length?<p role="status">{t.noWards}</p>:<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t.select}</th><th>{t.inService}</th><th>{t.occupied}</th><th>{t.free}</th><th>{t.outOfService}</th></tr></thead>

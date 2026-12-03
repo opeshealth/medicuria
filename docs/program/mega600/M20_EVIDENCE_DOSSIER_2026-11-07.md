@@ -30,7 +30,7 @@ Machine-readable matrix: `registers/mega600/M20.json` (validated by `tests/test_
 | DOC-M20-07 | Payer remittance advice |
 
 ## 3. Forensic recovery results (`registers/mega600/recovery-scan.json`, reproducible with `tools/mega600/recovery_scan.py --baseline 3eb2894`)
-Searched: 3195 tracked paths (3179 text files read), **3215 distinct paths that ever existed on any of 161 refs** (including every pull-request head), the tracked archive `evidence/seed/SYNQORIA_Baseline_v0.1.0.zip` (21 members: authority documents and READMEs only) and the quarantined history under `docs/archive` and `docs/recovery`.
+Searched: 3195 tracked paths (3179 text files read), **3215 distinct paths that ever existed on any of 161 refs** (including every pull-request head), the tracked archive `evidence/seed/MEDICURIA_Baseline_v0.1.0.zip` (21 members: authority documents and READMEs only) and the quarantined history under `docs/archive` and `docs/recovery`.
 Capability words searched: payer, insurance, claims processing, insurance claim, pre-authorization, prior authorization.
 * Path names matching: 0. History-only paths matching: 0. Archive members matching: 0.
 * Content hits by context: domain_code 3, spec_or_record 15, tooling_or_test_reference 1, ui_or_catalog_reference 9.
@@ -38,9 +38,9 @@ Capability words searched: payer, insurance, claims processing, insurance claim,
 
 | Path | Word | Owning context |
 |---|---|---|
-| `contracts/openapi/synqoria-m35-integrations-v1.yaml` | payer | M35 |
+| `contracts/openapi/medicuria-m35-integrations-v1.yaml` | payer | M35 |
 | `services/integration-management-core/db/migration/V001__m35_partner_integration_control.sql` | payer | M35 |
-| `services/integration-management-core/src/main/java/org/synqoria/integrationmanagement/IntegrationStore.java` | payer | M35 |
+| `services/integration-management-core/src/main/java/org/medicuria/integrationmanagement/IntegrationStore.java` | payer | M35 |
 
 **Finding:** no dedicated M20 implementation exists in this repository's object database. This does not prove it was never built: private branches, other machines, other repositories and unpushed work are outside this scan. **Question for the integration lead:** does any other repository, archive or chat checkpoint hold M20 source that should be recovered and compared before anything is authorised?
 

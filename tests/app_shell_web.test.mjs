@@ -30,7 +30,8 @@ test("navigation covers all 40 modules and 261 canonical screens exactly once, i
 
 test("every navigation entry resolves to a route that exists",()=>{
  for(const s of screens)assert.ok(routeExists(s.route),s.id+" -> "+s.route);
- for(const id of ["M15-S01","M36-S01","M33-S01","M20-S01"])assert.ok(!screens.find(s=>s.id===id).route.startsWith("/workforce/clinical/"),id);
+ for(const id of ["M15-S01","M17-S01","M20-S01","M33-S01","M36-S01"])assert.ok(screens.find(s=>s.id===id).legacyRoute,id);
+ for(const s of screens.filter(s=>s.legacyRoute)){assert.equal(s.route,"/workforce/clinical/"+s.id,s.id);assert.ok(routeExists(s.legacyRoute),s.legacyRoute);}
  assert.equal(screens.find(s=>s.id==="M19-S01").route,"/workforce/revenue/billing?screen=M19-S01");
  assert.equal(screens.find(s=>s.id==="M18-S01").route,"/portal/patient?screen=M18-S01");
 });
@@ -51,9 +52,9 @@ const ok=permissions=>({operations:{ok:true,permissions}});
 
 test("a gated module is switched off even for a session holding its permission",()=>{
  assert.equal(moduleStatus(gated,env,signed,ok(["m19:read"])),"off");
- const enabled={...env,SYNQORIA_M19_ENABLED:"true",SYNQORIA_M19_AUTHORIZATION_REF:"REF-123456"};
+ const enabled={...env,MEDICURIA_M19_ENABLED:"true",MEDICURIA_M19_AUTHORIZATION_REF:"REF-123456"};
  assert.equal(moduleStatus(gated,enabled,signed,ok(["m19:read"])),"available");
- assert.equal(moduleStatus(gated,{...env,SYNQORIA_M19_ENABLED:"true"},signed,ok(["m19:read"])),"off");
+ assert.equal(moduleStatus(gated,{...env,MEDICURIA_M19_ENABLED:"true"},signed,ok(["m19:read"])),"off");
 });
 
 test("status is never available without a positive grant",()=>{
@@ -111,6 +112,6 @@ test("the shell receives statuses only, never tokens or grants",()=>{
  const load=read("apps/web/lib/app-shell/load-shell-state.ts");
  assert.match(load,/return \{signedIn,identityReady,user:claims\?displayName\(claims\):null,facility,statuses\}/);
  const shell=read("apps/web/components/app-shell/AppShell.tsx");
- assert.ok(!shell.includes("synqoria_permissions"));
+ assert.ok(!shell.includes("medicuria_permissions"));
  assert.ok(shell.includes("csrfHeader()"));
 });

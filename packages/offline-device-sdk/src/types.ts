@@ -1,5 +1,5 @@
 // Types and routes of the M38 offline device SDK. Field names are the M38 OpenAPI names (parity-tested in CI).
-export const CONTRACT_VERSION = "1.0.0";                       // pinned M38 contract (contracts/openapi/synqoria-m38-offline-v1.yaml info.version)
+export const CONTRACT_VERSION = "1.0.0";                       // pinned M38 contract (contracts/openapi/medicuria-m38-offline-v1.yaml info.version)
 export const MAX_BATCH = 50;
 export const MAX_PAYLOAD_JSON = 16000;
 export const MAX_FIELDS = 40;

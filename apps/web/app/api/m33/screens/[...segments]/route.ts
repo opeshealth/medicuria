@@ -20,16 +20,16 @@ type PgPool=InstanceType<typeof pg.Pool>;
 let pool:PgPool|null=null;
 function adminPool():PgPool|null{
  if(pool)return pool;
- const url=process.env.SYNQORIA_IDENTITY_M33_SCREENS_DATABASE_URL;
+ const url=process.env.MEDICURIA_IDENTITY_M33_SCREENS_DATABASE_URL;
  if(!url||!/^postgres(ql)?:\/\//.test(url))return null;
  pool=new pg.Pool({connectionString:url,max:4,connectionTimeoutMillis:4000,statement_timeout:8000,
-  ssl:{rejectUnauthorized:true,ca:process.env.SYNQORIA_IDENTITY_M33_SCREENS_DATABASE_CA||undefined}});
+  ssl:{rejectUnauthorized:true,ca:process.env.MEDICURIA_IDENTITY_M33_SCREENS_DATABASE_CA||undefined}});
  return pool;
 }
 async function handle(request:NextRequest,context:Context,method:"GET"|"POST"){
  let config;
  try{config=opsConfig();}catch{return out(503,{error:"identity_not_configured"});}
- const audience=process.env.SYNQORIA_OPS_OIDC_AUDIENCE;
+ const audience=process.env.MEDICURIA_OPS_OIDC_AUDIENCE;
  const p=adminPool();
  if(!audience||!p)return out(503,{error:"m33_not_configured"});
  const segments=(await context.params).segments;

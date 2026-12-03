@@ -1,7 +1,7 @@
 {
   "scope": "disposable_synthetic_PostgreSQL_existing_M05_tests_only",
   "headSHA": "5ab68126ad088980844484abc99679204aa09b12",
-  "container": "synqoria-form-proof-b0e47f4c1e",
+  "container": "medicuria-form-proof-b0e47f4c1e",
   "noExistingDemoRecordsTouched": true,
   "browserDatabaseIntegrated": false,
   "commands": [
@@ -14,11 +14,11 @@
   "migrationCount": 63,
   "runtimeOverlayCount": 45,
   "databaseVersion": "PostgreSQL 18.6 (Debian 18.6-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
-  "runtimeRoleMetadata": "synqoria_clinical_runtime|f|f",
-  "longitudinalRLSMetadata": "synqoria_longitudinal_cases_quarantine|t|t\nsynqoria_longitudinal_events_quarantine|t|t\nsynqoria_longitudinal_outbox_quarantine|t|t",
+  "runtimeRoleMetadata": "medicuria_clinical_runtime|f|f",
+  "longitudinalRLSMetadata": "medicuria_longitudinal_cases_quarantine|t|t\nmedicuria_longitudinal_events_quarantine|t|t\nmedicuria_longitudinal_outbox_quarantine|t|t",
   "reports": [
     {
-      "name": "org.synqoria.longitudinal.NoteDocumentationPgIntegrationTest",
+      "name": "org.medicuria.longitudinal.NoteDocumentationPgIntegrationTest",
       "tests": "6",
       "failures": "0",
       "errors": "0",
@@ -26,7 +26,7 @@
       "time": "10.008"
     },
     {
-      "name": "org.synqoria.longitudinal.NoteSigningAuthorityPgIntegrationTest",
+      "name": "org.medicuria.longitudinal.NoteSigningAuthorityPgIntegrationTest",
       "tests": "3",
       "failures": "0",
       "errors": "0",
@@ -36,13 +36,13 @@
   ],
   "sourceHashes": {
     "apps/web/components/notes/NoteWorkbench.tsx": "67de6da38234d06990da371a6cf53ff6df57ed34d9d04e189fdcb050a3e11ddc",
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/NoteDocumentationPgIntegrationTest.java": "0cb96769e3fe16e657084995fb06447b332d915b2acd4230ae325f574eac07b9",
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/NoteSigningAuthorityPgIntegrationTest.java": "9d50934434122986c5d0bd0c3faabb1ef50d8178d8e0775910cb09082a67b892"
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java": "0cb96769e3fe16e657084995fb06447b332d915b2acd4230ae325f574eac07b9",
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteSigningAuthorityPgIntegrationTest.java": "9d50934434122986c5d0bd0c3faabb1ef50d8178d8e0775910cb09082a67b892"
   },
   "scratchContainerRemoved": true,
   "date": "2026-11-29",
   "issueRead": {
-    "url": "https://github.com/exerateanalytical/synqoria/issues/135",
+    "url": "https://github.com/Opesware-Technologies/medicuria/issues/135",
     "method": "Read the issue body using the authenticated GitHub CLI."
   },
   "environment": {
@@ -85,7 +85,7 @@
   },
   "scratchCleanup": {
     "containerRemoved": true,
-    "absenceConfirmedBy": "docker ps -a --filter name=synqoria-form-proof-b0e47f4c1e --format {{.Names}} returned no names",
+    "absenceConfirmedBy": "docker ps -a --filter name=medicuria-form-proof-b0e47f4c1e --format {{.Names}} returned no names",
     "existingDemoContainersOrDataChanged": false,
     "temporaryTestArtifactsRetained": true
   },
@@ -105,7 +105,7 @@
   },
   "artifactHashes": {
     "maven-output.log": "c078f4a1836d06ac04f0895a8425b8074ad923e8593d85c8e360b9c8d2a99502",
-    "clinical-core/target/surefire-reports/TEST-org.synqoria.longitudinal.NoteDocumentationPgIntegrationTest.xml": "df594396241bc1165e5e60342071a8a05e77480b300ecde27f874e386ac0eb3d",
-    "clinical-core/target/surefire-reports/TEST-org.synqoria.longitudinal.NoteSigningAuthorityPgIntegrationTest.xml": "c5e12686ea0c9cf7f15a13ad51a942f2ce372eec322b404deafb7ad665ee3337"
+    "clinical-core/target/surefire-reports/TEST-org.medicuria.longitudinal.NoteDocumentationPgIntegrationTest.xml": "df594396241bc1165e5e60342071a8a05e77480b300ecde27f874e386ac0eb3d",
+    "clinical-core/target/surefire-reports/TEST-org.medicuria.longitudinal.NoteSigningAuthorityPgIntegrationTest.xml": "c5e12686ea0c9cf7f15a13ad51a942f2ce372eec322b404deafb7ad665ee3337"
   }
 }

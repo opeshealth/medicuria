@@ -6,96 +6,97 @@ services:
   # The issuer registers the redirect URI at this port, so a stack on a non-default port needs it here too.
   secrets-init:
     environment:
-      SYNQORIA_SYNTHETIC_WEB_PORT: ${SYNQORIA_SYNTHETIC_WEB_PORT:-13443}
-      SYNQORIA_M05_TEST_CHARTER: ${SYNQORIA_M05_TEST_CHARTER:-0}
+      MEDICURIA_SYNTHETIC_WEB_PORT: ${MEDICURIA_SYNTHETIC_WEB_PORT:-13443}
+      MEDICURIA_M05_TEST_CHARTER: ${MEDICURIA_M05_TEST_CHARTER:-0}
 
   clinical-core:
     networks:
       backend:
         aliases: [clinical-core]
     environment:
-      SYNQORIA_M32_PROVIDER: m32-http
-      SYNQORIA_M32_BASE_URL: https://privacy-api-synthetic.test:8443
-      SYNQORIA_M32_TOKEN_ENDPOINT: https://oidc-synthetic.test/token
-      SYNQORIA_M32_CLIENT_ID: synqoria-synthetic-clinical-m32
-      SYNQORIA_M32_CLIENT_SECRET_FILE: /run/synqoria/m32_client_secret
-      SYNQORIA_M32_AUDIENCE: synqoria-synthetic-privacy
-      SYNQORIA_M32_POLICY_FILE: /run/synqoria/m32_policy.txt
-      SYNQORIA_M07_ENABLED: "true"
-      SYNQORIA_M07_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
-      SYNQORIA_M08_ENABLED: "true"
-      SYNQORIA_M08_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
-      SYNQORIA_M09_ENABLED: "true"
-      SYNQORIA_M09_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
-      SYNQORIA_M10_ENABLED: "true"
-      SYNQORIA_M10_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
-      SYNQORIA_M11_ENABLED: "true"
-      SYNQORIA_M11_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
-      SYNQORIA_M12_ENABLED: "true"
-      SYNQORIA_M12_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      MEDICURIA_M32_PROVIDER: m32-http
+      MEDICURIA_M32_BASE_URL: https://privacy-api-synthetic.test:8443
+      MEDICURIA_M32_TOKEN_ENDPOINT: https://oidc-synthetic.test/token
+      MEDICURIA_M32_CLIENT_ID: medicuria-synthetic-clinical-m32
+      MEDICURIA_M32_CLIENT_SECRET_FILE: /run/medicuria/m32_client_secret
+      MEDICURIA_M32_AUDIENCE: medicuria-synthetic-privacy
+      MEDICURIA_M32_POLICY_FILE: /run/medicuria/m32_policy.txt
+      MEDICURIA_M07_ENABLED: "true"
+      MEDICURIA_M07_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      MEDICURIA_M08_ENABLED: "true"
+      MEDICURIA_M08_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      MEDICURIA_M09_ENABLED: "true"
+      MEDICURIA_M09_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      MEDICURIA_M10_ENABLED: "true"
+      MEDICURIA_M10_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      MEDICURIA_M11_ENABLED: "true"
+      MEDICURIA_M11_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      MEDICURIA_M12_ENABLED: "true"
+      MEDICURIA_M12_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
 
   # M20 reaches the M19 ledger through the TLS edge as its own service principal (grants m19:read, m19:payer), never with the staff token.
   insurance-core:
     environment:
-      SYNQORIA_INSURANCE_BILLING_LEDGER_BASE_URL: https://ops-api-synthetic.test:8443
-      SYNQORIA_INSURANCE_BILLING_LEDGER_TOKEN_ENDPOINT: https://oidc-synthetic.test/token
-      SYNQORIA_INSURANCE_BILLING_LEDGER_CLIENT_ID: synqoria-synthetic-m20-ledger
-      SYNQORIA_INSURANCE_BILLING_LEDGER_CLIENT_SECRET_FILE: /run/synqoria/ledger_client_secret
-      SYNQORIA_INSURANCE_BILLING_LEDGER_AUDIENCE: synqoria-synthetic-operations
-      SYNQORIA_M20_ENABLED: "true"
-      SYNQORIA_M20_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      MEDICURIA_INSURANCE_BILLING_LEDGER_BASE_URL: https://ops-api-synthetic.test:8443
+      MEDICURIA_INSURANCE_BILLING_LEDGER_TOKEN_ENDPOINT: https://oidc-synthetic.test/token
+      MEDICURIA_INSURANCE_BILLING_LEDGER_CLIENT_ID: medicuria-synthetic-m20-ledger
+      MEDICURIA_INSURANCE_BILLING_LEDGER_CLIENT_SECRET_FILE: /run/medicuria/ledger_client_secret
+      MEDICURIA_INSURANCE_BILLING_LEDGER_AUDIENCE: medicuria-synthetic-operations
+      MEDICURIA_M20_ENABLED: "true"
+      MEDICURIA_M20_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
     profiles: !reset []
 
   operations-core:
     environment:
-      SYNQORIA_M14_ENABLED: "true"
-      SYNQORIA_M14_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
-      SYNQORIA_M15_ENABLED: "true"
-      SYNQORIA_M15_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
-      SYNQORIA_M19_ENABLED: "true"
-      SYNQORIA_M19_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
-      SYNQORIA_M36_ENABLED: "true"
-      SYNQORIA_M36_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      MEDICURIA_M14_ENABLED: "true"
+      MEDICURIA_M14_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      MEDICURIA_M15_ENABLED: "true"
+      MEDICURIA_M15_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      MEDICURIA_M19_ENABLED: "true"
+      MEDICURIA_M19_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      MEDICURIA_M36_ENABLED: "true"
+      MEDICURIA_M36_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
 
   pharmacy-core:
     profiles: !reset []
     environment:
-      SYNQORIA_M13_ENABLED: "true"
-      SYNQORIA_M13_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      MEDICURIA_M13_ENABLED: "true"
+      MEDICURIA_M13_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
 
   specialty-core:
     profiles: !reset []
     environment:
-      SYNQORIA_M17_ENABLED: "true"
-      SYNQORIA_M17_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      MEDICURIA_M17_ENABLED: "true"
+      MEDICURIA_M17_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
 
   portal-core:
     environment:
-      SYNQORIA_M18_ENABLED: "true"
-      SYNQORIA_M18_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      MEDICURIA_M18_ENABLED: "true"
+      MEDICURIA_M18_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
 
   # SYNTHETIC-DEMO values, NOT real policy: no labour rule or clinical window is approved by them. They exist only so the CI browser lanes can
   # start hr-payroll-core and nutrition-core on a throw-away synthetic stack. compose.yaml keeps them empty, so a default stack still refuses to start them.
   hr-payroll-core:
     profiles: !reset []
     environment:
-      SYNQORIA_HR_MIN_REST_HOURS: "11" # SYNTHETIC-DEMO, not real policy
+      MEDICURIA_HR_MIN_REST_HOURS: "11" # SYNTHETIC-DEMO, not real policy
 
   nutrition-core:
     profiles: !reset []
     environment:
-      SYNQORIA_NUTRITION_ALLERGY_MAX_AGE_HOURS: "24" # SYNTHETIC-DEMO, not real policy
-      SYNQORIA_NUTRITION_MEAL_WINDOW_MINUTES: "60" # SYNTHETIC-DEMO, not real policy
+      MEDICURIA_NUTRITION_ALLERGY_MAX_AGE_HOURS: "24" # SYNTHETIC-DEMO, not real policy
+      MEDICURIA_NUTRITION_MEAL_WINDOW_MINUTES: "60" # SYNTHETIC-DEMO, not real policy
 
   oidc-issuer:
     networks:
       backend:
         aliases: [oidc-synthetic.test]
       edge: {}
-    ports: ["127.0.0.1:${SYNQORIA_SYNTHETIC_OIDC_PORT:-13444}:443"]
+    ports: ["127.0.0.1:${MEDICURIA_SYNTHETIC_OIDC_PORT:-13444}:443"]
 
   tls-edge:
-    image: synqoria-synthetic/web
+    image: medicuria-synthetic/web
+    restart: "on-failure:10"
     entrypoint: ["node", "/app/deploy/synthetic/e2e/tls-edge.mjs"]
     sysctls:
       net.ipv4.ip_unprivileged_port_start: "0"
@@ -106,14 +107,14 @@ services:
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
-    ports: ["127.0.0.1:${SYNQORIA_SYNTHETIC_WEB_PORT:-13443}:8443"]
+    ports: ["127.0.0.1:${MEDICURIA_SYNTHETIC_WEB_PORT:-13443}:8443"]
     healthcheck:
       test: ["CMD", "node", "-e", "require('net').connect(8443,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
       interval: 5s
       timeout: 5s
       retries: 12
     volumes:
-      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: tls-edge } }
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: tls-edge } }
       - ./e2e:/app/deploy/synthetic/e2e:ro
     depends_on:
       secrets-init: { condition: service_completed_successfully }
@@ -121,20 +122,20 @@ services:
   # M13 feed relay (M08 orders to M13). Same image as pharmacy-core; idles with no effect while the M13 gate is closed.
   m13-feed-relay:
     profiles: [m13-pharmacy]
-    image: synqoria-synthetic/pharmacy-core
+    image: medicuria-synthetic/pharmacy-core
     networks: [backend]
-    restart: "no"
+    restart: "on-failure:10"
     read_only: true
     tmpfs: ["/tmp"]
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
-    entrypoint: ["sh", "-c", ". /run/synqoria/service.env && exec java $$JAVA_OPTS -jar /app/app.jar feed-relay run"]
+    entrypoint: ["sh", "-c", ". /run/medicuria/service.env && exec java $$JAVA_OPTS -jar /app/app.jar feed-relay run"]
     environment:
-      SYNQORIA_M13_ENABLED: ${SYNQORIA_M13_ENABLED:-}
-      SYNQORIA_M13_AUTHORIZATION_REF: ${SYNQORIA_M13_AUTHORIZATION_REF:-}
-      SYNQORIA_M13_FEED_RELAY_CONFIG: /run/synqoria/relay.json
+      MEDICURIA_M13_ENABLED: ${MEDICURIA_M13_ENABLED:-}
+      MEDICURIA_M13_AUTHORIZATION_REF: ${MEDICURIA_M13_AUTHORIZATION_REF:-}
+      MEDICURIA_M13_FEED_RELAY_CONFIG: /run/medicuria/relay.json
     volumes:
-      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: m13-feed-relay } }
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: m13-feed-relay } }
     depends_on:
       db-init: { condition: service_completed_successfully }
       tls-edge: { condition: service_healthy }
@@ -142,111 +143,111 @@ services:
   web:
     ports: !override []
     environment:
-      NODE_EXTRA_CA_CERTS: /run/synqoria/ca.pem
+      NODE_EXTRA_CA_CERTS: /run/medicuria/ca.pem
       # Login-page demo panel. Only this synthetic overlay sets it; the server also requires the synthetic issuer below.
-      SYNQORIA_DEMO_LOGIN: "true"
-      SYNQORIA_PATIENT_SESSION_COOKIE: __Host-synq_demo_patient
-      SYNQORIA_PORTAL_OIDC_AUDIENCE: synqoria-synthetic-portal
-      SYNQORIA_OPS_OIDC_ISSUER: https://oidc-synthetic.test
-      SYNQORIA_OPS_OIDC_CLIENT_ID: synqoria-synthetic-web
-      SYNQORIA_OPS_OIDC_AUDIENCE: synqoria-synthetic-operations
+      MEDICURIA_DEMO_LOGIN: "true"
+      MEDICURIA_PATIENT_SESSION_COOKIE: __Host-synq_demo_patient
+      MEDICURIA_PORTAL_OIDC_AUDIENCE: medicuria-synthetic-portal
+      MEDICURIA_OPS_OIDC_ISSUER: https://oidc-synthetic.test
+      MEDICURIA_OPS_OIDC_CLIENT_ID: medicuria-synthetic-web
+      MEDICURIA_OPS_OIDC_AUDIENCE: medicuria-synthetic-operations
       # One audience per service: the BFF exchanges the session token for each (RFC 8693); the session token itself is accepted by no service.
-      SYNQORIA_CLINICAL_OIDC_AUDIENCE: synqoria-synthetic-clinical
-      SYNQORIA_SCHEDULING_OIDC_AUDIENCE: synqoria-synthetic-scheduling
-      SYNQORIA_HR_OIDC_AUDIENCE: synqoria-synthetic-hr
-      SYNQORIA_NUTRITION_OIDC_AUDIENCE: synqoria-synthetic-nutrition
-      SYNQORIA_PHARMACY_OIDC_AUDIENCE: synqoria-synthetic-pharmacy
-      SYNQORIA_OPS_WEB_ORIGIN: https://web-synthetic.test:${SYNQORIA_SYNTHETIC_WEB_PORT:-13443}
-      SYNQORIA_OPS_API_ORIGIN: https://ops-api-synthetic.test:8443
-      SYNQORIA_CLINICAL_API_ORIGIN: https://clinical-api-synthetic.test:8443
-      SYNQORIA_TRUSTED_CELL_ORIGIN: https://clinical-cell.synthetic.internal
-      SYNQORIA_REQUIRE_PATIENT_DISCLOSURE: "1"
-      SYNQORIA_REQUIRE_ENCOUNTER_DISCLOSURE: "1"
-      SYNQORIA_WEB_PUBLIC_ORIGIN: https://web-synthetic.test:${SYNQORIA_SYNTHETIC_WEB_PORT:-13443}
-      SYNQORIA_SCHEDULING_API_ORIGIN: https://scheduling-api-synthetic.test:8443
-      SYNQORIA_HR_API_ORIGIN: https://hr-api-synthetic.test:8443
-      SYNQORIA_NUTRITION_API_ORIGIN: https://nutrition-api-synthetic.test:8443
-      SYNQORIA_PRIVACY_API_ORIGIN: https://privacy-api-synthetic.test:8443
-      SYNQORIA_PRIVACY_OIDC_AUDIENCE: synqoria-synthetic-privacy
+      MEDICURIA_CLINICAL_OIDC_AUDIENCE: medicuria-synthetic-clinical
+      MEDICURIA_SCHEDULING_OIDC_AUDIENCE: medicuria-synthetic-scheduling
+      MEDICURIA_HR_OIDC_AUDIENCE: medicuria-synthetic-hr
+      MEDICURIA_NUTRITION_OIDC_AUDIENCE: medicuria-synthetic-nutrition
+      MEDICURIA_PHARMACY_OIDC_AUDIENCE: medicuria-synthetic-pharmacy
+      MEDICURIA_OPS_WEB_ORIGIN: https://web-synthetic.test:${MEDICURIA_SYNTHETIC_WEB_PORT:-13443}
+      MEDICURIA_OPS_API_ORIGIN: https://ops-api-synthetic.test:8443
+      MEDICURIA_CLINICAL_API_ORIGIN: https://clinical-api-synthetic.test:8443
+      MEDICURIA_TRUSTED_CELL_ORIGIN: https://clinical-cell.synthetic.internal
+      MEDICURIA_REQUIRE_PATIENT_DISCLOSURE: "1"
+      MEDICURIA_REQUIRE_ENCOUNTER_DISCLOSURE: "1"
+      MEDICURIA_WEB_PUBLIC_ORIGIN: https://web-synthetic.test:${MEDICURIA_SYNTHETIC_WEB_PORT:-13443}
+      MEDICURIA_SCHEDULING_API_ORIGIN: https://scheduling-api-synthetic.test:8443
+      MEDICURIA_HR_API_ORIGIN: https://hr-api-synthetic.test:8443
+      MEDICURIA_NUTRITION_API_ORIGIN: https://nutrition-api-synthetic.test:8443
+      MEDICURIA_PRIVACY_API_ORIGIN: https://privacy-api-synthetic.test:8443
+      MEDICURIA_PRIVACY_OIDC_AUDIENCE: medicuria-synthetic-privacy
       # The staff BFF proxies for these services refuse a non-https origin, so they also go through the TLS edge.
-      SYNQORIA_ANALYTICS_API_ORIGIN: https://analytics-api-synthetic.test:8443
-      SYNQORIA_AUDIT_API_ORIGIN: https://audit-api-synthetic.test:8443
-      SYNQORIA_AUDIT_OIDC_AUDIENCE: synqoria-synthetic-audit
-      SYNQORIA_CONTENT_API_ORIGIN: https://content-api-synthetic.test:8443
-      SYNQORIA_CONTENT_OIDC_AUDIENCE: synqoria-synthetic-content
-      SYNQORIA_FLEET_API_ORIGIN: https://fleet-api-synthetic.test:8443
-      SYNQORIA_FLEET_OIDC_AUDIENCE: synqoria-synthetic-fleet
-      SYNQORIA_INTEGRATION_MANAGEMENT_API_ORIGIN: https://integrations-api-synthetic.test:8443
-      SYNQORIA_INTEGRATION_MANAGEMENT_OIDC_AUDIENCE: synqoria-synthetic-integration
-      SYNQORIA_OFFLINE_API_ORIGIN: https://offline-api-synthetic.test:8443
-      SYNQORIA_OFFLINE_OIDC_AUDIENCE: synqoria-synthetic-offline
-      SYNQORIA_RELIABILITY_API_ORIGIN: https://reliability-api-synthetic.test:8443
-      SYNQORIA_RELIABILITY_OIDC_AUDIENCE: synqoria-synthetic-reliability
-      SYNQORIA_PHARMACY_API_ORIGIN: https://pharmacy-api-synthetic.test:8443
-      SYNQORIA_INSURANCE_API_ORIGIN: https://insurance-api-synthetic.test:8443
-      SYNQORIA_INSURANCE_OIDC_AUDIENCE: synqoria-synthetic-insurance
-      SYNQORIA_SPECIALTY_API_ORIGIN: https://specialty-api-synthetic.test:8443
-      SYNQORIA_SPECIALTY_OIDC_AUDIENCE: synqoria-synthetic-specialty
-      SYNQORIA_REFERRAL_API_ORIGIN: https://referrals-api-synthetic.test:8443
-      SYNQORIA_REFERRAL_OIDC_AUDIENCE: synqoria-synthetic-referrals
-      SYNQORIA_PORTAL_API_ORIGIN: https://portal-api-synthetic.test:8443
-      SYNQORIA_ANALYTICS_OIDC_AUDIENCE: synqoria-synthetic-analytics
+      MEDICURIA_ANALYTICS_API_ORIGIN: https://analytics-api-synthetic.test:8443
+      MEDICURIA_AUDIT_API_ORIGIN: https://audit-api-synthetic.test:8443
+      MEDICURIA_AUDIT_OIDC_AUDIENCE: medicuria-synthetic-audit
+      MEDICURIA_CONTENT_API_ORIGIN: https://content-api-synthetic.test:8443
+      MEDICURIA_CONTENT_OIDC_AUDIENCE: medicuria-synthetic-content
+      MEDICURIA_FLEET_API_ORIGIN: https://fleet-api-synthetic.test:8443
+      MEDICURIA_FLEET_OIDC_AUDIENCE: medicuria-synthetic-fleet
+      MEDICURIA_INTEGRATION_MANAGEMENT_API_ORIGIN: https://integrations-api-synthetic.test:8443
+      MEDICURIA_INTEGRATION_MANAGEMENT_OIDC_AUDIENCE: medicuria-synthetic-integration
+      MEDICURIA_OFFLINE_API_ORIGIN: https://offline-api-synthetic.test:8443
+      MEDICURIA_OFFLINE_OIDC_AUDIENCE: medicuria-synthetic-offline
+      MEDICURIA_RELIABILITY_API_ORIGIN: https://reliability-api-synthetic.test:8443
+      MEDICURIA_RELIABILITY_OIDC_AUDIENCE: medicuria-synthetic-reliability
+      MEDICURIA_PHARMACY_API_ORIGIN: https://pharmacy-api-synthetic.test:8443
+      MEDICURIA_INSURANCE_API_ORIGIN: https://insurance-api-synthetic.test:8443
+      MEDICURIA_INSURANCE_OIDC_AUDIENCE: medicuria-synthetic-insurance
+      MEDICURIA_SPECIALTY_API_ORIGIN: https://specialty-api-synthetic.test:8443
+      MEDICURIA_SPECIALTY_OIDC_AUDIENCE: medicuria-synthetic-specialty
+      MEDICURIA_REFERRAL_API_ORIGIN: https://referrals-api-synthetic.test:8443
+      MEDICURIA_REFERRAL_OIDC_AUDIENCE: medicuria-synthetic-referrals
+      MEDICURIA_PORTAL_API_ORIGIN: https://portal-api-synthetic.test:8443
+      MEDICURIA_ANALYTICS_OIDC_AUDIENCE: medicuria-synthetic-analytics
       # The analytics BFF normally needs the P03 staff runtime, which this stack does not run. These opt into the same exchange the other BFFs use; a production deployment sets none of them.
-      SYNQORIA_PROFILE: test-deployment
-      SYNQORIA_ANALYTICS_BFF_MODE: synthetic-service-exchange
-      SYNQORIA_SYNTHETIC_DATA_ACK: I-ACKNOWLEDGE-SYNTHETIC-DATA-ONLY-NO-REAL-PATIENTS
+      MEDICURIA_PROFILE: test-deployment
+      MEDICURIA_ANALYTICS_BFF_MODE: synthetic-service-exchange
+      MEDICURIA_SYNTHETIC_DATA_ACK: I-ACKNOWLEDGE-SYNTHETIC-DATA-ONLY-NO-REAL-PATIENTS
       # The web BFF checks the same Issue #71 gates before proxying; on for the synthetic CI lanes only.
-      SYNQORIA_M07_ENABLED: "true"
-      SYNQORIA_M07_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
-      SYNQORIA_M08_ENABLED: "true"
-      SYNQORIA_M08_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
-      SYNQORIA_M09_ENABLED: "true"
-      SYNQORIA_M09_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
-      SYNQORIA_M10_ENABLED: "true"
-      SYNQORIA_M10_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
-      SYNQORIA_M11_ENABLED: "true"
-      SYNQORIA_M11_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
-      SYNQORIA_M12_ENABLED: "true"
-      SYNQORIA_M12_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
-      SYNQORIA_M13_ENABLED: "true"
-      SYNQORIA_M13_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
-      SYNQORIA_M14_ENABLED: "true"
-      SYNQORIA_M14_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
-      SYNQORIA_M15_ENABLED: "true"
-      SYNQORIA_M15_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
-      SYNQORIA_M17_ENABLED: "true"
-      SYNQORIA_M17_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
-      SYNQORIA_M18_ENABLED: "true"
-      SYNQORIA_M18_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
-      SYNQORIA_M19_ENABLED: "true"
-      SYNQORIA_M19_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
-      SYNQORIA_M20_ENABLED: "true"
-      SYNQORIA_M20_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
-      SYNQORIA_M36_ENABLED: "true"
-      SYNQORIA_M36_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
-    entrypoint: ["sh", "-c", ". /run/synqoria/service.env && exec node ../../node_modules/next/dist/bin/next start -p 3000"]
+      MEDICURIA_M07_ENABLED: "true"
+      MEDICURIA_M07_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      MEDICURIA_M08_ENABLED: "true"
+      MEDICURIA_M08_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      MEDICURIA_M09_ENABLED: "true"
+      MEDICURIA_M09_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      MEDICURIA_M10_ENABLED: "true"
+      MEDICURIA_M10_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      MEDICURIA_M11_ENABLED: "true"
+      MEDICURIA_M11_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      MEDICURIA_M12_ENABLED: "true"
+      MEDICURIA_M12_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      MEDICURIA_M13_ENABLED: "true"
+      MEDICURIA_M13_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      MEDICURIA_M14_ENABLED: "true"
+      MEDICURIA_M14_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      MEDICURIA_M15_ENABLED: "true"
+      MEDICURIA_M15_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      MEDICURIA_M17_ENABLED: "true"
+      MEDICURIA_M17_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      MEDICURIA_M18_ENABLED: "true"
+      MEDICURIA_M18_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      MEDICURIA_M19_ENABLED: "true"
+      MEDICURIA_M19_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      MEDICURIA_M20_ENABLED: "true"
+      MEDICURIA_M20_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      MEDICURIA_M36_ENABLED: "true"
+      MEDICURIA_M36_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+    entrypoint: ["sh", "-c", ". /run/medicuria/service.env && exec node ../../node_modules/next/dist/bin/next start -p 3000"]
     volumes:
-      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: web } }
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: web } }
     depends_on:
       secrets-init: { condition: service_completed_successfully }
 
-  # SYNTHETIC-DEMO seed (PR #432 baseline). up-e2e.sh extracts the dataset to SYNQORIA_DEMO_DATA_DIR; without it both loaders skip.
+  # SYNTHETIC-DEMO seed (PR #432 baseline). up-e2e.sh extracts the dataset to MEDICURIA_DEMO_DATA_DIR; without it both loaders skip.
   seed:
     volumes:
-      - ${SYNQORIA_DEMO_DATA_DIR:-./e2e}:/demo:ro
+      - ${MEDICURIA_DEMO_DATA_DIR:-./e2e}:/demo:ro
 
   clinical-seed:
-    image: synqoria-synthetic/clinical-core
+    image: medicuria-synthetic/clinical-core
     profiles: [tools]
     networks: [backend]
     entrypoint: ["bash", "/init/seed-clinical.sh"]
     environment:
-      SYNQORIA_TEST_DEPLOYMENT: "true"
-      SYNQORIA_PROFILE: test-deployment
-      SYNQORIA_SYNTHETIC_DATA_ACK: I-ACKNOWLEDGE-SYNTHETIC-DATA-ONLY-NO-REAL-PATIENTS
-      SYNQORIA_TEST_ISSUER: https://oidc-synthetic.test
-      SYNQORIA_TEST_AUDIENCE: synqoria-synthetic-clinical
+      MEDICURIA_TEST_DEPLOYMENT: "true"
+      MEDICURIA_PROFILE: test-deployment
+      MEDICURIA_SYNTHETIC_DATA_ACK: I-ACKNOWLEDGE-SYNTHETIC-DATA-ONLY-NO-REAL-PATIENTS
+      MEDICURIA_TEST_ISSUER: https://oidc-synthetic.test
+      MEDICURIA_TEST_AUDIENCE: medicuria-synthetic-clinical
     volumes:
-      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: probe } }
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: probe } }
       - ./init:/init:ro
-      - ${SYNQORIA_DEMO_DATA_DIR:-./e2e}:/demo:ro
+      - ${MEDICURIA_DEMO_DATA_DIR:-./e2e}:/demo:ro

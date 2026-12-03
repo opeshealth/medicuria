@@ -3,8 +3,8 @@ import {readFileSync,mkdirSync,writeFileSync} from "node:fs";
 import {resolve} from "node:path";
 import {chromium} from "playwright";
 
-const base=process.env.SYNQORIA_PRINT_BASE_URL||"http://127.0.0.1:3000";
-const out=process.env.SYNQORIA_PRINT_AUDIT_DIR||"/tmp/synqoria-print-browser";
+const base=process.env.MEDICURIA_PRINT_BASE_URL||"http://127.0.0.1:3000";
+const out=process.env.MEDICURIA_PRINT_AUDIT_DIR||"/tmp/medicuria-print-browser";
 mkdirSync(out,{recursive:true});
 const codes=["pat","opd","emr","nur","lab","rad","phm","sur","blo","mat","ped","con","fin","ins","sup","mor","gov","fac","amb","hr","qlt","reh","spc","sys"];
 const docs=codes.flatMap(c=>JSON.parse(readFileSync(new URL("../apps/web/app/ui/printables/catalog-"+c+".json",import.meta.url),"utf8")));

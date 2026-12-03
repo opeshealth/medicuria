@@ -5,7 +5,8 @@ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('P03-B0094 pins restricted Postgres driver as server runtime dependency',()=>{
  const web=JSON.parse(read('apps/web/package.json'));
  assert.equal(web.dependencies.pg,'8.23.1');
- assert.equal(web.dependencies.next,'15.5.9');
+ const lock=JSON.parse(read('package-lock.json'));
+ assert.equal(web.dependencies.next,lock.packages['node_modules/next'].version);
  assert.equal(web.devDependencies.pg,undefined);
  assert.equal(web.private,true);
 });
@@ -21,6 +22,6 @@ test('P03-B0096 candidate CI fetches exact audited npm lock and builds real app'
  assert.match(content,/6fa90a4aa72db790d86b7782d45ced40389b5f8987da65138fae7548b5f9eb2b/);
  assert.match(content,/npm install --package-lock-only/);
  assert.match(content,/npm ci --no-audit --no-fund/);
- assert.match(content,/npm run build --workspace @synqoria\/web/);
+ assert.match(content,/npm run build --workspace @medicuria\/web/);
  assert.doesNotMatch(content,/git push|clinicalRelease: true/);
 });

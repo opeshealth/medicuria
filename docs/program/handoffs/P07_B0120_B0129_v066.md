@@ -1,4 +1,4 @@
-# SYNQORIA v0.66.0 — P07-B0120–B0129 clinical inbox operations
+# MEDICURIA v0.66.0 — P07-B0120–B0129 clinical inbox operations
 
 Base: `b61c71403428509665b32a5d8db5f0b2e0a172f3` (v0.65 P07-B0119). Work branch `work/longitudinal-inbox-operations-v066`, stacked on draft PR #8, NOT merged to `main`.
 
@@ -31,4 +31,4 @@ Each commit adds independent Java source, runnable Java test, focused result and
 
 Canonical 40 modules and 261 screens unchanged; clinically accepted screens 0/261; certified modules 0/40. Formal certification deferred, all clinical release gates DENIED.
 
-Do not merge this draft PR without safely reconciling stacked PRs #1–#8 with current `main` and running a complete build. Do not overwrite `SYNQORIA_CURRENT.zip` with the partial-lineage ZIP.
+Do not merge this draft PR without safely reconciling stacked PRs #1–#8 with current `main` and running a complete build. Do not overwrite `MEDICURIA_CURRENT.zip` with the partial-lineage ZIP.

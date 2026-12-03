@@ -1,11 +1,11 @@
 {
-  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "schemaVersion": "medicuria.extracted-module-spec.v1",
   "moduleId": "M04",
   "name": "Encounters, admission, transfers, discharge and beds",
   "owner": "claude_original",
   "originalRequirementsSource": [
-    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+    "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+    "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
   ],
   "screenIds": [
     "M04-S01",
@@ -22,7 +22,7 @@
       "kind": "domain_lifecycle",
       "description": "planned → active → discharge-planned → discharged; transfer subworkflow; at most one active occupant per bed",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 321,
         "verbatim": "| M04 | Encounters, admission, transfers, discharge and beds | ADT / core | A | planned → active → discharge-planned → discharged; transfer subworkflow; at most one active occupant per bed |"
       },
@@ -34,7 +34,7 @@
       "kind": "role_scope",
       "description": "Eligible personas: **ADT officer; ward coordinator; clinician**. Navigation icon: **BedDouble**. Screens: **7**.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 535,
         "verbatim": "Eligible personas: **ADT officer; ward coordinator; clinician**. Navigation icon: **BedDouble**. Screens: **7**."
       },
@@ -46,7 +46,7 @@
       "kind": "workflow",
       "description": "Workflow: Create encounter, admit or assign, transfer with receiving acknowledgement, discharge plan then authorized discharge; never imply bed assignment on a failed reservation.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 537,
         "verbatim": "Workflow: Create encounter, admit or assign, transfer with receiving acknowledgement, discharge plan then authorized discharge; never imply bed assignment on a failed reservation."
       },
@@ -58,7 +58,7 @@
       "kind": "screen_fields",
       "description": "Encounter worklist: Patient, type, department, clinician, status and start time",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 541,
         "verbatim": "| M04-S01 | Encounter worklist | L | Patient, type, department, clinician, status and start time | Open encounter |"
       },
@@ -71,7 +71,7 @@
       "kind": "screen_primary_action",
       "description": "Encounter worklist: Open encounter",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 541,
         "verbatim": "| M04-S01 | Encounter worklist | L | Patient, type, department, clinician, status and start time | Open encounter |"
       },
@@ -84,7 +84,7 @@
       "kind": "screen_fields",
       "description": "Encounter overview: Identity banner, active problems, care team, timeline, orders and disposition",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 542,
         "verbatim": "| M04-S02 | Encounter overview | D | Identity banner, active problems, care team, timeline, orders and disposition | Open clinical workspace |"
       },
@@ -97,7 +97,7 @@
       "kind": "screen_primary_action",
       "description": "Encounter overview: Open clinical workspace",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 542,
         "verbatim": "| M04-S02 | Encounter overview | D | Identity banner, active problems, care team, timeline, orders and disposition | Open clinical workspace |"
       },
@@ -110,7 +110,7 @@
       "kind": "screen_fields",
       "description": "Admission assessment: Admission reason, clinician, ward, infection precautions, payer reference",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 543,
         "verbatim": "| M04-S03 | Admission assessment | F | Admission reason, clinician, ward, infection precautions, payer reference | Request admission |"
       },
@@ -123,7 +123,7 @@
       "kind": "screen_primary_action",
       "description": "Admission assessment: Request admission",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 543,
         "verbatim": "| M04-S03 | Admission assessment | F | Admission reason, clinician, ward, infection precautions, payer reference | Request admission |"
       },
@@ -136,7 +136,7 @@
       "kind": "screen_fields",
       "description": "Bed board: Ward, bed, availability, cleaning, isolation constraints, reservation",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 544,
         "verbatim": "| M04-S04 | Bed board | B | Ward, bed, availability, cleaning, isolation constraints, reservation | Reserve eligible bed |"
       },
@@ -149,7 +149,7 @@
       "kind": "screen_primary_action",
       "description": "Bed board: Reserve eligible bed",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 544,
         "verbatim": "| M04-S04 | Bed board | B | Ward, bed, availability, cleaning, isolation constraints, reservation | Reserve eligible bed |"
       },
@@ -162,7 +162,7 @@
       "kind": "screen_fields",
       "description": "Transfer coordination: Current and destination location, handover, outstanding tasks, receiving acceptance",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 545,
         "verbatim": "| M04-S05 | Transfer coordination | X | Current and destination location, handover, outstanding tasks, receiving acceptance | Confirm accepted transfer |"
       },
@@ -175,7 +175,7 @@
       "kind": "screen_primary_action",
       "description": "Transfer coordination: Confirm accepted transfer",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 545,
         "verbatim": "| M04-S05 | Transfer coordination | X | Current and destination location, handover, outstanding tasks, receiving acceptance | Confirm accepted transfer |"
       },
@@ -188,7 +188,7 @@
       "kind": "screen_fields",
       "description": "Discharge planning: Readiness, medications, pending results, follow-up, instructions and responsible clinician",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 546,
         "verbatim": "| M04-S06 | Discharge planning | F | Readiness, medications, pending results, follow-up, instructions and responsible clinician | Submit discharge plan |"
       },
@@ -201,7 +201,7 @@
       "kind": "screen_primary_action",
       "description": "Discharge planning: Submit discharge plan",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 546,
         "verbatim": "| M04-S06 | Discharge planning | F | Readiness, medications, pending results, follow-up, instructions and responsible clinician | Submit discharge plan |"
       },
@@ -214,7 +214,7 @@
       "kind": "screen_fields",
       "description": "Discharge authorization: Approved plan, unresolved risks, discharge time, signature",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 547,
         "verbatim": "| M04-S07 | Discharge authorization | X | Approved plan, unresolved risks, discharge time, signature | Authorize discharge |"
       },
@@ -227,7 +227,7 @@
       "kind": "screen_primary_action",
       "description": "Discharge authorization: Authorize discharge",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 547,
         "verbatim": "| M04-S07 | Discharge authorization | X | Approved plan, unresolved risks, discharge time, signature | Authorize discharge |"
       },
@@ -240,7 +240,7 @@
       "kind": "cross_module_journey",
       "description": "Outpatient visit | normal: M01-S01 → M01-S03 → M04-S01/S02 → M03-S03 → M05-S01/S02 → M05-S04 | exceptions: New identity M01-S02; provisional identity M03-S02; duplicate review M01-S05; urgent escalation takes precedence over routine queue",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1105,
         "verbatim": "| W01 Outpatient visit | M01-S01 → M01-S03 → M04-S01/S02 → M03-S03 → M05-S01/S02 → M05-S04 | New identity M01-S02; provisional identity M03-S02; duplicate review M01-S05; urgent escalation takes precedence over routine queue |"
       },
@@ -253,7 +253,7 @@
       "kind": "cross_module_journey",
       "description": "Scheduled arrival | normal: M02-S01 → M02-S02 → M02-S03 → M04-S02 | exceptions: Slot conflict retains request and offers alternatives; cancellation/no-show in appointment detail with reason; waitlist M02-S04",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1106,
         "verbatim": "| W02 Scheduled arrival | M02-S01 → M02-S02 → M02-S03 → M04-S02 | Slot conflict retains request and offers alternatives; cancellation/no-show in appointment detail with reason; waitlist M02-S04 |"
       },
@@ -266,7 +266,7 @@
       "kind": "cross_module_journey",
       "description": "Admission to discharge | normal: M04-S03 → M04-S04 → M04-S02 → M10-S02/S03 → M04-S06 → M04-S07 | exceptions: Transfer M04-S05 requires acceptance; bed conflict returns board; pending results remain assigned after discharge; discharge cancellation is versioned",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1110,
         "verbatim": "| W06 Admission to discharge | M04-S03 → M04-S04 → M04-S02 → M10-S02/S03 → M04-S06 → M04-S07 | Transfer M04-S05 requires acceptance; bed conflict returns board; pending results remain assigned after discharge; discharge cancellation is versioned |"
       },
@@ -279,7 +279,7 @@
       "kind": "print_output",
       "description": "discharge summary",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1134,
         "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
       },
@@ -292,7 +292,7 @@
       "kind": "ux_acceptance",
       "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1193,
         "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
       },
@@ -305,7 +305,7 @@
       "kind": "ux_acceptance",
       "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1194,
         "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
       },
@@ -318,7 +318,7 @@
       "kind": "ux_acceptance",
       "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1195,
         "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
       },
@@ -331,7 +331,7 @@
       "kind": "ux_acceptance",
       "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1196,
         "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
       },
@@ -344,7 +344,7 @@
       "kind": "ux_acceptance",
       "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1197,
         "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
       },
@@ -357,7 +357,7 @@
       "kind": "ux_acceptance",
       "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1198,
         "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
       },
@@ -370,7 +370,7 @@
       "kind": "ux_acceptance",
       "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1199,
         "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
       },
@@ -383,7 +383,7 @@
       "kind": "ux_acceptance",
       "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1200,
         "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
       },
@@ -396,7 +396,7 @@
       "kind": "ux_acceptance",
       "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1201,
         "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
       },
@@ -409,7 +409,7 @@
       "kind": "ux_acceptance",
       "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1202,
         "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
       },
@@ -425,14 +425,14 @@
     "candidatePaths": [
       "apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx",
       "apps/web/lib/longitudinal-cell.mjs",
-      "contracts/openapi/synqoria-m040506-restricted-v1.json",
+      "contracts/openapi/medicuria-m040506-restricted-v1.json",
       "services/clinical-core/db/migration/V020__longitudinal_secure_quarantine.sql",
-      "services/clinical-core/src/main/java/org/synqoria/longitudinal/ClinicalActionInput.java",
-      "services/clinical-core/src/main/java/org/synqoria/longitudinal/ClinicalCaseCore.java",
-      "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterActions.java",
-      "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalAuthenticatedGateway.java",
-      "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalClinicalWiring.java",
-      "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalEnvelopeCrypto.java"
+      "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalActionInput.java",
+      "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java",
+      "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
+      "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalAuthenticatedGateway.java",
+      "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalClinicalWiring.java",
+      "services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalEnvelopeCrypto.java"
     ],
     "verifiedAtCurrentMain": false,
     "note": "Forensic attribution only; paths may be stale or shared, no functional assertion."

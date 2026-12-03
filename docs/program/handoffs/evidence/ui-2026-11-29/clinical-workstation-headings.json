@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "synqoria.clinical-workstation-presentation.v1",
+  "schemaVersion": "former-product.clinical-workstation-presentation.v1",
   "baseSource": "30389c4e816aba26c7a4af34099f168f2f639978",
   "verificationScope": "Uncommitted, exclusively leased UI presentation changes, identified by exact source hashes; coordinator owns commit, combined build and independent acceptance.",
   "sourceSha256": {
@@ -69,7 +69,7 @@
       "Native navigation labels localized in French",
       "Clinical safety notices remain visible and refusal states keep writes unavailable",
       "Every refused view has zero write forms; M14 ready views with missing configuration keep submit controls disabled",
-      "No duplicate SYNQORIA eyebrow remains in the component; screen identifiers stay on h1 data attributes"
+      "No duplicate former-product eyebrow remains in the component; screen identifiers stay on h1 data attributes"
     ]
   },
   "windowsExistingModuleSuite": {
@@ -116,8 +116,8 @@
     "exitCode": 0,
     "canonicalLfInputSha256": {
       "tests/m16_referrals_openapi.test.mjs": "e298e6e2556fa20e21b84e579acec67f1266633c8c477962547b0a68883f14f5",
-      "contracts/openapi/synqoria-m16-referrals-v1.yaml": "8e053c25a5e2e90d5e26f621cfa3b47e7ca43c0f3ccce947f1549818b1f3e611",
-      "services/referrals-core/src/main/java/org/synqoria/referrals/ReferralApi.java": "03474b15cfab3916bede4e37ca6cbcedab312d6a19c0174beef9653b92e32608"
+      "contracts/openapi/former-product-m16-referrals-v1.yaml": "8e053c25a5e2e90d5e26f621cfa3b47e7ca43c0f3ccce947f1549818b1f3e611",
+      "services/referrals-core/src/main/java/org/former-product/referrals/ReferralApi.java": "03474b15cfab3916bede4e37ca6cbcedab312d6a19c0174beef9653b92e32608"
     },
     "stdoutSha256": "d43c73ca184ddab07707ae03dc1fe9738a649bc0c65bf43df86c534b65c19546",
     "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",

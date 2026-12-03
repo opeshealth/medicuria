@@ -13,9 +13,9 @@ export class IdentityAttestedQueryError extends Error{
 }
 const deny=()=>{throw new IdentityAttestedQueryError();};
 const bound=Object.freeze({
- synqoria_oidc_replay_runtime:"synqoria_oidc_replay_login",
- synqoria_staff_session_runtime:"synqoria_staff_session_login",
- synqoria_identity_audit_writer:"synqoria_identity_audit_login"
+ medicuria_oidc_replay_runtime:"medicuria_oidc_replay_login",
+ medicuria_staff_session_runtime:"medicuria_staff_session_login",
+ medicuria_identity_audit_writer:"medicuria_identity_audit_login"
 });
 const cipher=/^[A-Za-z0-9_-]{8,128}$/;
 function assertAuthenticatedTls(client){

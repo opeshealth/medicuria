@@ -1,0 +1,166 @@
+// P01, P02, P08 and P13 bound previews: real response shapes, refusals, and no blank field that could pass for an answer.
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const {load,present,STRINGS,BOUND_CODES,at}=await import("../apps/web/lib/print-bound/bindings.ts");
+const {allowed,scopedQuery}=await import("../apps/web/lib/scheduling/proxy-policy.ts");
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+const U=n=>"0f6b2c3e-1a2b-4c3d-8e4f-5a6b7c8d9e"+String(n).padStart(2,"0");
+const R=U(1),P=U(2),N=U(3),A=U(4),STAFF=U(5);
+const ok=body=>({status:200,body}),no=(status,code="x")=>({status,body:{error:code}});
+/** Answers only the listed routes; anything else is a programming error. */
+const server=routes=>{const seen=[];const f=async url=>{seen.push(url);const r=routes[url];if(r===undefined)throw new Error("unexpected "+url);return r;};f.seen=seen;return f;};
+const reason=async(code,routes,ref=R)=>(await load(code,ref,server(routes))).reason;
+const show=async(code,routes,locale="en")=>{const r=await load(code,R,server(routes));assert.ok(!r.reason,r.reason);return present(code,r.records,locale);};
+const patient=(over={})=>({patientId:P,identityStatus:"VERIFIED",revision:3,mergedInto:null,legalName:"Synthetic Person",dateOfBirth:"1990-05-17",estimatedAgeYears:null,birthInformation:"KNOWN",language:"en",history:[],...over});
+const REG="/api/registry/proxy/read/";
+
+test("an invalid reference and every main-source refusal stop the whole document without reading further",async()=>{
+ const main={P01:REG+R,P02:"/api/scheduling/proxy/appointments/"+R,P08:"/api/beds/proxy/outcome/"+R,P09:"/api/referrals/proxy/detail/"+R,P13:"/api/operations/proxy/M14/cases/"+R,P14:"/api/m15/proxy/unit/"+R};
+ for(const code of BOUND_CODES){
+  for(const bad of [null,"","x","../"+R]){const s=server({});assert.equal((await load(code,bad,s)).reason,"badRef");assert.deepEqual(s.seen,[]);}
+  for(const [reply,want] of [[no(401),"signin"],[no(403),"forbidden"],[no(404),code==="P08"?"noDischarge":"notFound"],[no(503,"module_not_authorized"),"dark"],[no(503),"unavailable"]]){
+   const s=server({[main[code]]:reply});
+   assert.deepEqual(await load(code,R,s),{reason:want},code+" "+want);assert.deepEqual(s.seen,[main[code]]);
+  }
+  assert.equal((await load(code,R,async()=>{throw new Error("offline");})).reason,"unavailable");
+ }
+});
+
+test("P01 needs a current record with a name, shows the revision and states every missing item",async()=>{
+ const own=over=>({[REG+R]:ok(patient({patientId:R,...over}))});
+ const d=await show("P01",own());
+ assert.deepEqual([1,2,4,5].map(n=>d.fields["patient_"+n]),[{value:"Synthetic Person"},{value:R},{value:"1990-05-17"},{value:"Verified"}]);
+ assert.deepEqual(d.fields.document_6,{value:"Patient record "+R+" / Record revision 3"});
+ for(const n of [1,2,3,4,5])assert.deepEqual(d.fields["document_"+n],{gap:"notIssued"});
+ assert.deepEqual(d.fields.patient_3,{gap:"policy"});
+ // the same listed patient without demographics is readable now, but a card without a name is refused
+ assert.equal(await reason("P01",own({legalName:null,dateOfBirth:null,birthInformation:null})),"noName");
+ assert.equal(await reason("P01",own({legalName:"  "})),"noName");
+ assert.equal(await reason("P01",own({identityStatus:"MERGED",mergedInto:P})),"merged");
+ assert.equal(await reason("P01",{[REG+R]:ok(patient())}),"unavailable","another patient's record is never printed");
+ const est=await show("P01",own({dateOfBirth:null,estimatedAgeYears:42,birthInformation:"ESTIMATED_AGE"}));
+ assert.deepEqual(est.fields.patient_4,{value:"Estimated age in years: 42"});
+ const unknown=await show("P01",own({dateOfBirth:null,birthInformation:"UNKNOWN",identityStatus:"PROVISIONAL"}),"fr");
+ assert.deepEqual(unknown.fields.patient_4,{gap:"notRecorded"});assert.deepEqual(unknown.fields.patient_5,{value:"Provisoire, non vérifié"});
+});
+
+const S="/api/scheduling/proxy/";
+const appointment=(over={})=>({appointmentId:R,status:"CONFIRMED",version:2,patientRef:P,slotId:N,startsAt:"2026-12-10T08:00:00Z",endsAt:"2026-12-10T08:30:00Z",resourceId:A,resourceCode:"CARD-1",resourceType:"CLINIC",...over});
+const slip=(over={},more={})=>({[S+"appointments/"+R]:ok(appointment(over)),[S+"facility/settings"]:ok({configured:true,timeZone:"Africa/Douala",version:1}),[S+"appointments/"+R+"/links"]:no(404),[REG+P]:ok(patient()),...more});
+test("P02 reads the one appointment with time, place and version, and refuses a closed one",async()=>{
+ const d=await show("P02",slip()),facts=Object.fromEntries(d.facts);
+ const when="2026-12-10 09:00 Africa/Douala – 2026-12-10 09:30 Africa/Douala";
+ assert.equal(d.fields.encounter_5,undefined,"a booked time is not an encounter start");assert.deepEqual(facts["Date and time"],{value:when});
+ assert.deepEqual(d.fields.encounter_2,{value:"Clinic / CARD-1"});assert.deepEqual(facts["Record version"],{value:"2"});assert.deepEqual(facts.Appointment,{value:R});
+ assert.deepEqual(d.fields.encounter_1,{gap:"notRecorded"},"an appointment id is not an encounter id");
+ assert.deepEqual(d.fields.patient_1,{value:"Synthetic Person"});assert.deepEqual(d.fields.patient_2,{value:P});
+ for(const n of [1,2,3,4,5,6])assert.deepEqual(d.fields["education_"+n],{gap:"noPreparation"});
+ assert.deepEqual((await show("P02",slip({},{[S+"appointments/"+R+"/links"]:ok({encounterRef:N,referralRef:null,linkedAt:"x"})}))).fields.encounter_1,{value:N});
+ for(const status of ["CANCELLED","NO_SHOW","FULFILLED"])assert.equal(await reason("P02",slip({status})),"closed");
+ // a reschedule changes both the printed time and the version, so an open preview no longer matches
+ const before=await load("P02",R,server(slip())),after=await load("P02",R,server(slip({version:3,slotId:A,startsAt:"2026-12-11T08:00:00Z",endsAt:"2026-12-11T08:30:00Z"})));
+ assert.notEqual(JSON.stringify(before),JSON.stringify(after));
+});
+test("P02 names refused and unavailable secondary sources instead of leaving blanks",async()=>{
+ const hidden=appointment();delete hidden.patientRef;
+ const s=server(slip({},{[S+"appointments/"+R]:ok(hidden),[S+"facility/settings"]:no(503)}));
+ const r=await load("P02",R,s),d=present("P02",r.records,"en");
+ assert.ok(!s.seen.some(u=>u.startsWith(REG)),"no patient read without the patient grant");
+ for(const k of ["patient_1","patient_2","patient_4","patient_5"])assert.deepEqual(d.fields[k],{gap:"refused"});
+ assert.deepEqual(Object.fromEntries(d.facts)["Date and time"],{value:"2026-12-10 08:00 UTC – 2026-12-10 08:30 UTC"});
+ assert.deepEqual((await show("P02",slip({},{[REG+P]:no(503)}))).fields.patient_1,{gap:"sourceDown"});
+ assert.deepEqual((await show("P02",slip({},{[REG+P]:no(403)}))).fields.patient_1,{gap:"refused"});
+});
+test("the scheduling BFF forwards a single appointment read by id only, without parameters",()=>{
+ assert.ok(allowed("GET","appointments/"+R));assert.ok(!allowed("POST","appointments/"+R));
+ for(const bad of ["appointments/x","slots/"+R,"resources/"+R,"waitlist/"+R,"appointments/"+R+"/override","patient_proofs/"+R])assert.ok(!allowed("GET",bad),bad);
+ assert.equal(scopedQuery("appointments/"+R,new URLSearchParams())?.toString(),"");
+ assert.equal(scopedQuery("appointments/"+R,new URLSearchParams("limit=1")),null);
+});
+
+const L="/api/clinical/longitudinal/"+P+"/"+R;
+const wrap=data=>ok({resource:"x",patientId:P,encounterId:R,facilityId:A,data});
+const row=(id,over={})=>({id,status:"SIGNED",title:"Discharge summary",confidential:false,parent:null,...over});
+const note=(id,over={})=>({id,status:"SIGNED",author:STAFF,title:"Discharge summary",body:"Synthetic course",confidential:false,signer:STAFF,signedAt:"2026-12-01T10:00:00Z",cosignPending:false,sections:{plan:"Synthetic plan"},...over});
+const stay=(over={})=>({
+ ["/api/beds/proxy/outcome/"+R]:ok({outcomeId:A,patientId:P,outcome:"DISCHARGED",status:"CONFIRMED",reason:"Synthetic reason",proposedBy:STAFF,proposedAt:"2026-12-01T09:00:00Z",confirmedBy:A,confirmedAt:"2026-12-01T11:00:00Z"}),
+ [L+"/summary"]:wrap({encounterId:R,revision:9,stage:"DISCHARGED",onLeave:false,notes:1,observations:0,auditHead:"0"}),
+ [L+"/note-index?limit=50"]:wrap({notes:[row(N),row(A,{title:"Ward round"})],nextId:null}),
+ [L+"/notes/"+N]:wrap(note(N)),
+ ["/api/diagnoses/proxy/lineage/"+R]:ok({diagnoses:[{display:"Synthetic diagnosis",codeSystem:"LOCAL",code:"D1",certainty:"CONFIRMED",role:"PRIMARY",status:"ACTIVE"},{display:"Old",codeSystem:"LOCAL",code:"D0",certainty:"SUSPECTED",role:"SECONDARY",status:"SUPERSEDED"}]}),
+ [REG+P]:ok(patient()),...over});
+test("P08 binds the confirmed discharge, its signed summary and the active diagnoses",async()=>{
+ const d=await show("P08",stay());
+ assert.deepEqual(d.fields.discharge_1,{value:"Synthetic reason"});
+ assert.deepEqual(d.fields.discharge_2,{value:"Synthetic diagnosis (LOCAL D1, Confirmed, Primary)"});
+ assert.deepEqual(d.fields.discharge_7,{value:"Discharged / 2026-12-01 11:00 UTC"});
+ for(const n of [3,4,5,6])assert.deepEqual(d.fields["discharge_"+n],{gap:"seeSummary"});
+ assert.deepEqual(d.fields.signature_1,{value:STAFF});assert.deepEqual(d.fields.signature_4,{value:"2026-12-01 10:00 UTC"});assert.equal(d.fields.signature_6,undefined);
+ assert.equal(d.texts.length,1);assert.equal(d.texts[0].body,"Synthetic course\n\nplan: Synthetic plan");
+ assert.deepEqual((await show("P08",stay({["/api/diagnoses/proxy/lineage/"+R]:no(403)}))).fields.discharge_2,{gap:"refused"});
+});
+test("P08 refuses unconfirmed, cancelled, unsigned, ambiguous, uncountersigned and foreign discharges",async()=>{
+ const out=o=>({["/api/beds/proxy/outcome/"+R]:ok({patientId:P,outcome:"DISCHARGED",status:"CONFIRMED",confirmedAt:"2026-12-01T11:00:00Z",...o})});
+ const index=notes=>({[L+"/note-index?limit=50"]:wrap({notes,nextId:null})});
+ assert.equal(await reason("P08",stay(out({status:"PROPOSED"}))),"noDischarge");
+ assert.equal(await reason("P08",stay(out({outcome:"ADMISSION_CANCELLED"}))),"noDischarge");
+ assert.equal(await reason("P08",stay(out({patientId:undefined}))),"unavailable");
+ assert.equal(await reason("P08",stay({[L+"/summary"]:wrap({encounterId:R,revision:9,stage:"ACTIVE"})})),"noDischarge");
+ assert.equal(await reason("P08",stay({[L+"/summary"]:no(404)})),"notFound");
+ assert.equal(await reason("P08",stay(index([]))),"noSummary");
+ for(const status of ["DRAFT","REVIEW","READY","ENTERED_IN_ERROR"])assert.equal(await reason("P08",stay(index([row(N,{status})]))),"noSummary",status);
+ assert.equal(await reason("P08",stay(index([row(N),row(A)]))),"manySummaries");
+ assert.equal(await reason("P08",stay({[L+"/notes/"+N]:wrap(note(N,{cosignPending:true}))})),"cosign");
+ assert.equal(await reason("P08",stay({[L+"/notes/"+N]:no(404)})),"notFound");
+ assert.equal(await reason("P08",stay(index([row(N,{status:"AMENDED"}),row(A,{status:"ENTERED_IN_ERROR",parent:N})]))),"noSummary","the only amendment was withdrawn");
+});
+test("P08 keeps the original and every signed amendment, in signing order, across index pages",async()=>{
+ const d=await show("P08",stay({
+  [L+"/note-index?limit=50"]:wrap({notes:[row(A,{title:"Untitled draft",parent:N})],nextId:A}),
+  [L+"/note-index?limit=50&afterId="+A]:wrap({notes:[row(N,{status:"AMENDED",title:"Résumé de sortie"})],nextId:null}),
+  [L+"/notes/"+N]:wrap(note(N,{status:"AMENDED"})),[L+"/notes/"+A]:wrap(note(A,{title:"Untitled draft",body:"Synthetic correction",sections:{},signer:P,signedAt:"2026-12-02T10:00:00Z"}))}));
+ assert.deepEqual(d.texts.map(x=>x.body),["Synthetic course\n\nplan: Synthetic plan","Synthetic correction"]);
+ assert.match(d.texts[0].heading,/Amended: read with the later text/);assert.match(d.texts[1].heading,/Signed \//);
+ assert.deepEqual(d.fields.signature_1,{value:P});
+});
+
+const C="/api/operations/proxy/M14/cases/"+R;
+const operation=(over={},row={})=>({[C]:ok({case:{caseId:R,patientRef:P,procedureCode:"PROC1",laterality:"LEFT",surgeonId:STAFF,priority:"ELECTIVE",roomCode:"R1",scheduledStart:"2026-12-01T07:00:00Z",scheduledEnd:"2026-12-01T09:00:00Z",state:"RECOVERY",version:5,...row},
+ anaesthesia:[{entryId:N,fieldCode:"F1",value:"wrong",observedAt:"2026-12-01T08:00:00Z",correctsEntryId:null},{entryId:A,fieldCode:"F1",value:"right",observedAt:"2026-12-01T08:00:00Z",correctsEntryId:N}],
+ intraop:[{eventKind:"TEAM_MEMBER",value:"SCRUB",staffId:A},{eventKind:"SPECIMEN",value:"Synthetic specimen"}],
+ outcome:{completedAt:"2026-12-01T09:10:00Z",summary:"Synthetic findings",recordedBy:STAFF},handover:null,
+ audit:[{action:"PROCEDURE_STARTED",occurredAt:"2026-12-01T07:20:00Z"}],...over}),[REG+P]:ok(patient())});
+test("P13 prints recorded times and findings, never the planned slot, and refuses a case without an outcome",async()=>{
+ const d=await show("P13",operation()),facts=Object.fromEntries(d.facts);
+ assert.deepEqual(d.fields.procedure_1,{value:"PROC1 / Left"});assert.deepEqual(d.fields.patient_2,{value:P});
+ assert.deepEqual(d.fields.procedure_2,{value:"Start: 2026-12-01 07:20 UTC / End: 2026-12-01 09:10 UTC"});
+ assert.deepEqual(d.fields.procedure_4,{value:"Surgeon "+STAFF+"; SCRUB / "+A});
+ assert.deepEqual(d.fields.procedure_5,{value:"F1: right (2026-12-01 08:00 UTC)"},"a corrected entry is not printed as current");
+ assert.deepEqual(d.fields.procedure_6,{value:"Synthetic findings"});assert.deepEqual(d.fields.procedure_7,{value:"Synthetic specimen"});
+ assert.deepEqual(facts["Recovery handover acknowledged"],{gap:"notRecorded"});
+ for(const n of [1,2,3,4,5,6])assert.deepEqual(d.fields["signature_"+n],{gap:"notSigned"});
+ assert.equal(await reason("P13",operation({outcome:null},{state:"IN_PROCEDURE"})),"noOutcome");
+ assert.equal(await reason("P13",operation({outcome:null},{state:"CANCELLED"})),"noOutcome");
+ const acknowledged=await show("P13",operation({handover:{receiverName:"Synthetic receiver",acknowledgedBy:A,completedAt:"2026-12-01T10:00:00Z"}},{state:"COMPLETED",patientRef:"ext-pt-1"}));
+ assert.deepEqual(Object.fromEntries(acknowledged.facts)["Recovery handover acknowledged"],{value:"Synthetic receiver / "+A+" / 2026-12-01 10:00 UTC"});
+ assert.deepEqual(acknowledged.fields.patient_1,{gap:"noSource"},"an external patient reference is not looked up");
+});
+
+test("every refusal, gap, fact and value has EN and FR wording, and every French string is queued unreviewed",()=>{
+ assert.deepEqual(Object.keys(STRINGS.en).sort(),Object.keys(STRINGS.fr).sort());
+ const src=read("apps/web/lib/print-bound/bindings.ts");
+ for(const union of ["Reason","Gap"])for(const [,k] of src.match(new RegExp("export type "+union+"=([^;]+);"))[1].matchAll(/"(\w+)"/g))assert.ok(STRINGS.en[k]&&STRINGS.fr[k],k);
+ const queue=new Map(JSON.parse(read("docs/certification/FRENCH_REVIEW_QUEUE.json")).entries.map(e=>[e.key,e]));
+ for(const [k,fr] of Object.entries(STRINGS.fr)){
+  if(k==="lang")continue;
+  const e=queue.get("print.bound."+k);assert.ok(e,"not queued: "+k);assert.equal(e.fr,fr);assert.equal(e.en,STRINGS.en[k]);assert.equal(e.reviewed,false);
+ }
+});
+test("the renderer keeps the preview mark and the blocked gate, reads again before printing and has no blank line for a missing value",()=>{
+ const doc=read("apps/web/components/print-bound/BoundDocument.tsx");
+ assert.match(doc,/kind="preview" reference=/);assert.ok(doc.includes("NO_PRINT_EVIDENCE")&&doc.includes('status:"SAMPLE_ONLY"'));
+ assert.ok(!doc.includes("____"));assert.match(doc,/const next=await fetchState\(\);[\s\S]*if\(same\)window\.print\(\);/);
+ assert.equal(doc.match(/window\.print\(/g).length,1);
+ assert.equal(at("not a date"),"");assert.equal(at("2026-12-10T08:00:00Z","No/Zone"),"2026-12-10 08:00 UTC");
+});

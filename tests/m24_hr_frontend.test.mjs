@@ -14,7 +14,34 @@ const policy = await imp("lib/hr/proxy-policy.ts");
 const client = await imp("lib/hr/client.ts");
 const read = p => readFileSync(join(web, p), "utf8");
 const U = "123e4567-e89b-42d3-a456-426614174000";
-const javaDir = join(root, "services/hr-payroll-core/src/main/java/org/synqoria/hr");
+const javaDir = join(root, "services/hr-payroll-core/src/main/java/org/medicuria/hr");
+
+test("gate scanner accepts typed local QR codes and restricts badge lifecycle routes",async()=>{
+ const {scanType,witness}=await imp("lib/hr/gate-witness.ts");
+ const badge="Medicuria:BADGE:1:"+U,gate="Medicuria:GATE:1:"+U;
+ assert.equal(scanType(badge),"BADGE");assert.equal(scanType(gate),"GATE");
+ for(const value of [U,"https://hospital.example/"+U,badge+"?employee=x",badge.replace(":1:",":2:"),gate.toUpperCase()])assert.equal(scanType(value),null);
+ for(const route of ["gate/intent","gate/punch","staff/"+U+"/badge","staff/"+U+"/badge/revoke"]){
+  assert.ok(policy.isAllowed("POST",route));assert.ok(!policy.isAllowed("GET",route));
+  assert.equal(policy.safeQuery(new URLSearchParams({staffId:U}),route),null);
+ }
+ assert.ok(policy.isAllowed("GET","gate/access"));assert.ok(!policy.isAllowed("POST","gate/access"));
+ await assert.rejects(witness("https://gate.example","attest","a".repeat(64),badge));
+ await assert.rejects(witness("http://gate.example","attest","a".repeat(64),gate));
+ await assert.rejects(witness("https://gate.example/extra","attest","a".repeat(64),gate));
+});
+
+test("a certificate-bearing scan rejects the workforce cookie host even on another port",async t=>{
+ const {witness}=await imp("lib/hr/gate-witness.ts");
+ const previous=Object.getOwnPropertyDescriptor(globalThis,"window");
+ Object.defineProperty(globalThis,"window",{value:{location:new URL("https://staff.example:8443")},configurable:true});
+ t.after(()=>{if(previous)Object.defineProperty(globalThis,"window",previous);else delete globalThis.window;});
+ const fetch=t.mock.method(globalThis,"fetch",async()=>new Response("terminal-proof"));
+ await assert.rejects(witness("https://staff.example:9443","attest","a".repeat(64)),/invalid_gate_site/);
+ assert.equal(fetch.mock.callCount(),0);
+ assert.equal(await witness("https://gate.example:9443","attest","a".repeat(64)),"terminal-proof");
+ assert.equal(fetch.mock.calls[0].arguments[1].credentials,"include");
+});
 
 test("English and French dictionaries define exactly the same keys with matching placeholders", () => {
  const en = Object.keys(i18n.dictionaries.en).sort(), fr = Object.keys(i18n.dictionaries.fr).sort();
@@ -43,7 +70,7 @@ test("server error codes users can hit have specific, translated messages", () =
  for (const f of ["StaffService", "TimeService", "PayrollService", "Platform", "domain/Domain"])
   for (const m of readFileSync(join(javaDir, `${f}.java`), "utf8").matchAll(/"([a-z]+(?:_[a-z]+)+)"/g)) codes.add(m[1]);
  const must = ["permission_denied", "approver_must_be_independent", "reviewer_must_be_independent", "decider_must_be_independent", "confirmer_must_be_independent", "stale_version",
-  "invalid_transition", "duplicate_record", "effective_date_conflict", "reason_required", "period_locked", "run_already_live", "rules_not_approved", "negative_net", "evidence_mismatch",
+  "invalid_transition", "duplicate_record", "effective_date_conflict", "reason_required", "period_locked", "run_already_live", "attendance_overlap", "rules_not_approved", "negative_net", "evidence_mismatch",
   "payment_exists", "reversal_requires_correction", "roster_conflict", "rest_violation", "coverage_gap", "insufficient_leave", "invalid_rule_set", "invalid_account", "reconciliation_incomplete"];
  for (const c of must) { assert.ok(codes.has(c) || c === "reconciliation_incomplete" || c === "invalid_rule_set", `server no longer emits ${c}`); assert.notEqual(i18n.errorKey(c), "err.generic", c); }
  assert.equal(i18n.errorKey("brand_new_code"), "err.generic");
@@ -53,7 +80,12 @@ test("server error codes users can hit have specific, translated messages", () =
 });
 
 test("proxy allow-list admits only documented browser routes", () => {
- for (const p of ["organisation", "staff", `staff/${U}`, "changes", "shift-templates", "rosters", `rosters/${U}`, `rosters/${U}/check`, "attendance", "leave-requests", `leave-balances/${U}`,
+ assert.equal(policy.isAllowed("GET","me/workday"),true);
+ assert.equal(policy.isAllowed("POST","me/workday"),false);
+ assert.equal(policy.safeQuery(new URLSearchParams({staffId:U}),"me/workday"),null);
+ assert.equal(policy.safeQuery(new URLSearchParams("date=2026-11-09&date=2026-11-10"),"me/workday"),null);
+ assert.equal(policy.safeQuery(new URLSearchParams("date=2026-11-09"),"me/workday").get("date"),"2026-11-09");
+ for (const p of ["organisation", "staff", `staff/${U}`, "changes", "shift-templates", "rosters", `rosters/${U}`, `rosters/${U}/check`, "attendance", "attendance/overlaps", "leave-requests", `leave-balances/${U}`,
   "leave-policy", "rule-sets", "periods", "runs", `runs/${U}`, `runs/${U}/payments`, `runs/${U}/reconciliation`]) assert.ok(policy.isAllowed("GET", p), p);
  for (const p of ["departments", "positions", "staff", `staff/${U}/changes`, `changes/${U}/decision`, "changes/apply-due", `staff/${U}/contracts`, `contracts/${U}/decision`, `staff/${U}/payment-account`,
   "shift-templates", "coverage", "rosters", `rosters/${U}/shifts`, `shifts/${U}/remove`, `shifts/${U}/overtime-authorization`, `rosters/${U}/submit`, `rosters/${U}/review`, `rosters/${U}/revise`,
@@ -121,7 +153,7 @@ test("the six canonical routes, hub and guarded proxy exist", () => {
  }
  assert.ok(existsSync(join(web, "app/workforce/hr/page.tsx")));
  const proxy = read("app/api/hr/proxy/[...segments]/route.ts");
- for (const needle of ["isAllowed", "opsCheckCsrf", "opsCheckOrigin", "Idempotency-Key", 'redirect:"error"', "no-store", "SYNQORIA_HR_API_ORIGIN", "/api/v1/hr/"]) assert.ok(proxy.includes(needle), needle);
+ for (const needle of ["isAllowed", "opsCheckCsrf", "opsCheckOrigin", "Idempotency-Key", 'redirect:"error"', "no-store", "MEDICURIA_HR_API_ORIGIN", "/api/v1/hr/"]) assert.ok(proxy.includes(needle), needle);
 });
 
 test("static UX rules (no glow, no scaling, no clipping, approved palette, 44px targets)", () => {
@@ -141,6 +173,12 @@ test("every control is wired or disabled with a visible reason; no dead links", 
   const src = readFileSync(join(dir, f), "utf8");
   assert.ok(!/href="#"|onClick=\{\(\)=>\{\}\}|onClick=\{undefined\}/.test(src), `${f}: dead control`);
   for (const m of src.matchAll(/<button\b[^>]*>/g)) {
+   if(m[0].includes('type="submit"')){
+    const before=src.slice(0,m.index);
+    const form=before.lastIndexOf("<form ");
+    assert.ok(form>before.lastIndexOf("</form>")&&before.slice(form).includes("onSubmit="), `${f}: submit without form handler`);
+    continue;
+   }
    assert.match(m[0], /type="button"|type=\{/, `${f}: button without type`);
    if (!/role="tab"/.test(m[0]) && !/aria-pressed/.test(m[0]) && f !== "ui.tsx") assert.match(m[0], /onClick=/, `${f}: button without handler: ${m[0].slice(0, 80)}`);
   }

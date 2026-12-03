@@ -1,8 +1,10 @@
 "use client";
+import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useState} from "react";
 import "./observation-governance.css";
 import {csrfHeader} from "../../lib/clinical-bff";
+import {observationReason} from "../../lib/observations/source-reasons.mjs";
 
 /** M06 reviewed-policy governance and quarantine panels. Every number is typed by a clinician; none is defaulted here.
  * The backend enforces capability and maker-checker (a different person decides). Denied roles see a neutral denied state. */
@@ -65,10 +67,10 @@ export function QuarantineQueue(){
    const sj=await s.json();
    if(!Number.isSafeInteger(sj.data?.revision)){setPhase("unavailable");return;}
    const r=await post("/api/clinical/observation-governance/quarantine/"+i.quarantineId+"/reenter",{expectedRevision:sj.data.revision});
-   if(r.status!==200){setPhase(phaseFor(r.status));return;}
+   if(r.status!==200){setPhase(phaseFor(r.status));setMsg(await observationReason(r,lang));return;}
    setRel(p=>(p??[]).filter(h=>h.quarantineId!==i.quarantineId));setPhase("ready");setMsg(x.reentered);
   }catch{setPhase("unavailable");}
- },[x.reentered]);
+ },[x.reentered,lang]);
  const load=useCallback(async(after:string|null)=>{
   setPhase("loading");setMsg("");
   try{
@@ -91,7 +93,7 @@ export function QuarantineQueue(){
  },[codes,x.decided,x.release,x.discard]);
  const busy=phase==="loading"||phase==="saving";
  return <section className="syn-m06" lang={lang} aria-labelledby="m06-q-h" data-real-screen-id="M06-S02">
-  <header><h2 id="m06-q-h">{x.qTitle}</h2><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></header>
+  <header><h2 id="m06-q-h">{x.qTitle}</h2><OutsideShell><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></OutsideShell></header>
   <p role="note">{x.qIntro}</p>
   <div className="syn-m06-actions"><button type="button" disabled={busy} onClick={()=>{void load(null);}}>{x.refresh}</button></div>
   <div role="status" aria-live="polite" data-clinical-status={phase}>{phase==="ready"&&items.length===0?x.empty:x[phase]}{msg&&<span> {msg}</span>}</div>
@@ -165,7 +167,7 @@ export function PolicyReview(){
   }catch{setPhase("unavailable");}
  },[notes,lookup,history,x.decided]);
  return <section className="syn-m06" lang={lang} aria-labelledby="m06-p-h" data-real-screen-id="M06-S03">
-  <header><h2 id="m06-p-h">{x.pTitle}</h2><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></header>
+  <header><h2 id="m06-p-h">{x.pTitle}</h2><OutsideShell><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></OutsideShell></header>
   <p role="note">{x.pIntro}</p>
   <div role="status" aria-live="polite" data-clinical-status={phase}>{phase==="ready"?x.ready:x[phase]}{msg&&<span> {msg}</span>}</div>
   <form noValidate onSubmit={e=>{e.preventDefault();void history(lookup.trim());}}>

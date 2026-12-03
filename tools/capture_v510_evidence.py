@@ -7,7 +7,7 @@ cp=str(DEST/'classes')
 records=[]
 for i in range(94,154):
     bid=f'P06-B{i:04d}'
-    cmd=['java','-cp',cp,'org.synqoria.triage.TriageWorkflowBatchesTest',bid]
+    cmd=['java','-cp',cp,'org.medicuria.triage.TriageWorkflowBatchesTest',bid]
     try:
         completed=subprocess.run(cmd,cwd=ROOT,capture_output=True,text=True,timeout=20)
         good=completed.returncode==0 and f'{bid} PASS' in completed.stdout

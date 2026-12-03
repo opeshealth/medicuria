@@ -72,6 +72,10 @@ async function activateFrench(page){
    const o=[...s.options].find(x=>/^(fr|fran[cç]ais)$/i.test(x.value)||/^fran[cç]ais$/i.test(x.text.trim()));
    if(o){const set=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set;set.call(s,o.value);s.dispatchEvent(new Event("change",{bubbles:true}));return "select";}
   }
+  // Individual workstation controls take precedence. The shared header's descriptive accessible name varies by locale.
+  for(const button of document.querySelectorAll("header button[aria-pressed]")){
+   if(button.textContent.trim()==="FR"&&vis(button)){button.click();return "shell:"+button.getAttribute("aria-label");}
+  }
   return null;
  });
 }
@@ -175,9 +179,16 @@ try{
      for(const x of s.f)rec.violations.push({source:"structural",...x});
      rec.live=s.live;rec.title=await page.title();
      rec.focusable=s.focusable;
-     if(locale==="fr"&&rec.frSwitch){
-      const lang=await page.evaluate(()=>[document.documentElement.lang,...[...document.querySelectorAll("main,[lang]")].map(e=>e.getAttribute("lang"))].filter(Boolean));
-      if(!lang.includes("fr"))rec.violations.push({source:"structural",rule:"fr-lang-attribute",detail:"FR content active but no lang=fr element: "+lang.join(",")});
+     rec.landingPath=new URL(page.url()).pathname;
+     rec.language=await page.evaluate(()=>({
+      document:document.documentElement.lang,
+      main:[...document.querySelectorAll("main")].map(e=>e.closest("[lang]")?.lang||""),
+     }));
+     if(locale==="fr"){
+      if(!rec.frSwitch)rec.violations.push({source:"structural",rule:"fr-control-unobserved",detail:"No visible French language control was observed"});
+      if(rec.language.document!=="fr"||rec.language.main.some(lang=>lang!=="fr")){
+       rec.violations.push({source:"structural",rule:"fr-lang-attribute",detail:"Expected French document and main landmarks: "+JSON.stringify(rec.language)});
+      }
      }
      const k=await keyboard(page);
      rec.keyboard={reached:k.reached,total:k.total};

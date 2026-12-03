@@ -1,6 +1,6 @@
 # M02 Scheduling — pre-release implementation contract (v0.28.0)
 
-Authority: `docs/authority/SYNQORIA_Platform_Architecture_v2.1.md`, M02 lifecycle, and `docs/authority/SYNQORIA_UIUX_Master_v1.1.md`, M02-S01–S05 and W02.
+Authority: `docs/authority/MEDICURIA_Platform_Architecture_v2.1.md`, M02 lifecycle, and `docs/authority/MEDICURIA_UIUX_Master_v1.1.md`, M02-S01–S05 and W02.
 
 ## Implemented, tested locally (not production)
 
@@ -27,7 +27,7 @@ M02-S01–M02-S05 remain **not implemented, not integration-tested, not clinical
 
 ## v0.41.0 implementation delta (P06-B0044–B0063)
 
-- The quarantined JDBC adapter now uses the actual `synqoria_appointment_reservations_quarantine` table and `lifecycle` column, with tenant/facility/patient/revision AND current-state compare-and-swap. A previous unqualified `clinical.appointments` reference was corrected.
+- The quarantined JDBC adapter now uses the actual `medicuria_appointment_reservations_quarantine` table and `lifecycle` column, with tenant/facility/patient/revision AND current-state compare-and-swap. A previous unqualified `clinical.appointments` reference was corrected.
 - A scoped `SELECT ... FOR UPDATE` snapshot, `V014` idempotency quarantine table, command replay check, audit chain append, outbox append and same-transaction four-record consistency proof are implemented as Java source and tested against mocked JDBC. No production grant/policy exists.
 - Server-trusted clinical access evidence, MFA/shift/purpose/legal basis, per-table FORCE RLS/non-owner proof, server-keyed actor pseudonyms, SQL timeouts and fresh-connection bounded retries are wired into the **internal adapter only**. The key must be supplied by a trusted KMS-backed runtime; none is configured.
 - Domain/SQL lifecycle parity was checked across all 36 state pairs. `ARRIVED -> CANCELLED` was removed from the SQL transition policy to match the conservative domain rule. No clinical treatment decision is encoded.

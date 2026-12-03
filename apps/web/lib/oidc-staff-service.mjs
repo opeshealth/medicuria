@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0039 — trusted server-only OIDC staff session service.
+ * Medicuria P03-B0039 — trusted server-only OIDC staff session service.
  *
  * Unifies begin, callback, every-request reauthorization, and logout with
  * one durable replay store and one encrypted opaque-session store. It does NOT

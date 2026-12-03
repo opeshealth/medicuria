@@ -1,5 +1,5 @@
 server:
-  port: ${SYNQORIA_OFFLINE_PORT:8099}
+  port: ${MEDICURIA_OFFLINE_PORT:8099}
   error:
     include-message: never
     include-stacktrace: never
@@ -9,7 +9,7 @@ server:
     max-swallow-size: 8MB
 spring:
   application:
-    name: synqoria-offline-sync-core
+    name: medicuria-offline-sync-core
   servlet:
     multipart:
       enabled: false
@@ -17,9 +17,9 @@ spring:
     deserialization:
       fail-on-unknown-properties: true
   datasource:
-    url: ${SYNQORIA_OFFLINE_JDBC_URL}
-    username: ${SYNQORIA_OFFLINE_DB_USERNAME}
-    password: ${SYNQORIA_OFFLINE_DB_PASSWORD}
+    url: ${MEDICURIA_OFFLINE_JDBC_URL}
+    username: ${MEDICURIA_OFFLINE_DB_USERNAME}
+    password: ${MEDICURIA_OFFLINE_DB_PASSWORD}
     hikari:
       maximum-pool-size: 8
       minimum-idle: 0
@@ -27,9 +27,9 @@ spring:
   sql:
     init:
       mode: never
-synqoria:
+medicuria:
   offline:
-    issuer: ${SYNQORIA_OFFLINE_OIDC_ISSUER}
-    audience: ${SYNQORIA_OFFLINE_OIDC_AUDIENCE}
-    db-runtime-role: ${SYNQORIA_OFFLINE_DB_RUNTIME_ROLE:synqoria_offline_runtime}
-    facility-zone: ${SYNQORIA_OFFLINE_FACILITY_ZONE:UTC}
+    issuer: ${MEDICURIA_OFFLINE_OIDC_ISSUER}
+    audience: ${MEDICURIA_OFFLINE_OIDC_AUDIENCE}
+    db-runtime-role: ${MEDICURIA_OFFLINE_DB_RUNTIME_ROLE:medicuria_offline_runtime}
+    facility-zone: ${MEDICURIA_OFFLINE_FACILITY_ZONE:UTC}

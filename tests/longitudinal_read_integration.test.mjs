@@ -7,22 +7,22 @@ const actor="11111111-1111-4111-8111-111111111111",tenant="22222222-2222-4222-82
  facility="33333333-3333-4333-8333-333333333333",patient="44444444-4444-4444-8444-444444444444",
  encounter="55555555-5555-4555-8555-555555555555",noteId="66666666-6666-4666-8666-666666666666",
  observationId="77777777-7777-4777-8777-777777777777",otherId="88888888-8888-4888-8888-888888888888";
-const env={SYNQORIA_STAFF_COOKIE_KEY:randomBytes(32).toString("hex"),SYNQORIA_TRUSTED_CELL_ORIGIN:"https://clinical.examplehospital.cm/"};
+const env={MEDICURIA_STAFF_COOKIE_KEY:randomBytes(32).toString("hex"),MEDICURIA_TRUSTED_CELL_ORIGIN:"https://clinical.examplehospital.cm/"};
 const caps=["patient:view","encounter.read","encounter.audit.read","note.read","observation.read"];
 const stamp=Date.now(),token="VerifiedOpaqueToken1234567890";
 function cookie(capabilities=caps){
- return sealStaffSession({issuer:"SYNQORIA_OIDC_VERIFIED_V1",actorId:actor,tenantId:tenant,facilityId:facility,bearer:token,issuedAt:stamp-2000,expiresAt:stamp+600000,capabilities},{env,now:stamp});
+ return sealStaffSession({issuer:"MEDICURIA_OIDC_VERIFIED_V1",actorId:actor,tenantId:tenant,facilityId:facility,bearer:token,issuedAt:stamp-2000,expiresAt:stamp+600000,capabilities},{env,now:stamp});
 }
 function request(resource,query="",session=cookie()){
  return new Request("https://staff.examplehospital.cm/api/clinical/longitudinal/"+patient+"/"+encounter+"/"+resource+query,
  {headers:{Accept:"application/json",cookie:STAFF_COOKIE+"="+session}});
 }
 const summary={encounterId:encounter,revision:12,stage:"ACTIVE",onLeave:false,notes:2,observations:1,auditHead:"a".repeat(64)};
-const note={id:noteId,status:"SIGNED",author:actor,title:"Clinical review",body:"No synthetic patient data in production",confidential:true,sections:{}};
+const note={id:noteId,status:"SIGNED",author:actor,title:"Clinical review",body:"No synthetic patient data in production",confidential:true,signer:actor,signedAt:"2026-11-08T10:00:00Z",cosignPending:false,sections:{}};
 const measurement={id:observationId,code:"8310-5",value:"36.8",unit:"Cel",measuredAt:"2026-11-05T14:00:00Z",status:"VERIFIED",replaces:null,sourceType:"MANUAL_ENTRY"};
 const lineageRow={...measurement,verifier:otherId,device:null};
 const audit={history:[{revision:2,operation:"encounter.open",at:"2026-11-05T14:00:00Z",digest:"b".repeat(64)}],nextRevision:null};
-const noteIndex={notes:[{id:noteId,status:"SIGNED",title:"Clinical review",confidential:true}],nextId:null};
+const noteIndex={notes:[{id:noteId,status:"SIGNED",title:"Clinical review",confidential:true,parent:null}],nextId:null};
 const source={summary,audit,"note-index":noteIndex,observations:{observations:[measurement],nextCursor:null},note,lineage:{lineage:[lineageRow]}};
 const json=(payload,status=200)=>new Response(JSON.stringify(payload),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store, private"}});
 function upstream({overrides={},onFetch=()=>{},failAt=null}={}){
@@ -148,7 +148,7 @@ test("unsupported/malformed patient, encounter and member IDs denied without ups
  assert.equal(calls,0);
 });
 test("cell unconfigured, unavailable or source errors fail closed without synthetic fallback",async()=>{
- const missing=await readLongitudinal(request("summary"),patient,encounter,"summary",null,{env:{SYNQORIA_STAFF_COOKIE_KEY:env.SYNQORIA_STAFF_COOKIE_KEY},fetcher:upstream()});
+ const missing=await readLongitudinal(request("summary"),patient,encounter,"summary",null,{env:{MEDICURIA_STAFF_COOKIE_KEY:env.MEDICURIA_STAFF_COOKIE_KEY},fetcher:upstream()});
  assert.equal(missing.status,503);
  const unavailable=await readLongitudinal(request("summary"),patient,encounter,"summary",null,{env,fetcher:upstream({failAt:"clinical"})});
  assert.equal(unavailable.status,503);

@@ -49,7 +49,7 @@ export class IdbStore implements Store {
    return out;
   };
   const locks = (globalThis.navigator as (Navigator & { locks?: LockManager }) | undefined)?.locks;
-  return locks ? locks.request("synqoria-offline-store-" + this.name, { mode: "exclusive" }, run) as Promise<T> : run();
+  return locks ? locks.request("medicuria-offline-store-" + this.name, { mode: "exclusive" }, run) as Promise<T> : run();
  }
 }
 

@@ -1,12 +1,12 @@
-# SYNQORIA — Navigation Wiring & Functional Acceptance v3.1
+# MEDICURIA — Navigation Wiring & Functional Acceptance v3.1
 
 **Status:** P03/shared integration contract and audit findings; NOT proof of functional navigation or clinical approval.  
-**Parent:** `SYNQORIA_WIRING_AND_FUNCTIONAL_ACCEPTANCE_STANDARD_v3.0.md`.  
+**Parent:** `MEDICURIA_WIRING_AND_FUNCTIONAL_ACCEPTANCE_STANDARD_v3.0.md`.\
 **Source inspected:** `apps/web/lib/app-shell/catalog.json`, `apps/web/components/app-shell/AppShell.tsx`, `ModuleHome.tsx`, M18 patient portal, M19 billing, `registers/canonical-screens.json`, `registers/screen-routes.json`, `tests/app_shell_web.test.mjs`, `tests/test_navigation_contract.py`, architecture v2.1, UIUX v1.1. Always re-inspect current `main` before modifying code.
 
 ## 1. Definition
 
-A SYNQORIA screen is **navigation-wired** only if an authorized persona can reach the intended distinct task from the correct shell, preserve the correct patient/encounter/facility context, perform or initiate the intended permitted action, traverse forward/back/refresh/deep-link/browser history, and receive honest denied/offline/expired states. Its active item, breadcrumbs, focus and history must describe the **same task**. An HTTP 200 or menu link counts as route inventory, not navigation acceptance.
+A MEDICURIA screen is **navigation-wired** only if an authorized persona can reach the intended distinct task from the correct shell, preserve the correct patient/encounter/facility context, perform or initiate the intended permitted action, traverse forward/back/refresh/deep-link/browser history, and receive honest denied/offline/expired states. Its active item, breadcrumbs, focus and history must describe the **same task**. An HTTP 200 or menu link counts as route inventory, not navigation acceptance.
 
 **Three shells:** workforce, patient/proxy and platform operations. **Seven workforce catalog groups, 40 modules, 12 shared screens and 249 module screens = 261 canonical screen IDs**. Never create duplicate screen IDs or move patient data into public URLs. The full route is defined by `apps/web/lib/app-shell/catalog.json` at inspected source; do not force every screen onto `/workforce/clinical/<ID>`.
 

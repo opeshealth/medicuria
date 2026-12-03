@@ -1,16 +1,7 @@
 {
- "schemaVersion": "synqoria.cert.audit-exceptions.v1",
+ "schemaVersion": "medicuria.cert.audit-exceptions.v1",
  "note": "Time-boxed, explicit exceptions for npm audit findings. Honoured only if the package matches, every advisory id currently reported for it is listed, reason and owner are set, and expires >= today. A new advisory on the same package, or an expired entry, makes the gate fail again.",
  "exceptions": [
-  {
-   "package": "image-size",
-   "advisories": ["GHSA-5p2g-fcmc-qvqq", "GHSA-w3rx-r6r6-pgpr"],
-   "severity": "high",
-   "reason": "Build-time only: transitive of metro@0.83.1 under expo@54.0.0 (Metro asset sizing), not shipped in the app bundle or web app. Fix is image-size >=2.0.3, which is API-incompatible with Metro 0.83 and needs the breaking Expo SDK bump (see docs/certification/NPM_ADVISORIES_2026-11-08.md).",
-   "owner": "Integration lead (mobile/Expo upgrade owner)",
-   "granted": "2026-11-08",
-   "expires": "2026-12-08"
-  },
   {
    "package": "tar",
    "advisories": ["GHSA-25mm-r35j-6hgm", "GHSA-3wwj-8j6r-q339", "GHSA-4pf9-5fpx-xmr6", "GHSA-6wwr-g865-f46r", "GHSA-72fp-85cc-g945", "GHSA-7c32-79xj-j3jp", "GHSA-98v3-7xjr-fg83", "GHSA-9hmx-4f52-v64x", "GHSA-ffhw-4r4q-5cwv", "GHSA-gvrf-jx37-rjv5", "GHSA-hqgx-p3r3-2cfg", "GHSA-jmj2-9c5q-vw73", "GHSA-mhqm-9wj8-w7r4", "GHSA-mpg7-vg3p-wc3m", "GHSA-p96f-8xj2-g85p", "GHSA-qv2w-fc3h-pm27", "GHSA-rgjp-p5j7-w36x", "GHSA-wpwg-r92p-fjjh", "GHSA-xm6h-2993-3ch9"],

@@ -1,7 +1,7 @@
 {
   "schemaVersion": "hospital-documents-v1",
   "date": "2026-11-05",
-  "basis": "40-module SYNQORIA scope and 18 canonical P01-P18 outputs, augmented proposed operational/clinical forms",
+  "basis": "40-module Medicuria scope and 18 canonical P01-P18 outputs, augmented proposed operational/clinical forms",
   "guarantee": "Proposed catalogue, not exhaustive or legally/clinically approved; facility forms require gap analysis and policy acceptance",
   "canonicalP01toP18": {
     "P01": "Patient identity card",

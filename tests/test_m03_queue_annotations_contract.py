@@ -2,9 +2,9 @@
 Static; behaviour is covered by TriageSyntheticFlowPgIntegrationTest."""
 import pathlib, re, unittest, yaml
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-API = ROOT / 'contracts/openapi/synqoria-m03-queue-annotations-v1.yaml'
-PINNED = ROOT / 'contracts/openapi/synqoria-m03-triage-restricted-v1.yaml'
-TRIAGE = ROOT / 'services/clinical-core/src/main/java/org/synqoria/triage'
+API = ROOT / 'contracts/openapi/medicuria-m03-queue-annotations-v1.yaml'
+PINNED = ROOT / 'contracts/openapi/medicuria-m03-triage-restricted-v1.yaml'
+TRIAGE = ROOT / 'services/clinical-core/src/main/java/org/medicuria/triage'
 HANDLER = (TRIAGE / 'TriageQueueAnnotationHttpHandler.java').read_text()
 
 

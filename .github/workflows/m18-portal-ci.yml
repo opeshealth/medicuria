@@ -22,6 +22,9 @@ on:
       - 'tools/assert_surefire_ran.py'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   real-postgres:
     runs-on: ubuntu-latest
@@ -50,10 +53,10 @@ jobs:
       - name: Real JDBC migrations, RLS, maker-checker and access decision tests
         working-directory: services/portal-core
         env:
-          SYNQORIA_PORTAL_PG_TEST: '1'
-          SYNQORIA_PORTAL_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m18_ci
-          SYNQORIA_PORTAL_TEST_ADMIN_USER: postgres
-          SYNQORIA_PORTAL_TEST_ADMIN_PASSWORD: m18-admin-ci
+          MEDICURIA_PORTAL_PG_TEST: '1'
+          MEDICURIA_PORTAL_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m18_ci
+          MEDICURIA_PORTAL_TEST_ADMIN_USER: postgres
+          MEDICURIA_PORTAL_TEST_ADMIN_PASSWORD: m18-admin-ci
         run: mvn -B -ntp verify
       - name: Assert real PortalPgIntegrationTest executed without skips
         run: python3 tools/assert_surefire_ran.py services/portal-core/target/surefire-reports --required tools/pg_required/portal-core.txt --allow tools/pg_skip_allowlist.txt

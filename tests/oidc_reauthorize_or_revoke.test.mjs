@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {reauthorizeOrRevokeStaff,RevokedStaffAuthorizationError} from "../apps/web/lib/oidc-reauthorize-or-revoke.mjs";
 const ref="B".repeat(43);
-const request=new Request("https://staff.synqoria.org/clinical",{headers:{
- cookie:"__Host-synqoria-session="+ref
+const request=new Request("https://staff.medicuria.org/clinical",{headers:{
+ cookie:"__Host-medicuria-session="+ref
 }});
 const denied=fn=>assert.rejects(fn,RevokedStaffAuthorizationError);
 const verifiedOptions={introspectionConfig:{},workforceConfig:{},fetcher:async()=>new Response("{}")};
@@ -19,7 +19,7 @@ test("B0056 identity-source failure revokes server ticket before rejecting reque
 test("B0056 revoked browser cookie or missing store is never authorized",async()=>{
  const events=[];
  const store={read:async()=>null,revoke:async()=>{events.push("revoke");return true;}};
- await denied(()=>reauthorizeOrRevokeStaff(new Request("https://staff.synqoria.org/"),{sessionStore:store}));
+ await denied(()=>reauthorizeOrRevokeStaff(new Request("https://staff.medicuria.org/"),{sessionStore:store}));
  assert.equal(events.length,0);
  await denied(()=>reauthorizeOrRevokeStaff(request,{sessionStore:{read:async()=>null}}));
 });

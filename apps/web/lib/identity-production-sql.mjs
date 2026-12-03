@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0069: deployment-owned, role-separated TLS PostgreSQL pools.
+ * Medicuria P03-B0069: deployment-owned, role-separated TLS PostgreSQL pools.
  *
  * Requires externally provisioned, independently restricted PostgreSQL roles.
  * Pool construction does not grant roles, install migrations, or prove RLS.
@@ -8,9 +8,9 @@
  */
 import {createConnectionAttestedSqlClient} from "./identity-attested-db-query.mjs";
 const SPECS=Object.freeze([
- Object.freeze({key:"replaySql",env:"SYNQORIA_IDENTITY_REPLAY_DSN",role:"synqoria_oidc_replay_runtime",login:"synqoria_oidc_replay_login"}),
- Object.freeze({key:"sessionSql",env:"SYNQORIA_IDENTITY_SESSION_DSN",role:"synqoria_staff_session_runtime",login:"synqoria_staff_session_login"}),
- Object.freeze({key:"auditSql",env:"SYNQORIA_IDENTITY_AUDIT_DSN",role:"synqoria_identity_audit_writer",login:"synqoria_identity_audit_login"})
+ Object.freeze({key:"replaySql",env:"MEDICURIA_IDENTITY_REPLAY_DSN",role:"medicuria_oidc_replay_runtime",login:"medicuria_oidc_replay_login"}),
+ Object.freeze({key:"sessionSql",env:"MEDICURIA_IDENTITY_SESSION_DSN",role:"medicuria_staff_session_runtime",login:"medicuria_staff_session_login"}),
+ Object.freeze({key:"auditSql",env:"MEDICURIA_IDENTITY_AUDIT_DSN",role:"medicuria_identity_audit_writer",login:"medicuria_identity_audit_login"})
 ]);
 export class IdentityProductionSqlError extends Error{
  constructor(){super("identity_production_sql_denied");this.name="IdentityProductionSqlError";}
@@ -42,7 +42,7 @@ function trustedCa(pem){
  */
 export async function createRestrictedIdentityPools({env,Pool}={}){
  if(!env||typeof env!=="object"||typeof Pool!=="function")deny();
- const ca=trustedCa(env.SYNQORIA_IDENTITY_DB_CA_PEM);
+ const ca=trustedCa(env.MEDICURIA_IDENTITY_DB_CA_PEM);
  const endpoints=SPECS.map(s=>({...s,url:parseDsn(env[s.env],s.login)}));
  if(new Set(endpoints.map(x=>x.url.href)).size!==3)deny();
  const pools=[];
@@ -53,7 +53,7 @@ export async function createRestrictedIdentityPools({env,Pool}={}){
     ssl:{ca,rejectUnauthorized:true,servername:item.url.hostname},
     max:1,min:0,connectionTimeoutMillis:5000,
     idleTimeoutMillis:15000,allowExitOnIdle:false,
-    application_name:"synqoria-identity-"+item.key
+    application_name:"medicuria-identity-"+item.key
    });
    if(!p||typeof p.connect!=="function"||typeof p.end!=="function")deny();
    pools.push(p);

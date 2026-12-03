@@ -1,5 +1,6 @@
+Historical transcription. Original Git blob 1712d952d4d18c15bd1c58a75ecde473d67aadbc. See evidence/ARCHIVE.md.
 P07-B0135 | ProvenanceChain
-INDIVIDUAL_TEST_CMD: java -cp .classes/135 org.synqoria.longitudinal.inboxops.InboxProvenanceChainTest
+INDIVIDUAL_TEST_CMD: java -cp .classes/135 org.former-product.longitudinal.inboxops.InboxProvenanceChainTest
 EXIT_CODE: 0
 PASS P07-B0135 ProvenanceChain assertions=6
 TEST_ENV: Java 21, isolated pure policy boundary; NO live PostgreSQL, Kafka, OIDC, KMS or production clinical verification

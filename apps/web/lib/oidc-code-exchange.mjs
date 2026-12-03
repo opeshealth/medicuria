@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03 — server-only OIDC authorization-code token exchange.
+ * Medicuria P03 — server-only OIDC authorization-code token exchange.
  *
  * Accepts only the ephemeral validated, ONE-USE proof from oidc-one-use.
  * Uses a configuration-owned HTTPS IdP token endpoint and PKCE S256.

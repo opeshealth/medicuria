@@ -1,0 +1,46 @@
+[
+  {
+    "recordType": "MESSAGE",
+    "fields": {
+      "title": "Laboratory report released",
+      "recipientRef": "00000000-0000-4000-8000-000000000006",
+      "templateRef": "M11_REPORT_RELEASED",
+      "channel": "internal",
+      "severity": "NORMAL",
+      "escalationRef": "m11:order/00000000-0000-4000-8000-000000000003/report/00000000-0000-4000-8000-000000000004/v1"
+    }
+  },
+  {
+    "recordType": "MESSAGE",
+    "fields": {
+      "title": "Laboratory report amended",
+      "recipientRef": "00000000-0000-4000-8000-000000000006",
+      "templateRef": "M11_REPORT_AMENDED",
+      "channel": "internal",
+      "severity": "HIGH",
+      "escalationRef": "m11:order/00000000-0000-4000-8000-000000000003/report/00000000-0000-4000-8000-000000000005/v2"
+    }
+  },
+  {
+    "recordType": "MESSAGE",
+    "fields": {
+      "title": "Critical laboratory result awaiting acknowledgement",
+      "recipientRef": "00000000-0000-4000-8000-000000000006",
+      "templateRef": "M11_CRITICAL_RESULT",
+      "channel": "internal",
+      "severity": "CRITICAL",
+      "escalationRef": "m11:critical/00000000-0000-4000-8000-000000000007"
+    }
+  },
+  {
+    "recordType": "MESSAGE",
+    "fields": {
+      "title": "Critical laboratory result escalated",
+      "recipientRef": "role:SYNTHETIC_ROLE",
+      "templateRef": "M11_CRITICAL_ESCALATED",
+      "channel": "internal",
+      "severity": "CRITICAL",
+      "escalationRef": "m11:critical/00000000-0000-4000-8000-000000000007"
+    }
+  }
+]

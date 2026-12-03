@@ -1,8 +1,8 @@
-# SYNQORIA v0.23.0 — Engineering review and implementation limits
+# MEDICURIA v0.23.0 — Engineering review and implementation limits
 
 ## Continuity
 
-Started from v0.22.0 conversation-attached cumulative ZIP because the latest verified persistent Library checkpoint was v0.21.0 and the v0.22.0 Library upload was quota-blocked. Independently verified the v0.22.0 SHA-256 checksum, ZIP CRC and all 671 internal file hashes before changes. v0.21.0 was materialized from `/SYNQORIA` and independently hash-matched to its Library checksum. No historical source was overwritten.
+Started from v0.22.0 conversation-attached cumulative ZIP because the latest verified persistent Library checkpoint was v0.21.0 and the v0.22.0 Library upload was quota-blocked. Independently verified the v0.22.0 SHA-256 checksum, ZIP CRC and all 671 internal file hashes before changes. v0.21.0 was materialized from `/MEDICURIA` and independently hash-matched to its Library checksum. No historical source was overwritten.
 
 ## P05-B0043–B0047: review-event integrity v2
 

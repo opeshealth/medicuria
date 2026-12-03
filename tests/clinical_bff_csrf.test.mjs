@@ -14,7 +14,7 @@ import {proposePolicy,decidePolicy,reenterQuarantine,resolveQuarantine} from "..
 import {handleAllergyRequest} from "../apps/web/lib/allergies/allergy-bff.mjs";
 
 const WEB="https://web.hospital.internal",A="a4444444-4444-4444-8444-444444444444",B="b5555555-5555-4555-8555-555555555555";
-const env={SYNQORIA_WEB_PUBLIC_ORIGIN:WEB,SYNQORIA_TRUSTED_CELL_ORIGIN:"https://cell.hospital.internal",SYNQORIA_M07_ENABLED:"true",SYNQORIA_M07_AUTHORIZATION_REF:"SYNTHETIC-AUTH-REF-0001"};
+const env={MEDICURIA_WEB_PUBLIC_ORIGIN:WEB,MEDICURIA_TRUSTED_CELL_ORIGIN:"https://cell.hospital.internal",MEDICURIA_M07_ENABLED:"true",MEDICURIA_M07_AUTHORIZATION_REF:"SYNTHETIC-AUTH-REF-0001"};
 const routes={
  "encounter-commands":(r,o)=>writeEncounterStateCommand(r,A,B,o),
  provision:(r,o)=>writeEncounterProvisioning(r,A,B,o),

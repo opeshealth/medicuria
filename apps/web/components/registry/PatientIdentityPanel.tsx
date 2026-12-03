@@ -1,4 +1,5 @@
 "use client";
+import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -54,7 +55,7 @@ export function PatientIdentityPanel({screen}:{screen:"M01-S01"|"M01-S03"}){
  };
  return <section className={styles.root} lang={lang} aria-label={t.title} data-m01-panel={screen}>
   <div className={styles.head}><h2>{t.title}</h2>
-   <label className={styles.lang}>Language / Langue<select value={lang} onChange={e=>setLang(e.target.value as "en"|"fr")}><option value="en">English</option><option value="fr">Français</option></select></label></div>
+   <OutsideShell><label className={styles.lang}>Language / Langue<select value={lang} onChange={e=>setLang(e.target.value as "en"|"fr")}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   {screen==="M01-S01"&&<PatientSearchForm lang={lang} onPick={id=>setPicked(id)}/>}
   <p className={styles.muted}>{t.scope}</p>
   <div className={styles.grid}>

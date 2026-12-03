@@ -1,4 +1,5 @@
 "use client";
+import {OutsideShell} from "../app-shell/ShellControls";
 import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -6,6 +7,7 @@ import {WorkspaceHomeLink} from "../app-shell/WorkspaceHomeLink";
 import "./observation-governance.css";
 import {observationSessionBoundary as continuityBoundary,takeObservationCaptureHandoff,type ObservationCaptureHandoff} from "../../lib/m05/observation-handoff";
 import {csrfHeader} from "../../lib/clinical-bff";
+import {observationReason} from "../../lib/observations/source-reasons.mjs";
 
 /** M06-S01 Observation capture. Writes only through the strict BFF; the backend decides admission, quarantine and escalation.
  * No clinical threshold, unit list or default policy exists in this component. */
@@ -118,6 +120,7 @@ export default function ObservationCapture(){
      body:JSON.stringify(command)});
     if(!current())return;
     if([401,403,404].includes(r.status)){deny(r.status);return;}
+    if(r.status!==200){const why=await observationReason(r,lang);if(!current())return;setMessage(why);}
     if(r.status===400||r.status===409||r.status===422){
      attempt.current=null;
      if(draft.next>0){setValue("");setListCode(code.trim());setPhase("partial");}
@@ -134,7 +137,7 @@ export default function ObservationCapture(){
    attempt.current=null;setValue("");setPhase("done");setMessage(String(draft.commands[draft.commands.length-1].expectedRevision+1));
   }catch{if(current())setPhase("uncertain");}
   finally{pending.current=false;}
- },[complete,revision,at,kind,code,unit,value,source,device,detail,method,base,loadedFor,scope,deny]);
+ },[complete,revision,at,kind,code,unit,value,source,device,detail,method,base,loadedFor,scope,deny,lang]);
  const list=useCallback(async()=>{
   if(pending.current||!loaded)return;const ticket=++listEpoch.current,requested=scope;
   setListPhase("loading");setListed([]);setListMore(false);
@@ -154,7 +157,7 @@ export default function ObservationCapture(){
  return <main className="syn-m06" lang={lang} data-real-screen-id="M06-S01">
   <WorkspaceHomeLink lang={lang}/>
   <header><h1>{x.title}</h1>
-   <button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></header>
+   <OutsideShell><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></OutsideShell></header>
   <p role="note">{x.note}</p>
   <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
   <form noValidate onSubmit={e=>{e.preventDefault();void load();}}>

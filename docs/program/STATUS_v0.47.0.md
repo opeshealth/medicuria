@@ -1,4 +1,4 @@
-# SYNQORIA v0.47.0 — verified cumulative reconciliation
+# MEDICURIA v0.47.0 — verified cumulative reconciliation
 
 **Authoritative source at execution start:** v0.44.0 SHA256 `61efe14fa0f0f59d365f26a3b9e66ddca80b8cb5ebe3940bce8885e3116a1176`, 1,288 ZIP entries, CRC/path safety passed. The original 19-entry baseline SHA manifest was verified. v0.44 had no full up-to-date self-contained file SHA manifest.
 

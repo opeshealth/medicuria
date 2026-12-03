@@ -4,7 +4,7 @@ import "../catalog.css";
 export const dynamic = "force-static";
 export default function ClinicalWorkflowMap(){
  return <main className="syn-catalog"><nav className="syn-crumb" aria-label="Breadcrumb"><Link href="/ui/catalog">Canonical screens</Link><span>/</span><span aria-current="page">Workflow maps</span></nav>
- <header className="syn-catalog-head"><div><p className="syn-kicker">SYNQORIA · UI/UX Master v1.1</p><h1>Fourteen cross-module workflow maps</h1><p>These routes represent the authority’s sequence and exception map. They are navigational prototypes; clicking a step does not create a hospital session, clinical action or permission.</p></div><span className="syn-chip">All clinical mutations locked</span></header>
+ <header className="syn-catalog-head"><div><p className="syn-kicker">Medicuria · UI/UX Master v1.1</p><h1>Fourteen cross-module workflow maps</h1><p>These routes represent the authority’s sequence and exception map. They are navigational prototypes; clicking a step does not create a hospital session, clinical action or permission.</p></div><span className="syn-chip">All clinical mutations locked</span></header>
  {flows.flows.map(flow=><section className="syn-panel" key={flow.id} id={flow.id}><div className="syn-section-head"><h2>{flow.id} · {flow.title}</h2><span className="syn-chip">{flow.path.length} linked screens</span></div>
   <h3>Normal sequence</h3><p>{flow.normalPath}</p><nav className="syn-quick" aria-label={flow.title+" ordered screen links"}>{flow.path.map((id,i)=><Link key={id} href={"/ui/catalog/"+id}>{i+1}. {id}</Link>)}</nav>
   <h3>Mandatory alternatives and exceptions</h3><p>{flow.exceptionPath}</p>

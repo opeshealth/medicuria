@@ -1,6 +1,6 @@
 /**
- * SYNQORIA M04–M06 restricted longitudinal READ adapter.
- * Contract source: P07's contracts/openapi/synqoria-m040506-restricted-v1.json
+ * Medicuria M04–M06 restricted longitudinal READ adapter.
+ * Contract source: P07's contracts/openapi/medicuria-m040506-restricted-v1.json
  * and LongitudinalHttpHandler.java.  No clinical commands or demo PHI.
  * The P07 backend remains unmerged/unqualified: an absent clinical cell fails closed.
  */
@@ -26,7 +26,8 @@ const validTime=s=>typeof s==="string"&&utc.test(s)&&Number.isFinite(Date.parse(
 const validNumber=n=>Number.isSafeInteger(n)&&n>=0&&n<=2147483647;
 const validSections=s=>s!==null&&typeof s==="object"&&!Array.isArray(s)&&Object.keys(s).length<=16&&
  Object.entries(s).every(([k,v])=>validText(k,80,false)&&validText(v,4096,false));
-const validNote=n=>keys(n,["id","status","author","title","body","confidential","sections"])&&validSections(n.sections)&&
+const validNote=n=>keys(n,["id","status","author","title","body","confidential","signer","signedAt","cosignPending","sections"])&&validSections(n.sections)&&
+ (n.signer===null||validUuid(n.signer))&&(n.signedAt===null||validTime(n.signedAt))&&typeof n.cosignPending==="boolean"&&
  validUuid(n.id)&&validUuid(n.author)&&noteStatuses.has(n.status)&&
  validText(n.title,160)&&validText(n.body,8192)&&typeof n.confidential==="boolean";
 const validSummary=(b,encounter)=>keys(b,["encounterId","revision","stage","onLeave","notes","observations","auditHead"])&&
@@ -44,7 +45,7 @@ const validAudit=(b,after,limit)=> {
  return b.nextRevision===null||(validNumber(b.nextRevision)&&b.nextRevision===last&&b.history.length===limit);
 };
 const validNoteIndex=(b,limit)=>keys(b,["notes","nextId"])&&Array.isArray(b.notes)&&b.notes.length<=limit&&
- b.notes.every(n=>keys(n,["id","status","title","confidential"])&&validUuid(n.id)&&
+ b.notes.every(n=>keys(n,["id","status","title","confidential","parent"])&&validUuid(n.id)&&(n.parent===null||validUuid(n.parent))&&
  noteStatuses.has(n.status)&&validText(n.title,160)&&typeof n.confidential==="boolean")&&
  new Set(b.notes.map(n=>n.id)).size===b.notes.length&&
  (b.nextId===null||validUuid(b.nextId)&&b.notes.length===limit&&b.notes.at(-1)?.id===b.nextId);
@@ -114,19 +115,19 @@ export async function readLongitudinal(request,patientId,encounterId,resource,me
  }catch{return reject(400,"invalid_request");}
  if(!query)return reject(400,"invalid_request");
  const capability=fixedResources.get(resource);
- const scope=await admission(request,{...options,capability,additionalCapabilities:["patient:view"]});
+ const scope=await admission(request,{...options,capability,additionalCapabilities:["patient:view"]},{boundRuntime:true});
  if(scope.error)return scope.error;
  const disclosureEnv=options.env??process.env;
- if(disclosureEnv.SYNQORIA_AUDIT_DENIED_ENCOUNTER_DISCLOSURE==="1"&&
-    disclosureEnv.SYNQORIA_REQUIRE_ENCOUNTER_DISCLOSURE!=="1")
+ if(disclosureEnv.MEDICURIA_AUDIT_DENIED_ENCOUNTER_DISCLOSURE==="1"&&
+    disclosureEnv.MEDICURIA_REQUIRE_ENCOUNTER_DISCLOSURE!=="1")
   return reject(503,"encounter_policy_not_integrated");
- if(disclosureEnv.SYNQORIA_REQUIRE_ENCOUNTER_DISCLOSURE==="1"){
+ if(disclosureEnv.MEDICURIA_REQUIRE_ENCOUNTER_DISCLOSURE==="1"){
   try{
    const args={origin:scope.origin,fetcher:scope.fetcher,
     nowMs:options.nowMs??Date.now()};
-   if(disclosureEnv.SYNQORIA_AUDIT_DENIED_ENCOUNTER_DISCLOSURE==="1")
+   if(disclosureEnv.MEDICURIA_AUDIT_DENIED_ENCOUNTER_DISCLOSURE==="1")
     await authorizeAuditedEncounterDisclosure(scope.staff,patientId,encounterId,resource,{
-     ...args,auditWriter:options.auditWriter
+     ...args,auditWriter:scope.auditWriter
     });
    else await authorizeEncounterDisclosure(scope.staff,patientId,encounterId,resource,args);
   }catch{return reject(404,"not_found");}

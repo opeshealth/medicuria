@@ -1,4 +1,4 @@
-# SYNQORIA v0.49.0 — engineering checkpoint
+# MEDICURIA v0.49.0 — engineering checkpoint
 
 Target 60 meaningful batches. **Actually completed and individually verified: 1/60 (1.67%); remaining 59/60 (98.33%).**
 

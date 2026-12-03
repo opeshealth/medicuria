@@ -6,11 +6,12 @@ import {reauthorizeClinicalStaffRequest,revokeStaffRequestSession,readOpaqueTick
 import {STAFF_TICKET_COOKIE} from "../apps/web/lib/opaque-staff-session.mjs";
 import {createPostgresStaffSessionStore,SESSION_INSERT_SQL,SESSION_READ_SQL,
  SESSION_REVOKE_SQL} from "../apps/web/lib/postgres-staff-session-store.mjs";
-const env={SYNQORIA_STAFF_TOKEN_WRAP_KEY:randomBytes(32).toString("hex")};
 const now=Date.parse("2026-11-05T21:50:00Z"),nowSec=Math.floor(now/1000);
-const issuer="https://auth.synqoria.org/realms/hospital",clientId="synqoria-staff";
+const issuer="https://auth.medicuria.org/realms/hospital",clientId="medicuria-staff";
 const actor="11111111-1111-4111-8111-111111111111",tenant="22222222-2222-4222-8222-222222222222",
  facility="33333333-3333-4333-8333-333333333333",shift="44444444-4444-4444-8444-444444444444";
+const env={MEDICURIA_CELL_ID:"55555555-5555-4555-8555-555555555555",MEDICURIA_EXPECTED_FACILITY_ID:facility,
+ MEDICURIA_STAFF_TOKEN_WRAP_KEY:randomBytes(32).toString("hex")};
 const record={
  actorId:actor,tenantId:tenant,facilityId:facility,shiftId:shift,
  role:"nurse",subject:"staff-identity-001",revision:17,
@@ -18,9 +19,9 @@ const record={
  issuedAt:now,expiresAt:now+300000
 };
 const introspectionConfig={issuer,clientId,
- clientSecret:"TestVaultSecret-"+ "Z".repeat(40),apiAudience:"synqoria-clinical-core",
+ clientSecret:"TestVaultSecret-"+ "Z".repeat(40),apiAudience:"medicuria-clinical-core",
  introspectionEndpoint:issuer+"/protocol/openid-connect/token/introspect"};
-const workforceConfig={issuer,workforceOrigin:"https://workforce.synqoria-clinical.org/",
+const workforceConfig={issuer,workforceOrigin:"https://workforce.medicuria-clinical.org/",
  expectedTenantId:tenant,expectedFacilityId:facility};
 const dto={actorId:actor,tenantId:tenant,facilityId:facility,shiftId:shift,role:"nurse",
  subject:record.subject,issuer,status:"ACTIVE",revision:17,
@@ -36,7 +37,7 @@ function backend({active=true,grant={}}={}){
    active,sub:record.subject,client_id:clientId,iss:issuer,
    exp:nowSec+300,aud:introspectionConfig.apiAudience,token_type:"Bearer"
   });
-  if(url==="https://workforce.synqoria-clinical.org/internal/v1/staff/grants/active")
+  if(url==="https://workforce.medicuria-clinical.org/internal/v1/staff/grants/active")
    return json({...dto,...grant});
   throw Error("Unexpected source");
  };
@@ -60,7 +61,7 @@ function sessionDb(){
  }};
  return createPostgresStaffSessionStore(client,{env,now:()=>now});
 }
-const req=ref=>new Request("https://staff.synqoria.org/workforce/clinical/G-S03",
+const req=ref=>new Request("https://staff.medicuria.org/workforce/clinical/G-S03",
  {headers:{Cookie:STAFF_TICKET_COOKIE+"="+ref}});
 const call=(ref,store,fx)=>reauthorizeClinicalStaffRequest(req(ref),{
  sessionStore:store,nowMs:now,introspectionConfig,workforceConfig,fetcher:fx
@@ -77,7 +78,7 @@ test("P03-B0038 decrypts opaque ticket and requires fresh IdP+shift checks for e
  assert.equal(Object.isFrozen(a),true);
  assert.equal(source.calls.length,4);
  assert.deepEqual(source.calls.slice(0,2),[introspectionConfig.introspectionEndpoint,
-  "https://workforce.synqoria-clinical.org/internal/v1/staff/grants/active"]);
+  "https://workforce.medicuria-clinical.org/internal/v1/staff/grants/active"]);
  assert.equal("patientId" in a,false);
 });
 test("P03-B0038 source revocation, roster revision and privilege drift block access",async()=>{
@@ -95,7 +96,7 @@ test("P03-B0038 duplicate cookies and forged ticket cannot reach IdP or workforc
  assert.equal(readOpaqueTicketCookie(STAFF_TICKET_COOKIE+"="+valid+"; "+STAFF_TICKET_COOKIE+"="+valid),null);
  await reject(()=>call("forged",store,source.fetcher));
  await reject(()=>reauthorizeClinicalStaffRequest(
-  new Request("https://staff.synqoria.org/",{headers:{Cookie:
+  new Request("https://staff.medicuria.org/",{headers:{Cookie:
    STAFF_TICKET_COOKIE+"="+valid+"; "+STAFF_TICKET_COOKIE+"="+valid}}),{
    sessionStore:store,introspectionConfig,workforceConfig,fetcher:source.fetcher,nowMs:now
   }));

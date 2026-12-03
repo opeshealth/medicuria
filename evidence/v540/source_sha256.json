@@ -2,15 +2,15 @@
   "checkpoint": "v0.54.0",
   "algorithm": "sha256",
   "files": {
-    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md": "8f2573401159d097a3e2fdd2bf36eb70b6f2601e8518e774a66b9a72574588f8",
-    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md": "be584dfc3228869f7dcc8526383af4fc4cb5f985014685ce2e890540df488016",
+    "docs/authority/former-product_Platform_Architecture_v2.1.md": "8f2573401159d097a3e2fdd2bf36eb70b6f2601e8518e774a66b9a72574588f8",
+    "docs/authority/former-product_UIUX_Master_v1.1.md": "be584dfc3228869f7dcc8526383af4fc4cb5f985014685ce2e890540df488016",
     "registers/canonical-modules.json": "1b1b9dd0b0b88b6060096db80f2d54f3b489a50a3e6b4c2b8269e6a020f19bea",
     "registers/canonical-screens.json": "fa9f1bb264207a98d13572d89f6c0e8223cf553557c88ce885c51cbc61aff63f",
     "registers/batch-ledger.json": "55b852a7c285e9bdaeb5721684cc81abc58b714db076e93c3a45a481c1522a75",
     "registers/v540-60-batches.json": "e57bf4515178845d28e400f0b92ab21920d7e7e1a6f6cb37f97b9915fedb5867",
-    "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandCoordinator.java": "a2562a76fbc51ff5231d64c1b08633a83770714449075e7c63c74dec267901fb",
-    "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java": "6e1610f8313ee7c3e81558091febdf6fa823f46d1131ec37de18ee3ddc34ac0f",
-    "services/clinical-core/src/main/java/org/synqoria/triage/TriageStrictJson.java": "7798c7a334f72170aadf7f197d106247589dd23a04fd4242bf4d63e9ccf027a2",
+    "services/clinical-core/src/main/java/org/former-product/triage/TriageCommandCoordinator.java": "a2562a76fbc51ff5231d64c1b08633a83770714449075e7c63c74dec267901fb",
+    "services/clinical-core/src/main/java/org/former-product/triage/TriageCommandHttpHandler.java": "6e1610f8313ee7c3e81558091febdf6fa823f46d1131ec37de18ee3ddc34ac0f",
+    "services/clinical-core/src/main/java/org/former-product/triage/TriageStrictJson.java": "7798c7a334f72170aadf7f197d106247589dd23a04fd4242bf4d63e9ccf027a2",
     "services/clinical-core/db/migration/V018__triage_secure_genesis_quarantine.sql": "59df3f1a961ae55b54559f5256cfa821b8d928cba4926cc02fb98fb7534715b5"
   }
 }

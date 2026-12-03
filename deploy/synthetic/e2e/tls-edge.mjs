@@ -27,7 +27,7 @@ const routes = {
   "referrals-api-synthetic.test": { host: "referrals-core", port: 8116 },
   "portal-api-synthetic.test": { host: "portal-core", port: 8118 },
 };
-const dir = "/run/synqoria/";
+const dir = "/run/medicuria/";
 const listener = (port) => https.createServer(
   { pfx: fs.readFileSync(dir + "tls.p12"), passphrase: fs.readFileSync(dir + "tls.pass", "utf8").trim() },
   (req, res) => {

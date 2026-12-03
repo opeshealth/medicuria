@@ -1,4 +1,4 @@
--- SYNQORIA V081 - M10 nursing care plans (FHIR R4 CarePlan shape), GATED BUILD (Issue #71). Additive, authority-free (R081 holds grants/policies).
+-- MEDICURIA V081 - M10 nursing care plans (FHIR R4 CarePlan shape), GATED BUILD (Issue #71). Additive, authority-free (R081 holds grants/policies).
 -- Lifecycle on the header: DRAFT -> ACTIVE -> REVISED (a revision awaits independent review) -> ACTIVE ... -> COMPLETED | CANCELLED.
 -- Content lives ONLY in append-only revisions (jsonb, bounded, digest-stamped). The system authors no needs, goals or interventions and ships
 -- no vocabulary: codings are system+code+display REFERENCES (meaning is the M30 terminology service). Synthetic-fixture tested only.

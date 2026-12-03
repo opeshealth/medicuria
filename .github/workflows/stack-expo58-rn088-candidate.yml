@@ -1,10 +1,13 @@
-name: SYNQORIA Expo 58 React Native 0.88 stable-native upgrade candidate
+name: Medicuria Expo 58 React Native 0.88 stable-native upgrade candidate
 on:
   push:
     branches:
       - work/seven-operations-real-workflows-2026-11-06
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   expo58-rn088:
     runs-on: ubuntu-latest
@@ -43,7 +46,7 @@ jobs:
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           npm ci --no-audit --no-fund
       - name: Compile reusable UX workspace
-        run: npm run build --workspace @synqoria/ux-core
+        run: npm run build --workspace @medicuria/ux-core
       - name: Test staff native Expo 58 Android export
         working-directory: apps/staff-mobile
         env:

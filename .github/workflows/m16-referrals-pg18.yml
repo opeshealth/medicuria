@@ -6,6 +6,9 @@ on:
     paths: ['services/referrals-core/**','services/privacy-client/**','registers/mega600/**','tests/test_mega600_registers.py','.github/workflows/m16-referrals-pg18.yml']
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   register:
     name: MEGA-600 checkpoint registers (structure, evidence paths, honesty rules)
@@ -57,10 +60,10 @@ jobs:
       - name: Real JDBC referral consent receiving evidence and FORCE RLS
         working-directory: services/referrals-core
         env:
-          SYNQORIA_M16_PG_TEST: '1'
-          SYNQORIA_M16_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m16_ci
-          SYNQORIA_M16_TEST_ADMIN_USER: postgres
-          SYNQORIA_M16_TEST_ADMIN_PASSWORD: m16-admin-ci
+          MEDICURIA_M16_PG_TEST: '1'
+          MEDICURIA_M16_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m16_ci
+          MEDICURIA_M16_TEST_ADMIN_USER: postgres
+          MEDICURIA_M16_TEST_ADMIN_PASSWORD: m16-admin-ci
         run: mvn -B -ntp -Dtest=ReferralPgIntegrationTest,ReferralConcurrencyIsolationIntegrationTest,ReferralLifecycleExtensionsIntegrationTest,ReferralDetailWorklistIntegrationTest,ReferralAdmissionTest,ReferralJwtHttpIntegrationTest test
       - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
         run: python3 tools/assert_surefire_ran.py services/referrals-core/target/surefire-reports --required tools/pg_required/referrals-core.txt --allow tools/pg_skip_allowlist.txt

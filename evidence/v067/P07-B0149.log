@@ -1,5 +1,6 @@
+Historical transcription. Original Git blob 07e5bb17276ac240c21eb17fd397d8469af4b908. See evidence/ARCHIVE.md.
 P07-B0149 | AuditEvidenceChain
-INDIVIDUAL_TEST_CMD: java -cp .classes/149 org.synqoria.longitudinal.inboxops.InboxAuditEvidenceChainTest
+INDIVIDUAL_TEST_CMD: java -cp .classes/149 org.former-product.longitudinal.inboxops.InboxAuditEvidenceChainTest
 EXIT_CODE: 0
 PASS P07-B0149 AuditEvidenceChain assertions=5
 TEST_ENV: Java 21, isolated pure policy boundary; NO live PostgreSQL, Kafka, OIDC, KMS or production clinical verification

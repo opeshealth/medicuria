@@ -1,5 +1,5 @@
 {
-  "dataset": "synqoria-demo-v3",
+  "dataset": "medicuria-demo-v3",
   "passed": true,
   "checks": [
     "M08 prescriptions = 100, one per consultation",
@@ -44,5 +44,5 @@
     "bed_assignments": 31,
     "discharges": 24
   },
-  "sha256": "b1a437726e8497500373581d04d7c3930ddcf07e3b3f54b916545df2c70bb6d0"
+  "sha256": "c3c487a0e994c6cf82356301212634ce82739c98cb1c94ee8bfa94e347a2317a"
 }

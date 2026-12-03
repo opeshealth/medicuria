@@ -2,8 +2,8 @@ const fs=require('node:fs'),cp=require('node:child_process'),assert=require('nod
 const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH);
 const WEB='https://web-synthetic.test:13443',expected=process.env.EXPECTED_BUILD;
 const output=process.env.ACCOUNTANT_OUT;
-const build=()=>cp.execFileSync('docker',['exec','synqoria-local-web-1','cat','/app/apps/web/.next/BUILD_ID'],{encoding:'utf8',timeout:60000}).trim();
-const report={schema:'synqoria.operations-record-accountant/1',source:process.env.EXPECTED_SOURCE,startedUTC:new Date().toISOString(),strictTLS:true,scope:'Normal existing accountant card; read-only billing task traversal. No record selected or form edited.',blockedDomainMutations:0,domainPosts:0,cases:[]};
+const build=()=>cp.execFileSync('docker',['exec','former-product-local-web-1','cat','/app/apps/web/.next/BUILD_ID'],{encoding:'utf8',timeout:60000}).trim();
+const report={schema:'former-product.operations-record-accountant/1',source:process.env.EXPECTED_SOURCE,startedUTC:new Date().toISOString(),strictTLS:true,scope:'Normal existing accountant card; read-only billing task traversal. No record selected or form edited.',blockedDomainMutations:0,domainPosts:0,cases:[]};
 const save=()=>fs.writeFileSync(output,JSON.stringify(report,null,2)+'\n');
 (async()=>{let browser;try{
  report.buildBefore=build();assert.equal(report.buildBefore,expected);

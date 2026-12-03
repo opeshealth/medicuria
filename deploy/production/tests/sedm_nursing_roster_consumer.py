@@ -25,10 +25,10 @@ def b64(raw):
 
 def token(env, facility):
     now = int(time.time())
-    claims = {"iss": env["SYNQORIA_M10_ROSTER_ISSUER"], "aud": env["SYNQORIA_M10_ROSTER_AUDIENCE"],
-              "exp": now + 300, "synqoria_grant_expires": now + 300, "sub": env["SYNQORIA_M10_ROSTER_SERVICE_ACTOR_ID"],
-              "synqoria_cell": env["SYNQORIA_CELL_ID"], "synqoria_facility": facility,
-              "synqoria_permissions": ["m24:shift_authority_read"]}
+    claims = {"iss": env["MEDICURIA_M10_ROSTER_ISSUER"], "aud": env["MEDICURIA_M10_ROSTER_AUDIENCE"],
+              "exp": now + 300, "medicuria_grant_expires": now + 300, "sub": env["MEDICURIA_M10_ROSTER_SERVICE_ACTOR_ID"],
+              "medicuria_cell": env["MEDICURIA_CELL_ID"], "medicuria_facility": facility,
+              "medicuria_permissions": ["m24:shift_authority_read"]}
     def encode(value):
         return b64(json.dumps(value, separators=(",", ":")).encode("ascii"))
     payload = encode({"alg": "RS256", "typ": "JWT"}) + "." + encode(claims)
@@ -49,7 +49,7 @@ def tls_fixture(host):
 
 def verify(args):
     classes = args.consumer_classes.resolve()
-    if not (classes / "org/synqoria/nursing/M24PublishedRoster.class").is_file():
+    if not (classes / "org/medicuria/nursing/M24PublishedRoster.class").is_file():
         raise SystemExit("Compile clinical-core from the M10 published-roster implementation before running this smoke test.")
     chart.HELM = args.helm
     docs = chart.documents({"nursingRoster": chart.ROSTER, "services": {"hr-payroll-core": chart.HR},
@@ -57,8 +57,8 @@ def verify(args):
     pod = chart.resource(docs, "Deployment", "clinical-core")["spec"]["template"]["spec"]
     container = pod["containers"][0]
     env = {entry["name"]: entry["value"] for entry in container["env"]
-           if entry["name"].startswith("SYNQORIA_M10_ROSTER_") or entry["name"] in ("SYNQORIA_CELL_ID", "SYNQORIA_CELL_TENANT_ID")}
-    mount = next(m for m in container["volumeMounts"] if m["mountPath"] == env["SYNQORIA_M10_ROSTER_TOKEN_DIR"])
+           if entry["name"].startswith("MEDICURIA_M10_ROSTER_") or entry["name"] in ("MEDICURIA_CELL_ID", "MEDICURIA_CELL_TENANT_ID")}
+    mount = next(m for m in container["volumeMounts"] if m["mountPath"] == env["MEDICURIA_M10_ROSTER_TOKEN_DIR"])
     sources = next(v for v in pod["volumes"] if v["name"] == mount["name"])["projected"]["sources"]
     source = Path(__file__).with_name("M10RosterProjectionProbe.java")
     with tempfile.TemporaryDirectory(prefix="m10-chart-probe-") as temp:

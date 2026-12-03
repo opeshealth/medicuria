@@ -1,5 +1,6 @@
+Historical transcription. Original Git blob 36ae051b71d9e138a42f6042c9847a39119f0e88. See evidence/ARCHIVE.md.
 BATCH: P05-B0056
-COMMAND: java -ea -cp /tmp/synqoria-v25-classes org.synqoria.registration.V250ReviewTransactionTest P05-B0056
+COMMAND: java -ea -cp /tmp/former-product-v25-classes org.former-product.registration.V250ReviewTransactionTest P05-B0056
 EXIT: 0
 STDOUT:
 PASS P05-B0056 13 mock-JDBC assertions; no live PostgreSQL/clinical authorization

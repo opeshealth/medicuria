@@ -14,7 +14,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[3]
-CHART = ROOT / "deploy/production/chart/synqoria"
+CHART = ROOT / "deploy/production/chart/medicuria"
 VALUES = CHART / "ci/render-values.yaml"
 HELM = None
 
@@ -29,7 +29,7 @@ class ProductionChartSmokeTest(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
 
     def test_existing_chart_renders_and_passes_its_security_policy(self):
-        result = invoke("template", "sedm-smoke", str(CHART), "--namespace", "synqoria", "-f", str(VALUES))
+        result = invoke("template", "sedm-smoke", str(CHART), "--namespace", "medicuria", "-f", str(VALUES))
         self.assertEqual(0, result.returncode, result.stderr)
         with tempfile.TemporaryDirectory() as directory:
             rendered = Path(directory) / "rendered.yaml"

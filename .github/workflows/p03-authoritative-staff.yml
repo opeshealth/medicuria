@@ -1,4 +1,4 @@
-name: SYNQORIA P03 staff grants and identity gate
+name: Medicuria P03 staff grants and identity gate
 on:
   push:
     branches:
@@ -11,6 +11,9 @@ on:
       - .github/workflows/p03-authoritative-staff.yml
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   test-staff-authority:
     runs-on: ubuntu-latest

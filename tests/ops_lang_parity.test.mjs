@@ -82,7 +82,7 @@ test("server codes (statuses, actions, record types, movements, gates) all have 
  const flows = JSON.parse(read("apps/web/lib/operations-screen-flows.json")).flows;
  const codes = new Set();
  for (const f of Object.values(flows)) { f.actions.forEach(a => codes.add(a)); f.recordTypes.forEach(a => codes.add(a)); f.movements.forEach(a => codes.add(a)); }
- const catalog = read("services/operations-core/src/main/java/org/synqoria/operations/domain/ModuleCatalog.java");
+ const catalog = read("services/operations-core/src/main/java/org/medicuria/operations/domain/ModuleCatalog.java");
  for (const m of catalog.matchAll(/"([A-Z][A-Z_]{2,})"/g)) if (m[1] !== "RETENTION_CODE") codes.add(m[1]);
  for (const c of codes) assert.ok(i18n.hasKey("code." + c) && i18n.fr["code." + c].trim(), "no French for server code " + c);
  for (const f of Object.values(flows)) assert.ok(i18n.hasKey("gate." + f.safety) && i18n.fr["gate." + f.safety].trim(), "no French for gate " + f.safety);
@@ -105,7 +105,7 @@ test("every workbench field label (SHAPES) has an English and French wbf.<module
  assert.ok(n > 90, "field labels found: " + n);
 });
 
-// The review queue also tracks six clinical strings rendered outside the shared operations table.
+// The review queue also tracks clinical and print strings rendered outside the shared operations table.
 function triageReviewStrings() {
  const values = new Map();
  const intake = "apps/web/components/triage/EmergencyIntakeWorkbench.tsx";
@@ -130,12 +130,28 @@ function triageReviewStrings() {
  return values;
 }
 
+const {STRINGS: BOUND} = await import("../apps/web/lib/print-bound/bindings.ts");
+// Printed sample labels live in one table; the print page controls and warnings sit beside their renderer.
+function printStrings() {
+ const table = "apps/web/components/print-marks/print-fr.json", page = "apps/web/app/ui/printables/PrintablePreview.tsx";
+ const values = new Map(Object.entries(JSON.parse(read(table))).map(([en, fr]) => ["print." + en, {en, fr, source: table}]));
+ const ui = read(page).match(/const ui=(\{[\s\S]*?\n\});/)?.[1];
+ assert.ok(ui, "print page text");
+ const text = new Function("return " + ui)();
+ assert.deepEqual(Object.keys(text.fr).sort(), Object.keys(text.en).sort(), "print page text parity");
+ for (const key of Object.keys(text.fr)) if (text.fr[key]) values.set("print.ui." + key, {en: text.en[key], fr: text.fr[key], source: page});
+ // Bound previews keep their refusals, gaps and value names in one table.
+ const bound = "apps/web/lib/print-bound/bindings.ts";
+ for (const [key, fr] of Object.entries(BOUND.fr)) if (key !== "lang") values.set("print.bound." + key, {en: BOUND.en[key], fr, source: bound});
+ return values;
+}
+
 test("FRENCH_REVIEW_QUEUE.json lists every French string written after the switch, unreviewed, and matches the tables", () => {
  const path = "docs/certification/FRENCH_REVIEW_QUEUE.json";
  assert.ok(existsSync(resolve(root, path)), path);
  const queue = JSON.parse(read(path));
  assert.ok(Array.isArray(queue.entries));
- const clinical = triageReviewStrings();
+ const clinical = new Map([...triageReviewStrings(), ...printStrings()]);
  const seen = new Set();
  for (const e of queue.entries) {
   assert.ok(!seen.has(e.key), "duplicate " + e.key); seen.add(e.key);
@@ -186,6 +202,6 @@ test("workbench panels receive the language through the shared context, not thei
 test("root routes export a specific title", () => {
  for (const [f, t] of [["clinical/page.tsx", "Clinical workspace"], ["mortuary/page.tsx", "Mortuary"], ["nutrition/page.tsx", "Nutrition"], ["operations/page.tsx", "Operations modules"], ["patients/new/layout.tsx", "New patient registration"]]) {
   const src = read("apps/web/app/workforce/" + f);
-  assert.match(src, new RegExp(`export const metadata=\\{title:"${t}[^"]* · SYNQORIA"\\}`), f);
+  assert.match(src, new RegExp(`export const metadata=\\{title:"${t}[^"]* · Medicuria"\\}`), f);
  }
 });

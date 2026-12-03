@@ -4,7 +4,7 @@ Author-run engineering evidence, 2 December 2026. Not independently reviewed. No
 
 - Base: current `main` `0415168d314dcd12eda51e83e5be6a4115933307`. Repair: `42dacde66686eddb71534e9f1153a06e6055637c`.
 - Audited commit `23c104dc325f992bc8723405c0994e284b18d279` (PR #516): `BloodStore.java` and V090 match `main` after the product rename, so `main` had the same defect.
-- Windows 10, Microsoft OpenJDK 25.0.5, disposable loopback-only PostgreSQL 18.6 (Debian 18.6-1.pgdg13+2), runtime role `synqoria_operations_runtime` (no superuser, no BYPASSRLS), synthetic records only. The running desktop demo was not used.
+- Windows 10, Microsoft OpenJDK 25.0.5, disposable loopback-only PostgreSQL 18.6 (Debian 18.6-1.pgdg13+2), runtime role `medicuria_operations_runtime` (no superuser, no BYPASSRLS), synthetic records only. The running desktop demo was not used.
 - Entry point: `POST /api/v1/operations/M15/units/{id}/actions` with `ADMINISTER`, through `BloodApi` (MockMvc, with a synthetic JWT placed in the security context; OIDC signature verification is upstream of this test).
 - Every line below is the HTTP status followed by committed rows read on a separate administrator connection.
 

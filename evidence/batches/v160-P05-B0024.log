@@ -1,4 +1,5 @@
-$ java -ea -cp /tmp/synqoria-security-classes org.synqoria.registration.V160ReviewSafetyTest P05-B0024
+Historical transcription. Original Git blob e5e747f13c0cfaf1d511deb3a9ebeb1ce9df3250. See evidence/ARCHIVE.md.
+$ java -ea -cp /tmp/former-product-security-classes org.former-product.registration.V160ReviewSafetyTest P05-B0024
 PASS P05-B0024 7 assertions (Java unit; production write LOCKED)
 
 exit=0

@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0055: security-policy schema attestation.
+ * Medicuria P03-B0055: security-policy schema attestation.
  *
  * An authenticated restricted DB role is not enough: the three identity
  * tables must also have FORCE ROW LEVEL SECURITY and only expected, scoped
@@ -31,27 +31,27 @@ SELECT c.relname AS table_name,
    FROM pg_policy p WHERE p.polrelid=c.oid
  ),'[]'::json) AS policies
 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-WHERE n.nspname='synqoria_identity'
+WHERE n.nspname='medicuria_identity'
  AND c.relname IN ('oidc_replay_state','staff_sessions','staff_security_audit')
  ORDER BY c.relname`.trim();
 
 const spec={
  oidc_replay_state:{
-  oidc_replay_runtime_read_live:["r","synqoria_oidc_replay_runtime"],
-  oidc_replay_runtime_create_live:["a","synqoria_oidc_replay_runtime"],
-  oidc_replay_runtime_consume_live:["d","synqoria_oidc_replay_runtime"],
-  oidc_replay_janitor_read_expired:["r","synqoria_oidc_replay_janitor"],
-  oidc_replay_janitor_delete_expired:["d","synqoria_oidc_replay_janitor"]
+  oidc_replay_runtime_read_live:["r","medicuria_oidc_replay_runtime"],
+  oidc_replay_runtime_create_live:["a","medicuria_oidc_replay_runtime"],
+  oidc_replay_runtime_consume_live:["d","medicuria_oidc_replay_runtime"],
+  oidc_replay_janitor_read_expired:["r","medicuria_oidc_replay_janitor"],
+  oidc_replay_janitor_delete_expired:["d","medicuria_oidc_replay_janitor"]
  },
  staff_sessions:{
-  staff_session_active_read:["r","synqoria_staff_session_runtime"],
-  staff_session_new_secure:["a","synqoria_staff_session_runtime"],
-  staff_session_revoke_once:["d","synqoria_staff_session_runtime"],
-  staff_session_janitor_read_expired:["r","synqoria_staff_session_janitor"],
-  staff_session_janitor_delete_expired:["d","synqoria_staff_session_janitor"]
+  staff_session_active_read:["r","medicuria_staff_session_runtime"],
+  staff_session_new_secure:["a","medicuria_staff_session_runtime"],
+  staff_session_revoke_once:["d","medicuria_staff_session_runtime"],
+  staff_session_janitor_read_expired:["r","medicuria_staff_session_janitor"],
+  staff_session_janitor_delete_expired:["d","medicuria_staff_session_janitor"]
  },
  staff_security_audit:{
-  identity_security_audit_append_only:["a","synqoria_identity_audit_writer"]
+  identity_security_audit_append_only:["a","medicuria_identity_audit_writer"]
  }
 };
 /**

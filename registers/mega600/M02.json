@@ -1,5 +1,5 @@
 {
- "schemaVersion": "synqoria.mega600.module.v1",
+ "schemaVersion": "medicuria.mega600.module.v1",
  "module": "M02",
  "issue": 81,
  "baselineSha": "3eb2894",
@@ -41,7 +41,7 @@
    "id": "M02-04",
    "title": "Resolve domain invariants and shared bounded-context interfaces; no duplicate services",
    "status": "partial",
-   "rationale": "scheduling-core is the live service. The earlier quarantined appointment slice in clinical-core (V012-V014 and org.synqoria.scheduling, 81 files) overlaps it and was left untouched; consolidating or retiring it needs an integration-lead decision. No new service was created",
+   "rationale": "scheduling-core is the live service. The earlier quarantined appointment slice in clinical-core (V012-V014 and org.medicuria.scheduling, 81 files) overlaps it and was left untouched; consolidating or retiring it needs an integration-lead decision. No new service was created",
    "evidence": [
     "docs/program/mega600/M02_SCHEDULING_2026-11-07.md",
     "services/clinical-core/db/migration/V012__appointment_reservation_quarantine.sql"
@@ -55,8 +55,8 @@
    "rationale": "REQUESTED, CONFIRMED, ARRIVED, FULFILLED, CANCELLED, NO_SHOW and waitlist WAITING, OFFERED, BOOKED, CANCELLED are documented and PG-tested including illegal transitions, terminal finality, stale versions and revoked patient proof; reschedule is the correction path. Automatic expiry of unconfirmed requests is not modelled (recorded in 14)",
    "evidence": [
     "docs/program/mega600/M02_SCHEDULING_2026-11-07.md",
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java",
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingPgIntegrationTest.java"
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java",
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingPgIntegrationTest.java"
    ]
   },
   {
@@ -66,7 +66,7 @@
    "rationale": "admission still validates only the OIDC JWT; V006 adds a roster read model and a fail-closed coverage rule (a roster_required resource is unbookable without an unrevoked qualified shift, PG-tested). The roster feed producer and the P03 verified session are external",
    "evidence": [
     "services/scheduling-core/db/migration/V006__m02_roster_read_model.sql",
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingProductionExtensionsIntegrationTest.java"
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingProductionExtensionsIntegrationTest.java"
    ],
    "remaining": "workforce roster feed producer and P03 verified-session wiring"
   },
@@ -76,8 +76,8 @@
    "status": "verified_new",
    "rationale": "8 FORCE-RLS tables asserted; runtime role has no proof-table insert privilege; another cell or facility sees no rows and cannot read, book or transition (new tests); an unscoped session sees nothing",
    "evidence": [
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingPgIntegrationTest.java",
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java"
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingPgIntegrationTest.java",
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java"
    ]
   },
   {
@@ -97,10 +97,10 @@
    "rationale": "V007 adds a fenced, leased outbox dispatcher (separate dispatch-state table, dispatcher role with state-only privileges, retry/backoff/dead-letter, concurrent SKIP LOCKED claims, stale-fence refusal; PG-tested) and an idempotent inbox marker used by the roster feed. No broker sink or scheduled runner is deployed",
    "evidence": [
     "services/scheduling-core/db/migration/V007__m02_outbox_dispatch_state.sql",
-    "services/scheduling-core/src/main/java/org/synqoria/scheduling/SchedulingOutboxDispatcher.java",
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingProductionExtensionsIntegrationTest.java"
+    "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingOutboxDispatcher.java",
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingProductionExtensionsIntegrationTest.java"
    ],
-   "remaining": "deployed dispatcher runner with a real sink (M37 or broker) and provisioning of synqoria_schedule_dispatcher"
+   "remaining": "deployed dispatcher runner with a real sink (M37 or broker) and provisioning of medicuria_schedule_dispatcher"
   },
   {
    "id": "M02-10",
@@ -108,8 +108,8 @@
    "status": "partial",
    "rationale": "audit immutability, external revocable patient proof and maker-checker on the proof are tested; list and page reads now use a minimum-necessary projection that omits patient, proof and staff identifiers unless m02:read_patient is granted (PG and signed-JWT HTTP tested)",
    "evidence": [
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingProductionExtensionsIntegrationTest.java",
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingJwtHttpIntegrationTest.java"
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingProductionExtensionsIntegrationTest.java",
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingJwtHttpIntegrationTest.java"
    ],
    "remaining": "consent-gated disclosure decision (M18) and reviewer maker-checker for overrides"
   },
@@ -120,7 +120,7 @@
    "rationale": "one appointment can atomically hold up to four co-booked slots on other resources (clinician plus room, ward or equipment) that must cover the primary window; held slots are unbookable and hidden from availability, released on cancel, no-show or fulfil, reschedule of a multi-resource booking is refused, and 6-way concurrent co-booking admits exactly one (PG tested)",
    "evidence": [
     "services/scheduling-core/db/migration/V005__m02_facility_timezone_recurrence_multiresource.sql",
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingProductionExtensionsIntegrationTest.java"
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingProductionExtensionsIntegrationTest.java"
    ]
   },
   {
@@ -129,7 +129,7 @@
    "status": "verified_new",
    "rationale": "12 concurrent bookings of one slot yield exactly one active appointment and no server error; 6 concurrent reschedules into one free slot admit exactly one; losers leave no audit or outbox rows",
    "evidence": [
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java"
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java"
    ]
   },
   {
@@ -138,8 +138,8 @@
    "status": "partial",
    "rationale": "booking on behalf of a patient (proxyRef) is refused with 503 proxy_consent_unavailable until a ConsentPort bean is connected (fail closed, tested at service and signed-JWT HTTP level); the proxy account and consent model itself belongs to the gated M18",
    "evidence": [
-    "services/scheduling-core/src/main/java/org/synqoria/scheduling/SchedulingPorts.java",
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingProductionExtensionsIntegrationTest.java"
+    "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingPorts.java",
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingProductionExtensionsIntegrationTest.java"
    ],
    "remaining": "proxy and consent decision service (M18 gated)"
   },
@@ -149,11 +149,11 @@
    "status": "verified_new",
    "rationale": "all of them exist and are PG-tested; cancel and no-show free the slot, terminal states are final; V008 (round 2) adds waitlist offer expiry (accept refused after expiry, release back to WAITING only after expiry, DB-guarded), caller-ranked priority and preferred window, coded slot block/unblock exceptions and an audit-backed appointment history read (PG tested, 5 tests). Automatic expiry of unconfirmed appointment requests is still not implemented; Issue 338 adds V010 retained cancellation/no-show reason (optional coded value, append-only, FORCE RLS; PG and signed-JWT HTTP tested)",
    "evidence": [
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingPgIntegrationTest.java",
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java",
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingWaitlistExpiryBlockIntegrationTest.java",
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingPgIntegrationTest.java",
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java",
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingWaitlistExpiryBlockIntegrationTest.java",
     "services/scheduling-core/db/migration/V008__m02_waitlist_priority_expiry_slot_block.sql",
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingBookingFlowRegressionIntegrationTest.java"
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingBookingFlowRegressionIntegrationTest.java"
    ]
   },
   {
@@ -163,7 +163,7 @@
    "rationale": "facility IANA time zone (versioned) and weekly recurrence rules expanded into UTC slots with DST-correct local times (verified across the March 2027 change), idempotent re-expansion that skips overlaps, bounded to 92 days and 200 slots (PG tested); all instants stay UTC",
    "evidence": [
     "services/scheduling-core/db/migration/V005__m02_facility_timezone_recurrence_multiresource.sql",
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingProductionExtensionsIntegrationTest.java"
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingProductionExtensionsIntegrationTest.java"
    ]
   },
   {
@@ -173,7 +173,7 @@
    "rationale": "shift and qualification linkage is built as a fail-closed read model with an idempotent feed contract (ingest, revoke, list) and enforced at booking, offer, accept and availability (PG and HTTP tested); no shift data is invented and the producer of the feed is external",
    "evidence": [
     "services/scheduling-core/db/migration/V006__m02_roster_read_model.sql",
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingProductionExtensionsIntegrationTest.java"
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingProductionExtensionsIntegrationTest.java"
    ],
    "remaining": "adapter from the M24 shift-authority feed (merged on main, PR 177) into POST /roster/shifts; not built or tested here"
   },
@@ -183,10 +183,10 @@
    "status": "verified_new",
    "rationale": "GET /api/v1/scheduling/resources/{id}/availability lists only open, future, unbooked slots of an ACTIVE resource inside a window of at most 31 days with a limit of 100, earliest first; booked, blocked and out-of-window slots are excluded, a cancelled appointment frees its slot, suspended resources and other facilities are refused (PostgreSQL tests). Clinic roster projections need the workforce feed (see 16); Issue 338 adds a read-only single-appointment read GET /api/v1/scheduling/appointments/{id} (scoped, no existence oracle, patientRef only with m02:read_patient) and the IMAGING resource kind (V009) as the M02 half of the M12 booking seam; M12 still needs its own adapter and Issue 71 authorisation",
    "evidence": [
-    "services/scheduling-core/src/main/java/org/synqoria/scheduling/SchedulingStore.java",
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingLinksAvailabilityIntegrationTest.java",
-    "contracts/openapi/synqoria-m02-scheduling-v1.yaml",
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingBookingFlowRegressionIntegrationTest.java",
+    "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingStore.java",
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingLinksAvailabilityIntegrationTest.java",
+    "contracts/openapi/medicuria-m02-scheduling-v1.yaml",
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingBookingFlowRegressionIntegrationTest.java",
     "services/scheduling-core/db/migration/V009__m02_imaging_resource_kind.sql"
    ]
   },
@@ -197,7 +197,7 @@
    "rationale": "appointments can be bound once to an originating referral id (M16) with the same set-once, immutable, FORCE-RLS link table; the id is opaque and not verified against M16, and M16 does not read it; the M16 side of the link is its own PR",
    "evidence": [
     "services/scheduling-core/db/migration/V004__m02_appointment_links.sql",
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingLinksAvailabilityIntegrationTest.java"
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingLinksAvailabilityIntegrationTest.java"
    ],
    "remaining": "existence check against M16 and a referral-to-appointment intake contract"
   },
@@ -208,7 +208,7 @@
    "rationale": "an appointment can be bound once to the encounter id created at check-in, only once it is ARRIVED or FULFILLED (PostgreSQL tests); M02 does not create the encounter and the id is not verified against M04",
    "evidence": [
     "services/scheduling-core/db/migration/V004__m02_appointment_links.sql",
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingLinksAvailabilityIntegrationTest.java"
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingLinksAvailabilityIntegrationTest.java"
    ],
    "remaining": "encounter creation contract with M04 (verification of the id)"
   },
@@ -218,8 +218,8 @@
    "status": "partial",
    "rationale": "an override endpoint and OverrideGovernance port exist and are fail closed: every request is refused with 503 override_governance_unavailable until clinical governance supplies a policy bean; when one approves, the decision is audited and published to the outbox (tested with a stub). No approval policy or reviewer step is invented",
    "evidence": [
-    "services/scheduling-core/src/main/java/org/synqoria/scheduling/SchedulingPorts.java",
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingProductionExtensionsIntegrationTest.java"
+    "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingPorts.java",
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingProductionExtensionsIntegrationTest.java"
    ],
    "remaining": "clinical-governance override policy and reviewer authorization"
   },
@@ -229,7 +229,7 @@
    "status": "verified_new",
    "rationale": "a slot or proof from another cell is unusable, another cell cannot transition or reschedule, and the same idempotency key in two cells is independent (new tests)",
    "evidence": [
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java"
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java"
    ]
   },
   {
@@ -240,7 +240,7 @@
    "evidence": [
     "apps/web/components/scheduling/SchedulingWorkbench.tsx",
     "tests/m02_scheduling_extensions_web.test.mjs",
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingProductionExtensionsIntegrationTest.java"
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingProductionExtensionsIntegrationTest.java"
    ],
    "remaining": "M37 channel connection, printable rendering and browser verification"
   },
@@ -250,10 +250,10 @@
    "status": "verified_new",
    "rationale": "GET /api/v1/scheduling/{collection}/page returns keyset pages (newest first, id tie-break) with an opaque nextCursor; a 7-row walk visits every row exactly once in the same order as the plain list, forged, malformed and cross-collection cursors are refused, a cursor from another cell exposes nothing, permission and bounds are enforced (PostgreSQL tests); the operation is in the contract and its parity test",
    "evidence": [
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java",
-    "services/scheduling-core/src/main/java/org/synqoria/scheduling/SchedulingStore.java",
-    "services/scheduling-core/src/main/java/org/synqoria/scheduling/SchedulingApi.java",
-    "contracts/openapi/synqoria-m02-scheduling-v1.yaml"
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java",
+    "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingStore.java",
+    "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingApi.java",
+    "contracts/openapi/medicuria-m02-scheduling-v1.yaml"
    ]
   },
   {
@@ -262,8 +262,8 @@
    "status": "verified_new",
    "rationale": "controller-level tests with REAL RS256-signed JWTs through the Spring resource-server filter, the production issuer/expiry/audience validator (extracted as SchedulingApplication.Security.validator and shared with the production decoder), the claim contract and the store on PostgreSQL 18.6 as the restricted role: every write (resource, slot, booking, cancel) needs its own permission, a read grant does not write, booking does not cancel, availability and paging are permission-checked, and refused calls change nothing (3 tests). Only the key source differs from production (a local public key instead of OIDC discovery)",
    "evidence": [
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingJwtHttpIntegrationTest.java",
-    "services/scheduling-core/src/main/java/org/synqoria/scheduling/SchedulingApplication.java"
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingJwtHttpIntegrationTest.java",
+    "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingApplication.java"
    ]
   },
   {
@@ -273,7 +273,7 @@
    "rationale": "tests/m02_scheduling_openapi.test.mjs passes (route and response parity) with repository line endings as on CI",
    "evidence": [
     "tests/m02_scheduling_openapi.test.mjs",
-    "contracts/openapi/synqoria-m02-scheduling-v1.yaml"
+    "contracts/openapi/medicuria-m02-scheduling-v1.yaml"
    ]
   },
   {
@@ -300,11 +300,11 @@
    "status": "verified_new",
    "rationale": "13 PostgreSQL 18.6 integration tests (5 existing, 8 new) plus 5 admission unit tests pass on Java 25 / Spring Boot 4.1.2 as the restricted runtime role; CI evidence is attached to the PR; Issue 338 re-run on the head: 40 PostgreSQL/admission tests (see docs/program/mega600/M02_ISSUE338_GAP_AND_EVIDENCE_2026-11-08.md)",
    "evidence": [
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java",
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingPgIntegrationTest.java",
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingAdmissionTest.java",
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java",
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingPgIntegrationTest.java",
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingAdmissionTest.java",
     ".github/workflows/m02-scheduling-pg18.yml",
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingBookingFlowRegressionIntegrationTest.java"
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingBookingFlowRegressionIntegrationTest.java"
    ]
   },
   {
@@ -313,9 +313,9 @@
    "status": "verified_new",
    "rationale": "cross-cell IDOR, permission substitution, duplicate and concurrent commands, wrong-patient and foreign proofs, illegal transitions, bounded-read and cursor abuse on PostgreSQL, PLUS at the HTTP layer with real signed tokens: no token, garbage, a token signed by another key, wrong issuer, wrong audience, expired token, expired or over-15-minute grant, unknown or duplicate permissions, malformed scope claims, unsigned (alg none) tokens, and role/scope claims or body fields that must not widen authority are all refused before the store",
    "evidence": [
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingJwtHttpIntegrationTest.java",
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java",
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingAdmissionTest.java"
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingJwtHttpIntegrationTest.java",
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java",
+    "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingAdmissionTest.java"
    ]
   },
   {

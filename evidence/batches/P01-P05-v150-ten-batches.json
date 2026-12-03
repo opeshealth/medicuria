@@ -9,7 +9,7 @@
       "verified": true,
       "exit_code": 0,
       "verification_level": "java_unit",
-      "source": "services/clinical-core/src/main/java/org/synqoria/registration/VerifiedReviewerSession.java",
+      "source": "services/clinical-core/src/main/java/org/medicuria/registration/VerifiedReviewerSession.java",
       "evidence_log": "evidence/batches/v150-P05-B0016.log"
     },
     {
@@ -17,7 +17,7 @@
       "verified": true,
       "exit_code": 0,
       "verification_level": "java_unit",
-      "source": "services/clinical-core/src/main/java/org/synqoria/registration/ReviewerSeparationFence.java",
+      "source": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewerSeparationFence.java",
       "evidence_log": "evidence/batches/v150-P05-B0017.log"
     },
     {
@@ -25,7 +25,7 @@
       "verified": true,
       "exit_code": 0,
       "verification_level": "java_unit",
-      "source": "services/clinical-core/src/main/java/org/synqoria/registration/ReviewRevocationFence.java",
+      "source": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewRevocationFence.java",
       "evidence_log": "evidence/batches/v150-P05-B0018.log"
     },
     {
@@ -33,7 +33,7 @@
       "verified": true,
       "exit_code": 0,
       "verification_level": "java_unit",
-      "source": "services/clinical-core/src/main/java/org/synqoria/registration/ReviewAuditBinding.java",
+      "source": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewAuditBinding.java",
       "evidence_log": "evidence/batches/v150-P05-B0019.log"
     },
     {
@@ -41,7 +41,7 @@
       "verified": true,
       "exit_code": 0,
       "verification_level": "java_unit",
-      "source": "services/clinical-core/src/main/java/org/synqoria/registration/ReviewApprovalReleaseFence.java",
+      "source": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewApprovalReleaseFence.java",
       "evidence_log": "evidence/batches/v150-P05-B0020.log"
     },
     {
@@ -49,7 +49,7 @@
       "verified": true,
       "exit_code": 0,
       "verification_level": "java_unit",
-      "source": "services/clinical-core/src/main/java/org/synqoria/registration/RegistrationReviewPreflight.java",
+      "source": "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationReviewPreflight.java",
       "evidence_log": "evidence/batches/v150-P05-B0021.log"
     },
     {

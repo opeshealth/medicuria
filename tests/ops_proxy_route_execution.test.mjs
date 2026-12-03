@@ -65,6 +65,22 @@ test("those routes stay POST only",async()=>{
  await refused("GET",decision,"route_denied");
  await refused("GET",activation,"route_denied");
 });
+test("the personal M37 inbox reaches the upstream by GET with a complete cursor and no other parameter",async()=>{
+ await reaches("GET","connectors/M37/inbox");
+ await refused("POST","connectors/M37/inbox","route_denied");
+ const query=async q=>{
+  const state=globalThis.__opsProxy={exchanges:0,upstream:[]},original=globalThis.fetch;
+  globalThis.fetch=async url=>{state.upstream.push(String(url));return Response.json([],{status:200});};
+  try{
+   const request=new Request("https://web.example.test/api/operations/proxy/connectors/M37/inbox?"+q);
+   Object.assign(request,{cookies:{get:()=>({value:"session"})},nextUrl:new URL(request.url)});
+   return {status:(await route.GET(request,{params:Promise.resolve({segments:["connectors","M37","inbox"]})})).status,upstream:state.upstream};
+  }finally{globalThis.fetch=original;delete globalThis.__opsProxy;}
+ };
+ const good=await query("limit=25&beforeAt=2026-12-03T05:00:00.123Z&beforeId="+uuidA);
+ assert.equal(good.status,200);assert.ok(good.upstream[0].includes("beforeId="+uuidA)&&good.upstream[0].includes("limit=25"));
+ for(const bad of ["beforeAt=2026-12-03T05:00:00.123Z","beforeAt=now&beforeId="+uuidA,"recipientRef="+uuidB,"limit=500"]){const r=await query(bad);assert.equal(r.status,400,bad);assert.equal(r.upstream.length,0,bad);}
+});
 test("unlisted paths of 6 to 9 segments are refused without any upstream call",async()=>{
  for(const path of [
   `M27/items/${uuidA}/evidence-requests/${uuidB}/decision`, // 6: module outside the evidence list
@@ -78,6 +94,12 @@ test("unlisted paths of 6 to 9 segments are refused without any upstream call",a
   "M21/procurement/code-sets/URGENCY/codes/STAT-1/versions/0/activate", // 9: invalid version
  ])await refused("POST",path,"route_denied");
 });
+test("M31 document archive, content and print release reach the upstream; nothing else under documents does",async()=>{
+ const doc="M31/documents/"+uuidA;
+ await reaches("GET","M31/documents");
+ for(const [m,p] of [["GET",doc],["GET",doc+"/content"],["POST",doc+"/content"],["POST",doc+"/print-releases"],["POST",doc+"/signing-reviews"],["POST",doc+"/signatures"],["POST",doc+"/amendments"]])await reaches(m,p);
+ for(const [m,p] of [["GET",doc+"/print-releases"],["GET",doc+"/signing-reviews"],["POST",doc+"/signatures/x"],["POST",doc],["POST","M31/documents"],["POST","M22/documents/"+uuidA+"/print-releases"]])await refused(m,p,"route_denied");
+});
 test("anything longer than the longest allow-listed route is refused as an invalid path",()=>
  refused("POST",activation+"/extra","invalid_path"));
 
@@ -87,7 +109,7 @@ test("every https-only staff BFF proxy has a TLS edge route, certificate name an
  const secrets=readFileSync("deploy/synthetic/init/secrets.sh","utf8");
  for(const [name,env] of [["analytics","ANALYTICS"],["audit","AUDIT"],["content","CONTENT"],["fleet","FLEET"],["integrations","INTEGRATION_MANAGEMENT"],["offline","OFFLINE"],["reliability","RELIABILITY"]]){
   const host=name+"-api-synthetic.test";
-  assert.ok(overlay.includes(`SYNQORIA_${env}_API_ORIGIN: https://${host}:8443`),env);
+  assert.ok(overlay.includes(`MEDICURIA_${env}_API_ORIGIN: https://${host}:8443`),env);
   assert.match(overlay,new RegExp("aliases: \\[[^\\]]*"+host.replaceAll(".","\\.")),host);
   assert.ok(edge.includes(`"${host}":`),host);
   assert.ok(secrets.includes("dns:"+host),host);

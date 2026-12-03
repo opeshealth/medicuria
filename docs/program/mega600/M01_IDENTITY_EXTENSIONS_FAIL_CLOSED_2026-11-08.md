@@ -1,6 +1,6 @@
 # M01 identity extensions: fail-closed interface specification (2026-11-08)
 
-Status: SPECIFICATION ONLY. No handler, table, migration or screen implements anything below. Contract stub: `contracts/openapi/synqoria-m01-identity-extensions-fail-closed-v1.json`. Guard test: `tests/m01_identity_extensions_contract.test.mjs`.
+Status: SPECIFICATION ONLY. No handler, table, migration or screen implements anything below. Contract stub: `contracts/openapi/medicuria-m01-identity-extensions-fail-closed-v1.json`. Guard test: `tests/m01_identity_extensions_contract.test.mjs`.
 
 Common rules for every interface here:
 
@@ -25,7 +25,7 @@ Intended behaviour: record a relationship (code, evidence reference, validity pe
 
 Route: `POST /api/v1/clinical/patients/{patientId}/health-id-link`. Gate: `HEALTH_ID_MPI_PROVIDER_CREDENTIALS`.
 
-Intended behaviour: through an M35 integration adapter, resolve or link an externally issued national Health ID / MPI identifier and store it as an external identifier with provenance. Blocked now because no provider, credentials, certified exchange profile or national specification is available. SYNQORIA never issues, guesses or fabricates a Health ID; the keyed-HMAC duplicate-lookup index (PR #180) is an internal blocking key and must not be sent to any external party.
+Intended behaviour: through an M35 integration adapter, resolve or link an externally issued national Health ID / MPI identifier and store it as an external identifier with provenance. Blocked now because no provider, credentials, certified exchange profile or national specification is available. MEDICURIA never issues, guesses or fabricates a Health ID; the keyed-HMAC duplicate-lookup index (PR #180) is an internal blocking key and must not be sent to any external party.
 
 ## 4. Consent-gated cross-facility lookup
 

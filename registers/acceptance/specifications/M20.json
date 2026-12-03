@@ -1,11 +1,11 @@
 {
-  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "schemaVersion": "medicuria.extracted-module-spec.v1",
   "moduleId": "M20",
   "name": "Insurance, payer authorization and claims",
   "owner": "claude_newest",
   "originalRequirementsSource": [
-    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+    "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+    "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
   ],
   "screenIds": [
     "M20-S01",
@@ -21,7 +21,7 @@
       "kind": "domain_lifecycle",
       "description": "eligibility checked → authorized/denied → submitted → adjudicated → settled/appealed; claim version retained",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 337,
         "verbatim": "| M20 | Insurance, payer authorization and claims | Claims / revenue service | B | eligibility checked → authorized/denied → submitted → adjudicated → settled/appealed; claim version retained |"
       },
@@ -33,7 +33,7 @@
       "kind": "role_scope",
       "description": "Eligible personas: **Claims officer; payer liaison**. Navigation icon: **BadgeCheck**. Screens: **6**.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 802,
         "verbatim": "Eligible personas: **Claims officer; payer liaison**. Navigation icon: **BadgeCheck**. Screens: **6**."
       },
@@ -45,7 +45,7 @@
       "kind": "workflow",
       "description": "Workflow: Verify eligibility, seek authorization, assemble claim, submit and reconcile adjudication; denied and appealed cases retain versions.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 804,
         "verbatim": "Workflow: Verify eligibility, seek authorization, assemble claim, submit and reconcile adjudication; denied and appealed cases retain versions."
       },
@@ -57,7 +57,7 @@
       "kind": "screen_fields",
       "description": "Payer eligibility review: Policy, beneficiary, coverage dates, source response and exclusions",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 808,
         "verbatim": "| M20-S01 | Payer eligibility review | X | Policy, beneficiary, coverage dates, source response and exclusions | Record eligibility decision |"
       },
@@ -70,7 +70,7 @@
       "kind": "screen_primary_action",
       "description": "Payer eligibility review: Record eligibility decision",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 808,
         "verbatim": "| M20-S01 | Payer eligibility review | X | Policy, beneficiary, coverage dates, source response and exclusions | Record eligibility decision |"
       },
@@ -83,7 +83,7 @@
       "kind": "screen_fields",
       "description": "Payer authorization request: Services, clinical support, estimate, payer and requested dates",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 809,
         "verbatim": "| M20-S02 | Payer authorization request | F | Services, clinical support, estimate, payer and requested dates | Submit authorization request |"
       },
@@ -96,7 +96,7 @@
       "kind": "screen_primary_action",
       "description": "Payer authorization request: Submit authorization request",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 809,
         "verbatim": "| M20-S02 | Payer authorization request | F | Services, clinical support, estimate, payer and requested dates | Submit authorization request |"
       },
@@ -109,7 +109,7 @@
       "kind": "screen_fields",
       "description": "Authorization tracking: Requests, response deadlines, approvals, denials and limits",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 810,
         "verbatim": "| M20-S03 | Authorization tracking | L | Requests, response deadlines, approvals, denials and limits | Open authorization |"
       },
@@ -122,7 +122,7 @@
       "kind": "screen_primary_action",
       "description": "Authorization tracking: Open authorization",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 810,
         "verbatim": "| M20-S03 | Authorization tracking | L | Requests, response deadlines, approvals, denials and limits | Open authorization |"
       },
@@ -135,7 +135,7 @@
       "kind": "screen_fields",
       "description": "Claim preparation: Encounter, codes, itemized charges, evidence and authorization references",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 811,
         "verbatim": "| M20-S04 | Claim preparation | F | Encounter, codes, itemized charges, evidence and authorization references | Validate claim |"
       },
@@ -148,7 +148,7 @@
       "kind": "screen_primary_action",
       "description": "Claim preparation: Validate claim",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 811,
         "verbatim": "| M20-S04 | Claim preparation | F | Encounter, codes, itemized charges, evidence and authorization references | Validate claim |"
       },
@@ -161,7 +161,7 @@
       "kind": "screen_fields",
       "description": "Claim submission and adjudication: Submitted version, payer responses, remittance, denials and status",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 812,
         "verbatim": "| M20-S05 | Claim submission and adjudication | D | Submitted version, payer responses, remittance, denials and status | Record adjudication |"
       },
@@ -174,7 +174,7 @@
       "kind": "screen_primary_action",
       "description": "Claim submission and adjudication: Record adjudication",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 812,
         "verbatim": "| M20-S05 | Claim submission and adjudication | D | Submitted version, payer responses, remittance, denials and status | Record adjudication |"
       },
@@ -187,7 +187,7 @@
       "kind": "screen_fields",
       "description": "Claim appeal and settlement: Denied items, grounds, supporting evidence, approved amounts and payments",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 813,
         "verbatim": "| M20-S06 | Claim appeal and settlement | X | Denied items, grounds, supporting evidence, approved amounts and payments | Submit appeal or reconciliation |"
       },
@@ -200,7 +200,7 @@
       "kind": "screen_primary_action",
       "description": "Claim appeal and settlement: Submit appeal or reconciliation",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 813,
         "verbatim": "| M20-S06 | Claim appeal and settlement | X | Denied items, grounds, supporting evidence, approved amounts and payments | Submit appeal or reconciliation |"
       },
@@ -213,7 +213,7 @@
       "kind": "cross_module_journey",
       "description": "Patient payment | normal: M19-S01/S02 → M19-S03 → M19-S04 → M19-S05 → M19-S07 | exceptions: Gateway timeout is unknown pending status lookup; no second charge; refund M19-S06; insurance flow M20-S01–S06",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1111,
         "verbatim": "| W07 Patient payment | M19-S01/S02 → M19-S03 → M19-S04 → M19-S05 → M19-S07 | Gateway timeout is unknown pending status lookup; no second charge; refund M19-S06; insurance flow M20-S01–S06 |"
       },
@@ -226,7 +226,7 @@
       "kind": "ux_acceptance",
       "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1193,
         "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
       },
@@ -239,7 +239,7 @@
       "kind": "ux_acceptance",
       "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1194,
         "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
       },
@@ -252,7 +252,7 @@
       "kind": "ux_acceptance",
       "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1195,
         "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
       },
@@ -265,7 +265,7 @@
       "kind": "ux_acceptance",
       "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1196,
         "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
       },
@@ -278,7 +278,7 @@
       "kind": "ux_acceptance",
       "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1197,
         "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
       },
@@ -291,7 +291,7 @@
       "kind": "ux_acceptance",
       "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1198,
         "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
       },
@@ -304,7 +304,7 @@
       "kind": "ux_acceptance",
       "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1199,
         "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
       },
@@ -317,7 +317,7 @@
       "kind": "ux_acceptance",
       "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1200,
         "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
       },
@@ -330,7 +330,7 @@
       "kind": "ux_acceptance",
       "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1201,
         "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
       },
@@ -343,7 +343,7 @@
       "kind": "ux_acceptance",
       "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1202,
         "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
       },

@@ -9,7 +9,7 @@
       "result": "passed",
       "exit_code": 0,
       "assertions": 4,
-      "command": "java -cp \"$BUILD\" org.synqoria.longitudinal.LongitudinalInboxSafetyTest envelope"
+      "command": "java -cp \"$BUILD\" org.former-product.longitudinal.LongitudinalInboxSafetyTest envelope"
     },
     {
       "id": "P07-B0106",
@@ -17,7 +17,7 @@
       "result": "passed",
       "exit_code": 0,
       "assertions": 3,
-      "command": "java -cp \"$BUILD\" org.synqoria.longitudinal.LongitudinalInboxSafetyTest consumer-permit"
+      "command": "java -cp \"$BUILD\" org.former-product.longitudinal.LongitudinalInboxSafetyTest consumer-permit"
     },
     {
       "id": "P07-B0107",
@@ -25,7 +25,7 @@
       "result": "passed",
       "exit_code": 0,
       "assertions": 4,
-      "command": "java -cp \"$BUILD\" org.synqoria.longitudinal.LongitudinalInboxSafetyTest dedupe"
+      "command": "java -cp \"$BUILD\" org.former-product.longitudinal.LongitudinalInboxSafetyTest dedupe"
     },
     {
       "id": "P07-B0108",
@@ -33,7 +33,7 @@
       "result": "passed",
       "exit_code": 0,
       "assertions": 5,
-      "command": "java -cp \"$BUILD\" org.synqoria.longitudinal.LongitudinalInboxSafetyTest sequence-gate"
+      "command": "java -cp \"$BUILD\" org.former-product.longitudinal.LongitudinalInboxSafetyTest sequence-gate"
     },
     {
       "id": "P07-B0109",
@@ -41,7 +41,7 @@
       "result": "passed",
       "exit_code": 0,
       "assertions": 3,
-      "command": "java -cp \"$BUILD\" org.synqoria.longitudinal.LongitudinalInboxSafetyTest lease-fence"
+      "command": "java -cp \"$BUILD\" org.former-product.longitudinal.LongitudinalInboxSafetyTest lease-fence"
     },
     {
       "id": "P07-B0110",
@@ -49,7 +49,7 @@
       "result": "passed",
       "exit_code": 0,
       "assertions": 5,
-      "command": "java -cp \"$BUILD\" org.synqoria.longitudinal.LongitudinalInboxSafetyTest retries"
+      "command": "java -cp \"$BUILD\" org.former-product.longitudinal.LongitudinalInboxSafetyTest retries"
     },
     {
       "id": "P07-B0111",
@@ -57,7 +57,7 @@
       "result": "passed",
       "exit_code": 0,
       "assertions": 3,
-      "command": "java -cp \"$BUILD\" org.synqoria.longitudinal.LongitudinalInboxSafetyTest redrive"
+      "command": "java -cp \"$BUILD\" org.former-product.longitudinal.LongitudinalInboxSafetyTest redrive"
     },
     {
       "id": "P07-B0112",
@@ -65,7 +65,7 @@
       "result": "passed",
       "exit_code": 0,
       "assertions": 3,
-      "command": "java -cp \"$BUILD\" org.synqoria.longitudinal.LongitudinalInboxSafetyTest commit"
+      "command": "java -cp \"$BUILD\" org.former-product.longitudinal.LongitudinalInboxSafetyTest commit"
     },
     {
       "id": "P07-B0113",
@@ -73,7 +73,7 @@
       "result": "passed",
       "exit_code": 0,
       "assertions": 6,
-      "command": "java -cp \"$BUILD\" org.synqoria.longitudinal.LongitudinalInboxSafetyTest processor"
+      "command": "java -cp \"$BUILD\" org.former-product.longitudinal.LongitudinalInboxSafetyTest processor"
     },
     {
       "id": "P07-B0114",
@@ -81,7 +81,7 @@
       "result": "passed",
       "exit_code": 0,
       "assertions": 4,
-      "command": "java -cp \"$BUILD\" org.synqoria.longitudinal.LongitudinalInboxSafetyTest receipt-privacy"
+      "command": "java -cp \"$BUILD\" org.former-product.longitudinal.LongitudinalInboxSafetyTest receipt-privacy"
     }
   ],
   "new_assertions": 40,

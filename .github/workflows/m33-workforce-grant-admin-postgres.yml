@@ -1,4 +1,4 @@
-name: SYNQORIA M33 workforce grant administration PostgreSQL
+name: Medicuria M33 workforce grant administration PostgreSQL
 on:
   push:
     branches: [main]
@@ -13,6 +13,9 @@ on:
       - .github/workflows/m33-workforce-grant-admin-postgres.yml
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   grant-admin-rls:
     runs-on: ubuntu-latest
@@ -23,11 +26,11 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: test-only-never-use-production
-          POSTGRES_DB: synqoria_oidc_test
+          POSTGRES_DB: medicuria_oidc_test
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d synqoria_oidc_test"
+          --health-cmd "pg_isready -U postgres -d medicuria_oidc_test"
           --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,4 +39,4 @@ jobs:
           node-version: '22'
       - run: node --test tests/workforce_grant_admin_postgres.test.mjs
         env:
-          SYNQORIA_POSTGRES_INTEGRATION: '1'
+          MEDICURIA_POSTGRES_INTEGRATION: '1'

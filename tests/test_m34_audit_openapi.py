@@ -6,11 +6,11 @@ import unittest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = ROOT / "services/audit-core/src/main/java/org/synqoria/auditcore"
+BASE = ROOT / "services/audit-core/src/main/java/org/medicuria/auditcore"
 API = (BASE / "AuditApi.java").read_text(encoding="utf-8")
 STORE = (BASE / "AuditStore.java").read_text(encoding="utf-8")
 RULES = (BASE / "Rules.java").read_text(encoding="utf-8")
-DOC = yaml.safe_load((ROOT / "contracts/openapi/synqoria-m34-audit-v1.yaml").read_text(encoding="utf-8"))
+DOC = yaml.safe_load((ROOT / "contracts/openapi/medicuria-m34-audit-v1.yaml").read_text(encoding="utf-8"))
 PREFIX = re.search(r'@RequestMapping\("([^"]+)"\)', API)[1]
 SCHEMAS = DOC["components"]["schemas"]
 
@@ -61,7 +61,7 @@ class AuditContractTest(unittest.TestCase):
         start = STORE.index("public List<Map<String,Object>> provenance")
         method = STORE[start:STORE.index("public Reply placeHold", start)]
         self.assertIn('actor.require("m34:search")', method)
-        columns = re.search(r'SELECT ([^;]+?) FROM synqoria_audit.evidence_events', method)[1]
+        columns = re.search(r'SELECT ([^;]+?) FROM medicuria_audit.evidence_events', method)[1]
         columns = re.sub(r'"\+\s*"', "", columns).split(",")
         self.assertEqual(set(columns), set(row["required"]))
         self.assertEqual(set(columns), set(row["properties"]))

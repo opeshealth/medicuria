@@ -1,4 +1,4 @@
-# SYNQORIA v0.14.0 — Patient identity review and locked intake boundary
+# MEDICURIA v0.14.0 — Patient identity review and locked intake boundary
 
 ## 10 individually testable implementation increments
 

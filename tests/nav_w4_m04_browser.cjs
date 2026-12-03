@@ -5,12 +5,12 @@
 // Back/Forward, a single active sidebar item and breadcrumb, EN/FR and a mobile viewport. It then checks denial, session expiry and
 // the worklist -> record path. Each case gets exactly one status: PASS, NOT_VERIFIED, BROKEN or BLOCKED. No acceptance is implied.
 // Usage: node tests/nav_w4_m04_browser.cjs
-// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, SYNQORIA_SYNTHETIC_WEB_PORT (13443), E2E_OUT
+// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, MEDICURIA_SYNTHETIC_WEB_PORT (13443), E2E_OUT
 const path = require("node:path");
 const fs = require("node:fs");
 
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
-const WEB = `https://web-synthetic.test:${process.env.SYNQORIA_SYNTHETIC_WEB_PORT || "13443"}`;
+const WEB = `https://web-synthetic.test:${process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443"}`;
 const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const OUT = process.env.E2E_OUT || path.join(process.cwd(), "nav-w4-m04-results");
 const catalog = require("../apps/web/lib/app-shell/catalog.json");
@@ -170,7 +170,7 @@ async function worklistToRecord(browser) {
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  const WEB_PORT = process.env.SYNQORIA_SYNTHETIC_WEB_PORT || "13443", OIDC_PORT = process.env.SYNQORIA_SYNTHETIC_OIDC_PORT || "13444";
+  const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443", OIDC_PORT = process.env.MEDICURIA_SYNTHETIC_OIDC_PORT || "13444";
   const browser = await chromium.launch({ headless: true, executablePath: CHROME,
     args: [`--host-resolver-rules=MAP web-synthetic.test 127.0.0.1:${WEB_PORT}, MAP oidc-synthetic.test 127.0.0.1:${OIDC_PORT}`, "--no-sandbox"] });
   try {

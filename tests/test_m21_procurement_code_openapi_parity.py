@@ -6,8 +6,8 @@ import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-CONTRACT = ROOT / "contracts/openapi/synqoria-m21-procurement-code-governance-routes-v1.json"
-JAVA = ROOT / "services/operations-core/src/main/java/org/synqoria/operations"
+CONTRACT = ROOT / "contracts/openapi/medicuria-m21-procurement-code-governance-routes-v1.json"
+JAVA = ROOT / "services/operations-core/src/main/java/org/medicuria/operations"
 MIGRATION = ROOT / "services/operations-core/db/migration/V045__m21_procurement_governed_code_sets.sql"
 
 
@@ -30,7 +30,7 @@ class ProcurementCodeOpenApiParity(unittest.TestCase):
         code = re.sub(r"--[^\n]*", "", MIGRATION.read_text(encoding="utf-8"))
         self.assertRegex(code, "FORCE ROW LEVEL SECURITY")
         self.assertNotRegex(code, r"(?i)\bDROP\s+TABLE\b|\bALTER\s+ROLE\b|GRANT\s+(UPDATE|DELETE|ALL)")
-        inserts = re.findall(r"INSERT INTO synqoria_operations\.(\w+)", code)
+        inserts = re.findall(r"INSERT INTO medicuria_operations\.(\w+)", code)
         self.assertEqual({"procurement_code_audit"}, set(inserts), "only the audit triggers may insert")
         for needle in ("m21_code_maker_checker", "m21_code_immutable", "m21_code_version_order"):
             self.assertIn(needle, code)

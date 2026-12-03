@@ -6,10 +6,10 @@ COPY src ./src
 RUN --mount=type=cache,target=/root/.m2 mvn -B -ntp -Dmaven.test.skip=true package && cp target/*.jar /app.jar && rm -f target/*.original
 
 FROM eclipse-temurin:25.0.5_8-jre-noble@sha256:a98128a57de944a72bd31fbc79b898edd5a5864d3652071d5bbd2160ab7d7dce
-RUN groupadd --gid 10001 synqoria && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin synqoria
+RUN groupadd --gid 10001 medicuria && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin medicuria
 COPY --from=build --chown=10001:10001 /app.jar /app/app.jar
 COPY --chown=10001:10001 config /app/config
 USER 10001:10001
-ENV SYNQORIA_AUDIT_RELAY_SOURCES=/app/config/sources.json
+ENV MEDICURIA_AUDIT_RELAY_SOURCES=/app/config/sources.json
 # service.env is generated per service at stack start (throwaway secrets, never baked into the image).
-ENTRYPOINT ["sh","-c",". /run/synqoria/service.env && exec java $JAVA_OPTS -jar /app/app.jar run"]
+ENTRYPOINT ["sh","-c",". /run/medicuria/service.env && exec java $JAVA_OPTS -jar /app/app.jar run"]

@@ -5,7 +5,7 @@
 ## 1. Forensic re-scan at current main
 Command: `python tools/mega600/recovery_scan.py --baseline HEAD` at `3f142b1` (main after #176). Output was written to a scratch file; the shared `registers/mega600/recovery-scan.json` was **not** modified.
 * Paths that ever existed on any ref: 3354 (was 3215 on 2026-11-07); history-only paths matching M11 words: 0; archive-member matches: 0; path-name matches: 0.
-* Domain-code hits for laboratory/specimen/analyte/lab result/lab order: **3, identical to the first scan**, all M35 (`contracts/openapi/synqoria-m35-integrations-v1.yaml`, `services/integration-management-core/db/migration/V001__m35_partner_integration_control.sql`, `.../IntegrationStore.java`). They only accept `LABORATORY` as an external *partner type*.
+* Domain-code hits for laboratory/specimen/analyte/lab result/lab order: **3, identical to the first scan**, all M35 (`contracts/openapi/medicuria-m35-integrations-v1.yaml`, `services/integration-management-core/db/migration/V001__m35_partner_integration_control.sql`, `.../IntegrationStore.java`). They only accept `LABORATORY` as an external *partner type*.
 * Content contexts: domain_code 3, spec_or_record 76, tooling_or_test_reference 28, ui_or_catalog_reference 41.
 * Conclusion unchanged: **no dedicated M11 implementation exists in this object database.** This does not prove none exists elsewhere (other repositories, private branches, chat checkpoints). Open question for the integration lead is the same as in the first dossier.
 

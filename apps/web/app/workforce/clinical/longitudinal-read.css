@@ -14,13 +14,13 @@
 .syn-long-warning{max-width:1300px;display:flex;align-items:flex-start;gap:12px;background:#FFF2E4;color:#673C07;border:1px solid #B06A16;border-radius:9px;margin:18px 0;padding:14px}
 .syn-long-warning svg{flex:0 0 auto}.syn-long-warning p{font-size:14px;margin:0;color:#673C07}
 .syn-long-panel h2{font-size:21px;color:#073656;margin:0 0 15px}
-.syn-long-panel h3{font-size:19px;color:#073656;margin:0 0 15px}
+.syn-long-panel h3{font-size:20px;color:#073656;margin:0 0 15px}
 .syn-long-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:18px}
 .syn-long-form label{display:grid;gap:8px;font-size:14px;font-weight:700;color:#172B4D}
 .syn-long-form input,.syn-long-search input{font:inherit;color:#172B4D;background:#fff;border:1px solid #70829a;border-radius:8px;min-height:48px;padding:10px 12px;width:100%;font-size:16px}
 .syn-long-actions{grid-column:1/-1;display:flex;gap:12px;flex-wrap:wrap}
 .syn-long-actions button{display:inline-flex;align-items:center;justify-content:center;gap:8px}
-.syn-long-actions button:first-child{background:#1664D4;color:#fff;border-color:#1664D4;font-weight:750}
+.syn-long-actions button:first-child{background:var(--button-fill);color:var(--button-label);border-color:var(--button-fill);font-weight:750}
 .syn-long-status{background:#EAF2FF;color:#073656;font-weight:750;border:1px solid #B9C9D6;border-radius:8px;padding:14px 16px;margin:16px 0}
 .syn-long-facility{font-size:13px;color:#475569}
 .syn-long-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}
@@ -28,7 +28,7 @@
 .syn-long-field dt{font-size:12px;color:#475569;font-weight:700}
 .syn-long-field dd{margin:6px 0 0;color:#073656;font-weight:650;word-break:break-word}
 .syn-long-note{border:1px solid #D7DCE1;border-radius:9px;padding:18px;margin:20px 0}
-.syn-long-note h4{font-size:15px;margin:20px 0 12px}
+.syn-long-note h4{font-size:20px;margin:20px 0 12px}
 .syn-long-note-body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;color:#172B4D;font-size:16px;background:#fff;padding:12px;border-left:3px solid #1664D4}
 .syn-long-search{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:10px;margin:18px 0;font-size:14px;font-weight:700}
 .syn-long-search input{max-width:480px}
@@ -38,7 +38,7 @@
 .syn-long-table-wrap th,.syn-long-table-wrap td{padding:12px;text-align:left;vertical-align:top;border-bottom:1px solid #D7DCE1;font-size:14px;overflow-wrap:anywhere;max-width:250px}
 .syn-long-table-wrap th{background:#EAF2FF;color:#073656}
 .syn-long-locked{border:1px solid #B06A16;background:#FFF2E4;padding:16px;border-radius:9px;display:flex;align-items:flex-start;gap:12px;color:#673C07;margin-top:20px}
-.syn-long-locked svg{flex:0 0 auto}.syn-long-locked h3{color:#673C07;font-size:16px;margin:0 0 4px}
+.syn-long-locked svg{flex:0 0 auto}.syn-long-locked h3{color:#673C07;font-size:20px;margin:0 0 4px}
 .syn-long-locked p{color:#673C07;font-size:14px;margin:0}
 .syn-long :is(a,button,input):focus-visible{outline:3px solid #1664D4;outline-offset:2px}
 @media(max-width:767px){.syn-long-head{flex-direction:column}.syn-long-form{grid-template-columns:1fr}.syn-long-grid{grid-template-columns:1fr}.syn-long-actions button{flex:1 1 170px}.syn-long-search{grid-template-columns:1fr}.syn-long-search svg{display:none}}

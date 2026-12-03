@@ -73,7 +73,7 @@
         "deploy/synthetic/compose.yaml:462",
         "deploy/synthetic/compose.yaml:463"
       ],
-      "evidence": "Two adjacent SYNQORIA_PHARMACY_API_ORIGIN keys point to http://pharmacy-core:8096 and http://pharmacy-core:8104.",
+      "evidence": "Two adjacent MEDICURIA_PHARMACY_API_ORIGIN keys point to http://pharmacy-core:8096 and http://pharmacy-core:8104.",
       "recommendation": "Deployment owner must reconcile the actual pharmacy listener/contract then remove the duplicate mapping and run compose config --quiet.",
       "risks": "Do not pick a port by appearance; shared infrastructure ownership and integration contract must be respected. This is a synthetic lane defect, not proof production chart is deployable.",
       "actionTaken": "none; root review required before changes"
@@ -83,12 +83,12 @@
       "priority": "P2",
       "paths": [
         "README.md",
-        "SYNQORIA_STATUS_v0.52.0.md",
-        "SYNQORIA_STATUS_v0.63.0.md",
+        "MEDICURIA_STATUS_v0.52.0.md",
+        "MEDICURIA_STATUS_v0.63.0.md",
         "docs/program/STATUS.md",
         "deploy/production/README.md"
       ],
-      "evidence": "README introduction still describes v0.62.0 source slices; ten root historical SYNQORIA_STATUS documents coexist with program status.",
+      "evidence": "README introduction still describes v0.62.0 source slices; ten root historical MEDICURIA_STATUS documents coexist with program status.",
       "recommendation": "Add a concise current repository map and deploy entry links to existing README after root review; preserve historical status files and link to archives rather than moving them immediately.",
       "risks": "Historical checkpoint tooling and referenced evidence use these exact paths; a stale README must not be replaced with a deployment-ready claim.",
       "actionTaken": "none; root review required before changes"

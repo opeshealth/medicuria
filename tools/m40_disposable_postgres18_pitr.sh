@@ -3,7 +3,7 @@
 # CI-ONLY: disposable volumes and synthetic transactions, never clinical data.
 set -Eeuo pipefail
 test -n "$RUNNER_TEMP"
-prefix="synqoria-m40-ci-$$"
+prefix="medicuria-m40-ci-$$"
 primary="$prefix-primary"
 restored="$prefix-restored"
 wal="$prefix-wal"

@@ -1,12 +1,12 @@
 {
-  "schemaVersion": "synqoria.extracted-platform-spec.v1",
+  "schemaVersion": "medicuria.extracted-platform-spec.v1",
   "architectureTestCases": [
     {
       "id": "PLATFORM-T01",
       "kind": "architecture_test",
       "description": "Concurrent allergy change and medication order: Correct serial outcome, recorded input revision and reassessment",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 249,
         "verbatim": "| T01 | Concurrent allergy change and medication order | Correct serial outcome, recorded input revision and reassessment |"
       },
@@ -18,7 +18,7 @@
       "kind": "architecture_test",
       "description": "Retry after response loss: One business effect, original result returned",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 250,
         "verbatim": "| T02 | Retry after response loss | One business effect, original result returned |"
       },
@@ -30,7 +30,7 @@
       "kind": "architecture_test",
       "description": "Same key, different request: Conflict, no new effect",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 251,
         "verbatim": "| T03 | Same key, different request | Conflict, no new effect |"
       },
@@ -42,7 +42,7 @@
       "kind": "architecture_test",
       "description": "Forged tenant/routing identifier: No disclosure/mutation; denial audited",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 252,
         "verbatim": "| T04 | Forged tenant/routing identifier | No disclosure/mutation; denial audited |"
       },
@@ -54,7 +54,7 @@
       "kind": "architecture_test",
       "description": "Competing bed/stock operations: Capacity/quantity invariant preserved",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 253,
         "verbatim": "| T05 | Competing bed/stock operations | Capacity/quantity invariant preserved |"
       },
@@ -66,7 +66,7 @@
       "kind": "architecture_test",
       "description": "Failure between state and outbox persistence: Entire transaction rolls back",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 254,
         "verbatim": "| T06 | Failure between state and outbox persistence | Entire transaction rolls back |"
       },
@@ -78,7 +78,7 @@
       "kind": "architecture_test",
       "description": "Kafka/CDC outage/restart: Backlog recovered within storage budget; no duplicate effects",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 255,
         "verbatim": "| T07 | Kafka/CDC outage/restart | Backlog recovered within storage budget; no duplicate effects |"
       },
@@ -90,7 +90,7 @@
       "kind": "architecture_test",
       "description": "Duplicate/out-of-order events: Correct deduplication and version-gap handling",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 256,
         "verbatim": "| T08 | Duplicate/out-of-order events | Correct deduplication and version-gap handling |"
       },
@@ -102,7 +102,7 @@
       "kind": "architecture_test",
       "description": "Projection replay: Validated rebuild without external side effects",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 257,
         "verbatim": "| T09 | Projection replay | Validated rebuild without external side effects |"
       },
@@ -114,7 +114,7 @@
       "kind": "architecture_test",
       "description": "Redis lost at peak: Approved clinical degradation limits maintained",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 258,
         "verbatim": "| T10 | Redis lost at peak | Approved clinical degradation limits maintained |"
       },
@@ -126,7 +126,7 @@
       "kind": "architecture_test",
       "description": "Primary DB lost: Fenced failover, measured RPO/RTO, no split brain",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 259,
         "verbatim": "| T11 | Primary DB lost | Fenced failover, measured RPO/RTO, no split brain |"
       },
@@ -138,7 +138,7 @@
       "kind": "architecture_test",
       "description": "Restore independent backup: Clinical records, objects, keys and audits reconcile",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 260,
         "verbatim": "| T12 | Restore independent backup | Clinical records, objects, keys and audits reconcile |"
       },
@@ -150,7 +150,7 @@
       "kind": "architecture_test",
       "description": "Read after successful write: Version-aware response or authoritative fallback",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 261,
         "verbatim": "| T13 | Read after successful write | Version-aware response or authoritative fallback |"
       },
@@ -162,7 +162,7 @@
       "kind": "architecture_test",
       "description": "Audit capture unavailable: Export blocked; approved emergency procedure exercised",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 262,
         "verbatim": "| T14 | Audit capture unavailable | Export blocked; approved emergency procedure exercised |"
       },
@@ -174,7 +174,7 @@
       "kind": "architecture_test",
       "description": "Internet outage/reconnect: Approved local work continues; conflicts visible",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 263,
         "verbatim": "| T15 | Internet outage/reconnect | Approved local work continues; conflicts visible |"
       },
@@ -186,7 +186,7 @@
       "kind": "architecture_test",
       "description": "Identity revoked/offline grant expired: No silent indefinite authorization",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 264,
         "verbatim": "| T16 | Identity revoked/offline grant expired | No silent indefinite authorization |"
       },
@@ -198,7 +198,7 @@
       "kind": "architecture_test",
       "description": "Critical lab result notification fails: Acknowledgement/escalation remains durable",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 265,
         "verbatim": "| T17 | Critical lab result notification fails | Acknowledgement/escalation remains durable |"
       },
@@ -210,7 +210,7 @@
       "kind": "architecture_test",
       "description": "Bad release/incompatible event: Contained rollout and documented recovery",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 266,
         "verbatim": "| T18 | Bad release/incompatible event | Contained rollout and documented recovery |"
       },
@@ -222,7 +222,7 @@
       "kind": "architecture_test",
       "description": "72-hour soak plus peak/surge: No unbounded backlog/leaks or unacceptable tail latency",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 267,
         "verbatim": "| T19 | 72-hour soak plus peak/surge | No unbounded backlog/leaks or unacceptable tail latency |"
       },
@@ -234,7 +234,7 @@
       "kind": "architecture_test",
       "description": "API/FHIR validation: Pinned validators and negative/compatibility tests pass",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 268,
         "verbatim": "| T20 | API/FHIR validation | Pinned validators and negative/compatibility tests pass |"
       },
@@ -248,7 +248,7 @@
       "kind": "ux_acceptance",
       "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner. Blocks: Missing or substituted screen",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1193,
         "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
       },
@@ -260,7 +260,7 @@
       "kind": "ux_acceptance",
       "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations. Blocks: Guessed rule, editable sourced fact, missing authority",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1194,
         "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
       },
@@ -272,7 +272,7 @@
       "kind": "ux_acceptance",
       "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion. Blocks: Glow, collision, squeezing, illegible text",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1195,
         "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
       },
@@ -284,7 +284,7 @@
       "kind": "ux_acceptance",
       "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard. Blocks: Hidden critical action/data, global overflow",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1196,
         "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
       },
@@ -296,7 +296,7 @@
       "kind": "ux_acceptance",
       "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks. Blocks: Unresolved applicable AA failure",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1197,
         "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
       },
@@ -308,7 +308,7 @@
       "kind": "ux_acceptance",
       "description": "Localization: English/French strings, real long labels, accent/number/date tests. Blocks: Truncation, untranslated errors, unit corruption",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1198,
         "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
       },
@@ -320,7 +320,7 @@
       "kind": "ux_acceptance",
       "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths. Blocks: False success, lost draft, repeat external effect",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1199,
         "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
       },
@@ -332,7 +332,7 @@
       "kind": "ux_acceptance",
       "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control. Blocks: Unauthorized data, stale privilege use",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1200,
         "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
       },
@@ -344,7 +344,7 @@
       "kind": "ux_acceptance",
       "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover. Blocks: Unresolved severe use error",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1201,
         "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
       },
@@ -356,7 +356,7 @@
       "kind": "ux_acceptance",
       "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks. Blocks: Mock-only implementation or untested recovery",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1202,
         "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
       },
@@ -370,7 +370,7 @@
       "kind": "journey",
       "description": "Outpatient visit. Normal: M01-S01 → M01-S03 → M04-S01/S02 → M03-S03 → M05-S01/S02 → M05-S04. Alternate: New identity M01-S02; provisional identity M03-S02; duplicate review M01-S05; urgent escalation takes precedence over routine queue",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1105,
         "verbatim": "| W01 Outpatient visit | M01-S01 → M01-S03 → M04-S01/S02 → M03-S03 → M05-S01/S02 → M05-S04 | New identity M01-S02; provisional identity M03-S02; duplicate review M01-S05; urgent escalation takes precedence over routine queue |"
       },
@@ -382,7 +382,7 @@
       "kind": "journey",
       "description": "Scheduled arrival. Normal: M02-S01 → M02-S02 → M02-S03 → M04-S02. Alternate: Slot conflict retains request and offers alternatives; cancellation/no-show in appointment detail with reason; waitlist M02-S04",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1106,
         "verbatim": "| W02 Scheduled arrival | M02-S01 → M02-S02 → M02-S03 → M04-S02 | Slot conflict retains request and offers alternatives; cancellation/no-show in appointment detail with reason; waitlist M02-S04 |"
       },
@@ -394,7 +394,7 @@
       "kind": "journey",
       "description": "Laboratory. Normal: M11-S02 → M11-S01 → M11-S03 → M11-S04 → M11-S05/S06 → M11-S07 → M11-S09. Alternate: Rejection at receipt returns recollection task; critical finding creates M11-S08; amendment preserves original report and re-notifies affected recipients",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1107,
         "verbatim": "| W03 Laboratory | M11-S02 → M11-S01 → M11-S03 → M11-S04 → M11-S05/S06 → M11-S07 → M11-S09 | Rejection at receipt returns recollection task; critical finding creates M11-S08; amendment preserves original report and re-notifies affected recipients |"
       },
@@ -406,7 +406,7 @@
       "kind": "journey",
       "description": "Imaging. Normal: M12-S02 → M12-S03 → M12-S04 → M12-S05/S06 → M12-S07. Alternate: Failed screening routes to authorized reviewer; PACS outage shows unavailable status; signed report correction uses amendment",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1108,
         "verbatim": "| W04 Imaging | M12-S02 → M12-S03 → M12-S04 → M12-S05/S06 → M12-S07 | Failed screening routes to authorized reviewer; PACS outage shows unavailable status; signed report correction uses amendment |"
       },
@@ -418,7 +418,7 @@
       "kind": "journey",
       "description": "Medication. Normal: M08-S02 → M08-S03 → M08-S04 → M13-S01/S02 → M13-S03 → M13-S04 → M09-S01/S02/S03. Alternate: Missing safety facts block or use approved override; cancellation M08-S06; lost release response M13-S05; held/refused dose M09-S04",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1109,
         "verbatim": "| W05 Medication | M08-S02 → M08-S03 → M08-S04 → M13-S01/S02 → M13-S03 → M13-S04 → M09-S01/S02/S03 | Missing safety facts block or use approved override; cancellation M08-S06; lost release response M13-S05; held/refused dose M09-S04 |"
       },
@@ -430,7 +430,7 @@
       "kind": "journey",
       "description": "Admission to discharge. Normal: M04-S03 → M04-S04 → M04-S02 → M10-S02/S03 → M04-S06 → M04-S07. Alternate: Transfer M04-S05 requires acceptance; bed conflict returns board; pending results remain assigned after discharge; discharge cancellation is versioned",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1110,
         "verbatim": "| W06 Admission to discharge | M04-S03 → M04-S04 → M04-S02 → M10-S02/S03 → M04-S06 → M04-S07 | Transfer M04-S05 requires acceptance; bed conflict returns board; pending results remain assigned after discharge; discharge cancellation is versioned |"
       },
@@ -442,7 +442,7 @@
       "kind": "journey",
       "description": "Patient payment. Normal: M19-S01/S02 → M19-S03 → M19-S04 → M19-S05 → M19-S07. Alternate: Gateway timeout is unknown pending status lookup; no second charge; refund M19-S06; insurance flow M20-S01–S06",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1111,
         "verbatim": "| W07 Patient payment | M19-S01/S02 → M19-S03 → M19-S04 → M19-S05 → M19-S07 | Gateway timeout is unknown pending status lookup; no second charge; refund M19-S06; insurance flow M20-S01–S06 |"
       },
@@ -454,7 +454,7 @@
       "kind": "journey",
       "description": "Referral. Normal: M16-S02 → M16-S03 → M16-S04 → M16-S05. Alternate: Rejection returns responsibility; no acknowledgement remains outstanding; external transmission uses disclosure authority",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1112,
         "verbatim": "| W08 Referral | M16-S02 → M16-S03 → M16-S04 → M16-S05 | Rejection returns responsibility; no acknowledgement remains outstanding; external transmission uses disclosure authority |"
       },
@@ -466,7 +466,7 @@
       "kind": "journey",
       "description": "Patient/proxy portal. Normal: G-S01/S02 → M18-S01 → M18-S02/S03/S05/S08. Alternate: Proxy selection visibly changes subject; expired/revoked scope removes access; unreleased results remain inaccessible; payment outcome uses durable lookup",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1113,
         "verbatim": "| W09 Patient/proxy portal | G-S01/S02 → M18-S01 → M18-S02/S03/S05/S08 | Proxy selection visibly changes subject; expired/revoked scope removes access; unreleased results remain inaccessible; payment outcome uses durable lookup |"
       },
@@ -478,7 +478,7 @@
       "kind": "journey",
       "description": "Surgery. Normal: M14-S02 → M14-S01 → M14-S03 → M14-S04/S05 → M14-S06. Alternate: Missing consent/checklist uses approved emergency exception or blocks; cancelled case preserves preparation records",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1114,
         "verbatim": "| W10 Surgery | M14-S02 → M14-S01 → M14-S03 → M14-S04/S05 → M14-S06 | Missing consent/checklist uses approved emergency exception or blocks; cancelled case preserves preparation records |"
       },
@@ -490,7 +490,7 @@
       "kind": "journey",
       "description": "Transfusion. Normal: M15-S02 → M15-S01 → M15-S03 → M15-S04 → M15-S05 → M15-S06. Alternate: Compatibility or identity mismatch blocks; reaction record escalates; returned unit requires review before reuse",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1115,
         "verbatim": "| W11 Transfusion | M15-S02 → M15-S01 → M15-S03 → M15-S04 → M15-S05 → M15-S06 | Compatibility or identity mismatch blocks; reaction record escalates; returned unit requires review before reuse |"
       },
@@ -502,7 +502,7 @@
       "kind": "journey",
       "description": "Offline continuity. Normal: G-S10 → M38-S01/S02 → authoritative local clinical screens if available → M38-S05. Alternate: Device-only drafts remain pending; conflicts go to M38-S03; ownership cannot transfer without M38-S04 fencing evidence",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1116,
         "verbatim": "| W12 Offline continuity | G-S10 → M38-S01/S02 → authoritative local clinical screens if available → M38-S05 | Device-only drafts remain pending; conflicts go to M38-S03; ownership cannot transfer without M38-S04 fencing evidence |"
       },
@@ -514,7 +514,7 @@
       "kind": "journey",
       "description": "Privacy disclosure. Normal: M32-S01/S02/S03 → M32-S04 → M31-S06 or scoped export. Alternate: Restricted scope, revoked authority or missing evidence returns for review; access and export audit recorded",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1117,
         "verbatim": "| W13 Privacy disclosure | M32-S01/S02/S03 → M32-S04 → M31-S06 or scoped export | Restricted scope, revoked authority or missing evidence returns for review; access and export audit recorded |"
       },
@@ -526,7 +526,7 @@
       "kind": "journey",
       "description": "Platform recovery. Normal: M40-S01/S02 → M40-S03/S04 → M40-S05. Alternate: External side effects remain disabled until reconciliation; incomplete audit/object/key recovery blocks reopening",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1118,
         "verbatim": "| W14 Platform recovery | M40-S01/S02 → M40-S03/S04 → M40-S05 | External side effects remain disabled until reconciliation; incomplete audit/object/key recovery blocks reopening |"
       },
@@ -540,7 +540,7 @@
       "kind": "print",
       "description": "patient identity card",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1134,
         "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
       },
@@ -552,7 +552,7 @@
       "kind": "print",
       "description": "appointment/preparation slip",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1134,
         "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
       },
@@ -564,7 +564,7 @@
       "kind": "print",
       "description": "specimen label",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1134,
         "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
       },
@@ -576,7 +576,7 @@
       "kind": "print",
       "description": "laboratory report",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1134,
         "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
       },
@@ -588,7 +588,7 @@
       "kind": "print",
       "description": "radiology report",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1134,
         "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
       },
@@ -600,7 +600,7 @@
       "kind": "print",
       "description": "prescription",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1134,
         "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
       },
@@ -612,7 +612,7 @@
       "kind": "print",
       "description": "medication administration export",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1134,
         "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
       },
@@ -624,7 +624,7 @@
       "kind": "print",
       "description": "discharge summary",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1134,
         "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
       },
@@ -636,7 +636,7 @@
       "kind": "print",
       "description": "referral letter",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1134,
         "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
       },
@@ -648,7 +648,7 @@
       "kind": "print",
       "description": "invoice",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1134,
         "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
       },
@@ -660,7 +660,7 @@
       "kind": "print",
       "description": "payment receipt",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1134,
         "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
       },
@@ -672,7 +672,7 @@
       "kind": "print",
       "description": "consent copy",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1134,
         "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
       },
@@ -684,7 +684,7 @@
       "kind": "print",
       "description": "operative summary",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1134,
         "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
       },
@@ -696,7 +696,7 @@
       "kind": "print",
       "description": "transfusion record",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1134,
         "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
       },
@@ -708,7 +708,7 @@
       "kind": "print",
       "description": "purchase order",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1134,
         "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
       },
@@ -720,7 +720,7 @@
       "kind": "print",
       "description": "goods receipt",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1134,
         "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
       },
@@ -732,7 +732,7 @@
       "kind": "print",
       "description": "custody/release record",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1134,
         "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
       },
@@ -744,7 +744,7 @@
       "kind": "print",
       "description": "audit export manifest",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1134,
         "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
       },
@@ -758,7 +758,7 @@
       "kind": "hazard",
       "description": "Wrong patient/action: M01/M36 identity and wristband/device checks; clinical operations; evidence Wrong-ID, merge/unmerge and device reassignment tests",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 408,
         "verbatim": "| H01 Wrong patient/action | M01/M36 identity and wristband/device checks; clinical operations | Wrong-ID, merge/unmerge and device reassignment tests | Human identity errors require training and reconciliation |"
       },
@@ -770,7 +770,7 @@
       "kind": "hazard",
       "description": "Stale allergy/order: M07/M08 shared guard and versioned release; prescribing lead; evidence Concurrent change/release cancellation traces",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 409,
         "verbatim": "| H02 Stale allergy/order | M07/M08 shared guard and versioned release; prescribing lead | Concurrent change/release cancellation traces | Facts not yet recorded cannot be checked |"
       },
@@ -782,7 +782,7 @@
       "kind": "hazard",
       "description": "Duplicate dose/dispense/payment: M09/M13/M19 stable business IDs and idempotency; evidence Response loss and crash-position tests",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 410,
         "verbatim": "| H03 Duplicate dose/dispense/payment | M09/M13/M19 stable business IDs and idempotency | Response loss and crash-position tests | Physical action without confirmation requires review |"
       },
@@ -794,7 +794,7 @@
       "kind": "hazard",
       "description": "Incorrect unit/dose/rule: M30 versioned content, unit validation, pharmacist approval; evidence Golden cases, boundary tests, rule rollback",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 411,
         "verbatim": "| H04 Incorrect unit/dose/rule | M30 versioned content, unit validation, pharmacist approval | Golden cases, boundary tests, rule rollback | Clinical content must be independently validated |"
       },
@@ -806,7 +806,7 @@
       "kind": "hazard",
       "description": "Missed critical result: M11/M37 acknowledgement owner and escalation; evidence Delivery failure, shift change and non-response drills",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 412,
         "verbatim": "| H05 Missed critical result | M11/M37 acknowledgement owner and escalation | Delivery failure, shift change and non-response drills | Escalation recipients must remain staffed |"
       },
@@ -818,7 +818,7 @@
       "kind": "hazard",
       "description": "Conflicting offline records: M38 ownership epochs and conflict queue; evidence Partition/reconnect and stale-writer tests",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 413,
         "verbatim": "| H06 Conflicting offline records | M38 ownership epochs and conflict queue | Partition/reconnect and stale-writer tests | Offline emergency care needs alternate records |"
       },
@@ -830,7 +830,7 @@
       "kind": "hazard",
       "description": "Unauthorized disclosure: M32/M33 patient/purpose policies, export gates; evidence Negative access/proxy/revocation cases",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 414,
         "verbatim": "| H07 Unauthorized disclosure | M32/M33 patient/purpose policies, export gates | Negative access/proxy/revocation cases | Disclosed copies cannot be recalled by revocation |"
       },
@@ -842,7 +842,7 @@
       "kind": "hazard",
       "description": "Loss/corruption after recovery: M40 independent backup and reconciliation; evidence Full restore with orphan/missing-object detection",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 415,
         "verbatim": "| H08 Loss/corruption after recovery | M40 independent backup and reconciliation | Full restore with orphan/missing-object detection | Site-loss RPO depends on replicated evidence |"
       },
@@ -854,7 +854,7 @@
       "kind": "hazard",
       "description": "Alert overload or hidden pending action: Clinical UX lead; prioritized alerts and explicit pending states; evidence Clinician usability and interruption studies",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 416,
         "verbatim": "| H09 Alert overload or hidden pending action | Clinical UX lead; prioritized alerts and explicit pending states | Clinician usability and interruption studies | Safe override policy requires clinical ownership |"
       },
@@ -866,7 +866,7 @@
       "kind": "hazard",
       "description": "Post-restore repeated external action: M35/M40 quarantine/reconcile before resuming; evidence Restore older state against newer external ledger",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 417,
         "verbatim": "| H10 Post-restore repeated external action | M35/M40 quarantine/reconcile before resuming | Restore older state against newer external ledger | Some partners require manual reconciliation |"
       },

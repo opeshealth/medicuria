@@ -1,4 +1,4 @@
--- SYNQORIA V062 - M08 medication reconciliation (reported, prescribed and external medications). [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
+-- MEDICURIA V062 - M08 medication reconciliation (reported, prescribed and external medications). [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
 -- Prepared by one person and confirmed by another, enforced here as well as in the service. No discrepancy rules are authored: a discrepancy is what the preparer records.
 -- A medication may be an M30 reference or, for a patient-reported item, free text. Additive; authority-free (see R062).
 CREATE TABLE medication_reconciliations (

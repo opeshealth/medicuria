@@ -1,4 +1,4 @@
--- SYNQORIA V084 - M10 nursing command audit: an append-only, HASH-CHAINED ledger per tenant/facility (GATED BUILD, Issue #71). Additive,
+-- MEDICURIA V084 - M10 nursing command audit: an append-only, HASH-CHAINED ledger per tenant/facility (GATED BUILD, Issue #71). Additive,
 -- authority-free (R084 holds grants/policies). Every M10 command writes one entry in the SAME transaction as its business state and outbox
 -- event. The chain is computed by a BEFORE INSERT trigger, not by the caller: sequence, previous hash and entry hash cannot be supplied or
 -- forged by the application role, and a per-facility advisory lock serialises appenders so the chain never forks.

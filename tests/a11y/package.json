@@ -1,5 +1,5 @@
 {
-  "name": "synqoria-a11y-audit",
+  "name": "medicuria-a11y-audit",
   "private": true,
   "version": "0.0.0",
   "description": "Standalone WCAG 2.2 AA audit runner deps. Not an npm workspace; does not touch the root lockfile.",

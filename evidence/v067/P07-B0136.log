@@ -1,5 +1,6 @@
+Historical transcription. Original Git blob cfadabb743d9fc778c0a398fdfdb385389991350. See evidence/ARCHIVE.md.
 P07-B0136 | ProducerSequence
-INDIVIDUAL_TEST_CMD: java -cp .classes/136 org.synqoria.longitudinal.inboxops.InboxProducerSequenceTest
+INDIVIDUAL_TEST_CMD: java -cp .classes/136 org.former-product.longitudinal.inboxops.InboxProducerSequenceTest
 EXIT_CODE: 0
 PASS P07-B0136 ProducerSequence assertions=6
 TEST_ENV: Java 21, isolated pure policy boundary; NO live PostgreSQL, Kafka, OIDC, KMS or production clinical verification

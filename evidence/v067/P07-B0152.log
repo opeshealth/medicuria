@@ -1,5 +1,6 @@
+Historical transcription. Original Git blob e7bf415b4420b7aece774300cf690b88717b3298. See evidence/ARCHIVE.md.
 P07-B0152 | EvidenceRetentionFence
-INDIVIDUAL_TEST_CMD: java -cp .classes/152 org.synqoria.longitudinal.inboxops.InboxEvidenceRetentionFenceTest
+INDIVIDUAL_TEST_CMD: java -cp .classes/152 org.former-product.longitudinal.inboxops.InboxEvidenceRetentionFenceTest
 EXIT_CODE: 0
 PASS P07-B0152 EvidenceRetentionFence assertions=5
 TEST_ENV: Java 21, isolated pure policy boundary; NO live PostgreSQL, Kafka, OIDC, KMS or production clinical verification

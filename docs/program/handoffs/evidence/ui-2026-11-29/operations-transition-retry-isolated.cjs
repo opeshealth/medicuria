@@ -1,11 +1,11 @@
 // Isolated synthetic generic transition baseline. No approvals, orders, stock proofs or live records.
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict'), crypto = require('node:crypto');
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH);
-const folder = path.resolve(process.env.SYNQORIA_TRANSITION_FIXTURE || '');
-assert.match(path.basename(folder), /^synqoria-transition-retry-[a-f0-9]{10}$/);
-assert.equal(process.env.SYNQORIA_TRANSITION_GO, 'OWN-DISPOSABLE-M21-SUBMIT-ONLY');
+const folder = path.resolve(process.env.former-product_TRANSITION_FIXTURE || '');
+assert.match(path.basename(folder), /^former-product-transition-retry-[a-f0-9]{10}$/);
+assert.equal(process.env.former-product_TRANSITION_GO, 'OWN-DISPOSABLE-M21-SUBMIT-ONLY');
 assert.equal(JSON.parse(fs.readFileSync(path.join(folder, 'compose.json'))).name, path.basename(folder));
-const finalUi=process.env.SYNQORIA_TRANSITION_FINAL_UI==='1';
+const finalUi=process.env.former-product_TRANSITION_FINAL_UI==='1';
 const origin = 'https://web-synthetic.test:21443', journal = { project: path.basename(folder), stage: 'prepared', checks: [], posts: [], domainWrites: 0, executedSha256: crypto.createHash('sha256').update(fs.readFileSync(__filename)).digest('hex') };
 const record = stage => { journal.stage = stage; fs.writeFileSync(path.join(folder, 'transition-journal.json'), JSON.stringify(journal, null, 2)); console.log(stage); };
 const pass = name => { journal.checks.push(name); record(name); };
@@ -26,7 +26,7 @@ const bounded = (promise, label) => { let timer; return Promise.race([promise, n
         page.setDefaultTimeout(60000);
         page.setDefaultNavigationTimeout(60000);
         page.on('dialog', dialog => dialog.accept());
-        if (process.env.SYNQORIA_TRANSITION_RESUME_NORMAL_SESSION !== '1') {
+        if (process.env.former-product_TRANSITION_RESUME_NORMAL_SESSION !== '1') {
         await page.goto(origin + '/login', {waitUntil:'domcontentloaded'});
         await page.locator('button[data-demo-role="procurement"]').waitFor({state:'attached'});
         pass('normal strict TLS login');

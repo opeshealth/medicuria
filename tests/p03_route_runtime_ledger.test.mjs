@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0093 evidence-accounting/coordination gate.
+ * MEDICURIA P03-B0093 evidence-accounting/coordination gate.
  * No phantom feature, screen acceptance or production deployment counts.
  */
 import test from "node:test";
@@ -9,7 +9,7 @@ const filename=new URL("../registers/p03-route-runtime-engineering-2026-11-06.js
 const ledger=JSON.parse(readFileSync(filename,"utf8"));
 const file=path=>existsSync(new URL("../"+path,import.meta.url));
 test("B0093 exactly one unique contiguous source evidence record per verified batch",()=>{
- assert.equal(ledger.schema,"synqoria.p03.runtime-routes.v1");
+ assert.equal(ledger.schema,"medicuria.p03.runtime-routes.v1");
  assert.equal(ledger.cycle.target,30);
  assert.ok([29,30].includes(ledger.cycle.verifiedCount));
  assert.equal(ledger.cycle.verifiedCount,ledger.sourceEvidence.length);
@@ -26,7 +26,7 @@ test("B0093 exactly one unique contiguous source evidence record per verified ba
   assert.equal(item.verifiedBy?.conclusion,"success");
   assert.ok(Number.isSafeInteger(item.runId)&&item.runId>0);
   assert.equal(item.verifiedBy.url,
-   "https://github.com/exerateanalytical/synqoria/actions/runs/"+item.runId);
+   "https://github.com/Opesware-Technologies/medicuria/actions/runs/"+item.runId);
  }
 });
 test("B0093 P03 local completion never silently closes global engineering or releases clinical software",()=>{
@@ -42,7 +42,7 @@ test("B0093 P03 local completion never silently closes global engineering or rel
  assert.ok(Array.isArray(ledger.blockers)&&ledger.blockers.length>=4);
 });
 test("B0093 handoff and separate build/OPS001 ownership are preserved",()=>{
- const handoff=readFileSync(new URL("../docs/program/SYNQORIA_MULTI_CHAT_HANDOFF.md",import.meta.url),"utf8");
+ const handoff=readFileSync(new URL("../docs/program/MEDICURIA_MULTI_CHAT_HANDOFF.md",import.meta.url),"utf8");
  assert.match(handoff,/P03 identity route continuation \(draft PR #31\)/);
  assert.match(handoff,/OPS001 PR #30/);
  assert.match(handoff,/clinical production release \*\*DENIED\*\*/);

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {randomBytes} from "node:crypto";
 import {createPostgresStaffSessionStore,StaffSessionStoreError,
  SESSION_INSERT_SQL,SESSION_READ_SQL,SESSION_REVOKE_SQL} from "../apps/web/lib/postgres-staff-session-store.mjs";
-const env={SYNQORIA_STAFF_TOKEN_WRAP_KEY:randomBytes(32).toString("hex")};
+const env={MEDICURIA_CELL_ID:"55555555-5555-4555-8555-555555555555",MEDICURIA_EXPECTED_FACILITY_ID:"33333333-3333-4333-8333-333333333333",MEDICURIA_STAFF_TOKEN_WRAP_KEY:randomBytes(32).toString("hex")};
 const now=Date.parse("2026-11-05T21:50:00Z");
 const record={
  actorId:"11111111-1111-4111-8111-111111111111",
@@ -48,7 +48,8 @@ test("P03-B0037 inserts encrypted bearer, reads only by digest and revokes serve
  assert.ok(!db.calls.some(x=>x.args.includes(record.bearer)));
  assert.deepEqual(await store.read(ticket),record);
  assert.equal(db.calls[1].sql,SESSION_READ_SQL);
- assert.deepEqual(db.calls[1].args,[db.calls[0].args[0]]);
+ assert.deepEqual(db.calls[0].args.slice(3),[env.MEDICURIA_CELL_ID,record.facilityId,record.actorId]);
+ assert.deepEqual(db.calls[1].args,[db.calls[0].args[0],env.MEDICURIA_CELL_ID,record.facilityId]);
  assert.equal(await store.revoke(ticket),true);
  assert.equal(await store.revoke(ticket),false);
  assert.equal(await store.read(ticket),null);

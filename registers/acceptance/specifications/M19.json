@@ -1,11 +1,11 @@
 {
-  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "schemaVersion": "medicuria.extracted-module-spec.v1",
   "moduleId": "M19",
   "name": "Charges, invoices, cashier and payment reconciliation",
   "owner": "claude_newest",
   "originalRequirementsSource": [
-    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+    "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+    "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
   ],
   "screenIds": [
     "M19-S01",
@@ -22,7 +22,7 @@
       "kind": "domain_lifecycle",
       "description": "calculated → posted → invoiced → settled; refund/reversal/dispute branches; balanced ledger",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 336,
         "verbatim": "| M19 | Charges, invoices, cashier and payment reconciliation | Revenue / service | A | calculated → posted → invoiced → settled; refund/reversal/dispute branches; balanced ledger |"
       },
@@ -34,7 +34,7 @@
       "kind": "role_scope",
       "description": "Eligible personas: **Cashier; billing officer; finance approver**. Navigation icon: **Receipt**. Screens: **7**.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 786,
         "verbatim": "Eligible personas: **Cashier; billing officer; finance approver**. Navigation icon: **Receipt**. Screens: **7**."
       },
@@ -46,7 +46,7 @@
       "kind": "workflow",
       "description": "Workflow: Post charges, issue invoice, take payment and reconcile; refunds and reversals retain lineage and authorization.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 788,
         "verbatim": "Workflow: Post charges, issue invoice, take payment and reconcile; refunds and reversals retain lineage and authorization."
       },
@@ -58,7 +58,7 @@
       "kind": "screen_fields",
       "description": "Billing account: Patient, encounter, itemized charges, payer shares, balances and currency",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 792,
         "verbatim": "| M19-S01 | Billing account | D | Patient, encounter, itemized charges, payer shares, balances and currency | Review draft invoice |"
       },
@@ -71,7 +71,7 @@
       "kind": "screen_primary_action",
       "description": "Billing account: Review draft invoice",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 792,
         "verbatim": "| M19-S01 | Billing account | D | Patient, encounter, itemized charges, payer shares, balances and currency | Review draft invoice |"
       },
@@ -84,7 +84,7 @@
       "kind": "screen_fields",
       "description": "Charge capture: Service, quantity, approved tariff, discount basis, encounter and source",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 793,
         "verbatim": "| M19-S02 | Charge capture | F | Service, quantity, approved tariff, discount basis, encounter and source | Post charge |"
       },
@@ -97,7 +97,7 @@
       "kind": "screen_primary_action",
       "description": "Charge capture: Post charge",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 793,
         "verbatim": "| M19-S02 | Charge capture | F | Service, quantity, approved tariff, discount basis, encounter and source | Post charge |"
       },
@@ -110,7 +110,7 @@
       "kind": "screen_fields",
       "description": "Invoice review and issue: Line items, totals, tax configuration, payer allocation and approvals",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 794,
         "verbatim": "| M19-S03 | Invoice review and issue | X | Line items, totals, tax configuration, payer allocation and approvals | Issue invoice |"
       },
@@ -123,7 +123,7 @@
       "kind": "screen_primary_action",
       "description": "Invoice review and issue: Issue invoice",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 794,
         "verbatim": "| M19-S03 | Invoice review and issue | X | Line items, totals, tax configuration, payer allocation and approvals | Issue invoice |"
       },
@@ -136,7 +136,7 @@
       "kind": "screen_fields",
       "description": "Cashier payment: Invoice, amount, currency, tender, payment reference and received amount",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 795,
         "verbatim": "| M19-S04 | Cashier payment | F | Invoice, amount, currency, tender, payment reference and received amount | Submit payment |"
       },
@@ -149,7 +149,7 @@
       "kind": "screen_primary_action",
       "description": "Cashier payment: Submit payment",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 795,
         "verbatim": "| M19-S04 | Cashier payment | F | Invoice, amount, currency, tender, payment reference and received amount | Submit payment |"
       },
@@ -162,7 +162,7 @@
       "kind": "screen_fields",
       "description": "Payment receipt: Confirmed payment, allocated invoices, balance, receipt number and issuer",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 796,
         "verbatim": "| M19-S05 | Payment receipt | D | Confirmed payment, allocated invoices, balance, receipt number and issuer | Print receipt |"
       },
@@ -175,7 +175,7 @@
       "kind": "screen_primary_action",
       "description": "Payment receipt: Print receipt",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 796,
         "verbatim": "| M19-S05 | Payment receipt | D | Confirmed payment, allocated invoices, balance, receipt number and issuer | Print receipt |"
       },
@@ -188,7 +188,7 @@
       "kind": "screen_fields",
       "description": "Refund and reversal: Original transaction, amount, reason, approvals and settlement status",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 797,
         "verbatim": "| M19-S06 | Refund and reversal | X | Original transaction, amount, reason, approvals and settlement status | Submit authorized reversal |"
       },
@@ -201,7 +201,7 @@
       "kind": "screen_primary_action",
       "description": "Refund and reversal: Submit authorized reversal",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 797,
         "verbatim": "| M19-S06 | Refund and reversal | X | Original transaction, amount, reason, approvals and settlement status | Submit authorized reversal |"
       },
@@ -214,7 +214,7 @@
       "kind": "screen_fields",
       "description": "Cashier shift reconciliation: Opening balance, tenders, receipts, counted cash, variance and approver",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 798,
         "verbatim": "| M19-S07 | Cashier shift reconciliation | X | Opening balance, tenders, receipts, counted cash, variance and approver | Close reconciled shift |"
       },
@@ -227,7 +227,7 @@
       "kind": "screen_primary_action",
       "description": "Cashier shift reconciliation: Close reconciled shift",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 798,
         "verbatim": "| M19-S07 | Cashier shift reconciliation | X | Opening balance, tenders, receipts, counted cash, variance and approver | Close reconciled shift |"
       },
@@ -240,7 +240,7 @@
       "kind": "cross_module_journey",
       "description": "Patient payment | normal: M19-S01/S02 → M19-S03 → M19-S04 → M19-S05 → M19-S07 | exceptions: Gateway timeout is unknown pending status lookup; no second charge; refund M19-S06; insurance flow M20-S01–S06",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1111,
         "verbatim": "| W07 Patient payment | M19-S01/S02 → M19-S03 → M19-S04 → M19-S05 → M19-S07 | Gateway timeout is unknown pending status lookup; no second charge; refund M19-S06; insurance flow M20-S01–S06 |"
       },
@@ -253,7 +253,7 @@
       "kind": "print_output",
       "description": "invoice",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1134,
         "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
       },
@@ -266,7 +266,7 @@
       "kind": "print_output",
       "description": "payment receipt",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1134,
         "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
       },
@@ -279,7 +279,7 @@
       "kind": "hazard_control",
       "description": "Duplicate dose/dispense/payment: M09/M13/M19 stable business IDs and idempotency; required evidence: Response loss and crash-position tests",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 410,
         "verbatim": "| H03 Duplicate dose/dispense/payment | M09/M13/M19 stable business IDs and idempotency | Response loss and crash-position tests | Physical action without confirmation requires review |"
       },
@@ -292,7 +292,7 @@
       "kind": "ux_acceptance",
       "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1193,
         "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
       },
@@ -305,7 +305,7 @@
       "kind": "ux_acceptance",
       "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1194,
         "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
       },
@@ -318,7 +318,7 @@
       "kind": "ux_acceptance",
       "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1195,
         "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
       },
@@ -331,7 +331,7 @@
       "kind": "ux_acceptance",
       "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1196,
         "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
       },
@@ -344,7 +344,7 @@
       "kind": "ux_acceptance",
       "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1197,
         "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
       },
@@ -357,7 +357,7 @@
       "kind": "ux_acceptance",
       "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1198,
         "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
       },
@@ -370,7 +370,7 @@
       "kind": "ux_acceptance",
       "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1199,
         "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
       },
@@ -383,7 +383,7 @@
       "kind": "ux_acceptance",
       "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1200,
         "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
       },
@@ -396,7 +396,7 @@
       "kind": "ux_acceptance",
       "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1201,
         "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
       },
@@ -409,7 +409,7 @@
       "kind": "ux_acceptance",
       "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1202,
         "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
       },

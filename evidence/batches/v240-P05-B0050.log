@@ -1,4 +1,5 @@
-$ java -ea -cp /tmp/synqoria-v24-classes org.synqoria.registration.V240ReviewIntegrationTest P05-B0050
+Historical transcription. Original Git blob 31181471db88b6b03eb96789e8c2e27d3660c57c. See evidence/ARCHIVE.md.
+$ java -ea -cp /tmp/former-product-v24-classes org.former-product.registration.V240ReviewIntegrationTest P05-B0050
 exit_code=0
 stdout:
 PASS P05-B0050 6 assertions; no live DB/OIDC/clinical release

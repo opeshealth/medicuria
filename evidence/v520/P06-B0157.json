@@ -4,7 +4,7 @@
   "phase": "P06",
   "scope": "Cryptographic patient/revision/key binding and immutable envelope",
   "implementation": [
-    "services/clinical-core/src/main/java/org/synqoria/triage/TriageEnvelopeCrypto.java"
+    "services/clinical-core/src/main/java/org/former-product/triage/TriageEnvelopeCrypto.java"
   ],
   "focused_tests": [
     "evidence/v520/scenario-crypto-scope-binding.log",

@@ -52,7 +52,7 @@ Status vocabulary used here (this document, not the acceptance register): VERIFI
 | 16 | M21-PRINT-P15 | ProcurementService.document (PO) | ProcurementPgTest | PARTIAL (data binding only; template is an UNAPPROVED specimen) |
 | 17 | M21-PRINT-P16 | ProcurementService.document (GRN) | ProcurementPgTest | PARTIAL (same) |
 | 18 | M21-UX01 Scope | canonical screens + flows | operations_screen_catalog.test.mjs | PARTIAL |
-| 19 | M21-UX02 Contracts | contracts/openapi/synqoria-m21-*.json | test_m21_procurement_openapi_parity.py, ..._ext_..., ..._governance_... | PARTIAL (route/method/security parity only; DTO schemas outstanding) |
+| 19 | M21-UX02 Contracts | contracts/openapi/medicuria-m21-*.json | test_m21_procurement_openapi_parity.py, ..._ext_..., ..._governance_... | PARTIAL (route/method/security parity only; DTO schemas outstanding) |
 | 20 | M21-UX03 Visual | - | none by this worker | NOT-EVIDENCED |
 | 21 | M21-UX04 Responsive | docs/certification/WCAG_AUDIT_2026-11-08.md (other PR) | none by this worker | PARTIAL (inherited, automated only) |
 | 22 | M21-UX05 Accessibility | same | none by this worker | PARTIAL (inherited, automated only; no assistive-technology testing) |
@@ -66,7 +66,7 @@ Denominator: VERIFIED-ENG 2 / PARTIAL 23 / BLOCKED 1 / NOT-EVIDENCED 1 / total 2
 
 ## 3. Test commands and real results
 
-Environment: Windows 10, JDK 25.0.5+8, Maven 3.9.16, PostgreSQL 18.6 (Docker `m26-pg`, port 15432), database `w21_m21` created for this worker (dropped afterwards), all V001-V024 operations-core migrations applied in order as in CI, runtime role `synqoria_operations_runtime` (LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS; non-owner; FORCE RLS on every table). Env: `SYNQORIA_OPS_PG_TEST=1` and the `SYNQORIA_OPS_TEST_*` variables of `five-operational-integrations-ci.yml` pointed at `w21_m21`.
+Environment: Windows 10, JDK 25.0.5+8, Maven 3.9.16, PostgreSQL 18.6 (Docker `m26-pg`, port 15432), database `w21_m21` created for this worker (dropped afterwards), all V001-V024 operations-core migrations applied in order as in CI, runtime role `medicuria_operations_runtime` (LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS; non-owner; FORCE RLS on every table). Env: `MEDICURIA_OPS_PG_TEST=1` and the `MEDICURIA_OPS_TEST_*` variables of `five-operational-integrations-ci.yml` pointed at `w21_m21`.
 
 | Command (cwd) | Result at `ae23b98a` |
 |---|---|
@@ -87,8 +87,8 @@ Not run by this worker: browser/Chromium smoke, axe, screenshots, hosted CI (see
 ## 4. Dependencies
 
 * Two distinct workforce actors holding `m21:configure` are needed to change the policy (none granted by this PR).
-* Workforce grants table `synqoria_operations.workforce_grants` must contain the `m21:*` permissions per actor (new: `m21:configure` for the policy). Its provisioning feed is outside this PR.
-* OIDC issuer/audience for operations-core (`SYNQORIA_OPS_OIDC_ISSUER`, `SYNQORIA_OPS_OIDC_AUDIENCE`) and the web BFF variables (`SYNQORIA_OPS_OIDC_*`, `SYNQORIA_OPS_WEB_ORIGIN`, `SYNQORIA_OPS_API_ORIGIN`).
+* Workforce grants table `medicuria_operations.workforce_grants` must contain the `m21:*` permissions per actor (new: `m21:configure` for the policy). Its provisioning feed is outside this PR.
+* OIDC issuer/audience for operations-core (`MEDICURIA_OPS_OIDC_ISSUER`, `MEDICURIA_OPS_OIDC_AUDIENCE`) and the web BFF variables (`MEDICURIA_OPS_OIDC_*`, `MEDICURIA_OPS_WEB_ORIGIN`, `MEDICURIA_OPS_API_ORIGIN`).
 * Hospital decisions still needed: minimum quotation count (if any), urgency and delivery-need vocabularies, payment terms, PO / GRN template approval, any ERP / e-invoice / credit-note provider and legal basis.
 
 ## 5. Blocked vs unblocked workflows
@@ -102,7 +102,7 @@ All flows run against synthetic data on a disposable database. Nothing here cont
 
 | Flow | Exact configuration needed |
 |---|---|
-| Requisition lifecycle, lines, GRN, invoice, three-way match, close | Apply V001-V024; runtime role as above; operations-core with `SYNQORIA_OPS_JDBC_URL`, `SYNQORIA_OPS_DB_USERNAME`, `SYNQORIA_OPS_DB_PASSWORD`, `SYNQORIA_OPS_OIDC_ISSUER`, `SYNQORIA_OPS_OIDC_AUDIENCE`; synthetic workforce grants with `m21:create/submit/approve/order/receive/match/close/qualify/read`; a row in `procurement_budgets` per cost centre and currency (missing budget fails closed at ORDER); a QUALIFIED synthetic supplier with its evidence row |
+| Requisition lifecycle, lines, GRN, invoice, three-way match, close | Apply V001-V024; runtime role as above; operations-core with `MEDICURIA_OPS_JDBC_URL`, `MEDICURIA_OPS_DB_USERNAME`, `MEDICURIA_OPS_DB_PASSWORD`, `MEDICURIA_OPS_OIDC_ISSUER`, `MEDICURIA_OPS_OIDC_AUDIENCE`; synthetic workforce grants with `m21:create/submit/approve/order/receive/match/close/qualify/read`; a row in `procurement_budgets` per cost centre and currency (missing budget fails closed at ORDER); a QUALIFIED synthetic supplier with its evidence row |
 | Quotations, conflict declarations, comparison | Same; permission `m21:create` to record, `m21:approve` to declare, `m21:read` to compare |
 | Minimum-quotation policy | OFF by default. To exercise: grant two different synthetic actors `m21:configure`; one `POST /api/v1/operations/M21/procurement/policy {"minQuotes":N,"reason":"..."}` (N synthetic), the other `POST .../policy/{version}/activate {"reason":"..."}`; clear with a proposal of `{"minQuotes":null,...}` activated the same way. Do not treat any N as a hospital rule |
 | Returns, supplier documents, contracts (`m21:qualify`), summary / budget / performance reports | Same base configuration |
@@ -125,7 +125,7 @@ All flows run against synthetic data on a disposable database. Nothing here cont
 
 ## 8. What the independent reviewer must verify
 
-1. Apply V001-V024 to a clean PostgreSQL 18.6 and confirm every `synqoria_operations` table is FORCE RLS and the runtime role is non-owner NOBYPASSRLS; re-run `ProcurementGovernancePgTest` and the full suite from a clean checkout.
+1. Apply V001-V024 to a clean PostgreSQL 18.6 and confirm every `medicuria_operations` table is FORCE RLS and the runtime role is non-owner NOBYPASSRLS; re-run `ProcurementGovernancePgTest` and the full suite from a clean checkout.
 2. That V023 ships no policy value and an unconfigured facility still orders without quotations (test `minimumQuotationPolicyIsEnforcedAtOrderOnlyWhenConfigured`).
 3. That `requireMinimumQuotations` cannot be bypassed by the order of operations (it runs inside the ORDER transaction after the existing quotation match) and that clearing the policy requires `m21:configure`.
 4. That reports apply no thresholds or scores and that the comparison never selects or recommends a supplier.
@@ -135,3 +135,21 @@ All flows run against synthetic data on a disposable database. Nothing here cont
 8. Hosted CI on the exact PR head.
 
 Shared-file edits (minimal hunks, documented leases): `apps/web/app/api/operations/proxy/[...segments]/route.ts` inside `proxy slot M21` only; `.github/workflows/m21-m22-contract-parity.yml` (one test path appended); `OperationsErrors.java` (one status-code case for 503). Migrations V023 / V024 are inside the reserved M21 range; collision scan against origin/main and all open PRs found no V023 / V024.
+
+## 9. Order and receipt wording (2026-12-03, commit `cdea9fb3391fc482d75310b03b9059ee11f58e08`)
+Fault found by the #517 audit: the P15 and P16 responses called a real order or receipt a `SPECIMEN_DATA_BINDING`, and the screen buttons said "specimen". The word mixed two facts: the content is recorded, and the print template is not approved.
+
+* `contentStatus` (new) says what the content is: `RECORDED_ORDER` or `RECORDED_RECEIPT`.
+* `templateStatus` stays `BLANK_SPECIMEN_UNAPPROVED`. It is the catalog's own status for the template, and the issuance gate still refuses it.
+* `releaseStatus` is `NOT_APPROVED_FOR_RELEASE`, and `validAsOriginal` (new) is always `false`. There is no approval or issuing path that could change them.
+* The screen warning is fixed English and French text. It no longer depends on a server value, so a missing or changed status cannot remove it.
+
+No stored row holds these values, so there is no migration. `contentDigest` covers the status fields, so its value for an unchanged order differs from the value before this change; nothing stores or compares it.
+
+Tests on synthetic data, PostgreSQL 18.6, restricted runtime role, Java 25. Before the fix `ProcurementPgTest` had 1 failure in 6 (`contentStatus` was null) and the new web test failed. After: `mvn -o test -Dtest='Procurement*'` 27 run, 0 failures, 0 skipped; `node --test tests/m21_governance_screens_web.test.mjs tests/ops_lang_parity.test.mjs` 16 pass; `test_m21_procurement_openapi_parity.py` 3 pass; TypeScript check of the two changed components 0 errors; `structured_staff_detail.browser.mjs` in Chrome 24 assertions. Not run: the installed web application, a printed page, and the whole operations-core suite. The changed French text is in the review queue and is not reviewed. Approval of the P15 and P16 templates is still a hospital decision.
+
+## Shared controls and text size (2026-12-03)
+
+Inside the workforce and platform shells, the shell header owns the language switch and Sign out. M21-S02 no longer repeats them; Refresh stays. A page without the shell keeps its own controls. Panel headings (h3, h4, h5) are 20 pixels, and the installed text-size audit now measures headings.
+
+`node tests/shared_ux_states.browser.mjs` (real Chrome, synthetic replies, EN and FR, 320 and 1440 pixels) passed 131 assertions. The same test fails on the previous source. This is author-run evidence only: no live service, no independent review, and the acceptance matrix stays unverified.

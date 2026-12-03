@@ -10,11 +10,11 @@ const actor="11111111-1111-4111-8111-111111111111",tenant="22222222-2222-4222-82
 const bearer="VerifiedOpaqueToken98765432101234567890";
 const staff={actorId:actor,tenantId:tenant,facilityId:facility,bearer,
  capabilities:["patient:view","facility:view"],sessionExpiresAt:now+300000};
-const env={SYNQORIA_TRUSTED_CELL_ORIGIN:"https://cell.synqoria-clinical.org/",
- SYNQORIA_REQUIRE_OPAQUE_STAFF_SESSION:"1",
- SYNQORIA_REQUIRE_PATIENT_DISCLOSURE:"1",
- SYNQORIA_AUDIT_DENIED_PATIENT_DISCLOSURE:"1"};
-const request=new Request("https://staff.synqoria.org/api/clinical/patients/"+patient);
+const env={MEDICURIA_TRUSTED_CELL_ORIGIN:"https://cell.medicuria-clinical.org/",
+ MEDICURIA_REQUIRE_OPAQUE_STAFF_SESSION:"1",
+ MEDICURIA_REQUIRE_PATIENT_DISCLOSURE:"1",
+ MEDICURIA_AUDIT_DENIED_PATIENT_DISCLOSURE:"1"};
+const request=new Request("https://staff.medicuria.org/api/clinical/patients/"+patient);
 const policy={actorId:actor,tenantId:tenant,facilityId:facility,patientId:patient,
  resource:"patient.demographics",decision:"ALLOW",revision:5,expiresAt:now+30000};
 const json=(x,status=200)=>new Response(JSON.stringify(x),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
@@ -57,17 +57,17 @@ test("P03-B0047 missing audit and audit outage cannot silently grant a denied re
 });
 test("P03-B0047 no policy gate but audited strict flag must fail closed",async()=>{
  const h=build();
- const r=await read(h,{env:{...env,SYNQORIA_REQUIRE_PATIENT_DISCLOSURE:"0"}});
+ const r=await read(h,{env:{...env,MEDICURIA_REQUIRE_PATIENT_DISCLOSURE:"0"}});
  assert.equal(r.status,503);
  assert.equal(h.calls.length,1);
 });
 test("P03-B0047 missing actor, wrong correlation or malformed policy cannot create false permit",async()=>{
  const h=build({...policy,patientId:actor});
  await denied(()=>authorizeAuditedPatientDisclosure(staff,patient,"patient.demographics",{
-  origin:"https://cell.synqoria-clinical.org",nowMs:now,fetcher:h.fetcher,auditWriter:h.auditWriter,
+  origin:"https://cell.medicuria-clinical.org",nowMs:now,fetcher:h.fetcher,auditWriter:h.auditWriter,
   createCorrelationId:()=> "bad"
  }));
  assert.equal(h.events.length,0);
  await denied(()=>authorizeAuditedPatientDisclosure({...staff,actorId:"bad"},patient,
-  "patient.demographics",{origin:"https://cell.synqoria-clinical.org",fetcher:h.fetcher,auditWriter:h.auditWriter}));
+  "patient.demographics",{origin:"https://cell.medicuria-clinical.org",fetcher:h.fetcher,auditWriter:h.auditWriter}));
 });

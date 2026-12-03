@@ -6,9 +6,10 @@ import {tmpdir} from "node:os";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {createHash} from "node:crypto";
+import {trackedStylesheets} from "./tracked_stylesheets.mjs";
 const require=createRequire(import.meta.url),root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const playwright=require(process.env.PLAYWRIGHT_CORE_PATH||"playwright-core"),webpack=require("next/dist/compiled/webpack/webpack").webpack;
-const temporary=await mkdtemp(path.join(tmpdir(),"synqoria-pharmacy-queue-context-"));
+const temporary=await mkdtemp(path.join(tmpdir(),"medicuria-pharmacy-queue-context-"));
 const source=process.env.M13_WORKBENCH_SOURCE||path.join(root,"apps/web/components/pharmacy/PharmacyWorkbench.tsx"),reactRoot=path.dirname(require.resolve("react/package.json",{paths:[path.join(root,"apps/web")]})),reactDomRoot=path.dirname(require.resolve("react-dom/package.json",{paths:[path.join(root,"apps/web")]}));
 const O="a1111111-1111-4111-8111-111111111111",D="b2222222-2222-4222-8222-222222222222",D2="33333333-3333-4333-8333-333333333333";
 let browser,assertions=0,readHold=null,postHold=null,denial=0,status="AUTHORIZED",oldRead=false;
@@ -24,9 +25,11 @@ try{
  browser=await playwright.chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:"chrome"})});
  const context=await browser.newContext();const page=await context.newPage();page.on("pageerror",error=>errors.push(error.message));page.on("dialog",dialog=>dialog.accept());
  const answer=(route,code,value)=>route.fulfill({status:code,contentType:"application/json",body:JSON.stringify(value)});
+ const stylesheets=await trackedStylesheets(root,page);
  await page.route("https://fixture.invalid/**",async route=>{
   const request=route.request(),url=new URL(request.url()),rel=url.pathname.replace("/api/pharmacy/proxy/","");
   if(url.pathname==="/"){await route.fulfill({contentType:"text/html",body:'<!doctype html><html><head><meta charset="utf-8"></head><body><div id="root"></div></body></html>'});return;}
+  if(await stylesheets.serve(route,url))return;
   if(!url.pathname.startsWith("/api/pharmacy/proxy/")){await answer(route,404,{error:"fixture_missing"});return;}
   if(denial){await answer(route,denial,{error:denial===401?"authentication_required":"permission_denied"});return;}
   if(request.method()==="POST"){commands.push({route:rel,body:request.postDataJSON()});if(postHold)await postHold.promise;await answer(route,200,{dispenseId:D,status:"RESERVED"});return;}
@@ -87,6 +90,6 @@ try{
  // The discrepancy evidence is bound to its selected dispensing reference.
  await page.evaluate(()=>window.__navigate("/workforce/clinical/M13-S05"));await page.locator("#pe-d").fill(D);await page.locator("#pe-e").fill("DRAFT_EVIDENCE_A");await page.locator("#pe-d").fill(D2);assert.equal(await page.locator("#pe-e").inputValue(),"","exception evidence crossed dispensing context");assertions++;
  await page.getByRole("button",{name:"Select",exact:true}).nth(0).click();await page.locator("#pe-e").fill("DRAFT_EXCEPTION_A");await page.getByRole("button",{name:"Select",exact:true}).nth(1).click();assert.equal(await page.locator("#pe-e").inputValue(),"");assertions++;
- assert.equal(commands.length,0);assert.deepEqual(errors,[]);const storage=await page.evaluate(()=>JSON.stringify({...localStorage,...sessionStorage}));for(const id of [O,O2,D,D2])assert.equal(storage.includes(id),false);assert.equal(page.url().includes(O2),false);assertions++;
+ stylesheets.verify();assert.equal(commands.length,0);assert.deepEqual(errors,[]);const storage=await page.evaluate(()=>JSON.stringify({...localStorage,...sessionStorage}));for(const id of [O,O2,D,D2])assert.equal(storage.includes(id),false);assert.equal(page.url().includes(O2),false);assertions++;
  console.log(JSON.stringify({scope:"controlled_synthetic_API_real_React_StrictMode_Chrome_queue_context",assertionGroups:assertions,clinicalWrites:commands.length,sourceSHA256:createHash("sha256").update(await readFile(source)).digest("hex"),liveClinicalIntegration:false}));await context.close();
 }finally{await browser?.close();await rm(temporary,{recursive:true,force:true});}

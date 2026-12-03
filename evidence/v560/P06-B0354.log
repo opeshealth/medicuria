@@ -1,4 +1,5 @@
-COMMAND: java -cp <classes> org.synqoria.triage.TriageV56WorklistHttpTest PENDING_HANDOVERS
+Historical transcription. Original Git blob dd4143548601d5db9c0992312c396b3134daf306. See evidence/ARCHIVE.md.
+COMMAND: java -cp <classes> org.former-product.triage.TriageV56WorklistHttpTest PENDING_HANDOVERS
 EXIT: 0
 STDOUT:
 TRIAGE_V56_WORKLIST_HTTP PASS view=PENDING_HANDOVERS assertions=16

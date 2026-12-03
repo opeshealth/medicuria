@@ -1,4 +1,4 @@
-name: SYNQORIA M40 S3 Object Lock immutable offsite archive and separate verification (simulated provider)
+name: Medicuria M40 S3 Object Lock immutable offsite archive and separate verification (simulated provider)
 on:
   pull_request:
     paths:
@@ -15,6 +15,9 @@ on:
       - '.github/workflows/m40-offsite-object-lock-ci.yml'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   s3-versioned-object-lock:
     runs-on: ubuntu-latest

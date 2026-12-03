@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const root=new URL("../",import.meta.url);
 const read=p=>readFileSync(new URL(p,root),"utf8");
-const java=read("services/operations-core/src/main/java/org/synqoria/operations/domain/StockClassGuard.java");
+const java=read("services/operations-core/src/main/java/org/medicuria/operations/domain/StockClassGuard.java");
 const data=JSON.parse(read("apps/web/lib/m22-stock-classes.json"));
 const flows=JSON.parse(read("apps/web/lib/operations-screen-flows.json")).flows;
 const wb=read("apps/web/components/OperationsWorkbench.tsx");
 const panel=read("apps/web/components/StoresControlPanel.tsx");
-const catalog=read("services/operations-core/src/main/java/org/synqoria/operations/domain/ModuleCatalog.java");
+const catalog=read("services/operations-core/src/main/java/org/medicuria/operations/domain/ModuleCatalog.java");
 
 function javaClasses(){
  const m=/NON_MEDICATION_CLASSES=Set\.of\(([^)]*)\)/s.exec(java);

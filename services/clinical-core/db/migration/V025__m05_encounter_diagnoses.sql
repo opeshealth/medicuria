@@ -1,4 +1,4 @@
--- SYNQORIA V025 - M05 structured encounter diagnoses: coded, clinician-entered, with explicit certainty, provenance and an append-only
+-- MEDICURIA V025 - M05 structured encounter diagnoses: coded, clinician-entered, with explicit certainty, provenance and an append-only
 -- revision chain. Diagnoses are NEVER inferred or suggested by the system (source is always CLINICIAN_ENTERED); a correction supersedes a row,
 -- it never overwrites it. Additive; authority-free like V001-V024 (grants and policies live in db/runtime-authority/R005).
 -- No terminology validation is implied: codes are checked for shape only (the M30 terminology service is the authority for meaning).

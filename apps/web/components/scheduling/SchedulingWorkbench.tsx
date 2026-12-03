@@ -1,5 +1,7 @@
 "use client";
+import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
+import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
@@ -16,7 +18,7 @@ const screens:{id:Screen;en:string;fr:string}[]=[
  {id:"M02-S05",en:"Resource availability",fr:"Disponibilité des ressources"}
 ];
 const dict={
- en:{language:"Language",reload:"Refresh",subject:"Verified patient UUID",proof:"Independent patient proof UUID",
+ en:{language:"Language",reload:"Refresh",subject:"Verified patient",proof:"Independent patient proof UUID",
   resource:"Resource UUID",resourceCode:"Resource code",resourceType:"Resource type",slot:"Available slot UUID",
   start:"Start time",end:"End time",book:"Book appointment",publish:"Publish availability",
   addResource:"Register resource",createWait:"Add to waitlist",offer:"Offer replacement slot",
@@ -57,7 +59,7 @@ const dict={
   openDetail:"Open appointment detail",nextRecord:"Next record",backCalendar:"Back to appointment calendar",
   findSlots:"Find open slots for this resource",carried:"Carried over from the previous screen",
   workflow:"Scheduling workflow"},
- fr:{language:"Langue",reload:"Actualiser",subject:"UUID du patient vérifié",proof:"UUID de preuve d'identité indépendante",
+ fr:{language:"Langue",reload:"Actualiser",subject:"Patient vérifié",proof:"UUID de preuve d'identité indépendante",
   resource:"UUID de la ressource",resourceCode:"Code de ressource",resourceType:"Type de ressource",slot:"UUID du créneau disponible",
   start:"Début du créneau",end:"Fin du créneau",book:"Réserver le rendez-vous",publish:"Publier la disponibilité",
   addResource:"Ajouter une ressource",createWait:"Ajouter à la liste d'attente",offer:"Proposer un autre créneau",
@@ -177,6 +179,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  const [links,setLinks]=useState<LinkView|null>(null);
  const [state,setState]=useState<"loading"|"ready"|"forbidden"|"signin"|"error">("loading");
  const [history,setHistory]=useState<HistoryEvent[]|null>(null);
+ const [historyFailure,setHistoryFailure]=useState<ReadFailure|null>(null),[linksRead,setLinksRead]=useState<ReadFailure|"ready"|null>(null);
  const [message,setMessage]=useState("");
  const [online,setOnline]=useState(true);
  const [dirty,setDirty]=useState(false);
@@ -240,8 +243,11 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   }finally{setBusy(false);}
  };
  const loadLinks=useCallback(async(id:string)=>{
+  setLinksRead(null);
   const reply=await api<LinkView>("GET","appointments/"+id+"/links");
   setLinks(reply.ok?reply.data:null);
+  // The service answers 404 for an appointment that has no links yet.
+  setLinksRead(reply.ok||reply.status===404?"ready":{status:reply.status,code:reply.error});
  },[]);
  useEffect(()=>{
   if(screen==="M02-S03"&&selected)void loadLinks(selected.id);else setLinks(null);
@@ -249,6 +255,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  const loadHistory=useCallback(async(id:string)=>{
   const reply=await api<{events:HistoryEvent[]}>("GET","appointments/"+id+"/history",{query:{limit:50}});
   setHistory(reply.ok?reply.data.events:null);
+  setHistoryFailure(reply.ok?null:{status:reply.status,code:reply.error});
  },[]);
  useEffect(()=>{
   if(screen==="M02-S03"&&selected)void loadHistory(selected.id);else setHistory(null);
@@ -396,9 +403,9 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  return <main className={styles.root} lang={lang} data-screen-id={screen}>
   <div className={styles.head}><div>
    <h1>{current[lang]}</h1></div>
-   <label className={styles.lang}>{t.language}<select value={lang}
+   <OutsideShell><label className={styles.lang}>{t.language}<select value={lang}
     onChange={e=>setLang(e.target.value as Locale)}>
-    <option value="en">English</option><option value="fr">Français</option></select></label></div>
+    <option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning}>{t.warning}</p>
   <nav className={styles.nav} aria-label={t.workflow}>{screens.map(x=>
    <Link key={x.id} data-screen-id={x.id} href={"/workforce/clinical/"+x.id} aria-current={screen===x.id?"page":undefined} onClick={guard}>
@@ -470,9 +477,9 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       {history.some(h=>h.actor_id)&&<th>{t.historyActor}</th>}</tr></thead>
      <tbody>{history.map((h,i)=><tr key={i}><td>{h.action}</td><td>{h.version}</td><td>{when(h.created_at)}</td>
       {history.some(x=>x.actor_id)&&<td>{h.actor_id||"—"}</td>}</tr>)}</tbody></table></div>:
-     <p className={styles.muted} role="status">{t.historyEmpty}</p>}
+     history?<p className={styles.muted} role="status">{t.historyEmpty}</p>:<UnreadList failure={historyFailure} reading={!historyFailure}/>}
     <h2>{t.links}</h2>
-    {links?<dl>
+    {linksRead!=="ready"?<UnreadList failure={linksRead} reading={!linksRead}/>:links?<dl>
       <div><dt>{t.encounter}</dt><dd>{links.encounterRef||"—"}</dd></div>
       <div><dt>{t.referral}</dt><dd>{links.referralRef||"—"}</dd></div>
       <div><dt>{t.linkedAt}</dt><dd>{when(links.linkedAt)}</dd></div></dl>:

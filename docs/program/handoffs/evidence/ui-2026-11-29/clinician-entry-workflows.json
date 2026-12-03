@@ -11,17 +11,17 @@
   },
   "authority": [
     {
-      "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+      "path": "docs/authority/former-product_UIUX_Master_v1.1.md",
       "line": 542,
       "requirement": "M04-S02 primary action Open clinical workspace"
     },
     {
-      "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+      "path": "docs/authority/former-product_UIUX_Master_v1.1.md",
       "line": 1105,
       "requirement": "W01 preserves the verified patient/encounter across M04 to M05"
     },
     {
-      "issue": "https://github.com/exerateanalytical/synqoria/issues/135",
+      "issue": "https://github.com/exerateanalytical/former-product/issues/135",
       "status": "Read in full; independent engineering/clinical acceptance remains pending"
     }
   ],

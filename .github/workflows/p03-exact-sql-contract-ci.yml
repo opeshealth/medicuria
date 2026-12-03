@@ -6,6 +6,9 @@ on:
       - work/p03-b0124-b0153-contract-guard-engineering-2026-11-06
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   exact-sql-contracts:
     runs-on: ubuntu-latest
@@ -23,4 +26,4 @@ jobs:
       - name: Keep previous local batch ledger integrity and release denial
         run: node --test tests/p03_runtime_build_ledger.test.mjs tests/p03_exact_sql_contract_cycle_ledger.test.mjs
       - name: No clinical deployment or acceptance by tests
-        run: echo "SYNQORIA SQL contract evidence is engineering-only, clinical release DENIED."
+        run: echo "Medicuria SQL contract evidence is engineering-only, clinical release DENIED."

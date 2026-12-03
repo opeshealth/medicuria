@@ -1,4 +1,5 @@
-command=["java", "-ea", "-cp", ".v630-classes", "org.synqoria.longitudinal.ClinicalBoundaryAdversarialTest"]
+Historical transcription. Original Git blob 4b7cae4a44cd99bfdce3e4d66be2f961661ae5b6. See evidence/ARCHIVE.md.
+command=["java", "-ea", "-cp", ".v630-classes", "org.former-product.longitudinal.ClinicalBoundaryAdversarialTest"]
 exit_code=0
 PASS 35 adversarial assertions for longitudinal clinical core
 

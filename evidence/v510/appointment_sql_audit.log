@@ -1,22 +1,23 @@
+Historical transcription. Original Git blob affa08771c517c5700c718b59217d447c4ba738e. See evidence/ARCHIVE.md.
 {
   "V012__appointment_reservation_quarantine.sql": {
     "quarantine": [
-      "synqoria_appointment_reservations_quarantine"
+      "former-product_appointment_reservations_quarantine"
     ],
     "rls": true,
     "scope": true
   },
   "V013__appointment_restricted_audit_quarantine.sql": {
     "quarantine": [
-      "synqoria_appointment_command_audit_quarantine",
-      "synqoria_appointment_outbox_quarantine"
+      "former-product_appointment_command_audit_quarantine",
+      "former-product_appointment_outbox_quarantine"
     ],
     "rls": true,
     "scope": true
   },
   "V014__appointment_idempotency_quarantine.sql": {
     "quarantine": [
-      "synqoria_appointment_idempotency_quarantine"
+      "former-product_appointment_idempotency_quarantine"
     ],
     "rls": true,
     "scope": true

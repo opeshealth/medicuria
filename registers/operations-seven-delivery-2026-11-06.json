@@ -1,5 +1,5 @@
 {
-  "schema": "synqoria.operations.seven.delivery.v1",
+  "schema": "medicuria.operations.seven.delivery.v1",
   "recordedAt": "2026-11-06",
   "targetModuleIds": [
     "M21",
@@ -22,25 +22,25 @@
   "certification": "DEFERRED",
   "sources": {
     "plan": "docs/program/SEVEN_OPERATIONS_MODULES_PLAN_2026-11-06.md",
-    "java": "services/operations-core/src/main/java/org/synqoria/operations/",
+    "java": "services/operations-core/src/main/java/org/medicuria/operations/",
     "postgres": "services/operations-core/db/migration/V001__seven_operations_cells.sql",
     "screenshots": "apps/web/app/workforce/operations/",
     "uiContracts": "apps/web/lib/operations-screen-catalog.json",
     "screenFlows": "apps/web/lib/operations-screen-flows.json",
     "webWorkstations": "apps/web/components/OperationsWorkbench.tsx",
-    "operationalDomainEffects": "services/operations-core/src/main/java/org/synqoria/operations/OperationsDomainEffects.java",
-    "roleAuthority": "services/operations-core/src/main/java/org/synqoria/operations/WorkforceAdmission.java",
+    "operationalDomainEffects": "services/operations-core/src/main/java/org/medicuria/operations/OperationsDomainEffects.java",
+    "roleAuthority": "services/operations-core/src/main/java/org/medicuria/operations/WorkforceAdmission.java",
     "migrations": "services/operations-core/db/migration/V001__seven_operations_cells.sql through V004__seven_domain_records.sql"
   },
   "ciVerifiedExamples": {
-    "javaDomain": "https://github.com/exerateanalytical/synqoria/actions/runs/42305322201",
-    "disposablePostgres16": "https://github.com/exerateanalytical/synqoria/actions/runs/42305322027",
-    "actualJdbcAtomicity": "https://github.com/exerateanalytical/synqoria/actions/runs/42305324162",
-    "screenContracts": "https://github.com/exerateanalytical/synqoria/actions/runs/42305322265",
-    "actualNextBuildCandidate": "https://github.com/exerateanalytical/synqoria/actions/runs/42305322016",
-    "realSevenModuleDbWorkflows": "https://github.com/exerateanalytical/synqoria/actions/runs/42313396169",
-    "testedJava25And27": "https://github.com/exerateanalytical/synqoria/actions/runs/42313396065",
-    "testedWebRoutes": "https://github.com/exerateanalytical/synqoria/actions/runs/42313396175"
+    "javaDomain": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42305322201",
+    "disposablePostgres16": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42305322027",
+    "actualJdbcAtomicity": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42305324162",
+    "screenContracts": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42305322265",
+    "actualNextBuildCandidate": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42305322016",
+    "realSevenModuleDbWorkflows": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42313396169",
+    "testedJava25And27": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42313396065",
+    "testedWebRoutes": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42313396175"
   },
   "dependencies": {
     "authoritativeWorkforceGrant": true,
@@ -221,5 +221,5 @@
   "acceptedScreenCount": 0,
   "domainTablesWithForcedRls": 14,
   "readModelCount": 7,
-  "stackedPr": "https://github.com/exerateanalytical/synqoria/pull/36"
+  "stackedPr": "https://github.com/Opesware-Technologies/medicuria/pull/36"
 }

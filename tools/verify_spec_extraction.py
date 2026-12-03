@@ -11,8 +11,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SPECS = ROOT / "registers/acceptance/specifications"
 AUTHORITY = {
-    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+    "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+    "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
 }
 SOURCE_LINES = {p: (ROOT / p).read_text(encoding="utf-8").splitlines() for p in AUTHORITY}
 MODULE_RE = re.compile(r"^M\d{2}$")

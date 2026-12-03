@@ -1,6 +1,6 @@
-import {registrationReleasePresentation} from '@synqoria/ux-core';
+import {registrationReleasePresentation} from '@medicuria/ux-core';
 import React from 'react';
-import {duplicateStatus,registrationActionPresentation,intakeA11ySummary,accessibleLockedStatus,lockedRegistrationJourney} from '@synqoria/ux-core';
+import {duplicateStatus,registrationActionPresentation,intakeA11ySummary,accessibleLockedStatus,lockedRegistrationJourney} from '@medicuria/ux-core';
 import {View,Text,Pressable,StyleSheet} from 'react-native';
 /** P02-B0032 native STAFF intake source-only. No editable PHI before trusted session + approved server workflow. */
 export function RegistrationPreview({locale}:{locale:'en'|'fr'}){

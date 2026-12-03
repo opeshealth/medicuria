@@ -1,4 +1,4 @@
-# SYNQORIA production deployment assets
+# Medicuria production deployment assets
 
 The Helm chart defines the services, web tier, migration jobs and network policies for one hospital cell. Engineering evidence covers chart rendering, manifest checks and selected recovery tooling on disposable infrastructure. A hospital installation, its identity and key providers, and its recovery objectives still require site verification. **Hospital production release is denied.** [Current deployment status](../../docs/program/STATUS.md) · [Chart and operations evidence](../../docs/deployment-manager/operations/evidence.json)
 
@@ -17,9 +17,9 @@ The Helm chart defines the services, web tier, migration jobs and network polici
 | web | `docker build -f apps/web/Dockerfile .` |
 | migrator | `docker build -f deploy/production/images/migrator/Dockerfile .` |
 
-The repository includes Dockerfiles for `insurance-core`, `specialty-core`, `analytics-feed` and `audit-relay`. Each defaults to disabled. Commissioning an optional image requires its scanned digest and the corresponding service authority or source-reader grants. [Chart defaults](chart/synqoria/values.yaml)
+The repository includes Dockerfiles for `insurance-core`, `specialty-core`, `analytics-feed` and `audit-relay`. Each defaults to disabled. Commissioning an optional image requires its scanned digest and the corresponding service authority or source-reader grants. [Chart defaults](chart/medicuria/values.yaml)
 
-The Spring `ENTRYPOINT` sources `/run/synqoria/service.env` only when that file exists, so `deploy/synthetic` keeps working and production takes its settings from the pod environment.
+The Spring `ENTRYPOINT` sources `/run/medicuria/service.env` only when that file exists, so `deploy/synthetic` keeps working and production takes its settings from the pod environment.
 
 ## Posture
 
@@ -28,7 +28,7 @@ The Spring `ENTRYPOINT` sources `/run/synqoria/service.env` only when that file 
 - The chart creates no `Secret`. Each is an `ExternalSecret` read from `<secretStore.pathPrefix>/...`. This requires the External Secrets Operator.
 - Each service connects as its own NOSUPERUSER, NOBYPASSRLS, non-owner runtime role. Migrations run as a separate per-service migrator role, in pre-install and pre-upgrade hooks, and the admin-credential secret is removed on success.
 - Issue #71 modules (M07-M15, M17-M20, M36) are off by default. Enabling one takes a written authorization reference, which the chart cannot verify.
-- Demo login cannot be enabled: the chart has no setting for `SYNQORIA_ALLOW_DEMO_SESSIONS` or its siblings, offers no free-form environment, and the values schema rejects unknown keys. Staff login stays 503 until `web.identity.enabled`.
+- Demo login cannot be enabled: the chart has no setting for `MEDICURIA_ALLOW_DEMO_SESSIONS` or its siblings, offers no free-form environment, and the values schema rejects unknown keys. Staff login stays 503 until `web.identity.enabled`.
 
 ### Database upgrades
 
@@ -41,8 +41,8 @@ Run `python deploy/production/tests/sedm_migrator_pg18.py --execute-disposable` 
 ## Validate
 
 ```sh
-helm lint chart/synqoria -f chart/synqoria/ci/render-values.yaml
-helm template rel chart/synqoria -n synqoria -f chart/synqoria/ci/render-values.yaml > /tmp/out.yaml
+helm lint chart/medicuria -f chart/medicuria/ci/render-values.yaml
+helm template rel chart/medicuria -n medicuria -f chart/medicuria/ci/render-values.yaml > /tmp/out.yaml
 kubeconform -strict -summary -ignore-missing-schemas -kubernetes-version 1.31.0 /tmp/out.yaml
 python3 tests/check_chart.py /tmp/out.yaml
 ```
@@ -53,7 +53,8 @@ python3 tests/check_chart.py /tmp/out.yaml
 
 - A real cluster, KMS adapter, IdP, edge, database and secret store have never been used with this chart. Probes, resource figures and hook ordering are unproven on a cluster.
 - The identity database has no ordered migration manifest (`services/identity/db`, marked for DBA review), so the jobs do not apply it. Until a DBA has, clinical-core refuses to start (`roster_unavailable`) and staff login stays 503.
+- Before deploying the web session registry integration, apply `staff_sessions_v1.sql` and `m33_screens_v1.sql` under their existing authorities. Apply `services/identity/db/m33_p03_session_registry_v1.sql` as the existing restricted, non-login M33 session registry owner. It grants only the existing P03 session runtime three fixed operations and records no bearer material. The web tier requires its hospital cell ID and expected facility ID. Roll out all web replicas together. Existing unregistered tickets must sign in again. Verify that revoking one of two sessions denies its next request while the other stays usable.
 - audit-relay source-reader grants (`RelayMain source-authority`) and analytics-feed readers are generated per source and applied by an operator.
 - Spring readiness shows the security chain is live, not that the database is reachable; those services ship no actuator.
 
-Nursing shift-roster commissioning, site custody and rotation are documented in [M10 published roster](M10_PUBLISHED_ROSTER.md).
+Nursing shift-roster commissioning, site custody and rotation are documented in [M10 published roster](M10_PUBLISHED_ROSTER.md). The M04 bed projection login and the M06, M08 and M09 peer connections are in [optional clinical connections](CLINICAL_OPTIONAL_CONNECTIONS.md).

@@ -13,6 +13,9 @@ on:
       - '.github/workflows/m27-web-build.yml'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   m27-react-build:
     runs-on: ubuntu-latest
@@ -34,11 +37,11 @@ jobs:
           if(root.version!==lock.version||root.version!==ux.version)throw Error('workspace_version_drift');
           for(const folder of ['apps/web','apps/staff-mobile','apps/patient-mobile']){
            const pkg=JSON.parse(fs.readFileSync(folder+'/package.json','utf8'));
-           if(pkg.version!==root.version||pkg.dependencies['@synqoria/ux-core']!==ux.version)
+           if(pkg.version!==root.version||pkg.dependencies['@medicuria/ux-core']!==ux.version)
             throw Error('workspace_ux_version_drift:'+folder);
            if(lock.packages[folder]?.version!==undefined&&lock.packages[folder].version!==pkg.version)
             throw Error('workspace_lock_version_drift:'+folder);
-           if(lock.packages[folder]?.dependencies?.['@synqoria/ux-core']!==ux.version)
+           if(lock.packages[folder]?.dependencies?.['@medicuria/ux-core']!==ux.version)
             throw Error('lock_ux_dependency_drift:'+folder);
           }
           if(!root.workspaces.includes('packages/ux-core'))throw Error('ux_workspace_missing');
@@ -49,8 +52,8 @@ jobs:
         run: node --test tests/mortuary_screen_contract.test.mjs tests/m27_issue338_contract.test.mjs tests/operations_screen_catalog.test.mjs
       - name: Build UX core and actual Next.js hospital workstations
         run: |
-          npm run build --workspace @synqoria/ux-core
-          npm run build --workspace @synqoria/web
+          npm run build --workspace @medicuria/ux-core
+          npm run build --workspace @medicuria/web
       - name: Build evidence is not mortuary legal or clinical acceptance
         if: always()
         run: echo "No hospital identity or legal release signer has been connected; never claim production."

@@ -3,6 +3,7 @@ import {useState} from "react";
 import Link from "next/link";
 import type {ReactNode} from "react";
 import {DOCUMENT_RELEASE} from "./document-runtime.mjs";
+import {PrintMark} from "../../components/print-marks/PrintMark";
 import "./document-print.css";
 
 export type DocumentField={id:string;label:string;type:"table"|"text"|"identifier"|"money"|"date"|"datetime"|"measurement"|"textarea"|"tel"|"email";required:string;source:string;recordValue:boolean;columns?:string[]|null};
@@ -74,9 +75,10 @@ export function DocumentRenderer({template}:{template:DocumentTemplate}){
    </dl>
    <p>Digital signatures, barcodes and QR authenticity certificates are intentionally absent until validated identity, licensed workflow, immutable source version and controlled verification URL are available.</p>
   </section>}
-  <main id="syn-doc-paper" className="syn-doc-paper" data-template-id={template.id} data-intended-media={template.media} aria-label={template.title+" blank printable sample"}>
+  <main id="syn-doc-paper" className="syn-doc-paper print-marked" data-template-id={template.id} data-intended-media={template.media} aria-label={template.title+" blank printable sample"}>
+   <PrintMark id={template.id} title={template.title} locale="en"/>
    <header className="syn-doc-letterhead">
-    <div className="syn-doc-brand"><strong>SYNQORIA</strong><small>Africa medical intelligence synchronized.</small></div>
+    <div className="syn-doc-brand"><strong>Medicuria</strong><small>Africa medical intelligence synchronized.</small></div>
     <div className="syn-doc-facility">
      <strong>[Hospital / Facility — Not configured]</strong>
      <span>[Address · Telephone · Registration/licence reference]</span>
@@ -97,7 +99,7 @@ export function DocumentRenderer({template}:{template:DocumentTemplate}){
    <FormSections template={template}/>
    <footer className="syn-doc-sheet-footer">
     <div className="syn-doc-authority"><strong>Verified sign-off</strong><p>Not signed. Author, credentials, organization, effective source revision and cryptographic evidence must be provided by an authorized backend service.</p></div>
-    <div className="syn-doc-footer-row"><span>SYNQORIA · {template.id} · SAMPLE ONLY</span><span>Retention: facility policy pending</span><span>Printable sample, not an issued document</span></div>
+    <div className="syn-doc-footer-row"><span>Medicuria · {template.id} · SAMPLE ONLY</span><span>Retention: facility policy pending</span><span>Printable sample, not an issued document</span></div>
    </footer>
   </main>
   <nav className="syn-doc-outside-nav" aria-label="Document navigation"><Link href="/documents">Back to full library</Link><Link href="/ui/catalog/components">Shared components</Link><Link href="/ui/catalog/workflows">Hospital workflow maps</Link></nav>

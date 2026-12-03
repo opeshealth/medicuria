@@ -26,7 +26,7 @@ class Base(unittest.TestCase):
 
 class Selection(Base):
     def env(self, **extra: str) -> dict[str, str]:
-        return {"SYNQORIA_M40_LOCAL_TEST_ROOT": str(self.root), **extra}
+        return {"MEDICURIA_M40_LOCAL_TEST_ROOT": str(self.root), **extra}
 
     def refused(self, function, env, code, **kwargs) -> None:
         with self.assertRaises(ConfigurationRefused) as caught:
@@ -36,10 +36,10 @@ class Selection(Base):
     def test_no_configuration_is_refused(self) -> None:
         self.refused(key_provider_from_env, {}, "kms_provider_not_configured")
         self.refused(object_store_from_env, {}, "object_store_not_configured")
-        self.refused(key_provider_from_env, {"SYNQORIA_M40_KMS_PROVIDER": "other"}, "kms_provider_not_configured")
+        self.refused(key_provider_from_env, {"MEDICURIA_M40_KMS_PROVIDER": "other"}, "kms_provider_not_configured")
 
     def test_local_test_providers_need_opt_in(self) -> None:
-        env = self.env(SYNQORIA_M40_KMS_PROVIDER="local-test", SYNQORIA_M40_OBJECT_STORE="local-test")
+        env = self.env(MEDICURIA_M40_KMS_PROVIDER="local-test", MEDICURIA_M40_OBJECT_STORE="local-test")
         self.refused(key_provider_from_env, env, "local_test_provider_not_allowed")
         self.refused(object_store_from_env, env, "local_test_provider_not_allowed")
         self.assertEqual("local-test", key_provider_from_env(env, allow_local_test=True).name)
@@ -47,18 +47,18 @@ class Selection(Base):
 
     def test_local_test_providers_refused_in_production(self) -> None:
         for value in ("production", "PROD", " live "):
-            env = self.env(SYNQORIA_M40_KMS_PROVIDER="local-test", SYNQORIA_ENVIRONMENT=value)
+            env = self.env(MEDICURIA_M40_KMS_PROVIDER="local-test", MEDICURIA_ENVIRONMENT=value)
             self.refused(key_provider_from_env, env, "local_test_provider_refused_in_production", allow_local_test=True)
 
     def test_local_test_root_required(self) -> None:
-        self.refused(key_provider_from_env, {"SYNQORIA_M40_KMS_PROVIDER": "local-test"}, "local_test_root_required",
+        self.refused(key_provider_from_env, {"MEDICURIA_M40_KMS_PROVIDER": "local-test"}, "local_test_root_required",
                      allow_local_test=True)
 
     def test_incomplete_cloud_configuration_is_refused(self) -> None:
-        self.refused(key_provider_from_env, {"SYNQORIA_M40_KMS_PROVIDER": "aws-kms", "AWS_DEFAULT_REGION": "eu-west-1"},
+        self.refused(key_provider_from_env, {"MEDICURIA_M40_KMS_PROVIDER": "aws-kms", "AWS_DEFAULT_REGION": "eu-west-1"},
                      "invalid_kms_key_arn")
-        self.refused(object_store_from_env, {"SYNQORIA_M40_OBJECT_STORE": "s3-object-lock",
-                                             "SYNQORIA_M40_S3_RETENTION_DAYS": "x"}, "invalid_retention_days")
+        self.refused(object_store_from_env, {"MEDICURIA_M40_OBJECT_STORE": "s3-object-lock",
+                                             "MEDICURIA_M40_S3_RETENTION_DAYS": "x"}, "invalid_retention_days")
 
 
 class LocalProviders(Base):

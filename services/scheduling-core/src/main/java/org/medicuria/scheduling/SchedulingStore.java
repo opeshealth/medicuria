@@ -1,0 +1,789 @@
+package org.medicuria.scheduling;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.sql.Timestamp;
+import java.time.*;
+import java.util.*;
+import java.util.function.Supplier;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.json.JsonMapper;
+import static org.medicuria.scheduling.SchedulingApplication.*;
+
+@Component
+public class SchedulingStore {
+ public record Reply(int status,Object body){}
+ public record Resource(String resourceCode,String resourceType,Boolean rosterRequired,String requiredQualification){
+  public Resource(String resourceCode,String resourceType){this(resourceCode,resourceType,null,null);}
+ }
+ public record Slot(UUID resourceId,Instant startsAt,Instant endsAt){}
+ public record Booking(UUID patientRef,UUID proofId,UUID slotId,List<UUID> additionalSlotIds,UUID proxyRef){
+  public Booking(UUID patientRef,UUID proofId,UUID slotId){this(patientRef,proofId,slotId,null,null);}
+ }
+ public record FacilitySettings(String timeZone,Long expectedVersion){}
+ public record Recurrence(UUID resourceId,String localStart,int durationMinutes,List<Integer> daysOfWeek,java.time.LocalDate validFrom,java.time.LocalDate validUntil){}
+ public record RosterShift(UUID resourceId,UUID staffRef,Instant startsAt,Instant endsAt,List<String> qualifications,String source,UUID sourceEventId){}
+ public record OverrideRequest(String reasonCode,long expectedVersion){}
+ public record Wait(UUID patientRef,UUID proofId,UUID resourceId,Integer priority,Instant preferredFrom,Instant preferredUntil){
+  public Wait(UUID patientRef,UUID proofId,UUID resourceId){this(patientRef,proofId,resourceId,null,null,null);}
+ }
+ public record Offer(long expectedVersion,UUID slotId,Instant expiresAt){
+  public Offer(long expectedVersion,UUID slotId){this(expectedVersion,slotId,null);}
+ }
+ public record Block(long expectedVersion,String reasonCode){}
+ public record Move(long expectedVersion,UUID slotId){}
+ public record Version(long expectedVersion){}
+ /** Cancel / no-show request: the coded reason is optional and, when given, retained (V010). */
+ public record Closure(long expectedVersion,String reasonCode){}
+ private final JdbcTemplate jdbc;
+ private final JsonMapper json;
+ private final Clock clock;
+ private final TransactionTemplate transaction;
+ private final String role;
+ private final SchedulingPorts.OverrideGovernance override;
+ private final SchedulingPorts.ReminderChannel reminders;
+ private final SchedulingPorts.ConsentPort consent;
+ /** Production constructor: optional integration beans; any that are absent stay fail-closed. */
+ @org.springframework.beans.factory.annotation.Autowired
+ public SchedulingStore(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,
+       Clock clock,@Value("${medicuria.scheduling.db-role}")String role,
+       org.springframework.beans.factory.ObjectProvider<SchedulingPorts.OverrideGovernance> override,
+       org.springframework.beans.factory.ObjectProvider<SchedulingPorts.ReminderChannel> reminders,
+       org.springframework.beans.factory.ObjectProvider<SchedulingPorts.ConsentPort> consent){
+  this(jdbc,json,manager,clock,role,override.getIfAvailable(()->SchedulingPorts.DENY_OVERRIDE),
+   reminders.getIfAvailable(()->SchedulingPorts.NO_REMINDER_CHANNEL),consent.getIfAvailable(()->SchedulingPorts.DENY_PROXY));
+ }
+ public SchedulingStore(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,Clock clock,String role){
+  this(jdbc,json,manager,clock,role,SchedulingPorts.DENY_OVERRIDE,SchedulingPorts.NO_REMINDER_CHANNEL,SchedulingPorts.DENY_PROXY);
+ }
+ public SchedulingStore(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,Clock clock,String role,
+       SchedulingPorts.OverrideGovernance override,SchedulingPorts.ReminderChannel reminders,SchedulingPorts.ConsentPort consent){
+  if(!"medicuria_schedule_runtime".equals(role))throw new IllegalStateException("m02_restricted_role_required");
+  this.jdbc=jdbc;this.json=json;this.clock=clock;this.role=role;
+  this.override=Objects.requireNonNull(override);this.reminders=Objects.requireNonNull(reminders);this.consent=Objects.requireNonNull(consent);
+  transaction=new TransactionTemplate(manager);
+ }
+ public static String sha(String value){
+  try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+   .digest(value.getBytes(StandardCharsets.UTF_8)));}
+  catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
+ }
+ private String encode(Object o){return json.writeValueAsString(o);}
+ private Object decode(String t){return json.readValue(t,Object.class);}
+ public <T>T scoped(Actor actor,Supplier<T> work){
+  return Objects.requireNonNull(transaction.execute(tx->{
+   String current=jdbc.queryForObject("SELECT current_user",String.class);
+   Boolean restricted=jdbc.queryForObject("SELECT rolcanlogin AND NOT rolsuper AND NOT rolbypassrls "+
+    "AND NOT rolinherit AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication "+
+    "FROM pg_roles WHERE rolname=current_user",Boolean.class);
+   if(!role.equals(current)||!Boolean.TRUE.equals(restricted))throw new Denied("db_role_denied");
+   jdbc.queryForObject("SELECT set_config('medicuria.cell',?,true)",String.class,actor.cell().toString());
+   jdbc.queryForObject("SELECT set_config('medicuria.facility',?,true)",String.class,actor.facility().toString());
+   return work.get();
+  }));
+ }
+ private Reply command(Actor a,UUID key,String name,Object req,Supplier<Reply> op){
+  if(key==null)throw new Denied("idempotency_key_required");
+  String hash=sha(name+"|"+encode(req));
+  return scoped(a,()->{
+   jdbc.update("INSERT INTO medicuria_schedule.commands(cell_id,facility_id,actor_id,command_id,request_hash) "+
+    "VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING",a.cell(),a.facility(),a.id(),key,hash);
+   var last=jdbc.queryForMap("SELECT request_hash,response::text AS response,http_status "+
+    "FROM medicuria_schedule.commands WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=? FOR UPDATE",
+    a.cell(),a.facility(),a.id(),key);
+   if(!hash.equals(last.get("request_hash")))throw new Denied("idempotency_collision");
+   if(last.get("http_status")!=null)return new Reply(((Number)last.get("http_status")).intValue(),
+    decode((String)last.get("response")));
+   Reply result=op.get();
+   jdbc.update("UPDATE medicuria_schedule.commands SET response=?::jsonb,http_status=? WHERE "+
+    "cell_id=? AND facility_id=? AND actor_id=? AND command_id=?",
+    encode(result.body()),result.status(),a.cell(),a.facility(),a.id(),key);
+   return result;
+  });
+ }
+ private static String code(String value){
+  if(value==null||!value.matches("[A-Z][A-Z0-9_]{1,63}"))throw new Denied("invalid_code");
+  return value;
+ }
+ private void audit(Actor a,UUID command,String type,UUID id,String action,long version){
+  UUID event=UUID.randomUUID();
+  jdbc.update("INSERT INTO medicuria_schedule.audit_events(id,cell_id,facility_id,aggregate_type,"+
+   "aggregate_id,action,version,actor_id,command_id) VALUES(?,?,?,?,?,?,?,?,?)",
+   event,a.cell(),a.facility(),type,id,action,version,a.id(),command);
+  jdbc.update("INSERT INTO medicuria_schedule.outbox(id,cell_id,facility_id,aggregate_id,event_type,payload) "+
+   "VALUES(?,?,?,?,?,?::jsonb)",event,a.cell(),a.facility(),id,"m02."+type+"."+action,
+   encode(Map.of("id",id.toString(),"version",version,"action",action)));
+ }
+ private Map<String,Object> row(Actor a,String table,UUID id){
+  if(!Set.of("resources","slots","appointments","waitlist").contains(table))throw new Denied("invalid_collection");
+  try{
+   return jdbc.queryForMap("SELECT * FROM medicuria_schedule."+table+" WHERE cell_id=? AND facility_id=? "+
+    "AND id=? FOR UPDATE",a.cell(),a.facility(),id);
+  }catch(EmptyResultDataAccessException e){throw new Denied("not_found");}
+ }
+ private void v(Map<String,Object> r,long expected){
+  if(expected<1||((Number)r.get("version")).longValue()!=expected)throw new Denied("stale_version");
+ }
+ private static String str(Object o){return String.valueOf(o);}
+ private Reply result(int status,UUID id,String state,long version){
+  return new Reply(status,Map.of("id",id.toString(),"status",state,"version",version));
+ }
+ private UUID verifiedPatient(Actor a,UUID proof){
+  if(proof==null)throw new Denied("evidence_unavailable");
+  jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?::text,2))",proof.toString());
+  var matches=jdbc.queryForList("SELECT patient_ref FROM medicuria_schedule.patient_proofs "+
+   "WHERE cell_id=? AND facility_id=? AND proof_id=? AND approved_by<>? "+
+   "AND valid_from<=clock_timestamp() AND valid_until>clock_timestamp() AND revoked_at IS NULL",
+   UUID.class,a.cell(),a.facility(),proof,a.id());
+  if(matches.size()!=1)throw new Denied("evidence_unavailable");
+  return matches.get(0);
+ }
+ private void patient(Actor a,UUID proof,UUID ref){
+  if(ref==null||!verifiedPatient(a,proof).equals(ref))throw new Denied("evidence_unavailable");
+ }
+ public record PatientSelection(UUID proofId,String purpose){}
+ public Map<String,UUID> selectPatient(Actor a,PatientSelection request){
+  a.require("m02:read_patient");
+  if(request==null||request.purpose()==null)throw new Denied("invalid_purpose");
+  a.require(switch(request.purpose()){
+   case "BOOK"->"m02:book";
+   case "WAITLIST"->"m02:waitlist";
+   default->throw new Denied("invalid_purpose");
+  });
+  return scoped(a,()->{
+   UUID patient=verifiedPatient(a,request.proofId());
+   // Keep the proof reference within the restricted access audit. It does not belong in an integration event.
+   jdbc.update("INSERT INTO medicuria_schedule.audit_events(id,cell_id,facility_id,aggregate_type,aggregate_id,action,version,actor_id,command_id) VALUES(?,?,?,'patient_selection',?,?,1,?,?)",
+    UUID.randomUUID(),a.cell(),a.facility(),request.proofId(),request.purpose(),a.id(),UUID.randomUUID());
+   return Map.of("patientRef",patient);
+  });
+ }
+ private Map<String,Object> checkSlot(Actor a,UUID id){return checkSlot(a,id,null);}
+ private Map<String,Object> checkSlot(Actor a,UUID id,UUID ownAppointment){
+  var slot=row(a,"slots",id);
+  if(!"OPEN".equals(slot.get("status")))throw new Denied("slot_not_open");
+  if(!((Timestamp)slot.get("starts_at")).toInstant().isAfter(clock.instant()))
+   throw new Denied("slot_not_open");
+  var resource=row(a,"resources",(UUID)slot.get("resource_id"));
+  if(!"ACTIVE".equals(resource.get("status")))throw new Denied("resource_not_active");
+  if(!jdbc.queryForList("SELECT 1 FROM medicuria_schedule.appointment_extra_slots WHERE cell_id=? AND facility_id=? AND slot_id=? AND released_at IS NULL AND appointment_id IS DISTINCT FROM ?::uuid",
+    a.cell(),a.facility(),id,ownAppointment).isEmpty())throw new Denied("slot_not_open");
+  rosterCover(a,slot,resource);
+  return slot;
+ }
+ /** Fail closed: a roster_required resource is only bookable while an unrevoked, qualified shift from the roster feed covers the whole slot. */
+ private void rosterCover(Actor a,Map<String,Object> slot,Map<String,Object> resource){
+  if(!Boolean.TRUE.equals(resource.get("roster_required")))return;
+  String qualification=resource.get("required_qualification")==null?null:str(resource.get("required_qualification"));
+  var covering=jdbc.queryForList("SELECT 1 FROM medicuria_schedule.roster_shifts WHERE cell_id=? AND facility_id=? AND resource_id=? AND revoked_at IS NULL "+
+   "AND starts_at<=? AND ends_at>=? AND (?::text IS NULL OR ?::text=ANY(qualifications)) LIMIT 1",
+   a.cell(),a.facility(),resource.get("id"),slot.get("starts_at"),slot.get("ends_at"),qualification,qualification);
+  if(covering.isEmpty())throw new Denied("roster_unavailable");
+ }
+ private static final Set<String> RESTRICTED=Set.of("patient_ref","proof_id","creator_id","last_actor","created_by","updated_by");
+ /** Minimum-necessary projection: patient linkage and staff identifiers are returned only to holders of m02:read_patient. */
+ private static Map<String,Object> project(Actor a,Map<String,Object> row){
+  if(a.grants().contains("m02:read_patient"))return row;
+  Map<String,Object> out=new LinkedHashMap<>(row);
+  RESTRICTED.forEach(out::remove);
+  return out;
+ }
+ private static List<Map<String,Object>> project(Actor a,List<Map<String,Object>> rows){
+  List<Map<String,Object>> out=new ArrayList<>();
+  for(var r:rows)out.add(project(a,r));
+  return out;
+ }
+ /** Locks every slot of a multi-resource booking in one global order so concurrent bookings cannot deadlock. */
+ private void lockSlots(Actor a,Collection<UUID> slots){
+  var resources=new TreeSet<UUID>();
+  for(UUID id:new TreeSet<>(slots))resources.add((UUID)row(a,"slots",id).get("resource_id"));
+  for(UUID resource:resources)row(a,"resources",resource);
+ }
+ public List<Map<String,Object>> list(Actor a,String table,int limit){
+  a.require("m02:read");
+  if(!Set.of("resources","slots","appointments","waitlist").contains(table)||limit<1||limit>100)
+   throw new Denied("invalid_collection");
+  String order=table.equals("slots")?"starts_at":"created_at";
+  return scoped(a,()->project(a,jdbc.queryForList("SELECT * FROM medicuria_schedule."+table+
+   " WHERE cell_id=? AND facility_id=? ORDER BY "+order+" DESC,id LIMIT ?",
+   a.cell(),a.facility(),limit)));
+ }
+ /** Keyset (cursor) page over the same scoped collections; ordered like list(): newest first, id ascending as the tie-break. */
+ public Map<String,Object> page(Actor a,String table,int limit,String cursor){
+  a.require("m02:read");
+  if(!Set.of("resources","slots","appointments","waitlist").contains(table)||limit<1||limit>100)throw new Denied("invalid_collection");
+  String order=table.equals("slots")?"starts_at":"created_at";
+  final Timestamp after;final UUID afterId;
+  if(cursor==null||cursor.isEmpty()){after=null;afterId=null;}
+  else{
+   if(!cursor.matches("[A-Za-z0-9_-]{20,120}"))throw new Denied("invalid_cursor");
+   try{
+    String[] parts=new String(Base64.getUrlDecoder().decode(cursor),java.nio.charset.StandardCharsets.UTF_8).split("[|]");
+    if(parts.length!=3||!parts[0].equals(table))throw new Denied("invalid_cursor");
+    after=Timestamp.from(Instant.parse(parts[1]));afterId=UUID.fromString(parts[2]);
+   }catch(IllegalArgumentException|java.time.format.DateTimeParseException e){throw new Denied("invalid_cursor");}
+  }
+  return scoped(a,()->{
+   List<Map<String,Object>> rows=after==null
+    ?jdbc.queryForList("SELECT * FROM medicuria_schedule."+table+" WHERE cell_id=? AND facility_id=? ORDER BY "+order+" DESC,id LIMIT ?",a.cell(),a.facility(),limit+1)
+    :jdbc.queryForList("SELECT * FROM medicuria_schedule."+table+" WHERE cell_id=? AND facility_id=? AND ("+order+"<? OR ("+order+"=? AND id>?)) ORDER BY "+order+" DESC,id LIMIT ?",
+      a.cell(),a.facility(),after,after,afterId,limit+1);
+   boolean more=rows.size()>limit;
+   List<Map<String,Object>> items=more?new ArrayList<>(rows.subList(0,limit)):rows;
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("items",project(a,items));
+   if(more){
+    var last=items.get(items.size()-1);
+    String raw=table+"|"+((Timestamp)last.get(order)).toInstant()+"|"+last.get("id");
+    out.put("nextCursor",Base64.getUrlEncoder().withoutPadding().encodeToString(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+   }
+   return out;
+  });
+ }
+
+ /**
+  * Single-appointment read (additive, read-only, no row lock). Out-of-scope and unknown ids are indistinguishable (not_found), so it is not an existence oracle.
+  * Patient linkage is returned only to holders of m02:read_patient. Carries no clinical data; whether the appointment is still usable is the caller's decision from status.
+  */
+ public Map<String,Object> appointment(Actor a,UUID id){
+  a.require("m02:read");
+  return scoped(a,()->{
+   var rows=jdbc.queryForList("SELECT p.id,p.status,p.version,p.patient_ref,p.slot_id,s.starts_at,s.ends_at,r.id AS resource_id,r.resource_code,r.resource_type "+
+    "FROM medicuria_schedule.appointments p JOIN medicuria_schedule.slots s ON s.cell_id=p.cell_id AND s.facility_id=p.facility_id AND s.id=p.slot_id "+
+    "JOIN medicuria_schedule.resources r ON r.cell_id=s.cell_id AND r.facility_id=s.facility_id AND r.id=s.resource_id "+
+    "WHERE p.cell_id=? AND p.facility_id=? AND p.id=?",a.cell(),a.facility(),id);
+   if(rows.isEmpty())throw new Denied("not_found");
+   var m=rows.get(0);
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("appointmentId",str(m.get("id")));out.put("status",str(m.get("status")));out.put("version",((Number)m.get("version")).longValue());
+   if(a.grants().contains("m02:read_patient"))out.put("patientRef",str(m.get("patient_ref")));
+   out.put("slotId",str(m.get("slot_id")));
+   out.put("startsAt",((Timestamp)m.get("starts_at")).toInstant().toString());out.put("endsAt",((Timestamp)m.get("ends_at")).toInstant().toString());
+   out.put("resourceId",str(m.get("resource_id")));out.put("resourceCode",str(m.get("resource_code")));out.put("resourceType",str(m.get("resource_type")));
+   var closed=jdbc.queryForList("SELECT reason_code FROM medicuria_schedule.appointment_closure_reasons WHERE cell_id=? AND facility_id=? AND appointment_id=?",a.cell(),a.facility(),id);
+   if(!closed.isEmpty())out.put("closureReasonCode",str(closed.get(0).get("reason_code")));
+   return out;
+  });
+ }
+
+ public record LinkRequest(UUID encounterRef,UUID referralRef){}
+ /** Open, future, unbooked slots of one ACTIVE resource inside a bounded window, earliest first. */
+ public Map<String,Object> availability(Actor a,UUID resourceId,Instant from,Instant to,int limit){
+  a.require("m02:read");
+  if(from==null||to==null||!to.isAfter(from)||java.time.Duration.between(from,to).toDays()>31||limit<1||limit>100)throw new Denied("invalid_window");
+  return scoped(a,()->{
+   var resource=row(a,"resources",resourceId);
+   if(!"ACTIVE".equals(resource.get("status")))throw new Denied("resource_not_active");
+   boolean rosterRequired=Boolean.TRUE.equals(resource.get("roster_required"));
+   String qualification=resource.get("required_qualification")==null?null:str(resource.get("required_qualification"));
+   String extraClause="AND NOT EXISTS(SELECT 1 FROM medicuria_schedule.appointment_extra_slots x WHERE x.cell_id=s.cell_id AND x.facility_id=s.facility_id AND x.slot_id=s.id AND x.released_at IS NULL) "+
+    (rosterRequired?"AND EXISTS(SELECT 1 FROM medicuria_schedule.roster_shifts r WHERE r.cell_id=s.cell_id AND r.facility_id=s.facility_id AND r.resource_id=s.resource_id AND r.revoked_at IS NULL "+
+     "AND r.starts_at<=s.starts_at AND r.ends_at>=s.ends_at AND (?::text IS NULL OR ?::text=ANY(r.qualifications))) ":"");
+   List<Object> args=new ArrayList<>(List.of(a.cell(),a.facility(),resourceId,java.sql.Timestamp.from(from),java.sql.Timestamp.from(to)));
+   if(rosterRequired){args.add(qualification);args.add(qualification);}
+   args.add(limit);
+   var slots=jdbc.queryForList("SELECT s.id,s.starts_at,s.ends_at FROM medicuria_schedule.slots s WHERE s.cell_id=? AND s.facility_id=? AND s.resource_id=? "+
+    "AND s.status='OPEN' AND s.starts_at>clock_timestamp() AND s.starts_at>=? AND s.starts_at<? "+
+    "AND NOT EXISTS(SELECT 1 FROM medicuria_schedule.appointments p WHERE p.cell_id=s.cell_id AND p.facility_id=s.facility_id AND p.slot_id=s.id AND p.status IN('REQUESTED','CONFIRMED','ARRIVED')) "+
+    extraClause+"ORDER BY s.starts_at,s.id LIMIT ?",args.toArray());
+   List<Map<String,Object>> items=new ArrayList<>();
+   for(var s:slots){Map<String,Object> m=new LinkedHashMap<>();m.put("slotId",str(s.get("id")));m.put("startsAt",((Timestamp)s.get("starts_at")).toInstant().toString());m.put("endsAt",((Timestamp)s.get("ends_at")).toInstant().toString());items.add(m);}
+   Map<String,Object> out=new LinkedHashMap<>();out.put("resourceId",resourceId.toString());out.put("resourceCode",str(resource.get("resource_code")));out.put("slots",items);
+   return out;
+  });
+ }
+ /** Binds the appointment once to the encounter created at check-in and/or the originating referral (opaque ids). */
+ public Reply link(Actor a,UUID key,UUID id,LinkRequest req){
+  a.require("m02:link");
+  if(req==null||(req.encounterRef()==null&&req.referralRef()==null))throw new Denied("invalid_link");
+  return command(a,key,"LINK",List.of(id,req),()->{
+   var appointment=row(a,"appointments",id);
+   if(Set.of("CANCELLED","NO_SHOW").contains(str(appointment.get("status"))))throw new Denied("appointment_closed");
+   if(!jdbc.queryForList("SELECT 1 FROM medicuria_schedule.appointment_links WHERE cell_id=? AND facility_id=? AND appointment_id=?",a.cell(),a.facility(),id).isEmpty())
+    throw new Denied("already_linked");
+   if(req.encounterRef()!=null&&!Set.of("ARRIVED","FULFILLED").contains(str(appointment.get("status"))))throw new Denied("encounter_requires_arrival");
+   jdbc.update("INSERT INTO medicuria_schedule.appointment_links(cell_id,facility_id,appointment_id,encounter_ref,referral_ref,linked_by) VALUES(?,?,?,?,?,?)",
+    a.cell(),a.facility(),id,req.encounterRef(),req.referralRef(),a.id());
+   audit(a,key,"APPOINTMENT",id,"LINKED",((Number)appointment.get("version")).longValue());
+   return new Reply(201,Map.of("id",id.toString(),"linked",true));
+  });
+ }
+ public Map<String,Object> links(Actor a,UUID id){
+  a.require("m02:read");
+  return scoped(a,()->{
+   var rows=jdbc.queryForList("SELECT encounter_ref,referral_ref,linked_at FROM medicuria_schedule.appointment_links WHERE cell_id=? AND facility_id=? AND appointment_id=?",a.cell(),a.facility(),id);
+   if(rows.isEmpty())throw new Denied("not_found");
+   var m=rows.get(0);Map<String,Object> out=new LinkedHashMap<>();
+   out.put("encounterRef",m.get("encounter_ref")==null?null:str(m.get("encounter_ref")));
+   out.put("referralRef",m.get("referral_ref")==null?null:str(m.get("referral_ref")));
+   out.put("linkedAt",str(m.get("linked_at")));
+   return out;
+  });
+ }
+ public Reply resource(Actor a,UUID key,Resource req){
+  a.require("m02:resource_write");
+  if(req==null)throw new Denied("invalid_resource");
+  return command(a,key,"RESOURCE",req,()->{
+   String type=code(req.resourceType()),resource=code(req.resourceCode());
+   if(!Set.of("CLINIC","ROOM","PROVIDER","EQUIPMENT","IMAGING").contains(type))throw new Denied("invalid_resource");
+   UUID uuid=UUID.randomUUID();
+   String qualification=req.requiredQualification();
+   if(qualification!=null&&!qualification.matches("[A-Z][A-Z0-9_]{1,63}"))throw new Denied("invalid_resource");
+   boolean roster=Boolean.TRUE.equals(req.rosterRequired())||qualification!=null;
+   jdbc.update("INSERT INTO medicuria_schedule.resources(id,cell_id,facility_id,resource_code,resource_type,created_by,roster_required,required_qualification) "+
+    "VALUES(?,?,?,?,?,?,?,?)",uuid,a.cell(),a.facility(),resource,type,a.id(),roster,qualification);
+   audit(a,key,"resource",uuid,"CREATE",1);
+   return result(201,uuid,"ACTIVE",1);
+  });
+ }
+ public Reply slot(Actor a,UUID key,Slot req){
+  a.require("m02:slot_publish");
+  if(req==null||req.resourceId()==null||req.startsAt()==null||req.endsAt()==null)
+   throw new Denied("invalid_slot");
+  return command(a,key,"SLOT",req,()->{
+   if(!req.endsAt().isAfter(req.startsAt())||
+     !req.startsAt().isAfter(clock.instant())||
+     req.endsAt().isAfter(req.startsAt().plusSeconds(86400)))
+    throw new Denied("invalid_slot");
+   if(!"ACTIVE".equals(row(a,"resources",req.resourceId()).get("status")))
+    throw new Denied("resource_not_active");
+   UUID uuid=UUID.randomUUID();
+   jdbc.update("INSERT INTO medicuria_schedule.slots(id,cell_id,facility_id,resource_id,"+
+    "starts_at,ends_at,created_by) VALUES(?,?,?,?,?,?,?)",
+    uuid,a.cell(),a.facility(),req.resourceId(),Timestamp.from(req.startsAt()),
+    Timestamp.from(req.endsAt()),a.id());
+   audit(a,key,"slot",uuid,"PUBLISH",1);
+   return result(201,uuid,"OPEN",1);
+  });
+ }
+ public Reply book(Actor a,UUID key,Booking req){
+  a.require("m02:book");
+  if(req==null||req.slotId()==null)throw new Denied("invalid_booking");
+  return command(a,key,"BOOK",req,()->{
+   patient(a,req.proofId(),req.patientRef());
+   if(req.proxyRef()!=null)consent.requireProxyConsent(a,req.patientRef(),req.proxyRef());
+   List<UUID> extra=req.additionalSlotIds()==null?List.of():req.additionalSlotIds();
+   for(UUID e:extra)if(e==null)throw new Denied("invalid_booking");
+   if(extra.size()>4||new HashSet<>(extra).size()!=extra.size()||extra.contains(req.slotId()))throw new Denied("invalid_booking");
+   List<UUID> slots=new ArrayList<>(extra);slots.add(req.slotId());
+   lockSlots(a,slots);
+   var primary=checkSlot(a,req.slotId());
+   Set<Object> resources=new HashSet<>();resources.add(primary.get("resource_id"));
+   for(UUID e:extra){
+    var held=checkSlot(a,e);
+    if(!resources.add(held.get("resource_id")))throw new Denied("invalid_booking");
+    if(((Timestamp)held.get("starts_at")).after((Timestamp)primary.get("starts_at"))||((Timestamp)held.get("ends_at")).before((Timestamp)primary.get("ends_at")))
+     throw new Denied("invalid_booking");
+    if(!jdbc.queryForList("SELECT 1 FROM medicuria_schedule.appointments WHERE cell_id=? AND facility_id=? AND slot_id=? AND status IN('REQUESTED','CONFIRMED','ARRIVED')",
+      a.cell(),a.facility(),e).isEmpty())throw new Denied("slot_not_open");
+   }
+   UUID uuid=UUID.randomUUID();
+   jdbc.update("INSERT INTO medicuria_schedule.appointments(id,cell_id,facility_id,patient_ref,proof_id,"+
+    "slot_id,creator_id,last_actor) VALUES(?,?,?,?,?,?,?,?)",
+    uuid,a.cell(),a.facility(),req.patientRef(),req.proofId(),req.slotId(),a.id(),a.id());
+   for(UUID e:extra)jdbc.update("INSERT INTO medicuria_schedule.appointment_extra_slots(cell_id,facility_id,appointment_id,slot_id,held_by) VALUES(?,?,?,?,?)",
+    a.cell(),a.facility(),uuid,e,a.id());
+   audit(a,key,"appointment",uuid,"REQUEST",1);
+   return result(201,uuid,"REQUESTED",1);
+  });
+ }
+ public Reply appointmentAction(Actor a,UUID key,UUID id,String action,Version request){
+  String permission=switch(action){
+   case "confirm"->"m02:confirm";case "arrive"->"m02:arrive";
+   case "fulfil"->"m02:fulfil";case "cancel"->"m02:cancel";
+   case "no-show"->"m02:no_show";default->throw new Denied("invalid_action");
+  };
+  a.require(permission);
+  if(request==null)throw new Denied("invalid_version");
+  return appointmentAction(a,key,id,action,new Closure(request.expectedVersion(),null));
+ }
+ public Reply appointmentAction(Actor a,UUID key,UUID id,String action,Closure request){
+  String permission=switch(action){
+   case "confirm"->"m02:confirm";case "arrive"->"m02:arrive";
+   case "fulfil"->"m02:fulfil";case "cancel"->"m02:cancel";
+   case "no-show"->"m02:no_show";default->throw new Denied("invalid_action");
+  };
+  a.require(permission);
+  if(request==null)throw new Denied("invalid_version");
+  if(request.reasonCode()!=null){
+   code(request.reasonCode());
+   if(!Set.of("cancel","no-show").contains(action))throw new Denied("invalid_code");
+  }
+  return command(a,key,"APPOINTMENT_"+action,List.of(id,request.reasonCode()==null?(Object)new Version(request.expectedVersion()):request),()->{
+   var row=row(a,"appointments",id);v(row,request.expectedVersion());
+   String previous=str(row.get("status")),next=switch(action){
+    case "confirm"->"CONFIRMED";case "arrive"->"ARRIVED";case "fulfil"->"FULFILLED";
+    case "cancel"->"CANCELLED";case "no-show"->"NO_SHOW";default->throw new Denied("invalid_action");
+   };
+   if(!((previous.equals("REQUESTED")&&Set.of("CONFIRMED","CANCELLED").contains(next))||
+       (previous.equals("CONFIRMED")&&Set.of("ARRIVED","CANCELLED","NO_SHOW").contains(next))||
+       (previous.equals("ARRIVED")&&Set.of("FULFILLED","CANCELLED").contains(next))))
+    throw new Denied("invalid_transition");
+   if(Set.of("CONFIRMED","ARRIVED","FULFILLED").contains(next))
+    patient(a,(UUID)row.get("proof_id"),(UUID)row.get("patient_ref"));
+   jdbc.update("UPDATE medicuria_schedule.appointments SET status=?,version=version+1,"+
+    "last_actor=?,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",
+    next,a.id(),a.cell(),a.facility(),id);
+   if(request.reasonCode()!=null)
+    jdbc.update("INSERT INTO medicuria_schedule.appointment_closure_reasons(cell_id,facility_id,appointment_id,status,reason_code,recorded_by) VALUES(?,?,?,?,?,?)",
+     a.cell(),a.facility(),id,next,request.reasonCode(),a.id());
+   if(Set.of("CANCELLED","NO_SHOW","FULFILLED").contains(next))
+    jdbc.update("UPDATE medicuria_schedule.appointment_extra_slots SET released_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND appointment_id=? AND released_at IS NULL",
+     a.cell(),a.facility(),id);
+   audit(a,key,"appointment",id,next,request.expectedVersion()+1);
+   return result(200,id,next,request.expectedVersion()+1);
+  });
+ }
+ private record HoldMove(UUID previous,UUID replacement){}
+ private List<HoldMove> companionSlots(Actor a,UUID appointment,UUID target){
+  // Slots of a resource cannot overlap (V001). Exactly one slot can cover the new primary window.
+  return jdbc.query("""
+   SELECT held.slot_id, replacement.id
+   FROM medicuria_schedule.appointment_extra_slots held
+   JOIN medicuria_schedule.slots old ON (old.cell_id,old.facility_id,old.id)=(held.cell_id,held.facility_id,held.slot_id)
+   JOIN medicuria_schedule.slots target ON (target.cell_id,target.facility_id,target.id)=(held.cell_id,held.facility_id,?)
+   LEFT JOIN medicuria_schedule.slots replacement ON (replacement.cell_id,replacement.facility_id,replacement.resource_id)=(old.cell_id,old.facility_id,old.resource_id)
+    AND replacement.resource_id<>target.resource_id AND replacement.starts_at<=target.starts_at AND replacement.ends_at>=target.ends_at
+   WHERE held.cell_id=? AND held.facility_id=? AND held.appointment_id=? AND held.released_at IS NULL
+   ORDER BY held.slot_id
+   """,(rs,n)->new HoldMove(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class)),target,a.cell(),a.facility(),appointment);
+ }
+ public Reply reschedule(Actor a,UUID key,UUID id,Move move){
+  a.require("m02:book");
+  if(move==null||move.slotId()==null)throw new Denied("invalid_slot");
+  return command(a,key,"RESCHEDULE",List.of(id,move),()->{
+   var appt=row(a,"appointments",id);v(appt,move.expectedVersion());
+   if(!Set.of("REQUESTED","CONFIRMED").contains(str(appt.get("status"))))
+    throw new Denied("invalid_transition");
+   if(move.slotId().equals(appt.get("slot_id")))throw new Denied("invalid_slot");
+   patient(a,(UUID)appt.get("proof_id"),(UUID)appt.get("patient_ref"));
+   var companions=companionSlots(a,id,move.slotId());
+   var slots=new ArrayList<UUID>(List.of((UUID)appt.get("slot_id"),move.slotId()));
+   for(var hold:companions){
+    if(hold.replacement()==null)throw new Denied("companion_slot_unavailable");
+    slots.add(hold.previous());slots.add(hold.replacement());
+   }
+   lockSlots(a,slots);
+   checkSlot(a,move.slotId());
+   for(var hold:companions){
+    checkSlot(a,hold.replacement(),id);
+    if(!jdbc.queryForList("SELECT 1 FROM medicuria_schedule.appointments WHERE cell_id=? AND facility_id=? AND slot_id=? AND status IN('REQUESTED','CONFIRMED','ARRIVED')",
+      a.cell(),a.facility(),hold.replacement()).isEmpty())throw new Denied("companion_slot_unavailable");
+   }
+   for(var hold:companions){
+    if(hold.previous().equals(hold.replacement()))continue;
+    jdbc.update("UPDATE medicuria_schedule.appointment_extra_slots SET released_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND appointment_id=? AND slot_id=? AND released_at IS NULL",
+     a.cell(),a.facility(),id,hold.previous());
+    jdbc.update("INSERT INTO medicuria_schedule.appointment_extra_slots(cell_id,facility_id,appointment_id,slot_id,held_by) VALUES(?,?,?,?,?)",
+     a.cell(),a.facility(),id,hold.replacement(),a.id());
+   }
+   jdbc.update("UPDATE medicuria_schedule.appointments SET slot_id=?,version=version+1,"+
+    "last_actor=?,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",
+    move.slotId(),a.id(),a.cell(),a.facility(),id);
+   audit(a,key,"appointment",id,"RESCHEDULE",move.expectedVersion()+1);
+   return result(200,id,str(appt.get("status")),move.expectedVersion()+1);
+  });
+ }
+ public Reply waitlist(Actor a,UUID key,Wait req){
+  a.require("m02:waitlist");
+  if(req==null||req.resourceId()==null)throw new Denied("invalid_waitlist");
+  return command(a,key,"WAITLIST",req,()->{
+   patient(a,req.proofId(),req.patientRef());
+   if(!"ACTIVE".equals(row(a,"resources",req.resourceId()).get("status")))
+    throw new Denied("resource_not_active");
+   UUID uid=UUID.randomUUID();
+   int priority=req.priority()==null?5:req.priority();
+   if(priority<1||priority>9)throw new Denied("invalid_waitlist");
+   if(req.preferredFrom()!=null&&req.preferredUntil()!=null&&!req.preferredUntil().isAfter(req.preferredFrom()))
+    throw new Denied("invalid_waitlist");
+   jdbc.update("INSERT INTO medicuria_schedule.waitlist(id,cell_id,facility_id,patient_ref,"+
+    "proof_id,resource_id,created_by,updated_by,priority,preferred_from,preferred_until) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+    uid,a.cell(),a.facility(),req.patientRef(),req.proofId(),req.resourceId(),a.id(),a.id(),priority,
+    req.preferredFrom()==null?null:Timestamp.from(req.preferredFrom()),
+    req.preferredUntil()==null?null:Timestamp.from(req.preferredUntil()));
+   audit(a,key,"waitlist",uid,"CREATE",1);
+   return result(201,uid,"WAITING",1);
+  });
+ }
+ public Reply offer(Actor a,UUID key,UUID id,Offer req){
+  a.require("m02:offer");
+  if(req==null||req.slotId()==null)throw new Denied("invalid_offer");
+  return command(a,key,"OFFER",List.of(id,req),()->{
+   var w=row(a,"waitlist",id);v(w,req.expectedVersion());
+   if(!"WAITING".equals(w.get("status")))throw new Denied("invalid_transition");
+   var slot=checkSlot(a,req.slotId());
+   if(!slot.get("resource_id").equals(w.get("resource_id")))throw new Denied("invalid_resource");
+   Instant begins=((Timestamp)slot.get("starts_at")).toInstant();
+   if(w.get("preferred_from")!=null&&begins.isBefore(((Timestamp)w.get("preferred_from")).toInstant())
+     ||w.get("preferred_until")!=null&&!begins.isBefore(((Timestamp)w.get("preferred_until")).toInstant()))
+    throw new Denied("outside_preferred_window");
+   Instant now=clock.instant();
+   if(req.expiresAt()!=null&&(!req.expiresAt().isAfter(now)||req.expiresAt().isAfter(now.plusSeconds(30L*86400))))
+    throw new Denied("invalid_offer_expiry");
+   jdbc.update("UPDATE medicuria_schedule.waitlist SET status='OFFERED',offered_slot_id=?,offer_expires_at=?,"+
+    "updated_by=?,version=version+1,updated_at=clock_timestamp() "+
+    "WHERE cell_id=? AND facility_id=? AND id=?",req.slotId(),
+    req.expiresAt()==null?null:Timestamp.from(req.expiresAt()),a.id(),a.cell(),a.facility(),id);
+   audit(a,key,"waitlist",id,"OFFER",req.expectedVersion()+1);
+   return result(200,id,"OFFERED",req.expectedVersion()+1);
+  });
+ }
+ public Reply accept(Actor a,UUID key,UUID id,Version request){
+  a.require("m02:waitlist_accept");
+  if(request==null)throw new Denied("invalid_version");
+  return command(a,key,"ACCEPT_OFFER",List.of(id,request),()->{
+   var w=row(a,"waitlist",id);v(w,request.expectedVersion());
+   if(!"OFFERED".equals(w.get("status")))throw new Denied("invalid_transition");
+   if(w.get("offer_expires_at")!=null&&!((Timestamp)w.get("offer_expires_at")).toInstant().isAfter(clock.instant()))
+    throw new Denied("offer_expired");
+   patient(a,(UUID)w.get("proof_id"),(UUID)w.get("patient_ref"));
+   checkSlot(a,(UUID)w.get("offered_slot_id"));
+   UUID appt=UUID.randomUUID();
+   jdbc.update("INSERT INTO medicuria_schedule.appointments(id,cell_id,facility_id,patient_ref,proof_id,"+
+    "slot_id,creator_id,last_actor) VALUES(?,?,?,?,?,?,?,?)",
+    appt,a.cell(),a.facility(),w.get("patient_ref"),w.get("proof_id"),
+    w.get("offered_slot_id"),a.id(),a.id());
+   jdbc.update("UPDATE medicuria_schedule.waitlist SET status='BOOKED',appointment_id=?,"+
+    "updated_by=?,version=version+1,updated_at=clock_timestamp() "+
+    "WHERE cell_id=? AND facility_id=? AND id=?",appt,a.id(),a.cell(),a.facility(),id);
+   audit(a,key,"appointment",appt,"REQUEST",1);
+   audit(a,key,"waitlist",id,"BOOKED",request.expectedVersion()+1);
+   return result(200,id,"BOOKED",request.expectedVersion()+1);
+  });
+ }
+
+ /** Returns an offer whose expiry has passed to the queue (WAITING) so the slot can be offered again; refused while the offer is still live. */
+ public Reply expireOffer(Actor a,UUID key,UUID id,Version req){
+  a.require("m02:offer");
+  if(req==null)throw new Denied("invalid_version");
+  return command(a,key,"EXPIRE_OFFER",List.of(id,req),()->{
+   var w=row(a,"waitlist",id);v(w,req.expectedVersion());
+   if(!"OFFERED".equals(w.get("status")))throw new Denied("invalid_transition");
+   if(w.get("offer_expires_at")==null||((Timestamp)w.get("offer_expires_at")).toInstant().isAfter(clock.instant()))
+    throw new Denied("offer_not_expired");
+   jdbc.update("UPDATE medicuria_schedule.waitlist SET status='WAITING',offered_slot_id=NULL,offer_expires_at=NULL,"+
+    "updated_by=?,version=version+1,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",
+    a.id(),a.cell(),a.facility(),id);
+   audit(a,key,"waitlist",id,"OFFER_EXPIRED",req.expectedVersion()+1);
+   return result(200,id,"WAITING",req.expectedVersion()+1);
+  });
+ }
+ /** Availability exception: a coded reason blocks an unbooked, unoffered slot; unblock reopens it. */
+ public Reply blockSlot(Actor a,UUID key,UUID id,Block req){
+  a.require("m02:slot_block");
+  if(req==null)throw new Denied("invalid_block");
+  code(req.reasonCode());
+  return command(a,key,"BLOCK_SLOT",List.of(id,req),()->{
+   var s=row(a,"slots",id);v(s,req.expectedVersion());
+   if(!"OPEN".equals(s.get("status")))throw new Denied("invalid_transition");
+   if(!jdbc.queryForList("SELECT 1 FROM medicuria_schedule.appointments WHERE cell_id=? AND facility_id=? AND slot_id=? AND status IN('REQUESTED','CONFIRMED','ARRIVED')",
+     a.cell(),a.facility(),id).isEmpty()
+    ||!jdbc.queryForList("SELECT 1 FROM medicuria_schedule.appointment_extra_slots WHERE cell_id=? AND facility_id=? AND slot_id=? AND released_at IS NULL",
+     a.cell(),a.facility(),id).isEmpty())throw new Denied("slot_in_use");
+   if(!jdbc.queryForList("SELECT 1 FROM medicuria_schedule.waitlist WHERE cell_id=? AND facility_id=? AND offered_slot_id=? AND status='OFFERED'",
+     a.cell(),a.facility(),id).isEmpty())throw new Denied("slot_in_use");
+   jdbc.update("UPDATE medicuria_schedule.slots SET status='BLOCKED',block_reason=?,version=version+1 WHERE cell_id=? AND facility_id=? AND id=?",
+    req.reasonCode(),a.cell(),a.facility(),id);
+   audit(a,key,"slot",id,"BLOCK",req.expectedVersion()+1);
+   return result(200,id,"BLOCKED",req.expectedVersion()+1);
+  });
+ }
+ public Reply unblockSlot(Actor a,UUID key,UUID id,Version req){
+  a.require("m02:slot_block");
+  if(req==null)throw new Denied("invalid_version");
+  return command(a,key,"UNBLOCK_SLOT",List.of(id,req),()->{
+   var s=row(a,"slots",id);v(s,req.expectedVersion());
+   if(!"BLOCKED".equals(s.get("status")))throw new Denied("invalid_transition");
+   jdbc.update("UPDATE medicuria_schedule.slots SET status='OPEN',block_reason=NULL,version=version+1 WHERE cell_id=? AND facility_id=? AND id=?",
+    a.cell(),a.facility(),id);
+   audit(a,key,"slot",id,"UNBLOCK",req.expectedVersion()+1);
+   return result(200,id,"OPEN",req.expectedVersion()+1);
+  });
+ }
+ /** Appointment history from the immutable audit trail; the staff identifier is returned only to m02:read_patient holders. */
+ public Map<String,Object> history(Actor a,UUID id,int limit){
+  a.require("m02:read");
+  if(limit<1||limit>100)throw new Denied("invalid_limit");
+  return scoped(a,()->{
+   if(jdbc.queryForList("SELECT 1 FROM medicuria_schedule.appointments WHERE cell_id=? AND facility_id=? AND id=?",
+     a.cell(),a.facility(),id).isEmpty())throw new Denied("not_found");
+   boolean identified=a.grants().contains("m02:read_patient");
+   var rows=jdbc.queryForList("SELECT action,version,created_at"+(identified?",actor_id":"")+
+    " FROM medicuria_schedule.audit_events WHERE cell_id=? AND facility_id=? AND aggregate_id=? "+
+    "ORDER BY created_at,id LIMIT ?",a.cell(),a.facility(),id,limit);
+   return Map.<String,Object>of("appointmentId",id.toString(),"events",rows);
+  });
+ }
+
+ private static String zone(String tz){
+  if(tz==null||!ZoneId.getAvailableZoneIds().contains(tz))throw new Denied("invalid_time_zone");
+  return tz;
+ }
+ public Map<String,Object> facility(Actor a){
+  a.require("m02:read");
+  return scoped(a,()->{
+   var rows=jdbc.queryForList("SELECT time_zone,version FROM medicuria_schedule.facility_settings WHERE cell_id=? AND facility_id=?",a.cell(),a.facility());
+   Map<String,Object> out=new LinkedHashMap<>();
+   if(rows.isEmpty()){out.put("configured",false);return out;}
+   out.put("configured",true);out.put("timeZone",str(rows.get(0).get("time_zone")));
+   out.put("version",((Number)rows.get(0).get("version")).longValue());
+   return out;
+  });
+ }
+ /** Sets the facility IANA zone (rule expansion and display only; all instants stay UTC). Optimistic: expectedVersion must match once configured. */
+ public Reply setFacility(Actor a,UUID key,FacilitySettings req){
+  a.require("m02:facility_settings");
+  if(req==null)throw new Denied("invalid_time_zone");
+  return command(a,key,"FACILITY_SETTINGS",req,()->{
+   String tz=zone(req.timeZone());
+   var rows=jdbc.queryForList("SELECT version FROM medicuria_schedule.facility_settings WHERE cell_id=? AND facility_id=? FOR UPDATE",a.cell(),a.facility());
+   if(rows.isEmpty()){
+    if(req.expectedVersion()!=null&&req.expectedVersion()!=0)throw new Denied("stale_version");
+    if(jdbc.update("INSERT INTO medicuria_schedule.facility_settings(cell_id,facility_id,time_zone,updated_by) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",
+      a.cell(),a.facility(),tz,a.id())!=1)throw new Denied("stale_version");
+    audit(a,key,"facility",a.facility(),"TIME_ZONE_SET",1);
+    return result(201,a.facility(),"CONFIGURED",1);
+   }
+   long version=((Number)rows.get(0).get("version")).longValue();
+   if(req.expectedVersion()==null||req.expectedVersion()!=version)throw new Denied("stale_version");
+   jdbc.update("UPDATE medicuria_schedule.facility_settings SET time_zone=?,version=version+1,updated_by=?,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=?",
+    tz,a.id(),a.cell(),a.facility());
+   audit(a,key,"facility",a.facility(),"TIME_ZONE_SET",version+1);
+   return result(200,a.facility(),"CONFIGURED",version+1);
+  });
+ }
+ /** Expands a weekly rule (local wall-clock time in the facility zone, DST-correct) into UTC slots. Slots in the past or overlapping existing ones are skipped and counted. */
+ public Reply recurrence(Actor a,UUID key,Recurrence req){
+  a.require("m02:slot_publish");
+  if(req==null||req.resourceId()==null||req.validFrom()==null||req.validUntil()==null||req.daysOfWeek()==null||req.localStart()==null)
+   throw new Denied("invalid_recurrence");
+  return command(a,key,"RECURRENCE",req,()->{
+   final LocalTime start;
+   try{start=LocalTime.parse(req.localStart());}catch(java.time.format.DateTimeParseException e){throw new Denied("invalid_recurrence");}
+   long span=java.time.temporal.ChronoUnit.DAYS.between(req.validFrom(),req.validUntil());
+   Set<Integer> days=new TreeSet<>();
+   for(Integer d:req.daysOfWeek()){if(d==null||d<1||d>7)throw new Denied("invalid_recurrence");days.add(d);}
+   if(span<0||span>92||req.durationMinutes()<5||req.durationMinutes()>1440||days.isEmpty()||days.size()!=req.daysOfWeek().size())
+    throw new Denied("invalid_recurrence");
+   var settings=jdbc.queryForList("SELECT time_zone FROM medicuria_schedule.facility_settings WHERE cell_id=? AND facility_id=?",a.cell(),a.facility());
+   if(settings.isEmpty())throw new Denied("facility_time_zone_required");
+   ZoneId zoneId=ZoneId.of(str(settings.get(0).get("time_zone")));
+   if(!"ACTIVE".equals(row(a,"resources",req.resourceId()).get("status")))throw new Denied("resource_not_active");
+   List<Instant[]> windows=new ArrayList<>();
+   for(java.time.LocalDate d=req.validFrom();!d.isAfter(req.validUntil());d=d.plusDays(1)){
+    if(!days.contains(d.getDayOfWeek().getValue()))continue;
+    Instant startsAt=ZonedDateTime.of(d,start,zoneId).toInstant();
+    windows.add(new Instant[]{startsAt,startsAt.plus(Duration.ofMinutes(req.durationMinutes()))});
+   }
+   if(windows.size()>200)throw new Denied("invalid_recurrence");
+   UUID rule=UUID.randomUUID();
+   jdbc.update("INSERT INTO medicuria_schedule.recurrence_rules(id,cell_id,facility_id,resource_id,time_zone,local_start,duration_minutes,days_of_week,valid_from,valid_until,created_by) "+
+    "VALUES(?,?,?,?,?,?::time,?,?::smallint[],?::date,?::date,?)",rule,a.cell(),a.facility(),req.resourceId(),zoneId.getId(),start.toString(),
+    req.durationMinutes(),"{"+String.join(",",days.stream().map(String::valueOf).toList())+"}",req.validFrom().toString(),req.validUntil().toString(),a.id());
+   int created=0,skipped=0;
+   for(Instant[] w:windows){
+    if(!w[0].isAfter(clock.instant())){skipped++;continue;}
+    UUID slot=UUID.randomUUID();
+    int n=jdbc.update("INSERT INTO medicuria_schedule.slots(id,cell_id,facility_id,resource_id,starts_at,ends_at,created_by,recurrence_rule_id) "+
+     "VALUES(?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",slot,a.cell(),a.facility(),req.resourceId(),Timestamp.from(w[0]),Timestamp.from(w[1]),a.id(),rule);
+    if(n==0){skipped++;continue;}
+    created++;audit(a,key,"slot",slot,"PUBLISH",1);
+   }
+   audit(a,key,"rule",rule,"EXPAND",1);
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("id",rule.toString());out.put("status","ACTIVE");out.put("version",1);
+   out.put("timeZone",zoneId.getId());out.put("slotsCreated",created);out.put("slotsSkipped",skipped);
+   return new Reply(201,out);
+  });
+ }
+ private static final java.util.regex.Pattern QUALIFICATION=java.util.regex.Pattern.compile("[A-Z][A-Z0-9_]{1,63}");
+ private static final java.util.regex.Pattern SOURCE=java.util.regex.Pattern.compile("[a-z][a-z0-9_.-]{1,39}");
+ /** Roster feed contract (inbox): idempotent on (source,sourceEventId). The feed owns the truth; nothing here invents a shift. */
+ public Reply ingestShift(Actor a,UUID key,RosterShift req){
+  a.require("m02:roster_ingest");
+  if(req==null||req.resourceId()==null||req.staffRef()==null||req.startsAt()==null||req.endsAt()==null||req.sourceEventId()==null||req.source()==null
+    ||!SOURCE.matcher(req.source()).matches()||!req.endsAt().isAfter(req.startsAt())||req.endsAt().isAfter(req.startsAt().plusSeconds(86400)))
+   throw new Denied("invalid_shift");
+  List<String> qualifications=req.qualifications()==null?List.of():req.qualifications();
+  if(qualifications.size()>16)throw new Denied("invalid_shift");
+  for(String q:qualifications)if(q==null||!QUALIFICATION.matcher(q).matches())throw new Denied("invalid_shift");
+  return command(a,key,"ROSTER_SHIFT",req,()->{
+   row(a,"resources",req.resourceId());
+   if(jdbc.update("INSERT INTO medicuria_schedule.inbox_messages(cell_id,facility_id,source,message_id) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",
+     a.cell(),a.facility(),req.source(),req.sourceEventId())==0){
+    var existing=jdbc.queryForList("SELECT id FROM medicuria_schedule.roster_shifts WHERE cell_id=? AND facility_id=? AND source=? AND source_event_id=?",
+     a.cell(),a.facility(),req.source(),req.sourceEventId());
+    UUID known=existing.isEmpty()?req.sourceEventId():(UUID)existing.get(0).get("id");
+    return result(200,known,"DUPLICATE",1);
+   }
+   UUID id=UUID.randomUUID();
+   jdbc.update("INSERT INTO medicuria_schedule.roster_shifts(id,cell_id,facility_id,resource_id,staff_ref,starts_at,ends_at,qualifications,source,source_event_id,ingested_by) "+
+    "VALUES(?,?,?,?,?,?,?,?::text[],?,?,?)",id,a.cell(),a.facility(),req.resourceId(),req.staffRef(),Timestamp.from(req.startsAt()),Timestamp.from(req.endsAt()),
+    "{"+String.join(",",qualifications)+"}",req.source(),req.sourceEventId(),a.id());
+   audit(a,key,"roster",id,"INGEST",1);
+   return result(201,id,"ACTIVE",1);
+  });
+ }
+ public Reply revokeShift(Actor a,UUID key,UUID id){
+  a.require("m02:roster_ingest");
+  return command(a,key,"ROSTER_REVOKE",id,()->{
+   var rows=jdbc.queryForList("SELECT revoked_at FROM medicuria_schedule.roster_shifts WHERE cell_id=? AND facility_id=? AND id=? FOR UPDATE",a.cell(),a.facility(),id);
+   if(rows.isEmpty())throw new Denied("not_found");
+   if(rows.get(0).get("revoked_at")!=null)throw new Denied("invalid_transition");
+   jdbc.update("UPDATE medicuria_schedule.roster_shifts SET revoked_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),id);
+   audit(a,key,"roster",id,"REVOKE",1);
+   return result(200,id,"REVOKED",1);
+  });
+ }
+ public Map<String,Object> shifts(Actor a,UUID resourceId,Instant from,Instant to,int limit){
+  a.require("m02:read");
+  if(from==null||to==null||!to.isAfter(from)||Duration.between(from,to).toDays()>31||limit<1||limit>100)throw new Denied("invalid_window");
+  return scoped(a,()->{
+   row(a,"resources",resourceId);
+   var rows=jdbc.queryForList("SELECT id,staff_ref,starts_at,ends_at,array_to_string(qualifications,',') AS quals,source FROM medicuria_schedule.roster_shifts "+
+    "WHERE cell_id=? AND facility_id=? AND resource_id=? AND revoked_at IS NULL AND starts_at<? AND ends_at>? ORDER BY starts_at,id LIMIT ?",
+    a.cell(),a.facility(),resourceId,Timestamp.from(to),Timestamp.from(from),limit);
+   List<Map<String,Object>> items=new ArrayList<>();
+   for(var r:rows){
+    Map<String,Object> m=new LinkedHashMap<>();
+    m.put("id",str(r.get("id")));m.put("staffRef",str(r.get("staff_ref")));
+    m.put("startsAt",((Timestamp)r.get("starts_at")).toInstant().toString());m.put("endsAt",((Timestamp)r.get("ends_at")).toInstant().toString());
+    String q=str(r.get("quals"));m.put("qualifications",q.isEmpty()||q.equals("null")?List.of():List.of(q.split(",")));
+    m.put("source",str(r.get("source")));items.add(m);
+   }
+   Map<String,Object> out=new LinkedHashMap<>();out.put("resourceId",resourceId.toString());out.put("shifts",items);
+   return out;
+  });
+ }
+ /** Appointment override: a clinical-governance decision. Without a configured OverrideGovernance bean every request is refused (fail closed). */
+ public Reply override(Actor a,UUID key,UUID id,OverrideRequest req){
+  a.require("m02:override_request");
+  if(req==null||req.reasonCode()==null||!req.reasonCode().matches("[A-Z][A-Z0-9_]{1,63}"))throw new Denied("invalid_override");
+  return command(a,key,"OVERRIDE",List.of(id,req),()->{
+   var appt=row(a,"appointments",id);v(appt,req.expectedVersion());
+   override.authorize(a,id,req.reasonCode());
+   audit(a,key,"appointment",id,"OVERRIDE_AUTHORIZED",req.expectedVersion());
+   return result(200,id,str(appt.get("status")),req.expectedVersion());
+  });
+ }
+ /** M37 reminder contract: hands a minimum-necessary request (no patient identity) to the ReminderChannel; refused until a channel is connected. */
+ public Reply reminder(Actor a,UUID key,UUID id){
+  a.require("m02:remind");
+  return command(a,key,"REMINDER",id,()->{
+   var appt=row(a,"appointments",id);
+   if(!"CONFIRMED".equals(str(appt.get("status"))))throw new Denied("invalid_transition");
+   var slot=row(a,"slots",(UUID)appt.get("slot_id"));
+   var tz=jdbc.queryForList("SELECT time_zone FROM medicuria_schedule.facility_settings WHERE cell_id=? AND facility_id=?",a.cell(),a.facility());
+   reminders.request(a,new SchedulingPorts.ReminderRequest(id,((Timestamp)slot.get("starts_at")).toInstant(),
+    tz.isEmpty()?null:str(tz.get(0).get("time_zone")),a.cell(),a.facility()));
+   long version=((Number)appt.get("version")).longValue();
+   audit(a,key,"appointment",id,"REMINDER_REQUESTED",version);
+   return result(200,id,"CONFIRMED",version);
+  });
+ }
+}

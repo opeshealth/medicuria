@@ -1,5 +1,5 @@
 {
-  "schema": "synqoria.m27.mortuary.screen-contract.v1",
+  "schema": "medicuria.m27.mortuary.screen-contract.v1",
   "canonicalSource": "registers/canonical-screens.json",
   "acceptance": "source_candidate_not_institutionally_accepted",
   "module": "M27",

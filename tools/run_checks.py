@@ -47,7 +47,7 @@ for label,cmd in checks:
 report={'recorded_utc':datetime.datetime.now(datetime.timezone.utc).isoformat(),
         'scope':'unit/domain/independent in-memory prototypes/draft SQL-static/schema/source/syntax and standalone static Chromium specimens ONLY; real loopback HTTP with injected TEST identity verifier but NO real OIDC, PostgreSQL, Next.js or Expo integration',
         'results':results,'all_passed':all(x['exit_code']==0 for x in results)}
-tag=os.environ.get('SYNQORIA_EVIDENCE_TAG','v090')
+tag=os.environ.get('MEDICURIA_EVIDENCE_TAG','v090')
 if not re.fullmatch(r'v[0-9]{3}',tag):raise SystemExit('Unsafe evidence tag')
 (root/f'evidence/batches/{"P01-P05" if tag in ("v120","v130") else "P01-P04"}-{tag}-checks.json').write_text(json.dumps(report,indent=2)+'\n')
 if not report['all_passed']:raise SystemExit(1)

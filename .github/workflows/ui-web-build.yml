@@ -1,4 +1,4 @@
-name: SYNQORIA UI Next web build verification
+name: Medicuria UI Next web build verification
 on:
   push:
     branches:
@@ -6,6 +6,9 @@ on:
       - work/ui-controls-coverage-2026-11-05
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   web-build:
     runs-on: ubuntu-latest

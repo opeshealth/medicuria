@@ -8,6 +8,9 @@ on:
   pull_request:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   static:
     name: unwired static and contract tests
@@ -24,6 +27,8 @@ jobs:
           java-version: '25'
       - name: Synthetic issuer account picker
         run: python3 tests/synthetic_issuer_account_picker_test.py
+      - name: Synthetic issuer answers while one client is silent
+        run: python3 tests/synthetic_issuer_concurrency_test.py
       - name: Every top-level test is wired or listed
         run: python3 tests/test_every_test_wired.py
       - name: Recovery DDL checks

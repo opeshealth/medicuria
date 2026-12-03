@@ -1,5 +1,5 @@
 BEGIN;
-CREATE OR REPLACE FUNCTION synqoria_schedule.appointment_transition_guard()
+CREATE OR REPLACE FUNCTION medicuria_schedule.appointment_transition_guard()
 RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'm02_appointment_delete_denied' USING ERRCODE='23514';END IF;

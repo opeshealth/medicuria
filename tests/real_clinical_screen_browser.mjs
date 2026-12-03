@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import {mkdirSync,readFileSync,writeFileSync} from "node:fs";
 import {resolve} from "node:path";
 import {chromium} from "playwright";
-const base=process.env.SYNQORIA_UI_BASE_URL||"http://127.0.0.1:3000";
-const folder=process.env.SYNQORIA_REAL_UI_EVIDENCE||"/tmp/synqoria-real-screen-evidence";
+const base=process.env.MEDICURIA_UI_BASE_URL||"http://127.0.0.1:3000";
+const folder=process.env.MEDICURIA_REAL_UI_EVIDENCE||"/tmp/medicuria-real-screen-evidence";
 mkdirSync(folder,{recursive:true});
 const screens=["G-S03","G-S06","G-S10","G-S11","G-S12","M01-S01","M01-S03","M03-S01","M03-S03","M03-S04","M03-S05","M04-S02","M05-S01","M05-S04","M05-S05","M06-S02","M06-S03","M06-S04","M06-S05"];
 // Registry completeness belongs to the canonical register, not a user-facing table.
@@ -20,7 +20,7 @@ for(const screen of canonical){
 }
 const errors=[],samples=[],views=[],scopeRefusals=[];
 let apiChecks=0,verifiedRedirects=0;
-const browser=await chromium.launch({headless:true,args:["--no-sandbox"],...(process.env.SYNQORIA_CHROMIUM_EXECUTABLE?{executablePath:process.env.SYNQORIA_CHROMIUM_EXECUTABLE}:{})});
+const browser=await chromium.launch({headless:true,args:["--no-sandbox"],...(process.env.MEDICURIA_CHROMIUM_EXECUTABLE?{executablePath:process.env.MEDICURIA_CHROMIUM_EXECUTABLE}:{})});
 const patient="44444444-4444-4444-8444-444444444444",caseId="55555555-5555-4555-8555-555555555555";
 try{
  const api=[
@@ -59,7 +59,7 @@ try{
    await mock("**/api/beds/proxy/encounter-worklist-patient/*",{items:[{patientId:patient,encounterId:caseId,stage:"ACTIVE",revision:1,startedAt:null,updatedAt:"2026-11-09T10:00:00Z"}],nextAfter:null});
    await mock("**/note-index",{
     resource:"note-index",patientId:patient,encounterId:caseId,
-    data:{notes:[{id:"66666666-6666-4666-8666-666666666666",status:"SIGNED",title:"Synthetic note",confidential:false}],nextId:null}
+    data:{notes:[{id:"66666666-6666-4666-8666-666666666666",status:"SIGNED",title:"Synthetic note",confidential:false,parent:null}],nextId:null}
    });
    if(screen==="M03-S03"||screen==="M03-S04")await mock("**/api/clinical/triage/facility-queue*",{items:[{patientId:patient,caseId,stage:"WAITING",revision:1,station:null,assignee:null,arrivedAt:"2026-11-09T10:00:00Z",paused:false,safetyHold:false,manualEscalation:false}],truncated:false});
    try{
@@ -182,11 +182,11 @@ try{
      await page.getByLabel("Language").selectOption("fr");
      await page.getByLabel("Contraste").selectOption("high");
      await page.getByRole("button",{name:"Enregistrer les préférences"}).click();
-     const stored=await page.evaluate(()=>window.localStorage.getItem("synqoria.ui.preferences.v1"));
+     const stored=await page.evaluate(()=>window.localStorage.getItem("medicuria.ui.preferences.v1"));
      if(!stored||!stored.includes('"contrast":"high"')||stored.includes("Bearer")||stored.length>512)errors.push({screen,width,issue:"unsafe preferences storage"});
      await page.reload();
      if(await page.getByLabel("Contraste").inputValue()!=="high")errors.push({screen,width,issue:"preferences failed persistence"});
-     if(await page.locator("html").getAttribute("data-synqoria-contrast")!=="high")errors.push({screen,width,issue:"contrast not applied"});
+     if(await page.locator("html").getAttribute("data-medicuria-contrast")!=="high")errors.push({screen,width,issue:"contrast not applied"});
     }
     views.push({screen,width,...bounds});
    }catch(e){errors.push({screen,width,issue:String(e).slice(0,450)});}

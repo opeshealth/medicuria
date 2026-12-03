@@ -2,7 +2,7 @@
 """Prepare precise UTF-8 source delta relative to verified parent archive for GitHub API transfer."""
 import zipfile,hashlib,json,base64
 from pathlib import Path
-R=Path(__file__).resolve().parents[1];PARENT=Path('/mnt/data/SYNQORIA_v0.62.0_P07_23BATCH_cumulative.zip')
+R=Path(__file__).resolve().parents[1];PARENT=Path('/mnt/data/MEDICURIA_v0.62.0_P07_23BATCH_cumulative.zip')
 parts=[];names=[]
 with zipfile.ZipFile(PARENT) as z:
  old=json.loads(z.read('manifest.sha256.json'))['files']
@@ -29,7 +29,7 @@ for entry in parts:
  current.append(entry);size+=raw
 if current:chunks.append(current)
 for i,c in enumerate(chunks):
- file=Path(f'/mnt/data/SYNQORIA_V630_GITHUB_BRIDGE_{i:02d}.json')
+ file=Path(f'/mnt/data/MEDICURIA_V630_GITHUB_BRIDGE_{i:02d}.json')
  file.write_text(json.dumps({'version':'0.63.0','total':len(chunks),'entries':c},ensure_ascii=False,separators=(',',':')))
  print('BRIDGE',i,len(c),'size',file.stat().st_size)
-Path('/mnt/data/SYNQORIA_v0.63.0_GITHUB_PATCH_INDEX.json').write_text(json.dumps({'count':len(names),'files':names,'chunks':len(chunks)},indent=2))
+Path('/mnt/data/MEDICURIA_v0.63.0_GITHUB_PATCH_INDEX.json').write_text(json.dumps({'count':len(names),'files':names,'chunks':len(chunks)},indent=2))

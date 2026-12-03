@@ -20,7 +20,7 @@ test('P02-B0049 foreground reauthorization denies stale, offline, revoked and wr
 });
 test('P02-B0050 device notifications never contain patient or appointment data',()=>{
  for(const locale of ['en','fr'])for(const kind of ['new-task','appointment-update','access-expired','sync-review']){
-  const n=privacyNotification(kind,locale);assert.equal(n.title,'SYNQORIA');assert.deepEqual(n.data,{});assert.equal(n.containsClinicalData,false);assert.ok(n.body.length>15);
+  const n=privacyNotification(kind,locale);assert.equal(n.title,'Medicuria');assert.deepEqual(n.data,{});assert.equal(n.containsClinicalData,false);assert.ok(n.body.length>15);
   assert.equal(/patient name|diagnosis|medical record|nom du patient/i.test(n.body),false);
  }
  assert.equal(privacyNotification('patient_123','en'),null);assert.equal(privacyNotification('__proto__','en'),null);

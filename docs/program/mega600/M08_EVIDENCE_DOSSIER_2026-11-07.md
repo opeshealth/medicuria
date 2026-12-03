@@ -32,7 +32,7 @@ Machine-readable matrix: `registers/mega600/M08.json` (validated by `tests/test_
 | DOC-M08-08 | Repeat prescription review |
 
 ## 3. Forensic recovery results (`registers/mega600/recovery-scan.json`, reproducible with `tools/mega600/recovery_scan.py --baseline 3eb2894`)
-Searched: 3195 tracked paths (3179 text files read), **3215 distinct paths that ever existed on any of 161 refs** (including every pull-request head), the tracked archive `evidence/seed/SYNQORIA_Baseline_v0.1.0.zip` (21 members: authority documents and READMEs only) and the quarantined history under `docs/archive` and `docs/recovery`.
+Searched: 3195 tracked paths (3179 text files read), **3215 distinct paths that ever existed on any of 161 refs** (including every pull-request head), the tracked archive `evidence/seed/MEDICURIA_Baseline_v0.1.0.zip` (21 members: authority documents and READMEs only) and the quarantined history under `docs/archive` and `docs/recovery`.
 Capability words searched: prescribing, prescription, medication order, medication reconciliation.
 * Path names matching: 0. History-only paths matching: 0. Archive members matching: 0.
 * Content hits by context: domain_code 1, spec_or_record 20, tooling_or_test_reference 4, ui_or_catalog_reference 17.
@@ -40,7 +40,7 @@ Capability words searched: prescribing, prescription, medication order, medicati
 
 | Path | Word | Owning context |
 |---|---|---|
-| `services/clinical-content-core/src/main/java/org/synqoria/content/FormularyService.java` | prescription | M30 |
+| `services/clinical-content-core/src/main/java/org/medicuria/content/FormularyService.java` | prescription | M30 |
 
 **Finding:** no dedicated M08 implementation exists in this repository's object database. This does not prove it was never built: private branches, other machines, other repositories and unpushed work are outside this scan. **Question for the integration lead:** does any other repository, archive or chat checkpoint hold M08 source that should be recovered and compared before anything is authorised?
 

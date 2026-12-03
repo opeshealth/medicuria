@@ -1,4 +1,5 @@
-COMMAND ["java", "-ea", "-cp", "/tmp/synqoria-v280-classes", "org.synqoria.scheduling.AppointmentCommandFingerprintTest"]
+Historical transcription. Original Git blob 32d198ac94ebd361e7f29b69e946d35088a220a5. See evidence/ARCHIVE.md.
+COMMAND ["java", "-ea", "-cp", "/tmp/former-product-v280-classes", "org.former-product.scheduling.AppointmentCommandFingerprintTest"]
 EXIT_CODE 0
 PASS P06-B0005 7 stable scoped command fingerprint assertions (unit)
 

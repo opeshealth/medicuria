@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 
@@ -109,8 +110,8 @@ public final class Issuer {
     long now = Instant.now().getEpochSecond();
     List<String> ps = new ArrayList<>();
     for (String v : perms) ps.add(q(v));
-    return sign("{\"alg\":\"RS256\",\"typ\":\"JWT\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":[" + q(aud) + "],\"sub\":" + q(sub) + ",\"synqoria_cell\":" + q(cell) + ",\"synqoria_facility\":" + q(facility)
-        + ",\"synqoria_permissions\":[" + String.join(",", ps) + "],\"synqoria_grant_expires\":" + (now + 600) + ",\"synqoria_grant_revision\":1,\"jti\":" + q(jti())
+    return sign("{\"alg\":\"RS256\",\"typ\":\"JWT\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":[" + q(aud) + "],\"sub\":" + q(sub) + ",\"medicuria_cell\":" + q(cell) + ",\"medicuria_facility\":" + q(facility)
+        + ",\"medicuria_permissions\":[" + String.join(",", ps) + "],\"medicuria_grant_expires\":" + (now + 600) + ",\"medicuria_grant_revision\":1,\"jti\":" + q(jti())
         + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + (now + 900) + ",\"auth_time\":" + now + ",\"synthetic\":true}");
   }
   /** A token for exactly one service, in that service's own claim contract. The claims come from the issuer's persona file, never from the request. */
@@ -141,9 +142,9 @@ public final class Issuer {
     };
     StringBuilder html = new StringBuilder("""
       <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-      <title>SYNQORIA · Demo sign-in / Connexion de démonstration</title>
+      <title>Medicuria · Demo sign-in / Connexion de démonstration</title>
       <style>*{box-sizing:border-box}body{margin:0;background:#f7f5f0;color:#172b4d;font:20px/1.5 system-ui,sans-serif}main{max-width:1200px;margin:auto;padding:48px 24px}h1{font-size:34px;line-height:1.2;margin:12px 0 16px;font-weight:650}h2{font-size:24px;margin:0 0 20px}p{margin:8px 0}.brand{font-weight:700;letter-spacing:.06em;color:#073656}.notice{padding:20px 24px;border:1px solid #a8b3bb;border-radius:8px;background:#fff;margin:28px 0}.accounts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}form{margin:0;min-width:0}.account{font:inherit;color:#172b4d;background:#fff;border:1px solid #9daab3;border-radius:8px;padding:24px;text-align:left;width:100%;min-height:160px;cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;gap:8px;overflow-wrap:anywhere}.account strong{font-size:20px;color:#073656;font-weight:650}.account .fr{color:#475569}.account .scope{font-size:20px;margin-top:8px}.account:hover{border-color:#073656}.account:focus-visible,summary:focus-visible{outline:3px solid #1664d4;outline-offset:4px}details{margin-top:32px;border-top:1px solid #cbd2d5;padding-top:24px}summary{font-size:20px;cursor:pointer;min-height:48px;padding:8px 0}details .accounts{margin-top:20px}.other{min-height:96px}footer{margin-top:32px;color:#475569}footer p{font-size:20px}@media(max-width:600px){main{padding:28px 16px}h1{font-size:30px}.account{padding:20px;min-height:140px}.notice{padding:20px}}</style></head><body><main>
-      <p class="brand">SYNQORIA</p><h1>Choose your demo workspace<br><span lang="fr">Choisissez votre espace de démonstration</span></h1>
+      <p class="brand">Medicuria</p><h1>Choose your demo workspace<br><span lang="fr">Choisissez votre espace de démonstration</span></h1>
       <div class="notice" role="note"><strong>SYNTHETIC TEST SIGN-IN · DEMONSTRATION ONLY</strong><p>No real identities or patient data. Choose an existing synthetic account; its permissions remain unchanged.</p><p lang="fr">Aucune identité ni donnée patient réelle. Choisissez un compte fictif existant ; ses autorisations restent inchangées.</p></div>
       <section aria-labelledby="featured-heading"><h2 id="featured-heading">Work accounts / <span lang="fr">Comptes de travail</span></h2><div class="accounts">
       """);
@@ -244,7 +245,7 @@ public final class Issuer {
     }
     ServiceClient client = id == null ? null : serviceClients.get(id);
     if (client == null || !same(secret, client.secret)) { json(x, 401, "{\"error\":\"invalid_client\"}"); return; }
-    if (!client.aud.equals(f.get("audience")) || !client.facility.equals(f.get("synqoria_facility"))) { json(x, 400, "{\"error\":\"invalid_target\"}"); return; }
+    if (!client.aud.equals(f.get("audience")) || !client.facility.equals(f.get("medicuria_facility"))) { json(x, 400, "{\"error\":\"invalid_target\"}"); return; }
     String sub = client.sub != null ? client.sub : UUID.nameUUIDFromBytes(client.id.getBytes(StandardCharsets.UTF_8)).toString();
     String token = platform(client.aud, sub, client.cell, client.facility, client.perms);
     json(x, 200, "{\"access_token\":" + q(token) + ",\"token_type\":\"Bearer\",\"expires_in\":900}");
@@ -263,8 +264,16 @@ public final class Issuer {
     } catch (Exception e) { json(x, 500, "{\"error\":\"server_error\"}"); }
   }
 
+  /** One thread per exchange. The default executor serves every connection on one thread, so a browser preconnect that sends no request blocked discovery for all services. */
+  private static HttpsServer listen(int port, SSLContext tls) throws IOException {
+    HttpsServer server = HttpsServer.create(new InetSocketAddress(port), 0);
+    server.setHttpsConfigurator(new HttpsConfigurator(tls));
+    server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
+    return server;
+  }
+
   public static void main(String[] args) throws Exception {
-    String dir = "/run/synqoria/";
+    String dir = "/run/medicuria/";
     issuer = read(dir + "issuer_url");
     kid = read(dir + "jwk_kid");
     clientId = read(dir + "client_id");
@@ -300,8 +309,7 @@ public final class Issuer {
         + "\"grant_types_supported\":[\"authorization_code\",\"urn:ietf:params:oauth:grant-type:token-exchange\",\"client_credentials\"],\"authorization_endpoint\":" + q(issuer + "/authorize") + ",\"token_endpoint\":" + q(issuer + "/token") + "}";
     String jwks = "{\"keys\":[{\"kty\":\"RSA\",\"use\":\"sig\",\"alg\":\"RS256\",\"kid\":" + q(kid) + ",\"e\":\"AQAB\",\"n\":" + q(read(dir + "jwk_n")) + "}]}";
 
-    HttpsServer server = HttpsServer.create(new InetSocketAddress(443), 0);
-    server.setHttpsConfigurator(new HttpsConfigurator(tls));
+    HttpsServer server = listen(443, tls);
     server.createContext("/.well-known/openid-configuration", x -> json(x, 200, discovery));
     server.createContext("/jwks", x -> json(x, 200, jwks));
     server.createContext("/healthz", x -> json(x, 200, "{\"status\":\"ok\",\"synthetic\":true}"));

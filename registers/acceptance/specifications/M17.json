@@ -1,11 +1,11 @@
 {
-  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "schemaVersion": "medicuria.extracted-module-spec.v1",
   "moduleId": "M17",
   "name": "Specialty clinical packages",
   "owner": "claude_newest",
   "originalRequirementsSource": [
-    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+    "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+    "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
   ],
   "screenIds": [
     "M17-S01",
@@ -43,7 +43,7 @@
       "kind": "domain_lifecycle",
       "description": "registered → assessed → treatment/follow-up → closed; specialty-specific protocols and records",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 334,
         "verbatim": "| M17 | Specialty clinical packages | Specialty leads / core extensions | B | registered → assessed → treatment/follow-up → closed; specialty-specific protocols and records |"
       },
@@ -55,7 +55,7 @@
       "kind": "role_scope",
       "description": "Eligible personas: **Specialty clinician; specialty nurse**. Navigation icon: **Stethoscope**. Screens: **28**.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 731,
         "verbatim": "Eligible personas: **Specialty clinician; specialty nurse**. Navigation icon: **Stethoscope**. Screens: **28**."
       },
@@ -67,7 +67,7 @@
       "kind": "workflow",
       "description": "Workflow: Use specialty workspace to enrol, assess, document treatment and review; shared orders remain owned by prescribing, laboratory and imaging modules.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 733,
         "verbatim": "Workflow: Use specialty workspace to enrol, assess, document treatment and review; shared orders remain owned by prescribing, laboratory and imaging modules."
       },
@@ -79,7 +79,7 @@
       "kind": "screen_fields",
       "description": "Specialty service worklist: Service, patients, visit type, due follow-up and responsible clinician",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 737,
         "verbatim": "| M17-S01 | Specialty service worklist | L | Service, patients, visit type, due follow-up and responsible clinician | Open specialty episode |"
       },
@@ -92,7 +92,7 @@
       "kind": "screen_primary_action",
       "description": "Specialty service worklist: Open specialty episode",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 737,
         "verbatim": "| M17-S01 | Specialty service worklist | L | Service, patients, visit type, due follow-up and responsible clinician | Open specialty episode |"
       },
@@ -105,7 +105,7 @@
       "kind": "screen_fields",
       "description": "Specialty episode enrolment: Specialty, referral, episode dates, team and approved pathway",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 738,
         "verbatim": "| M17-S02 | Specialty episode enrolment | F | Specialty, referral, episode dates, team and approved pathway | Enrol patient |"
       },
@@ -118,7 +118,7 @@
       "kind": "screen_primary_action",
       "description": "Specialty episode enrolment: Enrol patient",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 738,
         "verbatim": "| M17-S02 | Specialty episode enrolment | F | Specialty, referral, episode dates, team and approved pathway | Enrol patient |"
       },
@@ -131,7 +131,7 @@
       "kind": "screen_fields",
       "description": "Specialty longitudinal overview: Episode, assessments, shared orders, outcomes and follow-up",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 739,
         "verbatim": "| M17-S03 | Specialty longitudinal overview | D | Episode, assessments, shared orders, outcomes and follow-up | Open specialty assessment |"
       },
@@ -144,7 +144,7 @@
       "kind": "screen_primary_action",
       "description": "Specialty longitudinal overview: Open specialty assessment",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 739,
         "verbatim": "| M17-S03 | Specialty longitudinal overview | D | Episode, assessments, shared orders, outcomes and follow-up | Open specialty assessment |"
       },
@@ -157,7 +157,7 @@
       "kind": "screen_fields",
       "description": "Specialty outcome and closure: Outcome measures, transfer, follow-up and closure reason",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 740,
         "verbatim": "| M17-S04 | Specialty outcome and closure | F | Outcome measures, transfer, follow-up and closure reason | Close specialty episode |"
       },
@@ -170,7 +170,7 @@
       "kind": "screen_primary_action",
       "description": "Specialty outcome and closure: Close specialty episode",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 740,
         "verbatim": "| M17-S04 | Specialty outcome and closure | F | Outcome measures, transfer, follow-up and closure reason | Close specialty episode |"
       },
@@ -183,7 +183,7 @@
       "kind": "ux_acceptance",
       "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1193,
         "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
       },
@@ -196,7 +196,7 @@
       "kind": "ux_acceptance",
       "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1194,
         "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
       },
@@ -209,7 +209,7 @@
       "kind": "ux_acceptance",
       "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1195,
         "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
       },
@@ -222,7 +222,7 @@
       "kind": "ux_acceptance",
       "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1196,
         "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
       },
@@ -235,7 +235,7 @@
       "kind": "ux_acceptance",
       "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1197,
         "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
       },
@@ -248,7 +248,7 @@
       "kind": "ux_acceptance",
       "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1198,
         "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
       },
@@ -261,7 +261,7 @@
       "kind": "ux_acceptance",
       "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1199,
         "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
       },
@@ -274,7 +274,7 @@
       "kind": "ux_acceptance",
       "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1200,
         "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
       },
@@ -287,7 +287,7 @@
       "kind": "ux_acceptance",
       "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1201,
         "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
       },
@@ -300,7 +300,7 @@
       "kind": "ux_acceptance",
       "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1202,
         "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
       },
@@ -313,7 +313,7 @@
       "kind": "screen_fields",
       "description": "Obstetrics and gynecology assessment: pregnancy episode, dating source, obstetric history, antenatal observations and approved care pathway",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 741,
         "verbatim": "| M17-P01-S01 | Obstetrics and gynecology assessment | F | pregnancy episode, dating source, obstetric history, antenatal observations and approved care pathway | Save specialty assessment |"
       },
@@ -326,7 +326,7 @@
       "kind": "screen_primary_action",
       "description": "Obstetrics and gynecology assessment: Save specialty assessment",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 741,
         "verbatim": "| M17-P01-S01 | Obstetrics and gynecology assessment | F | pregnancy episode, dating source, obstetric history, antenatal observations and approved care pathway | Save specialty assessment |"
       },
@@ -339,7 +339,7 @@
       "kind": "screen_fields",
       "description": "Obstetrics and gynecology treatment record: maternal and fetal observations, labour events or gynecologic procedure, team and timing",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 742,
         "verbatim": "| M17-P01-S02 | Obstetrics and gynecology treatment record | F | maternal and fetal observations, labour events or gynecologic procedure, team and timing | Submit reviewed specialty record |"
       },
@@ -352,7 +352,7 @@
       "kind": "screen_primary_action",
       "description": "Obstetrics and gynecology treatment record: Submit reviewed specialty record",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 742,
         "verbatim": "| M17-P01-S02 | Obstetrics and gynecology treatment record | F | maternal and fetal observations, labour events or gynecologic procedure, team and timing | Submit reviewed specialty record |"
       },
@@ -365,7 +365,7 @@
       "kind": "screen_fields",
       "description": "Obstetrics and gynecology follow-up: postnatal or gynecologic outcomes, newborn link where applicable, follow-up and escalation",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 743,
         "verbatim": "| M17-P01-S03 | Obstetrics and gynecology follow-up | F | postnatal or gynecologic outcomes, newborn link where applicable, follow-up and escalation | Record specialty follow-up |"
       },
@@ -378,7 +378,7 @@
       "kind": "screen_primary_action",
       "description": "Obstetrics and gynecology follow-up: Record specialty follow-up",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 743,
         "verbatim": "| M17-P01-S03 | Obstetrics and gynecology follow-up | F | postnatal or gynecologic outcomes, newborn link where applicable, follow-up and escalation | Record specialty follow-up |"
       },
@@ -391,7 +391,7 @@
       "kind": "screen_fields",
       "description": "Pediatrics and neonatology assessment: guardian authority, birth history, age calculation, growth measurements and approved charts",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 744,
         "verbatim": "| M17-P02-S01 | Pediatrics and neonatology assessment | F | guardian authority, birth history, age calculation, growth measurements and approved charts | Save specialty assessment |"
       },
@@ -404,7 +404,7 @@
       "kind": "screen_primary_action",
       "description": "Pediatrics and neonatology assessment: Save specialty assessment",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 744,
         "verbatim": "| M17-P02-S01 | Pediatrics and neonatology assessment | F | guardian authority, birth history, age calculation, growth measurements and approved charts | Save specialty assessment |"
       },
@@ -417,7 +417,7 @@
       "kind": "screen_fields",
       "description": "Pediatrics and neonatology treatment record: weight source and time, feeding, development, neonatal observations and shared treatment orders",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 745,
         "verbatim": "| M17-P02-S02 | Pediatrics and neonatology treatment record | F | weight source and time, feeding, development, neonatal observations and shared treatment orders | Submit reviewed specialty record |"
       },
@@ -430,7 +430,7 @@
       "kind": "screen_primary_action",
       "description": "Pediatrics and neonatology treatment record: Submit reviewed specialty record",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 745,
         "verbatim": "| M17-P02-S02 | Pediatrics and neonatology treatment record | F | weight source and time, feeding, development, neonatal observations and shared treatment orders | Submit reviewed specialty record |"
       },
@@ -443,7 +443,7 @@
       "kind": "screen_fields",
       "description": "Pediatrics and neonatology follow-up: growth trend, immunization record sources, developmental follow-up and guardian instructions",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 746,
         "verbatim": "| M17-P02-S03 | Pediatrics and neonatology follow-up | F | growth trend, immunization record sources, developmental follow-up and guardian instructions | Record specialty follow-up |"
       },
@@ -456,7 +456,7 @@
       "kind": "screen_primary_action",
       "description": "Pediatrics and neonatology follow-up: Record specialty follow-up",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 746,
         "verbatim": "| M17-P02-S03 | Pediatrics and neonatology follow-up | F | growth trend, immunization record sources, developmental follow-up and guardian instructions | Record specialty follow-up |"
       },
@@ -469,7 +469,7 @@
       "kind": "screen_fields",
       "description": "Cardiology assessment: cardiac history, symptoms, observations, investigations and approved assessments",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 747,
         "verbatim": "| M17-P03-S01 | Cardiology assessment | F | cardiac history, symptoms, observations, investigations and approved assessments | Save specialty assessment |"
       },
@@ -482,7 +482,7 @@
       "kind": "screen_primary_action",
       "description": "Cardiology assessment: Save specialty assessment",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 747,
         "verbatim": "| M17-P03-S01 | Cardiology assessment | F | cardiac history, symptoms, observations, investigations and approved assessments | Save specialty assessment |"
       },
@@ -495,7 +495,7 @@
       "kind": "screen_fields",
       "description": "Cardiology treatment record: ECG or study references, procedure details, shared orders and monitoring",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 748,
         "verbatim": "| M17-P03-S02 | Cardiology treatment record | F | ECG or study references, procedure details, shared orders and monitoring | Submit reviewed specialty record |"
       },
@@ -508,7 +508,7 @@
       "kind": "screen_primary_action",
       "description": "Cardiology treatment record: Submit reviewed specialty record",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 748,
         "verbatim": "| M17-P03-S02 | Cardiology treatment record | F | ECG or study references, procedure details, shared orders and monitoring | Submit reviewed specialty record |"
       },
@@ -521,7 +521,7 @@
       "kind": "screen_fields",
       "description": "Cardiology follow-up: symptoms, outcomes, monitoring plan and follow-up",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 749,
         "verbatim": "| M17-P03-S03 | Cardiology follow-up | F | symptoms, outcomes, monitoring plan and follow-up | Record specialty follow-up |"
       },
@@ -534,7 +534,7 @@
       "kind": "screen_primary_action",
       "description": "Cardiology follow-up: Record specialty follow-up",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 749,
         "verbatim": "| M17-P03-S03 | Cardiology follow-up | F | symptoms, outcomes, monitoring plan and follow-up | Record specialty follow-up |"
       },
@@ -547,7 +547,7 @@
       "kind": "screen_fields",
       "description": "Dentistry assessment: tooth notation system, odontogram, history, findings and consent",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 750,
         "verbatim": "| M17-P04-S01 | Dentistry assessment | F | tooth notation system, odontogram, history, findings and consent | Save specialty assessment |"
       },
@@ -560,7 +560,7 @@
       "kind": "screen_primary_action",
       "description": "Dentistry assessment: Save specialty assessment",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 750,
         "verbatim": "| M17-P04-S01 | Dentistry assessment | F | tooth notation system, odontogram, history, findings and consent | Save specialty assessment |"
       },
@@ -573,7 +573,7 @@
       "kind": "screen_fields",
       "description": "Dentistry treatment record: tooth or surface, procedure, materials, local anesthesia reference and team",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 751,
         "verbatim": "| M17-P04-S02 | Dentistry treatment record | F | tooth or surface, procedure, materials, local anesthesia reference and team | Submit reviewed specialty record |"
       },
@@ -586,7 +586,7 @@
       "kind": "screen_primary_action",
       "description": "Dentistry treatment record: Submit reviewed specialty record",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 751,
         "verbatim": "| M17-P04-S02 | Dentistry treatment record | F | tooth or surface, procedure, materials, local anesthesia reference and team | Submit reviewed specialty record |"
       },
@@ -599,7 +599,7 @@
       "kind": "screen_fields",
       "description": "Dentistry follow-up: healing, complications, hygiene advice and recall",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 752,
         "verbatim": "| M17-P04-S03 | Dentistry follow-up | F | healing, complications, hygiene advice and recall | Record specialty follow-up |"
       },
@@ -612,7 +612,7 @@
       "kind": "screen_primary_action",
       "description": "Dentistry follow-up: Record specialty follow-up",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 752,
         "verbatim": "| M17-P04-S03 | Dentistry follow-up | F | healing, complications, hygiene advice and recall | Record specialty follow-up |"
       },
@@ -625,7 +625,7 @@
       "kind": "screen_fields",
       "description": "Dermatology assessment: lesion location, findings, image consent, history and diagnosis",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 753,
         "verbatim": "| M17-P05-S01 | Dermatology assessment | F | lesion location, findings, image consent, history and diagnosis | Save specialty assessment |"
       },
@@ -638,7 +638,7 @@
       "kind": "screen_primary_action",
       "description": "Dermatology assessment: Save specialty assessment",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 753,
         "verbatim": "| M17-P05-S01 | Dermatology assessment | F | lesion location, findings, image consent, history and diagnosis | Save specialty assessment |"
       },
@@ -651,7 +651,7 @@
       "kind": "screen_fields",
       "description": "Dermatology treatment record: procedure, specimen link, shared orders and treatment record",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 754,
         "verbatim": "| M17-P05-S02 | Dermatology treatment record | F | procedure, specimen link, shared orders and treatment record | Submit reviewed specialty record |"
       },
@@ -664,7 +664,7 @@
       "kind": "screen_primary_action",
       "description": "Dermatology treatment record: Submit reviewed specialty record",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 754,
         "verbatim": "| M17-P05-S02 | Dermatology treatment record | F | procedure, specimen link, shared orders and treatment record | Submit reviewed specialty record |"
       },
@@ -677,7 +677,7 @@
       "kind": "screen_fields",
       "description": "Dermatology follow-up: lesion changes, treatment response, images with consent and follow-up",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 755,
         "verbatim": "| M17-P05-S03 | Dermatology follow-up | F | lesion changes, treatment response, images with consent and follow-up | Record specialty follow-up |"
       },
@@ -690,7 +690,7 @@
       "kind": "screen_primary_action",
       "description": "Dermatology follow-up: Record specialty follow-up",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 755,
         "verbatim": "| M17-P05-S03 | Dermatology follow-up | F | lesion changes, treatment response, images with consent and follow-up | Record specialty follow-up |"
       },
@@ -703,7 +703,7 @@
       "kind": "screen_fields",
       "description": "Endocrinology and chronic disease assessment: condition, longitudinal markers, relevant observations and risk assessment",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 756,
         "verbatim": "| M17-P06-S01 | Endocrinology and chronic disease assessment | F | condition, longitudinal markers, relevant observations and risk assessment | Save specialty assessment |"
       },
@@ -716,7 +716,7 @@
       "kind": "screen_primary_action",
       "description": "Endocrinology and chronic disease assessment: Save specialty assessment",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 756,
         "verbatim": "| M17-P06-S01 | Endocrinology and chronic disease assessment | F | condition, longitudinal markers, relevant observations and risk assessment | Save specialty assessment |"
       },
@@ -729,7 +729,7 @@
       "kind": "screen_fields",
       "description": "Endocrinology and chronic disease treatment record: agreed goals, shared medication orders, education and monitoring",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 757,
         "verbatim": "| M17-P06-S02 | Endocrinology and chronic disease treatment record | F | agreed goals, shared medication orders, education and monitoring | Submit reviewed specialty record |"
       },
@@ -742,7 +742,7 @@
       "kind": "screen_primary_action",
       "description": "Endocrinology and chronic disease treatment record: Submit reviewed specialty record",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 757,
         "verbatim": "| M17-P06-S02 | Endocrinology and chronic disease treatment record | F | agreed goals, shared medication orders, education and monitoring | Submit reviewed specialty record |"
       },
@@ -755,7 +755,7 @@
       "kind": "screen_fields",
       "description": "Endocrinology and chronic disease follow-up: trends, adherence discussion, complications and follow-up",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 758,
         "verbatim": "| M17-P06-S03 | Endocrinology and chronic disease follow-up | F | trends, adherence discussion, complications and follow-up | Record specialty follow-up |"
       },
@@ -768,7 +768,7 @@
       "kind": "screen_primary_action",
       "description": "Endocrinology and chronic disease follow-up: Record specialty follow-up",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 758,
         "verbatim": "| M17-P06-S03 | Endocrinology and chronic disease follow-up | F | trends, adherence discussion, complications and follow-up | Record specialty follow-up |"
       },
@@ -781,7 +781,7 @@
       "kind": "screen_fields",
       "description": "Oncology assessment: diagnostic evidence, pathology, stage source, multidisciplinary decision and protocol",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 759,
         "verbatim": "| M17-P07-S01 | Oncology assessment | F | diagnostic evidence, pathology, stage source, multidisciplinary decision and protocol | Save specialty assessment |"
       },
@@ -794,7 +794,7 @@
       "kind": "screen_primary_action",
       "description": "Oncology assessment: Save specialty assessment",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 759,
         "verbatim": "| M17-P07-S01 | Oncology assessment | F | diagnostic evidence, pathology, stage source, multidisciplinary decision and protocol | Save specialty assessment |"
       },
@@ -807,7 +807,7 @@
       "kind": "screen_fields",
       "description": "Oncology treatment record: approved regimen reference, cycle, prerequisites, independent checks and shared orders",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 760,
         "verbatim": "| M17-P07-S02 | Oncology treatment record | F | approved regimen reference, cycle, prerequisites, independent checks and shared orders | Submit reviewed specialty record |"
       },
@@ -820,7 +820,7 @@
       "kind": "screen_primary_action",
       "description": "Oncology treatment record: Submit reviewed specialty record",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 760,
         "verbatim": "| M17-P07-S02 | Oncology treatment record | F | approved regimen reference, cycle, prerequisites, independent checks and shared orders | Submit reviewed specialty record |"
       },
@@ -833,7 +833,7 @@
       "kind": "screen_fields",
       "description": "Oncology follow-up: response criteria, toxicity assessment, supportive care and follow-up",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 761,
         "verbatim": "| M17-P07-S03 | Oncology follow-up | F | response criteria, toxicity assessment, supportive care and follow-up | Record specialty follow-up |"
       },
@@ -846,7 +846,7 @@
       "kind": "screen_primary_action",
       "description": "Oncology follow-up: Record specialty follow-up",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 761,
         "verbatim": "| M17-P07-S03 | Oncology follow-up | F | response criteria, toxicity assessment, supportive care and follow-up | Record specialty follow-up |"
       },
@@ -859,7 +859,7 @@
       "kind": "screen_fields",
       "description": "Rehabilitation assessment: functional status, approved assessment scales, goals and precautions",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 762,
         "verbatim": "| M17-P08-S01 | Rehabilitation assessment | F | functional status, approved assessment scales, goals and precautions | Save specialty assessment |"
       },
@@ -872,7 +872,7 @@
       "kind": "screen_primary_action",
       "description": "Rehabilitation assessment: Save specialty assessment",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 762,
         "verbatim": "| M17-P08-S01 | Rehabilitation assessment | F | functional status, approved assessment scales, goals and precautions | Save specialty assessment |"
       },
@@ -885,7 +885,7 @@
       "kind": "screen_fields",
       "description": "Rehabilitation treatment record: session plan, intervention, assistance, tolerance and therapist",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 763,
         "verbatim": "| M17-P08-S02 | Rehabilitation treatment record | F | session plan, intervention, assistance, tolerance and therapist | Submit reviewed specialty record |"
       },
@@ -898,7 +898,7 @@
       "kind": "screen_primary_action",
       "description": "Rehabilitation treatment record: Submit reviewed specialty record",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 763,
         "verbatim": "| M17-P08-S02 | Rehabilitation treatment record | F | session plan, intervention, assistance, tolerance and therapist | Submit reviewed specialty record |"
       },
@@ -911,7 +911,7 @@
       "kind": "screen_fields",
       "description": "Rehabilitation follow-up: functional change, goals, aids, home plan and discharge readiness",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 764,
         "verbatim": "| M17-P08-S03 | Rehabilitation follow-up | F | functional change, goals, aids, home plan and discharge readiness | Record specialty follow-up |"
       },
@@ -924,7 +924,7 @@
       "kind": "screen_primary_action",
       "description": "Rehabilitation follow-up: Record specialty follow-up",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 764,
         "verbatim": "| M17-P08-S03 | Rehabilitation follow-up | F | functional change, goals, aids, home plan and discharge readiness | Record specialty follow-up |"
       },

@@ -16,6 +16,9 @@ on:
       - '.github/workflows/m32-privacy-client-ci.yml'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   client-real-http:
     runs-on: ubuntu-latest
@@ -39,10 +42,10 @@ jobs:
       - name: Client against real privacy-core
         working-directory: services/privacy-client
         env:
-          SYNQORIA_PRIVACY_CLIENT_PG_TEST: '1'
-          SYNQORIA_PRIVACY_CLIENT_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m32_client_ci
-          SYNQORIA_PRIVACY_CLIENT_TEST_ADMIN_USER: postgres
-          SYNQORIA_PRIVACY_CLIENT_TEST_ADMIN_PASSWORD: m32-client-admin
+          MEDICURIA_PRIVACY_CLIENT_PG_TEST: '1'
+          MEDICURIA_PRIVACY_CLIENT_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m32_client_ci
+          MEDICURIA_PRIVACY_CLIENT_TEST_ADMIN_USER: postgres
+          MEDICURIA_PRIVACY_CLIENT_TEST_ADMIN_PASSWORD: m32-client-admin
         run: mvn -B -ntp test
       - name: Required PostgreSQL classes executed
         if: always()

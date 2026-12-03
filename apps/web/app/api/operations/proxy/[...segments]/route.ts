@@ -20,6 +20,8 @@ const m23Limited=/^M23\/maintenance\/(?:plans|calendar|inspections\/pending)$/;
 const isoInstant=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/;
 // M37 notification delivery: only the documented connector routes (queue/attempts/receipts reads; acknowledge, template, sweeps and dispatch writes; preferences by PUT).
 const m37Queue=/^connectors\/M37\/queue$/;
+// Messages addressed to the signed-in person only; the server takes the recipient from the verified token.
+const m37Inbox=/^connectors\/M37\/inbox$/;
 const m37Item=new RegExp("^connectors/M37/"+uuid+"/(?:attempts|receipts)$");
 const m37Ack=new RegExp("^connectors/M37/"+uuid+"/acknowledge$");
 const m37Writes=/^connectors\/M37\/(?:templates|templates\/activate|escalations\/sweep|unconfirmed\/sweep|dispatch)$/;
@@ -76,7 +78,7 @@ extraPost.push(/^M21\/procurement\/policy\/[1-9][0-9]{0,8}\/activate$/,
 // M22 stores controls (lots/reorder/adjustments/transfers/issue notes/trace) and cycle counts.
 const storesCode="[A-Za-z0-9_.:-]{1,80}";
 const storesReads=new RegExp("^M22/stores/(?:reports/(?:reorder|expiry|returns-review|classification-review)|adjustments|issue-notes/"+storesCode+"|lots/"+storesCode+"/trace)$");
-const storesWrites=new RegExp("^(?:M22/stores/(?:movements/"+uuid+"/custody|items/"+uuid+"/(?:lots|adjustments|transfers|reorder-level)|stock-counts/"+uuid+"/adjustment|adjustments/"+uuid+"/decision)|integrations/M22/stock-counts/"+uuid+"(?:/review)?)$");
+const storesWrites=new RegExp("^(?:M22/stores/(?:movements/"+uuid+"/custody|returns/"+uuid+"/disposition|items/"+uuid+"/(?:lots|adjustments|transfers|reorder-level)|stock-counts/"+uuid+"/adjustment|adjustments/"+uuid+"/decision)|integrations/M22/stock-counts/"+uuid+"(?:/review)?)$");
 const storesLimited=/^M22\/stores\/(?:reports\/(?:reorder|expiry|returns-review)|adjustments)$/;
 extraGet.push(storesReads);
 extraPost.push(storesWrites);
@@ -151,6 +153,18 @@ const m31Definition=new RegExp("^M31/templates/"+uuid+"/definition$");
 const m31SignatureRequest=new RegExp("^M31/items/"+uuid+"/signature-requests$");
 extraGet.push(m31Definition);
 extraPost.push(m31Definition,m31SignatureRequest);
+// M31-S04 document content, M31-S05 review/signature/amendment and M31-S06 archive/print release; only paging and status reach the query string.
+const m31Archive=/^M31\/documents$/;
+const m31Content=new RegExp("^M31/documents/"+uuid+"/content$");
+extraGet.push(m31Archive,m31Content,new RegExp("^M31/documents/"+uuid+"$"));
+extraPost.push(m31Content,new RegExp("^M31/documents/"+uuid+"/(?:print-releases|signing-reviews|signatures|amendments)$"));
+extraLimited.push(m31Archive);
+extraQuery.push({test:p=>m31Archive.test(p),keys:["status","offset"],validate:(sp,url)=>{
+ const status=sp.get("status"),offset=sp.get("offset");
+ if(status!==null){if(!/^DOCUMENT_[A-Z]{1,20}$/.test(status))return "invalid_state";url.searchParams.set("status",status);}
+ if(offset!==null){if(!/^\d{1,6}$/.test(offset))return "invalid_limit";url.searchParams.set("offset",offset);}
+ return null;
+}});
 // ===== proxy slot M31 end =====
 // ===== proxy slot M27 begin =====
 // M27 mortuary: P17 custody/release record data model (SAMPLE_ONLY) and the counts-only register summary. Both are read-only; no issue, print-confirm or signing route is proxied.
@@ -186,7 +200,7 @@ extraQuery.push({test:p=>p==="M14/cases",keys:["state","from","to"],validate:(sp
 // ===== proxy slot M14 end =====
 function allow(path:string,method:"GET"|"POST"|"PUT"){
  if(method==="PUT")return m37Preferences.test(path)||m37Settings.test(path);
- if(method==="GET")return path==="catalog"||m37Queue.test(path)||m37Settings.test(path)||m37Item.test(path)||listing.test(path)||record.test(path)||stockBalances.test(path)||domainDetails.test(path)||mortuaryList.test(path)||mortuaryCase.test(path)||mortuaryCustody.test(path)||mortuaryApprovals.test(path)||mortuaryHolds.test(path)||mortuaryAudit.test(path)||m23Reads.test(path)||extraGet.some(r=>r.test(path));
+ if(method==="GET")return path==="catalog"||m37Queue.test(path)||m37Inbox.test(path)||m37Settings.test(path)||m37Item.test(path)||listing.test(path)||record.test(path)||stockBalances.test(path)||domainDetails.test(path)||mortuaryList.test(path)||mortuaryCase.test(path)||mortuaryCustody.test(path)||mortuaryApprovals.test(path)||mortuaryHolds.test(path)||mortuaryAudit.test(path)||m23Reads.test(path)||extraGet.some(r=>r.test(path));
  return listing.test(path)||transitions.test(path)||stockMovement.test(path)||mortuaryList.test(path)||mortuaryActions.test(path)||m37Ack.test(path)||m37Redrive.test(path)||m37Schedule.test(path)||m37Writes.test(path)||extraPost.some(r=>r.test(path));
 }
 // Upper bound only; allow() stays the exact gate. The longest allow-listed route is the M21 code-set activation: M21/procurement/code-sets/{set}/codes/{code}/versions/{n}/activate (9).
@@ -211,17 +225,25 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
  if(method==="GET"){
   const limit=request.nextUrl.searchParams.get("limit");
   if(limit!==null){
-   if((!listing.test(path)&&!mortuaryList.test(path)&&!m23Limited.test(path)&&!m37Queue.test(path)&&!m37Item.test(path)&&!extraLimited.some(r=>r.test(path)))||!/^\d{1,3}$/.test(limit)||Number(limit)>100||Number(limit)<1)
+   if((!listing.test(path)&&!mortuaryList.test(path)&&!m23Limited.test(path)&&!m37Queue.test(path)&&!m37Inbox.test(path)&&!m37Item.test(path)&&!extraLimited.some(r=>r.test(path)))||!/^\d{1,3}$/.test(limit)||Number(limit)>100||Number(limit)<1)
     return send("invalid_limit",400);
    url.searchParams.set("limit",limit);
   }
-  const extra=path==="M23/maintenance/calendar"?["from","to"]:path==="M23/maintenance/planner/health"?["staleAfterMinutes"]:m37Queue.test(path)?["state","afterAt","afterId"]:(extraQuery.find(q=>q.test(path))?.keys??[]);
+  const extra=path==="M23/maintenance/calendar"?["from","to"]:path==="M23/maintenance/planner/health"?["staleAfterMinutes"]:m37Queue.test(path)?["state","afterAt","afterId"]:m37Inbox.test(path)?["beforeAt","beforeId"]:(extraQuery.find(q=>q.test(path))?.keys??[]);
   if([...request.nextUrl.searchParams.keys()].some(k=>k!=="limit"&&!extra.includes(k)))
    return send("unsupported_filter",400);
   if(path==="M23/maintenance/calendar"){
    const from=request.nextUrl.searchParams.get("from"),to=request.nextUrl.searchParams.get("to");
    if(!from||!to||!isoInstant.test(from)||!isoInstant.test(to))return send("invalid_range",400);
    url.searchParams.set("from",from);url.searchParams.set("to",to);
+  }
+  if(m37Inbox.test(path)){
+   const beforeAt=request.nextUrl.searchParams.get("beforeAt"),beforeId=request.nextUrl.searchParams.get("beforeId");
+   if((beforeAt===null)!==(beforeId===null))return send("invalid_cursor",400);
+   if(beforeAt!==null&&beforeId!==null){
+    if(!isoInstant.test(beforeAt)||!new RegExp("^"+uuid+"$").test(beforeId))return send("invalid_cursor",400);
+    url.searchParams.set("beforeAt",beforeAt);url.searchParams.set("beforeId",beforeId);
+   }
   }
   if(m37Queue.test(path)){
    const state=request.nextUrl.searchParams.get("state"),afterAt=request.nextUrl.searchParams.get("afterAt"),afterId=request.nextUrl.searchParams.get("afterId");

@@ -1,6 +1,6 @@
 """Exercise the worker chart process and status commands with real worker jars and PostgreSQL.
 
-Build analytics-feed, audit-relay, insurance-core and specialty-core as synqoria-review/chart-<name>:local.
+Build analytics-feed, audit-relay, insurance-core and specialty-core as medicuria-review/chart-<name>:local.
 Supply the rendered CI chart as the first argument.
 The isolated instance holds one empty real M32 source, scoped reader logins and throwaway credentials.
 Requires Docker, PyYAML and the pinned PostgreSQL image. No host ports are published.
@@ -18,8 +18,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
 POSTGRES = "postgres@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42"
-MOUNT = "/run/synqoria/worker/"
-OPTIONS_FILE = "/run/synqoria/trust/jvm-trust.options"
+MOUNT = "/run/medicuria/worker/"
+OPTIONS_FILE = "/run/medicuria/trust/jvm-trust.options"
 WORKERS = ("analytics-feed", "audit-relay")
 GATED_SERVICES = ("insurance-core", "specialty-core")
 
@@ -50,9 +50,9 @@ def trust_options(directory, password):
 def exercise(workload, db, root, password, reader_password):
     name = workload["metadata"]["name"]
     feed = name == "analytics-feed"
-    role = "synqoria_" + name.replace("-", "_") + "_runtime"
-    reader = "synqoria_" + name.replace("-", "_") + "_reader"
-    image = "synqoria-review/chart-" + name + ":local"
+    role = "medicuria_" + name.replace("-", "_") + "_runtime"
+    reader = "medicuria_" + name.replace("-", "_") + "_reader"
+    image = "medicuria-review/chart-" + name + ":local"
     container = workload["spec"]["template"]["spec"]["containers"][0]
     env = {e["name"]: e["value"] for e in container["env"] if "value" in e}
     registry_path = next(v for k, v in env.items() if k.endswith("_SOURCES"))
@@ -108,7 +108,7 @@ def exercise(workload, db, root, password, reader_password):
     process = db + "-" + name
     try:
         docker("run", "-d", "--name", process, *opts, *prefix, *command[1:])
-        table = "synqoria_analytics_feed.cursors" if feed else "synqoria_audit_relay.streams"
+        table = "medicuria_analytics_feed.cursors" if feed else "medicuria_audit_relay.streams"
         healthy = " AND last_success_at IS NOT NULL AND last_error IS NULL" if feed else ""
         wait_for(lambda: sql("SELECT count(*) FROM " + table + " WHERE source_key='m32.privacy'" + healthy) == "1",
                  name + " did not store scoped progress")
@@ -129,10 +129,10 @@ def exercise(workload, db, root, password, reader_password):
 def check_gated_image_entrypoints(scratch, deployments):
     service_file = scratch / "service.env"
     service_file.write_bytes(b"export JAVA_OPTS=-version\n")
-    mount = "type=bind,source=" + str(service_file) + ",target=/run/synqoria/service.env,readonly"
+    mount = "type=bind,source=" + str(service_file) + ",target=/run/medicuria/service.env,readonly"
     options = ["run", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp"]
     for service in GATED_SERVICES:
-        image = "synqoria-review/chart-" + service + ":local"
+        image = "medicuria-review/chart-" + service + ":local"
         synthetic = docker(*options, "--mount", mount, image)
         if 'openjdk version "25' not in synthetic.stderr:
             raise RuntimeError(service + " failed to source the synthetic service.env")
@@ -148,7 +148,7 @@ def check_gated_image_entrypoints(scratch, deployments):
         properties = {line.strip() for line in probe.stderr.splitlines()}
         if (probe.returncode or 'openjdk version "25' not in probe.stderr
                 or "javax.net.ssl.trustStorePassword = " + password not in properties
-                or "javax.net.ssl.trustStore = /run/synqoria/trust/truststore.p12" not in properties
+                or "javax.net.ssl.trustStore = /run/medicuria/trust/truststore.p12" not in properties
                 or "javax.net.ssl.trustStoreType = PKCS12" not in properties):
             raise RuntimeError(service + " did not preserve its rendered Java 25 TLS settings")
         print(service + ": synthetic mount and production JVM arguments verified", flush=True)
@@ -159,13 +159,13 @@ def main(rendered):
     deployments = {d["metadata"]["name"]: d for d in docs if d and d["kind"] == "Deployment"}
     if not set((*WORKERS, *GATED_SERVICES)) <= deployments.keys():
         raise RuntimeError("render the two workers and both gated image deployments with the CI fixture")
-    name = "synqoria-worker-check-" + secrets.token_hex(5)
+    name = "medicuria-worker-check-" + secrets.token_hex(5)
     try:
         docker("run", "-d", "--name", name, "--network", "none", "-e", "POSTGRES_PASSWORD=" + secrets.token_hex(24), POSTGRES)
         wait_for(lambda: docker("exec", name, "pg_isready", "-h", "127.0.0.1", check=False).returncode == 0, "PostgreSQL unavailable")
         passwords = {}
         for service in ("privacy-core", *WORKERS):
-            role = "synqoria_privacy_runtime" if service == "privacy-core" else "synqoria_" + service.replace("-", "_") + "_runtime"
+            role = "medicuria_privacy_runtime" if service == "privacy-core" else "medicuria_" + service.replace("-", "_") + "_runtime"
             passwords[service] = secrets.token_hex(24)
             sql = ["CREATE ROLE " + role + " LOGIN NOINHERIT PASSWORD '" + passwords[service] + "';"]
             sql.extend(p.read_text(encoding="utf-8-sig") for p in sorted((ROOT / "services" / service / "db/migration").glob("V*.sql")))

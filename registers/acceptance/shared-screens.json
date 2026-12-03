@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "synqoria.shared-screen-acceptance.v1",
+  "schemaVersion": "medicuria.shared-screen-acceptance.v1",
   "coverageComplete": false,
   "requirements": [
     {

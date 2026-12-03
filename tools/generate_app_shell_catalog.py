@@ -71,32 +71,32 @@ MODULE_NAMES = {
 
 # service: key of AUDIENCE_ENV when the BFF exchanges the session for a service token, otherwise null.
 # originEnv: the deployment setting the module's BFF cannot work without.
-# gated: the BFF answers 503 module_not_authorized until SYNQORIA_<M>_ENABLED and its authorization reference exist.
-CLINICAL = "SYNQORIA_CLINICAL_API_ORIGIN"
-OPS = "SYNQORIA_OPS_API_ORIGIN"
+# gated: the BFF answers 503 module_not_authorized until MEDICURIA_<M>_ENABLED and its authorization reference exist.
+CLINICAL = "MEDICURIA_CLINICAL_API_ORIGIN"
+OPS = "MEDICURIA_OPS_API_ORIGIN"
 BACKENDS = {
-    "M01": ("clinical", CLINICAL, False), "M02": ("scheduling", "SYNQORIA_SCHEDULING_API_ORIGIN", False),
+    "M01": ("clinical", CLINICAL, False), "M02": ("scheduling", "MEDICURIA_SCHEDULING_API_ORIGIN", False),
     "M03": ("clinical", CLINICAL, False), "M04": ("clinical", CLINICAL, False),
     "M05": ("clinical", CLINICAL, False), "M06": ("clinical", CLINICAL, False),
     "M07": ("clinical", CLINICAL, True), "M08": ("clinical", CLINICAL, True),
     "M09": ("clinical", CLINICAL, True), "M10": ("clinical", CLINICAL, True),
     "M11": ("clinical", CLINICAL, True), "M12": ("clinical", CLINICAL, True),
-    "M13": ("pharmacy", "SYNQORIA_PHARMACY_API_ORIGIN", True), "M14": ("operations", OPS, True),
-    "M15": ("operations", OPS, True), "M16": ("referrals", "SYNQORIA_REFERRAL_API_ORIGIN", False),
-    "M17": (None, "SYNQORIA_SPECIALTY_API_ORIGIN", True), "M18": ("portal", "SYNQORIA_PORTAL_API_ORIGIN", True),
-    "M19": ("operations", OPS, True), "M20": (None, "SYNQORIA_INSURANCE_API_ORIGIN", True),
+    "M13": ("pharmacy", "MEDICURIA_PHARMACY_API_ORIGIN", True), "M14": ("operations", OPS, True),
+    "M15": ("operations", OPS, True), "M16": ("referrals", "MEDICURIA_REFERRAL_API_ORIGIN", False),
+    "M17": (None, "MEDICURIA_SPECIALTY_API_ORIGIN", True), "M18": ("portal", "MEDICURIA_PORTAL_API_ORIGIN", True),
+    "M19": ("operations", OPS, True), "M20": (None, "MEDICURIA_INSURANCE_API_ORIGIN", True),
     "M21": ("operations", OPS, False), "M22": ("operations", OPS, False), "M23": ("operations", OPS, False),
-    "M24": ("hr", "SYNQORIA_HR_API_ORIGIN", False), "M25": ("operations", OPS, False),
-    "M26": ("nutrition", "SYNQORIA_NUTRITION_API_ORIGIN", False), "M27": ("operations", OPS, False),
-    "M28": (None, "SYNQORIA_ANALYTICS_API_ORIGIN", False), "M29": ("operations", OPS, False),
-    "M30": ("content", "SYNQORIA_CONTENT_API_ORIGIN", False), "M31": ("operations", OPS, False),
-    "M32": ("privacy", "SYNQORIA_PRIVACY_API_ORIGIN", False),
-    "M33": (None, "SYNQORIA_IDENTITY_M33_SCREENS_DATABASE_URL", False),
-    "M34": ("audit", "SYNQORIA_AUDIT_API_ORIGIN", False),
-    "M35": ("integrations", "SYNQORIA_INTEGRATION_MANAGEMENT_API_ORIGIN", False),
+    "M24": ("hr", "MEDICURIA_HR_API_ORIGIN", False), "M25": ("operations", OPS, False),
+    "M26": ("nutrition", "MEDICURIA_NUTRITION_API_ORIGIN", False), "M27": ("operations", OPS, False),
+    "M28": (None, "MEDICURIA_ANALYTICS_API_ORIGIN", False), "M29": ("operations", OPS, False),
+    "M30": ("content", "MEDICURIA_CONTENT_API_ORIGIN", False), "M31": ("operations", OPS, False),
+    "M32": ("privacy", "MEDICURIA_PRIVACY_API_ORIGIN", False),
+    "M33": (None, "MEDICURIA_IDENTITY_M33_SCREENS_DATABASE_URL", False),
+    "M34": ("audit", "MEDICURIA_AUDIT_API_ORIGIN", False),
+    "M35": ("integrations", "MEDICURIA_INTEGRATION_MANAGEMENT_API_ORIGIN", False),
     "M36": ("operations", OPS, True), "M37": ("operations", OPS, False),
-    "M38": ("offline", "SYNQORIA_OFFLINE_API_ORIGIN", False), "M39": ("fleet", "SYNQORIA_FLEET_API_ORIGIN", False),
-    "M40": ("reliability", "SYNQORIA_RELIABILITY_API_ORIGIN", False),
+    "M38": ("offline", "MEDICURIA_OFFLINE_API_ORIGIN", False), "M39": ("fleet", "MEDICURIA_FLEET_API_ORIGIN", False),
+    "M40": ("reliability", "MEDICURIA_RELIABILITY_API_ORIGIN", False),
 }
 PERMISSION_PREFIXES = {"M13": ["pharmacy.", "medication:"]}
 
@@ -332,7 +332,12 @@ def main():
 
     def entry(screen):
         sid = screen["id"]
-        return {"id": sid, "en": screen["name"], "fr": french(sid, ops_fr), "route": ROUTES.get(sid, f"/workforce/clinical/{sid}")}
+        canonical = f"/workforce/clinical/{sid}"
+        entry = {"id": sid, "en": screen["name"], "fr": french(sid, ops_fr), "route": ROUTES.get(sid, canonical)}
+        if screen["module"] in {"M15", "M17", "M20", "M33", "M36", "M38", "M39", "M40"} and entry["route"] != canonical:
+            entry["legacyRoute"] = entry["route"]
+            entry["route"] = canonical
+        return entry
 
     catalog = {
         "shared": {"en": "Workspace", "fr": "Espace de travail",

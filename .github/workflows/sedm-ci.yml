@@ -90,6 +90,8 @@ jobs:
           python deploy/production/tests/sedm_chart_smoke.py --helm "$RUNNER_TEMP/linux-amd64/helm"
           python deploy/production/tests/sedm_kms_files.py --helm "$RUNNER_TEMP/linux-amd64/helm"
           python deploy/production/tests/sedm_nursing_roster.py --helm "$RUNNER_TEMP/linux-amd64/helm"
+          python deploy/production/tests/clinical_optional_connections.py --helm "$RUNNER_TEMP/linux-amd64/helm"
+          python deploy/production/tests/sedm_imaging_connections.py --helm "$RUNNER_TEMP/linux-amd64/helm"
       - name: Ansible syntax only, no target host mutation
         run: ansible-playbook -i localhost, deploy/provisioning/site.yml --syntax-check
       - name: Existing clinical KMS SPI and managed-transit HTTPS contracts
@@ -134,7 +136,7 @@ jobs:
           GOARCH: amd64
         run: |
           mkdir -p bin
-          go build -trimpath -ldflags='-s -w -buildid=' -o bin/synqoriactl ./cmd/synqoriactl
+          go build -trimpath -ldflags='-s -w -buildid=' -o bin/medicuriactl ./cmd/medicuriactl
       - name: Prepare the browser for the real management UI
         run: |
           driver_dir="$RUNNER_TEMP/sedm-browser"
@@ -150,7 +152,7 @@ jobs:
       - name: Assemble unsigned engineering candidate and actual dependency SBOM
         run: |
           python tools/deployment-manager/packaging/assemble.py --root . \
-            --binary tools/deployment-manager/bin/synqoriactl --ui-dist apps/deployment-manager/dist \
+            --binary tools/deployment-manager/bin/medicuriactl --ui-dist apps/deployment-manager/dist \
             --output "$RUNNER_TEMP/sedm-candidate" --release "engineering-${GITHUB_SHA}"
       - name: Upload unsigned engineering candidate, never production authorization
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -238,43 +238,43 @@
       "change": "modified"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/registration/RegistrationJdbc.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/registration/RegistrationJdbc.java",
       "before_sha256": "37c68bee8c526103a7c47c72e606bd445100d39c7f41e191051db3795aae5f38",
       "after_sha256": "09f3cf9c700f5b35c1c33d0364f8cd9443b609c1dd64050b61d0dd7548871f00",
       "change": "modified"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/registration/RegistrationProductionBoundary.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/registration/RegistrationProductionBoundary.java",
       "before_sha256": null,
       "after_sha256": "e40c9df6d907057656ad4d0a3168fb11f2a8511993b2fa70f77eb0d4c4f1a310",
       "change": "added"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/registration/ReviewAuditChain.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/registration/ReviewAuditChain.java",
       "before_sha256": null,
       "after_sha256": "84d9eb84adbe083eb7c74e43a83fe4f505ccfee483569387fcca2483973d9ea3",
       "change": "added"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/registration/ReviewEventTransition.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/registration/ReviewEventTransition.java",
       "before_sha256": null,
       "after_sha256": "6ea024ba3b8657a0f7cffb3b45c188566eaa8fd789a139a69f67d7f28653c272",
       "change": "added"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/registration/ReviewReadinessReport.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/registration/ReviewReadinessReport.java",
       "before_sha256": null,
       "after_sha256": "50b7e87478086bb9ca4ea668ce160422b76ff03125948fd053976466d751ed99",
       "change": "added"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/registration/ReviewerGrantEpoch.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/registration/ReviewerGrantEpoch.java",
       "before_sha256": null,
       "after_sha256": "8d99bcc44a04dbb3d9ae752d13c8426e0a3cfff265debcf4742a53a160b9203a",
       "change": "added"
     },
     {
-      "path": "services/clinical-core/src/test/java/org/synqoria/registration/V160ReviewSafetyTest.java",
+      "path": "services/clinical-core/src/test/java/org/former-product/registration/V160ReviewSafetyTest.java",
       "before_sha256": null,
       "after_sha256": "54e245cee60e2a84c0839ded2ce18fa6b805b971704cc19486b82af768448456",
       "change": "added"

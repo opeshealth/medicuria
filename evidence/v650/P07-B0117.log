@@ -1,4 +1,5 @@
-$ java -cp /mnt/data/synqoria_v065_classes org.synqoria.longitudinal.LongitudinalInboxJdbcBoundaryTest
+Historical transcription. Original Git blob bb4ef7e5c1dce842cb9a7f993472758a4a83b13d. See evidence/ARCHIVE.md.
+$ java -cp /mnt/data/former-product_v065_classes org.former-product.longitudinal.LongitudinalInboxJdbcBoundaryTest
 PASS P07-B0117 JDBC boundary 19 assertions (synthetic JDBC)
 
 EXIT_CODE=0

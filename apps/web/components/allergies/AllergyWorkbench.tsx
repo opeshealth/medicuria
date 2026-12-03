@@ -1,6 +1,8 @@
 "use client";
+import {OutsideShell} from "../app-shell/ShellControls";
 import {isRefusalCode} from "../../lib/app-shell/module-status.mjs";
 import {RefusalState} from "../app-shell/RefusalState";
+import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState,type ReactNode} from "react";
 import Link from "next/link";
@@ -113,7 +115,7 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
  const [lang,setLang]=useShellLanguage();const t=useCallback((k:Key)=>dict[lang][k],[lang]);
  const [patient,setPatient]=useState(""),[allergy,setAllergy]=useState("");
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[state,setState]=useState<"idle"|"ready"|"signin"|"forbidden"|"refused"|"error">("idle"),[refusal,setRefusal]=useState("");
- const [summary,setSummary]=useState<Summary|null>(null),[versions,setVersions]=useState<Item[]>([]),[recons,setRecons]=useState<Recon[]>([]);
+ const [summary,setSummary]=useState<Summary|null>(null),[versions,setVersions]=useState<Item[]>([]),[recons,setRecons]=useState<Recon[]>([]),[reconsFailure,setReconsFailure]=useState<ReadFailure|null>(null);
  const [draft,setDraft]=useState<Draft>(emptyDraft());
  const [assess,setAssess]=useState({kind:"NO_KNOWN_ALLERGIES",reasonCode:"",sourceType:"PATIENT",sourceRef:""});
  const [recon,setRecon]=useState({contextType:"ADMISSION",contextRef:"",declared:"HAS_ALLERGIES",reasonCode:"",sourceType:"EXTERNAL_RECORD",sourceRef:""});
@@ -141,7 +143,7 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
  const loadRecons=useCallback(async()=>{
   if(!uuid.test(patient))return;
   const r=await allergyCall<{reconciliations:Recon[]}>("GET","reconciliations/"+patient.toLowerCase());
-  if(r.ok)setRecons(r.data.reconciliations);else fail(r.status,r.error);
+  if(r.ok){setRecons(r.data.reconciliations);setReconsFailure(null);}else{setRecons([]);setReconsFailure({status:r.status,code:r.error});fail(r.status,r.error);}
  },[patient,fail]);
  const loadHistory=useCallback(async()=>{
   if(!uuid.test(allergy)){setNotice(t("invalid"));return;}
@@ -178,7 +180,7 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
 
  return <main className={styles.root} lang={lang} data-real-screen-id={screen}>
   <div className={styles.head}><div><h1>{t(titleKey)}</h1></div>
-   <label className={styles.lang}>{t("language")}<select value={lang} onChange={e=>changeLang(e.target.value)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
+   <OutsideShell><label className={styles.lang}>{t("language")}<select value={lang} onChange={e=>changeLang(e.target.value)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <nav className={styles.nav} aria-label={t("navLabel")}>{SCREENS.map(s=>go(s.id,{...(patientOk?{patient}:{}),...(allergyOk?{allergy}:{})},t(s.key),{key:s.id,current:s.id===screen}))}</nav>
   <p className={styles.warning} role="note">{t("banner")}</p>
   <div aria-live="polite" aria-atomic="true">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
@@ -244,7 +246,7 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
     }}>{t("prepare")}</button></div></section>}
    {summary&&<section className={styles.panel} aria-labelledby="al-recs"><h2 id="al-recs">{t("reconciliationsHeading")}</h2>
     <Field id="al-dec-reason" label={t("reasonCode")} value={decisionReason} onChange={setDecisionReason}/>
-    {recons.length===0?<p className={styles.muted} role="status">{t("noReconciliations")}</p>:<div className={styles.tableWrap}><table className={styles.table}>
+    {reconsFailure?<UnreadList failure={reconsFailure}/>:recons.length===0?<p className={styles.muted} role="status">{t("noReconciliations")}</p>:<div className={styles.tableWrap}><table className={styles.table}>
      <thead><tr><th scope="col">{t("contextType")}</th><th scope="col">{t("status")}</th><th scope="col">{t("basisVersion")}</th><th scope="col">{t("declared")}</th><th scope="col">{t("preparedBy")}</th><th scope="col">{t("decidedBy")}</th><th scope="col">{t("confirm")}</th></tr></thead>
      <tbody>{recons.map(r=><tr key={r.reconciliationId}><td>{label(lang,"ctx",r.contextType)}</td><td>{label(lang,"rs",r.status)}</td><td>{r.basisListVersion}</td><td>{dict[lang][("state_"+r.declaredState) as Key]}</td><td>{r.preparedBy}</td><td>{r.decidedBy??"-"}</td>
       <td>{r.status==="SUBMITTED"&&<div className={styles.actions}>

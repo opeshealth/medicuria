@@ -6,7 +6,7 @@ COPY src ./src
 RUN --mount=type=cache,target=/root/.m2 mvn -B -ntp -DskipTests package && cp target/*.jar /app.jar && rm -f target/*.original
 
 FROM eclipse-temurin:25.0.5_8-jre-noble@sha256:a98128a57de944a72bd31fbc79b898edd5a5864d3652071d5bbd2160ab7d7dce
-RUN groupadd --gid 10001 synqoria && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin synqoria
+RUN groupadd --gid 10001 medicuria && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin medicuria
 COPY --from=build --chown=10001:10001 /app.jar /app/app.jar
 USER 10001:10001
 ENV PROBE_PORT=8120
@@ -14,4 +14,4 @@ EXPOSE 8120
 # The module gate covers only /api/v1/insurance, so an anonymous 401 elsewhere proves the context started and the security chain is live, even while the module is dark.
 HEALTHCHECK --interval=10s --timeout=5s --start-period=180s --retries=6 CMD ["bash","-c","exec 3<>/dev/tcp/127.0.0.1/$PROBE_PORT && printf 'GET /synthetic-liveness-probe HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 401'"]
 # Synthetic compose mounts service.env. Production supplies one JVM option per argument.
-ENTRYPOINT ["sh","-c","if [ -f /run/synqoria/service.env ]; then . /run/synqoria/service.env || exit 1; exec java $JAVA_OPTS -jar /app/app.jar; fi; exec java \"$@\" -jar /app/app.jar","synqoria-java"]
+ENTRYPOINT ["sh","-c","if [ -f /run/medicuria/service.env ]; then . /run/medicuria/service.env || exit 1; exec java $JAVA_OPTS -jar /app/app.jar; fi; exec java \"$@\" -jar /app/app.jar","medicuria-java"]

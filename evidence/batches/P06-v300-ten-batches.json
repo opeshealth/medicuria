@@ -2,8 +2,8 @@
   {
     "batch": "P06-B0010",
     "deliverables": [
-      "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentRequestIntake.java",
-      "services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentRequestIntakeTest.java"
+      "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentRequestIntake.java",
+      "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentRequestIntakeTest.java"
     ],
     "commands": [
       {
@@ -12,10 +12,10 @@
           "-encoding",
           "UTF-8",
           "-d",
-          "/mnt/data/.synqoria_v30_classes/P06-B0010",
+          "/mnt/data/.former-product_v30_classes/P06-B0010",
           "-sourcepath",
-          "/mnt/data/synqoria_v30/services/clinical-core/src/main/java:/mnt/data/synqoria_v30/services/clinical-core/src/test/java",
-          "/mnt/data/synqoria_v30/services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentRequestIntakeTest.java"
+          "/mnt/data/former-product_v30/services/clinical-core/src/main/java:/mnt/data/former-product_v30/services/clinical-core/src/test/java",
+          "/mnt/data/former-product_v30/services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentRequestIntakeTest.java"
         ],
         "exit_code": 0,
         "stdout": "",
@@ -25,8 +25,8 @@
         "command": [
           "java",
           "-cp",
-          "/mnt/data/.synqoria_v30_classes/P06-B0010",
-          "org.synqoria.scheduling.AppointmentRequestIntakeTest"
+          "/mnt/data/.former-product_v30_classes/P06-B0010",
+          "org.former-product.scheduling.AppointmentRequestIntakeTest"
         ],
         "exit_code": 0,
         "stdout": "PASS 7 request intake assertions\n",
@@ -39,8 +39,8 @@
   {
     "batch": "P06-B0011",
     "deliverables": [
-      "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentReschedulePreflight.java",
-      "services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentReschedulePreflightTest.java"
+      "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentReschedulePreflight.java",
+      "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentReschedulePreflightTest.java"
     ],
     "commands": [
       {
@@ -49,10 +49,10 @@
           "-encoding",
           "UTF-8",
           "-d",
-          "/mnt/data/.synqoria_v30_classes/P06-B0011",
+          "/mnt/data/.former-product_v30_classes/P06-B0011",
           "-sourcepath",
-          "/mnt/data/synqoria_v30/services/clinical-core/src/main/java:/mnt/data/synqoria_v30/services/clinical-core/src/test/java",
-          "/mnt/data/synqoria_v30/services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentReschedulePreflightTest.java"
+          "/mnt/data/former-product_v30/services/clinical-core/src/main/java:/mnt/data/former-product_v30/services/clinical-core/src/test/java",
+          "/mnt/data/former-product_v30/services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentReschedulePreflightTest.java"
         ],
         "exit_code": 0,
         "stdout": "",
@@ -62,8 +62,8 @@
         "command": [
           "java",
           "-cp",
-          "/mnt/data/.synqoria_v30_classes/P06-B0011",
-          "org.synqoria.scheduling.AppointmentReschedulePreflightTest"
+          "/mnt/data/.former-product_v30_classes/P06-B0011",
+          "org.former-product.scheduling.AppointmentReschedulePreflightTest"
         ],
         "exit_code": 0,
         "stdout": "PASS 8 reschedule assertions\n",
@@ -76,8 +76,8 @@
   {
     "batch": "P06-B0012",
     "deliverables": [
-      "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentCancellationPreflight.java",
-      "services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentCancellationPreflightTest.java"
+      "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentCancellationPreflight.java",
+      "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentCancellationPreflightTest.java"
     ],
     "commands": [
       {
@@ -86,10 +86,10 @@
           "-encoding",
           "UTF-8",
           "-d",
-          "/mnt/data/.synqoria_v30_classes/P06-B0012",
+          "/mnt/data/.former-product_v30_classes/P06-B0012",
           "-sourcepath",
-          "/mnt/data/synqoria_v30/services/clinical-core/src/main/java:/mnt/data/synqoria_v30/services/clinical-core/src/test/java",
-          "/mnt/data/synqoria_v30/services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentCancellationPreflightTest.java"
+          "/mnt/data/former-product_v30/services/clinical-core/src/main/java:/mnt/data/former-product_v30/services/clinical-core/src/test/java",
+          "/mnt/data/former-product_v30/services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentCancellationPreflightTest.java"
         ],
         "exit_code": 0,
         "stdout": "",
@@ -99,8 +99,8 @@
         "command": [
           "java",
           "-cp",
-          "/mnt/data/.synqoria_v30_classes/P06-B0012",
-          "org.synqoria.scheduling.AppointmentCancellationPreflightTest"
+          "/mnt/data/.former-product_v30_classes/P06-B0012",
+          "org.former-product.scheduling.AppointmentCancellationPreflightTest"
         ],
         "exit_code": 0,
         "stdout": "PASS 9 cancellation assertions\n",
@@ -113,8 +113,8 @@
   {
     "batch": "P06-B0013",
     "deliverables": [
-      "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentAttendancePreflight.java",
-      "services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentAttendancePreflightTest.java"
+      "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentAttendancePreflight.java",
+      "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentAttendancePreflightTest.java"
     ],
     "commands": [
       {
@@ -123,10 +123,10 @@
           "-encoding",
           "UTF-8",
           "-d",
-          "/mnt/data/.synqoria_v30_classes/P06-B0013",
+          "/mnt/data/.former-product_v30_classes/P06-B0013",
           "-sourcepath",
-          "/mnt/data/synqoria_v30/services/clinical-core/src/main/java:/mnt/data/synqoria_v30/services/clinical-core/src/test/java",
-          "/mnt/data/synqoria_v30/services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentAttendancePreflightTest.java"
+          "/mnt/data/former-product_v30/services/clinical-core/src/main/java:/mnt/data/former-product_v30/services/clinical-core/src/test/java",
+          "/mnt/data/former-product_v30/services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentAttendancePreflightTest.java"
         ],
         "exit_code": 0,
         "stdout": "",
@@ -136,8 +136,8 @@
         "command": [
           "java",
           "-cp",
-          "/mnt/data/.synqoria_v30_classes/P06-B0013",
-          "org.synqoria.scheduling.AppointmentAttendancePreflightTest"
+          "/mnt/data/.former-product_v30_classes/P06-B0013",
+          "org.former-product.scheduling.AppointmentAttendancePreflightTest"
         ],
         "exit_code": 0,
         "stdout": "PASS 9 attendance assertions\n",
@@ -150,8 +150,8 @@
   {
     "batch": "P06-B0014",
     "deliverables": [
-      "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentScopedSearch.java",
-      "services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentScopedSearchTest.java"
+      "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentScopedSearch.java",
+      "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentScopedSearchTest.java"
     ],
     "commands": [
       {
@@ -160,10 +160,10 @@
           "-encoding",
           "UTF-8",
           "-d",
-          "/mnt/data/.synqoria_v30_classes/P06-B0014",
+          "/mnt/data/.former-product_v30_classes/P06-B0014",
           "-sourcepath",
-          "/mnt/data/synqoria_v30/services/clinical-core/src/main/java:/mnt/data/synqoria_v30/services/clinical-core/src/test/java",
-          "/mnt/data/synqoria_v30/services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentScopedSearchTest.java"
+          "/mnt/data/former-product_v30/services/clinical-core/src/main/java:/mnt/data/former-product_v30/services/clinical-core/src/test/java",
+          "/mnt/data/former-product_v30/services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentScopedSearchTest.java"
         ],
         "exit_code": 0,
         "stdout": "",
@@ -173,8 +173,8 @@
         "command": [
           "java",
           "-cp",
-          "/mnt/data/.synqoria_v30_classes/P06-B0014",
-          "org.synqoria.scheduling.AppointmentScopedSearchTest"
+          "/mnt/data/.former-product_v30_classes/P06-B0014",
+          "org.former-product.scheduling.AppointmentScopedSearchTest"
         ],
         "exit_code": 0,
         "stdout": "PASS 9 scoped query assertions\n",
@@ -187,8 +187,8 @@
   {
     "batch": "P06-B0015",
     "deliverables": [
-      "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentAuditChain.java",
-      "services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentAuditChainTest.java"
+      "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentAuditChain.java",
+      "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentAuditChainTest.java"
     ],
     "commands": [
       {
@@ -197,10 +197,10 @@
           "-encoding",
           "UTF-8",
           "-d",
-          "/mnt/data/.synqoria_v30_classes/P06-B0015",
+          "/mnt/data/.former-product_v30_classes/P06-B0015",
           "-sourcepath",
-          "/mnt/data/synqoria_v30/services/clinical-core/src/main/java:/mnt/data/synqoria_v30/services/clinical-core/src/test/java",
-          "/mnt/data/synqoria_v30/services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentAuditChainTest.java"
+          "/mnt/data/former-product_v30/services/clinical-core/src/main/java:/mnt/data/former-product_v30/services/clinical-core/src/test/java",
+          "/mnt/data/former-product_v30/services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentAuditChainTest.java"
         ],
         "exit_code": 0,
         "stdout": "",
@@ -210,8 +210,8 @@
         "command": [
           "java",
           "-cp",
-          "/mnt/data/.synqoria_v30_classes/P06-B0015",
-          "org.synqoria.scheduling.AppointmentAuditChainTest"
+          "/mnt/data/.former-product_v30_classes/P06-B0015",
+          "org.former-product.scheduling.AppointmentAuditChainTest"
         ],
         "exit_code": 0,
         "stdout": "PASS 9 audit chain assertions\n",
@@ -224,8 +224,8 @@
   {
     "batch": "P06-B0016",
     "deliverables": [
-      "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentIdempotencyLedger.java",
-      "services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentIdempotencyLedgerTest.java"
+      "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentIdempotencyLedger.java",
+      "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentIdempotencyLedgerTest.java"
     ],
     "commands": [
       {
@@ -234,10 +234,10 @@
           "-encoding",
           "UTF-8",
           "-d",
-          "/mnt/data/.synqoria_v30_classes/P06-B0016",
+          "/mnt/data/.former-product_v30_classes/P06-B0016",
           "-sourcepath",
-          "/mnt/data/synqoria_v30/services/clinical-core/src/main/java:/mnt/data/synqoria_v30/services/clinical-core/src/test/java",
-          "/mnt/data/synqoria_v30/services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentIdempotencyLedgerTest.java"
+          "/mnt/data/former-product_v30/services/clinical-core/src/main/java:/mnt/data/former-product_v30/services/clinical-core/src/test/java",
+          "/mnt/data/former-product_v30/services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentIdempotencyLedgerTest.java"
         ],
         "exit_code": 0,
         "stdout": "",
@@ -247,8 +247,8 @@
         "command": [
           "java",
           "-cp",
-          "/mnt/data/.synqoria_v30_classes/P06-B0016",
-          "org.synqoria.scheduling.AppointmentIdempotencyLedgerTest"
+          "/mnt/data/.former-product_v30_classes/P06-B0016",
+          "org.former-product.scheduling.AppointmentIdempotencyLedgerTest"
         ],
         "exit_code": 0,
         "stdout": "PASS 8 idempotency assertions\n",
@@ -268,7 +268,7 @@
       {
         "command": [
           "python",
-          "/mnt/data/synqoria_v30/tests/test_v300_appointment_quarantine.py"
+          "/mnt/data/former-product_v30/tests/test_v300_appointment_quarantine.py"
         ],
         "exit_code": 0,
         "stdout": "PASS 8 static quarantine migration assertions; no live database executed\n",
@@ -281,8 +281,8 @@
   {
     "batch": "P06-B0018",
     "deliverables": [
-      "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentJdbcSafetyGate.java",
-      "services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentJdbcSafetyGateTest.java"
+      "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentJdbcSafetyGate.java",
+      "services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentJdbcSafetyGateTest.java"
     ],
     "commands": [
       {
@@ -291,10 +291,10 @@
           "-encoding",
           "UTF-8",
           "-d",
-          "/mnt/data/.synqoria_v30_classes/P06-B0018",
+          "/mnt/data/.former-product_v30_classes/P06-B0018",
           "-sourcepath",
-          "/mnt/data/synqoria_v30/services/clinical-core/src/main/java:/mnt/data/synqoria_v30/services/clinical-core/src/test/java",
-          "/mnt/data/synqoria_v30/services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentJdbcSafetyGateTest.java"
+          "/mnt/data/former-product_v30/services/clinical-core/src/main/java:/mnt/data/former-product_v30/services/clinical-core/src/test/java",
+          "/mnt/data/former-product_v30/services/clinical-core/src/test/java/org/former-product/scheduling/AppointmentJdbcSafetyGateTest.java"
         ],
         "exit_code": 0,
         "stdout": "",
@@ -304,8 +304,8 @@
         "command": [
           "java",
           "-cp",
-          "/mnt/data/.synqoria_v30_classes/P06-B0018",
-          "org.synqoria.scheduling.AppointmentJdbcSafetyGateTest"
+          "/mnt/data/.former-product_v30_classes/P06-B0018",
+          "org.former-product.scheduling.AppointmentJdbcSafetyGateTest"
         ],
         "exit_code": 0,
         "stdout": "PASS 12 mocked JDBC gate assertions; NO PostgreSQL integration\n",
@@ -318,14 +318,14 @@
   {
     "batch": "P06-B0019",
     "deliverables": [
-      "contracts/openapi/synqoria-appointments-quarantine.yaml",
+      "contracts/openapi/medicuria-appointments-quarantine.yaml",
       "tests/test_v300_appointment_contract.py"
     ],
     "commands": [
       {
         "command": [
           "python",
-          "/mnt/data/synqoria_v30/tests/test_v300_appointment_contract.py"
+          "/mnt/data/former-product_v30/tests/test_v300_appointment_contract.py"
         ],
         "exit_code": 0,
         "stdout": "PASS 10 static contract assertions; no endpoint deployed\n",

@@ -1,6 +1,6 @@
 ---
-- name: Apply an explicitly authorized SYNQORIA host baseline
-  hosts: synqoria
+- name: Apply an explicitly authorized Medicuria host baseline
+  hosts: medicuria
   become: true
   gather_facts: true
   serial: 1
@@ -12,9 +12,9 @@
     sedm_manage_time: false
     sedm_manage_kernel: false
     sedm_baseline_directories:
-      - /etc/synqoria
-      - /var/lib/synqoria
-      - /var/log/synqoria
+      - /etc/medicuria
+      - /var/lib/medicuria
+      - /var/log/medicuria
   pre_tasks:
     - name: Validate supported operating system and approved immutable inputs
       ansible.builtin.assert:
@@ -68,13 +68,13 @@
         label: '{{ sedm_package.name }}'
     - name: Create the dedicated service group
       ansible.builtin.group:
-        name: synqoria
+        name: medicuria
         system: true
         state: present
     - name: Create a locked service account without an interactive shell
       ansible.builtin.user:
-        name: synqoria
-        group: synqoria
+        name: medicuria
+        group: medicuria
         system: true
         create_home: false
         shell: /usr/sbin/nologin
@@ -83,8 +83,8 @@
       ansible.builtin.file:
         path: '{{ item }}'
         state: directory
-        owner: synqoria
-        group: synqoria
+        owner: medicuria
+        group: medicuria
         mode: '0750'
       loop: '{{ sedm_baseline_directories }}'
     - name: Validate an explicitly authorized hostname
@@ -106,7 +106,7 @@
       when: sedm_manage_ssh | bool
     - name: Install the separately approved SSH hardening drop-in
       ansible.builtin.copy:
-        dest: /etc/ssh/sshd_config.d/40-synqoria.conf
+        dest: /etc/ssh/sshd_config.d/40-medicuria.conf
         content: |
           PermitRootLogin no
           PasswordAuthentication no
@@ -143,7 +143,7 @@
       notify: Restart chrony
     - name: Prepare separately approved Kubernetes kernel forwarding setting
       ansible.builtin.copy:
-        dest: /etc/sysctl.d/60-synqoria.conf
+        dest: /etc/sysctl.d/60-medicuria.conf
         content: |
           # Applied only after explicit host baseline approval.
           net.ipv4.ip_forward = 1
@@ -155,10 +155,10 @@
       notify: Apply approved forwarding setting
     - name: Write a nonsensitive provisioning receipt
       ansible.builtin.copy:
-        dest: /var/lib/synqoria/provisioning-receipt.json
+        dest: /var/lib/medicuria/provisioning-receipt.json
         content: '{{ {"approvalReference": sedm_approval_reference, "packageNames": sedm_packages | map(attribute="name") | list, "productionAuthorized": false} | to_nice_json }}'
         owner: root
-        group: synqoria
+        group: medicuria
         mode: '0640'
   handlers:
     - name: Validate and reload SSH
@@ -177,4 +177,4 @@
         state: restarted
     - name: Apply approved forwarding setting
       ansible.builtin.command:
-        argv: [/usr/sbin/sysctl, --load=/etc/sysctl.d/60-synqoria.conf]
+        argv: [/usr/sbin/sysctl, --load=/etc/sysctl.d/60-medicuria.conf]

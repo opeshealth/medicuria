@@ -1,4 +1,4 @@
-/* SYNQORIA Warm Clinical v1.1. No glow, gradients, shadows, fixed-height clipping or scale hacks. */
+/* Medicuria Warm Clinical v1.1. No glow, gradients, shadows, fixed-height clipping or scale hacks. */
 .syn-specific{--syn-sky:#1664d4;--syn-navy:#073656;--syn-text:#172b4d;--syn-muted:#475569;--syn-border:#d7dce1;--syn-bg:#f7f5f0;color:var(--syn-text);font-size:16px;line-height:1.5;max-width:100%;min-width:0}
 .syn-specific *{box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
 .syn-specific h3{font-size:20px;line-height:1.4;margin:0 0 12px;color:#073656}
@@ -16,8 +16,8 @@
 .syn-specific button,.syn-specific .syn-specific-secondary,.syn-specific .syn-specific-primary{border:1px solid #70829a;border-radius:8px;min-height:44px;padding:10px 14px;background:#fff;color:#073656;line-height:1.4;text-align:center;white-space:normal;max-width:100%;cursor:pointer}
 .syn-specific button:disabled{background:#f1f3f5;color:#475569;border-color:#b9c0c9;cursor:not-allowed}
 .syn-specific button:not(:disabled):hover{background:#edf3f8}
-.syn-specific button.syn-specific-primary{background:#1664d4;color:#fff;border-color:#1664d4;font-weight:650}
-.syn-specific button.syn-specific-primary:hover{background:#1253b1;border-color:#1253b1}
+.syn-specific button.syn-specific-primary{background:var(--button-fill);color:var(--button-label);border-color:var(--button-fill);font-weight:650}
+.syn-specific button.syn-specific-primary:hover{background:var(--button-fill);border-color:var(--button-fill);color:var(--button-label)}
 .syn-specific-locked{display:inline-flex;align-items:flex-start;flex-direction:column;gap:4px;text-align:left!important}
 .syn-specific-locked small{font-size:12px;line-height:1.4;color:#475569}
 .syn-specific-quick{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:18px 0}

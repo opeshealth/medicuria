@@ -1,4 +1,4 @@
--- SYNQORIA V052 - M07 allergies, intolerances and reconciliation. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
+-- MEDICURIA V052 - M07 allergies, intolerances and reconciliation. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
 -- Shapes follow HL7 FHIR R4 AllergyIntolerance (type, category, criticality, clinicalStatus, verificationStatus, code, reaction.manifestation/severity,
 -- onset, recorder/asserter) including invariants ait-1/ait-2 (clinicalStatus is absent exactly when verificationStatus is entered-in-error).
 -- Substances and manifestations are TERMINOLOGY REFERENCES only (system + code + optional version + bounded display); no vocabulary, reaction list,

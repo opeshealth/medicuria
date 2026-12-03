@@ -16,7 +16,7 @@ test('M06 cursor: nextCursor is optional, null, or the id of the last returned r
 });
 test('M06 cursor: the client forwards a validated afterId and never a free-form cursor',async()=>{
  const seen=[];
- const client=longitudinalClient('https://synqoria.example/',{online:()=>true,token:async()=> 'VERIFIED_SYNTHETIC_SESSION_TOKEN_1234',
+ const client=longitudinalClient('https://medicuria.example/',{online:()=>true,token:async()=> 'VERIFIED_SYNTHETIC_SESSION_TOKEN_1234',
   fetch:async(url)=>{seen.push(String(url));return response({observations:[row(3,'2026-11-08T10:02:00Z')],nextCursor:null});}});
  const scope={patientId:U(100),encounterId:U(101),revision:1};
  await client.observations(scope,'local:pulse',50,undefined,undefined,U(2));

@@ -11,9 +11,9 @@ cmd=['javac','-d',str(CLASSES),*[str(x) for x in main+tests]]
 compiled=subprocess.run(cmd,cwd=ROOT,capture_output=True,text=True,timeout=180)
 (OUT/'compile.log').write_text('files='+str(len(main)+len(tests))+'\nexit='+str(compiled.returncode)+'\n'+compiled.stdout+'\n'+compiled.stderr)
 if compiled.returncode:print(compiled.stderr,file=sys.stderr);sys.exit(2)
-J=lambda c:['java','-ea','-cp',str(CLASSES),'org.synqoria.longitudinal.LongitudinalDurabilityTest',c]
-D=lambda c:['java','-ea','-cp',str(CLASSES),'org.synqoria.longitudinal.LongitudinalJdbcContractTest',c]
-H=lambda c:['java','-ea','-cp',str(CLASSES),'org.synqoria.longitudinal.LongitudinalSupplementalReadsTest',c]
+J=lambda c:['java','-ea','-cp',str(CLASSES),'org.medicuria.longitudinal.LongitudinalDurabilityTest',c]
+D=lambda c:['java','-ea','-cp',str(CLASSES),'org.medicuria.longitudinal.LongitudinalJdbcContractTest',c]
+H=lambda c:['java','-ea','-cp',str(CLASSES),'org.medicuria.longitudinal.LongitudinalSupplementalReadsTest',c]
 SUITES={
  71:('M04/M05/M06','bounded deterministic aggregate snapshot codec',J('snapshot')),
  72:('M05','preservation of signed and immutable note state',J('signed-note')),
@@ -32,7 +32,7 @@ SUITES={
  85:('M04/M05/M06','quarantined V020 restricted-row RLS/append-only DDL', ['python','-m','unittest','tests.test_v620_quarantine','-v']),
  86:('M04','backend authorized planned encounter initialization',D('provision')),
  87:('M04','fail-closed duplicate and revoked provisioning rejection',D('provision-denied')),
- 88:('M04/M05/M06','restricted trust-to-JDBC-to-HTTP loopback wiring', ['java','-ea','-cp',str(CLASSES),'org.synqoria.longitudinal.LongitudinalJDBCWireLoopbackTest']),
+ 88:('M04/M05/M06','restricted trust-to-JDBC-to-HTTP loopback wiring', ['java','-ea','-cp',str(CLASSES),'org.medicuria.longitudinal.LongitudinalJDBCWireLoopbackTest']),
  89:('M05','patient-scoped note index with confidential visibility and bounded pagination',H('note-index')),
  90:('M06','bidirectional observation correction lineage and bounded HTTP read',H('lineage')),
  91:('M05','TypeScript scoped note index response decoder and GET client',['node','--test','--test-name-pattern=B0091','packages/ux-core/tests/longitudinal-client-v62.test.cjs']),

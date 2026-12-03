@@ -6,7 +6,7 @@ import type { Api } from "./enrollment.ts";
 import type { Portal } from "./portal.ts";
 import type { MobileIdentitySeam, MobileOfflineDevice, SecureStorage } from "../../offline-device-sdk/src/index.ts";
 
-export type AppConfig = { oidc: OidcConfig; offlineApi: string; offlineAudience: string; portalApi: string | null; portalAudience: string | null; deviceLabel: string };
+export type AppConfig = { oidc: OidcConfig; offlineApi: string; offlineAudience: string; portalApi: string | null; portalAudience: string | null; hrApi: string | null; hrAudience: string | null; deviceLabel: string };
 export type Status = "NOT_CONFIGURED" | "SIGNED_OUT" | "SIGNING_IN" | "ENROLLING" | "AWAITING_VERIFICATION" | "NOT_ENROLLED" | "READY" | "DEVICE_REVOKED";
 export type Snapshot = { status: Status; error: string | null; userId: string | null; scope: string | null; expiresAt: number | null; verificationCode: string | null; codeExpiresAt: string | null; deviceId: string | null; permissions: string[] };
 type Stored = { userId: string; deviceKey: string; deviceId: string | null; registerKey: string };
@@ -15,9 +15,16 @@ const SLOT = "device_enrollment_v1";
 /** Builds the configuration from EXPO_PUBLIC_* values. Any missing required value => null, and the app stays locked. */
 export function readConfig(env: Record<string, string | undefined>, app: "staff" | "patient"): AppConfig | null {
  const p = app === "staff" ? "STAFF" : "PATIENT";
- const issuer = env.EXPO_PUBLIC_SYNQORIA_OIDC_ISSUER, clientId = env[`EXPO_PUBLIC_SYNQORIA_${p}_CLIENT_ID`], offlineApi = env.EXPO_PUBLIC_SYNQORIA_OFFLINE_API, offlineAudience = env.EXPO_PUBLIC_SYNQORIA_OFFLINE_AUDIENCE;
+ const issuer = env.EXPO_PUBLIC_MEDICURIA_OIDC_ISSUER, clientId = env[`EXPO_PUBLIC_MEDICURIA_${p}_CLIENT_ID`], offlineApi = env.EXPO_PUBLIC_MEDICURIA_OFFLINE_API, offlineAudience = env.EXPO_PUBLIC_MEDICURIA_OFFLINE_AUDIENCE;
  if (!issuer || !clientId || !offlineApi || !offlineAudience) return null;
- return { oidc: { issuer, clientId, redirectUri: `org.synqoria.${app}://oauth/callback` }, offlineApi, offlineAudience, portalApi: env.EXPO_PUBLIC_SYNQORIA_PORTAL_API ?? null, portalAudience: env.EXPO_PUBLIC_SYNQORIA_PORTAL_AUDIENCE ?? null, deviceLabel: `SYNQORIA ${app} mobile` };
+ let hrApi: string | null = null;
+ if (app === "staff" && env.EXPO_PUBLIC_MEDICURIA_HR_API) {
+  try {
+   const u = new URL(env.EXPO_PUBLIC_MEDICURIA_HR_API);
+   if (u.protocol === "https:" && !u.username && !u.password && !u.search && !u.hash && u.pathname.replace(/\/$/, "") === "/api/v1/hr") hrApi = u.origin + "/api/v1/hr";
+  } catch { /* Incomplete optional configuration disables attendance. */ }
+ }
+ return { oidc: { issuer, clientId, redirectUri: `org.medicuria.${app}://oauth/callback` }, offlineApi, offlineAudience, portalApi: env.EXPO_PUBLIC_MEDICURIA_PORTAL_API ?? null, portalAudience: env.EXPO_PUBLIC_MEDICURIA_PORTAL_AUDIENCE ?? null, hrApi, hrAudience: hrApi ? env.EXPO_PUBLIC_MEDICURIA_HR_AUDIENCE ?? null : null, deviceLabel: `Medicuria ${app} mobile` };
 }
 
 export type Deps = {
@@ -36,6 +43,7 @@ export class MobileController {
  private listeners = new Set<() => void>();
  private offlineToken: string | null = null;
  private portalToken: string | null = null;
+ private hrSession: { token: string; claims: Claims } | null = null;
  private claims: Claims | null = null;
  private deviceId: string | null = null;
  private device: MobileOfflineDevice | null = null;
@@ -56,7 +64,7 @@ export class MobileController {
  private set(p: Partial<Snapshot>) { this.snap = { ...this.snap, ...p }; for (const l of [...this.listeners]) l(); }
  private live(): Claims | null { return this.claims && this.claims.exp > this.d.clock() ? this.claims : null; }
  private fail(code: string) { this.clearSession(); this.set({ status: "SIGNED_OUT", error: code }); }
- private clearSession() { this.offlineToken = this.portalToken = null; this.claims = null; this.deviceId = null; this.snap = { ...this.snap, userId: null, scope: null, expiresAt: null, verificationCode: null, codeExpiresAt: null, deviceId: null, permissions: [] }; }
+ private clearSession() { this.offlineToken = this.portalToken = null; this.hrSession = null; this.claims = null; this.deviceId = null; this.snap = { ...this.snap, userId: null, scope: null, expiresAt: null, verificationCode: null, codeExpiresAt: null, deviceId: null, permissions: [] }; }
  private api(): Api { return { base: this.d.config!.offlineApi, token: () => this.live() ? this.offlineToken : null, http: this.d.http, uuid: this.d.uuid }; }
  portal(): Portal | null {
   const c = this.d.config;
@@ -64,6 +72,12 @@ export class MobileController {
  }
  /** Read client for offline screens the SDK has no view of (conflicts, transfers, history, heads). */
  offlineApi(): Api | null { return this.d.config && this.live() && this.offlineToken ? this.api() : null; }
+
+ attendance(): { api: Api; permissions: string[]; expiresAt: number } | null {
+  const session = this.hrSession, base = this.d.config?.hrApi;
+  const usable = () => this.hrSession === session && !!this.live() && this.snap.status === "READY" && !!session && session.claims.exp > this.d.clock();
+  return base && session && usable() ? { api: { base, token: () => usable() ? session.token : null, http: this.d.http, uuid: this.d.uuid }, permissions: session.claims.permissions, expiresAt: session.claims.exp } : null;
+ }
 
  async signIn(): Promise<void> {
   const c = this.d.config;
@@ -91,6 +105,14 @@ export class MobileController {
   }
   const claims = readClaims(offline.value, c.oidc.issuer, c.offlineAudience, this.d.clock());
   if (!claims.ok) return this.fail(claims.code);
+  this.hrSession = null;
+  if (c.hrApi && c.hrAudience && claims.value.cell && claims.value.facility) {
+   const token = await exchangeFor(this.d.http, ep.value, c.oidc, session.value, c.hrAudience);
+   const hr = token.ok && readClaims(token.value, c.oidc.issuer, c.hrAudience, this.d.clock());
+   if (token.ok && hr && hr.ok && hr.value.sub === claims.value.sub && hr.value.cell === claims.value.cell && hr.value.facility === claims.value.facility) {
+    this.hrSession = { token: token.value, claims: hr.value };
+   }
+  }
   this.offlineToken = offline.value; this.claims = claims.value;
   this.set({ userId: claims.value.sub, scope: (claims.value.cell ?? "?") + "/" + (claims.value.facility ?? "?"), expiresAt: claims.value.exp, permissions: claims.value.permissions });
   await this.enroll();

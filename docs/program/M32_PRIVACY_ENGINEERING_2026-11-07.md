@@ -1,4 +1,4 @@
-# SYNQORIA M32 — Engineering handoff (source candidate)
+# MEDICURIA M32 — Engineering handoff (source candidate)
 
 Owner: ChatGPT M32. Branch `work/chatgpt-m32-consent-privacy-2026-11-07`.
 Stack base: `work/seven-operations-real-workflows-2026-11-06` / PR #36.
@@ -7,7 +7,7 @@ No merge into main; clinical, institutional and jurisdiction-specific legal sign
 ## Code-owned scope
 - `services/privacy-core`: Java 25, Spring Boot 4.1.2, restricted PostgreSQL runtime and strictly scoped JWT.
 - `services/privacy-core/db/migration/V001__m32_consent_privacy_governance.sql`: seven FORCE RLS tables.
-- `contracts/openapi/synqoria-m32-privacy-v1.yaml`: twelve API operations.
+- `contracts/openapi/medicuria-m32-privacy-v1.yaml`: twelve API operations.
 - Independent evidence inserted only by a trusted upstream authority, **never by M32 runtime**.
 - Proposal -> independent verify -> separate activate -> irreversible revoke. No unknown-to-consent inference.
 - Scope-specific time-of-use Boolean consent evaluation and disclosure review. M32 approval **does not transfer any medical data**; export is the responsibility of M34/authorized clinical source.

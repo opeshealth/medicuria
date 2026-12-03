@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0086–B0089: independent last-mile auth response gate.
+ * Medicuria P03-B0086–B0089: independent last-mile auth response gate.
  * Even a verified server runtime cannot return a token-bearing response,
  * unpinned redirect, unscoped cookie, cacheable sensitive result or CORS grant.
  * Staff login outputs are redirects and Secure HttpOnly host-only cookies only.

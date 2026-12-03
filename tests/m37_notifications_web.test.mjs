@@ -10,12 +10,13 @@ function patterns(){
  const start=proxy.indexOf("const m37Queue="),end=proxy.indexOf("const mortuaryList=");
  assert.ok(start>0&&end>start,"M37 route patterns present");
  const uuid=proxy.match(/const uuid="([^"]+)";/)[1];
- return new Function("uuid",proxy.slice(start,end)+";return {m37Queue,m37Item,m37Ack,m37Writes,m37Preferences,m37Redrive,m37Settings,m37Schedule};")(uuid);
+ return new Function("uuid",proxy.slice(start,end)+";return {m37Queue,m37Inbox,m37Item,m37Ack,m37Writes,m37Preferences,m37Redrive,m37Settings,m37Schedule};")(uuid);
 }
 
 test("the operations proxy allows exactly the documented M37 connector routes", () => {
  const p=patterns();
  assert.ok(p.m37Queue.test("connectors/M37/queue"));
+ assert.ok(p.m37Inbox.test("connectors/M37/inbox")&&!p.m37Inbox.test("connectors/M37/inbox/"+ID));
  assert.ok(p.m37Item.test("connectors/M37/"+ID+"/attempts")&&p.m37Item.test("connectors/M37/"+ID+"/receipts"));
  assert.ok(p.m37Ack.test("connectors/M37/"+ID+"/acknowledge"));
  for (const w of ["templates","templates/activate","escalations/sweep","unconfirmed/sweep","dispatch"]) assert.ok(p.m37Writes.test("connectors/M37/"+w), w);
@@ -56,6 +57,18 @@ test("all four canonical M37 screens render the live bilingual workstation", () 
  for (const call of ['"connectors/M37/queue"',"/attempts","/receipts","/acknowledge",'"connectors/M37/templates"','"connectors/M37/templates/activate"','"connectors/M37/preferences"','"connectors/M37/escalations/sweep"','"connectors/M37/unconfirmed/sweep"','"connectors/M37/dispatch"','"connectors/M37/settings"',"/redrive"]) assert.ok(ui.includes(call), call);
 });
 
+test("S01 and S02 show the signed-in person's own messages without naming a recipient, in EN and FR", () => {
+ const ui=read(root+"components/notifications/NotificationWorkbench.tsx"),inbox=read(root+"components/notifications/PersonalInbox.tsx");
+ assert.ok(ui.includes('personal=screen==="M37-S01"||screen==="M37-S02"')&&ui.includes("{personal&&<PersonalInbox api={api}"));
+ assert.ok(ui.includes('state==="forbidden"&&!(personal&&inbox)'),"a refusal of the staff queue does not hide the personal inbox, and shows when there is none");
+ assert.ok(inbox.includes('"connectors/M37/inbox"')&&!/recipient/i.test(inbox));
+ assert.ok(inbox.includes('m.state==="DELIVERED"||m.state==="ESCALATED"'),"only what the server accepts can be acknowledged");
+ assert.ok(inbox.includes("M11-S08")&&inbox.includes("M11-S09"));
+ const keys=l=>[...inbox.match(new RegExp("\\n "+l+":\\{(.*)\\}"))[1].matchAll(/(?:^|",)([a-z]+):"/g)].map(m=>m[1]);
+ assert.deepEqual(keys("en"),keys("fr"));assert.ok(keys("en").length>=17);
+ assert.ok(inbox.includes("does not acknowledge a critical result")&&inbox.includes("n'acquitte pas un résultat critique"));
+});
+
 test("the UI keeps delivery states honest and sends no scope or clinical content", () => {
  const ui=read(root+"components/notifications/NotificationWorkbench.tsx");
  assert.ok(!ui.includes("localStorage")&&!ui.includes("sessionStorage"));
@@ -86,7 +99,7 @@ test("UI states are exactly the database notification_jobs.state CHECK (no BOUNC
  assert.ok(fail.every(x=>db_states.includes(x)));
  assert.ok(!ui.includes("rows.filter("));
  // the Java service validates the same set
- const java=read("services/operations-core/src/main/java/org/synqoria/operations/NotificationDeliveryService.java");
+ const java=read("services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java");
  const jstates=[...java.match(/Set<String> STATES=Set\.of\(([^)]+)\)/)[1].matchAll(/"([A-Z_]+)"/g)].map(m=>m[1]);
  assert.deepEqual([...jstates].sort(),[...db_states].sort());
 });

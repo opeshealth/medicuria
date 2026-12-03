@@ -24,5 +24,5 @@ def probe(dsn,expected,runner=subprocess.run,which=shutil.which):
     ready,reason=assess(cp.stdout,expected)
     return {'ready':ready,'reason':reason}
 if __name__=='__main__':
-    result=probe(os.getenv('SYNQORIA_PG_DSN'),os.getenv('SYNQORIA_PG_ROLE'))
+    result=probe(os.getenv('MEDICURIA_PG_DSN'),os.getenv('MEDICURIA_PG_ROLE'))
     print(json.dumps(result));sys.exit(0 if result['ready'] else 4)

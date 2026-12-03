@@ -1,5 +1,5 @@
 {
-  "schema": "synqoria.ops.35.screen-workflows.v1",
+  "schema": "medicuria.ops.35.screen-workflows.v1",
   "operationalUse": "requires_verified_opaque_session_and_authority",
   "flows": {
     "M21-S01": {
@@ -582,11 +582,7 @@
       "recordTypes": [
         "DOCUMENT"
       ],
-      "actions": [
-        "SIGN",
-        "AMEND",
-        "RESIGN"
-      ],
+      "actions": [],
       "fields": [
         "title",
         "templateRef",

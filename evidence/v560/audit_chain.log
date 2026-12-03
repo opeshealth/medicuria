@@ -1,4 +1,5 @@
-COMMAND: java -cp /mnt/data/synqoria_v56_classes org.synqoria.triage.TriageAuditContinuityTest
+Historical transcription. Original Git blob 72b17cdccf25df54361095f6d19cda0b2fa32b47. See evidence/ARCHIVE.md.
+COMMAND: java -cp /mnt/data/former-product_v56_classes org.former-product.triage.TriageAuditContinuityTest
 EXIT: 0
 
 STDOUT:

@@ -5,14 +5,14 @@
 // this stack, with the reason) or NOT_VERIFIED (not exercised). Nothing here is legal, clinical, security or production acceptance.
 // No decedent or case identifier is written to the log or the summary.
 // Usage: node tests/nav_m27_mortuary_browser.cjs
-// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, SYNQORIA_SYNTHETIC_WEB_PORT (13443), SYNQORIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT
+// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, MEDICURIA_SYNTHETIC_WEB_PORT (13443), MEDICURIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT
 const path = require("node:path");
 const fs = require("node:fs");
 const { execFileSync } = require("node:child_process");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
 
-const WEB_PORT = process.env.SYNQORIA_SYNTHETIC_WEB_PORT || "13443";
-const OIDC_PORT = process.env.SYNQORIA_SYNTHETIC_OIDC_PORT || "13444";
+const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
+const OIDC_PORT = process.env.MEDICURIA_SYNTHETIC_OIDC_PORT || "13444";
 const WEB = `https://web-synthetic.test:${WEB_PORT}`;
 const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const OUT = process.env.E2E_OUT || path.join(process.cwd(), "nav-m27-results");
@@ -22,7 +22,7 @@ const DENIED = "driver";    // operations persona with no m27 grant
 
 function sql(db, query) {
   return execFileSync("docker", [...COMPOSE, "exec", "-T", "postgres", "sh", "-c",
-    `PGPASSWORD=$(cat /run/synqoria/postgres_password) psql -U postgres -d ${db} -At -v ON_ERROR_STOP=1 -c "${query}"`],
+    `PGPASSWORD=$(cat /run/medicuria/postgres_password) psql -U postgres -d ${db} -At -v ON_ERROR_STOP=1 -c "${query}"`],
   { encoding: "utf8" }).trim();
 }
 
@@ -84,7 +84,7 @@ async function activeState(page, id, lang) {
   const crumb = page.locator('nav[aria-label="Breadcrumb"], nav[aria-label="Fil d’Ariane"]').first().locator('[aria-current="page"]');
   if (await crumb.count() !== 1 || (await crumb.innerText()).trim() !== s[lang]) throw new Broken("shell breadcrumb does not end at the screen");
 }
-// The task marker is the workbench eyebrow "SYNQORIA · M27 · <id>" plus its h1, and, when authorized, the register panel.
+// The task marker is the workbench eyebrow "Medicuria · M27 · <id>" plus its h1, and, when authorized, the register panel.
 async function taskRendered(page, id, lang, expect = "register") {
   const s = SCREENS.find(x => x.id === id);
   const main = page.locator("main[aria-labelledby='mortuary-workstation']");
@@ -202,7 +202,7 @@ async function mobileCases(browser, storage, s) {
 
   for (const s of SCREENS) await navCases(page, s);
 
-  const cases = Number(sql("operations_synthetic_test", "SELECT count(*) FROM synqoria_operations.mortuary_cases"));
+  const cases = Number(sql("operations_synthetic_test", "SELECT count(*) FROM medicuria_operations.mortuary_cases"));
   await check("M27-S01", "register read through the BFF", async () => {
     await page.goto(WEB + route("M27-S01"), { waitUntil: "domcontentloaded" });
     const r = await page.waitForResponse(x => x.url().includes("/api/operations/proxy/M27/cases?limit=100"), { timeout: 15000 }).catch(() => null);
@@ -223,7 +223,7 @@ async function mobileCases(browser, storage, s) {
     const res = await posted;
     if (res.status() === 200 || res.status() === 201) throw new Broken("intake accepted for a persona without m27:intake");
     await main.locator("[role='alert']", { hasText: "Action denied or not completed" }).waitFor({ timeout: 8000 });
-    const after = Number(sql("operations_synthetic_test", "SELECT count(*) FROM synqoria_operations.mortuary_cases"));
+    const after = Number(sql("operations_synthetic_test", "SELECT count(*) FROM medicuria_operations.mortuary_cases"));
     if (after !== cases) throw new Broken("a case row appeared after a refused intake");
     return `POST answered ${res.status()}; no row written`;
   });

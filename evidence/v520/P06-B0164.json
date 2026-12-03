@@ -4,7 +4,7 @@
   "phase": "P06",
   "scope": "Transactional append of immutable hash-linked audit event",
   "implementation": [
-    "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcStore.java"
+    "services/clinical-core/src/main/java/org/former-product/triage/TriageJdbcStore.java"
   ],
   "focused_tests": [
     "evidence/v520/scenario-jdbc-event.log",

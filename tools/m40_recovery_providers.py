@@ -131,13 +131,13 @@ class AwsKmsKeyProvider:
 
     def issue_key(self, scope: str) -> tuple[bytearray, bytes]:
         reply = self._client.generate_data_key(
-            KeyId=self.key_ref, KeySpec="AES_256", EncryptionContext={"synqoriaM40Scope": _scope(scope)})
+            KeyId=self.key_ref, KeySpec="AES_256", EncryptionContext={"medicuriaM40Scope": _scope(scope)})
         return bytearray(reply["Plaintext"]), reply["CiphertextBlob"]
 
     def recover_key(self, scope: str, sealed: bytes) -> bytearray:
         try:
             reply = self._client.decrypt(
-                CiphertextBlob=sealed, KeyId=self.key_ref, EncryptionContext={"synqoriaM40Scope": _scope(scope)})
+                CiphertextBlob=sealed, KeyId=self.key_ref, EncryptionContext={"medicuriaM40Scope": _scope(scope)})
         except Exception as exc:
             raise KeyRecoveryRefused("key_recovery_refused") from exc
         return bytearray(reply["Plaintext"])
@@ -177,20 +177,20 @@ class S3ObjectLockStore:
 def _local_root(env: Mapping[str, str], allow_local_test: bool) -> Path:
     if not allow_local_test:
         raise ConfigurationRefused("local_test_provider_not_allowed")
-    if env.get("SYNQORIA_ENVIRONMENT", "").strip().lower() in PRODUCTION:
+    if env.get("MEDICURIA_ENVIRONMENT", "").strip().lower() in PRODUCTION:
         raise ConfigurationRefused("local_test_provider_refused_in_production")
-    root = env.get("SYNQORIA_M40_LOCAL_TEST_ROOT", "")
+    root = env.get("MEDICURIA_M40_LOCAL_TEST_ROOT", "")
     if not root:
         raise ConfigurationRefused("local_test_root_required")
     return Path(root)
 
 
 def key_provider_from_env(env: Mapping[str, str], allow_local_test: bool = False) -> KeyProvider:
-    kind = env.get("SYNQORIA_M40_KMS_PROVIDER", "")
+    kind = env.get("MEDICURIA_M40_KMS_PROVIDER", "")
     if kind == "local-test":
         return LocalTestKeyProvider(_local_root(env, allow_local_test) / "kms")
     if kind == "aws-kms":
-        arn = env.get("SYNQORIA_M40_KMS_KEY_ARN", "")
+        arn = env.get("MEDICURIA_M40_KMS_KEY_ARN", "")
         if not ARN.fullmatch(arn):
             raise ConfigurationRefused("invalid_kms_key_arn")
         import boto3
@@ -199,15 +199,15 @@ def key_provider_from_env(env: Mapping[str, str], allow_local_test: bool = False
 
 
 def object_store_from_env(env: Mapping[str, str], allow_local_test: bool = False) -> ObjectStore:
-    kind = env.get("SYNQORIA_M40_OBJECT_STORE", "")
+    kind = env.get("MEDICURIA_M40_OBJECT_STORE", "")
     if kind == "local-test":
         return LocalTestObjectStore(_local_root(env, allow_local_test) / "objects")
     if kind == "s3-object-lock":
         import boto3
         try:
-            days = int(env.get("SYNQORIA_M40_S3_RETENTION_DAYS", ""))
+            days = int(env.get("MEDICURIA_M40_S3_RETENTION_DAYS", ""))
         except ValueError as exc:
             raise ConfigurationRefused("invalid_retention_days") from exc
-        client = boto3.client("s3", endpoint_url=env.get("SYNQORIA_M40_S3_ENDPOINT_URL") or None)
-        return S3ObjectLockStore(client, env.get("SYNQORIA_M40_S3_BUCKET", ""), days)
+        client = boto3.client("s3", endpoint_url=env.get("MEDICURIA_M40_S3_ENDPOINT_URL") or None)
+        return S3ObjectLockStore(client, env.get("MEDICURIA_M40_S3_BUCKET", ""), days)
     raise ConfigurationRefused("object_store_not_configured")

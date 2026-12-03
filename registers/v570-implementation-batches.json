@@ -48,7 +48,7 @@
     {
       "id": "P06-B0368",
       "scope": "Versioned OpenAPI parity for M03 authorized case and bounded history reads",
-      "source": "contracts/openapi/synqoria-m03-triage-restricted-v1.yaml",
+      "source": "contracts/openapi/medicuria-m03-triage-restricted-v1.yaml",
       "test": "tests/test_triage_v570_read_contract.py",
       "status": "tested_not_certified"
     }

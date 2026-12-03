@@ -32,15 +32,21 @@ function load(file){
 const Page=load(path.join(root,"apps/web/app/login/page.tsx")).default;
 const css=readFileSync(path.join(root,"apps/web/app/login/login.module.css"),"utf8"),globals=readFileSync(path.join(root,"apps/web/app/globals.css"),"utf8");
 async function render(language="en",demo=true,{staffIssuer,operationsIssuer=true,workspace}={}){
- const keys=["SYNQORIA_DEMO_LOGIN","SYNQORIA_OPS_OIDC_ISSUER","SYNQORIA_OIDC_ISSUER"];const prior=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
+ const keys=["MEDICURIA_DEMO_LOGIN","MEDICURIA_OPS_OIDC_ISSUER","MEDICURIA_OIDC_ISSUER"];const prior=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
  try{
-  process.env.SYNQORIA_DEMO_LOGIN=demo?"true":"false";
-  if(operationsIssuer)process.env.SYNQORIA_OPS_OIDC_ISSUER="https://oidc-synthetic.test";else delete process.env.SYNQORIA_OPS_OIDC_ISSUER;
-  if(staffIssuer)process.env.SYNQORIA_OIDC_ISSUER=staffIssuer;else delete process.env.SYNQORIA_OIDC_ISSUER;
+  process.env.MEDICURIA_DEMO_LOGIN=demo?"true":"false";
+  if(operationsIssuer)process.env.MEDICURIA_OPS_OIDC_ISSUER="https://oidc-synthetic.test";else delete process.env.MEDICURIA_OPS_OIDC_ISSUER;
+  if(staffIssuer)process.env.MEDICURIA_OIDC_ISSUER=staffIssuer;else delete process.env.MEDICURIA_OIDC_ISSUER;
   return renderToStaticMarkup(await Page({searchParams:Promise.resolve({lang:language,workspace})}));
  }
  finally{for(const key of keys){if(prior[key]===undefined)delete process.env[key];else process.env[key]=prior[key];}}
 }
+test("the public login carries the Medicuria name in both languages",async()=>{
+ for(const language of ["en","fr"]){
+  const html=await render(language);
+  assert.match(html,/<p class="brand">Medicuria<\/p>/);
+ }
+});
 test("existing sign-in gate and all18 exact role POST contracts are preserved in EN/FR",async()=>{
  for(const language of ["en","fr"]){const html=await render(language);assert.equal((html.match(/<form /g)||[]).length,18);assert.equal((html.match(/action="\/api\/operations\/auth\/demo-start"/g)||[]).length,18);for(const role of DEMO_ROLES){assert.ok(html.includes(`name="role" value="${role.id}"`));assert.ok(html.includes(role[language].replaceAll("&","&amp;")));}assert.doesNotMatch(html,/\uFFFD|\u00c3/);}
  const disabled=await render("en",false);assert.doesNotMatch(disabled,/<form /);assert.match(disabled,/href="\/api\/operations\/auth\/start"/);
@@ -77,7 +83,7 @@ test("staff-only and mixed installations keep their established sign-in paths",a
  const mixed=await render("en",false,{staffIssuer});
  assert.match(mixed,/href="\/api\/operations\/auth\/start"/);
 });
-test("actual SSR login HTML remains readable in Chrome EN/FR320/768/1440",{skip:process.env.SYNQORIA_LOGIN_UI_BROWSER!=="1",timeout:90000},async()=>{
- const {chromium}=appRequire(process.env.SYNQORIA_PLAYWRIGHT_CORE||"playwright-core");const browser=await chromium.launch({headless:true,executablePath:process.env.SYNQORIA_CHROME_EXECUTABLE});const artifactDirectory=await mkdtemp(path.join(tmpdir(),"synqoria-login-ui-"));let checks=0;
+test("actual SSR login HTML remains readable in Chrome EN/FR320/768/1440",{skip:process.env.MEDICURIA_LOGIN_UI_BROWSER!=="1",timeout:90000},async()=>{
+ const {chromium}=appRequire(process.env.MEDICURIA_PLAYWRIGHT_CORE||"playwright-core");const browser=await chromium.launch({headless:true,executablePath:process.env.MEDICURIA_CHROME_EXECUTABLE});const artifactDirectory=await mkdtemp(path.join(tmpdir(),"medicuria-login-ui-"));let checks=0;
  try{const page=await browser.newPage();for(const language of ["en","fr"]){for(const width of [320,768,1440]){await page.setViewportSize({width,height:1000});await page.setContent(`<!doctype html><html lang="${language}"><head><meta charset="utf-8"><style>${globals}\n${css}</style></head><body>${await render(language)}</body></html>`);assert.equal(await page.locator("button[data-demo-role]:visible").count(),6);assert.equal(await page.locator(".page").evaluate(e=>getComputedStyle(e).fontSize),"20px");assert.equal(await page.locator("button[data-demo-role]").first().evaluate(e=>getComputedStyle(e).fontSize),"20px");await page.locator("summary").click();assert.equal(await page.locator("button[data-demo-role]:visible").count(),18);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)<=2);const forms=await page.locator("form").evaluateAll(items=>items.map(form=>({method:form.method,action:form.getAttribute("action"),role:new FormData(form).get("role")})));assert.deepEqual(forms.map(f=>f.role).sort(),DEMO_ROLES.map(r=>r.id).sort());assert.ok(forms.every(f=>f.method==="post"&&f.action==="/api/operations/auth/demo-start"));assert.ok((await page.locator("svg").evaluateAll(items=>items.map(e=>getComputedStyle(e).fill))).every(fill=>fill==="none"));await page.screenshot({path:path.join(artifactDirectory,`login-${language}-${width}.png`),fullPage:true});checks++;}}console.log(JSON.stringify({loginUiChecks:checks,artifactDirectory,qualification:"actual_page_SSR_real_Chrome_no_auth_requests_or_session"}));}finally{await browser.close();}
 });

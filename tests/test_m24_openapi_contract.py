@@ -7,9 +7,9 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = yaml.safe_load((ROOT / "contracts/openapi/synqoria-m24-hr-v1.yaml").read_text(encoding="utf-8"))
-api = (ROOT / "services/hr-payroll-core/src/main/java/org/synqoria/hr/Api.java").read_text(encoding="utf-8")
-perm = (ROOT / "services/hr-payroll-core/src/main/java/org/synqoria/hr/domain/Domain.java").read_text(encoding="utf-8")
+spec = yaml.safe_load((ROOT / "contracts/openapi/medicuria-m24-hr-v1.yaml").read_text(encoding="utf-8"))
+api = (ROOT / "services/hr-payroll-core/src/main/java/org/medicuria/hr/Api.java").read_text(encoding="utf-8")
+perm = (ROOT / "services/hr-payroll-core/src/main/java/org/medicuria/hr/domain/Domain.java").read_text(encoding="utf-8")
 
 errors = []
 assert spec["openapi"].startswith("3.1"), "OpenAPI 3.1 expected"
@@ -69,15 +69,18 @@ if not set(spec["x-permissions"]["checker"]) <= doc_perms:
     errors.append("checker permissions not in vocabulary")
 for path, ops in spec["paths"].items():
     for verb, op in ops.items():
-        if verb == "post" and not op.get("x-permission"):
+        if path in ("/gate/intent", "/gate/punch") and verb == "post":
+            if op.get("x-permission-by-scan") != {"GATE": "m24:self_gate_scan", "BADGE": "m24:gate_record"}:
+                errors.append(f"{path} must require the permission matching the scanned QR type")
+        elif verb == "post" and not op.get("x-permission"):
             errors.append(f"post {path} has no permission check in its service method")
         if op.get("x-permission") and op["x-permission"] not in doc_perms:
             errors.append(f"{path} {verb}: unknown permission")
 # the generated document is current: regenerating produces identical text
 import subprocess
-before = (ROOT / "contracts/openapi/synqoria-m24-hr-v1.yaml").read_text(encoding="utf-8")
+before = (ROOT / "contracts/openapi/medicuria-m24-hr-v1.yaml").read_text(encoding="utf-8")
 subprocess.run([sys.executable, str(ROOT / "tools/gen_m24_openapi.py")], check=True, capture_output=True)
-if (ROOT / "contracts/openapi/synqoria-m24-hr-v1.yaml").read_text(encoding="utf-8") != before:
+if (ROOT / "contracts/openapi/medicuria-m24-hr-v1.yaml").read_text(encoding="utf-8") != before:
     errors.append("contract is stale: run tools/gen_m24_openapi.py")
 
 def test_contract_parity():

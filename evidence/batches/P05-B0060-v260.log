@@ -1,4 +1,5 @@
-COMMAND ['java', '-ea', '-cp', '/tmp/synqoria-v26-classes', 'org.synqoria.registration.V260ReviewerGateTest', 'P05-B0060']
+Historical transcription. Original Git blob abaf4f75e49a20c107dd9e4414901da0730ef5a1. See evidence/ARCHIVE.md.
+COMMAND ['java', '-ea', '-cp', '/tmp/former-product-v26-classes', 'org.former-product.registration.V260ReviewerGateTest', 'P05-B0060']
 EXIT 0
 STDOUT
 PASS P05-B0060 7 mock-JDBC assertions; live PostgreSQL not tested

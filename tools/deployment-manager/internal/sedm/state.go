@@ -373,7 +373,7 @@ func (s *Store) Execute(ctx context.Context, id, actor, root string, authorize b
 }
 
 func executeStep(ctx context.Context, root, trustKey string, d Deployment, action string, runner Runner) error {
-	chart, err := Within(root, "deploy/production/chart/synqoria")
+	chart, err := Within(root, "deploy/production/chart/medicuria")
 	if err != nil {
 		return err
 	}
@@ -421,7 +421,7 @@ func verifyInstallation(root, trustKey string, d Deployment) error {
 	root = resolvedRoot
 	// Artifact authenticity is validated separately against a trusted release key.
 	// The release manifest binds all chart files and selected values to signed bytes.
-	manifest := filepath.Join(root, "synqoria-deployment-manifest.json")
+	manifest := filepath.Join(root, "medicuria-deployment-manifest.json")
 	if err := VerifyRelease(manifest, manifest+".signature", trustKey, root); err != nil {
 		return err
 	}
@@ -448,7 +448,7 @@ func verifyInstallation(root, trustKey string, d Deployment) error {
 	if err != nil || !signed[filepath.ToSlash(relative)] {
 		return errors.New("selected Helm values are absent from the signed release")
 	}
-	err = filepath.WalkDir(filepath.Join(root, "deploy", "production", "chart", "synqoria"), func(path string, entry os.DirEntry, err error) error {
+	err = filepath.WalkDir(filepath.Join(root, "deploy", "production", "chart", "medicuria"), func(path string, entry os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

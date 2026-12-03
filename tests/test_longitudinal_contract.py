@@ -1,8 +1,8 @@
 from pathlib import Path
 import json,re,unittest
 ROOT=Path(__file__).resolve().parent.parent
-SPEC=json.loads((ROOT/'contracts/openapi/synqoria-m040506-restricted-v1.json').read_text())
-JAVA=(ROOT/'services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalHttpHandler.java').read_text()
+SPEC=json.loads((ROOT/'contracts/openapi/medicuria-m040506-restricted-v1.json').read_text())
+JAVA=(ROOT/'services/clinical-core/src/main/java/org/medicuria/longitudinal/LongitudinalHttpHandler.java').read_text()
 class TestM040506Contract(unittest.TestCase):
  def test_route_parity(self):
   p=SPEC['paths'];self.assertEqual(len(p),7)
@@ -42,7 +42,7 @@ class TestObservationCursorAndGenerator(unittest.TestCase):
    tools=Path(tmp)/'tools';tools.mkdir();(Path(tmp)/'contracts/openapi').mkdir(parents=True)
    shutil.copy(ROOT/'tools/write_longitudinal_contract.py',tools/'write_longitudinal_contract.py')
    subprocess.run([sys.executable,'-I',str(tools/'write_longitudinal_contract.py')],check=True,capture_output=True)
-   generated=json.loads((Path(tmp)/'contracts/openapi/synqoria-m040506-restricted-v1.json').read_text(encoding='utf-8'))
-  committed=json.loads((ROOT/'contracts/openapi/synqoria-m040506-restricted-v1.json').read_text(encoding='utf-8'))
+   generated=json.loads((Path(tmp)/'contracts/openapi/medicuria-m040506-restricted-v1.json').read_text(encoding='utf-8'))
+  committed=json.loads((ROOT/'contracts/openapi/medicuria-m040506-restricted-v1.json').read_text(encoding='utf-8'))
   self.assertEqual(generated,committed)
 if __name__=='__main__':unittest.main()

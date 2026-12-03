@@ -4,7 +4,7 @@
   "phase": "P06",
   "scope": "Restricted PostgreSQL role, RLS and SERIALIZABLE connection fence",
   "implementation": [
-    "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcFence.java"
+    "services/clinical-core/src/main/java/org/former-product/triage/TriageJdbcFence.java"
   ],
   "focused_tests": [
     "evidence/v520/scenario-jdbc-no-autocommit.log",

@@ -1,4 +1,5 @@
 "use client";
+import {OutsideShell} from "../app-shell/ShellControls";
 import {PatientPicker} from "../shared-pickers/pickers";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -66,7 +67,7 @@ export function EncounterWorklist(){
  const message=provision==="idle"?t.idle:provision==="saving"?t.saving:provision==="done"?t.done:provision==="signin"?t.signin:provision==="denied"?t.denied:provision==="conflict"?t.conflict:provision==="invalid"?t.invalid:t.failed;
  return <main className={styles.root} lang={lang} data-real-screen-id="M04-S01">
   <div className={styles.head}><div><p className={workspace.context}><Stethoscope size={26} aria-hidden="true"/>{lang==="fr"?"Consultations":"Encounter care"}</p><h1>{t.title}</h1></div>
-   <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
+   <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.note}</p>
   <div className={styles.panel}><h2>{t.provisionTitle}</h2>
    <fieldset disabled={provision==="saving"}><div className={styles.grid}><PatientPicker id="wl-patient" aria-describedby="wl-need" lang={lang} value={patient} onChange={id=>{if(pending.current)return;retry.current=null;setPatient(id);setCreated("");setProvision("idle");}}/></div></fieldset>

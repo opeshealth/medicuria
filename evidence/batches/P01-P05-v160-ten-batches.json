@@ -10,7 +10,7 @@
       "exit_code": 0,
       "scope": "Constrain provisional JDBC registration writer to package-local seam and expose only locked production admission",
       "verification_level": "java_unit",
-      "source": "services/clinical-core/src/main/java/org/synqoria/registration/RegistrationProductionBoundary.java",
+      "source": "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationProductionBoundary.java",
       "evidence_log": "evidence/batches/v160-P05-B0022.log"
     },
     {
@@ -19,7 +19,7 @@
       "exit_code": 0,
       "scope": "Append-only review event state transitions reject reapproval, resurrection and version gaps",
       "verification_level": "java_unit",
-      "source": "services/clinical-core/src/main/java/org/synqoria/registration/ReviewEventTransition.java",
+      "source": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewEventTransition.java",
       "evidence_log": "evidence/batches/v160-P05-B0023.log"
     },
     {
@@ -28,7 +28,7 @@
       "exit_code": 0,
       "scope": "Domain-separated audit hash chain binds event kind, version and prior digest",
       "verification_level": "java_unit",
-      "source": "services/clinical-core/src/main/java/org/synqoria/registration/ReviewAuditChain.java",
+      "source": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewAuditChain.java",
       "evidence_log": "evidence/batches/v160-P05-B0024.log"
     },
     {
@@ -37,7 +37,7 @@
       "exit_code": 0,
       "scope": "Authoritative reviewer grant epoch/session freshness comparison with revocation denial",
       "verification_level": "java_unit",
-      "source": "services/clinical-core/src/main/java/org/synqoria/registration/ReviewerGrantEpoch.java",
+      "source": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewerGrantEpoch.java",
       "evidence_log": "evidence/batches/v160-P05-B0025.log"
     },
     {
@@ -46,7 +46,7 @@
       "exit_code": 0,
       "scope": "Review-only readiness composition of independent IAM, revocation and database evidence",
       "verification_level": "java_unit",
-      "source": "services/clinical-core/src/main/java/org/synqoria/registration/ReviewReadinessReport.java",
+      "source": "services/clinical-core/src/main/java/org/medicuria/registration/ReviewReadinessReport.java",
       "evidence_log": "evidence/batches/v160-P05-B0026.log"
     },
     {

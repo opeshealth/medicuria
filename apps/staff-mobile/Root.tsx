@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { AppState, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import App from './App';
+import { GateAttendance } from './GateAttendance';
 import { configureOfflineRuntime } from './OfflinePanel';
 import { createController, newUuid } from './nativeOffline';
 import { SessionCard, useSnapshot } from '../../packages/mobile-runtime/ui/SessionCard';
@@ -30,9 +31,10 @@ export default function Root() {
  }, [controller, snap.expiresAt]);
  if (snap.status !== 'READY' || !foreground) return <App initialLocale={locale} onLocale={setLocale} gate={l => <SessionCard controller={controller} locale={l} />} />;
  return <SafeAreaProvider><SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={s.safe}><StatusBar barStyle="dark-content" backgroundColor={colors.surface} />
-  <View style={s.header}><Text style={s.brand}>SYNQORIA</Text><Chips items={[{ id: 'en', label: 'EN' }, { id: 'fr', label: 'FR' }]} active={locale} onSelect={setLocale} /></View>
+  <View style={s.header}><Text style={s.brand}>Medicuria</Text><Chips items={[{ id: 'en', label: 'EN' }, { id: 'fr', label: 'FR' }]} active={locale} onSelect={setLocale} /></View>
   <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
    <SessionCard controller={controller} locale={locale} />
+   <GateAttendance key={[snap.userId,snap.scope,snap.deviceId].join(':')} controller={controller} locale={locale} />
    <StaffHome controller={controller} locale={locale} uuid={newUuid} />
   </ScrollView>
  </SafeAreaView></SafeAreaProvider>;

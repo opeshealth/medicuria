@@ -33,7 +33,7 @@ Machine-readable matrix: `registers/mega600/M13.json` (validated by `tests/test_
 | DOC-M13-09 | Medication recall and quarantine notice |
 
 ## 3. Forensic recovery results (`registers/mega600/recovery-scan.json`, reproducible with `tools/mega600/recovery_scan.py --baseline 3eb2894`)
-Searched: 3195 tracked paths (3179 text files read), **3215 distinct paths that ever existed on any of 161 refs** (including every pull-request head), the tracked archive `evidence/seed/SYNQORIA_Baseline_v0.1.0.zip` (21 members: authority documents and READMEs only) and the quarantined history under `docs/archive` and `docs/recovery`.
+Searched: 3195 tracked paths (3179 text files read), **3215 distinct paths that ever existed on any of 161 refs** (including every pull-request head), the tracked archive `evidence/seed/MEDICURIA_Baseline_v0.1.0.zip` (21 members: authority documents and READMEs only) and the quarantined history under `docs/archive` and `docs/recovery`.
 Capability words searched: dispensing, dispense, pharmacy, drug inventory, medication stock.
 * Path names matching: 0. History-only paths matching: 0. Archive members matching: 0.
 * Content hits by context: domain_code 4, spec_or_record 21, ui_or_catalog_reference 10.
@@ -41,10 +41,10 @@ Capability words searched: dispensing, dispense, pharmacy, drug inventory, medic
 
 | Path | Word | Owning context |
 |---|---|---|
-| `contracts/openapi/synqoria-m30-content-v1.yaml` | dispensing | M30 |
+| `contracts/openapi/medicuria-m30-content-v1.yaml` | dispensing | M30 |
 | `services/clinical-content-core/db/migration/V001__m30_clinical_content.sql` | dispensing | M30 |
-| `services/clinical-content-core/src/main/java/org/synqoria/content/FormularyService.java` | dispensing | M30 |
-| `services/operations-core/src/main/java/org/synqoria/operations/domain/StockLedger.java` | dispensing | M21/M22/M23/M25/M27/M29/M31/M37 |
+| `services/clinical-content-core/src/main/java/org/medicuria/content/FormularyService.java` | dispensing | M30 |
+| `services/operations-core/src/main/java/org/medicuria/operations/domain/StockLedger.java` | dispensing | M21/M22/M23/M25/M27/M29/M31/M37 |
 
 **Finding:** no dedicated M13 implementation exists in this repository's object database. This does not prove it was never built: private branches, other machines, other repositories and unpushed work are outside this scan. **Question for the integration lead:** does any other repository, archive or chat checkpoint hold M13 source that should be recovered and compared before anything is authorised?
 

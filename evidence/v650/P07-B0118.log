@@ -1,4 +1,5 @@
-$ java -cp /mnt/data/synqoria_v065_classes org.synqoria.longitudinal.LongitudinalInboxBrokerAckTest
+Historical transcription. Original Git blob f1687b72556b0b45d03f5e19529a4edba3dc71b5. See evidence/ARCHIVE.md.
+$ java -cp /mnt/data/former-product_v065_classes org.former-product.longitudinal.LongitudinalInboxBrokerAckTest
 PASS P07-B0118 broker ACK barrier 18 assertions (fake broker)
 
 EXIT_CODE=0

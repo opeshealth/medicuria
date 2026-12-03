@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03 — authenticated OAuth2 access-token introspection.
+ * Medicuria P03 — authenticated OAuth2 access-token introspection.
  *
  * A successfully signature-verified JWT is not proof that a token has not
  * been revoked. Call AFTER verifyStaffOidcTokens / code exchange and BEFORE

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "synqoria.workspace-home-before-after.v1",
+  "schemaVersion": "former-product.workspace-home-before-after.v1",
   "purpose": "Independent customer-facing home layout/navigation observations; no clinical or module acceptance.",
   "beforeSource": "04ce43272308f9b2f93bc99f1427c281c001f621",
   "afterSource": "8a6551bc96ae940d8770412f5e8205719f7e6e22",
@@ -32,15 +32,15 @@
     "environment": [
       "PLAYWRIGHT_CORE_PATH: installed playwright-core module",
       "CHROME_PATH: strictly trusted host Chrome",
-      "SYNQORIA_REPO: optional repository root",
-      "SYNQORIA_REVIEW_OUTPUT: optional private output JSON",
-      "SYNQORIA_REVIEW_ORIGIN: approved synthetic HTTPS origin",
-      "SYNQORIA_WEB_CONTAINER: approved installed synthetic web container"
+      "former-product_REPO: optional repository root",
+      "former-product_REVIEW_OUTPUT: optional private output JSON",
+      "former-product_REVIEW_ORIGIN: approved synthetic HTTPS origin",
+      "former-product_WEB_CONTAINER: approved installed synthetic web container"
     ],
     "runnerSHA256": "281746e07c7577af59aa2dc25b87c1abf5dd5584544b71f55d04707a4ef323a0"
   },
   "before": {
-    "schemaVersion": "synqoria.workspace-home-review.v1",
+    "schemaVersion": "former-product.workspace-home-review.v1",
     "phase": "before",
     "installedBuild": "UydKKuzkpzWl9tVYEPMgc",
     "startedUTC": "2026-11-29T07:34:30.146Z",
@@ -3603,7 +3603,7 @@
     "finishedUTC": "2026-11-29T07:34:54.098Z"
   },
   "after": {
-    "schemaVersion": "synqoria.workspace-home-review.v1",
+    "schemaVersion": "former-product.workspace-home-review.v1",
     "phase": "after",
     "installedBuild": "Ucq4XDcE82M-EARZI6CqT",
     "startedUTC": "2026-11-29T07:45:15.190Z",

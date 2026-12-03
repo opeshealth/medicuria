@@ -1,7 +1,7 @@
 {
-  "schema": "synqoria.screen-package-partial-evidence.v1",
-  "authority": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
-  "architecture": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+  "schema": "medicuria.screen-package-partial-evidence.v1",
+  "authority": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
+  "architecture": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
   "date": "2026-11-06",
   "batchId": "SYNQ-OPS-001",
   "branch": "work/ops001-shared-auth-patient-read-2026-11-06",
@@ -27,7 +27,7 @@
   "focusedTests": [
     {
       "runId": 42137601181,
-      "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42137601181",
+      "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42137601181",
       "scope": "source syntax and UX, bounded exact lookup, fake-role denial, P03 attested runtime simulation",
       "conclusion": "success"
     }
@@ -163,7 +163,7 @@
   "nextCandidate": "SYNQ-OPS-002 only after source/contract and owner recheck; do not count the current package as accepted",
   "buildEvidence": {
     "runId": 42138615934,
-    "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42138615934",
+    "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42138615934",
     "conclusion": "success",
     "scope": "whole Next.js web compilation, TS validation and 1217 static routes",
     "method": "temporary CI overlay of PR23 npm-v3 lockfile; compile UX core before web; no lock committed",
@@ -173,7 +173,7 @@
   },
   "browserEvidence": {
     "runId": 42139339436,
-    "url": "https://github.com/exerateanalytical/synqoria/actions/runs/42139339436",
+    "url": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42139339436",
     "conclusion": "success",
     "headSha": "70c91000e52c80b543ecebb2365cfba83af4f634",
     "tool": "Playwright 1.56.1 Chromium",
@@ -196,7 +196,7 @@
       "emergency grants remain disabled"
     ],
     "screenshotArtifactId": 13466921045,
-    "screenshotArtifactUrl": "https://github.com/exerateanalytical/synqoria/actions/runs/42139339436/artifacts/13466921045",
+    "screenshotArtifactUrl": "https://github.com/Opesware-Technologies/medicuria/actions/runs/42139339436/artifacts/13466921045",
     "screenshots": 4,
     "screenshotZipSha256": "8819c5635ff6c753c7e6e4654cead2b034b4fdf829ed4c150a36ad848f7e41ee",
     "reviewStatus": "AUTOMATED_VIEWPORT_CHECK_ONLY_MANUAL_VISUAL_REVIEW_PENDING",

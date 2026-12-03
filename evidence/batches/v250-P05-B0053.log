@@ -1,5 +1,6 @@
+Historical transcription. Original Git blob e52d862791147e149666ba7d9a82aaf075ca2e0a. See evidence/ARCHIVE.md.
 BATCH: P05-B0053
-COMMAND: bash -lc 'python tests/test_v250_review_audit_ddl.py && java -ea -cp /tmp/synqoria-v25-classes org.synqoria.registration.V250ReviewTransactionTest P05-B0053'
+COMMAND: bash -lc 'python tests/test_v250_review_audit_ddl.py && java -ea -cp /tmp/former-product-v25-classes org.former-product.registration.V250ReviewTransactionTest P05-B0053'
 EXIT: 0
 STDOUT:
 PASS P05-B0053 9 DDL static checks; migration UNAPPLIED

@@ -11,7 +11,7 @@ for p in ['package.json','apps/web/package.json','apps/staff-mobile/package.json
  x=load(p);assert x['version']=='0.27.0';x['version']='0.28.0'
  for k in ('dependencies','devDependencies'):
   for name,version in x.get(k,{}).items():
-   if name.startswith('@synqoria/'):
+   if name.startswith('@medicuria/'):
     assert version=='0.27.0';x[k][name]='0.28.0'
  save(p,x)
 ledger=load('registers/batch-ledger.json');existing={x['id'] for x in ledger['batches']}

@@ -5,13 +5,13 @@ import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig}
  from "../../../../../lib/operations-auth";
 import {moduleAuthorized,validSegments,policy,upstreamRoute,scopedQuery} from "../../../../../lib/nursing/proxy-policy";
 /** M10 nursing BFF (GATED BUILD, Issue #71): disabled by default. Every request is refused with 503 module_not_authorized unless
- * SYNQORIA_M10_ENABLED=true and SYNQORIA_M10_AUTHORIZATION_REF are both configured; then 503 cell_not_integrated until a trusted cell origin exists. */
+ * MEDICURIA_M10_ENABLED=true and MEDICURIA_M10_AUTHORIZATION_REF are both configured; then 503 cell_not_integrated until a trusted cell origin exists. */
 type Context={params:Promise<{segments:string[]}>};
 function fail(error:string,status:number){
  return NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});
 }
 function origin(){
- const value=process.env.SYNQORIA_CLINICAL_API_ORIGIN;
+ const value=process.env.MEDICURIA_CLINICAL_API_ORIGIN;
  if(!value)throw Error("missing_origin");
  const parsed=new URL(value);
  if(parsed.protocol!=="https:"||parsed.username||parsed.password||parsed.search||

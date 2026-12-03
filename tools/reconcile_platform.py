@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Produce evidence-conservative SYNQORIA reconciliation after every merge.
+"""Produce evidence-conservative MEDICURIA reconciliation after every merge.
 
 Never infer 'built', 'ready', or 'accepted' from filenames. Code-signal
 inventory and separately attested work evidence are intentionally distinct.
@@ -99,7 +99,7 @@ def reconcile(paths: list[str], owners: dict, prs: list[dict], main_sha: str) ->
         })
     modules_with_code = sum(x["sourceEvidence"] == "located" for x in rows)
     return {
-        "schemaVersion": "synqoria.reconciliation.v1",
+        "schemaVersion": "medicuria.reconciliation.v1",
         "generatedAtUtc": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat(),
         "mainShaInspected": main_sha,
         "canonical": {"plannedModules": 40, "canonicalScreens": 261},

@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "capturedDate": "2026-11-08",
-  "repository": "exerateanalytical/synqoria",
+  "repository": "Opesware-Technologies/medicuria",
   "canonicalMainAtCapture": "3f142b1a813b9b2009c01bb1e58eca5ea7052035",
   "totalRemoteBranches": 141,
   "nonMainBranches": 140,
@@ -40,7 +40,7 @@
       "sha": "f797b271641dac1b6a04682f1b0a6815c2d47959"
     },
     {
-      "name": "integration/synqoria-production-reconciliation-2026-11-07",
+      "name": "integration/medicuria-production-reconciliation-2026-11-07",
       "sha": "9ba6ba5cf94685535736a4b10695dccce71b50bf"
     },
     {

@@ -1,5 +1,5 @@
 {
-  "name": "@synqoria/deployment-manager",
+  "name": "@medicuria/deployment-manager",
   "version": "0.1.0",
   "private": true,
   "type": "module",

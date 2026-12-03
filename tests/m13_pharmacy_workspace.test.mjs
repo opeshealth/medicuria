@@ -23,7 +23,7 @@ const {PharmacyWorkbench,fixtureNavigation}=load("apps/web/components/pharmacy/P
 const read=p=>readFileSync(path.join(repository,p),"utf8"),source=read("apps/web/components/pharmacy/PharmacyWorkbench.tsx"),css=read("apps/web/components/pharmacy/pharmacy.module.css");
 const render=id=>renderToStaticMarkup(React.createElement(PharmacyWorkbench,{screen:id}));
 test("all existing pharmacy screens render readable task surfaces without a second rail or technical heading",()=>{
- for(let i=1;i<=7;i++){const id="M13-S0"+i,html=render(id);assert.ok(html.includes('data-testid="pharmacy-'+id+'"'));assert.doesNotMatch(html,/<nav|<aside|SYNQORIA · M13/);assert.match(html,/<fieldset/);assert.match(html,/Gated build/);}
+ for(let i=1;i<=7;i++){const id="M13-S0"+i,html=render(id);assert.ok(html.includes('data-testid="pharmacy-'+id+'"'));assert.doesNotMatch(html,/<nav|<aside|Medicuria · M13/);assert.match(html,/<fieldset/);assert.match(html,/Gated build/);}
  assert.match(render("M13-S01"),/Refresh queue/);assert.match(render("M13-S01"),/Review stock/);assert.match(render("M13-S01"),/Receipts and returns/);
 });
 test("connected workflow destinations are exactly existing canonical pharmacy screens",()=>{
@@ -42,7 +42,7 @@ test("record reads and refusal rendering have explicit scope and pending protect
  assert.match(source,/pending\.current\|\|admissionDenied\.current/);assert.match(source,/window\.confirm\(t\.discard\)/);
 });
 test("release uncertainty and backend authorisation remain the action authority",()=>{
- assert.match(source,/d\.status==="CONSUME_PENDING"\?<button/);assert.match(source,/disabled=\{busy\|\|d\.status!=="AUTHORIZED"\|\|Boolean\(d\.stopRequested\)\}/);assert.match(source,/Outcome unknown: do not hand over/);assert.doesNotMatch(source,/SYNQORIA_M13_ENABLED\s*=|AUTHORIZATION_REF\s*=/);
+ assert.match(source,/d\.status==="CONSUME_PENDING"\?<button/);assert.match(source,/disabled=\{busy\|\|d\.status!=="AUTHORIZED"\|\|Boolean\(d\.stopRequested\)\}/);assert.match(source,/Outcome unknown: do not hand over/);assert.doesNotMatch(source,/MEDICURIA_M13_ENABLED\s*=|AUTHORIZATION_REF\s*=/);
 });
 test("pharmacy typography and responsive controls use flat20px styling",()=>{
  assert.match(css,/font-size:20px/);assert.doesNotMatch(css,/font-size:21px/);assert.match(css,/@media\(max-width:720px\)/);assert.match(css,/min-height:48px/);assert.doesNotMatch(css,/box-shadow|gradient|glow|font-size:1[0-9]px/);

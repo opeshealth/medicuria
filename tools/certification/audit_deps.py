@@ -194,7 +194,7 @@ def main(argv=None):
     counts = {s: sum(1 for f in F if f["severity"] == s) for s in SEV}
     excepted = {s: sum(1 for f in F if f["severity"] == s and f.get("excepted")) for s in SEV}
     gating = {s: counts[s] - excepted[s] for s in SEV}
-    (out / "dependency-audit.json").write_text(json.dumps({"schemaVersion": "synqoria.cert.dep-audit.v1", "counts": counts, "gating_counts": gating, "excepted_counts": excepted, "findings": F}, indent=1, sort_keys=True), encoding="utf-8", newline="\n")
+    (out / "dependency-audit.json").write_text(json.dumps({"schemaVersion": "medicuria.cert.dep-audit.v1", "counts": counts, "gating_counts": gating, "excepted_counts": excepted, "findings": F}, indent=1, sort_keys=True), encoding="utf-8", newline="\n")
     md = ["# Dependency audit (generated)", "", f"Counts: {counts}", "", f"Gating counts (explicit unexpired exceptions removed): {gating}", "",
           "Offline run does not consult any vulnerability database; see category `vuln-coverage`.", "",
           "| Severity | Category | Subject | Finding |", "|---|---|---|---|"]

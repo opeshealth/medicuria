@@ -5,10 +5,10 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SPEC = json.loads((ROOT / "contracts/openapi/synqoria-m08-medication-v1.json").read_text(encoding="utf-8"))
-HANDLER = (ROOT / "services/clinical-core/src/main/java/org/synqoria/medication/MedicationHttpHandler.java").read_text(encoding="utf-8")
+SPEC = json.loads((ROOT / "contracts/openapi/medicuria-m08-medication-v1.json").read_text(encoding="utf-8"))
+HANDLER = (ROOT / "services/clinical-core/src/main/java/org/medicuria/medication/MedicationHttpHandler.java").read_text(encoding="utf-8")
 BFF = (ROOT / "apps/web/lib/medication/medication-bff.mjs").read_text(encoding="utf-8")
-JAVA_DIR = ROOT / "services/clinical-core/src/main/java/org/synqoria/medication"
+JAVA_DIR = ROOT / "services/clinical-core/src/main/java/org/medicuria/medication"
 DB = ROOT / "services/clinical-core/db"
 TICKET_DOC = ROOT / "docs/program/mega600/M08_RELEASE_TICKET_CONTRACT_2026-11-09.md"
 

@@ -9,16 +9,16 @@ import path from "node:path";
 
 const repository=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const require=createRequire(import.meta.url);
-const {chromium}=require(process.env.SYNQORIA_PLAYWRIGHT_CORE||"playwright-core");
+const {chromium}=require(process.env.MEDICURIA_PLAYWRIGHT_CORE||"playwright-core");
 const next=createRequire(path.join(repository,"apps/web/package.json")).resolve("next/dist/bin/next");
 const reservation=createServer();
 await new Promise(resolve=>reservation.listen(0,"127.0.0.1",resolve));
 const {port}=reservation.address();
 await new Promise(resolve=>reservation.close(resolve));
 const origin=`http://127.0.0.1:${port}`;
-const artifactDirectory=process.env.SYNQORIA_UI_ARTIFACT_DIR||await mkdtemp(path.join(tmpdir(),"synqoria-platform-shell-"));
+const artifactDirectory=process.env.MEDICURIA_UI_ARTIFACT_DIR||await mkdtemp(path.join(tmpdir(),"medicuria-platform-shell-"));
 await mkdir(artifactDirectory,{recursive:true});
-const env=Object.fromEntries(Object.entries(process.env).filter(([key])=>!key.startsWith("SYNQORIA_")));
+const env=Object.fromEntries(Object.entries(process.env).filter(([key])=>!key.startsWith("MEDICURIA_")));
 env.NEXT_TELEMETRY_DISABLED="1";
 const server=spawn(process.execPath,[next,"start","--hostname","127.0.0.1","--port",String(port)],{cwd:path.join(repository,"apps/web"),env,stdio:["ignore","ignore","ignore"],windowsHide:true});
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -36,7 +36,7 @@ const pages=["G-S01","G-S02","G-S04","G-S05","G-S07","G-S08","G-S09"];
 let browser;
 try{
  await ready();
- browser=await chromium.launch({headless:true,...(process.env.SYNQORIA_CHROME_EXECUTABLE?{executablePath:process.env.SYNQORIA_CHROME_EXECUTABLE}:{})});
+ browser=await chromium.launch({headless:true,...(process.env.MEDICURIA_CHROME_EXECUTABLE?{executablePath:process.env.MEDICURIA_CHROME_EXECUTABLE}:{})});
  for(const width of [320,768,1024,1440]){
   for(const language of ["en","fr"]){
    const context=await browser.newContext({viewport:{width,height:1000},reducedMotion:"reduce",locale:language==="fr"?"fr-FR":"en-US"});

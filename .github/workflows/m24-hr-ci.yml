@@ -1,33 +1,38 @@
-name: SYNQORIA M24 HR and payroll CI (engineering evidence, not legal or payroll compliance sign-off)
+name: Medicuria M24 HR and payroll CI (engineering evidence, not legal or payroll compliance sign-off)
 on:
   push:
     branches:
       - main
     paths:
       - 'services/hr-payroll-core/**'
-      - 'contracts/openapi/synqoria-m24-hr-v1.yaml'
+      - 'contracts/openapi/medicuria-m24-hr-v1.yaml'
       - 'apps/web/components/hr/**'
       - 'apps/web/lib/hr/**'
       - 'apps/web/app/workforce/hr/**'
       - 'apps/web/app/api/hr/**'
       - 'tests/m24_hr_frontend.test.mjs'
       - 'tests/test_m24_openapi_contract.py'
+      - 'tests/test_m24_gate_witness.py'
       - 'tools/gen_m24_openapi.py'
       - '.github/workflows/m24-hr-ci.yml'
   pull_request:
     paths:
       - 'services/hr-payroll-core/**'
-      - 'contracts/openapi/synqoria-m24-hr-v1.yaml'
+      - 'contracts/openapi/medicuria-m24-hr-v1.yaml'
       - 'apps/web/components/hr/**'
       - 'apps/web/lib/hr/**'
       - 'apps/web/app/workforce/hr/**'
       - 'apps/web/app/api/hr/**'
       - 'tests/test_m24_openapi_contract.py'
+      - 'tests/test_m24_gate_witness.py'
       - 'tools/gen_m24_openapi.py'
       - 'tests/m24_hr_frontend.test.mjs'
       - '.github/workflows/m24-hr-ci.yml'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   java-pg18:
     name: Java 25 + Spring Boot 4.1.2 + disposable PostgreSQL 18.6 (RLS, concurrency, governance)
@@ -53,11 +58,18 @@ jobs:
       - name: Domain, admission and real PostgreSQL integration tests
         working-directory: services/hr-payroll-core
         env:
-          SYNQORIA_HR_PG_TEST: '1'
-          SYNQORIA_HR_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m24_ci
-          SYNQORIA_HR_TEST_ADMIN_USER: postgres
-          SYNQORIA_HR_TEST_ADMIN_PASSWORD: m24-ci-admin
+          MEDICURIA_HR_PG_TEST: '1'
+          MEDICURIA_HR_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m24_ci
+          MEDICURIA_HR_TEST_ADMIN_USER: postgres
+          MEDICURIA_HR_TEST_ADMIN_PASSWORD: m24-ci-admin
         run: mvn -B -ntp verify
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Exercise gate poster and enrolled attendant over real TLS
+        run: |
+          python -m pip install 'cryptography==50.0.2'
+          python -m unittest -v tests.test_m24_gate_witness
       - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
         run: python3 tools/assert_surefire_ran.py services/hr-payroll-core/target/surefire-reports --required tools/pg_required/hr-payroll-core.txt --allow tools/pg_skip_allowlist.txt
       - name: Surefire summary

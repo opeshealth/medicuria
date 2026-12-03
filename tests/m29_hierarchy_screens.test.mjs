@@ -39,7 +39,7 @@ test("actions follow the backend catalogue",()=>{
  assert.deepEqual(lib.actionsFor("SERVICE_PUBLISHED"),["DEPRECATE_SERVICE"]);
  assert.deepEqual(lib.actionsFor("SUPERSEDED"),["ROLLBACK"]);
  assert.deepEqual(lib.actionsFor("DRAFT"),[]);
- const catalog=readFileSync("services/operations-core/src/main/java/org/synqoria/operations/domain/ModuleCatalog.java","utf8");
+ const catalog=readFileSync("services/operations-core/src/main/java/org/medicuria/operations/domain/ModuleCatalog.java","utf8");
  for(const [from,action] of [["REVIEWED","PUBLISH"],["SERVICE_REVIEWED","PUBLISH_SERVICE"],["PUBLISHED","SUPERSEDE"],["SERVICE_PUBLISHED","DEPRECATE_SERVICE"],["SUPERSEDED","ROLLBACK"]])
   assert.match(catalog,new RegExp(`"${from}","${action}"`));
 });

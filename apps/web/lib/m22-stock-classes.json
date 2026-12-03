@@ -1,6 +1,6 @@
 {
- "schema": "synqoria.m22.stock-classes.v1",
- "authority": "services/operations-core/src/main/java/org/synqoria/operations/domain/StockClassGuard.java (NON_MEDICATION_CLASSES and refusal codes); tests/m22_stock_class_parity.test.mjs fails if this file drifts. Provisional closed list; medication, IV fluids, gases and sterile clinical consumables belong to M13 and are never selectable.",
+ "schema": "medicuria.m22.stock-classes.v1",
+ "authority": "services/operations-core/src/main/java/org/medicuria/operations/domain/StockClassGuard.java (NON_MEDICATION_CLASSES and refusal codes); tests/m22_stock_class_parity.test.mjs fails if this file drifts. Provisional closed list; medication, IV fluids, gases and sterile clinical consumables belong to M13 and are never selectable.",
  "classes": [
   {"id": "GENERAL_SUPPLIES", "en": "General supplies", "fr": "Fournitures générales"},
   {"id": "HOUSEKEEPING", "en": "Housekeeping", "fr": "Entretien ménager"},

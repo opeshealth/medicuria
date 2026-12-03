@@ -1,8 +1,8 @@
-# SYNQORIA v0.53.0 — M03 Triage authenticated transactional source integration
+# MEDICURIA v0.53.0 — M03 Triage authenticated transactional source integration
 
 ## Scope and provenance
 
-Verified source: `SYNQORIA_v0.51.0_60FEATURE_cumulative.zip`, SHA-256 `310a504a3f6233c3ce579e8c7a39ca5823c5c27b9af5b80a5114ec6b09e15de8`; all 1,460 source hashes passed before materialization. Preserved 40 modules, 261 screens, original specifications, and uncompleted clinical gates.
+Verified source: `MEDICURIA_v0.51.0_60FEATURE_cumulative.zip`, SHA-256 `310a504a3f6233c3ce579e8c7a39ca5823c5c27b9af5b80a5114ec6b09e15de8`; all 1,460 source hashes passed before materialization. Preserved 40 modules, 261 screens, original specifications, and uncompleted clinical gates.
 
 ## Implemented, tested features
 

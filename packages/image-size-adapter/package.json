@@ -1,0 +1,10 @@
+{
+  "name": "image-size",
+  "version": "2.3.0-medicuria.1",
+  "private": true,
+  "description": "Presents image-size 2 through the call that Metro 0.83 makes. Remove when Expo brings a Metro that no longer needs it.",
+  "main": "index.cjs",
+  "dependencies": {
+    "image-size-2": "npm:image-size@2.3.0"
+  }
+}

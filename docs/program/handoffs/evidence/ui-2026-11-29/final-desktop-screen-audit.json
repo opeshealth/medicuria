@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "synqoria.final-installed-desktop-ui-audit.v1",
+  "schemaVersion": "former-product.final-installed-desktop-ui-audit.v1",
   "date": "2026-11-29",
   "scope": "Final installed synthetic desktop build, read-only render/layout and access-state observations; not workflow or save acceptance.",
   "auditCommand": "node tests/e2e_every_screen.cjs --installed-desktop --width 320 --second-width 1440 --lang fr --report-only",

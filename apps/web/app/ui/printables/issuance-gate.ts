@@ -1,4 +1,4 @@
-/** SYNQORIA hospital document issuance safety contract.
+/** Medicuria hospital document issuance safety contract.
  * This module deliberately NEVER issues, signs or sends a clinical/financial document.
  * A real issuer must implement the listed server-side checks and obtain approved release evidence.
  */
@@ -64,5 +64,5 @@ export function checkPrintGate(
  return {allowed:false,eligibleForBackendReview:blockers.length===1,status:"BLANK_SPECIMEN_UNAPPROVED",blockers};
 }
 export function denyDocumentIssue():never{
- throw new Error("SYNQORIA_PRINT_BLOCKED_UNAPPROVED: use an authorized server document issuer");
+ throw new Error("MEDICURIA_PRINT_BLOCKED_UNAPPROVED: use an authorized server document issuer");
 }

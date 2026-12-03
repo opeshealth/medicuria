@@ -1,4 +1,4 @@
--- SYNQORIA V061 - M08 medication orders, versions, safety assessments and independent checks. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
+-- MEDICURIA V061 - M08 medication orders, versions, safety assessments and independent checks. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
 -- Architecture v2.1 s5/s7/s22.1; hazards H02, H04. Column shape follows HL7 FHIR R4 MedicationRequest (status, intent, priority, medicationReference, subject, encounter, authoredOn,
 -- requester, reasonReference, dosageInstruction, dispenseRequest). The drug is held BY REFERENCE to an M30 formulary entry and version; route, frequency and units are coded references.
 -- There is no drug list, dose limit or unit table here. Numbers are stored exactly: no rounding and no unit conversion happen in this module.

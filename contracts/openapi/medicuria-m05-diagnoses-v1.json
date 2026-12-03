@@ -1,0 +1,371 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Medicuria M05 structured encounter diagnoses",
+  "version": "1.0.0",
+  "description": "Engineering contract for DiagnosisHttpHandler. Clinician-entered only: no suggestion, inference or coding assistance. Tenant, facility and actor come only from the verified bearer. Code meaning is the terminology service's; only the code shape is validated."
+ },
+ "components": {
+  "securitySchemes": {
+   "bearerAuth": {
+    "type": "http",
+    "scheme": "bearer"
+   }
+  }
+ },
+ "paths": {
+  "/api/v1/clinical/encounters/{encounterId}/diagnoses": {
+   "get": {
+    "operationId": "listEncounterDiagnosisLineage",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "encounterId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     },
+     "200": {
+      "description": "All diagnosis rows including superseded and entered-in-error ones, oldest first"
+     }
+    }
+   },
+   "post": {
+    "operationId": "recordDiagnosis",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "encounterId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "patientId",
+         "codeSystem",
+         "code",
+         "display",
+         "certainty",
+         "role"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "patientId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "codeSystem": {
+          "enum": [
+           "ICD-10",
+           "ICD-11",
+           "SNOMED-CT",
+           "LOCAL"
+          ]
+         },
+         "code": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9.\\-]{0,31}$"
+         },
+         "display": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+         },
+         "certainty": {
+          "enum": [
+           "CONFIRMED",
+           "PROVISIONAL",
+           "SUSPECTED",
+           "RULED_OUT"
+          ]
+         },
+         "role": {
+          "enum": [
+           "PRIMARY",
+           "SECONDARY",
+           "COMPLICATION"
+          ]
+         },
+         "differentialOf": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "format": "uuid"
+         },
+         "evidenceNoteRef": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "format": "uuid"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     },
+     "200": {
+      "description": "Replay of an earlier identical command"
+     },
+     "201": {
+      "description": "Recorded"
+     },
+     "409": {
+      "description": "Primary exists, code already recorded, command id reused, diagnosis closed, merged patient or invalid differential"
+     },
+     "422": {
+      "description": "Invalid diagnosis"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/diagnoses/{diagnosisId}/correction": {
+   "post": {
+    "operationId": "correctDiagnosis",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "diagnosisId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "codeSystem",
+         "code",
+         "display",
+         "certainty",
+         "role"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "codeSystem": {
+          "enum": [
+           "ICD-10",
+           "ICD-11",
+           "SNOMED-CT",
+           "LOCAL"
+          ]
+         },
+         "code": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9.\\-]{0,31}$"
+         },
+         "display": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+         },
+         "certainty": {
+          "enum": [
+           "CONFIRMED",
+           "PROVISIONAL",
+           "SUSPECTED",
+           "RULED_OUT"
+          ]
+         },
+         "role": {
+          "enum": [
+           "PRIMARY",
+           "SECONDARY",
+           "COMPLICATION"
+          ]
+         },
+         "differentialOf": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "format": "uuid"
+         },
+         "evidenceNoteRef": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "format": "uuid"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     },
+     "200": {
+      "description": "Replay"
+     },
+     "201": {
+      "description": "Old row superseded, new live row recorded"
+     },
+     "409": {
+      "description": "Primary exists, code already recorded, command id reused, diagnosis closed, merged patient or invalid differential"
+     },
+     "422": {
+      "description": "Invalid diagnosis"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/diagnoses/{diagnosisId}/error": {
+   "post": {
+    "operationId": "markDiagnosisEnteredInError",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "diagnosisId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "reasonCode"
+        ],
+        "properties": {
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     },
+     "200": {
+      "description": "Marked; the row is kept"
+     },
+     "409": {
+      "description": "Diagnosis already closed"
+     },
+     "422": {
+      "description": "Invalid reason"
+     }
+    }
+   }
+  }
+ }
+}

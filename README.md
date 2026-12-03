@@ -1,8 +1,10 @@
-# SYNQORIA
+# Medicuria
 
 *Africa medical intelligence synchronized.*
 
-SYNQORIA is a hospital information system for on-premises use in Africa. It brings patient registration, triage, clinical records, nursing, pharmacy, laboratory, billing and hospital operations into role-based workspaces. The repository includes the bilingual web application, staff and patient mobile source, backend services, and tools for installing and operating a hospital cell.
+[Medicuria](https://medicuria.com) is a hospital information system for on-premises use in Africa. It brings patient registration, triage, clinical records, nursing, pharmacy, laboratory, billing and hospital operations into role-based workspaces. The repository includes the bilingual web application, staff and patient mobile source, backend services, and tools for installing and operating a hospital cell.
+
+This release targets fresh installations. Use the Medicuria database, identity, application and deployment settings supplied with this release. [Historical evidence and original records](evidence/ARCHIVE.md)
 
 ## What can I run?
 

@@ -9,7 +9,7 @@ function fail(error:string,status:number){
  return NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});
 }
 function upstream(){
- const value=process.env.SYNQORIA_SCHEDULING_API_ORIGIN;
+ const value=process.env.MEDICURIA_SCHEDULING_API_ORIGIN;
  if(!value)throw Error("not_configured");
  const u=new URL(value);
  if(u.protocol!=="https:"||u.username||u.password||u.search||u.hash||u.pathname!=="/")

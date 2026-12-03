@@ -10,7 +10,7 @@ PR and head SHA: recorded in the PR body (branch `w2/m26-issue338`). Shared-file
 2. **EN/FR is present and was rendered.** The earlier "English only" probe finding was wrong: 315 EN keys / 315 FR keys, same set (`dictionaries` read directly, plus `tests/m26_nutrition_frontend.test.mjs`). In a real browser (Next dev server on a worktree built from this head, Chromium pane) `/workforce/nutrition` and all four screens rendered French after choosing Francais in the language selector (`localStorage synq_lang=fr`, `<html lang=fr>`). The screens were in their fail-closed state ("the dietary service is not configured for this environment") because no cell/BFF was configured: that is expected and honest, but it means NO connected browser flow was run (see section e).
 3. **Browser observations (not fixed unless stated).** (a) Fixed: at 320 px the language label wrapped mid-word ("Lang / ue"); `.langBox label{white-space:nowrap}` fixes it, re-measured one line, no horizontal overflow. (b) Not fixed: the document `<title>` of the four screens comes from the canonical register and stays English in French ("M26-S01 - Dietary patient worklist"). (c) Not fixed: on S03 with an empty ward code the disabled "Create draft plan" button shows the generic reason "The request was not understood." (the generic `err.malformed_request` key) instead of a field-specific hint. (d) The routes `/workforce/nutrition/worklist|orders|production|delivery` redirect to the canonical `/workforce/clinical/M26-S01..S04` (no duplicate routes). (e) The page text is English for a moment and switches after hydration (language is detected client-side from storage / navigator).
 4. **A production `next build` of main fails for an unrelated reason** (`apps/web/app/workforce/privacy/privacy.module.css:58`: a CSS-modules "not pure" selector `.nav,...,:global(form)` inside `@media print`). Not M26, not touched; the rendered check used `next dev`, which compiles only the routes requested.
-5. **Safety delta confirmed, contract change proposed (section f2).** `AllergyFeed` can carry a list or an empty list (verified none) but has no "withdrawn / unknown" message. If the clinical authority moves a patient from a listed state to UNKNOWN, M26 keeps the last snapshot until the configured freshness limit lapses. The window is bounded by `SYNQORIA_NUTRITION_ALLERGY_MAX_AGE_HOURS` (1-72 h) and every gate still fails closed once it lapses, but the interval is real.
+5. **Safety delta confirmed, contract change proposed (section f2).** `AllergyFeed` can carry a list or an empty list (verified none) but has no "withdrawn / unknown" message. If the clinical authority moves a patient from a listed state to UNKNOWN, M26 keeps the last snapshot until the configured freshness limit lapses. The window is bounded by `MEDICURIA_NUTRITION_ALLERGY_MAX_AGE_HOURS` (1-72 h) and every gate still fails closed once it lapses, but the interval is real.
 6. **No in-process scheduler and no wired outbox relay.** The expiry sweep (`POST /orders/expiry-sweep`, `m26:order_expire`) must be called by an operations identity; `NutritionOutboxDispatcher` is a library class with no Spring wiring or sink, so outbox events accumulate (correctly fenced) until a deployer supplies a relay.
 
 ## (a) Requirement -> source -> test -> status
@@ -32,7 +32,7 @@ Spec file: `registers/acceptance/specifications/M26.json`, 21 requirements. Stat
 | M26-S04-FIELDS | `DeliveryService`, `Delivery.tsx` | `mistakenPatientIdentityIsRejectedAndEscalated`, `invalidHandoversAreRefused`, `incidentsEscalateAndResolve...` | partial: patient identification, tray, current restrictions, time, exception in the API; screen rendered unconfigured only |
 | M26-S04-ACTION | `POST /trays/{id}/deliver|acknowledge|return|exceptions` | same | partial: no connected click-through |
 | M26-UX01 Scope | `registers/canonical-screens.json` S01-S04, redirect of `/workforce/nutrition/*` to `/workforce/clinical/M26-S0x` | frontend test, browser redirect check | partial: IDs and routes present; transitions/dialogs only statically tested |
-| M26-UX02 Contracts | `contracts/openapi/synqoria-m26-nutrition-v1.yaml` | `tests/test_m26_openapi_contract.py` (parity with the Spring routes) | partial: parity proven; field dictionary, permission matrix and code systems are the reviewer's |
+| M26-UX02 Contracts | `contracts/openapi/medicuria-m26-nutrition-v1.yaml` | `tests/test_m26_openapi_contract.py` (parity with the Spring routes) | partial: parity proven; field dictionary, permission matrix and code systems are the reviewer's |
 | M26-UX03 Visual | `nutrition.module.css` | browser check at 320 px, language-label fix | partial: no screenshot set at registered sizes, no visual review |
 | M26-UX04 Responsive | same | browser: 320 px, no horizontal overflow on S03/S04 (`scrollWidth` 320) | partial: tablet, landscape, zoom and virtual keyboard not run |
 | M26-UX05 Accessibility | `ui.tsx`, tablist fix from the WCAG PR | `docs/certification/WCAG_AUDIT_2026-11-08.md` (automated axe + keyboard, on main) | partial: no assistive-technology testing; not re-run here |
@@ -43,12 +43,12 @@ Spec file: `registers/acceptance/specifications/M26.json`, 21 requirements. Stat
 | M26-UX10 Operations | service, outbox, V002 | `NutritionOutboxDispatcherPgIntegrationTest`, full suite | partial: real API on real PostgreSQL; no performance under representative data, outage or restore exercise; outbox relay not wired (finding 6) |
 
 ## (b) Tests run (this machine, 2026-11-08)
-Environment: Windows 10, JDK 25.0.5+8 (Temurin), Maven 3.9.16, Spring Boot 4.1.2, disposable PostgreSQL 18.6 (`postgres:18.6` container, database `w2_m26_338`, dropped afterwards), runtime role `synqoria_nutrition_runtime` LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS non-owner, FORCE RLS (created by the test itself as in CI), Node 26.
+Environment: Windows 10, JDK 25.0.5+8 (Temurin), Maven 3.9.16, Spring Boot 4.1.2, disposable PostgreSQL 18.6 (`postgres:18.6` container, database `w2_m26_338`, dropped afterwards), runtime role `medicuria_nutrition_runtime` LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS non-owner, FORCE RLS (created by the test itself as in CI), Node 26.
 Commit: base `976325009555ca6c219f61a9bc0a1b5d76a06b80` plus the working-tree changes of this PR.
 
 | Command | Result |
 | --- | --- |
-| `cd services/nutrition-core && SYNQORIA_NUTRITION_PG_TEST=1 SYNQORIA_NUTRITION_TEST_JDBC_URL=jdbc:postgresql://127.0.0.1:15432/w2_m26_338 SYNQORIA_NUTRITION_TEST_ADMIN_USER=postgres SYNQORIA_NUTRITION_TEST_ADMIN_PASSWORD=<local> mvn -B -ntp verify` | BUILD SUCCESS: 67 run, 0 failures, 0 errors, 0 skipped (ApiAdmissionTest 4, DomainRulesTest 13, NutritionJwtHttpIntegrationTest 4, NutritionOutboxDispatcherPgIntegrationTest 3, NutritionPgIntegrationTest 35, RequiredConfigStartupTest 8). Baseline before this PR: 59 run |
+| `cd services/nutrition-core && MEDICURIA_NUTRITION_PG_TEST=1 MEDICURIA_NUTRITION_TEST_JDBC_URL=jdbc:postgresql://127.0.0.1:15432/w2_m26_338 MEDICURIA_NUTRITION_TEST_ADMIN_USER=postgres MEDICURIA_NUTRITION_TEST_ADMIN_PASSWORD=<local> mvn -B -ntp verify` | BUILD SUCCESS: 67 run, 0 failures, 0 errors, 0 skipped (ApiAdmissionTest 4, DomainRulesTest 13, NutritionJwtHttpIntegrationTest 4, NutritionOutboxDispatcherPgIntegrationTest 3, NutritionPgIntegrationTest 35, RequiredConfigStartupTest 8). Baseline before this PR: 59 run |
 | `python tools/assert_surefire_ran.py services/nutrition-core/target/surefire-reports --required tools/pg_required/nutrition-core.txt --allow tools/pg_skip_allowlist.txt` | "all 3 named classes executed with no unexplained skips" |
 | `node --test tests/m26_nutrition_frontend.test.mjs tests/m26_print_binding.test.mjs` | 13 pass, 0 fail |
 | `python -m pytest -q tests/test_m26_openapi_contract.py tests/test_pg_skip_inventory.py` | 5 passed |
@@ -61,8 +61,8 @@ Concurrency / cross-facility / wrong-role coverage that ran against PostgreSQL 1
 
 ## (d) Dependencies
 * Clinical sources push through `PUT /feed/patients/{p}/context`, `/feed/patients/{p}/allergies`, `/feed/fasting/{i}` with permission `m26:clinical_feed` (integration principal). Real producers are M01 (identity/ward), M07 (allergies, PR #340 projection, gated) and the fasting source; none is connected.
-* An OIDC issuer and audience (JWT with `synqoria_cell`, `synqoria_facility`, `synqoria_permissions`, `synqoria_grant_expires` claims) and an operations identity to call the expiry sweep.
-* The browser BFF reuses the operations hospital sign-in session (`SYNQORIA_OPS_*`) and needs `SYNQORIA_NUTRITION_API_ORIGIN` (https only).
+* An OIDC issuer and audience (JWT with `medicuria_cell`, `medicuria_facility`, `medicuria_permissions`, `medicuria_grant_expires` claims) and an operations identity to call the expiry sweep.
+* The browser BFF reuses the operations hospital sign-in session (`MEDICURIA_OPS_*`) and needs `MEDICURIA_NUTRITION_API_ORIGIN` (https only).
 * An outbox relay sink (broker / M37 / HTTP), supplied by the deployment.
 
 ## (e) Blocked versus unblocked workflows
@@ -72,22 +72,22 @@ Not demonstrated: any connected browser flow (no backend is wired to the BFF), c
 ## (f) SAFE TO ENABLE IN SYNTHETIC-DATA TESTING ONLY
 Only in a non-production environment with synthetic patients and never on the Opesware VPS without the owner's separate instruction.
 
-Service (`services/nutrition-core`, port `SYNQORIA_NUTRITION_PORT`, default 8095), all required:
+Service (`services/nutrition-core`, port `MEDICURIA_NUTRITION_PORT`, default 8095), all required:
 
 | Variable | Value for synthetic testing | Note |
 | --- | --- | --- |
-| `SYNQORIA_NUTRITION_JDBC_URL` | `jdbc:postgresql://<host>:5432/<synthetic db>` | PostgreSQL 18.6; apply `db/migration/V001`, `V002` as the owner first |
-| `SYNQORIA_NUTRITION_DB_USERNAME` | `synqoria_nutrition_runtime` | LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS, non-owner; the service verifies this on every transaction |
-| `SYNQORIA_NUTRITION_DB_PASSWORD` | synthetic secret | never reuse a real secret |
-| `SYNQORIA_NUTRITION_DB_RUNTIME_ROLE` | `synqoria_nutrition_runtime` (default; any other value refuses to start) | |
-| `SYNQORIA_NUTRITION_OIDC_ISSUER`, `SYNQORIA_NUTRITION_OIDC_AUDIENCE` | the synthetic issuer / audience | |
-| `SYNQORIA_NUTRITION_MEAL_WINDOW_MINUTES` | `120` | **TEST-ONLY synthetic value. Not a default, not a recommendation, not clinically approved.** Required: the service refuses to start without it (proved by `RequiredConfigStartupTest`). Sanity bounds 15-720 only |
-| `SYNQORIA_NUTRITION_ALLERGY_MAX_AGE_HOURS` | `24` | **TEST-ONLY synthetic value. Not a default, not a recommendation, not clinically approved.** Required, same proof. Sanity bounds 1-72 only |
-| `SYNQORIA_NUTRITION_FACILITY_ZONE` | optional, default `UTC` | time-zone for meal dates, not a clinical value |
+| `MEDICURIA_NUTRITION_JDBC_URL` | `jdbc:postgresql://<host>:5432/<synthetic db>` | PostgreSQL 18.6; apply `db/migration/V001`, `V002` as the owner first |
+| `MEDICURIA_NUTRITION_DB_USERNAME` | `medicuria_nutrition_runtime` | LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS, non-owner; the service verifies this on every transaction |
+| `MEDICURIA_NUTRITION_DB_PASSWORD` | synthetic secret | never reuse a real secret |
+| `MEDICURIA_NUTRITION_DB_RUNTIME_ROLE` | `medicuria_nutrition_runtime` (default; any other value refuses to start) | |
+| `MEDICURIA_NUTRITION_OIDC_ISSUER`, `MEDICURIA_NUTRITION_OIDC_AUDIENCE` | the synthetic issuer / audience | |
+| `MEDICURIA_NUTRITION_MEAL_WINDOW_MINUTES` | `120` | **TEST-ONLY synthetic value. Not a default, not a recommendation, not clinically approved.** Required: the service refuses to start without it (proved by `RequiredConfigStartupTest`). Sanity bounds 15-720 only |
+| `MEDICURIA_NUTRITION_ALLERGY_MAX_AGE_HOURS` | `24` | **TEST-ONLY synthetic value. Not a default, not a recommendation, not clinically approved.** Required, same proof. Sanity bounds 1-72 only |
+| `MEDICURIA_NUTRITION_FACILITY_ZONE` | optional, default `UTC` | time-zone for meal dates, not a clinical value |
 
 The hospital must choose the real window and freshness limit; these two numbers are the values the tests use (`NutritionJwtHttpIntegrationTest` uses 24 and 120 as well).
 
-Browser: `SYNQORIA_NUTRITION_API_ORIGIN=https://<nutrition service origin>` plus the existing `SYNQORIA_OPS_OIDC_ISSUER`, `SYNQORIA_OPS_OIDC_CLIENT_ID`, `SYNQORIA_OPS_OIDC_CLIENT_SECRET`, `SYNQORIA_OPS_WEB_ORIGIN`, `SYNQORIA_OPS_API_ORIGIN`. Without them the screens stay fail-closed (verified).
+Browser: `MEDICURIA_NUTRITION_API_ORIGIN=https://<nutrition service origin>` plus the existing `MEDICURIA_OPS_OIDC_ISSUER`, `MEDICURIA_OPS_OIDC_CLIENT_ID`, `MEDICURIA_OPS_OIDC_CLIENT_SECRET`, `MEDICURIA_OPS_WEB_ORIGIN`, `MEDICURIA_OPS_API_ORIGIN`. Without them the screens stay fail-closed (verified).
 
 Flows that may run in synthetic testing today, API-first (service started with the table above, synthetic JWTs carrying the `m26:*` grants the flow needs):
 
@@ -102,7 +102,7 @@ Flows that may run in synthetic testing today, API-first (service started with t
 ## (f2) Proposed additive contract change: AllergyFeed withdraw / unknown (NOT implemented; M07 is not changed here)
 Problem: `AllergyFeed` (`allergenCodes`, `sourceVersion`, `verifiedAt`) cannot say "this patient's allergy status is now unknown or the previous statement was withdrawn". M07 (PR #340) documents the same delta: a transition to UNKNOWN produces no feed, and M26 only notices through its own freshness check (`ALLERGY_OUTDATED`).
 
-Proposal (additive, backward compatible, `synqoria-m26-nutrition-v1.yaml` minor revision):
+Proposal (additive, backward compatible, `medicuria-m26-nutrition-v1.yaml` minor revision):
 * Add optional `state` to `AllergyFeed`: enum `LISTED` | `NO_KNOWN` | `UNKNOWN` | `WITHDRAWN`. If absent: derived exactly as today (empty list = `NO_KNOWN`, non-empty = `LISTED`), so every existing producer keeps working.
 * `UNKNOWN` and `WITHDRAWN` require `allergenCodes: []`, carry a normal `sourceEventId`, monotonic `sourceVersion` and `verifiedAt`, and are consumed once per event like any feed.
 * M26 behaviour on `UNKNOWN` / `WITHDRAWN`: replace the snapshot with a blocking one (`no_known_allergies=false`, explicit state column via a new additive migration), so `Safety`/`Domain.evaluate` treat the patient as UNKNOWN immediately (existing `ALLERGY_MISSING` semantics), hold undelivered meals through the existing `reviewOpenMeals`, audit and outbox as for other feeds. Never infer "no known allergies" from an empty list that arrived with a non-`NO_KNOWN` state.

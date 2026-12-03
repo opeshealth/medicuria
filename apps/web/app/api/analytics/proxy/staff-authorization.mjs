@@ -19,9 +19,9 @@ export function createM28StaffAuthorization({authorize,configuration}){
    // P03 holds the originally verified bearer in its opaque store. Compare its scope
    // with the freshly authorized workforce scope before Spring verifies the bearer again.
    const claims=JSON.parse(Buffer.from(match[1],"base64url").toString("utf-8"));
-   const grants=claims?.synqoria_permissions;
-   if(claims?.sub!==current.actorId||claims.synqoria_cell!==current.tenantId||
-      claims.synqoria_facility!==current.facilityId||!Array.isArray(grants)||
+   const grants=claims?.medicuria_permissions;
+   if(claims?.sub!==current.actorId||claims.medicuria_cell!==current.tenantId||
+      claims.medicuria_facility!==current.facilityId||!Array.isArray(grants)||
       grants.length===0||grants.length>20||new Set(grants).size!==grants.length||
       grants.some(grant=>typeof grant!=="string"||!grant.startsWith("m28:")||!current.capabilities.includes(grant)))deny();
    return current.bearer;

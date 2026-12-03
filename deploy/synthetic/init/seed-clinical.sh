@@ -3,10 +3,10 @@
 # provisioning API, as the synthetic registrar persona, for the one synthetic patient the synthetic roster scopes to staff.
 # Encounters are AES-GCM aggregates with an audit chain, so they are never written with SQL. Idempotent: an already provisioned encounter answers 409.
 set -eu
-. /run/synqoria/ids.env
+. /run/medicuria/ids.env
 LIST=/demo/encounters.txt
 [ -f "$LIST" ] || { echo "demo encounters not mounted: skipped"; exit 0; }
-TOKEN=$(java -cp /app/app.jar org.synqoria.testdeployment.SyntheticTestKit mint /run/synqoria/signing.pk8 "$KID" "$ACTOR" "$TENANT" "$FACILITY")
+TOKEN=$(java -cp /app/app.jar org.medicuria.testdeployment.SyntheticTestKit mint /run/medicuria/signing.pk8 "$KID" "$ACTOR" "$TENANT" "$FACILITY")
 
 post() {
   exec 3<>/dev/tcp/clinical-core/8480

@@ -12,12 +12,12 @@
 `dose_id` is minted by M08 at this call and never at administration. The caller supplies the times: turning a frequency code into times is clinical content, and no schedule generator ships. Refusals: `order_not_active`, `stale_version`, `order_review_required`, `conflict` (a dose already exists at that time for that order), `invalid_order`.
 
 ## Why the port is not implemented in the M08 PR
-`DoseOrderPort` is in #378, and M08 and M09 are separate unstacked PRs. M08 ships `org.synqoria.medication.MedicationDoses`, with `lockDose` and `dueDoses` matching the port's signatures and semantics. Whichever PR merges second adds this adapter to the M09 composition; no interface has to change:
+`DoseOrderPort` is in #378, and M08 and M09 are separate unstacked PRs. M08 ships `org.medicuria.medication.MedicationDoses`, with `lockDose` and `dueDoses` matching the port's signatures and semantics. Whichever PR merges second adds this adapter to the M09 composition; no interface has to change:
 ```java
 DoseOrderPort orders=new DoseOrderPort(){
  private DoseOrder map(MedicationDoses.DoseView v){
   return new DoseOrder(v.doseId(),v.patientId(),v.orderId(),v.orderVersion(),"AUTHORIZED".equals(v.status())?DoseAdministrationPorts.ORDER_ACTIVE:v.status(),
-   new Coded("urn:synqoria:m30:formulary-entry",v.formularyEntryId().toString()),String.valueOf(v.formularyVersion()),v.display(),v.doseValue(),new Coded(v.unitSystem(),v.unitCode()),new Coded(v.routeSystem(),v.routeCode()),v.scheduledAt(),v.alertFlags(),v.encounterId());
+   new Coded("urn:medicuria:m30:formulary-entry",v.formularyEntryId().toString()),String.valueOf(v.formularyVersion()),v.display(),v.doseValue(),new Coded(v.unitSystem(),v.unitCode()),new Coded(v.routeSystem(),v.routeCode()),v.scheduledAt(),v.alertFlags(),v.encounterId());
  }
  @Override public Optional<DoseOrder> lockDose(Connection c,TrustedAccessContext a,UUID d) throws SQLException {return doses.lockDose(c,a,d).map(this::map);}
  @Override public List<DoseOrder> dueDoses(Connection c,TrustedAccessContext a,UUID p) throws SQLException {return doses.dueDoses(c,a,p).stream().map(this::map).toList();}

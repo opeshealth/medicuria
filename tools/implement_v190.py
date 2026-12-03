@@ -1,10 +1,10 @@
 from pathlib import Path
 r=Path(__file__).resolve().parents[1]
-j=r/'services/clinical-core/src/main/java/org/synqoria/registration'; t=r/'services/clinical-core/src/test/java/org/synqoria/registration';u=r/'packages/ux-core/src';n=r/'packages/ux-core/tests'
+j=r/'services/clinical-core/src/main/java/org/medicuria/registration'; t=r/'services/clinical-core/src/test/java/org/medicuria/registration';u=r/'packages/ux-core/src';n=r/'packages/ux-core/tests'
 def write(path,s):
  path.parent.mkdir(parents=True,exist_ok=True);path.write_text(s.strip()+"\n")
 # B0028
-write(j/'ReviewScopeFence.java', '''package org.synqoria.registration;
+write(j/'ReviewScopeFence.java', '''package org.medicuria.registration;
 import java.util.UUID;
 /** P05-B0028: scope/reviewer separation precondition only; no authorization authority. */
 public final class ReviewScopeFence {
@@ -18,7 +18,7 @@ public final class ReviewScopeFence {
    &&!scope.reviewer().equals(scope.registrar());
  }
 }''')
-write(t/'V190ReviewScopeTest.java','''package org.synqoria.registration;
+write(t/'V190ReviewScopeTest.java','''package org.medicuria.registration;
 import java.util.UUID;
 public final class V190ReviewScopeTest {
  public static void main(String[] a){UUID tenant=UUID.randomUUID(),facility=UUID.randomUUID(),candidate=UUID.randomUUID(),cmd=UUID.randomUUID(),registrar=UUID.randomUUID(),reviewer=UUID.randomUUID();
@@ -33,7 +33,7 @@ public final class V190ReviewScopeTest {
  }
 }''')
 # B0029
-write(j/'ReviewIdempotencyFence.java','''package org.synqoria.registration;
+write(j/'ReviewIdempotencyFence.java','''package org.medicuria.registration;
 import java.util.UUID;
 /** P05-B0029: compare immutable idempotency fingerprints; persistence and locking still required. */
 public final class ReviewIdempotencyFence {
@@ -50,7 +50,7 @@ public final class ReviewIdempotencyFence {
   return incoming.equals(existing)?Outcome.REPLAY_SAME_REQUEST:Outcome.CONFLICT;
  }
 }''')
-write(t/'V190IdempotencyTest.java','''package org.synqoria.registration;
+write(t/'V190IdempotencyTest.java','''package org.medicuria.registration;
 import java.util.UUID;
 public final class V190IdempotencyTest {
  public static void main(String[] a){UUID tenant=UUID.randomUUID(),facility=UUID.randomUUID(),command=UUID.randomUUID(),candidate=UUID.randomUUID();String hash="a".repeat(64);
@@ -67,7 +67,7 @@ public final class V190IdempotencyTest {
  }
 }''')
 # B0030
-write(j/'ReviewOutboxDescriptor.java','''package org.synqoria.registration;
+write(j/'ReviewOutboxDescriptor.java','''package org.medicuria.registration;
 import java.time.Instant;import java.util.UUID;
 /** P05-B0030: minimal metadata-only outbox descriptor; excludes patient name/medical content. */
 public record ReviewOutboxDescriptor(UUID tenant,UUID facility,UUID reviewId,UUID commandId,long version,Kind kind,
@@ -77,16 +77,16 @@ public record ReviewOutboxDescriptor(UUID tenant,UUID facility,UUID reviewId,UUI
   if(tenant==null||facility==null||reviewId==null||commandId==null||version<1||kind==null||occurredAt==null
     ||auditDigest==null||!auditDigest.matches("[0-9a-f]{64}"))throw new IllegalArgumentException("Invalid outbox descriptor");
  }
- public String topic(){return "synqoria.review.decision.v1";}
+ public String topic(){return "medicuria.review.decision.v1";}
  public String partitionKey(){return tenant+":"+reviewId;}
  public String eventType(){return kind.name();}
 }''')
-write(t/'V190OutboxDescriptorTest.java','''package org.synqoria.registration;
+write(t/'V190OutboxDescriptorTest.java','''package org.medicuria.registration;
 import java.time.Instant;import java.util.UUID;
 public final class V190OutboxDescriptorTest {
  public static void main(String[] a){UUID tenant=UUID.randomUUID(),facility=UUID.randomUUID(),review=UUID.randomUUID(),command=UUID.randomUUID();
   var e=new ReviewOutboxDescriptor(tenant,facility,review,command,1,ReviewOutboxDescriptor.Kind.REVIEW_APPROVED,Instant.parse("2026-10-30T00:00:00Z"),"a".repeat(64));
-  assert e.topic().equals("synqoria.review.decision.v1");assert e.partitionKey().equals(tenant+":"+review);assert e.eventType().equals("REVIEW_APPROVED");
+  assert e.topic().equals("medicuria.review.decision.v1");assert e.partitionKey().equals(tenant+":"+review);assert e.eventType().equals("REVIEW_APPROVED");
   assert e.toString().indexOf("patientName")<0;assert e.version()==1;
   try{new ReviewOutboxDescriptor(tenant,facility,review,command,0,e.kind(),e.occurredAt(),e.auditDigest());throw new AssertionError();}catch(IllegalArgumentException expected){}
   try{new ReviewOutboxDescriptor(tenant,facility,review,command,1,e.kind(),e.occurredAt(),"not-a-digest");throw new AssertionError();}catch(IllegalArgumentException expected){}
@@ -94,7 +94,7 @@ public final class V190OutboxDescriptorTest {
  }
 }''')
 # B0031
-write(j/'ReviewChainVerifier.java','''package org.synqoria.registration;
+write(j/'ReviewChainVerifier.java','''package org.medicuria.registration;
 import java.util.List;
 /** P05-B0031: verifies an ordered in-memory digest chain; not durable audit custody. */
 public final class ReviewChainVerifier {
@@ -112,7 +112,7 @@ public final class ReviewChainVerifier {
   return true;
  }
 }''')
-write(t/'V190ChainVerifierTest.java','''package org.synqoria.registration;
+write(t/'V190ChainVerifierTest.java','''package org.medicuria.registration;
 import java.util.List;
 public final class V190ChainVerifierTest {
  public static void main(String[] a){String zero=ReviewAuditChain.genesis(),binding="a".repeat(64);
@@ -127,7 +127,7 @@ public final class V190ChainVerifierTest {
  }
 }''')
 # B0032
-write(j/'ReviewFreshnessWindow.java','''package org.synqoria.registration;
+write(j/'ReviewFreshnessWindow.java','''package org.medicuria.registration;
 import java.time.Duration;import java.time.Instant;
 /** P05-B0032: bounds replay exposure; actual reviewer grant validation is external. */
 public final class ReviewFreshnessWindow {
@@ -140,7 +140,7 @@ public final class ReviewFreshnessWindow {
   return !age.isNegative()&&age.compareTo(MAX_AGE)<=0;
  }
 }''')
-write(t/'V190FreshnessTest.java','''package org.synqoria.registration;
+write(t/'V190FreshnessTest.java','''package org.medicuria.registration;
 import java.time.Instant;
 public final class V190FreshnessTest {
  public static void main(String[] a){Instant issued=Instant.parse("2026-10-30T00:00:00Z"),exp=issued.plusSeconds(60),now=issued.plusSeconds(20);
@@ -240,7 +240,7 @@ p=u/'index.ts'; p.write_text(p.read_text()+"\n"+"\n".join("export * from './"+m+
 # wire locked registration status into actual RN preview
 p=r/'apps/staff-mobile/RegistrationPreview.tsx';s=p.read_text();
 if "registrationReleasePresentation" not in s:
- s="import {registrationReleasePresentation} from '@synqoria/ux-core';\n"+s
+ s="import {registrationReleasePresentation} from '@medicuria/ux-core';\n"+s
  s=s.replace("export function RegistrationPreview", "export function RegistrationPreview")
  # conservative: add usage in existing function only if component shape known
  p.write_text(s)

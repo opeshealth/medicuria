@@ -1,0 +1,7 @@
+apiVersion: v2
+name: medicuria
+description: Medicuria production deployment for one hospital cell. Engineering artifact; never deployed and carries no production, clinical or security acceptance.
+type: application
+version: 0.2.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.29.0-0"

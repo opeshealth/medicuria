@@ -1,8 +1,8 @@
--- SYNQORIA V032: maker-checker request ledger for external_evidence.
+-- MEDICURIA V032: maker-checker request ledger for external_evidence.
 -- Schema only. Grants and policies live in db/runtime-authority/R001; the table is FORCE RLS with no
 -- policy here, so it is default-deny until the overlay is applied. The runtime role never gets access.
 BEGIN;
-CREATE TABLE synqoria_operations.evidence_issuance_requests(
+CREATE TABLE medicuria_operations.evidence_issuance_requests(
  request_id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -25,7 +25,7 @@ CREATE TABLE synqoria_operations.evidence_issuance_requests(
  decision_command uuid,
  decided_at timestamptz,
  decision_reason varchar(500),
- evidence_id uuid REFERENCES synqoria_operations.external_evidence(evidence_id),
+ evidence_id uuid REFERENCES medicuria_operations.external_evidence(evidence_id),
  CHECK(valid_until>valid_from),
  CONSTRAINT evidence_request_no_self_issue CHECK(decided_by IS NULL OR decided_by<>requested_by),
  CONSTRAINT evidence_request_decision_shape CHECK(
@@ -34,18 +34,18 @@ CREATE TABLE synqoria_operations.evidence_issuance_requests(
   OR (state='REJECTED' AND decided_by IS NOT NULL AND decision_command IS NOT NULL AND decided_at IS NOT NULL
       AND evidence_id IS NULL AND decision_reason IS NOT NULL)),
  UNIQUE(cell_id,facility_id,requested_by,request_command),
- FOREIGN KEY(cell_id,facility_id,item_id) REFERENCES synqoria_operations.items(cell_id,facility_id,id)
+ FOREIGN KEY(cell_id,facility_id,item_id) REFERENCES medicuria_operations.items(cell_id,facility_id,id)
 );
-CREATE UNIQUE INDEX evidence_request_one_pending ON synqoria_operations.evidence_issuance_requests
+CREATE UNIQUE INDEX evidence_request_one_pending ON medicuria_operations.evidence_issuance_requests
  (cell_id,facility_id,item_id,for_action,expected_version,evidence_kind,external_ref) WHERE state='PENDING';
-CREATE INDEX evidence_request_item ON synqoria_operations.evidence_issuance_requests
+CREATE INDEX evidence_request_item ON medicuria_operations.evidence_issuance_requests
  (cell_id,facility_id,item_id,requested_at DESC);
-ALTER TABLE synqoria_operations.evidence_issuance_requests ENABLE ROW LEVEL SECURITY;
-ALTER TABLE synqoria_operations.evidence_issuance_requests FORCE ROW LEVEL SECURITY;
-REVOKE ALL ON synqoria_operations.evidence_issuance_requests FROM PUBLIC;
+ALTER TABLE medicuria_operations.evidence_issuance_requests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE medicuria_operations.evidence_issuance_requests FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON medicuria_operations.evidence_issuance_requests FROM PUBLIC;
 
 -- A request is decided once, and only the decision columns may change.
-CREATE FUNCTION synqoria_operations.evidence_request_immutable() RETURNS trigger
+CREATE FUNCTION medicuria_operations.evidence_request_immutable() RETURNS trigger
 LANGUAGE plpgsql AS $f$
 DECLARE decision text[] := ARRAY['state','decided_by','decision_command','decided_at','decision_reason','evidence_id'];
 BEGIN
@@ -55,17 +55,17 @@ BEGIN
  END IF;
  RETURN NEW;
 END $f$;
-CREATE TRIGGER evidence_request_immutable BEFORE UPDATE OR DELETE ON synqoria_operations.evidence_issuance_requests
- FOR EACH ROW EXECUTE FUNCTION synqoria_operations.evidence_request_immutable();
+CREATE TRIGGER evidence_request_immutable BEFORE UPDATE OR DELETE ON medicuria_operations.evidence_issuance_requests
+ FOR EACH ROW EXECUTE FUNCTION medicuria_operations.evidence_request_immutable();
 
 -- Database backstop: the issuer login can only write evidence that a different actor requested,
 -- and neither actor may be the record's maker. Migration-owner fixtures are not this role.
-CREATE FUNCTION synqoria_operations.evidence_requires_independent_request() RETURNS trigger
+CREATE FUNCTION medicuria_operations.evidence_requires_independent_request() RETURNS trigger
 LANGUAGE plpgsql AS $f$
 BEGIN
- IF current_user='synqoria_operations_evidence_issuer' AND NOT EXISTS(
-   SELECT 1 FROM synqoria_operations.evidence_issuance_requests r
-   JOIN synqoria_operations.items i ON i.cell_id=r.cell_id AND i.facility_id=r.facility_id AND i.id=r.item_id
+ IF current_user='medicuria_operations_evidence_issuer' AND NOT EXISTS(
+   SELECT 1 FROM medicuria_operations.evidence_issuance_requests r
+   JOIN medicuria_operations.items i ON i.cell_id=r.cell_id AND i.facility_id=r.facility_id AND i.id=r.item_id
    WHERE r.cell_id=NEW.cell_id AND r.facility_id=NEW.facility_id AND r.item_id=NEW.item_id
      AND r.for_action=NEW.for_action AND r.expected_version=NEW.expected_version
      AND r.evidence_kind=NEW.evidence_kind AND r.external_ref=NEW.external_ref AND r.issuer_ref=NEW.issuer_ref
@@ -76,6 +76,6 @@ BEGIN
  END IF;
  RETURN NEW;
 END $f$;
-CREATE TRIGGER evidence_requires_independent_request BEFORE INSERT ON synqoria_operations.external_evidence
- FOR EACH ROW EXECUTE FUNCTION synqoria_operations.evidence_requires_independent_request();
+CREATE TRIGGER evidence_requires_independent_request BEFORE INSERT ON medicuria_operations.external_evidence
+ FOR EACH ROW EXECUTE FUNCTION medicuria_operations.evidence_requires_independent_request();
 COMMIT;

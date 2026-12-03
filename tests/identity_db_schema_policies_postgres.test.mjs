@@ -5,10 +5,10 @@ import {spawnSync} from "node:child_process";
 import {IDENTITY_SCHEMA_POLICY_SQL,verifyIdentitySchemaPolicies,IdentitySchemaPolicyError}
  from "../apps/web/lib/identity-db-schema-policies.mjs";
 
-if(process.env.SYNQORIA_POSTGRES_INTEGRATION!=="1")
+if(process.env.MEDICURIA_POSTGRES_INTEGRATION!=="1")
  throw Error("Requires disposable PostgreSQL 16 integration service");
 const env={...process.env,PGHOST:"127.0.0.1",PGPORT:"5432",PGUSER:"postgres",
- PGPASSWORD:"test-only-never-use-production",PGDATABASE:"synqoria_oidc_test",
+ PGPASSWORD:"test-only-never-use-production",PGDATABASE:"medicuria_oidc_test",
  PGOPTIONS:"-c statement_timeout=10000"};
 function sql(statement,{fail=false}={}){
  const p=spawnSync("psql",["-X","-A","-t","-v","ON_ERROR_STOP=1"],{
@@ -33,27 +33,27 @@ test("B0055 actual PG16 migrations produce exactly three FORCE-RLS policy tables
  assert.deepEqual(verified,{verified:true,tableCount:3,policyCount:11});
 });
 test("B0055 public table grants and disabled forced-RLS are rejected against live catalog",async()=>{
- sql("GRANT SELECT ON synqoria_identity.staff_sessions TO PUBLIC;");
- try{await denied();}finally{sql("REVOKE SELECT ON synqoria_identity.staff_sessions FROM PUBLIC;");}
- sql("ALTER TABLE synqoria_identity.staff_sessions NO FORCE ROW LEVEL SECURITY;");
- try{await denied();}finally{sql("ALTER TABLE synqoria_identity.staff_sessions FORCE ROW LEVEL SECURITY;");}
+ sql("GRANT SELECT ON medicuria_identity.staff_sessions TO PUBLIC;");
+ try{await denied();}finally{sql("REVOKE SELECT ON medicuria_identity.staff_sessions FROM PUBLIC;");}
+ sql("ALTER TABLE medicuria_identity.staff_sessions NO FORCE ROW LEVEL SECURITY;");
+ try{await denied();}finally{sql("ALTER TABLE medicuria_identity.staff_sessions FORCE ROW LEVEL SECURITY;");}
  assert.equal((await verifyIdentitySchemaPolicies(client)).verified,true);
 });
 test("B0055 injection of one permissive additional policy cannot silently grant access",async()=>{
- sql("CREATE POLICY dangerous_for_all ON synqoria_identity.oidc_replay_state FOR SELECT TO PUBLIC USING (true);");
- try{await denied();}finally{sql("DROP POLICY dangerous_for_all ON synqoria_identity.oidc_replay_state;");}
+ sql("CREATE POLICY dangerous_for_all ON medicuria_identity.oidc_replay_state FOR SELECT TO PUBLIC USING (true);");
+ try{await denied();}finally{sql("DROP POLICY dangerous_for_all ON medicuria_identity.oidc_replay_state;");}
  assert.equal((await verifyIdentitySchemaPolicies(client)).verified,true);
 });
 
 test("B0061 a correctly named but permissive USING(true) policy is denied by predicate attestation",async()=>{
- sql("ALTER POLICY staff_session_active_read ON synqoria_identity.staff_sessions USING (true);");
+ sql("ALTER POLICY staff_session_active_read ON medicuria_identity.staff_sessions USING (true);");
  try{await denied();}
- finally{sql("ALTER POLICY staff_session_active_read ON synqoria_identity.staff_sessions USING (expires_at > clock_timestamp());");}
+ finally{sql("ALTER POLICY staff_session_active_read ON medicuria_identity.staff_sessions USING (expires_at > clock_timestamp());");}
  assert.equal((await verifyIdentitySchemaPolicies(client)).verified,true);
 });
 test("B0061 an INSERT policy without its bounded TTL must fail before identity boot",async()=>{
- sql("ALTER POLICY staff_session_new_secure ON synqoria_identity.staff_sessions WITH CHECK (expires_at > clock_timestamp());");
+ sql("ALTER POLICY staff_session_new_secure ON medicuria_identity.staff_sessions WITH CHECK (expires_at > clock_timestamp());");
  try{await denied();}
- finally{sql("ALTER POLICY staff_session_new_secure ON synqoria_identity.staff_sessions WITH CHECK (expires_at > clock_timestamp() AND expires_at <= clock_timestamp()+INTERVAL '10 minutes');");}
+ finally{sql("ALTER POLICY staff_session_new_secure ON medicuria_identity.staff_sessions WITH CHECK (expires_at > clock_timestamp() AND expires_at <= clock_timestamp()+INTERVAL '10 minutes');");}
  assert.equal((await verifyIdentitySchemaPolicies(client)).verified,true);
 });

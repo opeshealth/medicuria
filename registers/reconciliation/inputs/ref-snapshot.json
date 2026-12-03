@@ -3,7 +3,7 @@
  "branches": [
   {
    "commitsNotInBaseline": 0,
-   "name": "integration/synqoria-production-reconciliation-2026-11-07",
+   "name": "integration/medicuria-production-reconciliation-2026-11-07",
    "reachableFromBaseline": true,
    "tip": "9ba6ba5cf94685535736a4b10695dccce71b50bf"
   },

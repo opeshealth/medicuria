@@ -1,4 +1,4 @@
--- SYNQORIA V140 - M01 reviewed unmerge. Forward-only: V023 is not edited. MERGED stays terminal unless a DIFFERENT person approved an unmerge of that exact merge.
+-- MEDICURIA V140 - M01 reviewed unmerge. Forward-only: V023 is not edited. MERGED stays terminal unless a DIFFERENT person approved an unmerge of that exact merge.
 -- Authority-free (no GRANT / CREATE POLICY): the runtime policies and grants live in db/runtime-authority/R140.
 -- A merge never moved clinical rows (it only sets the pointer), so an unmerge has nothing to re-home. Synthetic-fixture tested only; no hospital approval is implied.
 CREATE TABLE patient_unmerge_requests (

@@ -1,4 +1,4 @@
-# SYNQORIA real clinical browser CI — coverage and limitations
+# MEDICURIA real clinical browser CI — coverage and limitations
 
 The existing `.github/workflows/real-clinical-screens.yml` was previously scoped exclusively to the development branch `work/real-clinical-screens-first-slice-2026-11-05` and used Node 22. It now executes on changes to relevant main/PR patient/triage/clinical/workstation source and the browser test itself under Node 26.
 

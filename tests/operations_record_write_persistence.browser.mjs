@@ -10,7 +10,7 @@ const source = process.env.OPERATIONS_SOURCE || path.join(root, "apps/web/compon
 const require = createRequire(path.join(root, "package.json"));
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
 const webpack = require("next/dist/compiled/webpack/webpack").webpack;
-const temporary = await mkdtemp(path.join(tmpdir(), "synqoria-record-write-fixture-"));
+const temporary = await mkdtemp(path.join(tmpdir(), "medicuria-record-write-fixture-"));
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
 const CELL = "33333333-3333-4333-8333-333333333333";
@@ -34,7 +34,7 @@ function resetStore() {
       status: "QUARANTINED", version: 51, createdBy: A, lastActor: ACTOR,
       fields: { title: index ? "SYNTHETIC B" : "SYNTHETIC A", sku: index ? "SKU_B" : "SKU_A", stockClass: "GENERAL_SUPPLIES", unit: "UNIT" }
     })),
-    balances: new Map([[A, [{ lot: "LOT", bin: "BIN", onHand: 10, reserved: 0, available: 10, version: 41 }]], [B, []]]),
+    balances: new Map([[A, [{ lot: "LOT", bin: "BIN", onHand: 10, reserved: 0, held: 0, available: 10, version: 41 }]], [B, []]]),
     commands: new Map(), posts: [], commits: 0, createCommits: 0,
     mode: "ok", failCatalog: 0, hold: null
   };
@@ -128,7 +128,7 @@ async function api(route) {
       const rows = state.balances.get(id);
       let balance = rows.find(value => value.lot === body.lot && value.bin === body.bin);
       if (!balance) {
-        balance = { lot: body.lot, bin: body.bin, onHand: 0, reserved: 0, available: 0, version: 1 };
+        balance = { lot: body.lot, bin: body.bin, onHand: 0, reserved: 0, held: 0, available: 0, version: 1 };
         rows.push(balance);
       }
       balance.onHand += body.quantity;
@@ -718,6 +718,6 @@ try {
 } finally {
   state?.hold?.release.resolve();
   await browser?.close();
-  if (!temporary.startsWith(path.join(tmpdir(), "synqoria-record-write-fixture-"))) throw Error("Unsafe cleanup");
+  if (!temporary.startsWith(path.join(tmpdir(), "medicuria-record-write-fixture-"))) throw Error("Unsafe cleanup");
   await rm(temporary, { recursive: true, force: true });
 }

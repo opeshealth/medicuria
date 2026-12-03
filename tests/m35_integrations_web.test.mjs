@@ -17,12 +17,12 @@ test("M35 browser BFF is authenticated, CSRF protected, and origin pinned",()=>{
  const proxy=read(root+"app/api/integrations/proxy/[...segments]/route.ts");
  const policy=read(root+"lib/integrations/proxy-policy.ts");
  for(const required of ["opsConfig","opsCheckCsrf","opsCheckOrigin","Idempotency-Key",
-   "Cache-Control",'redirect:"error"',"SYNQORIA_INTEGRATION_MANAGEMENT_API_ORIGIN"]){
+   "Cache-Control",'redirect:"error"',"MEDICURIA_INTEGRATION_MANAGEMENT_API_ORIGIN"]){
   assert.ok(proxy.includes(required),required);
  }
  assert.ok(policy.includes("allowed")||policy.includes("policy"));
  assert.ok(!proxy.includes("localStorage"));
- assert.ok(!proxy.includes("SYNQORIA_PRIVACY_DB_PASSWORD"));
+ assert.ok(!proxy.includes("MEDICURIA_PRIVACY_DB_PASSWORD"));
 });
 test("M35 registry/dead-letter panel uses only the M35 proxy policy and confirms dangerous actions",()=>{
  const panel=read(root+"components/integrations/RegistryPanel.tsx");

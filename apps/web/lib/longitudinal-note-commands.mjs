@@ -69,7 +69,7 @@ export async function writeNoteCommand(request,patientId,encounterId,options={})
  const originHeader=request.headers.get("origin");
  let web;
  try{
-  const u=new URL(env.SYNQORIA_WEB_PUBLIC_ORIGIN??new URL(request.url).origin);
+  const u=new URL(env.MEDICURIA_WEB_PUBLIC_ORIGIN??new URL(request.url).origin);
   if(u.username||u.password||u.search||u.hash||u.pathname!=="/"||(u.protocol!=="https:"&&!(u.protocol==="http:"&&["localhost","127.0.0.1"].includes(u.hostname))))return reject(503,"web_origin_not_configured");
   web=u.origin;
  }catch{return reject(503,"web_origin_not_configured");}
@@ -81,7 +81,7 @@ export async function writeNoteCommand(request,patientId,encounterId,options={})
  const spec=NOTE_COMMANDS[cmd.operation];
  const scope=await admission(request,{...options,capability:"note.write",additionalCapabilities:["patient:view",...spec.cap]});
  if(scope.error)return scope.error;
- if(env.SYNQORIA_REQUIRE_ENCOUNTER_DISCLOSURE==="1"){
+ if(env.MEDICURIA_REQUIRE_ENCOUNTER_DISCLOSURE==="1"){
   try{await authorizeEncounterDisclosure(scope.staff,patientId,encounterId,"note",{origin:scope.origin,fetcher:scope.fetcher,nowMs:options.nowMs??Date.now()});}
   catch{return reject(404,"not_found");}
  }

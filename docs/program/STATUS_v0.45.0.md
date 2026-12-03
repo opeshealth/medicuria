@@ -1,6 +1,6 @@
-# SYNQORIA v0.45.0 — verified engineering checkpoint
+# MEDICURIA v0.45.0 — verified engineering checkpoint
 
-**Source authority:** `/SYNQORIA/SYNQORIA_v0.44.0_5BATCH_cumulative.zip`, SHA-256 `61efe14fa0f0f59d365f26a3b9e66ddca80b8cb5ebe3940bce8885e3116a1176`, verified against Library checksum. The 1,288-entry source ZIP passed full CRC verification and path-safety checks. The original baseline's 19 SHA-256 manifest entries passed verification. v0.44 lacked a complete self-contained current-file SHA manifest, so source provenance is checksum+CRC, not 1,287 individual manifest hashes. v0.45 adds a complete internal manifest.
+**Source authority:** `/MEDICURIA/MEDICURIA_v0.44.0_5BATCH_cumulative.zip`, SHA-256 `61efe14fa0f0f59d365f26a3b9e66ddca80b8cb5ebe3940bce8885e3116a1176`, verified against Library checksum. The 1,288-entry source ZIP passed full CRC verification and path-safety checks. The original baseline's 19 SHA-256 manifest entries passed verification. v0.44 lacked a complete self-contained current-file SHA manifest, so source provenance is checksum+CRC, not 1,287 individual manifest hashes. v0.45 adds a complete internal manifest.
 
 **Requested batch target:** up to 60. **Completed and individually focused-tested:** 15 (25.00%). **Not completed:** 45 (75.00%). IDs P06-B0070–P06-B0084. No artificially claimed additional batches.
 

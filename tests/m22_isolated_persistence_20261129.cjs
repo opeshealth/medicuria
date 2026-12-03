@@ -1,10 +1,10 @@
 // Normal existing stores-clerk flow; only a disposable quarantined stationery item.
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH);
-const retryMode = process.env.SYNQORIA_M22_RETRY_PROOF === '1';
-const folder = path.resolve(process.env.SYNQORIA_ISOLATED_FORM_DIR || '');
-assert.match(path.basename(folder), retryMode ? /^synqoria-(?:m31-edit|additional-form)-[a-f0-9]{10}$/ : /^synqoria-additional-form-[a-f0-9]{10}$/);
-assert.equal(process.env.SYNQORIA_ISOLATED_FORM_GO, retryMode ? 'OWN-DISPOSABLE-M22-CREATE-RETRY-ONLY' : 'OWN-DISPOSABLE-M22-ONLY');
+const retryMode = process.env.MEDICURIA_M22_RETRY_PROOF === '1';
+const folder = path.resolve(process.env.MEDICURIA_ISOLATED_FORM_DIR || '');
+assert.match(path.basename(folder), retryMode ? /^medicuria-(?:m31-edit|additional-form)-[a-f0-9]{10}$/ : /^medicuria-additional-form-[a-f0-9]{10}$/);
+assert.equal(process.env.MEDICURIA_ISOLATED_FORM_GO, retryMode ? 'OWN-DISPOSABLE-M22-CREATE-RETRY-ONLY' : 'OWN-DISPOSABLE-M22-ONLY');
 assert.ok(!folder.startsWith(path.resolve(process.cwd()) + path.sep));
 assert.equal(require(path.join(process.env.PLAYWRIGHT_CORE_PATH, 'package.json')).version, '1.56.1');
 assert.equal(JSON.parse(fs.readFileSync(path.join(folder, 'compose.json'))).name, path.basename(folder));

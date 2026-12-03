@@ -1,6 +1,6 @@
 {
   "version": "v1",
-  "source": "SYNQORIA modules v2.1 and UI/UX Master v1.1; supplemented by WHO LQMS and HL7 FHIR report concepts",
+  "source": "Medicuria modules v2.1 and UI/UX Master v1.1; supplemented by WHO LQMS and HL7 FHIR report concepts",
   "status": "schema candidates; per-facility policy and clinical approval pending",
   "fieldGroups": {
     "patient": {

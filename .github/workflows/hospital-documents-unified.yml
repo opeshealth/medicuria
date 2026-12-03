@@ -1,4 +1,4 @@
-name: SYNQORIA unified hospital documents
+name: Medicuria unified hospital documents
 on:
   workflow_dispatch:
   push:
@@ -15,6 +15,9 @@ on:
       - 'tests/print_*.mjs'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   verify:
     runs-on: ubuntu-24.04
@@ -44,17 +47,22 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Start production app
         run: |
-          (cd apps/web && ../../node_modules/.bin/next start --port 3000) > /tmp/synqoria-unified-doc-next.log 2>&1 &
+          (cd apps/web && ../../node_modules/.bin/next start --port 3000) > /tmp/medicuria-unified-doc-next.log 2>&1 &
           for i in $(seq 1 75); do
             if curl -fsS http://127.0.0.1:3000/hospital-documents >/dev/null; then exit 0; fi
             sleep 2
           done
-          cat /tmp/synqoria-unified-doc-next.log
+          cat /tmp/medicuria-unified-doc-next.log
           exit 1
       - name: Verify unified catalogue across three viewports
         run: node tests/hospital_document_unified_browser.mjs
       - name: Audit 376 structured forms and all canonical print proofs
         run: node tests/print_browser_audit.mjs
+      - name: Read the sample mark, document identity and page x of y on every printed page
+        run: |
+          command -v pdftotext >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils; }
+          node tests/print_page_marks.mjs
+          node tests/print_bound_documents.browser.mjs
       - name: Audit 304 PDF documents and retain samples
         run: node tests/hospital_documents_browser.mjs
       - name: Generate all 376 structured-form blank sample PDFs with SHA256 manifest
@@ -63,12 +71,13 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: synqoria-unified-hospital-document-evidence
+          name: medicuria-unified-hospital-document-evidence
           path: |
-            /tmp/synqoria-unified-document-evidence/
-            /tmp/synqoria-print-browser/
-            /tmp/synqoria-document-evidence/
-            /tmp/synqoria-structured-blank-pdfs/
+            /tmp/medicuria-unified-document-evidence/
+            /tmp/medicuria-print-browser/
+            /tmp/medicuria-print-marks/
+            /tmp/medicuria-document-evidence/
+            /tmp/medicuria-structured-blank-pdfs/
           if-no-files-found: warn
           retention-days: 7
       - name: Release gate

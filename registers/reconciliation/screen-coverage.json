@@ -3045,7 +3045,7 @@
    "uniqueIds": 376
   }
  },
- "schemaVersion": "synqoria.reconciliation.screens.v1",
+ "schemaVersion": "medicuria.reconciliation.screens.v1",
  "screenCount": 261,
  "screenEvidenceStates": {
   "catalog_or_test_reference_only": 5,
@@ -3225,25 +3225,25 @@
   "M26-S01": [
    "apps/web/app/workforce",
    "apps/web/components/nutrition",
-   "contracts/openapi/synqoria-m26-nutrition-v1.yaml",
+   "contracts/openapi/medicuria-m26-nutrition-v1.yaml",
    "services/nutrition-core/src/main"
   ],
   "M26-S02": [
    "apps/web/app/workforce",
    "apps/web/components/nutrition",
-   "contracts/openapi/synqoria-m26-nutrition-v1.yaml",
+   "contracts/openapi/medicuria-m26-nutrition-v1.yaml",
    "services/nutrition-core/src/main"
   ],
   "M26-S03": [
    "apps/web/app/workforce",
    "apps/web/components/nutrition",
-   "contracts/openapi/synqoria-m26-nutrition-v1.yaml",
+   "contracts/openapi/medicuria-m26-nutrition-v1.yaml",
    "services/nutrition-core/src/main"
   ],
   "M26-S04": [
    "apps/web/app/workforce",
    "apps/web/components/nutrition",
-   "contracts/openapi/synqoria-m26-nutrition-v1.yaml",
+   "contracts/openapi/medicuria-m26-nutrition-v1.yaml",
    "services/nutrition-core/src/main"
   ],
   "M27-S01": [
@@ -3306,19 +3306,19 @@
   "M30-S01": [
    "apps/web/app/workforce",
    "apps/web/components/content",
-   "contracts/openapi/synqoria-m30-content-v1.yaml",
+   "contracts/openapi/medicuria-m30-content-v1.yaml",
    "services/clinical-content-core/src/main"
   ],
   "M30-S02": [
    "apps/web/app/workforce",
    "apps/web/components/content",
-   "contracts/openapi/synqoria-m30-content-v1.yaml",
+   "contracts/openapi/medicuria-m30-content-v1.yaml",
    "services/clinical-content-core/src/main"
   ],
   "M30-S03": [
    "apps/web/app/workforce",
    "apps/web/components/content",
-   "contracts/openapi/synqoria-m30-content-v1.yaml",
+   "contracts/openapi/medicuria-m30-content-v1.yaml",
    "services/clinical-content-core/src/main"
   ],
   "M30-S04": [
@@ -3328,7 +3328,7 @@
   "M30-S05": [
    "apps/web/app/workforce",
    "apps/web/components/content",
-   "contracts/openapi/synqoria-m30-content-v1.yaml",
+   "contracts/openapi/medicuria-m30-content-v1.yaml",
    "services/clinical-content-core/src/main"
   ],
   "M31-S01": [

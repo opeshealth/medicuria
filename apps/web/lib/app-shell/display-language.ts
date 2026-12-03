@@ -1,6 +1,6 @@
 export type DisplayLanguage = "en" | "fr";
 export const LANGUAGE_PREFERENCE = "synq_lang";
-export const LANGUAGE_HEADER = "x-synqoria-display-language";
+export const LANGUAGE_HEADER = "x-medicuria-display-language";
 
 export function displayLanguage(value: unknown): DisplayLanguage | null {
   return value === "en" || value === "fr" ? value : null;

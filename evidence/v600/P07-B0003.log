@@ -1,4 +1,5 @@
-command: java -ea -cp /mnt/data/synqoria_v60_work/.v600-classes org.synqoria.longitudinal.ClinicalVerticalBatchTest P07-B0003
+Historical transcription. Original Git blob aed707cdf002aa6861d1c3de4780802383f3cb91. See evidence/ARCHIVE.md.
+command: java -ea -cp /mnt/data/former-product_v60_work/.v600-classes org.former-product.longitudinal.ClinicalVerticalBatchTest P07-B0003
 exit_code: 0
 STDOUT:
 PASS P07-B0003 encounter.assign_clinician

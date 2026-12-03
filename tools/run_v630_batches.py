@@ -3,7 +3,7 @@
 import json,subprocess,hashlib,datetime,sys
 from pathlib import Path
 R=Path(__file__).resolve().parents[1];O=R/'evidence/v630';O.mkdir(parents=True,exist_ok=True)
-C='org.synqoria.longitudinal.'
+C='org.medicuria.longitudinal.'
 J=lambda cls,case:['java','-ea','-cp',str(R/'.v630-classes'),C+cls,case]
 SUITES={
   94:('M04/M05/M06','Privacy-minimal validated outbox event reference',J('LongitudinalOutboxDeliveryTest','metadata')),

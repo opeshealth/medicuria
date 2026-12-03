@@ -1,5 +1,5 @@
 {
- "schemaVersion": "synqoria.mega600.module.v1",
+ "schemaVersion": "medicuria.mega600.module.v1",
  "module": "M07",
  "issue": 86,
  "baselineSha": "3eb2894",
@@ -79,10 +79,10 @@
     "services/clinical-core/db/migration/V052__m07_allergy_intolerance_reconciliation.sql",
     "services/clinical-core/db/runtime-authority/R051__platform_patient_safety_state_runtime_scope.sql",
     "services/clinical-core/db/runtime-authority/R052__m07_allergy_intolerance_reconciliation_runtime_scope.sql",
-    "services/clinical-core/src/it/java/org/synqoria/safety/PatientSafetyStatePgIntegrationTest.java",
-    "services/clinical-core/src/it/java/org/synqoria/allergy/AllergyPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/safety/PatientSafetyStatePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/allergy/AllergyPgIntegrationTest.java"
    ],
-   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (MEDICURIA_M07_ENABLED and MEDICURIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-08",
@@ -94,7 +94,7 @@
     "services/clinical-core/db/migration/V052__m07_allergy_intolerance_reconciliation.sql",
     "services/clinical-core/db/migration/V053__platform_safety_state_m01_hook.sql"
    ],
-   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (MEDICURIA_M07_ENABLED and MEDICURIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-09",
@@ -102,11 +102,11 @@
    "status": "partial",
    "rationale": "GATED BUILD, dark by default: lock-then-read-then-increment writer, idempotent command ids, optimistic If-Match versions, transactional outbox with +1 revisions, R01 two-writer race and 100 paired writer/decider submissions",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/safety/PatientSafetyStatePgIntegrationTest.java",
-    "services/clinical-core/src/it/java/org/synqoria/allergy/AllergyPgIntegrationTest.java",
-    "services/clinical-core/src/main/java/org/synqoria/safety/PatientSafetyState.java"
+    "services/clinical-core/src/it/java/org/medicuria/safety/PatientSafetyStatePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/allergy/AllergyPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/medicuria/safety/PatientSafetyState.java"
    ],
-   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (MEDICURIA_M07_ENABLED and MEDICURIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-10",
@@ -124,11 +124,11 @@
    "status": "partial",
    "rationale": "GATED BUILD, dark by default: substance and reaction are terminology REFERENCES only (system, code, optional version, bounded display) or explicit uncoded text; accepted systems are governed configuration and an empty configuration refuses",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/allergy/AllergyJdbc.java",
-    "services/clinical-core/src/main/java/org/synqoria/allergy/AllergyModel.java",
-    "services/clinical-core/src/main/java/org/synqoria/safety/SafetyGovernedConfig.java"
+    "services/clinical-core/src/main/java/org/medicuria/allergy/AllergyJdbc.java",
+    "services/clinical-core/src/main/java/org/medicuria/allergy/AllergyModel.java",
+    "services/clinical-core/src/main/java/org/medicuria/safety/SafetyGovernedConfig.java"
    ],
-   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (MEDICURIA_M07_ENABLED and MEDICURIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-12",
@@ -136,11 +136,11 @@
    "status": "partial",
    "rationale": "GATED BUILD, dark by default: allergy vs intolerance (FHIR type), unconfirmed/presumed/confirmed/refuted/entered-in-error verification and an explicit attributed NO_KNOWN_ALLERGIES act are kept apart",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/allergy/AllergyJdbc.java",
-    "services/clinical-core/src/main/java/org/synqoria/allergy/AllergyModel.java",
-    "services/clinical-core/src/it/java/org/synqoria/allergy/AllergyPgIntegrationTest.java"
+    "services/clinical-core/src/main/java/org/medicuria/allergy/AllergyJdbc.java",
+    "services/clinical-core/src/main/java/org/medicuria/allergy/AllergyModel.java",
+    "services/clinical-core/src/it/java/org/medicuria/allergy/AllergyPgIntegrationTest.java"
    ],
-   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (MEDICURIA_M07_ENABLED and MEDICURIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-13",
@@ -148,10 +148,10 @@
    "status": "partial",
    "rationale": "GATED BUILD, dark by default: FHIR reaction manifestation references, FHIR severity value set, criticality, onset date and source attribution are stored per version",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/allergy/AllergyJdbc.java",
-    "services/clinical-core/src/main/java/org/synqoria/allergy/AllergyModel.java"
+    "services/clinical-core/src/main/java/org/medicuria/allergy/AllergyJdbc.java",
+    "services/clinical-core/src/main/java/org/medicuria/allergy/AllergyModel.java"
    ],
-   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (MEDICURIA_M07_ENABLED and MEDICURIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-14",
@@ -159,10 +159,10 @@
    "status": "partial",
    "rationale": "GATED BUILD, dark by default: source type (patient, caregiver, clinician, external record, transfer document) is mandatory on every entry and assessment; machine-derived rows are marked SYSTEM_DERIVED and cannot assert no-known-allergies",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/allergy/AllergyJdbc.java",
-    "services/clinical-core/src/main/java/org/synqoria/allergy/AllergyModel.java"
+    "services/clinical-core/src/main/java/org/medicuria/allergy/AllergyJdbc.java",
+    "services/clinical-core/src/main/java/org/medicuria/allergy/AllergyModel.java"
    ],
-   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (MEDICURIA_M07_ENABLED and MEDICURIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-15",
@@ -170,10 +170,10 @@
    "status": "partial",
    "rationale": "GATED BUILD, dark by default: maker-checker reconciliation: the maker submits reviewed lines and incoming entries, a different actor confirms or rejects (enforced by a table constraint and by the row policy), stale basis voids it, duplicates are refused",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/allergy/AllergyPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/allergy/AllergyPgIntegrationTest.java",
     "services/clinical-core/db/migration/V052__m07_allergy_intolerance_reconciliation.sql"
    ],
-   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (MEDICURIA_M07_ENABLED and MEDICURIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-16",
@@ -181,10 +181,10 @@
    "status": "partial",
    "rationale": "GATED BUILD, dark by default: entries are append-only versions; entered-in-error is terminal and never deletes; closing the last live entry returns the list to UNKNOWN, never to none; the database refuses UPDATE and DELETE",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/allergy/AllergyPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/allergy/AllergyPgIntegrationTest.java",
     "services/clinical-core/db/migration/V052__m07_allergy_intolerance_reconciliation.sql"
    ],
-   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (MEDICURIA_M07_ENABLED and MEDICURIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-17",
@@ -192,11 +192,11 @@
    "status": "partial",
    "rationale": "GATED BUILD, dark by default: allergy history is an immutable version chain with reason codes, author and time; corrections need If-Match; a clinician sign-off step beyond the actor's capability is not modelled",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/allergy/AllergyJdbc.java",
-    "services/clinical-core/src/main/java/org/synqoria/allergy/AllergyModel.java",
-    "services/clinical-core/src/it/java/org/synqoria/allergy/AllergyPgIntegrationTest.java"
+    "services/clinical-core/src/main/java/org/medicuria/allergy/AllergyJdbc.java",
+    "services/clinical-core/src/main/java/org/medicuria/allergy/AllergyModel.java",
+    "services/clinical-core/src/it/java/org/medicuria/allergy/AllergyPgIntegrationTest.java"
    ],
-   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (MEDICURIA_M07_ENABLED and MEDICURIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-18",
@@ -214,12 +214,12 @@
    "status": "partial",
    "rationale": "GATED BUILD, dark by default: not assessed (no row), unknown (explicit with reason) and no known allergies (explicit act) are distinct; an empty list is never presented as none; the snapshot reports missing and stale inputs and the feed refuses to invent an empty list",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/safety/PatientSafetyStatePgIntegrationTest.java",
-    "services/clinical-core/src/it/java/org/synqoria/allergy/AllergyPgIntegrationTest.java",
-    "services/clinical-core/src/main/java/org/synqoria/allergy/AllergyJdbc.java",
-    "services/clinical-core/src/main/java/org/synqoria/allergy/AllergyModel.java"
+    "services/clinical-core/src/it/java/org/medicuria/safety/PatientSafetyStatePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/allergy/AllergyPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/medicuria/allergy/AllergyJdbc.java",
+    "services/clinical-core/src/main/java/org/medicuria/allergy/AllergyModel.java"
    ],
-   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (MEDICURIA_M07_ENABLED and MEDICURIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-20",
@@ -239,7 +239,7 @@
    "evidence": [
     "services/clinical-core/db/migration/V052__m07_allergy_intolerance_reconciliation.sql"
    ],
-   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (MEDICURIA_M07_ENABLED and MEDICURIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-22",
@@ -249,7 +249,7 @@
    "evidence": [
     "apps/web/components/allergies/AllergyWorkbench.tsx"
    ],
-   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (MEDICURIA_M07_ENABLED and MEDICURIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-23",
@@ -267,12 +267,12 @@
    "status": "partial",
    "rationale": "GATED BUILD, dark by default: typed guarded commands record, correct, assess, prepare and decide reconciliation with closed bodies and negative tests",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/allergy/AllergyHttpHandler.java",
-    "services/clinical-core/src/it/java/org/synqoria/allergy/AllergyHttpPgIntegrationTest.java",
-    "services/clinical-core/src/main/java/org/synqoria/allergy/AllergyJdbc.java",
-    "services/clinical-core/src/main/java/org/synqoria/allergy/AllergyModel.java"
+    "services/clinical-core/src/main/java/org/medicuria/allergy/AllergyHttpHandler.java",
+    "services/clinical-core/src/it/java/org/medicuria/allergy/AllergyHttpPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/medicuria/allergy/AllergyJdbc.java",
+    "services/clinical-core/src/main/java/org/medicuria/allergy/AllergyModel.java"
    ],
-   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (MEDICURIA_M07_ENABLED and MEDICURIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-25",
@@ -280,10 +280,10 @@
    "status": "partial",
    "rationale": "GATED BUILD, dark by default: OpenAPI contract with handler parity, vocabulary parity with the SQL checks and M26 AllergyFeed schema parity are machine-checked",
    "evidence": [
-    "contracts/openapi/synqoria-m07-allergies-v1.json",
+    "contracts/openapi/medicuria-m07-allergies-v1.json",
     "tests/test_m07_allergy_contract.py"
    ],
-   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (MEDICURIA_M07_ENABLED and MEDICURIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-26",
@@ -296,7 +296,7 @@
     "tests/m07_allergies_web.test.mjs",
     "apps/web/app/api/allergies/proxy/[...segments]/route.ts"
    ],
-   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (MEDICURIA_M07_ENABLED and MEDICURIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-27",
@@ -314,12 +314,12 @@
    "status": "partial",
    "rationale": "GATED BUILD, dark by default: PostgreSQL 18.6 integration classes run as the restricted role; CI lane m07-safety-state-ci.yml provisions it; CI result is recorded in the pull request, not here",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/safety/PatientSafetyStatePgIntegrationTest.java",
-    "services/clinical-core/src/it/java/org/synqoria/allergy/AllergyPgIntegrationTest.java",
-    "services/clinical-core/src/it/java/org/synqoria/allergy/AllergyHttpPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/safety/PatientSafetyStatePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/allergy/AllergyPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/allergy/AllergyHttpPgIntegrationTest.java",
     ".github/workflows/m07-safety-state-ci.yml"
    ],
-   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (MEDICURIA_M07_ENABLED and MEDICURIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-29",
@@ -327,11 +327,11 @@
    "status": "partial",
    "rationale": "GATED BUILD, dark by default: negative tests: malformed bodies, unknown fields, forged scope headers and fields, wrong role, wrong tenant or facility, replay with changed content, direct-SQL bypass attempts, maker equals checker",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/safety/PatientSafetyStatePgIntegrationTest.java",
-    "services/clinical-core/src/it/java/org/synqoria/allergy/AllergyPgIntegrationTest.java",
-    "services/clinical-core/src/it/java/org/synqoria/allergy/AllergyHttpPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/safety/PatientSafetyStatePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/allergy/AllergyPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/allergy/AllergyHttpPgIntegrationTest.java"
    ],
-   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (MEDICURIA_M07_ENABLED and MEDICURIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-30",

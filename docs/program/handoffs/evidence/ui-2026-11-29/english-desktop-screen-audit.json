@@ -1,6 +1,6 @@
 {
   "date": "2026-11-29",
-  "environment": "Installed SYNQORIA synthetic desktop, Chrome 158.0.8127.88, existing normal OIDC and trusted Windows HTTPS.",
+  "environment": "Installed former-product synthetic desktop, Chrome 158.0.8127.88, existing normal OIDC and trusted Windows HTTPS.",
   "sourceCommit": "bcae19688b984054ae526324469f53c27895e4e1",
   "gitAtStart": "bcae19688b984054ae526324469f53c27895e4e1",
   "gitAtEnd": "36f31f2fb23a7a299d452bbf278a75aebe08d9a1",

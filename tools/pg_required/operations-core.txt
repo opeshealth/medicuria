@@ -8,10 +8,13 @@ BillingPrintRelayApiPgTest
 BillingPrintRemainingPgTest
 BillingRelayPgTest
 BloodApiPgTest
+CellWriteFencePgTest
 EvidenceIssuancePgTest
 M14SurgeryPgTest
 M29HierarchyImpactPgTest
 M31ControlsPgTest
+M31DocumentPrintPgTest
+M31DocumentSigningPgTest
 M31TemplateDesignerPgTest
 M36ApiPgTest
 M36PgIntegrationTest
@@ -23,6 +26,7 @@ MortuaryReleaseGatePgTest
 MortuaryStorePgIntegrationTest
 MortuarySyntheticSeedPgTest
 NotificationDeliveryPgTest
+NotificationInboxPgTest
 OperationsAuthorityPgIntegrationTest
 OperationsBusinessPgIntegrationTest
 OperationsConnectorPgTest

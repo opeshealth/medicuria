@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "synqoria.wiring.v3",
+  "schemaVersion": "medicuria.wiring.v3",
   "moduleId": "M36",
   "owner": "claude_newest",
   "sourceMainSha": "153ee02941e1f4074e2eb3751a38c4cf12eb86ea",
@@ -12,7 +12,7 @@
   "screens": [
     {
       "id": "M36-S01",
-      "route": "/workforce/devices/M36-S01",
+      "route": "/workforce/clinical/M36-S01",
       "name": "Device and gateway fleet",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -58,7 +58,7 @@
     },
     {
       "id": "M36-S02",
-      "route": "/workforce/devices/M36-S02",
+      "route": "/workforce/clinical/M36-S02",
       "name": "Device enrolment and mapping",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -104,7 +104,7 @@
     },
     {
       "id": "M36-S03",
-      "route": "/workforce/devices/M36-S03",
+      "route": "/workforce/clinical/M36-S03",
       "name": "Patient device association",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -150,7 +150,7 @@
     },
     {
       "id": "M36-S04",
-      "route": "/workforce/devices/M36-S04",
+      "route": "/workforce/clinical/M36-S04",
       "name": "Device data review and quarantine",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -196,7 +196,7 @@
     },
     {
       "id": "M36-S05",
-      "route": "/workforce/devices/M36-S05",
+      "route": "/workforce/clinical/M36-S05",
       "name": "Gateway diagnostics",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,

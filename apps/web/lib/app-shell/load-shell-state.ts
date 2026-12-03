@@ -34,8 +34,8 @@ async function exchangeResult(token:string,service:ServiceName,issuer:string,jwk
  const audience=process.env[AUDIENCE_ENV[service]]||"";
  const claims=verifiedClaims(bearer.token,{issuer,audience,jwks});
  // A token without a permissions claim (the clinical contract) leaves access to be decided by the service.
- const granted=claims&&Array.isArray(claims.synqoria_permissions)?claims.synqoria_permissions.filter((p):p is string=>typeof p==="string"):null;
- return {result:{ok:true,permissions:granted},facility:short(claims?.synqoria_facility)||short(claims?.facility_id)};
+ const granted=claims&&Array.isArray(claims.medicuria_permissions)?claims.medicuria_permissions.filter((p):p is string=>typeof p==="string"):null;
+ return {result:{ok:true,permissions:granted},facility:short(claims?.medicuria_facility)||short(claims?.facility_id)};
 }
 
 /** Server only. Reads the HttpOnly session and turns real signals into module statuses; no token or grant reaches the browser. */

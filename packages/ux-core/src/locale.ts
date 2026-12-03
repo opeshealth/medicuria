@@ -8,7 +8,7 @@ export type UiMessageKey =
   | 'home' | 'tasks' | 'more' | 'selected' | 'accessReason'
   | 'staffContext' | 'patientContext' | 'pendingVerification';
 const en: Record<UiMessageKey,string> = {
-  brand:'SYNQORIA', workforce:'Clinical workforce', portal:'Patient portal', platform:'Platform operations',
+  brand:'Medicuria', workforce:'Clinical workforce', portal:'Patient portal', platform:'Platform operations',
   signInNeeded:'Sign in required', accessBlocked:'No hospital or patient information is available before verified authentication and authorization.',
   noClinicalData:'No clinical records, patient lists, work queues or offline drafts have been loaded.',
   noFacility:'Facility not selected', noConnection:'Connectivity not verified', serviceStatus:'Access status',
@@ -19,7 +19,7 @@ const en: Record<UiMessageKey,string> = {
   staffContext:'Staff workspace',patientContext:'My record',pendingVerification:'Access verification pending',
 };
 const fr: Record<UiMessageKey,string> = {
-  brand:'SYNQORIA', workforce:'Équipe soignante', portal:'Portail patient', platform:'Exploitation de la plateforme',
+  brand:'Medicuria', workforce:'Équipe soignante', portal:'Portail patient', platform:'Exploitation de la plateforme',
   signInNeeded:'Connexion requise',accessBlocked:'Aucune information hospitalière ou patient n’est accessible sans authentification et autorisation vérifiées.',
   noClinicalData:'Aucun dossier clinique, liste de patients, file de tâches ou brouillon hors ligne n’a été chargé.',
   noFacility:'Établissement non sélectionné',noConnection:'Connectivité non vérifiée',serviceStatus:'État de l’accès',

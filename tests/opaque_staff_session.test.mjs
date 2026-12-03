@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {randomBytes} from "node:crypto";
 import {sealOpaqueStaffTicket,openOpaqueStaffTicket,staffTicketReferenceDigest,
  staffTicketCookieOptions,STAFF_TICKET_COOKIE,StaffTicketError} from "../apps/web/lib/opaque-staff-session.mjs";
-const env={SYNQORIA_STAFF_TOKEN_WRAP_KEY:randomBytes(32).toString("hex")};
+const env={MEDICURIA_STAFF_TOKEN_WRAP_KEY:randomBytes(32).toString("hex")};
 const now=Date.parse("2026-11-05T21:50:00Z");
 const record={
  actorId:"11111111-1111-4111-8111-111111111111",
@@ -32,13 +32,13 @@ test("P03-B0036 encrypts server-only records and exposes an unguessable opaque t
  assert.deepEqual(openOpaqueStaffTicket(one.reference,one.ciphertext,{env,now:now+120000}),record);
  assert.equal(Object.isFrozen(openOpaqueStaffTicket(one.reference,one.ciphertext,opts)),true);
  assert.deepEqual(staffTicketCookieOptions(),{httpOnly:true,secure:true,sameSite:"strict",path:"/",maxAge:600,priority:"high"});
- assert.equal(STAFF_TICKET_COOKIE,"__Host-synqoria-session");
+ assert.equal(STAFF_TICKET_COOKIE,"__Host-medicuria-session");
 });
 test("P03-B0036 ticket/digest substitution, ciphertext tampering and wrong envelope key deny",()=>{
  const one=sealOpaqueStaffTicket(record,opts),two=sealOpaqueStaffTicket(record,opts);
  denied(()=>openOpaqueStaffTicket(two.reference,one.ciphertext,opts));
  denied(()=>openOpaqueStaffTicket(one.reference,one.ciphertext.replace(/.$/,x=>x==="a"?"b":"a"),opts));
- denied(()=>openOpaqueStaffTicket(one.reference,one.ciphertext,{env:{SYNQORIA_STAFF_TOKEN_WRAP_KEY:randomBytes(32).toString("hex")},now}));
+ denied(()=>openOpaqueStaffTicket(one.reference,one.ciphertext,{env:{MEDICURIA_STAFF_TOKEN_WRAP_KEY:randomBytes(32).toString("hex")},now}));
  denied(()=>openOpaqueStaffTicket("attacker",one.ciphertext,opts));
  denied(()=>staffTicketReferenceDigest("invalid"));
 });

@@ -3,7 +3,7 @@
 from pathlib import Path
 import hashlib,json,zipfile,sys
 R=Path(__file__).resolve().parents[1]
-OUT=Path('/mnt/data/SYNQORIA_v0.54.0_60BATCH_cumulative.zip')
+OUT=Path('/mnt/data/MEDICURIA_v0.54.0_60BATCH_cumulative.zip')
 MANIFEST=Path('evidence/CUMULATIVE_FILE_SHA256.json')
 ROOT_MANIFEST=Path('manifest.sha256.json')
 
@@ -35,7 +35,7 @@ def package():
   assert set(nested['files'])==set(names)-{MANIFEST.as_posix(),ROOT_MANIFEST.as_posix()}
   for name,digest in nested['files'].items():assert sha(z.read(name))==digest
  digest=sha(OUT.read_bytes())
- sha_file=Path('/mnt/data/SYNQORIA_v0.54.0_SHA256.txt')
+ sha_file=Path('/mnt/data/MEDICURIA_v0.54.0_SHA256.txt')
  sha_file.write_text(f'{digest}  {OUT.name}\n')
  print(json.dumps({'archive':str(OUT),'sha256':digest,'files':len(names),'canonical_hashes':len(canonical),'root_hashes':len(current),'bytes':OUT.stat().st_size},indent=2))
 if __name__=='__main__':package()

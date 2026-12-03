@@ -1,4 +1,5 @@
-$ java -ea -cp /mnt/data/synqoria_v17_tmp org.synqoria.security.V170IdentityFoundationTest P03-B0020
+Historical transcription. Original Git blob a5c7180f16e6d77e49b8be24937567b9c5318e9b. See evidence/ARCHIVE.md.
+$ java -ea -cp /mnt/data/former-product_v17_tmp org.former-product.security.V170IdentityFoundationTest P03-B0020
 PASS P03-B0020 7 assertions; production OIDC NOT CONNECTED
 
 

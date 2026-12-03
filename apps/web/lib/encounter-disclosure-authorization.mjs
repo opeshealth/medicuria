@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0042 — positive encounter-scoped disclosure.
+ * Medicuria P03-B0042 — positive encounter-scoped disclosure.
  *
  * A positive general patient record decision does not authorize every note,
  * audit or observation of that patient's encounter. Each longitudinal read

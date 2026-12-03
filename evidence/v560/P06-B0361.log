@@ -1,4 +1,5 @@
-COMMAND: java -cp <classes> org.synqoria.triage.TriageV56HttpIntegrationTest observation-record
+Historical transcription. Original Git blob 5c801a5771b36968e3ad677fc2acd857c7eed991. See evidence/ARCHIVE.md.
+COMMAND: java -cp <classes> org.former-product.triage.TriageV56HttpIntegrationTest observation-record
 EXIT: 0
 STDOUT:
 TRIAGE_V56_HTTP PASS mode=observation-record assertions=11

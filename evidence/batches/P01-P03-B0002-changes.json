@@ -70,12 +70,12 @@
       "sha256": "569fecc062a715c52957f7b894c37bf1d3bb2042b1340119c89dd4886f3333fb"
     },
     {
-      "path": "evidence/batches/P02-B0002-fr-1440.png",
+      "path": "evidence/batches/P02-B0002-fr-1440.png.archive.md",
       "change": "new",
       "sha256": "40e08924ddb234195a114094d370681839b59350c4dc5a4d01208f4e32bfd779"
     },
     {
-      "path": "evidence/batches/P02-B0002-fr-390.png",
+      "path": "evidence/batches/P02-B0002-fr-390.png.archive.md",
       "change": "new",
       "sha256": "8a285655194bcf0245488547396a433f1bc8842cbb335943a174d9e62a8b0e0c"
     },
@@ -130,17 +130,17 @@
       "sha256": "a8d6c6d322b0f7d298573186fb26ace0cdeb019b3af770baf2e20302f73c7fb8"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/security/ClinicalAccessPolicy.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/security/ClinicalAccessPolicy.java",
       "change": "new",
       "sha256": "d8630bb8321c6ccd474a52f4896775261b2cdb11c0b832a09f80dc5eb9e13fc8"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/security/TrustedClinicalAccessEvidence.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/security/TrustedClinicalAccessEvidence.java",
       "change": "new",
       "sha256": "687166a1e97cf73dd6d4e0effaa5894ff4c527743e3dceecd3a14b101d9a9c6b"
     },
     {
-      "path": "services/clinical-core/src/test/java/org/synqoria/security/ClinicalAccessPolicyTest.java",
+      "path": "services/clinical-core/src/test/java/org/former-product/security/ClinicalAccessPolicyTest.java",
       "change": "new",
       "sha256": "dec442887fc94d47a4269e70ef51b19e6f8bfe2df544c4a19ceb7335cc042a9c"
     },

@@ -28,7 +28,7 @@ Denominator: **EV 4 / PARTIAL 15 / BLOCKED 4 / UNVER 2 / total 25**.
 | M05-FLOW-W01 | needs M01-M04 screens + a connected cell | - | BLOCKED | no production or test composition root on main |
 | M05-PRINT-P08 | only blank DOC-M05-01..07 specimens (`documents/DocumentRenderer.tsx`) | `m05_note_rendering_security.test.mjs` (inertness) | BLOCKED | an issued discharge summary needs a facility-approved template, a validated signature and an issuance backend; none is invented |
 | M05-UX01 scope | canonical screens routed at `/workforce/clinical/M05-S0x` | `m05_*_web.test.mjs` | PARTIAL | S01 tabs/dialogs not enumerated |
-| M05-UX02 contracts | `contracts/openapi/synqoria-m040506-restricted-v1.json`, `m05-diagnoses-v1`, `m05-attachments-authority-v1` | `test_m040506_route_parity.py`, `test_m05_*_contract.py` | PARTIAL | no reviewed field dictionary or code systems |
+| M05-UX02 contracts | `contracts/openapi/medicuria-m040506-restricted-v1.json`, `m05-diagnoses-v1`, `m05-attachments-authority-v1` | `test_m040506_route_parity.py`, `test_m05_*_contract.py` | PARTIAL | no reviewed field dictionary or code systems |
 | M05-UX03 visual | - | none run | UNVER | no browser screenshots |
 | M05-UX04 responsive | - | none run | UNVER | no 320px/zoom run |
 | M05-UX05 accessibility | merged WCAG audit (`docs/certification/WCAG_AUDIT_2026-11-08.md`, automated) | - | PARTIAL | no assistive-technology testing |
@@ -48,11 +48,11 @@ No migration is added (V045/V046 already exist). Shared-file edits: none besides
 
 ## (b) Test commands and real results
 
-Environment: Windows 10, JDK 25.0.5+8, Maven 3.9.16, PostgreSQL 18.6 in container `m26-pg`, own database `w5_m05` (V001-V050 + R001-R050 applied exactly as `.github/workflows/m05-documentation-ci.yml`), runtime role `synqoria_clinical_runtime` NOSUPERUSER NOBYPASSRLS non-owner, Node 26. Base commit 97632500 plus this working tree (head SHA in the PR).
+Environment: Windows 10, JDK 25.0.5+8, Maven 3.9.16, PostgreSQL 18.6 in container `m26-pg`, own database `w5_m05` (V001-V050 + R001-R050 applied exactly as `.github/workflows/m05-documentation-ci.yml`), runtime role `medicuria_clinical_runtime` NOSUPERUSER NOBYPASSRLS non-owner, Node 26. Base commit 97632500 plus this working tree (head SHA in the PR).
 
 | Command | Result |
 |---|---|
-| `mvn -B -ntp test` in `services/clinical-core` with the workflow's `SYNQORIA_CC_*` env pointed at `w5_m05` | **165 tests, 0 failures, 0 errors, 0 skipped**, BUILD SUCCESS (includes the 3 new `NoteSigningAuthorityPgIntegrationTest` tests) |
+| `mvn -B -ntp test` in `services/clinical-core` with the workflow's `MEDICURIA_CC_*` env pointed at `w5_m05` | **165 tests, 0 failures, 0 errors, 0 skipped**, BUILD SUCCESS (includes the 3 new `NoteSigningAuthorityPgIntegrationTest` tests) |
 | `python tools/assert_surefire_ran.py services/clinical-core/target/surefire-reports --required tools/pg_required/clinical-core.txt --allow tools/pg_skip_allowlist.txt` | all 26 named classes executed, no unexplained skips |
 | `LongitudinalNoteHttpTest all` (javac of main+test sources, as `tools/check_longitudinal.sh`) | PASS lifecycle, roles, signing-authority, hostile-text, forged, idor, replay-race (66 checks) |
 | `ClinicalVerticalBatchTest` P07-B0001..B0060; `ClinicalBoundaryAdversarialTest`; `LongitudinalHttpBoundaryTest` B0061..B0068; `LongitudinalDurabilityTest all` | all PASS (60 batches; 35 assertions; 8 batches; 41 assertions) |
@@ -97,7 +97,7 @@ Nothing here can be switched on by flags alone today, because no server composes
 
 | Flow | Needs |
 |---|---|
-| Note lifecycle: draft, review, ready, amend, entered-in-error, confidential redaction | `LongitudinalClinicalWiring.jdbcHandler` with a synthetic `BearerAdmission`/`ClinicalEvidenceSource`, restricted role on a disposable PG 18.6 with V001-V050/R001-R050, a test KMS key resolver; BFF env `SYNQORIA_TRUSTED_CELL_ORIGIN`, `SYNQORIA_STAFF_COOKIE_KEY`, `SYNQORIA_WEB_PUBLIC_ORIGIN` |
+| Note lifecycle: draft, review, ready, amend, entered-in-error, confidential redaction | `LongitudinalClinicalWiring.jdbcHandler` with a synthetic `BearerAdmission`/`ClinicalEvidenceSource`, restricted role on a disposable PG 18.6 with V001-V050/R001-R050, a test KMS key resolver; BFF env `MEDICURIA_TRUSTED_CELL_ORIGIN`, `MEDICURIA_STAFF_COOKIE_KEY`, `MEDICURIA_WEB_PUBLIC_ORIGIN` |
 | Note sign, amendment sign, co-sign | everything above PLUS a `NoteSigningPolicy(ProfessionalAuthorityJdbc.scopedRegistryGate(ds), {note.sign, note.sign_amendment, note.cosign -> synthetic privilege codes})` AND synthetic V046 grants created by an `authority:grant` actor other than the signer. Without the policy every signature is refused (intended) |
 | Diagnoses (S03) | `DiagnosisHttpHandler` composition on the same database; BFF `/api/diagnoses/proxy` |
 | Attachment references | `AttachmentAuthorityHttpHandler`; scanner results must come from a synthetic independent scanner actor; no real files |

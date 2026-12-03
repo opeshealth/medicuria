@@ -2,15 +2,15 @@
 -- Source audit tables are read-only inputs; several of them are immutable, so delivery state lives here.
 BEGIN;
 DO $guard$ BEGIN
- IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='synqoria_audit_relay_runtime'
+ IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_audit_relay_runtime'
   AND rolcanlogin AND NOT rolsuper AND NOT rolbypassrls AND NOT rolinherit
   AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication)
  THEN RAISE EXCEPTION 'missing_restricted_audit_relay_runtime_role'; END IF;
 END $guard$;
-CREATE SCHEMA synqoria_audit_relay;
-REVOKE ALL ON SCHEMA synqoria_audit_relay FROM PUBLIC;
+CREATE SCHEMA medicuria_audit_relay;
+REVOKE ALL ON SCHEMA medicuria_audit_relay FROM PUBLIC;
 
-CREATE TABLE synqoria_audit_relay.streams(
+CREATE TABLE medicuria_audit_relay.streams(
  cell_id uuid NOT NULL,facility_id uuid NOT NULL,stream_id uuid NOT NULL,
  source_key varchar(80) NOT NULL,
  next_sequence bigint NOT NULL DEFAULT 1 CHECK(next_sequence>=1),
@@ -21,7 +21,7 @@ CREATE TABLE synqoria_audit_relay.streams(
  UNIQUE(cell_id,facility_id,source_key),
  CHECK((lease_owner IS NULL)=(lease_until IS NULL))
 );
-CREATE TABLE synqoria_audit_relay.deliveries(
+CREATE TABLE medicuria_audit_relay.deliveries(
  cell_id uuid NOT NULL,facility_id uuid NOT NULL,stream_id uuid NOT NULL,
  sequence bigint NOT NULL CHECK(sequence>=1),
  source_id uuid NOT NULL,source_event_id uuid NOT NULL,source_actor uuid NOT NULL,subject_ref uuid,
@@ -39,14 +39,14 @@ CREATE TABLE synqoria_audit_relay.deliveries(
  PRIMARY KEY(cell_id,facility_id,stream_id,sequence),
  UNIQUE(cell_id,facility_id,stream_id,source_event_id),
  UNIQUE(proof_id),
- FOREIGN KEY(cell_id,facility_id,stream_id) REFERENCES synqoria_audit_relay.streams(cell_id,facility_id,stream_id),
+ FOREIGN KEY(cell_id,facility_id,stream_id) REFERENCES medicuria_audit_relay.streams(cell_id,facility_id,stream_id),
  CHECK((status='DELIVERED')=(delivered_at IS NOT NULL))
 );
-CREATE INDEX deliveries_undelivered ON synqoria_audit_relay.deliveries(cell_id,facility_id,stream_id,sequence)
+CREATE INDEX deliveries_undelivered ON medicuria_audit_relay.deliveries(cell_id,facility_id,stream_id,sequence)
  WHERE status<>'DELIVERED';
 
 -- A delivered receipt, or the evidence identity of any captured event, can never be rewritten.
-CREATE FUNCTION synqoria_audit_relay.delivery_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
+CREATE FUNCTION medicuria_audit_relay.delivery_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'relay_delivery_delete_denied' USING ERRCODE='23514';END IF;
  IF OLD.status='DELIVERED' THEN RAISE EXCEPTION 'relay_delivered_is_final' USING ERRCODE='23514';END IF;
@@ -59,21 +59,21 @@ BEGIN
  THEN RAISE EXCEPTION 'relay_evidence_identity_immutable' USING ERRCODE='23514';END IF;
  RETURN NEW;
 END $f$;
-CREATE TRIGGER deliveries_guard BEFORE UPDATE OR DELETE ON synqoria_audit_relay.deliveries
- FOR EACH ROW EXECUTE FUNCTION synqoria_audit_relay.delivery_guard();
-CREATE TRIGGER deliveries_no_truncate BEFORE TRUNCATE ON synqoria_audit_relay.deliveries
- FOR EACH STATEMENT EXECUTE FUNCTION synqoria_audit_relay.delivery_guard();
+CREATE TRIGGER deliveries_guard BEFORE UPDATE OR DELETE ON medicuria_audit_relay.deliveries
+ FOR EACH ROW EXECUTE FUNCTION medicuria_audit_relay.delivery_guard();
+CREATE TRIGGER deliveries_no_truncate BEFORE TRUNCATE ON medicuria_audit_relay.deliveries
+ FOR EACH STATEMENT EXECUTE FUNCTION medicuria_audit_relay.delivery_guard();
 
-ALTER TABLE synqoria_audit_relay.streams ENABLE ROW LEVEL SECURITY;
-ALTER TABLE synqoria_audit_relay.streams FORCE ROW LEVEL SECURITY;
-ALTER TABLE synqoria_audit_relay.deliveries ENABLE ROW LEVEL SECURITY;
-ALTER TABLE synqoria_audit_relay.deliveries FORCE ROW LEVEL SECURITY;
-CREATE POLICY relay_scope ON synqoria_audit_relay.streams TO synqoria_audit_relay_runtime
- USING(cell_id=NULLIF(current_setting('synqoria.cell',true),'')::uuid AND facility_id=NULLIF(current_setting('synqoria.facility',true),'')::uuid)
- WITH CHECK(cell_id=NULLIF(current_setting('synqoria.cell',true),'')::uuid AND facility_id=NULLIF(current_setting('synqoria.facility',true),'')::uuid);
-CREATE POLICY relay_scope ON synqoria_audit_relay.deliveries TO synqoria_audit_relay_runtime
- USING(cell_id=NULLIF(current_setting('synqoria.cell',true),'')::uuid AND facility_id=NULLIF(current_setting('synqoria.facility',true),'')::uuid)
- WITH CHECK(cell_id=NULLIF(current_setting('synqoria.cell',true),'')::uuid AND facility_id=NULLIF(current_setting('synqoria.facility',true),'')::uuid);
-GRANT USAGE ON SCHEMA synqoria_audit_relay TO synqoria_audit_relay_runtime;
-GRANT SELECT,INSERT,UPDATE ON synqoria_audit_relay.streams,synqoria_audit_relay.deliveries TO synqoria_audit_relay_runtime;
+ALTER TABLE medicuria_audit_relay.streams ENABLE ROW LEVEL SECURITY;
+ALTER TABLE medicuria_audit_relay.streams FORCE ROW LEVEL SECURITY;
+ALTER TABLE medicuria_audit_relay.deliveries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE medicuria_audit_relay.deliveries FORCE ROW LEVEL SECURITY;
+CREATE POLICY relay_scope ON medicuria_audit_relay.streams TO medicuria_audit_relay_runtime
+ USING(cell_id=NULLIF(current_setting('medicuria.cell',true),'')::uuid AND facility_id=NULLIF(current_setting('medicuria.facility',true),'')::uuid)
+ WITH CHECK(cell_id=NULLIF(current_setting('medicuria.cell',true),'')::uuid AND facility_id=NULLIF(current_setting('medicuria.facility',true),'')::uuid);
+CREATE POLICY relay_scope ON medicuria_audit_relay.deliveries TO medicuria_audit_relay_runtime
+ USING(cell_id=NULLIF(current_setting('medicuria.cell',true),'')::uuid AND facility_id=NULLIF(current_setting('medicuria.facility',true),'')::uuid)
+ WITH CHECK(cell_id=NULLIF(current_setting('medicuria.cell',true),'')::uuid AND facility_id=NULLIF(current_setting('medicuria.facility',true),'')::uuid);
+GRANT USAGE ON SCHEMA medicuria_audit_relay TO medicuria_audit_relay_runtime;
+GRANT SELECT,INSERT,UPDATE ON medicuria_audit_relay.streams,medicuria_audit_relay.deliveries TO medicuria_audit_relay_runtime;
 COMMIT;

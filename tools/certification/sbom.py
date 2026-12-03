@@ -3,7 +3,7 @@
 
 npm:   reads package-lock.json (exact resolved versions + sha512 integrity).
 Maven: reads services/*/pom.xml. Third-party versions are managed by the Spring Boot parent BOM, so offline the version is NOT known;
-       such components are emitted with property synqoria:version-source=managed-by-parent:<parent> and no version. To get exact versions,
+       such components are emitted with property medicuria:version-source=managed-by-parent:<parent> and no version. To get exact versions,
        run in CI (network) `mvn -B dependency:list -DoutputFile=<dir>/<service>.txt` per service and pass --maven-resolved <dir>.
 clinical-core is JDK-only (no runtime dependency; JUnit/PostgreSQL driver are test scope) and is emitted with scope=excluded for test deps.
 
@@ -55,15 +55,15 @@ def npm_sbom():
         if p.get("resolved"):
             c["externalReferences"] = [{"type": "distribution", "url": p["resolved"]}]
         props = []
-        if p.get("dev"): props.append({"name": "synqoria:npm-dev", "value": "true"})
-        if p.get("optional"): props.append({"name": "synqoria:npm-optional", "value": "true"})
-        if p.get("deprecated"): props.append({"name": "synqoria:npm-deprecated", "value": str(p["deprecated"])[:200]})
+        if p.get("dev"): props.append({"name": "medicuria:npm-dev", "value": "true"})
+        if p.get("optional"): props.append({"name": "medicuria:npm-optional", "value": "true"})
+        if p.get("deprecated"): props.append({"name": "medicuria:npm-deprecated", "value": str(p["deprecated"])[:200]})
         if props: c["properties"] = props
         c["scope"] = "optional" if (p.get("dev") or p.get("optional")) else "required"
         comps.append(c)
     meta = {"component": {"type": "application", "name": root["name"], "version": root.get("version", "0")},
-            "properties": [{"name": "synqoria:lockfileVersion", "value": str(lock.get("lockfileVersion"))},
-                           {"name": "synqoria:workspaces", "value": ",".join(root.get("workspaces", []))}]}
+            "properties": [{"name": "medicuria:lockfileVersion", "value": str(lock.get("lockfileVersion"))},
+                           {"name": "medicuria:workspaces", "value": ",".join(root.get("workspaces", []))}]}
     doc = {"bomFormat": "CycloneDX", "specVersion": "1.5", "version": 1, "metadata": meta, "components": comps}
     doc["serialNumber"] = serial(doc)
     return doc
@@ -87,7 +87,7 @@ def maven_sbom(svc, resolved_dir=None):
         comps.append({"type": "framework", "bom-ref": f"pkg:maven/{q(parent,'groupId')}/{q(parent,'artifactId')}@{q(parent,'version')}",
                       "group": q(parent, "groupId"), "name": q(parent, "artifactId"), "version": q(parent, "version"),
                       "purl": f"pkg:maven/{q(parent,'groupId')}/{q(parent,'artifactId')}@{q(parent,'version')}?type=pom", "scope": "required",
-                      "properties": [{"name": "synqoria:role", "value": "parent-bom (manages third-party versions)"}]})
+                      "properties": [{"name": "medicuria:role", "value": "parent-bom (manages third-party versions)"}]})
     for d in t.findall("m:dependencies/m:dependency", NS):
         g, a, v, sc = q(d, "groupId"), q(d, "artifactId"), q(d, "version"), q(d, "scope") or "compile"
         rv = resolved.get((g, a))
@@ -95,16 +95,16 @@ def maven_sbom(svc, resolved_dir=None):
         c = {"type": "library", "bom-ref": f"pkg:maven/{g}/{a}" + (f"@{ver}" if ver else ""), "group": g, "name": a,
              "scope": "excluded" if sc == "test" else "required", "purl": f"pkg:maven/{g}/{a}" + (f"@{ver}" if ver else "")}
         if ver: c["version"] = ver
-        props = [{"name": "synqoria:maven-scope", "value": sc}]
+        props = [{"name": "medicuria:maven-scope", "value": sc}]
         if not ver:
-            props.append({"name": "synqoria:version-source", "value": f"managed-by-parent:{pv}; exact version unknown offline"})
+            props.append({"name": "medicuria:version-source", "value": f"managed-by-parent:{pv}; exact version unknown offline"})
         elif not v:
-            props.append({"name": "synqoria:version-source", "value": "mvn dependency:list (CI)"})
+            props.append({"name": "medicuria:version-source", "value": "mvn dependency:list (CI)"})
         c["properties"] = props
         comps.append(c)
     comps.sort(key=lambda c: (c.get("group") or "", c["name"]))
     meta = {"component": {"type": "application", "group": own[0], "name": own[1], "version": own[2]},
-            "properties": [{"name": "synqoria:transitive-closure", "value": "included" if resolved else "NOT included (declared direct dependencies only)"}]}
+            "properties": [{"name": "medicuria:transitive-closure", "value": "included" if resolved else "NOT included (declared direct dependencies only)"}]}
     doc = {"bomFormat": "CycloneDX", "specVersion": "1.5", "version": 1, "metadata": meta, "components": comps}
     doc["serialNumber"] = serial(doc)
     return doc

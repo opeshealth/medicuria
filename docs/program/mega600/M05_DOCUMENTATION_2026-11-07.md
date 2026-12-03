@@ -4,7 +4,7 @@
 Machine-readable matrix: `registers/mega600/M05.json` (validated by `tests/test_mega600_registers.py`). **11 of 30 checkpoints verified; 30/30 is not claimed.**
 
 ## 1. What already existed (inventory first; nothing rebuilt)
-M05 is the note engine inside the shared M04-M06 encrypted case aggregate (`services/clinical-core`, `org.synqoria.longitudinal`):
+M05 is the note engine inside the shared M04-M06 encrypted case aggregate (`services/clinical-core`, `org.medicuria.longitudinal`):
 `NoteActions` (24 operations: draft, sections, diagnoses, problems, references, confidentiality, review, revision, ready-to-sign, sign, co-sign, amendment, entered-in-error), `ClinicalCaseCore` (scope-bound aggregate, hash-chained audit, receipts, outbox), `LongitudinalJdbcPersistence`/`Provisioning`/`EnvelopeCrypto`, V020-V022, the restricted M04-M06 contract (note and note-index reads, shared `commands`), web read route, 7 M05 document templates and the P07 CI (`tools/check_longitudinal.sh`, domain tests only). The persistence had never run on PostgreSQL (V020 grants nothing; tests used a fake). All branches and closed PR heads are in `main`.
 
 ## 2. What this PR adds (new vs reused)
@@ -32,3 +32,18 @@ M05 is the note engine inside the shared M04-M06 encrypted case aggregate (`serv
 4. P03 verified-session and roster wiring for the evidence producer (6); HTTP-boundary tests, handler-to-contract parity, S04-S05 screens, template/XSS review and browser checks (18, 22-27).
 
 No hospital release, certification or clinical acceptance is implied.
+
+## Signing privilege withdrawn during a signature (3 December 2026)
+Finding: confirmed. The gateway asked the registry in one transaction and wrote the revision in another. On the earlier code, a revocation committed between the two still produced a signature; cosignatures and amendment signatures used the same path (`aRevocationCommittedBetweenTheRegistryCheckAndTheRevisionRefusesEverySignature` failed).
+
+The first check stays, so an unauthorized caller is refused before the case is locked. The same question is now asked again inside the transaction that writes the revision, for `note.sign`, `note.cosign` and `note.sign_amendment`.
+
+Lock order: the case row first (`FOR UPDATE`), then one current grant row (`FOR SHARE`), both held to commit. A revocation locks only the grant row, so the two cannot deadlock.
+
+* Revocation committed first: the signature is refused, or another current grant is used.
+* Revocation in progress: the signature waits (lock timeout 3 s, then refusal) and is refused once the revocation commits.
+* Signature first: the revocation waits for the signature to commit. `revoked_at` is stamped after the lock, so it is never earlier than that signature (application and database clocks must be synchronized, as for any audit trail).
+
+This is pessimistic two-phase locking, the standard way to keep an authorization decision valid until the write it authorizes commits (OWASP ASVS: check authorization where the action is performed; CWE-367). A replay of an already committed command writes nothing. No migration was needed: the runtime role already holds the column privileges that `FOR SHARE` requires.
+
+Tests run locally on PostgreSQL 18.6 and Java 25: `NoteSigningAuthorityPgIntegrationTest`, including the three bracketed cases. The signed original keeps its text, signer, diagnosis code and attachment reference after the amendment is signed. The diagnosis and attachment services and the browser were not exercised by this change.

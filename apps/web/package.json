@@ -1,5 +1,5 @@
 {
-  "name": "@synqoria/web",
+  "name": "@medicuria/web",
   "version": "0.63.0",
   "private": true,
   "scripts": {
@@ -7,7 +7,9 @@
     "build": "next build"
   },
   "dependencies": {
-    "@synqoria/ux-core": "0.63.0",
+    "@medicuria/ux-core": "0.63.0",
+    "jsqr": "1.4.0",
+    "qrcode-generator": "2.0.4",
     "next": "16.4.5",
     "react": "19.3.1",
     "react-dom": "19.3.1",

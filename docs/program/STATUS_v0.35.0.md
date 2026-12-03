@@ -1,4 +1,4 @@
-# SYNQORIA v0.35.0 — verified partial run
+# MEDICURIA v0.35.0 — verified partial run
 
 3/10 target batches completed: P06-B0032 to B0034. 7 not completed.
 

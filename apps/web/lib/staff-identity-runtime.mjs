@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0052 — composed trusted staff identity runtime.
+ * Medicuria P03-B0052 — composed trusted staff identity runtime.
  *
  * One immutable server-owned dependency graph: pinned IdP/JWKS/tenant config,
  * three independently restricted PostgreSQL role clients, cryptographic OIDC,
@@ -46,7 +46,7 @@ export function createStaffIdentityRuntime({
   replay=postgresOidcReplayStore(replaySql,{now});
   session=createPostgresStaffSessionStore(sessionSql,{env,now});
   audit=createIdentitySecurityAuditWriter(auditSql,{
-   pepper:env.SYNQORIA_IDENTITY_AUDIT_PEPPER,now
+   pepper:env.MEDICURIA_IDENTITY_AUDIT_PEPPER,now
   });
   service=createStaffSessionService({config:cfg,sessionStore:session,
    replayStore:replay,fetcher,now,publicOrigin:cfg.publicOrigin});
@@ -72,6 +72,7 @@ export function createStaffIdentityRuntime({
    expectedTenantId:cfg.workforce.expectedTenantId,
    expectedFacilityId:cfg.workforce.expectedFacilityId,
    publicOrigin:cfg.publicOrigin,
+   trustedCellOrigin:env.MEDICURIA_TRUSTED_CELL_ORIGIN,
    identityIssuer:cfg.oidc.issuer
   })
  });

@@ -8,6 +8,9 @@ on:
       - '.github/workflows/m35-integration-pg18.yml'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   java:
     strategy:
@@ -49,10 +52,10 @@ jobs:
       - name: Real partner proof mapping app quarantine and replay PostgreSQL tests
         working-directory: services/integration-management-core
         env:
-          SYNQORIA_M35_PG_TEST: '1'
-          SYNQORIA_M35_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m35_ci
-          SYNQORIA_M35_TEST_ADMIN_USER: postgres
-          SYNQORIA_M35_TEST_ADMIN_PASSWORD: m35-admin-ci
+          MEDICURIA_M35_PG_TEST: '1'
+          MEDICURIA_M35_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m35_ci
+          MEDICURIA_M35_TEST_ADMIN_USER: postgres
+          MEDICURIA_M35_TEST_ADMIN_PASSWORD: m35-admin-ci
         run: mvn -B -ntp -Dtest=IntegrationPgTest test
       - name: Release denied until external credential and delivery providers
         if: always()

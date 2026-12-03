@@ -1,4 +1,4 @@
-name: SYNQORIA Wiring Guide v3 — source integrity and optional E2E
+name: Medicuria Wiring Guide v3 — source integrity and optional E2E
 on:
   pull_request:
     paths:
@@ -18,6 +18,9 @@ on:
         options: [M01, M02, M03, M04, M05, M06, M21]
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   static-inventory:
     runs-on: ubuntu-latest

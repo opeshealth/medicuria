@@ -11,13 +11,13 @@ def audit(source):
  v=[]
  def require(pattern,reason):
   if not re.search(pattern,text,re.I|re.S):v.append(reason)
- require(r'DROP\s+CONSTRAINT\s+IF\s+EXISTS\s+synqoria_triage_secure_events_quarantine_revision_check\s*;', 'old revision constraint not dropped')
+ require(r'DROP\s+CONSTRAINT\s+IF\s+EXISTS\s+medicuria_triage_secure_events_quarantine_revision_check\s*;', 'old revision constraint not dropped')
  require(r'ADD\s+CONSTRAINT\s+triage_secure_event_revision_quarantine\s+CHECK\s*\(\s*revision\s*>=\s*1\s*\)', 'genesis revision 1 not allowed')
  require(r'ADD\s+CONSTRAINT\s+triage_secure_receipt_event_fk_quarantine\s+FOREIGN\s+KEY\s*\(\s*tenant_id\s*,\s*facility_id\s*,\s*patient_id\s*,\s*case_id\s*,\s*command_id\s*\)', 'scoped receipt event FK missing')
- require(r'REFERENCES\s+synqoria_triage_secure_events_quarantine\s*\(\s*tenant_id\s*,\s*facility_id\s*,\s*patient_id\s*,\s*case_id\s*,\s*command_id\s*\)', 'scoped event FK target missing')
- require(r'CREATE\s+TRIGGER\s+triage_secure_events_append_only_quarantine\s+BEFORE\s+UPDATE\s+OR\s+DELETE\s+ON\s+synqoria_triage_secure_events_quarantine', 'append-only event trigger missing')
+ require(r'REFERENCES\s+medicuria_triage_secure_events_quarantine\s*\(\s*tenant_id\s*,\s*facility_id\s*,\s*patient_id\s*,\s*case_id\s*,\s*command_id\s*\)', 'scoped event FK target missing')
+ require(r'CREATE\s+TRIGGER\s+triage_secure_events_append_only_quarantine\s+BEFORE\s+UPDATE\s+OR\s+DELETE\s+ON\s+medicuria_triage_secure_events_quarantine', 'append-only event trigger missing')
  require(r'RAISE\s+EXCEPTION', 'event mutation rejection missing')
- for table in ('synqoria_triage_secure_events_quarantine','synqoria_triage_secure_receipts_quarantine'):
+ for table in ('medicuria_triage_secure_events_quarantine','medicuria_triage_secure_receipts_quarantine'):
   for clause in ('ENABLE ROW LEVEL SECURITY','FORCE ROW LEVEL SECURITY'):
    require(r'ALTER\s+TABLE\s+'+table+r'\s+'+clause+r'\s*;',table+' '+clause+' missing')
   require(r'REVOKE\s+ALL\s+ON\s+'+table+r'\s+FROM\s+PUBLIC\s*;',table+' public revocation missing')
@@ -26,15 +26,15 @@ def audit(source):
  return {'ok':not v,'violations':v,'scope':'V018 static quarantine review only'}
 
 MUTATIONS={
- 'P06-B0269':('DROP CONSTRAINT IF EXISTS synqoria_triage_secure_events_quarantine_revision_check;','', 'old revision'),
+ 'P06-B0269':('DROP CONSTRAINT IF EXISTS medicuria_triage_secure_events_quarantine_revision_check;','', 'old revision'),
  'P06-B0270':('CHECK (revision >= 1)','CHECK (revision > 1)','genesis revision'),
  'P06-B0271':('FOREIGN KEY (tenant_id,facility_id,patient_id,case_id,command_id)','FOREIGN KEY (command_id)','scoped receipt'),
- 'P06-B0272':('REFERENCES synqoria_triage_secure_events_quarantine (tenant_id,facility_id,patient_id,case_id,command_id)','REFERENCES synqoria_triage_secure_events_quarantine (command_id)','scoped event'),
- 'P06-B0273':('BEFORE UPDATE OR DELETE ON synqoria_triage_secure_events_quarantine','BEFORE INSERT ON synqoria_triage_secure_events_quarantine','append-only'),
+ 'P06-B0272':('REFERENCES medicuria_triage_secure_events_quarantine (tenant_id,facility_id,patient_id,case_id,command_id)','REFERENCES medicuria_triage_secure_events_quarantine (command_id)','scoped event'),
+ 'P06-B0273':('BEFORE UPDATE OR DELETE ON medicuria_triage_secure_events_quarantine','BEFORE INSERT ON medicuria_triage_secure_events_quarantine','append-only'),
  'P06-B0274':("RAISE EXCEPTION 'triage audit events are append-only';",'NULL;','event mutation'),
  'P06-B0275':('FORCE ROW LEVEL SECURITY;','', 'FORCE ROW LEVEL SECURITY'),
- 'P06-B0276':('REVOKE ALL ON synqoria_triage_secure_events_quarantine FROM PUBLIC;','', 'public revocation'),
- 'P06-B0277':('-- No CREATE POLICY / GRANT / BYPASSRLS. This migration cannot enable a clinical deployment.','GRANT ALL ON synqoria_triage_secure_events_quarantine TO PUBLIC;', 'forbidden'),
+ 'P06-B0276':('REVOKE ALL ON medicuria_triage_secure_events_quarantine FROM PUBLIC;','', 'public revocation'),
+ 'P06-B0277':('-- No CREATE POLICY / GRANT / BYPASSRLS. This migration cannot enable a clinical deployment.','GRANT ALL ON medicuria_triage_secure_events_quarantine TO PUBLIC;', 'forbidden'),
 }
 
 def batch(identifier):

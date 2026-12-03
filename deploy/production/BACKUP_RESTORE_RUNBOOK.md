@@ -6,7 +6,7 @@
 
 | Data | Method |
 | --- | --- |
-| One PostgreSQL database per service (`synqoria_<name>`) and the identity database | WAL archiving plus base backup, shipped encrypted to object-locked off-site storage |
+| One PostgreSQL database per service (`medicuria_<name>`) and the identity database | WAL archiving plus base backup, shipped encrypted to object-locked off-site storage |
 | KMS keys | Held by the KMS provider's own backup and replication. A database restore is useless without the keys, including retired ones |
 | External-store secrets | The secret store's own backup |
 | Chart values and image digests | Version-controlled deployer record, one per release |
@@ -31,9 +31,9 @@ Required inputs, none provided here: backup KMS provider, object store with rete
 Run the encrypted drill on a disposable Linux runner with Docker, Python and the cryptography dependency pinned in the M40 recovery workflow. The drill creates its own PostgreSQL 18.6 containers and volumes. It uses a POSIX filesystem for authenticated key-file access and atomic file publication.
 
 ```bash
-export SYNQORIA_M40_KMS_PROVIDER=local-test
-export SYNQORIA_M40_OBJECT_STORE=local-test
-export SYNQORIA_M40_LOCAL_TEST_ROOT="$(mktemp -d)"
+export MEDICURIA_M40_KMS_PROVIDER=local-test
+export MEDICURIA_M40_OBJECT_STORE=local-test
+export MEDICURIA_M40_LOCAL_TEST_ROOT="$(mktemp -d)"
 python -m tools.m40_pitr_drill --allow-local-test-providers --evidence m40-drill.json
 ```
 
@@ -63,8 +63,8 @@ Perform with two people and an incident record. Restore never targets the live s
 2. **Pick a recovery point.** Note the target time and the backup chain that covers it.
 3. **Verify** the artifacts with `m40_verify_backup_artifact.py`, then confirm the KMS can still unwrap the data key.
 4. **Restore** the base backup to a new, empty PostgreSQL 18.6 server and replay WAL to the target. Promote it.
-5. **Confirm roles.** Check each `synqoria_*_runtime` role is NOSUPERUSER, NOBYPASSRLS and owns nothing, and that RLS is forced. Rotate role passwords in the external store if credential exposure is in scope.
-6. **Check the ledger.** `synqoria_migrator.applied` in each database must match the image's migrations. Do not hand-edit it. If the release is older than the backup's schema, redeploy the matching chart and image digests.
+5. **Confirm roles.** Check each `medicuria_*_runtime` role is NOSUPERUSER, NOBYPASSRLS and owns nothing, and that RLS is forced. Rotate role passwords in the external store if credential exposure is in scope.
+6. **Check the ledger.** `medicuria_migrator.applied` in each database must match the image's migrations. Do not hand-edit it. If the release is older than the backup's schema, redeploy the matching chart and image digests.
 7. **Point the chart** at the restored server (`database.host`, `database.cidrs`) and run `helm upgrade`. The hooks apply only missing migrations.
 8. **Start in stages.** Bring up privacy-core and audit-core first, then clinical-core, then the rest. Confirm clinical-core reaches `/health/ready`.
 9. **Validate.** Check the audit chain, then confirm a known synthetic or designated test record reads correctly. Clinical sign-off comes from the hospital, not from this runbook.

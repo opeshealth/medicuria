@@ -50,19 +50,19 @@ test("Mortuary SQL schema denies external authority spoofing and enforces signed
  const sql=read("services/operations-core/db/migration/V005__mortuary_custody_release.sql");
  for(const table of ["mortuary_cases","mortuary_authority_evidence","mortuary_legal_holds",
   "mortuary_custody_events","mortuary_release_reviews","mortuary_commands","mortuary_audit_events","mortuary_outbox"])
-  assert.match(sql,new RegExp("CREATE TABLE synqoria_operations\\."+table+"\\s*\\("));
+  assert.match(sql,new RegExp("CREATE TABLE medicuria_operations\\."+table+"\\s*\\("));
  assert.match(sql,/FORCE ROW LEVEL SECURITY/);
- assert.match(sql,/GRANT SELECT ON synqoria_operations\.mortuary_authority_evidence/);
- assert.match(sql,/GRANT SELECT ON synqoria_operations\.mortuary_legal_holds/);
+ assert.match(sql,/GRANT SELECT ON medicuria_operations\.mortuary_authority_evidence/);
+ assert.match(sql,/GRANT SELECT ON medicuria_operations\.mortuary_legal_holds/);
  assert.match(sql,/UNIQUE\(cell_id,facility_id,case_id,stage\)/);
  assert.match(sql,/UNIQUE\(cell_id,facility_id,case_id,actor_id\)/);
 });
 
 test("Legal holds are viewed only through the role-scoped staff gateway",()=>{
- const api=read("services/operations-core/src/main/java/org/synqoria/operations/mortuary/MortuaryApi.java");
- const store=read("services/operations-core/src/main/java/org/synqoria/operations/mortuary/MortuaryStore.java");
+ const api=read("services/operations-core/src/main/java/org/medicuria/operations/mortuary/MortuaryApi.java");
+ const store=read("services/operations-core/src/main/java/org/medicuria/operations/mortuary/MortuaryStore.java");
  const ui=read("apps/web/components/MortuaryWorkbench.tsx");
- const contract=read("contracts/openapi/synqoria-m27-mortuary-v1.yaml");
+ const contract=read("contracts/openapi/medicuria-m27-mortuary-v1.yaml");
  assert.match(api,/cases\/\{id\}\/holds/);
  assert.match(store,/actor.require\("m27:review"\)/);
  assert.match(ui,/Legal release holds/);

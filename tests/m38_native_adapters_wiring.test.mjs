@@ -11,10 +11,21 @@ test("both mobile apps pin the same exact native adapter dependencies, and the l
   assert.equal(lock.packages[`apps/${app}`].dependencies[Object.keys(pins)[0]],"15.0.7");
  }
 });
-test("composition files are identical, import the injected modules, and reach the shells only through Root.tsx after sign-in",()=>{
- const a=read("apps/staff-mobile/nativeOffline.ts"),b=read("apps/patient-mobile/nativeOffline.ts");
- assert.equal(a,b);
- for(const m of ["expo-secure-store","@react-native-async-storage/async-storage","expo-crypto","@noble/ciphers/aes"])assert.ok(a.includes(`'${m}'`),m);
+test("both apps share native identity and encryption wiring, and only staff reads HR configuration",()=>{
+ const staff=read("apps/staff-mobile/nativeOffline.ts").replaceAll("\r\n","\n");
+ const patient=read("apps/patient-mobile/nativeOffline.ts").replaceAll("\r\n","\n");
+ const envStart="const env = {\n";
+ // Expo statically inlines these two public deployment settings only in the staff bundle.
+ const staffConfig=envStart+[
+  "  EXPO_PUBLIC_MEDICURIA_HR_API: process.env.EXPO_PUBLIC_MEDICURIA_HR_API,",
+  "  EXPO_PUBLIC_MEDICURIA_HR_AUDIENCE: process.env.EXPO_PUBLIC_MEDICURIA_HR_AUDIENCE,"
+ ].join("\n")+"\n";
+ assert.ok(staff.includes(staffConfig),"staff reads the HR endpoint and audience in its environment projection");
+ assert.doesNotMatch(patient,/EXPO_PUBLIC_MEDICURIA_HR_/);
+ assert.equal(staff.replace(staffConfig,envStart),patient,"all remaining adapter and controller wiring must match");
+ for(const m of ["expo-secure-store","@react-native-async-storage/async-storage","expo-crypto","@noble/ciphers/aes"])assert.ok(staff.includes(`'${m}'`),m);
+});
+test("the shells reach the adapters only through Root.tsx after sign-in",()=>{
  for(const app of ["staff-mobile","patient-mobile"]){
   for(const f of ["App.tsx","OfflinePanel.tsx","index.js"]){
    const t=read(`apps/${app}/${f}`);

@@ -19,9 +19,9 @@ These are not `verified` in `registers/acceptance`: every status there stays `un
 | 6 | `safety_revision` advances when the registry lists the M09 input | `advanceIfRegistered` | T02, T15 | built-tested |
 | 7 | `POST /medication-administrations`, `medication:administer`, `MedicationAdministered` | `DoseAdministrationHttpHandler`, OpenAPI | HTTP, T17 | built-tested |
 | 8 | Downtime and late entry provenance | `entry_mode`, `occurred_at` vs `recorded_at`, `downtime_ref` | T14 | partial: the downtime procedure itself is not supplied |
-| 9 | H01 wrong patient, identity and wristband | order patient equality, `BedsideVerificationPort`, merged refusal | T09, T11 | partial: M36 adapter absent, test double only |
+| 9 | H01 wrong patient, identity and wristband | order patient equality, `BedsideVerificationPort`, merged refusal | T09, T11 | partial: M36 adapter built 2026-12-03, refuses until configured |
 | 10 | H03 duplicate dose | stable ids, replay, crash matrix | T01, T02, T03 | built-tested |
-| 11 | H04 unit and dose | equality with the order, governed unit systems, `FormularyPort` | T11, T13 | partial: M30 adapter absent, test double only |
+| 11 | H04 unit and dose | equality with the order, governed unit systems, `FormularyPort` | T11, T13 | partial: M30 adapter built 2026-12-03, refuses until configured |
 | 12 | Witness differs from actor, enforced in the database | V070 CHECK, attestation trigger, R070 `witness_id = app.actor_id` | T08, T07 | built-tested; which doses need a witness is policy, not supplied |
 | 13 | Screens M09-S01..S05, EN/FR | `DoseAdministrationWorkbench`, `dose-administration-i18n` | T16 node, tsc | partial: no real-browser run |
 | 14 | Printables P07, DOC-M09-02..07 | none | none | blocked on printable sign-off |
@@ -32,7 +32,7 @@ These are not `verified` in `registers/acceptance`: every status there stays `un
 
 ## (b) Commands and results
 
-Local, PostgreSQL 18.6 (`m26-pg`), own database `w_m09_admin` (dropped afterwards), JDK 25.0.5, all migrations then all overlays. The runtime connection was a throwaway `NOBYPASSRLS` login role that inherits `synqoria_clinical_runtime`, because the shared role's password is not available and must not be changed. CI uses the role itself.
+Local, PostgreSQL 18.6 (`m26-pg`), own database `w_m09_admin` (dropped afterwards), JDK 25.0.5, all migrations then all overlays. The runtime connection was a throwaway `NOBYPASSRLS` login role that inherits `medicuria_clinical_runtime`, because the shared role's password is not available and must not be changed. CI uses the role itself.
 
 See the PR body for exact counts and the head they ran on.
 
@@ -47,7 +47,7 @@ Recorded in the PR body and on the exact-head CI run.
 | **M08 orders and `dose_id` issuance** | **No M08 implementation PR exists. The only open M08 PR (#354, docs) covers the one-use release ticket and never mentions doses. The uncommitted M08 work in progress on 2026-11-09 has orders and release tables but no dose or schedule table and no `dose_id`.** There is no dose contract to read, and M08 must add dose issuance. | `DoseAdministrationPorts.DoseOrderPort` states what M09 needs. It is M09's request, not an agreed contract. The shipped port refuses with `dose_source_unavailable`, so **no dose can be recorded until M08 is integrated**. Adding a foreign key to the order table is part of that work. |
 | Platform `patient_safety_state` (#340) | Merged | Consumed through `lockAndRead`, `lock`, `advance`, `readForDisplay` |
 | M36 bedside device (#286 open) | Not integrated | `BedsideVerificationPort` answers UNKNOWN, which refuses |
-| M30 formulary | Separate service, no adapter | `FormularyPort` answers UNAVAILABLE, which refuses |
+| M30 formulary | Separate service, adapter `M30DoseContent` | `FormularyPort` answers UNAVAILABLE, which refuses |
 | M05 privilege grants (V046) | Merged | Read at dose time; the codes are policy |
 | M10 escalation consumer, M13 | Not integrated | Events are written to the outbox; no consumer yet |
 
@@ -57,7 +57,7 @@ Nothing is usable end to end today: every dose flow needs M08. With a test doubl
 
 ## (f) SAFE TO ENABLE IN SYNTHETIC-DATA TESTING ONLY
 
-None of the flows can run on a deployed system yet, because no production `DoseOrderPort` exists and `DoseAdministrationHttpHandler` is not mounted by a service entry point. Once M08 is integrated, a synthetic-data environment would need: `SYNQORIA_M09_ENABLED=true`, a non-empty `SYNQORIA_M09_AUTHORIZATION_REF`, an ACTIVE `medication_admin_policy`, an ACTIVE safety registry, privilege grants, and a trusted cell origin for the BFF.
+None of the flows can run on a deployed system yet, because no production `DoseOrderPort` exists and `DoseAdministrationHttpHandler` is not mounted by a service entry point. Once M08 is integrated, a synthetic-data environment would need: `MEDICURIA_M09_ENABLED=true`, a non-empty `MEDICURIA_M09_AUTHORIZATION_REF`, an ACTIVE `medication_admin_policy`, an ACTIVE safety registry, privilege grants, and a trusted cell origin for the BFF.
 
 ### DISABLED / NOT ENABLEABLE
 
@@ -66,7 +66,7 @@ None of the flows can run on a deployed system yet, because no production `DoseO
 | All M09 routes and screens in any patient setting | Issue #71 |
 | All dose flows on a deployed system | M08 missing, handler not wired |
 | Device-based identity | M36 not integrated |
-| Medication content check | M30 adapter missing |
+| Medication content check | M30 adapter built, no reviewed content or site configuration |
 | Printables | Sign-off and data source missing |
 
 ## (g) What the independent reviewer must verify
@@ -85,3 +85,25 @@ None of the flows can run on a deployed system yet, because no production `DoseO
 ## Clinical content that is configuration and NOT supplied
 
 Identity methods; unit, route and site terminology systems; check validity and time windows; late-entry threshold; witness flags; correction witness rule; privilege codes; omission, refusal, hold, correction and late reason sets; escalation rules; downtime procedure; safety input registry and freshness rules. Policy ships empty and refuses.
+
+## 2026-12-03: M30 content and M36 bedside binding (dark, no clinical content)
+M09 checks open only when the M30 connection (see the M08 document) and every `MEDICURIA_M09_DEVICES_` setting are present: `ORIGIN`, `ISSUER`, `AUDIENCE`, `SERVICE_ACTOR_ID`, `TOKEN_DIR`, `PRODUCT_OBSERVATION_CODE` and `MAX_SCAN_AGE_SECONDS` (900 at most). The M36 token carries `m36:read` only. Otherwise the module refuses exactly as before.
+
+* A check names a scan as `m36:<device>:<reading>`. The reading must be ACCEPTED, recent, carry the configured product observation code, and come from an active device with an active patient association verified by a second person.
+* The scanned value is compared as a check-digit-valid 14-digit GTIN with the product code of the ordered M30 formulary version. One scan can verify one dose only.
+* The order's formulary version must still be approved and active at the check and at the record. A withdrawn, superseded or rolled-back version refuses as `medication_withdrawn`. A dose that is not given can still be documented.
+* `medication_content_pins` records the content used for each check and each record.
+* M30 and M36 are read just before the patient lock, as in M08, and again for each retry. Under the lock the order is read again. The early answers are used only if the dose, patient, order version, medicine and formulary version are the same; otherwise `stale_version`. A withdrawal in M30 that lands during the wait for the lock (500 ms budget per attempt) is seen by the next read, not by this one. Holding the lock did not prevent that either, because M30 does not take it.
+
+Limits: M36 supplies a verified patient-device association and numeric readings. It has no wristband text, lot or expiry. The journeys use in-memory peers with the published JSON shapes; no live M36 scanner or service run exists. The production chart mounts these settings and tokens when `bedsideDevices` is enabled, off by default (`deploy/production/CLINICAL_OPTIONAL_CONNECTIONS.md`). Rendering is tested; no cluster has run it.
+
+## 2026-12-03: commands stay inside the session's patients
+Check, witness, administer, not-given and correct now apply the patient scope of the reads, on the server and before any lock. A nurse needs the patient in the care list, or `medication:facility` (the capability M08 uses). An empty list is no patient. Outside the scope the answer is `not_found`, nothing is written and the refusal is audited. Naming an own patient with a dose or check of a patient outside the scope also answers `not_found`; for a patient inside the scope `wrong_patient` is kept as the bedside safety message.
+
+The scope is decided before M30 or M36 is asked, so an outage or a withdrawn medicine never answers for a patient outside it.
+
+An actor can replay its own committed command after the patient left its list. Policy commands name no patient and are unchanged. The synthetic nurse and witness already hold a care list, so no persona changes.
+
+**Before enabling M09:** make sure the care list of ward staff covers the patients they give medicines to, or grant `medication:facility` where policy allows ward-wide cover.
+
+Test: `DoseAdministrationPgIntegrationTest.everyCommandStaysInsideTheCareScopeOfTheSession`.

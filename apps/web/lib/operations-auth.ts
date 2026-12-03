@@ -16,17 +16,17 @@ function secureOrigin(value:string):string{
  return url.origin;
 }
 export function opsConfig():OpsConfig{
- const issuer=process.env.SYNQORIA_OPS_OIDC_ISSUER?.replace(/\/$/,"");
- const clientId=process.env.SYNQORIA_OPS_OIDC_CLIENT_ID;
- const web=process.env.SYNQORIA_OPS_WEB_ORIGIN;
- const api=process.env.SYNQORIA_OPS_API_ORIGIN;
+ const issuer=process.env.MEDICURIA_OPS_OIDC_ISSUER?.replace(/\/$/,"");
+ const clientId=process.env.MEDICURIA_OPS_OIDC_CLIENT_ID;
+ const web=process.env.MEDICURIA_OPS_WEB_ORIGIN;
+ const api=process.env.MEDICURIA_OPS_API_ORIGIN;
  if(!issuer||!clientId||!web||!api||!/^[A-Za-z0-9_.:-]{3,120}$/.test(clientId))
   throw new Error("operations_identity_not_configured");
  const parsed=new URL(issuer);
  if(parsed.protocol!=="https:"||parsed.username||parsed.password||parsed.search||parsed.hash)
   throw new Error("operations_oidc_issuer_invalid");
  return {issuer,clientId,webOrigin:secureOrigin(web),apiOrigin:secureOrigin(api),
-  clientSecret:process.env.SYNQORIA_OPS_OIDC_CLIENT_SECRET};
+  clientSecret:process.env.MEDICURIA_OPS_OIDC_CLIENT_SECRET};
 }
 export function opsEqual(a:string,b:string):boolean{
  const one=new TextEncoder().encode(a),two=new TextEncoder().encode(b);

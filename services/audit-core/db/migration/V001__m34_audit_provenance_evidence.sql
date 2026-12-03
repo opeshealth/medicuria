@@ -3,15 +3,15 @@
 -- This schema records metadata/digests, never clinical narrative or original PHI documents.
 BEGIN;
 DO $guard$ BEGIN
- IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='synqoria_audit_runtime'
+ IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_audit_runtime'
   AND rolcanlogin AND NOT rolsuper AND NOT rolbypassrls AND NOT rolinherit
   AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication)
  THEN RAISE EXCEPTION 'missing_restricted_audit_runtime_role'; END IF;
 END $guard$;
-CREATE SCHEMA synqoria_audit;
-REVOKE ALL ON SCHEMA synqoria_audit FROM PUBLIC;
+CREATE SCHEMA medicuria_audit;
+REVOKE ALL ON SCHEMA medicuria_audit FROM PUBLIC;
 
-CREATE TABLE synqoria_audit.ingest_attestations(
+CREATE TABLE medicuria_audit.ingest_attestations(
  proof_id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,facility_id uuid NOT NULL,
  source_id uuid NOT NULL,source_event_id uuid NOT NULL,stream_id uuid NOT NULL,
@@ -23,7 +23,7 @@ CREATE TABLE synqoria_audit.ingest_attestations(
  UNIQUE(cell_id,facility_id,proof_id),
  CHECK(valid_until>valid_from)
 );
-CREATE TABLE synqoria_audit.stream_heads(
+CREATE TABLE medicuria_audit.stream_heads(
  cell_id uuid NOT NULL,facility_id uuid NOT NULL,stream_id uuid NOT NULL,
  last_sequence bigint NOT NULL DEFAULT 0 CHECK(last_sequence>=0),
  last_hash char(64) NOT NULL DEFAULT repeat('0',64)
@@ -31,7 +31,7 @@ CREATE TABLE synqoria_audit.stream_heads(
  updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  PRIMARY KEY(cell_id,facility_id,stream_id)
 );
-CREATE TABLE synqoria_audit.evidence_events(
+CREATE TABLE medicuria_audit.evidence_events(
  id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,facility_id uuid NOT NULL,stream_id uuid NOT NULL,
  source_id uuid NOT NULL,source_event_id uuid NOT NULL,source_actor uuid NOT NULL,
@@ -45,13 +45,13 @@ CREATE TABLE synqoria_audit.evidence_events(
  UNIQUE(cell_id,facility_id,id),
  UNIQUE(cell_id,facility_id,stream_id,sequence),
  UNIQUE(cell_id,facility_id,source_id,source_event_id),
- FOREIGN KEY(cell_id,facility_id,proof_id) REFERENCES synqoria_audit.ingest_attestations(cell_id,facility_id,proof_id)
+ FOREIGN KEY(cell_id,facility_id,proof_id) REFERENCES medicuria_audit.ingest_attestations(cell_id,facility_id,proof_id)
 );
-CREATE INDEX m34_events_subject ON synqoria_audit.evidence_events
+CREATE INDEX m34_events_subject ON medicuria_audit.evidence_events
  (cell_id,facility_id,subject_ref,occurred_at DESC,id);
-CREATE INDEX m34_events_stream ON synqoria_audit.evidence_events
+CREATE INDEX m34_events_stream ON medicuria_audit.evidence_events
  (cell_id,facility_id,stream_id,sequence DESC);
-CREATE TABLE synqoria_audit.export_requests(
+CREATE TABLE medicuria_audit.export_requests(
  id uuid PRIMARY KEY,cell_id uuid NOT NULL,facility_id uuid NOT NULL,
  stream_id uuid NOT NULL,purpose varchar(64) NOT NULL,recipient varchar(64) NOT NULL,
  from_sequence bigint NOT NULL,to_sequence bigint NOT NULL,
@@ -67,18 +67,18 @@ CREATE TABLE synqoria_audit.export_requests(
  CHECK(reviewed_by IS NULL OR reviewed_by<>requested_by),
  CHECK(status<>'APPROVED' OR manifest_sha256 IS NOT NULL)
 );
-CREATE INDEX m34_exports_scope ON synqoria_audit.export_requests
+CREATE INDEX m34_exports_scope ON medicuria_audit.export_requests
  (cell_id,facility_id,status,created_at DESC,id);
-CREATE TABLE synqoria_audit.retention_holds(
+CREATE TABLE medicuria_audit.retention_holds(
  hold_id uuid PRIMARY KEY,cell_id uuid NOT NULL,facility_id uuid NOT NULL,
  stream_id uuid NOT NULL,reason varchar(64) NOT NULL,
  authority_ref varchar(160) NOT NULL,ordered_by uuid NOT NULL,
  issued_at timestamptz NOT NULL DEFAULT clock_timestamp(),rescinded_at timestamptz,
  UNIQUE(cell_id,facility_id,hold_id)
 );
-CREATE INDEX m34_holds_active ON synqoria_audit.retention_holds
+CREATE INDEX m34_holds_active ON medicuria_audit.retention_holds
  (cell_id,facility_id,stream_id,issued_at DESC) WHERE rescinded_at IS NULL;
-CREATE TABLE synqoria_audit.retention_reviews(
+CREATE TABLE medicuria_audit.retention_reviews(
  id uuid PRIMARY KEY,cell_id uuid NOT NULL,facility_id uuid NOT NULL,stream_id uuid NOT NULL,
  policy varchar(64) NOT NULL,reason varchar(64) NOT NULL,
  status varchar(12) NOT NULL DEFAULT 'PROPOSED' CHECK(status IN('PROPOSED','APPROVED','DENIED')),
@@ -89,7 +89,7 @@ CREATE TABLE synqoria_audit.retention_reviews(
  CHECK((status='PROPOSED')=(reviewed_by IS NULL AND reviewed_at IS NULL)),
  CHECK(reviewed_by IS NULL OR reviewed_by<>requested_by)
 );
-CREATE TABLE synqoria_audit.commands(
+CREATE TABLE medicuria_audit.commands(
  cell_id uuid NOT NULL,facility_id uuid NOT NULL,actor_id uuid NOT NULL,
  command_id uuid NOT NULL,request_hash char(64) NOT NULL CHECK(request_hash ~ '^[0-9a-f]{64}$'),
  response jsonb,http_status int CHECK(http_status BETWEEN 100 AND 599),
@@ -97,7 +97,7 @@ CREATE TABLE synqoria_audit.commands(
  PRIMARY KEY(cell_id,facility_id,actor_id,command_id),
  CHECK((response IS NULL)=(http_status IS NULL))
 );
-CREATE TABLE synqoria_audit.audit_actions(
+CREATE TABLE medicuria_audit.audit_actions(
  event_id uuid PRIMARY KEY,cell_id uuid NOT NULL,facility_id uuid NOT NULL,
  aggregate_type varchar(24) NOT NULL,aggregate_id uuid NOT NULL,
  action varchar(48) NOT NULL,version bigint NOT NULL CHECK(version>=1),
@@ -106,24 +106,24 @@ CREATE TABLE synqoria_audit.audit_actions(
  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  UNIQUE(cell_id,facility_id,event_id)
 );
-CREATE TABLE synqoria_audit.outbox(
+CREATE TABLE medicuria_audit.outbox(
  event_id uuid PRIMARY KEY,cell_id uuid NOT NULL,facility_id uuid NOT NULL,
  event_type varchar(72) NOT NULL,aggregate_id uuid NOT NULL,
  payload jsonb NOT NULL CHECK(jsonb_typeof(payload)='object'),
  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
- FOREIGN KEY(cell_id,facility_id,event_id) REFERENCES synqoria_audit.audit_actions(cell_id,facility_id,event_id)
+ FOREIGN KEY(cell_id,facility_id,event_id) REFERENCES medicuria_audit.audit_actions(cell_id,facility_id,event_id)
 );
 
-CREATE FUNCTION synqoria_audit.append_only() RETURNS trigger LANGUAGE plpgsql AS $f$
+CREATE FUNCTION medicuria_audit.append_only() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN RAISE EXCEPTION 'audit_evidence_is_append_only' USING ERRCODE='23514';END $f$;
 DO $trig$ DECLARE rel text; BEGIN
  FOREACH rel IN ARRAY ARRAY['evidence_events','audit_actions','outbox'] LOOP
-  EXECUTE format('CREATE TRIGGER %I_immutable BEFORE UPDATE OR DELETE ON synqoria_audit.%I FOR EACH ROW EXECUTE FUNCTION synqoria_audit.append_only()',rel,rel);
-  EXECUTE format('CREATE TRIGGER %I_no_truncate BEFORE TRUNCATE ON synqoria_audit.%I FOR EACH STATEMENT EXECUTE FUNCTION synqoria_audit.append_only()',rel,rel);
+  EXECUTE format('CREATE TRIGGER %I_immutable BEFORE UPDATE OR DELETE ON medicuria_audit.%I FOR EACH ROW EXECUTE FUNCTION medicuria_audit.append_only()',rel,rel);
+  EXECUTE format('CREATE TRIGGER %I_no_truncate BEFORE TRUNCATE ON medicuria_audit.%I FOR EACH STATEMENT EXECUTE FUNCTION medicuria_audit.append_only()',rel,rel);
  END LOOP;
 END $trig$;
 
-CREATE FUNCTION synqoria_audit.independent_proof_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
+CREATE FUNCTION medicuria_audit.independent_proof_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN
  PERFORM pg_advisory_xact_lock(hashtextextended(OLD.proof_id::text,34));
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'audit_proof_delete_denied' USING ERRCODE='23514';END IF;
@@ -139,10 +139,10 @@ BEGIN
  END IF;
  RETURN NEW;
 END $f$;
-CREATE TRIGGER m34_ingest_proof_guard BEFORE UPDATE OR DELETE ON synqoria_audit.ingest_attestations
- FOR EACH ROW EXECUTE FUNCTION synqoria_audit.independent_proof_guard();
+CREATE TRIGGER m34_ingest_proof_guard BEFORE UPDATE OR DELETE ON medicuria_audit.ingest_attestations
+ FOR EACH ROW EXECUTE FUNCTION medicuria_audit.independent_proof_guard();
 
-CREATE FUNCTION synqoria_audit.hold_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
+CREATE FUNCTION medicuria_audit.hold_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'audit_hold_delete_denied' USING ERRCODE='23514';END IF;
  IF ROW(NEW.hold_id,NEW.cell_id,NEW.facility_id,NEW.stream_id,NEW.reason,
@@ -154,10 +154,10 @@ BEGIN
  END IF;
  RETURN NEW;
 END $f$;
-CREATE TRIGGER m34_hold_guard BEFORE UPDATE OR DELETE ON synqoria_audit.retention_holds
- FOR EACH ROW EXECUTE FUNCTION synqoria_audit.hold_guard();
+CREATE TRIGGER m34_hold_guard BEFORE UPDATE OR DELETE ON medicuria_audit.retention_holds
+ FOR EACH ROW EXECUTE FUNCTION medicuria_audit.hold_guard();
 
-CREATE FUNCTION synqoria_audit.review_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
+CREATE FUNCTION medicuria_audit.review_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'audit_review_delete_denied' USING ERRCODE='23514';END IF;
  IF NEW.version<>OLD.version+1 OR OLD.status<>'PROPOSED' OR
@@ -167,32 +167,32 @@ BEGIN
  THEN RAISE EXCEPTION 'audit_review_transition_denied' USING ERRCODE='23514';END IF;
  RETURN NEW;
 END $f$;
-CREATE TRIGGER m34_export_review_guard BEFORE UPDATE OR DELETE ON synqoria_audit.export_requests
- FOR EACH ROW EXECUTE FUNCTION synqoria_audit.review_guard();
-CREATE TRIGGER m34_retention_review_guard BEFORE UPDATE OR DELETE ON synqoria_audit.retention_reviews
- FOR EACH ROW EXECUTE FUNCTION synqoria_audit.review_guard();
+CREATE TRIGGER m34_export_review_guard BEFORE UPDATE OR DELETE ON medicuria_audit.export_requests
+ FOR EACH ROW EXECUTE FUNCTION medicuria_audit.review_guard();
+CREATE TRIGGER m34_retention_review_guard BEFORE UPDATE OR DELETE ON medicuria_audit.retention_reviews
+ FOR EACH ROW EXECUTE FUNCTION medicuria_audit.review_guard();
 
 DO $policy$ DECLARE rel text; BEGIN
  FOREACH rel IN ARRAY ARRAY['ingest_attestations','stream_heads','evidence_events','export_requests',
   'retention_holds','retention_reviews','commands','audit_actions','outbox'] LOOP
-  EXECUTE format('ALTER TABLE synqoria_audit.%I ENABLE ROW LEVEL SECURITY',rel);
-  EXECUTE format('ALTER TABLE synqoria_audit.%I FORCE ROW LEVEL SECURITY',rel);
-  EXECUTE format('CREATE POLICY m34_cell_boundary ON synqoria_audit.%I USING
-   (cell_id::text=current_setting(''synqoria.cell'',true)
-    AND facility_id::text=current_setting(''synqoria.facility'',true))
-   WITH CHECK (cell_id::text=current_setting(''synqoria.cell'',true)
-    AND facility_id::text=current_setting(''synqoria.facility'',true))',rel);
+  EXECUTE format('ALTER TABLE medicuria_audit.%I ENABLE ROW LEVEL SECURITY',rel);
+  EXECUTE format('ALTER TABLE medicuria_audit.%I FORCE ROW LEVEL SECURITY',rel);
+  EXECUTE format('CREATE POLICY m34_cell_boundary ON medicuria_audit.%I USING
+   (cell_id::text=current_setting(''medicuria.cell'',true)
+    AND facility_id::text=current_setting(''medicuria.facility'',true))
+   WITH CHECK (cell_id::text=current_setting(''medicuria.cell'',true)
+    AND facility_id::text=current_setting(''medicuria.facility'',true))',rel);
  END LOOP;
 END $policy$;
 
-GRANT USAGE ON SCHEMA synqoria_audit TO synqoria_audit_runtime;
-GRANT SELECT ON ALL TABLES IN SCHEMA synqoria_audit TO synqoria_audit_runtime;
-GRANT INSERT,UPDATE ON synqoria_audit.stream_heads,synqoria_audit.export_requests,
- synqoria_audit.retention_reviews,synqoria_audit.commands TO synqoria_audit_runtime;
-GRANT INSERT ON synqoria_audit.evidence_events,synqoria_audit.audit_actions,
- synqoria_audit.outbox TO synqoria_audit_runtime;
-REVOKE ALL ON FUNCTION synqoria_audit.append_only() FROM PUBLIC;
-REVOKE ALL ON FUNCTION synqoria_audit.independent_proof_guard() FROM PUBLIC;
-REVOKE ALL ON FUNCTION synqoria_audit.hold_guard() FROM PUBLIC;
-REVOKE ALL ON FUNCTION synqoria_audit.review_guard() FROM PUBLIC;
+GRANT USAGE ON SCHEMA medicuria_audit TO medicuria_audit_runtime;
+GRANT SELECT ON ALL TABLES IN SCHEMA medicuria_audit TO medicuria_audit_runtime;
+GRANT INSERT,UPDATE ON medicuria_audit.stream_heads,medicuria_audit.export_requests,
+ medicuria_audit.retention_reviews,medicuria_audit.commands TO medicuria_audit_runtime;
+GRANT INSERT ON medicuria_audit.evidence_events,medicuria_audit.audit_actions,
+ medicuria_audit.outbox TO medicuria_audit_runtime;
+REVOKE ALL ON FUNCTION medicuria_audit.append_only() FROM PUBLIC;
+REVOKE ALL ON FUNCTION medicuria_audit.independent_proof_guard() FROM PUBLIC;
+REVOKE ALL ON FUNCTION medicuria_audit.hold_guard() FROM PUBLIC;
+REVOKE ALL ON FUNCTION medicuria_audit.review_guard() FROM PUBLIC;
 COMMIT;

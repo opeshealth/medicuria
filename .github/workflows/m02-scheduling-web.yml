@@ -14,6 +14,9 @@ on:
       - '.github/workflows/m02-scheduling-web.yml'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   m02-next:
     runs-on: ubuntu-latest
@@ -29,8 +32,8 @@ jobs:
         run: node --test tests/m02_scheduling_web.test.mjs tests/m02_scheduling_openapi.test.mjs tests/m02_scheduling_extensions_web.test.mjs
       - name: Build UX and 5 canonical workstations
         run: |
-          npm run build --workspace @synqoria/ux-core
-          npm run build --workspace @synqoria/web
+          npm run build --workspace @medicuria/ux-core
+          npm run build --workspace @medicuria/web
       - name: Explicit acceptance boundary
         if: always()
         run: echo "M02 source build only. Institutional clinical/production acceptance denied."

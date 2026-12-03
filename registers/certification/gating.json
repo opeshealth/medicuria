@@ -1,5 +1,5 @@
 {
- "schemaVersion": "synqoria.cert.gating.v1",
+ "schemaVersion": "medicuria.cert.gating.v1",
  "note": "Which certification-evidence checks block the PR. Flip a value to true to promote a report to a gate. Traceability honesty check is deterministic and offline, so it gates from day one; reports that depend on network data or have known open findings start non-gating.",
  "gates": {
   "traceability_check": true,

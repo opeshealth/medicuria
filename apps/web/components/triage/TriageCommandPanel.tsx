@@ -1,4 +1,5 @@
 "use client";
+import {OutsideShell} from "../app-shell/ShellControls";
 import {TriageCasePicker} from "../shared-pickers/pickers";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useRef,useState} from "react";
@@ -106,7 +107,7 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
  const stage=info?.stage??"";
  return <section className={styles.root} lang={lang} aria-label={title} data-m03-command-screen={screen}>
   <div className={styles.head}><div><h2>{title}</h2></div>
-   <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
+   <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.hint}</p>
   <form className={styles.panel} onSubmit={e=>{e.preventDefault();void load();}} noValidate>
    <div className={styles.grid}>

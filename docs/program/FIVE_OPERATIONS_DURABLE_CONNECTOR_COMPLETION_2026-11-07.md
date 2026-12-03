@@ -1,4 +1,4 @@
-# SYNQORIA — M21/M22/M25/M29/M37 durable connector batch (2026-11-07)
+# MEDICURIA — M21/M22/M25/M29/M37 durable connector batch (2026-11-07)
 
 **Ownership:** ChatGPT integration lead, PR in branch `work/chatgpt-five-module-durable-connectors-2026-11-07`. Reuses all prior M21/M22/M25/M29/M37 production source. Claude's completed M38 PR #56 and forensic inventory PR #65 are merged. **No hospital/certification acceptance.**
 

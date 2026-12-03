@@ -1,6 +1,6 @@
 # Pluggable KMS provider
 
-clinical-core holds its AES-256 data keys through `org.synqoria.production.ClinicalKmsProvider`. The base production image requires a separately supplied managed provider. An optional managed-transit adapter now has source and tests in `tools/deployment-manager/kms-adapter/`; its site qualification, local KMS deployment and custody decision remain required. Without an accepted provider, `SYNQORIA_DEPLOYMENT_PROFILE=production` refuses to start (`kms_provider_unavailable` or `kms_provider_not_production_grade`) and exits 78 before binding a port.
+clinical-core holds its AES-256 data keys through `org.medicuria.production.ClinicalKmsProvider`. The base production image requires a separately supplied managed provider. An optional managed-transit adapter now has source and tests in `tools/deployment-manager/kms-adapter/`; its site qualification, local KMS deployment and custody decision remain required. Without an accepted provider, `MEDICURIA_DEPLOYMENT_PROFILE=production` refuses to start (`kms_provider_unavailable` or `kms_provider_not_production_grade`) and exits 78 before binding a port.
 
 ## Contract
 
@@ -14,7 +14,7 @@ public interface ClinicalKmsProvider {
 
 An adapter must:
 
-- Register its `Factory` through `META-INF/services/org.synqoria.production.ClinicalKmsProvider$Factory`.
+- Register its `Factory` through `META-INF/services/org.medicuria.production.ClinicalKmsProvider$Factory`.
 - Return `true` from `productionGrade()` only if key material is custodied by a managed KMS or HSM.
 - Fail with an exception, not a substitute key, when the KMS cannot answer.
 - Resolve the active and retired key ids. `KmsKeyResolver` checks them at start.
@@ -37,32 +37,32 @@ COPY --chown=10001:10001 my-kms-adapter.jar /app/kms/
 
 | Value | Variable | Note |
 | --- | --- | --- |
-| `kms.provider` | `SYNQORIA_KMS_PROVIDER` | The adapter's `Factory.name()` |
-| `kms.longitudinalKeyId` | `SYNQORIA_KMS_LONGITUDINAL_KEY_ID` | Required |
-| `kms.triageKeyId` | `SYNQORIA_KMS_TRIAGE_KEY_ID` | Required |
-| `kms.fingerprintKeyId` | `SYNQORIA_KMS_FINGERPRINT_KEY_ID` | Required |
-| `kms.quarantineKeyId` | `SYNQORIA_KMS_QUARANTINE_KEY_ID` | Required |
-| `kms.retiredKeyIds` | `SYNQORIA_KMS_RETIRED_KEY_IDS` | Comma-separated; still decryptable |
-| `kms.providerSettings` | `SYNQORIA_KMS_*` | Non-secret adapter settings |
-| `kms.providerSecretKeys` | `SYNQORIA_KMS_*` | Adapter credentials, from `<prefix>/clinical-core/kms/<lowercased name>` |
+| `kms.provider` | `MEDICURIA_KMS_PROVIDER` | The adapter's `Factory.name()` |
+| `kms.longitudinalKeyId` | `MEDICURIA_KMS_LONGITUDINAL_KEY_ID` | Required |
+| `kms.triageKeyId` | `MEDICURIA_KMS_TRIAGE_KEY_ID` | Required |
+| `kms.fingerprintKeyId` | `MEDICURIA_KMS_FINGERPRINT_KEY_ID` | Required |
+| `kms.quarantineKeyId` | `MEDICURIA_KMS_QUARANTINE_KEY_ID` | Required |
+| `kms.retiredKeyIds` | `MEDICURIA_KMS_RETIRED_KEY_IDS` | Comma-separated; still decryptable |
+| `kms.providerSettings` | `MEDICURIA_KMS_*` | Non-secret adapter settings |
+| `kms.providerSecretKeys` | `MEDICURIA_KMS_*` | Adapter credentials, from `<prefix>/clinical-core/kms/<lowercased name>` |
 | `kms.cidrs`, `kms.port` | - | KMS egress |
 
-Key ids match `[A-Za-z0-9._:/-]{1,128}`. Optional `SYNQORIA_KMS_PATIENT_ATTRIBUTE_KEY_ID` and `SYNQORIA_KMS_PATIENT_LOOKUP_KEY_ID` are read by the composition root and are not yet surfaced by the chart.
+Key ids match `[A-Za-z0-9._:/-]{1,128}`. Optional `MEDICURIA_KMS_PATIENT_ATTRIBUTE_KEY_ID` and `MEDICURIA_KMS_PATIENT_LOOKUP_KEY_ID` are read by the composition root and are not yet surfaced by the chart.
 
 Backup encryption has its own KMS path (`tools/m40_kms_data_key.py`); see [BACKUP_RESTORE_RUNBOOK.md](BACKUP_RESTORE_RUNBOOK.md).
 
 ## File-only managed provider credentials
 
-The chart supports optional `kms.providerFiles` entries. Each has `name` matching `SYNQORIA_KMS_*_FILE`, a unique lowercase `fileName`, and optional `binary: true` for base64-encoded store payloads such as a PKCS12 client keystore. The existing external secret store supplies each value under `<pathPrefix>/clinical-core/kms/<lowercased environment name>`.
+The chart supports optional `kms.providerFiles` entries. Each has `name` matching `MEDICURIA_KMS_*_FILE`, a unique lowercase `fileName`, and optional `binary: true` for base64-encoded store payloads such as a PKCS12 client keystore. The existing external secret store supplies each value under `<pathPrefix>/clinical-core/kms/<lowercased environment name>`.
 
-Files are projected read-only under `/run/synqoria/kms` with mode `0440`, within the existing clinical workload security context. Mounting the directory preserves Kubernetes Secret rotation. Subpath mounts are deliberately avoided. The managed-transit adapter requires explicit `SYNQORIA_KMS_TRANSIT_PROJECTED_ROOT=/run/synqoria/kms` for this root-owned, protected projection boundary. Its default file policy remains private regular files.
+Files are projected read-only under `/run/medicuria/kms` with mode `0440`, within the existing clinical workload security context. Mounting the directory preserves Kubernetes Secret rotation. Subpath mounts are deliberately avoided. The managed-transit adapter requires explicit `MEDICURIA_KMS_TRANSIT_PROJECTED_ROOT=/run/medicuria/kms` for this root-owned, protected projection boundary. Its default file policy remains private regular files.
 
 ```yaml
 kms:
   providerFiles:
-    - name: SYNQORIA_KMS_TRANSIT_TOKEN_FILE
+    - name: MEDICURIA_KMS_TRANSIT_TOKEN_FILE
       fileName: transit-token
-    - name: SYNQORIA_KMS_TRANSIT_CLIENT_KEYSTORE_FILE
+    - name: MEDICURIA_KMS_TRANSIT_CLIENT_KEYSTORE_FILE
       fileName: client-keystore
       binary: true
 ```

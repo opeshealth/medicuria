@@ -7,17 +7,17 @@ import {verifiedOperationsSession} from "../apps/web/lib/operations-verified-ses
 const {publicKey,privateKey}=generateKeyPairSync("rsa",{modulusLength:2048});
 const jwk=publicKey.export({format:"jwk"});
 const jwks={keys:[{...jwk,kid:"production-key",use:"sig",alg:"RS256"}]};
-const issuer="https://id.example.org/realms/synqoria";
-const audience="synqoria-offline-api";
+const issuer="https://id.example.org/realms/medicuria";
+const audience="medicuria-offline-api";
 const now=Date.parse("2026-11-07T12:00:00Z");
 const epoch=Math.floor(now/1000);
 const user="00000000-0000-4000-8000-000000000001",cell="00000000-0000-4000-8000-000000000002";
 const facility="00000000-0000-4000-8000-000000000003";
 const claims={
  iss:issuer,aud:audience,sub:user,
- synqoria_cell:cell,synqoria_facility:facility,
- synqoria_permissions:["m38:sync_read","m38:sync_submit"],
- synqoria_grant_expires:epoch+250,
+ medicuria_cell:cell,medicuria_facility:facility,
+ medicuria_permissions:["m38:sync_read","m38:sync_submit"],
+ medicuria_grant_expires:epoch+250,
  iat:epoch-30,nbf:epoch-30,exp:epoch+300,
 };
 function token(payload=claims){
@@ -59,18 +59,18 @@ test("missing invalid and malformed token rejects before network access",async()
 test("tampered identity or hospital claims reject despite valid original signature",async()=>{
  const signed=token().split(".");
  const part=JSON.parse(Buffer.from(signed[1],"base64url").toString());
- signed[1]=Buffer.from(JSON.stringify({...part,synqoria_cell:user})).toString("base64url");
+ signed[1]=Buffer.from(JSON.stringify({...part,medicuria_cell:user})).toString("base64url");
  await assert.rejects(verifiedOperationsSession(signed.join("."),opts()),{name:"IdentityDenied"});
 });
 test("invalid issuer, audience and permission reject",async()=>{
  await assert.rejects(verifiedOperationsSession(token({...claims,aud:"another-service"}),opts()),
   {name:"IdentityDenied"});
- await assert.rejects(verifiedOperationsSession(token({...claims,synqoria_permissions:["m38:sync_submit"]}),opts()),
+ await assert.rejects(verifiedOperationsSession(token({...claims,medicuria_permissions:["m38:sync_submit"]}),opts()),
   {message:"permission_denied"});
  await assert.rejects(verifiedOperationsSession(token(),opts({audience:""})),{name:"IdentityDenied"});
 });
 test("expired grant, revoked signing key and IdP discovery drift fail closed",async()=>{
- await assert.rejects(verifiedOperationsSession(token({...claims,synqoria_grant_expires:epoch-1}),opts()),
+ await assert.rejects(verifiedOperationsSession(token({...claims,medicuria_grant_expires:epoch-1}),opts()),
   {name:"IdentityDenied"});
  await assert.rejects(verifiedOperationsSession(token(),opts({fetchImpl:provider({badKey:true}).fetchImpl})),
   {name:"IdentityDenied"});
@@ -85,7 +85,7 @@ test("Next route binds to HttpOnly operations cookie without returning claims fr
  const source=readFileSync(new URL("../apps/web/app/api/operations/auth/verified-session/route.ts",import.meta.url),"utf8");
  assert.match(source,/OPS_COOKIE\.token/);
  assert.match(source,/verifiedOperationsSession\(/);
- assert.match(source,/SYNQORIA_OPS_OIDC_AUDIENCE/);
+ assert.match(source,/MEDICURIA_OPS_OIDC_AUDIENCE/);
  assert.match(source,/requiredPermission:"m38:sync_read"/);
  assert.match(source,/no-store/);
  assert.doesNotMatch(source,/Buffer\.from\(|\.split\("\."\)|localStorage|sessionStorage/);

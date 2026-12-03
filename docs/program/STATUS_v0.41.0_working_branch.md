@@ -1,4 +1,4 @@
-# SYNQORIA v0.41.0 — cumulative engineering checkpoint
+# MEDICURIA v0.41.0 — cumulative engineering checkpoint
 
 **Release:** NOT CERTIFIED. **Clinical release:** DENIED. **M02/P06:** quarantined internal source and mocked-JDBC verification only.
 
@@ -46,6 +46,6 @@ Historical P06-B0001–B0063 have batch evidence; **63 foundational batch IDs do
 - No concurrent real database double-booking, crash/restart recovery, delivery/inbox, backup/restore, transaction failover, OIDC authority or real production key management.
 - No Next.js or Expo application build/device test, accessibility/screen-reader audit or complete 320–1920 visual matrix; UX-core tests are not native/mobile certification.
 - No qualified clinical review, hospital consent/legal policy approvals, signed security assessment or pilot acceptance. Clinical/triage/medication writes remain disabled.
-- GitHub installation search for `synqoria` returned no repository; no GitHub push was performed. Persistent Library checkpoint is authoritative if upload verified.
+- GitHub installation search for `medicuria` returned no repository; no GitHub push was performed. Persistent Library checkpoint is authoritative if upload verified.
 
 **Next exact batch: P06-B0064.** Prioritize an isolated synthetic PostgreSQL harness and DBA-reviewed schema/RLS/grants; then execute actual restricted-role isolation, concurrent double-booking, rollback and outbox/idempotency integration tests. Independently unblocked source and UX work may continue without bypassing clinical release gates.

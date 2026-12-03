@@ -12,8 +12,8 @@ import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-CONTRACT = ROOT / "contracts/openapi/synqoria-m37-notification-delivery-v1.json"
-JAVA = ROOT / "services/operations-core/src/main/java/org/synqoria/operations"
+CONTRACT = ROOT / "contracts/openapi/medicuria-m37-notification-delivery-v1.json"
+JAVA = ROOT / "services/operations-core/src/main/java/org/medicuria/operations"
 API = (JAVA / "NotificationDeliveryApi.java").read_text(encoding="utf-8")
 SERVICE = (JAVA / "NotificationDeliveryService.java").read_text(encoding="utf-8")
 SECURITY = (JAVA / "OperationsSecurity.java").read_text(encoding="utf-8")
@@ -37,7 +37,7 @@ class M37OpenApiParity(unittest.TestCase):
         spec = {(m, p) for p, ms in DOC["paths"].items() for m in ms}
         self.assertEqual(java_routes(), spec, {
             "missing_in_contract": sorted(java_routes() - spec), "stale": sorted(spec - java_routes())})
-        self.assertEqual(15, len(spec))
+        self.assertEqual(16, len(spec))
 
     def test_request_schemas_match_java_records(self):
         recs = records()
@@ -72,7 +72,7 @@ class M37OpenApiParity(unittest.TestCase):
         self.assertNotIn("provider-callbacks", PROXY)
         proxied = set(re.findall(r'connectors\\?/M37\\?/(?:"\+uuid\+"/)?([A-Za-z/]+)', PROXY))
         documented = {re.sub(r"\{itemId\}/", "", p.split("connectors/M37/")[1]) for p in DOC["paths"] if "connectors/M37/" in p}
-        for r in ("queue", "settings", "redrive", "acknowledge", "preferences", "dispatch"):
+        for r in ("queue", "inbox", "settings", "redrive", "acknowledge", "preferences", "dispatch"):
             self.assertIn(r, documented)
         self.assertIn("redrive", proxied)
         # Staff scheduling is documented and deliberately reachable only via the

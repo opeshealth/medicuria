@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { MobileController } from '../src/controller.ts';
 import { dict } from '../src/i18n.ts';
 import type { Locale } from '../src/i18n.ts';
@@ -14,19 +14,24 @@ type View = 'loading' | 'ready' | Phase;
 const str = (v: unknown) => v === null || v === undefined || v === '' ? '—' : String(v);
 const q = (c: Ctx): Query => ({ subject: c.subject || undefined });
 
+type Loaded<D> = { key: string; view: View; data: D | null; code: string };
+/** The result belongs to the route and subject that asked for it: after a switch nothing older is returned, and late answers are dropped. */
 function useLoad<D>(c: Ctx, route: string | null, query: Query = {}) {
- const [view, setView] = useState<View>('loading');
- const [data, setData] = useState<D | null>(null);
- const [code, setCode] = useState('');
  const qs = JSON.stringify({ ...query, subject: c.subject || undefined });
+ const key = route + '?' + qs, current = useRef(key), ticket = useRef(0);
+ current.current = key;
+ const [s, setS] = useState<Loaded<D>>({ key, view: 'loading', data: null, code: '' });
  const reload = useCallback(async () => {
-  if (!route) return;
-  setView('loading');
+  if (!route || current.current !== key) return;
+  const mine = ++ticket.current;
+  setS(x => ({ key, view: 'loading', data: x.key === key ? x.data : null, code: '' }));
   const r = await pcall<D>(c.p, 'GET', route, { query: JSON.parse(qs) as Query });
-  if (r.ok) { setData(r.data); setCode(''); setView('ready'); } else { setData(null); setCode(r.code); setView(classify(r)); }
- }, [c.p, route, qs]);
+  if (mine !== ticket.current || current.current !== key) return;
+  setS(r.ok ? { key, view: 'ready', data: r.data, code: '' } : { key, view: classify(r), data: null, code: r.code });
+ }, [c.p, route, qs, key]);
  useEffect(() => { void reload(); }, [reload]);
- return { view, data, code, reload };
+ const own = s.key === key;
+ return { view: own ? s.view : 'loading' as View, data: own ? s.data : null, code: own ? s.code : '', reload };
 }
 function message(c: Ctx, v: Phase) {
  return v === 'not_authorized' ? c.t.moduleBlocked : v === 'identity' ? c.t.identityBlocked : v === 'signin' ? c.w.signin : v === 'forbidden' ? c.w.forbidden : v === 'external' ? c.w.external : v === 'offline' ? c.w.offline : c.w.unavailable;
@@ -45,7 +50,7 @@ function useAct(c: Ctx) {
   setBusy(false);
   if (r.ok) { setNote({ text: c.w.ok, alert: false }); return true; }
   const f = r as Failure, ph = classify(f);
-  setNote({ text: ph === 'error' ? c.w.failure + f.code.replace(/_/g, ' ') : message(c, ph), alert: true });
+  setNote({ text: f.code === 'thread_team_mismatch' ? c.w.teamMismatch : ph === 'error' ? c.w.failure + f.code.replace(/_/g, ' ') : message(c, ph), alert: true });
   return false;
  };
  return { busy, note, act, invalid: () => setNote({ text: c.w.invalid, alert: true }) };
@@ -156,23 +161,34 @@ function S04({ c }: { c: Ctx }) {
  </Card>;
 }
 type Thread = { id: string; teamCode: string; subjectLine: string; unread: number };
-type Detail = { id: string; subjectLine: string; status: string; messages: { id: string; senderKind: string; body: string; createdAt: string }[] };
+type Detail = { id: string; teamCode: string; subjectLine: string; status: string; messages: { id: string; senderKind: string; body: string; createdAt: string }[] };
 function S05({ c }: { c: Ctx }) {
  const list = useLoad<Thread[]>(c, 'threads');
  const [sel, setSel] = useState('');
- const [text, setText] = useState('');
+ const [drafts, setDrafts] = useState<Record<string, string>>({});
+ const [acted, setActed] = useState('');
  const detail = useLoad<Detail>(c, sel && UUID.test(sel) ? 'threads/' + sel : null);
  const a = useAct(c);
- const after = (ok: boolean) => { if (ok) { setText(''); void list.reload(); void detail.reload(); } };
+ // Everything below is addressed from the conversation on screen, never from the selection alone.
+ const d = detail.data && detail.data.id === sel ? detail.data : null;
+ const text = d ? drafts[d.id] ?? '' : '';
+ const run = async (id: string, action: string, body: object, sent?: string) => {
+  setActed(id);
+  if (!await a.act('threads/' + id + '/' + action, body, q(c))) return;
+  if (sent !== undefined) setDrafts(x => x[id] === sent ? { ...x, [id]: '' } : x);
+  void list.reload(); void detail.reload();
+ };
  return <Card title={c.w.threads}><Note>{c.w.responseNote}</Note><Gate c={c} l={list} />
   {list.view === 'ready' && list.data && (list.data.length === 0 ? <P muted>{c.w.empty}</P> : list.data.map(x => <Card key={x.id}><Row label={x.teamCode} value={x.subjectLine} /><Row label={c.w.unread} value={x.unread} /><Btn secondary label={c.w.openThread} onPress={() => setSel(x.id)} /></Card>))}
   {sel ? <Gate c={c} l={detail} /> : null}
-  {sel && detail.data && <Card title={detail.data.subjectLine}>
-   {detail.data.messages.map(m => <Row key={m.id} label={m.senderKind + ' · ' + new Date(m.createdAt).toLocaleString(c.locale)} value={m.body} />)}
-   <Btn secondary label={c.w.markRead} disabled={a.busy} onPress={() => { void a.act('threads/' + sel + '/read', {}, q(c)).then(after); }} />
-   {detail.data.status === 'OPEN' && <><Note>{c.w.emergency}</Note><Field label={c.w.reply} value={text} onChange={setText} multiline />
-    <Btn label={c.w.send} disabled={a.busy || !text.trim()} onPress={() => { void a.act('threads/' + sel + '/messages', { body: text, attachmentRefs: [] }, q(c)).then(after); }} /></>}
-   <Result n={a.note} />
+  {sel && detail.view === 'ready' && !d ? <Note alert>{c.w.unavailable}</Note> : null}
+  {d && <Card title={d.subjectLine}>
+   <Row label={c.w.replyTeam} value={d.teamCode} />
+   {d.messages.map(m => <Row key={m.id} label={m.senderKind + ' · ' + new Date(m.createdAt).toLocaleString(c.locale)} value={m.body} />)}
+   <Btn secondary label={c.w.markRead} disabled={a.busy} onPress={() => { void run(d.id, 'read', {}); }} />
+   {d.status === 'OPEN' && <><Note>{c.w.emergency}</Note><Field label={c.w.reply} value={text} onChange={v => setDrafts(x => ({ ...x, [d.id]: v }))} multiline />
+    <Btn label={c.w.send} disabled={a.busy || !text.trim()} onPress={() => { void run(d.id, 'messages', { teamCode: d.teamCode, body: text, attachmentRefs: [] }, text); }} /></>}
+   <Result n={acted === d.id ? a.note : null} />
   </Card>}
  </Card>;
 }

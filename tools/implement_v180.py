@@ -2,9 +2,9 @@ from pathlib import Path
 r=Path(__file__).resolve().parents[1]
 def put(path,text):
  p=r/path;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text.strip()+'\n')
-base='services/clinical-core/src/main/java/org/synqoria/security/'
+base='services/clinical-core/src/main/java/org/medicuria/security/'
 put(base+'OidcTrustedRsaJwk.java',r'''
-package org.synqoria.security;
+package org.medicuria.security;
 import java.math.BigInteger;
 import java.security.*;
 import java.security.interfaces.RSAPublicKey;
@@ -32,7 +32,7 @@ public final class OidcTrustedRsaJwk {
 }
 ''')
 put(base+'OidcProtectedHeaderFence.java',r'''
-package org.synqoria.security;
+package org.medicuria.security;
 import java.util.*;
 /** P03-B0025: strict policy for a header decoded by a separately trusted duplicate-rejecting JSON parser. */
 public final class OidcProtectedHeaderFence {
@@ -44,7 +44,7 @@ public final class OidcProtectedHeaderFence {
 }
 ''')
 put(base+'OidcSignedPayload.java',r'''
-package org.synqoria.security;
+package org.medicuria.security;
 import java.time.*;import java.util.*;import java.security.MessageDigest;
 /** P03-B0026: verifies bytes and returns ONLY signed payload bytes, never an authenticated principal. */
 public final class OidcSignedPayload {
@@ -60,7 +60,7 @@ public final class OidcSignedPayload {
 }
 ''')
 put(base+'OidcTrustedClaimPolicy.java',r'''
-package org.synqoria.security;
+package org.medicuria.security;
 import java.time.*;import java.util.*;
 /** P03-B0027: checks independently trusted, duplicate-free parsed claims. DOES NOT bind them to a JWS; not an admission API. */
 public final class OidcTrustedClaimPolicy {
@@ -79,7 +79,7 @@ public final class OidcTrustedClaimPolicy {
 }
 ''')
 put(base+'OidcSecurityAuditRecord.java',r'''
-package org.synqoria.security;
+package org.medicuria.security;
 import javax.crypto.Mac;import javax.crypto.spec.SecretKeySpec;import java.nio.charset.StandardCharsets;import java.security.*;import java.time.*;import java.util.*;
 /** P03-B0028: PHI-free security decision metadata with HMAC-pseudonymous session reference. */
 public final class OidcSecurityAuditRecord {
@@ -91,7 +91,7 @@ public final class OidcSecurityAuditRecord {
  public static Record denied(String event,Instant now,String opaqueSessionId,byte[] secret){
   if(now==null||opaqueSessionId==null||!opaqueSessionId.matches("[A-Za-z0-9_-]{8,128}")||secret==null||secret.length<32)throw new IllegalArgumentException("Invalid audit input");
   try{Mac mac=Mac.getInstance("HmacSHA256");mac.init(new SecretKeySpec(secret,"HmacSHA256"));
-   String ref=Base64.getUrlEncoder().withoutPadding().encodeToString(mac.doFinal(("SYNQORIA-AUDIT-SESSION-v1:"+opaqueSessionId).getBytes(StandardCharsets.UTF_8)));
+   String ref=Base64.getUrlEncoder().withoutPadding().encodeToString(mac.doFinal(("MEDICURIA-AUDIT-SESSION-v1:"+opaqueSessionId).getBytes(StandardCharsets.UTF_8)));
    return new Record(event,now,ref,"DENY");
   }catch(GeneralSecurityException e){throw new IllegalStateException("Audit cryptography unavailable",e);}
  }
@@ -137,7 +137,7 @@ const copy:Readonly<Record<SafeNoticeKind,{en:string;fr:string}>>={
 };
 export function privacyNotification(kind:unknown,locale:'en'|'fr'):{title:string;body:string;data:Record<string,never>;containsClinicalData:false}|null{
  if(typeof kind!=='string'||!Object.prototype.hasOwnProperty.call(copy,kind)||!['en','fr'].includes(locale))return null;
- return {title:'SYNQORIA',body:copy[kind as SafeNoticeKind][locale],data:{},containsClinicalData:false};
+ return {title:'MEDICURIA',body:copy[kind as SafeNoticeKind][locale],data:{},containsClinicalData:false};
 }
 ''')
 put(b+'locked-registration-journey.ts',r'''

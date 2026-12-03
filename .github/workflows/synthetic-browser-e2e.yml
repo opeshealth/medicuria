@@ -24,6 +24,9 @@ on:
       - '.github/workflows/synthetic-browser-e2e.yml'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   # Non-blocking until the shell and wiring PRs land: the table is the evidence, fail rows are expected meanwhile.
   every-screen:
@@ -40,8 +43,8 @@ jobs:
       - name: Boot every synthetic backend with its fixture configuration
         id: backend_boot
         env:
-          SYNQORIA_E2E_BFF_BACKENDS: '1'
-          SYNQORIA_SYNTHETIC_TIMEOUT: '900'
+          MEDICURIA_E2E_BFF_BACKENDS: '1'
+          MEDICURIA_SYNTHETIC_TIMEOUT: '900'
         run: bash deploy/synthetic/e2e/up-e2e.sh
       - name: Install browser driver
         run: npm install --no-save --no-audit --no-fund playwright-core@1.48.2
@@ -60,8 +63,8 @@ jobs:
           E2E_WORKFLOW_EVIDENCE: ${{ github.workspace }}/e2e-workflow-evidence
         # Report-only until the shell and wiring PRs land: fail rows stay in the table and raise a warning, not a red check.
         run: |
-          SYNQORIA_E2E_RUNNING_SERVICES=$(docker compose -f deploy/synthetic/compose.yaml -f deploy/synthetic/compose.e2e.yaml --profile needs-governed-config ps --status running --services)
-          export SYNQORIA_E2E_RUNNING_SERVICES
+          MEDICURIA_E2E_RUNNING_SERVICES=$(docker compose -f deploy/synthetic/compose.yaml -f deploy/synthetic/compose.e2e.yaml --profile needs-governed-config ps --status running --services)
+          export MEDICURIA_E2E_RUNNING_SERVICES
           node tests/e2e_every_screen.cjs --report-only | tee every-screen.log
           echo "::warning title=Every-screen status::$(grep '^SUMMARY' every-screen.log)"
       - name: Run M28, M32 and M38 wired platform journeys

@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0124–B0153 / identity SQL operation boundary.
+ * Medicuria P03-B0124–B0153 / identity SQL operation boundary.
  *
  * Runtime selectors are NOT a general-purpose SQL transport. Each transaction
  * may execute one exact canonical statement with an exact parameter schema.
@@ -18,10 +18,10 @@ export class IdentitySqlContractError extends Error{
  constructor(){super("identity_sql_contract_denied");this.name="IdentitySqlContractError";}
 }
 const deny=()=>{throw new IdentitySqlContractError();};
-const replay="synqoria_oidc_replay_runtime",
- session="synqoria_staff_session_runtime",audit="synqoria_identity_audit_writer";
+const replay="medicuria_oidc_replay_runtime",
+ session="medicuria_staff_session_runtime",audit="medicuria_identity_audit_writer";
 const SHA=/^[0-9a-f]{64}$/;
-const STATE=/^synqoria:oidc:state:v1:[0-9a-f]{64}$/;
+const STATE=/^medicuria:oidc:state:v1:[0-9a-f]{64}$/;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/i;
 const REF=/^[A-Za-z0-9_-]+$/;
 const EPOCH_MIN=1577836800000,EPOCH_MAX=4102444800000;
@@ -72,11 +72,11 @@ const manifest=Object.freeze([
  Object.freeze({id:"replay-consume",role:replay,sql:OIDC_REPLAY_CONSUME_SQL,
   check:p=>p.length===1&&string(p[0],STATE)}),
  Object.freeze({id:"session-insert",role:session,sql:SESSION_INSERT_SQL,
-  check:p=>p.length===3&&string(p[0],SHA)&&sealed(p[1])&&millisecond(p[2])}),
+  check:p=>p.length===6&&string(p[0],SHA)&&sealed(p[1])&&millisecond(p[2])&&p.slice(3).every(v=>string(v,UUID))}),
  Object.freeze({id:"session-read",role:session,sql:SESSION_READ_SQL,
-  check:p=>p.length===1&&string(p[0],SHA)}),
+  check:p=>p.length===3&&string(p[0],SHA)&&string(p[1],UUID)&&string(p[2],UUID)}),
  Object.freeze({id:"session-revoke",role:session,sql:SESSION_REVOKE_SQL,
-  check:p=>p.length===1&&string(p[0],SHA)}),
+  check:p=>p.length===3&&string(p[0],SHA)&&string(p[1],UUID)&&string(p[2],UUID)}),
  Object.freeze({id:"audit-append",role:audit,sql:IDENTITY_AUDIT_INSERT_SQL,
   check:auditParams})
 ]);

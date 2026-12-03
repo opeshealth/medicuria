@@ -17,12 +17,12 @@ test("M16 browser BFF is authenticated, CSRF protected, and origin pinned",()=>{
  const proxy=read(root+"app/api/referrals/proxy/[...segments]/route.ts");
  const policy=read(root+"lib/referrals/proxy-policy.ts");
  for(const required of ["opsConfig","opsCheckCsrf","opsCheckOrigin","Idempotency-Key",
-   "Cache-Control",'redirect:"error"',"SYNQORIA_REFERRAL_API_ORIGIN"]){
+   "Cache-Control",'redirect:"error"',"MEDICURIA_REFERRAL_API_ORIGIN"]){
   assert.ok(proxy.includes(required),required);
  }
  assert.ok(policy.includes("allowed")||policy.includes("policy"));
  assert.ok(!proxy.includes("localStorage"));
- assert.ok(!proxy.includes("SYNQORIA_PRIVACY_DB_PASSWORD"));
+ assert.ok(!proxy.includes("MEDICURIA_PRIVACY_DB_PASSWORD"));
 });
 test("M16 client consumes live APIs and cannot synthesize operational records",()=>{
  const ui=read(root+"components/referrals/ReferralWorkbench.tsx");

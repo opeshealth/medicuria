@@ -22,7 +22,7 @@ const PAGED=[/^wards\/[^/]+\/tasks$/i,/^encounters\/[^/]+\/tasks$/i,/^my-tasks$/
 
 /** The module gate, evaluated by the BFF before anything else. Both the flag and a well-formed authorization reference are required. */
 export function moduleAuthorized(env:Record<string,string|undefined>):boolean{
- return env.SYNQORIA_M10_ENABLED==="true"&&/^[A-Za-z0-9][A-Za-z0-9._:/#-]{2,127}$/.test((env.SYNQORIA_M10_AUTHORIZATION_REF||"").trim());
+ return env.MEDICURIA_M10_ENABLED==="true"&&/^[A-Za-z0-9][A-Za-z0-9._:/#-]{2,127}$/.test((env.MEDICURIA_M10_AUTHORIZATION_REF||"").trim());
 }
 export function validSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=5&&

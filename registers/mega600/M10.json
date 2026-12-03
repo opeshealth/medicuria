@@ -1,5 +1,5 @@
 {
- "schemaVersion": "synqoria.mega600.module.v1",
+ "schemaVersion": "medicuria.mega600.module.v1",
  "module": "M10",
  "issue": 89,
  "baselineSha": "3eb2894",
@@ -67,9 +67,9 @@
    "status": "partial",
    "rationale": "capabilities come only from the verified bearer; shift linkage uses the M24 feed contract (fail closed); maker-checker on policy activation, plan revision review, task verification and handover acknowledgement. Live P03/OIDC production wiring and professional-registration grants are not implemented",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/nursing/NursingHttpHandler.java",
-    "services/clinical-core/src/main/java/org/synqoria/nursing/ShiftAuthority.java",
-    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingHttpPgIntegrationTest.java"
+    "services/clinical-core/src/main/java/org/medicuria/nursing/NursingHttpHandler.java",
+    "services/clinical-core/src/main/java/org/medicuria/nursing/ShiftAuthority.java",
+    "services/clinical-core/src/it/java/org/medicuria/nursing/NursingHttpPgIntegrationTest.java"
    ],
    "remaining": "P03/OIDC production wiring, nursing privilege codes and the production M24 feed fetcher belong to the integration lead"
   },
@@ -81,9 +81,9 @@
    "evidence": [
     "services/clinical-core/db/migration/V080__m10_nursing_task_policy.sql",
     "services/clinical-core/db/runtime-authority/R081__m10_nursing_care_plans_runtime_scope.sql",
-    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingCarePlanPgIntegrationTest.java",
-    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingTaskPgIntegrationTest.java",
-    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingHandoverPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/nursing/NursingCarePlanPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/nursing/NursingTaskPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/nursing/NursingHandoverPgIntegrationTest.java"
    ],
    "remaining": "exact-head CI result and independent reviewer"
   },
@@ -106,9 +106,9 @@
    "status": "partial",
    "rationale": "command-id replay, optimistic versions, row-lock serialisation, concurrent revision/completion/assignment/acknowledgement/escalation races and the transactional outbox are tested locally; no inbox consumer for M10 events exists and crash-position tests are not written",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingTaskPgIntegrationTest.java",
-    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingHandoverPgIntegrationTest.java",
-    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingCarePlanPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/nursing/NursingTaskPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/nursing/NursingHandoverPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/nursing/NursingCarePlanPgIntegrationTest.java"
    ],
    "remaining": "inbox consumers, crash/response-loss position tests, exact-head CI"
   },
@@ -126,9 +126,9 @@
    "id": "M10-11",
    "title": "Prove M10 code distinct from M03 triage handover service.",
    "status": "partial",
-   "rationale": "M10 lives in its own package org.synqoria.nursing and shares no code or table with the M03 TriageHandoverService (queue to clinician); the handover here is SBAR with receiver acknowledgement",
+   "rationale": "M10 lives in its own package org.medicuria.nursing and shares no code or table with the M03 TriageHandoverService (queue to clinician); the handover here is SBAR with receiver acknowledgement",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/nursing/NursingHandoverJdbc.java"
+    "services/clinical-core/src/main/java/org/medicuria/nursing/NursingHandoverJdbc.java"
    ],
    "remaining": "reviewer confirmation"
   },
@@ -148,7 +148,7 @@
    "status": "partial",
    "rationale": "FHIR CarePlan-shaped content in append-only revisions with goals, activities and review date; the system authors no content and ships no vocabulary (terminology by reference only)",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/nursing/CarePlanJdbc.java",
+    "services/clinical-core/src/main/java/org/medicuria/nursing/CarePlanJdbc.java",
     "services/clinical-core/db/migration/V081__m10_nursing_care_plans.sql"
    ],
    "remaining": "care plan content vocabularies (M30) and review-date scheduling are not supplied"
@@ -159,8 +159,8 @@
    "status": "partial",
    "rationale": "assignment requires the assignee to be on a published M24 shift; only the assignee on shift can record the outcome; ward-lead authority is a capability only",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/nursing/NursingTaskJdbc.java",
-    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingTaskPgIntegrationTest.java"
+    "services/clinical-core/src/main/java/org/medicuria/nursing/NursingTaskJdbc.java",
+    "services/clinical-core/src/it/java/org/medicuria/nursing/NursingTaskPgIntegrationTest.java"
    ],
    "remaining": "ward assignment rules and nursing privilege codes are hospital configuration"
   },
@@ -170,7 +170,7 @@
    "status": "partial",
    "rationale": "completed (PERFORMED/REVIEWED), not done (reason code), cancelled, overdue (computed on the database clock from the snapshotted policy) and escalated (set once, via outbox) are tracked; there is no separate held/on-hold state",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/nursing/NursingTaskJdbc.java",
+    "services/clinical-core/src/main/java/org/medicuria/nursing/NursingTaskJdbc.java",
     "services/clinical-core/db/migration/V082__m10_nursing_tasks.sql"
    ],
    "remaining": "a held/on-hold state if the hospital requires it; the exception reason set is configuration"
@@ -181,9 +181,9 @@
    "status": "partial",
    "rationale": "sender differs from receiver (service and database CHECK), only the designated receiver on a published shift can acknowledge, the decision is a compare-and-set, replay is idempotent",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/nursing/NursingHandoverJdbc.java",
+    "services/clinical-core/src/main/java/org/medicuria/nursing/NursingHandoverJdbc.java",
     "services/clinical-core/db/migration/V083__m10_nursing_handovers.sql",
-    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingHandoverPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/nursing/NursingHandoverPgIntegrationTest.java"
    ],
    "remaining": "downtime/late-entry procedure and absent-receiver rule are hospital decisions"
   },
@@ -213,8 +213,8 @@
    "status": "partial",
    "rationale": "shift linkage is by shift id from the M24 feed and a stale feed refuses; there is no dedicated out-of-order or overnight-boundary scenario test beyond the shift windows",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/nursing/ShiftAuthority.java",
-    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingFoundationTest.java"
+    "services/clinical-core/src/main/java/org/medicuria/nursing/ShiftAuthority.java",
+    "services/clinical-core/src/it/java/org/medicuria/nursing/NursingFoundationTest.java"
    ],
    "remaining": "overnight/out-of-order scenario tests"
   },
@@ -224,8 +224,8 @@
    "status": "partial",
    "rationale": "overdue critical tasks are escalated by the outbox event nursing_task.escalation_required whose payload is PHI-free (ids, category code, due time, authorization reference); there is no direct M37 coupling and no M37 template mapping is built",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/nursing/NursingTaskJdbc.java",
-    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingTaskPgIntegrationTest.java"
+    "services/clinical-core/src/main/java/org/medicuria/nursing/NursingTaskJdbc.java",
+    "services/clinical-core/src/it/java/org/medicuria/nursing/NursingTaskPgIntegrationTest.java"
    ],
    "remaining": "M37 template/recipient mapping for the event"
   },
@@ -255,7 +255,7 @@
    "status": "partial",
    "rationale": "bounded keyset-paged worklists (ward via the M04 read contract, my tasks, awaiting verification, encounter) with server-side overdue",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/nursing/NursingTaskJdbc.java"
+    "services/clinical-core/src/main/java/org/medicuria/nursing/NursingTaskJdbc.java"
    ],
    "remaining": "wider read models only where a gap is approved"
   },
@@ -265,8 +265,8 @@
    "status": "partial",
    "rationale": "typed idempotent commands with closed bodies and negative-case validation for plans, tasks, handovers and policies",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/nursing/NursingHttpHandler.java",
-    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingHttpPgIntegrationTest.java"
+    "services/clinical-core/src/main/java/org/medicuria/nursing/NursingHttpHandler.java",
+    "services/clinical-core/src/it/java/org/medicuria/nursing/NursingHttpPgIntegrationTest.java"
    ],
    "remaining": "reviewer confirmation of the command set"
   },
@@ -276,7 +276,7 @@
    "status": "partial",
    "rationale": "OpenAPI contract with a handler parity test (31 routes, 20 closed request bodies, drift detected); FHIR CarePlan/Task shapes are followed but not exposed as a FHIR REST API",
    "evidence": [
-    "contracts/openapi/synqoria-m10-nursing-v1.json",
+    "contracts/openapi/medicuria-m10-nursing-v1.json",
     "tests/test_m10_nursing_contract.py"
    ],
    "remaining": "a FHIR REST facade is not built"
@@ -310,10 +310,10 @@
    "status": "partial",
    "rationale": "Java 25 / PostgreSQL 18.6 RLS, IDOR, replay and concurrency tests pass locally as a restricted non-owner role; GitHub CI at the exact head is not recorded here",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingTaskPgIntegrationTest.java",
-    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingHandoverPgIntegrationTest.java",
-    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingCarePlanPgIntegrationTest.java",
-    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingHttpPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/nursing/NursingTaskPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/nursing/NursingHandoverPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/nursing/NursingCarePlanPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/nursing/NursingHttpPgIntegrationTest.java"
    ],
    "remaining": "exact-head CI"
   },
@@ -323,8 +323,8 @@
    "status": "partial",
    "rationale": "malformed data, forged scope headers and fields, wrong role, wrong identity, missing authorization (module disabled), stale shift feed and unsafe transitions are refused in tests",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingHttpPgIntegrationTest.java",
-    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingFoundationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/nursing/NursingHttpPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/nursing/NursingFoundationTest.java"
    ],
    "remaining": "reviewer-supplied adversarial cases"
   },

@@ -1,7 +1,7 @@
 {
-  "schemaVersion": "synqoria.navigation-two-claude-dispatch.v1",
+  "schemaVersion": "medicuria.navigation-two-claude-dispatch.v1",
   "created": "2026-11-10",
-  "repo": "exerateanalytical/synqoria",
+  "repo": "Opesware-Technologies/medicuria",
   "mainShaAtCreation": "17c45012452f92b0da160dd74367c426d1085249",
   "intent": "Complete all module navigation and functional task transitions before formal certification, without replacing verified source",
   "ownerPolicy": "exclusive_20_20_no_coding_by_p03_or_codex",
@@ -22,7 +22,7 @@
       "G-S12"
     ],
     "owns": "shared shell navigation contracts, cross-module integration and CI; no domain module",
-    "pr430": "https://github.com/exerateanalytical/synqoria/pull/430",
+    "pr430": "https://github.com/Opesware-Technologies/medicuria/pull/430",
     "required": "P03 owns all shared navigation source changes, reviewer accepts exact-head CI"
   },
   "lanes": {

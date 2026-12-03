@@ -1,0 +1,72 @@
+package org.medicuria.doseadministration;
+
+import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.*;
+import org.medicuria.doseadministration.DoseAdministrationModel.Coded;
+import org.medicuria.medication.M30Content;
+import org.medicuria.safety.ContentPin;
+import org.medicuria.safety.SafetyRefused;
+import org.medicuria.security.TrustedAccessContext;
+
+/**
+ * The three things M09 reads but does not own. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
+ * {@link #unintegrated()} is used whenever the M30 and M36 connections are not configured: every call refuses or answers UNKNOWN. {@link #configured} supplies the real adapters.
+ *
+ * DEPENDENCY ON M08 (orders). dose_id is minted by the order/schedule owner, never by M09 and never at click time; this port is the only way a dose_id enters M09.
+ * The implementation over M08 is MedicationDoseOrderAdapter (contract: docs/program/mega600/M08_DOSE_ISSUANCE_CONTRACT_2026-11-09.md). M09 has no foreign key to the order owner's table.
+ */
+public record DoseAdministrationPorts(DoseOrderPort orders,BedsideVerificationPort bedside,FormularyPort formulary){
+ public DoseAdministrationPorts{Objects.requireNonNull(orders);Objects.requireNonNull(bedside);Objects.requireNonNull(formulary);}
+
+ /** What the order owner states about one dose. alertFlags null means "not known" and refuses; an empty set is an explicit statement that no flag applies. assessedPostRevision is the safety revision the order was last assessed at: null, or a value behind the patient's current revision, refuses as order_review_required. */
+ public record DoseOrder(UUID doseId,UUID patientId,UUID orderId,long orderVersion,String orderStatus,Coded medication,String medicationVersion,String medicationDisplay,BigDecimal doseValue,Coded unit,Coded route,Instant scheduledAt,Set<String> alertFlags,UUID encounterId,Long assessedPostRevision){}
+ public static final String ORDER_ACTIVE="ACTIVE";
+
+ public interface DoseOrderPort {
+  /** Called BEFORE the safety lock, without any lock, to learn which content to read from M30 and M36. Never decides: the locked order must agree with it. */
+  Optional<DoseOrder> readDose(Connection c,TrustedAccessContext a,UUID doseId) throws SQLException;
+  /** Called only AFTER the safety row is locked (architecture 22.1: safety rows, then orders, then dose rows); must lock the order on this same transaction. Empty = not in scope. */
+  Optional<DoseOrder> lockDose(Connection c,TrustedAccessContext a,UUID doseId) throws SQLException;
+  /** Doses scheduled for a patient, for display on M09-S01 only. */
+  List<DoseOrder> dueDoses(Connection c,TrustedAccessContext a,UUID patientId) throws SQLException;
+ }
+ public enum Verdict{MATCH,PATIENT_MISMATCH,PRODUCT_MISMATCH,UNKNOWN}
+ /** Wristband and product scan attestation (M36). UNKNOWN is never a pass. */
+ public interface BedsideVerificationPort {
+  Verdict verify(TrustedAccessContext a,UUID doseId,UUID patientId,String attestationRef,Coded medication);
+  default Verdict verify(TrustedAccessContext a,DoseOrder order,String attestationRef){return verify(a,order.doseId(),order.patientId(),attestationRef,order.medication());}
+  /** True when one scan may verify one dose only. */
+  default boolean scanIsSingleUse(){return false;}
+ }
+ public enum ContentStatus{APPROVED,WITHDRAWN,UNAVAILABLE}
+ /** M30 versioned medication content (hazard H04). UNAVAILABLE is never a pass. */
+ public interface FormularyPort {
+  ContentStatus status(TrustedAccessContext a,Coded medication,String version);
+  default ContentDecision decide(TrustedAccessContext a,Coded medication,String version){return new ContentDecision(status(a,medication,version),List.of());}
+ }
+ /** pins is the M30 content an APPROVED answer relied on. It is stored with the check and the dose record. */
+ public record ContentDecision(ContentStatus status,List<ContentPin> pins){}
+
+ /** The given order source with bedside verification and M30 content unintegrated: every dose is refused at the bedside and content checks until those adapters are reviewed. */
+ public static DoseAdministrationPorts ordersOnly(DoseOrderPort orders){var u=unintegrated();return new DoseAdministrationPorts(orders,u.bedside(),u.formulary());}
+ /** The M30 content and M36 bedside ports together, or neither: with only one of them configured M09 stays as closed as with none. */
+ public static DoseAdministrationPorts configured(DoseOrderPort orders,Optional<M30Content> content,Map<String,String> env,UUID cell,UUID tenant,Clock clock){
+  if(content.isEmpty())return ordersOnly(orders);
+  return M36BedsideVerification.configured(env,content.get(),cell,tenant,clock).map(b->new DoseAdministrationPorts(orders,b,new M30DoseContent(content.get()))).orElseGet(()->ordersOnly(orders));
+ }
+ private static final BedsideVerificationPort NO_BEDSIDE=(a,d,p,r,m)->Verdict.UNKNOWN;
+ private static final FormularyPort NO_FORMULARY=(a,m,v)->ContentStatus.UNAVAILABLE;
+ /** False while either the M36 bedside port or the M30 content port is still the shipped refusing stand-in. DOWNTIME entry is refused until both exist. */
+ public boolean bedsideAndContentIntegrated(){return bedside!=NO_BEDSIDE&&formulary!=NO_FORMULARY;}
+ public static DoseAdministrationPorts unintegrated(){
+  return new DoseAdministrationPorts(new DoseOrderPort(){
+   @Override public Optional<DoseOrder> readDose(Connection c,TrustedAccessContext a,UUID d){throw new SafetyRefused("dose_source_unavailable");}
+   @Override public Optional<DoseOrder> lockDose(Connection c,TrustedAccessContext a,UUID d){throw new SafetyRefused("dose_source_unavailable");}
+   @Override public List<DoseOrder> dueDoses(Connection c,TrustedAccessContext a,UUID p){throw new SafetyRefused("dose_source_unavailable");}
+  },NO_BEDSIDE,NO_FORMULARY);
+ }
+}

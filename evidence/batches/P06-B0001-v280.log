@@ -1,4 +1,5 @@
-COMMAND ["java", "-ea", "-cp", "/tmp/synqoria-v280-classes", "org.synqoria.scheduling.AppointmentWindowTest"]
+Historical transcription. Original Git blob cc7a3b60ffa329af9ea9f35d260a234ecfe3bed4. See evidence/ARCHIVE.md.
+COMMAND ["java", "-ea", "-cp", "/tmp/former-product-v280-classes", "org.former-product.scheduling.AppointmentWindowTest"]
 EXIT_CODE 0
 PASS P06-B0001 8 DST, zone, interval and overlap assertions (unit)
 

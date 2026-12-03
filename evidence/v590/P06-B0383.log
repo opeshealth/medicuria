@@ -1,4 +1,5 @@
-COMMAND: node --test --test-name-pattern=B0383: /mnt/data/synqoria_v59_work/packages/ux-core/tests/triage-v59-presentation-native.test.cjs
+Historical transcription. Original Git blob 6fdb8e52c0f27a6db6fbd547cf332d7fc22b6870. See evidence/ARCHIVE.md.
+COMMAND: node --test --test-name-pattern=B0383: /mnt/data/former-product_v59_work/packages/ux-core/tests/triage-v59-presentation-native.test.cjs
 EXIT_CODE: 0
 TAP version 13
 # Subtest: B0383: workspace returns no protected fields or actions before session verification

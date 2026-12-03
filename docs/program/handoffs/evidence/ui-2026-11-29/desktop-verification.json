@@ -1,7 +1,7 @@
 {
-  "schemaVersion": "synqoria.desktop-workspace-verification.v1",
+  "schemaVersion": "former-product.desktop-workspace-verification.v1",
   "date": "2026-11-29",
-  "repository": "exerateanalytical/synqoria",
+  "repository": "exerateanalytical/former-product",
   "pullRequest": 473,
   "baseMain": "215ba422aeb5a4d447d33738c3e06004d33f5bfd",
   "behaviorCommit": "02e5da1def89923998eda255d91045dd8afcfb26",
@@ -28,7 +28,7 @@
     "loginProbe": "Trusted Windows HTTPS verified on the installed build. See desktop-preview-runtime.json for the measured restoration and seven matching script responses.",
     "certificateReadback": {
       "subject": "web-synthetic.test",
-      "issuer": "SYNQORIA LOCAL TEST CA 2026-11-28",
+      "issuer": "former-product LOCAL TEST CA 2026-11-28",
       "expiresUTCDate": "2027-02-26",
       "dnsNameMatches": true,
       "nativeBrowser": "The existing signed-in Chrome visits used ordinary trust validation.",
@@ -41,9 +41,9 @@
   "localSuite": {
     "command": "node --test --test-concurrency=3 tests/app_shell_web.test.mjs tests/navigation_contract_p03.test.mjs tests/canonical_261_route_registry.test.mjs tests/nav_m05_task_navigation.test.mjs tests/m05_note_commands_web.test.mjs tests/m05_diagnoses_web.test.mjs tests/m05_note_rendering_security.test.mjs tests/m31_template_designer.test.mjs tests/platform_shell_layout.test.mjs tests/m05_note_editor_persistence.test.mjs tests/hr_employment_persistence.test.mjs tests/m31_template_editor_persistence.test.mjs tests/unified_workspace_navigation.test.mjs tests/unified_workspace_home.test.mjs tests/m04_encounter_workspace_navigation.test.mjs tests/m10_nurse_workspace_navigation.test.mjs tests/m11_lab_workspace_navigation.test.mjs tests/m13_pharmacy_workspace.test.mjs tests/m06_lifecycle_web.test.mjs tests/m06_governance_web.test.mjs tests/auth_navigation_recovery.test.mjs tests/m05_to_m06_handoff.test.mjs tests/m18_portal_navigation.test.mjs tests/m18_patient_screens_frontend.test.mjs tests/demo_login.test.mjs tests/login_workspace_ui.test.mjs tests/m20_insurance_web.test.mjs tests/m33_screens_frontend.test.mjs tests/ops001_ui_source.test.cjs",
     "browserSuitesEnabled": [
-      "SYNQORIA_HR_BROWSER_TESTS",
-      "SYNQORIA_M10_BROWSER_TESTS",
-      "SYNQORIA_LOGIN_UI_BROWSER"
+      "former-product_HR_BROWSER_TESTS",
+      "former-product_M10_BROWSER_TESTS",
+      "former-product_LOGIN_UI_BROWSER"
     ],
     "tests": 197,
     "passed": 197,
@@ -180,7 +180,7 @@
       "owner": "Workforce identity, M24 and hospital deployment owners",
       "finding": "M24-S03 and M24-S04 provide roster and privileged HR attendance review. The current attendance contract accepts staff identifiers and times from authorized HR users. An employee self-service contract bound to hospital presence was not identified.",
       "required": "Provide a verified staff-to-employee mapping, assigned shift scope and the hospital's trusted on-site presence mechanism before enabling nurse self check-in and check-out.",
-      "source": "contracts/openapi/synqoria-m24-hr-v1.yaml"
+      "source": "contracts/openapi/former-product-m24-hr-v1.yaml"
     },
     {
       "area": "Historical module-owned navigation runners",
@@ -198,7 +198,7 @@
   ],
   "hostedCI": {
     "acrossBehaviorCommit": "02e5da1def89923998eda255d91045dd8afcfb26",
-    "url": "https://github.com/exerateanalytical/synqoria/actions/runs/46210043881",
+    "url": "https://github.com/exerateanalytical/former-product/actions/runs/46210043881",
     "job": 141181490495,
     "stepsExecuted": 0,
     "reportedConclusion": "failure",
@@ -336,7 +336,7 @@
   },
   "hostedAppRevision": {
     "commit": "7dc982fd57f8a774a94577454b2e7135ee15e73e",
-    "url": "https://github.com/exerateanalytical/synqoria/actions/runs/46218877238",
+    "url": "https://github.com/exerateanalytical/former-product/actions/runs/46218877238",
     "job": 141208968156,
     "stepsExecuted": 0,
     "reportedConclusion": "failure",
@@ -501,7 +501,7 @@
     },
     "bedSelection": {
       "sourceOfAllowedStates": "services/clinical-core/db/migration/V024__m04_ward_bed_occupancy.sql",
-      "sourceOfAssignmentCheck": "services/clinical-core/src/main/java/org/synqoria/facility/BedOccupancyJdbc.java",
+      "sourceOfAssignmentCheck": "services/clinical-core/src/main/java/org/former-product/facility/BedOccupancyJdbc.java",
       "regression": "The previous picker offered a free bed when presented with an unknown service state. The existing PostgreSQL schema defines IN_SERVICE and OUT_OF_SERVICE. Only an in-service bed with a null assignment is offered. An invalid assignment or unrecognized state leaves the list unavailable.",
       "command": "node tests/scoped_note_bed_pickers.browser.mjs",
       "realChromeControlledGroups": 20,
@@ -648,7 +648,7 @@
     },
     "hostedApplicationCheck": {
       "revision": "8897fed43c1110bccedd638e5f71bb1220711bbe",
-      "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46223249013",
+      "run": "https://github.com/exerateanalytical/former-product/actions/runs/46223249013",
       "job": 141222451457,
       "executedSteps": 0,
       "reason": "GitHub Actions budget"
@@ -820,7 +820,7 @@
           "rejected_receipts": 0
         },
         "posture": {
-          "role": "synqoria_operations_runtime",
+          "role": "former-product_operations_runtime",
           "rolsuper": false,
           "rolbypassrls": false,
           "rolinherit": false,
@@ -832,13 +832,13 @@
       }
     },
     "hostedApplicationCheck": {
-      "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46240528600",
+      "run": "https://github.com/exerateanalytical/former-product/actions/runs/46240528600",
       "job": 141276086316,
       "executedSteps": 0,
       "reason": "GitHub reported that the repository Actions budget prevented the job from starting."
     },
     "hostedVerificationCheck": {
-      "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46241793119",
+      "run": "https://github.com/exerateanalytical/former-product/actions/runs/46241793119",
       "job": 141280011367,
       "executedSteps": 0,
       "reason": "GitHub reported that the repository Actions budget prevented the job from starting."
@@ -902,7 +902,7 @@
       "loginProbe": "Default Windows PowerShell HTTPS returned the role chooser in 538 ms.",
       "certificateReadback": {
         "subject": "web-synthetic.test",
-        "issuer": "SYNQORIA LOCAL TEST CA 2026-11-28",
+        "issuer": "former-product LOCAL TEST CA 2026-11-28",
         "expiresUTCDate": "2027-02-26",
         "dnsNameMatches": true,
         "nativeBrowser": "The existing signed-in Chrome visits used ordinary trust validation.",
@@ -931,7 +931,7 @@
       "loginProbe": "Windows PowerShell received HTTP 200 over trusted HTTPS from the installed sign-in page.",
       "certificateReadback": {
         "subject": "web-synthetic.test",
-        "issuer": "SYNQORIA LOCAL TEST CA 2026-11-28",
+        "issuer": "former-product LOCAL TEST CA 2026-11-28",
         "expiresUTCDate": "2027-02-26",
         "dnsNameMatches": true,
         "nativeBrowser": "The existing signed-in Chrome visits used ordinary trust validation.",
@@ -963,7 +963,7 @@
       "loginProbe": "Windows PowerShell received HTTP 200 over trusted HTTPS from the installed sign-in page in 430 ms.",
       "certificateReadback": {
         "subject": "web-synthetic.test",
-        "issuer": "SYNQORIA LOCAL TEST CA 2026-11-28",
+        "issuer": "former-product LOCAL TEST CA 2026-11-28",
         "expiresUTCDate": "2027-02-26",
         "dnsNameMatches": true,
         "nativeBrowser": "The existing signed-in Chrome visits used ordinary trust validation.",
@@ -1026,14 +1026,14 @@
       ],
       "hostedApplicationCheck": {
         "source": "7eeb95652946cb9b017bea5c709d5def6da9abea",
-        "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46224304564",
+        "run": "https://github.com/exerateanalytical/former-product/actions/runs/46224304564",
         "job": 141225782083,
         "executedSteps": 0,
         "reason": "GitHub Actions budget"
       },
       "hostedVerificationCheck": {
         "source": "e0a824e9c0cfea2bfd3b7b1d19727c184b891ce4",
-        "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46224684923",
+        "run": "https://github.com/exerateanalytical/former-product/actions/runs/46224684923",
         "job": 141226968956,
         "executedSteps": 0,
         "reason": "GitHub Actions budget"
@@ -1114,7 +1114,7 @@
       },
       "hostedApplicationCheck": {
         "source": "297e5d2b1fe3e239e6067c619bd431629bd768d3",
-        "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46230990903",
+        "run": "https://github.com/exerateanalytical/former-product/actions/runs/46230990903",
         "job": 141246506769,
         "executedSteps": 0,
         "reason": "GitHub reported that the repository Actions budget prevented this job from starting."
@@ -1217,7 +1217,7 @@
       },
       "hostedApplicationCheck": {
         "source": "30389c4e816aba26c7a4af34099f168f2f639978",
-        "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46233059741",
+        "run": "https://github.com/exerateanalytical/former-product/actions/runs/46233059741",
         "job": 141252949704,
         "executedSteps": 0,
         "reason": "GitHub reported that the Actions budget prevented this job from starting."
@@ -1284,7 +1284,7 @@
       },
       "hostedApplicationCheck": {
         "source": "2e6ba90c33f7193e66d08582149cd58792b4d2ed",
-        "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46235449382",
+        "run": "https://github.com/exerateanalytical/former-product/actions/runs/46235449382",
         "job": 141260338950,
         "executedSteps": 0,
         "reason": "GitHub reported that the Actions budget prevented this job from starting."
@@ -1399,7 +1399,7 @@
       },
       "hostedApplicationCheck": {
         "source": "04ce43272308f9b2f93bc99f1427c281c001f621",
-        "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46237065463",
+        "run": "https://github.com/exerateanalytical/former-product/actions/runs/46237065463",
         "job": 141265333916,
         "executedSteps": 0,
         "reason": "GitHub reported that the Actions budget prevented this job from starting."
@@ -1477,7 +1477,7 @@
       },
       "remaining": "The installed clinical service and doctor grant block scoped note selection. The installation lacks verified patient login and positive referral, analytics and identity integration. Other operations roles, including procurement, stores and facilities, returned an expired-shift refusal. Nurse self-service needs workforce identity binding and a trusted on-site presence source. All write forms and independent hospital acceptance remain open.",
       "hostedApplicationCheck": {
-        "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46239252969",
+        "run": "https://github.com/exerateanalytical/former-product/actions/runs/46239252969",
         "job": 141272108285,
         "executedSteps": 0,
         "reason": "GitHub reported that its Actions budget prevented this job from starting."

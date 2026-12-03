@@ -2,11 +2,11 @@
 -- Built at the product owner direction; source unknown (Issue #71); not independently authorized.
 -- Additive. Config tables stay EMPTY: services and care teams are configured data, never invented.
 BEGIN;
-ALTER TABLE synqoria_portal.config_values DROP CONSTRAINT config_values_kind_check;
-ALTER TABLE synqoria_portal.config_values ADD CONSTRAINT config_values_kind_check
+ALTER TABLE medicuria_portal.config_values DROP CONSTRAINT config_values_kind_check;
+ALTER TABLE medicuria_portal.config_values ADD CONSTRAINT config_values_kind_check
  CHECK(kind IN ('RELATIONSHIP','SCOPE','SERVICE','TEAM'));
 
-CREATE TABLE synqoria_portal.appointment_requests(
+CREATE TABLE medicuria_portal.appointment_requests(
  id uuid PRIMARY KEY,cell_id uuid NOT NULL,facility_id uuid NOT NULL,
  subject_ref uuid NOT NULL,requested_by uuid NOT NULL,
  service_code varchar(64) NOT NULL CHECK(service_code ~ '^[A-Z][A-Z0-9_]{1,63}$'),
@@ -30,9 +30,9 @@ CREATE TABLE synqoria_portal.appointment_requests(
  CHECK(status<>'CHECKED_IN' OR checked_in_at IS NOT NULL),
  CHECK(checkin_opens_at IS NULL OR checkin_closes_at IS NULL OR checkin_closes_at>checkin_opens_at)
 );
-CREATE INDEX m18_appt_subject ON synqoria_portal.appointment_requests(cell_id,facility_id,subject_ref,status,created_at DESC);
+CREATE INDEX m18_appt_subject ON medicuria_portal.appointment_requests(cell_id,facility_id,subject_ref,status,created_at DESC);
 
-CREATE TABLE synqoria_portal.message_threads(
+CREATE TABLE medicuria_portal.message_threads(
  id uuid PRIMARY KEY,cell_id uuid NOT NULL,facility_id uuid NOT NULL,
  subject_ref uuid NOT NULL,opened_by uuid NOT NULL,
  team_code varchar(64) NOT NULL CHECK(team_code ~ '^[A-Z][A-Z0-9_]{1,63}$'),
@@ -43,9 +43,9 @@ CREATE TABLE synqoria_portal.message_threads(
  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  UNIQUE(cell_id,facility_id,id)
 );
-CREATE INDEX m18_thread_subject ON synqoria_portal.message_threads(cell_id,facility_id,subject_ref,last_message_at DESC);
+CREATE INDEX m18_thread_subject ON medicuria_portal.message_threads(cell_id,facility_id,subject_ref,last_message_at DESC);
 
-CREATE TABLE synqoria_portal.messages(
+CREATE TABLE medicuria_portal.messages(
  id uuid PRIMARY KEY,cell_id uuid NOT NULL,facility_id uuid NOT NULL,
  thread_id uuid NOT NULL,sender_kind varchar(8) NOT NULL CHECK(sender_kind IN ('PATIENT','STAFF')),
  sender_id uuid NOT NULL,
@@ -54,11 +54,11 @@ CREATE TABLE synqoria_portal.messages(
  read_at timestamptz,
  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  UNIQUE(cell_id,facility_id,id),
- FOREIGN KEY(cell_id,facility_id,thread_id) REFERENCES synqoria_portal.message_threads(cell_id,facility_id,id)
+ FOREIGN KEY(cell_id,facility_id,thread_id) REFERENCES medicuria_portal.message_threads(cell_id,facility_id,id)
 );
-CREATE INDEX m18_message_thread ON synqoria_portal.messages(cell_id,facility_id,thread_id,created_at);
+CREATE INDEX m18_message_thread ON medicuria_portal.messages(cell_id,facility_id,thread_id,created_at);
 
-CREATE TABLE synqoria_portal.patient_preferences(
+CREATE TABLE medicuria_portal.patient_preferences(
  id uuid PRIMARY KEY,cell_id uuid NOT NULL,facility_id uuid NOT NULL,
  subject_ref uuid NOT NULL,
  language_code varchar(16) NOT NULL CHECK(language_code ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$'),

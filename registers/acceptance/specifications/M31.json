@@ -1,11 +1,11 @@
 {
-  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "schemaVersion": "medicuria.extracted-module-spec.v1",
   "moduleId": "M31",
   "name": "Forms, templates, documents and signatures",
   "owner": "claude_newest",
   "originalRequirementsSource": [
-    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+    "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+    "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
   ],
   "screenIds": [
     "M31-S01",
@@ -21,7 +21,7 @@
       "kind": "domain_lifecycle",
       "description": "template draft → approved → published; document draft → signed → amended; schema version preserved",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 348,
         "verbatim": "| M31 | Forms, templates, documents and signatures | Document governance / core + object storage | A | template draft → approved → published; document draft → signed → amended; schema version preserved |"
       },
@@ -33,7 +33,7 @@
       "kind": "role_scope",
       "description": "Eligible personas: **Template designer; document approver; authorized signer**. Navigation icon: **Files**. Screens: **6**.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 957,
         "verbatim": "Eligible personas: **Template designer; document approver; authorized signer**. Navigation icon: **Files**. Screens: **6**."
       },
@@ -45,7 +45,7 @@
       "kind": "workflow",
       "description": "Workflow: Design, preview, validate, approve and publish template; signed documents preserve original version and amendments.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 959,
         "verbatim": "Workflow: Design, preview, validate, approve and publish template; signed documents preserve original version and amendments."
       },
@@ -57,7 +57,7 @@
       "kind": "screen_fields",
       "description": "Template catalogue: Template, module, locale, version, status and owner",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 963,
         "verbatim": "| M31-S01 | Template catalogue | L | Template, module, locale, version, status and owner | Open template |"
       },
@@ -70,7 +70,7 @@
       "kind": "screen_primary_action",
       "description": "Template catalogue: Open template",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 963,
         "verbatim": "| M31-S01 | Template catalogue | L | Template, module, locale, version, status and owner | Open template |"
       },
@@ -83,7 +83,7 @@
       "kind": "screen_fields",
       "description": "Template editor: Sections, fields, data bindings, validation, layout and language strings",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 964,
         "verbatim": "| M31-S02 | Template editor | F | Sections, fields, data bindings, validation, layout and language strings | Save template draft |"
       },
@@ -96,7 +96,7 @@
       "kind": "screen_primary_action",
       "description": "Template editor: Save template draft",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 964,
         "verbatim": "| M31-S02 | Template editor | F | Sections, fields, data bindings, validation, layout and language strings | Save template draft |"
       },
@@ -109,7 +109,7 @@
       "kind": "screen_fields",
       "description": "Template preview and approval: Desktop mobile print previews, sample data, accessibility and approval",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 965,
         "verbatim": "| M31-S03 | Template preview and approval | X | Desktop mobile print previews, sample data, accessibility and approval | Approve template version |"
       },
@@ -122,7 +122,7 @@
       "kind": "screen_primary_action",
       "description": "Template preview and approval: Approve template version",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 965,
         "verbatim": "| M31-S03 | Template preview and approval | X | Desktop mobile print previews, sample data, accessibility and approval | Approve template version |"
       },
@@ -135,7 +135,7 @@
       "kind": "screen_fields",
       "description": "Document workbench: Template version, patient context, content, attachments and draft status",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 966,
         "verbatim": "| M31-S04 | Document workbench | F | Template version, patient context, content, attachments and draft status | Save document draft |"
       },
@@ -148,7 +148,7 @@
       "kind": "screen_primary_action",
       "description": "Document workbench: Save document draft",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 966,
         "verbatim": "| M31-S04 | Document workbench | F | Template version, patient context, content, attachments and draft status | Save document draft |"
       },
@@ -161,7 +161,7 @@
       "kind": "screen_fields",
       "description": "Document signature and amendment: Final rendered content, signer authority, signature, prior versions and amendment reason",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 967,
         "verbatim": "| M31-S05 | Document signature and amendment | X | Final rendered content, signer authority, signature, prior versions and amendment reason | Sign reviewed document |"
       },
@@ -174,7 +174,7 @@
       "kind": "screen_primary_action",
       "description": "Document signature and amendment: Sign reviewed document",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 967,
         "verbatim": "| M31-S05 | Document signature and amendment | X | Final rendered content, signer authority, signature, prior versions and amendment reason | Sign reviewed document |"
       },
@@ -187,7 +187,7 @@
       "kind": "screen_fields",
       "description": "Document archive and print: Document version, status, access scope, retention and print metadata",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 968,
         "verbatim": "| M31-S06 | Document archive and print | D | Document version, status, access scope, retention and print metadata | Print authorized document |"
       },
@@ -200,7 +200,7 @@
       "kind": "screen_primary_action",
       "description": "Document archive and print: Print authorized document",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 968,
         "verbatim": "| M31-S06 | Document archive and print | D | Document version, status, access scope, retention and print metadata | Print authorized document |"
       },
@@ -213,7 +213,7 @@
       "kind": "cross_module_journey",
       "description": "Privacy disclosure | normal: M32-S01/S02/S03 → M32-S04 → M31-S06 or scoped export | exceptions: Restricted scope, revoked authority or missing evidence returns for review; access and export audit recorded",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1117,
         "verbatim": "| W13 Privacy disclosure | M32-S01/S02/S03 → M32-S04 → M31-S06 or scoped export | Restricted scope, revoked authority or missing evidence returns for review; access and export audit recorded |"
       },
@@ -226,7 +226,7 @@
       "kind": "ux_acceptance",
       "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1193,
         "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
       },
@@ -239,7 +239,7 @@
       "kind": "ux_acceptance",
       "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1194,
         "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
       },
@@ -252,7 +252,7 @@
       "kind": "ux_acceptance",
       "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1195,
         "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
       },
@@ -265,7 +265,7 @@
       "kind": "ux_acceptance",
       "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1196,
         "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
       },
@@ -278,7 +278,7 @@
       "kind": "ux_acceptance",
       "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1197,
         "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
       },
@@ -291,7 +291,7 @@
       "kind": "ux_acceptance",
       "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1198,
         "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
       },
@@ -304,7 +304,7 @@
       "kind": "ux_acceptance",
       "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1199,
         "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
       },
@@ -317,7 +317,7 @@
       "kind": "ux_acceptance",
       "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1200,
         "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
       },
@@ -330,7 +330,7 @@
       "kind": "ux_acceptance",
       "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1201,
         "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
       },
@@ -343,7 +343,7 @@
       "kind": "ux_acceptance",
       "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1202,
         "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
       },
@@ -356,7 +356,7 @@
       "kind": "architecture_rule",
       "description": "M31 stores immutable published template versions, field schema, units, required conditions, localization, render version and approvals. Existing signed records render against their original template/version. Signature records bind signer identity, exact content hash, time and signing policy; a typed name alone is not represented as a cryptographic signature.",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 449,
         "verbatim": "M31 stores immutable published template versions, field schema, units, required conditions, localization, render version and approvals. Existing signed records render against their original template/version. Signature records bind signer identity, exact content hash, time and signing policy; a typed name alone is not represented as a cryptographic signature."
       },

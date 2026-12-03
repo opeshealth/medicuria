@@ -1,7 +1,7 @@
 /**
  * M09 medication administration BFF. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
  * Same shape as the M05 note-command and M07 BFFs: strict allow-list of routes and closed request bodies, origin + content-type + size checks, scope never read from the browser, the
- * staff-session bearer never reaches the browser. Fails closed: 503 module_not_authorized unless SYNQORIA_M09_ENABLED=true AND SYNQORIA_M09_AUTHORIZATION_REF are both configured (checked
+ * staff-session bearer never reaches the browser. Fails closed: 503 module_not_authorized unless MEDICURIA_M09_ENABLED=true AND MEDICURIA_M09_AUTHORIZATION_REF are both configured (checked
  * first, for every route and method); 503 cell_not_integrated until a trusted clinical cell origin is configured. The backend stays authoritative; nothing here supplies clinical content.
  */
 import {admission,validUuid,configuredCellOrigin} from "../clinical-cell.mjs";
@@ -12,7 +12,7 @@ const problem=(status,code)=>reply(status,{status,code});
 const REF=/^[A-Za-z0-9][A-Za-z0-9:/_.\-]{5,255}$/;
 
 export function moduleAuthorized(env=process.env){
- return env?.SYNQORIA_M09_ENABLED==="true"&&typeof env?.SYNQORIA_M09_AUTHORIZATION_REF==="string"&&REF.test(env.SYNQORIA_M09_AUTHORIZATION_REF.trim());
+ return env?.MEDICURIA_M09_ENABLED==="true"&&typeof env?.MEDICURIA_M09_AUTHORIZATION_REF==="string"&&REF.test(env.MEDICURIA_M09_AUTHORIZATION_REF.trim());
 }
 
 const P="/api/v1/clinical";
@@ -128,7 +128,7 @@ export async function handleDoseAdministrationRequest(request,verb,subjectId,bod
  if(spec.method==="POST"){
   let web;
   try{
-   const u=new URL(env.SYNQORIA_WEB_PUBLIC_ORIGIN??url.origin);
+   const u=new URL(env.MEDICURIA_WEB_PUBLIC_ORIGIN??url.origin);
    if(u.username||u.password||u.search||u.hash||u.pathname!=="/"||(u.protocol!=="https:"&&!(u.protocol==="http:"&&["localhost","127.0.0.1"].includes(u.hostname))))return problem(503,"web_origin_not_configured");
    web=u.origin;
   }catch{return problem(503,"web_origin_not_configured");}

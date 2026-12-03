@@ -6,6 +6,7 @@ COPY apps/web/package.json apps/web/package.json
 COPY apps/staff-mobile/package.json apps/staff-mobile/package.json
 COPY apps/patient-mobile/package.json apps/patient-mobile/package.json
 COPY packages/ux-core/package.json packages/ux-core/package.json
+COPY packages/image-size-adapter/package.json packages/image-size-adapter/package.json
 RUN npm ci --ignore-scripts --no-audit --no-fund --workspace apps/web --workspace packages/ux-core --include-workspace-root
 COPY packages/ux-core packages/ux-core
 COPY registers registers

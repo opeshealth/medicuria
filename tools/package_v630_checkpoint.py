@@ -3,10 +3,10 @@
 from pathlib import Path
 import hashlib,json,zipfile
 R=Path(__file__).resolve().parents[1]
-PARENT=Path('/mnt/data/SYNQORIA_v0.62.0_P07_23BATCH_cumulative.zip')
-DEST=Path('/mnt/data/SYNQORIA_v0.63.0_P07_11BATCH_cumulative.zip')
-SUM=Path('/mnt/data/SYNQORIA_v0.63.0_SHA256.txt')
-PROOF=Path('/mnt/data/SYNQORIA_v0.63.0_PACKAGE_VERIFICATION.json')
+PARENT=Path('/mnt/data/MEDICURIA_v0.62.0_P07_23BATCH_cumulative.zip')
+DEST=Path('/mnt/data/MEDICURIA_v0.63.0_P07_11BATCH_cumulative.zip')
+SUM=Path('/mnt/data/MEDICURIA_v0.63.0_SHA256.txt')
+PROOF=Path('/mnt/data/MEDICURIA_v0.63.0_PACKAGE_VERIFICATION.json')
 assert PARENT.is_file(), 'prior cumulative ZIP missing'
 with zipfile.ZipFile(PARENT) as z:
  old=set(z.namelist());previous=json.loads(z.read('manifest.sha256.json'))

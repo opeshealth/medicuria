@@ -23,18 +23,18 @@ When using SEDM's `providerFiles` chart extension, map approved external-store r
 
 | Setting | Required value |
 | --- | --- |
-| `SYNQORIA_KMS_TRANSIT_ENDPOINT` | Exact HTTPS origin of the approved local transit service, with no user information, query or fragment |
-| `SYNQORIA_KMS_TRANSIT_MOUNT` | Optional single-segment transit mount, default `transit` |
-| `SYNQORIA_KMS_TRANSIT_CA_FILE` | Absolute path to the approved PEM CA certificate bundle |
-| `SYNQORIA_KMS_TRANSIT_CLIENT_KEYSTORE_FILE` | Absolute path to a PKCS12 workload mTLS key store |
-| `SYNQORIA_KMS_TRANSIT_CLIENT_PASSWORD_FILE` | Absolute path to the PKCS12 password file |
-| `SYNQORIA_KMS_TRANSIT_TOKEN_FILE` | Absolute path to the scoped provider token file |
-| `SYNQORIA_KMS_TRANSIT_RECEIPTS_FILE` | Absolute path to immutable versioned encrypted-DEK receipts |
-| `SYNQORIA_KMS_TRANSIT_PROJECTED_ROOT` | Optional explicitly approved Linux Kubernetes Secret-volume mount root |
+| `MEDICURIA_KMS_TRANSIT_ENDPOINT` | Exact HTTPS origin of the approved local transit service, with no user information, query or fragment |
+| `MEDICURIA_KMS_TRANSIT_MOUNT` | Optional single-segment transit mount, default `transit` |
+| `MEDICURIA_KMS_TRANSIT_CA_FILE` | Absolute path to the approved PEM CA certificate bundle |
+| `MEDICURIA_KMS_TRANSIT_CLIENT_KEYSTORE_FILE` | Absolute path to a PKCS12 workload mTLS key store |
+| `MEDICURIA_KMS_TRANSIT_CLIENT_PASSWORD_FILE` | Absolute path to the PKCS12 password file |
+| `MEDICURIA_KMS_TRANSIT_TOKEN_FILE` | Absolute path to the scoped provider token file |
+| `MEDICURIA_KMS_TRANSIT_RECEIPTS_FILE` | Absolute path to immutable versioned encrypted-DEK receipts |
+| `MEDICURIA_KMS_TRANSIT_PROJECTED_ROOT` | Optional explicitly approved Linux Kubernetes Secret-volume mount root |
 
 Files must be bounded, regular, non-symlink files. POSIX permissions must exclude group and other access. Windows explicit access grants must be limited to the file owner. The deployment must enforce equivalent parent-directory custody. Do not include private keys, tokens, key-store passwords, plaintext DEKs or receipt files in source-control archives or support bundles.
 
-Kubernetes projected Secret volumes are a separate explicit custody mode. Set `SYNQORIA_KMS_TRANSIT_PROJECTED_ROOT` to the approved read-only mounted Secret directory. References must remain lexically and after real-path resolution inside that mount. Payloads and ancestors must be Linux UID0-owned with no group/other write access. Payloads must have no owner-write or other-read permission, permitting `0440` with the application's authorized `fsGroup`. This permits kubelet's atomic `..data` symlinks without admitting arbitrary symlinks or group-writable credential files. Mount the whole Secret volume, avoiding `subPath`, so token re-reading observes projected rotation. The adapter re-loads TLS material and receipts only at provider construction; those changes require a reviewed application restart.
+Kubernetes projected Secret volumes are a separate explicit custody mode. Set `MEDICURIA_KMS_TRANSIT_PROJECTED_ROOT` to the approved read-only mounted Secret directory. References must remain lexically and after real-path resolution inside that mount. Payloads and ancestors must be Linux UID0-owned with no group/other write access. Payloads must have no owner-write or other-read permission, permitting `0440` with the application's authorized `fsGroup`. This permits kubelet's atomic `..data` symlinks without admitting arbitrary symlinks or group-writable credential files. Mount the whole Secret volume, avoiding `subPath`, so token re-reading observes projected rotation. The adapter re-loads TLS material and receipts only at provider construction; those changes require a reviewed application restart.
 
 The receipt format is UTF-8, one exact application key ID per line. Blank lines and lines beginning `#` are ignored. Duplicate IDs and malformed entries are refused.
 

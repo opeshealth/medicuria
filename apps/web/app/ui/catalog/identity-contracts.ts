@@ -1,4 +1,4 @@
-/** SYNQORIA UI v1.1: screen-specific identity/registration design contracts.
+/** Medicuria UI v1.1: screen-specific identity/registration design contracts.
  * All fields are unapproved specimens until domain, terminology and permission review.
  * These contracts must never be interpreted as approval to collect real credentials or PHI.
  */

@@ -6,7 +6,7 @@
   "results": [
     {
       "batch": "P05-B0048",
-      "command": "java -ea -cp /tmp/synqoria-v24-classes org.synqoria.registration.V240ReviewIntegrationTest P05-B0048",
+      "command": "java -ea -cp /tmp/former-product-v24-classes org.former-product.registration.V240ReviewIntegrationTest P05-B0048",
       "exit_code": 0,
       "verified": true,
       "stdout": "PASS P05-B0048 9 assertions; no live DB/OIDC/clinical release",
@@ -15,7 +15,7 @@
     },
     {
       "batch": "P05-B0049",
-      "command": "java -ea -cp /tmp/synqoria-v24-classes org.synqoria.registration.V240ReviewIntegrationTest P05-B0049",
+      "command": "java -ea -cp /tmp/former-product-v24-classes org.former-product.registration.V240ReviewIntegrationTest P05-B0049",
       "exit_code": 0,
       "verified": true,
       "stdout": "PASS P05-B0049 7 assertions; no live DB/OIDC/clinical release",
@@ -24,7 +24,7 @@
     },
     {
       "batch": "P05-B0050",
-      "command": "java -ea -cp /tmp/synqoria-v24-classes org.synqoria.registration.V240ReviewIntegrationTest P05-B0050",
+      "command": "java -ea -cp /tmp/former-product-v24-classes org.former-product.registration.V240ReviewIntegrationTest P05-B0050",
       "exit_code": 0,
       "verified": true,
       "stdout": "PASS P05-B0050 6 assertions; no live DB/OIDC/clinical release",
@@ -33,7 +33,7 @@
     },
     {
       "batch": "P05-B0051",
-      "command": "java -ea -cp /tmp/synqoria-v24-classes org.synqoria.registration.V240ReviewIntegrationTest P05-B0051",
+      "command": "java -ea -cp /tmp/former-product-v24-classes org.former-product.registration.V240ReviewIntegrationTest P05-B0051",
       "exit_code": 0,
       "verified": true,
       "stdout": "PASS P05-B0051 6 assertions; no live DB/OIDC/clinical release",
@@ -42,7 +42,7 @@
     },
     {
       "batch": "P05-B0052",
-      "command": "java -ea -cp /tmp/synqoria-v24-classes org.synqoria.registration.V240ReviewIntegrationTest P05-B0052",
+      "command": "java -ea -cp /tmp/former-product-v24-classes org.former-product.registration.V240ReviewIntegrationTest P05-B0052",
       "exit_code": 0,
       "verified": true,
       "stdout": "PASS P05-B0052 7 assertions; no live DB/OIDC/clinical release",

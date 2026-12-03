@@ -1,5 +1,5 @@
 server:
-  port: ${SYNQORIA_NUTRITION_PORT:8095}
+  port: ${MEDICURIA_NUTRITION_PORT:8095}
   error:
     include-message: never
     include-stacktrace: never
@@ -7,14 +7,14 @@ server:
   max-http-request-header-size: 16KB
 spring:
   application:
-    name: synqoria-nutrition-core
+    name: medicuria-nutrition-core
   jackson:
     deserialization:
       fail-on-unknown-properties: true
   datasource:
-    url: ${SYNQORIA_NUTRITION_JDBC_URL}
-    username: ${SYNQORIA_NUTRITION_DB_USERNAME}
-    password: ${SYNQORIA_NUTRITION_DB_PASSWORD}
+    url: ${MEDICURIA_NUTRITION_JDBC_URL}
+    username: ${MEDICURIA_NUTRITION_DB_USERNAME}
+    password: ${MEDICURIA_NUTRITION_DB_PASSWORD}
     hikari:
       maximum-pool-size: 8
       minimum-idle: 0
@@ -22,11 +22,11 @@ spring:
   sql:
     init:
       mode: never
-synqoria:
+medicuria:
   nutrition:
-    issuer: ${SYNQORIA_NUTRITION_OIDC_ISSUER}
-    audience: ${SYNQORIA_NUTRITION_OIDC_AUDIENCE}
-    db-runtime-role: ${SYNQORIA_NUTRITION_DB_RUNTIME_ROLE:synqoria_nutrition_runtime}
-    allergy-max-age-hours: ${SYNQORIA_NUTRITION_ALLERGY_MAX_AGE_HOURS}
-    meal-window-minutes: ${SYNQORIA_NUTRITION_MEAL_WINDOW_MINUTES}
-    facility-zone: ${SYNQORIA_NUTRITION_FACILITY_ZONE:UTC}
+    issuer: ${MEDICURIA_NUTRITION_OIDC_ISSUER}
+    audience: ${MEDICURIA_NUTRITION_OIDC_AUDIENCE}
+    db-runtime-role: ${MEDICURIA_NUTRITION_DB_RUNTIME_ROLE:medicuria_nutrition_runtime}
+    allergy-max-age-hours: ${MEDICURIA_NUTRITION_ALLERGY_MAX_AGE_HOURS}
+    meal-window-minutes: ${MEDICURIA_NUTRITION_MEAL_WINDOW_MINUTES}
+    facility-zone: ${MEDICURIA_NUTRITION_FACILITY_ZONE:UTC}

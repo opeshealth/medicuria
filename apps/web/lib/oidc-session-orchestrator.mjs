@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0035 — explicit, ordered, server-only staff-login pipeline.
+ * Medicuria P03-B0035 — explicit, ordered, server-only staff-login pipeline.
  *
  * STEP 1: consume one-use PKCE authorization state.
  * STEP 2: exchange code and cryptographically verify OIDC ID/access tokens.

@@ -77,7 +77,7 @@ export function sectionPayload(section: Section, status: ManagerStatus | null, i
 }
 
 export const exampleDeployment = {
-  apiVersion: "deployment.synqoria.io/v1",
+  apiVersion: "deployment.medicuria.io/v1",
   kind: "HospitalDeployment",
   metadata: {name: "hospital-installation"},
   spec: {
@@ -90,6 +90,6 @@ export const exampleDeployment = {
     backups: {enabled: true, continuousWalArchiving: true, encryptionRequired: true, restoreVerificationRequired: true, destinationRef: "secret://hospital/backups"},
     observability: {metricsEnabled: true, alertingEnabled: true, auditEnabled: true},
     release: {channel: "stable", requireSignedArtifacts: true, clinicalReleaseAuthorized: false, manifestSHA256: ""},
-    installation: {namespace: "synqoria", context: "", valuesFile: "", valuesSHA256: ""}
+    installation: {namespace: "medicuria", context: "", valuesFile: "", valuesSHA256: ""}
   }
 };

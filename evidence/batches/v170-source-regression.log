@@ -1,5 +1,6 @@
+Historical transcription. Original Git blob 68a961212a8320c6c01d7cdc08b88884e719214c. See evidence/ARCHIVE.md.
 
-> synqoria@0.16.0 check:source
+> former-product@0.16.0 check:source
 > node tests/test_tsx_syntax.cjs && python tests/test_shell_sources.py && python tests/test_source_safety.py && python tests/test_locked_mobile_shells.py
 
 PASS: 4 TSX syntax-only parses; NO dependency/type/native build assertions

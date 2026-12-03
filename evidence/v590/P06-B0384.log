@@ -1,4 +1,5 @@
-COMMAND: node --test --test-name-pattern=B0384: /mnt/data/synqoria_v59_work/packages/ux-core/tests/triage-v59-presentation-native.test.cjs
+Historical transcription. Original Git blob e859111df7176535fbc2f3652b59d6c91f4e77e0. See evidence/ARCHIVE.md.
+COMMAND: node --test --test-name-pattern=B0384: /mnt/data/former-product_v59_work/packages/ux-core/tests/triage-v59-presentation-native.test.cjs
 EXIT_CODE: 0
 TAP version 13
 # Subtest: B0384: native session remains locked when app foregrounds, until verified lease is supplied

@@ -1,4 +1,4 @@
--- SYNQORIA V100 - M12 imaging: GOVERNED CONFIGURATION (screening protocols, report templates, critical-finding definitions). DARK GATED BUILD, Issue #71.
+-- MEDICURIA V100 - M12 imaging: GOVERNED CONFIGURATION (screening protocols, report templates, critical-finding definitions). DARK GATED BUILD, Issue #71.
 -- The table ships EMPTY and no clinical content is authored here: the clinical authority supplies content through maker-checker (drafted_by <> approved_by,
 -- enforced by CHECK and trigger, not only by the service). A version is immutable once inserted; activation retires the previous version, nothing is deleted.
 -- With no ACTIVE row the module refuses to act (imaging_requests / report versions cannot be inserted without one). Additive; authority-free (policies/grants: R100).

@@ -1,4 +1,5 @@
-command=["java", "-ea", "-cp", ".v630-classes", "org.synqoria.longitudinal.LongitudinalOutboxDeliveryTest", "all"]
+Historical transcription. Original Git blob f4351fff0e5a1307fd349a062ff3ebf2c816cd0c. See evidence/ARCHIVE.md.
+command=["java", "-ea", "-cp", ".v630-classes", "org.former-product.longitudinal.LongitudinalOutboxDeliveryTest", "all"]
 exit_code=0
 PASS outbox all 65 assertions (synthetic store)
 

@@ -1,4 +1,4 @@
-name: SYNQORIA hospital document template contracts and Next build
+name: Medicuria hospital document template contracts and Next build
 on:
   push:
     branches: [main, work/hospital-document-templates-2026-11-05]
@@ -9,6 +9,9 @@ on:
       - "tests/hospital_documents_*.mjs"
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   documents-build:
     runs-on: ubuntu-latest

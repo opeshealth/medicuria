@@ -1,0 +1,174 @@
+{{- $root := . -}}
+{{- $v := .Values.web -}}
+{{- $name := "web" -}}
+{{- $selector := dict "root" $root "name" $name -}}
+{{- $secretName := printf "%s-web" (include "medicuria.name" $root) -}}
+{{- $reg := include "medicuria.registry" . | fromYaml -}}
+{{- $origin := printf "https://%s" (required "web.host is required" $v.host) -}}
+{{- $identity := $v.identity -}}
+{{- $items := list -}}
+{{- if $v.opsOidc.clientId -}}{{- $items = append $items (dict "key" "ops-oidc-client-secret" "remote" "web/ops-oidc-client-secret") -}}{{- end -}}
+{{- $identitySecrets := dict "MEDICURIA_OIDC_CLIENT_SECRET" "oidc-client-secret" "MEDICURIA_OIDC_FLOW_KEY" "oidc-flow-key" "MEDICURIA_STAFF_COOKIE_KEY" "staff-cookie-key" "MEDICURIA_STAFF_TOKEN_WRAP_KEY" "staff-token-wrap-key" "MEDICURIA_IDENTITY_AUDIT_PEPPER" "identity-audit-pepper" "MEDICURIA_IDENTITY_REPLAY_DSN" "identity-replay-dsn" "MEDICURIA_IDENTITY_SESSION_DSN" "identity-session-dsn" "MEDICURIA_IDENTITY_AUDIT_DSN" "identity-audit-dsn" "MEDICURIA_IDENTITY_DB_CA_PEM" "identity-db-ca-pem" "MEDICURIA_OIDC_JWKS_JSON" "oidc-jwks-json" "MEDICURIA_ROLE_POLICY_JSON" "role-policy-json" -}}
+{{- if $identity.enabled -}}{{- range $env, $key := $identitySecrets -}}{{- $items = append $items (dict "key" $key "remote" (printf "web/%s" $key)) -}}{{- end -}}{{- end -}}
+{{- $allGates := list "M07" "M08" "M09" "M10" "M11" "M12" "M13" "M14" "M15" "M17" "M18" "M19" "M20" "M36" -}}
+{{- if $items }}
+---
+{{ include "medicuria.externalSecret" (dict "root" $root "name" $secretName "items" $items) }}
+{{- end }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $secretName }}
+  labels: {{- include "medicuria.labels" $selector | nindent 4 }}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  labels: {{- include "medicuria.labels" $selector | nindent 4 }}
+spec:
+  selector: {{- include "medicuria.selector" $selector | nindent 4 }}
+  ports:
+    - {name: http, port: 3000, targetPort: http}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  labels: {{- include "medicuria.labels" $selector | nindent 4 }}
+spec:
+  replicas: {{ $v.replicas }}
+  selector:
+    matchLabels: {{- include "medicuria.selector" $selector | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "medicuria.labels" $selector | nindent 8 }}
+    spec:
+      serviceAccountName: {{ $secretName }}
+      automountServiceAccountToken: false
+      securityContext: {{- include "medicuria.podSecurity" 1000 | nindent 8 }}
+      containers:
+        - name: web
+          image: {{ include "medicuria.image" (dict "name" "web" "image" $v.image) }}
+          imagePullPolicy: IfNotPresent
+          securityContext: {{- include "medicuria.containerSecurity" . | nindent 12 }}
+          ports:
+            - {name: http, containerPort: 3000}
+          # There is no switch here for MEDICURIA_ALLOW_DEMO_SESSIONS, MEDICURIA_ALLOW_LEGACY_STAFF_COOKIE or MEDICURIA_ALLOW_UNVERIFIED_STAFF, and the values schema rejects unknown keys.
+          env:
+            - {name: MEDICURIA_RUNTIME_MODE, value: production}
+            - {name: MEDICURIA_WEB_PUBLIC_ORIGIN, value: {{ $origin | quote }}}
+            - {name: MEDICURIA_OPS_WEB_ORIGIN, value: {{ $origin | quote }}}
+            - {name: MEDICURIA_REQUIRE_PATIENT_DISCLOSURE, value: "1"}
+            - {name: MEDICURIA_REQUIRE_ENCOUNTER_DISCLOSURE, value: "1"}
+            - {name: MEDICURIA_REQUIRE_UPSTREAM_NO_STORE, value: "1"}
+            - name: MEDICURIA_CLINICAL_API_ORIGIN
+              value: {{ printf "https://%s" (required "clinicalCore.host is required" $root.Values.clinicalCore.host) | quote }}
+            - name: MEDICURIA_CLINICAL_OIDC_AUDIENCE
+              value: {{ required "clinicalCore.oidcAudience is required" $root.Values.clinicalCore.oidcAudience | quote }}
+            {{- range $svc := keys $reg | sortAlpha }}
+            {{- $f := index $reg $svc }}
+            {{- $s := index $root.Values.services $svc }}
+            {{- if $s.enabled }}
+            - name: MEDICURIA_{{ $f.prefix }}_API_ORIGIN
+              value: {{ printf "https://%s" (required (printf "services.%s.host is required" $svc) $s.host) | quote }}
+            - name: MEDICURIA_{{ $f.prefix }}_OIDC_AUDIENCE
+              value: {{ $s.oidcAudience | quote }}
+            {{- end }}
+            {{- end }}
+            {{- if $root.Values.imaging.pacs.enabled }}
+            - {name: MEDICURIA_M12_PACS_VIEWER_ORIGIN, value: {{ regexFind "^https://[^/]+" $root.Values.imaging.pacs.viewerUrl | quote }}}
+            {{- end }}
+            {{- if $v.opsOidc.clientId }}
+            - name: MEDICURIA_OPS_OIDC_ISSUER
+              value: {{ $root.Values.oidc.issuer | quote }}
+            - name: MEDICURIA_OPS_OIDC_CLIENT_ID
+              value: {{ $v.opsOidc.clientId | quote }}
+            - name: MEDICURIA_OPS_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef: {name: {{ $secretName }}, key: ops-oidc-client-secret}
+            {{- end }}
+            {{- if $identity.enabled }}
+            - {name: MEDICURIA_IDENTITY_BOOTSTRAP_ENABLED, value: "1"}
+            - {name: MEDICURIA_REQUIRE_OPAQUE_STAFF_SESSION, value: "1"}
+            - {name: MEDICURIA_REQUIRE_CLINICAL_SAME_ORIGIN, value: "1"}
+            - {name: MEDICURIA_AUDIT_DENIED_PATIENT_DISCLOSURE, value: "1"}
+            - {name: MEDICURIA_AUDIT_DENIED_ENCOUNTER_DISCLOSURE, value: "1"}
+            - {name: MEDICURIA_PUBLIC_ORIGIN, value: {{ printf "%s/" $origin | quote }}}
+            - {name: MEDICURIA_WORKFORCE_ORIGIN, value: {{ printf "%s/" $origin | quote }}}
+            - name: MEDICURIA_TRUSTED_CELL_ORIGIN
+              value: {{ required "web.identity.trustedCellOrigin is required" $identity.trustedCellOrigin | quote }}
+            - name: MEDICURIA_CELL_ID
+              value: {{ required "cell.id is required" $root.Values.cell.id | quote }}
+            - name: MEDICURIA_EXPECTED_TENANT_ID
+              value: {{ required "cell.tenantId is required" $root.Values.cell.tenantId | quote }}
+            - name: MEDICURIA_EXPECTED_FACILITY_ID
+              value: {{ required "cell.facilityId is required" $root.Values.cell.facilityId | quote }}
+            - name: MEDICURIA_OIDC_ISSUER
+              value: {{ $root.Values.oidc.issuer | quote }}
+            - name: MEDICURIA_OIDC_AUTHORIZATION_ENDPOINT
+              value: {{ required "web.identity.authorizationEndpoint is required" $identity.authorizationEndpoint | quote }}
+            - name: MEDICURIA_OIDC_TOKEN_ENDPOINT
+              value: {{ required "web.identity.tokenEndpoint is required" $identity.tokenEndpoint | quote }}
+            - name: MEDICURIA_OIDC_INTROSPECTION_ENDPOINT
+              value: {{ required "web.identity.introspectionEndpoint is required" $identity.introspectionEndpoint | quote }}
+            - name: MEDICURIA_OIDC_CLIENT_ID
+              value: {{ required "web.identity.clientId is required" $identity.clientId | quote }}
+            - name: MEDICURIA_OIDC_API_AUDIENCE
+              value: {{ required "web.identity.apiAudience is required" $identity.apiAudience | quote }}
+            - name: MEDICURIA_OIDC_REDIRECT_URI
+              value: {{ required "web.identity.redirectUri is required" $identity.redirectUri | quote }}
+            - name: MEDICURIA_OIDC_MAX_LOGIN_AGE_SECONDS
+              value: {{ required "oidc.maxLoginAgeSeconds is required; it has no default" $root.Values.oidc.maxLoginAgeSeconds | quote }}
+            {{- range $env, $key := $identitySecrets }}
+            - name: {{ $env }}
+              valueFrom:
+                secretKeyRef: {name: {{ $secretName }}, key: {{ $key }}}
+            {{- end }}
+            {{- end }}
+            {{- include "medicuria.gateEnv" (dict "root" $root "gates" $allGates) | nindent 12 }}
+          startupProbe:
+            httpGet: {path: /, port: http}
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: {path: /, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 20
+          resources: {{- toYaml $v.resources | nindent 12 }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            - {name: next-cache, mountPath: /app/apps/web/.next/cache}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 256Mi}
+        - name: next-cache
+          emptyDir: {sizeLimit: 512Mi}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: web
+  labels: {{- include "medicuria.labels" $selector | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "medicuria.selector" $selector | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: {{- include "medicuria.edgePeer" $root | nindent 8 }}
+      ports:
+        - {protocol: TCP, port: 3000}
+  egress:
+    {{- include "medicuria.dnsEgress" $root | nindent 4 }}
+    {{- include "medicuria.cidrEgress" (dict "cidrs" $root.Values.oidc.cidrs "port" 443) | nindent 4 }}
+    {{- if $identity.enabled }}
+    {{- include "medicuria.cidrEgress" (dict "cidrs" $root.Values.database.cidrs "port" $root.Values.database.port) | nindent 4 }}
+    {{- end }}
+    - to: {{- include "medicuria.edgePeer" $root | nindent 8 }}
+      ports:
+        - {protocol: TCP, port: 443}

@@ -1,7 +1,7 @@
 /**
- * SYNQORIA P03-B0046: bounded, isolated expired-session janitor.
+ * Medicuria P03-B0046: bounded, isolated expired-session janitor.
  *
- * The injected SQL client must use synqoria_staff_session_janitor only.
+ * The injected SQL client must use medicuria_staff_session_janitor only.
  * It cannot read ciphertext or active staff tickets under forced RLS.
  * No runtime grant is acquired and no patient/PHI operations are performed.
  */
@@ -12,10 +12,10 @@ export class StaffJanitorError extends Error{
 const deny=()=>{throw new StaffJanitorError();};
 export const STAFF_SESSION_SWEEP_SQL=
  "WITH doomed AS ("+
- "SELECT session_digest FROM synqoria_identity.staff_sessions "+
+ "SELECT session_digest FROM medicuria_identity.staff_sessions "+
  "WHERE expires_at <= clock_timestamp() "+
  "ORDER BY expires_at,session_digest LIMIT $1"+
- ") DELETE FROM synqoria_identity.staff_sessions AS s USING doomed "+
+ ") DELETE FROM medicuria_identity.staff_sessions AS s USING doomed "+
  "WHERE s.session_digest=doomed.session_digest "+
  "RETURNING s.session_digest";
 

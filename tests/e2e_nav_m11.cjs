@@ -3,15 +3,15 @@
 // Drives system Chrome through deploy/synthetic (compose.yaml + compose.e2e.yaml). Each case reports exactly one of
 // PASS, NOT_VERIFIED, BROKEN or BLOCKED. A case that could not run is never a PASS. No clinical, security or acceptance claim is made.
 // No patient data is put in URLs or logs: only screen IDs and HTTP statuses are logged.
-// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, SYNQORIA_SYNTHETIC_WEB_PORT (13443), SYNQORIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT
+// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, MEDICURIA_SYNTHETIC_WEB_PORT (13443), MEDICURIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT
 const path = require("node:path");
 const fs = require("node:fs");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
 
 const MODULE = "M11";
 const PERSONA = "labtech";
-const WEB_PORT = process.env.SYNQORIA_SYNTHETIC_WEB_PORT || "13443";
-const OIDC_PORT = process.env.SYNQORIA_SYNTHETIC_OIDC_PORT || "13444";
+const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
+const OIDC_PORT = process.env.MEDICURIA_SYNTHETIC_OIDC_PORT || "13444";
 const WEB = `https://web-synthetic.test:${WEB_PORT}`;
 const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const OUT = process.env.E2E_OUT || path.join(process.cwd(), "e2e-nav-m11-results");
@@ -51,6 +51,14 @@ async function setShellLang(page, lang) {
   await btn.click();
   await page.waitForFunction(l => document.documentElement.lang === l, lang, { timeout: 10000 });
 }
+// Each workspace lists its own tasks above the page content; the sidebar lists work areas only.
+async function openTask(page, screen) {
+  const tasks = page.locator("nav:has(> details)", { has: page.locator(`a[href="${mod.screens[0].route}"]`) }).filter({ has: page.locator(`a[href="${mod.screens[1].route}"]`) });
+  const link = tasks.locator(`a[href="${screen.route}"]`);
+  await link.waitFor({ state: "attached", timeout: 15000 });
+  if (!(await link.isVisible())) await tasks.locator("summary").click();
+  await link.click();
+}
 async function assertRealScreen(page, screen) {
   const real = page.locator(`[data-real-screen-id="${screen.id}"]`);
   const placeholder = page.locator(`[data-domain-state="unintegrated"]`);
@@ -86,11 +94,14 @@ async function screenCases(ctx, screen, lang) {
     await check(screen.id, lang, "click group>module>screen", async () => {
       await page.goto(WEB + "/workforce", { waitUntil: "domcontentloaded" });
       await setShellLang(page, lang);
-      const section = page.locator("#app-sidebar section", { has: page.locator("h2", { hasText: group[lang] }) });
-      if (!(await section.count())) throw new Error(`group "${group[lang]}" missing from the sidebar`);
-      const details = section.locator("details", { has: page.locator("summary", { hasText: mod[lang] }) }).first();
-      await details.locator("summary").click();
-      await details.locator(`a[href="${screen.route}"]`).click();
+      const area = page.locator("#app-sidebar").getByRole("link", { name: group[lang], exact: true });
+      await area.waitFor({ timeout: 15000 }).catch(() => { throw new Error(`work area "${group[lang]}" missing from the sidebar`); });
+      await area.click();
+      const workspaces = page.locator(`nav[aria-label="${lang === "fr" ? "Espaces dans " + group.fr : "Workspaces in " + group.en}"]`);
+      await workspaces.locator("summary").click();
+      await workspaces.getByRole("link", { name: mod[lang], exact: true }).click();
+      await page.waitForURL(u => mod.screens.some(s => stripHash(s.route) === u.pathname), { timeout: 15000 });
+      await openTask(page, screen);
       await page.waitForURL(u => u.pathname === stripHash(screen.route), { timeout: 15000 });
       await assertRealScreen(page, screen);
       await assertActive(page, screen, lang);
@@ -108,7 +119,7 @@ async function screenCases(ctx, screen, lang) {
     });
     await check(screen.id, lang, "back/forward", async () => {
       const other = mod.screens.find(s => s.id !== screen.id);
-      await page.locator(`#app-sidebar a[href="${other.route}"]`).click();
+      await openTask(page, other);
       await page.waitForURL(u => u.pathname === stripHash(other.route), { timeout: 15000 });
       await page.goBack({ waitUntil: "domcontentloaded" });
       if (new URL(page.url()).pathname !== stripHash(screen.route)) throw new Error("Back did not return to the screen");
@@ -148,7 +159,7 @@ async function screenCases(ctx, screen, lang) {
       await ctx.clearCookies();
       await page.reload({ waitUntil: "domcontentloaded" });
       await page.waitForTimeout(800);
-      const signed = await page.locator('header a[href="/api/operations/auth/start"]').count();
+      const signed = await page.locator('header a[href="/login"]').count();
       if (!signed) throw new Error("after the session cookie is gone the shell still shows a signed-in state");
       const statusRes = await apiGet(page, WEB + "/api/operations/auth/session");
       if (statusRes.status === 200 && statusRes.body && statusRes.body.signedIn === true) throw new Error("session endpoint still reports signed in");
@@ -176,7 +187,7 @@ async function unsignedCase(browser, screen) {
   await check(screen.id, "en", "unsigned deep link", async () => {
     await page.goto(WEB + screen.route, { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(800);
-    if (!(await page.locator('header a[href="/api/operations/auth/start"]').count())) throw new Error("unsigned visitor is not offered sign-in");
+    if (!(await page.locator('header a[href="/login"]').count())) throw new Error("unsigned visitor is not offered sign-in");
     if (await page.locator('main[data-real-screen-id] table tbody tr').count()) throw new Error("unsigned visitor sees laboratory rows");
     const api = await apiGet(page, WEB + "/api/lab/proxy/worklist");
     if (api.status === 200) throw new Error("laboratory proxy answered 200 to an unsigned request");

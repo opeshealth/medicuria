@@ -6,7 +6,7 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 const require=createRequire(import.meta.url),root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const playwright=require(process.env.PLAYWRIGHT_CORE_PATH||"playwright-core"),webpack=require("next/dist/compiled/webpack/webpack").webpack;
-const temporary=await mkdtemp(path.join(tmpdir(),"synqoria-operations-editability-"));
+const temporary=await mkdtemp(path.join(tmpdir(),"medicuria-operations-editability-"));
 const reactRoot=path.dirname(require.resolve("react/package.json",{paths:[path.join(root,"apps/web")]})),reactDomRoot=path.dirname(require.resolve("react-dom/package.json",{paths:[path.join(root,"apps/web")]}));
 let browser,assertions=0;const errors=[];
 try{
@@ -42,7 +42,7 @@ try{
     const balances=balancesByItem.get(id)??[];
     const previous=balances.find(row=>row.lot===body.lot&&row.bin===body.bin);
     const onHand=(previous?.onHand??0)+body.quantity;
-    const balance={lot:body.lot,bin:body.bin,onHand,reserved:0,available:onHand,version:(previous?.version??0)+1};
+    const balance={lot:body.lot,bin:body.bin,onHand,reserved:0,held:0,available:onHand,version:(previous?.version??0)+1};
     balancesByItem.set(id,[...balances.filter(row=>row!==previous),balance]);
     records[records.indexOf(item)]={...item,version:item.version+1};
     await answer(route,200,balance);
@@ -80,8 +80,8 @@ try{
   const opposite=language==="en"?"Inventaire des stocks":"Stores inventory";
   const result={width,language,title:measured.headings[0]?.text,oppositeLanguageVisible:measured.text.includes(opposite),screenMetadataVisible:/M22(?:-S01)?/.test(measured.text),registryCaptionVisible:/Canonical action:|Action canonique|Required information:|Informations requises/.test(measured.text),safetyVisible:language==="en"?/staff assigned to this work area/.test(measured.text)&&/permissions/.test(measured.text)&&/required independent verification/.test(measured.text):/personnel affecté à cet espace/.test(measured.text)&&/Vos droits/.test(measured.text)&&/vérifications indépendantes requises/.test(measured.text),headingCount:measured.headings.length,headingLanguage:measured.headings[0]?.language,controls:measured.controls,overflow:measured.scrollWidth>measured.clientWidth+1};
   headerStates.push(result);
-  if(process.env.SYNQORIA_OPERATIONS_HEADER_OUTPUT){const output=process.env.SYNQORIA_OPERATIONS_HEADER_OUTPUT;await header.screenshot({path:path.join(path.dirname(output),path.basename(output,".json")+"-"+width+"-"+language+".png")});}
-  if(process.env.SYNQORIA_OPERATIONS_HEADER_BASELINE!=="1"){
+  if(process.env.MEDICURIA_OPERATIONS_HEADER_OUTPUT){const output=process.env.MEDICURIA_OPERATIONS_HEADER_OUTPUT;await header.screenshot({path:path.join(path.dirname(output),path.basename(output,".json")+"-"+width+"-"+language+".png")});}
+  if(process.env.MEDICURIA_OPERATIONS_HEADER_BASELINE!=="1"){
    assert.equal(result.headingCount,1);assert.equal(result.headingLanguage,language);
    assert.equal(result.oppositeLanguageVisible,false);assert.equal(result.screenMetadataVisible,false);assert.equal(result.registryCaptionVisible,false);
    assert.equal(result.safetyVisible,true);assert.equal(result.controls.length,4);assert.equal(result.overflow,false);
@@ -89,8 +89,8 @@ try{
    assertions++;
   }
  }
- if(process.env.SYNQORIA_OPERATIONS_HEADER_OUTPUT)await writeFile(process.env.SYNQORIA_OPERATIONS_HEADER_OUTPUT,JSON.stringify(headerStates,null,2));
- if(process.env.SYNQORIA_OPERATIONS_HEADER_BASELINE==="1"){
+ if(process.env.MEDICURIA_OPERATIONS_HEADER_OUTPUT)await writeFile(process.env.MEDICURIA_OPERATIONS_HEADER_OUTPUT,JSON.stringify(headerStates,null,2));
+ if(process.env.MEDICURIA_OPERATIONS_HEADER_BASELINE==="1"){
   console.log(JSON.stringify({scope:"controlled_React_Chrome_staff_header_baseline",states:headerStates,syntheticPOSTs:posts.length}));
   throw new Error("EXPECTED_BASELINE_VISIBLE_TECHNICAL_AND_DUPLICATE_HEADER");
  }

@@ -27,7 +27,7 @@ Machine-readable matrix: `registers/mega600/M07.json` (validated by `tests/test_
 | DOC-M07-05 | Allergy alert and handover summary |
 
 ## 3. Forensic recovery results (`registers/mega600/recovery-scan.json`, reproducible with `tools/mega600/recovery_scan.py --baseline 3eb2894`)
-Searched: 3195 tracked paths (3179 text files read), **3215 distinct paths that ever existed on any of 161 refs** (including every pull-request head), the tracked archive `evidence/seed/SYNQORIA_Baseline_v0.1.0.zip` (21 members: authority documents and READMEs only) and the quarantined history under `docs/archive` and `docs/recovery`.
+Searched: 3195 tracked paths (3179 text files read), **3215 distinct paths that ever existed on any of 161 refs** (including every pull-request head), the tracked archive `evidence/seed/MEDICURIA_Baseline_v0.1.0.zip` (21 members: authority documents and READMEs only) and the quarantined history under `docs/archive` and `docs/recovery`.
 Capability words searched: allergy, allergies, intolerance, adverse reaction.
 * Path names matching: 0. History-only paths matching: 0. Archive members matching: 0.
 * Content hits by context: domain_code 22, spec_or_record 78, tooling_or_test_reference 10, ui_or_catalog_reference 30.
@@ -35,28 +35,28 @@ Capability words searched: allergy, allergies, intolerance, adverse reaction.
 
 | Path | Word | Owning context |
 |---|---|---|
-| `contracts/openapi/synqoria-m03-triage-restricted-v1.yaml` | allergy | M03 |
-| `contracts/openapi/synqoria-m26-nutrition-v1.yaml` | allergy | M26 |
-| `services/analytics-core/src/main/java/org/synqoria/analytics/Platform.java` | allergy | M28 |
-| `services/cell-lifecycle-core/src/main/java/org/synqoria/fleet/Platform.java` | allergy | M39 |
-| `services/clinical-content-core/src/main/java/org/synqoria/content/Platform.java` | allergy | M30 |
-| `services/clinical-core/src/main/java/org/synqoria/triage/TriageAssessmentService.java` | allergy | M01-M06 slices |
-| `services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java` | allergy | M01-M06 slices |
-| `services/hr-payroll-core/src/main/java/org/synqoria/hr/Platform.java` | allergy | M24 |
+| `contracts/openapi/medicuria-m03-triage-restricted-v1.yaml` | allergy | M03 |
+| `contracts/openapi/medicuria-m26-nutrition-v1.yaml` | allergy | M26 |
+| `services/analytics-core/src/main/java/org/medicuria/analytics/Platform.java` | allergy | M28 |
+| `services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/Platform.java` | allergy | M39 |
+| `services/clinical-content-core/src/main/java/org/medicuria/content/Platform.java` | allergy | M30 |
+| `services/clinical-core/src/main/java/org/medicuria/triage/TriageAssessmentService.java` | allergy | M01-M06 slices |
+| `services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java` | allergy | M01-M06 slices |
+| `services/hr-payroll-core/src/main/java/org/medicuria/hr/Platform.java` | allergy | M24 |
 | `services/nutrition-core/db/migration/V001__m26_nutrition_core.sql` | allergy | M26 |
-| `services/nutrition-core/src/main/java/org/synqoria/nutrition/Api.java` | allergy | M26 |
-| `services/nutrition-core/src/main/java/org/synqoria/nutrition/Db.java` | allergy | M26 |
-| `services/nutrition-core/src/main/java/org/synqoria/nutrition/DeliveryService.java` | allergy | M26 |
-| `services/nutrition-core/src/main/java/org/synqoria/nutrition/OrderService.java` | allergy | M26 |
-| `services/nutrition-core/src/main/java/org/synqoria/nutrition/Platform.java` | allergy | M26 |
-| `services/nutrition-core/src/main/java/org/synqoria/nutrition/ProductionService.java` | allergy | M26 |
-| `services/nutrition-core/src/main/java/org/synqoria/nutrition/Safety.java` | allergy | M26 |
-| `services/nutrition-core/src/main/java/org/synqoria/nutrition/WorklistService.java` | allergy | M26 |
-| `services/nutrition-core/src/main/java/org/synqoria/nutrition/domain/Domain.java` | allergy | M26 |
+| `services/nutrition-core/src/main/java/org/medicuria/nutrition/Api.java` | allergy | M26 |
+| `services/nutrition-core/src/main/java/org/medicuria/nutrition/Db.java` | allergy | M26 |
+| `services/nutrition-core/src/main/java/org/medicuria/nutrition/DeliveryService.java` | allergy | M26 |
+| `services/nutrition-core/src/main/java/org/medicuria/nutrition/OrderService.java` | allergy | M26 |
+| `services/nutrition-core/src/main/java/org/medicuria/nutrition/Platform.java` | allergy | M26 |
+| `services/nutrition-core/src/main/java/org/medicuria/nutrition/ProductionService.java` | allergy | M26 |
+| `services/nutrition-core/src/main/java/org/medicuria/nutrition/Safety.java` | allergy | M26 |
+| `services/nutrition-core/src/main/java/org/medicuria/nutrition/WorklistService.java` | allergy | M26 |
+| `services/nutrition-core/src/main/java/org/medicuria/nutrition/domain/Domain.java` | allergy | M26 |
 | `services/nutrition-core/src/main/resources/application.yml` | allergy | M26 |
-| `services/offline-sync-core/src/main/java/org/synqoria/offline/Platform.java` | allergy | M38 |
-| `services/reliability-core/src/main/java/org/synqoria/reliability/Platform.java` | allergy | M40 |
-| `services/reliability-core/src/main/java/org/synqoria/reliability/domain/Domain.java` | allergy | M40 |
+| `services/offline-sync-core/src/main/java/org/medicuria/offline/Platform.java` | allergy | M38 |
+| `services/reliability-core/src/main/java/org/medicuria/reliability/Platform.java` | allergy | M40 |
+| `services/reliability-core/src/main/java/org/medicuria/reliability/domain/Domain.java` | allergy | M40 |
 
 **Finding:** no dedicated M07 implementation exists in this repository's object database. This does not prove it was never built: private branches, other machines, other repositories and unpushed work are outside this scan. **Question for the integration lead:** does any other repository, archive or chat checkpoint hold M07 source that should be recovered and compared before anything is authorised?
 

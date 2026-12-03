@@ -1,5 +1,5 @@
 {
- "schemaVersion": "synqoria.mega600.module.v1",
+ "schemaVersion": "medicuria.mega600.module.v1",
  "module": "M04",
  "issue": 82,
  "baselineSha": "3eb2894",
@@ -23,8 +23,8 @@
    "evidence": [
     "docs/program/mega600/M04_ENCOUNTERS_2026-11-07.md",
     "registers/reconciliation/manifest.json",
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterActions.java",
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/ClinicalCaseCore.java"
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java"
    ]
   },
   {
@@ -45,7 +45,7 @@
    "rationale": "M04, M05 and M06 share ONE encrypted case aggregate (ClinicalCaseCore) so there is no duplicate service; encounter state, notes and observations are separate action engines over the same snapshot. The patient identity inside the scope is not linked by a foreign key to the M01 master index",
    "evidence": [
     "docs/program/mega600/M04_ENCOUNTERS_2026-11-07.md",
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/ClinicalCaseCore.java"
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/ClinicalCaseCore.java"
    ],
    "remaining": "formal M01 patient-reference interface"
   },
@@ -56,10 +56,10 @@
    "rationale": "PLANNED -> ACTIVE -> DISCHARGE_PLANNED -> DISCHARGED with leave/return, admission request/approval, transfer request/accept/cancel are documented and a full lifecycle ran on PostgreSQL including refusal after closure; admission-request cancellation and expiry are not modelled. Admission cancellation is now modelled as the maker-checker outcome ADMISSION_CANCELLED (V041); expiry of an unanswered admission request is still not modelled",
    "evidence": [
     "docs/program/mega600/M04_ENCOUNTERS_2026-11-07.md",
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java",
     "tools/check_longitudinal.sh",
     "services/clinical-core/db/migration/V041__m04_encounter_outcomes.sql",
-    "services/clinical-core/src/it/java/org/synqoria/facility/AdtWorkflowPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/facility/AdtWorkflowPgIntegrationTest.java"
    ],
    "remaining": "admission request expiry"
   },
@@ -69,8 +69,8 @@
    "status": "partial",
    "rationale": "case provisioning is gated by TrustedAccessContext plus trusted evidence (identity, privilege, shift, purpose, consent, revocation, fresh scope - an inactive shift is refused, tested); the producer of that evidence (P03 verified session and roster) is the integration lead's and is not wired",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java",
-    "services/clinical-core/src/main/java/org/synqoria/security/ClinicalAccessPolicy.java"
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/medicuria/security/ClinicalAccessPolicy.java"
    ],
    "remaining": "wire evidence to the P03 verified session and roster"
   },
@@ -80,7 +80,7 @@
    "status": "verified_new",
    "rationale": "real PostgreSQL 18.6 and a restricted NOBYPASSRLS role: another patient, encounter, facility or tenant reaches no row; an unscoped session sees nothing; the role cannot update, delete or alter history",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java",
     "services/clinical-core/db/runtime-authority/R002__longitudinal_runtime_scope.sql"
    ]
   },
@@ -91,7 +91,7 @@
    "rationale": "no schema migration; R002 is an additive runtime-authority overlay outside db/migration (the repository audit forbids GRANT/CREATE POLICY there); V001-V022 untouched and applied cleanly",
    "evidence": [
     "services/clinical-core/db/runtime-authority/R002__longitudinal_runtime_scope.sql",
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java"
    ]
   },
   {
@@ -100,15 +100,15 @@
    "status": "verified_new",
    "rationale": "replay returns the same result and writes nothing, a changed payload under the same command id is refused, stale revisions are refused, 6 concurrent writers advance one revision exactly once, and every revision has one event, receipt and outbox row. The V022 inbox consumer was not exercised; the shared transactional outbox now has a durable, fenced dispatcher on PostgreSQL (V026, R006, dedicated non-owner dispatcher role that can change dispatch state only): FOR UPDATE SKIP LOCKED claims with leases and fences, 6 concurrent workers deliver 80 events exactly once, a late worker with a stale fence cannot acknowledge, failures back off and dead-letter after a bounded number of attempts without ever faking delivery, event content is immutable and delivery final even for the owner; and an idempotent inbox consumer commits the processed marker and handler effects in one transaction (replays are duplicates, a failing handler rolls back, 6 concurrent deliveries have one effect). No broker adapter ships (the Sink interface is the seam) and no event-specific consumers exist yet. An event-specific consumer of the bed.* outbox events now exists (BedStateProjectionConsumer on the generic inbox consumer, V042): duplicates have no effect, out-of-order revisions never move the projection back, 6 concurrent deliveries have one effect, scope is enforced by FORCE RLS. Outcome events (outcome.proposed/confirmed/withdrawn) are written to the same outbox; their consumers and any broker adapter remain open",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java",
     "services/clinical-core/db/migration/V026__clinical_outbox_dispatch_state.sql",
     "services/clinical-core/db/runtime-authority/R006__clinical_outbox_dispatcher_scope.sql",
-    "services/clinical-core/src/main/java/org/synqoria/events/ClinicalOutboxDispatcher.java",
-    "services/clinical-core/src/main/java/org/synqoria/events/ClinicalInboxConsumer.java",
-    "services/clinical-core/src/it/java/org/synqoria/events/OutboxDispatcherPgIntegrationTest.java",
-    "services/clinical-core/src/main/java/org/synqoria/facility/BedStateProjectionConsumer.java",
+    "services/clinical-core/src/main/java/org/medicuria/events/ClinicalOutboxDispatcher.java",
+    "services/clinical-core/src/main/java/org/medicuria/events/ClinicalInboxConsumer.java",
+    "services/clinical-core/src/it/java/org/medicuria/events/OutboxDispatcherPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/medicuria/facility/BedStateProjectionConsumer.java",
     "services/clinical-core/db/migration/V042__m04_bed_state_projection.sql",
-    "services/clinical-core/src/it/java/org/synqoria/facility/AdtWorkflowPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/facility/AdtWorkflowPgIntegrationTest.java"
    ]
   },
   {
@@ -117,9 +117,9 @@
    "status": "partial",
    "rationale": "events and receipts are append-only (trigger and grants), the audit chain is hash-linked and verified on every load, the snapshot is AES-GCM ciphertext bound to scope and revision (tampering, wrong key and truncated evidence fail closed - tested); admission approval by a second actor is enforced by the domain; consent and redaction are not implemented here. Admission consent evidence is now an append-only table (V040: a withdrawal is a new row, update and delete are refused even for the owner) holding a reference to the consent record, never its content; redaction is still not implemented here",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java",
     "services/clinical-core/db/migration/V040__m04_ward_privilege_admission_consent.sql",
-    "services/clinical-core/src/it/java/org/synqoria/facility/AdtWorkflowPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/facility/AdtWorkflowPgIntegrationTest.java"
    ],
    "remaining": "redaction and the hospital's accepted consent bases"
   },
@@ -129,10 +129,10 @@
    "status": "partial",
    "rationale": "bed placement requires the patient to exist in the actor's scope and not be MERGED (PG-tested). The integration seam is now designed and tested: EncounterAdmissionGateway (CaseStateGateway over a state loader) projects the encrypted case aggregate to AdmissionFacts, and GatedPlacementGuard refuses a placement unless the aggregate confirms the encounter for that patient is ACTIVE, not on leave, the admission is approved and the target bed is exactly the bed proposed by encounter.propose_bed (tested against the REAL EncounterActions/ClinicalCaseCore, not only a fake). The default gateway fails closed. The state loader backed by LongitudinalJdbcPersistence (decrypting snapshot read) is not wired - integration lead",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/facility/BedOccupancyPgIntegrationTest.java",
-    "services/clinical-core/src/main/java/org/synqoria/facility/EncounterAdmissionGateway.java",
-    "services/clinical-core/src/main/java/org/synqoria/facility/GatedPlacementGuard.java",
-    "services/clinical-core/src/it/java/org/synqoria/facility/AdtWorkflowPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/facility/BedOccupancyPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/medicuria/facility/EncounterAdmissionGateway.java",
+    "services/clinical-core/src/main/java/org/medicuria/facility/GatedPlacementGuard.java",
+    "services/clinical-core/src/it/java/org/medicuria/facility/AdtWorkflowPgIntegrationTest.java"
    ],
    "remaining": "wire the CaseStateGateway state loader to LongitudinalJdbcPersistence in the production composition (integration lead)"
   },
@@ -144,8 +144,8 @@
    "evidence": [
     "services/clinical-core/db/migration/V024__m04_ward_bed_occupancy.sql",
     "services/clinical-core/db/runtime-authority/R004__m04_bed_occupancy_runtime_scope.sql",
-    "services/clinical-core/src/main/java/org/synqoria/facility/BedOccupancyJdbc.java",
-    "services/clinical-core/src/it/java/org/synqoria/facility/BedOccupancyPgIntegrationTest.java"
+    "services/clinical-core/src/main/java/org/medicuria/facility/BedOccupancyJdbc.java",
+    "services/clinical-core/src/it/java/org/medicuria/facility/BedOccupancyPgIntegrationTest.java"
    ]
   },
   {
@@ -154,9 +154,9 @@
    "status": "verified_new",
    "rationale": "transfer releases the old stay and places the new one in a single transaction (refused target rolls the release back), with beds locked in id order; opposite transfers do not deadlock and never leave a patient without or in two beds; release reasons are a closed set; replay-safe by command id; the ledger is append-only and a released stay is final",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/facility/BedOccupancyJdbc.java",
-    "services/clinical-core/src/it/java/org/synqoria/facility/BedOccupancyPgIntegrationTest.java",
-    "services/clinical-core/src/it/java/org/synqoria/facility/BedOccupancyHttpPgIntegrationTest.java"
+    "services/clinical-core/src/main/java/org/medicuria/facility/BedOccupancyJdbc.java",
+    "services/clinical-core/src/it/java/org/medicuria/facility/BedOccupancyPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/facility/BedOccupancyHttpPgIntegrationTest.java"
    ]
   },
   {
@@ -165,12 +165,12 @@
    "status": "partial",
    "rationale": "capability checks (encounter.write, approve, discharge.authorize) and a second-actor approval exist in the domain. Ward-level privilege (V040 ward_staff_grants: ADMIT/TRANSFER/DISCHARGE, granted by another bed manager, never self-granted, expiring, revocable once) and admission consent evidence (V040 admission_consents) are now modelled and enforced by GatedPlacementGuard on assignment and transfer (revoked, expired, withdrawn and missing evidence all refuse, tested on PostgreSQL and over HTTP). What a hospital accepts as a valid privilege or consent basis is policy it must supply; no emergency override exists. The guard is opt-in on the historical handler constructor",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterActions.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
     "services/clinical-core/db/migration/V040__m04_ward_privilege_admission_consent.sql",
     "services/clinical-core/db/runtime-authority/R040__m04_ward_privilege_consent_runtime_scope.sql",
-    "services/clinical-core/src/main/java/org/synqoria/facility/GatedPlacementGuard.java",
-    "services/clinical-core/src/it/java/org/synqoria/facility/AdtWorkflowPgIntegrationTest.java",
-    "services/clinical-core/src/it/java/org/synqoria/facility/AdtWorkflowHttpPgIntegrationTest.java"
+    "services/clinical-core/src/main/java/org/medicuria/facility/GatedPlacementGuard.java",
+    "services/clinical-core/src/it/java/org/medicuria/facility/AdtWorkflowPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/facility/AdtWorkflowHttpPgIntegrationTest.java"
    ],
    "remaining": "hospital-defined privilege and consent policy; production composition must use the guarded constructors"
   },
@@ -180,7 +180,7 @@
    "status": "partial",
    "rationale": "admission is an explicit request followed by approval by a different actor, independent of any triage or referral state; no M03/M16 integration contract exists to verify the boundary",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterActions.java"
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java"
    ],
    "remaining": "contracts with M03 and M16"
   },
@@ -190,12 +190,12 @@
    "status": "partial",
    "rationale": "discharge (plan then authorization) and temporary leave/return are distinct in the aggregate. V041 adds distinct, maker-checker outcome states DISCHARGED, LEFT_AGAINST_ADVICE, DECEASED and ADMISSION_CANCELLED: proposed by one actor, confirmed by a different one (death needs its own capability), bound to the case aggregate through the seam (DISCHARGED requires the aggregate to be DISCHARGED with the discharge authorised; no gateway means no outcome), immutable once confirmed, and confirmation ends the bed stay with the matching release reason in the same transaction (PG and HTTP tested). The aggregate itself still has no against-advice/death/cancel transitions, and clinical eligibility is not decided here (fail closed); death certification belongs to M27",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterActions.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java",
     "services/clinical-core/db/migration/V041__m04_encounter_outcomes.sql",
     "services/clinical-core/db/runtime-authority/R041__m04_encounter_outcomes_runtime_scope.sql",
-    "services/clinical-core/src/main/java/org/synqoria/facility/AdtWorkflowJdbc.java",
-    "services/clinical-core/src/it/java/org/synqoria/facility/AdtWorkflowPgIntegrationTest.java",
-    "services/clinical-core/src/it/java/org/synqoria/facility/AdtWorkflowHttpPgIntegrationTest.java"
+    "services/clinical-core/src/main/java/org/medicuria/facility/AdtWorkflowJdbc.java",
+    "services/clinical-core/src/it/java/org/medicuria/facility/AdtWorkflowPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/facility/AdtWorkflowHttpPgIntegrationTest.java"
    ],
    "remaining": "aggregate-side transitions for against-advice, death and cancellation, and clinical policy for them"
   },
@@ -205,7 +205,7 @@
    "status": "partial",
    "rationale": "ordered, hash-chained events with server-recorded command times are verified; late amendments and unit handovers for the encounter are not modelled (note amendments are M05)",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java"
    ],
    "remaining": "encounter amendment and handover"
   },
@@ -235,8 +235,8 @@
    "status": "partial",
    "rationale": "a discharge plan and an attested authorization by a second actor with the discharge capability are required and ran on PostgreSQL; a structured discharge summary document and a cryptographic signature are not implemented",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java",
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterActions.java"
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/medicuria/longitudinal/EncounterActions.java"
    ],
    "remaining": "discharge summary and signature"
   },
@@ -246,11 +246,11 @@
    "status": "verified_new",
    "rationale": "scoped, read-only projections over the append-only bed ledger: per-ward census (beds in service/out of service, occupied, free, occupancy percent, longest and average stay hours, facility total) with no patient identifiers, throughput (admissions excluding transfer-created stays, discharges, deaths, transfers out, released in error) over a 1-90 day window, and length of stay (mean/median/min/max hours, per final ward and facility) of encounters whose whole bed history ended. Verified on PostgreSQL 18.6 with a constructed ledger (exact figures asserted), window and bound refusals, a wrong-capability actor and another facility seeing nothing; also served over HTTP and in the bed-board screen",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/facility/BedOccupancyJdbc.java",
-    "services/clinical-core/src/it/java/org/synqoria/facility/BedOccupancyHttpPgIntegrationTest.java",
-    "services/clinical-core/src/main/java/org/synqoria/facility/AdtWorkflowJdbc.java",
-    "services/clinical-core/src/it/java/org/synqoria/facility/AdtWorkflowPgIntegrationTest.java",
-    "services/clinical-core/src/it/java/org/synqoria/facility/AdtWorkflowHttpPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/medicuria/facility/BedOccupancyJdbc.java",
+    "services/clinical-core/src/it/java/org/medicuria/facility/BedOccupancyHttpPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/medicuria/facility/AdtWorkflowJdbc.java",
+    "services/clinical-core/src/it/java/org/medicuria/facility/AdtWorkflowPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/facility/AdtWorkflowHttpPgIntegrationTest.java",
     "apps/web/components/beds/AdtPanel.tsx"
    ]
   },
@@ -273,7 +273,7 @@
    "status": "partial",
    "rationale": "summary, audit, observations, note-index, note and lineage GET endpoints are specified for a single encounter (reused, not re-verified here); no cursor-based worklist exists",
    "evidence": [
-    "contracts/openapi/synqoria-m040506-restricted-v1.json"
+    "contracts/openapi/medicuria-m040506-restricted-v1.json"
    ],
    "remaining": "cursor-based encounter worklist"
   },
@@ -283,10 +283,10 @@
    "status": "partial",
    "rationale": "the bed-authority and ADT workflow write endpoints (assign, transfer, release, service, ward/bed creation, ward privilege grant/revoke, consent evidence, outcome propose/confirm/withdraw) have per-operation capabilities, strict JSON, scope-header refusal and typed refusals and are tested over loopback HTTP on PostgreSQL. The encounter command endpoint's loopback boundary tests (LongitudinalHttpBoundaryTest, 8 batches, and the durability suite) were main-style programs never run by any CI job; tools/check_longitudinal.sh (the longitudinal-core.yml job) now runs them. Their identity provider and store are synthetic: there is still no production OIDC/DB wiring",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/facility/BedOccupancyHttpHandler.java",
-    "services/clinical-core/src/it/java/org/synqoria/facility/BedOccupancyHttpPgIntegrationTest.java",
-    "services/clinical-core/src/main/java/org/synqoria/facility/AdtWorkflowHttpHandler.java",
-    "services/clinical-core/src/it/java/org/synqoria/facility/AdtWorkflowHttpPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/medicuria/facility/BedOccupancyHttpHandler.java",
+    "services/clinical-core/src/it/java/org/medicuria/facility/BedOccupancyHttpPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/medicuria/facility/AdtWorkflowHttpHandler.java",
+    "services/clinical-core/src/it/java/org/medicuria/facility/AdtWorkflowHttpPgIntegrationTest.java",
     "tools/check_longitudinal.sh"
    ],
    "remaining": "production P03/OIDC and database wiring of the HTTP adapters (integration lead)"
@@ -295,14 +295,14 @@
    "id": "M04-25",
    "title": "Align OpenAPI/DTOs with Java controller parity tests",
    "status": "partial",
-   "rationale": "tests/test_m040506_route_parity.py proves that every contract path is routed by LongitudinalHttpHandler, that no routed collection is undocumented, that methods match (POST commands, GET reads) and detects a removed route by mutation; tests/test_longitudinal_contract.py (corrected from a stale 5-path assertion to the 7 documented paths) checks security and bounds. Field-level DTO parity between the contract and the Java records is not tested; and for the added adapter: longitudinal route parity test is in the separate wave-2 PR; field-level DTO parity for the encounter command is not tested. The ADT workflow adapter has field-level handler-to-contract parity (contracts/openapi/synqoria-m04-adt-workflow-v1.json, tests/test_m04_adt_contract.py: routes, request fields, security, no client scope, drift detection) plus a static check of the V040-V042 migrations and R040-R042 overlays",
+   "rationale": "tests/test_m040506_route_parity.py proves that every contract path is routed by LongitudinalHttpHandler, that no routed collection is undocumented, that methods match (POST commands, GET reads) and detects a removed route by mutation; tests/test_longitudinal_contract.py (corrected from a stale 5-path assertion to the 7 documented paths) checks security and bounds. Field-level DTO parity between the contract and the Java records is not tested; and for the added adapter: longitudinal route parity test is in the separate wave-2 PR; field-level DTO parity for the encounter command is not tested. The ADT workflow adapter has field-level handler-to-contract parity (contracts/openapi/medicuria-m04-adt-workflow-v1.json, tests/test_m04_adt_contract.py: routes, request fields, security, no client scope, drift detection) plus a static check of the V040-V042 migrations and R040-R042 overlays",
    "evidence": [
     "tests/test_m040506_route_parity.py",
     "tests/test_longitudinal_contract.py",
-    "contracts/openapi/synqoria-m040506-restricted-v1.json",
-    "contracts/openapi/synqoria-m04-bed-occupancy-v1.json",
+    "contracts/openapi/medicuria-m040506-restricted-v1.json",
+    "contracts/openapi/medicuria-m04-bed-occupancy-v1.json",
     "tests/test_m04_bed_contract.py",
-    "contracts/openapi/synqoria-m04-adt-workflow-v1.json",
+    "contracts/openapi/medicuria-m04-adt-workflow-v1.json",
     "tests/test_m04_adt_contract.py"
    ],
    "remaining": "field-level DTO parity for the encounter command"
@@ -336,7 +336,7 @@
    "status": "verified_new",
    "rationale": "9 PostgreSQL 18.6 integration tests pass on Java 25 as the restricted runtime role; CI evidence is attached to the PR. The slice is plain JDK code, not Spring Boot",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java",
     "services/clinical-core/pom.xml",
     ".github/workflows/m04-longitudinal-ci.yml"
    ]
@@ -347,8 +347,8 @@
    "status": "partial",
    "rationale": "forged scope headers and body fields, unauthenticated and unknown bearers, read-only actors, cross-facility and cross-tenant access, replayed and reused command ids, double booking races, merged or unknown patients and illegal ledger updates are refused over HTTP and by the database; token signature checks belong to the injected verifier",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/facility/BedOccupancyHttpPgIntegrationTest.java",
-    "services/clinical-core/src/it/java/org/synqoria/facility/BedOccupancyPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/medicuria/facility/BedOccupancyHttpPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/medicuria/facility/BedOccupancyPgIntegrationTest.java"
    ],
    "remaining": "decoder-level signature, issuer and audience tests"
   },

@@ -1,4 +1,4 @@
-# SYNQORIA v0.40.0
+# MEDICURIA v0.40.0
 
 Verified batches this execution: 1/20 (5%). Remaining: 19/20 (95%).
 

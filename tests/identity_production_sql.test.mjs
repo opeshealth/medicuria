@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import {createRestrictedIdentityPools,IdentityProductionSqlError}
  from "../apps/web/lib/identity-production-sql.mjs";
 const PEM="-----BEGIN CERTIFICATE-----\n"+("QUJD".repeat(35))+"\n-----END CERTIFICATE-----\n";
-const ROLES=["synqoria_oidc_replay_login","synqoria_staff_session_login","synqoria_identity_audit_login"];
+const ROLES=["medicuria_oidc_replay_login","medicuria_staff_session_login","medicuria_identity_audit_login"];
 const env=()=>({
- SYNQORIA_IDENTITY_DB_CA_PEM:PEM,
- SYNQORIA_IDENTITY_REPLAY_DSN:"postgresql://"+ROLES[0]+":"+"x".repeat(44)+"@db.hospital.internal:5432/synqoria_identity",
- SYNQORIA_IDENTITY_SESSION_DSN:"postgresql://"+ROLES[1]+":"+"y".repeat(44)+"@db.hospital.internal:5432/synqoria_identity",
- SYNQORIA_IDENTITY_AUDIT_DSN:"postgresql://"+ROLES[2]+":"+"z".repeat(44)+"@db.hospital.internal:5432/synqoria_identity"
+ MEDICURIA_IDENTITY_DB_CA_PEM:PEM,
+ MEDICURIA_IDENTITY_REPLAY_DSN:"postgresql://"+ROLES[0]+":"+"x".repeat(44)+"@db.hospital.internal:5432/medicuria_identity",
+ MEDICURIA_IDENTITY_SESSION_DSN:"postgresql://"+ROLES[1]+":"+"y".repeat(44)+"@db.hospital.internal:5432/medicuria_identity",
+ MEDICURIA_IDENTITY_AUDIT_DSN:"postgresql://"+ROLES[2]+":"+"z".repeat(44)+"@db.hospital.internal:5432/medicuria_identity"
 });
 test("B0069 three independently restricted TLS pools use CA verification, never shared or admin role",async()=>{
  const options=[],instances=[];
@@ -35,10 +35,10 @@ test("B0069 three independently restricted TLS pools use CA verification, never 
 });
 test("B0069 reject wrong role, loopback host, cleartext policy, and malformed CA",async()=>{
  const bad=[
-  {...env(),SYNQORIA_IDENTITY_REPLAY_DSN:env().SYNQORIA_IDENTITY_SESSION_DSN},
-  {...env(),SYNQORIA_IDENTITY_AUDIT_DSN:env().SYNQORIA_IDENTITY_AUDIT_DSN.replace("db.hospital.internal","localhost")},
-  {...env(),SYNQORIA_IDENTITY_SESSION_DSN:env().SYNQORIA_IDENTITY_SESSION_DSN+"?sslmode=disable"},
-  {...env(),SYNQORIA_IDENTITY_DB_CA_PEM:"untrusted"}
+  {...env(),MEDICURIA_IDENTITY_REPLAY_DSN:env().MEDICURIA_IDENTITY_SESSION_DSN},
+  {...env(),MEDICURIA_IDENTITY_AUDIT_DSN:env().MEDICURIA_IDENTITY_AUDIT_DSN.replace("db.hospital.internal","localhost")},
+  {...env(),MEDICURIA_IDENTITY_SESSION_DSN:env().MEDICURIA_IDENTITY_SESSION_DSN+"?sslmode=disable"},
+  {...env(),MEDICURIA_IDENTITY_DB_CA_PEM:"untrusted"}
  ];
  for(const e of bad){
   let created=0;

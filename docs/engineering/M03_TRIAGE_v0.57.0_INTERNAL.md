@@ -1,4 +1,4 @@
-# SYNQORIA M03 v0.57.0 — Staff triage scoped read and workflow integration
+# MEDICURIA M03 v0.57.0 — Staff triage scoped read and workflow integration
 
 **Status:** six internally tested implementation batches; release and formal certification are deferred, not bypassed.
 

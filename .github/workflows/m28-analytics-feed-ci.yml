@@ -8,6 +8,8 @@ on:
       - 'services/analytics-core/**'
       - 'services/privacy-core/db/**'
       - 'services/*/db/migration/**'
+      - 'deploy/synthetic/init/secrets.sh'
+      - 'deploy/synthetic/init/source-db.sh'
       - 'tools/pg_required/analytics-feed.txt'
       - '.github/workflows/m28-analytics-feed-ci.yml'
   pull_request:
@@ -16,10 +18,15 @@ on:
       - 'services/analytics-core/**'
       - 'services/privacy-core/db/**'
       - 'services/*/db/migration/**'
+      - 'deploy/synthetic/init/secrets.sh'
+      - 'deploy/synthetic/init/source-db.sh'
       - 'tools/pg_required/analytics-feed.txt'
       - '.github/workflows/m28-analytics-feed-ci.yml'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   client-real-http:
     runs-on: ubuntu-latest
@@ -43,10 +50,10 @@ jobs:
       - name: Feed against real analytics-core
         working-directory: services/analytics-feed
         env:
-          SYNQORIA_ANALYTICS_FEED_PG_TEST: '1'
-          SYNQORIA_ANALYTICS_FEED_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m28_feed_ci
-          SYNQORIA_ANALYTICS_FEED_TEST_ADMIN_USER: postgres
-          SYNQORIA_ANALYTICS_FEED_TEST_ADMIN_PASSWORD: m28-feed-admin
+          MEDICURIA_ANALYTICS_FEED_PG_TEST: '1'
+          MEDICURIA_ANALYTICS_FEED_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m28_feed_ci
+          MEDICURIA_ANALYTICS_FEED_TEST_ADMIN_USER: postgres
+          MEDICURIA_ANALYTICS_FEED_TEST_ADMIN_PASSWORD: m28-feed-admin
         run: mvn -B -ntp test
       - name: Required PostgreSQL classes executed
         if: always()

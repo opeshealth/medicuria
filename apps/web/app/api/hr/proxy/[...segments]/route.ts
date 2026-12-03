@@ -13,7 +13,7 @@ import {isAllowed,isSafeSegments,safeQuery} from "../../../../../lib/hr/proxy-po
 type RouteContext={params:Promise<{segments:string[]}>};
 function send(error:string,status:number){return NextResponse.json({error,details:[]},{status,headers:{"Cache-Control":"no-store"}});}
 function apiOrigin():string{
- const raw=process.env.SYNQORIA_HR_API_ORIGIN;
+ const raw=process.env.MEDICURIA_HR_API_ORIGIN;
  if(!raw)throw new Error("hr_not_configured");
  const url=new URL(raw);
  if(url.protocol!=="https:"||url.username||url.password||url.search||url.hash||url.pathname!=="/")throw new Error("hr_not_configured");
@@ -31,7 +31,7 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
  const token=exchange.token;
  if(!token||token.length>16000||token.length<80)return send("identity_denied",401);
  if(method==="POST"&&(!opsCheckOrigin(request,config)||!opsCheckCsrf(request)))return send("csrf_denied",403);
- const query=safeQuery(request.nextUrl.searchParams);
+ const query=safeQuery(request.nextUrl.searchParams,path);
  if(!query)return send("unsupported_filter",400);
  const url=new URL("/api/v1/hr/"+path,origin);
  query.forEach((v,k)=>url.searchParams.append(k,v));

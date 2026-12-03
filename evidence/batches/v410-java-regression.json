@@ -1,631 +1,631 @@
 {
   "results": [
     {
-      "class": "org.synqoria.security.SafeApiProblemTest",
+      "class": "org.former-product.security.SafeApiProblemTest",
       "exit_code": 0,
       "stdout": "PASS: 20 allowlisted API problem assertions\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.security.PatientScopePolicyTest",
+      "class": "org.former-product.security.PatientScopePolicyTest",
       "exit_code": 0,
       "stdout": "PASS: 11 Java tenant/facility/patient scope assertions\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.security.SessionEpochFenceTest",
+      "class": "org.former-product.security.SessionEpochFenceTest",
       "exit_code": 0,
       "stdout": "PASS P03-B0012: 5 session freshness fence assertions (test claims only)\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.security.ClinicalAccessPolicyTest",
+      "class": "org.former-product.security.ClinicalAccessPolicyTest",
       "exit_code": 0,
       "stdout": "PASS: 19 Java clinical proof assertions; NO OIDC/database clinical authorization integration\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.security.PatientReadServiceTest",
+      "class": "org.former-product.security.PatientReadServiceTest",
       "exit_code": 0,
       "stdout": "PASS: 20 patient read non-disclosure assertions\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.security.V200OidcFoundationsTest",
+      "class": "org.former-product.security.V200OidcFoundationsTest",
       "exit_code": 1,
       "stdout": "",
-      "stderr": "Exception in thread \"main\" java.lang.IllegalArgumentException: Batch required\n\tat org.synqoria.security.V200OidcFoundationsTest.main(V200OidcFoundationsTest.java:54)\n"
+      "stderr": "Exception in thread \"main\" java.lang.IllegalArgumentException: Batch required\n\tat org.former-product.security.V200OidcFoundationsTest.main(V200OidcFoundationsTest.java:54)\n"
     },
     {
-      "class": "org.synqoria.security.V180OidcBoundaryTest",
+      "class": "org.former-product.security.V180OidcBoundaryTest",
       "exit_code": 1,
       "stdout": "",
-      "stderr": "Exception in thread \"main\" java.lang.IllegalArgumentException: Batch ID required\n\tat org.synqoria.security.V180OidcBoundaryTest.main(V180OidcBoundaryTest.java:81)\n"
+      "stderr": "Exception in thread \"main\" java.lang.IllegalArgumentException: Batch ID required\n\tat org.former-product.security.V180OidcBoundaryTest.main(V180OidcBoundaryTest.java:81)\n"
     },
     {
-      "class": "org.synqoria.security.EmergencyAccessPolicyTest",
+      "class": "org.former-product.security.EmergencyAccessPolicyTest",
       "exit_code": 0,
       "stdout": "PASS: 7 emergency request assertions\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.security.SessionFreshnessPolicyTest",
+      "class": "org.former-product.security.SessionFreshnessPolicyTest",
       "exit_code": 0,
       "stdout": "PASS: 11 externally verified session evidence policy assertions; OIDC still not integrated\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.security.PurposeOfUseDecisionTest",
+      "class": "org.former-product.security.PurposeOfUseDecisionTest",
       "exit_code": 0,
       "stdout": "PASS: 8 purpose assertions\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.security.V170IdentityFoundationTest",
+      "class": "org.former-product.security.V170IdentityFoundationTest",
       "exit_code": 1,
       "stdout": "",
-      "stderr": "Exception in thread \"main\" java.lang.IllegalArgumentException: batch id required\n\tat org.synqoria.security.V170IdentityFoundationTest.main(V170IdentityFoundationTest.java:71)\n"
+      "stderr": "Exception in thread \"main\" java.lang.IllegalArgumentException: batch id required\n\tat org.former-product.security.V170IdentityFoundationTest.main(V170IdentityFoundationTest.java:71)\n"
     },
     {
-      "class": "org.synqoria.security.TrustedSessionAdmissionTest",
+      "class": "org.former-product.security.TrustedSessionAdmissionTest",
       "exit_code": 0,
       "stdout": "PASS: 14 session admission assertions (verifier stub, NO OIDC signature test)\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.registration.V190ChainVerifierTest",
+      "class": "org.former-product.registration.V190ChainVerifierTest",
       "exit_code": 0,
       "stdout": "PASS P05-B0031 9 audit-chain checks\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.registration.V190ReviewScopeTest",
+      "class": "org.former-product.registration.V190ReviewScopeTest",
       "exit_code": 0,
       "stdout": "PASS P05-B0028 8 scope checks\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.registration.V240ReviewIntegrationTest",
+      "class": "org.former-product.registration.V240ReviewIntegrationTest",
       "exit_code": 1,
       "stdout": "",
-      "stderr": "Exception in thread \"main\" java.lang.ArrayIndexOutOfBoundsException: Index 0 out of bounds for length 0\n\tat org.synqoria.registration.V240ReviewIntegrationTest.main(V240ReviewIntegrationTest.java:61)\n"
+      "stderr": "Exception in thread \"main\" java.lang.ArrayIndexOutOfBoundsException: Index 0 out of bounds for length 0\n\tat org.former-product.registration.V240ReviewIntegrationTest.main(V240ReviewIntegrationTest.java:61)\n"
     },
     {
-      "class": "org.synqoria.registration.V260ReviewerGateTest",
+      "class": "org.former-product.registration.V260ReviewerGateTest",
       "exit_code": 1,
       "stdout": "",
-      "stderr": "Exception in thread \"main\" java.lang.ArrayIndexOutOfBoundsException: Index 0 out of bounds for length 0\n\tat org.synqoria.registration.V260ReviewerGateTest.main(V260ReviewerGateTest.java:42)\n"
+      "stderr": "Exception in thread \"main\" java.lang.ArrayIndexOutOfBoundsException: Index 0 out of bounds for length 0\n\tat org.former-product.registration.V260ReviewerGateTest.main(V260ReviewerGateTest.java:42)\n"
     },
     {
-      "class": "org.synqoria.registration.V160ReviewSafetyTest",
+      "class": "org.former-product.registration.V160ReviewSafetyTest",
       "exit_code": 1,
       "stdout": "",
-      "stderr": "Exception in thread \"main\" java.lang.IllegalArgumentException: Batch required\n\tat org.synqoria.registration.V160ReviewSafetyTest.main(V160ReviewSafetyTest.java:56)\n"
+      "stderr": "Exception in thread \"main\" java.lang.IllegalArgumentException: Batch required\n\tat org.former-product.registration.V160ReviewSafetyTest.main(V160ReviewSafetyTest.java:56)\n"
     },
     {
-      "class": "org.synqoria.registration.V250ReviewTransactionTest",
+      "class": "org.former-product.registration.V250ReviewTransactionTest",
       "exit_code": 1,
       "stdout": "",
-      "stderr": "Exception in thread \"main\" java.lang.ArrayIndexOutOfBoundsException: Index 0 out of bounds for length 0\n\tat org.synqoria.registration.V250ReviewTransactionTest.main(V250ReviewTransactionTest.java:79)\n"
+      "stderr": "Exception in thread \"main\" java.lang.ArrayIndexOutOfBoundsException: Index 0 out of bounds for length 0\n\tat org.former-product.registration.V250ReviewTransactionTest.main(V250ReviewTransactionTest.java:79)\n"
     },
     {
-      "class": "org.synqoria.registration.V140ReviewBoundaryTest",
+      "class": "org.former-product.registration.V140ReviewBoundaryTest",
       "exit_code": 1,
       "stdout": "",
-      "stderr": "Exception in thread \"main\" java.lang.IllegalArgumentException: one batch required\n\tat org.synqoria.registration.V140ReviewBoundaryTest.main(V140ReviewBoundaryTest.java:76)\n"
+      "stderr": "Exception in thread \"main\" java.lang.IllegalArgumentException: one batch required\n\tat org.former-product.registration.V140ReviewBoundaryTest.main(V140ReviewBoundaryTest.java:76)\n"
     },
     {
-      "class": "org.synqoria.registration.V130RegistrationSafetyTest",
+      "class": "org.former-product.registration.V130RegistrationSafetyTest",
       "exit_code": 1,
       "stdout": "",
-      "stderr": "Exception in thread \"main\" java.lang.IllegalArgumentException: Pass one batch ID\n\tat org.synqoria.registration.V130RegistrationSafetyTest.main(V130RegistrationSafetyTest.java:82)\n"
+      "stderr": "Exception in thread \"main\" java.lang.IllegalArgumentException: Pass one batch ID\n\tat org.former-product.registration.V130RegistrationSafetyTest.main(V130RegistrationSafetyTest.java:82)\n"
     },
     {
-      "class": "org.synqoria.registration.V210ReviewIntegrityTest",
+      "class": "org.former-product.registration.V210ReviewIntegrityTest",
       "exit_code": 1,
       "stdout": "",
-      "stderr": "Exception in thread \"main\" java.lang.ArrayIndexOutOfBoundsException: Index 0 out of bounds for length 0\n\tat org.synqoria.registration.V210ReviewIntegrityTest.main(V210ReviewIntegrityTest.java:15)\n"
+      "stderr": "Exception in thread \"main\" java.lang.ArrayIndexOutOfBoundsException: Index 0 out of bounds for length 0\n\tat org.former-product.registration.V210ReviewIntegrityTest.main(V210ReviewIntegrityTest.java:15)\n"
     },
     {
-      "class": "org.synqoria.registration.V230ScopedReviewTest",
+      "class": "org.former-product.registration.V230ScopedReviewTest",
       "exit_code": 1,
       "stdout": "",
-      "stderr": "Exception in thread \"main\" java.lang.ArrayIndexOutOfBoundsException: Index 0 out of bounds for length 0\n\tat org.synqoria.registration.V230ScopedReviewTest.main(V230ScopedReviewTest.java:12)\n"
+      "stderr": "Exception in thread \"main\" java.lang.ArrayIndexOutOfBoundsException: Index 0 out of bounds for length 0\n\tat org.former-product.registration.V230ScopedReviewTest.main(V230ScopedReviewTest.java:12)\n"
     },
     {
-      "class": "org.synqoria.registration.V190FreshnessTest",
+      "class": "org.former-product.registration.V190FreshnessTest",
       "exit_code": 0,
       "stdout": "PASS P05-B0032 8 freshness checks\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.registration.V190OutboxDescriptorTest",
+      "class": "org.former-product.registration.V190OutboxDescriptorTest",
       "exit_code": 0,
       "stdout": "PASS P05-B0030 7 metadata checks\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.registration.V190IdempotencyTest",
+      "class": "org.former-product.registration.V190IdempotencyTest",
       "exit_code": 0,
       "stdout": "PASS P05-B0029 8 idempotency checks\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.registration.V270EvidenceReconciliationTest",
+      "class": "org.former-product.registration.V270EvidenceReconciliationTest",
       "exit_code": 1,
       "stdout": "",
-      "stderr": "Exception in thread \"main\" java.lang.IllegalArgumentException: unknown batch\n\tat org.synqoria.registration.V270EvidenceReconciliationTest.main(V270EvidenceReconciliationTest.java:43)\n"
+      "stderr": "Exception in thread \"main\" java.lang.IllegalArgumentException: unknown batch\n\tat org.former-product.registration.V270EvidenceReconciliationTest.main(V270EvidenceReconciliationTest.java:43)\n"
     },
     {
-      "class": "org.synqoria.registration.V120RegistrationTest",
+      "class": "org.former-product.registration.V120RegistrationTest",
       "exit_code": 0,
       "stdout": "PASS v0.12.0 registration: 37 policy/atomicity assertions (mock JDBC only)\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.registration.V150ReviewGuardTest",
+      "class": "org.former-product.registration.V150ReviewGuardTest",
       "exit_code": 1,
       "stdout": "",
-      "stderr": "Exception in thread \"main\" java.lang.IllegalArgumentException: Specify batch\n\tat org.synqoria.registration.V150ReviewGuardTest.main(V150ReviewGuardTest.java:47)\n"
+      "stderr": "Exception in thread \"main\" java.lang.IllegalArgumentException: Specify batch\n\tat org.former-product.registration.V150ReviewGuardTest.main(V150ReviewGuardTest.java:47)\n"
     },
     {
-      "class": "org.synqoria.registration.V220ReviewIntegrationTest",
+      "class": "org.former-product.registration.V220ReviewIntegrationTest",
       "exit_code": 1,
       "stdout": "",
-      "stderr": "Exception in thread \"main\" java.lang.ArrayIndexOutOfBoundsException: Index 0 out of bounds for length 0\n\tat org.synqoria.registration.V220ReviewIntegrationTest.main(V220ReviewIntegrationTest.java:96)\n"
+      "stderr": "Exception in thread \"main\" java.lang.ArrayIndexOutOfBoundsException: Index 0 out of bounds for length 0\n\tat org.former-product.registration.V220ReviewIntegrationTest.main(V220ReviewIntegrationTest.java:96)\n"
     },
     {
-      "class": "org.synqoria.http.ClinicalGatewayIntegrationTest",
+      "class": "org.former-product.http.ClinicalGatewayIntegrationTest",
       "exit_code": 0,
       "stdout": "PASS P01-B0014: canonical URI assertions\nPASS P03-B0009: verifier admission assertions\nPASS P04-B0007: facility-cell assertions\nPASS P03-B0010: audited patient read assertions\nPASS P01-B0017/B0018: request framing and trace assertions\nPASS P01-B0015: protected JSON and response headers\nPASS P01-B0016: real localhost HTTP routes\nPASS: 41 loopback integration assertions (test verifier only; no OIDC or PostgreSQL)\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.consent.ConsentScopePolicyTest",
+      "class": "org.former-product.consent.ConsentScopePolicyTest",
       "exit_code": 0,
       "stdout": "PASS: 11 explicit consent predicate assertions (no legal policy approval)\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.integration.V110IntegrationTest",
+      "class": "org.former-product.integration.V110IntegrationTest",
       "exit_code": 1,
       "stdout": "",
-      "stderr": "Exception in thread \"main\" java.lang.IllegalArgumentException: select one batch\n\tat org.synqoria.integration.V110IntegrationTest.main(V110IntegrationTest.java:67)\n"
+      "stderr": "Exception in thread \"main\" java.lang.IllegalArgumentException: select one batch\n\tat org.former-product.integration.V110IntegrationTest.main(V110IntegrationTest.java:67)\n"
     },
     {
-      "class": "org.synqoria.audit.BoundedAuditJournalTest",
+      "class": "org.former-product.audit.BoundedAuditJournalTest",
       "exit_code": 0,
       "stdout": "PASS P03-B0011: 10 local audit journal assertions; not production immutability\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentOutboxStoreTest",
+      "class": "org.former-product.scheduling.AppointmentOutboxStoreTest",
       "exit_code": 0,
       "stdout": "PASS AppointmentOutboxStoreTest assertions=13\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentVersionFenceTest",
+      "class": "org.former-product.scheduling.AppointmentVersionFenceTest",
       "exit_code": 0,
       "stdout": "",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentScopedCursorTest",
+      "class": "org.former-product.scheduling.AppointmentScopedCursorTest",
       "exit_code": 0,
       "stdout": "PASS P06-B0040 assertions=9\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentSchemaAlignmentTest",
+      "class": "org.former-product.scheduling.AppointmentSchemaAlignmentTest",
       "exit_code": 0,
       "stdout": "PASS AppointmentSchemaAlignmentTest assertions=18\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentAccessPolicyTest",
+      "class": "org.former-product.scheduling.AppointmentAccessPolicyTest",
       "exit_code": 0,
       "stdout": "PASS P06-B0004 8 verified tenant/facility/patient/capability denial assertions (unit)\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentLockedSnapshotTest",
+      "class": "org.former-product.scheduling.AppointmentLockedSnapshotTest",
       "exit_code": 0,
       "stdout": "PASS AppointmentLockedSnapshotTest assertions=13\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentOutboxHeadersTest",
+      "class": "org.former-product.scheduling.AppointmentOutboxHeadersTest",
       "exit_code": 0,
       "stdout": "PASS P06-B0036 assertions=6\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentActorFenceTest",
+      "class": "org.former-product.scheduling.AppointmentActorFenceTest",
       "exit_code": 0,
       "stdout": "",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentTransitionServiceTest",
+      "class": "org.former-product.scheduling.AppointmentTransitionServiceTest",
       "exit_code": 0,
       "stdout": "PASS AppointmentTransitionServiceTest assertions=12\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentIdempotencyStoreTest",
+      "class": "org.former-product.scheduling.AppointmentIdempotencyStoreTest",
       "exit_code": 0,
       "stdout": "PASS AppointmentIdempotencyStoreTest assertions=16\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentJdbcSafetyGateTest",
+      "class": "org.former-product.scheduling.AppointmentJdbcSafetyGateTest",
       "exit_code": 0,
       "stdout": "PASS 12 mocked JDBC gate assertions; NO PostgreSQL integration\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentRetryPolicyTest",
+      "class": "org.former-product.scheduling.AppointmentRetryPolicyTest",
       "exit_code": 0,
       "stdout": "PASS P06-B0037 assertions=11\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentTransitionCommandTest",
+      "class": "org.former-product.scheduling.AppointmentTransitionCommandTest",
       "exit_code": 0,
       "stdout": "PASS AppointmentTransitionCommandTest assertions=11\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentWindowTest",
+      "class": "org.former-product.scheduling.AppointmentWindowTest",
       "exit_code": 0,
       "stdout": "PASS P06-B0001 8 DST, zone, interval and overlap assertions (unit)\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentScopedMutationTest",
+      "class": "org.former-product.scheduling.AppointmentScopedMutationTest",
       "exit_code": 0,
       "stdout": "PASS P06-B0041 assertions=14\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentDigestValidationTest",
+      "class": "org.former-product.scheduling.AppointmentDigestValidationTest",
       "exit_code": 0,
       "stdout": "PASS six digest validation cases\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentLimitFenceTest",
+      "class": "org.former-product.scheduling.AppointmentLimitFenceTest",
       "exit_code": 0,
       "stdout": "",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentRevisionValidationTest",
+      "class": "org.former-product.scheduling.AppointmentRevisionValidationTest",
       "exit_code": 0,
       "stdout": "PASS five revision cases\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentResourceFenceTest",
+      "class": "org.former-product.scheduling.AppointmentResourceFenceTest",
       "exit_code": 0,
       "stdout": "",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentScopedSearchTest",
+      "class": "org.former-product.scheduling.AppointmentScopedSearchTest",
       "exit_code": 0,
       "stdout": "PASS 9 scoped query assertions\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentCommandFingerprintTest",
+      "class": "org.former-product.scheduling.AppointmentCommandFingerprintTest",
       "exit_code": 0,
       "stdout": "PASS P06-B0005 7 stable scoped command fingerprint assertions (unit)\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentPatientFenceTest",
+      "class": "org.former-product.scheduling.AppointmentPatientFenceTest",
       "exit_code": 0,
       "stdout": "",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentTransactionBoundaryTest",
+      "class": "org.former-product.scheduling.AppointmentTransactionBoundaryTest",
       "exit_code": 0,
       "stdout": "PASS fail closed without PostgreSQL\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentTimeBoundsTest",
+      "class": "org.former-product.scheduling.AppointmentTimeBoundsTest",
       "exit_code": 0,
       "stdout": "PASS AppointmentTimeBounds 6\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentAttendancePreflightTest",
+      "class": "org.former-product.scheduling.AppointmentAttendancePreflightTest",
       "exit_code": 0,
       "stdout": "PASS 9 attendance assertions\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentAuditStoreTest",
+      "class": "org.former-product.scheduling.AppointmentAuditStoreTest",
       "exit_code": 0,
       "stdout": "PASS AppointmentAuditStoreTest assertions=13\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentCommandAdmissionTest",
+      "class": "org.former-product.scheduling.AppointmentCommandAdmissionTest",
       "exit_code": 0,
       "stdout": "PASS AppointmentCommandAdmissionTest assertions=11\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentScopeKeysTest",
+      "class": "org.former-product.scheduling.AppointmentScopeKeysTest",
       "exit_code": 0,
       "stdout": "PASS AppointmentScopeKeys 6\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentOutboxEventValidatorTest",
+      "class": "org.former-product.scheduling.AppointmentOutboxEventValidatorTest",
       "exit_code": 0,
       "stdout": "PASS P06-B0039 assertions=11\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentIdempotencyLedgerTest",
+      "class": "org.former-product.scheduling.AppointmentIdempotencyLedgerTest",
       "exit_code": 0,
       "stdout": "PASS 8 idempotency assertions\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentStateCodecTest",
+      "class": "org.former-product.scheduling.AppointmentStateCodecTest",
       "exit_code": 0,
       "stdout": "AppointmentStateCodecTest PASS 12 checks\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentResourceCapacityTest",
+      "class": "org.former-product.scheduling.AppointmentResourceCapacityTest",
       "exit_code": 0,
       "stdout": "PASS AppointmentResourceCapacity 6\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentReplayFenceTest",
+      "class": "org.former-product.scheduling.AppointmentReplayFenceTest",
       "exit_code": 0,
       "stdout": "",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentOutboxFenceTest",
+      "class": "org.former-product.scheduling.AppointmentOutboxFenceTest",
       "exit_code": 0,
       "stdout": "",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentTransitionPolicyTest",
+      "class": "org.former-product.scheduling.AppointmentTransitionPolicyTest",
       "exit_code": 0,
       "stdout": "PASS AppointmentTransitionPolicyTest assertions=31\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentJdbcScopeTest",
+      "class": "org.former-product.scheduling.AppointmentJdbcScopeTest",
       "exit_code": 0,
       "stdout": "PASS JDBC scoped session: 6 assertions (mock only)\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentCancellationPreflightTest",
+      "class": "org.former-product.scheduling.AppointmentCancellationPreflightTest",
       "exit_code": 0,
       "stdout": "PASS 9 cancellation assertions\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentWorkflowPreflightTest",
+      "class": "org.former-product.scheduling.AppointmentWorkflowPreflightTest",
       "exit_code": 0,
       "stdout": "PASS P06-B0006 11 preflight authorization/transition/conflict/outbox assertions (no DB write)\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentAuditSequenceTest",
+      "class": "org.former-product.scheduling.AppointmentAuditSequenceTest",
       "exit_code": 0,
       "stdout": "PASS AppointmentAuditSequence 6\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentRevisionFenceTest",
+      "class": "org.former-product.scheduling.AppointmentRevisionFenceTest",
       "exit_code": 0,
       "stdout": "AppointmentRevisionFenceTest PASS 5 checks\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentRetryExecutorTest",
+      "class": "org.former-product.scheduling.AppointmentRetryExecutorTest",
       "exit_code": 0,
       "stdout": "PASS P06-B0038 assertions=4\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentReleaseFenceTest",
+      "class": "org.former-product.scheduling.AppointmentReleaseFenceTest",
       "exit_code": 0,
       "stdout": "",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.ResourceReservationIndexTest",
+      "class": "org.former-product.scheduling.ResourceReservationIndexTest",
       "exit_code": 0,
       "stdout": "PASS P06-B0003 13 overlap/isolation/release/concurrency assertions (in-memory only)\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentReschedulePreflightTest",
+      "class": "org.former-product.scheduling.AppointmentReschedulePreflightTest",
       "exit_code": 0,
       "stdout": "PASS 8 reschedule assertions\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentIdempotencyKeyTest",
+      "class": "org.former-product.scheduling.AppointmentIdempotencyKeyTest",
       "exit_code": 0,
       "stdout": "PASS AppointmentIdempotencyKey 7\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentRestrictedTransactionTest",
+      "class": "org.former-product.scheduling.AppointmentRestrictedTransactionTest",
       "exit_code": 0,
       "stdout": "PASS AppointmentRestrictedTransactionTest assertions=10\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentAggregateTest",
+      "class": "org.former-product.scheduling.AppointmentAggregateTest",
       "exit_code": 0,
       "stdout": "PASS P06-B0002 8 state/revision/terminal safety assertions (unit)\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentWriteFenceTest",
+      "class": "org.former-product.scheduling.AppointmentWriteFenceTest",
       "exit_code": 0,
       "stdout": "",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentRevisionUpdateTest",
+      "class": "org.former-product.scheduling.AppointmentRevisionUpdateTest",
       "exit_code": 0,
       "stdout": "PASS scoped revision update: 5 assertions (mock only)\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentTransactionExecutorTest",
+      "class": "org.former-product.scheduling.AppointmentTransactionExecutorTest",
       "exit_code": 0,
       "stdout": "PASS AppointmentTransactionExecutor 5\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentSqlIdentifierTest",
+      "class": "org.former-product.scheduling.AppointmentSqlIdentifierTest",
       "exit_code": 0,
       "stdout": "PASS P06-B0035 assertions=10\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentAuditChainTest",
+      "class": "org.former-product.scheduling.AppointmentAuditChainTest",
       "exit_code": 0,
       "stdout": "PASS 9 audit chain assertions\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentTenantContextTest",
+      "class": "org.former-product.scheduling.AppointmentTenantContextTest",
       "exit_code": 0,
       "stdout": "PASS tenant context: 4 assertions\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentRequestIntakeTest",
+      "class": "org.former-product.scheduling.AppointmentRequestIntakeTest",
       "exit_code": 0,
       "stdout": "PASS 7 request intake assertions\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentScopeFenceTest",
+      "class": "org.former-product.scheduling.AppointmentScopeFenceTest",
       "exit_code": 0,
       "stdout": "AppointmentScopeFenceTest PASS 5 checks\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentTimeFenceTest",
+      "class": "org.former-product.scheduling.AppointmentTimeFenceTest",
       "exit_code": 0,
       "stdout": "",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.events.OutboxClaimLedgerTest",
+      "class": "org.former-product.events.OutboxClaimLedgerTest",
       "exit_code": 0,
       "stdout": "PASS: 11 outbox fencing assertions (in-memory only)\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.events.IdempotencyGuardTest",
+      "class": "org.former-product.events.IdempotencyGuardTest",
       "exit_code": 0,
       "stdout": "PASS: 13 idempotency guard assertions (in-memory only)\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.facility.LocationMovePolicyTest",
+      "class": "org.former-product.facility.LocationMovePolicyTest",
       "exit_code": 0,
       "stdout": "PASS: 7 directory move assertions\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.facility.FacilityGrantRevisionTest",
+      "class": "org.former-product.facility.FacilityGrantRevisionTest",
       "exit_code": 0,
       "stdout": "PASS: 6 facility grant assertions\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.facility.FacilityDirectoryTest",
+      "class": "org.former-product.facility.FacilityDirectoryTest",
       "exit_code": 0,
       "stdout": "PASS: 13 Java facility directory assertions\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.facility.LocationScopePolicyTest",
+      "class": "org.former-product.facility.LocationScopePolicyTest",
       "exit_code": 0,
       "stdout": "PASS: 9 location hierarchy fail-closed assertions; no repository integration\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.facility.FacilityLifecycleTest",
+      "class": "org.former-product.facility.FacilityLifecycleTest",
       "exit_code": 0,
       "stdout": "PASS: 11 facility lifecycle assertions (in-memory only)\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.facility.CellRouteDirectoryTest",
+      "class": "org.former-product.facility.CellRouteDirectoryTest",
       "exit_code": 0,
       "stdout": "PASS: 15 cell routing assertions (no network/TLS)\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.reliability.OutboxIntentTest",
+      "class": "org.former-product.reliability.OutboxIntentTest",
       "exit_code": 0,
       "stdout": "PASS: 9 deterministic outbox intent assertions (no transaction yet)\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.reliability.InboxSequenceGuardTest",
+      "class": "org.former-product.reliability.InboxSequenceGuardTest",
       "exit_code": 0,
       "stdout": "PASS: 11 inbox sequence assertions (in-memory only)\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.reliability.DeliveryRetryPolicyTest",
+      "class": "org.former-product.reliability.DeliveryRetryPolicyTest",
       "exit_code": 0,
       "stdout": "PASS: 15 retry assertions\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.reliability.CommandPreconditionTest",
+      "class": "org.former-product.reliability.CommandPreconditionTest",
       "exit_code": 0,
       "stdout": "PASS: 14 precondition assertions\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.reliability.IdempotencyLedgerTest",
+      "class": "org.former-product.reliability.IdempotencyLedgerTest",
       "exit_code": 0,
       "stdout": "PASS: 15 scoped idempotency contract assertions (in-memory only)\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.persistence.JdbcScopeIntegrationTest",
+      "class": "org.former-product.persistence.JdbcScopeIntegrationTest",
       "exit_code": 0,
       "stdout": "PASS P04-B0008/B0009: 22 JDBC scoped-query assertions (mock JDBC, not PostgreSQL)\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.persistence.V100TransactionIntegrationTest",
+      "class": "org.former-product.persistence.V100TransactionIntegrationTest",
       "exit_code": 0,
       "stdout": "PASS v1.0.0: 19 transaction/audit/scope/session assertions (JDBC mocks only)\n",
       "stderr": ""
     },
     {
-      "class": "org.synqoria.scheduling.AppointmentTransitionMutationTest",
+      "class": "org.former-product.scheduling.AppointmentTransitionMutationTest",
       "exit_code": 0,
       "stdout": "PASS AppointmentTransitionMutationTest assertions=17\n",
       "stderr": ""

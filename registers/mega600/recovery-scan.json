@@ -20,42 +20,42 @@
    "domainCodeHits": [
     {
      "owningContext": "contracts",
-     "path": "contracts/openapi/synqoria-m03-triage-restricted-v1.yaml",
+     "path": "contracts/openapi/medicuria-m03-triage-restricted-v1.yaml",
      "word": "allergy"
     },
     {
      "owningContext": "contracts",
-     "path": "contracts/openapi/synqoria-m26-nutrition-v1.yaml",
+     "path": "contracts/openapi/medicuria-m26-nutrition-v1.yaml",
      "word": "allergy"
     },
     {
      "owningContext": "services/analytics-core",
-     "path": "services/analytics-core/src/main/java/org/synqoria/analytics/Platform.java",
+     "path": "services/analytics-core/src/main/java/org/medicuria/analytics/Platform.java",
      "word": "allergy"
     },
     {
      "owningContext": "services/cell-lifecycle-core",
-     "path": "services/cell-lifecycle-core/src/main/java/org/synqoria/fleet/Platform.java",
+     "path": "services/cell-lifecycle-core/src/main/java/org/medicuria/fleet/Platform.java",
      "word": "allergy"
     },
     {
      "owningContext": "services/clinical-content-core",
-     "path": "services/clinical-content-core/src/main/java/org/synqoria/content/Platform.java",
+     "path": "services/clinical-content-core/src/main/java/org/medicuria/content/Platform.java",
      "word": "allergy"
     },
     {
      "owningContext": "services/clinical-core",
-     "path": "services/clinical-core/src/main/java/org/synqoria/triage/TriageAssessmentService.java",
+     "path": "services/clinical-core/src/main/java/org/medicuria/triage/TriageAssessmentService.java",
      "word": "allergy"
     },
     {
      "owningContext": "services/clinical-core",
-     "path": "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
+     "path": "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
      "word": "allergy"
     },
     {
      "owningContext": "services/hr-payroll-core",
-     "path": "services/hr-payroll-core/src/main/java/org/synqoria/hr/Platform.java",
+     "path": "services/hr-payroll-core/src/main/java/org/medicuria/hr/Platform.java",
      "word": "allergy"
     },
     {
@@ -65,47 +65,47 @@
     },
     {
      "owningContext": "services/nutrition-core",
-     "path": "services/nutrition-core/src/main/java/org/synqoria/nutrition/Api.java",
+     "path": "services/nutrition-core/src/main/java/org/medicuria/nutrition/Api.java",
      "word": "allergy"
     },
     {
      "owningContext": "services/nutrition-core",
-     "path": "services/nutrition-core/src/main/java/org/synqoria/nutrition/Db.java",
+     "path": "services/nutrition-core/src/main/java/org/medicuria/nutrition/Db.java",
      "word": "allergy"
     },
     {
      "owningContext": "services/nutrition-core",
-     "path": "services/nutrition-core/src/main/java/org/synqoria/nutrition/DeliveryService.java",
+     "path": "services/nutrition-core/src/main/java/org/medicuria/nutrition/DeliveryService.java",
      "word": "allergy"
     },
     {
      "owningContext": "services/nutrition-core",
-     "path": "services/nutrition-core/src/main/java/org/synqoria/nutrition/OrderService.java",
+     "path": "services/nutrition-core/src/main/java/org/medicuria/nutrition/OrderService.java",
      "word": "allergy"
     },
     {
      "owningContext": "services/nutrition-core",
-     "path": "services/nutrition-core/src/main/java/org/synqoria/nutrition/Platform.java",
+     "path": "services/nutrition-core/src/main/java/org/medicuria/nutrition/Platform.java",
      "word": "allergy"
     },
     {
      "owningContext": "services/nutrition-core",
-     "path": "services/nutrition-core/src/main/java/org/synqoria/nutrition/ProductionService.java",
+     "path": "services/nutrition-core/src/main/java/org/medicuria/nutrition/ProductionService.java",
      "word": "allergy"
     },
     {
      "owningContext": "services/nutrition-core",
-     "path": "services/nutrition-core/src/main/java/org/synqoria/nutrition/Safety.java",
+     "path": "services/nutrition-core/src/main/java/org/medicuria/nutrition/Safety.java",
      "word": "allergy"
     },
     {
      "owningContext": "services/nutrition-core",
-     "path": "services/nutrition-core/src/main/java/org/synqoria/nutrition/WorklistService.java",
+     "path": "services/nutrition-core/src/main/java/org/medicuria/nutrition/WorklistService.java",
      "word": "allergy"
     },
     {
      "owningContext": "services/nutrition-core",
-     "path": "services/nutrition-core/src/main/java/org/synqoria/nutrition/domain/Domain.java",
+     "path": "services/nutrition-core/src/main/java/org/medicuria/nutrition/domain/Domain.java",
      "word": "allergy"
     },
     {
@@ -115,17 +115,17 @@
     },
     {
      "owningContext": "services/offline-sync-core",
-     "path": "services/offline-sync-core/src/main/java/org/synqoria/offline/Platform.java",
+     "path": "services/offline-sync-core/src/main/java/org/medicuria/offline/Platform.java",
      "word": "allergy"
     },
     {
      "owningContext": "services/reliability-core",
-     "path": "services/reliability-core/src/main/java/org/synqoria/reliability/Platform.java",
+     "path": "services/reliability-core/src/main/java/org/medicuria/reliability/Platform.java",
      "word": "allergy"
     },
     {
      "owningContext": "services/reliability-core",
-     "path": "services/reliability-core/src/main/java/org/synqoria/reliability/domain/Domain.java",
+     "path": "services/reliability-core/src/main/java/org/medicuria/reliability/domain/Domain.java",
      "word": "allergy"
     }
    ],
@@ -150,7 +150,7 @@
    "domainCodeHits": [
     {
      "owningContext": "services/clinical-content-core",
-     "path": "services/clinical-content-core/src/main/java/org/synqoria/content/FormularyService.java",
+     "path": "services/clinical-content-core/src/main/java/org/medicuria/content/FormularyService.java",
      "word": "prescription"
     }
    ],
@@ -210,7 +210,7 @@
    "domainCodeHits": [
     {
      "owningContext": "contracts",
-     "path": "contracts/openapi/synqoria-m35-integrations-v1.yaml",
+     "path": "contracts/openapi/medicuria-m35-integrations-v1.yaml",
      "word": "laboratory"
     },
     {
@@ -220,7 +220,7 @@
     },
     {
      "owningContext": "services/integration-management-core",
-     "path": "services/integration-management-core/src/main/java/org/synqoria/integrationmanagement/IntegrationStore.java",
+     "path": "services/integration-management-core/src/main/java/org/medicuria/integrationmanagement/IntegrationStore.java",
      "word": "laboratory"
     }
    ],
@@ -263,7 +263,7 @@
    "domainCodeHits": [
     {
      "owningContext": "contracts",
-     "path": "contracts/openapi/synqoria-m30-content-v1.yaml",
+     "path": "contracts/openapi/medicuria-m30-content-v1.yaml",
      "word": "dispensing"
     },
     {
@@ -273,12 +273,12 @@
     },
     {
      "owningContext": "services/clinical-content-core",
-     "path": "services/clinical-content-core/src/main/java/org/synqoria/content/FormularyService.java",
+     "path": "services/clinical-content-core/src/main/java/org/medicuria/content/FormularyService.java",
      "word": "dispensing"
     },
     {
      "owningContext": "services/operations-core",
-     "path": "services/operations-core/src/main/java/org/synqoria/operations/domain/StockLedger.java",
+     "path": "services/operations-core/src/main/java/org/medicuria/operations/domain/StockLedger.java",
      "word": "dispensing"
     }
    ],
@@ -376,7 +376,7 @@
    "domainCodeHits": [
     {
      "owningContext": "services/hr-payroll-core",
-     "path": "services/hr-payroll-core/src/main/java/org/synqoria/hr/Api.java",
+     "path": "services/hr-payroll-core/src/main/java/org/medicuria/hr/Api.java",
      "word": "payment reconciliation"
     },
     {
@@ -396,27 +396,27 @@
     },
     {
      "owningContext": "services/operations-core",
-     "path": "services/operations-core/src/main/java/org/synqoria/operations/OperationsConnectorService.java",
+     "path": "services/operations-core/src/main/java/org/medicuria/operations/OperationsConnectorService.java",
      "word": "invoice"
     },
     {
      "owningContext": "services/operations-core",
-     "path": "services/operations-core/src/main/java/org/synqoria/operations/OperationsDomainEffects.java",
+     "path": "services/operations-core/src/main/java/org/medicuria/operations/OperationsDomainEffects.java",
      "word": "invoice"
     },
     {
      "owningContext": "services/operations-core",
-     "path": "services/operations-core/src/main/java/org/synqoria/operations/OperationsIntegrationService.java",
+     "path": "services/operations-core/src/main/java/org/medicuria/operations/OperationsIntegrationService.java",
      "word": "invoice"
     },
     {
      "owningContext": "services/operations-core",
-     "path": "services/operations-core/src/main/java/org/synqoria/operations/OperationsStore.java",
+     "path": "services/operations-core/src/main/java/org/medicuria/operations/OperationsStore.java",
      "word": "invoice"
     },
     {
      "owningContext": "services/operations-core",
-     "path": "services/operations-core/src/main/java/org/synqoria/operations/domain/ModuleCatalog.java",
+     "path": "services/operations-core/src/main/java/org/medicuria/operations/domain/ModuleCatalog.java",
      "word": "invoice"
     }
    ],
@@ -443,7 +443,7 @@
    "domainCodeHits": [
     {
      "owningContext": "contracts",
-     "path": "contracts/openapi/synqoria-m35-integrations-v1.yaml",
+     "path": "contracts/openapi/medicuria-m35-integrations-v1.yaml",
      "word": "payer"
     },
     {
@@ -453,7 +453,7 @@
     },
     {
      "owningContext": "services/integration-management-core",
-     "path": "services/integration-management-core/src/main/java/org/synqoria/integrationmanagement/IntegrationStore.java",
+     "path": "services/integration-management-core/src/main/java/org/medicuria/integrationmanagement/IntegrationStore.java",
      "word": "payer"
     }
    ],
@@ -479,10 +479,10 @@
    "pathNameMatches": []
   }
  },
- "schemaVersion": "synqoria.mega600.recovery-scan.v1",
+ "schemaVersion": "medicuria.mega600.recovery-scan.v1",
  "scope": {
   "archives": {
-   "evidence/seed/SYNQORIA_Baseline_v0.1.0.zip": 21
+   "evidence/seed/MEDICURIA_Baseline_v0.1.0.zip": 21
   },
   "historyOnlyPaths": [
    ".github/workflows/m01-registration-ci.yml",
@@ -497,13 +497,13 @@
    "services/clinical-core/db/runtime-authority/R001__m01_registration_runtime_scope.sql",
    "services/clinical-core/db/runtime-authority/R002__longitudinal_runtime_scope.sql",
    "services/clinical-core/pom.xml",
-   "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java",
-   "services/clinical-core/src/it/java/org/synqoria/longitudinal/NoteDocumentationPgIntegrationTest.java",
-   "services/clinical-core/src/it/java/org/synqoria/longitudinal/ObservationPgIntegrationTest.java",
-   "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java",
-   "services/clinical-core/src/test/java/org/synqoria/registration/RegistrationPgIntegrationTest.java",
-   "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java",
-   "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java",
+   "services/clinical-core/src/it/java/org/medicuria/longitudinal/LongitudinalPgIntegrationTest.java",
+   "services/clinical-core/src/it/java/org/medicuria/longitudinal/NoteDocumentationPgIntegrationTest.java",
+   "services/clinical-core/src/it/java/org/medicuria/longitudinal/ObservationPgIntegrationTest.java",
+   "services/clinical-core/src/it/java/org/medicuria/registration/RegistrationPgIntegrationTest.java",
+   "services/clinical-core/src/test/java/org/medicuria/registration/RegistrationPgIntegrationTest.java",
+   "services/referrals-core/src/test/java/org/medicuria/referrals/ReferralConcurrencyIsolationIntegrationTest.java",
+   "services/scheduling-core/src/test/java/org/medicuria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java",
    "tests/m38_identity.test.mjs"
   ],
   "pathsEverOnAnyRef": 3215,

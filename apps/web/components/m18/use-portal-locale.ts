@@ -13,8 +13,8 @@ export function usePortalLocale(initial:Locale="en"){
  useShellLangSync(apply);
  useEffect(()=>{
   const sync=()=>setLocale(explicitLocale()??readShellLang()??initial);
-  sync();window.addEventListener("popstate",sync);window.addEventListener("synqoria:navigation-change",sync);
-  return()=>{window.removeEventListener("popstate",sync);window.removeEventListener("synqoria:navigation-change",sync);};
+  sync();window.addEventListener("popstate",sync);window.addEventListener("medicuria:navigation-change",sync);
+  return()=>{window.removeEventListener("popstate",sync);window.removeEventListener("medicuria:navigation-change",sync);};
  },[initial]);
  useEffect(()=>{document.documentElement.lang=locale;},[locale]);
  return locale;

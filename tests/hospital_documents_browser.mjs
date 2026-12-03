@@ -4,8 +4,8 @@ import {resolve} from "node:path";
 import {createHash} from "node:crypto";
 import {chromium} from "playwright";
 
-const base=process.env.SYNQORIA_UI_BASE_URL||"http://127.0.0.1:3000";
-const evidence=process.env.SYNQORIA_DOC_EVIDENCE||"/tmp/synqoria-document-evidence";
+const base=process.env.MEDICURIA_UI_BASE_URL||"http://127.0.0.1:3000";
+const evidence=process.env.MEDICURIA_DOC_EVIDENCE||"/tmp/medicuria-document-evidence";
 const pdfDir=resolve(evidence,"blank-sample-pdfs");
 const shotDir=resolve(evidence,"screenshots");
 mkdirSync(pdfDir,{recursive:true});mkdirSync(shotDir,{recursive:true});
@@ -14,7 +14,7 @@ const fields=JSON.parse(readFileSync(new URL("../registers/hospital-document-fie
 const templates=catalog.templates;
 const widths=[320,1440];
 const report={
- title:"SYNQORIA 304 blank document sample browser/print audit",sourceVersion:catalog.schemaVersion,
+ title:"Medicuria 304 blank document sample browser/print audit",sourceVersion:catalog.schemaVersion,
  model:"UNISSUED / SAMPLE ONLY / NO PHI",checkedRoutes:0,layoutChecks:0,expectedLayoutChecks:templates.length*widths.length,
  printedPdfCount:0,pdfEvidence:[],screenshotCount:0,moduleScreenshotCount:0,
  checkTypes:["Route 200","exact field/group count","sample watermark","blank-only content","no body overflow","no interactive overlap/glow","user-initiated browser print","PDF signature"],
@@ -101,9 +101,9 @@ try{
        if(!notice.includes("Financial safeguard"))note(template,width,"financial-safety","Missing financial disclaimer");
     }
     if(template.id==="P01"&&width===1440){
-       await page.evaluate(()=>{window.__synqoriaPrintCount=0;window.print=()=>{window.__synqoriaPrintCount++;};});
+       await page.evaluate(()=>{window.__medicuriaPrintCount=0;window.print=()=>{window.__medicuriaPrintCount++;};});
        await page.getByRole("button",{name:/Print blank SAMPLE/}).click();
-       const calls=await page.evaluate(()=>window.__synqoriaPrintCount);
+       const calls=await page.evaluate(()=>window.__medicuriaPrintCount);
        if(calls!==1)note(template,width,"print-button",{calls});
        await page.getByRole("button",{name:"Template specification"}).click();
        if(!await page.locator(".syn-doc-meta").isVisible())note(template,width,"specification","control failed");

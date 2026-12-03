@@ -1,6 +1,6 @@
 # M10 nursing care plans, tasks and handovers - Issue #338 gap and evidence (GATED BUILD, Issue #71)
 
-Engineering evidence only. Nothing here is clinical, security or operational acceptance, and no requirement is claimed production-ready. The module is built DARK and disabled by default. PR: https://github.com/exerateanalytical/synqoria/pull/333 (branch `w10/m10-gated`). Source SHA: the PR head recorded in the PR conversation and in the hand-off message (this file is part of that head).
+Engineering evidence only. Nothing here is clinical, security or operational acceptance, and no requirement is claimed production-ready. The module is built DARK and disabled by default. PR: https://github.com/Opesware-Technologies/medicuria/pull/333 (branch `w10/m10-gated`). Source SHA: the PR head recorded in the PR conversation and in the hand-off message (this file is part of that head).
 
 ## (a) Requirement table (registers/acceptance/specifications/M10.json, 24 items)
 The register status of every item stays `unverified` (no independent review, no accepted run). The last column is my own engineering classification of code and test presence.
@@ -24,7 +24,7 @@ Denominators: verified 0 / partial 16 / blocked or not done 8 / total 24.
 | M10-S05-ACTION | `CarePlanJdbc.review` | same | partial |
 | M10-FLOW-W06 | M04 read context only | none | blocked: discharge linkage not built |
 | M10-UX01 | `registers/mega600/M10.json` | `tests/test_mega600_registers.py` | blocked: scope review not done |
-| M10-UX02 | `contracts/openapi/synqoria-m10-nursing-v1.json` | `tests/test_m10_nursing_contract.py` | partial: contract and parity; no reviewed field dictionary or permission matrix |
+| M10-UX02 | `contracts/openapi/medicuria-m10-nursing-v1.json` | `tests/test_m10_nursing_contract.py` | partial: contract and parity; no reviewed field dictionary or permission matrix |
 | M10-UX03 | - | - | blocked: no screenshot run |
 | M10-UX04 | - | - | blocked: no responsive run |
 | M10-UX05 | - | static checks only | blocked: no axe or assistive-technology check |
@@ -56,7 +56,7 @@ Blocked: persona and privilege mapping, discharge linkage, M06 observation linka
 
 ## (f) SAFE TO ENABLE IN SYNTHETIC-DATA TESTING ONLY
 Only on a disposable environment with synthetic data, never with real patients:
-- Set `SYNQORIA_M10_ENABLED=true` and `SYNQORIA_M10_AUTHORIZATION_REF=<synthetic test reference>` on the clinical cell and the web BFF, plus `SYNQORIA_CLINICAL_API_ORIGIN` for the BFF.
+- Set `MEDICURIA_M10_ENABLED=true` and `MEDICURIA_M10_AUTHORIZATION_REF=<synthetic test reference>` on the clinical cell and the web BFF, plus `MEDICURIA_CLINICAL_API_ORIGIN` for the BFF.
 - Flows: policy proposal and activation by two different synthetic users; care plan lifecycle (publish by someone other than the author); task lifecycle with a stub `ShiftAuthority`; handover with acknowledgement; escalation sweep through the outbox; audit-chain verification with `nursing_audit_chain_first_break`.
 - Needs synthetic capabilities `nursing_plan:*`, `nursing_task:*`, `nursing_handover:*`, `nursing_policy:*`, `bed:read`, and a test-only shift feed.
 
@@ -85,11 +85,11 @@ The integration lead supplies these inputs to clinical-core in the site's deploy
 
 | Setting | Site input |
 | --- | --- |
-| `SYNQORIA_M10_ROSTER_ORIGIN` | HTTPS origin of the approved M24 service, trusted by the clinical runtime's TLS trust store |
-| `SYNQORIA_M10_ROSTER_ISSUER` | Exact HTTPS issuer accepted by that M24 service |
-| `SYNQORIA_M10_ROSTER_AUDIENCE` | M24's resource audience |
-| `SYNQORIA_M10_ROSTER_SERVICE_ACTOR_ID` | Opaque UUID of the site's dedicated M10 roster reader |
-| `SYNQORIA_M10_ROSTER_TOKEN_DIR` | Absolute path to a private, read-only mount. The approved credential provider atomically rotates one `<facility UUID>.jwt` file per served facility. |
+| `MEDICURIA_M10_ROSTER_ORIGIN` | HTTPS origin of the approved M24 service, trusted by the clinical runtime's TLS trust store |
+| `MEDICURIA_M10_ROSTER_ISSUER` | Exact HTTPS issuer accepted by that M24 service |
+| `MEDICURIA_M10_ROSTER_AUDIENCE` | M24's resource audience |
+| `MEDICURIA_M10_ROSTER_SERVICE_ACTOR_ID` | Opaque UUID of the site's dedicated M10 roster reader |
+| `MEDICURIA_M10_ROSTER_TOKEN_DIR` | Absolute path to a private, read-only mount. The approved credential provider atomically rotates one `<facility UUID>.jwt` file per served facility. |
 
 The operator's credential provider supplies a short-lived M24 JWT containing only the `m24:shift_authority_read` permission and the matching service subject, hospital cell, facility and audience. M24 enforces its normal signature, issuer, expiry and permission checks. M10 reads the file on every lookup. Removing the mount entry stops the next lookup. The current M24 resource server validates signed JWTs locally, so the operator must bound their lifetime and withdraw the mounted credential promptly when access is revoked. Immediate issuer-side revocation of an already issued JWT needs site verification. Keep tokens outside Git, browser storage, diagnostic output and chart values. Confidential staff remain subject to the existing M24 visibility policy. Facilities must validate their employee-to-P03 mappings and confirm whether this restricted feed covers their expected roster.
 

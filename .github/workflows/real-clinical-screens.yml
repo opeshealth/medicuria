@@ -1,4 +1,4 @@
-name: SYNQORIA real clinical browser behavior and BFF denial evidence (engineering only)
+name: Medicuria real clinical browser behavior and BFF denial evidence (engineering only)
 on:
   push:
     branches: [main]
@@ -32,7 +32,7 @@ on:
       - 'packages/ux-core/**'
       - '.github/workflows/real-clinical-screens.yml'
 concurrency:
-  group: synqoria-real-screens-${{ github.ref }}
+  group: medicuria-real-screens-${{ github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
@@ -59,22 +59,22 @@ jobs:
         run: |
           npm install --no-save playwright@1.56.1 --no-audit --no-fund
           if command -v google-chrome >/dev/null 2>&1; then
-            echo "SYNQORIA_CHROMIUM_EXECUTABLE=$(command -v google-chrome)" >> "$GITHUB_ENV"
+            echo "MEDICURIA_CHROMIUM_EXECUTABLE=$(command -v google-chrome)" >> "$GITHUB_ENV"
             echo "Using installed system Google Chrome"
           elif command -v chromium >/dev/null 2>&1; then
-            echo "SYNQORIA_CHROMIUM_EXECUTABLE=$(command -v chromium)" >> "$GITHUB_ENV"
+            echo "MEDICURIA_CHROMIUM_EXECUTABLE=$(command -v chromium)" >> "$GITHUB_ENV"
             echo "Using installed system Chromium"
           else
             npx playwright install chromium --only-shell
           fi
       - name: Start production site (no auth key or cell configured)
         run: |
-          (cd apps/web && SYNQORIA_WEB_PUBLIC_ORIGIN=http://127.0.0.1:3000 ../../node_modules/.bin/next start --port 3000) > /tmp/synqoria-real-ui-next.log 2>&1 &
+          (cd apps/web && MEDICURIA_WEB_PUBLIC_ORIGIN=http://127.0.0.1:3000 ../../node_modules/.bin/next start --port 3000) > /tmp/medicuria-real-ui-next.log 2>&1 &
           for i in $(seq 1 60); do
             if curl -fsS http://127.0.0.1:3000/workforce/clinical >/dev/null; then exit 0; fi
             sleep 2
           done
-          cat /tmp/synqoria-real-ui-next.log
+          cat /tmp/medicuria-real-ui-next.log
           exit 1
       - name: Verify live-screen controls and deny-by-default API behavior at three widths
         run: node tests/real_clinical_screen_browser.mjs
@@ -82,8 +82,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: synqoria-operational-screens-safe-read-evidence
-          path: /tmp/synqoria-real-screen-evidence/
+          name: medicuria-operational-screens-safe-read-evidence
+          path: /tmp/medicuria-real-screen-evidence/
           if-no-files-found: warn
           retention-days: 7
       - name: Never count unintegrated or uncertified clinical screens as completed

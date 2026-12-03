@@ -1,4 +1,4 @@
-name: SYNQORIA M40 actual disposable PostgreSQL 18 WAL point-in-time restore (synthetic)
+name: Medicuria M40 actual disposable PostgreSQL 18 WAL point-in-time restore (synthetic)
 on:
   pull_request:
     paths:
@@ -12,6 +12,9 @@ on:
       - '.github/workflows/m40-disposable-pitr-ci.yml'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   postgres18-physical-pitr:
     runs-on: ubuntu-latest

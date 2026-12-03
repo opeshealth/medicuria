@@ -1,5 +1,6 @@
 "use client";
 
+import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -204,11 +205,11 @@ function PrivacyContent({screen}:{screen:Screen}){
   <div className={styles.header}>
    <div>
     <h1 data-module-id="M32" data-screen-id={screen}>{label[lang]}</h1></div>
-   <label className={styles.lang}>{t.language}
+   <OutsideShell><label className={styles.lang}>{t.language}
     <select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
      <option value="en">English</option><option value="fr">Français</option>
     </select>
-   </label>
+   </label></OutsideShell>
   </div>
   <p className={styles.safety} role="note">{t.warning}</p>
   <nav className={styles.nav} aria-label={lang==="fr"?"Tâches de confidentialité":"Privacy tasks"}>{screens.map(s=>

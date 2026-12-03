@@ -1,16 +1,16 @@
 server:
-  port: ${SYNQORIA_PORTAL_PORT:8118}
+  port: ${MEDICURIA_PORTAL_PORT:8118}
   error:
     include-message: never
     include-stacktrace: never
     include-binding-errors: never
 spring:
   application:
-    name: synqoria-portal-core
+    name: medicuria-portal-core
   datasource:
-    url: ${SYNQORIA_PORTAL_JDBC_URL}
-    username: ${SYNQORIA_PORTAL_DB_USERNAME}
-    password: ${SYNQORIA_PORTAL_DB_PASSWORD}
+    url: ${MEDICURIA_PORTAL_JDBC_URL}
+    username: ${MEDICURIA_PORTAL_DB_USERNAME}
+    password: ${MEDICURIA_PORTAL_DB_PASSWORD}
     hikari:
       maximum-pool-size: 8
       minimum-idle: 0
@@ -18,8 +18,8 @@ spring:
   sql:
     init:
       mode: never
-synqoria:
+medicuria:
   portal:
-    issuer: ${SYNQORIA_PORTAL_OIDC_ISSUER}
-    audience: ${SYNQORIA_PORTAL_OIDC_AUDIENCE}
-    db-runtime-role: ${SYNQORIA_PORTAL_DB_RUNTIME_ROLE:synqoria_portal_runtime}
+    issuer: ${MEDICURIA_PORTAL_OIDC_ISSUER}
+    audience: ${MEDICURIA_PORTAL_OIDC_AUDIENCE}
+    db-runtime-role: ${MEDICURIA_PORTAL_DB_RUNTIME_ROLE:medicuria_portal_runtime}

@@ -1,4 +1,5 @@
 "use client";
+import {OutsideShell} from "../app-shell/ShellControls";
 import {EncounterPicker,NotePicker,PatientPicker} from "../shared-pickers/pickers";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -17,7 +18,7 @@ type DxState={state:"idle"|"loading"|"ok"|"signin"|"denied"|"unavailable";rows:D
 /** The four section keys named by the M05-S02 screen specification; note.set_section stores them as given. */
 const SECTION_KEYS=["history","examination","assessment","plan"] as const;
 /** M05-S01 "Start clinical note" hand-off key; read and validated by lib/m05/task-context together with the M05 task context. */
-const START_NOTE_KEY="synqoria.m05.startNote";
+const START_NOTE_KEY="medicuria.m05.startNote";
 type PendingNoteCommand={fingerprint:string;commandId:string;patient:string;encounter:string;note:string;screen:NoteScreen;operation:string;inputs:Record<string,string>;revision:number};
 type Phase="idle"|"loading"|"ready"|"saving"|"login"|"denied"|"unavailable"|"invalid"|"conflict";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/;
@@ -219,7 +220,7 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
  return <main className="syn-note" lang={lang} data-real-screen-id={screen}>
   <WorkspaceHomeLink lang={lang}/>
   <header><h1>{names[screen][lang]}</h1>
-   <button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></header>
+   <OutsideShell><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></OutsideShell></header>
   <p role="note">{x.note_}</p>
   <form noValidate onSubmit={e=>{e.preventDefault();void load();}}>
    <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0,display:"grid",gap:"0.75rem"}}>

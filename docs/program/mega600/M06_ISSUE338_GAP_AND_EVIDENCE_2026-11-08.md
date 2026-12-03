@@ -30,7 +30,7 @@ Status vocabulary (author-assessed, not the acceptance validator's): **verified*
 | M06-S05-FIELDS original value, corrected value, reason, verification | **`ObservationCorrection` (new)**: original from lineage read, corrected value, reason stored as the `correction-reason` metadata of the new observation, verify-correction form | `m06_lifecycle_web` | partial | the corrected value is numeric only (the existing `capture_correction` always captures `numeric`) |
 | M06-S05-ACTION Submit correction | `ObservationCorrection`: `capture_correction`, `add_metadata`, `attach_source`, `request_verification` in order | `m06_lifecycle_web`; backend sequence in `ObservationPgIntegrationTest` | partial | a failure after step 1 is reported as partial and leaves the correction unverified |
 | M06-UX01 scope | screens mounted on the existing canonical routes only (`[screenId]/page.tsx`), no duplicate route | `m06_lifecycle_web` last test | partial | tabs/dialogs not reviewed |
-| M06-UX02 contracts | `contracts/openapi/synqoria-m06-observation-governance-v1.json` (re-entry path added), restricted M04-M06 contract | `tests/test_m06_governance_contract.py`, `test_longitudinal_contract.py`, `test_m040506_route_parity.py` (18 tests) | partial | no reviewed field dictionary, permission matrix or code systems; the lifecycle BFF is web-only and has no OpenAPI document |
+| M06-UX02 contracts | `contracts/openapi/medicuria-m06-observation-governance-v1.json` (re-entry path added), restricted M04-M06 contract | `tests/test_m06_governance_contract.py`, `test_longitudinal_contract.py`, `test_m040506_route_parity.py` (18 tests) | partial | no reviewed field dictionary, permission matrix or code systems; the lifecycle BFF is web-only and has no OpenAPI document |
 | M06-UX03 visual | none | none | blocked | needs the browser lane and approved tokens; not run |
 | M06-UX04 responsive | `observation-governance.css` (wraps, `min-width` free tables in a scroll container) | none | blocked | no 320 px run; owner: web reviewer / `real-clinical-screens.yml` |
 | M06-UX05 accessibility | labelled controls, `role=status` `aria-live=polite`, keyboard-only forms, distinct status attribute so the existing browser locators stay unambiguous | static assertions in `m06_lifecycle_web` / `m06_governance_web` | partial | no axe or assistive-technology run |
@@ -45,7 +45,7 @@ Status vocabulary (author-assessed, not the acceptance validator's): **verified*
 
 ## (b) Commands and real results
 
-Environment: Windows 10 Pro, JDK 25.0.5+8, Maven 3.9.16, Node 26, PostgreSQL 18.6 in Docker container `m26-pg`, database `w6_338` (fresh; V001-V054 then R001-R054 applied in CI order with `ON_ERROR_STOP`), tests connect as `synqoria_clinical_runtime` (LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS, non-owner, FORCE RLS tables). Env vars as in `.github/workflows/m06-observations-ci.yml`.
+Environment: Windows 10 Pro, JDK 25.0.5+8, Maven 3.9.16, Node 26, PostgreSQL 18.6 in Docker container `m26-pg`, database `w6_338` (fresh; V001-V054 then R001-R054 applied in CI order with `ON_ERROR_STOP`), tests connect as `medicuria_clinical_runtime` (LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS, non-owner, FORCE RLS tables). Env vars as in `.github/workflows/m06-observations-ci.yml`.
 
 | Command | Result |
 |---|---|
@@ -55,7 +55,7 @@ Environment: Windows 10 Pro, JDK 25.0.5+8, Maven 3.9.16, Node 26, PostgreSQL 18.
 | `node --test tests/m06_lifecycle_web.test.mjs tests/m06_governance_web.test.mjs tests/m06_vitals_trend.test.mjs tests/longitudinal_read_integration.test.mjs` | 6 + 8 + 7 + 12 = **33 pass, 0 fail** |
 | `python -m unittest tests.test_longitudinal_contract tests.test_m040506_route_parity tests.test_m06_governance_contract` | 18 pass |
 | `python -m pytest -q tests/test_pg_skip_inventory.py tests/test_assert_surefire_ran.py tests/test_mega600_registers.py` | 21 pass |
-| `tsc` over the changed components and routes (scratch config using `C:\synqoria\webcheck`) | clean except the unrelated missing `lucide-react` stub |
+| `tsc` over the changed components and routes (scratch config using `C:\medicuria\webcheck`) | clean except the unrelated missing `lucide-react` stub |
 | `python tools/audit_postgres_migrations.py` | passed, no issues (static) |
 | `tools/verify_module_acceptance.py`, `tools/refresh_acceptance_status.py --check`, `tools/check_acceptance_pr_updates.py origin/main` | see the PR body for the exact-head output |
 
@@ -73,14 +73,14 @@ Not run: the Playwright/Chromium lanes (`real-clinical-screens.yml`, `ops001_bro
 
 ## (c) Shared-file leases (minimal hunks)
 
-`apps/web/app/workforce/clinical/[screenId]/page.tsx` (one import line and the M06-S02/S03/S05 branch), `apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx` (two explanatory strings for M06-S03/S05 that said verification/correction were disabled), `services/clinical-core/.../LongitudinalHttpHandler.java` (clock tick), `LongitudinalAuthenticatedGateway.java` (`reenterReleased`, private overload), `LongitudinalClinicalWiring.java` (overload), `tools/pg_required/clinical-core.txt` (new class name), `.github/workflows/m06-observations-ci.yml` (paths and the node test list), `contracts/openapi/synqoria-m06-observation-governance-v1.json` (re-entry path, `state` query). Migration numbers V054/R054: the collision scan found open PR #340 using V051-V053/R051-R053, so V054 is the next free number in the M06 range.
+`apps/web/app/workforce/clinical/[screenId]/page.tsx` (one import line and the M06-S02/S03/S05 branch), `apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx` (two explanatory strings for M06-S03/S05 that said verification/correction were disabled), `services/clinical-core/.../LongitudinalHttpHandler.java` (clock tick), `LongitudinalAuthenticatedGateway.java` (`reenterReleased`, private overload), `LongitudinalClinicalWiring.java` (overload), `tools/pg_required/clinical-core.txt` (new class name), `.github/workflows/m06-observations-ci.yml` (paths and the node test list), `contracts/openapi/medicuria-m06-observation-governance-v1.json` (re-entry path, `state` query). Migration numbers V054/R054: the collision scan found open PR #340 using V051-V053/R051-R053, so V054 is the next free number in the M06 range.
 
 ## (d) Dependencies and seams (owned by others; documented, not built)
 
 * **M30 terminology**: `ObservationPorts.TerminologySource` has no adapter, so codes and units are not validated; units are free text.
 * **M36 device registry** (Issue #71 gated): `DeviceSourceRegistry` has no adapter; `DEVICE_VERIFIED` is staff attestation plus an attached device string, not a registry fact.
 * **M37 critical-result escalation**: `CriticalResultEscalation` defaults to `UnavailableEscalation`, so any active CRITICAL policy makes a breaching capture fail closed (never recorded un-escalated). No adapter, recipient or acknowledgement workflow exists.
-* **M32 consent / redaction**: only the `consentOrLegalBasisVerified` flag of the signed-off evidence is enforced by the gateway; M06-specific redaction is not implemented. `SYNQORIA_REQUIRE_ENCOUNTER_DISCLOSURE=1` adds the audited disclosure check on the BFF.
+* **M32 consent / redaction**: only the `consentOrLegalBasisVerified` flag of the signed-off evidence is enforced by the gateway; M06-specific redaction is not implemented. `MEDICURIA_REQUIRE_ENCOUNTER_DISCLOSURE=1` adds the audited disclosure check on the BFF.
 * **M03 triage hand-over** contract and **M04 composition root** (OIDC verifier, key custody, roster/evidence source): not in the repository (see `M04_PRODUCTION_WIRING_BLOCKER_2026-11-08.md`); the PG tests wire synthetic stand-ins inside the test class only.
 * **Policy values** are governed configuration: nothing in production code or migrations seeds a threshold; the bounds in the tests (`0`-`300`, `200`, code `synthetic-code`) exist only in those tests and mean nothing clinically.
 
@@ -92,7 +92,7 @@ Blocked: every browser-to-database path (no composition root), UCUM/terminology 
 
 ## (f) SAFE TO ENABLE IN SYNTHETIC-DATA TESTING ONLY
 
-All of these additionally need the same prerequisite set, which this PR does not create: a deployer-supplied composition root running `LongitudinalClinicalWiring.jdbcHandler(...)` (synthetic OIDC verifier, synthetic tenant key resolver, evidence source with consent flags) and a mounted `ObservationGovernanceHttpHandler` constructed with the 4-argument form plus `ObservationReentryService`; a provisioned planned encounter (`LongitudinalJdbcProvisioning`) for a patient present in `patient_master_index`; the web BFF environment `SYNQORIA_TRUSTED_CELL_ORIGIN` (https cell origin), `SYNQORIA_STAFF_COOKIE_KEY`, `SYNQORIA_WEB_PUBLIC_ORIGIN`; the database roles and migrations V001-V054 / R001-R054 applied as the workflow does. Optional hardening flags that exist: `SYNQORIA_REQUIRE_CLINICAL_SAME_ORIGIN=1`, `SYNQORIA_REQUIRE_OPAQUE_STAFF_SESSION=1`, `SYNQORIA_REQUIRE_UPSTREAM_NO_STORE=1`, `SYNQORIA_REQUIRE_ENCOUNTER_DISCLOSURE=1`, `SYNQORIA_RUNTIME_MODE=staging`.
+All of these additionally need the same prerequisite set, which this PR does not create: a deployer-supplied composition root running `LongitudinalClinicalWiring.jdbcHandler(...)` (synthetic OIDC verifier, synthetic tenant key resolver, evidence source with consent flags) and a mounted `ObservationGovernanceHttpHandler` constructed with the 4-argument form plus `ObservationReentryService`; a provisioned planned encounter (`LongitudinalJdbcProvisioning`) for a patient present in `patient_master_index`; the web BFF environment `MEDICURIA_TRUSTED_CELL_ORIGIN` (https cell origin), `MEDICURIA_STAFF_COOKIE_KEY`, `MEDICURIA_WEB_PUBLIC_ORIGIN`; the database roles and migrations V001-V054 / R001-R054 applied as the workflow does. Optional hardening flags that exist: `MEDICURIA_REQUIRE_CLINICAL_SAME_ORIGIN=1`, `MEDICURIA_REQUIRE_OPAQUE_STAFF_SESSION=1`, `MEDICURIA_REQUIRE_UPSTREAM_NO_STORE=1`, `MEDICURIA_REQUIRE_ENCOUNTER_DISCLOSURE=1`, `MEDICURIA_RUNTIME_MODE=staging`.
 
 | Flow | Extra capabilities (staff session) | Extra configuration |
 |---|---|---|
@@ -126,5 +126,26 @@ All of these additionally need the same prerequisite set, which this PR does not
 7. Run the browser lanes (S02, S03, S05) against a synthetic composition root; check 320 px, EN/FR and keyboard operation; none of this was run here.
 8. Review the claim "no threshold anywhere" (`m06_governance_web`, `m06_lifecycle_web` static checks, V050/V054 contain no seed row).
 9. Decide whether the shared `LongitudinalHttpHandler` clock change belongs in this PR or in the integration lead's.
+
+## (h) Governed sources, 3 December 2026
+
+This section replaces the statements in (d), (e) and "DISABLED" that say no M30, M36 or M37 adapter exists. Everything below is off until it is configured, and stays subject to Issue #71 review.
+
+| Source | Settings prefix | Service permissions | Not configured | Configured but invalid, unreachable or unreviewed |
+|---|---|---|---|---|
+| M30 codes and units | `MEDICURIA_M06_CONTENT_` (also `PACKAGE_KEY`) | `m30:activation_read`, `m30:package_read` | capture works as before, codes are not checked | every capture is refused (`terminology_unavailable`) |
+| M36 device provenance | `MEDICURIA_M06_DEVICES_` | `m36:read` | `DEVICE_VERIFIED` is refused, manual sources work | `attach_device` and `DEVICE_VERIFIED` are refused (`device_registry_unavailable`), manual sources work |
+| M37 critical alerts | `MEDICURIA_M06_ALERTS_` | `m37:create` | a value outside a reviewed CRITICAL limit is refused | the same (`critical_escalation_unavailable`) |
+
+Each prefix takes `ORIGIN`, `ISSUER`, `AUDIENCE`, `SERVICE_ACTOR_ID` and `TOKEN_DIR`. `TOKEN_DIR` holds one short-lived `{facilityId}.jwt` per facility. Startup prints a warning for every source that is absent or invalid. The production chart passes them as `observationContent`, `observationDevices` and `observationAlerts`, off by default (`deploy/production/CLINICAL_OPTIONAL_CONNECTIONS.md`). Rendering is tested; no cluster has run it.
+
+* **Terminology.** The active, doubly reviewed M30 rule package lists `codeRefs` such as `{"kind":"OBSERVATION_CODE","system":"http://loinc.org","code":"...","units":["..."]}`. Units are UCUM text inside the reviewed definition, because M30 concept codes cannot hold `/` or `[`. Matching is exact. A code listed under two systems is ambiguous and refused. The package version that answered is kept with the measurement.
+* **Device.** The reference is `m36:{deviceId}`. `attach_source`, `request_verification`, `verify` and `verify_correction` each need an ACTIVE device of an APPROVED model, an APPROVED mapping to the exact code and unit (decided by someone other than the proposer), and the device's one open association, verified by someone other than its creator, for this patient and begun before the measurement. An association that has ended fails every later step, so a reassigned device never gains verified provenance. The M36 records are kept per step. This does not prove that a typed number equals the device display; the second person does that.
+* **Critical alert.** M06 creates one M37 `MESSAGE` (template `M06_CRITICAL_OBSERVATION`) for the encounter's responsible clinician. It carries identifiers only. M37 owns delivery, acknowledgement and escalation across shifts. The M37 command id is derived from the observation, recipient and reviewed limit, so a retry finds the same alert. The value is recorded only after M37 confirms the alert. Without a responsible clinician the value is refused (`receiving_clinician_required`).
+* **No lock across the network.** The gateway first rehearses the command in its own transaction and stores nothing, then asks the sources, then runs the real command, which fails if the record's revision changed.
+* **Known limits.** If another person changes the record between the confirmed alert and the write, the alert exists while the value is not recorded until the user submits again. M36 unit text cannot hold `[`, so `mm[Hg]` cannot be mapped today (M36 owner). M11's critical results keep their own ledger; nothing delivers them to M37 yet (M11 owner).
+* **Proof.** `ObservationSourcesPgIntegrationTest` and `ObservationSourcesTest` (clinical-core), `ServiceReaderTest`, `M06CriticalAlertContractTest` (operations-core) and `tests/m06_governance_web.test.mjs`. The peers are in-memory stand-ins with the published JSON shapes; a run against live M30, M36 and M37 services and the browser lanes were not executed.
+
+No migration was needed: the evidence is kept in the encrypted case record.
 
 No statement here is a production, clinical or security certification.

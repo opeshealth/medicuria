@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {OBSERVATION_REASONS,observationReason} from "../apps/web/lib/observations/source-reasons.mjs";
 import {readFileSync} from "node:fs";
 import {randomBytes} from "node:crypto";
 import {sealStaffSession,STAFF_COOKIE} from "../apps/web/lib/clinical-session.mjs";
@@ -9,9 +10,9 @@ const actor="11111111-1111-4111-8111-111111111111",tenant="22222222-2222-4222-82
  facility="33333333-3333-4333-8333-333333333333",patient="44444444-4444-4444-8444-444444444444",
  encounter="55555555-5555-4555-8555-555555555555",obsId="66666666-6666-4666-8666-666666666666",
  cmdId="77777777-7777-4777-8777-777777777777",policyId="88888888-8888-4888-8888-888888888888",quarId="99999999-9999-4999-8999-999999999999";
-const env={SYNQORIA_STAFF_COOKIE_KEY:randomBytes(32).toString("hex"),SYNQORIA_TRUSTED_CELL_ORIGIN:"https://clinical.examplehospital.cm/",SYNQORIA_WEB_PUBLIC_ORIGIN:"https://staff.examplehospital.cm"};
+const env={MEDICURIA_STAFF_COOKIE_KEY:randomBytes(32).toString("hex"),MEDICURIA_TRUSTED_CELL_ORIGIN:"https://clinical.examplehospital.cm/",MEDICURIA_WEB_PUBLIC_ORIGIN:"https://staff.examplehospital.cm"};
 const web="https://staff.examplehospital.cm",stamp=Date.now(),token="VerifiedOpaqueToken1234567890";
-const cookie=caps=>sealStaffSession({issuer:"SYNQORIA_OIDC_VERIFIED_V1",actorId:actor,tenantId:tenant,facilityId:facility,bearer:token,issuedAt:stamp-2000,expiresAt:stamp+600000,capabilities:caps},{env,now:stamp});
+const cookie=caps=>sealStaffSession({issuer:"MEDICURIA_OIDC_VERIFIED_V1",actorId:actor,tenantId:tenant,facilityId:facility,bearer:token,issuedAt:stamp-2000,expiresAt:stamp+600000,capabilities:caps},{env,now:stamp});
 const json=(v,s=200)=>new Response(JSON.stringify(v),{status:s,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
 const mk=(url,{method="POST",body,caps,origin=web,type="application/json"}={})=>{
  const headers={cookie:STAFF_COOKIE+"="+cookie(caps)+"; __Host-synq_ops_csrf="+"c".repeat(40),"x-synq-ops-csrf":"c".repeat(40)};
@@ -35,7 +36,7 @@ const obsUrl=web+"/api/clinical/longitudinal/"+patient+"/"+encounter+"/observati
 const ocaps=["patient:view","observation.write"];
 
 test("observation allow-list matches ObservationActions argument lists for each exposed operation",()=>{
- const java=readFileSync("services/clinical-core/src/main/java/org/synqoria/longitudinal/ObservationActions.java","utf8");
+ const java=readFileSync("services/clinical-core/src/main/java/org/medicuria/longitudinal/ObservationActions.java","utf8");
  for(const [op,spec] of Object.entries(OBSERVATION_COMMANDS)){
   const m=java.match(new RegExp('case "'+op.replace(".","\\.")+'" -> validateExact\\(args((?:,"[A-Za-z]+")*)\\)'));
   assert.ok(m,op);
@@ -57,7 +58,7 @@ test("parseObservationCommand refuses scope fields, extras, bad ids/times, overs
  assert.equal(parseObservationCommand([]),null);
 });
 test("observation command fails closed without a cell, enforces origin, type and capability before any write",async()=>{
- const noCell=await writeObservationCommand(mk(obsUrl,{body:obs(),caps:ocaps}),patient,encounter,{env:{...env,SYNQORIA_TRUSTED_CELL_ORIGIN:undefined},fetcher:async()=>{throw new Error("must not fetch");}});
+ const noCell=await writeObservationCommand(mk(obsUrl,{body:obs(),caps:ocaps}),patient,encounter,{env:{...env,MEDICURIA_TRUSTED_CELL_ORIGIN:undefined},fetcher:async()=>{throw new Error("must not fetch");}});
  assert.equal(noCell.status,503);assert.equal((await noCell.json()).code,"cell_not_integrated");
  const calls=[],o={env,fetcher:upstream(calls,()=>json({revision:4,auditDigest:"a".repeat(64),replay:false}))};
  assert.equal((await writeObservationCommand(mk(obsUrl,{body:obs(),caps:ocaps,origin:null}),patient,encounter,o)).status,403);
@@ -87,6 +88,19 @@ test("a valid capture is forwarded with only the whitelisted body; quarantine/re
  assert.equal(bad.status,503);
 });
 
+test("a listed source reason reaches the browser with its status; an unlisted, oversized or malformed one does not",async()=>{
+ const send=reply=>writeObservationCommand(mk(obsUrl,{body:obs(),caps:ocaps}),patient,encounter,{env,fetcher:upstream([],reply)});
+ for(const [status,code] of [[422,"device_not_associated_with_patient"],[422,"terminology_unavailable"],[422,"receiving_clinician_required"],[409,"observation_quarantined"],[503,"critical_escalation_unavailable"]]){
+  const r=await send(()=>json({status,code},status));
+  assert.equal(r.status,status);assert.deepEqual(await r.json(),{status,code});
+ }
+ const big=await send(()=>json({code:"unknown_code",pad:"x".repeat(2000)},422));assert.equal((await big.json()).code,"refused");
+ const broken=await send(()=>new Response("{",{status:503,headers:{"content-type":"application/json","cache-control":"no-store"}}));assert.equal((await broken.json()).code,"clinical_command_unavailable");
+ for(const r of Object.values(OBSERVATION_REASONS))assert.ok(r.en&&r.fr&&r.en!==r.fr);
+ assert.match(await observationReason(json({code:"unknown_unit"},422),"fr"),/unité/);
+ assert.equal(await observationReason(json({code:"toString"},422),"en"),"");
+});
+
 const pUrl=web+"/api/clinical/observation-governance/policies";
 const proposal=(over={})=>({commandId:cmdId,kind:"CRITICAL",code:"X-CODE",unit:"u",lower:"1.5",sourceRef:"Local guideline ref",...over});
 test("policy proposal parser: typed decimals as strings, no defaults, no scope, exact kinds",()=>{
@@ -105,7 +119,7 @@ test("policy proposal parser: typed decimals as strings, no defaults, no scope, 
  for(const bad of [{release:"true",resolutionCode:"REVIEWED_OK"},{release:true,resolutionCode:"lower"},{release:true},{release:true,resolutionCode:"ABC",extra:1}])assert.equal(parseResolution(bad),null);
 });
 test("policy and quarantine routes: fail closed, origin/type/size, role denial, no upstream write before checks",async()=>{
- const none={env:{...env,SYNQORIA_TRUSTED_CELL_ORIGIN:undefined},fetcher:async()=>{throw new Error("must not fetch");}};
+ const none={env:{...env,MEDICURIA_TRUSTED_CELL_ORIGIN:undefined},fetcher:async()=>{throw new Error("must not fetch");}};
  const caps=["observation:policy_propose","observation:policy_review","observation:policy_read","observation:quarantine_read","observation:quarantine_resolve"];
  for(const r of [await proposePolicy(mk(pUrl,{body:proposal(),caps}),none),await listPolicies(mk(pUrl+"?code=X-CODE",{method:"GET",caps}),none),
    await listQuarantine(mk(web+"/q",{method:"GET",caps}),none),await resolveQuarantine(mk(web+"/q",{body:{release:true,resolutionCode:"ABC"},caps}),quarId,none),

@@ -1,17 +1,17 @@
 /**
  * M12 imaging browser BFF policy (GATED BUILD, Issue #71): documented routes only, canonical ids, no query parameters, no scope from the browser.
- * The BFF is DARK: unless SYNQORIA_M12_ENABLED=true AND SYNQORIA_M12_AUTHORIZATION_REF is set, every route answers 503 module_not_authorized.
+ * The BFF is DARK: unless MEDICURIA_M12_ENABLED=true AND MEDICURIA_M12_AUTHORIZATION_REF is set, every route answers 503 module_not_authorized.
  */
 const U="[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}";
 const GET_RES=[
- /^worklists\/(requests|screening|schedule|acquisition|verification)$/,
+ /^worklists\/(requests|screening|schedule|acquisition|verification|results)$/,
  new RegExp("^requests/"+U+"$","i"),
- /^config\/(screening-protocols|report-templates|critical-finding-definitions)$/
+ /^config\/(screening-protocols|report-templates|critical-finding-definitions|scheduling-resources)$/
 ];
 const POST_RES=[
  /^requests$/,
  new RegExp("^requests/"+U+"/(screening-review|book|acquire|cancel|reports|viewer-launch)$","i"),
- new RegExp("^reports/"+U+"/(edit|submit|verify|return)$","i"),
+ new RegExp("^reports/"+U+"/(edit|submit|verify|return|acknowledge)$","i"),
  /^config$/,
  new RegExp("^config/"+U+"/(approve|retire)$","i")
 ];
@@ -20,7 +20,7 @@ export const NOT_INTEGRATED="cell_not_integrated";
 const REF=/^[A-Za-z0-9:._/#-]{8,200}$/;
 /** Both the explicit flag (exactly "true") and a well-formed authorization reference are required. */
 export function moduleAuthorized(env:Record<string,string|undefined>):boolean{
- return env.SYNQORIA_M12_ENABLED==="true"&&typeof env.SYNQORIA_M12_AUTHORIZATION_REF==="string"&&REF.test(env.SYNQORIA_M12_AUTHORIZATION_REF);
+ return env.MEDICURIA_M12_ENABLED==="true"&&typeof env.MEDICURIA_M12_AUTHORIZATION_REF==="string"&&REF.test(env.MEDICURIA_M12_AUTHORIZATION_REF);
 }
 export function validSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=3&&
@@ -33,6 +33,22 @@ export function upstreamRoute(method:"GET"|"POST",route:string){
  return "/api/v1/imaging/"+route.toLowerCase();
 }
 export function scopedQuery(_method:"GET"|"POST",search:URLSearchParams){return search.size===0?new URLSearchParams():null;}
+/**
+ * The browser is only ever given a viewer address on the one https origin configured for this web tier. Without that setting, or for any other origin, the address is removed and
+ * the stored study metadata is kept.
+ */
+export function pinnedViewer(value:unknown,configured:string|undefined):unknown{
+ if(value===null||typeof value!=="object"||Array.isArray(value))return value;
+ const answer=value as Record<string,unknown>,pacs=answer.pacs;
+ if(pacs===null||typeof pacs!=="object"||!("launchReference" in pacs))return value;
+ const refuse=(reason:string)=>({...answer,pacs:{available:false,reason}});
+ let allowed:string;
+ try{const u=new URL(configured??"");if(u.protocol!=="https:"||u.username||u.password||u.search||u.hash||u.pathname!=="/")throw Error();allowed=u.origin;}
+ catch{return refuse("viewer_origin_not_configured");}
+ try{const u=new URL(String(pacs.launchReference));if(u.origin!==allowed||u.username||u.password||u.hash)throw Error();}
+ catch{return refuse("viewer_origin_mismatch");}
+ return value;
+}
 /** The idempotency key and the command id of the body must be the same value. */
 export function keyMatchesCommand(key:string,body:unknown):boolean{
  if(body===null||typeof body!=="object"||Array.isArray(body))return false;

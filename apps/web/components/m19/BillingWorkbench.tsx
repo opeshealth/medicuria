@@ -1,4 +1,5 @@
 "use client";
+import {OutsideShell} from "../app-shell/ShellControls";
 import {useEffect,useState} from "react";
 import {call} from "../../lib/m19/client";
 import {Frame,styles,useBilling} from "./ui";
@@ -46,11 +47,11 @@ function Tabs({initial}:{initial:Tab}){
   fromLocation();
   window.addEventListener("popstate",fromLocation);
   window.addEventListener("hashchange",fromLocation);
-  window.addEventListener("synqoria:navigation-intent",onIntent);
+  window.addEventListener("medicuria:navigation-intent",onIntent);
   return()=>{
    window.removeEventListener("popstate",fromLocation);
    window.removeEventListener("hashchange",fromLocation);
-   window.removeEventListener("synqoria:navigation-intent",onIntent);
+   window.removeEventListener("medicuria:navigation-intent",onIntent);
   };
  },[]);
  const pick=(x:Tab)=>{
@@ -59,7 +60,7 @@ function Tabs({initial}:{initial:Tab}){
   u.searchParams.set("screen","M19-"+x);
   u.hash="";
   window.history.pushState(null,"",u.pathname+u.search);
-  window.dispatchEvent(new Event("synqoria:navigation-change"));
+  window.dispatchEvent(new Event("medicuria:navigation-change"));
  };
  const onKey=(e:React.KeyboardEvent,i:number)=>{
   const n=e.key==="ArrowRight"?(i+1)%TABS.length:e.key==="ArrowLeft"?(i+TABS.length-1)%TABS.length:-1;
@@ -81,8 +82,8 @@ function Head({lang,setLang}:{lang:string;setLang:(l:string)=>void}){
  const {t}=useBilling();
  return <header className={styles.header}>
   <div><p className={styles.eyebrow}>{t("app.subtitle").replace(/^M19\s*/,"")}</p><h1 className={styles.title} data-module-id="M19">{t("app.title")}</h1><p className={styles.intro}>{t("app.intro")}</p></div>
-  <div className={styles.field}><label htmlFor="m19-lang">{t("lang.label")}</label>
-   <select id="m19-lang" className={styles.input} value={lang} onChange={e=>setLang(e.target.value)}><option value="en">English</option><option value="fr">Français</option></select></div>
+  <OutsideShell><div className={styles.field}><label htmlFor="m19-lang">{t("lang.label")}</label>
+   <select id="m19-lang" className={styles.input} value={lang} onChange={e=>setLang(e.target.value)}><option value="en">English</option><option value="fr">Français</option></select></div></OutsideShell>
  </header>;
 }
 export function BillingWorkbench({initial="S01"}:{initial?:Tab}){

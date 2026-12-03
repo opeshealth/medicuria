@@ -54,7 +54,7 @@ export function createVerifiedOps001Lookup(runtime,env,{fetcher=fetch,now=Date.n
  return Object.freeze({
   async lookup(request){
    let parsed;
-   try{parsed=await readCanonicalPatientLookup(request,env.SYNQORIA_PUBLIC_ORIGIN);}
+   try{parsed=await readCanonicalPatientLookup(request,env.MEDICURIA_PUBLIC_ORIGIN);}
    catch{return response(400,"invalid_request");}
    try{
     const result=await clinical.readPatient(request,parsed.patientId);

@@ -3,8 +3,8 @@ import {readFileSync,mkdirSync,writeFileSync} from "node:fs";
 import {resolve} from "node:path";
 import {chromium} from "playwright";
 
-const base=process.env.SYNQORIA_UI_BASE_URL||"http://127.0.0.1:3000";
-const out=process.env.SYNQORIA_UI_AUDIT_DIR||"/tmp/synqoria-ui-browser-audit";
+const base=process.env.MEDICURIA_UI_BASE_URL||"http://127.0.0.1:3000";
+const out=process.env.MEDICURIA_UI_AUDIT_DIR||"/tmp/medicuria-ui-browser-audit";
 mkdirSync(out,{recursive:true});
 const registry=JSON.parse(readFileSync(new URL("../registers/canonical-screens.json",import.meta.url),"utf8"));
 const screens=registry.screen_register;

@@ -1,9 +1,9 @@
-# SYNQORIA — GitHub reconciliation inventory (2026-11-05)
+# MEDICURIA — GitHub reconciliation inventory (2026-11-05)
 
 Status: **reconciliation in progress; NOT an integrated release or certification**.
 
 ## Verified repository observations
-- Repository: exerateanalytical/synqoria; main at `96d45960e2b7ad0039818de259b2782d2cbca86f` when inspected.
+- Repository: exerateanalytical/medicuria; main at `96d45960e2b7ad0039818de259b2782d2cbca86f` when inspected.
 - P06 draft PR #1: work/triage-scoped-workflows-v058; P06-B0369–B0371.
 - P06 draft PR #2: work/triage-safe-command-recovery-v059; P06-B0372–B0391; stacked on PR #1.
 - P07 draft PR #3: work/clinical-encounter-documentation-v060; P07-B0001–B0060; stacked on PR #2.
@@ -11,7 +11,7 @@ Status: **reconciliation in progress; NOT an integrated release or certification
 - P07 draft PR #5: work/longitudinal-secure-persistence-v062; P07-B0071–B0093; stacked on PR #4.
 - Later existing branch: work/longitudinal-inbox-admission-v067 at `b0a1495462f76cc97c57201006bd58ee5e7a1600`.
 - Compare main...v059: diverged, ahead 16, behind 22; main...v062: diverged, ahead 19, behind 22; main...v067: diverged, ahead 70, behind 22. These are Git commit counts, NOT engineering batch counts.
-- Library /SYNQORIA/SYNQORIA_CURRENT.zip observed as version 10, size 4,291,719 bytes; its age and content must not supersede Git history.
+- Library /MEDICURIA/MEDICURIA_CURRENT.zip observed as version 10, size 4,291,719 bytes; its age and content must not supersede Git history.
 
 ## Preservation and integration rules
 1. Keep main unchanged until file-by-file conflict resolution and tests pass. Never force-push or overwrite a cumulative checkpoint based on version labels.

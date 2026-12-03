@@ -1,4 +1,5 @@
-COMMAND: node --test --test-name-pattern=B0376: /mnt/data/synqoria_v59_work/packages/ux-core/tests/triage-v59-typed-tasks.test.cjs
+Historical transcription. Original Git blob 201e4715e9a7fec6aa523def5fca0dedf1bcf252. See evidence/ARCHIVE.md.
+COMMAND: node --test --test-name-pattern=B0376: /mnt/data/former-product_v59_work/packages/ux-core/tests/triage-v59-typed-tasks.test.cjs
 EXIT_CODE: 0
 TAP version 13
 # Subtest: B0376: clinician assignment and reassignment are scoped reference writes

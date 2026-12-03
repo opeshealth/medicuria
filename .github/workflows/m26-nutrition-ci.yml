@@ -1,4 +1,4 @@
-name: SYNQORIA M26 nutrition CI (engineering evidence, not clinical certification)
+name: Medicuria M26 nutrition CI (engineering evidence, not clinical certification)
 on:
   push:
     branches:
@@ -6,7 +6,7 @@ on:
     paths:
       - 'services/nutrition-core/**'
       - 'services/privacy-client/**'
-      - 'contracts/openapi/synqoria-m26-nutrition-v1.yaml'
+      - 'contracts/openapi/medicuria-m26-nutrition-v1.yaml'
       - 'apps/web/components/nutrition/**'
       - 'apps/web/lib/nutrition/**'
       - 'apps/web/app/workforce/nutrition/**'
@@ -22,7 +22,7 @@ on:
     paths:
       - 'services/nutrition-core/**'
       - 'services/privacy-client/**'
-      - 'contracts/openapi/synqoria-m26-nutrition-v1.yaml'
+      - 'contracts/openapi/medicuria-m26-nutrition-v1.yaml'
       - 'apps/web/components/nutrition/**'
       - 'apps/web/lib/nutrition/**'
       - 'apps/web/app/workforce/nutrition/**'
@@ -36,6 +36,9 @@ on:
       - '.github/workflows/m26-nutrition-ci.yml'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   java-pg18:
     name: Java 25 + Spring Boot 4.1.2 + disposable PostgreSQL 18.6 (RLS, concurrency, domain)
@@ -61,10 +64,10 @@ jobs:
       - name: Domain, API admission and real PostgreSQL integration tests
         working-directory: services/nutrition-core
         env:
-          SYNQORIA_NUTRITION_PG_TEST: '1'
-          SYNQORIA_NUTRITION_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m26_ci
-          SYNQORIA_NUTRITION_TEST_ADMIN_USER: postgres
-          SYNQORIA_NUTRITION_TEST_ADMIN_PASSWORD: m26-ci-admin
+          MEDICURIA_NUTRITION_PG_TEST: '1'
+          MEDICURIA_NUTRITION_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m26_ci
+          MEDICURIA_NUTRITION_TEST_ADMIN_USER: postgres
+          MEDICURIA_NUTRITION_TEST_ADMIN_PASSWORD: m26-ci-admin
         run: mvn -B -ntp verify
       - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
         run: python3 tools/assert_surefire_ran.py services/nutrition-core/target/surefire-reports --required tools/pg_required/nutrition-core.txt --allow tools/pg_skip_allowlist.txt

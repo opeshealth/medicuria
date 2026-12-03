@@ -5,7 +5,7 @@
 Builds on `docs/program/recovery/M19_SOURCE_RECOVERY_2026-11-08.md` (no prior M19 source existed). Spec: Architecture v2.1 line 336 (lifecycle `calculated -> posted -> invoiced -> settled`, refund/reversal/dispute branches, balanced ledger), H03 (idempotent payment, response-loss and crash-position proof), UI/UX Master v1.1 lines 784-798 and W07.
 
 ## Where it lives
-* Service: `services/operations-core`, package `org.synqoria.operations.billing` (own package; no shared operations class was edited). Migrations `V120`-`V123` (24 `m19_*` tables at that point; the module now has 30 `m19_*` tables after `V124` print templates/documents (+2) and `V125` outbox relay (+4), counted by `CREATE TABLE` per migration and on a freshly migrated database; V126-V129 add none; all FORCE RLS, runtime role has no ownership and no `BYPASSRLS`).
+* Service: `services/operations-core`, package `org.medicuria.operations.billing` (own package; no shared operations class was edited). Migrations `V120`-`V123` (24 `m19_*` tables at that point; the module now has 30 `m19_*` tables after `V124` print templates/documents (+2) and `V125` outbox relay (+4), counted by `CREATE TABLE` per migration and on a freshly migrated database; V126-V129 add none; all FORCE RLS, runtime role has no ownership and no `BYPASSRLS`).
 * HTTP: `/api/v1/operations/M19/billing/**`. Every POST needs `Idempotency-Key` (UUID). Admission is the same revocable, shift-bounded workforce grant model as the other operations modules, restricted to `m19:*` grants (`BillingAdmission`). No identity provider or patient-identity contract is invented: `patientRef` / `encounterRef` are opaque UUIDs supplied by the verified caller.
 * Web: `apps/web/components/m19`, `apps/web/lib/m19`, own proxy `apps/web/app/api/m19/proxy/[...segments]`, page `/workforce/revenue/billing` (screens M19-S01..S07 as tabs plus Setup). EN/FR, loading/empty/error/forbidden/not-configured states, native `<dialog>` confirmations for dangerous actions.
 
@@ -15,7 +15,7 @@ Builds on `docs/program/recovery/M19_SOURCE_RECOVERY_2026-11-08.md` (no prior M1
 * Ledger: append-only journals; deferred constraint triggers require every journal to balance (debits = credits, at least two lines) at commit; lines can only be added in the journal's own transaction; POSTED charge, CONFIRMED payment and SETTLED refund each require their journal in the same transaction. Reversals are mirror journals linked by `reverses_journal_id`.
 * Payment (H03): unique stable `businessKey` per facility, so a lost response / retry can never create a second charge or receipt. Gateway tenders are two-phase (row committed as `INITIATED`, provider called outside any transaction, outcome recorded). Timeout, error, crash or unconfirmed amount -> `UNKNOWN_PENDING_LOOKUP`: the amount stays reserved (no second charge), the invoice is not marked paid, and only a provider status lookup resolves it. A provider-confirmed amount that differs from the request is never auto-confirmed.
 * Refund: `REQUESTED -> APPROVED|REJECTED -> SETTLED`; approver differs from requester; cumulative refunds cannot exceed the payment (trigger).
-* Shift: one open shift per cashier; cash payments need it; closing needs an independent closer, the counted cash, and a reason when the variance is non-zero. Expected cash = opening float + confirmed cash receipts - settled cash refunds.
+* Shift: one open shift per cashier; cash payments need it; closing needs an independent closer, the counted cash, and a reason when the variance is non-zero. Expected cash = opening float + confirmed cash receipts - settled cash refunds. Each drawer holds one ISO 4217 currency: cash receipts and cash refunds need the acting cashier's own open drawer in the same currency, else `shift_currency_mismatch` (409) or `open_shift_required` (409); no conversion. `V150` enforces the same rule in the database.
 * Every state change writes `m19_audit_events` and (when it is an integration event) `m19_outbox` in the same transaction.
 
 ## Ships EMPTY (fail closed until the facility configures and independently approves them in Setup)
@@ -25,7 +25,7 @@ Currencies, chart of accounts, posting-account roles (`PATIENT_RECEIVABLE`, `PAY
 Real payment-provider adapter and sandbox acceptance (external); provider-side refunds; refund approval thresholds, cash-handling policy, rounding/currency policy and variance ledger posting (finance policy, not invented); printable invoice/receipt generators P10/P11 and DOC-M19-03..09 (print templates belong to M31); claims (M20); patient portal bills M18-S08 (consumes the interface below).
 
 ## Published ledger interface for M20
-`org.synqoria.operations.billing.BillingLedgerPort` (Java, in-process) and the same operations over HTTP under `/api/v1/operations/M19/billing/ledger/**`.
+`org.medicuria.operations.billing.BillingLedgerPort` (Java, in-process) and the same operations over HTTP under `/api/v1/operations/M19/billing/ledger/**`.
 
 | Operation | Java | HTTP | Grant |
 |---|---|---|---|
@@ -44,3 +44,14 @@ Grants introduced: `m19:read config config_approve capture discount_approve post
 
 ## Verification (this machine)
 PostgreSQL 16.2, not 18.6; CI pending. See the PR for exact counts.
+
+## 2026-12-02: cash refunds and drawer currency
+Fault: `settleRefund` checked only that the cashier had an open shift, so an XTS refund could be booked on, and subtracted from, an XAF drawer. Receipts already compared currencies but answered with the misleading `open_shift_required`. Both now use one check. The drawer row is locked `FOR SHARE`, so a refund or receipt cannot enter a drawer while it is being closed. Non-cash refunds still need no drawer.
+
+`V150__m19_cash_drawer_currency.sql` refuses, for the runtime role too, cash against a missing, closed, other cashier's or other-currency drawer. It does not rewrite existing rows. Close-out and DOC-M19-03 count only refunds in the drawer's currency. A shift already closed with a mismatched refund keeps its stored figures (closed shifts are immutable); find such rows for finance review with:
+
+    SELECT r.refund_id,r.currency,s.shift_id,s.currency,s.status FROM medicuria_operations.m19_refunds r JOIN medicuria_operations.m19_shifts s USING(cell_id,facility_id,shift_id) WHERE r.currency<>s.currency;
+
+Basis: ISO 4217 currency codes; per-currency cash count and segregation of duties are general internal-control practice (COSO). The finance owner must confirm them as site policy.
+
+Author-run verification at `31244de3934af403fade9b96e3afc1373941d03a` on PostgreSQL 18.6: 385 tests, 0 failures, 0 errors, 0 skipped, including BillingPgTest 21 and 33 other billing tests; without the fix 5 of the 20 tests then in BillingPgTest failed. Status stays unverified; Issue #71 review is still required.

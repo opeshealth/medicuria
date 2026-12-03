@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "synqoria.wiring.v3",
+  "schemaVersion": "medicuria.wiring.v3",
   "moduleId": "M17",
   "owner": "claude_newest",
   "sourceMainSha": "153ee02941e1f4074e2eb3751a38c4cf12eb86ea",
@@ -12,7 +12,7 @@
   "screens": [
     {
       "id": "M17-S01",
-      "route": "/workforce/specialties/M17-S01",
+      "route": "/workforce/clinical/M17-S01",
       "name": "Specialty service worklist",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -58,7 +58,7 @@
     },
     {
       "id": "M17-S02",
-      "route": "/workforce/specialties/M17-S02",
+      "route": "/workforce/clinical/M17-S02",
       "name": "Specialty episode enrolment",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -104,7 +104,7 @@
     },
     {
       "id": "M17-S03",
-      "route": "/workforce/specialties/M17-S03",
+      "route": "/workforce/clinical/M17-S03",
       "name": "Specialty longitudinal overview",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -150,7 +150,7 @@
     },
     {
       "id": "M17-S04",
-      "route": "/workforce/specialties/M17-S04",
+      "route": "/workforce/clinical/M17-S04",
       "name": "Specialty outcome and closure",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,

@@ -7,12 +7,12 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
-SPEC = json.loads((ROOT / 'contracts/openapi/synqoria-m07-allergies-v1.json').read_text(encoding='utf-8'))
-M26 = yaml.safe_load((ROOT / 'contracts/openapi/synqoria-m26-nutrition-v1.yaml').read_text(encoding='utf-8'))
+SPEC = json.loads((ROOT / 'contracts/openapi/medicuria-m07-allergies-v1.json').read_text(encoding='utf-8'))
+M26 = yaml.safe_load((ROOT / 'contracts/openapi/medicuria-m26-nutrition-v1.yaml').read_text(encoding='utf-8'))
 CC = ROOT / 'services/clinical-core'
-HANDLER = (CC / 'src/main/java/org/synqoria/allergy/AllergyHttpHandler.java').read_text(encoding='utf-8')
-JDBC = (CC / 'src/main/java/org/synqoria/allergy/AllergyJdbc.java').read_text(encoding='utf-8')
-MODEL = (CC / 'src/main/java/org/synqoria/allergy/AllergyModel.java').read_text(encoding='utf-8')
+HANDLER = (CC / 'src/main/java/org/medicuria/allergy/AllergyHttpHandler.java').read_text(encoding='utf-8')
+JDBC = (CC / 'src/main/java/org/medicuria/allergy/AllergyJdbc.java').read_text(encoding='utf-8')
+MODEL = (CC / 'src/main/java/org/medicuria/allergy/AllergyModel.java').read_text(encoding='utf-8')
 V51 = (CC / 'db/migration/V051__platform_patient_safety_state.sql').read_text(encoding='utf-8')
 V52 = (CC / 'db/migration/V052__m07_allergy_intolerance_reconciliation.sql').read_text(encoding='utf-8')
 V53 = (CC / 'db/migration/V053__platform_safety_state_m01_hook.sql').read_text(encoding='utf-8')
@@ -143,7 +143,8 @@ class M26Compatibility(unittest.TestCase):
         self.assertEqual(set(ours['properties']), set(theirs['properties']))
         self.assertFalse(ours['additionalProperties'])
         self.assertFalse(theirs['additionalProperties'])
-        for key in ('sourceEventId', 'sourceVersion', 'verifiedAt'):
+        self.assertEqual(ours['allOf'], theirs['allOf'])
+        for key in ('sourceEventId', 'sourceVersion', 'verifiedAt', 'state'):
             self.assertEqual({k: v for k, v in ours['properties'][key].items() if k != 'description'}, {k: v for k, v in theirs['properties'][key].items() if k != 'description'}, key)
         code = M26['components']['schemas']['Code']
         self.assertEqual(ours['properties']['allergenCodes']['items']['pattern'], code['pattern'])
@@ -153,23 +154,23 @@ class M26Compatibility(unittest.TestCase):
         self.assertEqual(M26['paths']['/feed/patients/{patientRef}/allergies']['put']['operationId'], 'feedAllergies')
 
     def test_consumer_source_still_enforces_what_the_projection_assumes(self):
-        nutrition = ROOT / 'services/nutrition-core/src/main/java/org/synqoria/nutrition'
+        nutrition = ROOT / 'services/nutrition-core/src/main/java/org/medicuria/nutrition'
         domain = (nutrition / 'domain/Domain.java').read_text(encoding='utf-8')
         orders = (nutrition / 'OrderService.java').read_text(encoding='utf-8')
         # code shape, 64 max, stale-version refusal, idempotent consumption by sourceEventId, freshness (verifiedAt not in the future)
         self.assertIn('Pattern.compile("[A-Z0-9_]{2,40}")', domain)
         self.assertIn('Domain.codes(r.allergenCodes(),64,"allergen_codes")', orders)
         self.assertIn('stale_source_version', orders)
-        self.assertIn('consume(a,r.sourceEventId(),"ALLERGY")', orders)
+        self.assertIn('allergy_fingerprint', orders)
         self.assertIn('verifiedAt.isAfter(now.plusSeconds(60))', orders)
         # an empty M26 snapshot means "verified none"; no snapshot means UNKNOWN: this is why M07 may emit an empty list only from the explicit act
         self.assertIn('ALLERGY_UNKNOWN', orders)
         self.assertIn('no_known_allergies', (nutrition.parent.parent.parent.parent.parent.parent / 'db/migration/V001__m26_nutrition_core.sql').read_text(encoding='utf-8'))
 
-    def test_documented_deltas_exist(self):
-        proj = (CC / 'src/main/java/org/synqoria/allergy/AllergyFeedProjection.java').read_text(encoding='utf-8')
-        self.assertIn('DELTA vs M26', proj)
-        self.assertIn('no "withdraw/unknown" message', proj)
+    def test_explicit_unknown_is_an_additive_blocking_state(self):
+        feed = M26['components']['schemas']['AllergyFeed']
+        self.assertNotIn('state', feed['required'])
+        self.assertEqual(set(feed['properties']['state']['enum']), {'LISTED', 'NO_KNOWN', 'UNKNOWN', 'WITHDRAWN'})
 
     def test_event_versions_are_monotonic_by_construction(self):
         self.assertIn('list_version <> OLD.list_version + 1', V52)
@@ -218,7 +219,7 @@ class DatabaseStructure(unittest.TestCase):
         for name in ('PatientSafetyStatePgIntegrationTest', 'AllergyPgIntegrationTest', 'AllergyHttpPgIntegrationTest'):
             self.assertIn(name, required)
         lane = (ROOT / '.github/workflows/m07-safety-state-ci.yml').read_text(encoding='utf-8')
-        for token in ('postgres:18.6', 'synqoria_clinical_runtime', 'NOBYPASSRLS', 'assert_surefire_ran.py', 'tools/pg_required/m07-safety.txt', 'test_m07_allergy_contract', 'm07_allergies_web.test.mjs'):
+        for token in ('postgres:18.6', 'medicuria_clinical_runtime', 'NOBYPASSRLS', 'assert_surefire_ran.py', 'tools/pg_required/m07-safety.txt', 'test_m07_allergy_contract', 'm07_allergies_web.test.mjs'):
             self.assertIn(token, lane)
 
 

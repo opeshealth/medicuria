@@ -93,17 +93,17 @@
       "sha256": "4e328b1771b94c3e4c43378b1575571130492c144feea5b7846a0872c0b11dbd"
     },
     {
-      "path": "services/clinical-core/src/test/java/org/synqoria/registration/V270EvidenceReconciliationTest.java",
+      "path": "services/clinical-core/src/test/java/org/former-product/registration/V270EvidenceReconciliationTest.java",
       "change": "added",
       "sha256": "dc5cdd208d7bb1fa72c7be13b9af5de63d69c9ad56aa00ff92b137750524cba8"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/registration/ReviewEvidenceCrossCheck.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/registration/ReviewEvidenceCrossCheck.java",
       "change": "added",
       "sha256": "a9436e965c5dc69ad98ee975e5d1596834ef7100cef5af2645d2ccd556653ac1"
     },
     {
-      "path": "services/clinical-core/src/main/java/org/synqoria/registration/ReviewCommandReplayProbe.java",
+      "path": "services/clinical-core/src/main/java/org/former-product/registration/ReviewCommandReplayProbe.java",
       "change": "added",
       "sha256": "06e7f4cc51d36abfdd4918304cb9886dccbad86fc3cf0d017025062c0cf2e835"
     },
@@ -248,7 +248,7 @@
       "sha256": "67d901434ccfac9b70a490339cd53540355761bd5ee2fe7ad5eba2c88d47416a"
     },
     {
-      "path": "evidence/batches/v270-static-shell-320-200pct.png",
+      "path": "evidence/batches/v270-static-shell-320-200pct.png.archive.md",
       "change": "added",
       "sha256": "456b476ab52263b984ec8a506d2bbf6b544b893fe249c69e600c8a1540e71300"
     },

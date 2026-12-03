@@ -1,4 +1,5 @@
-COMMAND: node --test --test-name-pattern=B0374: /mnt/data/synqoria_v59_work/packages/ux-core/tests/triage-v59-typed-tasks.test.cjs
+Historical transcription. Original Git blob a2b466b88c727f482201dbc9ca6bc01dfda8d4e8. See evidence/ARCHIVE.md.
+COMMAND: node --test --test-name-pattern=B0374: /mnt/data/former-product_v59_work/packages/ux-core/tests/triage-v59-typed-tasks.test.cjs
 EXIT_CODE: 0
 TAP version 13
 # Subtest: B0374: observation record is evidence-only without any automatic clinical inference

@@ -1,8 +1,8 @@
 {
   "id": "P07-B0137",
   "title": "Enforce bounded cross-event predecessor set before any inbox projection applies",
-  "source": "services/clinical-core/src/main/java/org/synqoria/longitudinal/inboxops/InboxCausalDependencyFence.java",
-  "test": "services/clinical-core/src/test/java/org/synqoria/longitudinal/inboxops/InboxCausalDependencyFenceTest.java",
+  "source": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxCausalDependencyFence.java",
+  "test": "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxCausalDependencyFenceTest.java",
   "evidence": "evidence/v067/P07-B0137.log",
   "exit_code": 0,
   "focused_assertions": 5,

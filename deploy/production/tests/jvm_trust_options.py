@@ -10,8 +10,8 @@ from pathlib import Path
 
 import yaml
 
-CHART = Path(__file__).resolve().parents[1] / "chart" / "synqoria"
-TRUST = "/run/synqoria/trust"
+CHART = Path(__file__).resolve().parents[1] / "chart" / "medicuria"
+TRUST = "/run/medicuria/trust"
 OPTIONS_FILE = TRUST + "/jvm-trust.options"
 OPTIONAL = {"hr-payroll-core": {"minRestHours": "1"},
             "nutrition-core": {"allergyMaxAgeHours": "1", "mealWindowMinutes": "1"},

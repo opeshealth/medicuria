@@ -5,7 +5,7 @@ import {requireAuditedStaffLogout,AuditedStaffLogoutError} from "../apps/web/lib
 import {STAFF_TICKET_COOKIE} from "../apps/web/lib/opaque-staff-session.mjs";
 
 const actor="11111111-1111-4111-8111-111111111111",tenant="22222222-2222-4222-8222-222222222222";
-const ref="B".repeat(43),origin="https://staff.synqoria.org/";
+const ref="B".repeat(43),origin="https://staff.medicuria.org/";
 const context={actorId:actor,tenantId:tenant,expiresAt:Date.now()+300000,bearer:"private.jwt.token"};
 const clear={name:STAFF_TICKET_COOKIE,value:"",options:{maxAge:0,httpOnly:true,secure:true}};
 const request=({method="POST",site=origin.slice(0,-1),ticket=ref}={})=>
@@ -62,5 +62,5 @@ test("P03-B0045 inconsistent store, forged identity or bad audit response must f
 test("P03-B0045 wrong trusted origin or missing audit writer cannot initialize",()=>{
  assert.throws(()=>requireAuditedStaffLogout({},null,null,{publicOrigin:origin}),AuditedStaffLogoutError);
  assert.throws(()=>requireAuditedStaffLogout({logout:async()=>{}},
-  {read:async()=>{}},{append:async()=>{}},{publicOrigin:"http://staff.synqoria.org/"}),AuditedStaffLogoutError);
+  {read:async()=>{}},{append:async()=>{}},{publicOrigin:"http://staff.medicuria.org/"}),AuditedStaffLogoutError);
 });

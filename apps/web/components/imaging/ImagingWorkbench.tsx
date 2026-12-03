@@ -1,5 +1,7 @@
 "use client";
+import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
+import {isOutage,UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {ReactNode} from "react";
@@ -15,6 +17,8 @@ type Row={requestId:string;accessionNumber:string;patientId:string;procedureCode
 type Report={versionId:string;versionNo:number;kind:string;status:string;findings:string;impression:string;comparison:string;criticalFinding:boolean;authorId:string;rowVersion:number;verifiedBy:string|null;amendmentReasonCode:string|null};
 type Detail=Row&{bookings:{bookingId:string;appointmentRef:string;resourceRef:string;startsAt:string;status:string}[];acquisition:{studyInstanceUid:string;outcome:string;numberOfSeries:number;numberOfInstances:number}|null;reports:Report[];events:{seq:number;eventType:string;occurredAt:string;authorizationRef:string}[]};
 type VerifyRow={versionId:string;requestId:string;accessionNumber:string;versionNo:number;kind:string;authorId:string;submittedAt:string;criticalFinding:boolean;rowVersion:number};
+type ResultRow={requestId:string;versionId:string;versionNo:number;kind:string;accessionNumber:string;procedureDisplay:string;criticalFinding:boolean;verifiedAt:string;amendmentReasonCode:string|null};
+type ViewerAnswer={pacs:{available:boolean;reason:string;launchReference?:string};study:Record<string,unknown>};
 type ConfigRow={configId:string;configKey:string;version:number;status:string};
 const dict={
  en:{language:"Language",warning:"Governed build: this module is disabled until the independent safety review is signed off. Screening protocols, report templates and critical-finding definitions are configuration supplied by the clinical authority and are empty by default; with none active the system refuses to act. No image interpretation is performed here.",
@@ -28,7 +32,10 @@ const dict={
   reviewTitle:"Screening awaiting review",approve:"Approve screening",decline:"Decline screening",reasonCode:"Reason code (e.g. CLEARED_BY_REVIEW)",
   appointment:"M02 appointment UUID",book:"Book examination",cancel:"Cancel request",cancelReason:"Cancellation reason code",
   study:"Study Instance UID (reference only)",outcome:"Outcome",series:"Number of series",instances:"Number of instances",performed:"Performed at",identity:"Patient identity confirmed at the modality",
-  launch:"Open authorized PACS viewer",pacsUnavailable:"PACS unavailable. The study metadata below is preserved; no image data is held or shown by SYNQORIA.",pacsNote:"The external PACS viewer is an integration surface; SYNQORIA makes no claim of certified image interpretation.",
+  launch:"Open authorized PACS viewer",pacsUnavailable:"PACS unavailable. The study metadata below is preserved; no image data is held or shown by Medicuria.",pacsNote:"The external PACS viewer is an integration surface; Medicuria makes no claim of certified image interpretation.",
+  launchUsed:"This viewer link was already issued and cannot be issued again. Select Open authorized PACS viewer once more to get a new link.",
+  viewerReady:"Open the study in the PACS viewer (new tab)",viewerShort:"The link is for you and this study only and expires within minutes. Request it again if it has expired.",
+  results:"My verified results awaiting receipt",amended:"Amended",openResult:"Open report",acknowledge:"Confirm receipt",readFirst:"Open the report before confirming receipt. An amended report needs a new receipt.",
   findings:"Findings",impression:"Impression",comparison:"Comparison",critical:"Critical finding (clinician decision)",criticalDef:"Critical-finding definition UUID (optional, governed)",saveDraft:"Save as new draft",submit:"Submit report for verification",
   amend:"Amendment of verified version",amendReason:"Amendment reason code",reports:"Report versions (nothing is overwritten)",author:"Author",verifiedBy:"Verified by",
   verify:"Verify report",returnReport:"Return to author",queue:"Reports awaiting verification",sod:"The verifier must be a different person from the author.",history:"History (hash-chained ledger)",bookings:"Bookings (M02 links)",study2:"Study reference"},
@@ -43,7 +50,10 @@ const dict={
   reviewTitle:"Dépistages en attente de relecture",approve:"Approuver le dépistage",decline:"Refuser le dépistage",reasonCode:"Code du motif (ex. CLEARED_BY_REVIEW)",
   appointment:"UUID du rendez-vous M02",book:"Réserver l'examen",cancel:"Annuler la demande",cancelReason:"Code du motif d'annulation",
   study:"UID de l'étude (référence uniquement)",outcome:"Résultat",series:"Nombre de séries",instances:"Nombre d'instances",performed:"Réalisé le",identity:"Identité du patient confirmée sur la modalité",
-  launch:"Ouvrir le visualiseur PACS autorisé",pacsUnavailable:"PACS indisponible. Les métadonnées de l'étude ci-dessous sont conservées ; SYNQORIA ne détient ni n'affiche aucune image.",pacsNote:"Le visualiseur PACS externe est une surface d'intégration ; SYNQORIA ne revendique aucune interprétation d'image certifiée.",
+  launch:"Ouvrir le visualiseur PACS autorisé",pacsUnavailable:"PACS indisponible. Les métadonnées de l'étude ci-dessous sont conservées ; Medicuria ne détient ni n'affiche aucune image.",pacsNote:"Le visualiseur PACS externe est une surface d'intégration ; Medicuria ne revendique aucune interprétation d'image certifiée.",
+  launchUsed:"Ce lien du visualiseur a déjà été émis et ne peut pas l'être de nouveau. Sélectionnez encore Ouvrir le visualiseur PACS autorisé pour obtenir un nouveau lien.",
+  viewerReady:"Ouvrir l'étude dans le visualiseur PACS (nouvel onglet)",viewerShort:"Le lien est réservé à vous et à cette étude et expire en quelques minutes. Redemandez-le s'il a expiré.",
+  results:"Mes résultats vérifiés en attente d'accusé de réception",amended:"Rectifié",openResult:"Ouvrir le compte rendu",acknowledge:"Confirmer la réception",readFirst:"Ouvrez le compte rendu avant de confirmer la réception. Un compte rendu rectifié exige un nouvel accusé.",
   findings:"Constatations",impression:"Conclusion",comparison:"Comparaison",critical:"Découverte critique (décision du clinicien)",criticalDef:"UUID de la définition de découverte critique (facultatif, gouverné)",saveDraft:"Enregistrer comme nouveau brouillon",submit:"Soumettre le compte rendu pour vérification",
   amend:"Rectificatif de la version vérifiée",amendReason:"Code du motif du rectificatif",reports:"Versions du compte rendu (rien n'est écrasé)",author:"Auteur",verifiedBy:"Vérifié par",
   verify:"Vérifier le compte rendu",returnReport:"Renvoyer à l'auteur",queue:"Comptes rendus en attente de vérification",sod:"Le vérificateur doit être une autre personne que l'auteur.",history:"Historique (registre chaîné)",bookings:"Réservations (liens M02)",study2:"Référence d'étude"}
@@ -60,10 +70,10 @@ const EMPTY_REPORT=JSON.stringify(["","","",false,"","",""]);
 export function ImagingWorkbench({screen}:{screen:Screen}){
  const [lang,setLang]=useShellLanguage();const t=dict[lang];
  const [f,setF]=useState(initialForm);
- const [rows,setRows]=useState<Row[]>([]),[queue,setQueue]=useState<VerifyRow[]>([]),[review,setReview]=useState<Row[]>([]),[protocols,setProtocols]=useState<ConfigRow[]|null>(null);
- const [loadedDetail,setDetail]=useState<Detail|null>(null),[viewer,setViewer]=useState<{pacs:{available:boolean;reason:string};study:Record<string,unknown>}|null>(null);
+ const [rows,setRows]=useState<Row[]|null>(null),[queue,setQueue]=useState<VerifyRow[]|null>(null),[review,setReview]=useState<Row[]|null>(null),[protocols,setProtocols]=useState<ConfigRow[]|null>(null);
+ const [loadedDetail,setDetail]=useState<Detail|null>(null),[viewer,setViewer]=useState<ViewerAnswer|null>(null),[results,setResults]=useState<ResultRow[]|null>(null);
  const [state,setState]=useState<"idle"|"ready"|"signin"|"forbidden"|"dark"|"cell"|"error">("idle");
- const [busy,setBusy]=useState(false),[notice,setNotice]=useState("");
+ const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[failure,setFailure]=useState<ReadFailure|null>(null);
  const pending=useRef(false),live=useRef(true),scopeEpoch=useRef(0),detailEpoch=useRef(0),reads=useRef<Record<string,number>>({}),selected=useRef("");
  const reportState=JSON.stringify([f.findings,f.impression,f.comparison,f.critical,f.criticalDef,f.amends,f.amendReason]);
  const dirty=useRef(false);dirty.current=reportState!==EMPTY_REPORT;
@@ -71,20 +81,20 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const detail=loadedDetail?.requestId===f.request.trim().toLowerCase()?loadedDetail:null;
  const confirmDiscard=useCallback(()=>!pending.current&&(!dirty.current||window.confirm(locale.current==="fr"?"Abandonner le compte rendu non enregistré pour changer de demande ? Annulez pour continuer la saisie.":"Discard the unsaved report to change request? Cancel to keep editing.")),[]);
  const resetReport=useCallback(()=>{dirty.current=false;setF(previous=>({...previous,findings:"",impression:"",comparison:"",critical:false,criticalDef:"",amends:"",amendReason:""}));},[]);
- const clearPrivate=useCallback(()=>{scopeEpoch.current++;detailEpoch.current++;reads.current={};selected.current="";dirty.current=false;setF(initialForm());setDetail(null);setViewer(null);setRows([]);setQueue([]);setReview([]);setProtocols(null);},[]);
+ const clearPrivate=useCallback(()=>{scopeEpoch.current++;detailEpoch.current++;reads.current={};selected.current="";dirty.current=false;setF(initialForm());setDetail(null);setViewer(null);setRows(null);setQueue(null);setReview(null);setResults(null);setProtocols(null);},[]);
  useEffect(()=>{live.current=true;return()=>{live.current=false;scopeEpoch.current++;detailEpoch.current++;};},[]);
- const previousScreen=useRef(screen);useEffect(()=>{if(previousScreen.current!==screen){previousScreen.current=screen;clearPrivate();setState("idle");setNotice("");}},[screen,clearPrivate]);
+ const previousScreen=useRef(screen);useEffect(()=>{if(previousScreen.current!==screen){previousScreen.current=screen;clearPrivate();setState("idle");setNotice("");setFailure(null);}},[screen,clearPrivate]);
  useEffect(()=>{const unload=(event:BeforeUnloadEvent)=>{if(dirty.current||pending.current){event.preventDefault();event.returnValue="";}};const click=(event:MouseEvent)=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;const anchor=(event.target as Element|null)?.closest?.("a[href]");if(!(anchor instanceof HTMLAnchorElement)||anchor.hasAttribute("download")||anchor.target&&anchor.target!=="_self")return;const next=new URL(anchor.href,location.href);if(next.origin===location.origin&&next.pathname===location.pathname&&next.search===location.search&&next.hash)return;if(!confirmDiscard()){event.preventDefault();event.stopImmediatePropagation();}};window.addEventListener("beforeunload",unload);document.addEventListener("click",click,true);return()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",click,true);};},[confirmDiscard]);
  const set=<K extends keyof typeof f>(k:K)=>(v:(typeof f)[K])=>{if(pending.current)return;if(k==="request")detailEpoch.current++;setF(previous=>({...previous,[k]:v}));};
  const fail=useCallback((error:string,status:number)=>{
   if([401,403,404].includes(status)||error==="module_not_authorized"||error==="cell_not_integrated")clearPrivate();
-  setState(error==="module_not_authorized"?"dark":error==="cell_not_integrated"?"cell":status===401?"signin":status===403?"forbidden":"error");setNotice(error.replaceAll("_"," "));
+  setState(error==="module_not_authorized"?"dark":error==="cell_not_integrated"?"cell":status===401?"signin":status===403?"forbidden":"error");setFailure({status,code:error});setNotice(isOutage({status,code:error})?"":error.replaceAll("_"," "));
  },[clearPrivate]);
  const readCurrent=useCallback(async<T,>(route:string)=>{const generation=scopeEpoch.current,ticket=(reads.current[route]??0)+1;reads.current[route]=ticket;const result=await imaging<T>("GET",route);return live.current&&generation===scopeEpoch.current&&reads.current[route]===ticket?result:null;},[]);
  const worklist=useCallback(async(name:string)=>{
   const r=await readCurrent<{items:Row[]}>("worklists/"+name);if(!r)return null;
-  if(!r.ok){fail(r.error,r.status);return null;}
-  setState("ready");setNotice("");return r.data.items;
+  if(!r.ok){setRows(null);setReview(null);fail(r.error,r.status);return null;}
+  setState("ready");setFailure(null);setNotice("");return r.data.items;
  },[fail,readCurrent]);
  const loadList=useCallback(async()=>{
   const name=screen==="M12-S03"?"schedule":screen==="M12-S04"?"acquisition":"requests";
@@ -93,11 +103,15 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const loadReview=useCallback(async()=>{const items=await worklist("screening");if(items)setReview(items);},[worklist]);
  const loadQueue=useCallback(async()=>{
   const r=await readCurrent<{items:VerifyRow[]}>("worklists/verification");if(!r)return;
-  if(!r.ok){fail(r.error,r.status);return;}setQueue(r.data.items);setState("ready");
+  if(!r.ok){setQueue(null);fail(r.error,r.status);return;}setQueue(r.data.items);setState("ready");setFailure(null);
+ },[fail,readCurrent]);
+ const loadResults=useCallback(async()=>{
+  const r=await readCurrent<{items:ResultRow[]}>("worklists/results");if(!r)return;
+  if(!r.ok){setResults(null);fail(r.error,r.status);return;}setResults(r.data.items);setState("ready");setFailure(null);
  },[fail,readCurrent]);
  const loadProtocols=useCallback(async()=>{
   const r=await readCurrent<{items:ConfigRow[]}>("config/screening-protocols");if(!r)return;
-  if(!r.ok){fail(r.error,r.status);return;}setProtocols(r.data.items.filter(x=>x.status==="ACTIVE"));setState("ready");
+  if(!r.ok){fail(r.error,r.status);return;}setProtocols(r.data.items.filter(x=>x.status==="ACTIVE"));setState("ready");setFailure(null);
  },[fail,readCurrent]);
  const open=useCallback(async(id:string,refresh=false)=>{
   if(pending.current&&!refresh)return;
@@ -109,7 +123,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   if(!live.current||ticket!==detailEpoch.current||generation!==scopeEpoch.current||selected.current!==requested)return;
   if(!r.ok){fail(r.error,r.status);return;}
   if(!r.data||r.data.requestId!==requested||!uuid.test(r.data.patientId)||!Array.isArray(r.data.reports)||!Array.isArray(r.data.bookings)||!Array.isArray(r.data.events)){clearPrivate();setState("error");setNotice(t.invalid);return;}
-  setDetail(r.data);setState("ready");setNotice("");
+  setDetail(r.data);setState("ready");setFailure(null);setNotice("");
  },[fail,t.invalid,confirmDiscard,resetReport,clearPrivate]);
  const run=async(route:string,body:Record<string,unknown>,after?:()=>Promise<void>)=>{
   if(pending.current)return;pending.current=true;const generation=scopeEpoch.current;setBusy(true);setNotice("");
@@ -149,9 +163,9 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const launch=async()=>{
   if(!detail||pending.current)return;pending.current=true;const generation=scopeEpoch.current,requested=detail.requestId;setBusy(true);setNotice("");
   try{
-   const r=await imaging<{pacs:{available:boolean;reason:string};study:Record<string,unknown>}>("POST","requests/"+detail.requestId+"/viewer-launch",{commandId:crypto.randomUUID()});
+   const r=await imaging<ViewerAnswer>("POST","requests/"+detail.requestId+"/viewer-launch",{commandId:crypto.randomUUID()});
    if(!live.current||generation!==scopeEpoch.current||selected.current!==requested)return;
-   if(!r.ok){if([401,403,404].includes(r.status)||r.error==="module_not_authorized"||r.error==="cell_not_integrated")fail(r.error,r.status);else setNotice(t.denied+r.error.replaceAll("_"," "));return;}
+   if(!r.ok){if([401,403,404].includes(r.status)||r.error==="module_not_authorized"||r.error==="cell_not_integrated")fail(r.error,r.status);else setNotice(r.error==="viewer_launch_already_used"?t.launchUsed:t.denied+r.error.replaceAll("_"," "));return;}
    setViewer(r.data);
   }finally{pending.current=false;if(live.current)setBusy(false);}
  };
@@ -164,11 +178,12 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const open1=detail?.reports.find(x=>x.status==="DRAFT");
  const submitDraft=()=>{if(!open1){setNotice(t.invalid);return;}void run("reports/"+open1.versionId+"/submit",{expectedRowVersion:open1.rowVersion});};
  const verify=(v:VerifyRow)=>void run("reports/"+v.versionId+"/verify",{expectedRowVersion:v.rowVersion},loadQueue);
+ const acknowledge=(v:ResultRow)=>void run("reports/"+v.versionId+"/acknowledge",{},loadResults);
  const returnIt=(v:VerifyRow)=>{
   if(!reason.test(f.reasonCode)){setNotice(t.invalid);return;}
   void run("reports/"+v.versionId+"/return",{reasonCode:f.reasonCode,expectedRowVersion:v.rowVersion},loadQueue);
  };
- const requestTable=(actions:(r:Row)=>ReactNode)=>!rows.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
+ const requestTable=(actions:(r:Row)=>ReactNode)=>!rows?<UnreadList failure={failure}/>:!rows.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
   <thead><tr><th>{t.accession}</th><th>{t.patient}</th><th>{t.procedure}</th><th>{t.modality}</th><th>{t.priority}</th><th>{t.screening}</th><th>{t.state}</th><th>{t.version}</th><th>{t.select}</th></tr></thead>
   <tbody>{rows.map(r=><tr key={r.requestId}><td>{r.accessionNumber}</td><td>{r.patientId.slice(0,8)}</td><td>{r.procedureCode} · {r.procedureDisplay}</td><td>{r.modalityCode}</td><td>{r.priority}</td><td>{label(r.screeningState)}</td>
    <td>{label(r.lifecycleState)}{r.cancelledAt?" · CANCELLED":""}</td><td>{r.version}</td><td>{actions(r)}</td></tr>)}</tbody></table></div>;
@@ -179,10 +194,11 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const refuse=state==="dark"?t.notAuthorized:state==="cell"?t.notIntegrated:state==="signin"?t.signin:state==="forbidden"?t.forbidden:"";
  return <main className={styles.root} lang={lang} data-real-screen-id={screen}>
   <div className={styles.head}><div><h1>{title(t,screen)}</h1></div>
-   <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
+   <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.warning}</p>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {refuse&&<div role="alert"><RefusalState kind={state==="dark"?"off":state==="cell"?"setup":state==="signin"?"signin":"role"}/></div>}
+  {state==="error"&&failure&&isOutage(failure)&&<div role="alert"><RefusalState status={failure.status} code={failure.code}/></div>}
 
   <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0,display:"contents"}}>
   {(screen==="M12-S01"||screen==="M12-S03"||screen==="M12-S04")&&<div className={styles.panel}>
@@ -201,6 +217,12 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
      <label className={styles.field} htmlFor="im-id">{t.identity}<input id="im-id" type="checkbox" checked={f.identity} onChange={e=>set("identity")(e.target.checked)}/></label></div>
     {requestTable(r=><button type="button" disabled={busy} onClick={()=>acquire(r)}>{t.s04a}</button>)}</>}
   </div>}
+
+  {screen==="M12-S01"&&<div className={styles.panel}><h2>{t.results}</h2><p>{t.readFirst}</p>
+   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void loadResults()}>{t.refresh}</button></div>
+   {!results?<UnreadList failure={failure}/>:!results.length?<p role="status">{t.empty}</p>:<ul>{results.map(v=><li key={v.versionId}>{v.criticalFinding?"! ":""}{v.accessionNumber} · {v.procedureDisplay} · #{v.versionNo}{v.kind==="AMENDMENT"?" · "+t.amended+" ("+(v.amendmentReasonCode??"")+")":""} · {v.verifiedAt}{" "}
+    <button type="button" disabled={busy} onClick={()=>void open(v.requestId)}>{t.openResult}</button>{" "}
+    <button type="button" disabled={busy||!detail?.reports.some(x=>x.versionId===v.versionId&&x.status==="VERIFIED")} onClick={()=>acknowledge(v)}>{t.acknowledge}</button></li>)}</ul>}</div>}
 
   {screen==="M12-S01"&&<div className={styles.panel}><div className={styles.grid}><Field id="im-req" label={t.request} value={f.request} onChange={set("request")}/></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void open(f.request)}>{t.load}</button></div></div>}
@@ -224,7 +246,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
     <div className={styles.actions}><button type="button" disabled={busy} onClick={submitRequest}>{t.s02a}</button></div></div>
    <div className={styles.panel}><h2>{t.reviewTitle}</h2><div className={styles.grid}><Field id="im-rc" label={t.reasonCode} value={f.reasonCode} onChange={set("reasonCode")}/></div>
     <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void loadReview()}>{t.refresh}</button></div>
-    {!review.length?<p role="status">{t.empty}</p>:<ul>{review.map(r=><li key={r.requestId}>{r.accessionNumber} · {r.procedureDisplay}{" "}
+    {!review?<UnreadList failure={failure}/>:!review.length?<p role="status">{t.empty}</p>:<ul>{review.map(r=><li key={r.requestId}>{r.accessionNumber} · {r.procedureDisplay}{" "}
      <button type="button" disabled={busy} onClick={()=>decide(r,"APPROVED")}>{t.approve}</button>{" "}<button type="button" disabled={busy} onClick={()=>decide(r,"DECLINED")}>{t.decline}</button></li>)}</ul>}</div></>}
 
   {(screen==="M12-S05"||screen==="M12-S06")&&<div className={styles.panel}><div className={styles.grid}><Field id="im-rq" label={t.request} value={f.request} onChange={set("request")}/></div>
@@ -234,6 +256,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    {detail.acquisition?<p>{t.study2}: {detail.acquisition.studyInstanceUid} · {detail.acquisition.numberOfSeries} / {detail.acquisition.numberOfInstances}</p>:<p role="status">{t.empty}</p>}
    <div className={styles.actions}><button type="button" disabled={busy||!detail.acquisition} onClick={()=>void launch()}>{t.s05a}</button></div>
    {viewer&&<div role="status" aria-live="polite">{!viewer.pacs.available&&<p>{t.pacsUnavailable} ({viewer.pacs.reason.replaceAll("_"," ")})</p>}
+    {viewer.pacs.available&&viewer.pacs.launchReference&&<p><a href={viewer.pacs.launchReference} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{t.viewerReady}</a> {t.viewerShort}</p>}
     <dl>{Object.entries(viewer.study).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{String(v)}</dd></div>)}</dl></div>}
    <p>{t.pacsNote}</p></div>}
 
@@ -249,7 +272,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
 
   {screen==="M12-S07"&&<div className={styles.panel}><h2>{t.queue}</h2><p>{t.sod}</p><div className={styles.grid}><Field id="im-vr" label={t.reasonCode} value={f.reasonCode} onChange={set("reasonCode")}/></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void loadQueue()}>{t.refresh}</button></div>
-   {!queue.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.accession}</th><th>#</th><th>{t.author}</th><th>{t.state}</th><th>{t.select}</th></tr></thead>
+   {!queue?<UnreadList failure={failure}/>:!queue.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.accession}</th><th>#</th><th>{t.author}</th><th>{t.state}</th><th>{t.select}</th></tr></thead>
     <tbody>{queue.map(v=><tr key={v.versionId}><td>{v.accessionNumber}</td><td>{v.versionNo} {v.kind==="AMENDMENT"?"(+)":""}</td><td>{v.authorId.slice(0,8)}</td><td>{v.criticalFinding?"! ":""}{v.submittedAt}</td>
      <td><button type="button" disabled={busy} onClick={()=>verify(v)}>{t.s07a}</button>{" "}<button type="button" disabled={busy} onClick={()=>returnIt(v)}>{t.returnReport}</button></td></tr>)}</tbody></table></div>}</div>}
  </fieldset></main>;

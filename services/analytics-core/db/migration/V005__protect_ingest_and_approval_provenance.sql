@@ -1,5 +1,5 @@
 -- Keep approved identity and event receipt provenance immutable with the evidence.
-CREATE OR REPLACE FUNCTION synqoria_analytics.protect_definition() RETURNS trigger
+CREATE OR REPLACE FUNCTION medicuria_analytics.protect_definition() RETURNS trigger
  LANGUAGE plpgsql AS $definition$
 BEGIN
  IF TG_OP='DELETE' THEN
@@ -22,7 +22,7 @@ BEGIN
 END
 $definition$;
 
-CREATE OR REPLACE FUNCTION synqoria_analytics.protect_event() RETURNS trigger
+CREATE OR REPLACE FUNCTION medicuria_analytics.protect_event() RETURNS trigger
  LANGUAGE plpgsql AS $event$
 BEGIN
  IF TG_OP='DELETE'

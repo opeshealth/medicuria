@@ -8,7 +8,7 @@ import type {Cell} from "./Fleet";
 
 type Route={id:string;targetCell:string;targetCellKey:string;routeKey:string;placementEpoch:number;version:number;updatedAt:string};
 type Mig={id:string;sourceCell:string;sourceKey:string;targetCell:string;targetKey:string;routeId:string;routeKey:string;routeEpoch:number;state:string;copyEvidence:string|null;catchupLagMs:number|null;
- fenceEvidence:string|null;switchEpoch:number|null;plannedBy:string;version:number;updatedAt:string};
+ fenceEvidence:string|null;switchEpoch:number|null;plannedBy:string;cellOrders:number;cellOrdersPending:string|null;version:number;updatedAt:string};
 const NEXT:Record<string,string>={PREPARED:"COPY",COPYING:"CATCH_UP",CAUGHT_UP:"FREEZE",FROZEN:"FENCE",FENCED:"VERIFY",VERIFIED:"SWITCH",SWITCHED:"OBSERVE",OBSERVING:"RETIRE"};
 const HEX=/^[0-9a-f]{64}$/;
 
@@ -67,6 +67,8 @@ function Body(){
   <section className={styles.panel} aria-labelledby="ms-h">
    <h2 id="ms-h">{t("mg.next")}{m&&next?`: ${enumLabel(lang,"step",next)}`:""}</h2>
    {!m?<p className={styles.hint}>{t("mg.pick")}</p>:<>
+    {next==="FENCE"&&<p className={styles.hint}>{t("mg.fenceNote")}</p>}
+    {m.cellOrders>0&&<p className={styles.hint} role="status">{t("mg.databases",{total:m.cellOrders,waiting:m.cellOrdersPending??t("mg.noneWaiting")})}</p>}
     {next==="SWITCH"&&<p className={styles.hint}>{t("mg.switchNote")}</p>}
     <div className={styles.formGrid}>
      <Field id="mg-ev" label={t("mg.evidence")}><input id="mg-ev" className={styles.input} maxLength={160} value={ev} onChange={e=>setEv(e.target.value)}/></Field>

@@ -6,6 +6,7 @@
  */
 import {admission,safeFetch,validUuid,reject,ok} from "./clinical-cell.mjs";
 import {readBoundedJson,mutationPreflight,mapRefusal} from "./observation-bff-common.mjs";
+import {OBSERVATION_REASON_CODES} from "./observations/source-reasons.mjs";
 export const POLICY_KINDS=Object.freeze(["REFERENCE_RANGE","PLAUSIBILITY","CRITICAL","STALENESS"]);
 export const POLICY_ACTIONS=Object.freeze({activate:{cap:"observation:policy_review",optional:["note"],required:[]},reject:{cap:"observation:policy_review",optional:[],required:["note"]},retire:{cap:"observation:policy_review",optional:[],required:[]}});
 const CODE=/^[A-Za-z0-9._:\-]{1,128}$/;
@@ -128,8 +129,8 @@ export async function reenterQuarantine(request,quarantineId,options={}){
  if(!d)return reject(400,"invalid_request");
  const scope=await scoped(request,options,"observation:quarantine_reenter");
  if(scope.error)return scope.error;
- const r=await safeFetch(scope.origin,"/api/v1/clinical/observation-quarantine/"+quarantineId.toLowerCase()+"/reenter",scope.staff.bearer,scope.fetcher,{method:"POST",body:d,maxBytes:512,passthroughStatuses:[409,422]});
- if(r.status!==200)return mapRefusal(r.status);
+ const r=await safeFetch(scope.origin,"/api/v1/clinical/observation-quarantine/"+quarantineId.toLowerCase()+"/reenter",scope.staff.bearer,scope.fetcher,{method:"POST",body:d,maxBytes:512,passthroughStatuses:[409,422],refusalCodes:OBSERVATION_REASON_CODES});
+ if(r.status!==200)return mapRefusal(r.status,r.code);
  const b=r.body;
  if(Object.keys(b).sort().join(",")!=="auditDigest,replay,revision"||!Number.isSafeInteger(b.revision)||b.revision<1||!/^[0-9a-f]{64}$/.test(b.auditDigest)||typeof b.replay!=="boolean")return reject(503,"invalid_source_record");
  return ok({quarantineId:quarantineId.toLowerCase(),facilityId:scope.staff.facilityId,revision:b.revision,auditDigest:b.auditDigest,replay:b.replay});

@@ -10,8 +10,8 @@ const token="VerifiedOpaqueToken1234567890",origin="https://clinical.examplehosp
 const staff={actorId:actor,tenantId:tenant,facilityId:facility,bearer:token,
  capabilities:["patient:view","encounter.read","encounter.audit.read","note.read","observation.read"],
  sessionExpiresAt:now+300000};
-const env={SYNQORIA_TRUSTED_CELL_ORIGIN:origin+"/",SYNQORIA_REQUIRE_OPAQUE_STAFF_SESSION:"1",
- SYNQORIA_REQUIRE_ENCOUNTER_DISCLOSURE:"1"};
+const env={MEDICURIA_TRUSTED_CELL_ORIGIN:origin+"/",MEDICURIA_REQUIRE_OPAQUE_STAFF_SESSION:"1",
+ MEDICURIA_REQUIRE_ENCOUNTER_DISCLOSURE:"1"};
 const request=new Request("https://staff.examplehospital.cm/api/clinical/longitudinal/"+
  patient+"/"+encounter+"/summary");
 const policy={actorId:actor,tenantId:tenant,facilityId:facility,patientId:patient,

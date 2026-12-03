@@ -1,4 +1,4 @@
-name: SYNQORIA mobile apps CI (engineering evidence; bundling only, never run on a device)
+name: Medicuria mobile apps CI (engineering evidence; bundling only, never run on a device)
 on:
   push:
     branches: [main]
@@ -16,6 +16,9 @@ on:
     paths: *paths
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   mobile:
     name: Typecheck, runtime tests, source guards and Android export
@@ -32,8 +35,8 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Typecheck both apps
         run: |
-          npm run typecheck --workspace @synqoria/staff-mobile
-          npm run typecheck --workspace @synqoria/patient-mobile
+          npm run typecheck --workspace @medicuria/staff-mobile
+          npm run typecheck --workspace @medicuria/patient-mobile
       - name: Runtime typecheck and tests
         run: |
           npx --no-install tsc -p packages/mobile-runtime/tsconfig.json

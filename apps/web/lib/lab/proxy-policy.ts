@@ -1,8 +1,8 @@
 /**
  * M11 laboratory browser BFF policy (GATED BUILD, Issue #71: DO NOT ENABLE until the independent sign-off).
  * Documented routes only, canonical lower-case ids, no query parameters, no scope from the browser. The module is DARK by default: it answers
- * 503 module_not_authorized unless BOTH SYNQORIA_M11_ENABLED=true and a well-formed SYNQORIA_M11_AUTHORIZATION_REF are set, and 503 cell_not_integrated
- * until a trusted clinical cell origin is configured. The routes mirror contracts/openapi/synqoria-m11-laboratory-v1.json under /api/v1/clinical/lab.
+ * 503 module_not_authorized unless BOTH MEDICURIA_M11_ENABLED=true and a well-formed MEDICURIA_M11_AUTHORIZATION_REF are set, and 503 cell_not_integrated
+ * until a trusted clinical cell origin is configured. The routes mirror contracts/openapi/medicuria-m11-laboratory-v1.json under /api/v1/clinical/lab.
  */
 const U="[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}";
 const K="[A-Z_]{4,30}";
@@ -37,7 +37,7 @@ const REF=/^[A-Za-z0-9][A-Za-z0-9:/_.-]{5,255}$/;
 export type LabModuleState="enabled"|"module_not_authorized";
 /** Both settings are required; the literal string "true" only. Read on every request so revoking the reference closes the module without a restart. */
 export function labModuleState(env:Record<string,string|undefined>):LabModuleState{
- return env.SYNQORIA_M11_ENABLED==="true"&&typeof env.SYNQORIA_M11_AUTHORIZATION_REF==="string"&&REF.test(env.SYNQORIA_M11_AUTHORIZATION_REF)?"enabled":"module_not_authorized";
+ return env.MEDICURIA_M11_ENABLED==="true"&&typeof env.MEDICURIA_M11_AUTHORIZATION_REF==="string"&&REF.test(env.MEDICURIA_M11_AUTHORIZATION_REF)?"enabled":"module_not_authorized";
 }
 export function validSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=4&&

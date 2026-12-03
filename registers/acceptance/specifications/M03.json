@@ -1,11 +1,11 @@
 {
-  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "schemaVersion": "medicuria.extracted-module-spec.v1",
   "moduleId": "M03",
   "name": "Triage, emergency intake and queues",
   "owner": "claude_original",
   "originalRequirementsSource": [
-    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
-    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+    "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
+    "docs/authority/MEDICURIA_UIUX_Master_v1.1.md"
   ],
   "screenIds": [
     "M03-S01",
@@ -20,7 +20,7 @@
       "kind": "domain_lifecycle",
       "description": "waiting → assessed → prioritized → assigned → handed-over; reassessment/escalation; priority rules clinically approved",
       "source": {
-        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "path": "docs/authority/MEDICURIA_Platform_Architecture_v2.1.md",
         "line": 320,
         "verbatim": "| M03 | Triage, emergency intake and queues | Emergency care / core | A | waiting → assessed → prioritized → assigned → handed-over; reassessment/escalation; priority rules clinically approved |"
       },
@@ -32,7 +32,7 @@
       "kind": "role_scope",
       "description": "Eligible personas: **Triage nurse; emergency clinician**. Navigation icon: **Activity**. Screens: **5**.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 521,
         "verbatim": "Eligible personas: **Triage nurse; emergency clinician**. Navigation icon: **Activity**. Screens: **5**."
       },
@@ -44,7 +44,7 @@
       "kind": "workflow",
       "description": "Workflow: Identify patient or create provisional identity, assess, assign approved priority, hand over; reassessment and overdue escalation remain explicit.",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 523,
         "verbatim": "Workflow: Identify patient or create provisional identity, assess, assign approved priority, hand over; reassessment and overdue escalation remain explicit."
       },
@@ -56,7 +56,7 @@
       "kind": "screen_fields",
       "description": "Triage queue: Patient identifiers, arrival, priority label, wait duration, assigned staff",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 527,
         "verbatim": "| M03-S01 | Triage queue | B | Patient identifiers, arrival, priority label, wait duration, assigned staff | Start assessment |"
       },
@@ -69,7 +69,7 @@
       "kind": "screen_primary_action",
       "description": "Triage queue: Start assessment",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 527,
         "verbatim": "| M03-S01 | Triage queue | B | Patient identifiers, arrival, priority label, wait duration, assigned staff | Start assessment |"
       },
@@ -82,7 +82,7 @@
       "kind": "screen_fields",
       "description": "Emergency intake: Provisional identity, arrival mode, presenting concern, immediate disposition",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 528,
         "verbatim": "| M03-S02 | Emergency intake | F | Provisional identity, arrival mode, presenting concern, immediate disposition | Open emergency encounter |"
       },
@@ -95,7 +95,7 @@
       "kind": "screen_primary_action",
       "description": "Emergency intake: Open emergency encounter",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 528,
         "verbatim": "| M03-S02 | Emergency intake | F | Provisional identity, arrival mode, presenting concern, immediate disposition | Open emergency encounter |"
       },
@@ -108,7 +108,7 @@
       "kind": "screen_fields",
       "description": "Triage assessment: Symptoms, observations with units, approved score inputs, red flags, assessment time",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 529,
         "verbatim": "| M03-S03 | Triage assessment | F | Symptoms, observations with units, approved score inputs, red flags, assessment time | Submit triage assessment |"
       },
@@ -121,7 +121,7 @@
       "kind": "screen_primary_action",
       "description": "Triage assessment: Submit triage assessment",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 529,
         "verbatim": "| M03-S03 | Triage assessment | F | Symptoms, observations with units, approved score inputs, red flags, assessment time | Submit triage assessment |"
       },
@@ -134,7 +134,7 @@
       "kind": "screen_fields",
       "description": "Triage reassessment: Previous assessment, changed observations, reason, new approved priority",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 530,
         "verbatim": "| M03-S04 | Triage reassessment | F | Previous assessment, changed observations, reason, new approved priority | Record reassessment |"
       },
@@ -147,7 +147,7 @@
       "kind": "screen_primary_action",
       "description": "Triage reassessment: Record reassessment",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 530,
         "verbatim": "| M03-S04 | Triage reassessment | F | Previous assessment, changed observations, reason, new approved priority | Record reassessment |"
       },
@@ -160,7 +160,7 @@
       "kind": "screen_fields",
       "description": "Queue assignment and handover: Destination, receiving clinician, readiness, acknowledgement",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 531,
         "verbatim": "| M03-S05 | Queue assignment and handover | X | Destination, receiving clinician, readiness, acknowledgement | Assign and request handover |"
       },
@@ -173,7 +173,7 @@
       "kind": "screen_primary_action",
       "description": "Queue assignment and handover: Assign and request handover",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 531,
         "verbatim": "| M03-S05 | Queue assignment and handover | X | Destination, receiving clinician, readiness, acknowledgement | Assign and request handover |"
       },
@@ -186,7 +186,7 @@
       "kind": "cross_module_journey",
       "description": "Outpatient visit | normal: M01-S01 → M01-S03 → M04-S01/S02 → M03-S03 → M05-S01/S02 → M05-S04 | exceptions: New identity M01-S02; provisional identity M03-S02; duplicate review M01-S05; urgent escalation takes precedence over routine queue",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1105,
         "verbatim": "| W01 Outpatient visit | M01-S01 → M01-S03 → M04-S01/S02 → M03-S03 → M05-S01/S02 → M05-S04 | New identity M01-S02; provisional identity M03-S02; duplicate review M01-S05; urgent escalation takes precedence over routine queue |"
       },
@@ -199,7 +199,7 @@
       "kind": "ux_acceptance",
       "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1193,
         "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
       },
@@ -212,7 +212,7 @@
       "kind": "ux_acceptance",
       "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1194,
         "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
       },
@@ -225,7 +225,7 @@
       "kind": "ux_acceptance",
       "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1195,
         "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
       },
@@ -238,7 +238,7 @@
       "kind": "ux_acceptance",
       "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1196,
         "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
       },
@@ -251,7 +251,7 @@
       "kind": "ux_acceptance",
       "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1197,
         "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
       },
@@ -264,7 +264,7 @@
       "kind": "ux_acceptance",
       "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1198,
         "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
       },
@@ -277,7 +277,7 @@
       "kind": "ux_acceptance",
       "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1199,
         "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
       },
@@ -290,7 +290,7 @@
       "kind": "ux_acceptance",
       "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1200,
         "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
       },
@@ -303,7 +303,7 @@
       "kind": "ux_acceptance",
       "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1201,
         "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
       },
@@ -316,7 +316,7 @@
       "kind": "ux_acceptance",
       "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
       "source": {
-        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "path": "docs/authority/MEDICURIA_UIUX_Master_v1.1.md",
         "line": 1202,
         "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
       },
@@ -333,14 +333,14 @@
       "apps/web/app/workforce/clinical/TriageQueueWorkspace.tsx",
       "apps/web/app/workforce/clinical/TriageReassessmentReview.tsx",
       "apps/web/components/TriageCaseWorkspace.tsx",
-      "contracts/openapi/synqoria-m03-triage-restricted-v1.yaml",
+      "contracts/openapi/medicuria-m03-triage-restricted-v1.yaml",
       "services/clinical-core/db/migration/V016__triage_encrypted_snapshot_quarantine.sql",
       "services/clinical-core/db/migration/V017__triage_secure_receipts_quarantine.sql",
       "services/clinical-core/db/migration/V018__triage_secure_genesis_quarantine.sql",
       "services/clinical-core/db/migration/V019__triage_secure_correlated_evidence_quarantine.sql",
-      "services/clinical-core/src/main/java/org/synqoria/triage/TriageAssessmentService.java",
-      "services/clinical-core/src/main/java/org/synqoria/triage/TriageAudit.java",
-      "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuditEvidence.java"
+      "services/clinical-core/src/main/java/org/medicuria/triage/TriageAssessmentService.java",
+      "services/clinical-core/src/main/java/org/medicuria/triage/TriageAudit.java",
+      "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuditEvidence.java"
     ],
     "verifiedAtCurrentMain": false,
     "note": "Forensic attribution only; paths may be stale or shared, no functional assertion."

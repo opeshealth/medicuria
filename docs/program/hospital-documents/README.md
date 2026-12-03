@@ -1,4 +1,4 @@
-# SYNQORIA — Hospital Documents & Print Forms
+# MEDICURIA — Hospital Documents & Print Forms
 
 **Status: SOURCE/PRINT-SAMPLE SYSTEM ONLY. Clinical production release: DENIED.**
 

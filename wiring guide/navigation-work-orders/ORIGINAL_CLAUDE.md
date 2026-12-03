@@ -1,8 +1,8 @@
-# SYNQORIA — ORIGINAL CLAUDE Navigation Completion Work Order
+# MEDICURIA — ORIGINAL CLAUDE Navigation Completion Work Order
 
 **Owner:** ORIGINAL CLAUDE only. **Scope:** 20 domain modules / **114 module screens**. **Canonical base when dispatched:** `17c45012452f92b0da160dd74367c426d1085249`; always refresh actual main and PR heads before implementation. **Status:** DISPATCHED_TO_GITHUB_DOCUMENT — NOT A RUNNING AGENT OR VERIFIED FINISHED WORK.
 
-**READ:** root `AGENTS.md`, `registers/production-completion-ownership-40-v1.json`, architecture v2.1, UIUX v1.1, source catalog `apps/web/lib/app-shell/catalog.json`, the 40-module wiring guide v3.0 and [navigation v3.1](https://github.com/exerateanalytical/synqoria/blob/docs/p03-wiring-functional-completion-v2-20261110/wiring%20guide/NAVIGATION_WIRING_AND_ACCEPTANCE_v3.1.md). Use machine-readable `dispatch.json` in this folder for exact screen IDs. Product owner permits completing *all* modules before later formal certification; patient, consent, RLS and real CI safety controls remain enforced during development.
+**READ:** root `AGENTS.md`, `registers/production-completion-ownership-40-v1.json`, architecture v2.1, UIUX v1.1, source catalog `apps/web/lib/app-shell/catalog.json`, the 40-module wiring guide v3.0 and [navigation v3.1](https://github.com/Opesware-Technologies/medicuria/blob/docs/p03-wiring-functional-completion-v2-20261110/wiring%20guide/NAVIGATION_WIRING_AND_ACCEPTANCE_v3.1.md). Use machine-readable `dispatch.json` in this folder for exact screen IDs. Product owner permits completing *all* modules before later formal certification; patient, consent, RLS and real CI safety controls remain enforced during development.
 
 ## Exclusive 10-worker execution schedule
 

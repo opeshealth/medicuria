@@ -20,7 +20,8 @@ None of these exist in this repository, and none may be invented. The chart refu
 | --- | --- |
 | `database.host`, `database.port`, `database.adminUser`, `database.cidrs` | Server, admin login for provisioning, egress ranges |
 | Identity database | Applied by a DBA from `services/identity/db`; there is no ordered manifest and the files are marked for DBA review |
-| `clinicalCore.roster.jdbcUrl`, `clinicalCore.roster.username` | Identity-database login that can `SET ROLE synqoria_identity_grant_feed_reader`, with `sslmode=verify-full` |
+| `clinicalCore.roster.jdbcUrl`, `clinicalCore.roster.username` | Identity-database login that can `SET ROLE medicuria_identity_grant_feed_reader`, with `sslmode=verify-full` |
+| `imaging.facilityIds`, `imaging.scheduling.*`, `imaging.pacs.*` | Optional M12 connections to M02 and the facility PACS; see `docs/program/mega600/M12_PACS_AND_SCHEDULING_INTERFACE_CONTRACT_2026-11-08.md` |
 
 The migrator role needs the BYPASSRLS attribute, because FORCE RLS binds owners. Keep `log_statement` below `ddl` while the provision job runs.
 
@@ -33,11 +34,20 @@ The migrator role needs the BYPASSRLS attribute, because FORCE RLS binds owners.
 | `oidc.maxLoginAgeSeconds` | Longest token login age. The hospital session owner decides; there is no default |
 | `services.<name>.oidcAudience`, `clinicalCore.oidcAudience` | One audience per service |
 | `web.opsOidc.clientId` | Operations BFF client, optional |
-| `web.identity.*` | Staff sign-in, off by default. `SYNQORIA_OIDC_*` endpoints, client, API audience, redirect URI, trusted cell origin |
+| `web.identity.*` | Staff sign-in, off by default. `MEDICURIA_OIDC_*` endpoints, client, API audience, redirect URI, trusted cell origin |
 | `services.hr-payroll-core.governed.minRestHours` | Labour rule, supplied by HR governance |
 | `services.nutrition-core.governed.allergyMaxAgeHours`, `.mealWindowMinutes` | Clinical windows, supplied by clinical governance |
 | `gatedModules.<Mxx>` | `enabled` plus a written authorization reference from independent Issue #71 review |
+| `bedProjection.enabled` | Optional M04 bed projection worker. Off: readiness and the bed board report `NOT_RUNNING`. [Details](CLINICAL_OPTIONAL_CONNECTIONS.md) |
+| `medicationContent.*`, `bedsideDevices.*` | Optional M08 and M09 peer readers. Off: M08 and M09 refuse. `bedsideDevices.maxScanAgeSeconds` is set by clinical governance and has no default. [Details](CLINICAL_OPTIONAL_CONNECTIONS.md) |
+| `laboratoryAlerts.*` | Optional M11 alert relay to M37. Needs `bedProjection`. Off: the events stay pending. [Details](CLINICAL_OPTIONAL_CONNECTIONS.md) |
+| `observationContent.*`, `observationDevices.*`, `observationAlerts.*` | Optional M06 connections to M30, M36 and M37, each independent. An enabled connection that cannot answer refuses captures. [Details](CLINICAL_OPTIONAL_CONNECTIONS.md) |
 | `clinicalCore.m32Provider`, `careScopeProvider`, `noteSigningCodes` | Optional; unset means those functions refuse |
+| `clinicalCore.cellPlacements` | Leave empty for a standalone hospital. For a hospital in an M39 cell fleet: `route-key=epoch[,...]`, see the M39 fleet runbook. The chart passes it to every service and worker that writes hospital data |
+
+## Issuer availability at start-up
+
+Each service reads the issuer's OpenID Connect discovery document before it accepts traffic. If the issuer cannot be reached, its certificate is not trusted or the issuer name differs, the process exits. Kubernetes restarts the pod with its capped back-off, and the pod stays unready until discovery succeeds. No setting skips this check. Monitor every required Deployment. A ready `web` pod does not show that the services behind it are ready.
 
 ## Key custody
 
@@ -55,19 +65,26 @@ The migrator role needs the BYPASSRLS attribute, because FORCE RLS binds owners.
 | `<service>/migrator-password` | Each migrator role |
 | `cell-lifecycle-core/routing-key` | Fleet routing key |
 | `clinical-core/roster-db-password` | Roster login |
+| `clinical-core/outbox-db-password` | When `bedProjection.enabled`: clinical-core and the provision job |
+| `clinical-core/<m08-content, m09-devices, m06-content, m06-devices, m06-alerts or m11-alerts>/<facility UUID>/token` | When the matching connection is enabled: one short-lived service token per facility |
+| `clinical-core/m12-scheduling/<facility>/token`; `clinical-core/m12-pacs/<facility>/token`, `.../launch-key` | Only with `imaging` enabled: M02 reader token; PACS search bearer and RSA launch-signing key |
 | `clinical-core/kms/<lowercased env name>` | One per `kms.providerSecretKeys` entry |
 | `web/ops-oidc-client-secret` | When `web.opsOidc.clientId` is set |
 | `web/oidc-client-secret`, `web/oidc-flow-key`, `web/staff-cookie-key`, `web/staff-token-wrap-key`, `web/identity-audit-pepper`, `web/identity-replay-dsn`, `web/identity-session-dsn`, `web/identity-audit-dsn`, `web/identity-db-ca-pem`, `web/oidc-jwks-json`, `web/role-policy-json` | When `web.identity.enabled` |
-| `<worker>/config-json` | Worker bootstrap configuration. The chart mounts it as `/run/synqoria/worker/config.json`. |
+| `<worker>/config-json` | Worker bootstrap configuration. The chart mounts it as `/run/medicuria/worker/config.json`. |
 | `<worker>/oidc-client-secret` | Confidential service client credential, mounted as `oidc-client-secret`. |
 | `<worker>/source-readers/<reader>` | Password of a separately authorized, read-only login for a source database, mounted as `source-<reader>-password`. |
 | `audit-relay/signing-private-key` | Approved Ed25519 PKCS#8 PEM, mounted as `signing-private-key` only in the audit relay. |
+
+## Services disabled by default
+
+`insurance-core`, `specialty-core`, `analytics-feed` and `audit-relay` each have a Dockerfile under `services/<name>/`. Disabled in the chart means switched off by `enabled: false`, not that an image cannot be built. Before enabling one, build and scan its image, pin the digest and supply its credentials. Each clinical release gate stays subject to Issue #71. A Dockerfile does not prove that the pod starts with production credentials.
 
 ## Analytics feed and audit relay
 
 Both workers are disabled by default. Build the repository worker images, scan and pin their digests. Populate each worker’s entries in the external store before enabling it. Configure `workers.<worker>.sourceReaders` with one distinct name per source login for that worker. The chart requires a nonempty list for an enabled worker. A missing provider value prevents the complete worker Secret from being created on initial provisioning. Check the ExternalSecret Ready condition before release and after rotation.
 
-In each worker’s config, use the absolute directory `/run/synqoria/worker/` for these files:
+In each worker’s config, use the absolute directory `/run/medicuria/worker/` for these files:
 
 | Configuration field | Mounted filename |
 | --- | --- |
@@ -76,6 +93,6 @@ In each worker’s config, use the absolute directory `/run/synqoria/worker/` fo
 | Each `sources[].passwordFile` | `source-<reader>-password` |
 | `signing.privateKeyFile` (audit relay) | `signing-private-key` |
 
-Supply the approved cell and facility scopes, HTTPS token endpoint, service client ID, destination audience and HTTPS service URL in the external configuration. Use the worker’s restricted state-database login and a dedicated reader for each approved source database. Configure every registered source required for the facility. Use JDBC `sslmode=verify-full` with `sslrootcert=/run/synqoria/trust/db-ca.pem`. Source database owners review the worker’s `source-authority KEY` output and provision the scoped read grants. The chart provisions state databases. The analytics feed requires each registered source’s `analyticsSourceId`. Audit governance must approve the signer key ID, register the corresponding public key and provide the independent proof attestation. Roll the worker pods after rotating file-backed credentials because the processes read them at startup.
+Supply the approved cell and facility scopes, HTTPS token endpoint, service client ID, destination audience and HTTPS service URL in the external configuration. Use the worker’s restricted state-database login and a dedicated reader for each approved source database. Configure every registered source required for the facility. Use JDBC `sslmode=verify-full` with `sslrootcert=/run/medicuria/trust/db-ca.pem`. Source database owners review the worker’s `source-authority KEY` output and provision the scoped read grants. The chart provisions state databases. The analytics feed requires each registered source’s `analyticsSourceId`. Audit governance must approve the signer key ID, register the corresponding public key and provide the independent proof attestation. Roll the worker pods after rotating file-backed credentials because the processes read them at startup.
 
 The image provides the registry at `/app/config/feed-sources.json` for the analytics feed and `/app/config/sources.json` for the audit relay. Insurance and specialty images are available from their source Dockerfiles. Their pods receive each JVM option as a separate argument. These services and both workers read the trust-store password from the mounted Java argument file, so it never appears on a process command line. The images also support the synthetic service.env mount. Their clinical release gates remain subject to Issue #71.

@@ -1,4 +1,4 @@
-# SYNQORIA M27 — Mortuary and Decedent Release Engineering Handoff
+# MEDICURIA M27 — Mortuary and Decedent Release Engineering Handoff
 
 **Branch:** `work/chatgpt-m27-mortuary-2026-11-07`  
 **Base:** `work/seven-operations-real-workflows-2026-11-06` (PR #36).  
@@ -14,11 +14,11 @@
 All 5 screens use `apps/web/components/MortuaryWorkbench.tsx`, the existing authenticated Next BFF, and **NO browser bearer-token storage**. English/French text, responsive cream/white no-glow UI with keyboard focus, role-fenced controlled state actions.
 
 ## Backend
-- Spring Boot 4.1.2 / Java25 LTS and Java27 compatibility in existing operations core, separate `org.synqoria.operations.mortuary` domain.
-- REST APIs in `contracts/openapi/synqoria-m27-mortuary-v1.yaml` and `MortuaryApi.java`.
+- Spring Boot 4.1.2 / Java25 LTS and Java27 compatibility in existing operations core, separate `org.medicuria.operations.mortuary` domain.
+- REST APIs in `contracts/openapi/medicuria-m27-mortuary-v1.yaml` and `MortuaryApi.java`.
 - A CASE is a pseudonymous pointer to an externally validated decedent identity, **not** a replacement MPI, death registry or patient identity authority.
 - Legal death, identity, intake authorization, belongings seals, storage safety, custody acceptance, recipient identity, legal release, independent second approval, final handover and belongings return are independently signed and provisioned to a **read-only-to-runtime** proof table. API claims alone can never satisfy these requirements.
-- Exact `synqoria_cell` and `synqoria_facility` in signed issuer/audience JWT, shift/revision-bound independently managed workforce grants, module action capability, maker-checker, distinct two approval officers, third handover actor and separate custody witness.
+- Exact `medicuria_cell` and `medicuria_facility` in signed issuer/audience JWT, shift/revision-bound independently managed workforce grants, module action capability, maker-checker, distinct two approval officers, third handover actor and separate custody witness.
 - PostgreSQL **V005–V010**: eight new FORCE RLS mortuary tables, physical compartment uniqueness, versioned immutable custody history, immutable release approvals, legal hold fence, evidence issuer revocation lock, transactional idempotency/audit/outbox.
 - No free-text patient identity/death details are in the outbox. No case, custody, approval or audit deletion grant to runtime.
 

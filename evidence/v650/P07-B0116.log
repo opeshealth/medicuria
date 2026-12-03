@@ -1,4 +1,5 @@
-$ java -cp /mnt/data/synqoria_v065_classes org.synqoria.longitudinal.LongitudinalInboxWireTest
+Historical transcription. Original Git blob 7d908a4c8ded770c38f7adc2655062bfe992424e. See evidence/ARCHIVE.md.
+$ java -cp /mnt/data/former-product_v065_classes org.former-product.longitudinal.LongitudinalInboxWireTest
 PASS P07-B0116 wire 10 assertions
 
 EXIT_CODE=0

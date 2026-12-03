@@ -1,4 +1,4 @@
--- SYNQORIA V060 - M08 governed configuration and the command ledger. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
+-- MEDICURIA V060 - M08 governed configuration and the command ledger. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
 -- Rule packages and the release policy are reviewed, versioned, maker-checker and immutable once ACTIVE. They ship EMPTY: with no ACTIVE row M08 refuses (never "no rule = allow").
 -- NO clinical content is authored here. The trigger function is the platform one from V051, so the guarantees are identical. Additive; authority-free (see R060).
 CREATE TABLE medication_governed_config (

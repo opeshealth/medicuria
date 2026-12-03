@@ -12,7 +12,7 @@ test("B0066 Next callback delegates to cryptographic/audited server-only runtime
 });
 test("B0066 absent trusted identity bootstrap returns a private 503, no callback cookie",async()=>{
  const r=await dispatchVerifiedStaffAuthRoute("callback",new Request(
-  "https://staff.synqoria.org/api/auth/oidc/callback?code=forged&state=forged"));
+  "https://staff.medicuria.org/api/auth/oidc/callback?code=forged&state=forged"));
  assert.equal(r.status,503);
  assert.equal(r.headers.get("set-cookie"),null);
  assert.equal(r.headers.get("location"),null);

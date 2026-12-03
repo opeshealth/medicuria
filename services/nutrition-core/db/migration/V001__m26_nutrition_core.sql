@@ -1,6 +1,6 @@
--- SYNQORIA M26 Catering and dietary orders (owner: Nutrition operations / service).
+-- MEDICURIA M26 Catering and dietary orders (owner: Nutrition operations / service).
 -- Apply with a separate DATABASE MIGRATION role, never the runtime login.
--- Provision synqoria_nutrition_runtime (LOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT NOCREATEROLE
+-- Provision medicuria_nutrition_runtime (LOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT NOCREATEROLE
 -- NOCREATEDB NOREPLICATION) through the approved vault/DBA process before applying.
 --
 -- Authority boundaries (architecture v2.1):
@@ -14,25 +14,25 @@ BEGIN;
 
 DO $guard$
 BEGIN
- IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='synqoria_nutrition_runtime'
+ IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_nutrition_runtime'
   AND rolcanlogin AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreaterole
   AND NOT rolcreatedb AND NOT rolreplication AND NOT rolinherit)
- THEN RAISE EXCEPTION 'missing independent restricted synqoria_nutrition_runtime';
+ THEN RAISE EXCEPTION 'missing independent restricted medicuria_nutrition_runtime';
  END IF;
 END $guard$;
 
-CREATE SCHEMA IF NOT EXISTS synqoria_nutrition;
-REVOKE ALL ON SCHEMA synqoria_nutrition FROM PUBLIC;
+CREATE SCHEMA IF NOT EXISTS medicuria_nutrition;
+REVOKE ALL ON SCHEMA medicuria_nutrition FROM PUBLIC;
 
 -- Controlled-vocabulary codes: upper-case token, 2..40 chars, bounded list size.
-CREATE FUNCTION synqoria_nutrition.valid_codes(codes text[], max_items int)
+CREATE FUNCTION medicuria_nutrition.valid_codes(codes text[], max_items int)
 RETURNS boolean LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $f$
  SELECT codes IS NOT NULL AND cardinality(codes) <= max_items
   AND NOT EXISTS(SELECT 1 FROM unnest(codes) c WHERE c IS NULL OR c !~ '^[A-Z0-9_]{2,40}$')
 $f$;
 
 -- ---------------------------------------------------------------- consumed upstream projections
-CREATE TABLE synqoria_nutrition.patient_context(
+CREATE TABLE medicuria_nutrition.patient_context(
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
  patient_ref uuid NOT NULL,
@@ -46,14 +46,14 @@ CREATE TABLE synqoria_nutrition.patient_context(
  updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  PRIMARY KEY(cell_id,facility_id,patient_ref)
 );
-CREATE INDEX patient_context_ward ON synqoria_nutrition.patient_context
+CREATE INDEX patient_context_ward ON medicuria_nutrition.patient_context
  (cell_id,facility_id,ward_code,bed_code);
 
-CREATE TABLE synqoria_nutrition.allergy_snapshots(
+CREATE TABLE medicuria_nutrition.allergy_snapshots(
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
  patient_ref uuid NOT NULL,
- allergen_codes text[] NOT NULL CHECK(synqoria_nutrition.valid_codes(allergen_codes,64)),
+ allergen_codes text[] NOT NULL CHECK(medicuria_nutrition.valid_codes(allergen_codes,64)),
  no_known_allergies boolean NOT NULL,
  source_version bigint NOT NULL CHECK(source_version >= 1),
  verified_at timestamptz NOT NULL,
@@ -63,7 +63,7 @@ CREATE TABLE synqoria_nutrition.allergy_snapshots(
  CONSTRAINT nka_matches_list CHECK(no_known_allergies = (cardinality(allergen_codes) = 0))
 );
 
-CREATE TABLE synqoria_nutrition.fasting_instructions(
+CREATE TABLE medicuria_nutrition.fasting_instructions(
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
  instruction_ref uuid NOT NULL,
@@ -79,10 +79,10 @@ CREATE TABLE synqoria_nutrition.fasting_instructions(
  PRIMARY KEY(cell_id,facility_id,instruction_ref),
  CHECK(ends_at IS NULL OR ends_at > starts_at)
 );
-CREATE INDEX fasting_patient ON synqoria_nutrition.fasting_instructions
+CREATE INDEX fasting_patient ON medicuria_nutrition.fasting_instructions
  (cell_id,facility_id,patient_ref,status);
 
-CREATE TABLE synqoria_nutrition.consumed_events(
+CREATE TABLE medicuria_nutrition.consumed_events(
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
  source_event_id uuid NOT NULL,
@@ -92,7 +92,7 @@ CREATE TABLE synqoria_nutrition.consumed_events(
 );
 
 -- ---------------------------------------------------------------- dietary orders (S02)
-CREATE TABLE synqoria_nutrition.dietary_orders(
+CREATE TABLE medicuria_nutrition.dietary_orders(
  id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -105,8 +105,8 @@ CREATE TABLE synqoria_nutrition.dietary_orders(
    'CLEAR_LIQUID','FULL_LIQUID','PUREED','NIL_BY_MOUTH')),
  texture varchar(20) NOT NULL CHECK(texture IN
   ('NORMAL','SOFT_BITE_SIZED','MINCED_MOIST','PUREED','LIQUIDISED','NONE')),
- restrictions text[] NOT NULL CHECK(synqoria_nutrition.valid_codes(restrictions,20)),
- excluded_allergens text[] NOT NULL CHECK(synqoria_nutrition.valid_codes(excluded_allergens,64)),
+ restrictions text[] NOT NULL CHECK(medicuria_nutrition.valid_codes(restrictions,20)),
+ excluded_allergens text[] NOT NULL CHECK(medicuria_nutrition.valid_codes(excluded_allergens,64)),
  meal_timing text[] NOT NULL CHECK(meal_timing <@ ARRAY['BREAKFAST','LUNCH','DINNER','SNACK']::text[]),
  special_instructions varchar(500) NOT NULL DEFAULT '',
  effective_from timestamptz NOT NULL,
@@ -123,9 +123,9 @@ CREATE TABLE synqoria_nutrition.dietary_orders(
  updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  UNIQUE(cell_id,facility_id,id),
  FOREIGN KEY(cell_id,facility_id,patient_ref)
-  REFERENCES synqoria_nutrition.patient_context(cell_id,facility_id,patient_ref),
+  REFERENCES medicuria_nutrition.patient_context(cell_id,facility_id,patient_ref),
  FOREIGN KEY(cell_id,facility_id,supersedes_id)
-  REFERENCES synqoria_nutrition.dietary_orders(cell_id,facility_id,id),
+  REFERENCES medicuria_nutrition.dietary_orders(cell_id,facility_id,id),
  CHECK(effective_to IS NULL OR effective_to > effective_from),
  -- independent approval: the checker is never the prescriber
  CONSTRAINT approver_independent CHECK(approver_id IS NULL OR approver_id <> prescriber_id),
@@ -141,18 +141,18 @@ CREATE TABLE synqoria_nutrition.dietary_orders(
  CONSTRAINT meals_required CHECK(diet_category = 'NIL_BY_MOUTH' OR cardinality(meal_timing) >= 1)
 );
 -- exactly one current approved order per patient; amendment supersedes atomically
-CREATE UNIQUE INDEX dietary_orders_one_approved ON synqoria_nutrition.dietary_orders
+CREATE UNIQUE INDEX dietary_orders_one_approved ON medicuria_nutrition.dietary_orders
  (cell_id,facility_id,patient_ref) WHERE status = 'APPROVED';
 -- at most one pending (not yet approved) order per patient
-CREATE UNIQUE INDEX dietary_orders_one_pending ON synqoria_nutrition.dietary_orders
+CREATE UNIQUE INDEX dietary_orders_one_pending ON medicuria_nutrition.dietary_orders
  (cell_id,facility_id,patient_ref) WHERE status = 'PRESCRIBED';
-CREATE INDEX dietary_orders_patient ON synqoria_nutrition.dietary_orders
+CREATE INDEX dietary_orders_patient ON medicuria_nutrition.dietary_orders
  (cell_id,facility_id,patient_ref,created_at DESC);
-CREATE INDEX dietary_orders_status ON synqoria_nutrition.dietary_orders
+CREATE INDEX dietary_orders_status ON medicuria_nutrition.dietary_orders
  (cell_id,facility_id,status,updated_at DESC,id);
 
 -- ---------------------------------------------------------------- production planning (S03)
-CREATE TABLE synqoria_nutrition.production_batches(
+CREATE TABLE medicuria_nutrition.production_batches(
  id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -178,12 +178,12 @@ CREATE TABLE synqoria_nutrition.production_batches(
  CONSTRAINT dispatch_has_evidence CHECK((status = 'DISPATCH_APPROVED') =
   (dispatch_approved_by IS NOT NULL AND dispatch_approved_at IS NOT NULL))
 );
-CREATE UNIQUE INDEX batches_one_live ON synqoria_nutrition.production_batches
+CREATE UNIQUE INDEX batches_one_live ON medicuria_nutrition.production_batches
  (cell_id,facility_id,ward_code,meal_date,meal_type) WHERE status <> 'CANCELLED';
-CREATE INDEX batches_list ON synqoria_nutrition.production_batches
+CREATE INDEX batches_list ON medicuria_nutrition.production_batches
  (cell_id,facility_id,meal_date DESC,ward_code,id);
 
-CREATE TABLE synqoria_nutrition.meal_services(
+CREATE TABLE medicuria_nutrition.meal_services(
  id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -204,27 +204,27 @@ CREATE TABLE synqoria_nutrition.meal_services(
  updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  UNIQUE(cell_id,facility_id,id),
  FOREIGN KEY(cell_id,facility_id,batch_id)
-  REFERENCES synqoria_nutrition.production_batches(cell_id,facility_id,id),
+  REFERENCES medicuria_nutrition.production_batches(cell_id,facility_id,id),
  FOREIGN KEY(cell_id,facility_id,order_id)
-  REFERENCES synqoria_nutrition.dietary_orders(cell_id,facility_id,id),
+  REFERENCES medicuria_nutrition.dietary_orders(cell_id,facility_id,id),
  FOREIGN KEY(cell_id,facility_id,patient_ref)
-  REFERENCES synqoria_nutrition.patient_context(cell_id,facility_id,patient_ref),
+  REFERENCES medicuria_nutrition.patient_context(cell_id,facility_id,patient_ref),
  CONSTRAINT hold_has_reason CHECK((status = 'HELD') = (hold_reason IS NOT NULL))
 );
 -- duplicate meal issuance is structurally impossible: one live meal per patient/date/meal type
-CREATE UNIQUE INDEX meal_one_live ON synqoria_nutrition.meal_services
+CREATE UNIQUE INDEX meal_one_live ON medicuria_nutrition.meal_services
  (cell_id,facility_id,patient_ref,meal_date,meal_type) WHERE status <> 'CANCELLED';
-CREATE INDEX meal_batch ON synqoria_nutrition.meal_services (cell_id,facility_id,batch_id);
-CREATE INDEX meal_order ON synqoria_nutrition.meal_services (cell_id,facility_id,order_id);
+CREATE INDEX meal_batch ON medicuria_nutrition.meal_services (cell_id,facility_id,batch_id);
+CREATE INDEX meal_order ON medicuria_nutrition.meal_services (cell_id,facility_id,order_id);
 
-CREATE TABLE synqoria_nutrition.substitutions(
+CREATE TABLE medicuria_nutrition.substitutions(
  id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
  meal_service_id uuid NOT NULL,
  original_item_code varchar(40) NOT NULL CHECK(original_item_code ~ '^[A-Z0-9_]{2,40}$'),
  substitute_item_code varchar(40) NOT NULL CHECK(substitute_item_code ~ '^[A-Z0-9_]{2,40}$'),
- substitute_allergens text[] NOT NULL CHECK(synqoria_nutrition.valid_codes(substitute_allergens,64)),
+ substitute_allergens text[] NOT NULL CHECK(medicuria_nutrition.valid_codes(substitute_allergens,64)),
  reason_code varchar(40) NOT NULL CHECK(reason_code ~ '^[A-Z0-9_]{2,40}$'),
  status varchar(10) NOT NULL CHECK(status IN ('PROPOSED','APPROVED','REJECTED')),
  proposed_by uuid NOT NULL,
@@ -235,15 +235,15 @@ CREATE TABLE synqoria_nutrition.substitutions(
  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  UNIQUE(cell_id,facility_id,id),
  FOREIGN KEY(cell_id,facility_id,meal_service_id)
-  REFERENCES synqoria_nutrition.meal_services(cell_id,facility_id,id),
+  REFERENCES medicuria_nutrition.meal_services(cell_id,facility_id,id),
  CHECK(original_item_code <> substitute_item_code),
  CONSTRAINT subst_decider_independent CHECK(decided_by IS NULL OR decided_by <> proposed_by),
  CONSTRAINT subst_decision_atomic CHECK((status = 'PROPOSED') = (decided_by IS NULL))
 );
-CREATE INDEX subst_meal ON synqoria_nutrition.substitutions (cell_id,facility_id,meal_service_id);
+CREATE INDEX subst_meal ON medicuria_nutrition.substitutions (cell_id,facility_id,meal_service_id);
 
 -- ---------------------------------------------------------------- delivery (S04)
-CREATE TABLE synqoria_nutrition.trays(
+CREATE TABLE medicuria_nutrition.trays(
  id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -268,7 +268,7 @@ CREATE TABLE synqoria_nutrition.trays(
  UNIQUE(cell_id,facility_id,meal_service_id),
  UNIQUE(cell_id,facility_id,tray_code),
  FOREIGN KEY(cell_id,facility_id,meal_service_id)
-  REFERENCES synqoria_nutrition.meal_services(cell_id,facility_id,id),
+  REFERENCES medicuria_nutrition.meal_services(cell_id,facility_id,id),
  CONSTRAINT delivered_has_identity CHECK(status NOT IN ('DELIVERED','ACKNOWLEDGED')
   OR (delivered_by IS NOT NULL AND delivered_at IS NOT NULL
       AND identity_method IS NOT NULL AND identity_confirmed_ref IS NOT NULL)),
@@ -276,9 +276,9 @@ CREATE TABLE synqoria_nutrition.trays(
   (acknowledged_by IS NOT NULL AND acknowledged_at IS NOT NULL)),
  CONSTRAINT ack_independent CHECK(acknowledged_by IS NULL OR acknowledged_by <> delivered_by)
 );
-CREATE INDEX trays_status ON synqoria_nutrition.trays (cell_id,facility_id,status,updated_at DESC,id);
+CREATE INDEX trays_status ON medicuria_nutrition.trays (cell_id,facility_id,status,updated_at DESC,id);
 
-CREATE TABLE synqoria_nutrition.delivery_incidents(
+CREATE TABLE medicuria_nutrition.delivery_incidents(
  id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -301,17 +301,17 @@ CREATE TABLE synqoria_nutrition.delivery_incidents(
  updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  UNIQUE(cell_id,facility_id,id),
  FOREIGN KEY(cell_id,facility_id,meal_service_id)
-  REFERENCES synqoria_nutrition.meal_services(cell_id,facility_id,id),
+  REFERENCES medicuria_nutrition.meal_services(cell_id,facility_id,id),
  FOREIGN KEY(cell_id,facility_id,tray_id)
-  REFERENCES synqoria_nutrition.trays(cell_id,facility_id,id),
+  REFERENCES medicuria_nutrition.trays(cell_id,facility_id,id),
  CONSTRAINT escalation_atomic CHECK((status = 'OPEN') OR escalated_at IS NOT NULL),
  CONSTRAINT resolved_atomic CHECK((status = 'RESOLVED') = (resolved_at IS NOT NULL AND resolved_by IS NOT NULL))
 );
-CREATE INDEX incidents_status ON synqoria_nutrition.delivery_incidents
+CREATE INDEX incidents_status ON medicuria_nutrition.delivery_incidents
  (cell_id,facility_id,status,created_at DESC,id);
 
 -- ---------------------------------------------------------------- idempotency, audit, outbox
-CREATE TABLE synqoria_nutrition.command_idempotency(
+CREATE TABLE medicuria_nutrition.command_idempotency(
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
  actor_id uuid NOT NULL,
@@ -324,7 +324,7 @@ CREATE TABLE synqoria_nutrition.command_idempotency(
  CHECK((response IS NULL) = (http_status IS NULL))
 );
 
-CREATE TABLE synqoria_nutrition.audit_events(
+CREATE TABLE medicuria_nutrition.audit_events(
  event_id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -341,10 +341,10 @@ CREATE TABLE synqoria_nutrition.audit_events(
  occurred_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  UNIQUE(cell_id,facility_id,event_id)
 );
-CREATE INDEX audit_aggregate ON synqoria_nutrition.audit_events
+CREATE INDEX audit_aggregate ON medicuria_nutrition.audit_events
  (cell_id,facility_id,aggregate_type,aggregate_id,occurred_at,event_id);
 
-CREATE TABLE synqoria_nutrition.outbox(
+CREATE TABLE medicuria_nutrition.outbox(
  event_id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -354,25 +354,25 @@ CREATE TABLE synqoria_nutrition.outbox(
  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  published_at timestamptz,
  FOREIGN KEY(cell_id,facility_id,event_id)
-  REFERENCES synqoria_nutrition.audit_events(cell_id,facility_id,event_id)
+  REFERENCES medicuria_nutrition.audit_events(cell_id,facility_id,event_id)
 );
-CREATE INDEX outbox_unpublished ON synqoria_nutrition.outbox (created_at,event_id)
+CREATE INDEX outbox_unpublished ON medicuria_nutrition.outbox (created_at,event_id)
  WHERE published_at IS NULL;
 
 -- ---------------------------------------------------------------- immutability
-CREATE FUNCTION synqoria_nutrition.forbid_mutation() RETURNS trigger LANGUAGE plpgsql AS $t$
+CREATE FUNCTION medicuria_nutrition.forbid_mutation() RETURNS trigger LANGUAGE plpgsql AS $t$
 BEGIN
  RAISE EXCEPTION 'm26_immutable_record: % on %.% is not permitted', TG_OP, TG_TABLE_SCHEMA, TG_TABLE_NAME
   USING ERRCODE = 'integrity_constraint_violation';
 END $t$;
-CREATE TRIGGER audit_events_immutable BEFORE UPDATE OR DELETE ON synqoria_nutrition.audit_events
- FOR EACH ROW EXECUTE FUNCTION synqoria_nutrition.forbid_mutation();
-CREATE TRIGGER audit_events_no_truncate BEFORE TRUNCATE ON synqoria_nutrition.audit_events
- FOR EACH STATEMENT EXECUTE FUNCTION synqoria_nutrition.forbid_mutation();
+CREATE TRIGGER audit_events_immutable BEFORE UPDATE OR DELETE ON medicuria_nutrition.audit_events
+ FOR EACH ROW EXECUTE FUNCTION medicuria_nutrition.forbid_mutation();
+CREATE TRIGGER audit_events_no_truncate BEFORE TRUNCATE ON medicuria_nutrition.audit_events
+ FOR EACH STATEMENT EXECUTE FUNCTION medicuria_nutrition.forbid_mutation();
 
 -- Approved clinical content is immutable: once a dietary order leaves PRESCRIBED only status
 -- bookkeeping may change. An amendment is a NEW order that supersedes the approved one.
-CREATE FUNCTION synqoria_nutrition.protect_order_content() RETURNS trigger LANGUAGE plpgsql AS $t$
+CREATE FUNCTION medicuria_nutrition.protect_order_content() RETURNS trigger LANGUAGE plpgsql AS $t$
 BEGIN
  IF TG_OP = 'DELETE' THEN
   RAISE EXCEPTION 'm26_immutable_record: dietary orders are never deleted'
@@ -398,10 +398,10 @@ BEGIN
  END IF;
  RETURN NEW;
 END $t$;
-CREATE TRIGGER dietary_orders_protect BEFORE UPDATE OR DELETE ON synqoria_nutrition.dietary_orders
- FOR EACH ROW EXECUTE FUNCTION synqoria_nutrition.protect_order_content();
+CREATE TRIGGER dietary_orders_protect BEFORE UPDATE OR DELETE ON medicuria_nutrition.dietary_orders
+ FOR EACH ROW EXECUTE FUNCTION medicuria_nutrition.protect_order_content();
 
-CREATE FUNCTION synqoria_nutrition.protect_delivery_evidence() RETURNS trigger LANGUAGE plpgsql AS $t$
+CREATE FUNCTION medicuria_nutrition.protect_delivery_evidence() RETURNS trigger LANGUAGE plpgsql AS $t$
 BEGIN
  IF OLD.delivered_at IS NOT NULL AND (NEW.delivered_at IS DISTINCT FROM OLD.delivered_at
     OR NEW.delivered_by IS DISTINCT FROM OLD.delivered_by
@@ -415,22 +415,22 @@ BEGIN
  END IF;
  RETURN NEW;
 END $t$;
-CREATE TRIGGER trays_protect BEFORE UPDATE ON synqoria_nutrition.trays
- FOR EACH ROW EXECUTE FUNCTION synqoria_nutrition.protect_delivery_evidence();
+CREATE TRIGGER trays_protect BEFORE UPDATE ON medicuria_nutrition.trays
+ FOR EACH ROW EXECUTE FUNCTION medicuria_nutrition.protect_delivery_evidence();
 
 -- ---------------------------------------------------------------- grants and forced RLS
-GRANT USAGE ON SCHEMA synqoria_nutrition TO synqoria_nutrition_runtime;
-GRANT EXECUTE ON FUNCTION synqoria_nutrition.valid_codes(text[],int) TO synqoria_nutrition_runtime;
+GRANT USAGE ON SCHEMA medicuria_nutrition TO medicuria_nutrition_runtime;
+GRANT EXECUTE ON FUNCTION medicuria_nutrition.valid_codes(text[],int) TO medicuria_nutrition_runtime;
 -- mutable operational tables: no DELETE for the runtime principal anywhere
 GRANT SELECT,INSERT,UPDATE ON
- synqoria_nutrition.patient_context, synqoria_nutrition.allergy_snapshots,
- synqoria_nutrition.fasting_instructions, synqoria_nutrition.dietary_orders,
- synqoria_nutrition.production_batches, synqoria_nutrition.meal_services,
- synqoria_nutrition.substitutions, synqoria_nutrition.trays,
- synqoria_nutrition.delivery_incidents, synqoria_nutrition.command_idempotency
- TO synqoria_nutrition_runtime;
-GRANT SELECT,INSERT ON synqoria_nutrition.consumed_events, synqoria_nutrition.audit_events,
- synqoria_nutrition.outbox TO synqoria_nutrition_runtime;
+ medicuria_nutrition.patient_context, medicuria_nutrition.allergy_snapshots,
+ medicuria_nutrition.fasting_instructions, medicuria_nutrition.dietary_orders,
+ medicuria_nutrition.production_batches, medicuria_nutrition.meal_services,
+ medicuria_nutrition.substitutions, medicuria_nutrition.trays,
+ medicuria_nutrition.delivery_incidents, medicuria_nutrition.command_idempotency
+ TO medicuria_nutrition_runtime;
+GRANT SELECT,INSERT ON medicuria_nutrition.consumed_events, medicuria_nutrition.audit_events,
+ medicuria_nutrition.outbox TO medicuria_nutrition_runtime;
 -- the independent outbox relay role (provisioned separately) owns published_at updates.
 
 DO $rls$
@@ -440,15 +440,15 @@ BEGIN
   'consumed_events','dietary_orders','production_batches','meal_services','substitutions',
   'trays','delivery_incidents','command_idempotency','audit_events','outbox']
  LOOP
-  EXECUTE format('ALTER TABLE synqoria_nutrition.%I ENABLE ROW LEVEL SECURITY',rel);
-  EXECUTE format('ALTER TABLE synqoria_nutrition.%I FORCE ROW LEVEL SECURITY',rel);
+  EXECUTE format('ALTER TABLE medicuria_nutrition.%I ENABLE ROW LEVEL SECURITY',rel);
+  EXECUTE format('ALTER TABLE medicuria_nutrition.%I FORCE ROW LEVEL SECURITY',rel);
   EXECUTE format(
-   'CREATE POLICY nutrition_scoped_access ON synqoria_nutrition.%I ' ||
-   'FOR ALL TO synqoria_nutrition_runtime ' ||
-   'USING (cell_id = NULLIF(current_setting(''synqoria.cell'',true),'''')::uuid ' ||
-   'AND facility_id = NULLIF(current_setting(''synqoria.facility'',true),'''')::uuid) ' ||
-   'WITH CHECK (cell_id = NULLIF(current_setting(''synqoria.cell'',true),'''')::uuid ' ||
-   'AND facility_id = NULLIF(current_setting(''synqoria.facility'',true),'''')::uuid)',rel);
+   'CREATE POLICY nutrition_scoped_access ON medicuria_nutrition.%I ' ||
+   'FOR ALL TO medicuria_nutrition_runtime ' ||
+   'USING (cell_id = NULLIF(current_setting(''medicuria.cell'',true),'''')::uuid ' ||
+   'AND facility_id = NULLIF(current_setting(''medicuria.facility'',true),'''')::uuid) ' ||
+   'WITH CHECK (cell_id = NULLIF(current_setting(''medicuria.cell'',true),'''')::uuid ' ||
+   'AND facility_id = NULLIF(current_setting(''medicuria.facility'',true),'''')::uuid)',rel);
  END LOOP;
 END $rls$;
 COMMIT;

@@ -2,7 +2,7 @@
 -- Requires a DBA-approved btree_gist extension and a reviewed restricted DB role.
 CREATE EXTENSION IF NOT EXISTS btree_gist;
 
-CREATE TABLE IF NOT EXISTS synqoria_appointment_reservations_quarantine (
+CREATE TABLE IF NOT EXISTS medicuria_appointment_reservations_quarantine (
   appointment_id uuid PRIMARY KEY,
   tenant_id uuid NOT NULL,
   facility_id uuid NOT NULL,
@@ -23,9 +23,9 @@ CREATE TABLE IF NOT EXISTS synqoria_appointment_reservations_quarantine (
     tstzrange(starts_at,ends_at,'[)') WITH &&
   ) WHERE (lifecycle = 'CONFIRMED') DEFERRABLE INITIALLY IMMEDIATE
 );
-ALTER TABLE synqoria_appointment_reservations_quarantine ENABLE ROW LEVEL SECURITY;
-ALTER TABLE synqoria_appointment_reservations_quarantine FORCE ROW LEVEL SECURITY;
-REVOKE ALL ON synqoria_appointment_reservations_quarantine FROM PUBLIC;
+ALTER TABLE medicuria_appointment_reservations_quarantine ENABLE ROW LEVEL SECURITY;
+ALTER TABLE medicuria_appointment_reservations_quarantine FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON medicuria_appointment_reservations_quarantine FROM PUBLIC;
 -- No RLS policy or app-role grant until trusted session settings and patient-scope
 -- predicates have been reviewed and proven under a non-owner, non-BYPASSRLS role.
 -- All production writes remain disabled.

@@ -17,8 +17,8 @@
     "failed": 0,
     "skipped": 0
   },
-  "workflow": "https://github.com/Opesware-Technologies/synqoria/actions/runs/46284907302",
-  "artifact": "https://github.com/Opesware-Technologies/synqoria/actions/runs/46284907302/artifacts/15319737251",
+  "workflow": "https://github.com/Opesware-Technologies/former-product/actions/runs/46284907302",
+  "artifact": "https://github.com/Opesware-Technologies/former-product/actions/runs/46284907302/artifacts/15319737251",
   "artifactArchiveSha256": "afd309ddbb54eac3dc3eb0ce3cc625732d645c8b116c93ecbf67728011f74416",
   "originalReceiptSha256": "1f86ebdc18c8fcf9e80e1d6fd2d4903d35f8344150a70cc9cfc6dd5e6607c048",
   "receipt": {

@@ -1,11 +1,11 @@
--- SYNQORIA M16 V004 - rejection returns ownership to the referring team, mandatory rejection reasons, and the fields
+-- MEDICURIA M16 V004 - rejection returns ownership to the referring team, mandatory rejection reasons, and the fields
 -- the UI/UX master requires on M16-S01..S05 (urgency, response deadline, capacity, transport, risks, outstanding results,
 -- attachments, returned advice). Additive to V001-V003. Clinical content stays out of this service: attachments and
 -- returned advice are references and digests, capacity/transport/risk/result values are caller-supplied governed codes.
 BEGIN;
 
 -- 1. Preparation fields. Existing rows predate them and stay NULL; the service requires them on every new referral.
-ALTER TABLE synqoria_referral.referrals
+ALTER TABLE medicuria_referral.referrals
  ADD COLUMN urgency varchar(16) CHECK(urgency IS NULL OR urgency IN('ROUTINE','URGENT','EMERGENCY')),
  ADD COLUMN response_deadline timestamptz,
  ADD COLUMN reopened_by uuid,
@@ -16,7 +16,7 @@ ALTER TABLE synqoria_referral.referrals
   (CASE WHEN status IN('ACCEPTED','TRANSFERRED','ATTENDED') THEN 'RECEIVING' ELSE 'REFERRING' END) STORED;
 
 -- 2. A rejected referral comes back to the referring team, which reopens it as a draft (full maker-checker again) or withdraws it.
-CREATE OR REPLACE FUNCTION synqoria_referral.referral_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
+CREATE OR REPLACE FUNCTION medicuria_referral.referral_guard() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'm16_referral_delete_denied' USING ERRCODE='23514';END IF;
  IF NEW.version<>OLD.version+1 OR ROW(NEW.id,NEW.cell_id,NEW.facility_id,NEW.patient_ref,
@@ -43,10 +43,10 @@ BEGIN
 END $f$;
 
 -- 3. Rejection and reopening carry a reason in the immutable history, like withdrawal, whatever the caller does.
-CREATE OR REPLACE FUNCTION synqoria_referral.withdraw_reason_required() RETURNS trigger LANGUAGE plpgsql AS $f$
+CREATE OR REPLACE FUNCTION medicuria_referral.withdraw_reason_required() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN
  IF (NEW.status IN('WITHDRAWN','REJECTED') OR (NEW.status='DRAFT' AND NEW.version>1)) AND NOT EXISTS(
-   SELECT 1 FROM synqoria_referral.transition_events e
+   SELECT 1 FROM medicuria_referral.transition_events e
    WHERE e.cell_id=NEW.cell_id AND e.facility_id=NEW.facility_id AND e.referral_id=NEW.id AND e.version=NEW.version
     AND e.to_status=NEW.status AND e.reason_code IS NOT NULL)
  THEN RAISE EXCEPTION 'm16_%_reason_required',lower(NEW.status) USING ERRCODE='23514';END IF;
@@ -54,17 +54,17 @@ BEGIN
 END $f$;
 
 -- 4. Attachments: references and digests of documents held by the document authority.
-CREATE TABLE synqoria_referral.referral_attachments(
+CREATE TABLE medicuria_referral.referral_attachments(
  cell_id uuid NOT NULL,facility_id uuid NOT NULL,referral_id uuid NOT NULL,document_ref uuid NOT NULL,
  kind_code varchar(64) NOT NULL CHECK(kind_code ~ '^[A-Z][A-Z0-9_]{1,63}$'),
  digest_sha256 char(64) NOT NULL CHECK(digest_sha256 ~ '^[0-9a-f]{64}$'),
  added_by uuid NOT NULL,added_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  PRIMARY KEY(cell_id,facility_id,referral_id,document_ref),
- FOREIGN KEY(cell_id,facility_id,referral_id) REFERENCES synqoria_referral.referrals(cell_id,facility_id,id)
+ FOREIGN KEY(cell_id,facility_id,referral_id) REFERENCES medicuria_referral.referrals(cell_id,facility_id,id)
 );
 
 -- 5. Step data recorded with the transition that captured it. Append-only, so a reopened referral keeps what the earlier round recorded.
-CREATE TABLE synqoria_referral.transition_details(
+CREATE TABLE medicuria_referral.transition_details(
  cell_id uuid NOT NULL,facility_id uuid NOT NULL,referral_id uuid NOT NULL,version bigint NOT NULL CHECK(version>=1),
  capacity_code varchar(64) CHECK(capacity_code IS NULL OR capacity_code ~ '^[A-Z][A-Z0-9_]{1,63}$'),
  transport_code varchar(64) CHECK(transport_code IS NULL OR transport_code ~ '^[A-Z][A-Z0-9_]{1,63}$'),
@@ -74,25 +74,25 @@ CREATE TABLE synqoria_referral.transition_details(
  recorded_by uuid NOT NULL,recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  PRIMARY KEY(cell_id,facility_id,referral_id,version),
  FOREIGN KEY(cell_id,facility_id,referral_id,version)
-  REFERENCES synqoria_referral.transition_events(cell_id,facility_id,referral_id,version)
+  REFERENCES medicuria_referral.transition_events(cell_id,facility_id,referral_id,version)
 );
 
-CREATE TRIGGER m16_attachment_immutable BEFORE UPDATE OR DELETE ON synqoria_referral.referral_attachments
- FOR EACH ROW EXECUTE FUNCTION synqoria_referral.immutable();
-CREATE TRIGGER m16_detail_immutable BEFORE UPDATE OR DELETE ON synqoria_referral.transition_details
- FOR EACH ROW EXECUTE FUNCTION synqoria_referral.immutable();
+CREATE TRIGGER m16_attachment_immutable BEFORE UPDATE OR DELETE ON medicuria_referral.referral_attachments
+ FOR EACH ROW EXECUTE FUNCTION medicuria_referral.immutable();
+CREATE TRIGGER m16_detail_immutable BEFORE UPDATE OR DELETE ON medicuria_referral.transition_details
+ FOR EACH ROW EXECUTE FUNCTION medicuria_referral.immutable();
 
 DO $policy$ DECLARE tbl text;BEGIN
  FOREACH tbl IN ARRAY ARRAY['referral_attachments','transition_details'] LOOP
-  EXECUTE format('ALTER TABLE synqoria_referral.%I ENABLE ROW LEVEL SECURITY',tbl);
-  EXECUTE format('ALTER TABLE synqoria_referral.%I FORCE ROW LEVEL SECURITY',tbl);
-  EXECUTE format('CREATE POLICY scope ON synqoria_referral.%I USING
-  (cell_id::text=current_setting(''synqoria.cell'',true)
-   AND facility_id::text=current_setting(''synqoria.facility'',true))
-  WITH CHECK(cell_id::text=current_setting(''synqoria.cell'',true)
-   AND facility_id::text=current_setting(''synqoria.facility'',true))',tbl);
+  EXECUTE format('ALTER TABLE medicuria_referral.%I ENABLE ROW LEVEL SECURITY',tbl);
+  EXECUTE format('ALTER TABLE medicuria_referral.%I FORCE ROW LEVEL SECURITY',tbl);
+  EXECUTE format('CREATE POLICY scope ON medicuria_referral.%I USING
+  (cell_id::text=current_setting(''medicuria.cell'',true)
+   AND facility_id::text=current_setting(''medicuria.facility'',true))
+  WITH CHECK(cell_id::text=current_setting(''medicuria.cell'',true)
+   AND facility_id::text=current_setting(''medicuria.facility'',true))',tbl);
  END LOOP;
 END $policy$;
-GRANT SELECT,INSERT ON synqoria_referral.referral_attachments TO synqoria_referral_runtime;
-GRANT SELECT,INSERT ON synqoria_referral.transition_details TO synqoria_referral_runtime;
+GRANT SELECT,INSERT ON medicuria_referral.referral_attachments TO medicuria_referral_runtime;
+GRANT SELECT,INSERT ON medicuria_referral.transition_details TO medicuria_referral_runtime;
 COMMIT;

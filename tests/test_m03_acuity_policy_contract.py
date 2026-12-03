@@ -1,9 +1,9 @@
 """M03 acuity policy: OpenAPI <-> Java route parity and the no-built-in-scale invariants. Static; PostgreSQL behaviour is covered by TriageAcuityPolicyPgIntegrationTest."""
 import pathlib, re, unittest, yaml
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-API = ROOT / 'contracts/openapi/synqoria-m03-acuity-policy-v1.yaml'
+API = ROOT / 'contracts/openapi/medicuria-m03-acuity-policy-v1.yaml'
 CC = ROOT / 'services/clinical-core'
-HANDLER = (CC / 'src/main/java/org/synqoria/triage/TriageAcuityPolicyHttpHandler.java').read_text()
+HANDLER = (CC / 'src/main/java/org/medicuria/triage/TriageAcuityPolicyHttpHandler.java').read_text()
 
 
 class AcuityPolicyContract(unittest.TestCase):
@@ -43,11 +43,11 @@ class AcuityPolicyContract(unittest.TestCase):
         self.assertIn('CREATE POLICY', r)
         self.assertNotIn('DELETE', r)
         for f in ('TriageAcuityPolicy.java', 'TriageAcuityPolicyJdbc.java', 'TriageAcuityPolicyHttpHandler.java'):
-            src = (CC / 'src/main/java/org/synqoria/triage' / f).read_text()
+            src = (CC / 'src/main/java/org/medicuria/triage' / f).read_text()
             self.assertNotRegex(src, r'(?i)"(red|orange|yellow|green|blue|immediate|emergent|urgent|resuscitation)"', f)
 
     def test_gateway_enforcement_is_wired_to_priority_actions_only(self):
-        g = (CC / 'src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java').read_text()
+        g = (CC / 'src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java').read_text()
         self.assertIn('policy.require(input.text())', g)
         self.assertIn('no active acuity policy', g)
 

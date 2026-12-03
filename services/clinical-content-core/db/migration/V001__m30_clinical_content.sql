@@ -1,6 +1,6 @@
--- SYNQORIA M30 Terminology, formularies and clinical content governance.
+-- MEDICURIA M30 Terminology, formularies and clinical content governance.
 -- Apply with a separate DATABASE MIGRATION role, never the runtime login.
--- Provision synqoria_content_runtime (LOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT NOCREATEROLE NOCREATEDB NOREPLICATION) first.
+-- Provision medicuria_content_runtime (LOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT NOCREATEROLE NOCREATEDB NOREPLICATION) first.
 -- Boundaries: M30 owns terminology, formulary reference entries and rule packages. It never writes prescriptions,
 -- orders, dispensing or patient records. Rule execution is advisory. Content is inactive until an activation
 -- record exists, which requires independent clinical + policy approvals.
@@ -8,18 +8,18 @@ BEGIN;
 
 DO $guard$
 BEGIN
- IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='synqoria_content_runtime'
+ IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_content_runtime'
   AND rolcanlogin AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreaterole
   AND NOT rolcreatedb AND NOT rolreplication AND NOT rolinherit)
- THEN RAISE EXCEPTION 'missing independent restricted synqoria_content_runtime';
+ THEN RAISE EXCEPTION 'missing independent restricted medicuria_content_runtime';
  END IF;
 END $guard$;
 
-CREATE SCHEMA IF NOT EXISTS synqoria_content;
-REVOKE ALL ON SCHEMA synqoria_content FROM PUBLIC;
+CREATE SCHEMA IF NOT EXISTS medicuria_content;
+REVOKE ALL ON SCHEMA medicuria_content FROM PUBLIC;
 
 -- ------------------------------------------------------------------ terminology
-CREATE TABLE synqoria_content.code_systems(
+CREATE TABLE medicuria_content.code_systems(
  id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -35,7 +35,7 @@ CREATE TABLE synqoria_content.code_systems(
  CONSTRAINT restricted_has_license CHECK(licensing_class <> 'LICENSED_RESTRICTED' OR (license_ref IS NOT NULL AND length(btrim(license_ref)) > 0))
 );
 
-CREATE TABLE synqoria_content.code_system_versions(
+CREATE TABLE medicuria_content.code_system_versions(
  id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -51,16 +51,16 @@ CREATE TABLE synqoria_content.code_system_versions(
  imported_by uuid NOT NULL,
  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  UNIQUE(cell_id,facility_id,id),
- FOREIGN KEY(cell_id,facility_id,code_system_id) REFERENCES synqoria_content.code_systems(cell_id,facility_id,id),
+ FOREIGN KEY(cell_id,facility_id,code_system_id) REFERENCES medicuria_content.code_systems(cell_id,facility_id,id),
  CONSTRAINT published_checksum_verified CHECK(status <> 'PUBLISHED' OR content_checksum = declared_checksum),
  CONSTRAINT rejected_has_reasons CHECK((status = 'REJECTED') = (cardinality(rejection_codes) > 0))
 );
 -- a published version label is permanent; rejected attempts are kept but never block a corrected re-import
-CREATE UNIQUE INDEX csv_published_label ON synqoria_content.code_system_versions
+CREATE UNIQUE INDEX csv_published_label ON medicuria_content.code_system_versions
  (cell_id,facility_id,code_system_id,version_label) WHERE status = 'PUBLISHED';
-CREATE INDEX csv_system ON synqoria_content.code_system_versions (cell_id,facility_id,code_system_id,effective_from DESC);
+CREATE INDEX csv_system ON medicuria_content.code_system_versions (cell_id,facility_id,code_system_id,effective_from DESC);
 
-CREATE TABLE synqoria_content.concepts(
+CREATE TABLE medicuria_content.concepts(
  id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -72,24 +72,24 @@ CREATE TABLE synqoria_content.concepts(
  parent_code varchar(64),
  UNIQUE(cell_id,facility_id,id),
  UNIQUE(cell_id,facility_id,version_id,code),
- FOREIGN KEY(cell_id,facility_id,version_id) REFERENCES synqoria_content.code_system_versions(cell_id,facility_id,id),
- FOREIGN KEY(cell_id,facility_id,version_id,parent_code) REFERENCES synqoria_content.concepts(cell_id,facility_id,version_id,code)
+ FOREIGN KEY(cell_id,facility_id,version_id) REFERENCES medicuria_content.code_system_versions(cell_id,facility_id,id),
+ FOREIGN KEY(cell_id,facility_id,version_id,parent_code) REFERENCES medicuria_content.concepts(cell_id,facility_id,version_id,code)
   DEFERRABLE INITIALLY DEFERRED,
  CHECK(parent_code IS NULL OR parent_code <> code)
 );
-CREATE INDEX concepts_parent ON synqoria_content.concepts (cell_id,facility_id,version_id,parent_code);
-CREATE INDEX concepts_search_en ON synqoria_content.concepts (cell_id,facility_id,version_id,lower(display_en) text_pattern_ops);
+CREATE INDEX concepts_parent ON medicuria_content.concepts (cell_id,facility_id,version_id,parent_code);
+CREATE INDEX concepts_search_en ON medicuria_content.concepts (cell_id,facility_id,version_id,lower(display_en) text_pattern_ops);
 
-CREATE TABLE synqoria_content.concept_synonyms(
+CREATE TABLE medicuria_content.concept_synonyms(
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
  concept_id uuid NOT NULL,
  synonym varchar(300) NOT NULL CHECK(length(btrim(synonym)) > 0),
  PRIMARY KEY(cell_id,facility_id,concept_id,synonym),
- FOREIGN KEY(cell_id,facility_id,concept_id) REFERENCES synqoria_content.concepts(cell_id,facility_id,id)
+ FOREIGN KEY(cell_id,facility_id,concept_id) REFERENCES medicuria_content.concepts(cell_id,facility_id,id)
 );
 
-CREATE TABLE synqoria_content.concept_mappings(
+CREATE TABLE medicuria_content.concept_mappings(
  id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -105,17 +105,17 @@ CREATE TABLE synqoria_content.concept_mappings(
  version bigint NOT NULL CHECK(version >= 1),
  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  UNIQUE(cell_id,facility_id,id),
- FOREIGN KEY(cell_id,facility_id,source_version_id,source_code) REFERENCES synqoria_content.concepts(cell_id,facility_id,version_id,code),
- FOREIGN KEY(cell_id,facility_id,target_version_id,target_code) REFERENCES synqoria_content.concepts(cell_id,facility_id,version_id,code),
+ FOREIGN KEY(cell_id,facility_id,source_version_id,source_code) REFERENCES medicuria_content.concepts(cell_id,facility_id,version_id,code),
+ FOREIGN KEY(cell_id,facility_id,target_version_id,target_code) REFERENCES medicuria_content.concepts(cell_id,facility_id,version_id,code),
  CONSTRAINT mapping_checker_independent CHECK(decided_by IS NULL OR decided_by <> proposed_by),
  CONSTRAINT mapping_decision_atomic CHECK((status = 'PROPOSED') = (decided_by IS NULL))
 );
 -- one approved equivalent target per source concept and target system version: no conflicting mappings
-CREATE UNIQUE INDEX mapping_one_equivalent ON synqoria_content.concept_mappings
+CREATE UNIQUE INDEX mapping_one_equivalent ON medicuria_content.concept_mappings
  (cell_id,facility_id,source_version_id,source_code,target_version_id) WHERE status = 'APPROVED' AND relation = 'EQUIVALENT';
 
 -- ------------------------------------------------------------------ formulary
-CREATE TABLE synqoria_content.formulary_entries(
+CREATE TABLE medicuria_content.formulary_entries(
  id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -138,18 +138,18 @@ CREATE TABLE synqoria_content.formulary_entries(
  updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  UNIQUE(cell_id,facility_id,id),
  UNIQUE(cell_id,facility_id,entry_key,version_no),
- FOREIGN KEY(cell_id,facility_id,product_version_id,product_code) REFERENCES synqoria_content.concepts(cell_id,facility_id,version_id,code),
- FOREIGN KEY(cell_id,facility_id,supersedes_id) REFERENCES synqoria_content.formulary_entries(cell_id,facility_id,id),
+ FOREIGN KEY(cell_id,facility_id,product_version_id,product_code) REFERENCES medicuria_content.concepts(cell_id,facility_id,version_id,code),
+ FOREIGN KEY(cell_id,facility_id,supersedes_id) REFERENCES medicuria_content.formulary_entries(cell_id,facility_id,id),
  CONSTRAINT formulary_approver_independent CHECK(approver_id IS NULL OR approver_id <> author_id),
  CONSTRAINT formulary_decided CHECK((status IN ('APPROVED','SUPERSEDED','REJECTED')) = (approver_id IS NOT NULL) OR status IN ('WITHDRAWN'))
 );
-CREATE UNIQUE INDEX formulary_one_approved ON synqoria_content.formulary_entries
+CREATE UNIQUE INDEX formulary_one_approved ON medicuria_content.formulary_entries
  (cell_id,facility_id,entry_key) WHERE status = 'APPROVED';
-CREATE UNIQUE INDEX formulary_one_open ON synqoria_content.formulary_entries
+CREATE UNIQUE INDEX formulary_one_open ON medicuria_content.formulary_entries
  (cell_id,facility_id,entry_key) WHERE status IN ('DRAFT','SUBMITTED');
 
 -- ------------------------------------------------------------------ clinical rule packages
-CREATE TABLE synqoria_content.rule_packages(
+CREATE TABLE medicuria_content.rule_packages(
  id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -171,12 +171,12 @@ CREATE TABLE synqoria_content.rule_packages(
  updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  UNIQUE(cell_id,facility_id,id),
  UNIQUE(cell_id,facility_id,package_key,version_no),
- FOREIGN KEY(cell_id,facility_id,previous_id) REFERENCES synqoria_content.rule_packages(cell_id,facility_id,id),
+ FOREIGN KEY(cell_id,facility_id,previous_id) REFERENCES medicuria_content.rule_packages(cell_id,facility_id,id),
  CHECK(effective_to IS NULL OR effective_to > effective_from),
  -- review states can only be reached from a validated, hash-bound definition
  CONSTRAINT reviewed_is_validated CHECK(status NOT IN ('IN_REVIEW','APPROVED','REVOKED','RETIRED') OR validated_hash = definition_hash)
 );
-CREATE TABLE synqoria_content.golden_cases(
+CREATE TABLE medicuria_content.golden_cases(
  id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -185,9 +185,9 @@ CREATE TABLE synqoria_content.golden_cases(
  facts jsonb NOT NULL CHECK(jsonb_typeof(facts)='object'),
  expected jsonb NOT NULL CHECK(jsonb_typeof(expected)='object'),
  UNIQUE(cell_id,facility_id,package_id,case_name),
- FOREIGN KEY(cell_id,facility_id,package_id) REFERENCES synqoria_content.rule_packages(cell_id,facility_id,id)
+ FOREIGN KEY(cell_id,facility_id,package_id) REFERENCES medicuria_content.rule_packages(cell_id,facility_id,id)
 );
-CREATE TABLE synqoria_content.validation_runs(
+CREATE TABLE medicuria_content.validation_runs(
  id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -197,12 +197,12 @@ CREATE TABLE synqoria_content.validation_runs(
  report jsonb NOT NULL CHECK(jsonb_typeof(report)='object'),
  run_by uuid NOT NULL,
  run_at timestamptz NOT NULL DEFAULT clock_timestamp(),
- FOREIGN KEY(cell_id,facility_id,package_id) REFERENCES synqoria_content.rule_packages(cell_id,facility_id,id)
+ FOREIGN KEY(cell_id,facility_id,package_id) REFERENCES medicuria_content.rule_packages(cell_id,facility_id,id)
 );
-CREATE INDEX validation_package ON synqoria_content.validation_runs (cell_id,facility_id,package_id,run_at DESC);
+CREATE INDEX validation_package ON medicuria_content.validation_runs (cell_id,facility_id,package_id,run_at DESC);
 
 -- ------------------------------------------------------------------ approvals (append-only; only revocation may be set later)
-CREATE TABLE synqoria_content.approvals(
+CREATE TABLE medicuria_content.approvals(
  id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -218,16 +218,16 @@ CREATE TABLE synqoria_content.approvals(
  revoked_by uuid,
  revoke_reason varchar(500),
  UNIQUE(cell_id,facility_id,id),
- FOREIGN KEY(cell_id,facility_id,package_id) REFERENCES synqoria_content.rule_packages(cell_id,facility_id,id),
+ FOREIGN KEY(cell_id,facility_id,package_id) REFERENCES medicuria_content.rule_packages(cell_id,facility_id,id),
  CHECK(expires_at > decided_at),
  CONSTRAINT revoke_atomic CHECK((revoked_at IS NULL) = (revoked_by IS NULL AND revoke_reason IS NULL))
 );
 -- a reviewer gives at most one live decision per package and role; no reviewer fills both roles
-CREATE UNIQUE INDEX approvals_one_per_role ON synqoria_content.approvals (cell_id,facility_id,package_id,role) WHERE revoked_at IS NULL;
-CREATE UNIQUE INDEX approvals_one_per_reviewer ON synqoria_content.approvals (cell_id,facility_id,package_id,reviewer_id) WHERE revoked_at IS NULL;
+CREATE UNIQUE INDEX approvals_one_per_role ON medicuria_content.approvals (cell_id,facility_id,package_id,role) WHERE revoked_at IS NULL;
+CREATE UNIQUE INDEX approvals_one_per_reviewer ON medicuria_content.approvals (cell_id,facility_id,package_id,reviewer_id) WHERE revoked_at IS NULL;
 
 -- ------------------------------------------------------------------ activation
-CREATE TABLE synqoria_content.activations(
+CREATE TABLE medicuria_content.activations(
  id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -242,16 +242,16 @@ CREATE TABLE synqoria_content.activations(
  impact jsonb NOT NULL DEFAULT '{}'::jsonb CHECK(jsonb_typeof(impact)='object'),
  version bigint NOT NULL CHECK(version >= 1),
  UNIQUE(cell_id,facility_id,id),
- FOREIGN KEY(cell_id,facility_id,previous_id) REFERENCES synqoria_content.activations(cell_id,facility_id,id),
+ FOREIGN KEY(cell_id,facility_id,previous_id) REFERENCES medicuria_content.activations(cell_id,facility_id,id),
  CONSTRAINT ended_has_reason CHECK((status = 'ACTIVE') = (end_reason IS NULL))
 );
 -- atomic, exclusive activation: exactly one ACTIVE version per subject in a facility
-CREATE UNIQUE INDEX activation_one_active ON synqoria_content.activations
+CREATE UNIQUE INDEX activation_one_active ON medicuria_content.activations
  (cell_id,facility_id,subject_type,subject_key) WHERE status = 'ACTIVE';
-CREATE INDEX activation_history ON synqoria_content.activations (cell_id,facility_id,subject_type,subject_key,activated_at DESC);
+CREATE INDEX activation_history ON medicuria_content.activations (cell_id,facility_id,subject_type,subject_key,activated_at DESC);
 
 -- ------------------------------------------------------------------ idempotency, audit, outbox
-CREATE TABLE synqoria_content.command_idempotency(
+CREATE TABLE medicuria_content.command_idempotency(
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
  actor_id uuid NOT NULL,
@@ -263,7 +263,7 @@ CREATE TABLE synqoria_content.command_idempotency(
  PRIMARY KEY(cell_id,facility_id,actor_id,command_id),
  CHECK((response IS NULL) = (http_status IS NULL))
 );
-CREATE TABLE synqoria_content.audit_events(
+CREATE TABLE medicuria_content.audit_events(
  event_id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -280,8 +280,8 @@ CREATE TABLE synqoria_content.audit_events(
  occurred_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  UNIQUE(cell_id,facility_id,event_id)
 );
-CREATE INDEX audit_aggregate ON synqoria_content.audit_events (cell_id,facility_id,aggregate_type,aggregate_id,occurred_at,event_id);
-CREATE TABLE synqoria_content.outbox(
+CREATE INDEX audit_aggregate ON medicuria_content.audit_events (cell_id,facility_id,aggregate_type,aggregate_id,occurred_at,event_id);
+CREATE TABLE medicuria_content.outbox(
  event_id uuid PRIMARY KEY,
  cell_id uuid NOT NULL,
  facility_id uuid NOT NULL,
@@ -290,12 +290,12 @@ CREATE TABLE synqoria_content.outbox(
  payload jsonb NOT NULL CHECK(jsonb_typeof(payload)='object'),
  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  published_at timestamptz,
- FOREIGN KEY(cell_id,facility_id,event_id) REFERENCES synqoria_content.audit_events(cell_id,facility_id,event_id)
+ FOREIGN KEY(cell_id,facility_id,event_id) REFERENCES medicuria_content.audit_events(cell_id,facility_id,event_id)
 );
-CREATE INDEX outbox_unpublished ON synqoria_content.outbox (created_at,event_id) WHERE published_at IS NULL;
+CREATE INDEX outbox_unpublished ON medicuria_content.outbox (created_at,event_id) WHERE published_at IS NULL;
 
 -- ------------------------------------------------------------------ immutability
-CREATE FUNCTION synqoria_content.forbid_mutation() RETURNS trigger LANGUAGE plpgsql AS $t$
+CREATE FUNCTION medicuria_content.forbid_mutation() RETURNS trigger LANGUAGE plpgsql AS $t$
 BEGIN
  RAISE EXCEPTION 'm30_immutable_record: % on %.% is not permitted', TG_OP, TG_TABLE_SCHEMA, TG_TABLE_NAME
   USING ERRCODE = 'integrity_constraint_violation';
@@ -305,13 +305,13 @@ DO $imm$
 DECLARE rel text;
 BEGIN
  FOREACH rel IN ARRAY ARRAY['audit_events','concepts','concept_synonyms','code_system_versions','golden_cases','validation_runs'] LOOP
-  EXECUTE format('CREATE TRIGGER %I BEFORE UPDATE OR DELETE ON synqoria_content.%I FOR EACH ROW EXECUTE FUNCTION synqoria_content.forbid_mutation()',rel||'_immutable',rel);
-  EXECUTE format('CREATE TRIGGER %I BEFORE TRUNCATE ON synqoria_content.%I FOR EACH STATEMENT EXECUTE FUNCTION synqoria_content.forbid_mutation()',rel||'_no_truncate',rel);
+  EXECUTE format('CREATE TRIGGER %I BEFORE UPDATE OR DELETE ON medicuria_content.%I FOR EACH ROW EXECUTE FUNCTION medicuria_content.forbid_mutation()',rel||'_immutable',rel);
+  EXECUTE format('CREATE TRIGGER %I BEFORE TRUNCATE ON medicuria_content.%I FOR EACH STATEMENT EXECUTE FUNCTION medicuria_content.forbid_mutation()',rel||'_no_truncate',rel);
  END LOOP;
 END $imm$;
 
 -- rule package definitions are immutable once leaving DRAFT; hash must match; terminal states are final
-CREATE FUNCTION synqoria_content.protect_package() RETURNS trigger LANGUAGE plpgsql AS $t$
+CREATE FUNCTION medicuria_content.protect_package() RETURNS trigger LANGUAGE plpgsql AS $t$
 BEGIN
  IF TG_OP = 'DELETE' THEN
   RAISE EXCEPTION 'm30_immutable_record: rule packages are never deleted' USING ERRCODE='integrity_constraint_violation';
@@ -330,17 +330,17 @@ BEGIN
  THEN RAISE EXCEPTION 'm30_invalid_transition: package % -> %', OLD.status, NEW.status USING ERRCODE='integrity_constraint_violation'; END IF;
  -- approval is only reachable with live clinical AND policy sign-offs from two different, non-author reviewers
  IF NEW.status = 'APPROVED' AND OLD.status <> 'APPROVED' AND (
-    SELECT count(DISTINCT a.role) FROM synqoria_content.approvals a
+    SELECT count(DISTINCT a.role) FROM medicuria_content.approvals a
      WHERE a.package_id = NEW.id AND a.decision = 'APPROVE' AND a.revoked_at IS NULL
        AND a.definition_hash = NEW.definition_hash AND a.reviewer_id <> NEW.author_id) <> 2
  THEN RAISE EXCEPTION 'm30_approval_incomplete: package needs clinical and policy sign-off' USING ERRCODE='integrity_constraint_violation'; END IF;
  RETURN NEW;
 END $t$;
-CREATE TRIGGER rule_packages_protect BEFORE UPDATE OR DELETE ON synqoria_content.rule_packages
- FOR EACH ROW EXECUTE FUNCTION synqoria_content.protect_package();
+CREATE TRIGGER rule_packages_protect BEFORE UPDATE OR DELETE ON medicuria_content.rule_packages
+ FOR EACH ROW EXECUTE FUNCTION medicuria_content.protect_package();
 
 -- approvals: the decision itself is immutable; only revocation columns may be set, once
-CREATE FUNCTION synqoria_content.protect_approval() RETURNS trigger LANGUAGE plpgsql AS $t$
+CREATE FUNCTION medicuria_content.protect_approval() RETURNS trigger LANGUAGE plpgsql AS $t$
 BEGIN
  IF TG_OP = 'DELETE' OR OLD.revoked_at IS NOT NULL
     OR NEW.package_id IS DISTINCT FROM OLD.package_id OR NEW.definition_hash IS DISTINCT FROM OLD.definition_hash
@@ -350,11 +350,11 @@ BEGIN
  THEN RAISE EXCEPTION 'm30_immutable_record: approval records are immutable' USING ERRCODE='integrity_constraint_violation'; END IF;
  RETURN NEW;
 END $t$;
-CREATE TRIGGER approvals_protect BEFORE UPDATE OR DELETE ON synqoria_content.approvals
- FOR EACH ROW EXECUTE FUNCTION synqoria_content.protect_approval();
+CREATE TRIGGER approvals_protect BEFORE UPDATE OR DELETE ON medicuria_content.approvals
+ FOR EACH ROW EXECUTE FUNCTION medicuria_content.protect_approval();
 
 -- activations: never deleted; the subject recorded cannot change
-CREATE FUNCTION synqoria_content.protect_activation() RETURNS trigger LANGUAGE plpgsql AS $t$
+CREATE FUNCTION medicuria_content.protect_activation() RETURNS trigger LANGUAGE plpgsql AS $t$
 BEGIN
  IF TG_OP = 'DELETE' OR NEW.subject_id IS DISTINCT FROM OLD.subject_id OR NEW.subject_key IS DISTINCT FROM OLD.subject_key
     OR NEW.subject_type IS DISTINCT FROM OLD.subject_type OR NEW.activated_by IS DISTINCT FROM OLD.activated_by
@@ -362,28 +362,28 @@ BEGIN
  THEN RAISE EXCEPTION 'm30_immutable_record: activation history is immutable' USING ERRCODE='integrity_constraint_violation'; END IF;
  RETURN NEW;
 END $t$;
-CREATE TRIGGER activations_protect BEFORE UPDATE OR DELETE ON synqoria_content.activations
- FOR EACH ROW EXECUTE FUNCTION synqoria_content.protect_activation();
+CREATE TRIGGER activations_protect BEFORE UPDATE OR DELETE ON medicuria_content.activations
+ FOR EACH ROW EXECUTE FUNCTION medicuria_content.protect_activation();
 
 -- ------------------------------------------------------------------ grants and forced RLS
-GRANT USAGE ON SCHEMA synqoria_content TO synqoria_content_runtime;
-GRANT SELECT,INSERT,UPDATE ON synqoria_content.concept_mappings, synqoria_content.formulary_entries,
- synqoria_content.rule_packages, synqoria_content.approvals, synqoria_content.activations,
- synqoria_content.command_idempotency TO synqoria_content_runtime;
-GRANT SELECT,INSERT ON synqoria_content.code_systems, synqoria_content.code_system_versions, synqoria_content.concepts,
- synqoria_content.concept_synonyms, synqoria_content.golden_cases, synqoria_content.validation_runs,
- synqoria_content.audit_events, synqoria_content.outbox TO synqoria_content_runtime;
+GRANT USAGE ON SCHEMA medicuria_content TO medicuria_content_runtime;
+GRANT SELECT,INSERT,UPDATE ON medicuria_content.concept_mappings, medicuria_content.formulary_entries,
+ medicuria_content.rule_packages, medicuria_content.approvals, medicuria_content.activations,
+ medicuria_content.command_idempotency TO medicuria_content_runtime;
+GRANT SELECT,INSERT ON medicuria_content.code_systems, medicuria_content.code_system_versions, medicuria_content.concepts,
+ medicuria_content.concept_synonyms, medicuria_content.golden_cases, medicuria_content.validation_runs,
+ medicuria_content.audit_events, medicuria_content.outbox TO medicuria_content_runtime;
 
 DO $rls$
 DECLARE rel text;
 BEGIN
  FOREACH rel IN ARRAY ARRAY['code_systems','code_system_versions','concepts','concept_synonyms','concept_mappings','formulary_entries',
   'rule_packages','golden_cases','validation_runs','approvals','activations','command_idempotency','audit_events','outbox'] LOOP
-  EXECUTE format('ALTER TABLE synqoria_content.%I ENABLE ROW LEVEL SECURITY',rel);
-  EXECUTE format('ALTER TABLE synqoria_content.%I FORCE ROW LEVEL SECURITY',rel);
-  EXECUTE format('CREATE POLICY content_scoped_access ON synqoria_content.%I FOR ALL TO synqoria_content_runtime '||
-   'USING (cell_id = NULLIF(current_setting(''synqoria.cell'',true),'''')::uuid AND facility_id = NULLIF(current_setting(''synqoria.facility'',true),'''')::uuid) '||
-   'WITH CHECK (cell_id = NULLIF(current_setting(''synqoria.cell'',true),'''')::uuid AND facility_id = NULLIF(current_setting(''synqoria.facility'',true),'''')::uuid)',rel);
+  EXECUTE format('ALTER TABLE medicuria_content.%I ENABLE ROW LEVEL SECURITY',rel);
+  EXECUTE format('ALTER TABLE medicuria_content.%I FORCE ROW LEVEL SECURITY',rel);
+  EXECUTE format('CREATE POLICY content_scoped_access ON medicuria_content.%I FOR ALL TO medicuria_content_runtime '||
+   'USING (cell_id = NULLIF(current_setting(''medicuria.cell'',true),'''')::uuid AND facility_id = NULLIF(current_setting(''medicuria.facility'',true),'''')::uuid) '||
+   'WITH CHECK (cell_id = NULLIF(current_setting(''medicuria.cell'',true),'''')::uuid AND facility_id = NULLIF(current_setting(''medicuria.facility'',true),'''')::uuid)',rel);
  END LOOP;
 END $rls$;
 COMMIT;

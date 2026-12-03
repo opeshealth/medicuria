@@ -80,7 +80,7 @@ test("accounting screen never renders staff identifiers or reason text",()=>{
   assert.ok(!part.includes(forbidden),forbidden);
 });
 test("backend serves every route the proxy policy allows",()=>{
- const api=read("services/privacy-core/src/main/java/org/synqoria/privacy/PrivacyApi.java");
+ const api=read("services/privacy-core/src/main/java/org/medicuria/privacy/PrivacyApi.java");
  for(const r of ["/disclosure-accounting","/retention-policies","/legal-holds","/erasure-requests",
   "/retention-policies/{id}/activate","/retention-policies/{id}/retire","/legal-holds/{id}/release",
   "/erasure-requests/{id}/review","/erasure-requests/{id}/fulfil"])assert.ok(api.includes('"'+r+'"'),r);

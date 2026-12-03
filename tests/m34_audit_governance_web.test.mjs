@@ -53,10 +53,10 @@ test("EN and FR text dictionaries have the same keys",()=>{
  assert.deepEqual([...en].sort(),[...fr].sort());
 });
 test("backend exposes the routes the screens call, with offset",()=>{
- const api=read("services/audit-core/src/main/java/org/synqoria/auditcore/AuditApi.java");
+ const api=read("services/audit-core/src/main/java/org/medicuria/auditcore/AuditApi.java");
  for(const r of ['"/retention/holds"','"/retention/holds/{id}/rescind"','"/subjects/{id}/provenance"','"/exports/{id}/manifest"'])
   assert.ok(api.includes(r),r);
  assert.ok((api.match(/int offset/g)||[]).length>=5);
- const store=read("services/audit-core/src/main/java/org/synqoria/auditcore/AuditStore.java");
+ const store=read("services/audit-core/src/main/java/org/medicuria/auditcore/AuditStore.java");
  assert.ok(store.includes('"NOT_CONNECTED"'));
 });

@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0044: mandatory durable audit of completed staff login.
+ * Medicuria P03-B0044: mandatory durable audit of completed staff login.
  *
  * Calls the existing authoritative login service, reads the just-written
  * encrypted session from the trusted server-side store, then writes a

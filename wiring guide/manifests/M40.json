@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "synqoria.wiring.v3",
+  "schemaVersion": "medicuria.wiring.v3",
   "moduleId": "M40",
   "owner": "claude_newest",
   "sourceMainSha": "153ee02941e1f4074e2eb3751a38c4cf12eb86ea",
@@ -12,7 +12,7 @@
   "screens": [
     {
       "id": "M40-S01",
-      "route": "/workforce/reliability/health",
+      "route": "/workforce/clinical/M40-S01",
       "name": "Service health and capacity",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -58,7 +58,7 @@
     },
     {
       "id": "M40-S02",
-      "route": "/workforce/reliability/incidents",
+      "route": "/workforce/clinical/M40-S02",
       "name": "Incident workspace",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -104,7 +104,7 @@
     },
     {
       "id": "M40-S03",
-      "route": "/workforce/reliability/backups",
+      "route": "/workforce/clinical/M40-S03",
       "name": "Backup catalogue and verification",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -150,7 +150,7 @@
     },
     {
       "id": "M40-S04",
-      "route": "/workforce/reliability/recovery",
+      "route": "/workforce/clinical/M40-S04",
       "name": "Recovery plan and execution",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -196,7 +196,7 @@
     },
     {
       "id": "M40-S05",
-      "route": "/workforce/reliability/validation",
+      "route": "/workforce/clinical/M40-S05",
       "name": "Recovery validation and reopening",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -242,7 +242,7 @@
     },
     {
       "id": "M40-S06",
-      "route": "/workforce/reliability/telemetry",
+      "route": "/workforce/clinical/M40-S06",
       "name": "Operational telemetry explorer",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,

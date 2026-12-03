@@ -1,4 +1,5 @@
 "use client";
+import {WorkforceAttendance} from "./WorkforceAttendance";
 import {useRef,useState} from "react";
 import {call,newKey,UUID_RE} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
@@ -23,6 +24,7 @@ function Inner(){
  const k1=useRef(newKey());const k2=useRef(newKey());
  const capturePending=useRef(false);
  const att=useLoad<Page<any>>(s=>call("GET","attendance",{signal:s,query:{status:status||undefined,from:from||undefined,to:to||undefined,page,size:25}}),[status,from,to,page,done]);
+ const overlaps=useLoad<any>(s=>call("GET","attendance/overlaps",{signal:s}),[done]);
  const leaves=useLoad<Page<any>>(s=>call("GET","leave-requests",{signal:s,query:{status:lstatus||undefined,page:lpage,size:25}}),[lstatus,lpage,done]);
  const policy=useLoad<any>(s=>call("GET","leave-policy",{signal:s}),[done]);
  const hits=useLoad<Page<any>>(s=>staffQ.trim().length>=2?call("GET","staff",{signal:s,query:{q:staffQ.trim(),status:"ACTIVE",size:8}}):Promise.resolve({ok:true,status:200,data:{items:[],page:0,size:8,total:0}}),[staffQ]);
@@ -67,6 +69,7 @@ function Inner(){
  }
 
  return <>
+  <WorkforceAttendance lang={lang}/>
   <div role="tablist" aria-label={t("at.title")} className={styles.tabs}>
    {([["attendance","at.tab.attendance"],["leave","at.tab.leave"],["balances","at.tab.balances"]] as const).map(([id,kk])=>
     <button key={id} role="tab" id={`at-tab-${id}`} aria-selected={tab===id} aria-controls={`at-panel-${id}`} type="button" disabled={busy} className={styles.tab} onClick={()=>{if(!capturePending.current)setTab(id);}}>{t(kk)}</button>)}
@@ -88,6 +91,12 @@ function Inner(){
      <Field id="af-f" label={t("common.from")}><input id="af-f" type="date" className={styles.input} value={from} onChange={e=>{setFrom(e.target.value);setPage(0);}}/></Field>
      <Field id="af-t" label={t("common.to")}><input id="af-t" type="date" className={styles.input} value={to} onChange={e=>{setTo(e.target.value);setPage(0);}}/></Field>
     </div>
+    {att.phase!=="failed"&&overlaps.phase==="failed"&&overlaps.failure&&<FailureView failure={overlaps.failure} onRetry={overlaps.reload}/>}
+    {overlaps.data?.total>0&&overlaps.phase!=="failed"&&<section aria-label={t("at.overlaps")} style={{marginTop:12}}>
+     <h3>{t("at.overlaps")} ({overlaps.data.total})</h3><p className={styles.hint}>{t("at.overlapHelp")}</p>
+     <ul className={styles.list}>{overlaps.data.items.map((x:any)=><li key={x.firstId+x.secondId} className={styles.card}>
+      <strong>{x.familyName}</strong> <span className={styles.mono}>{x.staffNumber}</span> · {t("at.minutes",{n:x.sharedMinutes})}
+      <div>{fmtTime(lang,x.firstIn)} → {fmtTime(lang,x.firstOut)}</div><div>{fmtTime(lang,x.secondIn)} → {fmtTime(lang,x.secondOut)}</div></li>)}</ul></section>}
     <div aria-busy={att.phase==="loading"} style={{marginTop:12}}>
      {att.phase==="loading"&&!att.data&&<Loading/>}
      {att.phase==="failed"&&att.failure&&<FailureView failure={att.failure} onRetry={att.reload}/>}
@@ -99,6 +108,7 @@ function Inner(){
        <div className={styles.hint}>{t("at.capturedBy")}: <span className={styles.mono}>{x.capturedBy}</span> · {t("at.approver")}: <span className={styles.mono}>{x.decidedBy??t("pa.auth.pending")}</span>{x.decidedAt?` · ${fmtTime(lang,x.decidedAt)}`:""}</div>
        <div className={styles.actions}>
         <ActionButton label={t("at.approveRec")} busy={busy} reason={x.status==="CAPTURED"?null:t("disabled.status",{status:enumLabel(lang,"att",x.status)})} onClick={()=>void run(()=>call("POST",`attendance/${x.id}/decision`,{body:{expectedVersion:x.version,approve:true}}),()=>setDone(t("at.approveRec")))}/>
+        <ActionButton label={t("at.return")} tone="secondary" busy={busy} reason={x.status==="CAPTURED"?null:t("disabled.status",{status:enumLabel(lang,"att",x.status)})} onClick={()=>{setFix({id:x.id,version:x.version,mode:"return"});setFixNote("");}}/>
         <ActionButton label={t("at.dispute")} tone="secondary" reason={x.status==="CAPTURED"?null:t("disabled.status",{status:enumLabel(lang,"att",x.status)})} onClick={()=>{setFix({id:x.id,version:x.version,mode:"dispute"});setFixNote("");}}/>
         <ActionButton label={t("at.correct")} tone="secondary" reason={["CAPTURED","DISPUTED"].includes(x.status)?null:t("disabled.status",{status:enumLabel(lang,"att",x.status)})} onClick={()=>{setFix({id:x.id,version:x.version,mode:"correct"});setFixNote("");setFixIn("");setFixOut("");}}/>
        </div></li>)}</ul>
@@ -109,8 +119,8 @@ function Inner(){
      {fix.mode==="correct"&&<><Field id="fx-i" label={t("at.in")}><input id="fx-i" type="datetime-local" className={styles.input} value={fixIn} onChange={e=>setFixIn(e.target.value)}/></Field>
       <Field id="fx-o" label={t("at.out")}><input id="fx-o" type="datetime-local" className={styles.input} value={fixOut} onChange={e=>setFixOut(e.target.value)}/></Field></>}
      <div className={styles.actions}>
-      <ActionButton label={fix.mode==="dispute"?t("at.dispute"):t("at.correct")} busy={busy} reason={!fixNote.trim()?t("err.reason_required"):fix.mode==="correct"&&(!fixIn||!fixOut||fixOut<=fixIn)?t("disabled.input"):null}
-       onClick={()=>void run(()=>fix.mode==="dispute"?call("POST",`attendance/${fix.id}/dispute`,{body:{expectedVersion:fix.version,note:fixNote.trim()}}):call("POST",`attendance/${fix.id}/correction`,{body:{expectedVersion:fix.version,clockIn:iso(fixIn),clockOut:iso(fixOut),note:fixNote.trim()}}),()=>{setFix(null);setDone(t("common.updated"));})}/>
+      <ActionButton label={fix.mode==="return"?t("at.return"):fix.mode==="dispute"?t("at.dispute"):t("at.correct")} busy={busy} reason={!fixNote.trim()?t("err.reason_required"):fix.mode==="correct"&&(!fixIn||!fixOut||fixOut<=fixIn)?t("disabled.input"):null}
+       onClick={()=>void run(()=>fix.mode==="return"?call("POST",`attendance/${fix.id}/decision`,{body:{expectedVersion:fix.version,approve:false,note:fixNote.trim()}}):fix.mode==="dispute"?call("POST",`attendance/${fix.id}/dispute`,{body:{expectedVersion:fix.version,note:fixNote.trim()}}):call("POST",`attendance/${fix.id}/correction`,{body:{expectedVersion:fix.version,clockIn:iso(fixIn),clockOut:iso(fixOut),note:fixNote.trim()}}),()=>{setFix(null);setDone(t("common.updated"));})}/>
       <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setFix(null)}>{t("common.cancel")}</button></div></div>}
    </section>
    <section className={styles.panel} aria-label={t("at.capture")}>

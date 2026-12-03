@@ -16,7 +16,7 @@ for n in range(229,289):
   passed=bool(re.search(r'"id":\s*"'+bid+r'"',body) and re.search(r'"pass":\s*true',body))
  else:passed=bool(re.search(r'^'+bid+r' PASS checks=\d+',body,re.M))
  if not passed:raise RuntimeError('scenario has no PASS evidence: '+bid+' '+body[:300])
- test='services/clinical-core/src/test/java/org/synqoria/triage/'+('TriageGenesisBatchesTest.java' if n<=240 else 'TriageHttpBoundaryBatchesTest.java') if n not in range(269,279) else 'tools/triage_genesis_migration_gate.py'
+ test='services/clinical-core/src/test/java/org/medicuria/triage/'+('TriageGenesisBatchesTest.java' if n<=240 else 'TriageHttpBoundaryBatchesTest.java') if n not in range(269,279) else 'tools/triage_genesis_migration_gate.py'
  batches.append({'id':bid,'status':'internally_verified_synthetic_or_static_NOT_certified',
   'test_kind':'static SQL negative mutation/lock' if 269<=n<=278 else ('synthetic atomic transaction' if n<=240 else 'loopback HTTP with synthetic identity and persistence'),
   'test_source':test,'test_log':str(log.relative_to(R)),'test_log_sha256':sha(log),

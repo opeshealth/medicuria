@@ -1,4 +1,5 @@
 "use client";
+import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useRef,useState} from "react";
 import Link from "next/link";
@@ -90,7 +91,7 @@ export function EmergencyIntakeWorkbench(){
  };
  return <main className={styles.root} lang={lang} data-screen-id="M03-S02">
   <div className={styles.head}><div><h1>{t.title}</h1></div>
-   <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
+   <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></div>
   <p className={styles.warning} role="note">{t.firstLook} {t.warning}</p>
   <form className={styles.panel} onSubmit={e=>{e.preventDefault();void submit();}} noValidate>
    <fieldset disabled={locked} style={{border:0,padding:0,margin:0,minWidth:0}}><legend>{t.title}</legend><div className={styles.grid}>

@@ -3,7 +3,7 @@ import {NextRequest,NextResponse} from "next/server";
 import {readBoundedBody} from "../../../../../lib/bounded-body";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig}
  from "../../../../../lib/operations-auth";
-import {validSegments,policy,upstreamRoute,scopedQuery,moduleAuthorized,keyMatchesCommand,REFUSAL,NOT_INTEGRATED}
+import {validSegments,policy,upstreamRoute,scopedQuery,moduleAuthorized,keyMatchesCommand,pinnedViewer,REFUSAL,NOT_INTEGRATED}
  from "../../../../../lib/imaging/proxy-policy";
 type Context={params:Promise<{segments:string[]}>};
 const MAX_BODY=65536;
@@ -11,7 +11,7 @@ function fail(error:string,status:number){
  return NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});
 }
 function origin(){
- const value=process.env.SYNQORIA_CLINICAL_API_ORIGIN;
+ const value=process.env.MEDICURIA_CLINICAL_API_ORIGIN;
  if(!value)throw Error("missing_origin");
  const parsed=new URL(value);
  if(parsed.protocol!=="https:"||parsed.username||parsed.password||parsed.search||
@@ -66,6 +66,7 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
   if(raw.length>1048576)return fail("response_too_large",503);
   let value;
   try{value=JSON.parse(raw);}catch{return fail("imaging_protocol_error",503);}
+  if(route.endsWith("/viewer-launch"))value=pinnedViewer(value,process.env.MEDICURIA_M12_PACS_VIEWER_ORIGIN);
   return NextResponse.json(value,{status:res.status,headers:{
    "Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
  }catch{return fail("imaging_unavailable",503);}

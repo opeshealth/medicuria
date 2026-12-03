@@ -7,12 +7,12 @@ test("B0072 Next startup is Node-only; no per-request secret or runtime creation
  assert.match(source,/export async function register\(\)/);
  assert.match(source,/NEXT_RUNTIME!=="nodejs"/);
  assert.match(source,/initializeProductionStaffIdentity\(\)/);
- assert.doesNotMatch(source,/request:|localStorage|Bearer |window\.|SYNQORIA_IDENTITY_DB_/);
+ assert.doesNotMatch(source,/request:|localStorage|Bearer |window\.|MEDICURIA_IDENTITY_DB_/);
 });
 test("B0072 process startup absent still denies all three auth routes with private 503",async()=>{
  for(const operation of ["start","callback","logout"]){
   const request=new Request(
-   "https://staff.synqoria.org/api/auth/"+(operation==="logout"?"logout":"oidc/"+operation),
+   "https://staff.medicuria.org/api/auth/"+(operation==="logout"?"logout":"oidc/"+operation),
    {method:operation==="logout"?"POST":"GET"}
   );
   const res=await dispatchVerifiedStaffAuthRoute(operation,request);

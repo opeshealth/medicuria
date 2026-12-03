@@ -39,7 +39,7 @@ test("Home returns with only the current navigable work area",()=>{
   assert.ok(denied.includes('href="/workforce"'));
   assert.ok(!denied.includes("?area="));
  }
- const platform=sidebar(render({route:"/workforce/reliability/health",shell:"platform",statuses:{M40:"available"}}));
+ const platform=sidebar(render({route:"/workforce/clinical/M40-S01",shell:"platform",statuses:{M40:"available"}}));
  assert.ok(platform.includes('href="/platform"'));
  assert.ok(!platform.includes("?area="));
 });
@@ -73,12 +73,12 @@ test("only the current permitted module exposes all existing contextual task rou
 test("French labels, platform scoping, route intent and security controls survive the presentation change",()=>{
  assert.match(render({language:"fr",statuses:{M05:"available"}}),/Espaces de travail/);
  const platform=sidebar(render({shell:"platform",statuses:{M28:"available",M05:"available"}}));assert.match(platform,/Platform/);assert.doesNotMatch(platform,/Clinical notes and diagnoses/);
- for(const contract of ["resolveScreenId(catalog,currentHref)","synqoria:navigation-intent","popstate","hashchange","csrfHeader()",'credentials:"same-origin"',"menuButton.current?.focus()","firstLink.current?.focus()"] )assert.ok(source.includes(contract),contract);
+ for(const contract of ["resolveScreenId(catalog,currentHref)","medicuria:navigation-intent","popstate","hashchange","csrfHeader()",'credentials:"same-origin"',"menuButton.current?.focus()","firstLink.current?.focus()"] )assert.ok(source.includes(contract),contract);
  assert.doesNotMatch(source,/STATUS_LABEL|data-status=|styles\.unavailable/);
 });
 
 test("all forty module icons match the authoritative UIUX register and exist in the pinned Lucide package",()=>{
- const specification=readFileSync(path.join(root,"docs/authority/SYNQORIA_UIUX_Master_v1.1.md"),"utf8");
+ const specification=readFileSync(path.join(root,"docs/authority/MEDICURIA_UIUX_Master_v1.1.md"),"utf8");
  const {MODULE_ICONS}=appRequire(path.join(root,"apps/web/components/app-shell/module-icons.mjs"));
  const icons=appRequire("lucide-react");let count=0;
  for(const section of specification.split(/^### /m)){
@@ -99,7 +99,7 @@ test("related workspaces are on the right and preserve every allowed module dest
 
 test("an existing uniquely registered module hub retains its current work area without inventing a screen for ambiguous hubs",()=>{
  const html=render({route:"/workforce/reliability",statuses:{M40:"available",M05:"role"}});
- const rail=sidebar(html);assert.match(rail,/Platform/);assert.match(rail,/<a(?=[^>]*href="\/workforce\/reliability\/health")(?=[^>]*aria-current="page")/);assert.doesNotMatch(rail,/Clinical notes and diagnoses/);
+ const rail=sidebar(html);assert.match(rail,/Platform/);assert.match(rail,/<a(?=[^>]*href="\/workforce\/clinical\/M40-S01")(?=[^>]*aria-current="page")/);assert.doesNotMatch(rail,/Clinical notes and diagnoses/);
  const ambiguous=render({route:"/workforce/clinical",statuses:{M04:"available",M05:"available"}});assert.doesNotMatch(ambiguous,/class="taskNav"/);
 });
 
@@ -123,7 +123,7 @@ test("main workarea and contextual navigation remain readable and responsive wit
 
 test("modified or already prevented link clicks never mutate the current workspace or emit task intent",()=>{
  const prior=globalThis.window;const eventWindow=new EventTarget();globalThis.window=eventWindow;
- const intents=[];eventWindow.addEventListener("synqoria:navigation-intent",event=>intents.push(event.detail));
+ const intents=[];eventWindow.addEventListener("medicuria:navigation-intent",event=>intents.push(event.detail));
  try{
   const observed={links:[],state:[]};render({route:"/workforce/clinical/M05-S01",statuses:{M05:"available"},observed});
   const targets=observed.links.filter(link=>link.onClick);assert.ok(targets.length>1);

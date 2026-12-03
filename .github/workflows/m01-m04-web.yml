@@ -8,6 +8,7 @@ on:
       - 'apps/web/components/beds/**'
       - 'apps/web/components/encounters/**'
       - 'tests/m04_encounter_screens_web.test.mjs'
+      - 'tests/m04_bed_projection_status.test.mjs'
       - 'apps/web/lib/registry/**'
       - 'apps/web/lib/beds/**'
       - 'apps/web/lib/clinical-bff.ts'
@@ -27,6 +28,9 @@ on:
       - '.github/workflows/m01-m04-web.yml'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 jobs:
   m01-m04-contract:
     runs-on: ubuntu-latest
@@ -37,7 +41,7 @@ jobs:
         with:
           node-version: '26'
       - name: BFF policy, proxy hardening and screen wiring contract tests
-        run: node --test tests/m01_m04_web.test.mjs tests/m04_encounter_screens_web.test.mjs tests/m05_diagnoses_web.test.mjs tests/m01_s01_s03_web.test.mjs tests/m01_identity_extensions_contract.test.mjs tests/m01_document_catalog.test.mjs tests/m05_note_commands_web.test.mjs
+        run: node --test tests/m01_m04_web.test.mjs tests/m04_encounter_screens_web.test.mjs tests/m04_bed_projection_status.test.mjs tests/m05_diagnoses_web.test.mjs tests/m01_s01_s03_web.test.mjs tests/m01_identity_extensions_contract.test.mjs tests/m01_document_catalog.test.mjs tests/m05_note_commands_web.test.mjs
       - name: Boundary of this evidence
         if: always()
-        run: echo 'Contract tests only. The shared Next/lockfile build lane is separately owned and currently failing on main (stale @synqoria/ux-core lock); no browser run was made. No clinical acceptance is implied.'
+        run: echo 'Contract tests only. The shared Next/lockfile build lane is separately owned and currently failing on main (stale @medicuria/ux-core lock); no browser run was made. No clinical acceptance is implied.'

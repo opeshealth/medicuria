@@ -1,4 +1,4 @@
--- SYNQORIA V023 - M01 patient identity lifecycle: superseded-demographics lineage, identity events (audit + command claim), maker-checker merge requests,
+-- MEDICURIA V023 - M01 patient identity lifecycle: superseded-demographics lineage, identity events (audit + command claim), maker-checker merge requests,
 -- and a transition guard on patient_master_index. Additive only: no existing column, constraint or table of V001-V022 is changed.
 -- Authority-free like V001-V022 (no GRANT / CREATE POLICY): the runtime policies and grants live in db/runtime-authority/R003.
 -- Synthetic-fixture tested only; no Health ID / MPI integration, consent law or hospital approval is implied.

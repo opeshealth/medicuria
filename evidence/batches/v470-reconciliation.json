@@ -22,7 +22,7 @@
     "P06-B0085",
     "P06-B0086"
   ],
-  "parallel_source_zip": "SYNQORIA_v0.46.0_cumulative.zip",
+  "parallel_source_zip": "former-product_v0.46.0_cumulative.zip",
   "parallel_source_sha256": "52ba4db73ea0f3f77e5864960a68df792ce5d4cabe748bf6177b26902d5f73db",
   "parallel_manifest_valid": false,
   "parallel_manifest_mismatches": 9,

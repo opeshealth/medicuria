@@ -35,7 +35,7 @@ test("approval requires a saved definition, passing checks and all three preview
 test("lifecycle actions match the backend catalogue",()=>{
  assert.equal(lib.nextAction("DRAFT"),"APPROVE");assert.equal(lib.nextAction("APPROVED"),"PUBLISH");
  assert.equal(lib.nextAction("PUBLISHED"),"RETIRE");assert.equal(lib.nextAction("RETIRED"),null);
- const catalog=readFileSync("services/operations-core/src/main/java/org/synqoria/operations/domain/ModuleCatalog.java","utf8");
+ const catalog=readFileSync("services/operations-core/src/main/java/org/medicuria/operations/domain/ModuleCatalog.java","utf8");
  for(const [f,a] of [["DRAFT","APPROVE"],["APPROVED","PUBLISH"],["PUBLISHED","RETIRE"]])assert.match(catalog,new RegExp(`"${f}","${a}"`));
 });
 test("line editors round trip and option labels parse",()=>{
@@ -57,7 +57,7 @@ test("designer and preview never submit client-chosen digests or storage referen
  assert.doesNotMatch(readFileSync("services/operations-core/db/migration/V073__m31_template_definitions.sql","utf8"),/GRANT[^;]*(UPDATE|DELETE)/);
 });
 test("no e-signature provider ships",()=>{
- const src=readFileSync("services/operations-core/src/main/java/org/synqoria/operations/ESignatureProvider.java","utf8");
+ const src=readFileSync("services/operations-core/src/main/java/org/medicuria/operations/ESignatureProvider.java","utf8");
  assert.match(src,/esignature_provider_not_configured/);
 });
 
@@ -82,4 +82,47 @@ test("the M31 back link and its menu label are localized, one language at a time
  const frame=readFileSync(resolve("apps/web/components/m31/TemplateFrame.tsx"),"utf8");
  assert.match(frame,/<nav className=\{styles\.opsBack\} aria-label=\{t\.opsNav\}><Link href="\/workforce#app-content" onClick=\{event=>workspaceNavigationIntent\(event,"\/workforce"\)\}>\{t\.allModules\}<\/Link><\/nav>/,"the frame uses the localized strings");
  assert.ok(!frame.includes("All seven modules / Tous les modules"),"no hard-coded bilingual label");
+});
+
+const print=await import(pathToFileURL(resolve("apps/web/lib/m31/document-print.ts")).href);
+test("M31-S06 opens the document archive, which mounts the print panel; M31-S04 stores document content",()=>{
+ const read=f=>readFileSync(resolve(f),"utf8");
+ const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
+ assert.match(page,/screenId==="M31-S06"\)return <DocumentArchive name=/);
+ assert.match(page,/screenId==="M31-S04"\)return <>\{workbench\}<DocumentContentPanel\/><\/>/);
+ assert.ok(page.indexOf('screenId==="M31-S06"')<page.indexOf("const workbench=<OperationsWorkbench"),"the generic workbench is not used for M31-S06");
+ assert.match(read("apps/web/components/m31/DocumentArchive.tsx"),/<DocumentPrintPanel key=\{selected\}/);
+ const panel=read("apps/web/components/m31/DocumentPrintPanel.tsx");
+ assert.match(panel,/\/print-releases"/);
+ assert.doesNotMatch(panel,/\/transitions/,"no print event without its rendition");
+ assert.match(panel,/sandbox="allow-same-origin allow-modals"/,"released content never runs scripts");
+ assert.doesNotMatch(panel,/onClick=\{openPrint\}/,"no control reopens the print window without a new recorded copy");
+});
+test("M31-S06 print wording is complete in English and French and covers every server refusal",()=>{
+ assert.deepEqual(Object.keys(print.STRINGS.fr).sort(),Object.keys(print.STRINGS.en).sort());
+ assert.equal(print.STRINGS.en.action,"Print authorized document");
+ const service=["DocumentPrintService","DocumentSigningService"].map(f=>readFileSync(resolve("services/operations-core/src/main/java/org/medicuria/operations/"+f+".java"),"utf8")).join("");
+ const codes=new Set([...service.matchAll(/"(document_[a-z_]+)"/g)].map(m=>m[1]).filter(c=>/not_|superseded|revoked|unverified|invalid|frozen|missing|changed|mismatch/.test(c)));
+ assert.ok(codes.size>=12);
+ for(const c of codes)for(const l of ["en","fr"])assert.ok(print.STRINGS[l][c],l+" "+c);
+});
+test("M31-S06 labels first prints, copies and reprints, and only trusts the answer it asked for",()=>{
+ assert.deepEqual(print.printKinds(false),["ORIGINAL"]);assert.deepEqual(print.printKinds(true),["COPY","REPRINT"]);
+ assert.deepEqual([undefined,0,200,503,400,403,409].map(print.uncertainOutcome),[true,true,true,true,false,false,false]);
+ const body={documentVersion:3,expectedVersion:3,printPurpose:"x",printKind:"ORIGINAL",commandId:"c"};
+ const ok={itemId:"i",documentVersion:3,printKind:"ORIGINAL",printId:"p",contentDigest:"d",printSequence:1,html:'<body data-print-release="p">'};
+ assert.equal(print.isRelease(ok,"i",body,"d"),true);
+ for(const bad of [null,{...ok,itemId:"j"},{...ok,documentVersion:2},{...ok,printKind:"COPY"},{...ok,contentDigest:"e"},{...ok,html:"<body>"}])assert.equal(print.isRelease(bad,"i",body,"d"),false);
+});
+test("M31-S05 signs and amends only from the stored document; no digest is typed and the generic form offers neither action",async()=>{
+ const read=f=>readFileSync(resolve(f),"utf8");
+ const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
+ assert.match(page,/screenId==="M31-S05"\)return <>\{workbench\}<DocumentSigningPanel\/><\/>/);
+ assert.deepEqual(JSON.parse(read("apps/web/lib/operations-screen-flows.json")).flows["M31-S05"].actions,[]);
+ const panel=read("apps/web/components/m31/DocumentSigningPanel.tsx");
+ assert.match(panel,/srcDoc=\{stored\.html\} sandbox=""/,"the stored bytes are displayed unchanged and cannot run scripts");
+ assert.match(panel,/ready=!!stored&&verified&&shown&&read/);
+ assert.doesNotMatch(panel,/<input[^>]*igest/);
+ assert.match(panel,/"\/amendments",\{expectedVersion:stored\.itemVersion,amendmentReason:why\.trim\(\),previousRef:reference\.trim\(\)\}/);
+ assert.equal(await print.sha256Hex("é"),"4a99557e4033c3539de2eb65472017cad5f9557f7a0625a09f1c3f6e2ba69c4c");
 });

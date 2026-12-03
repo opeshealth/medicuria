@@ -1,4 +1,4 @@
-# SYNQORIA v0.33.0 engineering checkpoint
+# MEDICURIA v0.33.0 engineering checkpoint
 
 3 of 10 targeted batches genuinely implemented and individually tested (P06-B0026 through B0028). Seven not completed.
 

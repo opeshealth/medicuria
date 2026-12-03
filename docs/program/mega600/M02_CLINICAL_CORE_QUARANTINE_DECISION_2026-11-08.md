@@ -7,10 +7,10 @@ Two scheduling implementations exist on main:
 
 | | clinical-core quarantined slice | scheduling-core (authoritative) |
 |---|---|---|
-| Schema | `V012__appointment_reservation_quarantine.sql`, `V013__appointment_restricted_audit_quarantine.sql`, `V014__appointment_idempotency_quarantine.sql`; tables `synqoria_appointment_*_quarantine` | `services/scheduling-core/db/migration/V001-V008`, schema `synqoria_schedule` |
-| Code | Java package `org.synqoria.scheduling` in `services/clinical-core/src/main/java/org/synqoria/scheduling` (81 classes, mocked-JDBC tests) | `services/scheduling-core` service, signed-JWT controller tests, PG18 CI |
+| Schema | `V012__appointment_reservation_quarantine.sql`, `V013__appointment_restricted_audit_quarantine.sql`, `V014__appointment_idempotency_quarantine.sql`; tables `medicuria_appointment_*_quarantine` | `services/scheduling-core/db/migration/V001-V008`, schema `medicuria_schedule` |
+| Code | Java package `org.medicuria.scheduling` in `services/clinical-core/src/main/java/org/medicuria/scheduling` (81 classes, mocked-JDBC tests) | `services/scheduling-core` service, signed-JWT controller tests, PG18 CI |
 | Authority | no GRANT, no policy, no runtime-authority overlay | restricted runtime role, FORCE RLS |
-| Reachable | nothing outside its own package references it; no endpoint | served through `/api/scheduling/proxy` (`SYNQORIA_SCHEDULING_API_ORIGIN`) |
+| Reachable | nothing outside its own package references it; no endpoint | served through `/api/scheduling/proxy` (`MEDICURIA_SCHEDULING_API_ORIGIN`) |
 
 ## Decision
 1. scheduling-core is the single M02 implementation. The clinical-core slice is NOT extended.

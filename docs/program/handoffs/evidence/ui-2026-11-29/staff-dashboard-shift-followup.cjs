@@ -1,13 +1,13 @@
 // Bounded follow-up of the tracked staff-role-navigation-audit.cjs. No response data retained.
 const fs=require('fs'),path=require('path'),cp=require('child_process'),assert=require('assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
-const ROOT=process.env.SYNQORIA_AUDIT_ROOT||path.resolve(__dirname,'../../../../..'),WEB='https://web-synthetic.test:13443';
+const ROOT=process.env.former-product_AUDIT_ROOT||path.resolve(__dirname,'../../../../..'),WEB='https://web-synthetic.test:13443';
 const {DEMO_ROLES}=require(ROOT+'/apps/web/lib/demo-login.mjs');
 const expected=process.env.EXPECTED_BUILD;if(!expected)throw Error('Target build required');
 const out=process.argv[2];if(!out)throw Error('Output required');
-const build=()=>cp.execFileSync('docker',['exec','synqoria-local-web-1','node','-e',"console.log(require('fs').readFileSync('/app/apps/web/.next/BUILD_ID','utf8').trim())"],{encoding:'utf8',timeout:10000}).trim();
+const build=()=>cp.execFileSync('docker',['exec','former-product-local-web-1','node','-e',"console.log(require('fs').readFileSync('/app/apps/web/.next/BUILD_ID','utf8').trim())"],{encoding:'utf8',timeout:10000}).trim();
 const safePath=url=>new URL(url).pathname.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/gi,':id');
-const report={schemaVersion:'synqoria.staff-role-postfix-followup.v1',startedAt:new Date().toISOString(),expectedBuild:expected,strictTLS:true,maximumBrowserContexts:1,clinicalWrites:0,blockedWrites:0,cases:[]};
+const report={schemaVersion:'former-product.staff-role-postfix-followup.v1',startedAt:new Date().toISOString(),expectedBuild:expected,strictTLS:true,maximumBrowserContexts:1,clinicalWrites:0,blockedWrites:0,cases:[]};
 const save=()=>fs.writeFileSync(out,JSON.stringify(report,null,2));
 async function signIn(page,role,language){await page.goto(WEB+'/login?lang='+language,{waitUntil:'domcontentloaded'});const card=page.locator('button[data-demo-role="'+role.id+'"]');if(!await card.isVisible())await page.locator('details').filter({has:card}).locator('summary').click();await card.click();await page.waitForFunction(persona=>location.hostname==='web-synthetic.test'&&location.pathname.startsWith('/workforce')||location.hostname==='oidc-synthetic.test'&&document.querySelector('button[data-persona="'+persona+'"]'),role.persona,{timeout:45000});if(new URL(page.url()).hostname==='oidc-synthetic.test'){const button=page.locator('button[data-persona="'+role.persona+'"]');if(!await button.isVisible())await page.locator('details').filter({has:button}).locator('summary').click();await button.click();}await page.waitForURL(u=>u.origin===WEB&&(u.pathname.startsWith('/workforce')||u.pathname.startsWith('/platform')),{timeout:45000});}
 async function activate(page,link){if(!await link.isVisible()){const details=link.locator('xpath=ancestor::details[1]');if(await details.count())await details.locator(':scope > summary').click();}await link.focus();await link.press('Enter');}

@@ -7,9 +7,9 @@ import {InitialShellLanguage,readShellLang,setShellLang,useShellLangSync} from "
 import "./settings.css";
 function applyNonclinicalPreferences(p:UiPreferences){
  document.documentElement.lang=p.language;
- document.documentElement.dataset.synqoriaDensity=p.density;
- document.documentElement.dataset.synqoriaContrast=p.contrast;
- document.documentElement.dataset.synqoriaMotion=p.motion;
+ document.documentElement.dataset.medicuriaDensity=p.density;
+ document.documentElement.dataset.medicuriaContrast=p.contrast;
+ document.documentElement.dataset.medicuriaMotion=p.motion;
 }
 const copy={
  en:{title:"Personal settings & accessibility",intro:"Your saved presentation preferences apply to this browser. No medical data or staff credentials are stored.",language:"Language",time:"Time display",density:"Layout density",contrast:"Contrast",motion:"Animation and motion",comfortable:"Comfortable",compact:"Compact",standard:"Standard",high:"Higher contrast",system:"Follow device preference",reduced:"Reduce motion",save:"Save preferences",reset:"Reset defaults",saved:"Preferences saved in this browser",error:"Browser storage unavailable; changes remain in memory",loaded:"Preferences loaded",sample:"Time display preview",back:"Workforce operations",privacy:"Stored values are limited to language, time format, density, contrast and motion. Never store patient data or authentication tokens here."},
@@ -57,7 +57,7 @@ export default function StaffPreferences(){
  function reset(){const defaults=defaultPreferences();setP(defaults);persist(defaults);}
  return <main className="syn-settings" data-real-screen-id="G-S06" lang={p.language}>
   <nav className="syn-settings-breadcrumb"><Link href="/workforce">{t.back}</Link><span>/</span><span>G-S06</span></nav>
-  <header><p>G-S06 · SYNQORIA</p><h1>{t.title}</h1><p>{t.intro}</p></header>
+  <header><p>G-S06 · Medicuria</p><h1>{t.title}</h1><p>{t.intro}</p></header>
   <form onSubmit={e=>{e.preventDefault();persist(p);}} className="syn-settings-form">
    <label>{t.language}<select aria-label={t.language} value={p.language} onChange={e=>update("language",e.target.value as UiPreferences["language"])}><option value="en" lang="en">English</option><option value="fr" lang="fr">Français</option></select></label>
    <label>{t.time}<select aria-label={t.time} value={p.timeFormat} onChange={e=>update("timeFormat",e.target.value as UiPreferences["timeFormat"])}><option value="24h">{p.language==="fr"?"24 heures":"24-hour"}</option><option value="12h">{p.language==="fr"?"12 heures":"12-hour"}</option></select></label>

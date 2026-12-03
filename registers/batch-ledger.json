@@ -29,8 +29,8 @@
       "evidence": [
         "tests/test_preview_browser.py",
         "evidence/batches/P02-B0001-browser.json",
-        "evidence/batches/P02-B0001-preview-390.png",
-        "evidence/batches/P02-B0001-preview-1440.png"
+        "evidence/batches/P02-B0001-preview-390.png.archive.md",
+        "evidence/batches/P02-B0001-preview-1440.png.archive.md"
       ],
       "external_certification": false
     },
@@ -39,7 +39,7 @@
       "status": "partial_implementation_tested",
       "scope": "Deny-by-default Java tenant/facility/patient scope predicate with 11 assertions; not integrated with OIDC/DB.",
       "evidence": [
-        "services/clinical-core/src/test/java/org/synqoria/security/PatientScopePolicyTest.java"
+        "services/clinical-core/src/test/java/org/medicuria/security/PatientScopePolicyTest.java"
       ],
       "external_certification": false
     },
@@ -78,7 +78,7 @@
       "status": "partial_java_domain_unit_tested",
       "scope": "Fail-closed trusted evidence validation for tenant, actor, facility, patient, operation, time, MFA, shift, privilege, purpose, legal basis, revocation and freshness. No OIDC/DB/HTTP wiring.",
       "evidence": [
-        "services/clinical-core/src/test/java/org/synqoria/security/ClinicalAccessPolicyTest.java",
+        "services/clinical-core/src/test/java/org/medicuria/security/ClinicalAccessPolicyTest.java",
         "tools/check_java_security.sh"
       ],
       "external_certification": false
@@ -108,8 +108,8 @@
       "status": "java_domain_unit_tested",
       "scope": "Tenant/facility/patient guarded read application service with indistinguishable missing/unauthorized outcome, proof resolver port, no PHI exposure on store exceptions; NO actual OIDC, HTTP, consent authority or repository integration",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/security/PatientReadService.java",
-        "services/clinical-core/src/test/java/org/synqoria/security/PatientReadServiceTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/security/PatientReadService.java",
+        "services/clinical-core/src/test/java/org/medicuria/security/PatientReadServiceTest.java"
       ],
       "external_certification": false
     },
@@ -118,8 +118,8 @@
       "status": "java_domain_unit_tested",
       "scope": "Versioned immutable facility directory for cell-tenant-facility binding and suspended/mismatched context denial. No durable authorization or cell routing yet.",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/facility/FacilityDirectory.java",
-        "services/clinical-core/src/test/java/org/synqoria/facility/FacilityDirectoryTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/facility/FacilityDirectory.java",
+        "services/clinical-core/src/test/java/org/medicuria/facility/FacilityDirectoryTest.java"
       ],
       "external_certification": false
     },
@@ -162,8 +162,8 @@
       "status": "scope_limited_source_or_unit_verified",
       "scope": "In-memory concurrent idempotency guard with tenant/facility/actor/operation/request scoping, fingerprint conflict and replay receipts. NOT durable.",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/events/IdempotencyGuard.java",
-        "services/clinical-core/src/test/java/org/synqoria/events/IdempotencyGuardTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/events/IdempotencyGuard.java",
+        "services/clinical-core/src/test/java/org/medicuria/events/IdempotencyGuardTest.java",
         "evidence/batches/P01-P04-v050-ten-batches.json",
         "evidence/batches/P01-P04-v050-checks.json"
       ],
@@ -179,8 +179,8 @@
       "status": "scope_limited_source_or_unit_verified",
       "scope": "In-memory outbox dispatch fencing/lease reference and JSON Schema event metadata contract; no durable dispatcher or broker.",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/events/OutboxClaimLedger.java",
-        "services/clinical-core/src/test/java/org/synqoria/events/OutboxClaimLedgerTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/events/OutboxClaimLedger.java",
+        "services/clinical-core/src/test/java/org/medicuria/events/OutboxClaimLedgerTest.java",
         "contracts/events/clinical-outbox-envelope-v1.schema.json",
         "tests/test_event_envelope.py",
         "evidence/batches/P01-P04-v050-ten-batches.json",
@@ -232,8 +232,8 @@
       "status": "scope_limited_source_or_unit_verified",
       "scope": "Trusted-session admission boundary with pinned issuer/audience, time, MFA, revocation and authoritative grant port; verifier is a stub in tests, NO OIDC signature verification.",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/security/TrustedSessionAdmission.java",
-        "services/clinical-core/src/test/java/org/synqoria/security/TrustedSessionAdmissionTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/security/TrustedSessionAdmission.java",
+        "services/clinical-core/src/test/java/org/medicuria/security/TrustedSessionAdmissionTest.java",
         "evidence/batches/P01-P04-v050-ten-batches.json",
         "evidence/batches/P01-P04-v050-checks.json"
       ],
@@ -249,8 +249,8 @@
       "status": "scope_limited_source_or_unit_verified",
       "scope": "Explicit consent scope predicate with tenant/facility/patient/purpose/operation/time and fresh revocation check; NOT legal or clinical approval.",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/consent/ConsentScopePolicy.java",
-        "services/clinical-core/src/test/java/org/synqoria/consent/ConsentScopePolicyTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/consent/ConsentScopePolicy.java",
+        "services/clinical-core/src/test/java/org/medicuria/consent/ConsentScopePolicyTest.java",
         "evidence/batches/P01-P04-v050-ten-batches.json",
         "evidence/batches/P01-P04-v050-checks.json"
       ],
@@ -266,8 +266,8 @@
       "status": "scope_limited_source_or_unit_verified",
       "scope": "In-memory facility lifecycle compare-and-swap revisions, approved transition guard and terminal retirement. No durable audit or DB integration.",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/facility/FacilityLifecycle.java",
-        "services/clinical-core/src/test/java/org/synqoria/facility/FacilityLifecycleTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/facility/FacilityLifecycle.java",
+        "services/clinical-core/src/test/java/org/medicuria/facility/FacilityLifecycleTest.java",
         "evidence/batches/P01-P04-v050-ten-batches.json",
         "evidence/batches/P01-P04-v050-checks.json"
       ],
@@ -283,8 +283,8 @@
       "status": "scope_limited_source_or_unit_verified",
       "scope": "Immutable trusted cell routing directory with tenant/facility/cell checks, active status, pinned HTTPS endpoints and deny-on-mismatch. No network/TLS or discovery.",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/facility/CellRouteDirectory.java",
-        "services/clinical-core/src/test/java/org/synqoria/facility/CellRouteDirectoryTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/facility/CellRouteDirectory.java",
+        "services/clinical-core/src/test/java/org/medicuria/facility/CellRouteDirectoryTest.java",
         "evidence/batches/P01-P04-v050-ten-batches.json",
         "evidence/batches/P01-P04-v050-checks.json"
       ],
@@ -300,7 +300,7 @@
       "status": "implemented_unit_tested_not_integrated",
       "scope": "Scoped in-memory idempotency claim and owner-only completion, conflict/replay/expiry reconciliation; no durable DB",
       "evidence": [
-        "services/clinical-core/src/test/java/org/synqoria/reliability/IdempotencyLedgerTest.java",
+        "services/clinical-core/src/test/java/org/medicuria/reliability/IdempotencyLedgerTest.java",
         "evidence/batches/P01-P04-v060-merged-checks.json"
       ],
       "clinical_screen_implementation": false,
@@ -315,7 +315,7 @@
       "status": "implemented_unit_tested_not_integrated",
       "scope": "Deterministic tenant-scoped outbox intent identity, version and event payload digest validation; no transactional persistence",
       "evidence": [
-        "services/clinical-core/src/test/java/org/synqoria/reliability/OutboxIntentTest.java",
+        "services/clinical-core/src/test/java/org/medicuria/reliability/OutboxIntentTest.java",
         "evidence/batches/P01-P04-v060-merged-checks.json"
       ],
       "clinical_screen_implementation": false,
@@ -330,7 +330,7 @@
       "status": "implemented_unit_tested_not_integrated",
       "scope": "Consumer/tenant/aggregate monotonic inbox guard detects duplicate and sequence gaps; in-memory not durable",
       "evidence": [
-        "services/clinical-core/src/test/java/org/synqoria/reliability/InboxSequenceGuardTest.java",
+        "services/clinical-core/src/test/java/org/medicuria/reliability/InboxSequenceGuardTest.java",
         "evidence/batches/P01-P04-v060-merged-checks.json"
       ],
       "clinical_screen_implementation": false,
@@ -345,7 +345,7 @@
       "status": "implemented_unit_tested_not_integrated",
       "scope": "Allowlisted API problem mapping to safe nondisclosing status/codes and correlation IDs",
       "evidence": [
-        "services/clinical-core/src/test/java/org/synqoria/security/SafeApiProblemTest.java",
+        "services/clinical-core/src/test/java/org/medicuria/security/SafeApiProblemTest.java",
         "evidence/batches/P01-P04-v060-merged-checks.json"
       ],
       "clinical_screen_implementation": false,
@@ -405,7 +405,7 @@
       "status": "implemented_unit_tested_not_integrated",
       "scope": "Externally trusted session evidence freshness domain policy: MFA, revocation recency, scope, policy revision; no OIDC validation",
       "evidence": [
-        "services/clinical-core/src/test/java/org/synqoria/security/SessionFreshnessPolicyTest.java",
+        "services/clinical-core/src/test/java/org/medicuria/security/SessionFreshnessPolicyTest.java",
         "evidence/batches/P01-P04-v060-merged-checks.json"
       ],
       "clinical_screen_implementation": false,
@@ -420,7 +420,7 @@
       "status": "implemented_unit_tested_not_integrated",
       "scope": "Fail-closed tenant/facility/department/location relationship and active state predicate; no database integration",
       "evidence": [
-        "services/clinical-core/src/test/java/org/synqoria/facility/LocationScopePolicyTest.java",
+        "services/clinical-core/src/test/java/org/medicuria/facility/LocationScopePolicyTest.java",
         "evidence/batches/P01-P04-v060-merged-checks.json"
       ],
       "clinical_screen_implementation": false,
@@ -435,7 +435,7 @@
       "status": "implemented_unit_tested_not_integrated",
       "scope": "Strong ETag If-Match conditional mutation policy: reject missing, weak, stale, malformed versions; domain-only, no HTTP handler",
       "evidence": [
-        "services/clinical-core/src/test/java/org/synqoria/reliability/CommandPreconditionTest.java",
+        "services/clinical-core/src/test/java/org/medicuria/reliability/CommandPreconditionTest.java",
         "evidence/batches/P01-P04-v070-ten-batches.json"
       ],
       "clinical_screen_implementation": false,
@@ -450,7 +450,7 @@
       "status": "implemented_unit_tested_not_integrated",
       "scope": "Bounded retry/reconciliation classifier distinguishes uncertain results from success; in-memory domain only",
       "evidence": [
-        "services/clinical-core/src/test/java/org/synqoria/reliability/DeliveryRetryPolicyTest.java",
+        "services/clinical-core/src/test/java/org/medicuria/reliability/DeliveryRetryPolicyTest.java",
         "evidence/batches/P01-P04-v070-ten-batches.json"
       ],
       "clinical_screen_implementation": false,
@@ -525,7 +525,7 @@
       "status": "implemented_unit_tested_not_integrated",
       "scope": "Purpose-of-use and audited access evidence freshness gate; no real grant verification integration",
       "evidence": [
-        "services/clinical-core/src/test/java/org/synqoria/security/PurposeOfUseDecisionTest.java",
+        "services/clinical-core/src/test/java/org/medicuria/security/PurposeOfUseDecisionTest.java",
         "evidence/batches/P01-P04-v070-ten-batches.json"
       ],
       "clinical_screen_implementation": false,
@@ -540,7 +540,7 @@
       "status": "implemented_unit_tested_not_integrated",
       "scope": "Time-boxed emergency request screening with incident and witness evidence; cannot grant clinical access",
       "evidence": [
-        "services/clinical-core/src/test/java/org/synqoria/security/EmergencyAccessPolicyTest.java",
+        "services/clinical-core/src/test/java/org/medicuria/security/EmergencyAccessPolicyTest.java",
         "evidence/batches/P01-P04-v070-ten-batches.json"
       ],
       "clinical_screen_implementation": false,
@@ -555,7 +555,7 @@
       "status": "implemented_unit_tested_not_integrated",
       "scope": "Facility shift capability and snapshot revision freshness policy; in-memory reference",
       "evidence": [
-        "services/clinical-core/src/test/java/org/synqoria/facility/FacilityGrantRevisionTest.java",
+        "services/clinical-core/src/test/java/org/medicuria/facility/FacilityGrantRevisionTest.java",
         "evidence/batches/P01-P04-v070-ten-batches.json"
       ],
       "clinical_screen_implementation": false,
@@ -570,7 +570,7 @@
       "status": "implemented_unit_tested_not_integrated",
       "scope": "Versioned directory location reparent policy rejects cross-facility/tenant moves; excludes patient ADT",
       "evidence": [
-        "services/clinical-core/src/test/java/org/synqoria/facility/LocationMovePolicyTest.java",
+        "services/clinical-core/src/test/java/org/medicuria/facility/LocationMovePolicyTest.java",
         "evidence/batches/P01-P04-v070-ten-batches.json"
       ],
       "clinical_screen_implementation": false,
@@ -585,7 +585,7 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Canonical URL admission and rejection of ambiguous patient paths",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/http/CanonicalRequestPath.java",
+        "services/clinical-core/src/main/java/org/medicuria/http/CanonicalRequestPath.java",
         "evidence/batches/P01-P04-v080-checks.json",
         "evidence/batches/P01-P04-v080-ten-batches.json"
       ],
@@ -601,7 +601,7 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "No-store, anti-sniff, no-referrer and limited JSON responses",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/http/ClinicalResponse.java",
+        "services/clinical-core/src/main/java/org/medicuria/http/ClinicalResponse.java",
         "evidence/batches/P01-P04-v080-checks.json",
         "evidence/batches/P01-P04-v080-ten-batches.json"
       ],
@@ -617,7 +617,7 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Real loopback read-only HTTP routes and readiness fail-close",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/http/ClinicalHttpGateway.java",
+        "services/clinical-core/src/main/java/org/medicuria/http/ClinicalHttpGateway.java",
         "evidence/batches/P01-P04-v080-checks.json",
         "evidence/batches/P01-P04-v080-ten-batches.json"
       ],
@@ -633,7 +633,7 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Verified-bearer admission seam rejecting forged scopes and duplicate headers",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/http/BearerAdmission.java",
+        "services/clinical-core/src/main/java/org/medicuria/http/BearerAdmission.java",
         "evidence/batches/P01-P04-v080-checks.json",
         "evidence/batches/P01-P04-v080-ten-batches.json"
       ],
@@ -649,7 +649,7 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Audited backend patient-read boundary, no release if audit fails",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/http/AuditedPatientAccess.java",
+        "services/clinical-core/src/main/java/org/medicuria/http/AuditedPatientAccess.java",
         "evidence/batches/P01-P04-v080-checks.json",
         "evidence/batches/P01-P04-v080-ten-batches.json"
       ],
@@ -665,7 +665,7 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Validated hospital-cell active facility directory integration",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/http/CellFacilityGate.java",
+        "services/clinical-core/src/main/java/org/medicuria/http/CellFacilityGate.java",
         "evidence/batches/P01-P04-v080-checks.json",
         "evidence/batches/P01-P04-v080-ten-batches.json"
       ],
@@ -745,8 +745,8 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Read-only HTTP strict request framing: Content-Length, Transfer-Encoding, Origin, Cookie, Accept and forbidden HTTP methods",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/http/RequestEnvelopePolicy.java",
-        "services/clinical-core/src/test/java/org/synqoria/http/ClinicalGatewayIntegrationTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/http/RequestEnvelopePolicy.java",
+        "services/clinical-core/src/test/java/org/medicuria/http/ClinicalGatewayIntegrationTest.java",
         "evidence/batches/P01-P04-v090-checks.json",
         "evidence/batches/P01-P04-v090-ten-batches.json"
       ],
@@ -762,8 +762,8 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Unique server-generated opaque HTTP request ID and privacy-preserving no-store response headers",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/http/ClinicalResponse.java",
-        "services/clinical-core/src/test/java/org/synqoria/http/ClinicalGatewayIntegrationTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/http/ClinicalResponse.java",
+        "services/clinical-core/src/test/java/org/medicuria/http/ClinicalGatewayIntegrationTest.java",
         "evidence/batches/P01-P04-v090-checks.json",
         "evidence/batches/P01-P04-v090-ten-batches.json"
       ],
@@ -849,8 +849,8 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Bounded local fsync tamper-evident audit journal proof-of-concept with fail-closed read release and corruption tests",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/audit/BoundedAuditJournal.java",
-        "services/clinical-core/src/test/java/org/synqoria/audit/BoundedAuditJournalTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/audit/BoundedAuditJournal.java",
+        "services/clinical-core/src/test/java/org/medicuria/audit/BoundedAuditJournalTest.java",
         "evidence/batches/P01-P04-v090-checks.json",
         "evidence/batches/P01-P04-v090-ten-batches.json"
       ],
@@ -866,8 +866,8 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "In-process session revocation/epoch fence hook with fail-closed unavailable/revoked store checks",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/security/SessionEpochFence.java",
-        "services/clinical-core/src/test/java/org/synqoria/security/SessionEpochFenceTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/security/SessionEpochFence.java",
+        "services/clinical-core/src/test/java/org/medicuria/security/SessionEpochFenceTest.java",
         "evidence/batches/P01-P04-v090-checks.json",
         "evidence/batches/P01-P04-v090-ten-batches.json"
       ],
@@ -883,8 +883,8 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Read-only prepared JDBC patient query binds tenant, home facility and patient; validates one row and closes resources",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/persistence/TenantScopedPatientJdbc.java",
-        "services/clinical-core/src/test/java/org/synqoria/persistence/JdbcScopeIntegrationTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/persistence/TenantScopedPatientJdbc.java",
+        "services/clinical-core/src/test/java/org/medicuria/persistence/JdbcScopeIntegrationTest.java",
         "tests/test_v090_jdbc_schema.py",
         "evidence/batches/P01-P04-v090-checks.json",
         "evidence/batches/P01-P04-v090-ten-batches.json"
@@ -901,8 +901,8 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Read-only prepared JDBC facility query binds tenant, cell and facility; inactive/cross-scope and duplicate rows fail closed",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/persistence/TenantScopedFacilityJdbc.java",
-        "services/clinical-core/src/test/java/org/synqoria/persistence/JdbcScopeIntegrationTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/persistence/TenantScopedFacilityJdbc.java",
+        "services/clinical-core/src/test/java/org/medicuria/persistence/JdbcScopeIntegrationTest.java",
         "tests/test_v090_jdbc_schema.py",
         "evidence/batches/P01-P04-v090-checks.json",
         "evidence/batches/P01-P04-v090-ten-batches.json"
@@ -936,8 +936,8 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Validated minimal clinical-read audit envelope without patient names or medical content",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/persistence/ClinicalAuditEntry.java",
-        "services/clinical-core/src/test/java/org/synqoria/persistence/V100TransactionIntegrationTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/persistence/ClinicalAuditEntry.java",
+        "services/clinical-core/src/test/java/org/medicuria/persistence/V100TransactionIntegrationTest.java",
         "evidence/batches/P01-P04-v010-checks.json",
         "evidence/batches/P01-P04-v010-ten-batches.json"
       ],
@@ -953,8 +953,8 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Same-connection parameterized JDBC audit insert enforcing a caller-owned writable transaction",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/persistence/AuditWriteJdbc.java",
-        "services/clinical-core/src/test/java/org/synqoria/persistence/V100TransactionIntegrationTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/persistence/AuditWriteJdbc.java",
+        "services/clinical-core/src/test/java/org/medicuria/persistence/V100TransactionIntegrationTest.java",
         "evidence/batches/P01-P04-v010-checks.json",
         "evidence/batches/P01-P04-v010-ten-batches.json"
       ],
@@ -970,8 +970,8 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Transactional, authorization-gated JDBC patient read with fail-closed audit insert and commit-before-release",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/persistence/TransactionalPatientReadJdbc.java",
-        "services/clinical-core/src/test/java/org/synqoria/persistence/V100TransactionIntegrationTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/persistence/TransactionalPatientReadJdbc.java",
+        "services/clinical-core/src/test/java/org/medicuria/persistence/V100TransactionIntegrationTest.java",
         "evidence/batches/P01-P04-v010-checks.json",
         "evidence/batches/P01-P04-v010-ten-batches.json"
       ],
@@ -1038,8 +1038,8 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Time-bounded server session and revocation-check freshness fence",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/security/SessionLifetimeFence.java",
-        "services/clinical-core/src/test/java/org/synqoria/persistence/V100TransactionIntegrationTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/security/SessionLifetimeFence.java",
+        "services/clinical-core/src/test/java/org/medicuria/persistence/V100TransactionIntegrationTest.java",
         "evidence/batches/P01-P04-v010-checks.json",
         "evidence/batches/P01-P04-v010-ten-batches.json"
       ],
@@ -1055,8 +1055,8 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Clinical patient read release guard only maps successfully committed transaction results",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/security/PatientReadReleaseFence.java",
-        "services/clinical-core/src/test/java/org/synqoria/persistence/V100TransactionIntegrationTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/security/PatientReadReleaseFence.java",
+        "services/clinical-core/src/test/java/org/medicuria/persistence/V100TransactionIntegrationTest.java",
         "evidence/batches/P01-P04-v010-checks.json",
         "evidence/batches/P01-P04-v010-ten-batches.json"
       ],
@@ -1072,8 +1072,8 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Hospital facility/tenant/cell/revision active-state admission predicate",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/facility/FacilityAdmissionFence.java",
-        "services/clinical-core/src/test/java/org/synqoria/persistence/V100TransactionIntegrationTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/facility/FacilityAdmissionFence.java",
+        "services/clinical-core/src/test/java/org/medicuria/persistence/V100TransactionIntegrationTest.java",
         "evidence/batches/P01-P04-v010-checks.json",
         "evidence/batches/P01-P04-v010-ten-batches.json"
       ],
@@ -1089,9 +1089,9 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Transaction-bound patient HTTP port backed by existing JDBC patient read; commit+audit must succeed before response",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/http/PatientReadPort.java",
-        "services/clinical-core/src/main/java/org/synqoria/http/JdbcPatientReadPort.java",
-        "services/clinical-core/src/test/java/org/synqoria/integration/V110IntegrationTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/http/PatientReadPort.java",
+        "services/clinical-core/src/main/java/org/medicuria/http/JdbcPatientReadPort.java",
+        "services/clinical-core/src/test/java/org/medicuria/integration/V110IntegrationTest.java",
         "evidence/batches/P01-P04-v110-checks.json",
         "evidence/batches/P01-P04-v110-ten-batches.json"
       ],
@@ -1107,9 +1107,9 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Server-generated response request ID propagated unchanged into JDBC clinical audit record; real localhost HTTP and mock JDBC test",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/http/ClinicalHttpGateway.java",
-        "services/clinical-core/src/main/java/org/synqoria/http/ClinicalResponse.java",
-        "services/clinical-core/src/test/java/org/synqoria/integration/V110IntegrationTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/http/ClinicalHttpGateway.java",
+        "services/clinical-core/src/main/java/org/medicuria/http/ClinicalResponse.java",
+        "services/clinical-core/src/test/java/org/medicuria/integration/V110IntegrationTest.java",
         "evidence/batches/P01-P04-v110-checks.json",
         "evidence/batches/P01-P04-v110-ten-batches.json"
       ],
@@ -1125,8 +1125,8 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Fail-closed HTTP readiness checks of independently configured identity/database/audit probes; unconfigured remains 503",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/http/IntegrationReadiness.java",
-        "services/clinical-core/src/test/java/org/synqoria/integration/V110IntegrationTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/http/IntegrationReadiness.java",
+        "services/clinical-core/src/test/java/org/medicuria/integration/V110IntegrationTest.java",
         "evidence/batches/P01-P04-v110-checks.json",
         "evidence/batches/P01-P04-v110-ten-batches.json"
       ],
@@ -1142,8 +1142,8 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Typed, allowlisted JSON DTO serialization for patient and active facility responses",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/http/ClinicalPayload.java",
-        "services/clinical-core/src/test/java/org/synqoria/integration/V110IntegrationTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/http/ClinicalPayload.java",
+        "services/clinical-core/src/test/java/org/medicuria/integration/V110IntegrationTest.java",
         "evidence/batches/P01-P04-v110-checks.json",
         "evidence/batches/P01-P04-v110-ten-batches.json"
       ],
@@ -1212,9 +1212,9 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Production admission configuration requires authoritative grant source, revocation fence and identity verifier injection; no cryptographic library deployed",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/security/ProductionAdmissionBoundary.java",
-        "services/clinical-core/src/main/java/org/synqoria/http/BearerAdmission.java",
-        "services/clinical-core/src/test/java/org/synqoria/integration/V110IntegrationTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/security/ProductionAdmissionBoundary.java",
+        "services/clinical-core/src/main/java/org/medicuria/http/BearerAdmission.java",
+        "services/clinical-core/src/test/java/org/medicuria/integration/V110IntegrationTest.java",
         "evidence/batches/P01-P04-v110-checks.json",
         "evidence/batches/P01-P04-v110-ten-batches.json"
       ],
@@ -1230,8 +1230,8 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Second patient-scope validation after committed read and before HTTP serialization; mismatched patient withheld",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/security/PatientDisclosureFence.java",
-        "services/clinical-core/src/test/java/org/synqoria/integration/V110IntegrationTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/security/PatientDisclosureFence.java",
+        "services/clinical-core/src/test/java/org/medicuria/integration/V110IntegrationTest.java",
         "evidence/batches/P01-P04-v110-checks.json",
         "evidence/batches/P01-P04-v110-ten-batches.json"
       ],
@@ -1247,10 +1247,10 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "JDBC facility admission queries active facility, tenant and cell jointly from authoritative DB; rejects cross-scope, duplicate, missing",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/facility/JdbcFacilityGate.java",
-        "services/clinical-core/src/main/java/org/synqoria/http/FacilityAccessPort.java",
-        "services/clinical-core/src/main/java/org/synqoria/http/JdbcFacilityAccessPort.java",
-        "services/clinical-core/src/test/java/org/synqoria/integration/V110IntegrationTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/facility/JdbcFacilityGate.java",
+        "services/clinical-core/src/main/java/org/medicuria/http/FacilityAccessPort.java",
+        "services/clinical-core/src/main/java/org/medicuria/http/JdbcFacilityAccessPort.java",
+        "services/clinical-core/src/test/java/org/medicuria/integration/V110IntegrationTest.java",
         "evidence/batches/P01-P04-v110-checks.json",
         "evidence/batches/P01-P04-v110-ten-batches.json"
       ],
@@ -1283,8 +1283,8 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Backend provisional-registration admission requires trusted actor with registration and identity-review privileges, matching facility, active shift and fresh grants.",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/RegistrationAuthorization.java",
-        "services/clinical-core/src/test/java/org/synqoria/registration/V120RegistrationTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationAuthorization.java",
+        "services/clinical-core/src/test/java/org/medicuria/registration/V120RegistrationTest.java",
         "evidence/batches/P01-P05-v120-checks.json",
         "evidence/batches/P01-P05-v120-ten-batches.json"
       ],
@@ -1300,8 +1300,8 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Validate provisional demographic draft, including unknown DOB, optional name and deterministic age states without invented clinical facts.",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/RegistrationDraft.java",
-        "services/clinical-core/src/test/java/org/synqoria/registration/V120RegistrationTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationDraft.java",
+        "services/clinical-core/src/test/java/org/medicuria/registration/V120RegistrationTest.java",
         "evidence/batches/P01-P05-v120-checks.json",
         "evidence/batches/P01-P05-v120-ten-batches.json"
       ],
@@ -1317,8 +1317,8 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Require reviewed identity candidate status; explicitly reject automatic merge and unresolved duplicate candidates.",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/DuplicateReviewGate.java",
-        "services/clinical-core/src/test/java/org/synqoria/registration/V120RegistrationTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/DuplicateReviewGate.java",
+        "services/clinical-core/src/test/java/org/medicuria/registration/V120RegistrationTest.java",
         "evidence/batches/P01-P05-v120-checks.json",
         "evidence/batches/P01-P05-v120-ten-batches.json"
       ],
@@ -1334,8 +1334,8 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Defensive registration command with opaque UUID IDs and copied 32-byte server-side HMAC token; no plaintext identifier logs.",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/RegistrationCommand.java",
-        "services/clinical-core/src/test/java/org/synqoria/registration/V120RegistrationTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationCommand.java",
+        "services/clinical-core/src/test/java/org/medicuria/registration/V120RegistrationTest.java",
         "evidence/batches/P01-P05-v120-checks.json",
         "evidence/batches/P01-P05-v120-ten-batches.json"
       ],
@@ -1351,8 +1351,8 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Registration preflight rejects stale commands, invalid estimated birth data, inactive facilities and missing review evidence.",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/RegistrationRequestPolicy.java",
-        "services/clinical-core/src/test/java/org/synqoria/registration/V120RegistrationTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationRequestPolicy.java",
+        "services/clinical-core/src/test/java/org/medicuria/registration/V120RegistrationTest.java",
         "evidence/batches/P01-P05-v120-checks.json",
         "evidence/batches/P01-P05-v120-ten-batches.json"
       ],
@@ -1368,8 +1368,8 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "JDBC transactional provisional patient, demographics, audit, outbox and command-claim inserts with rollback on each injected failure; mock JDBC only.",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/RegistrationJdbc.java",
-        "services/clinical-core/src/test/java/org/synqoria/registration/V120RegistrationTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationJdbc.java",
+        "services/clinical-core/src/test/java/org/medicuria/registration/V120RegistrationTest.java",
         "evidence/batches/P01-P05-v120-checks.json",
         "evidence/batches/P01-P05-v120-ten-batches.json"
       ],
@@ -1442,7 +1442,7 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Keyed, framed HMAC-SHA256 provisional identity fingerprint bound to tenant and facility; deterministic, cross-scope and tamper unit tests.",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/RegistrationFingerprint.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationFingerprint.java",
         "evidence/batches/P01-P05-v130-ten-batches.json"
       ],
       "verification_level": "unit_or_static_only",
@@ -1457,7 +1457,7 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Server-owned cryptographically randomized patient/command/correlation UUID issuance; no client identifiers; unit tested.",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/RegistrationCommandIssuer.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationCommandIssuer.java",
         "evidence/batches/P01-P05-v130-ten-batches.json"
       ],
       "verification_level": "unit_or_static_only",
@@ -1472,7 +1472,7 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Internal duplicate-review permit predicate with distinct reviewer, registrar, scope, expiry, fingerprint and candidate revision checks; no verified issuer.",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/RegistrationReviewPermit.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationReviewPermit.java",
         "evidence/batches/P01-P05-v130-ten-batches.json"
       ],
       "verification_level": "unit_or_static_only",
@@ -1487,7 +1487,7 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Idempotency replay comparison denies cross-scope/conflicting IDs and unconfirmed outcomes; no durable replay DB proof.",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/RegistrationReplayDecision.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationReplayDecision.java",
         "evidence/batches/P01-P05-v130-ten-batches.json"
       ],
       "verification_level": "unit_or_static_only",
@@ -1502,7 +1502,7 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Bounded reviewer-only parameterized candidate lookup plan and quarantine-only lookup table with FORCE RLS, no grants/policies; not executed in PostgreSQL.",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/DuplicateCandidateQuery.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/DuplicateCandidateQuery.java",
         "services/clinical-core/db/migration/V006__identity_lookup_quarantine.sql",
         "evidence/batches/P01-P05-v130-ten-batches.json"
       ],
@@ -1518,7 +1518,7 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "Trusted transaction-local tenant/facility/actor scope binding using parameterized JDBC set_config; JDBC proxy assertions only.",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/facility/ScopedDbTransaction.java",
+        "services/clinical-core/src/main/java/org/medicuria/facility/ScopedDbTransaction.java",
         "evidence/batches/P01-P05-v130-ten-batches.json"
       ],
       "verification_level": "unit_or_static_only",
@@ -1580,7 +1580,7 @@
       "status": "implemented_tested_not_production_integrated",
       "scope": "OpenAPI 3.1 component-only registration draft with no exposed paths and no caller-controlled authority/IDs; parsed and statically tested.",
       "evidence": [
-        "contracts/openapi/synqoria-registration-draft.yaml",
+        "contracts/openapi/medicuria-registration-draft.yaml",
         "evidence/batches/P01-P05-v130-ten-batches.json"
       ],
       "verification_level": "unit_or_static_only",
@@ -1595,7 +1595,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "Immutable HMAC-linked review evidence descriptor binds tenant, facility, distinct reviewer/registrar, candidate, command/patient identifiers and revision.",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/ReviewDecisionProof.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/ReviewDecisionProof.java",
         "evidence/batches/P01-P05-v140-ten-batches.json",
         "evidence/batches/P01-P05-v140-checks.json"
       ],
@@ -1611,7 +1611,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "HMAC-SHA256 proof issuer and constant-time verifier with named key, ten-minute maximum lifespan, tamper/expiry/key-rotation tests; trusted reviewer IAM and custody unavailable.",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/ReviewDecisionAuthority.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/ReviewDecisionAuthority.java",
         "evidence/batches/P01-P05-v140-ten-batches.json",
         "evidence/batches/P01-P05-v140-checks.json"
       ],
@@ -1627,7 +1627,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "Parameter-bound scoped JDBC reviewer-decision query requiring committed nonrevoked row and matching patient/command/fingerprint/MAC; quarantined FORCE RLS SQL table without grants.",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/ReviewDecisionRepository.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/ReviewDecisionRepository.java",
         "evidence/batches/P01-P05-v140-ten-batches.json",
         "evidence/batches/P01-P05-v140-checks.json"
       ],
@@ -1643,7 +1643,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "Internal review admission requires authoritative stored decision, correct candidate revision, distinct reviewer, tenant/facility, server identity, shift and expiring signed proof.",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/RegistrationReviewAdmission.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationReviewAdmission.java",
         "evidence/batches/P01-P05-v140-ten-batches.json",
         "evidence/batches/P01-P05-v140-checks.json"
       ],
@@ -1659,7 +1659,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "PII-free registration outcome envelope preserves unknown commit status and same-command retry semantics rather than guessing success.",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/RegistrationOutcomeEnvelope.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationOutcomeEnvelope.java",
         "evidence/batches/P01-P05-v140-ten-batches.json",
         "evidence/batches/P01-P05-v140-checks.json"
       ],
@@ -1739,7 +1739,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "Unexposed OpenAPI registration release-gate schema with all five gates fixed false; static SQL/API checks and no mutation endpoint.",
       "evidence": [
-        "contracts/openapi/synqoria-registration-release-gate.yaml",
+        "contracts/openapi/medicuria-registration-release-gate.yaml",
         "evidence/batches/P01-P05-v140-ten-batches.json",
         "evidence/batches/P01-P05-v140-checks.json"
       ],
@@ -1755,7 +1755,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "Bounded server-side reviewer session scope with distinct actor, policy epoch and revocation checks",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/VerifiedReviewerSession.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/VerifiedReviewerSession.java",
         "evidence/batches/v150-P05-B0016.log",
         "evidence/batches/P01-P05-v150-ten-batches.json"
       ],
@@ -1771,7 +1771,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "Independent reviewer grant and candidate revision equality fence",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/ReviewerSeparationFence.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/ReviewerSeparationFence.java",
         "evidence/batches/v150-P05-B0017.log",
         "evidence/batches/P01-P05-v150-ten-batches.json"
       ],
@@ -1787,7 +1787,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "Review decision revocation/freshness and stored-version gate",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/ReviewRevocationFence.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/ReviewRevocationFence.java",
         "evidence/batches/v150-P05-B0018.log",
         "evidence/batches/P01-P05-v150-ten-batches.json"
       ],
@@ -1803,7 +1803,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "Domain-separated review audit reference digest, no patient demographics",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/ReviewAuditBinding.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/ReviewAuditBinding.java",
         "evidence/batches/v150-P05-B0019.log",
         "evidence/batches/P01-P05-v150-ten-batches.json"
       ],
@@ -1819,7 +1819,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "Clinical registration write release remains locked regardless of caller-provided readiness flags",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/ReviewApprovalReleaseFence.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/ReviewApprovalReleaseFence.java",
         "evidence/batches/v150-P05-B0020.log",
         "evidence/batches/P01-P05-v150-ten-batches.json"
       ],
@@ -1835,7 +1835,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "Reviewer/candidate/decision freshness preflight; never grants mutation release",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/RegistrationReviewPreflight.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationReviewPreflight.java",
         "evidence/batches/v150-P05-B0021.log",
         "evidence/batches/P01-P05-v150-ten-batches.json"
       ],
@@ -1915,7 +1915,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "Constrain provisional JDBC registration writer to package-local seam and expose only locked production admission",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/RegistrationProductionBoundary.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/RegistrationProductionBoundary.java",
         "evidence/batches/v160-P05-B0022.log",
         "evidence/batches/P01-P05-v160-ten-batches.json"
       ],
@@ -1931,7 +1931,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "Append-only review event state transitions reject reapproval, resurrection and version gaps",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/ReviewEventTransition.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/ReviewEventTransition.java",
         "evidence/batches/v160-P05-B0023.log",
         "evidence/batches/P01-P05-v160-ten-batches.json"
       ],
@@ -1947,7 +1947,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "Domain-separated audit hash chain binds event kind, version and prior digest",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/ReviewAuditChain.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/ReviewAuditChain.java",
         "evidence/batches/v160-P05-B0024.log",
         "evidence/batches/P01-P05-v160-ten-batches.json"
       ],
@@ -1963,7 +1963,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "Authoritative reviewer grant epoch/session freshness comparison with revocation denial",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/ReviewerGrantEpoch.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/ReviewerGrantEpoch.java",
         "evidence/batches/v160-P05-B0025.log",
         "evidence/batches/P01-P05-v160-ten-batches.json"
       ],
@@ -1979,7 +1979,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "Review-only readiness composition of independent IAM, revocation and database evidence",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/ReviewReadinessReport.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/ReviewReadinessReport.java",
         "evidence/batches/v160-P05-B0026.log",
         "evidence/batches/P01-P05-v160-ten-batches.json"
       ],
@@ -2075,7 +2075,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "RS256 signature primitive with 2048-bit key minimum, signature tamper and algorithm-confusion refusal",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/security/OidcRs256Primitive.java",
+        "services/clinical-core/src/main/java/org/medicuria/security/OidcRs256Primitive.java",
         "evidence/batches/v170-P03-B0018.log"
       ],
       "verification_level": "java_crypto_unit",
@@ -2090,7 +2090,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "Strict compact-JWS envelope size/canonical base64url validation; decoded content remains untrusted",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/security/OidcCompactEnvelope.java",
+        "services/clinical-core/src/main/java/org/medicuria/security/OidcCompactEnvelope.java",
         "evidence/batches/v170-P03-B0019.log"
       ],
       "verification_level": "java_unit",
@@ -2105,7 +2105,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "Exact HTTPS issuer/audience/authorized-party trust pins for externally verified claims",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/security/OidcTrustPins.java",
+        "services/clinical-core/src/main/java/org/medicuria/security/OidcTrustPins.java",
         "evidence/batches/v170-P03-B0020.log"
       ],
       "verification_level": "java_unit",
@@ -2120,7 +2120,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "Bounded token issuance/not-before/expiry and recent MFA temporal fence",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/security/OidcTemporalFence.java",
+        "services/clinical-core/src/main/java/org/medicuria/security/OidcTemporalFence.java",
         "evidence/batches/v170-P03-B0021.log"
       ],
       "verification_level": "java_unit",
@@ -2135,7 +2135,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "Pinned key-rotation metadata, revoked-key and duplicate key ID refusal",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/security/OidcKeyRotationFence.java",
+        "services/clinical-core/src/main/java/org/medicuria/security/OidcKeyRotationFence.java",
         "evidence/batches/v170-P03-B0022.log"
       ],
       "verification_level": "java_unit",
@@ -2150,7 +2150,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "Fresh authoritative tenant/facility/actor/session/capability/shift grant comparison",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/security/FacilitySessionGrantFence.java",
+        "services/clinical-core/src/main/java/org/medicuria/security/FacilitySessionGrantFence.java",
         "evidence/batches/v170-P03-B0023.log"
       ],
       "verification_level": "java_unit",
@@ -2225,7 +2225,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "Trusted operator-pinned RSA JWK and RFC7638 thumbprint checks",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/security/OidcTrustedRsaJwk.java",
+        "services/clinical-core/src/main/java/org/medicuria/security/OidcTrustedRsaJwk.java",
         "evidence/batches/v180-P03-B0024.log"
       ],
       "verification_level": "java_crypto_unit",
@@ -2240,7 +2240,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "JOSE protected-header allowlist rejects algorithm confusion, embedded keys and remote references",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/security/OidcProtectedHeaderFence.java",
+        "services/clinical-core/src/main/java/org/medicuria/security/OidcProtectedHeaderFence.java",
         "evidence/batches/v180-P03-B0025.log"
       ],
       "verification_level": "java_unit",
@@ -2255,7 +2255,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "Signed payload verification binds exact JWS header bytes to signature and trusted rotating key",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/security/OidcSignedPayload.java",
+        "services/clinical-core/src/main/java/org/medicuria/security/OidcSignedPayload.java",
         "evidence/batches/v180-P03-B0026.log"
       ],
       "verification_level": "java_crypto_unit",
@@ -2270,7 +2270,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "Trusted claim structural validation for exact issuer, audience, client, time and opaque IDs",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/security/OidcTrustedClaimPolicy.java",
+        "services/clinical-core/src/main/java/org/medicuria/security/OidcTrustedClaimPolicy.java",
         "evidence/batches/v180-P03-B0027.log"
       ],
       "verification_level": "java_unit",
@@ -2285,7 +2285,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "PHI-free HMAC-pseudonymous security denial audit event format",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/security/OidcSecurityAuditRecord.java",
+        "services/clinical-core/src/main/java/org/medicuria/security/OidcSecurityAuditRecord.java",
         "evidence/batches/v180-P03-B0028.log"
       ],
       "verification_level": "java_crypto_unit",
@@ -2375,7 +2375,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "Scoped reviewer/registrar separation and exact tenant/facility/command/revision fence",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/ReviewScopeFence.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/ReviewScopeFence.java",
         "evidence/batches/v190-P05-B0028.log"
       ],
       "verification_level": "java_unit",
@@ -2390,7 +2390,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "Idempotency fingerprint and wrong-scope conflict classification; durable atomicity not yet present",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/ReviewIdempotencyFence.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/ReviewIdempotencyFence.java",
         "evidence/batches/v190-P05-B0029.log"
       ],
       "verification_level": "java_unit",
@@ -2405,7 +2405,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "PHI-free review decision outbox descriptor and stable partition routing",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/ReviewOutboxDescriptor.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/ReviewOutboxDescriptor.java",
         "evidence/batches/v190-P05-B0030.log"
       ],
       "verification_level": "java_unit",
@@ -2420,7 +2420,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "Digest chain verification with strictly legal approval/revocation state sequence",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/ReviewChainVerifier.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/ReviewChainVerifier.java",
         "evidence/batches/v190-P05-B0031.log"
       ],
       "verification_level": "java_unit",
@@ -2435,7 +2435,7 @@
       "status": "implemented_unit_or_static_tested_NOT_integrated",
       "scope": "Reviewer evidence freshness and expiry fence with bounded clock skew",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/registration/ReviewFreshnessWindow.java",
+        "services/clinical-core/src/main/java/org/medicuria/registration/ReviewFreshnessWindow.java",
         "evidence/batches/v190-P05-B0032.log"
       ],
       "verification_level": "java_unit",
@@ -4011,7 +4011,7 @@
     {
       "id": "P06-B0010",
       "status": "implemented_and_unit_or_static_verified_NOT_production_integrated",
-      "scope": "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentRequestIntake.java, services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentRequestIntakeTest.java",
+      "scope": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentRequestIntake.java, services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentRequestIntakeTest.java",
       "evidence": [
         "evidence/batches/P06-v300-ten-batches.json"
       ],
@@ -4027,7 +4027,7 @@
     {
       "id": "P06-B0011",
       "status": "implemented_and_unit_or_static_verified_NOT_production_integrated",
-      "scope": "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentReschedulePreflight.java, services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentReschedulePreflightTest.java",
+      "scope": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentReschedulePreflight.java, services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentReschedulePreflightTest.java",
       "evidence": [
         "evidence/batches/P06-v300-ten-batches.json"
       ],
@@ -4043,7 +4043,7 @@
     {
       "id": "P06-B0012",
       "status": "implemented_and_unit_or_static_verified_NOT_production_integrated",
-      "scope": "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentCancellationPreflight.java, services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentCancellationPreflightTest.java",
+      "scope": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentCancellationPreflight.java, services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentCancellationPreflightTest.java",
       "evidence": [
         "evidence/batches/P06-v300-ten-batches.json"
       ],
@@ -4059,7 +4059,7 @@
     {
       "id": "P06-B0013",
       "status": "implemented_and_unit_or_static_verified_NOT_production_integrated",
-      "scope": "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentAttendancePreflight.java, services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentAttendancePreflightTest.java",
+      "scope": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentAttendancePreflight.java, services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentAttendancePreflightTest.java",
       "evidence": [
         "evidence/batches/P06-v300-ten-batches.json"
       ],
@@ -4075,7 +4075,7 @@
     {
       "id": "P06-B0014",
       "status": "implemented_and_unit_or_static_verified_NOT_production_integrated",
-      "scope": "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentScopedSearch.java, services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentScopedSearchTest.java",
+      "scope": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentScopedSearch.java, services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentScopedSearchTest.java",
       "evidence": [
         "evidence/batches/P06-v300-ten-batches.json"
       ],
@@ -4091,7 +4091,7 @@
     {
       "id": "P06-B0015",
       "status": "implemented_and_unit_or_static_verified_NOT_production_integrated",
-      "scope": "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentAuditChain.java, services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentAuditChainTest.java",
+      "scope": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentAuditChain.java, services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentAuditChainTest.java",
       "evidence": [
         "evidence/batches/P06-v300-ten-batches.json"
       ],
@@ -4107,7 +4107,7 @@
     {
       "id": "P06-B0016",
       "status": "implemented_and_unit_or_static_verified_NOT_production_integrated",
-      "scope": "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentIdempotencyLedger.java, services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentIdempotencyLedgerTest.java",
+      "scope": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentIdempotencyLedger.java, services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentIdempotencyLedgerTest.java",
       "evidence": [
         "evidence/batches/P06-v300-ten-batches.json"
       ],
@@ -4139,7 +4139,7 @@
     {
       "id": "P06-B0018",
       "status": "implemented_and_unit_or_static_verified_NOT_production_integrated",
-      "scope": "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentJdbcSafetyGate.java, services/clinical-core/src/test/java/org/synqoria/scheduling/AppointmentJdbcSafetyGateTest.java",
+      "scope": "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentJdbcSafetyGate.java, services/clinical-core/src/test/java/org/medicuria/scheduling/AppointmentJdbcSafetyGateTest.java",
       "evidence": [
         "evidence/batches/P06-v300-ten-batches.json"
       ],
@@ -4155,7 +4155,7 @@
     {
       "id": "P06-B0019",
       "status": "implemented_and_unit_or_static_verified_NOT_production_integrated",
-      "scope": "contracts/openapi/synqoria-appointments-quarantine.yaml, tests/test_v300_appointment_contract.py",
+      "scope": "contracts/openapi/medicuria-appointments-quarantine.yaml, tests/test_v300_appointment_contract.py",
       "evidence": [
         "evidence/batches/P06-v300-ten-batches.json"
       ],
@@ -5328,7 +5328,7 @@
       "status": "implemented_unit_tested_NOT_live_db",
       "scope": "Synthetic timezone DST ambiguity, invalid offsets, half-open overlap and duration regression for M02 appointment windows",
       "evidence": [
-        "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentWindowBoundaryTest.java",
+        "services/clinical-core/src/main/java/org/medicuria/scheduling/AppointmentWindowBoundaryTest.java",
         "evidence/verification/v490-appointment-window.log"
       ],
       "clinical_screen_implementation": false,
@@ -5401,9 +5401,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageIntakeService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageIntakeService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0094.log",
@@ -5427,9 +5427,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageIntakeService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageIntakeService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0095.log",
@@ -5453,9 +5453,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageIntakeService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageIntakeService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0096.log",
@@ -5479,9 +5479,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageIntakeService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageIntakeService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0097.log",
@@ -5505,9 +5505,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageIntakeService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageIntakeService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0098.log",
@@ -5531,9 +5531,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageIntakeService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageIntakeService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0099.log",
@@ -5557,9 +5557,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageIntakeService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageIntakeService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0100.log",
@@ -5583,9 +5583,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageIntakeService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageIntakeService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0101.log",
@@ -5609,9 +5609,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageIntakeService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageIntakeService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0102.log",
@@ -5635,9 +5635,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageIntakeService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageIntakeService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0103.log",
@@ -5661,9 +5661,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageQueueService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageQueueService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0104.log",
@@ -5687,9 +5687,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageQueueService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageQueueService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0105.log",
@@ -5713,9 +5713,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageQueueService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageQueueService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0106.log",
@@ -5739,9 +5739,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageQueueService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageQueueService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0107.log",
@@ -5765,9 +5765,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageQueueService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageQueueService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0108.log",
@@ -5791,9 +5791,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageQueueService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageQueueService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0109.log",
@@ -5817,9 +5817,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageQueueService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageQueueService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0110.log",
@@ -5843,9 +5843,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageQueueService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageQueueService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0111.log",
@@ -5869,9 +5869,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageQueueService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageQueueService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0112.log",
@@ -5895,9 +5895,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageQueueService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageQueueService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0113.log",
@@ -5921,9 +5921,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAssessmentService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAssessmentService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0114.log",
@@ -5947,9 +5947,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAssessmentService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAssessmentService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0115.log",
@@ -5973,9 +5973,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAssessmentService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAssessmentService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0116.log",
@@ -5999,9 +5999,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAssessmentService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAssessmentService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0117.log",
@@ -6025,9 +6025,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAssessmentService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAssessmentService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0118.log",
@@ -6051,9 +6051,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAssessmentService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAssessmentService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0119.log",
@@ -6077,9 +6077,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAssessmentService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAssessmentService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0120.log",
@@ -6103,9 +6103,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAssessmentService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAssessmentService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0121.log",
@@ -6129,9 +6129,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAssessmentService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAssessmentService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0122.log",
@@ -6155,9 +6155,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAssessmentService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAssessmentService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0123.log",
@@ -6181,9 +6181,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriagePriorityService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriagePriorityService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0124.log",
@@ -6207,9 +6207,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriagePriorityService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriagePriorityService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0125.log",
@@ -6233,9 +6233,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriagePriorityService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriagePriorityService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0126.log",
@@ -6259,9 +6259,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriagePriorityService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriagePriorityService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0127.log",
@@ -6285,9 +6285,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriagePriorityService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriagePriorityService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0128.log",
@@ -6311,9 +6311,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriagePriorityService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriagePriorityService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0129.log",
@@ -6337,9 +6337,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriagePriorityService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriagePriorityService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0130.log",
@@ -6363,9 +6363,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriagePriorityService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriagePriorityService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0131.log",
@@ -6389,9 +6389,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriagePriorityService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriagePriorityService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0132.log",
@@ -6415,9 +6415,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriagePriorityService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriagePriorityService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0133.log",
@@ -6441,9 +6441,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageHandoverService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageHandoverService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0134.log",
@@ -6467,9 +6467,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageHandoverService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageHandoverService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0135.log",
@@ -6493,9 +6493,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageHandoverService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageHandoverService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0136.log",
@@ -6519,9 +6519,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageHandoverService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageHandoverService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0137.log",
@@ -6545,9 +6545,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageHandoverService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageHandoverService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0138.log",
@@ -6571,9 +6571,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageHandoverService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageHandoverService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0139.log",
@@ -6597,9 +6597,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageHandoverService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageHandoverService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0140.log",
@@ -6623,9 +6623,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageHandoverService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageHandoverService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0141.log",
@@ -6649,9 +6649,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageHandoverService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageHandoverService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0142.log",
@@ -6675,9 +6675,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageHandoverService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageHandoverService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0143.log",
@@ -6701,9 +6701,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageReadService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0144.log",
@@ -6727,9 +6727,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageReadService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0145.log",
@@ -6753,9 +6753,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageReadService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0146.log",
@@ -6779,9 +6779,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageReadService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0147.log",
@@ -6805,9 +6805,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageReadService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0148.log",
@@ -6831,9 +6831,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageReadService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0149.log",
@@ -6857,9 +6857,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageReadService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0150.log",
@@ -6883,9 +6883,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageReadService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0151.log",
@@ -6909,9 +6909,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageReadService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0152.log",
@@ -6935,9 +6935,9 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageReadService.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageMutation.java",
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthorization.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageReadService.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageMutation.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthorization.java"
       ],
       "evidence": [
         "evidence/v510/P06-B0153.log",
@@ -6961,7 +6961,7 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageSnapshotCodec.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageSnapshotCodec.java"
       ],
       "evidence": [
         "evidence/v520/scenario-codec-roundtrip.log",
@@ -6985,7 +6985,7 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageSnapshotCodec.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageSnapshotCodec.java"
       ],
       "evidence": [
         "evidence/v520/scenario-codec-determinism.log",
@@ -7011,7 +7011,7 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageEnvelopeCrypto.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageEnvelopeCrypto.java"
       ],
       "evidence": [
         "evidence/v520/scenario-crypto-roundtrip.log",
@@ -7036,7 +7036,7 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageEnvelopeCrypto.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageEnvelopeCrypto.java"
       ],
       "evidence": [
         "evidence/v520/scenario-crypto-scope-binding.log",
@@ -7061,7 +7061,7 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcScope.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageJdbcScope.java"
       ],
       "evidence": [
         "evidence/v520/scenario-jdbc-scoped-lock.log",
@@ -7084,7 +7084,7 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcFence.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageJdbcFence.java"
       ],
       "evidence": [
         "evidence/v520/scenario-jdbc-no-autocommit.log",
@@ -7112,7 +7112,7 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcFence.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageJdbcFence.java"
       ],
       "evidence": [
         "evidence/v520/scenario-jdbc-budget.log",
@@ -7134,7 +7134,7 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcStore.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageJdbcStore.java"
       ],
       "evidence": [
         "evidence/v520/scenario-jdbc-happy-path.log",
@@ -7159,7 +7159,7 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcStore.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageJdbcStore.java"
       ],
       "evidence": [
         "evidence/v520/scenario-jdbc-missing-tip.log",
@@ -7183,7 +7183,7 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcStore.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageJdbcStore.java"
       ],
       "evidence": [
         "evidence/v520/scenario-jdbc-cas.log",
@@ -7207,7 +7207,7 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcStore.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageJdbcStore.java"
       ],
       "evidence": [
         "evidence/v520/scenario-jdbc-event.log",
@@ -7230,7 +7230,7 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcStore.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageJdbcStore.java"
       ],
       "evidence": [
         "evidence/v520/scenario-jdbc-outbox.log",
@@ -7253,7 +7253,7 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcStore.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageJdbcStore.java"
       ],
       "evidence": [
         "evidence/v520/scenario-jdbc-happy-path.log",
@@ -7277,7 +7277,7 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcStore.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageJdbcStore.java"
       ],
       "evidence": [
         "evidence/v520/scenario-jdbc-cross-tenant.log",
@@ -7301,7 +7301,7 @@
       "module": "M03",
       "phase": "P06",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcStore.java",
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageJdbcStore.java",
         "services/clinical-core/db/migration/V016__triage_encrypted_snapshot_quarantine.sql",
         "tools/triage_encrypted_migration_gate.py",
         "tests/test_triage_encrypted_migration_gate.py",
@@ -7330,8 +7330,8 @@
       "title": "ARRIVAL_REASON",
       "description": "Authenticated transactional command integration: ARRIVAL_REASON, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -7361,8 +7361,8 @@
       "title": "LANGUAGE",
       "description": "Authenticated transactional command integration: LANGUAGE, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -7392,8 +7392,8 @@
       "title": "INTERPRETER_REQUEST",
       "description": "Authenticated transactional command integration: INTERPRETER_REQUEST, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -7423,8 +7423,8 @@
       "title": "ACCESSIBILITY_SUPPORT",
       "description": "Authenticated transactional command integration: ACCESSIBILITY_SUPPORT, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -7454,8 +7454,8 @@
       "title": "IDENTITY_VERIFICATION",
       "description": "Authenticated transactional command integration: IDENTITY_VERIFICATION, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -7485,8 +7485,8 @@
       "title": "ARRIVAL_CHANNEL",
       "description": "Authenticated transactional command integration: ARRIVAL_CHANNEL, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -7516,8 +7516,8 @@
       "title": "REFERRAL_REFERENCE",
       "description": "Authenticated transactional command integration: REFERRAL_REFERENCE, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -7547,8 +7547,8 @@
       "title": "ATTENDANT_CONTACT",
       "description": "Authenticated transactional command integration: ATTENDANT_CONTACT, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -7578,8 +7578,8 @@
       "title": "CONSENT_EVIDENCE",
       "description": "Authenticated transactional command integration: CONSENT_EVIDENCE, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -7609,8 +7609,8 @@
       "title": "QUEUE_ENQUEUE",
       "description": "Authenticated transactional command integration: QUEUE_ENQUEUE, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -7640,8 +7640,8 @@
       "title": "QUEUE_CALL",
       "description": "Authenticated transactional command integration: QUEUE_CALL, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -7671,8 +7671,8 @@
       "title": "QUEUE_RECALL",
       "description": "Authenticated transactional command integration: QUEUE_RECALL, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -7702,8 +7702,8 @@
       "title": "QUEUE_RETURN",
       "description": "Authenticated transactional command integration: QUEUE_RETURN, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -7733,8 +7733,8 @@
       "title": "QUEUE_PAUSE",
       "description": "Authenticated transactional command integration: QUEUE_PAUSE, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -7764,8 +7764,8 @@
       "title": "QUEUE_RESUME",
       "description": "Authenticated transactional command integration: QUEUE_RESUME, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -7795,8 +7795,8 @@
       "title": "QUEUE_MOVE_STATION",
       "description": "Authenticated transactional command integration: QUEUE_MOVE_STATION, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -7826,8 +7826,8 @@
       "title": "QUEUE_PATIENT_UNAVAILABLE",
       "description": "Authenticated transactional command integration: QUEUE_PATIENT_UNAVAILABLE, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -7857,8 +7857,8 @@
       "title": "SAFETY_HOLD",
       "description": "Authenticated transactional command integration: SAFETY_HOLD, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -7888,8 +7888,8 @@
       "title": "SAFETY_HOLD_RELEASE",
       "description": "Authenticated transactional command integration: SAFETY_HOLD_RELEASE, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -7919,8 +7919,8 @@
       "title": "ASSESSMENT_BEGIN",
       "description": "Authenticated transactional command integration: ASSESSMENT_BEGIN, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -7950,8 +7950,8 @@
       "title": "OBSERVATION_RECORD",
       "description": "Authenticated transactional command integration: OBSERVATION_RECORD, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -7981,8 +7981,8 @@
       "title": "OBSERVATION_CORRECTION",
       "description": "Authenticated transactional command integration: OBSERVATION_CORRECTION, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -8012,8 +8012,8 @@
       "title": "ASSESSMENT_NARRATIVE",
       "description": "Authenticated transactional command integration: ASSESSMENT_NARRATIVE, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -8043,8 +8043,8 @@
       "title": "ASSESSMENT_DEVICE_SOURCE",
       "description": "Authenticated transactional command integration: ASSESSMENT_DEVICE_SOURCE, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -8074,8 +8074,8 @@
       "title": "PATIENT_STATEMENT",
       "description": "Authenticated transactional command integration: PATIENT_STATEMENT, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -8105,8 +8105,8 @@
       "title": "ALLERGY_REVIEW_REFERENCE",
       "description": "Authenticated transactional command integration: ALLERGY_REVIEW_REFERENCE, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -8136,8 +8136,8 @@
       "title": "ASSESSMENT_ATTEST",
       "description": "Authenticated transactional command integration: ASSESSMENT_ATTEST, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -8167,8 +8167,8 @@
       "title": "ASSESSMENT_ADDENDUM",
       "description": "Authenticated transactional command integration: ASSESSMENT_ADDENDUM, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -8198,8 +8198,8 @@
       "title": "MEASUREMENT_DECLINED",
       "description": "Authenticated transactional command integration: MEASUREMENT_DECLINED, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -8229,8 +8229,8 @@
       "title": "CLINICIAN_PRIORITY_SET",
       "description": "Authenticated transactional command integration: CLINICIAN_PRIORITY_SET, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -8260,8 +8260,8 @@
       "title": "CLINICIAN_PRIORITY_REVISED",
       "description": "Authenticated transactional command integration: CLINICIAN_PRIORITY_REVISED, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -8291,8 +8291,8 @@
       "title": "REASSESSMENT_REQUESTED",
       "description": "Authenticated transactional command integration: REASSESSMENT_REQUESTED, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -8322,8 +8322,8 @@
       "title": "REASSESSMENT_STARTED",
       "description": "Authenticated transactional command integration: REASSESSMENT_STARTED, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -8353,8 +8353,8 @@
       "title": "REASSESSMENT_DOCUMENTED",
       "description": "Authenticated transactional command integration: REASSESSMENT_DOCUMENTED, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -8384,8 +8384,8 @@
       "title": "REASSESSMENT_COMPLETED",
       "description": "Authenticated transactional command integration: REASSESSMENT_COMPLETED, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -8415,8 +8415,8 @@
       "title": "ESCALATION_RAISED",
       "description": "Authenticated transactional command integration: ESCALATION_RAISED, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -8446,8 +8446,8 @@
       "title": "ESCALATION_ACKNOWLEDGED",
       "description": "Authenticated transactional command integration: ESCALATION_ACKNOWLEDGED, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -8477,8 +8477,8 @@
       "title": "ESCALATION_RESOLVED",
       "description": "Authenticated transactional command integration: ESCALATION_RESOLVED, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -8508,8 +8508,8 @@
       "title": "PRIORITY_EVIDENCE_LINK",
       "description": "Authenticated transactional command integration: PRIORITY_EVIDENCE_LINK, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -8539,8 +8539,8 @@
       "title": "CLINICIAN_ASSIGNMENT",
       "description": "Authenticated transactional command integration: CLINICIAN_ASSIGNMENT, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -8570,8 +8570,8 @@
       "title": "CLINICIAN_REASSIGNMENT",
       "description": "Authenticated transactional command integration: CLINICIAN_REASSIGNMENT, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -8601,8 +8601,8 @@
       "title": "HANDOVER_REQUEST",
       "description": "Authenticated transactional command integration: HANDOVER_REQUEST, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -8632,8 +8632,8 @@
       "title": "HANDOVER_ACCEPT",
       "description": "Authenticated transactional command integration: HANDOVER_ACCEPT, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -8663,8 +8663,8 @@
       "title": "HANDOVER_REJECT",
       "description": "Authenticated transactional command integration: HANDOVER_REJECT, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -8694,8 +8694,8 @@
       "title": "HANDOVER_NOTE",
       "description": "Authenticated transactional command integration: HANDOVER_NOTE, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -8725,8 +8725,8 @@
       "title": "RECEIVER_ACKNOWLEDGEMENT",
       "description": "Authenticated transactional command integration: RECEIVER_ACKNOWLEDGEMENT, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -8756,8 +8756,8 @@
       "title": "HANDOVER_FINALIZED",
       "description": "Authenticated transactional command integration: HANDOVER_FINALIZED, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -8787,8 +8787,8 @@
       "title": "TRIAGE_CLOSED",
       "description": "Authenticated transactional command integration: TRIAGE_CLOSED, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -8818,8 +8818,8 @@
       "title": "HANDOVER_DESTINATION",
       "description": "Authenticated transactional command integration: HANDOVER_DESTINATION, with optimistic revision, command replay, audit/outbox and patient-scoped aggregate verification under a synthetic atomic store.",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedFeatureBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedFeatureBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -8849,8 +8849,8 @@
       "title": "CASE_SUMMARY",
       "description": "Authorized bounded patient-scoped aggregate read projection: CASE_SUMMARY; protected read transaction, no cross-patient existence disclosure (synthetic store).",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedReadGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedReadBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedReadGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedReadBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -8880,8 +8880,8 @@
       "title": "FACILITY_QUEUE",
       "description": "Authorized bounded patient-scoped aggregate read projection: FACILITY_QUEUE; protected read transaction, no cross-patient existence disclosure (synthetic store).",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedReadGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedReadBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedReadGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedReadBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -8911,8 +8911,8 @@
       "title": "STATION_QUEUE",
       "description": "Authorized bounded patient-scoped aggregate read projection: STATION_QUEUE; protected read transaction, no cross-patient existence disclosure (synthetic store).",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedReadGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedReadBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedReadGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedReadBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -8942,8 +8942,8 @@
       "title": "PENDING_HANDOVERS",
       "description": "Authorized bounded patient-scoped aggregate read projection: PENDING_HANDOVERS; protected read transaction, no cross-patient existence disclosure (synthetic store).",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedReadGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedReadBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedReadGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedReadBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -8973,8 +8973,8 @@
       "title": "MANUAL_ESCALATIONS",
       "description": "Authorized bounded patient-scoped aggregate read projection: MANUAL_ESCALATIONS; protected read transaction, no cross-patient existence disclosure (synthetic store).",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedReadGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedReadBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedReadGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedReadBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -9004,8 +9004,8 @@
       "title": "PENDING_REASSESSMENTS",
       "description": "Authorized bounded patient-scoped aggregate read projection: PENDING_REASSESSMENTS; protected read transaction, no cross-patient existence disclosure (synthetic store).",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedReadGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedReadBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedReadGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedReadBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -9035,8 +9035,8 @@
       "title": "SAFETY_HOLDS",
       "description": "Authorized bounded patient-scoped aggregate read projection: SAFETY_HOLDS; protected read transaction, no cross-patient existence disclosure (synthetic store).",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedReadGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedReadBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedReadGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedReadBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -9066,8 +9066,8 @@
       "title": "CLINICIAN_WORKLIST",
       "description": "Authorized bounded patient-scoped aggregate read projection: CLINICIAN_WORKLIST; protected read transaction, no cross-patient existence disclosure (synthetic store).",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedReadGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedReadBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedReadGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedReadBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -9097,8 +9097,8 @@
       "title": "ARRIVALS_SINCE",
       "description": "Authorized bounded patient-scoped aggregate read projection: ARRIVALS_SINCE; protected read transaction, no cross-patient existence disclosure (synthetic store).",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedReadGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedReadBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedReadGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedReadBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -9128,8 +9128,8 @@
       "title": "CASE_HISTORY",
       "description": "Authorized bounded patient-scoped aggregate read projection: CASE_HISTORY; protected read transaction, no cross-patient existence disclosure (synthetic store).",
       "files": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedReadGateway.java",
-        "services/clinical-core/src/test/java/org/synqoria/triage/TriageAuthenticatedReadBatchesTest.java"
+        "services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedReadGateway.java",
+        "services/clinical-core/src/test/java/org/medicuria/triage/TriageAuthenticatedReadBatchesTest.java"
       ],
       "evidence": [
         "evidence/v530/individual-60-execution.json",
@@ -10627,7 +10627,7 @@
       "status": "implemented_and_tested_internal",
       "scope": "Versioned OpenAPI parity for M03 authorized case and bounded history reads",
       "code": [
-        "contracts/openapi/synqoria-m03-triage-restricted-v1.yaml"
+        "contracts/openapi/medicuria-m03-triage-restricted-v1.yaml"
       ],
       "evidence": [
         "tests/test_triage_v570_read_contract.py",
@@ -12422,7 +12422,7 @@
   "next_batch": "P06-B0392",
   "release_status": "NOT_CERTIFIED",
   "merge_provenance": {
-    "source": "SYNQORIA_v0.29.0_cumulative.zip",
+    "source": "MEDICURIA_v0.29.0_cumulative.zip",
     "sha256": "06a0df9ecd84d4d9be40faf8f71d94a34d06ebc5b3dfe6599cbbeddb21014457",
     "manifest_entries_verified": 1085,
     "inherited_v29_batches": 3,

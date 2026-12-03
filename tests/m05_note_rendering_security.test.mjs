@@ -49,7 +49,7 @@ test("M05 note, diagnosis and read-workspace components bind clinical text only 
 
 test("the note BFF re-validates and re-serialises upstream note JSON (no pass-through of unexpected fields or markup-bearing keys)",()=>{
  const cell=readFileSync("apps/web/lib/longitudinal-cell.mjs","utf8");
- assert.match(cell,/const validNote=n=>keys\(n,\["id","status","author","title","body","confidential","sections"\]\)/);
+ assert.match(cell,/const validNote=n=>keys\(n,\["id","status","author","title","body","confidential","signer","signedAt","cosignPending","sections"\]\)/);
  assert.match(cell,/noteStatuses=new Set\(\["DRAFT","REVIEW","READY","SIGNED","AMENDED","ENTERED_IN_ERROR"\]\)/);
 });
 

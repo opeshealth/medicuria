@@ -8,10 +8,10 @@ const BASE={
  "Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff",
  "Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'"
 };
-const flow="__Host-synqoria-oidc-flow=v1."+("A".repeat(43))+"."+("B".repeat(43))+"."+("C".repeat(43));
-const sess="__Host-synqoria-session="+("Z".repeat(43));
-const clearFlow="__Host-synqoria-oidc-flow=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict";
-const clearSession="__Host-synqoria-session=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict";
+const flow="__Host-medicuria-oidc-flow=v1."+("A".repeat(43))+"."+("B".repeat(43))+"."+("C".repeat(43));
+const sess="__Host-medicuria-session="+("Z".repeat(43));
+const clearFlow="__Host-medicuria-oidc-flow=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict";
+const clearSession="__Host-medicuria-session=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict";
 function sample(operation,status,changes={}){
  const h=new Headers({...BASE,...changes});
  if(status===303&&operation==="start"){
@@ -61,7 +61,7 @@ test("B0088 host-only Secure HttpOnly SameSite and required cookie expiry",()=>{
   refuse(new Response(null,{status:303,headers:h}),"callback");
  }
  const bad=sample("logout",204);
- bad.headers.set("Set-Cookie","__Host-synqoria-session=; Path=/; Max-Age=600; Secure; HttpOnly; SameSite=Strict");
+ bad.headers.set("Set-Cookie","__Host-medicuria-session=; Path=/; Max-Age=600; Secure; HttpOnly; SameSite=Strict");
  refuse(bad,"logout");
 });
 test("B0089 sensitive responses reject permissive CORS, cache and missing headers",()=>{

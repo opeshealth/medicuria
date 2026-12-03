@@ -1,0 +1,603 @@
+openapi: 3.1.0
+info:
+  title: Medicuria M35 integrations API
+  version: 1.1.0
+  description: >
+    Authenticated hospital-cell scoped management contracts. All authority evidence
+    is independently issued. No institutional clinical or legal certification is
+    claimed by this engineering contract.
+servers:
+  - url: https://integrations.example.invalid
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    Idempotency:
+      description: A scoped command UUID. Reusing it with the same actor, command and payload replays the committed response. A different command or payload conflicts.
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: {type: string, format: uuid}
+  schemas:
+    CommandReply:
+      type: object
+      required: [id, status, version]
+      properties:
+        id: {type: string, format: uuid}
+        status: {type: string}
+        version: {type: integer, minimum: 1}
+    Partner:
+      type: object
+      required: [partnerCode, partnerType]
+      properties:
+        partnerCode: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,63}$'}
+        partnerType: {type: string, enum: [HOSPITAL, LABORATORY, PAYER, GOVERNMENT, VENDOR]}
+    ApiProduct:
+      type: object
+      required: [apiCode, apiVersion, contractSha256]
+      properties:
+        apiCode: {type: string}
+        apiVersion: {type: string}
+        contractSha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+    DeveloperApp:
+      type: object
+      required: [partnerId, apiProductId, appCode]
+      properties:
+        partnerId: {type: string, format: uuid}
+        apiProductId: {type: string, format: uuid}
+        appCode: {type: string}
+    Mapping:
+      type: object
+      required: [mapCode, mapVersion, contractSha256, sourceSystem, targetSystem]
+      properties:
+        mapCode: {type: string}
+        mapVersion: {type: string}
+        contractSha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+        sourceSystem: {type: string}
+        targetSystem: {type: string}
+    TrustedMessage:
+      type: object
+      required: [partnerId, externalEventId, eventType, payloadSha256, sourceProofId]
+      properties:
+        partnerId: {type: string, format: uuid}
+        externalEventId: {type: string, format: uuid}
+        eventType: {type: string}
+        payloadSha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+        sourceProofId: {type: string, format: uuid}
+    Replay:
+      type: object
+      required: [messageId, reasonCode]
+      properties:
+        messageId: {type: string, format: uuid}
+        reasonCode: {type: string}
+    Version:
+      type: object
+      required: [expectedVersion]
+      properties:
+        expectedVersion: {type: integer, minimum: 1}
+        proofId: {type: [string, 'null'], format: uuid}
+    Decision:
+      type: object
+      required: [expectedVersion, approve]
+      properties:
+        expectedVersion: {type: integer, minimum: 1}
+        approve: {type: boolean}
+    EventType:
+      type: object
+      required: [eventType, direction]
+      properties:
+        eventType: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,63}$'}
+        direction: {type: string, enum: [INBOUND, OUTBOUND]}
+        mappingVersionId: {type: [string, 'null'], format: uuid}
+        adapterCode: {type: [string, 'null'], pattern: '^[A-Z][A-Z0-9_]{1,63}$'}
+    Dispatch:
+      type: object
+      required: [replayId]
+      properties:
+        replayId: {type: string, format: uuid}
+    ScheduleRequest:
+      type: object
+      required: [replayId]
+      properties:
+        replayId: {type: string, format: uuid}
+        deadlineSeconds:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 86400
+          description: Uses the configured retry window when omitted or null. The initial configuration uses 3600 seconds.
+    RunRequest:
+      type: [object, 'null']
+      properties:
+        limit: {type: [integer, 'null'], minimum: 1, maximum: 50, default: 10}
+    DeadLetterDecision:
+      type: object
+      required: [expectedVersion, resolution]
+      properties:
+        expectedVersion: {type: integer, minimum: 1}
+        resolution: {type: string, enum: [DISCARDED, REPLAY_RECOMMENDED]}
+    DeliveryOutcome:
+      type: string
+      enum: [DELIVERED, NOT_CONFIGURED, TRANSIENT_FAILURE, PERMANENT_FAILURE]
+    DispatchReply:
+      allOf:
+        - $ref: '#/components/schemas/CommandReply'
+        - type: object
+          required: [attemptNo, deadLettered]
+          properties:
+            status: {$ref: '#/components/schemas/DeliveryOutcome'}
+            attemptNo: {type: integer, minimum: 1, maximum: 3}
+            deadLettered: {type: boolean}
+            deadLetterId: {type: string, format: uuid}
+    DeliveryRun:
+      type: object
+      required: [runId, claimed, results]
+      properties:
+        runId: {type: string, format: uuid}
+        claimed: {type: integer, minimum: 0, maximum: 50}
+        results:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            required: [scheduleId, replayId, result]
+            properties:
+              scheduleId: {type: string, format: uuid}
+              replayId: {type: string, format: uuid}
+              result: {type: string, enum: [PENDING, COMPLETED, DEAD_LETTERED, BLOCKED, EXPIRED, LEASE_LOST, ERROR]}
+              detail: {type: string, description: Reason for a refused or expired attempt or a processing error.}
+              attemptNo: {type: integer, minimum: 1, maximum: 3}
+              outcome: {$ref: '#/components/schemas/DeliveryOutcome'}
+              nextAttemptAt: {type: string, format: date-time}
+              deadLetterId: {type: string, format: uuid}
+    IntegrationError:
+      type: object
+      required: [error]
+      properties:
+        error: {type: string}
+  responses:
+    BadRequest:
+      description: Malformed JSON, UUID or value type.
+    Unauthorized:
+      description: Missing or invalid bearer token, invalid identity or expired workforce grant.
+    Forbidden:
+      description: Invalid workforce grant, missing permission or required independent reviewer.
+    NotFound:
+      description: The requested record is unavailable in the authorized hospital and facility.
+    Conflict:
+      description: A version, command identity, workflow state, proof or database integrity check conflicts.
+      content:
+        application/json: {schema: {$ref: '#/components/schemas/IntegrationError'}}
+    InvalidInput:
+      description: Invalid domain value or missing or malformed required Idempotency-Key.
+      content:
+        application/json: {schema: {$ref: '#/components/schemas/IntegrationError'}}
+    Unavailable:
+      description: The database or its restricted runtime role is unavailable.
+      content:
+        application/json: {schema: {$ref: '#/components/schemas/IntegrationError'}}
+paths:
+  /api/v1/integrations/{collection}:
+    get:
+      operationId: listIntegrationGovernance
+      parameters:
+        - name: collection
+          in: path
+          required: true
+          schema: {type: string}
+        - name: limit
+          in: query
+          required: false
+          schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+      responses:
+        '200':
+          description: Authorized scoped records
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '409': {description: Conflict, stale version, or external proof missing}
+  /api/v1/integrations/partners:
+    post:
+      operationId: createPartner
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Partner'
+      responses:
+        '201':
+          description: Authorized scoped state change or review
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '409': {description: Conflict, stale version, or external proof missing}
+  /api/v1/integrations/partners/{id}/{action}:
+    post:
+      operationId: transitionPartner
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: action
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[a-z-]+$'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Version'
+      responses:
+        '200':
+          description: Authorized scoped state change or review
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '409': {description: Conflict, stale version, or external proof missing}
+  /api/v1/integrations/api_products:
+    post:
+      operationId: createApiProduct
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApiProduct'
+      responses:
+        '201':
+          description: Authorized scoped state change or review
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '409': {description: Conflict, stale version, or external proof missing}
+  /api/v1/integrations/api_products/{id}/publish:
+    post:
+      operationId: publishApiProduct
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Version'
+      responses:
+        '200':
+          description: Authorized scoped state change or review
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '409': {description: Conflict, stale version, or external proof missing}
+  /api/v1/integrations/developer_apps:
+    post:
+      operationId: requestDeveloperApplication
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeveloperApp'
+      responses:
+        '201':
+          description: Authorized scoped state change or review
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '409': {description: Conflict, stale version, or external proof missing}
+  /api/v1/integrations/developer_apps/{id}/{action}:
+    post:
+      operationId: reviewDeveloperApplication
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: action
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[a-z-]+$'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Version'
+      responses:
+        '200':
+          description: Authorized scoped state change or review
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '409': {description: Conflict, stale version, or external proof missing}
+  /api/v1/integrations/mapping_versions:
+    post:
+      operationId: proposeMapping
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Mapping'
+      responses:
+        '201':
+          description: Authorized scoped state change or review
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '409': {description: Conflict, stale version, or external proof missing}
+  /api/v1/integrations/mapping_versions/{id}/{action}:
+    post:
+      operationId: reviewMapping
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: action
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[a-z-]+$'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Version'
+      responses:
+        '200':
+          description: Authorized scoped state change or review
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '409': {description: Conflict, stale version, or external proof missing}
+  /api/v1/integrations/messages/ingest:
+    post:
+      operationId: ingestTrustedSourceMetadata
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrustedMessage'
+      responses:
+        '201':
+          description: Authorized scoped state change or review
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '409': {description: Conflict, stale version, or external proof missing}
+  /api/v1/integrations/messages/{id}/review:
+    post:
+      operationId: reviewQuarantinedMessage
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Version'
+      responses:
+        '200':
+          description: Authorized scoped state change or review
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '409': {description: Conflict, stale version, or external proof missing}
+  /api/v1/integrations/replay_requests:
+    post:
+      operationId: requestReplayReview
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Replay'
+      responses:
+        '201':
+          description: Authorized scoped state change or review
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '409': {description: Conflict, stale version, or external proof missing}
+  /api/v1/integrations/replay_requests/{id}/review:
+    post:
+      operationId: reviewReplayWithoutDispatch
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Decision'
+      responses:
+        '200':
+          description: Authorized scoped state change or review
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '409': {description: Conflict, stale version, or external proof missing}
+  /api/v1/integrations/event_types:
+    post:
+      operationId: createEventType
+      summary: Register an event type for review
+      description: >-
+        Creates a DRAFT in the authorized facility. An optional mapping must exist in that facility.
+      x-permission: m35:event_type_create
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EventType'}
+      responses:
+        '201':
+          description: Draft event type, version 1.
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/CommandReply'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/InvalidInput'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/integrations/event_types/{id}/{action}:
+    post:
+      operationId: transitionEventType
+      summary: Activate or retire an event type
+      description: >-
+        A reviewer independent of the creator can activate a draft or retire an active type at its expected version. Activation requires approval of any linked mapping.
+      x-permission: m35:event_type_activate
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: action
+          in: path
+          required: true
+          schema: {type: string, enum: [activate, retire]}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Version'}
+      responses:
+        '200':
+          description: Updated ACTIVE or RETIRED event type and its new version.
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/CommandReply'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/InvalidInput'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/integrations/deliveries/dispatch:
+    post:
+      operationId: dispatchIntegrationReplay
+      summary: Record a delivery attempt for an approved replay
+      description: >-
+        Rechecks source proof, partner, event registration and mapping before calling the adapter. A pending schedule, existing delivery or dead letter blocks manual dispatch. Only a validated partner acknowledgement yields DELIVERED.
+      x-permission: m35:replay_dispatch
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Dispatch'}
+      responses:
+        '201':
+          description: Recorded attempt. A missing adapter produces NOT_CONFIGURED and a permanent failure or the third unsuccessful attempt opens a dead letter.
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/DispatchReply'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/InvalidInput'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/integrations/deliveries/schedule:
+    post:
+      operationId: scheduleIntegrationDelivery
+      summary: Schedule bounded retries for a replay
+      description: >-
+        An approved replay with current delivery prerequisites can acquire one schedule before its first attempted delivery. It is due immediately. Workers apply a deadline and backoff between attempts.
+      x-permission: m35:replay_dispatch
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ScheduleRequest'}
+      responses:
+        '201':
+          description: PENDING schedule, version 1.
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/CommandReply'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/InvalidInput'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/integrations/deliveries/run-due:
+    post:
+      operationId: runDueIntegrationDeliveries
+      summary: Lease and process due schedules
+      description: >-
+        Each call creates a worker run. The worker claims due schedules within the caller scope and records outcomes only while its lease fence is current. An HTTP success can include blocked, expired or failed schedules. A later tick can reclaim an expired lease.
+      x-permission: m35:delivery_worker
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RunRequest'}
+      responses:
+        '200':
+          description: Run identity, claim count and per-schedule outcomes. An empty results array is valid.
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/DeliveryRun'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/InvalidInput'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/integrations/dead_letters/{id}/resolve:
+    post:
+      operationId: resolveIntegrationDeadLetter
+      summary: Resolve an open dead letter
+      description: >-
+        A reviewer independent of the dead-letter creator records a resolution at the expected version. A replay recommendation records the decision only.
+      x-permission: m35:dead_letter_resolve
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DeadLetterDecision'}
+      responses:
+        '200':
+          description: RESOLVED dead letter and its new version.
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/CommandReply'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/InvalidInput'}
+        '503': {$ref: '#/components/responses/Unavailable'}

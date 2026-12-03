@@ -1,8 +1,8 @@
 {
   "id": "P07-B0152",
   "title": "Legal hold and minimum retention guard for clinical event evidence purges",
-  "source": "services/clinical-core/src/main/java/org/synqoria/longitudinal/inboxops/InboxEvidenceRetentionFence.java",
-  "test": "services/clinical-core/src/test/java/org/synqoria/longitudinal/inboxops/InboxEvidenceRetentionFenceTest.java",
+  "source": "services/clinical-core/src/main/java/org/medicuria/longitudinal/inboxops/InboxEvidenceRetentionFence.java",
+  "test": "services/clinical-core/src/test/java/org/medicuria/longitudinal/inboxops/InboxEvidenceRetentionFenceTest.java",
   "evidence": "evidence/v067/P07-B0152.log",
   "exit_code": 0,
   "focused_assertions": 5,

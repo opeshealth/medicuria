@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "synqoria.operations-staff-header.v1",
+  "schemaVersion": "former-product.operations-staff-header.v1",
   "date": "2026-11-29",
   "scope": "Presentation-only existing OperationsWorkbench header; controlled real React/Chrome fixture, no live services/auth/records",
   "baseHead": "ebb790ff2e128738d9c42fa05370d40521063c66",
@@ -23,7 +23,7 @@
   },
   "baseline": {
     "componentWorkingTreeSha256": "62b7aacb083916034b1396468791f8ba2242b9a8e96ff0a16b2d98e99874e454",
-    "command": "SYNQORIA_OPERATIONS_HEADER_BASELINE=1 SYNQORIA_OPERATIONS_HEADER_OUTPUT=<private-temp>/baseline.json node tests/operations_workbench_editability.browser.mjs",
+    "command": "former-product_OPERATIONS_HEADER_BASELINE=1 former-product_OPERATIONS_HEADER_OUTPUT=<private-temp>/baseline.json node tests/operations_workbench_editability.browser.mjs",
     "exitCode": 1,
     "expectedFailure": "EXPECTED_BASELINE_VISIBLE_TECHNICAL_AND_DUPLICATE_HEADER",
     "cases": [
@@ -162,7 +162,7 @@
     "Only unused wb.canonical removed from EN/FR and its exact review entry; two changed guidance entries remain pending."
   ],
   "final": {
-    "browserCommand": "PLAYWRIGHT_CORE_PATH=C:/synqoria/node_modules/playwright-core CHROME_PATH=<installed Chrome> SYNQORIA_OPERATIONS_HEADER_OUTPUT=<private-temp>/after.json node tests/operations_workbench_editability.browser.mjs",
+    "browserCommand": "PLAYWRIGHT_CORE_PATH=C:/former-product/node_modules/playwright-core CHROME_PATH=<installed Chrome> former-product_OPERATIONS_HEADER_OUTPUT=<private-temp>/after.json node tests/operations_workbench_editability.browser.mjs",
     "browserExitCode": 0,
     "assertionGroups": 34,
     "syntheticPosts": 30,

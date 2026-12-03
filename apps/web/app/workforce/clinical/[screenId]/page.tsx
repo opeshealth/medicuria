@@ -1,3 +1,6 @@
+import {cookies} from "next/headers";
+import {OPS_COOKIE} from "../../../../lib/operations-auth";
+import {STAFF_TICKET_COOKIE} from "../../../../lib/opaque-staff-session.mjs";
 import {notFound,redirect} from "next/navigation";
 import {requestLanguage} from "../../../../lib/app-shell/request-language";
 import ClinicalReadWorkspace from "../ClinicalReadWorkspace";
@@ -69,6 +72,9 @@ import {MaintenancePanel} from "../../../../components/maintenance/MaintenancePa
 import {MortuaryWorkbench} from "../../../../components/MortuaryWorkbench";
 import {TemplateDesigner} from "../../../../components/m31/TemplateDesigner";
 import {TemplatePreview} from "../../../../components/m31/TemplatePreview";
+import {DocumentArchive} from "../../../../components/m31/DocumentArchive";
+import {DocumentContentPanel} from "../../../../components/m31/DocumentContentPanel";
+import {DocumentSigningPanel} from "../../../../components/m31/DocumentSigningPanel";
 import {M29Hierarchy} from "../../../../components/m29/M29Hierarchy";
 import {M29ImpactScreen} from "../../../../components/m29/M29Impact";
 import {PrivacyWorkbench,type Screen as PrivacyScreen} from "../../../../components/privacy/PrivacyWorkbench";
@@ -111,8 +117,42 @@ const moduleNames:Record<string,string>={
  ...Object.fromEntries(modules.module_register.map(m=>[m.id,m.name_and_owned_records.split(";")[0]]))
 };
 
+import StatusBoard from "../../../../components/offline/StatusBoard";
+import Queue from "../../../../components/offline/Queue";
+import Conflicts from "../../../../components/offline/Conflicts";
+import Transfers from "../../../../components/offline/Transfers";
+import History from "../../../../components/offline/History";
+import Fleet from "../../../../components/fleet/Fleet";
+import Provisioning from "../../../../components/fleet/Provisioning";
+import Qualification from "../../../../components/fleet/Qualification";
+import Releases from "../../../../components/fleet/Releases";
+import Migration from "../../../../components/fleet/Migration";
+import Health from "../../../../components/reliability/Health";
+import Incidents from "../../../../components/reliability/Incidents";
+import Backups from "../../../../components/reliability/Backups";
+import Recovery from "../../../../components/reliability/Recovery";
+import Validation from "../../../../components/reliability/Validation";
+import Telemetry from "../../../../components/reliability/Telemetry";
+import {M33Workstation} from "../../../../components/m33/M33Workstation";
+
 // Existing module owners' screen components, not newly generated copies.
 const sourceScreenComponents={
+ "M38-S01":StatusBoard,
+ "M38-S02":Queue,
+ "M38-S03":Conflicts,
+ "M38-S04":Transfers,
+ "M38-S05":History,
+ "M39-S01":Fleet,
+ "M39-S02":Provisioning,
+ "M39-S03":Qualification,
+ "M39-S04":Releases,
+ "M39-S05":Migration,
+ "M40-S01":Health,
+ "M40-S02":Incidents,
+ "M40-S03":Backups,
+ "M40-S04":Recovery,
+ "M40-S05":Validation,
+ "M40-S06":Telemetry,
  "M24-S01":Directory,"M24-S02":Employment,"M24-S03":Roster,
  "M24-S04":Attendance,"M24-S05":Preparation,"M24-S06":Approval,
  "M26-S01":Worklist,"M26-S02":Orders,"M26-S03":Production,"M26-S04":Delivery,
@@ -124,7 +164,7 @@ if(allScreens.length!==261||new Set(allScreens.map(s=>s.id)).size!==261)throw ne
 export function generateStaticParams(){return allScreens.map(s=>({screenId:s.id}));}
 export async function generateMetadata({params}:{params:Promise<{screenId:string}>}){
  const {screenId}=await params;const screen=allScreens.find(s=>s.id===screenId);
- return {title:screen?screenId+" · "+screen.name+" · SYNQORIA":"SYNQORIA"};
+ return {title:screen?screenId+" · "+screen.name+" · Medicuria":"Medicuria"};
 }
 export default async function OperationalScreen({params}:{params:Promise<{screenId:string}>}){
  const {screenId}=await params;
@@ -179,6 +219,7 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  if(ordinary){const ExistingScreen=ordinary;return <ExistingScreen/>;}
  if(screenId==="M28-S02")return <Analytics domain="CLINICAL"/>;
  if(screenId==="M28-S03")return <Analytics domain="FINANCIAL"/>;
+ if(screen.module==="M33")return <M33Workstation screen={screenId}/>;
  if(screen.module==="M32")return <PrivacyWorkbench screen={screenId as PrivacyScreen}/>;
  if(screen.module==="M34")return <AuditWorkbench screen={screenId as AuditScreen}/>;
  // M37: live delivery inbox, detail/ack, templates and consent, failures and escalation through the allow-listed operations proxy.
@@ -189,6 +230,8 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
   // M31-S02/S03: template designer and desktop/mobile/print preview; digests and storage references are server-derived.
   if(screenId==="M31-S02")return <TemplateDesigner name={opsScreen.name} nameFr={opsScreen.nameFr}/>;
   if(screenId==="M31-S03")return <TemplatePreview name={opsScreen.name} nameFr={opsScreen.nameFr}/>;
+  // M31-S06: archive and authorized print of the stored signed rendition (server-authorized, recorded with the release).
+  if(screenId==="M31-S06")return <DocumentArchive name={opsScreen.name} nameFr={opsScreen.nameFr}/>;
   // M29-S01/S04 are dedicated hierarchy and dependency-impact screens on the canonical routes.
   if(screenId==="M29-S01")return <M29Hierarchy name={opsScreen.name} nameFr={opsScreen.nameFr}/>;
   if(screenId==="M29-S04")return <M29ImpactScreen name={opsScreen.name} nameFr={opsScreen.nameFr}/>;
@@ -196,6 +239,10 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
    moduleId={operationsModule.id} screenId={opsScreen.id}
    name={opsScreen.name} nameFr={opsScreen.nameFr}
    action={opsScreen.primaryAction} inputGroups={opsScreen.dataInputGroups}>{operationsModule.id==="M25"&&<TransportBoardPanel screenId={opsScreen.id}/>}</OperationsWorkbench>;
+  // M31-S04: the shared workbench creates the document; this panel stores the content that is later signed and printed.
+  if(screenId==="M31-S04")return <>{workbench}<DocumentContentPanel/></>;
+  // M31-S05: the workbench keeps the record and its evidence; signing and amending use the stored document only.
+  if(screenId==="M31-S05")return <>{workbench}<DocumentSigningPanel/></>;
   // M23 only: read-only preventive-maintenance views on the existing M23-S01/S03/S05 screens (no new route).
   // M25 only: read-only dispatch board / trip timeline on the existing M25-S01/S03/S04/S05 screens (no new route).
   if(operationsModule.id==="M25")return <div className={transportStyles.workspace}>{workbench}</div>;
@@ -209,6 +256,12 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
 
  // SYNQ-OPS-001 source-integrated slices only. Never mutate clinical
  // acceptance or invent missing emergency / patient-registration APIs.
+ if(screenId==="G-S07"){
+  const jar=await cookies();
+  return <SharedOps001Workspace screenId={screenId} sessions={{
+   staff:jar.has(STAFF_TICKET_COOKIE),operations:jar.has(OPS_COOKIE.token)
+  }}/>;
+ }
  if(ops001.has(screenId))
   return <SharedOps001Workspace screenId={screenId as Ops001Screen}/>;
 

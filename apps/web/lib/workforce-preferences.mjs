@@ -1,5 +1,5 @@
 /** Non-clinical appearance settings. No identifiers, PHI, sessions or permission grants. */
-export const PREFERENCE_KEY="synqoria.ui.preferences.v1";
+export const PREFERENCE_KEY="medicuria.ui.preferences.v1";
 const defaults=Object.freeze({language:"en",timeFormat:"24h",density:"comfortable",contrast:"standard",motion:"system"});
 const accepted={
  language:new Set(["en","fr"]),

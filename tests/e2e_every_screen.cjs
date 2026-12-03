@@ -10,15 +10,15 @@ if (process.argv.includes("--installed-desktop") || process.env.E2E_INSTALLED_DE
 // Workflow evidence: every *.json under E2E_WORKFLOW_EVIDENCE, each {"results":[{"id","status","screens":["M01-S02"]}]}. Status must be PASS on every entry naming a screen, in every language.
 // Entries without "screens" (tests/e2e_synthetic_browser.cjs summary.json) are mapped by flow id in FLOW_SCREENS below. Workflow authors should emit "screens".
 // Usage: node tests/e2e_every_screen.cjs [--modules M01,M02] [--limit N] [--report-only]   (--report-only always exits 0 when the run completed; fail rows stay in the table)
-// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, SYNQORIA_SYNTHETIC_WEB_PORT (13443), SYNQORIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT (artifact directory).
+// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, MEDICURIA_SYNTHETIC_WEB_PORT (13443), MEDICURIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT (artifact directory).
 const fs = require("node:fs");
 const path = require("node:path");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
 const { revealAccount } = require("../deploy/synthetic/e2e/reveal-account.cjs");
 
 const ROOT = path.join(__dirname, "..");
-const WEB_PORT = process.env.SYNQORIA_SYNTHETIC_WEB_PORT || "13443";
-const OIDC_PORT = process.env.SYNQORIA_SYNTHETIC_OIDC_PORT || "13444";
+const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
+const OIDC_PORT = process.env.MEDICURIA_SYNTHETIC_OIDC_PORT || "13444";
 const WEB = `https://web-synthetic.test:${WEB_PORT}`;
 const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const OUT = process.env.E2E_OUT || path.join(process.cwd(), "e2e-every-screen-results");
@@ -36,7 +36,7 @@ for (const line of fs.readFileSync(path.join(ROOT, "deploy/synthetic/init/person
 }
 // The overlay configures these services inside their containers. Only a supplied runtime inventory establishes that a service was stopped.
 const governedServices = { M24: "hr-payroll-core", M26: "nutrition-core" };
-const serviceInventory = process.env.SYNQORIA_E2E_RUNNING_SERVICES;
+const serviceInventory = process.env.MEDICURIA_E2E_RUNNING_SERVICES;
 const runningServices = serviceInventory === undefined ? null : new Set(serviceInventory.split(/\s+/).filter(Boolean));
 // Only these English/French phrases and the stable class identify the UnintegratedScreen placeholder.
 const UNINTEGRATED_TEXT = ["Route mounted · domain backend not integrated", "Page accessible · service métier non intégré"];
@@ -90,8 +90,12 @@ async function signIn(context, persona) {
 async function loadScreen(context, screen, persona, route) {
   const page = await context.newPage();
   const apiResponses = [];
+  let operationsLogoutStatus = null;
   page.on("response", async response => {
     const url = new URL(response.url());
+    if (url.origin === WEB && url.pathname === "/api/operations/auth/logout" && response.request().method() === "POST") {
+      operationsLogoutStatus = response.status();
+    }
     if (url.origin === WEB && url.pathname.startsWith("/api/") && !url.pathname.startsWith("/api/operations/auth/")) {
       let code = "";
       if (response.status() >= 500) { try { const body = await response.json(); code = body.error || body.code || ""; } catch { code = ""; } }
@@ -114,6 +118,12 @@ async function loadScreen(context, screen, persona, route) {
     }, UNINTEGRATED_TEXT);
     if (unintegrated) return ["fail", "UnintegratedScreen"];
     if (text.length < 20) return ["fail", `empty body (${text.length} chars)`];
+    if (screen.id === "G-S07") {
+      const cookieRemains = (await context.cookies(WEB)).some(cookie => cookie.name === "__Host-synq_ops_access");
+      const session = await context.request.get(WEB + "/api/operations/auth/verified-session");
+      if (operationsLogoutStatus !== 200 || cookieRemains || session.status() !== 401)
+        return ["fail", "Operations sign-out, browser cookie removal, or signed-out refusal was unconfirmed"];
+    }
     const refused = apiResponses.filter(r => r.code === "module_not_authorized");
     if (refused.length) return ["off", `module_not_authorized: ${[...new Set(refused.map(r => r.path))].slice(0, 3).join(", ")}`];
     const service = governedServices[screen.module];
@@ -153,10 +163,12 @@ function report() {
     const persona = primary.get(screen.module);
     const route = routes.get(screen.id) || `/workforce/clinical/${screen.id}`;
     if (!persona) { record(screen.id, screen.module, "-", route, "fail", "no persona for module"); continue; }
-    let context = contexts.get(persona);
+    // The session-lock workstation signs out this browser. Give it its own real sign-in.
+    const contextKey = screen.id === "G-S07" ? screen.id : persona;
+    let context = contexts.get(contextKey);
     if (!context) {
       context = await browser.newContext({ ignoreHTTPSErrors: true, locale: "en-CA" });
-      try { await signIn(context, persona); contexts.set(persona, context); }
+      try { await signIn(context, persona); contexts.set(contextKey, context); }
       catch (e) { record(screen.id, screen.module, persona, route, "fail", "sign-in failed: " + String(e.message).split("\n")[0].slice(0, 160)); await context.close(); continue; }
     }
     const [status, detail] = finalStatus(screen.id, ...(await loadScreen(context, screen, persona, route)));

@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0051: authoritative public-origin and browser intent guard.
+ * Medicuria P03-B0051: authoritative public-origin and browser intent guard.
  *
  * Reverse proxy must supply the canonical, non-user-overridable request.url
  * and Host; never substitute X-Forwarded-Host from an untrusted request.

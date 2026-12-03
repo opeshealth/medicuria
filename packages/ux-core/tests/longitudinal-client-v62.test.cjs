@@ -8,7 +8,7 @@ const original={id:U(9),code:'local:pulse',value:'80',unit:'/min',measuredAt:'20
 const updated={...original,id:U(10),value:'81',measuredAt:'2026-10-31T10:02:00Z',status:'CAPTURED',replaces:U(9)};
 const goodLineage={lineage:[original,updated]};
 const response=(value,status=200)=>({status,headers:{get:k=>k==='Cache-Control'?'no-store, private':k==='Content-Type'?'application/json; charset=utf-8':null},json:async()=>value});
-const fixture=(fetch)=>longitudinalClient('https://synqoria.example/',{online:()=>true,token:async()=> 'VERIFIED_SYNTHETIC_SESSION_TOKEN_1234',fetch});
+const fixture=(fetch)=>longitudinalClient('https://medicuria.example/',{online:()=>true,token:async()=> 'VERIFIED_SYNTHETIC_SESSION_TOKEN_1234',fetch});
 test('B0091: note index hides free text and requires exact bounded fields',()=>{
  assert.equal(clinicalNoteIndex(goodIndex).notes.length,1);
  assert.throws(()=>clinicalNoteIndex({...goodIndex,patientName:'injected'}));
@@ -27,7 +27,7 @@ test('B0091: authorized scoped note index GET requires no-store and no client sc
  let sent;const c=fixture(async(url,opts)=>{sent={url,opts};return response(goodIndex);});
  const v=await c.noteIndex(scope,undefined,10);assert.equal(v.notes.length,1);
  assert.equal(sent.opts.method,'GET');assert.equal(sent.opts.credentials,'omit');
- assert.equal(sent.url,`https://synqoria.example/api/v1/clinical/patients/${scope.patientId}/encounters/${scope.encounterId}/note-index?limit=10`);
+ assert.equal(sent.url,`https://medicuria.example/api/v1/clinical/patients/${scope.patientId}/encounters/${scope.encounterId}/note-index?limit=10`);
  assert.deepEqual(Object.keys(sent.opts.headers).sort(),['Accept','Authorization'].sort());
  await assert.rejects(c.noteIndex(scope,U(99),0),e=>e.kind==='invalid');
 });

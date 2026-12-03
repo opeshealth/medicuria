@@ -35,31 +35,31 @@ Rows: **1274**; by status: blocked=0, engineering_verified=101, not_applicable=0
 
 | Contract | Module | Operations | Parity/contract test names it |
 |---|---|---|---|
-| `contracts/openapi/synqoria-appointments-quarantine.yaml` | M02 | 1 | yes (1) |
-| `contracts/openapi/synqoria-m01-identity-extensions-fail-closed-v1.json` | M01 | 4 | yes (1) |
-| `contracts/openapi/synqoria-m01-patient-attributes-v1.json` | M01 | 9 | yes (1) |
-| `contracts/openapi/synqoria-m01-patient-registry-v1.json` | M01 | 8 | yes (1) |
-| `contracts/openapi/synqoria-m02-scheduling-v1.yaml` | M02 | 26 | yes (1) |
-| `contracts/openapi/synqoria-m03-acuity-policy-v1.yaml` | M03 | 4 | yes (1) |
-| `contracts/openapi/synqoria-m03-emergency-intake-v1.yaml` | M03 | 1 | yes (1) |
-| `contracts/openapi/synqoria-m03-queue-annotations-v1.yaml` | M03 | 2 | yes (1) |
-| `contracts/openapi/synqoria-m03-triage-restricted-v1.yaml` | M03 | 5 | yes (4) |
-| `contracts/openapi/synqoria-m04-adt-workflow-v1.json` | M04 | 12 | yes (1) |
-| `contracts/openapi/synqoria-m04-bed-occupancy-v1.json` | M04 | 9 | yes (1) |
-| `contracts/openapi/synqoria-m040506-restricted-v1.json` | M06 | 7 | yes (2) |
-| `contracts/openapi/synqoria-m05-attachments-authority-v1.json` | M05 | 7 | yes (1) |
-| `contracts/openapi/synqoria-m05-diagnoses-v1.json` | M05 | 4 | yes (1) |
-| `contracts/openapi/synqoria-m06-observation-governance-v1.json` | M06 | 8 | yes (1) |
-| `contracts/openapi/synqoria-m21-procurement-code-governance-routes-v1.json` | M21 | 3 | yes (1) |
-| `contracts/openapi/synqoria-m21-procurement-ext-routes-v1.json` | M21 | 9 | yes (1) |
-| `contracts/openapi/synqoria-m21-procurement-governance-routes-v1.json` | M21 | 10 | yes (1) |
-| `contracts/openapi/synqoria-m21-procurement-routes-v1.json` | M21 | 6 | yes (1) |
-| `contracts/openapi/synqoria-m23-maintenance-v1.yaml` | M23 | 25 | yes (1) |
-| `contracts/openapi/synqoria-m24-hr-v1.yaml` | M24 | 61 | yes (1) |
-| `contracts/openapi/synqoria-m26-nutrition-v1.yaml` | M26 | 37 | yes (4) |
-| `contracts/openapi/synqoria-m27-mortuary-v1.yaml` | M27 | 11 | yes (3) |
-| `contracts/openapi/synqoria-operations-m22-stores-v1.json` | M22 | 14 | yes (1) |
-| `contracts/openapi/synqoria-operations-m25-transport-v1.json` | M25 | 12 | yes (1) |
+| `contracts/openapi/medicuria-appointments-quarantine.yaml` | M02 | 1 | yes (1) |
+| `contracts/openapi/medicuria-m01-identity-extensions-fail-closed-v1.json` | M01 | 4 | yes (1) |
+| `contracts/openapi/medicuria-m01-patient-attributes-v1.json` | M01 | 9 | yes (1) |
+| `contracts/openapi/medicuria-m01-patient-registry-v1.json` | M01 | 8 | yes (1) |
+| `contracts/openapi/medicuria-m02-scheduling-v1.yaml` | M02 | 26 | yes (1) |
+| `contracts/openapi/medicuria-m03-acuity-policy-v1.yaml` | M03 | 4 | yes (1) |
+| `contracts/openapi/medicuria-m03-emergency-intake-v1.yaml` | M03 | 1 | yes (1) |
+| `contracts/openapi/medicuria-m03-queue-annotations-v1.yaml` | M03 | 2 | yes (1) |
+| `contracts/openapi/medicuria-m03-triage-restricted-v1.yaml` | M03 | 5 | yes (4) |
+| `contracts/openapi/medicuria-m04-adt-workflow-v1.json` | M04 | 12 | yes (1) |
+| `contracts/openapi/medicuria-m04-bed-occupancy-v1.json` | M04 | 9 | yes (1) |
+| `contracts/openapi/medicuria-m040506-restricted-v1.json` | M06 | 7 | yes (2) |
+| `contracts/openapi/medicuria-m05-attachments-authority-v1.json` | M05 | 7 | yes (1) |
+| `contracts/openapi/medicuria-m05-diagnoses-v1.json` | M05 | 4 | yes (1) |
+| `contracts/openapi/medicuria-m06-observation-governance-v1.json` | M06 | 8 | yes (1) |
+| `contracts/openapi/medicuria-m21-procurement-code-governance-routes-v1.json` | M21 | 3 | yes (1) |
+| `contracts/openapi/medicuria-m21-procurement-ext-routes-v1.json` | M21 | 9 | yes (1) |
+| `contracts/openapi/medicuria-m21-procurement-governance-routes-v1.json` | M21 | 10 | yes (1) |
+| `contracts/openapi/medicuria-m21-procurement-routes-v1.json` | M21 | 6 | yes (1) |
+| `contracts/openapi/medicuria-m23-maintenance-v1.yaml` | M23 | 25 | yes (1) |
+| `contracts/openapi/medicuria-m24-hr-v1.yaml` | M24 | 61 | yes (1) |
+| `contracts/openapi/medicuria-m26-nutrition-v1.yaml` | M26 | 37 | yes (4) |
+| `contracts/openapi/medicuria-m27-mortuary-v1.yaml` | M27 | 11 | yes (3) |
+| `contracts/openapi/medicuria-operations-m22-stores-v1.json` | M22 | 14 | yes (1) |
+| `contracts/openapi/medicuria-operations-m25-transport-v1.json` | M25 | 12 | yes (1) |
 
 ## Migrations
 

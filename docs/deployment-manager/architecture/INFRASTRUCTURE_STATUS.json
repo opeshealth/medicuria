@@ -1,5 +1,5 @@
 {
-  "schema": "synqoria.sedm.infrastructure-evidence.v1",
+  "schema": "medicuria.sedm.infrastructure-evidence.v1",
   "productionReady": false,
   "implemented": [
     {

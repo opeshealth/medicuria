@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "synqoria.shared-shell-tablet-accessibility.v1",
+  "schemaVersion": "former-product.shared-shell-tablet-accessibility.v1",
   "status": "LOCAL_REPAIR_AND_INSTALLED_REFLOW_PASS",
   "scope": "Shared shell presentation/navigation only; no domain, authentication, grant, roster, staff, patient or attendance changes.",
   "repositoryHeadAtEvidence": "1ae44f2036e4d15492946b544543b970d1e164b0",

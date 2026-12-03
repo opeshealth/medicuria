@@ -12,7 +12,7 @@ import {isAllowed,isSafeSegments,safeQuery} from "../../../../../lib/content/pro
 type RouteContext={params:Promise<{segments:string[]}>};
 function send(error:string,status:number){return NextResponse.json({error,details:[]},{status,headers:{"Cache-Control":"no-store"}});}
 function apiOrigin():string{
- const raw=process.env.SYNQORIA_CONTENT_API_ORIGIN;
+ const raw=process.env.MEDICURIA_CONTENT_API_ORIGIN;
  if(!raw)throw new Error("content_not_configured");
  const url=new URL(raw);
  if(url.protocol!=="https:"||url.username||url.password||url.search||url.hash||url.pathname!=="/")throw new Error("content_not_configured");

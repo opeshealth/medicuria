@@ -1,4 +1,5 @@
-command=["java", "-ea", "-cp", "/mnt/data/synqoria_v62_work/.v620-classes", "org.synqoria.longitudinal.LongitudinalDurabilityTest", "signed-note"]
+Historical transcription. Original Git blob 4e82470c05077316cdbab6a84369f4ad527f1ad8. See evidence/ARCHIVE.md.
+command=["java", "-ea", "-cp", "/mnt/data/former-product_v62_work/.v620-classes", "org.former-product.longitudinal.LongitudinalDurabilityTest", "signed-note"]
 exit_code=0
 stdout:
 PASS signed-note 3 assertions

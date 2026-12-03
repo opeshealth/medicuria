@@ -1,6 +1,6 @@
 // Live rig: the REAL M38 Spring service (built jar) + a REAL PostgreSQL 18 + a local OIDC issuer served over HTTPS (self-signed, trusted only by the service JVM).
-// Tokens are genuine RS256 JWTs validated by Spring Security against this issuer's JWKS, with the real claim contract (synqoria_cell, synqoria_facility,
-// synqoria_permissions, synqoria_grant_expires). Everything is synthetic. Opt-in: SYNQORIA_LIVE_RIG=1 (see packages/offline-device-sdk/README in the handoff).
+// Tokens are genuine RS256 JWTs validated by Spring Security against this issuer's JWKS, with the real claim contract (medicuria_cell, medicuria_facility,
+// medicuria_permissions, medicuria_grant_expires). Everything is synthetic. Opt-in: MEDICURIA_LIVE_RIG=1 (see packages/offline-device-sdk/README in the handoff).
 import {spawn, execFileSync} from "node:child_process";
 import {createServer} from "node:https";
 import {generateKeyPairSync, createSign, randomUUID} from "node:crypto";
@@ -14,7 +14,7 @@ const repo = join(here, "..", "..", "..", "..");
 const b64u = b => Buffer.from(b).toString("base64url");
 export const ISSUER_PORT = Number(process.env.RIG_ISSUER_PORT ?? 9443), SERVICE_PORT = Number(process.env.RIG_SERVICE_PORT ?? 8099);
 const TLS = process.env.RIG_TLS === "1";            // the Next proxy only talks to an https service origin
-export const ISSUER = `https://localhost:${ISSUER_PORT}`, AUDIENCE = "synqoria-offline", ORIGIN = TLS ? `https://localhost:${SERVICE_PORT}` : `http://127.0.0.1:${SERVICE_PORT}`, BASE = `${ORIGIN}/api/v1/offline`;
+export const ISSUER = `https://localhost:${ISSUER_PORT}`, AUDIENCE = "medicuria-offline", ORIGIN = TLS ? `https://localhost:${SERVICE_PORT}` : `http://127.0.0.1:${SERVICE_PORT}`, BASE = `${ORIGIN}/api/v1/offline`;
 
 export class Rig {
  constructor() { this.dir = process.env.RIG_DIR ?? mkdtempSync(join(tmpdir(), "m38-rig-")); this.kid = "rig-key-1"; this.clockSkew = 0; }
@@ -54,7 +54,7 @@ export class Rig {
   // made every device query fail and surface as 503 offline_unavailable.
   const migDir = join(repo, "services", "offline-sync-core", "db", "migration");
   const migration = readdirSync(migDir).filter(f => /^V\d+__.*\.sql$/.test(f)).sort((x, y) => parseInt(x.slice(1)) - parseInt(y.slice(1))).map(f => readFileSync(join(migDir, f), "utf8")).join("\n");
-  this.psql(`DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='synqoria_offline_runtime') THEN CREATE ROLE synqoria_offline_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'rig-runtime'; END IF; END $$; ALTER ROLE synqoria_offline_runtime PASSWORD 'rig-runtime'; DROP SCHEMA IF EXISTS synqoria_offline CASCADE;`);
+  this.psql(`DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_offline_runtime') THEN CREATE ROLE medicuria_offline_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'rig-runtime'; END IF; END $$; ALTER ROLE medicuria_offline_runtime PASSWORD 'rig-runtime'; DROP SCHEMA IF EXISTS medicuria_offline CASCADE;`);
   this.psql(migration);
 
   const target = join(repo, "services", "offline-sync-core", "target");
@@ -62,8 +62,8 @@ export class Rig {
   if (!jar) throw new Error("build the service first: mvn -DskipTests package in services/offline-sync-core");
   const java = process.env.JAVA_HOME ? join(process.env.JAVA_HOME, "bin", "java") : "java";
   this.svc = spawn(java, [`-Djavax.net.ssl.trustStore=${trust}`, "-Djavax.net.ssl.trustStorePassword=changeit", "-jar", join(target, jar)], {
-   env: {...process.env, SERVER_PORT: String(SERVICE_PORT), ...(TLS ? {SERVER_SSL_ENABLED: "true", SERVER_SSL_KEY_STORE: keystore, SERVER_SSL_KEY_STORE_PASSWORD: "changeit", SERVER_SSL_KEY_STORE_TYPE: "PKCS12"} : {}), SYNQORIA_OFFLINE_JDBC_URL: process.env.RIG_JDBC_URL, SYNQORIA_OFFLINE_DB_USERNAME: "synqoria_offline_runtime", SYNQORIA_OFFLINE_DB_PASSWORD: "rig-runtime",
-    SYNQORIA_OFFLINE_OIDC_ISSUER: ISSUER, SYNQORIA_OFFLINE_OIDC_AUDIENCE: AUDIENCE}, stdio: ["ignore", "pipe", "pipe"]});
+   env: {...process.env, SERVER_PORT: String(SERVICE_PORT), ...(TLS ? {SERVER_SSL_ENABLED: "true", SERVER_SSL_KEY_STORE: keystore, SERVER_SSL_KEY_STORE_PASSWORD: "changeit", SERVER_SSL_KEY_STORE_TYPE: "PKCS12"} : {}), MEDICURIA_OFFLINE_JDBC_URL: process.env.RIG_JDBC_URL, MEDICURIA_OFFLINE_DB_USERNAME: "medicuria_offline_runtime", MEDICURIA_OFFLINE_DB_PASSWORD: "rig-runtime",
+    MEDICURIA_OFFLINE_OIDC_ISSUER: ISSUER, MEDICURIA_OFFLINE_OIDC_AUDIENCE: AUDIENCE}, stdio: ["ignore", "pipe", "pipe"]});
   this.log = "";
   this.svc.stdout.on("data", d => { this.log += d; }); this.svc.stderr.on("data", d => { this.log += d; });
   for (let i = 0; i < 90; i++) {
@@ -77,7 +77,7 @@ export class Rig {
  token({sub = randomUUID(), cell, facility, perms, grantTtl = 600, ttl = 600, aud = AUDIENCE, iss = ISSUER}) {
   const now = Math.floor(Date.now() / 1000) + this.clockSkew;
   const head = b64u(JSON.stringify({alg: "RS256", typ: "JWT", kid: this.kid}));
-  const body = b64u(JSON.stringify({iss, sub, aud, iat: now, nbf: now - 5, exp: now + ttl, synqoria_cell: cell, synqoria_facility: facility, synqoria_permissions: perms, synqoria_grant_expires: now + grantTtl}));
+  const body = b64u(JSON.stringify({iss, sub, aud, iat: now, nbf: now - 5, exp: now + ttl, medicuria_cell: cell, medicuria_facility: facility, medicuria_permissions: perms, medicuria_grant_expires: now + grantTtl}));
   const sig = createSign("RSA-SHA256").update(head + "." + body).sign(this.privateKey);
   return head + "." + body + "." + b64u(sig);
  }

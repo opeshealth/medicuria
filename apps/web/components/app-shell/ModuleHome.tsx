@@ -9,6 +9,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
 import {isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
 import {WorkspaceOverview} from "./WorkspaceOverview";
+import {WorkforceAttendance} from "../hr/WorkforceAttendance";
 import styles from "./workspace-home.module.css";
 
 
@@ -115,6 +116,8 @@ export function ModuleHome({scope,state,workArea}:{scope:"workforce"|"platform";
     {showOverview&&<WorkspaceOverview context={state} lang={lang} registry={showRegistry} analytics={showAnalytics}/>}
    </div>
    <aside className={styles.aside} aria-label={t.support}>
+    {scope==="workforce"&&allowed&&isNavigableStatus(state.statuses.M24)&&
+     <WorkforceAttendance key={JSON.stringify([state.user,state.facility])} lang={lang}/>}
     <section className={styles.support}>
      <h2>{t.support}</h2>
      {shared("G-S11")&&<Link href={shared("G-S11")!} onClick={event=>startingTaskIntent(event,shared("G-S11")!)}>{t.help}<ArrowRight aria-hidden="true"/></Link>}

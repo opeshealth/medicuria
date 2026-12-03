@@ -1,5 +1,5 @@
 /**
- * SYNQORIA P03-B0071: server bootstrap from approved deployment credentials.
+ * Medicuria P03-B0071: server bootstrap from approved deployment credentials.
  *
  * Requires explicitly enabled, validated clinical safety config and runtime
  * trust; there is NO guest fallback. Call once per Node server process at
@@ -26,7 +26,7 @@ export async function initializeProductionStaffIdentity({
  env=process.env,loadPg=pgLoader,fetcher=fetch,now=Date.now
 }={}){
  if(!env||typeof env!=="object")deny();
- const enabled=env.SYNQORIA_IDENTITY_BOOTSTRAP_ENABLED;
+ const enabled=env.MEDICURIA_IDENTITY_BOOTSTRAP_ENABLED;
  if(enabled===undefined||enabled==="0"){
   if(result!==null||ongoing!==null)deny();
   return Object.freeze({enabled:false,ready:false});

@@ -33,7 +33,7 @@ func clusterFixture() *clusterFixtureReader {
 		 {"metadata":{"name":"hospital-primary","annotations":{"secret":"never-return"}},"status":{"capacity":{"cpu":"8","memory":"32Gi","patient-label":"never-return"},"allocatable":{"cpu":"7800m"},"conditions":[{"type":"Ready","status":"True","message":"never-return"},{"type":"DiskPressure","status":"False"}],"nodeInfo":{"kubeletVersion":"v1.31.0","machineID":"never-return"}}},
 		 {"metadata":{"name":"unrelated-hospital"},"status":{"conditions":[{"type":"Ready","status":"True"}]}}
 		]}`,
-		deployments: `{"kind":"DeploymentList","items":[{"metadata":{"name":"hospital-installation-web","namespace":"synqoria","generation":3,"labels":{"app.kubernetes.io/instance":"hospital-installation"},"annotations":{"token":"never-return"}},"spec":{"replicas":2,"template":{"spec":{"containers":[{"env":[{"name":"PASSWORD","value":"never-return"}]}]}}},"status":{"observedGeneration":3,"replicas":2,"readyReplicas":2,"availableReplicas":2,"updatedReplicas":2,"conditions":[{"type":"Available","status":"True","message":"never-return"}]}}]}`,
+		deployments: `{"kind":"DeploymentList","items":[{"metadata":{"name":"hospital-installation-web","namespace":"medicuria","generation":3,"labels":{"app.kubernetes.io/instance":"hospital-installation"},"annotations":{"token":"never-return"}},"spec":{"replicas":2,"template":{"spec":{"containers":[{"env":[{"name":"PASSWORD","value":"never-return"}]}]}}},"status":{"observedGeneration":3,"replicas":2,"readyReplicas":2,"availableReplicas":2,"updatedReplicas":2,"conditions":[{"type":"Available","status":"True","message":"never-return"}]}}]}`,
 	}
 }
 
@@ -47,7 +47,7 @@ func TestClusterObserverScopesQueriesAndSanitizesOutput(t *testing.T) {
 	if len(reader.calls) != 2 {
 		t.Fatal("expected exactly two read-only queries")
 	}
-	expected := []string{"--context", "hospital-staging", "--request-timeout=15s", "get", "deployments", "--output=json", "--namespace", "synqoria", "--selector", "app.kubernetes.io/instance=hospital-installation"}
+	expected := []string{"--context", "hospital-staging", "--request-timeout=15s", "get", "deployments", "--output=json", "--namespace", "medicuria", "--selector", "app.kubernetes.io/instance=hospital-installation"}
 	if !reflect.DeepEqual(reader.calls[1], expected) {
 		t.Fatalf("unexpected deployment query: %q", reader.calls[1])
 	}
@@ -102,7 +102,7 @@ func TestClusterObserverRejectsMalformedAndOversizedResponses(t *testing.T) {
 
 func TestClusterObserverDoesNotAcceptCrossInstallationOrNamespaceResponses(t *testing.T) {
 	for _, replacement := range []struct{ old, next string }{
-		{`"namespace":"synqoria"`, `"namespace":"other"`},
+		{`"namespace":"medicuria"`, `"namespace":"other"`},
 		{`"app.kubernetes.io/instance":"hospital-installation"`, `"app.kubernetes.io/instance":"other-hospital"`},
 		{`"replicas":2`, `"replicas":-1`},
 		{`"replicas":2`, `"unrecognized":2`},

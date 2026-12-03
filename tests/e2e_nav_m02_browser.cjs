@@ -2,15 +2,15 @@
 // SYNTHETIC-DATA ONLY navigation evidence for M02 (worker w2). Drives system Chrome through deploy/synthetic (compose.yaml + compose.e2e.yaml).
 // Every case reports exactly one of PASS, NOT_VERIFIED, BROKEN or BLOCKED. Nothing here is a clinical, security or production acceptance.
 // Usage: node tests/e2e_nav_m02_browser.cjs [--lang en|fr|both]
-// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, SYNQORIA_SYNTHETIC_WEB_PORT (13443), SYNQORIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT
+// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, MEDICURIA_SYNTHETIC_WEB_PORT (13443), MEDICURIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT
 const path = require("node:path");
 const fs = require("node:fs");
 const { execFileSync } = require("node:child_process");
 
 const {revealAccount} = require("../deploy/synthetic/e2e/reveal-account.cjs");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
-const WEB_PORT = process.env.SYNQORIA_SYNTHETIC_WEB_PORT || "13443";
-const OIDC_PORT = process.env.SYNQORIA_SYNTHETIC_OIDC_PORT || "13444";
+const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
+const OIDC_PORT = process.env.MEDICURIA_SYNTHETIC_OIDC_PORT || "13444";
 const WEB = `https://web-synthetic.test:${WEB_PORT}`;
 const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const OUT = process.env.E2E_OUT || path.join(process.cwd(), "e2e-nav-m02-results");
@@ -22,7 +22,7 @@ const SCREENS = ["M02-S01", "M02-S02", "M02-S03", "M02-S04", "M02-S05"];
 function sql(db, query) {
   // Evidence reads (and the one synthetic proof seed) through the stack's own postgres container as admin; the app itself uses restricted roles.
   return execFileSync("docker", [...COMPOSE, "exec", "-T", "postgres", "sh", "-c",
-    `PGPASSWORD=$(cat /run/synqoria/postgres_password) psql -U postgres -d ${db} -At -v ON_ERROR_STOP=1 -c "${query}"`],
+    `PGPASSWORD=$(cat /run/medicuria/postgres_password) psql -U postgres -d ${db} -At -v ON_ERROR_STOP=1 -c "${query}"`],
   { encoding: "utf8" }).trim();
 }
 const newUuid = () => execFileSync("docker", [...COMPOSE, "exec", "-T", "postgres", "cat", "/proc/sys/kernel/random/uuid"], { encoding: "utf8" }).trim();
@@ -33,14 +33,14 @@ const T = {
     h1: { "M02-S01": "Appointment calendar", "M02-S02": "Appointment booking", "M02-S03": "Appointment details", "M02-S04": "Waitlist and rescheduling", "M02-S05": "Resource availability" },
     register: "Register provisional patient", registered: "Registered",
     addResource: "Register resource", resourceCode: "Resource code", resource: "Resource UUID", publish: "Publish availability", showOpen: "Show open slots", bookSlot: "Use this slot for booking",
-    book: "Book appointment", subject: "Verified patient UUID", proof: "Independent patient proof UUID", slot: "Available slot UUID", carried: "Carried over from the previous screen",
+    book: "Book appointment", subject: "Verified patient", proof: "Independent patient proof UUID", slot: "Available slot UUID", carried: "Carried over from the previous screen",
     openDetail: "Open appointment detail", confirm: "Confirm", back: "Back to appointment calendar", offline: "Offline: commands unavailable.", refresh: "Refresh",
     role: "Your role does not have access", signin: "Sign-in required", findSlots: "Find open slots for this resource", createWait: "Add to waitlist" },
   fr: { group: "Accueil des patients", module: "Rendez-vous et planification",
     titles: null, h1: { "M02-S01": "Calendrier des rendez-vous", "M02-S02": "Réservation d'un rendez-vous", "M02-S03": "Détails du rendez-vous", "M02-S04": "Liste d'attente et reprogrammation", "M02-S05": "Disponibilité des ressources" },
     register: "Enregistrer un patient provisoire", registered: "Enregistré",
     addResource: "Ajouter une ressource", resourceCode: "Code de ressource", resource: "UUID de la ressource", publish: "Publier la disponibilité", showOpen: "Afficher les créneaux ouverts", bookSlot: "Utiliser ce créneau pour la réservation",
-    book: "Réserver le rendez-vous", subject: "UUID du patient vérifié", proof: "UUID de preuve d'identité indépendante", slot: "UUID du créneau disponible", carried: "Repris de l'écran précédent",
+    book: "Réserver le rendez-vous", subject: "Patient vérifié", proof: "UUID de preuve d'identité indépendante", slot: "UUID du créneau disponible", carried: "Repris de l'écran précédent",
     openDetail: "Ouvrir le détail du rendez-vous", confirm: "Confirmer", back: "Retour au calendrier des rendez-vous", offline: "Hors connexion : modifications indisponibles.", refresh: "Actualiser",
     role: "Votre rôle", signin: "Connexion", findSlots: "Chercher les créneaux ouverts de cette ressource", createWait: "Ajouter à la liste d'attente" },
 };
@@ -68,9 +68,8 @@ async function signIn(page, persona) {
   if (!page.url().includes("/workforce")) throw new Blocked("sign-in did not reach the workforce area");
 }
 async function setLang(page, lang) {
-  const sel = page.locator('main select:has(option[value="fr"])').first();
-  await sel.waitFor({ timeout: 10000 });
-  await sel.selectOption(lang);
+  // The shared shell owns the language switch on every workforce page.
+  await page.locator("header").getByRole("button", { name: lang === "fr" ? /^FR,/ : /^EN,/ }).click();
   await page.waitForFunction(l => document.querySelector("main")?.lang === l, lang, { timeout: 10000 });
 }
 async function open(page, screen, lang) {
@@ -176,7 +175,7 @@ async function journey(page, lang) {
   await page.getByRole("button", { name: t.publish }).click();
   const pr = await pub; if (![200, 201].includes(pr?.status())) throw new Error(`slot publish ${pr?.status()}`);
   const slotId = (await pr.json()).id;
-  if (sql("scheduling_synthetic_test", `SELECT status FROM synqoria_schedule.slots WHERE id='${slotId}'`) !== "OPEN") throw new Error("published slot not OPEN in database");
+  if (sql("scheduling_synthetic_test", `SELECT status FROM medicuria_schedule.slots WHERE id='${slotId}'`) !== "OPEN") throw new Error("published slot not OPEN in database");
   await page.getByLabel(t.resource).last().fill(resourceId);
   await page.getByRole("button", { name: t.showOpen }).click();
   await Promise.all([page.waitForURL(u => u.pathname.endsWith("M02-S02"), { timeout: 15000 }),
@@ -185,13 +184,13 @@ async function journey(page, lang) {
   if ((await page.getByLabel(t.slot).first().inputValue()) !== slotId) throw new Error("slot context was not carried from M02-S05 to M02-S02");
   if (page.url().includes(slotId)) throw new Error("record identifier leaked into the URL");
   const proof = newUuid();
-  sql("scheduling_synthetic_test", `INSERT INTO synqoria_schedule.patient_proofs(proof_id,cell_id,facility_id,patient_ref,issuer,approved_by,valid_from,valid_until) SELECT '${proof}',cell_id,facility_id,'${patient}','SYNTHETIC-E2E',gen_random_uuid(),now()-interval '1 minute',now()+interval '1 hour' FROM synqoria_schedule.resources WHERE id='${resourceId}'`);
+  sql("scheduling_synthetic_test", `INSERT INTO medicuria_schedule.patient_proofs(proof_id,cell_id,facility_id,patient_ref,issuer,approved_by,valid_from,valid_until) SELECT '${proof}',cell_id,facility_id,'${patient}','SYNTHETIC-E2E',gen_random_uuid(),now()-interval '1 minute',now()+interval '1 hour' FROM medicuria_schedule.resources WHERE id='${resourceId}'`);
   await verifyProof(page,lang,"BOOK",proof,patient);
   const booked = awaitResponse(page, r => /proxy\/appointments$/.test(new URL(r.url()).pathname) && r.request().method() === "POST");
   await page.getByRole("button", { name: t.book }).click();
   const br = await booked; if (![200, 201].includes(br?.status())) throw new Error(`booking ${br?.status()}`);
   const appointmentId = (await br.json()).id;
-  if (sql("scheduling_synthetic_test", `SELECT count(*) FROM synqoria_schedule.appointments WHERE id='${appointmentId}' AND patient_ref='${patient}'`) !== "1") throw new Error("booked appointment not read back from database");
+  if (sql("scheduling_synthetic_test", `SELECT count(*) FROM medicuria_schedule.appointments WHERE id='${appointmentId}' AND patient_ref='${patient}'`) !== "1") throw new Error("booked appointment not read back from database");
   await Promise.all([page.waitForURL(u => u.pathname.endsWith("M02-S03"), { timeout: 15000 }),
     page.getByRole("link", { name: new RegExp(t.openDetail) }).click()]);
   await setLang(page, lang);
@@ -199,7 +198,7 @@ async function journey(page, lang) {
   const conf = awaitResponse(page, r => new URL(r.url()).pathname.endsWith(`/appointments/${appointmentId}/confirm`) && r.request().method() === "POST");
   await page.getByRole("button", { name: t.confirm, exact: true }).click();
   const cr = await conf; if (![200, 201].includes(cr?.status())) throw new Error(`confirm ${cr?.status()}`);
-  const status = sql("scheduling_synthetic_test", `SELECT status FROM synqoria_schedule.appointments WHERE id='${appointmentId}'`);
+  const status = sql("scheduling_synthetic_test", `SELECT status FROM medicuria_schedule.appointments WHERE id='${appointmentId}'`);
   if (status !== "CONFIRMED") throw new Error(`appointment status read back ${status}`);
   await Promise.all([page.waitForURL(u => u.pathname.endsWith("M02-S01"), { timeout: 15000 }), page.getByRole("link", { name: t.back }).click()]);
   ctxState[lang] = { resourceId, slotId, appointmentId, proof, patient };
@@ -218,7 +217,7 @@ async function waitlistContext(page, lang) {
   const response=await saved;
   if(response?.status()!==201)throw new Error("waitlist save was not confirmed: "+response?.status());
   const {id}=await response.json();
-  if(sql("scheduling_synthetic_test", "SELECT count(*) FROM synqoria_schedule.waitlist WHERE id='"+id+"' AND resource_id='"+resourceId+"' AND patient_ref='"+patient+"' AND status='WAITING'")!=="1")
+  if(sql("scheduling_synthetic_test", "SELECT count(*) FROM medicuria_schedule.waitlist WHERE id='"+id+"' AND resource_id='"+resourceId+"' AND patient_ref='"+patient+"' AND status='WAITING'")!=="1")
     throw new Error("waitlist entry was not read back in the scheduling database");
 }
 async function denied(page, lang, screen) {

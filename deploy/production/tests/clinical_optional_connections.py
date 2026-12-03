@@ -1,0 +1,194 @@
+"""Exercise the optional M04 bed projection login, the M06/M08/M09 peer connections and the M11 alert relay in the real production chart."""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[3]
+CHART = ROOT / "deploy/production/chart/medicuria"
+HELM = "helm"
+ACTOR = "10000000-0000-4000-8000-000000000001"
+FACILITIES = ["20000000-0000-4000-8000-000000000001", "20000000-0000-4000-8000-000000000002"]
+CONTENT = {"enabled": True, "serviceActorId": ACTOR, "facilityIds": FACILITIES, "packageKey": "RENDER-ONLY"}
+DEVICES = {"enabled": True, "serviceActorId": ACTOR, "facilityIds": FACILITIES[:1], "productObservationCode": "RENDER-ONLY", "maxScanAgeSeconds": 120}
+BOTH = {"medicationContent": CONTENT, "bedsideDevices": DEVICES}
+ALERTS = {"enabled": True, "serviceActorId": ACTOR, "facilityIds": FACILITIES[:1]}
+RELAY = {"bedProjection": {"enabled": True}, "laboratoryAlerts": ALERTS}
+PEER = {"enabled": True, "serviceActorId": ACTOR, "facilityIds": FACILITIES}
+M06 = {"observationContent": {**PEER, "packageKey": "RENDER-ONLY"}, "observationDevices": PEER, "observationAlerts": PEER}
+OPTIONAL = ("MEDICURIA_OUTBOX_DB_", "MEDICURIA_M08_CONTENT_", "MEDICURIA_M09_DEVICES_", "MEDICURIA_M06_", "MEDICURIA_M11_ALERTS_")
+
+
+def render(values):
+    with tempfile.TemporaryDirectory() as td:
+        override = Path(td) / "values.json"
+        override.write_text(json.dumps(values), encoding="utf-8")
+        return subprocess.run([HELM, "template", "commission", str(CHART), "-f", str(CHART / "ci/render-values.yaml"),
+                               "-f", str(override)], capture_output=True, text=True, timeout=60)
+
+
+def documents(values):
+    result = render(values)
+    if result.returncode:
+        raise AssertionError(result.stderr)
+    return [doc for doc in yaml.safe_load_all(result.stdout) if doc]
+
+
+def resource(docs, kind, name):
+    return next(doc for doc in docs if doc["kind"] == kind and doc["metadata"]["name"] == name)
+
+
+def clinical(docs):
+    pod = resource(docs, "Deployment", "clinical-core")["spec"]["template"]["spec"]
+    return pod, pod["containers"][0], {entry["name"]: entry for entry in pod["containers"][0]["env"]}
+
+
+class OptionalClinicalConnections(unittest.TestCase):
+    def test_nothing_is_rendered_by_default(self):
+        docs = documents({})
+        _, _, env = clinical(docs)
+        self.assertEqual([name for name in env if name.startswith(OPTIONAL)], [])
+        text = json.dumps(docs)
+        for trace in ("outbox-db-password", "m08-content", "m09-devices", "m06-", "m11-alerts"):
+            self.assertNotIn(trace, text)
+        self.assertNotIn("|medicuria_outbox_dispatcher", text)
+        off = {"bedProjection": {"enabled": False}, "medicationContent": {**CONTENT, "enabled": False},
+               "bedsideDevices": {**DEVICES, "enabled": False}, "laboratoryAlerts": {**ALERTS, "enabled": False},
+               **{key: {**value, "enabled": False} for key, value in M06.items()}}
+        self.assertEqual(documents(off), docs, "a filled in but disabled connection changes nothing")
+
+    def test_bed_projection_login_is_provisioned_and_its_password_stays_in_the_store(self):
+        docs = documents({"bedProjection": {"enabled": True}})
+        _, _, env = clinical(docs)
+        self.assertEqual({name for name in env if name.startswith(OPTIONAL)},
+                         {"MEDICURIA_OUTBOX_DB_URL", "MEDICURIA_OUTBOX_DB_USER", "MEDICURIA_OUTBOX_DB_PASSWORD"})
+        self.assertEqual(env["MEDICURIA_OUTBOX_DB_URL"]["value"], env["MEDICURIA_CLINICAL_DB_URL"]["value"])
+        self.assertIn("sslmode=verify-full", env["MEDICURIA_OUTBOX_DB_URL"]["value"])
+        self.assertEqual(env["MEDICURIA_OUTBOX_DB_USER"]["value"], "medicuria_outbox_dispatcher")
+        self.assertEqual(env["MEDICURIA_OUTBOX_DB_PASSWORD"],
+                         {"name": "MEDICURIA_OUTBOX_DB_PASSWORD",
+                          "valueFrom": {"secretKeyRef": {"name": "commission-clinical-core", "key": "outbox-db-password"}}})
+        remote = {"key": "render/only/clinical-core/outbox-db-password"}
+        self.assertIn({"secretKey": "outbox-db-password", "remoteRef": remote},
+                      resource(docs, "ExternalSecret", "commission-clinical-core")["spec"]["data"])
+        self.assertIn({"secretKey": "medicuria_outbox_dispatcher", "remoteRef": remote},
+                      resource(docs, "ExternalSecret", "commission-db-admin")["spec"]["data"])
+        job = resource(docs, "Job", "commission-db-provision")["spec"]["template"]["spec"]["containers"][0]
+        manifest = next(entry["value"] for entry in job["env"] if entry["name"] == "MEDICURIA_PROVISION_MANIFEST")
+        self.assertEqual(manifest.splitlines().count("medicuria_clinical|medicuria_clinical_migrator|medicuria_outbox_dispatcher"), 1)
+        self.assertEqual(manifest.splitlines().count("medicuria_clinical|medicuria_clinical_migrator|medicuria_clinical_runtime"), 1)
+
+    def test_peer_settings_follow_the_peer_and_tokens_are_private_files(self):
+        docs = documents({**BOTH, **M06, **RELAY})
+        pod, container, env = clinical(docs)
+        peers = {"MEDICURIA_M08_CONTENT_": ("clinical-content-core", "CONTENT", "m08-content", FACILITIES, {"PACKAGE_KEY": "RENDER-ONLY"}),
+                 "MEDICURIA_M09_DEVICES_": ("operations-core", "OPS", "m09-devices", FACILITIES[:1],
+                                           {"PRODUCT_OBSERVATION_CODE": "RENDER-ONLY", "MAX_SCAN_AGE_SECONDS": "120"}),
+                 "MEDICURIA_M06_CONTENT_": ("clinical-content-core", "CONTENT", "m06-content", FACILITIES, {"PACKAGE_KEY": "RENDER-ONLY"}),
+                 "MEDICURIA_M06_DEVICES_": ("operations-core", "OPS", "m06-devices", FACILITIES, {}),
+                 "MEDICURIA_M06_ALERTS_": ("operations-core", "OPS", "m06-alerts", FACILITIES, {}),
+                 "MEDICURIA_M11_ALERTS_": ("operations-core", "OPS", "m11-alerts", FACILITIES[:1], {})}
+        for prefix, (service, peer_prefix, slug, facilities, extra) in peers.items():
+            peer = resource(docs, "Deployment", service)["spec"]["template"]["spec"]["containers"][0]
+            peer_env = {entry["name"]: entry.get("value") for entry in peer["env"]}
+            settings = {name[len(prefix):]: entry["value"] for name, entry in env.items() if name.startswith(prefix)}
+            self.assertEqual(settings, {"ORIGIN": f"https://{service}.render.invalid", "ISSUER": peer_env[f"MEDICURIA_{peer_prefix}_OIDC_ISSUER"],
+                                        "AUDIENCE": peer_env[f"MEDICURIA_{peer_prefix}_OIDC_AUDIENCE"], "SERVICE_ACTOR_ID": ACTOR,
+                                        "TOKEN_DIR": f"/run/medicuria/{slug}", **extra})
+            mount = next(item for item in container["volumeMounts"] if item["name"] == slug)
+            self.assertEqual(mount, {"name": slug, "mountPath": settings["TOKEN_DIR"], "readOnly": True})
+            volume = next(item for item in pod["volumes"] if item["name"] == slug)["projected"]
+            self.assertEqual(volume["defaultMode"], 0o440)
+            self.assertEqual(len(volume["sources"]), len(facilities))
+            for facility, source in zip(facilities, volume["sources"], strict=True):
+                self.assertTrue(source["secret"]["optional"])
+                self.assertEqual(source["secret"]["items"], [{"key": "token", "path": facility + ".jwt"}])
+                external = resource(docs, "ExternalSecret", source["secret"]["name"])["spec"]
+                self.assertEqual((external["refreshInterval"], external["target"]["deletionPolicy"]), ("30s", "Delete"))
+                self.assertEqual(external["data"], [{"secretKey": "token", "remoteRef": {"key": f"render/only/clinical-core/{slug}/{facility}/token"}}])
+            for doc in docs:
+                if doc["kind"] in ("Deployment", "Job") and doc["metadata"]["name"] != "clinical-core":
+                    self.assertNotIn(slug, json.dumps(doc))
+        for module in ("M08", "M09", "M11", "M36"):
+            self.assertNotIn(f"MEDICURIA_{module}_ENABLED", env)
+        self.assertFalse(any(doc["kind"] == "Secret" for doc in docs))
+
+    def test_pod_security_and_network_policies_do_not_change(self):
+        before, after = documents({}), documents({**BOTH, **M06, **RELAY})
+        self.assertEqual([d for d in before if d["kind"] == "NetworkPolicy"], [d for d in after if d["kind"] == "NetworkPolicy"],
+                         "the database and the edge on 443 are already the only peers needed")
+        (old_pod, old, _), (new_pod, new, _) = clinical(before), clinical(after)
+        self.assertEqual(old_pod["securityContext"], new_pod["securityContext"])
+        self.assertEqual(old["securityContext"], new["securityContext"])
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "rendered.yaml"
+            path.write_text(yaml.safe_dump_all(after), encoding="utf-8")
+            policy = subprocess.run([sys.executable, str(Path(__file__).with_name("check_chart.py")), str(path)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(policy.returncode, 0, policy.stderr)
+
+    def test_medication_content_can_be_commissioned_before_the_devices(self):
+        _, _, env = clinical(documents({"medicationContent": CONTENT}))
+        self.assertIn("MEDICURIA_M08_CONTENT_ORIGIN", env)
+        self.assertFalse(any(name.startswith("MEDICURIA_M09_DEVICES_") for name in env))
+
+    def test_each_observation_connection_is_independent(self):
+        prefixes = {"observationContent": "MEDICURIA_M06_CONTENT_", "observationDevices": "MEDICURIA_M06_DEVICES_", "observationAlerts": "MEDICURIA_M06_ALERTS_"}
+        for key, prefix in prefixes.items():
+            with self.subTest(key=key):
+                docs = documents({key: M06[key]})
+                _, _, env = clinical(docs)
+                names = [name for name in env if name.startswith(OPTIONAL)]
+                self.assertEqual(len(names), 6 if key == "observationContent" else 5)
+                self.assertTrue(all(name.startswith(prefix) for name in names))
+                tokens = [d["metadata"]["name"] for d in docs if d["kind"] == "ExternalSecret" and any(f in d["metadata"]["name"] for f in FACILITIES)]
+                self.assertEqual(len(tokens), len(FACILITIES))
+
+    def test_half_configurations_refuse_to_render(self):
+        cases = [({"bedsideDevices": DEVICES}, "requires medicationContent"),
+                 ({"medicationContent": {**CONTENT, "facilityIds": FACILITIES[1:]}, "bedsideDevices": DEVICES}, "missing from medicationContent.facilityIds"),
+                 ({"medicationContent": CONTENT, "clinicalCore": {"enabled": False}}, "requires clinicalCore"),
+                 ({"bedProjection": {"enabled": True}, "clinicalCore": {"enabled": False}}, "bedProjection requires clinicalCore"),
+                 ({"bedProjection": {"enabled": True, "password": "inline-value"}}, "bedProjection"),
+                 ({"laboratoryAlerts": ALERTS}, "laboratoryAlerts requires bedProjection"),
+                 ({**RELAY, "services": {"operations-core": {"enabled": False}}}, "laboratoryAlerts requires clinicalCore and operations-core"),
+                 ({**BOTH, "oidc": {"issuer": "http://issuer.render.invalid"}}, "HTTPS issuer")]
+        cases += [({**BOTH, "medicationContent": {**CONTENT, **change}}, next(iter(change))) for change in (
+            {"serviceActorId": ""}, {"serviceActorId": "not-a-uuid"}, {"facilityIds": []}, {"facilityIds": ["../escape"]}, {"facilityIds": FACILITIES * 2},
+            {"packageKey": ""}, {"packageKey": "two words"}, {"refreshSeconds": 3600}, {"token": "inline-value"}, {"origin": "https://elsewhere.invalid"})]
+        cases += [({**BOTH, "bedsideDevices": {**DEVICES, **change}}, next(iter(change))) for change in (
+            {"serviceActorId": ""}, {"facilityIds": []}, {"productObservationCode": ""}, {"maxScanAgeSeconds": None}, {"maxScanAgeSeconds": 0},
+            {"maxScanAgeSeconds": 901}, {"maxScanAgeSeconds": "120"})]
+        cases += [({**RELAY, "laboratoryAlerts": {**ALERTS, **change}}, next(iter(change))) for change in (
+            {"serviceActorId": ""}, {"facilityIds": []}, {"refreshSeconds": 3600}, {"token": "inline-value"}, {"origin": "https://elsewhere.invalid"})]
+        cases += [({**BOTH, "services": {service: change}}, message) for service in ("clinical-content-core", "operations-core") for change, message in (
+            ({"enabled": False}, f"{service} to be enabled"), ({"host": "https://elsewhere.invalid"}, "ingress DNS hostname"),
+            ({"host": "web.render.invalid"}, "dedicated"), ({"host": "portal-core.render.invalid"}, "dedicated"), ({"oidcAudience": ""}, "oidcAudience"))]
+        for key, value in M06.items():
+            cases += [({key: {**value, **change}}, next(iter(change))) for change in (
+                {"serviceActorId": ""}, {"facilityIds": []}, {"facilityIds": ["../escape"]}, {"refreshSeconds": 0}, {"token": "inline-value"})]
+            service = "clinical-content-core" if key == "observationContent" else "operations-core"
+            cases += [({key: value, "services": {service: {"enabled": False}}}, f"{key} requires clinicalCore and {service}"),
+                      ({key: value, "services": {service: {"host": "web.render.invalid"}}}, f"{key} requires a dedicated"),
+                      ({key: value, "clinicalCore": {"enabled": False}}, f"{key} requires clinicalCore")]
+        cases += [({"observationContent": {**M06["observationContent"], "packageKey": ""}}, "packageKey"),
+                  ({"observationContent": PEER}, "packageKey"), ({"observationAlerts": {**PEER, "packageKey": "NOT-USED"}}, "packageKey")]
+        for values, message in cases:
+            with self.subTest(values=values):
+                result = render(values)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(message, result.stderr)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--helm", default="helm")
+    args, rest = parser.parse_known_args()
+    HELM = args.helm
+    unittest.main(argv=[__file__, *rest])

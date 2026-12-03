@@ -16,13 +16,13 @@ spec.loader.exec_module(builder)
 
 
 def run():
-    with tempfile.TemporaryDirectory(prefix="synqoria-projected-test-") as directory:
+    with tempfile.TemporaryDirectory(prefix="medicuria-projected-test-") as directory:
         root = Path(directory)
         builder.build(root / "build")
         classes = root / "tests"
         classes.mkdir()
         subprocess.run([str(builder.jdk_home() / "bin/javac"), "--release", "25", "-cp", str(root / "build/classes"), "-d", str(classes), str(HERE / "tests/ProjectedCustodyTest.java")], check=True, capture_output=True)
-        result = subprocess.run(["docker", "run", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp:rw,nosuid,nodev,size=128m", "-v", f"{root}:/test:ro", "--entrypoint", "java", IMAGE, "-cp", "/test/tests:/test/build/classes", "org.synqoria.sedm.kms.ProjectedCustodyTest"], check=True, capture_output=True, text=True, timeout=45)
+        result = subprocess.run(["docker", "run", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp:rw,nosuid,nodev,size=128m", "-v", f"{root}:/test:ro", "--entrypoint", "java", IMAGE, "-cp", "/test/tests:/test/build/classes", "org.medicuria.sedm.kms.ProjectedCustodyTest"], check=True, capture_output=True, text=True, timeout=45)
         return {"image": IMAGE, "result": json.loads(result.stdout), "liveCluster": False}
 
 

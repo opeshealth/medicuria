@@ -1,3 +1,4 @@
+Historical transcription. Original Git blob 071e3a3a4399b26aa97e0b9d2a194f6bcd402ad4. See evidence/ARCHIVE.md.
 ................................................EEEEEEEEEEEEEEE...E......E.........
 ======================================================================
 ERROR: test_v110_mobile_source (unittest.loader._FailedTest.test_v110_mobile_source)
@@ -9,7 +10,7 @@ Traceback (most recent call last):
   File "/usr/lib/python3.13/unittest/loader.py", line 339, in _get_module_from_name
     __import__(name)
     ~~~~~~~~~~^^^^^^
-  File "/mnt/data/synqoria_v56_work/tests/test_v110_mobile_source.py", line 8, in <module>
+  File "/mnt/data/former-product_v56_work/tests/test_v110_mobile_source.py", line 8, in <module>
     assert 'disabled={true}' in app and 'accessibilityState={{selected:false,disabled:true}}' in app
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError
@@ -25,7 +26,7 @@ Traceback (most recent call last):
   File "/usr/lib/python3.13/unittest/loader.py", line 339, in _get_module_from_name
     __import__(name)
     ~~~~~~~~~~^^^^^^
-  File "/mnt/data/synqoria_v56_work/tests/test_v140_source_contract.py", line 24, in <module>
+  File "/mnt/data/former-product_v56_work/tests/test_v140_source_contract.py", line 24, in <module>
     assert 'disabled={true}' in mobile
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError
@@ -41,7 +42,7 @@ Traceback (most recent call last):
   File "/usr/lib/python3.13/unittest/loader.py", line 339, in _get_module_from_name
     __import__(name)
     ~~~~~~~~~~^^^^^^
-  File "/mnt/data/synqoria_v56_work/tests/test_v160_checkpoint.py", line 26, in <module>
+  File "/mnt/data/former-product_v56_work/tests/test_v160_checkpoint.py", line 26, in <module>
     assert 'P05-B0027' in l['next_batch']
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError
@@ -57,7 +58,7 @@ Traceback (most recent call last):
   File "/usr/lib/python3.13/unittest/loader.py", line 339, in _get_module_from_name
     __import__(name)
     ~~~~~~~~~~^^^^^^
-  File "/mnt/data/synqoria_v56_work/tests/test_v170_checkpoint.py", line 28, in <module>
+  File "/mnt/data/former-product_v56_work/tests/test_v170_checkpoint.py", line 28, in <module>
     assert 'P05-B0027' in l['next_batch']
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError
@@ -73,7 +74,7 @@ Traceback (most recent call last):
   File "/usr/lib/python3.13/unittest/loader.py", line 339, in _get_module_from_name
     __import__(name)
     ~~~~~~~~~~^^^^^^
-  File "/mnt/data/synqoria_v56_work/tests/test_v170_native_integration.py", line 8, in <module>
+  File "/mnt/data/former-product_v56_work/tests/test_v170_native_integration.py", line 8, in <module>
     assert 'disabled={true}' in s and 'No verified server session adapter installed' in s
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError
@@ -89,7 +90,7 @@ Traceback (most recent call last):
   File "/usr/lib/python3.13/unittest/loader.py", line 339, in _get_module_from_name
     __import__(name)
     ~~~~~~~~~~^^^^^^
-  File "/mnt/data/synqoria_v56_work/tests/test_v180_checkpoint.py", line 25, in <module>
+  File "/mnt/data/former-product_v56_work/tests/test_v180_checkpoint.py", line 25, in <module>
     assert l['release_status']=='NOT_CERTIFIED' and 'P05-B0027' in l['next_batch']
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError
@@ -105,7 +106,7 @@ Traceback (most recent call last):
   File "/usr/lib/python3.13/unittest/loader.py", line 339, in _get_module_from_name
     __import__(name)
     ~~~~~~~~~~^^^^^^
-  File "/mnt/data/synqoria_v56_work/tests/test_v190_checkpoint.py", line 7, in <module>
+  File "/mnt/data/former-product_v56_work/tests/test_v190_checkpoint.py", line 7, in <module>
     assert l['version']==p['version'] in ('0.19.0','0.20.0','0.21.0','0.22.0','0.23.0')
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError
@@ -121,7 +122,7 @@ Traceback (most recent call last):
   File "/usr/lib/python3.13/unittest/loader.py", line 339, in _get_module_from_name
     __import__(name)
     ~~~~~~~~~~^^^^^^
-  File "/mnt/data/synqoria_v56_work/tests/test_v200_checkpoint.py", line 7, in <module>
+  File "/mnt/data/former-product_v56_work/tests/test_v200_checkpoint.py", line 7, in <module>
     assert ledger['version']==phase['version'] in ('0.20.0','0.21.0','0.22.0','0.23.0')
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError
@@ -137,7 +138,7 @@ Traceback (most recent call last):
   File "/usr/lib/python3.13/unittest/loader.py", line 339, in _get_module_from_name
     __import__(name)
     ~~~~~~~~~~^^^^^^
-  File "/mnt/data/synqoria_v56_work/tests/test_v200_native_sources.py", line 5, in <module>
+  File "/mnt/data/former-product_v56_work/tests/test_v200_native_sources.py", line 5, in <module>
     assert batch in ("all","P02-B0058","P02-B0061")
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError
@@ -153,7 +154,7 @@ Traceback (most recent call last):
   File "/usr/lib/python3.13/unittest/loader.py", line 339, in _get_module_from_name
     __import__(name)
     ~~~~~~~~~~^^^^^^
-  File "/mnt/data/synqoria_v56_work/tests/test_v210_checkpoint.py", line 23, in <module>
+  File "/mnt/data/former-product_v56_work/tests/test_v210_checkpoint.py", line 23, in <module>
     assert 'P05-B0027' in ledger['next_batch']
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError
@@ -169,7 +170,7 @@ Traceback (most recent call last):
   File "/usr/lib/python3.13/unittest/loader.py", line 339, in _get_module_from_name
     __import__(name)
     ~~~~~~~~~~^^^^^^
-  File "/mnt/data/synqoria_v56_work/tests/test_v220_checkpoint.py", line 29, in <module>
+  File "/mnt/data/former-product_v56_work/tests/test_v220_checkpoint.py", line 29, in <module>
     assert 'P05-B0027' in ledger['next_batch']
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError
@@ -185,7 +186,7 @@ Traceback (most recent call last):
   File "/usr/lib/python3.13/unittest/loader.py", line 339, in _get_module_from_name
     __import__(name)
     ~~~~~~~~~~^^^^^^
-  File "/mnt/data/synqoria_v56_work/tests/test_v220_native_source.py", line 6, in <module>
+  File "/mnt/data/former-product_v56_work/tests/test_v220_native_source.py", line 6, in <module>
     assert token in s,(app,token)
            ^^^^^^^^^^
 AssertionError: ('staff-mobile', 'disabled={true}')
@@ -201,7 +202,7 @@ Traceback (most recent call last):
   File "/usr/lib/python3.13/unittest/loader.py", line 339, in _get_module_from_name
     __import__(name)
     ~~~~~~~~~~^^^^^^
-  File "/mnt/data/synqoria_v56_work/tests/test_v230_checkpoint.py", line 6, in <module>
+  File "/mnt/data/former-product_v56_work/tests/test_v230_checkpoint.py", line 6, in <module>
     assert ledger['version']==ph['version']=='0.23.0'
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError
@@ -217,7 +218,7 @@ Traceback (most recent call last):
   File "/usr/lib/python3.13/unittest/loader.py", line 339, in _get_module_from_name
     __import__(name)
     ~~~~~~~~~~^^^^^^
-  File "/mnt/data/synqoria_v56_work/tests/test_v240_browser.py", line 45, in <module>
+  File "/mnt/data/former-product_v56_work/tests/test_v240_browser.py", line 45, in <module>
     else:raise ValueError('Unknown batch')
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 ValueError: Unknown batch
@@ -233,7 +234,7 @@ Traceback (most recent call last):
   File "/usr/lib/python3.13/unittest/loader.py", line 339, in _get_module_from_name
     __import__(name)
     ~~~~~~~~~~^^^^^^
-  File "/mnt/data/synqoria_v56_work/tests/test_v250_checkpoint.py", line 6, in <module>
+  File "/mnt/data/former-product_v56_work/tests/test_v250_checkpoint.py", line 6, in <module>
     assert ledger['version']==phases['version']=='0.25.0'
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError
@@ -249,7 +250,7 @@ Traceback (most recent call last):
   File "/usr/lib/python3.13/unittest/loader.py", line 339, in _get_module_from_name
     __import__(name)
     ~~~~~~~~~~^^^^^^
-  File "/mnt/data/synqoria_v56_work/tests/test_v250_web_shell.py", line 49, in <module>
+  File "/mnt/data/former-product_v56_work/tests/test_v250_web_shell.py", line 49, in <module>
     else:raise ValueError('Unknown batch')
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 ValueError: Unknown batch
@@ -265,7 +266,7 @@ Traceback (most recent call last):
   File "/usr/lib/python3.13/unittest/loader.py", line 339, in _get_module_from_name
     __import__(name)
     ~~~~~~~~~~^^^^^^
-  File "/mnt/data/synqoria_v56_work/tests/test_v270_browser.py", line 46, in <module>
+  File "/mnt/data/former-product_v56_work/tests/test_v270_browser.py", line 46, in <module>
     else:raise ValueError(batch)
          ^^^^^^^^^^^^^^^^^^^^^^^
 ValueError: discover

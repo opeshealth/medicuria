@@ -126,7 +126,7 @@ func VerifyRelease(manifestPath, signaturePath, keyPath, root string) error {
 	if decoder.Decode(&trailing) != io.EOF {
 		return errors.New("release manifest must contain one JSON document")
 	}
-	if manifest.APIVersion != "deployment.synqoria.io/release-v1" || manifest.Release == "" || len(manifest.Artifacts) == 0 || len(manifest.Artifacts) > 50000 {
+	if manifest.APIVersion != "deployment.medicuria.io/release-v1" || manifest.Release == "" || len(manifest.Artifacts) == 0 || len(manifest.Artifacts) > 50000 {
 		return errors.New("invalid release manifest")
 	}
 	seen := map[string]bool{}
@@ -260,7 +260,7 @@ func BuildBundle(root, output, privateKeyPath, release string) error {
 	if !ok {
 		return errors.New("only Ed25519 signing keys are supported")
 	}
-	manifest := ReleaseManifest{APIVersion: "deployment.synqoria.io/release-v1", Release: release}
+	manifest := ReleaseManifest{APIVersion: "deployment.medicuria.io/release-v1", Release: release}
 	err = filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -292,7 +292,7 @@ func BuildBundle(root, output, privateKeyPath, release string) error {
 		if !safeArchivePath(relative) || strings.HasPrefix(entry.Name(), ".") || strings.HasSuffix(entry.Name(), ".key") || strings.HasSuffix(entry.Name(), ".pem") || strings.Contains(strings.ToLower(entry.Name()), "secret") {
 			return errors.New("secret-like or hidden file refused in release input")
 		}
-		if relative == "synqoria-deployment-manifest.json" || relative == "synqoria-deployment-manifest.json.signature" {
+		if relative == "medicuria-deployment-manifest.json" || relative == "medicuria-deployment-manifest.json.signature" {
 			return errors.New("reserved bundle manifest name")
 		}
 		hash, err := hashFile(path)
@@ -348,10 +348,10 @@ func BuildBundle(root, output, privateKeyPath, release string) error {
 		_, err := archive.Write(data)
 		return err
 	}
-	if err = write("synqoria-deployment-manifest.json", manifestData); err != nil {
+	if err = write("medicuria-deployment-manifest.json", manifestData); err != nil {
 		return err
 	}
-	if err = write("synqoria-deployment-manifest.json.signature", signature); err != nil {
+	if err = write("medicuria-deployment-manifest.json.signature", signature); err != nil {
 		return err
 	}
 	for _, artifact := range manifest.Artifacts {
@@ -433,7 +433,7 @@ func ImportBundle(bundlePath, destination, keyPath string) error {
 	if err != nil {
 		return err
 	}
-	for name, data := range map[string][]byte{"synqoria-deployment-manifest.json": manifestData, "synqoria-deployment-manifest.json.signature": signatureData} {
+	for name, data := range map[string][]byte{"medicuria-deployment-manifest.json": manifestData, "medicuria-deployment-manifest.json.signature": signatureData} {
 		out, err := os.OpenFile(filepath.Join(staging, name), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 		if err != nil {
 			return err
@@ -450,7 +450,7 @@ func ImportBundle(bundlePath, destination, keyPath string) error {
 			return closeErr
 		}
 	}
-	seen := map[string]bool{"synqoria-deployment-manifest.json": true, "synqoria-deployment-manifest.json.signature": true}
+	seen := map[string]bool{"medicuria-deployment-manifest.json": true, "medicuria-deployment-manifest.json.signature": true}
 	expected := map[string]Artifact{}
 	for _, artifact := range declared.Artifacts {
 		expected[artifact.Path] = artifact
@@ -508,7 +508,7 @@ func ImportBundle(bundlePath, destination, keyPath string) error {
 			return errors.New("offline package has unexpected trailing data")
 		}
 	}
-	manifestPath := filepath.Join(staging, "synqoria-deployment-manifest.json")
+	manifestPath := filepath.Join(staging, "medicuria-deployment-manifest.json")
 	if err = VerifyRelease(manifestPath, manifestPath+".signature", keyPath, staging); err != nil {
 		return err
 	}
@@ -552,11 +552,11 @@ func bundlePrelude(archive *tar.Reader, keyPath string) ([]byte, []byte, Release
 		}
 		return io.ReadAll(io.LimitReader(archive, limit+1))
 	}
-	data, err := read("synqoria-deployment-manifest.json", 16<<20)
+	data, err := read("medicuria-deployment-manifest.json", 16<<20)
 	if err != nil {
 		return nil, nil, manifest, err
 	}
-	signatureData, err := read("synqoria-deployment-manifest.json.signature", 1024)
+	signatureData, err := read("medicuria-deployment-manifest.json.signature", 1024)
 	if err != nil {
 		return nil, nil, manifest, err
 	}
@@ -576,7 +576,7 @@ func bundlePrelude(archive *tar.Reader, keyPath string) ([]byte, []byte, Release
 	if err = decoder.Decode(&manifest); err != nil {
 		return nil, nil, manifest, err
 	}
-	if manifest.APIVersion != "deployment.synqoria.io/release-v1" || manifest.Release == "" || len(manifest.Artifacts) == 0 || len(manifest.Artifacts) > 50000 {
+	if manifest.APIVersion != "deployment.medicuria.io/release-v1" || manifest.Release == "" || len(manifest.Artifacts) == 0 || len(manifest.Artifacts) > 50000 {
 		return nil, nil, manifest, errors.New("invalid authenticated offline manifest")
 	}
 	seen := map[string]bool{}

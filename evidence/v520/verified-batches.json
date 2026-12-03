@@ -11,7 +11,7 @@
       "phase": "P06",
       "scope": "Deterministic bounded aggregate snapshot codec",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageSnapshotCodec.java"
+        "services/clinical-core/src/main/java/org/former-product/triage/TriageSnapshotCodec.java"
       ],
       "focused_tests": [
         "evidence/v520/scenario-codec-roundtrip.log",
@@ -29,7 +29,7 @@
       "phase": "P06",
       "scope": "Snapshot version, truncation, size and canonical ordering guards",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageSnapshotCodec.java"
+        "services/clinical-core/src/main/java/org/former-product/triage/TriageSnapshotCodec.java"
       ],
       "focused_tests": [
         "evidence/v520/scenario-codec-determinism.log",
@@ -49,7 +49,7 @@
       "phase": "P06",
       "scope": "AES-256-GCM snapshot envelope and authenticated ciphertext",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageEnvelopeCrypto.java"
+        "services/clinical-core/src/main/java/org/former-product/triage/TriageEnvelopeCrypto.java"
       ],
       "focused_tests": [
         "evidence/v520/scenario-crypto-roundtrip.log",
@@ -68,7 +68,7 @@
       "phase": "P06",
       "scope": "Cryptographic patient/revision/key binding and immutable envelope",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageEnvelopeCrypto.java"
+        "services/clinical-core/src/main/java/org/former-product/triage/TriageEnvelopeCrypto.java"
       ],
       "focused_tests": [
         "evidence/v520/scenario-crypto-scope-binding.log",
@@ -87,7 +87,7 @@
       "phase": "P06",
       "scope": "Transaction-local server-derived tenant/facility/patient/actor scope echo",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcScope.java"
+        "services/clinical-core/src/main/java/org/former-product/triage/TriageJdbcScope.java"
       ],
       "focused_tests": [
         "evidence/v520/scenario-jdbc-scoped-lock.log",
@@ -104,7 +104,7 @@
       "phase": "P06",
       "scope": "Restricted PostgreSQL role, RLS and SERIALIZABLE connection fence",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcFence.java"
+        "services/clinical-core/src/main/java/org/former-product/triage/TriageJdbcFence.java"
       ],
       "focused_tests": [
         "evidence/v520/scenario-jdbc-no-autocommit.log",
@@ -126,7 +126,7 @@
       "phase": "P06",
       "scope": "Transactional SQL statement/lock/idle timeout budget",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcFence.java"
+        "services/clinical-core/src/main/java/org/former-product/triage/TriageJdbcFence.java"
       ],
       "focused_tests": [
         "evidence/v520/scenario-jdbc-budget.log"
@@ -142,7 +142,7 @@
       "phase": "P06",
       "scope": "Patient-scoped FOR UPDATE encrypted hydration and row/snapshot consistency",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcStore.java"
+        "services/clinical-core/src/main/java/org/former-product/triage/TriageJdbcStore.java"
       ],
       "focused_tests": [
         "evidence/v520/scenario-jdbc-happy-path.log",
@@ -161,7 +161,7 @@
       "phase": "P06",
       "scope": "Persisted audit tip and outbox link integrity precondition",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcStore.java"
+        "services/clinical-core/src/main/java/org/former-product/triage/TriageJdbcStore.java"
       ],
       "focused_tests": [
         "evidence/v520/scenario-jdbc-missing-tip.log",
@@ -179,7 +179,7 @@
       "phase": "P06",
       "scope": "Optimistic revision compare-and-swap guarded state update",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcStore.java"
+        "services/clinical-core/src/main/java/org/former-product/triage/TriageJdbcStore.java"
       ],
       "focused_tests": [
         "evidence/v520/scenario-jdbc-cas.log",
@@ -197,7 +197,7 @@
       "phase": "P06",
       "scope": "Transactional append of immutable hash-linked audit event",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcStore.java"
+        "services/clinical-core/src/main/java/org/former-product/triage/TriageJdbcStore.java"
       ],
       "focused_tests": [
         "evidence/v520/scenario-jdbc-event.log",
@@ -214,7 +214,7 @@
       "phase": "P06",
       "scope": "Transactional outbox insertion linked to command/event digest",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcStore.java"
+        "services/clinical-core/src/main/java/org/former-product/triage/TriageJdbcStore.java"
       ],
       "focused_tests": [
         "evidence/v520/scenario-jdbc-outbox.log",
@@ -231,7 +231,7 @@
       "phase": "P06",
       "scope": "Atomic commit/rollback failure handling with encrypted state writes",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcStore.java"
+        "services/clinical-core/src/main/java/org/former-product/triage/TriageJdbcStore.java"
       ],
       "focused_tests": [
         "evidence/v520/scenario-jdbc-happy-path.log",
@@ -249,7 +249,7 @@
       "phase": "P06",
       "scope": "Trusted identity, patient isolation, and explicit write authorization fence",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcStore.java"
+        "services/clinical-core/src/main/java/org/former-product/triage/TriageJdbcStore.java"
       ],
       "focused_tests": [
         "evidence/v520/scenario-jdbc-cross-tenant.log",
@@ -267,7 +267,7 @@
       "phase": "P06",
       "scope": "Quarantined encrypted snapshot schema, append-only audit triggers and static adversarial gate",
       "implementation": [
-        "services/clinical-core/src/main/java/org/synqoria/triage/TriageJdbcStore.java",
+        "services/clinical-core/src/main/java/org/former-product/triage/TriageJdbcStore.java",
         "services/clinical-core/db/migration/V016__triage_encrypted_snapshot_quarantine.sql",
         "tools/triage_encrypted_migration_gate.py",
         "tests/test_triage_encrypted_migration_gate.py",

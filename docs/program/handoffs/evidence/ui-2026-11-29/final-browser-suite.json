@@ -19,7 +19,7 @@
   "environment": {
     "node": "v26.13.0",
     "chrome": "158.0.8127.88",
-    "playwrightCorePath": "C:/synqoria/node_modules/playwright-core",
+    "playwrightCorePath": "C:/former-product/node_modules/playwright-core",
     "chromePath": "C:/Program Files/Google/Chrome/Application/chrome.exe",
     "playwrightCore": "1.48.2",
     "appReact": "19.3.1",
@@ -260,5 +260,5 @@
     "clinicalAcceptance": false
   },
   "processCleanup": "Each standalone fixture owns and closes its Chrome contexts; layout script stopped its own random-loopback-port Next process. Prior evidence preserved; this suite made no desktop data/auth/config changes.",
-  "temporaryLogDirectory": "C:\\Users\\FLEXNE~1\\AppData\\Local\\Temp\\synqoria-final-browser-suite-25nawwrq"
+  "temporaryLogDirectory": "C:\\Users\\FLEXNE~1\\AppData\\Local\\Temp\\former-product-final-browser-suite-25nawwrq"
 }
