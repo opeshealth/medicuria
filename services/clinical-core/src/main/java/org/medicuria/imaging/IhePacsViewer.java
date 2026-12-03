@@ -32,7 +32,7 @@ public final class IhePacsViewer implements ImagingPorts.PacsViewerPort {
  private final UUID tenant;
  private final URI viewer,dicomweb;
  private final Path credentials;
- private final String issuer,audience;
+ private final String issuer,audience,patientIdIssuer;
  private final int launchSeconds;
  private final HttpClient http;
  private final Clock clock;
@@ -45,6 +45,7 @@ public final class IhePacsViewer implements ImagingPorts.PacsViewerPort {
   credentials=Path.of(required(env,"CREDENTIAL_DIR"));
   if(!credentials.isAbsolute())throw new IllegalArgumentException("credential directory");
   issuer=required(env,"LAUNCH_ISSUER");audience=required(env,"LAUNCH_AUDIENCE");
+  patientIdIssuer=env.apply(PREFIX+"PATIENT_ID_ISSUER");
   String seconds=env.apply(PREFIX+"LAUNCH_SECONDS");
   launchSeconds=seconds==null?120:Integer.parseInt(seconds);
   if(launchSeconds<30||launchSeconds>300)throw new IllegalArgumentException("launch seconds");
@@ -109,8 +110,15 @@ public final class IhePacsViewer implements ImagingPorts.PacsViewerPort {
   var studies=ImagingJson.parseDicomArray(response.body());
   if(studies.isEmpty())return "pacs_study_not_found";
   if(studies.size()!=1||!(studies.get(0) instanceof Map<?,?> found)||!study.studyInstanceUid().equals(value(found,"0020000D"))
-     ||!study.accessionNumber().equals(value(found,"00080050"))||!study.patientId().toString().equalsIgnoreCase(value(found,"00100020")))return "pacs_study_mismatch";
+     ||!study.accessionNumber().equals(value(found,"00080050"))||!samePatient(study,value(found,"00100020"),value(found,"00100021")))return "pacs_study_mismatch";
   return null;
+ }
+ /** The Medicuria patient UUID, or the approved identifier of this PACS's issuer. A study that names another issuer is never matched to an approved identifier. */
+ private boolean samePatient(StudyReference study,String patientId,String studyIssuer){
+  if(study.patientId().toString().equalsIgnoreCase(patientId))return true;
+  if(patientIdIssuer==null||!(studyIssuer.isEmpty()||studyIssuer.equals(patientIdIssuer)))return false;
+  String approved=study.externalIds().get(patientIdIssuer);
+  return approved!=null&&approved.equals(patientId);
  }
  private static String value(Map<?,?> dataset,String tag){
   return dataset.get(tag) instanceof Map<?,?> element&&element.get("Value") instanceof List<?> values&&values.size()==1&&values.get(0) instanceof String s?s.strip():"";

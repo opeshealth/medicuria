@@ -53,3 +53,15 @@ validation_runs, approvals, activations, command_idempotency, audit_events, outb
 ## Integration instructions for other workstreams
 * Read active content only via `GET /api/v1/content/activations/active` (scope from your token). Never read M30 tables directly.
 * Proposed register values (registers are owned elsewhere and were not edited): `M30-S01..S05 code_status: implemented_unreviewed, review: pending`.
+
+## Clinical governance review records (V004, 2026-12-03)
+
+Screen: M30-S04, EN and FR. Routes: `/governance/*`. Tables: `governance_competencies`, `governance_submissions`, `governance_decisions`, all FORCE RLS.
+
+- **Nothing is pre-filled.** The migration inserts no row, and no code path creates a decision except the request of the reviewer. No synthetic persona holds `m30:governance_decide`.
+- **Submission.** One record per module, workflow and version, with the SHA-256 of the material, change summary, risk assessment and evidence references. It cannot be changed.
+- **Decision.** The reviewer must not be the author and needs a valid competency for that module, confirmed by another person who is not the author. The database checks this again. An approval has an expiry. It may have conditions. It can be revoked, with a reason.
+- **Re-review.** A material change is a new submission. The approval of the previous version is no longer current.
+- **Module gates.** This record does not open a module. The existing gates read their own startup configuration, and they stay closed without the approval that Issue #71 asks for. Connecting a gate to this record is a separate, later decision.
+
+Choices and their basis: independent review and evidence per version follow ISO 14971 and the DCB0129 and DCB0160 clinical safety case practice. Competency lasts at most 1096 days and an approval at most 366 days (organisational review cycles, not clinical limits). The hospital sets shorter times in M30-S04 (`/governance/settings`, permission `m30:competency_verify`). They apply to new records at once.

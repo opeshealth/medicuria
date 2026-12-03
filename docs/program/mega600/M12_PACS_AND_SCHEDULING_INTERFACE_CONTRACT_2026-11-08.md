@@ -1,6 +1,6 @@
 # M12 imaging - interface contract for the M02 scheduling read, the M35 PACS launch and the modality worklist (Issue #71 GATED BUILD, dark)
 
-**Status (2026-12-03): two configurable adapters, both refusing until configured.** The M02 appointment reader and the standards-based study viewer launch exist and are wired in the production composition root. The modality worklist port (section 4) still refuses. No PACS vendor code, real endpoint, credential, DICOM stack or image handling exists in this repository. No real PACS, viewer, scanner or image has been exercised: the PACS in the tests is synthetic. Nothing here is a clinical approval or an interoperability claim.
+**Status (2026-12-03): two configurable adapters, both refusing until configured.** The M02 appointment reader and the standards-based study viewer launch exist and are wired in the production composition root. The modality worklist port (section 4) has a configurable adapter and refuses until it is configured. No PACS vendor code, real endpoint, credential, DICOM stack or image handling exists in this repository. No real PACS, viewer, scanner or image has been exercised: the PACS in the tests is synthetic. Nothing here is a clinical approval or an interoperability claim.
 
 Code: `services/clinical-core/src/main/java/org/medicuria/imaging/ImagingPorts.java`. `M02AppointmentReader.java` and `IhePacsViewer.java` beside it. Schema: `services/clinical-core/db/migration/V100..V104` and `V148`. Behaviour proof: `ImagingPgIntegrationTest` (booking, double-link race, viewer-launch refusal), `ImagingConnectedPgIntegrationTest` (real packaged M02 over HTTPS, synthetic DICOMweb PACS, report delivery), `ImagingModuleGateTest` (refusing defaults; absent, partial or unsafe configuration).
 
@@ -28,8 +28,10 @@ Port: `PacsViewerPort.launch(actor, StudyReference(accessionNumber, studyInstanc
 * Contract for a real adapter (to be implemented in the M35 interface layer): authenticate to the PACS with credentials from the secrets mechanism (never committed, never in this service's configuration files); resolve the study by Accession Number + Study Instance UID; return only an opaque, short-lived launch reference (or a URL minted by the PACS interface layer); never return, cache, log or place in an event any pixel data, series data or study bytes; enforce that the caller holds `imaging:pacs-launch` and that the patient on the study equals the request's patient; time out in seconds, never block the clinical transaction.
 * **Adapter.** `IhePacsViewer` (1) searches the PACS with DICOMweb QIDO-RS (DICOM PS3.18) by Study Instance UID and requires exactly one study whose Study Instance UID, Accession Number (0008,0050) and Patient ID (0010,0020) equal the stored request, then (2) returns an IHE Invoke Image Display address (RAD-106, `requestType=STUDY`, `studyUID`) with an `access_token`. The token is an RS256 JWT (RFC 7519) naming the issuer, audience, staff member, this one study, the scope `invoke-image-display` and a unique `jti`, valid 120 seconds by default (30 to 300). Neither the address nor the token contains a patient identifier or accession number, and neither is logged or written to the ledger. The PACS holds only the public key (`kid` is the facility UUID).
 * **One address, one audit event.** Every address returned has its own committed `PACS_LAUNCHED` event, whose detail holds the token's `jti` (never the token) so the PACS log can be matched. A `commandId` that already opened the viewer answers 409 `viewer_launch_already_used` before the PACS is contacted; nothing is stored or replayed. Concurrent calls with one `commandId` return at most one address. A refused `commandId` may be retried and a successful retry is audited; a second refusal answers the same 409, because the ledger keeps one event per command and type. The screen sends a new `commandId` for every click.
-* RAD-106 defines no authentication. **The viewer must verify the token signature, audience, expiry and `study_uid`, and accept each `jti` once.** A viewer that ignores the token must not be configured here.
-* The PACS Patient ID must be the Medicuria patient UUID. A PACS that files studies under another number answers `pacs_study_mismatch` until a governed identifier mapping is approved and built.
+* RAD-106 defines no authentication. **Something in front of the viewer must verify the token signature, audience, expiry and `study_uid`, and accept each `jti` once.** `ImagingViewerGate` does this for a viewer that cannot: `GET /api/v1/imaging/viewer-gate/redeem` uses the `jti` once (V188, ledger event `VIEWER_OPENED`) and sets a `__Host-` cookie for one person and one study, at most 900 seconds, with no renewal. `GET /api/v1/imaging/viewer-gate/check` is the gateway sub-request (forward authentication). It allows reads of the launched study only. A viewer without this check must not be configured here.
+* **Local profile.** `deploy/pacs` holds an optional Orthanc and OHIF profile with images pinned by digest and the gateway rules. `deploy/pacs/test-gateway.sh` proves the rules with stub services. Orthanc and OHIF themselves were not started in this repository.
+* **Patient numbers of the PACS (V190).** The Medicuria patient UUID stays canonical. A person with `imaging:config-draft` proposes the Patient ID (0010,0020) of one issuer (0010,0021), and another person with `imaging:config-approve` approves it. One number belongs to one patient. It counts only for the issuer in `MEDICURIA_M12_PACS_PATIENT_ID_ISSUER`. Basis: IHE PIX (ITI-9) domain-qualified identifiers and DICOM PS3.3 C.7.1.1. Anything else answers `pacs_study_mismatch`.
+* Reader grants of M02 last at most 900 seconds (`M02AppointmentReader`, tested).
 * Reasons returned: `pacs_launch_ready`, `pacs_adapter_not_configured`, `pacs_credential_unavailable`, `pacs_credential_refused`, `pacs_study_not_found`, `pacs_study_mismatch`, `pacs_unavailable`; from the web tier `viewer_origin_not_configured` and `viewer_origin_mismatch`. The PACS is contacted between two short transactions, so a slow PACS never holds a clinical row.
 * The web tier passes an address to the browser only when its origin equals `MEDICURIA_M12_PACS_VIEWER_ORIGIN`. S05 opens it in a new tab with no opener and no referrer.
 
@@ -40,6 +42,9 @@ Port: `PacsViewerPort.launch(actor, StudyReference(accessionNumber, studyInstanc
 | `MEDICURIA_M12_PACS_CREDENTIAL_DIR` | Absolute directory with `<facility uuid>.token` (QIDO-RS bearer) and `<facility uuid>.pem` (PKCS#8 RSA signing key, 2048 bits or more) |
 | `MEDICURIA_M12_PACS_LAUNCH_ISSUER`, `_LAUNCH_AUDIENCE` | Token issuer and audience agreed with the viewer |
 | `MEDICURIA_M12_PACS_LAUNCH_SECONDS` | Optional, 30 to 300 |
+| `MEDICURIA_M12_PACS_SESSION_SECONDS`, `_VIEWER_PATH` | Optional viewer session (60 to 900, default 900) and viewer page (default `/viewer`) |
+| `MEDICURIA_M12_PACS_PATIENT_ID_ISSUER` | Optional issuer of the approved PACS patient numbers |
+| `MEDICURIA_M12_WORKLIST_URL`, `_ZONE`, `_CREDENTIAL_DIR` | Worklist server, time zone of the scanners, directory with `<facility uuid>.worklist-token` |
 | `MEDICURIA_M12_PACS_VIEWER_ORIGIN` (web) | `https://` origin of the viewer |
 
 The production chart sets all of these from `imaging.scheduling` and `imaging.pacs`, with one rotating external secret per facility and egress only to `imaging.pacs.cidrs`.
@@ -47,8 +52,11 @@ The production chart sets all of these from `imaging.scheduling` and `imaging.pa
 * Outage behaviour required by architecture v2.1: PACS/object-service outage marks the viewer unavailable, preserves metadata and queues only allowed operations. M12 queues nothing for the PACS today.
 
 ## 4. M35 modality worklist (scope C seam, fail closed)
-Port: `ModalityWorklistPort.publish(actor, WorklistEntry(accessionNumber, patientId, modalityCode, procedureCode, scheduledAt))`.
-* M12 does **not** call this port in its flows. The intended wiring is outbox-driven: the M35 layer consumes the `imaging.scheduled` event (identifiers and window only) from the clinical outbox and publishes a DICOM Modality Worklist entry; cancellation is the `imaging.cancelled` event. This keeps device-facing code out of the clinical transaction.
+Port: `ModalityWorklistPort.publish(actor, WorklistEntry)` and `withdraw(actor, requestId)`.
+* Booking, acquisition and cancellation write the wanted state into `imaging_worklist_entries` (V189) in their own transaction. The worklist server is called after the commit under a 30 second lease, never under a row lock. A worklist problem never fails the booking.
+* `DicomModalityWorklist` writes a DICOM Modality Worklist entry (PS3.4 Annex K, IHE RAD-5) through `PUT` and `DELETE /worklists/{requestId}` of the Orthanc worklist plugin 0.9 or later. A repeated call replaces the same entry.
+* M12-S03 and M12-S04 list what the server has not confirmed. `POST /modality-worklist/sync` sends up to 25 again. There is no background worker yet: a person presses Send again after an outage.
+* The registered name has no family and given parts, so it is sent as one PN component. Patient sex and the scheduled station AE title are not sent. Confirm both with the scanner vendor.
 * Accession numbers are server-assigned per facility by `imaging_accession_counters` (12 digits, strictly increasing by one, unique per facility; a rolled-back request releases its number with the transaction). The accession format is an engineering choice; the institution's own numbering rule, if any, is a reviewer decision (plan item 3).
 * Default `RefusingModalityWorklistPort` throws `worklist_adapter_not_configured`.
 
@@ -64,3 +72,13 @@ All events go through the existing transactional `clinical_outbox` (same transac
 
 ## 7. What the independent reviewer must decide or supply (not provided by this build)
 Screening protocols and contraindication question sets; contrast requirements; report templates and wording; critical-finding definitions, who is told and when; whether the accession numbering rule is acceptable; the DOC-M12 / HT-RAD canonical scheme (`registers/m12-printable-id-map-v1.json`); the approved examinations of each imaging resource; the commissioned PACS and viewer with their endpoints, credentials and validation plan; the M02 reader identity and its token rotation; the modality worklist adapter; verification with real images and equipment at a commissioned site.
+
+## Facility connection settings (2026-12-03)
+
+M12-S05 edits the connection of one facility as governed configuration of the kind `PACS_CONNECTION`, key `default`. Fields: `viewerUrl`, `dicomwebUrl`, `patientIdIssuer`, `launchSeconds` (30 to 300), `sessionSeconds` (60 to 900), `worklistUrl`, `worklistZone`.
+
+- One person drafts and another person approves, because the facility's credentials are sent to these addresses. Addresses are `https`.
+- The approved version is read for every call. It replaces all connection settings together, so a field that it leaves out is off. Without an approved version the deployment settings apply.
+- Approval sends the booked examinations to the worklist server again.
+- Credentials, the signing key, the token issuer and the audience stay in the deployment and the secret store. The screen shows only whether a credential is set.
+- The browser tier still accepts viewer addresses of one configured origin only. A new viewer host needs that deployment value too, because it is a security check.

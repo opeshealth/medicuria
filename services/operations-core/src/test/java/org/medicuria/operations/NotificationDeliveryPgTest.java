@@ -198,7 +198,7 @@ final class NotificationDeliveryPgTest {
  @Test void orchestratorFailsClosedWithoutProviderAndDoesNotBurnAttempts(){
   ready();var rig=new Rig(new NotificationDispatcher.FailClosed());
   activeTemplate(rig,"tpl-ops","Ops alert ref {{reference}} severity {{severity}}");
-  UUID id=job(cell,facility,"internal","staff-1","tpl-ops");
+  reachable(facility,"staff-1");UUID id=job(cell,facility,"sms","staff-1","tpl-ops");
   var r=rig.svc.dispatchBatch(actor(),25);
   assertTrue(r.deferred()>=1);assertEquals(0,r.sent());
   assertEquals("QUEUED",state(id));
@@ -249,7 +249,7 @@ final class NotificationDeliveryPgTest {
    public DispatchResult dispatch(DispatchRequest r){throw new IllegalStateException("secret-stack-detail");}
   },NotificationRetryPolicy.standard(),new NotificationRateLimiter(store,jdbc,20),json,Clock.systemUTC(),100,100,1,ALLOW_ALL_TEST_DOUBLE);
   String rcpt="same-"+UUID.randomUUID();
-  UUID a=job(cell,facility,"internal",rcpt,"tpl-ops"),b=job(cell,facility,"internal",rcpt,"tpl-ops");
+  reachable(facility,rcpt);UUID a=job(cell,facility,"sms",rcpt,"tpl-ops"),b=job(cell,facility,"sms",rcpt,"tpl-ops");
   var r=svc.dispatchBatch(actor(),25);
   assertEquals(1,r.retried());assertEquals(1,r.deferred());
   UUID limited=state(a).equals("QUEUED")?a:b,failed=limited.equals(a)?b:a;
@@ -268,8 +268,15 @@ final class NotificationDeliveryPgTest {
    public DispatchResult dispatch(DispatchRequest r){delivered.add(r.itemId());return new DispatchResult.Accepted("prov-"+r.itemId());}
   },NotificationRetryPolicy.standard(),new NotificationRateLimiter(store,jdbc,20),json,Clock.systemUTC(),provider,facilityLimit,recipient,ALLOW_ALL_TEST_DOUBLE);
  }
+ /** SMS on for the hospital and consent for the recipient: rate limits apply to external channels only. */
+ private void reachable(UUID f,String recipient){
+  admin().update("INSERT INTO medicuria_operations.notification_settings(cell_id,facility_id,internal_enabled,email_enabled,sms_enabled,push_enabled,default_locale,"+
+   "ack_window_minutes,receipt_wait_minutes,updated_by) VALUES(?,?,true,false,true,false,'en',30,15,?) ON CONFLICT DO NOTHING",cell,f,maker);
+  admin().update("INSERT INTO medicuria_operations.notification_preferences(cell_id,facility_id,recipient_ref,channel,opted_in,allow_restricted,consent_scope,locale,updated_by) "+
+   "VALUES(?,?,?,'sms',true,false,'ops-alerts','en',?) ON CONFLICT DO NOTHING",cell,f,recipient,maker);
+ }
  private UUID job(UUID f,String recipient,String severity){
-  UUID id=job(cell,f,"internal",recipient,"tpl-ops");
+  reachable(f,recipient);UUID id=job(cell,f,"sms",recipient,"tpl-ops");
   admin().update("UPDATE medicuria_operations.items SET fields=jsonb_build_object('severity',?::text) WHERE id=?",severity,id);
   return id;
  }
@@ -277,6 +284,7 @@ final class NotificationDeliveryPgTest {
  private void freshMinute()throws InterruptedException{
   int s=admin().queryForObject("SELECT extract(second from clock_timestamp())::int",Integer.class);
   if(s>35)Thread.sleep((61-s)*1000L);
+  admin().update("DELETE FROM medicuria_operations.notification_provider_windows WHERE provider='testdouble'"); // the account is shared with the other tests
  }
  private void nextWindow(){
   admin().execute("ALTER TABLE medicuria_operations.notification_rate_windows DISABLE TRIGGER notification_rate_window_guard");
@@ -319,7 +327,7 @@ final class NotificationDeliveryPgTest {
   assertEquals(1,instance(100,100,1,sent).dispatchBatch(actor(),25).sent());
   assertEquals("SENT",state(held));
   assertEquals(1,admin().queryForObject("SELECT delivery_attempts FROM medicuria_operations.notification_jobs WHERE item_id=?",Integer.class,held));
-  assertEquals(List.of("M37_ESCALATION_RATE_HELD","M37_SENT"),actions(held));                // one audited hold, not one per retry
+  assertEquals(List.of("M37_ESCALATION_RATE_HELD","M37_LOCAL_ESCALATION","M37_SENT"),actions(held)); // one audited hold and one local raise, not one per retry
  }
  @Test void escalationsKeepAReservedShareAndAreNeverDroppedSilently()throws Exception{
   ready();var rig=new Rig(null);activeTemplate(rig,"tpl-ops","Ops alert ref {{reference}}");freshMinute();
@@ -332,7 +340,7 @@ final class NotificationDeliveryPgTest {
   assertEquals(Set.of(critical,unknown),new HashSet<>(sent.subList(8,10)));
   UUID third=job(facility,"r-"+UUID.randomUUID(),"CRITICAL");
   assertEquals(1,svc.dispatchBatch(actor(),1).deferred());
-  assertEquals("QUEUED",state(third));assertEquals(List.of("M37_ESCALATION_RATE_HELD"),actions(third));
+  assertEquals("QUEUED",state(third));assertEquals(List.of("M37_ESCALATION_RATE_HELD","M37_LOCAL_ESCALATION"),actions(third));
   assertEquals(1,admin().queryForObject("SELECT count(*) FROM medicuria_operations.outbox WHERE item_id=? AND event_type='M37_ESCALATION_RATE_HELD'",Integer.class,third));
   assertEquals(1,admin().queryForObject("SELECT count(*) FROM medicuria_operations.notification_attempts WHERE item_id=? AND error_code='rate_limited'",Integer.class,third));
   // the escalation sweep to people does not depend on delivery capacity
@@ -344,8 +352,89 @@ final class NotificationDeliveryPgTest {
   assertEquals(1,svc.dispatchBatch(actor(),1).deferred());
   assertEquals("DEAD_LETTERED",state(third));
   assertEquals(1,svc.escalateOverdue(actor(),100));
-  assertEquals(List.of("M37_ESCALATION_RATE_HELD","M37_DEAD_LETTER","M37_DEAD_LETTER_ESCALATED"),actions(third));
+  assertEquals(List.of("M37_ESCALATION_RATE_HELD","M37_LOCAL_ESCALATION","M37_DEAD_LETTER","M37_DEAD_LETTER_ESCALATED"),actions(third));
   assertTrue(svc.verifyAuditChain(actor(),third));
+ }
+ @Test void internalMessagesAndCriticalEscalationNeedNoProviderSmsEmailOrInternet(){
+  ready();var rig=new Rig(new NotificationDispatcher.FailClosed());
+  activeTemplate(rig,"tpl-ops","Ops alert ref {{reference}}");
+  UUID inbox=jobFor(checker),nobody=job("internal");
+  assertEquals(1,rig.svc.dispatchBatch(actor(),25).sent());
+  assertEquals("DELIVERED",state(inbox));assertEquals("DEAD_LETTERED",state(nobody));            // nobody could open it: refused, not "delivered"
+  assertEquals("local-inbox",admin().queryForObject("SELECT provider FROM medicuria_operations.notification_attempts WHERE item_id=?",String.class,inbox));
+  assertEquals(0,admin().queryForObject("SELECT count(*) FROM medicuria_operations.notification_rate_windows WHERE cell_id=?",Integer.class,cell));
+  assertEquals(List.of("M37_DELIVERED_LOCAL"),actions(inbox));assertTrue(rig.svc.verifyAuditChain(actor(),inbox));
+  rig.svc.acknowledge(actor(checker,cell,facility),inbox);assertEquals("ACKNOWLEDGED",state(inbox));
+  // no provider: the urgent SMS stays queued and is raised to people at once; the routine one is not
+  UUID urgent=job(facility,"staff:"+checker,"CRITICAL"),routine=job(facility,"staff:"+checker,"LOW");
+  assertEquals(2,rig.svc.dispatchBatch(actor(),25).deferred());
+  assertEquals("QUEUED",state(urgent));assertEquals(List.of("M37_LOCAL_ESCALATION"),actions(urgent));assertEquals(List.of(),actions(routine));
+  var accountable=new OperationWorkflow.Actor(UUID.randomUUID(),cell,facility,Set.of("m37:acknowledge"));
+  var own=new OperationWorkflow.Actor(checker,cell,facility,Set.of("m37:inbox"));
+  var other=new OperationWorkflow.Actor(UUID.randomUUID(),cell,facility,Set.of("m37:inbox"));
+  Function<OperationWorkflow.Actor,List<Object>> seen=x->rig.svc.inbox(x,null,null,50).stream().map(m->m.get("item_id")).toList();
+  assertTrue(seen.apply(accountable).contains(urgent));assertFalse(seen.apply(accountable).contains(routine));
+  assertTrue(seen.apply(own).contains(urgent));assertEquals(List.of(),seen.apply(other));
+  assertThrows(WorkflowViolation.class,()->rig.svc.acknowledge(other,urgent));
+  assertThrows(WorkflowViolation.class,()->rig.svc.acknowledge(accountable,routine));
+  // no dispatcher running at all: the sweep needs the database only
+  UUID silent=job(facility,"staff:"+checker,"HIGH");
+  assertEquals(1,rig.svc.escalateOverdue(actor(),25));                                             // the refused internal message
+  admin().update("UPDATE medicuria_operations.notification_jobs SET created_at=created_at-interval '31 minutes' WHERE item_id IN(?,?)",silent,routine);
+  assertEquals(1,rig.svc.escalateOverdue(actor(),25));assertEquals(0,rig.svc.escalateOverdue(actor(),25));
+  assertEquals("QUEUED",state(silent));                                                            // raised, never reported as delivered
+  rig.svc.acknowledge(accountable,urgent);rig.svc.acknowledge(own,silent);
+  assertEquals("ACKNOWLEDGED",state(urgent));assertEquals("ACKNOWLEDGED",state(silent));
+  assertFalse(seen.apply(accountable).contains(urgent));assertTrue(rig.svc.verifyAuditChain(actor(),urgent));
+ }
+ @Test void oneProviderAccountIsSharedByFacilitiesAndProcessesWithAllocations()throws Exception{
+  ready();UUID f2=UUID.randomUUID();List<UUID> sent=Collections.synchronizedList(new ArrayList<>());
+  for(UUID f:List.of(facility,f2)){var rig=new Rig(null);int v=rig.svc.registerTemplate(actor(maker,cell,f),"tpl-ops","en","Ops alert ref {{reference}}");rig.svc.activateTemplate(actor(checker,cell,f),"tpl-ops","en",v);}
+  freshMinute();
+  for(int i=0;i<20;i++){job(facility,"r-"+UUID.randomUUID(),"HIGH");job(f2,"r-"+UUID.randomUUID(),"HIGH");}
+  var one=instance(10,100,100,sent);var two=instance(10,100,100,sent);
+  var pool=Executors.newFixedThreadPool(2);
+  try{
+   var a=pool.submit(()->one.dispatchBatch(actor(),15));var b=pool.submit(()->two.dispatchBatch(actor(maker,cell,f2),15));
+   assertEquals(10,a.get().sent()+b.get().sent());                                                // two processes, two facilities, one account
+  }finally{pool.shutdownNow();}
+  // allocation: the facility keeps 6 of 10; the other cannot be promised more than the rest
+  var one6=instance(10,100,100,sent);
+  long others=one6.getAllocation(actor()).allocatedElsewhere();assertEquals(0,others);
+  assertEquals(1,one6.putAllocation(actor(),6,0));
+  assertEquals("stale_revision",assertThrows(WorkflowViolation.class,()->one6.putAllocation(actor(),5,0)).getMessage());
+  assertEquals("allocation_exceeds_account",assertThrows(WorkflowViolation.class,()->one6.putAllocation(actor(maker,cell,f2),5,0)).getMessage());
+  assertThrows(WorkflowViolation.class,()->one6.putAllocation(new OperationWorkflow.Actor(maker,cell,facility,Set.of("m37:deliver")),5,1));
+  assertEquals(6,one6.getAllocation(actor(maker,cell,f2)).allocatedElsewhere());assertNull(one6.getAllocation(actor(maker,cell,f2)).perMinute());
+  nextWindow();freshMinute();
+  for(UUID f:List.of(facility,f2))admin().update("DELETE FROM medicuria_operations.notification_jobs WHERE facility_id=? AND state<>'SENT'",f);
+  for(int i=0;i<9;i++){job(f2,"r-"+UUID.randomUUID(),"HIGH");job(facility,"r-"+UUID.randomUUID(),"LOW");}
+  assertEquals(4,one6.dispatchBatch(actor(maker,cell,f2),9).sent());                               // unallocated remainder only
+  assertEquals(4,one6.dispatchBatch(actor(),9).sent());                                            // routine stops at 80 percent of 6
+  for(int i=0;i<3;i++)job(facility,"r-"+UUID.randomUUID(),"CRITICAL");
+  assertEquals(2,one6.dispatchBatch(actor(),3).sent());                                            // urgent messages use the kept share, never more than 6
+  assertEquals(10,admin().queryForObject("SELECT used FROM medicuria_operations.notification_provider_windows WHERE provider='testdouble'",Integer.class));
+  var rt=runtime();
+  assertThrows(DataAccessException.class,()->rt.queryForList("SELECT * FROM medicuria_operations.notification_provider_windows"));
+  assertThrows(DataAccessException.class,()->rt.queryForObject("SELECT medicuria_operations.take_notification_provider_permit('testdouble',10,20,true)",Boolean.class)); // no facility
+  assertEquals(0,rt.queryForObject("SELECT count(*) FROM medicuria_operations.notification_provider_allocations",Integer.class));
+  assertEquals(1,admin().queryForObject("SELECT count(*) FROM medicuria_operations.notification_allocation_history WHERE cell_id=?",Integer.class,cell));
+  admin().update("DELETE FROM medicuria_operations.notification_provider_allocations WHERE cell_id=?",cell);
+ }
+ @Test void theAdministratorSetsLimitsUrgentShareAndRoutineSeveritiesWithoutARestart()throws Exception{
+  ready();activeTemplate(new Rig(null),"tpl-ops","Ops alert ref {{reference}}");var svc=instance(1000,100,100,new ArrayList<>());
+  assertEquals(0,svc.getLimits(actor()).revision());assertEquals(20,svc.getLimits(actor()).reservePercent());
+  assertEquals("invalid_settings",assertThrows(WorkflowViolation.class,()->svc.putLimits(actor(),10,6,20,List.of("CRITICAL"),0)).getMessage());
+  assertEquals("invalid_settings",assertThrows(WorkflowViolation.class,()->svc.putLimits(actor(),10,6,4,List.of("LOW"),0)).getMessage());
+  assertThrows(WorkflowViolation.class,()->svc.putLimits(new OperationWorkflow.Actor(maker,cell,facility,Set.of("m37:deliver")),10,6,20,List.of("LOW"),0));
+  assertEquals(1,svc.putLimits(actor(),10,6,50,List.of("low","HIGH"),0));
+  assertEquals("stale_revision",assertThrows(WorkflowViolation.class,()->svc.putLimits(actor(),10,6,20,List.of("LOW"),0)).getMessage());
+  freshMinute();for(int i=0;i<9;i++)job(facility,"r-"+UUID.randomUUID(),"HIGH");
+  assertEquals(5,svc.dispatchBatch(actor(),9).sent());                                             // HIGH is routine here, so it stops at 50 percent of 10
+  for(int i=0;i<9;i++)job(facility,"r-"+UUID.randomUUID(),"MEDIUM");
+  assertEquals(5,svc.dispatchBatch(actor(),9).sent());                                             // MEDIUM is not on the routine list, so it is urgent
+  assertEquals(0,svc.getLimits(actor(maker,cell,UUID.randomUUID())).revision());
+  assertThrows(DataAccessException.class,()->runtime().update("UPDATE medicuria_operations.notification_limit_settings SET reserve_percent=5"));
  }
  @Test void runtimeRoleCannotResetOrReadAnotherFacilitysRateWindow()throws Exception{
   ready();activeTemplate(new Rig(null),"tpl-ops","Ops alert ref {{reference}}");freshMinute();

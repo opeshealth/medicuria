@@ -100,8 +100,8 @@ M28|analyticsengineer|SYNTHETIC M28 analytics engineer (maker)|analytics|m28:rea
 M28|analyticschecker|SYNTHETIC M28 analytics checker|analytics|m28:read_operations,m28:report_read,m28:source_verify,m28:metric_approve,m28:report_approve,m28:policy_approve,m28:export_approve,m28:export_download
 M29|orgeditor|SYNTHETIC M29 hierarchy editor|operations|m29:read,m29:create,m29:supersede
 M29|orgreviewer|SYNTHETIC M29 hierarchy reviewer|operations|m29:read,m29:review,m29:publish,m29:rollback
-M30|contentauthor|SYNTHETIC M30 content author|content|m30:package_read,m30:package_author,m30:package_validate,m30:formulary_read,m30:formulary_edit,m30:mapping_propose,m30:terminology_read,m30:terminology_import,m30:activation_read
-M30|contentclinicalreviewer|SYNTHETIC M30 clinical reviewer|content|m30:package_read,m30:terminology_read,m30:review_clinical,m30:formulary_read,m30:formulary_approve,m30:mapping_approve,m30:approval_revoke
+M30|contentauthor|SYNTHETIC M30 content author|content|m30:package_read,m30:package_author,m30:package_validate,m30:formulary_read,m30:formulary_edit,m30:mapping_propose,m30:terminology_read,m30:terminology_import,m30:activation_read,m30:governance_read,m30:governance_submit
+M30|contentclinicalreviewer|SYNTHETIC M30 clinical reviewer|content|m30:package_read,m30:terminology_read,m30:review_clinical,m30:formulary_read,m30:formulary_approve,m30:mapping_approve,m30:approval_revoke,m30:governance_read
 M30|contentpolicyreviewer|SYNTHETIC M30 policy reviewer|content|m30:package_read,m30:terminology_read,m30:review_policy,m30:activation_manage,m30:activation_read,m30:package_retire,m30:rollback
 M31|docauthor|SYNTHETIC M31 template author|operations|m31:read,m31:create,m31:amend,m31:retire,m31:print,m31:sign
 M31|docapprover|SYNTHETIC M31 template approver|operations|m31:read,m31:approve,m31:publish

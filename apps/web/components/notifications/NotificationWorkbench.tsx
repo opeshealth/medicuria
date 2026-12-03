@@ -6,6 +6,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {PersonalInbox} from "./PersonalInbox";
+import {DeliveryLimits,ProviderShare} from "./ProviderShare";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 export type Screen="M37-S01"|"M37-S02"|"M37-S03"|"M37-S04";
 type Locale="en"|"fr";
@@ -28,7 +29,7 @@ const dict={
  en:{language:"Language",refresh:"Refresh",loading:"Loading",state:"State",all:"All states",channel:"Channel",template:"Template",attempts:"Attempts",created:"Created",select:"Select",
   signin:"Hospital sign-in required.",forbidden:"Your role cannot access these records.",unavailable:"Notification service unavailable.",empty:"No notifications in this view.",
   more:"Load more",ok:"The server accepted the action.",refused:"Action refused: ",noSelection:"Select a notification first.",invalid:"Check the entered values.",
-  warning:"SENT means a provider accepted the message; DELIVERED needs a verified provider receipt; ACKNOWLEDGED needs a person. None of these is clinical review.",
+  warning:"SENT means a provider accepted the message; DELIVERED needs a verified provider receipt, or for an internal message a place in the inbox of the person; ACKNOWLEDGED needs a person. None of these is clinical review.",
   attemptsTitle:"Delivery attempts",receiptsTitle:"Provider receipts",none:"None recorded.",ack:"Acknowledge (I have read and will act)",
   deadline:"Acknowledge by",error:"Last error",applied:"applied",ignored:"recorded, not applied",
   tplRef:"Template reference",tplLocale:"Locale",tplBody:"Template body (no patient data)",register:"Register template version",tplVersion:"Version to activate",activate:"Activate version (a different person than the author)",
@@ -39,7 +40,7 @@ const dict={
  fr:{language:"Langue",refresh:"Actualiser",loading:"Chargement",state:"État",all:"Tous les états",channel:"Canal",template:"Modèle",attempts:"Tentatives",created:"Créé",select:"Sélectionner",
   signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",unavailable:"Service de notifications indisponible.",empty:"Aucune notification dans cette vue.",
   more:"Charger la suite",ok:"Action acceptée par le serveur.",refused:"Action refusée : ",noSelection:"Sélectionnez d'abord une notification.",invalid:"Vérifiez les valeurs saisies.",
-  warning:"ENVOYÉ signifie qu'un fournisseur a accepté le message ; LIVRÉ exige un accusé vérifié du fournisseur ; ACQUITTÉ exige une personne. Aucun n'équivaut à une revue clinique.",
+  warning:"ENVOYÉ signifie qu'un fournisseur a accepté le message ; LIVRÉ exige un accusé vérifié du fournisseur ou, pour un message interne, une place dans la boîte de la personne ; ACQUITTÉ exige une personne. Aucun n'équivaut à une revue clinique.",
   attemptsTitle:"Tentatives de livraison",receiptsTitle:"Accusés du fournisseur",none:"Aucun enregistrement.",ack:"Acquitter (j'ai lu et j'agirai)",
   deadline:"À acquitter avant",error:"Dernière erreur",applied:"appliqué",ignored:"enregistré, non appliqué",
   tplRef:"Référence du modèle",tplLocale:"Langue",tplBody:"Corps du modèle (sans données patient)",register:"Enregistrer une version du modèle",tplVersion:"Version à activer",activate:"Activer la version (une autre personne que l'auteur)",
@@ -194,6 +195,7 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
     {sel?.state==="DEAD_LETTERED"&&<div className={styles.grid}>
      <label className={styles.field} htmlFor="rd-why">{t.reason}<input id="rd-why" value={reason} maxLength={200} spellCheck={false} autoComplete="off" onChange={e=>setReason(e.target.value)}/></label>
      <div className={styles.actions}><button type="button" disabled={busy} onClick={redrive}>{t.redrive}</button></div></div>}</div>}
+  {screen==="M37-S03"&&cfg&&<><ProviderShare api={api} lang={lang}/><DeliveryLimits api={api} lang={lang}/></>}
   {screen==="M37-S03"&&cfg&&<div className={styles.panel}>
    <h2>{t.settingsTitle}</h2><p className={styles.muted}>{t.settingsNote}</p>
    <div className={styles.grid}>

@@ -245,7 +245,10 @@ public final class OperationsConnectorService {
   * M37 escalation class of a message: any severity other than blank, LOW, MEDIUM or ROUTINE. An unrecognised severity counts as an
   * escalation, because delivering early is safer than holding an urgent message. It orders the queue and opens the reserved rate share.
   */
- static final String ESCALATION="(upper(btrim(COALESCE(i.fields->>'severity',''))) NOT IN('','LOW','MEDIUM','ROUTINE'))";
+ /** Routine severities are the facility's setting (V193). A severity outside that list is urgent. */
+ static final String ESCALATION="(upper(btrim(COALESCE(i.fields->>'severity','')))<>'' AND NOT upper(btrim(i.fields->>'severity'))=ANY(COALESCE("+
+  "(SELECT l.routine_severities FROM medicuria_operations.notification_limit_settings l WHERE l.cell_id=i.cell_id AND l.facility_id=i.facility_id "+
+  "ORDER BY l.revision DESC LIMIT 1),ARRAY['LOW','MEDIUM','ROUTINE'])))";
  /**
   * M37 bounded worker leasing. This only claims delivery jobs; it does NOT
   * send email/SMS/push, record provider success or forge evidence.

@@ -22,7 +22,7 @@ class ImagingConnections(unittest.TestCase):
     def test_default_leaves_imaging_unconnected(self):
         docs = chart.documents({})
         for name in ("clinical-core", "web"):
-            self.assertFalse([k for k in env(docs, name) if k.startswith(("MEDICURIA_M12_SCHEDULING_", "MEDICURIA_M12_PACS_"))])
+            self.assertFalse([k for k in env(docs, name) if k.startswith(("MEDICURIA_M12_SCHEDULING_", "MEDICURIA_M12_PACS_", "MEDICURIA_M12_WORKLIST_"))])
         self.assertFalse([d for d in docs if "m12-" in d["metadata"]["name"]])
 
     def test_both_connections_are_private_rotating_and_per_facility(self):
@@ -56,6 +56,16 @@ class ImagingConnections(unittest.TestCase):
         egress = chart.resource(docs, "NetworkPolicy", "clinical-core")["spec"]["egress"]
         self.assertIn({"to": [{"ipBlock": {"cidr": "192.0.2.0/28"}}], "ports": [{"protocol": "TCP", "port": 8443}]}, egress)
         self.assertFalse([d for d in docs if d["kind"] == "Secret"])
+
+    def test_worklist_and_patient_number_issuer_are_optional_and_complete(self):
+        self.assertFalse([k for k in env(chart.documents({"services": M02, "imaging": IMAGING}), "clinical-core") if "WORKLIST" in k or "PATIENT_ID_ISSUER" in k])
+        pacs = {**PACS, "worklistUrl": "https://pacs.render.invalid:9443", "worklistZone": "Africa/Douala", "patientIdIssuer": "RENDER-PACS"}
+        docs = chart.documents({"services": M02, "imaging": {**IMAGING, "pacs": pacs}})
+        clinical = env(docs, "clinical-core")
+        self.assertEqual((clinical["MEDICURIA_M12_WORKLIST_URL"], clinical["MEDICURIA_M12_WORKLIST_ZONE"], clinical["MEDICURIA_M12_PACS_PATIENT_ID_ISSUER"]), (pacs["worklistUrl"], "Africa/Douala", "RENDER-PACS"))
+        self.assertEqual(clinical["MEDICURIA_M12_WORKLIST_CREDENTIAL_DIR"], clinical["MEDICURIA_M12_PACS_CREDENTIAL_DIR"])
+        self.assertEqual(clinical["MEDICURIA_M12_PACS_SESSION_SECONDS"], "900")
+        self.assertIn("worklist-token", json.dumps(chart.resource(docs, "Deployment", "clinical-core")["spec"]["template"]["spec"]["volumes"]))
 
     def test_each_connection_can_be_used_alone(self):
         only_m02 = chart.documents({"services": M02, "imaging": {**IMAGING, "pacs": {"enabled": False}}})

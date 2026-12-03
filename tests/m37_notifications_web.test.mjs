@@ -21,7 +21,7 @@ test("the operations proxy allows exactly the documented M37 connector routes", 
  assert.ok(p.m37Ack.test("connectors/M37/"+ID+"/acknowledge"));
  for (const w of ["templates","templates/activate","escalations/sweep","unconfirmed/sweep","dispatch"]) assert.ok(p.m37Writes.test("connectors/M37/"+w), w);
  assert.ok(p.m37Preferences.test("connectors/M37/preferences"));
- assert.ok(p.m37Redrive.test("connectors/M37/"+ID+"/redrive")&&p.m37Settings.test("connectors/M37/settings"));
+ assert.ok(p.m37Redrive.test("connectors/M37/"+ID+"/redrive")&&p.m37Settings.test("connectors/M37/settings")&&p.m37Settings.test("connectors/M37/allocation")&&p.m37Settings.test("connectors/M37/limits"));
  assert.ok(p.m37Schedule.test("connectors/M37/"+ID+"/schedule"));
  // the HMAC-authenticated provider callback and anything else must never be reachable from the browser
  for (const bad of ["provider-callbacks/M37/p/c/f","connectors/M37/","connectors/M37/queue/x","connectors/M38/queue","connectors/M37/"+ID,"connectors/M37/not-a-uuid/attempts","connectors/M37/templates/../x","connectors/M37/preferences/x","connectors/M37/"+ID+"/schedule/x","connectors/M37/not-a-uuid/schedule","connectors/M37/settings/x","connectors/M37/"+ID+"/redrive/x","connectors/M37/not-a-uuid/redrive"]) {
@@ -62,7 +62,9 @@ test("S01 and S02 show the signed-in person's own messages without naming a reci
  assert.ok(ui.includes('personal=screen==="M37-S01"||screen==="M37-S02"')&&ui.includes("{personal&&<PersonalInbox api={api}"));
  assert.ok(ui.includes('state==="forbidden"&&!(personal&&inbox)'),"a refusal of the staff queue does not hide the personal inbox, and shows when there is none");
  assert.ok(inbox.includes('"connectors/M37/inbox"')&&!/recipient/i.test(inbox));
- assert.ok(inbox.includes('m.state==="DELIVERED"||m.state==="ESCALATED"'),"only what the server accepts can be acknowledged");
+ assert.ok(inbox.includes('m.state==="DELIVERED"||m.state==="ESCALATED"||(m.local_escalated_at&&m.state!=="ACKNOWLEDGED")'),"only what the server accepts can be acknowledged");
+ const share=read(root+"components/notifications/ProviderShare.tsx"),part=l=>[...share.match(new RegExp("\\n "+l+":\\{(.*)\\}"))[1].matchAll(/(?:^|",)([a-z]+):"/g)].map(m=>m[1]);
+ assert.deepEqual(part("en"),part("fr"));assert.ok(part("en").length>=11&&ui.includes('screen==="M37-S03"&&cfg&&<><ProviderShare'));
  assert.ok(inbox.includes("M11-S08")&&inbox.includes("M11-S09"));
  const keys=l=>[...inbox.match(new RegExp("\\n "+l+":\\{(.*)\\}"))[1].matchAll(/(?:^|",)([a-z]+):"/g)].map(m=>m[1]);
  assert.deepEqual(keys("en"),keys("fr"));assert.ok(keys("en").length>=17);

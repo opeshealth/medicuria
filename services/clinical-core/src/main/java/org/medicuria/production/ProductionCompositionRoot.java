@@ -261,9 +261,11 @@ public final class ProductionCompositionRoot {
   var imagingGate=ImagingModuleGate.fromEnvironment(env::get);
   // Each adapter is the refusing one until the facility supplies its complete configuration.
   var imagingAppointments=M02AppointmentReader.configured(env::get,cfg.cell(),cfg.tenant(),clock);
-  var imagingViewer=IhePacsViewer.configured(env::get,cfg.tenant(),clock);
+  var imagingViewer=new ImagingFacilityConnections(env::get,a->()->scoped.open(a),cfg.tenant(),clock);
+  var imagingWorklist=imagingViewer.worklist();
+  var viewerGate=org.medicuria.imaging.ImagingViewerGate.configured(env::get,a->()->scoped.open(a),imagingGate,cfg.tenant(),clock);
   var imaging=new ImagingHttpHandler(bearer,a->()->scoped.open(a),
-    connections->new ImagingJdbc(connections,imagingGate,imagingAppointments,imagingViewer),imagingGate,clock);
+    connections->new ImagingJdbc(connections,imagingGate,imagingAppointments,imagingViewer,imagingWorklist),imagingGate,clock);
 
   // Read the current published M24 roster for the authenticated caller's facility.
   var nursingShifts=M24PublishedRoster.configured(env,cfg.cell(),cfg.tenant(),clock);
@@ -314,7 +316,8 @@ public final class ProductionCompositionRoot {
     route("laboratory",u->startsWith(u,"/api/v1/clinical/lab/"),laboratory),
     route("medication",u->startsWith(u,"/api/v1/medication/"),medication),
     route("dose-administration",u->DoseAdministrationHttpHandler.handles(u.getRawPath()),doseAdministration),
-    route("imaging",u->startsWith(u,"/api/v1/imaging/"),imaging));
+    route("imaging-viewer-gate",u->org.medicuria.imaging.ImagingViewerGate.handles(u.getRawPath()),viewerGate),
+    route("imaging",u->!org.medicuria.imaging.ImagingViewerGate.handles(u.getRawPath())&&startsWith(u,"/api/v1/imaging/"),imaging));
   org.medicuria.events.ClinicalOutboxRunner outbox=null,laboratoryAlerts=null;
   if(cfg.outboxDb()!=null){
    DataSource outboxDb=driverManager(cfg,cfg.outboxDb());verifyRestrictedRole(outboxDb,"outbox_database");

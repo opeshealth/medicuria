@@ -87,6 +87,20 @@ public final class NotificationDeliveryApi {
   return Map.of("revision",service.putSettings(actor(jwt),r.internalEnabled(),r.emailEnabled(),r.smsEnabled(),r.pushEnabled(),
    r.defaultLocale(),r.ackWindowMinutes(),r.receiptWaitMinutes(),r.expectedRevision()));}
 
+ public record AllocationRequest(int perMinute,long expectedRevision){}
+ @GetMapping("/api/v1/operations/connectors/M37/allocation")
+ public NotificationDeliveryService.ProviderAllocation allocation(@AuthenticationPrincipal Jwt jwt){return service.getAllocation(actor(jwt));}
+ @PutMapping("/api/v1/operations/connectors/M37/allocation")
+ public Map<String,Long> putAllocation(@RequestBody AllocationRequest r,@AuthenticationPrincipal Jwt jwt){
+  return Map.of("revision",service.putAllocation(actor(jwt),r.perMinute(),r.expectedRevision()));}
+
+ public record LimitsRequest(int facilityPerMinute,int recipientPerMinute,int reservePercent,List<String> routineSeverities,long expectedRevision){}
+ @GetMapping("/api/v1/operations/connectors/M37/limits")
+ public NotificationRateLimiter.Limits limits(@AuthenticationPrincipal Jwt jwt){return service.getLimits(actor(jwt));}
+ @PutMapping("/api/v1/operations/connectors/M37/limits")
+ public Map<String,Long> putLimits(@RequestBody LimitsRequest r,@AuthenticationPrincipal Jwt jwt){
+  return Map.of("revision",service.putLimits(actor(jwt),r.facilityPerMinute(),r.recipientPerMinute(),r.reservePercent(),r.routineSeverities(),r.expectedRevision()));}
+
  /** Authenticated by HMAC only. Every rejection looks identical (401) so nothing is revealed to forgers. */
  @PostMapping("/api/v1/operations/provider-callbacks/M37/{provider}/{cell}/{facility}")
  public ResponseEntity<Map<String,String>> callback(@PathVariable String provider,@PathVariable UUID cell,

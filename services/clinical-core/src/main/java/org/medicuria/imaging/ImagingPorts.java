@@ -1,13 +1,15 @@
 package org.medicuria.imaging;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.medicuria.security.TrustedAccessContext;
 
 /**
- * The three integration seams of M12. Each has a REFUSING default, used whenever the facility has not configured the adapter: no endpoint or credential exists in this repository.
- * Adapters: {@link M02AppointmentReader} (M02 appointment read) and {@link IhePacsViewer} (DICOMweb and IHE Invoke Image Display).
+ * The integration seams of M12. Each has a REFUSING default, used whenever the facility has not configured the adapter: no endpoint or credential exists in this repository.
+ * Adapters: {@link M02AppointmentReader} (M02 appointment read) and {@link IhePacsViewer} (DICOMweb and IHE Invoke Image Display), {@link DicomModalityWorklist} (scheduled procedure steps).
  * The interface contract for the real adapters (M02 scheduling read, M35 PACS launch and modality worklist) is
  * docs/program/mega600/M12_PACS_AND_SCHEDULING_INTERFACE_CONTRACT_2026-11-08.md. DICOM/IHE identifiers cross these seams by REFERENCE only
  * (Accession Number, Study Instance UID): never pixel data, never study bytes.
@@ -33,7 +35,11 @@ public final class ImagingPorts {
 
  /** Scope C seam (M35 interface layer): launch the external, authorized PACS viewer. The outcome never carries image data. */
  public interface PacsViewerPort {
-  record StudyReference(String accessionNumber,String studyInstanceUid,UUID patientId){}
+  /** @param externalIds approved PACS Patient IDs of this patient by issuer (V190); empty when the PACS files under the Medicuria patient UUID */
+  record StudyReference(String accessionNumber,String studyInstanceUid,UUID patientId,Map<String,String> externalIds){
+   public StudyReference{externalIds=Map.copyOf(externalIds);}
+   public StudyReference(String accessionNumber,String studyInstanceUid,UUID patientId){this(accessionNumber,studyInstanceUid,patientId,Map.of());}
+  }
   /**
    * @param launchReference opaque, short-lived reference minted by the PACS interface layer; present exactly when available
    * @param launchId the id of that launch (the token's jti), never the token; it goes into the audit event so the PACS log can be matched
@@ -45,19 +51,28 @@ public final class ImagingPorts {
    public static Outcome unavailable(String reason){return new Outcome(false,reason,Optional.empty(),Optional.empty());}
   }
   Outcome launch(TrustedAccessContext actor,StudyReference study);
+  /** Name of each credential of the facility and whether it is set; never a value. */
+  default Map<String,Boolean> credentials(TrustedAccessContext actor){return Map.of();}
  }
  /** Default: PACS unavailable. S05 shows the unavailable status and keeps the study metadata; nothing is queued or invented. */
  public static final class RefusingPacsViewerPort implements PacsViewerPort {
   @Override public Outcome launch(TrustedAccessContext actor,StudyReference study){return Outcome.unavailable("pacs_adapter_not_configured");}
  }
 
- /** Scope C seam (M35): publish a scheduled examination as a DICOM Modality Worklist entry (IHE SWF/RAD-4/RAD-5 style). Consumed from the outbox by the M35 layer, not called by M12 flows. */
+ /** Publishes a scheduled examination as a DICOM Modality Worklist entry (IHE SWF RAD-4/RAD-5). Called after the booking has committed, never inside a transaction. Both calls are idempotent. */
  public interface ModalityWorklistPort {
-  record WorklistEntry(String accessionNumber,UUID patientId,String modalityCode,String procedureCode,Instant scheduledAt){}
+  /** @param patientName null when the patient is not identified by name; the entry then shows an unknown name and the Patient ID stays decisive */
+  record WorklistEntry(UUID requestId,String accessionNumber,UUID patientId,Map<String,String> externalIds,String patientName,LocalDate birthDate,String modalityCode,String procedureCode,String procedureDisplay,
+    String resourceRef,Instant scheduledAt){
+   public WorklistEntry{externalIds=Map.copyOf(externalIds);}
+   @Override public String toString(){return "Worklist entry "+requestId;}
+  }
   void publish(TrustedAccessContext actor,WorklistEntry entry);
+  void withdraw(TrustedAccessContext actor,UUID requestId);
  }
  /** Default: refuses to publish. */
  public static final class RefusingModalityWorklistPort implements ModalityWorklistPort {
   @Override public void publish(TrustedAccessContext actor,WorklistEntry entry){throw new ImagingRefusal("worklist_adapter_not_configured");}
+  @Override public void withdraw(TrustedAccessContext actor,UUID requestId){throw new ImagingRefusal("worklist_adapter_not_configured");}
  }
 }

@@ -28,7 +28,7 @@ public class NotificationConfig {
    host->{try{return List.of(InetAddress.getAllByName(host));}catch(UnknownHostException e){throw new IllegalStateException("provider_endpoint_rejected");}},json);
  }
  @Bean NotificationRetryPolicy notificationRetryPolicy(){return NotificationRetryPolicy.standard();}
- /** Shared by all instances. Limits below apply per minute within one cell and facility; every instance must be deployed with the same values. */
+ /** Shared by all instances. The provider limit is the account ceiling shared by all facilities (V191); the others apply per minute within one cell and facility. every instance must be deployed with the same values. */
  @Bean NotificationRateLimiter notificationRateLimiter(OperationsStore store,JdbcTemplate jdbc,
   @Value("${medicuria.ops.notify.escalation-reserve-percent:20}")int reserve){return new NotificationRateLimiter(store,jdbc,reserve);}
  /** Format: keyId=base64secret(>=32 bytes),keyId2=... ; empty means callbacks are disabled (fail closed). */
