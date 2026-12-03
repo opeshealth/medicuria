@@ -5,6 +5,7 @@ import {STRINGS} from "../../lib/m31/document-print";
 import type {ArchiveRow,PrintBody} from "../../lib/m31/document-print";
 import {DocumentPrintPanel} from "./DocumentPrintPanel";
 import {OperationsError,TemplateFrame,call,message,useLocale} from "./TemplateFrame";
+import {RetentionCatalogueForm} from "./RetentionCatalogueForm";
 import type {LoadState} from "./TemplateFrame";
 
 const PAGE=50;
@@ -50,5 +51,6 @@ export function DocumentArchive({name,nameFr}:{name:string;nameFr:string}){
     {selected?<DocumentPrintPanel key={selected} call={call} itemId={selected} locale={locale} onChanged={load} attempts={attempts.current}/>:<p>{t.select}</p>}
    </div>
   </div>
+  <RetentionCatalogueForm lang={locale==="fr"?"fr":"en"}/>
  </TemplateFrame>;
 }
