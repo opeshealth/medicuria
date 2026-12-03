@@ -82,3 +82,5 @@
  .opsAction{max-width:100%}.opsActions{display:grid;grid-template-columns:minmax(0,1fr)}}
 
 .opsSingle{display:grid;grid-template-columns:minmax(0,1fr);max-width:900px;gap:16px;margin:22px 0}
+/* M31 stored documents on screen: a browser print of the page is not a recorded, numbered copy */
+@media print{.opsScreenOnly{display:none}}

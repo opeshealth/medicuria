@@ -25,7 +25,7 @@ public final class DocumentPrintService {
  private static long number(Object v){return ((Number)v).longValue();}
  private static Instant instant(Object v){return ((java.sql.Timestamp)v).toInstant();}
  private static String stamp(Object v){return instant(v).truncatedTo(ChronoUnit.SECONDS).toString();}
- private static String storageRef(UUID id,long version){return "m31-document-rendition:"+id+":"+version;}
+ static String storageRef(UUID id,long version){return "m31-document-rendition:"+id+":"+version;}
 
  // ------------------------------------------------------------------ content (M31-S04)
  private record Template(UUID id,String title,String schemaVersion,long definitionVersion,Map<String,Object> definition,

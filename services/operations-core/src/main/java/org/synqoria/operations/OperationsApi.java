@@ -54,6 +54,9 @@ public final class OperationsApi {
   // A print event is recorded only together with the rendition it releases (DocumentPrintApi).
   if("M31".equals(module)&&"PRINT".equals(request.action()))
    throw new WorkflowViolation("document_print_release_required");
+  // A document is signed or amended only from its stored content (DocumentSigningApi), never from a typed digest.
+  if("M31".equals(module)&&request.action()!=null&&Set.of("SIGN","RESIGN","AMEND").contains(request.action()))
+   throw new WorkflowViolation("document_signing_review_required");
   return store.transition(admission.requireAuthoritativeGrant(jwt),module,itemId,request);
  }
  @GetMapping("/M22/items/{itemId}/balances")

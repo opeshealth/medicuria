@@ -129,6 +129,32 @@ final class M31DocumentPrintPgTest {
   }
   assertEquals(1,count("document_print_events",d.id()));
  }
+ @Test void concurrentReprintsAreSeparateNumberedAuditedCopies()throws Exception{
+  ready();var d=signed("en");long v=d.version();
+  service.release(checker,d.id(),req(d,v,"ORIGINAL"));
+  var stale=req(current(d.id()),v,"REPRINT");
+  try(var pool=Executors.newFixedThreadPool(4)){
+   var jobs=new ArrayList<Future<Map<String,Object>>>();
+   for(int i=0;i<4;i++)jobs.add(pool.submit(()->{
+    for(int n=0;n<40;n++)try{return service.release(checker,d.id(),req(current(d.id()),v,"REPRINT"));}
+     catch(WorkflowViolation e){if(!"stale_version".equals(e.getMessage()))throw e;}
+    throw new AssertionError("never admitted");}));
+   var copies=new TreeSet<Long>();
+   for(var j:jobs){
+    var out=j.get(60,TimeUnit.SECONDS);long copy=(Long)out.get("copyNumber");copies.add(copy);
+    String mark="REPRINT – copy no. "+copy;
+    assertEquals(3,((String)out.get("html")).split(java.util.regex.Pattern.quote(mark),-1).length-1,"title, page header and page footer carry "+mark);
+   }
+   assertEquals(new TreeSet<>(List.of(2L,3L,4L,5L)),copies);
+  }
+  assertEquals(5,count("document_print_events",d.id()));assertEquals(5,count("document_print_releases",d.id()));
+  assertEquals(5L,admin().queryForObject("SELECT count(*) FROM synqoria_operations.audit_events a JOIN synqoria_operations.outbox o "+
+   "ON o.event_id=a.event_id WHERE a.item_id=? AND a.action='PRINT'",Long.class,d.id()));
+  // a reprint prepared before the others, or without the print permission, adds nothing
+  assertEquals("stale_version",code(()->service.release(checker,d.id(),stale)));
+  assertEquals("capability_denied",code(()->service.release(maker,d.id(),req(current(d.id()),v,"REPRINT"))));
+  assertEquals(5,count("document_print_events",d.id()));
+ }
  @Test void draftAmendedRevokedAndUnstoredDocumentsAreRefused(){
   ready();var tpl=template();var d=draft(tpl);var id=d.id();
   save(maker,d,"en",Map.of("reason","First"));

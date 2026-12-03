@@ -267,15 +267,34 @@ public final class OperationsStore {
     (String)row.get("field_schema_digest"),(String)row.get("render_version"),templateStorageRef(id,version));
   });
  }
+ static final String SIGNING_REVIEW="REVIEW_FOR_SIGNATURE";
+ /** The exact stored bytes a document is signed with. The digest is recomputed; missing or different bytes cannot be signed. */
+ Map<String,Object> signableRendition(OperationWorkflow.Actor actor,OperationWorkflow.Item item){
+  if(!Set.of("DOCUMENT_DRAFT","DOCUMENT_AMENDED").contains(item.status()))throw new WorkflowViolation("document_not_signable");
+  if(!(item.fields().get("contentDigest") instanceof String digest)||!digest.matches("[a-f0-9]{64}"))
+   throw new WorkflowViolation("invalid_document_digest");
+  var rows=jdbc.queryForList("SELECT body_html,content_digest,language FROM synqoria_operations.document_renditions WHERE cell_id=? AND "+
+   "facility_id=? AND item_id=? AND content_digest=? AND language=? ORDER BY item_version DESC LIMIT 1",
+   actor.cell(),actor.facility(),item.id(),digest,item.fields().get("language"));
+  if(rows.isEmpty()||!digest.equals(sha((String)rows.getFirst().get("body_html"))))
+   throw new WorkflowViolation("document_rendition_not_stored");
+  return rows.getFirst();
+ }
+ /** The person signing must have been handed this very version; any later change to the document needs a new review. */
+ void requireReviewed(OperationWorkflow.Actor actor,OperationWorkflow.Item item){
+  Long seen=jdbc.queryForObject("SELECT count(*) FROM synqoria_operations.audit_events WHERE cell_id=? AND facility_id=? AND item_id=? "+
+   "AND action=? AND actor_id=? AND item_version=? AND field_digest=?",Long.class,actor.cell(),actor.facility(),item.id(),
+   SIGNING_REVIEW,actor.actor(),item.version(),sha(encode(new TreeMap<>(item.fields()))));
+  if(seen==null||seen<1)throw new WorkflowViolation("document_not_reviewed");
+ }
  ESignatureProvider.SignatureRequest signatureRequest(OperationWorkflow.Actor actor,UUID id){
   return scoped(actor,()->{
    OperationWorkflow.Item item=getLocked("M31",id,false);
    if(!"DOCUMENT".equals(item.recordType()))throw new WorkflowViolation("record_type_denied");
-   if(!Set.of("DOCUMENT_DRAFT","DOCUMENT_AMENDED").contains(item.status()))throw new WorkflowViolation("document_not_signable");
-   if(!(item.fields().get("contentDigest") instanceof String digest)||!digest.matches("[a-f0-9]{64}"))
-    throw new WorkflowViolation("invalid_document_digest");
-   return new ESignatureProvider.SignatureRequest(id,digest,actor.actor(),
-    item.fields().get("language") instanceof String language?language:"en");
+   // what the provider is asked to sign is the stored content this signer has reviewed
+   var stored=signableRendition(actor,item);
+   requireReviewed(actor,item);
+   return new ESignatureProvider.SignatureRequest(id,(String)stored.get("content_digest"),actor.actor(),(String)stored.get("language"));
   });
  }
  public OperationWorkflow.Item one(OperationWorkflow.Actor actor,String module,UUID itemId){

@@ -66,17 +66,22 @@ try{
  assert.equal(await printButton.isDisabled(),true);
  const purpose=page.getByLabel("Print purpose (required)");
  await purpose.fill("Chart");await printButton.click();assert.equal(commands.length,0);await button("Cancel").click();assert.equal(commands.length,0);pass();
- await printButton.click();await button("Confirm and print").click();await page.getByText("Print no. 1 is recorded and the print window was opened.").waitFor();
+ await printButton.click();await button("Confirm and print").click();await page.getByText("Print no. 1 (copy 1) is recorded and the print window was opened.").waitFor();
  assert.deepEqual(await page.evaluate(()=>window.printed),["print-1"]);assert.equal(await page.evaluate(()=>window.scriptRan),undefined);
  assert.equal(await page.frameLocator("iframe").getByRole("heading").innerText(),"Signed content");assert.equal(commands[0].printKind,"ORIGINAL");pass();
+ // no control prints again without a new copy: closing the print window takes the released page away
+ const closePrint=()=>page.locator("iframe").evaluate(f=>{f.contentWindow.dispatchEvent(new Event("afterprint"));});
+ assert.equal(await page.getByRole("button",{name:/print window/i}).count(),0);await closePrint();await page.locator("iframe").waitFor({state:"detached"});
+ assert.equal((await page.evaluate(()=>window.printed)).length,1);assert.equal(releases.size,1);
+ await purpose.fill("Second paper");await printButton.click();assert.equal(releases.size,1);await button("Cancel").click();pass();
  // lost response (Chrome itself resends on a reused connection, so the outage lasts until cleared): the same command is retried and one print exists
  lose=true;await page.getByLabel("Print type").selectOption("REPRINT");await purpose.fill("Damaged");await printButton.click();await button("Confirm and print").click();
  await page.getByText(/The print may already be recorded/).waitFor();assert.equal(await printButton.count(),0);lose=false;
  await page.getByRole("checkbox").uncheck();await page.getByRole("button",{name:/Synthetic draft/}).click();
  await page.getByText("This document cannot be printed: no signed version is in force.").waitFor();assert.equal(await printButton.count(),0);pass();
- await page.getByRole("button",{name:/Synthetic letter/}).click();await button("Retry the same print").click();await page.getByText("Print no. 2 is recorded and the print window was opened.").waitFor();
+ await page.getByRole("button",{name:/Synthetic letter/}).click();await button("Retry the same print").click();await page.getByText("Print no. 2 (copy 2) is recorded and the print window was opened.").waitFor();
  assert.equal(commands.at(-1).commandId,commands.at(-2).commandId);assert.equal(releases.size,2);assert.ok((await body()).includes("Reprint (replaces a lost or damaged print) · copy 2"));pass();
- refuse="document_signature_revoked";await purpose.fill("Again");await printButton.click();await button("Confirm and print").click();
+ assert.deepEqual(await page.evaluate(()=>window.printed),["print-1","print-2"]);await closePrint();refuse="document_signature_revoked";await purpose.fill("Again");await printButton.click();await button("Confirm and print").click();
  await page.getByText("Nothing was printed: its signature has been revoked.").waitFor();assert.equal(releases.size,2);assert.equal(await page.locator("iframe").count(),0);pass();
  canPrint=false;await page.getByLabel("Language / Langue").selectOption("fr");await page.getByRole("button",{name:/Synthetic draft/}).click();await page.getByText(/aucune version signée/).waitFor();
  await page.getByRole("button",{name:/Synthetic letter/}).click();await page.getByText(/Vous n'avez pas l'autorisation d'imprimer/).waitFor();

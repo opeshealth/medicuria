@@ -96,13 +96,14 @@ test("M31-S06 opens the document archive, which mounts the print panel; M31-S04 
  assert.match(panel,/\/print-releases"/);
  assert.doesNotMatch(panel,/\/transitions/,"no print event without its rendition");
  assert.match(panel,/sandbox="allow-same-origin allow-modals"/,"released content never runs scripts");
+ assert.doesNotMatch(panel,/onClick=\{openPrint\}/,"no control reopens the print window without a new recorded copy");
 });
 test("M31-S06 print wording is complete in English and French and covers every server refusal",()=>{
  assert.deepEqual(Object.keys(print.STRINGS.fr).sort(),Object.keys(print.STRINGS.en).sort());
  assert.equal(print.STRINGS.en.action,"Print authorized document");
- const service=readFileSync(resolve("services/operations-core/src/main/java/org/synqoria/operations/DocumentPrintService.java"),"utf8");
- const codes=new Set([...service.matchAll(/"(document_[a-z_]+)"/g)].map(m=>m[1]).filter(c=>/not_|superseded|revoked|unverified|invalid|frozen|missing/.test(c)));
- assert.ok(codes.size>=9);
+ const service=["DocumentPrintService","DocumentSigningService"].map(f=>readFileSync(resolve("services/operations-core/src/main/java/org/synqoria/operations/"+f+".java"),"utf8")).join("");
+ const codes=new Set([...service.matchAll(/"(document_[a-z_]+)"/g)].map(m=>m[1]).filter(c=>/not_|superseded|revoked|unverified|invalid|frozen|missing|changed|mismatch/.test(c)));
+ assert.ok(codes.size>=12);
  for(const c of codes)for(const l of ["en","fr"])assert.ok(print.STRINGS[l][c],l+" "+c);
 });
 test("M31-S06 labels first prints, copies and reprints, and only trusts the answer it asked for",()=>{
@@ -112,4 +113,16 @@ test("M31-S06 labels first prints, copies and reprints, and only trusts the answ
  const ok={itemId:"i",documentVersion:3,printKind:"ORIGINAL",printId:"p",contentDigest:"d",printSequence:1,html:'<body data-print-release="p">'};
  assert.equal(print.isRelease(ok,"i",body,"d"),true);
  for(const bad of [null,{...ok,itemId:"j"},{...ok,documentVersion:2},{...ok,printKind:"COPY"},{...ok,contentDigest:"e"},{...ok,html:"<body>"}])assert.equal(print.isRelease(bad,"i",body,"d"),false);
+});
+test("M31-S05 signs and amends only from the stored document; no digest is typed and the generic form offers neither action",async()=>{
+ const read=f=>readFileSync(resolve(f),"utf8");
+ const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
+ assert.match(page,/screenId==="M31-S05"\)return <>\{workbench\}<DocumentSigningPanel\/><\/>/);
+ assert.deepEqual(JSON.parse(read("apps/web/lib/operations-screen-flows.json")).flows["M31-S05"].actions,[]);
+ const panel=read("apps/web/components/m31/DocumentSigningPanel.tsx");
+ assert.match(panel,/srcDoc=\{stored\.html\} sandbox=""/,"the stored bytes are displayed unchanged and cannot run scripts");
+ assert.match(panel,/ready=!!stored&&verified&&shown&&read/);
+ assert.doesNotMatch(panel,/<input[^>]*igest/);
+ assert.match(panel,/"\/amendments",\{expectedVersion:stored\.itemVersion,amendmentReason:why\.trim\(\),previousRef:reference\.trim\(\)\}/);
+ assert.equal(await print.sha256Hex("é"),"4a99557e4033c3539de2eb65472017cad5f9557f7a0625a09f1c3f6e2ba69c4c");
 });
