@@ -28,6 +28,8 @@ grantSync:
   intervalSeconds: 15
   # The worker exits and its probe fails when no pass has succeeded for this long. At least two intervals, at most 900.
   maxAgeSeconds: 120
+  # On: active operations-core grants that M33 does not know are marked inactive. Register service principals in M33 first. See M33_GRANT_SYNC.md.
+  deactivateRowsNotInFeed: false
   # An empty host means database.host. The port is database.port, and the address must be inside database.cidrs.
   feed: {host: "", database: "", username: ""}
   operations: {username: ""}
@@ -218,6 +220,8 @@ web:
   replicas: 2
   image: {repository: "", digest: ""}
   opsOidc: {clientId: ""}
+  # M33 role approval, accounts, privileges, sessions and break-glass. Renders only with opsOidc.clientId. Needs two database logins, see M33_AUTHORITY_COMMISSIONING.md.
+  m33: {enabled: true}
   # Off: staff login answers 503. Turning it on requires every field below and the DBA-applied identity database.
   identity:
     enabled: false

@@ -39,6 +39,7 @@ class GrantSyncChart(unittest.TestCase):
         self.assertEqual(["node", MAIN, "run"], container["command"])
         self.assertEqual(["node", MAIN, "status"], container["livenessProbe"]["exec"]["command"])
         self.assertEqual(("15", "120"), (env["MEDICURIA_GRANT_SYNC_INTERVAL_SECONDS"], env["MEDICURIA_GRANT_SYNC_MAX_AGE_SECONDS"]))
+        self.assertEqual("false", env["MEDICURIA_GRANT_SYNC_DEACTIVATE_NOT_IN_FEED"])
         self.assertEqual("db.render.invalid", env["MEDICURIA_GRANT_SYNC_FEED_HOST"])
         self.assertNotEqual(env["MEDICURIA_GRANT_SYNC_FEED_USER"], env["MEDICURIA_GRANT_SYNC_OPERATIONS_USER"])
         secret = named(docs, "ExternalSecret", "sync-" + NAME)[0]
@@ -65,7 +66,7 @@ class GrantSyncChart(unittest.TestCase):
     def test_unsafe_or_missing_settings_refuse_to_render(self):
         for setting in ("grantSync.intervalSeconds=4", "grantSync.intervalSeconds=301", "grantSync.maxAgeSeconds=29", "grantSync.maxAgeSeconds=901",
                         "grantSync.feed.username=", "grantSync.feed.database=", "grantSync.operations.username=",
-                        "grantSync.operations.username=render_grant_feed", "grantSync.password=x"):
+                        "grantSync.operations.username=render_grant_feed", "grantSync.password=x", "grantSync.deactivateRowsNotInFeed=maybe"):
             self.assertNotEqual(0, render(setting).returncode, setting)
 
 

@@ -24,7 +24,9 @@ function seconds(env,key,fallback,min,max){
 export function settings(env){
  const interval=seconds(env,"MEDICURIA_GRANT_SYNC_INTERVAL_SECONDS",15,5,300);
  const maxAge=seconds(env,"MEDICURIA_GRANT_SYNC_MAX_AGE_SECONDS",120,interval*2,900);
- return {interval,maxAge,statusFile:env.MEDICURIA_GRANT_SYNC_STATUS_FILE||"/tmp/grant-sync-status.json"};
+ const deactivate=env.MEDICURIA_GRANT_SYNC_DEACTIVATE_NOT_IN_FEED||"false";
+ if(!["true","false"].includes(deactivate))fail("invalid_setting:MEDICURIA_GRANT_SYNC_DEACTIVATE_NOT_IN_FEED");
+ return {interval,maxAge,deactivateUnfed:deactivate==="true",statusFile:env.MEDICURIA_GRANT_SYNC_STATUS_FILE||"/tmp/grant-sync-status.json"};
 }
 /** ssl is only replaced by the disposable database tests. The process always verifies the server certificate. */
 function connections(env,ssl){
@@ -99,8 +101,8 @@ async function check(cfg){
 export async function main(mode,env=process.env,{ssl,log=m=>console.log(JSON.stringify(m)),clock=Date.now,sleep=ms=>new Promise(r=>setTimeout(r,ms)),stopped=()=>false}={}){
  let cfg;
  const safe=e=>/^[a-z_]+(:[A-Za-z0-9_]+)?(,[a-z_]+(:[A-Za-z0-9_]+)?)*$/.test(e?.message)?e.message:"feed_unreadable"+(/^[0-9A-Z]{5}$/.test(e?.code)?":"+e.code:"");
- const pass=()=>withClients(cfg,(feedClient,writerClient)=>syncWorkforceGrantFeed({feedClient,writerClient,cells:cfg.cells,
-  onUnfed:(facility,rows)=>log({event:"grant_sync_rows_not_in_feed",facility,rows})}));
+ const pass=()=>withClients(cfg,(feedClient,writerClient)=>syncWorkforceGrantFeed({feedClient,writerClient,cells:cfg.cells,deactivateUnfed:settings(env).deactivateUnfed,
+  onUnfed:(facility,rows,deactivated)=>log({event:deactivated?"grant_sync_rows_deactivated":"grant_sync_rows_not_in_feed",facility,rows})}));
  try{
   const s=settings(env);
   if(mode==="status"){

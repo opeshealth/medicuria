@@ -25,6 +25,6 @@ Real aliases must begin with a lower-case letter and use only lower-case letters
 
 This checks deployed database authority. The roster query binds the cell setting and resolves the actual clinical projection with zero rows requested. It never reads staff records, evaluates a staff member's grant, changes authority or applies migrations. Site commissioning still requires an approved identity provider, live workforce-grant and revocation checks, real authenticated clinical acceptance cases, appropriate backups and the responsible reviewers' release decision. Reconcile the aliases and cell with deployment custody records: the probe cannot establish their provenance.
 
-The M33 grant sync worker has its own read-only check of both of its logins: `workforce_grant_sync_main.mjs check`. See [M33 grant sync](../M33_GRANT_SYNC.md).
+The M33 grant sync worker has its own read-only check of both of its logins: `workforce_grant_sync_main.mjs check`. See [M33 grant sync](../M33_GRANT_SYNC.md). The two web logins of the M33 screens have `m33_web_check.mjs`. See [M33 connections and first administrators](../M33_AUTHORITY_COMMISSIONING.md).
 
 For private regression, place PostgreSQL 18.6 `initdb` and `pg_ctl`, `psql`, `openssl`, Node.js and Python 3.10+ on PATH. Run `python deploy/production/tests/test_identity_db_commissioning.py` as an unprivileged OS user. The suite creates and stops an isolated temporary TLS database on loopback, runs the repository P03/M33 SQL and removes its temporary inputs.

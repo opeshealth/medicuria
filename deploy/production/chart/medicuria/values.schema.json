@@ -39,11 +39,12 @@
   "grantSync": {
    "type": "object",
    "additionalProperties": false,
-   "required": ["enabled","intervalSeconds","maxAgeSeconds","feed","operations","resources"],
+   "required": ["enabled","intervalSeconds","maxAgeSeconds","deactivateRowsNotInFeed","feed","operations","resources"],
    "properties": {
     "enabled": {"type":"boolean"},
     "intervalSeconds": {"type":"integer","minimum":5,"maximum":300},
     "maxAgeSeconds": {"type":"integer","minimum":10,"maximum":900},
+    "deactivateRowsNotInFeed": {"type":"boolean"},
     "feed": {
      "type": "object",
      "additionalProperties": false,
@@ -988,6 +989,7 @@
       }
      }
     },
+    "m33": {"type":"object","additionalProperties":false,"required":["enabled"],"properties":{"enabled":{"type":"boolean"}}},
     "opsOidc": {
      "type": "object",
      "additionalProperties": false,

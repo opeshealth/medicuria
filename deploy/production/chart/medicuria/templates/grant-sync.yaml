@@ -36,6 +36,7 @@ spec:
             - {name: MEDICURIA_GRANT_SYNC_CELLS, value: {{ required "cell.id is required" .Values.cell.id | quote }}}
             - {name: MEDICURIA_GRANT_SYNC_INTERVAL_SECONDS, value: {{ $v.intervalSeconds | quote }}}
             - {name: MEDICURIA_GRANT_SYNC_MAX_AGE_SECONDS, value: {{ $v.maxAgeSeconds | quote }}}
+            - {name: MEDICURIA_GRANT_SYNC_DEACTIVATE_NOT_IN_FEED, value: {{ $v.deactivateRowsNotInFeed | quote }}}
             - {name: MEDICURIA_GRANT_SYNC_CA_FILE, value: /run/medicuria/grant-sync/db-ca.pem}
             - {name: MEDICURIA_GRANT_SYNC_FEED_HOST, value: {{ required "database.host is required" (default .Values.database.host $v.feed.host) | quote }}}
             - {name: MEDICURIA_GRANT_SYNC_FEED_PORT, value: {{ .Values.database.port | quote }}}
