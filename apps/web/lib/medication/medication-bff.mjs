@@ -33,8 +33,17 @@ export const VERBS=Object.freeze({
  transition:{method:"POST",subject:"order",cap:"medication:lifecycle",path:id=>P+"/orders/"+id+"/transition"},
  contentReview:{method:"POST",subject:"none",cap:"medication:lifecycle",path:()=>P+"/content-review"},
  prepare:{method:"POST",subject:"patient",cap:"medication:reconcile",path:id=>P+"/patients/"+id+"/reconciliations"},
- decide:{method:"POST",subject:"reconciliation",cap:"medication:reconcile:check",path:id=>P+"/reconciliations/"+id+"/decision"}
+ decide:{method:"POST",subject:"reconciliation",cap:"medication:reconcile:check",path:id=>P+"/reconciliations/"+id+"/decision"},
+ // M08-S04 settings (governed configuration): versions are proposed with an evidence reference and used only after a DIFFERENT person approves them (service maker-checker).
+ configList:{method:"GET",subject:"none",cap:"medication:read",path:()=>P+"/config"},
+ configPropose:{method:"POST",subject:"none",cap:"medication:config:propose",path:()=>P+"/config"},
+ configApprove:{method:"POST",subject:"configVersion",cap:"medication:config:approve",path:id=>P+"/config/"+configVersionPath(id)+"/approve"},
+ configRetire:{method:"POST",subject:"configVersion",cap:"medication:config:approve",path:id=>P+"/config/"+configVersionPath(id)+"/retire"}
 });
+/** Browser subject "rules-3" or "policy-3" (segments allow only letters, digits and dashes) to the service path "M08_RULE_PACKAGE/3". */
+const CONFIG_SUBJECT=/^(rules|policy)-([1-9][0-9]{0,8})$/;
+const CONFIG_KINDS={rules:"M08_RULE_PACKAGE",policy:"M08_RELEASE_POLICY"};
+function configVersionPath(id){const m=CONFIG_SUBJECT.exec(id);return m?CONFIG_KINDS[m[1]]+"/"+m[2]:id;}
 
 const PRIORITIES=["routine","urgent","asap","stat"],ACTIONS=["HOLD","COMPLETE","DISCONTINUE","CANCEL"],SOURCES=["REPORTED","PRESCRIBED","EXTERNAL"],DISPOSITIONS=["CONTINUE","CHANGE","STOP","UNRESOLVED"],DECISIONS=["CONFIRM","REJECT"];
 export const VOCABULARY=Object.freeze({PRIORITIES,ACTIONS,SOURCES,DISPOSITIONS,DECISIONS});
@@ -89,6 +98,19 @@ export function parseBody(verb,v){
    if((b.decision==="REJECT")!==((b.reasonCode??null)!==null))return null;
    return Object.freeze(clean(b));
   }
+  case "configApprove":case "configRetire":{const b=closed(v,[]);return b?Object.freeze(b):null;}
+  case "configPropose":{
+   const b=closed(v,["kind","payload","evidenceRef"]);
+   if(!b||typeof b.evidenceRef!=="string"||!REF.test(b.evidenceRef))return null;
+   if(b.kind==="M08_RELEASE_POLICY"){const p=closed(b.payload,["ticketTtlSeconds"]);return p&&Number.isInteger(p.ticketTtlSeconds)&&p.ticketTtlSeconds>=1&&p.ticketTtlSeconds<=86400?Object.freeze(b):null;}
+   if(b.kind==="M08_RULE_PACKAGE"){
+    const p=closed(b.payload,["requiredInputIds","rules","overrideReasonCodes"]);
+    if(!p||!Array.isArray(p.requiredInputIds)||p.requiredInputIds.length<1||p.requiredInputIds.length>32||new Set(p.requiredInputIds).size!==p.requiredInputIds.length||!p.requiredInputIds.every(x=>typeof x==="string"&&/^[a-z][a-z0-9_.]{2,63}$/.test(x)))return null;
+    if(!Array.isArray(p.rules)||p.rules.length<1||!Array.isArray(p.overrideReasonCodes)||!p.overrideReasonCodes.every(reason))return null;
+    return Object.freeze(b);
+   }
+   return null;
+  }
   default:return null;
  }
 }
@@ -126,7 +148,7 @@ export async function handleMedicationRequest(request,verb,subjectId,bodyText,op
  if(!moduleAuthorized(env))return problem(503,"module_not_authorized");
  const spec=typeof verb==="string"&&Object.hasOwn(VERBS,verb)?VERBS[verb]:null;
  if(!spec)return problem(404,"not_found");
- if(spec.subject==="none"?subjectId!==null:!validUuid(subjectId))return problem(404,"not_found");
+ if(spec.subject==="none"?subjectId!==null:spec.subject==="configVersion"?!(typeof subjectId==="string"&&CONFIG_SUBJECT.test(subjectId)):!validUuid(subjectId))return problem(404,"not_found");
  if(request.method!==spec.method)return problem(405,"method_not_allowed");
  const url=new URL(request.url);
  if(url.search!=="")return problem(400,"invalid_request");

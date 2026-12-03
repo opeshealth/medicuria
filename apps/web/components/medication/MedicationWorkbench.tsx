@@ -8,6 +8,7 @@ import {uuid,reason as reasonPattern} from "../../lib/clinical-bff";
 import {medicationCall} from "../../lib/medication/client";
 import {dict,errorText,label,type Lang,type Key} from "./medication-i18n";
 import styles from "../../app/workforce/referrals/referrals.module.css";
+import {MedicationSettings} from "./MedicationSettings";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import type {MouseEvent} from "react";
@@ -202,6 +203,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
    <button type="button" disabled={busy} onClick={()=>void run(async()=>{const b=orderBody(editor);if(!b)return setError(t("invalid"));const z=created?await send<{orderId:string;version:number}>("revise","revise/"+created.orderId,{...b,ifVersion:created.version}):await send<{orderId:string;version:number}>("draft","draft",b);if(z){setCreated({orderId:z.orderId,version:z.version});setSavedEditor(JSON.stringify(editor));setStatus(t("saved"));}})}>{t("saveDraft")}</button>
    <button type="button" disabled={busy||!created} onClick={()=>void run(async()=>{const z=await send<{outcome:string}>("assess","assess/"+created!.orderId,{ifVersion:created!.version});if(z){setStatus(t("outcome")+": "+label(lang,"oc",z.outcome));handOff({order:created!.orderId});router.push(here("M08-S04"));}})}>{t("requestAssessment")}</button></div></section>}
 
+  {screen==="M08-S04"&&<MedicationSettings lang={lang==="fr"?"fr":"en"}/>}
   {screen==="M08-S04"&&<>{orderPicker}{detail&&<section className={styles.panel} aria-labelledby="md-rv"><h2 id="md-rv">{t("s04")}</h2>{orderSummary}
    {!latest?<p role="status">{t("noAssessment")}</p>:<>
     <h3>{t("freshness")}</h3><p>{t("outcome")}: {label(lang,"oc",latest.outcome)} ({t("safetyRevision")} {latest.safetyRevision})</p>

@@ -1,5 +1,5 @@
-export type MedicationVerb="worklist"|"queue"|"patientOrders"|"reconciliations"|"detail"|"draft"|"revise"|"assess"|"check"|"authorize"|"reassess"|"transition"|"prepare"|"decide";
-export interface VerbSpec{method:"GET"|"POST";subject:"none"|"patient"|"order"|"reconciliation";cap:string;path:(id:string)=>string}
+export type MedicationVerb="worklist"|"queue"|"patientOrders"|"reconciliations"|"detail"|"draft"|"revise"|"assess"|"check"|"authorize"|"reassess"|"transition"|"prepare"|"decide"|"contentReview"|"configList"|"configPropose"|"configApprove"|"configRetire";
+export interface VerbSpec{method:"GET"|"POST";subject:"none"|"patient"|"order"|"reconciliation"|"configVersion";cap:string;path:(id:string)=>string}
 export const VERBS:Readonly<Record<MedicationVerb,VerbSpec>>;
 export const VOCABULARY:Readonly<Record<string,readonly string[]>>;
 export const MAX_BODY:number;

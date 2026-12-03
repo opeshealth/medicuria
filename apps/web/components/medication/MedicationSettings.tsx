@@ -1,0 +1,58 @@
+"use client";
+import {useCallback,useEffect,useState} from "react";
+import {medicationCall} from "../../lib/medication/client";
+import styles from "../../app/workforce/referrals/referrals.module.css";
+/**
+ * M08-S04 medication content settings: the governed rule package and the authorization ticket policy. Each is a versioned proposal with an evidence
+ * reference; it is used only after a DIFFERENT person approves it (clinical-core refuses the proposer). No rule, input or reason code is suggested here:
+ * the rule package is the hospital's reviewed content, pasted as it was approved.
+ */
+type Row={kind:string;version:number;status:string;payloadHash:string;evidenceRef:string;proposedBy:string;approvedBy:string|null};
+const text={
+ en:{title:"Medication content settings",intro:"A new version is used only after another authorised person approves it. Clinical content comes from the hospital's reviewed source; none is provided here.",
+  kind:"Setting",rules:"Rule package (reviewed content)",policy:"Authorization ticket policy",ttl:"Ticket validity (seconds, 1 to 86400)",inputs:"Required inputs, separated by commas",
+  ruleJson:"Rules (JSON list, as approved)",reasons:"Override reason codes, separated by commas (may be empty)",evidence:"Evidence reference (committee decision, document)",
+  propose:"Propose",approve:"Approve",retire:"Retire",version:"Version",status:"Status",none:"No version yet.",ok:"Saved.",invalid:"Check the values and the evidence reference.",
+  states:{DRAFT:"Waiting for approval",ACTIVE:"In use",RETIRED:"Retired"} as Record<string,string>},
+ fr:{title:"Paramètres du contenu médicamenteux",intro:"Une nouvelle version n'est utilisée qu'après l'approbation d'une autre personne autorisée. Le contenu clinique vient de la source revue de l'hôpital ; aucun n'est fourni ici.",
+  kind:"Paramètre",rules:"Ensemble de règles (contenu revu)",policy:"Politique des tickets d'autorisation",ttl:"Validité du ticket (secondes, 1 à 86400)",inputs:"Données requises, séparées par des virgules",
+  ruleJson:"Règles (liste JSON, telle qu'approuvée)",reasons:"Codes de motif de dérogation, séparés par des virgules (peut être vide)",evidence:"Référence de la preuve (décision du comité, document)",
+  propose:"Proposer",approve:"Approuver",retire:"Retirer",version:"Version",status:"État",none:"Aucune version pour l'instant.",ok:"Enregistré.",invalid:"Vérifiez les valeurs et la référence de la preuve.",
+  states:{DRAFT:"En attente d'approbation",ACTIVE:"En vigueur",RETIRED:"Retirée"} as Record<string,string>},
+};
+const subject=(r:Row)=>(r.kind==="M08_RULE_PACKAGE"?"rules-":"policy-")+r.version;
+const list=(v:string)=>v.split(",").map(x=>x.trim()).filter(Boolean);
+export function MedicationSettings({lang}:{lang:"en"|"fr"}){
+ const t=text[lang];
+ const [rows,setRows]=useState<Row[]>([]),[kind,setKind]=useState<"M08_RULE_PACKAGE"|"M08_RELEASE_POLICY">("M08_RELEASE_POLICY");
+ const [f,setF]=useState<Record<string,string>>({}),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
+ const load=useCallback(async()=>{const r=await medicationCall<{items:Row[]}>("GET","configList");if(r.ok)setRows(r.data.items);else setNotice(r.error.replaceAll("_"," "));},[]);
+ useEffect(()=>{void load();},[load]);
+ const post=async(route:string,body:unknown)=>{if(busy)return;setBusy(true);setNotice("");try{const r=await medicationCall("POST",route,body);setNotice(r.ok?t.ok:r.error.replaceAll("_"," "));if(r.ok)await load();}finally{setBusy(false);}};
+ const propose=()=>{
+  let payload:Record<string,unknown>;
+  if(kind==="M08_RELEASE_POLICY"){const n=Number(f.ttl);if(!Number.isInteger(n)||n<1||n>86400){setNotice(t.invalid);return;}payload={ticketTtlSeconds:n};}
+  else{let rules:unknown;try{rules=JSON.parse(f.rules??"");}catch{setNotice(t.invalid);return;}
+   if(!Array.isArray(rules)||!rules.length){setNotice(t.invalid);return;}
+   payload={requiredInputIds:list(f.inputs??""),rules,overrideReasonCodes:list(f.reasons??"")};}
+  void post("configPropose",{kind,payload,evidenceRef:(f.evidence??"").trim()});
+ };
+ const set=(k:string)=>(e:{target:{value:string}})=>setF(x=>({...x,[k]:e.target.value}));
+ return <section className={styles.panel} aria-labelledby="m08-settings">
+  <h2 id="m08-settings">{t.title}</h2><p>{t.intro}</p>
+  <div aria-live="polite">{notice&&<p role="status">{notice}</p>}</div>
+  <form onSubmit={e=>{e.preventDefault();propose();}}>
+   <label>{t.kind}<select value={kind} onChange={e=>setKind(e.target.value as typeof kind)}><option value="M08_RELEASE_POLICY">{t.policy}</option><option value="M08_RULE_PACKAGE">{t.rules}</option></select></label>
+   {kind==="M08_RELEASE_POLICY"?<label>{t.ttl}<input inputMode="numeric" value={f.ttl??""} onChange={set("ttl")}/></label>:<>
+    <label>{t.inputs}<input value={f.inputs??""} onChange={set("inputs")}/></label>
+    <label>{t.ruleJson}<textarea rows={6} value={f.rules??""} onChange={set("rules")} spellCheck={false}/></label>
+    <label>{t.reasons}<input value={f.reasons??""} onChange={set("reasons")}/></label></>}
+   <label>{t.evidence}<input value={f.evidence??""} maxLength={256} onChange={set("evidence")}/></label>
+   <button type="submit" disabled={busy}>{t.propose}</button>
+  </form>
+  {rows.length===0?<p>{t.none}</p>:<table><thead><tr><th scope="col">{t.kind}</th><th scope="col">{t.version}</th><th scope="col">{t.status}</th><th scope="col">{t.evidence}</th><th scope="col"></th></tr></thead>
+   <tbody>{rows.map(r=><tr key={r.kind+r.version}><td>{r.kind==="M08_RULE_PACKAGE"?t.rules:t.policy}</td><td>{r.version}</td><td>{t.states[r.status]??r.status}</td><td>{r.evidenceRef}</td>
+    <td>{r.status==="DRAFT"&&<button type="button" disabled={busy} onClick={()=>void post("configApprove/"+subject(r),{})}>{t.approve}</button>}
+     {r.status==="ACTIVE"&&<button type="button" disabled={busy} onClick={()=>void post("configRetire/"+subject(r),{})}>{t.retire}</button>}</td></tr>)}</tbody></table>}
+ </section>;
+}
