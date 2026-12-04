@@ -4242,6 +4242,50 @@
   }
  },
  {
+  "key": "backup_retention_days",
+  "module": "M40",
+  "labelEn": "Days a full backup is kept",
+  "labelFr": "Jours de conservation d'une sauvegarde complète",
+  "type": "INTEGER",
+  "default": 30,
+  "min": 1,
+  "max": 3650,
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "Shipped default for the logical backup schedule and retention; the facility sets its own",
+  "state": "working",
+  "web": {
+   "read": "/api/reliability/proxy/facility-settings"
+  }
+ },
+ {
+  "key": "backup_full_interval_hours",
+  "module": "M40",
+  "labelEn": "Hours between full backups",
+  "labelFr": "Heures entre deux sauvegardes complètes",
+  "type": "INTEGER",
+  "default": 24,
+  "min": 1,
+  "max": 720,
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "Shipped default for the logical backup schedule and retention; the facility sets its own",
+  "state": "working",
+  "web": {
+   "read": "/api/reliability/proxy/facility-settings"
+  }
+ },
+ {
   "key": "programmes.send_interval_seconds",
   "module": "PROGRAMMES",
   "labelEn": "Seconds between automatic send passes",
