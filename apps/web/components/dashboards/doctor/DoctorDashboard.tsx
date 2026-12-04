@@ -1,0 +1,231 @@
+"use client";
+import type {ReactNode} from "react";
+import Link from "next/link";
+import {Activity,BedDouble,CalendarClock,ClipboardList,FilePen,FlaskConical,HeartPulse,Pill,RefreshCw,Scissors,Search,Send,Siren,Stethoscope,TriangleAlert,Users,ArrowLeftRight} from "lucide-react";
+import catalog from "../../../lib/app-shell/catalog.json";
+import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
+import {useFacilityProfile,showTime} from "../../../lib/facility-profile";
+import type {ShellState} from "../../../lib/app-shell/load-shell-state";
+import {DOCTOR_TEXT,LIMITS,codeLabel,myPatients,panelOrder,quickActions,resultsToReview,shortRef,urgentItems,
+ type MyPatient,type PanelId,type Result,type SourceId,type Stay} from "../../../lib/dashboards/doctor.mjs";
+import {Badge,DashboardGrid,Panel,PanelAction,StatTile,StateMessage,TileList,WorklistTable,type Column,type StateProps,type Tone} from "../kit/Kit";
+import {useDoctorData,type DoctorData,type Loaded} from "./useDoctorData";
+import styles from "./doctor.module.css";
+
+type Lang="en"|"fr";
+type T=Record<string,string>;
+const routes=new Map(catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens)).map(s=>[s.id,s.route]));
+const fill=(text:string,n:number|string)=>text.replace("{n}",String(n));
+const clock=(iso:string|null)=>{if(!iso)return "—";const s=showTime(iso);return s.slice(s.indexOf(" ")+1)||s;};
+const stayText=(t:T,stay:Stay|null)=>stay?fill(stay.unit==="h"?t.h:t.d,stay.value):"—";
+/** Waiting time from an instant, for result and note rows. */
+const waited=(t:T,iso:string|null,now:Date)=>{if(!iso)return "—";const ms=now.getTime()-Date.parse(iso);if(!(ms>=0))return "—";const h=Math.floor(ms/3600000);return h<24?fill(t.h,h):fill(t.d,Math.floor(h/24));};
+
+function ScreenLink({screen,children,className}:{screen:string;children:ReactNode;className?:string}){
+ const href=routes.get(screen);
+ if(!href)return <>{children}</>;
+ return <Link className={className} href={href} onClick={e=>workspaceNavigationIntent(e,href)}>{children}</Link>;
+}
+
+/** Panel state for one or more reads: loading until any answers; ready when any read has rows. */
+function combined(phases:Loaded[]):Loaded{
+ const on=phases.filter(p=>p!=="off");
+ if(!on.length)return "off";
+ if(on.includes("ready"))return "ready";
+ if(on.includes("loading"))return "loading";
+ if(on.every(p=>p==="empty"))return "empty";
+ return on.includes("unavailable")?"unavailable":on.includes("login")?"login":on.includes("empty")?"empty":"denied";
+}
+function stateOf(phase:Loaded,t:T):StateProps|undefined{
+ if(phase==="ready"||phase==="off")return undefined;
+ return {kind:phase,message:t[phase]};
+}
+
+function PatientCell({id,data,t,screen}:{id:string|null;data:DoctorData;t:T;screen:string}){
+ if(!id)return <span className={styles.muted}>{t.nameUnavailable}</span>;
+ const n=data.names[id],name=typeof n==="object"?n.name:null;
+ return <span className={styles.patient}>
+  <ScreenLink screen={screen} className={styles.patientName}>{name??(n===undefined&&data.namesConnected?t.loading:t.nameUnavailable)}</ScreenLink>
+  <span className={styles.ref}>{t.ref} {shortRef(id)}</span>
+  {typeof n==="object"&&n.provisional&&<Badge tone="warning">{t.provisional}</Badge>}
+ </span>;
+}
+
+function Flags({p,data,t}:{p:MyPatient;data:DoctorData;t:T}){
+ const a=data.allergies[p.patientId];
+ const alerts=(data.data.alerts??[]).filter(x=>x.patientId===p.patientId&&!x.acknowledged);
+ const crit=alerts.some(x=>x.kind==="CRITICAL");
+ return <span className={styles.flags}>
+  {data.allergiesConnected?(a===undefined?<span className={styles.muted}>{t.loading}</span>
+   :typeof a==="object"?(a.state==="present"?<Badge tone={a.high?"urgent":"warning"}>{a.high?t.allergyHigh:t.allergy}{a.count>1?" ×"+a.count:""}</Badge>
+    :a.state==="not-assessed"?<Badge tone="warning">{t.notAssessed}</Badge>:<Badge tone="good">{t.nka}</Badge>)
+   :<span className={styles.muted}>{t.allergyUnknown}</span>):<span className={styles.muted}>{t.allergy}: {t.notConnected}</span>}
+  {alerts.length>0&&<Badge tone={crit?"urgent":"warning"}>{crit?t.critical+" · ":""}{t.alert}</Badge>}
+ </span>;
+}
+
+function More({count,shown,t,screen}:{count:number;shown:number;t:T;screen:string}){
+ if(count<=shown)return null;
+ return <p className={styles.more}><ScreenLink screen={screen}>{fill(t.more,count-shown)}</ScreenLink></p>;
+}
+
+function ListPanel<Row>({id,title,hint,icon,screen,phase,rows,columns,rowKey,rowTone,t,span=6,caption}:{
+ id:string;title:string;hint:string;icon:typeof Users;screen:string;phase:Loaded;rows:Row[];columns:Column<Row>[];rowKey:(r:Row)=>string;rowTone?:(r:Row)=>Tone|undefined;t:T;span?:6|12;caption?:string;
+}){
+ if(phase==="off")return null;
+ const href=routes.get(screen),shown=rows.slice(0,LIMITS.rows);
+ return <Panel id={"doctor-"+id} title={title} description={hint} icon={icon} span={span}
+  action={href?<PanelAction href={href}>{t.openList}</PanelAction>:undefined}>
+  <div data-doctor-panel={id} data-phase={phase}>
+   <WorklistTable caption={caption??title} columns={columns} rows={shown} rowKey={rowKey} rowTone={rowTone} state={stateOf(phase,t)}/>
+   {phase==="ready"&&<More count={rows.length} shown={shown.length} t={t} screen={screen}/>}
+  </div>
+ </Panel>;
+}
+
+const URGENT_ICON={labCritical:FlaskConical,imagingCritical:Activity,obsCritical:HeartPulse,triageEscalated:Siren,referralsUrgent:Send,medicationStop:Pill} as const;
+const ACTION_ICON={note:FilePen,order:ClipboardList,find:Search,handover:ArrowLeftRight} as const;
+
+/**
+ * Doctor / clinician role home: urgent strip, quick actions, then two columns of worklists with real rows, then statistics.
+ * Rows come only from authorised BFF reads (see lib/dashboards/doctor.mjs); each service re-authorises and scopes them to the clinician's care.
+ */
+export function DoctorDashboard({state,lang,workArea}:{state:ShellState;lang:Lang;workArea?:string}){
+ useFacilityProfile();
+ const data=useDoctorData(state);
+ return <DoctorDashboardView data={data} state={state} lang={lang} workArea={workArea}/>;
+}
+
+/** The rendering, separate from the reads so it can be checked with fixed data. */
+export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{data:DoctorData;state:ShellState;lang:Lang;workArea?:string;now?:Date}){
+ const t=DOCTOR_TEXT[lang] as T;
+ const ph=(id:SourceId)=>data.phases[id]??"off";
+ const d=data.data;
+ const anyLoading=Object.values(data.phases).includes("loading");
+ const down=Object.values(data.phases).filter(p=>p==="unavailable").length;
+ const urgent=urgentItems(d);
+ const actions=quickActions(state.statuses);
+ const patients=myPatients(d.encounters,data.placements,now);
+ const results=resultsToReview(d);
+ const orders=[...(d.reassessment??[]).map(r=>({...r,reassess:true})),...(d.medication??[]).filter(m=>!(d.reassessment??[]).some(r=>r.id===m.id)).map(r=>({...r,reassess:false}))]
+  .sort((a,b)=>Number(b.openStop)-Number(a.openStop)||Number(b.reassess)-Number(a.reassess)||Number(b.priority==="stat")-Number(a.priority==="stat"));
+ const referrals=(d.referrals??[]).filter(r=>!["CLOSED","CANCELLED","WITHDRAWN"].includes(r.status))
+  .sort((a,b)=>Number(b.urgency==="EMERGENCY")-Number(a.urgency==="EMERGENCY")||Number(b.urgency==="URGENT")-Number(a.urgency==="URGENT"));
+ const triage=(d.triage??[]).filter(r=>r.stage!=="CLOSED")
+  .sort((a,b)=>Number(b.emergency||b.escalated||b.safetyHold)-Number(a.emergency||a.escalated||a.safetyHold)||(Date.parse(a.arrivedAt??"")||0)-(Date.parse(b.arrivedAt??"")||0));
+ const theatre=(d.theatre??[]).filter(c=>c.state!=="CANCELLED");
+ const clinic=(d.clinic??[]).filter(a=>a.status!=="CANCELLED");
+
+ const order=panelOrder(workArea);
+ // Patients stay full width at the top unless the persona's own list leads (surgeon: theatre, ED: triage); the lead then spans both columns.
+ const lead=order[0]!=="patients"?order[0]:null;
+ const span=(id:PanelId):6|12=>id==="patients"||id===lead?12:6;
+ const panels:Record<PanelId,ReactNode>={
+  patients:<ListPanel key="patients" id="patients" span={span("patients")} title={t.patients} hint={t.patientsHint} icon={BedDouble} screen="M04-S01" t={t} phase={ph("encounters")} rows={patients}
+   rowKey={p=>p.encounterId} rowTone={p=>(d.alerts??[]).some(a=>a.patientId===p.patientId&&a.kind==="CRITICAL"&&!a.acknowledged)?"urgent":undefined}
+   columns={[
+    {key:"patient",label:t.patient,render:p=><PatientCell id={p.patientId} data={data} t={t} screen="M04-S02"/>},
+    {key:"location",label:t.location,render:p=>p.location==="bed"?<span>{p.ward}{p.bed?" · "+t.bed+" "+p.bed:""}</span>:p.location==="none"?<span className={styles.muted}>{t.outpatient}</span>:<span className={styles.muted}>{p.location==="pending"?t.loading:t.notConnected}</span>},
+    {key:"stay",label:t.stay,numeric:true,render:p=>stayText(t,p.stay)},
+    {key:"status",label:t.status,render:p=><Badge tone={p.stage==="DISCHARGE_PLANNED"?"info":undefined}>{codeLabel(p.stage,lang)}</Badge>},
+    {key:"flags",label:t.flags,render:p=><Flags p={p} data={data} t={t}/>},
+   ]}/>,
+  clinic:<ListPanel key="clinic" id="clinic" span={span("clinic")} title={t.clinic} hint={t.clinicHint} icon={CalendarClock} screen="M02-S01" t={t} phase={ph("clinic")} rows={clinic} rowKey={a=>a.id}
+   columns={[
+    {key:"time",label:t.time,render:a=><ScreenLink screen="M02-S03">{clock(a.startsAt)}</ScreenLink>},
+    {key:"patient",label:t.patient,render:a=><PatientCell id={a.patientId} data={data} t={t} screen="M02-S03"/>},
+    {key:"resource",label:t.clinicResource,render:a=>a.resource??"—"},
+    {key:"status",label:t.status,render:a=><Badge tone={a.status==="ARRIVED"?"good":a.status==="NO_SHOW"?"warning":undefined}>{codeLabel(a.status,lang)}</Badge>},
+   ]}/>,
+  results:<ListPanel key="results" id="results" span={span("results")} title={t.results} hint={t.resultsHint} icon={FlaskConical} screen={results[0]?.source==="imaging"?"M12-S07":"M11-S08"} t={t}
+   phase={combined([ph("labCritical"),ph("labResults"),ph("imagingResults")])} rows={results} rowKey={r=>(r.source??"")+r.id} rowTone={r=>r.critical?"urgent":undefined}
+   columns={[
+    {key:"patient",label:t.patient,render:(r:Result)=><PatientCell id={r.patientId} data={data} t={t} screen={r.source==="imaging"?"M12-S07":r.critical?"M11-S08":"M11-S09"}/>},
+    {key:"result",label:t.result,render:(r:Result)=><span className={styles.flags}><span>{r.source==="imaging"?t.imaging+(r.procedure?" · "+r.procedure:""):t.lab+(r.interpretation?" · "+r.interpretation:"")}</span>
+     {r.critical?<Badge tone="urgent">{r.source==="imaging"?t.critical:t.criticalLab}</Badge>:<Badge tone="info">{t.verified}</Badge>}{r.escalated&&<Badge tone="warning">{t.escalated}</Badge>}</span>},
+    {key:"waiting",label:t.waiting,numeric:true,render:(r:Result)=>waited(t,r.at,now)},
+   ]}/>,
+  notes:<ListPanel key="notes" id="notes" span={span("notes")} title={t.notes} hint={t.notesHint} icon={FilePen} screen="M05-S04" t={t} phase={ph("notes")} rows={d.notes??[]} rowKey={n=>n.id}
+   columns={[
+    {key:"patient",label:t.patient,render:n=><PatientCell id={n.patientId} data={data} t={t} screen="M05-S04"/>},
+    {key:"kind",label:t.kind,render:n=><Badge tone={n.kind==="COSIGN"?"info":undefined}>{t[n.kind]}</Badge>},
+    {key:"waiting",label:t.waiting,numeric:true,render:n=>waited(t,n.since,now)},
+   ]}/>,
+  orders:<ListPanel key="orders" id="orders" span={span("orders")} title={t.orders} hint={t.ordersHint} icon={Pill} screen="M08-S01" t={t} phase={combined([ph("medication"),ph("reassessment")])} rows={orders} rowKey={o=>o.id}
+   rowTone={o=>o.openStop?"urgent":o.reassess?"warning":undefined}
+   columns={[
+    {key:"patient",label:t.patient,render:o=><PatientCell id={o.patientId} data={data} t={t} screen={o.reassess?"M08-S07":"M08-S05"}/>},
+    {key:"order",label:t.order,render:o=>o.medication??"—"},
+    {key:"status",label:t.status,render:o=><span className={styles.flags}><Badge>{codeLabel(o.status,lang)}</Badge>{o.openStop&&<Badge tone="urgent">{t.stop}</Badge>}{o.reassess&&<Badge tone="warning">{t.reassess}</Badge>}{o.reviewRequired&&<Badge tone="warning">{t.review}</Badge>}</span>},
+   ]}/>,
+  referrals:<ListPanel key="referrals" id="referrals" span={span("referrals")} title={t.referrals} hint={t.referralsHint} icon={Send} screen="M16-S01" t={t} phase={ph("referrals")} rows={referrals} rowKey={r=>r.id}
+   rowTone={r=>r.urgency==="EMERGENCY"?"urgent":r.urgency==="URGENT"?"warning":undefined}
+   columns={[
+    {key:"patient",label:t.patient,render:r=><PatientCell id={r.patientId} data={data} t={t} screen={r.side==="RECEIVING"?"M16-S03":"M16-S02"}/>},
+    {key:"urgency",label:t.urgency,render:r=>r.urgency?<Badge tone={r.urgency==="EMERGENCY"?"urgent":r.urgency==="URGENT"?"warning":undefined}>{codeLabel(r.urgency,lang)}</Badge>:"—"},
+    {key:"status",label:t.status,render:r=><Badge>{codeLabel(r.status,lang)}</Badge>},
+    {key:"side",label:t.side,render:r=>r.side?t[r.side]??r.side:"—"},
+   ]}/>,
+  theatre:<ListPanel key="theatre" id="theatre" span={span("theatre")} title={t.theatre} hint={t.theatreHint} icon={Scissors} screen="M14-S01" t={t} phase={ph("theatre")} rows={theatre} rowKey={c=>c.id}
+   rowTone={c=>c.priority==="EMERGENCY"?"urgent":undefined}
+   columns={[
+    {key:"time",label:t.time,render:c=><ScreenLink screen="M14-S03">{clock(c.startsAt)}</ScreenLink>},
+    {key:"patient",label:t.patient,render:c=><PatientCell id={c.patientId} data={data} t={t} screen="M14-S03"/>},
+    {key:"procedure",label:t.procedure,render:c=>[c.procedure,c.laterality].filter(Boolean).join(" · ")||"—"},
+    {key:"room",label:t.room,render:c=>c.room??"—"},
+    {key:"status",label:t.status,render:c=><span className={styles.flags}><Badge>{codeLabel(c.state,lang)}</Badge>{!c.ready&&c.state!=="COMPLETED"&&<Badge tone="warning">{t.notReady}</Badge>}</span>},
+   ]}/>,
+  triage:<ListPanel key="triage" id="triage" span={span("triage")} title={t.triage} hint={t.triageHint} icon={Siren} screen="M03-S01" t={t} phase={ph("triage")} rows={triage} rowKey={c=>c.id}
+   rowTone={c=>c.emergency||c.safetyHold||c.escalated?"urgent":undefined}
+   columns={[
+    {key:"arrived",label:t.arrived,render:c=><ScreenLink screen="M03-S03">{clock(c.arrivedAt)}</ScreenLink>},
+    {key:"patient",label:t.patient,render:c=><PatientCell id={c.patientId} data={data} t={t} screen="M03-S03"/>},
+    {key:"stage",label:t.stage,render:c=><span className={styles.flags}><Badge>{codeLabel(c.stage,lang)}</Badge>{c.emergency&&<Badge tone="urgent">{t.emergency}</Badge>}{c.safetyHold&&<Badge tone="urgent">{t.safetyHold}</Badge>}{c.escalated&&<Badge tone="urgent">{t.escalated}</Badge>}{c.paused&&<Badge tone="warning">{t.paused}</Badge>}</span>},
+    {key:"waiting",label:t.waiting,numeric:true,render:c=>waited(t,c.arrivedAt,now)},
+   ]}/>,
+ };
+ const rest=order.filter(p=>p!==lead&&p!=="patients");
+ const ready=(id:SourceId)=>ph(id)==="ready"||ph(id)==="empty";
+ const stats=[
+  {id:"statPatients",value:patients.length,ok:ready("encounters"),screen:"M04-S01"},
+  {id:"statInpatients",value:patients.filter(p=>p.inpatient).length,ok:ready("encounters")&&patients.every(p=>p.location!=="pending"&&p.location!=="unknown"),screen:"M04-S04"},
+  {id:"statClinic",value:clinic.length,ok:ready("clinic"),screen:"M02-S01",off:ph("clinic")==="off"},
+  {id:"statNotes",value:(d.notes??[]).length,ok:ready("notes"),screen:"M05-S04",off:ph("notes")==="off"},
+ ].filter(s=>!s.off);
+
+ return <section className={styles.home} aria-labelledby="doctor-home" data-doctor-dashboard data-work-area={workArea}>
+  <div className={styles.head}>
+   <div><h2 id="doctor-home"><Stethoscope aria-hidden="true"/>{t.title}</h2><p className={styles.sub}>{t.subtitle}</p></div>
+   <div className={styles.refresh}>
+    {data.updatedAt&&<span className={styles.muted} aria-live="polite">{t.updated.replace("{t}",clock(data.updatedAt.toISOString()))}</span>}
+    <button type="button" className={styles.button} onClick={data.refresh} aria-busy={anyLoading||undefined}><RefreshCw aria-hidden="true"/>{t.refresh}</button>
+   </div>
+  </div>
+
+  <Panel id="doctor-urgent" title={t.urgent} icon={TriangleAlert} tone={urgent.length?"urgent":undefined}>
+   <div data-doctor-urgent>
+    {down>0&&<p className={styles.partial} role="status">{fill(t.urgentPartial,down)}</p>}
+    {urgent.length?<TileList label={t.urgent}>{urgent.map(u=><StatTile key={u.id} label={t[u.id]} value={u.count} icon={URGENT_ICON[u.id]} tone="urgent" badge={t.act} href={routes.get(u.target)} linkLabel={t.open}/>)}</TileList>
+     :anyLoading?<StateMessage kind="loading" message={t.loading}/>:<StateMessage kind={down?"unavailable":"empty"} message={down?t.unavailable:t.urgentNone}/>}
+   </div>
+  </Panel>
+
+  {actions.length>0&&<nav className={styles.actions} aria-label={t.actions}>
+   <h3 className={styles.actionsTitle}>{t.actions}</h3>
+   <ul>{actions.map(a=>{const I=ACTION_ICON[a.id];return <li key={a.id}><ScreenLink screen={a.screen} className={styles.quickAction}><I aria-hidden="true"/>{t["qa_"+a.id]}</ScreenLink></li>;})}</ul>
+  </nav>}
+
+  <DashboardGrid>
+   {lead&&panels[lead]}
+   {panels.patients}
+   {rest.map(p=>panels[p])}
+  </DashboardGrid>
+
+  {data.namesConnected&&<p className={styles.note}>{t.mrn}</p>}
+
+  {stats.length>0&&<Panel id="doctor-stats" title={t.stats} icon={Users}>
+   <TileList label={t.stats}>{stats.map(s=><StatTile key={s.id} label={t[s.id]} value={s.ok?s.value:undefined}
+    state={s.ok?undefined:{kind:anyLoading?"loading":"unavailable",message:anyLoading?t.loading:t.unavailable}} href={routes.get(s.screen)} linkLabel={t.open}/>)}</TileList>
+  </Panel>}
+ </section>;
+}

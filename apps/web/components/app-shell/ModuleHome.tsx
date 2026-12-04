@@ -11,6 +11,8 @@ import {isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
 import {WorkspaceOverview} from "./WorkspaceOverview";
 import {RoleAlerts,RoleWorklists,useRoleDashboard} from "./RoleDashboard";
 import {WorkforceAttendance} from "../hr/WorkforceAttendance";
+import {DoctorDashboard} from "../dashboards/doctor/DoctorDashboard";
+import {isDoctorHome} from "../../lib/dashboards/doctor.mjs";
 import styles from "./workspace-home.module.css";
 
 
@@ -72,7 +74,9 @@ function TaskLink({task,lang}:{task:StartingTask;lang:Lang}){
 export function ModuleHome({scope,state,workArea}:{scope:"workforce"|"platform";state:ShellState;workArea?:string}){
  const [lang]=useShellLanguage();const t=T[lang];
  const allowed=state.identityReady&&state.signedIn;
- const roleWork=useRoleDashboard(state,workArea,scope==="workforce"&&allowed);
+ // Clinician work areas get the doctor home (rows from their care scope); every other role keeps the generic cards.
+ const doctor=scope==="workforce"&&allowed&&isDoctorHome(workArea);
+ const roleWork=useRoleDashboard(state,workArea,scope==="workforce"&&allowed&&!doctor);
  const candidates=allowed?startingTasks.filter(task=>{
   const status=state.statuses[task.id.split("-")[0]];
   return (scope==="platform")===(task.group==="platform")&&screenById.has(task.id)&&
@@ -102,7 +106,7 @@ export function ModuleHome({scope,state,workArea}:{scope:"workforce"|"platform";
   </header>
   {!state.identityReady?<section className={styles.refusal} role="status"><ShieldCheck aria-hidden="true"/><div><h2>{t.setup}</h2><p>{t.setupBody}</p></div></section>
    :!state.signedIn?<section className={styles.refusal}><ShieldCheck aria-hidden="true"/><div><h2>{t.signin}</h2><p>{t.signinBody}</p><a className={styles.signin} href="/login">{t.signInAction}<ArrowRight aria-hidden="true"/></a></div></section>
-   :<>{scope==="workforce"&&<RoleAlerts data={roleWork} lang={lang}/>}
+   :<>{doctor?<DoctorDashboard state={state} lang={lang} workArea={workArea}/>:scope==="workforce"&&<RoleAlerts data={roleWork} lang={lang}/>}
    <div className={styles.layout} data-overview={showOverview||undefined}>
     <section className={styles.tasks} aria-labelledby="workspace-tasks"><div className={styles.sectionHeading}><h2 id="workspace-tasks">{t.start}</h2>{tasks.length>0&&!confirmed.length&&<p className={styles.description}>{t.check}</p>}</div>
      {showPlatform&&<p className={styles.platformStart}><Link className={styles.signin} href="/platform" onClick={event=>startingTaskIntent(event,"/platform")}><Settings2 aria-hidden="true"/>{t.platformAction}<ArrowRight aria-hidden="true"/></Link></p>}
@@ -115,7 +119,7 @@ export function ModuleHome({scope,state,workArea}:{scope:"workforce"|"platform";
       {moreTasks.some(task=>state.statuses[task.id.split("-")[0]]==="check")&&<p className={styles.check}>{t.check}</p>}
       <ul className={styles.taskList}>{moreTasks.map(task=><TaskLink key={task.id} task={task} lang={lang}/>)}</ul>
      </details>}
-     {scope==="workforce"&&<RoleWorklists data={roleWork} lang={lang}/>}
+     {scope==="workforce"&&!doctor&&<RoleWorklists data={roleWork} lang={lang}/>}
     </section>
     {showOverview&&<WorkspaceOverview context={state} lang={lang} registry={showRegistry} analytics={showAnalytics}/>}
    </div>
