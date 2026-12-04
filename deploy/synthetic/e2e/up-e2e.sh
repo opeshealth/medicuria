@@ -40,6 +40,8 @@ fi
 DEMO_ZIP="../../demo data/MEDICURIA_Demo_Dataset_v3.zip"
 if [ -f "$DEMO_ZIP" ]; then
   export MEDICURIA_DEMO_DATA_DIR; MEDICURIA_DEMO_DATA_DIR=$(mktemp -d)
+  # Docker Desktop on Windows (Git Bash) cannot bind a POSIX /tmp path; hand it the Windows form of the same folder.
+  command -v cygpath >/dev/null 2>&1 && MEDICURIA_DEMO_DATA_DIR=$(cygpath -m "$MEDICURIA_DEMO_DATA_DIR")
   python3 -I init/demo_dataset.py "$DEMO_ZIP" "$MEDICURIA_DEMO_DATA_DIR" || ok=0
   chmod -R a+rX "$MEDICURIA_DEMO_DATA_DIR"
 fi
