@@ -1,4 +1,5 @@
 "use client";
+import {EvidencePanel} from "../evidence/EvidencePanel";
 
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -286,6 +287,7 @@ function PrivacyContent({screen}:{screen:Screen}){
       onClick={()=>stateAction("revoke")}>{t.revoke}</button>}
      <button type="button" disabled={busy} onClick={()=>void run("directives/expire-due",{})}>{t.expireDue}</button>
     </div></div>}
+   {screen==="M32-S03"&&<EvidencePanel module="M32" lang={lang}/>}
    {screen==="M32-S04"&&<>
     <h2>{t.disclosure}</h2><p className={styles.muted}>{t.noClinical}</p>
     <form onSubmit={e=>{e.preventDefault();disclosure();}}>
