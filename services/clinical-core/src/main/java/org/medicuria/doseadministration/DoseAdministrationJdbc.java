@@ -508,6 +508,40 @@ public final class DoseAdministrationJdbc {
   });
  }
 
+ static final int WORKLIST_CAP=1000;
+ /** Staff worklist: doses not yet recorded whose time has come (within the policy's early tolerance) for the caller's care scope, earliest first.
+  * Scope is the M08/M09 rule: medication:facility sees the facility, otherwise only permitted patients; no scope is an empty list. Paged, with a total. */
+ public Map<String,Object> worklist(TrustedAccessContext a,int page,int size,Instant now){
+  String auth=gate.authorizationRef();
+  if(page<0||page>10_000||size<1||size>100)throw new IllegalArgumentException("page");
+  return guarded(a,null,"medication.read.worklist",null,auth,DoseAdministrationModel.CAP_READ,c->{
+   boolean facilityWide=a.capabilities().contains(MedicationModel.FACILITY);
+   List<Map<String,Object>> due=new ArrayList<>();boolean truncated=false;
+   if(facilityWide||!a.permittedPatientIds().isEmpty()){
+    Policy p=policy(c,a);
+    var doses=ports.orders().dueInScope(c,a,facilityWide?null:a.permittedPatientIds(),now.plusSeconds(p.earlyToleranceSeconds()),WORKLIST_CAP+1);
+    truncated=doses.size()>WORKLIST_CAP;
+    var shown=doses.stream().limit(WORKLIST_CAP).filter(o->DoseAdministrationPorts.ORDER_ACTIVE.equals(o.orderStatus())&&MedicationModel.inScope(a,o.patientId())).toList();
+    Set<UUID> recorded=new HashSet<>();
+    if(!shown.isEmpty())recorded.addAll(SafetySql.query(c,"SELECT dose_id FROM medication_dose_records WHERE tenant_id=? AND facility_id=? AND dose_id=ANY(?)",r->r.getObject(1,UUID.class),a.tenantId(),a.facilityId(),c.createArrayOf("uuid",shown.stream().map(DoseOrder::doseId).toArray())));
+    for(DoseOrder o:shown){
+     if(recorded.contains(o.doseId()))continue;
+     Map<String,Object> m=new LinkedHashMap<>();
+     m.put("doseId",o.doseId().toString());m.put("patientId",o.patientId().toString());m.put("orderId",o.orderId().toString());m.put("medicationDisplay",o.medicationDisplay());
+     m.put("scheduledAt",o.scheduledAt()==null?null:o.scheduledAt().toString());
+     m.put("overdue",o.scheduledAt()!=null&&now.isAfter(o.scheduledAt().plusSeconds(p.lateToleranceSeconds())));
+     due.add(m);
+    }
+   }
+   int from=(int)Math.min((long)page*size,due.size()),to=Math.min(from+size,due.size());
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("items",new ArrayList<Object>(due.subList(from,to)));out.put("page",(long)page);out.put("size",(long)size);out.put("total",(long)due.size());
+   out.put("overdue",due.stream().filter(m->Boolean.TRUE.equals(m.get("overdue"))).count());out.put("truncated",truncated);
+   SafetyAudit.record(c,a,null,DoseAdministrationModel.MODULE,"medication.read.worklist",null,auth,"OK",null);
+   return out;
+  });
+ }
+
  private UUID patientOf(TrustedAccessContext a,UUID dose){
   UUID p=tx(c->SafetySql.one(c,"SELECT patient_id FROM medication_dose_records WHERE tenant_id=? AND dose_id=?",r->r.getObject(1,UUID.class),a.tenantId(),dose).orElse(null));
   if(p==null||!MedicationModel.inScope(a,p))throw new SafetyRefused("not_found");

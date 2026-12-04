@@ -28,6 +28,10 @@ final class DoseAdministrationPgFixture {
   @Override public Optional<DoseOrder> readDose(Connection c,TrustedAccessContext a,UUID d){return Optional.ofNullable(doses.get(d));}
   @Override public Optional<DoseOrder> lockDose(Connection c,TrustedAccessContext a,UUID d){return Optional.ofNullable(doses.get(d));}
   @Override public List<DoseOrder> dueDoses(Connection c,TrustedAccessContext a,UUID p){return doses.values().stream().filter(o->o.patientId().equals(p)).toList();}
+  @Override public List<DoseOrder> dueInScope(Connection c,TrustedAccessContext a,Set<UUID> patients,Instant dueBy,int limit){
+   // the in-memory orders all belong to the fixture's facility, as M08's rows would
+   if(!a.facilityId().equals(fx.fac))return List.of();
+   return doses.values().stream().filter(o->(patients==null||patients.contains(o.patientId()))&&!o.scheduledAt().isAfter(dueBy)).sorted(Comparator.comparing(DoseOrder::scheduledAt)).limit(limit).toList();}
  };
  final DoseAdministrationPorts ports=new DoseAdministrationPorts(orderPort,(a,d,p,r,m)->verdict,(a,m,v)->content);
 

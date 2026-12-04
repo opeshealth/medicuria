@@ -97,6 +97,30 @@ final class M08IssuanceToM09RecordPgIntegrationTest {
   assertEquals(1L,records(dose));
  }
 
+ @SuppressWarnings("unchecked") private static List<String> worklistDoses(Map<String,Object> w){return ((List<Object>)w.get("items")).stream().map(i->(String)((Map<String,Object>)i).get("doseId")).toList();}
+ @Test void staffWorklistReadsM08DosesThroughTheRealAdapterInCareScope()throws Exception{
+  ready();setup(false);
+  var o=authorized();UUID current=issue(o,0),overdue=issue(o,-180),later=issue(o,600);
+  var other=authorized();UUID elsewhere=issue(other,0);
+  var all=m.nurse();
+  var w=m09(all).worklist(all,0,25,fx.now);
+  var ids=worklistDoses(w);
+  assertTrue(ids.containsAll(List.of(current.toString(),overdue.toString(),elsewhere.toString())),ids.toString());
+  assertFalse(ids.contains(later.toString()),"beyond the early tolerance is not yet due");
+  assertEquals(3L,w.get("total"));assertEquals(1L,w.get("overdue"));assertEquals(overdue.toString(),ids.get(0),"earliest first");
+  administerFresh(all,current,o);
+  assertEquals(2L,m09(all).worklist(all,0,25,fx.now).get("total"),"a recorded dose leaves the worklist");
+  var scoped=new TrustedAccessContext(fx.tenant,fx.fac,UUID.randomUUID(),Set.of("medication:read"),Set.of(o.patient()));
+  assertEquals(List.of(overdue.toString()),worklistDoses(m09(scoped).worklist(scoped,0,25,fx.now)),"only the caller's patients");
+  var none=new TrustedAccessContext(fx.tenant,fx.fac,UUID.randomUUID(),Set.of("medication:read"),Set.of());
+  assertEquals(0L,m09(none).worklist(none,0,25,fx.now).get("total"));
+  var away=new TrustedAccessContext(fx.tenant,fx.fac2,UUID.randomUUID(),Set.of("medication:read","medication:facility"),Set.of());
+  assertEquals(0L,m09(away).worklist(away,0,25,fx.now).get("total"),"RLS and the facility filter hide another facility");
+  var noRead=fx.who(Set.of("medication:facility"));
+  refused("permission_denied",()->m09(noRead).worklist(noRead,0,25,fx.now));
+  var page=m09(all).worklist(all,1,1,fx.now);assertEquals(1,worklistDoses(page).size());assertEquals(2L,page.get("total"));
+ }
+
  @Test void portMapsTheContractFieldsOnTheCallersTransaction()throws Exception{
   ready();setup(false);highAlert=true;
   // a high-alert order needs an independent check of its exact version before authorization

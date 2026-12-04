@@ -36,7 +36,7 @@ public final class PatientMergeReversal {
  /** Notes and encounter events are visible one encounter at a time, so they are read per encounter of the patient. */
  static final Source ENCOUNTER=new Source("medicuria_longitudinal_events_quarantine","encounter_id::text||':'||revision","occurred_at");
  /** Tables that name a patient but hold no separate record of care: identity rows, audit and command logs, outboxes, receipts, projections and expiring technical checks. */
- static final Set<String> NOT_RECORDS=Set.of("allergy_list_state","encounter_worklist_index","imaging_viewer_launches","medication_dose_checks","medication_release_tickets",
+ static final Set<String> NOT_RECORDS=Set.of("allergy_list_state","encounter_worklist_index","note_signature_worklist_index","imaging_viewer_launches","medication_dose_checks","medication_release_tickets",
   "medicuria_longitudinal_cases_quarantine","medicuria_longitudinal_outbox_quarantine","medicuria_longitudinal_receipts_quarantine","medicuria_triage_secure_cases_quarantine",
   "medicuria_triage_secure_outbox_quarantine","medicuria_triage_secure_receipts_quarantine","patient_attribute_events","patient_demographic_history","patient_identity_events",
   "patient_identity_lookup","patient_identity_proof_revocations","patient_identity_proofs","patient_master_index","patient_provisional_reasons","patient_registration_audit","patient_registration_command_claim",

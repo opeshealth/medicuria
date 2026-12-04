@@ -91,7 +91,7 @@ jobs:
           MEDICURIA_CC_TEST_ADMIN_PASSWORD: cc-ci-admin
           MEDICURIA_CC_TEST_INDEXER_USER: medicuria_lookup_indexer
           MEDICURIA_CC_TEST_INDEXER_PASSWORD: cc-ci-only
-        run: mvn -B -ntp test -Dtest='DoseAdministrationPgIntegrationTest,DoseAdministrationHttpPgIntegrationTest,DoseAdministrationContractTest,M08IssuanceToM09RecordPgIntegrationTest,MedicationContentBindingPgIntegrationTest'
+        run: mvn -B -ntp test -Dtest='DoseAdministrationPgIntegrationTest,DoseAdministrationHttpPgIntegrationTest,MedicationWorklistHttpPgIntegrationTest,DoseAdministrationContractTest,M08IssuanceToM09RecordPgIntegrationTest,MedicationContentBindingPgIntegrationTest'
       - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
         run: python3 tools/assert_surefire_ran.py services/clinical-core/target/surefire-reports --required tools/pg_required/m09-administration.txt --allow tools/pg_skip_allowlist.txt
       - name: Print exact test evidence

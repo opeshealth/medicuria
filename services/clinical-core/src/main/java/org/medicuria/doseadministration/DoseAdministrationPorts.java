@@ -33,6 +33,9 @@ public record DoseAdministrationPorts(DoseOrderPort orders,BedsideVerificationPo
   Optional<DoseOrder> lockDose(Connection c,TrustedAccessContext a,UUID doseId) throws SQLException;
   /** Doses scheduled for a patient, for display on M09-S01 only. */
   List<DoseOrder> dueDoses(Connection c,TrustedAccessContext a,UUID patientId) throws SQLException;
+  /** Doses of active orders scheduled at or before dueBy, for the staff worklist only (display, never a decision). patients null means facility-wide.
+   * At most limit rows, earliest first. An order owner that cannot answer refuses, so the worklist never shows a partial list as complete. */
+  default List<DoseOrder> dueInScope(Connection c,TrustedAccessContext a,Set<UUID> patients,Instant dueBy,int limit) throws SQLException {throw new SafetyRefused("dose_source_unavailable");}
  }
  public enum Verdict{MATCH,PATIENT_MISMATCH,PRODUCT_MISMATCH,UNKNOWN}
  public record Attestation(Verdict verdict,java.time.Duration remaining){}

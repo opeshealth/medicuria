@@ -26,7 +26,9 @@ export const VERBS=Object.freeze({
  witness:{method:"POST",upstreamMethod:"POST",subject:"dose",cap:"medication:witness",bindDose:true,path:()=>P+"/medication-dose-witnesses"},
  administer:{method:"POST",upstreamMethod:"POST",subject:"dose",cap:"medication:administer",bindDose:true,path:()=>A},
  outcome:{method:"POST",upstreamMethod:"POST",subject:"dose",cap:"medication:dose:outcome",bindDose:true,path:()=>P+"/medication-dose-outcomes"},
- correct:{method:"POST",upstreamMethod:"POST",subject:"dose",cap:"medication:correct",ifMatch:true,path:id=>A+"/"+id+"/corrections"}
+ correct:{method:"POST",upstreamMethod:"POST",subject:"dose",cap:"medication:correct",ifMatch:true,path:id=>A+"/"+id+"/corrections"},
+ // Staff role home: due and overdue doses in the caller's care scope. No subject; only page and size cross, each at most once.
+ worklist:{method:"GET",subject:"none",cap:"medication:read",paged:true,path:()=>P+"/medication-administration-worklist"}
 });
 
 const OUTCOMES=["OMITTED","REFUSED","HELD"],ENTRY_MODES=["REALTIME","LATE","DOWNTIME"],PURPOSES=["ADMINISTRATION","CORRECTION"],KINDS=["AMEND","ENTERED_IN_ERROR"];
@@ -88,6 +90,12 @@ export function parseBody(verb,v){
  }
 }
 
+/** page and size only, each at most once, in the order the M09 handler accepts. */
+export function pagedQuery(url){
+ for(const k of url.searchParams.keys())if(!["page","size"].includes(k)||url.searchParams.getAll(k).length!==1)return null;
+ const page=url.searchParams.get("page")??"0",size=url.searchParams.get("size")??"25";
+ return /^(?:0|[1-9][0-9]{0,3})$/.test(page)&&/^(?:[1-9][0-9]?|100)$/.test(size)?"page="+page+"&size="+size:null;
+}
 const PASS=new Set([200,201,400,401,403,404,409,412,422,503]);
 export async function upstream(origin,path,bearer,fetcher,{method,body,ifMatch}){
  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),9000);
@@ -121,10 +129,12 @@ export async function handleDoseAdministrationRequest(request,verb,subjectId,bod
  const env=options.env??process.env;
  if(!moduleAuthorized(env))return problem(503,"module_not_authorized");
  const spec=typeof verb==="string"&&Object.hasOwn(VERBS,verb)?VERBS[verb]:null;
- if(!spec||!validUuid(subjectId))return problem(404,"not_found");
+ if(!spec||(spec.subject==="none"?subjectId!==null:!validUuid(subjectId)))return problem(404,"not_found");
  if(request.method!==spec.method)return problem(405,"method_not_allowed");
  const url=new URL(request.url);
- if(url.search!=="")return problem(400,"invalid_request");
+ let query="";
+ if(spec.paged){const q=pagedQuery(url);if(q===null)return problem(400,"invalid_request");query="?"+q;}
+ else if(url.search!=="")return problem(400,"invalid_request");
  let body;
  if(spec.method==="POST"){
   let web;
@@ -150,6 +160,6 @@ export async function handleDoseAdministrationRequest(request,verb,subjectId,bod
  }
  const scope=await admission(request,{...options,env,capability:spec.cap});
  if(scope.error)return scope.error;
- return upstream(scope.origin,spec.path(subjectId.toLowerCase()),scope.staff.bearer,scope.fetcher,{method:spec.upstreamMethod??"GET",body,ifMatch});
+ return upstream(scope.origin,spec.path(subjectId?.toLowerCase())+query,scope.staff.bearer,scope.fetcher,{method:spec.upstreamMethod??"GET",body,ifMatch});
 }
 export {configuredCellOrigin};

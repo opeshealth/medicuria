@@ -1,0 +1,30 @@
+/** Staff role-home worklists served by the clinical cell. Read-only GETs; the cell decides scope from the verified bearer, never from the browser.
+ * Only page and size cross from the browser, each at most once; the answer is checked against the contract before it is returned. */
+import {admission,safeFetch,reject,ok,validUuid} from "./clinical-cell.mjs";
+
+const PAGE=/^(?:0|[1-9][0-9]{0,3})$/,SIZE=/^(?:[1-9][0-9]?|100)$/;
+/** page and size from the browser, in the order the cell accepts; null when anything else is present. */
+export function pageQuery(url){
+ const params=new URL(url).searchParams;
+ for(const k of params.keys())if(!["page","size"].includes(k)||params.getAll(k).length!==1)return null;
+ const page=params.get("page")??"0",size=params.get("size")??"25";
+ if(!PAGE.test(page)||!SIZE.test(size))return null;
+ return "page="+page+"&size="+size;
+}
+const instant=v=>typeof v==="string"&&Number.isFinite(Date.parse(v));
+const count=v=>Number.isSafeInteger(v)&&v>=0;
+export function validSignaturePage(b){
+ return !!b&&Object.keys(b).sort().join(",")==="items,page,size,total"&&Array.isArray(b.items)&&b.items.length<=100&&count(b.page)&&count(b.size)&&count(b.total)&&
+  b.items.every(r=>r&&Object.keys(r).sort().join(",")==="encounterId,kind,noteId,patientId,since"&&validUuid(r.patientId)&&validUuid(r.encounterId)&&validUuid(r.noteId)&&["SIGN","COSIGN"].includes(r.kind)&&instant(r.since));
+}
+/** GET /api/clinical/notes/awaiting-signature -> /api/v1/clinical/notes/awaiting-signature (note.read). */
+export async function readNoteSignatureWorklist(request,options={}){
+ const query=pageQuery(request.url);
+ if(query===null)return reject(400,"invalid_request");
+ const scope=await admission(request,{...options,capability:"note.read"});
+ if(scope.error)return scope.error;
+ const result=await safeFetch(scope.origin,"/api/v1/clinical/notes/awaiting-signature?"+query,scope.staff.bearer,scope.fetcher,{maxBytes:65536});
+ if(result.status!==200)return reject(result.status===401?401:result.status===404?404:503,"notes_unavailable");
+ if(!validSignaturePage(result.body))return reject(503,"invalid_source_record");
+ return ok(result.body);
+}

@@ -9,6 +9,7 @@ on:
       - 'tests/test_m05_attachment_authority_contract.py'
       - 'contracts/openapi/medicuria-m05-attachments-authority-v1.json'
       - 'contracts/openapi/medicuria-m05-diagnoses-v1.json'
+      - 'contracts/openapi/medicuria-m05-note-signature-worklist-v1.json'
       - 'tools/prepare_clinical_m24_test_peer.sh'
       - '.github/workflows/m05-documentation-ci.yml'
   push:
@@ -21,6 +22,7 @@ on:
       - 'tests/test_m05_attachment_authority_contract.py'
       - 'contracts/openapi/medicuria-m05-attachments-authority-v1.json'
       - 'contracts/openapi/medicuria-m05-diagnoses-v1.json'
+      - 'contracts/openapi/medicuria-m05-note-signature-worklist-v1.json'
       - 'tools/prepare_clinical_m24_test_peer.sh'
       - '.github/workflows/m05-documentation-ci.yml'
 permissions:

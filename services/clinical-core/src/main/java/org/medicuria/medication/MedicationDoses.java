@@ -62,6 +62,15 @@ public final class MedicationDoses extends MedicationSupport {
   gate.authorizationRef();inTransaction(c);
   return SafetySql.one(c,"SELECT "+COLS+FROM+" WHERE d.tenant_id=? AND d.facility_id=? AND d.dose_id=?",MedicationDoses::view,a.tenantId(),a.facilityId(),doseId);
  }
+ /** Staff worklist, display only: AUTHORIZED orders' doses due by dueBy, in the facility (patients null) or for the listed patients. No lock. */
+ public List<DoseView> dueInScope(Connection c,TrustedAccessContext a,Set<UUID> patients,Instant dueBy,int limit) throws SQLException {
+  gate.authorizationRef();inTransaction(c);
+  if(limit<1||limit>1001)throw new SafetyRefused("unavailable");
+  String where=" WHERE d.tenant_id=? AND d.facility_id=? AND o.status='AUTHORIZED' AND d.scheduled_at<=?";
+  if(patients==null)return SafetySql.query(c,"SELECT "+COLS+FROM+where+" ORDER BY d.scheduled_at,d.dose_id LIMIT ?",MedicationDoses::view,a.tenantId(),a.facilityId(),Timestamp.from(dueBy),limit);
+  if(patients.isEmpty())return List.of();
+  return SafetySql.query(c,"SELECT "+COLS+FROM+where+" AND d.patient_id=ANY(?) ORDER BY d.scheduled_at,d.dose_id LIMIT ?",MedicationDoses::view,a.tenantId(),a.facilityId(),Timestamp.from(dueBy),c.createArrayOf("uuid",patients.toArray()),limit);
+ }
  /** Display only: no lock, and it must not feed a decision. */
  public List<DoseView> dueDoses(Connection c,TrustedAccessContext a,UUID patient) throws SQLException {
   gate.authorizationRef();inTransaction(c);
