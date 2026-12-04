@@ -40,7 +40,7 @@ function crumbs(id:string|null,lang:Lang):Crumb[]{
 
 export function AppShell({shell,state,children}:{shell:"workforce"|"platform";state:ShellState;children:ReactNode}){
  const pathname=usePathname()||"/";
- useFacilityProfile();
+ const hospital=useFacilityProfile().values.hospitalName;
  const [lang,change]=useShellLanguage();
  const [open,setOpen]=useState(false);
  const [currentHref,setCurrentHref]=useState(pathname);
@@ -192,7 +192,7 @@ const router=useRouter();
     <Link href="/platform" onClick={event=>navigateIntent(event,"/platform")} aria-current={shell==="platform"?"page":undefined}>{t.platform}</Link>
    </nav>
    <p className={styles.who}>
-    {state.signedIn?<><span>{t.user} <strong>{state.user}</strong></span><span>{t.facility}: {state.facility||t.noFacility}</span></>:<span>{t.notSigned}</span>}
+    {state.signedIn?<><span>{t.user} <strong>{state.user}</strong></span>{hospital?<span>{hospital}</span>:null}</>:<span>{t.notSigned}</span>}
    </p>
    <div className={styles.controls}>
     <div role="group" aria-label={t.lang} className={styles.lang}>

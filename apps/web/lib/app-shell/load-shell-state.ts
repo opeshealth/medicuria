@@ -15,9 +15,14 @@ export type ShellState={
 };
 
 const short=(value:unknown)=>typeof value==="string"&&value?value.slice(0,8):null;
+// Staff see a plain job title: the demo data marker and the internal module code at the front of a name are not shown.
+const plainName=(value:string)=>{
+ const name=value.replace(/^SYNTHETIC\s+/i,"").replace(/^M\d{2}\s+/,"").trim()||value;
+ return name.charAt(0).toUpperCase()+name.slice(1);
+};
 const displayName=(claims:VerifiedClaims)=>{
  for(const value of [claims.name,claims.preferred_username])
-  if(typeof value==="string"&&value.length>0&&value.length<=80)return value;
+  if(typeof value==="string"&&value.length>0&&value.length<=80)return plainName(value);
  // Never show the raw subject: without a name, the shell shows a neutral role label.
  return "Staff member";
 };
