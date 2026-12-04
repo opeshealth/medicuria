@@ -1,11 +1,11 @@
 "use client";
-import {useState} from "react";
 import Link from "next/link";
 import type {PrintTemplate} from "./registry";
 import {useFacilityProfile} from "../../../lib/facility-profile";
 import {profileFor,isSafetyCritical} from "./print-profiles";
 import {PrintMark,PrintText} from "../../../components/print-marks/PrintMark";
 import "./printable.css";
+import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 
 type Locale="en"|"fr";
 const ui={
@@ -36,7 +36,7 @@ function BlankTable({columns,rows,locale}:{columns:readonly string[];rows:number
  return <div className="syn-doc-table-scroll"><table><caption>{locale==="fr"?"Tableau vierge — aucune donnée réelle":"Blank table — no real values"}</caption><thead><tr>{columns.map((h,i)=><th scope="col" key={i}><PrintText text={h} locale={locale}/></th>)}</tr></thead><tbody>{Array.from({length:rows},(_,r)=><tr key={r}>{columns.map((_,c)=><td key={c}><span className="syn-doc-cell-blank" aria-hidden="true"> </span></td>)}</tr>)}</tbody></table></div>;
 }
 export default function PrintablePreview({template}:{template:PrintTemplate}){
- const [locale,setLocale]=useState<Locale>("en");
+ const [locale,setLocale]=useShellLanguage();
  const t=ui[locale],p=profileFor(template);
  // Blank specimen only. An issued document prints the currency of its own record.
  const currency=useFacilityProfile().values.defaultCurrency;

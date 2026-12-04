@@ -10,6 +10,7 @@ import {
 import {IDENTITY_SCREEN_SPECS} from "./identity-contracts";
 import type {IdentityField,IdentityScreenId} from "./identity-contracts";
 import "./identity-preview.css";
+import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 
 type Locale="en"|"fr";
 const sectionByTab: Record<IdentityScreenId,readonly string[]>={
@@ -71,7 +72,7 @@ export function isIdentityPreview(id:string):id is IdentityScreenId{return scree
 
 export function IdentityRegistrationPreview({screenId,primaryAction}:{screenId:IdentityScreenId;primaryAction:string}){
  const spec=IDENTITY_SCREEN_SPECS[screenId];
- const [locale,setLocale]=useState<Locale>("en");
+ const [locale,setLocale]=useShellLanguage();
  const [tab,setTab]=useState(0);
  const [draft,setDraft]=useState<Record<string,string>>({});
  const [reviewed,setReviewed]=useState(false);

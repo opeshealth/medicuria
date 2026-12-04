@@ -2,7 +2,7 @@
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
-import {useLabels,useT} from "../OpsLang";
+import {OpsLangProvider,useLabels,useOpsLang,useT} from "../OpsLang";
 import type {Key} from "../../lib/ops-lang/i18n";
 import {MaintenancePolicyForm} from "./MaintenancePolicyForm";
 
@@ -122,8 +122,13 @@ function Queue(){
    </table></div>)}
  </section>;
 }
+/** Rendered beside (not inside) the operations workbench, so it follows the shared shell language through its own provider. */
 export function MaintenancePanel({screenId}:{screenId:string}){
  useFacilityProfile();
+ const {lang}=useOpsLang();
+ return <OpsLangProvider lang={lang}><MaintenanceViews screenId={screenId}/></OpsLangProvider>;
+}
+function MaintenanceViews({screenId}:{screenId:string}){
  if(screenId==="M23-S01")return <Calendar/>;
  if(screenId==="M23-S03")return <><Health/><Calendar/><Policy/><MaintenancePolicyForm/></>;
  if(screenId==="M23-S05")return <Queue/>;
