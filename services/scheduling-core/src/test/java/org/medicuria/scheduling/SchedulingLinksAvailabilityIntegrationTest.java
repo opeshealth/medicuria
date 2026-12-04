@@ -78,6 +78,25 @@ class SchedulingLinksAvailabilityIntegrationTest{
   code("not_found",()->store.availability(stranger("m02:read"),res,Instant.now(),future(86400),10));
  }
 
+ @SuppressWarnings("unchecked")
+ @Test void dayWindowListsAppointmentsEarliestFirstWithPatientLinkageOnlyForReadPatient()throws Exception{
+  UUID res=resource();UUID late=booked(slot(res,7200)),early=booked(slot(res,3600));booked(slot(res,40*3600));
+  var window=store.day(actor("m02:read","m02:read_patient"),Instant.now(),future(36*3600),50);
+  var items=(List<Map<String,Object>>)window.get("items");
+  var mine=items.stream().filter(m->List.of(early.toString(),late.toString()).contains(m.get("appointmentId"))).toList();
+  assertEquals(List.of(early.toString(),late.toString()),mine.stream().map(m->m.get("appointmentId")).toList(),"earliest slot first; the slot outside the window is not listed");
+  assertEquals(PATIENT.toString(),mine.get(0).get("patientRef"));
+  assertEquals(Boolean.FALSE,window.get("truncated"));
+  var minimal=(List<Map<String,Object>>)store.day(actor("m02:read"),Instant.now(),future(36*3600),50).get("items");
+  assertTrue(minimal.stream().noneMatch(m->m.containsKey("patientRef")),"patient linkage is minimum-necessary");
+  assertEquals(Boolean.TRUE,store.day(actor("m02:read"),Instant.now(),future(36*3600),1).get("truncated"));
+  code("invalid_window",()->store.day(actor("m02:read"),future(100),future(50),10));
+  code("invalid_window",()->store.day(actor("m02:read"),Instant.now(),future(37*3600),10));
+  code("invalid_window",()->store.day(actor("m02:read"),Instant.now(),future(3600),101));
+  code("permission_denied",()->store.day(actor("m02:book"),Instant.now(),future(3600),10));
+  assertTrue(((List<?>)store.day(stranger("m02:read"),Instant.now(),future(36*3600),50).get("items")).stream()
+   .noneMatch(m->List.of(early.toString(),late.toString()).contains(((Map<?,?>)m).get("appointmentId"))),"another facility sees nothing");
+ }
  @Test void linksAreSetOnceImmutableAndRequireArrivalForAnEncounter()throws Exception{
   UUID res=resource(),s=slot(res,3600);UUID appt=booked(s);UUID enc=UUID.randomUUID(),ref=UUID.randomUUID();var who=actor("m02:link","m02:read");
   code("permission_denied",()->store.link(actor("m02:read"),key(),appt,new LinkRequest(null,ref)));

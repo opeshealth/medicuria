@@ -1,0 +1,87 @@
+"use client";
+import {useEffect,useMemo,useState} from "react";
+import type {ShellState} from "../../../lib/app-shell/load-shell-state";
+import {LIMITS,SOURCES,navigable,parseAllergies,parseName,parsePlacement,patientsToName,pool,readPhase,selectSources,sourceUrl,
+ type Allergy,type Data,type PatientName,type Phase,type Placement,type SourceId} from "../../../lib/dashboards/doctor.mjs";
+
+export type Loaded=Phase|"loading"|"off";
+/** A patient detail: the value, "denied"/"unavailable" when the read failed, undefined while loading. */
+export type Detail<T>=T|"denied"|"unavailable"|undefined;
+export type DoctorData={
+ phases:Record<SourceId,Loaded>;data:Data;
+ names:Record<string,Detail<PatientName>>;namesConnected:boolean;
+ placements:Record<string,Placement|null|"unavailable">;allergies:Record<string,Detail<Allergy>>;allergiesConnected:boolean;
+ updatedAt:Date|null;refresh:()=>void;
+};
+
+/** One bounded same-origin GET. Never throws; offline, network and parse failures are status 0. */
+export async function getJson(url:string,signal:AbortSignal):Promise<{status:number;body:unknown}>{
+ if(typeof navigator!=="undefined"&&!navigator.onLine)return {status:0,body:null};
+ try{
+  const res=await fetch(url,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal});
+  if(!res.ok)return {status:res.status,body:null};
+  try{return {status:res.status,body:await res.json()};}catch{return {status:0,body:null};}
+ }catch{return {status:0,body:null};}
+}
+const failed=(status:number)=>status===401||status===403||status===404?"denied" as const:"unavailable" as const;
+
+/**
+ * Reads every panel the session may open, then enriches the rows with names (M01), beds (M04) and allergy flags (M07).
+ * Restarts when the user, facility, module statuses or a refresh change; an aborted read never writes state.
+ */
+export function useDoctorData(state:ShellState):DoctorData{
+ const sources=useMemo(()=>selectSources(state.statuses),[state.statuses]);
+ const key=[state.user,state.facility,...sources.map(s=>s.id)].join("|");
+ const offPhases=()=>Object.fromEntries(SOURCES.map(s=>[s.id,sources.includes(s)?"loading":"off"])) as Record<SourceId,Loaded>;
+ const [phases,setPhases]=useState<Record<SourceId,Loaded>>(offPhases);
+ const [data,setData]=useState<Data>({});
+ const [names,setNames]=useState<Record<string,Detail<PatientName>>>({});
+ const [placements,setPlacements]=useState<Record<string,Placement|null|"unavailable">>({});
+ const [allergies,setAllergies]=useState<Record<string,Detail<Allergy>>>({});
+ const [updatedAt,setUpdatedAt]=useState<Date|null>(null);
+ const [tick,setTick]=useState(0);
+ const namesConnected=navigable(state.statuses.M01),allergiesConnected=navigable(state.statuses.M07);
+ useEffect(()=>{
+  const controller=new AbortController(),signal=controller.signal,now=new Date();
+  setPhases(offPhases());setData({});setNames({});setPlacements({});setAllergies({});
+  void (async()=>{
+   const results=await Promise.all(sources.map(async source=>{
+    const {status,body}=await getJson(sourceUrl(source,now),signal);
+    const rows=status>=200&&status<300?source.parse(body):null;
+    const phase=readPhase(status,rows);
+    if(!signal.aborted){setPhases(p=>({...p,[source.id]:phase}));if(rows)setData(d=>({...d,[source.id]:rows}));}
+    return [source.id,rows] as const;
+   }));
+   if(signal.aborted)return;
+   setUpdatedAt(new Date());
+   const got=Object.fromEntries(results.filter(([,rows])=>rows)) as Data;
+   const active=(got.encounters??[]).filter(e=>e.stage==="ACTIVE"||e.stage==="DISCHARGE_PLANNED").slice(0,LIMITS.patients);
+   const jobs:Promise<unknown>[]=[];
+   // Beds: one placement read per active encounter in care scope. 404 = no active bed; any other failure is unknown, never "no bed".
+   jobs.push(pool(active,LIMITS.concurrency,async e=>{
+    const r=await getJson("/api/beds/proxy/placement/"+e.encounterId,signal);
+    if(!signal.aborted)setPlacements(p=>({...p,[e.encounterId]:r.status===200?parsePlacement(r.body):r.status===404?null:"unavailable"}));
+   }));
+   if(allergiesConnected){
+    const ids=[...new Set(active.map(e=>e.patientId))];
+    jobs.push(pool(ids,LIMITS.concurrency,async id=>{
+     const r=await getJson("/api/allergies/proxy/summary/"+id,signal);
+     const v=r.status===200?parseAllergies(r.body)??"unavailable":failed(r.status);
+     if(!signal.aborted)setAllergies(a=>({...a,[id]:v}));
+    }));
+   }
+   if(namesConnected){
+    const ids=patientsToName([active,got.labCritical,got.imagingResults,got.triage,got.theatre,got.clinic,got.notes,got.labResults,got.medication,got.reassessment,got.referrals]);
+    jobs.push(pool(ids,LIMITS.concurrency,async id=>{
+     const r=await getJson("/api/registry/proxy/read/"+id,signal);
+     const v=r.status===200?parseName(r.body)??"unavailable":failed(r.status);
+     if(!signal.aborted)setNames(n=>({...n,[id]:v}));
+    }));
+   }
+   await Promise.all(jobs);
+  })();
+  return ()=>controller.abort();
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[key,tick]);
+ return {phases,data,names,namesConnected,placements,allergies,allergiesConnected,updatedAt,refresh:()=>setTick(n=>n+1)};
+}

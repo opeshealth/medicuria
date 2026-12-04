@@ -1,0 +1,269 @@
+// Doctor / clinician role home (G-S04, UIUX v1.1 pattern H): urgent exceptions, quick actions, then worklists with real rows.
+// Every row comes from an existing authorised same-origin BFF read; each service re-authorises and limits the answer to the
+// verified clinician's care scope. Nothing here invents a patient, a count or a hospital value. A read that fails, is refused or
+// answers in an unrecognised shape is shown as unavailable or denied, never as "nothing waiting".
+
+/** Work areas whose home is the clinician dashboard: emergency/triage, encounters, notes, observations, prescribing, theatre, referrals, specialty clinics. */
+export const DOCTOR_AREAS=Object.freeze(["M03","M05","M06","M08","M14","M16","M17"]);
+export function isDoctorHome(workArea){return typeof workArea==="string"&&DOCTOR_AREAS.includes(workArea);}
+
+/** Hard ceilings on the extra per-patient reads (names, beds, allergies) so a large census never floods the services. */
+export const LIMITS=Object.freeze({patients:20,names:40,rows:8,concurrency:6});
+
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const isId=v=>typeof v==="string"&&UUID.test(v);
+const isTime=v=>typeof v==="string"&&Number.isFinite(Date.parse(v));
+const str=v=>typeof v==="string"&&v.length>0&&v.length<=200?v:null;
+const time=v=>isTime(v)?v:null;
+const arr=(body,key)=>Array.isArray(body)?body:body&&typeof body==="object"&&Array.isArray(body[key])?body[key]:null;
+const iso=d=>d.toISOString().replace(/\.\d{3}Z$/,"Z");
+
+/** The local calendar day as an ISO window the services accept. */
+export function localDay(now=new Date()){
+ // Next local midnight, so a daylight-saving day is 23 or 25 hours long, as the calendar says.
+ const start=new Date(now.getFullYear(),now.getMonth(),now.getDate()),end=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);
+ return {from:iso(start),to:iso(end)};
+}
+const dayQuery=(now,limit)=>{const d=localDay(now);return "?from="+encodeURIComponent(d.from)+"&to="+encodeURIComponent(d.to)+(limit?"&limit="+limit:"");};
+
+// ---- parsers: body -> rows, or null when the body is not the documented contract (shown as unavailable)
+const P={
+ encounters(body){
+  const items=arr(body,"items");if(!items)return null;
+  return items.filter(r=>r&&isId(r.patientId)&&isId(r.encounterId)&&typeof r.stage==="string").map(r=>({patientId:r.patientId.toLowerCase(),encounterId:r.encounterId.toLowerCase(),stage:r.stage,startedAt:time(r.startedAt),updatedAt:time(r.updatedAt)}));
+ },
+ appointments(body){
+  const items=arr(body,"items");if(!items)return null;
+  return items.filter(r=>r&&isId(r.appointmentId)&&isTime(r.startsAt)).map(r=>({id:r.appointmentId,patientId:isId(r.patientRef)?r.patientRef.toLowerCase():null,status:str(r.status)??"",startsAt:r.startsAt,endsAt:time(r.endsAt),resource:str(r.resourceCode)}));
+ },
+ labCritical(body){
+  const items=arr(body,"notifications");if(!items)return null;
+  return items.filter(r=>r&&isId(r.notificationId)&&isId(r.patientId)).map(r=>({id:r.notificationId,patientId:r.patientId.toLowerCase(),interpretation:str(r.interpretation),status:str(r.status)??"",at:time(r.createdAt),dueAt:time(r.dueAt),escalated:!!r.escalatedAt,critical:true}));
+ },
+ labResults(body){
+  const items=arr(body,"orders");if(!items)return null;
+  return items.filter(r=>r&&isId(r.orderId)&&isId(r.patientId)).map(r=>({id:r.orderId,patientId:r.patientId.toLowerCase(),priority:str(r.priority),status:str(r.status)??"",at:time(r.acceptedAt)??time(r.requestedAt),critical:false}));
+ },
+ imagingResults(body){
+  const items=arr(body,"items");if(!items)return null;
+  return items.filter(r=>r&&isId(r.request_id)&&isId(r.patient_id)).map(r=>({id:r.version_id??r.request_id,patientId:r.patient_id.toLowerCase(),procedure:str(r.procedure_display),modality:str(r.modality_code),at:time(r.verified_at),critical:r.critical_finding===true}));
+ },
+ notes(body){
+  const items=arr(body,"items");if(!items)return null;
+  return items.filter(r=>r&&isId(r.noteId)&&isId(r.patientId)).map(r=>({id:r.noteId,patientId:r.patientId.toLowerCase(),kind:r.kind==="COSIGN"?"COSIGN":"SIGN",since:time(r.since)}));
+ },
+ medication(body){
+  const items=arr(body,"items");if(!items)return null;
+  return items.filter(r=>r&&isId(r.orderId)&&isId(r.patientId)).map(r=>({id:r.orderId,patientId:r.patientId.toLowerCase(),medication:str(r.medication),status:str(r.status)??"",priority:str(r.priority),reviewRequired:r.reviewRequired===true,openStop:r.openStop===true,at:time(r.updatedAt)}));
+ },
+ referrals(body){
+  const items=arr(body,"items");if(!items)return null;
+  return items.filter(r=>r&&isId(r.id)).map(r=>({id:r.id,patientId:isId(r.patient_ref)?r.patient_ref.toLowerCase():null,status:str(r.status)??"",urgency:str(r.urgency),side:str(r.owner_side),deadline:time(r.response_deadline),at:time(r.updated_at)??time(r.created_at)}));
+ },
+ theatre(body){
+  const items=arr(body,"items");if(!items)return null;
+  return items.filter(r=>r&&isId(r.caseId)).map(r=>({id:r.caseId,patientId:isId(r.patientRef)?r.patientRef.toLowerCase():null,procedure:str(r.procedureCode),laterality:str(r.laterality),room:str(r.roomCode),priority:str(r.priority),state:str(r.state)??"",startsAt:time(r.scheduledStart),signIn:str(r.signIn),ready:r.readinessConfirmed===true}));
+ },
+ triage(body){
+  const items=arr(body,"items");if(!items)return null;
+  return items.filter(r=>r&&isId(r.caseId)&&isId(r.patientId)).map(r=>({id:r.caseId,patientId:r.patientId.toLowerCase(),stage:str(r.stage)??"",arrivedAt:time(r.arrivedAt),emergency:r.emergency===true,safetyHold:r.safetyHold===true,escalated:r.manualEscalation===true,paused:r.paused===true,assigned:!!r.assignee}));
+ },
+ alerts(body){
+  const items=arr(body,"items");if(!items)return null;
+  return items.filter(r=>r&&isId(r.alertId)&&isId(r.patientId)&&r.resolved!==true).map(r=>({id:r.alertId,patientId:r.patientId.toLowerCase(),kind:r.kind==="CRITICAL"?"CRITICAL":"INTERPRETATION_UNAVAILABLE",direction:r.direction==="LOW"||r.direction==="HIGH"?r.direction:null,at:time(r.raisedAt),acknowledged:!!r.acknowledgedBy}));
+ },
+};
+// The M14 route answers a bare array; normalise before parsing.
+const theatreParse=body=>P.theatre(Array.isArray(body)?{items:body}:body);
+
+/**
+ * Panels and their reads. module gates the read on the server-derived status; the services still decide.
+ * Every target is a canonical /workforce/clinical/<SCREEN_ID> screen.
+ */
+export const SOURCES=Object.freeze([
+ {id:"encounters",module:"M04",url:()=>"/api/beds/proxy/encounter-worklist",parse:P.encounters,target:"M04-S01"},
+ {id:"clinic",module:"M02",url:now=>"/api/scheduling/proxy/appointments/day"+dayQuery(now,50),parse:P.appointments,target:"M02-S01"},
+ {id:"labCritical",module:"M11",url:()=>"/api/lab/proxy/critical/open",parse:P.labCritical,target:"M11-S08"},
+ {id:"labResults",module:"M11",url:()=>"/api/lab/proxy/orders/status/VERIFIED",parse:P.labResults,target:"M11-S09"},
+ {id:"imagingResults",module:"M12",url:()=>"/api/imaging/proxy/worklists/results",parse:P.imagingResults,target:"M12-S07"},
+ {id:"notes",module:"M05",url:()=>"/api/clinical/notes/awaiting-signature?page=0&size=25",parse:P.notes,target:"M05-S04"},
+ {id:"medication",module:"M08",url:()=>"/api/medication/proxy/worklist",parse:P.medication,target:"M08-S01"},
+ {id:"reassessment",module:"M08",url:()=>"/api/medication/proxy/queue",parse:P.medication,target:"M08-S07"},
+ {id:"referrals",module:"M16",url:()=>"/api/referrals/proxy/page?limit=50",parse:P.referrals,target:"M16-S01"},
+ {id:"theatre",module:"M14",url:now=>"/api/operations/proxy/M14/cases"+dayQuery(now),parse:theatreParse,target:"M14-S01"},
+ {id:"triage",module:"M03",url:()=>"/api/clinical/triage/facility-queue?view=FACILITY_QUEUE",parse:P.triage,target:"M03-S01"},
+ {id:"alerts",module:"M06",url:()=>"/api/clinical/observation-governance/alerts?limit=50",parse:P.alerts,target:"M06-S02"},
+]);
+export const sourceUrl=(source,now=new Date())=>source.url(now);
+export const navigable=status=>status==="available"||status==="check";
+/** Reads this session may attempt: the module must be one the server lets it open. */
+export function selectSources(statuses){return SOURCES.filter(s=>navigable(statuses?.[s.module]));}
+
+/** ready | empty | denied | login | unavailable from an HTTP status and a parsed body. */
+export function readPhase(status,rows){
+ if(status===401)return "login";
+ if(status===403||status===404)return "denied";
+ if(status<200||status>=300||rows===null)return "unavailable";
+ return rows.length?"ready":"empty";
+}
+
+// ---- per-patient enrichment parsers
+export function parseName(body){
+ if(!body||typeof body!=="object")return null;
+ const name=str(body.legalName);
+ return {name,dateOfBirth:typeof body.dateOfBirth==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(body.dateOfBirth)?body.dateOfBirth:null,provisional:body.identityStatus==="PROVISIONAL"};
+}
+export function parsePlacement(body){
+ if(!body||typeof body!=="object")return null;
+ const ward=str(body.ward),bed=str(body.bed);
+ return ward||bed?{ward,bed,assignedAt:time(body.assignedAt)}:null;
+}
+/** Allergy flag: "none-known", "not-assessed", or the active entries (high criticality first). null when unreadable. */
+export function parseAllergies(body){
+ if(!body||typeof body!=="object"||!Array.isArray(body.entries)||typeof body.assessmentState!=="string")return null;
+ const active=body.entries.filter(e=>e&&e.clinicalStatus!=="inactive"&&e.clinicalStatus!=="resolved"&&e.verificationStatus!=="entered-in-error"&&e.verificationStatus!=="refuted");
+ if(active.length)return {state:"present",count:active.length,high:active.some(e=>String(e.criticality).toLowerCase()==="high")};
+ // Only an explicit NO_KNOWN_ALLERGIES assessment reads as "no known allergies"; UNKNOWN, NOT_ASSESSED or anything else is "not assessed".
+ if(body.assessmentState==="NO_KNOWN_ALLERGIES")return {state:"none-known",count:0,high:false};
+ return {state:"not-assessed",count:0,high:false};
+}
+
+/** Whole days (or hours under a day) since a start instant; null when unknown. */
+export function lengthOfStay(start,now=new Date()){
+ if(!isTime(start))return null;
+ const ms=now.getTime()-Date.parse(start);if(ms<0)return null;
+ const hours=Math.floor(ms/3600000);
+ return hours<24?{unit:"h",value:hours}:{unit:"d",value:Math.floor(hours/24)};
+}
+
+/** My patients: active encounters in care scope (placements: encounterId -> placement, null = no active bed, "unavailable" = read failed), inpatients (with a bed) first, then longest stay. */
+export function myPatients(encounters,placements={},now=new Date()){
+ const active=(encounters??[]).filter(e=>e.stage==="ACTIVE"||e.stage==="DISCHARGE_PLANNED");
+ return active.map(e=>{
+  const raw=placements[e.encounterId],place=raw&&raw!=="unavailable"?raw:null,start=place?.assignedAt??e.startedAt;
+  // location: pending (read not back), unknown (read failed: never shown as "no bed"), bed, or none (no active bed).
+  const location=raw===undefined?"pending":raw==="unavailable"?"unknown":place?"bed":"none";
+  return {...e,ward:place?.ward??null,bed:place?.bed??null,inpatient:!!place,location,stay:lengthOfStay(start,now),since:start};
+ }).sort((a,b)=>Number(b.inpatient)-Number(a.inpatient)||(Date.parse(a.since??"")||Infinity)-(Date.parse(b.since??"")||Infinity));
+}
+
+/** Results to review, critical first, then oldest first (the longest-waiting result is reviewed first). */
+export function resultsToReview({labCritical,labResults,imagingResults}){
+ const rows=[...(labCritical??[]).map(r=>({...r,source:"lab"})),...(imagingResults??[]).map(r=>({...r,source:"imaging"})),...(labResults??[]).map(r=>({...r,source:"lab"}))];
+ return rows.sort((a,b)=>Number(b.critical)-Number(a.critical)||(Date.parse(a.at??"")||0)-(Date.parse(b.at??"")||0));
+}
+
+/** Urgent exceptions for the strip: only from successful reads. */
+export function urgentItems(data){
+ const out=[];
+ const add=(id,count,target)=>{if(count>0)out.push({id,count,target});};
+ add("labCritical",(data.labCritical??[]).filter(r=>r.status==="OPEN"||r.status==="").length,"M11-S08");
+ add("imagingCritical",(data.imagingResults??[]).filter(r=>r.critical).length,"M12-S07");
+ add("obsCritical",(data.alerts??[]).filter(r=>r.kind==="CRITICAL"&&!r.acknowledged).length,"M06-S02");
+ add("triageEscalated",(data.triage??[]).filter(r=>r.stage!=="CLOSED"&&(r.escalated||r.safetyHold||r.emergency)).length,"M03-S01");
+ add("referralsUrgent",(data.referrals??[]).filter(r=>r.urgency==="EMERGENCY"&&!["CLOSED","CANCELLED","WITHDRAWN","ATTENDED","REJECTED"].includes(r.status)).length,"M16-S01");
+ add("medicationStop",(data.medication??[]).filter(r=>r.openStop).length,"M08-S01");
+ return out;
+}
+
+/** Order panels for the persona: the work area's own panel first (theatre for surgeons, triage for ED). */
+export function panelOrder(workArea){
+ const base=["patients","clinic","results","notes","orders","referrals","theatre","triage"];
+ const lead=workArea==="M14"?"theatre":workArea==="M03"?"triage":workArea==="M16"?"referrals":workArea==="M08"?"orders":null;
+ return lead?[lead,...base.filter(p=>p!==lead)]:base;
+}
+
+/** Quick actions: canonical screens, each shown only when its module is navigable for this session. */
+export const QUICK_ACTIONS=Object.freeze([
+ {id:"note",screen:"M05-S02",module:"M05"},
+ {id:"order",screen:"M08-S03",module:"M08",fallback:{screen:"M11-S02",module:"M11"}},
+ {id:"find",screen:"M01-S01",module:"M01"},
+ {id:"handover",screen:"M03-S05",module:"M03",fallback:{screen:"M16-S04",module:"M16"}},
+]);
+export function quickActions(statuses){
+ return QUICK_ACTIONS.flatMap(a=>navigable(statuses?.[a.module])?[{id:a.id,screen:a.screen}]:a.fallback&&navigable(statuses?.[a.fallback.module])?[{id:a.id,screen:a.fallback.screen}]:[]);
+}
+
+/** Run async jobs with a fixed concurrency; results keep input order. */
+export async function pool(items,limit,job){
+ const out=new Array(items.length);let next=0;
+ const worker=async()=>{while(next<items.length){const i=next++;out[i]=await job(items[i],i);}};
+ await Promise.all(Array.from({length:Math.min(limit,items.length)},worker));
+ return out;
+}
+
+/** Patients to resolve names for, most important first, de-duplicated and capped. */
+export function patientsToName(groups,cap=LIMITS.names){
+ const seen=new Set();
+ for(const rows of groups)for(const r of rows??[])if(r?.patientId&&!seen.has(r.patientId)){seen.add(r.patientId);if(seen.size>=cap)return [...seen];}
+ return [...seen];
+}
+export const shortRef=id=>typeof id==="string"?id.slice(0,8).toUpperCase():"";
+
+// Workflow codes shown as short words. Unknown codes are shown humanised, never dropped.
+const CODES={
+ ACTIVE:["Active","Actif"],DISCHARGE_PLANNED:["Discharge planned","Sortie prévue"],
+ REQUESTED:["Requested","Demandé"],CONFIRMED:["Confirmed","Confirmé"],ARRIVED:["Arrived","Arrivé"],FULFILLED:["Seen","Vu"],CANCELLED:["Cancelled","Annulé"],NO_SHOW:["Did not attend","Absent"],
+ DRAFT:["Draft","Brouillon"],AUTHORIZED:["Authorised","Autorisé"],HELD:["Held","Suspendu"],SENT:["Sent","Envoyé"],ACCEPTED:["Accepted","Accepté"],REJECTED:["Rejected","Refusé"],TRANSFERRED:["Transferred","Transféré"],ATTENDED:["Attended","Pris en charge"],
+ PROPOSED:["Proposed","Proposé"],BOOKED:["Booked","Programmé"],PRE_OP_VERIFIED:["Pre-op verified","Préop. vérifié"],IN_PROCEDURE:["In theatre","Au bloc"],RECOVERY:["Recovery","Salle de réveil"],COMPLETED:["Completed","Terminé"],
+ WAITING:["Waiting","En attente"],CALLED:["Called","Appelé"],ASSESSING:["Assessing","Évaluation"],ASSESSED:["Assessed","Évalué"],PRIORITIZED:["Prioritised","Priorisé"],ASSIGNED:["Assigned","Attribué"],HANDED_OVER:["Handed over","Transmis"],
+ ROUTINE:["Routine","Routine"],URGENT:["Urgent","Urgent"],EMERGENCY:["Emergency","Urgence vitale"],ELECTIVE:["Elective","Programmée"],
+};
+export function codeLabel(code,lang="en"){
+ if(typeof code!=="string"||!code)return "—";
+ const known=CODES[code];if(known)return known[lang==="fr"?1:0];
+ const words=code.toLowerCase().replace(/_/g," ");return words.charAt(0).toUpperCase()+words.slice(1);
+}
+
+export const DOCTOR_TEXT=Object.freeze({
+ en:{
+  title:"Clinician home",subtitle:"Your patients and the work waiting for you, from the services you are authorised to read.",refresh:"Refresh",updated:"Updated {t}",
+  urgent:"Needs attention now",act:"Act now",urgentNone:"No urgent exceptions in the lists that could be read.",urgentPartial:"{n} of your lists could not be read, so this strip may be incomplete.",
+  labCritical:"Critical lab results to acknowledge",imagingCritical:"Critical imaging findings",obsCritical:"Critical observation alerts",triageEscalated:"Triage escalations and safety holds",referralsUrgent:"Emergency referrals open",medicationStop:"Medication orders with an open stop",
+  actions:"Quick actions",qa_note:"New note",qa_order:"New order",qa_find:"Find patient",qa_handover:"Handover",
+  patients:"My patients",patientsHint:"Active encounters in your care scope. Inpatients first, longest stay first.",
+  clinic:"Today's clinic",clinicHint:"Appointments in your facility with a slot today, earliest first.",
+  results:"Results to review",resultsHint:"Critical first, then the longest waiting.",
+  notes:"Notes to sign",notesHint:"Notes waiting for your signature or co-signature.",
+  orders:"Orders and prescriptions",ordersHint:"Draft, authorised and held orders in your scope, and orders to reassess after a safety change.",
+  referrals:"Referrals",referralsHint:"Open referrals of your facility, newest first.",
+  theatre:"Theatre list today",theatreHint:"Cases scheduled to start today.",
+  triage:"Triage queue",triageHint:"Patients waiting in the emergency department, escalations first.",
+  patient:"Patient",location:"Location",stay:"Stay",flags:"Flags",time:"Time",status:"Status",result:"Result",waiting:"Waiting",kind:"Task",order:"Order",side:"Responsibility",urgency:"Urgency",procedure:"Procedure",room:"Room",arrived:"Arrived",stage:"Stage",clinicResource:"Clinic",
+  ref:"Ref.",provisional:"Provisional identity",nameUnavailable:"Name not available",outpatient:"No bed",bed:"Bed",h:"{n} h",d:"{n} d",
+  allergy:"Allergy",allergyHigh:"High-risk allergy",nka:"No known allergies",notAssessed:"Allergies not assessed",allergyUnknown:"Allergies unavailable",alert:"Observation alert",critical:"Critical",
+  lab:"Laboratory",imaging:"Imaging",criticalLab:"Critical value",verified:"Verified",escalated:"Escalated",
+  SIGN:"Sign",COSIGN:"Co-sign",review:"Review required",stop:"Open stop",reassess:"Reassess",
+  REFERRING:"Referring team",RECEIVING:"Receiving team",ready:"Ready",notReady:"Readiness not confirmed",
+  emergency:"Emergency",safetyHold:"Safety hold",paused:"Paused",unassigned:"Unassigned",
+  open:"Open",openList:"Open full list",more:"{n} more in the full list",
+  loading:"Loading…",empty:"Nothing waiting.",denied:"Your role cannot view this list.",login:"Sign in again to see this list.",unavailable:"Unavailable. This list could not be read, so this does not mean there is nothing waiting.",
+  notConnected:"Not connected",mrn:"Record numbers are not shown: no medical record number scheme is configured. The reference is the first part of the patient identifier.",
+  stats:"At a glance",statPatients:"Active encounters",statInpatients:"Inpatients with a bed",statClinic:"Appointments today",statNotes:"Notes to sign",
+ },
+ fr:{
+  title:"Accueil clinicien",subtitle:"Vos patients et le travail qui vous attend, issus des services que vous êtes autorisé à consulter.",refresh:"Actualiser",updated:"Mis à jour à {t}",
+  urgent:"À traiter maintenant",act:"À traiter",urgentNone:"Aucune urgence dans les listes qui ont pu être lues.",urgentPartial:"{n} de vos listes n’ont pas pu être lues ; ce bandeau peut être incomplet.",
+  labCritical:"Résultats de laboratoire critiques à acquitter",imagingCritical:"Résultats d’imagerie critiques",obsCritical:"Alertes critiques de constantes",triageEscalated:"Escalades et blocages de sécurité au triage",referralsUrgent:"Orientations urgentes ouvertes",medicationStop:"Prescriptions avec un arrêt en cours",
+  actions:"Actions rapides",qa_note:"Nouvelle note",qa_order:"Nouvelle prescription",qa_find:"Rechercher un patient",qa_handover:"Transmission",
+  patients:"Mes patients",patientsHint:"Séjours actifs dans votre périmètre de soins. Patients hospitalisés d’abord, durée de séjour la plus longue d’abord.",
+  clinic:"Consultations du jour",clinicHint:"Rendez-vous de votre établissement avec un créneau aujourd’hui, du plus tôt au plus tard.",
+  results:"Résultats à examiner",resultsHint:"Critiques d’abord, puis les plus anciens.",
+  notes:"Notes à signer",notesHint:"Notes en attente de votre signature ou contre-signature.",
+  orders:"Prescriptions et demandes",ordersHint:"Prescriptions en brouillon, autorisées ou suspendues dans votre périmètre, et prescriptions à réévaluer après un changement de sécurité.",
+  referrals:"Orientations",referralsHint:"Orientations ouvertes de votre établissement, les plus récentes d’abord.",
+  theatre:"Programme opératoire du jour",theatreHint:"Interventions prévues aujourd’hui.",
+  triage:"File de triage",triageHint:"Patients en attente aux urgences, escalades d’abord.",
+  patient:"Patient",location:"Emplacement",stay:"Séjour",flags:"Alertes",time:"Heure",status:"Statut",result:"Résultat",waiting:"Attente",kind:"Tâche",order:"Prescription",side:"Responsabilité",urgency:"Urgence",procedure:"Intervention",room:"Salle",arrived:"Arrivée",stage:"Étape",clinicResource:"Consultation",
+  ref:"Réf.",provisional:"Identité provisoire",nameUnavailable:"Nom non disponible",outpatient:"Sans lit",bed:"Lit",h:"{n} h",d:"{n} j",
+  allergy:"Allergie",allergyHigh:"Allergie à haut risque",nka:"Aucune allergie connue",notAssessed:"Allergies non évaluées",allergyUnknown:"Allergies indisponibles",alert:"Alerte de constantes",critical:"Critique",
+  lab:"Laboratoire",imaging:"Imagerie",criticalLab:"Valeur critique",verified:"Validé",escalated:"Escaladé",
+  SIGN:"Signer",COSIGN:"Contre-signer",review:"Revue requise",stop:"Arrêt en cours",reassess:"À réévaluer",
+  REFERRING:"Équipe d’origine",RECEIVING:"Équipe d’accueil",ready:"Prêt",notReady:"Préparation non confirmée",
+  emergency:"Urgence vitale",safetyHold:"Blocage de sécurité",paused:"En pause",unassigned:"Non attribué",
+  open:"Ouvrir",openList:"Ouvrir la liste complète",more:"{n} de plus dans la liste complète",
+  loading:"Chargement…",empty:"Rien en attente.",denied:"Votre rôle ne permet pas de consulter cette liste.",login:"Reconnectez-vous pour voir cette liste.",unavailable:"Indisponible. Cette liste n’a pas pu être lue ; cela ne signifie pas qu’il n’y a rien en attente.",
+  notConnected:"Non connecté",mrn:"Les numéros de dossier ne sont pas affichés : aucun schéma de numéro de dossier n’est configuré. La référence est le début de l’identifiant du patient.",
+  stats:"En bref",statPatients:"Séjours actifs",statInpatients:"Patients hospitalisés avec un lit",statClinic:"Rendez-vous du jour",statNotes:"Notes à signer",
+ },
+});

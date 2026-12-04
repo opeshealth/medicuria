@@ -162,7 +162,7 @@ test("server render: loading states, panels and EN/FR, with the charge panels on
 test("ModuleHome hands nursing areas to this home with a small hook and keeps the generic cards for others",()=>{
  const src=readFileSync(path.join(root,"apps/web/components/app-shell/ModuleHome.tsx"),"utf8");
  assert.match(src,/import \{NurseDashboard,isNursingArea\} from "\.\.\/dashboards\/nurse\/NurseDashboard";/);
- assert.match(src,/isNursingArea\(workArea\)\?<NurseDashboard state=\{state\} lang=\{lang\} workArea=\{workArea\}\/>:null/);
+ assert.match(src,/isNursingArea\(workArea\)/);assert.match(src,/nurse\?<NurseDashboard state=\{state\} lang=\{lang\} workArea=\{workArea\}\/>/);
  assert.match(src,/useRoleDashboard\(state,workArea,scope==="workforce"&&allowed&&!roleHome\)/);
 });
 

@@ -11,6 +11,7 @@ on:
       - 'tests/m02_scheduling_web.test.mjs'
       - 'tests/m02_scheduling_extensions_web.test.mjs'
       - 'tests/m02_scheduling_openapi.test.mjs'
+      - 'contracts/openapi/medicuria-m02-scheduling-v1.yaml'
       - '.github/workflows/m02-scheduling-web.yml'
 permissions:
   contents: read

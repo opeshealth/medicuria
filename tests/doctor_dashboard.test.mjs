@@ -1,0 +1,177 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync,existsSync} from "node:fs";
+import path from "node:path";
+import {createRequire} from "node:module";
+import {fileURLToPath,pathToFileURL} from "node:url";
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
+const appRequire=createRequire(path.join(root,"apps/web/package.json"));
+const React=appRequire("react"),{renderToStaticMarkup}=appRequire("react-dom/server"),ts=appRequire("typescript");
+const doc=await import(pathToFileURL(path.join(root,"apps/web/lib/dashboards/doctor.mjs")).href);
+const catalog=JSON.parse(readFileSync(path.join(root,"apps/web/lib/app-shell/catalog.json"),"utf8"));
+const routes=new Map(catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens.map(s=>[s.id,s.route]))));
+const cache=new Map();
+/** TSX loader for server rendering: next/link becomes <a>, CSS modules echo class names, the facility clock is fixed. */
+function load(relative){
+ const file=path.join(root,relative);if(cache.has(file))return cache.get(file).exports;
+ const module={exports:{}};cache.set(file,module);
+ const out=ts.transpileModule(readFileSync(file,"utf8"),{fileName:file,compilerOptions:{esModuleInterop:true,jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const from=createRequire(file);
+ new Function("require","module","exports",out)(name=>{
+  if(name==="react"||name.startsWith("react/"))return appRequire(name);
+  if(name==="next/link")return {__esModule:true,default:({children,...p})=>React.createElement("a",p,children)};
+  if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
+  if(name.endsWith("dashboards/doctor.mjs"))return doc;
+  if(name.includes("facility-profile"))return {useFacilityProfile(){},showTime:v=>"04/12/2026 "+new Date(v).toISOString().slice(11,16)};
+  if(name.startsWith(".")&&!path.extname(name)){
+   const t=path.resolve(path.dirname(file),name),base=existsSync(t+".ts")||existsSync(t+".tsx")?t:path.join(t,"index");
+   return load(path.relative(root,base+(existsSync(base+".ts")?".ts":".tsx")));
+  }
+  return from(name);
+ },module,module.exports);return module.exports;
+}
+const id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
+const NOW=new Date("2026-12-04T12:00:00Z");
+
+test("clinician work areas pick the doctor home; other roles keep the generic cards",()=>{
+ for(const a of ["M03","M05","M14","M16"])assert.ok(doc.isDoctorHome(a),a);
+ for(const a of [undefined,"","M10","M11","M01","M19","programmes"])assert.ok(!doc.isDoctorHome(a),String(a));
+});
+
+test("every read is an allow-listed BFF route and every target a canonical clinical screen",async()=>{
+ for(const s of doc.SOURCES){assert.ok(routes.get(s.target)?.startsWith("/workforce/clinical/"),s.id);assert.match(doc.sourceUrl(s,NOW),/^\/api\//);}
+ for(const a of doc.QUICK_ACTIONS){assert.ok(routes.has(a.screen),a.id);if(a.fallback)assert.ok(routes.has(a.fallback.screen));}
+ const sched=await import(pathToFileURL(path.join(root,"apps/web/lib/scheduling/proxy-policy.ts")).href);
+ const clinic=new URL("https://x"+doc.sourceUrl(doc.SOURCES.find(s=>s.id==="clinic"),NOW));
+ assert.ok(sched.allowed("GET","appointments/day"));
+ assert.ok(sched.scopedQuery("appointments/day",clinic.searchParams),"the day window passes the M02 query allow-list");
+ assert.equal(sched.scopedQuery("appointments/day",new URLSearchParams("from=2026-12-04T00:00:00Z")),null,"to is required");
+ assert.equal(sched.scopedQuery("appointments/day",new URLSearchParams(clinic.searchParams.toString()+"&facility=x")),null,"scope is never client-supplied");
+ const beds=await import(pathToFileURL(path.join(root,"apps/web/lib/beds/proxy-policy.ts")).href);
+ assert.ok(beds.policy("GET","encounter-worklist")&&beds.policy("GET","placement/"+id(1)));
+ const lab=await import(pathToFileURL(path.join(root,"apps/web/lib/lab/proxy-policy.ts")).href);
+ assert.ok(lab.policy("GET","critical/open")&&lab.policy("GET","orders/status/VERIFIED"));
+ const img=await import(pathToFileURL(path.join(root,"apps/web/lib/imaging/proxy-policy.ts")).href);
+ assert.ok(img.policy("GET","worklists/results"));
+ const ref=await import(pathToFileURL(path.join(root,"apps/web/lib/referrals/proxy-policy.ts")).href);
+ assert.ok(ref.policy("GET","page")&&ref.scopedQuery("GET",new URLSearchParams("limit=50")));
+ const day=doc.localDay(NOW);const h=(Date.parse(day.to)-Date.parse(day.from))/3600000;assert.ok(h>=23&&h<=25,"one local calendar day");
+});
+
+test("reads are gated on server-derived module status",()=>{
+ assert.deepEqual(doc.selectSources({}).map(s=>s.id),[]);
+ const ids=doc.selectSources({M04:"available",M05:"check",M11:"unavailable",M14:"available"}).map(s=>s.id);
+ assert.deepEqual(ids,["encounters","notes","theatre"]);
+ assert.deepEqual(doc.quickActions({M05:"available",M11:"available",M16:"available"}).map(a=>a.id+":"+a.screen),["note:M05-S02","order:M11-S02","handover:M16-S04"]);
+});
+
+test("parsers accept the documented contracts and refuse anything else (shown as unavailable, never empty)",()=>{
+ const S=Object.fromEntries(doc.SOURCES.map(s=>[s.id,s]));
+ assert.equal(S.encounters.parse({nope:[]}),null);
+ assert.equal(S.labCritical.parse({items:[]}),null,"critical results come in notifications");
+ assert.equal(doc.readPhase(200,null),"unavailable");
+ assert.equal(doc.readPhase(200,[]),"empty");
+ assert.equal(doc.readPhase(403,null),"denied");assert.equal(doc.readPhase(401,null),"login");assert.equal(doc.readPhase(503,null),"unavailable");assert.equal(doc.readPhase(0,null),"unavailable");
+ assert.equal(S.theatre.parse([{caseId:id(9),patientRef:id(1),state:"BOOKED",scheduledStart:"2026-12-04T08:00:00Z",readinessConfirmed:true}])[0].ready,true,"M14 answers a bare array");
+ assert.equal(S.imagingResults.parse({items:[{request_id:id(3),patient_id:id(1),critical_finding:true,verified_at:"2026-12-04T09:00:00Z"}]})[0].critical,true);
+ assert.equal(S.encounters.parse({items:[{patientId:"x",encounterId:id(2),stage:"ACTIVE"}]}).length,0,"malformed rows are dropped");
+ assert.equal(doc.parseAllergies({entries:[]}),null,"no assessment state is unknown, not \"no known allergies\"");
+ assert.deepEqual(doc.parseAllergies({assessmentState:"NOT_ASSESSED",entries:[]}),{state:"not-assessed",count:0,high:false});
+ assert.deepEqual(doc.parseAllergies({assessmentState:"ASSESSED",entries:[{clinicalStatus:"active",criticality:"high"}]}),{state:"present",count:1,high:true});
+ assert.equal(doc.parseAllergies({assessmentState:"ASSESSED"}),null);
+ assert.equal(doc.parseAllergies({assessmentState:"UNKNOWN",entries:[]}).state,"not-assessed","unknown is never shown as no known allergies");
+ assert.equal(doc.parseAllergies({assessmentState:"NO_KNOWN_ALLERGIES",entries:[]}).state,"none-known");
+ assert.equal(doc.parsePlacement({ward:"W1",bed:"B2",assignedAt:"2026-12-01T00:00:00Z"}).bed,"B2");
+ assert.equal(doc.parseName({legalName:"Test Patient",identityStatus:"PROVISIONAL"}).provisional,true);
+});
+
+test("my patients: inpatients first, longest stay first; a failed bed read is never shown as no bed",()=>{
+ const enc=[{patientId:id(1),encounterId:id(11),stage:"ACTIVE",startedAt:"2026-12-03T12:00:00Z"},{patientId:id(2),encounterId:id(12),stage:"DISCHARGE_PLANNED",startedAt:"2026-11-30T12:00:00Z"},
+  {patientId:id(3),encounterId:id(13),stage:"DISCHARGED",startedAt:"2026-11-01T00:00:00Z"},{patientId:id(4),encounterId:id(14),stage:"ACTIVE",startedAt:"2026-12-04T09:00:00Z"}];
+ const rows=doc.myPatients(enc,{[id(11)]:{ward:"MED",bed:"4",assignedAt:"2026-12-03T12:00:00Z"},[id(12)]:{ward:"SURG",bed:"1",assignedAt:"2026-11-30T12:00:00Z"},[id(14)]:"unavailable"},NOW);
+ assert.deepEqual(rows.map(r=>r.encounterId),[id(12),id(11),id(14)],"discharged encounters are not current patients");
+ assert.deepEqual(rows[0].stay,{unit:"d",value:4});assert.deepEqual(rows[1].stay,{unit:"d",value:1});
+ assert.equal(rows[2].location,"unknown");assert.deepEqual(rows[2].stay,{unit:"h",value:3});
+ assert.equal(doc.myPatients(enc.slice(0,1),{},NOW)[0].location,"pending");
+ assert.equal(doc.myPatients(enc.slice(0,1),{[id(11)]:null},NOW)[0].location,"none");
+});
+
+test("results put critical first, urgent strip counts only successful reads, persona order leads with its own list",()=>{
+ const r=doc.resultsToReview({labResults:[{id:"a",patientId:id(1),at:"2026-12-01T00:00:00Z",critical:false}],labCritical:[{id:"b",patientId:id(2),at:"2026-12-04T10:00:00Z",critical:true,status:"OPEN"}],imagingResults:[{id:"c",patientId:id(3),at:"2026-12-04T11:00:00Z",critical:true}]});
+ assert.deepEqual(r.map(x=>x.id),["b","c","a"]);
+ assert.deepEqual(doc.urgentItems({}),[]);
+ const u=doc.urgentItems({labCritical:[{status:"OPEN"}],triage:[{stage:"WAITING",escalated:true},{stage:"CLOSED",escalated:true}],referrals:[{urgency:"EMERGENCY",status:"SENT"},{urgency:"EMERGENCY",status:"CLOSED"}],alerts:[{kind:"CRITICAL",acknowledged:false}]});
+ assert.deepEqual(u.map(x=>x.id+":"+x.count),["labCritical:1","obsCritical:1","triageEscalated:1","referralsUrgent:1"]);
+ for(const x of u)assert.ok(routes.has(x.target));
+ assert.equal(doc.panelOrder("M14")[0],"theatre");assert.equal(doc.panelOrder("M03")[0],"triage");assert.equal(doc.panelOrder("M05")[0],"patients");
+ assert.equal(doc.patientsToName([[{patientId:"a"},{patientId:"b"}],[{patientId:"a"},{patientId:null},{patientId:"c"}]],2).length,2);
+ assert.equal(doc.codeLabel("NO_SHOW","fr"),"Absent");assert.equal(doc.codeLabel("SOME_NEW_CODE"),"Some new code");
+});
+
+test("EN and FR text have the same keys and no empty strings",()=>{
+ const en=Object.keys(doc.DOCTOR_TEXT.en).sort(),fr=Object.keys(doc.DOCTOR_TEXT.fr).sort();
+ assert.deepEqual(en,fr);
+ for(const l of ["en","fr"])for(const [k,v] of Object.entries(doc.DOCTOR_TEXT[l]))assert.ok(typeof v==="string"&&v.length>0,l+"."+k);
+});
+
+const {DoctorDashboardView}=load("apps/web/components/dashboards/doctor/DoctorDashboard.tsx");
+const STATE={signedIn:true,identityReady:true,user:"u",facility:"f",statuses:{M01:"available",M02:"available",M04:"available",M05:"available",M07:"available",M08:"available",M11:"available",M14:"available",M16:"available"}};
+function fixture(over={}){
+ return {
+  phases:{encounters:"ready",clinic:"ready",labCritical:"ready",labResults:"empty",imagingResults:"denied",notes:"ready",medication:"unavailable",reassessment:"unavailable",referrals:"empty",theatre:"ready",triage:"off",alerts:"off",...over.phases},
+  data:{encounters:[{patientId:id(1),encounterId:id(11),stage:"ACTIVE",startedAt:"2026-12-01T12:00:00Z",updatedAt:null}],
+   clinic:[{id:id(21),patientId:id(2),status:"CONFIRMED",startsAt:"2026-12-04T13:30:00Z",endsAt:null,resource:"OPD-3"}],
+   labCritical:[{id:id(31),patientId:id(1),interpretation:"HH",status:"OPEN",at:"2026-12-04T11:00:00Z",critical:true}],labResults:[],
+   notes:[{id:id(41),patientId:id(2),kind:"COSIGN",since:"2026-12-03T12:00:00Z"}],referrals:[],
+   theatre:[{id:id(51),patientId:id(1),procedure:"LAP-CHOLE",laterality:null,room:"OT2",priority:"ELECTIVE",state:"BOOKED",startsAt:"2026-12-04T14:00:00Z",signIn:null,ready:false}],...over.data},
+  names:{[id(1)]:{name:"Synthetic Patient One",dateOfBirth:null,provisional:false},[id(2)]:"denied"},namesConnected:true,
+  placements:{[id(11)]:{ward:"MED-A",bed:"12",assignedAt:"2026-12-01T12:00:00Z"}},
+  allergies:{[id(1)]:{state:"present",count:1,high:true}},allergiesConnected:true,updatedAt:NOW,refresh(){},...over.top};
+}
+const render=(lang,data=fixture(),workArea="M05")=>renderToStaticMarkup(React.createElement(DoctorDashboardView,{data,state:STATE,lang,workArea,now:NOW}));
+
+test("renders real rows with names, location, stay, flags and canonical links; failures are not shown as empty",()=>{
+ const html=render("en");
+ assert.match(html,/data-doctor-dashboard/);
+ assert.match(html,/Synthetic Patient One/);assert.match(html,/MED-A · Bed 12/);assert.match(html,/3 d/);assert.match(html,/High-risk allergy/);
+ assert.match(html,/Name not available/,"a refused name read shows the reference only");assert.match(html,/Ref\. 00000000/);
+ assert.match(html,/Critical value/);assert.match(html,/Critical lab results to acknowledge/);assert.match(html,/Act now/);
+ assert.match(html,/OPD-3/);assert.match(html,/Co-sign/);assert.match(html,/LAP-CHOLE/);assert.match(html,/Readiness not confirmed/);
+ const med=html.slice(html.indexOf('data-doctor-panel="orders"'));
+ assert.match(med.slice(0,600),/data-phase="unavailable"/);assert.doesNotMatch(med.slice(0,600),/Nothing waiting/);
+ assert.match(html,/data-doctor-panel="referrals" data-phase="empty"/);
+ assert.doesNotMatch(html,/data-doctor-panel="triage"/,"a module the session cannot open has no panel");
+ const hrefs=[...html.matchAll(/href="([^"]+)"/g)].map(m=>m[1]);
+ assert.ok(hrefs.length>10);for(const h of hrefs)assert.match(h,/^\/workforce\/clinical\/(M\d\d|G)-S\d\d$/,h);
+ assert.match(html,/href="\/workforce\/clinical\/M05-S02"[^>]*>.*?New note/,"new note quick action");
+ assert.match(html,/New order/);
+ assert.match(html,/No medical record number scheme|no medical record number scheme/);
+ // heading outline: h2 for the home and panels, never skipping to h4
+ assert.doesNotMatch(html,/<h4/);
+});
+
+test("French render and persona ordering",()=>{
+ const fr=render("fr");
+ assert.match(fr,/Mes patients/);assert.match(fr,/Allergie à haut risque/);assert.match(fr,/Contre-signer/);assert.match(fr,/Programmé/);assert.match(fr,/À traiter maintenant/);
+ assert.doesNotMatch(fr,/Needs attention|My patients|Nothing waiting/);
+ const surgeon=render("en",fixture(),"M14");
+ assert.ok(surgeon.indexOf('data-doctor-panel="theatre"')<surgeon.indexOf('data-doctor-panel="patients"'),"surgeons see the theatre list first");
+ const quiet=render("en",fixture({phases:{labCritical:"empty"},data:{labCritical:[]}}));
+ assert.match(quiet,/could not be read, so this strip may be incomplete/,"an unreadable list keeps the urgent strip honest");
+});
+
+test("the workforce home switches to the doctor dashboard only for clinician areas",()=>{
+ const {ModuleHome}=load("apps/web/components/app-shell/ModuleHome.tsx");
+ const doctor=renderToStaticMarkup(React.createElement(ModuleHome,{scope:"workforce",workArea:"M05",state:STATE}));
+ assert.match(doctor,/data-doctor-dashboard/);assert.doesNotMatch(doctor,/data-role-dashboard/);
+ const lab=renderToStaticMarkup(React.createElement(ModuleHome,{scope:"workforce",workArea:"M01",state:STATE}));
+ assert.doesNotMatch(lab,/data-doctor-dashboard/);assert.match(lab,/data-role-dashboard/);
+});
+
+test("doctor styles use tokens only: no hex colours, shadows, gradients or text under 20px",()=>{
+ const css=readFileSync(path.join(root,"apps/web/components/dashboards/doctor/doctor.module.css"),"utf8");
+ assert.doesNotMatch(css,/#[0-9a-fA-F]{3,8}\b/);assert.doesNotMatch(css,/box-shadow|text-shadow|gradient\(/);
+ for(const m of css.matchAll(/font-size:\s*(\d+)px/g))assert.ok(Number(m[1])>=20,m[0]);
+ const tsx=readFileSync(path.join(root,"apps/web/components/dashboards/doctor/DoctorDashboard.tsx"),"utf8");
+ assert.doesNotMatch(tsx,/mock|fake|lorem/i);
+});
