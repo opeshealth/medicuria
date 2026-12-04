@@ -472,6 +472,9 @@ printf 'allergy:feed|SYNTHETIC_E2E_CARE|SYNTHETIC_CARE_TEAM|READ\n' > "$OUT/m07-
 ISSUER_PW=$(hex)
 printf 'medicuria_operations_evidence_issuer %s\n' "$ISSUER_PW" >> "$OUT/db/helper_roles"
 printf "export MEDICURIA_OPS_EVIDENCE_ISSUER_PASSWORD='%s'\n" "$ISSUER_PW" >> "$OUT/operations-core/service.env"
+# M16 and M32 evidence issuer logins exist so their R001 overlays apply. Neither service is given the credential here, so both refuse issuance.
+printf 'medicuria_referral_evidence_issuer %s\n' "$(hex)" >> "$OUT/db/helper_roles"
+printf 'medicuria_privacy_evidence_issuer %s\n' "$(hex)" >> "$OUT/db/helper_roles"
 
 . /init/source-db.sh
 pw_for() { awk -v db="$1" '$1==db {print $3}' "$OUT/db/role_passwords"; }

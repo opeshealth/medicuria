@@ -96,11 +96,18 @@ Every key is required. Booleans are JSON booleans. `request` with `approve`, `on
 | `medicuria_identity.m33_authorities`, `m33_role_catalog`, `m33_procedure_catalog` | Accounts, privileges, session revocation | The two operators |
 | `medicuria_identity.bg_authorities`, `bg_eligible_permissions` | Break-glass request and review | The two operators, on the governance decision |
 | `medicuria_hr.gate_authorities` | M24 gate attendance | Two operators with `commissioning/m24_gate_authority.sql`, see [M24 gate attendance](../../docs/deployment/M24_GATE_ATTENDANCE.md) |
-| `medicuria_referral.authority_proofs` | M16: no referral can be created, because a consent proof is required | Independent issuer of patient consent, receiving decision, handover and follow-up evidence. None exists in the product |
-| `medicuria_privacy.authority_evidence` | M32 directive verification and activation | Independent legal or privacy verifier. None exists in the product |
-| `medicuria_operations.mortuary_authority_evidence` | M27 custody and release steps | Independent issuer of death, identity, legal and release evidence. None exists in the product |
+| `medicuria_referral.authority_proofs` | M16: no referral can be created, because a consent proof is required | Two people through `/api/v1/referrals/evidence` (`m16:evidence_request`, `m16:evidence_issue`), on login `medicuria_referral_evidence_issuer` (R001) |
+| `medicuria_privacy.authority_evidence` | M32 directive verification and activation | Two people through `/api/v1/privacy/evidence` (`m32:evidence_request`, `m32:evidence_issue`), on login `medicuria_privacy_evidence_issuer` (R001) |
+| `medicuria_operations.mortuary_authority_evidence` | M27 custody and release steps | Two people through `/api/v1/operations/M27/authority-evidence` (`m27:evidence_request`, `m27:evidence_issue`), on login `medicuria_operations_evidence_issuer` (R001, R002) |
 
-The last three are legal or clinical evidence about one patient or one body. No command writes them and nothing is pre-filled. A DBA must not type them in either: the evidence must come from a service that belongs to the responsible authority. Building that issuer is open work.
+The last three are legal or clinical evidence about one patient or one body. Nothing is pre-filled, and a DBA must not type them in. Since 4 December 2026 each has a two-person issuer: one person records the external reference, a different person issues it, and the issuer login may insert only a row that matches that pending request. Each issued row is signed with Ed25519 and audited with an outbox event in the same transaction. Revocation is the only later change. Every issuer stays closed until the hospital provides all of these:
+
+- the issuer login with its own password, which the service reads from `MEDICURIA_REFERRAL_EVIDENCE_ISSUER_*`, `MEDICURIA_PRIVACY_EVIDENCE_ISSUER_*` or `MEDICURIA_OPS_EVIDENCE_ISSUER_*`;
+- a private key from the secret store at `MEDICURIA_M16_EVIDENCE_SIGNING_KEY_FILE`, `MEDICURIA_M32_...` or `MEDICURIA_M27_...` with its `..._KEY_ID`, and the public key published to the verifiers;
+- the facility settings `mXX.evidence.issuers` and `mXX.evidence.maxValidityDays`, each proposed by one `mXX:evidence_configure` holder and approved by another;
+- the three permissions for the right staff, granted through M33.
+
+The issuer attests that two authorized people reviewed an external reference. It does not inspect the external document, and it does not replace the responsible authority.
 
 ## Other web variables
 

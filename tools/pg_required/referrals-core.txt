@@ -2,6 +2,7 @@
 # Full inventory of self-skipping PostgreSQL classes of services/referrals-core (checked by tests/test_pg_skip_inventory.py)
 ReferralConcurrencyIsolationIntegrationTest
 ReferralDetailWorklistIntegrationTest
+ReferralEvidenceIssuancePgTest
 ReferralJwtHttpIntegrationTest
 ReferralLifecycleExtensionsIntegrationTest
 ReferralPgIntegrationTest

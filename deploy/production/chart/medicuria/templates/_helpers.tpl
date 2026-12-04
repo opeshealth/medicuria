@@ -29,7 +29,7 @@ audit-relay: {db: audit_relay, role: medicuria_audit_relay_runtime, configEnv: M
 {{- end -}}
 
 {{- define "medicuria.clinicalGates" -}}[M07, M08, M09, M10, M11, M12]{{- end -}}
-{{- define "medicuria.helperRoles" -}}medicuria_lookup_indexer medicuria_outbox_dispatcher medicuria_nutrition_dispatcher medicuria_schedule_dispatcher medicuria_operations_evidence_issuer medicuria_operations_grant_sync{{- end -}}
+{{- define "medicuria.helperRoles" -}}medicuria_lookup_indexer medicuria_outbox_dispatcher medicuria_nutrition_dispatcher medicuria_schedule_dispatcher medicuria_operations_evidence_issuer medicuria_operations_grant_sync medicuria_referral_evidence_issuer medicuria_privacy_evidence_issuer{{- end -}}
 
 {{/* The M39 placement of this hospital, for every process that writes hospital data. Empty for a standalone hospital. Args: root. */}}
 {{- define "medicuria.cellPlacementEnv" -}}

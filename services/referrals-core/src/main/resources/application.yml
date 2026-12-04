@@ -20,3 +20,8 @@ medicuria:
     issuer: ${MEDICURIA_REFERRAL_OIDC_ISSUER}
     audience: ${MEDICURIA_REFERRAL_OIDC_AUDIENCE}
     role: ${MEDICURIA_REFERRAL_DB_RUNTIME_ROLE:medicuria_referral_runtime}
+    # Dedicated two-person evidence issuer login (db/runtime-authority/R001). Unset: issuance is refused.
+    evidence-issuer:
+      jdbc-url: ${MEDICURIA_REFERRAL_EVIDENCE_ISSUER_JDBC_URL:}
+      username: ${MEDICURIA_REFERRAL_EVIDENCE_ISSUER_USERNAME:}
+      password: ${MEDICURIA_REFERRAL_EVIDENCE_ISSUER_PASSWORD:}

@@ -20,6 +20,7 @@ public class OperationsErrors {
         "policy_decision_pending","plan_decision_pending","decision_already_made","evidence_already_used",
         "reference_already_recorded","cost_already_recorded","evidence_request_already_decided",
         "evidence_request_already_pending","facility_profile_unchanged","evidence_item_version_changed",
+        "evidence_not_issued","evidence_claim_changed","setting_proposal_open","setting_already_decided",
         "document_not_signed","document_version_superseded","document_not_printable","document_signature_revoked",
         "document_signature_unverified","document_rendition_not_stored","document_print_release_required",
         "document_signing_review_required","document_countersignature_missing","signature_provider_disabled","document_not_reviewed","document_content_changed",
@@ -31,9 +32,9 @@ public class OperationsErrors {
         "invalid_interval","invalid_setting_value","invalid_calibration_interval","invalid_schedule","invalid_timezone","invalid_service_type",
         "invalid_calendar_rule","invalid_calibration_time","invalid_amount","invalid_currency","invalid_reference_kind",
         "invalid_issuer","invalid_threshold","invalid_grace","invalid_escalation","idempotency_key_required",
-        "invalid_evidence_request","evidence_reject_reason_required"->HttpStatus.BAD_REQUEST;
+        "invalid_evidence_request","evidence_reject_reason_required","evidence_reason_required"->HttpStatus.BAD_REQUEST;
    case "not_found"->HttpStatus.NOT_FOUND;
-   case "workforce_grant_source_not_integrated","database_role_denied","evidence_issuer_not_configured","external_integration_not_connected",
+   case "workforce_grant_source_not_integrated","database_role_denied","evidence_issuer_not_configured","evidence_signing_not_configured","evidence_settings_not_approved","external_integration_not_connected",
         "esignature_provider_not_configured","esignature_provider_invalid_response","native_signing_not_configured","native_signing_unavailable","signing_clock_fault","patient_identity_unavailable","patient_identity_gate_not_configured","patient_identity_stale"->HttpStatus.SERVICE_UNAVAILABLE;
    default->HttpStatus.FORBIDDEN;
   };

@@ -75,8 +75,10 @@ public class PrivacyPlatform {
     case "not_found"->HttpStatus.NOT_FOUND;
     case "stale_version","idempotency_collision","invalid_transition","consent_not_active",
       "authority_evidence_required","privacy_proof_revoked","legal_hold_active",
-      "retention_period_running","retention_policy_required"->HttpStatus.CONFLICT;
-    case "db_role_denied"->HttpStatus.SERVICE_UNAVAILABLE;
+      "retention_period_running","retention_policy_required","evidence_request_already_decided","evidence_not_issued",
+      "evidence_claim_changed","setting_proposal_open","setting_already_decided"->HttpStatus.CONFLICT;
+    case "db_role_denied","evidence_issuer_not_configured","evidence_signing_not_configured",
+      "evidence_settings_not_approved"->HttpStatus.SERVICE_UNAVAILABLE;
     default->HttpStatus.UNPROCESSABLE_ENTITY;
    };
    return ResponseEntity.status(status).header("Cache-Control","no-store").body(Map.of("error",x.code()));
