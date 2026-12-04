@@ -5,6 +5,7 @@ import {setShellLang} from "../../lib/app-shell/lang-sync";
 import {createContext,useContext,useCallback,useEffect,useRef,useState,type ReactNode} from "react";
 import {pcall,classify,UUID,CODE,type Failure} from "../../lib/m18/patient-client";
 import {pdict,type Locale} from "../../lib/m18/patient-i18n";
+import {portalTime,portalZone,wallToInstant} from "../../lib/m18/portal-time.mjs";
 import styles from "./patient-portal.module.css";
 
 type T=(typeof pdict)[Locale];
@@ -49,7 +50,7 @@ function Field({label,value,onChange,type="text",required=true}:{label:string;va
 }
 function csv(v:string){return v.split(",").map(s=>s.trim()).filter(Boolean);}
 
-type Ctx={t:T;lang:Locale;subject:string;busy:boolean;offline:boolean;
+type Ctx={t:T;lang:Locale;zone:string|null;subject:string;busy:boolean;offline:boolean;
  act:(route:string,body:object,query?:Record<string,string|undefined>)=>Promise<boolean>;go:(s:Screen)=>void;confirmLeave:()=>boolean;registerDraft:(token:symbol,get:(()=>boolean)|null)=>void;scopeLost:(status:number)=>void};
 
 /* ---------- S01 ---------- */
@@ -85,14 +86,14 @@ function S02({c}:{c:Ctx}){
   <p role="note" className={styles.safety}>{t.limits}</p>
   <StateView phase={r.phase} code={r.code} t={t} onRetry={()=>void r.reload()}/>
   {r.phase==="ready"&&r.data&&(r.data.items.length===0?<p role="status">{t.empty}</p>:
-   <ul>{r.data.items.map(i=><li key={i.releaseId}><strong>{i.resourceRef}</strong> · {t.provenance} {new Date(i.releasedAt).toLocaleString(lang)}{" "}
+   <ul>{r.data.items.map(i=><li key={i.releaseId}><strong>{i.resourceRef}</strong> · {t.provenance} {portalTime(i.releasedAt,lang,c.zone)}{" "}
     <button type="button" onClick={()=>void open(i.resourceRef)}>{t.open}</button></li>)}</ul>)}
   {opened&&<p role="status">{opened}: {t.contentNotConnected}</p>}
   {msg&&<p role="alert">{msg}</p>}
  </div>;
 }
 
-const SLOT_TEXT={en:{start:"Starts (UTC)",end:"Ends (UTC)",empty:"No slots were returned for this search.",unsupported:"The scheduling service returned slot details in an unsupported format."},fr:{start:"Début (UTC)",end:"Fin (UTC)",empty:"Aucun créneau n’a été renvoyé pour cette recherche.",unsupported:"Le service de planification a renvoyé des créneaux dans un format non pris en charge."}};
+const SLOT_TEXT={en:{start:"Starts",end:"Ends",empty:"No slots were returned for this search.",unsupported:"The scheduling service returned slot details in an unsupported format."},fr:{start:"Début",end:"Fin",empty:"Aucun créneau n’a été renvoyé pour cette recherche.",unsupported:"Le service de planification a renvoyé des créneaux dans un format non pris en charge."}};
 function slotTime(value:unknown):Date|null{
  if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value))return null;
  const parts=value.slice(0,19).split(/[-T:]/).map(Number),civil=new Date(Date.UTC(parts[0],parts[1]-1,parts[2],parts[3],parts[4],parts[5]));
@@ -100,10 +101,10 @@ function slotTime(value:unknown):Date|null{
  const date=new Date(value);return Number.isFinite(date.getTime())?date:null;
 }
 /** M18 has an untyped, fail-closed slot port. Display only the existing M02 time fields; never infer availability or booking. */
-function SlotResults({rows,lang}:{rows:unknown;lang:Locale}){
+function SlotResults({rows,lang,zone}:{rows:unknown;lang:Locale;zone:string|null}){
  const labels=SLOT_TEXT[lang];if(!Array.isArray(rows))return <p role="status">{labels.unsupported}</p>;
  if(!rows.length)return <p role="status">{labels.empty}</p>;
- const format=(date:Date)=>new Intl.DateTimeFormat(lang==="fr"?"fr-CM":"en-CM",{timeZone:"UTC",dateStyle:"medium",timeStyle:"short"}).format(date)+" UTC";
+ const format=(date:Date)=>portalTime(date,lang,zone);
  return <ul>{rows.map((row,index)=>{
   if(!row||typeof row!=="object"||Array.isArray(row))return <li key={index}><p role="status">{labels.unsupported}</p></li>;
   const start=row.startsAt??row.starts_at,end=row.endsAt??row.ends_at,from=slotTime(start),until=slotTime(end);
@@ -120,13 +121,15 @@ function S03({c}:{c:Ctx}){
  const [err,setErr]=useState("");
  const saved=usePortalDraft(c,Object.values(f).some(Boolean));
  const set=(k:keyof typeof f)=>(v:string)=>setF(x=>({...x,[k]:v}));
- const valid=()=>CODE.test(f.service)&&Number.isFinite(Date.parse(f.from))&&Number.isFinite(Date.parse(f.to))&&Date.parse(f.to)>Date.parse(f.from)&&
+ // The window is typed in the hospital's time (facility zone), not the device's.
+ const at=(v:string)=>wallToInstant(v,c.zone);
+ const valid=()=>CODE.test(f.service)&&!!at(f.from)&&!!at(f.to)&&at(f.to)!.getTime()>at(f.from)!.getTime()&&
   (!f.channel||CODE.test(f.channel));
  const checkSlots=async()=>{
   if(!valid()){setErr(t.invalid);return;}
   setErr("");setSlots({phase:"loading",code:"",rows:[]});
   const r=await pcall<unknown>("GET","appointments/slots",{query:{service:f.service,
-   from:new Date(f.from).toISOString(),to:new Date(f.to).toISOString(),subject:c.subject||undefined}});
+   from:at(f.from)!.toISOString(),to:at(f.to)!.toISOString(),subject:c.subject||undefined}});
   if(!r.ok&&[401,403,404].includes(r.status))c.scopeLost(r.status);
   setSlots(r.ok?{phase:"ready",code:"",rows:r.data}:{phase:classify(r),code:r.code,rows:[]});
  };
@@ -134,10 +137,11 @@ function S03({c}:{c:Ctx}){
   if(!valid()){setErr(t.invalid);return;}
   setErr("");
   if(await c.act("appointments",{subject:c.subject||null,serviceCode:f.service,locationRef:f.location||null,
-   windowStart:new Date(f.from).toISOString(),windowEnd:new Date(f.to).toISOString(),contactChannel:f.channel||null})){saved();setF({service:"",from:"",to:"",location:"",channel:""});setSlots(null);}
+   windowStart:at(f.from)!.toISOString(),windowEnd:at(f.to)!.toISOString(),contactChannel:f.channel||null})){saved();setF({service:"",from:"",to:"",location:"",channel:""});setSlots(null);}
  };
  return <form className={styles.panel} onSubmit={e=>{e.preventDefault();void submit();}}>
   <p role="note" className={styles.safety}>{t.confirmNote}</p>
+  <p role="note">{c.zone?t.zoneNote.replace("{zone}",c.zone):t.zoneUnset}</p>
   <Field label={t.service} value={f.service} onChange={set("service")}/>
   <Field label={t.window1} value={f.from} onChange={set("from")} type="datetime-local"/>
   <Field label={t.window2} value={f.to} onChange={set("to")} type="datetime-local"/>
@@ -149,7 +153,7 @@ function S03({c}:{c:Ctx}){
    <button type="submit" disabled={c.busy||c.offline}>{c.busy?t.busy:t.request}</button></div>
   {slots&&<section aria-label={t.slotsTitle}><h2>{t.slotsTitle}</h2>
    <StateView phase={slots.phase} code={slots.code} t={t} onRetry={()=>void checkSlots()}/>
-   {slots.phase==="ready"&&<SlotResults rows={slots.rows} lang={lang}/>}
+   {slots.phase==="ready"&&<SlotResults rows={slots.rows} lang={lang} zone={c.zone}/>}
   </section>}
  </form>;
 }
@@ -174,7 +178,7 @@ function S04({c}:{c:Ctx}){
    <StateView phase={detail.phase} code={detail.code} t={t} onRetry={()=>void detail.reload()}/>
    {detail.phase==="ready"&&d&&<>
     <h2>{d.serviceCode} · {d.status}</h2>
-    <p>{t.starts}: {d.startsAt?new Date(d.startsAt).toLocaleString(lang):"—"}</p>
+    <p>{t.starts}: {portalTime(d.startsAt,lang,c.zone)}</p>
     {d.locationRef&&<p>{d.locationRef}</p>}
     {d.preparationRef&&<p>{t.prepare}: {d.preparationRef}</p>}
     {d.cancellationPolicyRef&&<p>{t.policy}: {d.cancellationPolicyRef}</p>}
@@ -213,7 +217,7 @@ function S05({c}:{c:Ctx}){
    <StateView phase={detail.phase} code={detail.code} t={t} onRetry={()=>void detail.reload()}/>
    {detail.phase==="ready"&&detail.data&&<>
     <h2>{detail.data.subjectLine}</h2>
-    <ol>{detail.data.messages.map(m=><li key={m.id}><strong>{m.senderKind}</strong> {new Date(m.createdAt).toLocaleString(lang)}<br/>{m.body}</li>)}</ol>
+    <ol>{detail.data.messages.map(m=><li key={m.id}><strong>{m.senderKind}</strong> {portalTime(m.createdAt,lang,c.zone)}<br/>{m.body}</li>)}</ol>
     <button type="button" disabled={c.busy||c.offline} onClick={async()=>{
      if(await c.act("threads/"+sel+"/read",{},{subject:c.subject||undefined})){void list.reload();void detail.reload();}}}>{t.markRead}</button>
     {detail.data.status==="OPEN"&&<form onSubmit={async e=>{e.preventDefault();
@@ -367,7 +371,8 @@ export function PatientPortal({initial="S01",initialLocale="en"}:{initial?:Scree
  };
  const contextTicket=commandEpoch.current;
  const scopeFailure=useCallback((status:number)=>{if(alive.current&&contextTicket===commandEpoch.current)scopeLost(status);},[contextTicket,scopeLost]);
- const c:Ctx={t,lang,subject,busy,offline,act,go:navigate,confirmLeave,registerDraft,scopeLost:scopeFailure};
+ const zoneRead=useLoad<unknown>("time-zone","");const zone=portalZone(zoneRead.data);
+ const c:Ctx={t,lang,zone,subject,busy,offline,act,go:navigate,confirmLeave,registerDraft,scopeLost:scopeFailure};
  const body=screen==="S01"?<S01 c={c}/>:screen==="S02"?<S02 c={c}/>:screen==="S03"?<S03 c={c}/>:
   screen==="S04"?<S04 c={c}/>:screen==="S05"?<S05 c={c}/>:screen==="S06"?<S06 c={c}/>:
   screen==="S08"?<S08 c={c}/>:<S09 c={c}/>;

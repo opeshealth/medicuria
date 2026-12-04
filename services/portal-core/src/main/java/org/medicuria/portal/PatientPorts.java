@@ -45,6 +45,10 @@ public final class PatientPorts {
   @Bean @ConditionalOnMissingBean SlotCatalog unavailableSlots(){
    return (c,f,s,from,to)->{throw new Problem("slots_unavailable");};
   }
+  /** Facility time zone owned by M02 (M02-S05), read with MEDICURIA_PORTAL_SCHEDULING_*; MEDICURIA_PORTAL_FACILITY_ZONE is only the fallback. Blank: no zone. */
+  @Bean @ConditionalOnMissingBean FacilityZones portalFacilityZones(@org.springframework.beans.factory.annotation.Value("${medicuria.portal.facility-zone:}")String zone,java.time.Clock clock){
+   return FacilityZones.from(System.getenv(),"MEDICURIA_PORTAL_",zone,clock);
+  }
   @Bean @ConditionalOnMissingBean BillingSource unavailableBilling(){
    return new BillingSource(){
     public Map<String,Object> statement(UUID c,UUID f,UUID s){throw new Problem("billing_unavailable");}

@@ -1,5 +1,7 @@
-export type DashboardCard={id:string;module:string;api:string;target:string;en:string;fr:string;urgent?:boolean;list?:string;today?:boolean};
-export function cardUrl(card:DashboardCard,now?:Date):string;
+export type DashboardCard={id:string;module:string;api:string;target:string;en:string;fr:string;urgent?:boolean;list?:string;today?:boolean;zone?:string};
+export function cardUrl(card:DashboardCard,now?:Date,zone?:string|null):string|null;
+export function dayIn(zone:string,now?:Date):{start:Date;end:Date}|null;
+export function zoneOf(body:unknown):string|null;
 export type CardPhase={phase:"ready"|"empty"|"denied"|"login"|"unavailable";count?:number;more?:boolean};
 export const DASHBOARD_CARDS:readonly DashboardCard[];
 export const MAX_CARDS:number;

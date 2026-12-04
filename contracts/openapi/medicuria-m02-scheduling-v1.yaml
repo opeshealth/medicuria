@@ -235,12 +235,31 @@ paths:
           in: query
           required: false
           schema: {type: string, pattern: '^[A-Za-z0-9_-]{20,120}$'}
+        - name: from
+          in: query
+          required: false
+          description: Appointments only. With to, returns appointments whose slot starts in [from,to) (at most 31 days), earliest first, with total.
+          schema: {type: string, format: date-time}
+        - name: to
+          in: query
+          required: false
+          description: Appointments only. Exclusive end of the slot-start window; required with from.
+          schema: {type: string, format: date-time}
       responses:
         '200':
-          description: Authorized scoped page with optional nextCursor
+          description: Authorized scoped page with optional nextCursor; a from/to appointment window also returns total (all rows in the window).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {type: object}}
+                  nextCursor: {type: string}
+                  total: {type: integer, format: int64, minimum: 0}
         '401': {description: Authentication required}
         '403': {description: Access denied}
-        '422': {description: Invalid collection, limit or cursor}
+        '422': {description: Invalid collection, limit, cursor or window}
   /api/v1/scheduling/resources/{id}/availability:
     get:
       operationId: getResourceAvailability

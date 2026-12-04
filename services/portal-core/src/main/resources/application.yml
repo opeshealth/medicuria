@@ -23,3 +23,4 @@ medicuria:
     issuer: ${MEDICURIA_PORTAL_OIDC_ISSUER}
     audience: ${MEDICURIA_PORTAL_OIDC_AUDIENCE}
     db-runtime-role: ${MEDICURIA_PORTAL_DB_RUNTIME_ROLE:medicuria_portal_runtime}
+    facility-zone: ${MEDICURIA_PORTAL_FACILITY_ZONE:}
