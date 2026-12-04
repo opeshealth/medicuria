@@ -2135,6 +2135,14 @@
    "count": 1,
    "category": "validation_bound",
    "reason": "Upper bound of a request period checked before any rule runs; it rejects malformed input and no hospital policy depends on it."
+  },
+  {
+   "file": "apps/web/components/print-marks/print-fr.json",
+   "kind": "currency",
+   "text": "INR",
+   "count": 2,
+   "category": "protocol_constant",
+   "reason": "International Normalised Ratio (TP/INR) clotting test label, not the Indian rupee"
   }
  ]
 }

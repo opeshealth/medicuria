@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-const {load,present,STRINGS,BOUND_CODES,at}=await import("../apps/web/lib/print-bound/bindings.ts");
+const {load,present,STRINGS,BOUND_CODES,at,letterhead}=await import("../apps/web/lib/print-bound/bindings.ts");
 const {allowed,scopedQuery}=await import("../apps/web/lib/scheduling/proxy-policy.ts");
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const U=n=>"0f6b2c3e-1a2b-4c3d-8e4f-5a6b7c8d9e"+String(n).padStart(2,"0");
@@ -55,7 +55,7 @@ test("P02 reads the one appointment with time, place and version, and refuses a 
  assert.deepEqual(d.fields.encounter_2,{value:"Clinic / CARD-1"});assert.deepEqual(facts["Record version"],{value:"2"});assert.deepEqual(facts.Appointment,{value:R});
  assert.deepEqual(d.fields.encounter_1,{gap:"notRecorded"},"an appointment id is not an encounter id");
  assert.deepEqual(d.fields.patient_1,{value:"Synthetic Person"});assert.deepEqual(d.fields.patient_2,{value:P});
- for(const n of [1,2,3,4,5,6])assert.deepEqual(d.fields["education_"+n],{gap:"noPreparation"});
+ for(const n of [1,2,4,5,6])assert.deepEqual(d.fields["education_"+n],{gap:"noPreparation"});
  assert.deepEqual((await show("P02",slip({},{[S+"appointments/"+R+"/links"]:ok({encounterRef:N,referralRef:null,linkedAt:"x"})}))).fields.encounter_1,{value:N});
  for(const status of ["CANCELLED","NO_SHOW","FULFILLED"])assert.equal(await reason("P02",slip({status})),"closed");
  // a reschedule changes both the printed time and the version, so an open preview no longer matches
@@ -185,4 +185,41 @@ test("P08 lists open laboratory orders with their owner and the confirmed medici
  const none=await show("P08",stay({[LAB]:ok({orders:[order({status:"CANCELLED"})]}),[MED]:med("SUBMITTED")}));
  assert.deepEqual(none.fields.discharge_4,{value:"No laboratory order of this encounter is open"});assert.deepEqual(none.fields.discharge_5,{value:"Medication reconciliation: waiting for confirmation"});
  for(const lab of [no(403),no(503),ok({}),ok({orders:Array.from({length:100},()=>order({status:"VERIFIED"}))})])assert.deepEqual((await show("P08",stay({[LAB]:lab,[MED]:no(403)}))).fields.discharge_4,{gap:"seeSummary"});
+});
+
+test("P01 fills the identity group only from the registry and names every unconnected item, in English and French",async()=>{
+ const own={[REG+R]:ok(patient({patientId:R,identityStatus:"PROVISIONAL",birthInformation:"ESTIMATED_AGE",dateOfBirth:null,estimatedAgeYears:30}))};
+ const en=await show("P01",own),fr=await show("P01",own,"fr");
+ assert.deepEqual(en.fields.identity_3,{value:"Synthetic Person"});
+ assert.deepEqual(en.fields.identity_4,{value:"Provisional, not verified"});
+ assert.deepEqual(en.fields.identity_6,{value:"Birth information: age estimated / Record revision 3"});
+ assert.deepEqual(fr.fields.identity_4,{value:"Provisoire, non vérifié"});
+ assert.deepEqual(fr.fields.identity_6,{value:"Information de naissance : âge estimé / Révision du dossier 3"});
+ for(const n of [1,2,5])assert.deepEqual(en.fields["identity_"+n],{gap:"noSource"},"no identity document is invented");
+});
+
+test("P02 shows the professional, the department and the patient's language, never an order or an invented preparation",async()=>{
+ const d=await show("P02",slip({resourceType:"PROVIDER",resourceCode:"DR-OKA"},{[REG+P]:ok(patient({language:"fr"}))}));
+ assert.deepEqual(d.fields.provider_1,{value:"DR-OKA"});
+ assert.deepEqual(d.fields.provider_3,{value:"Professional / DR-OKA"});
+ for(const n of [2,4,5])assert.deepEqual(d.fields["provider_"+n],{gap:"noSource"});
+ assert.deepEqual(d.fields.education_3,{value:"Preferred language: fr / interpreter need not recorded"});
+ for(const n of [1,2,4,5,6])assert.deepEqual(d.fields["education_"+n],{gap:"noPreparation"});
+ const clinic=await show("P02",slip(),"fr");
+ assert.deepEqual(clinic.fields.provider_1,{gap:"notRecorded"},"a clinic is not a clinician");
+ const hidden=await show("P02",slip({patientRef:undefined}));
+ assert.deepEqual(hidden.fields.education_3,{gap:"noPreparation"},"no patient read, no language");
+});
+
+test("the letterhead comes from the M29 hospital profile and is never invented",()=>{
+ const profile={configured:true,values:{hospitalName:"Synthetic Hospital",address:"1 Example Road",phone:"+000 000",email:"desk@example.org",logoMediaType:"image/png",logoBase64:"iVBORw0KGgo="}};
+ const en=letterhead(profile,{footerEn:"Footer EN",footerFr:"Pied FR",nameFr:"Hôpital synthétique"},"en");
+ assert.deepEqual(en,{name:"Synthetic Hospital",logo:"data:image/png;base64,iVBORw0KGgo=",lines:["1 Example Road","+000 000 / desk@example.org"],footer:"Footer EN"});
+ assert.equal(letterhead(profile,{nameFr:"Hôpital synthétique"},"fr").name,"Hôpital synthétique");
+ assert.equal(letterhead(profile,{},"fr").name,"Synthetic Hospital");
+ assert.deepEqual(letterhead(null,{},"en"),{name:null,logo:null,lines:[],footer:null},"no profile, no name: the print says so");
+ assert.equal(letterhead({values:{...profile.values,logoMediaType:"image/svg+xml"}},{},"en").logo,null,"only PNG or JPEG logos");
+ assert.equal(letterhead({values:{...profile.values,logoBase64:"\"><script>"}},{},"en").logo,null);
+ const src=read("apps/web/components/print-bound/BoundDocument.tsx");
+ assert.match(src,/readFacilityProfile/);assert.doesNotMatch(src,/Synthetic Hospital|Medicuria Hospital/);
 });

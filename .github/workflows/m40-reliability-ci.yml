@@ -15,6 +15,7 @@ on:
       - 'tools/m40_pg_backup_restore_exercise.sh'
       - 'tools/gen_m40_openapi.py'
       - '.github/workflows/m40-reliability-ci.yml'
+      - 'tools/pg_required/reliability-core.txt'
   pull_request:
     branches:
       - main
@@ -25,6 +26,7 @@ on:
       - 'apps/web/lib/reliability/**'
       - 'tests/m40_reliability_frontend.test.mjs'
       - '.github/workflows/m40-reliability-ci.yml'
+      - 'tools/pg_required/reliability-core.txt'
 permissions:
   contents: read
 concurrency:
@@ -63,6 +65,8 @@ jobs:
       - name: Surefire summary
         if: always()
         run: grep -h "Tests run" services/reliability-core/target/surefire-reports/*.txt || true
+      - name: Required PostgreSQL test classes ran (no silent skip)
+        run: python3 tools/assert_surefire_ran.py services/reliability-core/target/surefire-reports --required tools/pg_required/reliability-core.txt --allow tools/pg_skip_allowlist.txt
       - name: Real PostgreSQL logical backup/restore and corrupt-backup exercise (synthetic data)
         env:
           PG_CONTAINER: m40-pg

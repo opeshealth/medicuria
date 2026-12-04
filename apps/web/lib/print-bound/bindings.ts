@@ -138,6 +138,11 @@ export function present(code:BoundCode,records:Record<string,unknown>,locale:Loc
   const p=obj(obj(records.patient).body);person(p.patientId);
   for(const n of [1,2,3,4,5])fields["document_"+n]={gap:"notIssued"};
   fields.document_6={value:t.patientRecord+" "+s(p.patientId)+" / "+t.revision+" "+s(p.revision)};
+  // Identity group: only what the registry holds. No identity document is held by M01's read, so its type, reference and steward stay unconnected.
+  for(const n of [1,2,5])fields["identity_"+n]={gap:"noSource"};
+  fields.identity_3=cell(p.legalName);
+  fields.identity_4=cell(word(p.identityStatus));
+  fields.identity_6=cell(join(s(p.birthInformation)?t.birthInfo+" "+word("birth_"+s(p.birthInformation)):"",t.revision+" "+s(p.revision)));
   fact("revision",p.revision);
  }
  if(code==="P02"){
@@ -147,6 +152,12 @@ export function present(code:BoundCode,records:Record<string,unknown>,locale:Loc
   fields.encounter_1="body" in links?cell(obj(links.body).encounterRef):{gap:links.gap};
   fields.encounter_2=cell(place);
   for(const n of [1,2,3,4,5,6])fields["education_"+n]={gap:"noPreparation"};
+  // The language the patient asked for, from the registry; an interpreter need is not recorded anywhere yet.
+  const person0=(records.patient??{gap:"noSource"}) as Optional;
+  if("body" in person0&&s(obj(person0.body).language))fields.education_3={value:t.preferredLanguage+" "+s(obj(person0.body).language)+" / "+t.interpreterUnknown};
+  // Provider group: a bookable professional is the clinician; the place is the department contact. An appointment is not an order.
+  fields.provider_1=a.resourceType==="PROVIDER"?cell(a.resourceCode):{gap:"notRecorded"};
+  fields.provider_2={gap:"noSource"};fields.provider_3=cell(place);fields.provider_4={gap:"noSource"};fields.provider_5={gap:"noSource"};
   fact("appointment",a.appointmentId);fact("status",word(a.status));fact("version",a.version);fact("when",when);fact("place",place);
  }
  if(code==="P08"){
@@ -227,6 +238,8 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   verifiedInternal:"Internal signature verified at this read. Hospital approval of the document is still missing.",
   is_lab_REQUESTED:"requested",is_lab_ACCEPTED:"accepted",is_lab_COLLECTED:"specimen collected",is_lab_RECEIVED:"specimen received",is_lab_PROCESSED:"result not verified",is_lab_RECOLLECT_REQUIRED:"new specimen required",
   is_recon_SUBMITTED:"waiting for confirmation",is_recon_CONFIRMED:"confirmed",is_recon_REJECTED:"rejected",is_line_CONTINUE:"continue",is_line_CHANGE:"change",is_line_STOP:"stop",is_line_UNRESOLVED:"unresolved",
+  birthInfo:"Birth information:",is_birth_KNOWN:"date of birth recorded",is_birth_ESTIMATED_AGE:"age estimated",is_birth_UNKNOWN:"unknown",
+  preferredLanguage:"Preferred language:",interpreterUnknown:"interpreter need not recorded",facility:"Facility",noFacility:"No hospital profile is saved in the facility settings",
   print:"Print preview",lang:"Français"},
  fr:{ribbon:"APERÇU - NON DÉLIVRÉ NI VALIDE",note:"Aperçu en lecture seule du dossier. Il n'est ni signé ni délivré et ne peut pas être publié depuis cet écran.",gate:"Statut de délivrance : bloqué",blockers:"Conditions de délivrance non remplies",
   loading:"Chargement du dossier",badRef:"Ouvrez ce document depuis un dossier : sa référence est absente ou invalide.",
@@ -248,5 +261,19 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   verifiedInternal:"Signature interne vérifiée à cette lecture. L'approbation du document par l'hôpital manque encore.",
   is_lab_REQUESTED:"demandée",is_lab_ACCEPTED:"acceptée",is_lab_COLLECTED:"échantillon prélevé",is_lab_RECEIVED:"échantillon reçu",is_lab_PROCESSED:"résultat non vérifié",is_lab_RECOLLECT_REQUIRED:"nouvel échantillon requis",
   is_recon_SUBMITTED:"en attente de confirmation",is_recon_CONFIRMED:"confirmée",is_recon_REJECTED:"rejetée",is_line_CONTINUE:"poursuivre",is_line_CHANGE:"modifier",is_line_STOP:"arrêter",is_line_UNRESOLVED:"non résolu",
+  birthInfo:"Information de naissance :",is_birth_KNOWN:"date de naissance enregistrée",is_birth_ESTIMATED_AGE:"âge estimé",is_birth_UNKNOWN:"inconnue",
+  preferredLanguage:"Langue souhaitée :",interpreterUnknown:"besoin d'interprète non enregistré",facility:"Établissement",noFacility:"Aucun profil d'hôpital n'est enregistré dans les paramètres de l'établissement",
   print:"Imprimer l'aperçu",lang:"English"}
 };
+
+/** Letterhead of every bound print. Name, logo and contacts come only from the M29 hospital profile of the signed-in facility; the M31 print branding
+ * may give the French name and the footers. Nothing is invented: with no profile saved the letterhead says so. */
+export type Letterhead={name:string|null;logo:string|null;lines:string[];footer:string|null};
+export function letterhead(profile:{configured?:boolean;values?:Record<string,unknown>}|null,branding:Record<string,unknown>,locale:Locale):Letterhead{
+ const v=obj(profile?.values),b=obj(branding);
+ const name=(locale==="fr"?s(b.nameFr):"")||s(v.hospitalName)||s(b.nameEn)||null;
+ const type=s(v.logoMediaType),data=s(v.logoBase64);
+ const logo=(type==="image/png"||type==="image/jpeg")&&/^[A-Za-z0-9+/]+=*$/.test(data)?"data:"+type+";base64,"+data:null;
+ const lines=[s(v.address)||s(b.address),join(v.phone,v.email)||s(b.contact)].filter(Boolean);
+ return {name,logo,lines,footer:s(locale==="fr"?b.footerFr:b.footerEn)||null};
+}
