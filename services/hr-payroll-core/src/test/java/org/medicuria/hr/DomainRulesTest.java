@@ -167,9 +167,10 @@ class DomainRulesTest {
   assertThrows(IllegalStateException.class,()->new TimeService(null,25),"a rest period above 24h is a configuration error");
   assertThrows(IllegalStateException.class,()->new TimeService(null,-1));
   assertNotNull(new TimeService(null,0));assertNotNull(new TimeService(null,24));
+  assertNotNull(new TimeService(null,(Long)null),"the minimum rest is a two-person facility setting; the service starts without a deployment seed");
   // the 11h figure that used to be a silent default is no longer anywhere in the production configuration
   String yml=assertDoesNotThrow(()->java.nio.file.Files.readString(java.nio.file.Path.of("src","main","resources","application.yml")));
-  assertTrue(yml.contains("min-rest-hours: ${MEDICURIA_HR_MIN_REST_HOURS}")&&yml.contains("facility-zone: ${MEDICURIA_HR_FACILITY_ZONE:}"),"the zone comes from M02; the deployment value is only an optional fallback and names no zone");
+  assertTrue(yml.contains("min-rest-hours: ${MEDICURIA_HR_MIN_REST_HOURS:}")&&yml.contains("facility-zone: ${MEDICURIA_HR_FACILITY_ZONE:}"),"the zone comes from M02; the deployment value is only an optional fallback and names no zone");
   String ts=assertDoesNotThrow(()->java.nio.file.Files.readString(java.nio.file.Path.of("src","main","java","org","medicuria","hr","TimeService.java")));
   assertFalse(ts.contains("min-rest-hours:11"),"no assumed legal default");
  }

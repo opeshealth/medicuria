@@ -38,6 +38,8 @@ public class Api {
  // ---- hospital settings
  @GetMapping("/facility-settings") public ResponseEntity<Map<String,Object>> settingsView(@AuthenticationPrincipal Jwt j){return ok(settings.view(actor(j)));}
  @PostMapping("/facility-settings/{settingKey}") public ResponseEntity<Object> settingsChange(@PathVariable String settingKey,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody FacilitySettings.Change b,@AuthenticationPrincipal Jwt j){return out(settings.change(actor(j),key(k),settingKey,req(b)));}
+ /** Second-person decision on a governed setting proposal: APPROVE puts it in force, REJECT closes it. */
+ @PostMapping("/facility-settings/{settingKey}/decision") public ResponseEntity<Object> settingsDecide(@PathVariable String settingKey,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody FacilitySettings.Decision b,@AuthenticationPrincipal Jwt j){return out(settings.decide(actor(j),key(k),settingKey,req(b)));}
 
  // ----------------------------------------------------------------- consumed clinical contracts
  @PutMapping("/feed/patients/{patient}/context")

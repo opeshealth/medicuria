@@ -19,9 +19,9 @@ report() { printf '%-30s %s\n' "$1" "$2"; }
 BLOCKED=()
 PROFILES=(--profile workers)
 TARGETS=("${CORE[@]}" "${WORKERS[@]}")
-if [ -n "${MEDICURIA_HR_MIN_REST_HOURS:-}" ]; then TARGETS+=(hr-payroll-core); hr=1; else BLOCKED+=("hr-payroll-core: needs MEDICURIA_HR_MIN_REST_HOURS (governed labour-rule value)"); hr=0; fi
-if [ -n "${MEDICURIA_NUTRITION_ALLERGY_MAX_AGE_HOURS:-}" ] && [ -n "${MEDICURIA_NUTRITION_MEAL_WINDOW_MINUTES:-}" ]; then TARGETS+=(nutrition-core); nu=1; else BLOCKED+=("nutrition-core: needs MEDICURIA_NUTRITION_ALLERGY_MAX_AGE_HOURS and MEDICURIA_NUTRITION_MEAL_WINDOW_MINUTES (governed clinical values)"); nu=0; fi
-[ $((hr+nu)) -gt 0 ] && PROFILES+=(--profile needs-governed-config)
+# HR and nutrition start without their governed values: minimum rest, allergy freshness and meal window are two-person facility settings
+# (refused until approved). A value in the environment is only a seed.
+TARGETS+=(hr-payroll-core nutrition-core); PROFILES+=(--profile needs-governed-config)
 # M13 is opt-in, gated and dark by default.
 if [ "${MEDICURIA_M13_ENABLED:-}" = true ]; then TARGETS+=(pharmacy-core); PROFILES+=(--profile m13-pharmacy); fi
 if [ "${MEDICURIA_M17_ENABLED:-}" = true ]; then TARGETS+=(specialty-core); PROFILES+=(--profile m17-specialty); fi

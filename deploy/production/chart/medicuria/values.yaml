@@ -377,7 +377,7 @@ services:
     resources:
       requests: {cpu: 100m, memory: 512Mi}
       limits: {cpu: "1", memory: 768Mi}
-  # governed labour rule required
+  # min_rest_hours is a two-person facility setting (M24-S03); governed.minRestHours is only an optional seed until one is approved
   hr-payroll-core:
     enabled: false
     host: ""
@@ -407,7 +407,7 @@ services:
     resources:
       requests: {cpu: 100m, memory: 512Mi}
       limits: {cpu: "1", memory: 768Mi}
-  # governed clinical windows required
+  # allergy_max_age_hours and meal_window_minutes are two-person facility settings; governed.* values are only optional seeds
   nutrition-core:
     enabled: false
     host: ""

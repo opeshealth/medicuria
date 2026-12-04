@@ -145,6 +145,37 @@ public final class PatientAttributeService {
   });
  }
 
+ /**
+  * M01 read and P01 identity card: the patient's active identity documents. Each gives the identifier system (type, with its governed English and French
+  * labels), the reference, the issuer when one was recorded, and the steward: the person who recorded it, and when. Needs attribute-read AND the patient in
+  * the actor's care scope (no facility-wide bypass). The read is recorded in the append-only attribute events, like {@link #list}.
+  */
+ public List<Map<String,Object>> identityDocuments(TrustedAccessContext a,UUID patient,Instant now){
+  need(a,READ);if(patient==null)throw no("invalid_value");
+  if(!a.permittedPatientIds().contains(patient))throw no("outside_care_scope");
+  configured();
+  return tx(c->{
+   try(PreparedStatement s=c.prepareStatement("SELECT 1 FROM patient_master_index WHERE patient_id=?")){bind(s,patient);try(ResultSet r=s.executeQuery()){if(!r.next())throw no("not_found");}}
+   List<Map<String,Object>> out=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT t.attribute_id,t.code,t.envelope_key_id,t.envelope,t.created_by,t.created_at,k.label_en,k.label_fr FROM patient_identity_attributes t "+
+     "LEFT JOIN LATERAL (SELECT label_en,label_fr FROM patient_attribute_codes k WHERE k.code_kind='IDENTIFIER_SYSTEM' AND k.code=t.code AND k.status IN ('ACTIVE','RETIRED') ORDER BY k.decided_at DESC NULLS LAST LIMIT 1) k ON true "+
+     "WHERE t.patient_id=? AND t.attribute_kind='IDENTIFIER' AND t.status='ACTIVE' ORDER BY t.created_at,t.attribute_id LIMIT 50")){
+    bind(s,patient);
+    try(ResultSet r=s.executeQuery()){while(r.next()){
+     UUID id=r.getObject(1,UUID.class);String keyId=r.getString(3);
+     Map<String,Object> f=PatientRegistryHttpHandler.parse(LongitudinalEnvelopeCrypto.open(ctx(a,patient,id,keyId),new LongitudinalEnvelopeCrypto.Envelope(keyId,r.getBytes(4)),keys.envelope().resolve(keyId)));
+     Map<String,Object> m=new LinkedHashMap<>();
+     m.put("attributeId",id.toString());m.put("type",r.getString(2));m.put("typeLabelEn",r.getString(7));m.put("typeLabelFr",r.getString(8));
+     m.put("reference",f.get("value"));m.put("issuer",f.get("issuer"));
+     m.put("stewardId",r.getObject(5,UUID.class).toString());m.put("recordedAt",r.getTimestamp(6).toInstant().toString());
+     out.add(m);
+    }}
+   }
+   event(c,a,null,patient,null,"READ",null,null,now);
+   return out;
+  });
+ }
+
  /** Decrypts the active attributes of one patient and records the read. */
  public List<Map<String,Object>> list(TrustedAccessContext a,UUID patient,Instant now){
   need(a,READ);configured();if(patient==null)throw no("invalid_value");

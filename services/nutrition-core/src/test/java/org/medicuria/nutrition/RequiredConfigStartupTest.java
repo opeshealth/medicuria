@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
-import java.time.Duration;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
@@ -17,9 +16,10 @@ import org.springframework.transaction.PlatformTransactionManager;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Issue #306 / #338: the service must REFUSE TO START unless the clinically governed meal window and allergy freshness limit are supplied by
- * deployment configuration. The shipped application.yml is loaded unchanged; the values used here (120 minutes, 24 hours) are SYNTHETIC TEST-ONLY
- * values for exercising the check. They are not defaults, not recommendations and not clinically approved. No database is contacted.
+ * The meal window and the allergy freshness limit are two-person facility settings (allergy_max_age_hours, meal_window_minutes) with no shipped value.
+ * The service STARTS without them; the deployment variables are optional seeds kept for backward compatibility, still range-checked at start-up.
+ * The values used here (120 minutes, 24 hours) are SYNTHETIC TEST-ONLY values; not defaults, not recommendations, not clinically approved.
+ * No database is contacted.
  */
 class RequiredConfigStartupTest {
  static final String MEAL="MEDICURIA_NUTRITION_MEAL_WINDOW_MINUTES",ALLERGY="MEDICURIA_NUTRITION_ALLERGY_MAX_AGE_HOURS";
@@ -34,9 +34,9 @@ class RequiredConfigStartupTest {
   @Bean Clock clock(){return Clock.systemUTC();}
   @Bean Db db(JdbcTemplate j,JsonMapper m,PlatformTransactionManager t,Clock c,
     @org.springframework.beans.factory.annotation.Value("${medicuria.nutrition.db-runtime-role}")String role,
-    @org.springframework.beans.factory.annotation.Value("${medicuria.nutrition.allergy-max-age-hours}")long a,
-    @org.springframework.beans.factory.annotation.Value("${medicuria.nutrition.meal-window-minutes}")long w,
-    @org.springframework.beans.factory.annotation.Value("${medicuria.nutrition.facility-zone:}")String z){return new Db(j,m,t,c,role,a,w,z);}
+    @org.springframework.beans.factory.annotation.Value("${medicuria.nutrition.allergy-max-age-hours:#{null}}")Long a,
+    @org.springframework.beans.factory.annotation.Value("${medicuria.nutrition.meal-window-minutes:#{null}}")Long w,
+    @org.springframework.beans.factory.annotation.Value("${medicuria.nutrition.facility-zone:}")String z){return new Db(j,m,t,c,role,a,w,FacilityZones.from(System.getenv(),"MEDICURIA_NUTRITION_",z,c));}
  }
 
  static ApplicationContextRunner runner(String... props){
@@ -49,41 +49,37 @@ class RequiredConfigStartupTest {
   return sb.toString();
  }
 
- @Test void startsWhenBothValuesAreSuppliedAndCarriesThemExactly(){
+ @Test void startsWithoutEitherValueAndHasNoSeed(){
+  runner().run(ctx->{
+   assertNull(ctx.getStartupFailure());
+   Db db=ctx.getBean(Db.class);
+   assertNull(db.settingSeed("meal_window_minutes"));
+   assertNull(db.settingSeed("allergy_max_age_hours"));
+  });
+  runner(MEAL+"=",ALLERGY+"=  ").run(ctx->assertNull(ctx.getStartupFailure(),"blank means not set"));
+ }
+
+ @Test void suppliedValuesBecomeSeedsExactly(){
   runner(MEAL+"=120",ALLERGY+"=24").run(ctx->{
    assertNull(ctx.getStartupFailure());
    Db db=ctx.getBean(Db.class);
-   assertEquals(Duration.ofMinutes(120),db.mealWindow);
-   assertEquals(Duration.ofHours(24),db.maxAllergyAge);
+   assertEquals(120L,db.settingSeed("meal_window_minutes"));
+   assertEquals(24L,db.settingSeed("allergy_max_age_hours"));
   });
- }
-
- @Test void missingMealWindowRefusesToStartAndNamesTheVariable(){
-  runner(ALLERGY+"=24").run(ctx->{
-   assertNotNull(ctx.getStartupFailure());
-   assertTrue(rootMessage(ctx.getStartupFailure()).contains(MEAL),rootMessage(ctx.getStartupFailure()));
-  });
- }
-
- @Test void missingAllergyFreshnessRefusesToStartAndNamesTheVariable(){
   runner(MEAL+"=120").run(ctx->{
-   assertNotNull(ctx.getStartupFailure());
-   assertTrue(rootMessage(ctx.getStartupFailure()).contains(ALLERGY),rootMessage(ctx.getStartupFailure()));
+   assertNull(ctx.getStartupFailure());
+   assertNull(ctx.getBean(Db.class).settingSeed("allergy_max_age_hours"));
   });
  }
 
- @Test void bothMissingRefusesToStart(){
-  runner().run(ctx->assertNotNull(ctx.getStartupFailure()));
- }
-
- @Test void blankOrNonNumericValuesRefuseToStart(){
-  for(String bad:new String[]{"","  ","abc","1.5","-"}){
+ @Test void nonNumericSeedsRefuseToStart(){
+  for(String bad:new String[]{"abc","1.5","-"}){
    runner(MEAL+"="+bad,ALLERGY+"=24").run(ctx->assertNotNull(ctx.getStartupFailure(),"meal window '"+bad+"'"));
    runner(MEAL+"=120",ALLERGY+"="+bad).run(ctx->assertNotNull(ctx.getStartupFailure(),"allergy limit '"+bad+"'"));
   }
  }
 
- @Test void outOfRangeValuesRefuseToStartAtTheSanityBounds(){
+ @Test void outOfRangeSeedsRefuseToStartAtTheSanityBounds(){
   for(String w:new String[]{"0","-5","14","721","100000"})
    runner(MEAL+"="+w,ALLERGY+"=24").run(ctx->{
     assertNotNull(ctx.getStartupFailure(),"meal window "+w);
@@ -94,22 +90,21 @@ class RequiredConfigStartupTest {
     assertNotNull(ctx.getStartupFailure(),"allergy limit "+h);
     assertTrue(rootMessage(ctx.getStartupFailure()).contains("allergy_max_age_out_of_range"));
    });
-  // The bounds are sanity limits only: the inclusive edges start.
   for(String[] ok:new String[][]{{"15","1"},{"720","72"}})
    runner(MEAL+"="+ok[0],ALLERGY+"="+ok[1]).run(ctx->assertNull(ctx.getStartupFailure()));
  }
 
- @Test void shippedConfigurationDeclaresBothAsRequiredWithNoDefault() throws Exception{
+ @Test void shippedConfigurationMakesBothOptionalWithNoValue() throws Exception{
   String yml=new String(getClass().getResourceAsStream("/application.yml").readAllBytes(),StandardCharsets.UTF_8);
   for(String name:new String[]{MEAL,ALLERGY}){
    var m=Pattern.compile("\\$\\{"+name+"([^}]*)\\}").matcher(yml);
    assertTrue(m.find(),name+" must be referenced by application.yml");
-   assertEquals("",m.group(1),name+" must have no ':default' fallback");
+   assertEquals(":",m.group(1),name+" must be optional and carry no value");
   }
  }
 
  @Test void theRuntimeRoleCannotBeConfiguredToAPrivilegedPrincipal(){
-  runner(MEAL+"=120",ALLERGY+"=24","medicuria.nutrition.db-runtime-role=postgres").run(ctx->{
+  runner("medicuria.nutrition.db-runtime-role=postgres").run(ctx->{
    assertNotNull(ctx.getStartupFailure());
    assertTrue(rootMessage(ctx.getStartupFailure()).contains("nutrition_db_role_must_be_least_privileged"));
   });

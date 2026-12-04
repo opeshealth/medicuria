@@ -46,13 +46,14 @@ public class WorklistService {
   if(q.q()!=null&&q.q().length()>80)throw new Violation("invalid_filter");
   Instant now=db.clock.instant();
   java.sql.Timestamp t=java.sql.Timestamp.from(now);
-  long staleBefore=db.maxAllergyAge.toSeconds();
   // SQL mirror of the domain gate, for filtering/paging only. Row-level codes come from Domain.evaluate.
   String exc="(o.id IS NULL OR al.patient_ref IS NULL OR al.verified_at < ?::timestamptz - make_interval(secs => ?) "+
    "OR (o.reconciled_allergy_version IS NOT NULL AND al.source_version > o.reconciled_allergy_version) "+
    "OR fa.reason_code IS NOT NULL OR COALESCE(lm.status='HELD',false) OR inc.n > 0 "+
    "OR COALESCE(NOT (al.allergen_codes <@ o.excluded_allergens),false))";
   return db.scoped(a,()->{
+   // The worklist needs the approved allergy freshness limit; without one it is refused with setting_not_approved.
+   long staleBefore=FacilitySettings.governed(db,"allergy_max_age_hours")*3600;
    List<Object> args=new ArrayList<>(List.of(t,t));
    StringBuilder w=new StringBuilder(" WHERE pc.admitted");
    if(q.ward()!=null){w.append(" AND pc.ward_code=?");args.add(q.ward());}

@@ -32,7 +32,7 @@ medicuria:
     issuer: ${MEDICURIA_HR_OIDC_ISSUER}
     audience: ${MEDICURIA_HR_OIDC_AUDIENCE}
     db-runtime-role: ${MEDICURIA_HR_DB_RUNTIME_ROLE:medicuria_hr_runtime}
-    # The facility time zone comes from M02 (this value is only a fallback, no zone is assumed); it decides what 07:00 means in a shift template, and the minimum rest between shifts is a
-    # labour-rule value the employer must set from its own governed policy; the service does not assume either.
+    # The facility time zone comes from M02 (this value is only a fallback, no zone is assumed); it decides what 07:00 means in a shift template.
     facility-zone: ${MEDICURIA_HR_FACILITY_ZONE:}
-    min-rest-hours: ${MEDICURIA_HR_MIN_REST_HOURS}
+    # Optional seed for the two-person facility setting min_rest_hours (M24-S03). Empty: roster checks are refused until two people approve a value.
+    min-rest-hours: ${MEDICURIA_HR_MIN_REST_HOURS:}

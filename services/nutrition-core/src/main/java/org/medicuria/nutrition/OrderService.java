@@ -204,7 +204,7 @@ public class OrderService {
    UUID patient=(UUID)cur.get("patientRef");
    List<Map<String,Object>> al=db.rows("SELECT * FROM medicuria_nutrition.allergy_snapshots WHERE patient_ref=? AND withdrawal_state IS NULL FOR SHARE",patient);
    if(al.isEmpty())throw new Violation("allergy_reconciliation_required",List.of("ALLERGY_UNKNOWN"));
-   if(Instant.parse((String)al.getFirst().get("verifiedAt")).plus(db.maxAllergyAge).isBefore(db.clock.instant()))
+   if(Instant.parse((String)al.getFirst().get("verifiedAt")).plus(java.time.Duration.ofHours(FacilitySettings.governed(db,"allergy_max_age_hours"))).isBefore(db.clock.instant()))
     throw new Violation("allergy_reconciliation_required",List.of("ALLERGY_OUTDATED"));
    @SuppressWarnings("unchecked") List<String> allergens=(List<String>)al.getFirst().get("allergenCodes");
    @SuppressWarnings("unchecked") List<String> excluded=(List<String>)cur.get("excludedAllergens");

@@ -19200,6 +19200,17 @@
    "reviewed": false
   },
   {
+   "key": "print.bound.steward",
+   "en": "Recorded by",
+   "fr": "Enregistré par",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
    "key": "print.bound.handover",
    "en": "Recovery handover acknowledged",
    "fr": "Transmission de réveil confirmée",

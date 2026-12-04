@@ -17,11 +17,17 @@ import org.medicuria.hr.gate.GateProof;
 @Service
 public class TimeService {
  private final Db db;
- private final Duration minRest;
- public TimeService(Db db,@org.springframework.beans.factory.annotation.Value("${medicuria.hr.min-rest-hours}")long restHours){
-  if(restHours<0||restHours>24)throw new IllegalStateException("hr_min_rest_hours_out_of_range");   // required governed setting; no default is assumed
-  this.db=db;this.minRest=Duration.ofHours(restHours);
+ /**
+  * The minimum rest is the governed facility setting min_rest_hours (two people, no shipped value). MEDICURIA_HR_MIN_REST_HOURS is optional: when set it
+  * is only a seed used until a value is approved. Without either, roster checks are refused with setting_not_approved.
+  */
+ @org.springframework.beans.factory.annotation.Autowired
+ public TimeService(Db db,@org.springframework.beans.factory.annotation.Value("${medicuria.hr.min-rest-hours:#{null}}")Long restHours){
+  if(restHours!=null&&(restHours<0||restHours>24))throw new IllegalStateException("hr_min_rest_hours_out_of_range");
+  this.db=db;
+  if(db!=null)db.seed("min_rest_hours",restHours);
  }
+ public TimeService(Db db,long restHours){this(db,Long.valueOf(restHours));}
 
  public record TemplateRequest(String code,String startTime,int durationMinutes){}
  public record CoverageRequest(UUID departmentId,UUID templateId,int minStaff){}
@@ -310,7 +316,7 @@ public class TimeService {
     "AND s.starts_at>=?::timestamptz-interval '2 days' AND s.starts_at<=?::timestamptz+interval '3 days'",rosterId,rosterId,dep,Date.valueOf(from),
     Timestamp.from(from.atStartOfDay(db.zone()).toInstant()),Timestamp.from(to.atStartOfDay(db.zone()).toInstant())))
    shifts.add(new Domain.Shift((UUID)s.get("staffId"),Instant.parse((String)s.get("startsAt")),Instant.parse((String)s.get("endsAt"))));
-  List<String> out=new ArrayList<>(Domain.rosterProblems(shifts,minRest));
+  List<String> out=new ArrayList<>(Domain.rosterProblems(shifts,Duration.ofHours(FacilitySettings.governed(db,"min_rest_hours"))));
   for(Map<String,Object> s:db.rows("SELECT id FROM medicuria_hr.roster_shifts WHERE roster_id=? AND overtime AND overtime_authorized_by IS NULL",rosterId))out.add("OVERTIME_NOT_AUTHORIZED:"+s.get("id"));
   Map<UUID,Integer> req=new HashMap<>();
   for(Map<String,Object> c:db.rows("SELECT template_id,min_staff FROM medicuria_hr.coverage_requirements WHERE department_id=?",dep))req.put((UUID)c.get("templateId"),((Number)c.get("minStaff")).intValue());

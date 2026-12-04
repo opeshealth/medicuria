@@ -939,4 +939,39 @@ class NutritionPgIntegrationTest {
   assertEquals(1L,admin.queryForObject("SELECT count(*) FROM medicuria_nutrition.facility_setting_history",Long.class));
   assertThrows(org.springframework.dao.DataAccessException.class,()->admin.update("DELETE FROM medicuria_nutrition.facility_setting_history"));
  }
+
+ @SuppressWarnings("unchecked") static Map<String,Object> settingNamed(Map<String,Object> view,String key){
+  return ((List<Map<String,Object>>)view.get("settings")).stream().filter(x->key.equals(x.get("key"))).findFirst().orElseThrow();
+ }
+ /** allergy_max_age_hours and meal_window_minutes: no shipped value; the safety check is refused until a second, independent person approves. */
+ @Test void dietSafetyLimitsAreTwoPersonSettingsWithNoClinicalDefault(){
+  Db unseeded=new Db(new JdbcTemplate(runtimeDs),JsonMapper.builder().build(),new DataSourceTransactionManager(runtimeDs),clock,"medicuria_nutrition_runtime",
+   (Long)null,(Long)null,FacilityZones.from(Map.of(),"MEDICURIA_NUTRITION_","UTC",clock));
+  Safety safety=new Safety(unseeded);FacilitySettings fs=new FacilitySettings(unseeded);
+  Actor proposer=actor(UUID.randomUUID(),cell,facility,Perm.PLAN_RELEASE,Perm.WORKLIST_READ),second=actor(UUID.randomUUID(),cell,facility,Perm.PLAN_RELEASE,Perm.WORKLIST_READ);
+  UUID patient=UUID.randomUUID();LocalDate day=LocalDate.parse("2026-01-05");
+  var refused=assertThrows(Violation.class,()->unseeded.scoped(proposer,()->safety.check(proposer,patient,null,null,day,MealType.LUNCH,false)));
+  assertEquals("setting_not_approved",refused.code());assertEquals(List.of("allergy_max_age_hours"),refused.details());
+  for(String key:List.of("allergy_max_age_hours","meal_window_minutes")){
+   var v=settingNamed(fs.view(proposer),key);
+   assertNull(v.get("value"));assertNull(v.get("default"));assertEquals("not_set",v.get("source"));assertEquals(Boolean.TRUE,v.get("twoPerson"));
+   assertEquals("deployment_seed",settingNamed(new FacilitySettings(db).view(proposer),key).get("source"),"the seeded fixture (24 h, 120 min) keeps working");
+  }
+  assertEquals("invalid_setting_value",code(()->fs.change(proposer,k(),"allergy_max_age_hours",new FacilitySettings.Change(73,0L,"Dietetics committee"))));
+  assertEquals(202,fs.change(proposer,k(),"allergy_max_age_hours",new FacilitySettings.Change(48,0L,"Dietetics committee")).status());
+  @SuppressWarnings("unchecked") UUID pid=(UUID)((Map<String,Object>)settingNamed(fs.view(second),"allergy_max_age_hours").get("proposal")).get("proposalId");
+  assertEquals("approver_must_be_independent",code(()->fs.decide(proposer,k(),"allergy_max_age_hours",new FacilitySettings.Decision(pid,"APPROVE",null))));
+  ok(fs.decide(second,k(),"allergy_max_age_hours",new FacilitySettings.Decision(pid,"APPROVE",null)));
+  var still=assertThrows(Violation.class,()->unseeded.scoped(proposer,()->safety.check(proposer,patient,null,null,day,MealType.LUNCH,false)));
+  assertEquals(List.of("meal_window_minutes"),still.details(),"each limit is approved on its own");
+  ok(fs.change(proposer,k(),"meal_window_minutes",new FacilitySettings.Change(90,0L,"Dietetics committee")));
+  @SuppressWarnings("unchecked") UUID pid2=(UUID)((Map<String,Object>)settingNamed(fs.view(second),"meal_window_minutes").get("proposal")).get("proposalId");
+  ok(fs.decide(second,k(),"meal_window_minutes",new FacilitySettings.Decision(pid2,"APPROVE",null)));
+  List<String> blocks=unseeded.scoped(proposer,()->safety.check(proposer,patient,null,null,day,MealType.LUNCH,false));
+  assertFalse(blocks.isEmpty(),"with both limits approved the ordinary safety rules run (no order: blocked)");
+  assertEquals(48L,(long)db.scoped(proposer,()->FacilitySettings.governed(db,"allergy_max_age_hours")),"the approved value outranks the deployment seed");
+  assertThrows(org.springframework.dao.DataAccessException.class,()->admin.update("UPDATE medicuria_nutrition.facility_setting_proposals SET decided_by=proposed_by WHERE proposal_id=?",pid));
+  assertThrows(org.springframework.dao.DataAccessException.class,()->admin.update("DELETE FROM medicuria_nutrition.facility_setting_proposals"));
+  assertEquals("not_set",settingNamed(fs.view(actor(UUID.randomUUID(),cell,UUID.randomUUID(),Perm.WORKLIST_READ)),"meal_window_minutes").get("source"),"another hospital is not affected");
+ }
 }

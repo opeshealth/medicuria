@@ -37,6 +37,10 @@ public class Db {
  final FacilityZones zones;
  private final ThreadLocal<Optional<ZoneId>> current=new ThreadLocal<>();
  private final String expectedRole;
+ /** Deployment values that stand in for a governed facility setting until a second person approves one (backward compatibility). */
+ private final Map<String,Long> seeds=new java.util.concurrent.ConcurrentHashMap<>();
+ void seed(String key,Long value){if(value!=null)seeds.put(key,value);}
+ Long settingSeed(String key){return seeds.get(key);}
 
  @org.springframework.beans.factory.annotation.Autowired
  public Db(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,Clock clock,

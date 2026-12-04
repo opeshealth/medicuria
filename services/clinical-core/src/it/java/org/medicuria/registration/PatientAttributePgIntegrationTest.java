@@ -173,4 +173,30 @@ final class PatientAttributePgIntegrationTest {
   try(Connection c=runtime()){c.setAutoCommit(false);ScopedDbTransaction.bind(c,a);SQLException e=assertThrows(SQLException.class,()->exec(c,"UPDATE patient_search_audit SET outcome='DENIED'"));assertEquals("42501",e.getSQLState());}
   var wrong=who(fac,ALL);assertThrows(PatientLookupIndexer.Refused.class,()->new PatientLookupIndexRunner(indexerScoped(wrong),HMAC).run(wrong,null,10));
  }
+
+ /** M01/P01: identity documents need attribute-read AND care scope; they carry type with labels, reference, issuer and steward, and every read is recorded. */
+ @Test void identityDocumentsArePermissionCheckedCareScopedAndRecorded()throws Exception{
+  ready();fixtures();var a=who(fac,ALL);var b=who(fac,ALL);UUID p=register(a,"Document Patient");
+  activate(a,b,"IDENTIFIER_SYSTEM","SYN.CARD",true);
+  activate(a,b,"CONTACT_USE","syn.phone",false);
+  svc(a).add(a,UUID.randomUUID(),p,"IDENTIFIER","SYN.CARD","SYN AUTHORITY",Map.of("value","SYN-DOC-4410"),now);
+  svc(a).add(a,UUID.randomUUID(),p,"CONTACT","syn.phone",null,Map.of("value","synthetic contact"),now);
+  var outside=who(fac,ALL);
+  assertEquals("outside_care_scope",refused(()->svc(outside).identityDocuments(outside,p,now)),"attribute-read alone is not enough");
+  var treating=new TrustedAccessContext(tenant,fac,UUID.randomUUID(),ALL,Set.of(p));
+  var noRead=new TrustedAccessContext(tenant,fac,UUID.randomUUID(),Set.of("patient:read"),Set.of(p));
+  assertEquals("permission_denied",refused(()->svc(noRead).identityDocuments(noRead,p,now)),"care scope alone is not enough");
+  long reads=count("SELECT count(*) FROM patient_attribute_events WHERE tenant_id=? AND event_kind='READ'",tenant);
+  var docs=svc(treating).identityDocuments(treating,p,now);
+  assertEquals(1,docs.size(),"contacts are not identity documents");
+  var d=docs.get(0);
+  assertEquals("SYN.CARD",d.get("type"));assertEquals("Synthetic",d.get("typeLabelEn"));assertEquals("Synthetique",d.get("typeLabelFr"));
+  assertEquals("SYN-DOC-4410",d.get("reference"));assertEquals("SYN AUTHORITY",d.get("issuer"));
+  assertEquals(a.actorId().toString(),d.get("stewardId"),"the steward is the person who recorded the document");assertNotNull(d.get("recordedAt"));
+  assertEquals(reads+1,count("SELECT count(*) FROM patient_attribute_events WHERE tenant_id=? AND event_kind='READ'",tenant),"the read is recorded");
+  var far=new TrustedAccessContext(tenant,fac2,UUID.randomUUID(),ALL,Set.of(p));
+  assertEquals("not_found",refused(()->svc(far).identityDocuments(far,p,now)),"another facility sees nothing even with the id in scope");
+  svc(a).retire(a,UUID.randomUUID(),UUID.fromString((String)d.get("attributeId")),"ENTERED_IN_ERROR",now);
+  assertEquals(List.of(),svc(treating).identityDocuments(treating,p,now),"a retired document is not shown");
+ }
 }

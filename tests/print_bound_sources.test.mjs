@@ -195,7 +195,30 @@ test("P01 fills the identity group only from the registry and names every unconn
  assert.deepEqual(en.fields.identity_6,{value:"Birth information: age estimated / Record revision 3"});
  assert.deepEqual(fr.fields.identity_4,{value:"Provisoire, non vérifié"});
  assert.deepEqual(fr.fields.identity_6,{value:"Information de naissance : âge estimé / Révision du dossier 3"});
- for(const n of [1,2,5])assert.deepEqual(en.fields["identity_"+n],{gap:"noSource"},"no identity document is invented");
+ for(const n of [1,2,5])assert.deepEqual(en.fields["identity_"+n],{gap:"noSource"},"a registry without identity documents has no connected source; nothing is invented");
+});
+
+test("P01 shows the identity documents of the M01 read: type and issuer, reference and steward, in English and French",async()=>{
+ const S="0b3c1a2e-4d5f-4a6b-8c7d-9e0f1a2b3c4d";
+ const docs=[{attributeId:P,type:"SYN.CARD",typeLabelEn:"Synthetic card",typeLabelFr:"Carte synthétique",reference:"SYN-DOC-4410",issuer:"SYN AUTHORITY",stewardId:S,recordedAt:"2026-01-05T08:30:00Z"},
+  {attributeId:P,type:"SYN.OTHER",typeLabelEn:null,typeLabelFr:null,reference:"SYN-7",issuer:null,stewardId:S,recordedAt:"2026-01-06T09:00:00Z"}];
+ const own=over=>({[REG+R]:ok(patient({patientId:R,...over}))});
+ const en=await show("P01",own({identityDocuments:docs,identityDocumentsStatus:"available"})),fr=await show("P01",own({identityDocuments:docs,identityDocumentsStatus:"available"}),"fr");
+ assert.deepEqual(en.fields.identity_1,{value:"Synthetic card / SYN AUTHORITY; SYN.OTHER"});
+ assert.deepEqual(fr.fields.identity_1,{value:"Carte synthétique / SYN AUTHORITY; SYN.OTHER"});
+ assert.deepEqual(en.fields.identity_2,{value:"SYN-DOC-4410; SYN-7"});
+ assert.deepEqual(en.fields.identity_5,{value:"Recorded by "+S+" / 2026-01-05 08:30 UTC; Recorded by "+S+" / 2026-01-06 09:00 UTC"});
+ assert.match(fr.fields.identity_5.value,/^Enregistré par /);
+ const none=await show("P01",own({identityDocuments:[],identityDocumentsStatus:"available"}));
+ for(const n of [1,2,5])assert.deepEqual(none.fields["identity_"+n],{gap:"notRecorded"});
+ for(const st of ["refused","outside_care_scope"]){
+  const d=await show("P01",own({identityDocuments:null,identityDocumentsStatus:st}));
+  for(const n of [1,2,5])assert.deepEqual(d.fields["identity_"+n],{gap:"refused"},st);
+ }
+ const down=await show("P01",own({identityDocuments:null,identityDocumentsStatus:"unavailable"}));
+ for(const n of [1,2,5])assert.deepEqual(down.fields["identity_"+n],{gap:"sourceDown"});
+ const forged=await show("P01",own({identityDocuments:docs,identityDocumentsStatus:"refused"}));
+ assert.deepEqual(forged.fields.identity_2,{gap:"refused"},"documents are shown only when the registry says they are available");
 });
 
 test("P02 shows the professional, the department and the patient's language, never an order or an invented preparation",async()=>{

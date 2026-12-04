@@ -6,16 +6,20 @@ import java.util.*;
  * One value a hospital may change for itself: its key, bilingual label, shipped default and safe bounds. The default is the value that was fixed in
  * code before, so nothing changes until an administrator saves another one. Pure: the caller stores the value and turns a refusal into its own error.
  */
-public record SettingSpec(String key,Type type,String labelEn,String labelFr,Object fallback,long min,long max,Set<String> locked){
+public record SettingSpec(String key,Type type,String labelEn,String labelFr,Object fallback,long min,long max,Set<String> locked,boolean twoPerson){
  public enum Type{INTEGER,CODES}
  static SettingSpec number(String key,String en,String fr,long fallback,long min,long max){
-  return new SettingSpec(key,Type.INTEGER,en,fr,fallback,min,max,Set.of());
+  return new SettingSpec(key,Type.INTEGER,en,fr,fallback,min,max,Set.of(),false);
+ }
+ /** A governed value: no shipped value (null until approved) and every change needs a second, independent person. */
+ static SettingSpec governed(String key,String en,String fr,long min,long max){
+  return new SettingSpec(key,Type.INTEGER,en,fr,null,min,max,Set.of(),true);
  }
  /** A pick list. {@code maxCode} is the width of the column that stores the chosen code; locked codes carry a rule of the module and cannot be removed. */
  static SettingSpec codes(String key,String en,String fr,int maxCode,Set<String> locked,String... codeEnFr){
   List<Map<String,String>> all=new ArrayList<>();
   for(int i=0;i<codeEnFr.length;i+=3)all.add(entry(codeEnFr[i],codeEnFr[i+1],codeEnFr[i+2]));
-  return new SettingSpec(key,Type.CODES,en,fr,List.copyOf(all),2,maxCode,locked);
+  return new SettingSpec(key,Type.CODES,en,fr,List.copyOf(all),2,maxCode,locked,false);
  }
  private static Map<String,String> entry(String code,String en,String fr){
   Map<String,String> m=new LinkedHashMap<>();m.put("code",code);m.put("en",en);m.put("fr",fr);return Collections.unmodifiableMap(m);
@@ -49,7 +53,7 @@ public record SettingSpec(String key,Type type,String labelEn,String labelFr,Obj
  Map<String,Object> view(Object value,Object shipped,long version){
   Map<String,Object> m=new LinkedHashMap<>();
   m.put("key",key);m.put("type",type.name());m.put("labelEn",labelEn);m.put("labelFr",labelFr);m.put("value",value);m.put("default",shipped);
-  m.put("min",min);m.put("max",max);m.put("locked",new TreeSet<>(locked));m.put("version",version);
+  m.put("min",min);m.put("max",max);m.put("locked",new TreeSet<>(locked));m.put("version",version);m.put("twoPerson",twoPerson);
   return m;
  }
 }

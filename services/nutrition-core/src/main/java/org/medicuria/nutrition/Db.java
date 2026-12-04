@@ -33,28 +33,35 @@ public class Db {
  final JsonMapper json;
  final TransactionTemplate tx;
  final Clock clock;
- final Duration maxAllergyAge;
- /** Clinically governed meal window used for the fasting overlap check; supplied by deployment configuration, no built-in value. */
- final Duration mealWindow;
+ /**
+  * Deployment values that stand in for the governed facility settings allergy_max_age_hours and meal_window_minutes until a second person approves
+  * one (backward compatibility). Both are optional; without a seed or an approved value the safety check refuses with setting_not_approved.
+  */
+ private final Map<String,Long> seeds=new HashMap<>();
  private final FacilityZones zones;
  private static final ThreadLocal<Optional<ZoneId>> ZONE=ThreadLocal.withInitial(Optional::empty);
  private final String expectedRole;
 
  @org.springframework.beans.factory.annotation.Autowired public Db(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,Clock clock,
    @Value("${medicuria.nutrition.db-runtime-role}")String role,
-   @Value("${medicuria.nutrition.allergy-max-age-hours}")long allergyHours,
-   @Value("${medicuria.nutrition.meal-window-minutes}")long mealWindowMinutes,
+   @Value("${medicuria.nutrition.allergy-max-age-hours:#{null}}")Long allergyHours,
+   @Value("${medicuria.nutrition.meal-window-minutes:#{null}}")Long mealWindowMinutes,
    @Value("${medicuria.nutrition.facility-zone}")String zone){
   this(jdbc,json,manager,clock,role,allergyHours,mealWindowMinutes,FacilityZones.from(System.getenv(),"MEDICURIA_NUTRITION_",zone,clock));
  }
- public Db(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,Clock clock, String role, long allergyHours, long mealWindowMinutes, FacilityZones zones){
+ public Db(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,Clock clock,String role,long allergyHours,long mealWindowMinutes,String zone){
+  this(jdbc,json,manager,clock,role,Long.valueOf(allergyHours),Long.valueOf(mealWindowMinutes),FacilityZones.from(System.getenv(),"MEDICURIA_NUTRITION_",zone,clock));
+ }
+ public Db(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,Clock clock, String role, Long allergyHours, Long mealWindowMinutes, FacilityZones zones){
   if(!"medicuria_nutrition_runtime".equals(role))throw new IllegalStateException("nutrition_db_role_must_be_least_privileged");
   this.jdbc=jdbc;this.json=json;this.tx=new TransactionTemplate(manager);this.clock=clock;this.expectedRole=role;
-  if(allergyHours<1||allergyHours>72)throw new IllegalStateException("allergy_max_age_out_of_range");
-  if(mealWindowMinutes<15||mealWindowMinutes>720)throw new IllegalStateException("meal_window_out_of_range");
-  this.mealWindow=Duration.ofMinutes(mealWindowMinutes);
-  this.maxAllergyAge=Duration.ofHours(allergyHours);this.zones=zones;
+  if(allergyHours!=null&&(allergyHours<1||allergyHours>72))throw new IllegalStateException("allergy_max_age_out_of_range");
+  if(mealWindowMinutes!=null&&(mealWindowMinutes<15||mealWindowMinutes>720))throw new IllegalStateException("meal_window_out_of_range");
+  if(allergyHours!=null)seeds.put("allergy_max_age_hours",allergyHours);
+  if(mealWindowMinutes!=null)seeds.put("meal_window_minutes",mealWindowMinutes);
+  this.zones=zones;
  }
+ Long settingSeed(String key){return seeds.get(key);}
 
  public <T> T scoped(Actor actor,Supplier<T> op){
   // The zone is read before the transaction, so no database lock waits for M02.
