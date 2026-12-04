@@ -66,7 +66,9 @@ public final class MedicationDoses extends MedicationSupport {
  public List<DoseView> dueInScope(Connection c,TrustedAccessContext a,Set<UUID> patients,Instant dueBy,int limit) throws SQLException {
   gate.authorizationRef();inTransaction(c);
   if(limit<1||limit>1001)throw new SafetyRefused("unavailable");
-  String where=" WHERE d.tenant_id=? AND d.facility_id=? AND o.status='AUTHORIZED' AND d.scheduled_at<=?";
+  // Recorded doses are excluded here, before LIMIT: otherwise a facility's oldest already-recorded doses fill the cap and hide every dose now due.
+  String where=" WHERE d.tenant_id=? AND d.facility_id=? AND o.status='AUTHORIZED' AND d.scheduled_at<=?"
+   +" AND NOT EXISTS (SELECT 1 FROM medication_dose_records r WHERE r.tenant_id=d.tenant_id AND r.facility_id=d.facility_id AND r.dose_id=d.dose_id)";
   if(patients==null)return SafetySql.query(c,"SELECT "+COLS+FROM+where+" ORDER BY d.scheduled_at,d.dose_id LIMIT ?",MedicationDoses::view,a.tenantId(),a.facilityId(),Timestamp.from(dueBy),limit);
   if(patients.isEmpty())return List.of();
   return SafetySql.query(c,"SELECT "+COLS+FROM+where+" AND d.patient_id=ANY(?) ORDER BY d.scheduled_at,d.dose_id LIMIT ?",MedicationDoses::view,a.tenantId(),a.facilityId(),Timestamp.from(dueBy),c.createArrayOf("uuid",patients.toArray()),limit);

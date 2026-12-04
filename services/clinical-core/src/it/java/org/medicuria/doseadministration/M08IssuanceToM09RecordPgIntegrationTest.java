@@ -119,6 +119,10 @@ final class M08IssuanceToM09RecordPgIntegrationTest {
   var noRead=fx.who(Set.of("medication:facility"));
   refused("permission_denied",()->m09(noRead).worklist(noRead,0,25,fx.now));
   var page=m09(all).worklist(all,1,1,fx.now);assertEquals(1,worklistDoses(page).size());assertEquals(2L,page.get("total"));
+  // The row cap is applied in SQL, so recorded doses must be excluded there: otherwise a busy facility's oldest administered doses fill the cap and hide every dose now due.
+  var third=authorized();UUID early=issue(third,-50),next=issue(third,-10);
+  administerFresh(all,early,third);
+  assertEquals(List.of(next),fx.inTx(all,c->adapter.dueInScope(c,all,Set.of(third.patient()),fx.now.plusSeconds(3600),1)).stream().map(DoseOrder::doseId).toList(),"recorded doses do not use up the limit");
  }
 
  @Test void portMapsTheContractFieldsOnTheCallersTransaction()throws Exception{
