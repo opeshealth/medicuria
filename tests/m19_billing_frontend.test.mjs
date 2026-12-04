@@ -67,7 +67,7 @@ test("clearance and the P11 receipt register: routes, states and the official ma
  for (const l of ["en", "fr"]) for (const s of states) assert.ok(i18n.dictionaries[l]["clr.state." + s], l + s);
  for (const k of ["APPROVE", "REJECT", "REVOKE", "VERIFY"]) assert.ok(i18n.dictionaries.fr["clr.do." + k]);
  const s05 = readFileSync(join(web, "components/m19/Screens.tsx"), "utf8").split("export function S05")[1].split("export function S06")[0];
- assert.match(s05, /body:\{locale:lang\}/);assert.match(s05, /srcDoc=\{printed\.html\}/);assert.match(s05, /s05\.notOfficial/);
+ assert.match(s05, /body:\{locale:lang\}/);assert.match(s05, /src=\{printDocumentSrc\(String\(printed\.documentId\)\)\}/);assert.doesNotMatch(s05, /srcDoc/);assert.match(s05, /s05\.notOfficial/);
  assert.ok(!/sandbox="[^"]*allow-scripts/.test(s05), "the stored document never runs scripts");
 });
 

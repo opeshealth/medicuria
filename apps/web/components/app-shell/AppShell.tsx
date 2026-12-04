@@ -167,7 +167,9 @@ const router=useRouter();
  const groups=shell==="platform"?platformGroups:[...catalog.groups.filter(g=>g.id!=="platform"),...platformGroups.map(g=>({...g,id:"analytics",en:"Analytics and reports",fr:"Analyses et rapports",modules:g.modules.filter(m=>m.id==="M28")})),...contextualPlatform];
  const workAreas=groups.map(group=>({...group,modules:group.modules.filter(module=>isNavigableStatus(state.statuses[module.id])).map(module=>({...module,screens:module.screens.filter(screen=>shell!=="workforce"||!screen.route.startsWith("/portal/"))})).filter(module=>module.screens.length>0)})).filter(group=>group.modules.length>0);
  const currentModule=workAreas.flatMap(group=>group.modules).find(module=>module.screens.some(screen=>screen.id===activeScreenId));
- const currentArea=workAreas.find(group=>group.modules.some(module=>module.id===currentModule?.id));
+ // Health programmes are reporting/public-health work: one grouped section under "Analytics and reports", not a primary area.
+ const inProgrammes=pathname.startsWith("/workforce/programmes");
+ const currentArea=workAreas.find(group=>group.modules.some(module=>module.id===currentModule?.id))??(inProgrammes?workAreas.find(group=>group.id==="analytics"):undefined);
  const homePath=shell==="platform"?"/platform":"/workforce";
  const home=shell==="workforce"&&state.identityReady&&state.signedIn&&currentModule?
   `/workforce?area=${currentModule.id}#app-content`:homePath;
@@ -218,7 +220,6 @@ const router=useRouter();
       return <Link key={group.id} className={styles.areaLink} href={destination} onClick={event=>navigateIntent(event,destination)} aria-current={active?"page":undefined}><Icon size={22} aria-hidden="true"/><span>{group[lang]}</span></Link>;
      })}
      {workAreas.length===0&&<p className={styles.navHint}>{t.noAreas}</p>}
-     {workAreas.length>0&&<Link className={styles.areaLink} href="/workforce/programmes/exchange/connection" onClick={event=>navigateIntent(event,"/workforce/programmes/exchange/connection")} aria-current={pathname.startsWith("/workforce/programmes")?"page":undefined}><LayoutGrid size={22} aria-hidden="true"/><span>{lang==="fr"?"Programmes de santé":"Health programmes"}</span></Link>}
     </nav>
    </aside>
    <div className={styles.content}>
@@ -227,6 +228,9 @@ const router=useRouter();
     </nav>}
     {currentArea&&currentArea.modules.length>1&&<nav className={styles.areaNav} aria-label={lang==="fr"?"Espaces dans "+currentArea.fr:"Workspaces in "+currentArea.en}>
      <details><summary>{lang==="fr"?"Changer d’espace : ":"Change workspace: "}{currentModule?.[lang]}<ChevronDown size={20} aria-hidden="true"/></summary><ul>{[...currentArea.modules].sort((a,b)=>Number(b.id===currentModule?.id)-Number(a.id===currentModule?.id)||Number(state.statuses[b.id]==="available")-Number(state.statuses[a.id]==="available")).map(module=>{const Icon=MODULE_ICONS[module.id]??LayoutGrid;const destination=(module.id===currentModule?.id?module.screens.find(screen=>screen.id===activeScreenId)?.route:null)??module.screens[0].route;return <li key={module.id}><Link href={destination} onClick={event=>navigateIntent(event,destination)} aria-current={currentModule?.id===module.id?"page":undefined}><Icon size={22} aria-hidden="true"/><span>{module[lang]}</span></Link></li>;})}</ul></details>
+    </nav>}
+    {shell==="workforce"&&currentArea?.id==="analytics"&&<nav className={styles.areaNav} aria-label={lang==="fr"?"Programmes de santé":"Health programmes"}>
+     <ul><li><Link href="/workforce/programmes" onClick={event=>navigateIntent(event,"/workforce/programmes")} aria-current={inProgrammes?"page":undefined}><LayoutGrid size={22} aria-hidden="true"/><span>{lang==="fr"?"Programmes de santé":"Health programmes"}</span></Link></li></ul>
     </nav>}
     {currentModule&&!DOMAIN_TASK_NAV_MODULES.has(currentModule.id)&&<nav className={styles.taskNav} aria-label={t.tasks}>
      <details open={currentModule.screens.length<=7||undefined}><summary>{t.tasks}: {currentModule.screens.find(screen=>screen.id===activeScreenId)?.[lang]??currentModule[lang]}<ChevronDown size={20} aria-hidden="true"/></summary>

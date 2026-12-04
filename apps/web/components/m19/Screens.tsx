@@ -3,6 +3,7 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import {call,newKey,UUID_RE} from "../../lib/m19/client";
 import type {Failure,Result} from "../../lib/m19/client";
 import {parseMajor} from "../../lib/m19/format";
+import {printDocumentSrc} from "../../lib/m19/stored-print.mjs";
 import {buildConfigBody,CONFIG_FIELDS} from "../../lib/m19/i18n";
 import {Badge,Confirm,Empty,FailureView,Field,Loading,Money,styles,useBilling,useLoad} from "./ui";
 
@@ -300,7 +301,7 @@ export function S05(){
   {pays.failure&&<FailureView failure={pays.failure} onRetry={pays.reload}/>}
   {sel&&<Listing load={rec} empty={!rec.data?.receiptNumber}>
    {printed&&<><p role="status" className={`${styles.notice} ${printed.official?"":styles.noticeWarn}`}><strong>{t("s05.copy",{n:printed.copyNo})}</strong>{printed.duplicate?` · ${t("s05.duplicate")}`:""} · {printed.official?t("s05.official"):t("s05.notOfficial")}</p>
-    <iframe ref={frame} title={t("s05.title")} sandbox="allow-same-origin allow-modals" srcDoc={printed.html} style={{width:"100%",height:480,border:"1px solid currentColor",background:"#fff"}} onLoad={()=>frame.current?.contentWindow?.print()}/></>}
+    <iframe key={String(printed.documentId)} ref={frame} title={t("s05.title")} sandbox="allow-same-origin allow-modals" src={printDocumentSrc(String(printed.documentId))} style={{width:"100%",height:480,border:"1px solid currentColor",background:"#fff"}} onLoad={()=>frame.current?.contentWindow?.print()}/></>}
    <div className={styles.receipt} aria-label={t("s05.title")}>
     <p>{t("s05.number")}: <strong>{r.receiptNumber}</strong> · {t("s03.number")}: {r.invoiceNumber}</p>
     <p>{t("common.amount")}: <Money minor={r.amountMinor??0} currency={r.currency}/> ({r.tenderCode})</p>
