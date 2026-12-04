@@ -2087,6 +2087,54 @@
    "text": "plusSeconds(1)",
    "category": "technical_timeout",
    "reason": "One-second query window around now when asking M02 which shifts cover the present moment; not a clinical or hospital value"
+  },
+  {
+   "file": "services/programmes-core/src/main/java/org/medicuria/programmes/Care.java",
+   "kind": "duration",
+   "text": "plusSeconds(300)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Clock-skew tolerance: a delivery time more than five minutes in the future is refused as malformed."
+  },
+  {
+   "file": "services/programmes-core/src/main/java/org/medicuria/programmes/Surveillance.java",
+   "kind": "duration",
+   "text": "plusSeconds(300)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Clock-skew tolerance: an observation time more than five minutes in the future is refused as malformed."
+  },
+  {
+   "file": "services/programmes-core/src/main/java/org/medicuria/programmes/Coverage.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Clock-skew and time-zone tolerance: a remittance value date more than one day ahead of the UTC date is refused as malformed."
+  },
+  {
+   "file": "services/programmes-core/src/main/java/org/medicuria/programmes/OwnerRecords.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/programmes-core/src/main/java/org/medicuria/programmes/Coverage.java",
+   "kind": "duration",
+   "text": "plusDays(400)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Upper bound of a request period checked before any rule runs; it rejects malformed input and no hospital policy depends on it."
+  },
+  {
+   "file": "services/programmes-core/src/main/java/org/medicuria/programmes/Surveillance.java",
+   "kind": "duration",
+   "text": "plusDays(366)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Upper bound of a request period checked before any rule runs; it rejects malformed input and no hospital policy depends on it."
   }
  ]
 }

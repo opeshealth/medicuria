@@ -10,7 +10,7 @@ const translations:Record<string,[string,string]>={
  CONSENT_EVIDENCE:['Record consent evidence','Documenter la preuve du consentement'],
  ASSESSMENT_NARRATIVE:['Assessment narrative','Récit de l’évaluation'],ASSESSMENT_DEVICE_SOURCE:['Measurement device source','Source du dispositif de mesure'],
  PATIENT_STATEMENT:['Patient statement','Déclaration du patient'],ALLERGY_REVIEW_REFERENCE:['Allergy review reference','Référence de la vérification des allergies'],
- MEASUREMENT_DECLINED:['Measurement declined','Mesure refusée'],REASSESSMENT_DOCUMENTED:['Document reassessment','Documenter la réévaluation'],
+ MEASUREMENT_DECLINED:['Measurement declined','Mesure refusée'],FIRST_LOOK:['Record first look','Consigner le premier regard'],REASSESSMENT_DOCUMENTED:['Document reassessment','Documenter la réévaluation'],
  PRIORITY_EVIDENCE_LINK:['Link priority evidence','Associer une preuve de priorité'],HANDOVER_NOTE:['Handover note','Note de transmission'],
  HANDOVER_DESTINATION:['Handover destination','Destination de transmission'],
  QUEUE_CALL:['Call patient','Appeler le patient'],QUEUE_RECALL:['Recall patient','Rappeler le patient'],QUEUE_RETURN:['Return to queue','Retour à la file'],

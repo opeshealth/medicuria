@@ -3,12 +3,22 @@
 import json,re,pathlib,sys
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 WORKSPACES=('apps/web','apps/staff-mobile','apps/patient-mobile','packages/ux-core')
+# Private vendored adapters (own version, exact alias pins): e.g. the image-size shim Metro needs (tests/image_size_adapter.test.mjs).
+ADAPTERS=('packages/image-size-adapter',)
+ADAPTER_PIN=r'(?:npm:(?:@[a-z0-9._-]+/)?[a-z0-9._-]+@)?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?'
 def audit(root):
  root=pathlib.Path(root);issues=[]
  try: main=json.loads((root/'package.json').read_text())
  except (OSError,ValueError):return ['invalid_root_manifest']
  version=main.get('version')
- if main.get('workspaces')!=list(WORKSPACES):issues.append('workspace_list_mismatch')
+ if main.get('workspaces')!=list(WORKSPACES+ADAPTERS):issues.append('workspace_list_mismatch')
+ for w in ADAPTERS:
+  try: m=json.loads((root/w/'package.json').read_text())
+  except (OSError,ValueError):issues.append('invalid_manifest:'+w);continue
+  if m.get('private') is not True:issues.append('adapter_not_private:'+w)
+  for field in ('dependencies','devDependencies'):
+   for name,pin in m.get(field,{}).items():
+    if not isinstance(pin,str) or not re.fullmatch(ADAPTER_PIN,pin):issues.append('floating_pin:'+w+':'+name)
  versions={}
  for w in WORKSPACES:
   try: m=json.loads((root/w/'package.json').read_text())

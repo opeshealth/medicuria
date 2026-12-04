@@ -16,7 +16,7 @@ const list=(v:unknown)=>Array.isArray(v)?v.map(String):[];
 /** Approved conditions are shared by the four pages: a facility starts with none, and nothing is counted until one is approved by two people. */
 function Conditions({c}:{c:Ctx}){
  const {r,reload}=useData<{items:Row[]}>("sur/conditions");
- const [f,setF]=useState<Record<string,string>>({hours:"24"});const cmd=useCommand(c,reload);
+ const [f,setF]=useState<Record<string,string>>({});const cmd=useCommand(c,reload);
  return <section className={styles.panel}><h2>{c.w("conditions")}</h2>
   <Loaded c={c} r={r} reload={reload}>{d=>d.items.length?<Table c={c} rows={d.items} cols={[["code","Code","Code"],["revision","Revision","Révision"],["status","Status","Statut"],["labelEn","Name (EN)","Nom (EN)"],["labelFr","Name (FR)","Nom (FR)"],["classifications","Classifications","Classifications"],["notifyWithinHours","Notify within (h)","Notifier sous (h)"],["programmes","Programmes","Programmes"]]}
    action={x=>x.status==="DRAFT"?<Decide c={c} path={`sur/conditions/${x.id}/decision`} version={x.version} after={reload} buttons={[{label:c.w("approve"),body:{approve:true}},{label:c.w("reject"),body:{approve:false},danger:true}]}/>:null}/>

@@ -11,10 +11,10 @@ function data(a){switch(a.kind){case 'text':return {text:'clinician-provided evi
 const backend=fs.readFileSync(path.join(__dirname,'../../../services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java'),'utf8');
 const actionBranch=backend.split('UnaryOperator<TriageCase> action=switch(input.action()) {')[1].split('   default ->')[0];
 const backendActions=[...actionBranch.matchAll(/case "([A-Z_]+)"/g)].map(m=>m[1]).sort();
-test('catalog aligns exactly with 49 actual Java M03 mutation handlers',()=>{
- assert.equal(triageActions.length,49);
+test('catalog aligns exactly with 50 actual Java M03 mutation handlers',()=>{
+ assert.equal(triageActions.length,50);
  assert.deepEqual(triageActions.map(a=>a.action).sort(),backendActions);
- assert.equal(new Set(triageActions.map(a=>a.action)).size,49);
+ assert.equal(new Set(triageActions.map(a=>a.action)).size,50);
 });
 for(const a of triageActions){
  test('transport contract: '+a.action,()=>{

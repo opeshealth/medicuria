@@ -3,6 +3,9 @@
 import json,pathlib,re,sys
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 WORKSPACES=('apps/web','apps/staff-mobile','apps/patient-mobile','packages/ux-core')
+# Private vendored adapters (own version, exact alias pins): e.g. the image-size shim Metro needs (tests/image_size_adapter.test.mjs).
+ADAPTERS=('packages/image-size-adapter',)
+ADAPTER_PIN=r'(?:npm:(?:@[a-z0-9._-]+/)?[a-z0-9._-]+@)?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?'
 def audit(root):
  root=pathlib.Path(root);issues=[]
  try: main=json.loads((root/'package.json').read_text())
@@ -14,7 +17,7 @@ def audit(root):
    l=json.loads(lock.read_text());packages=l['packages']
    if l.get('lockfileVersion',0)<3:issues.append('unsupported_lock_version')
    if packages.get('',{}).get('version')!=version:issues.append('root_lock_version_mismatch')
-   for w in WORKSPACES:
+   for w in WORKSPACES+ADAPTERS:
     if w not in packages:issues.append('missing_lock_workspace:'+w)
   except (ValueError,KeyError,TypeError):issues.append('invalid_package_lock')
  for w in WORKSPACES:
@@ -27,6 +30,13 @@ def audit(root):
      if pin!=version:issues.append('internal_workspace_pin_mismatch:'+w+':'+name)
     elif not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?',pin):
      issues.append('unfixed_external_dependency:'+w+':'+name)
+ if main.get('workspaces')!=list(WORKSPACES+ADAPTERS):issues.append('workspace_list_mismatch')
+ for w in ADAPTERS:
+  try: m=json.loads((root/w/'package.json').read_text())
+  except (OSError,ValueError):issues.append('missing_or_invalid_manifest:'+w);continue
+  for kind in ('dependencies','devDependencies'):
+   for name,pin in m.get(kind,{}).items():
+    if not isinstance(pin,str) or not re.fullmatch(ADAPTER_PIN,pin):issues.append('unfixed_external_dependency:'+w+':'+name)
  return issues
 if __name__=='__main__':
  issues=audit(ROOT);print(json.dumps({'reproducible':not issues,'issues':issues,'clinical_release':False},indent=2));sys.exit(0 if not issues else 4)

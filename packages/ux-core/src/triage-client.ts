@@ -14,7 +14,7 @@ export const triageActions:ReadonlyArray<TriageAction>=Object.freeze([
  ...define('triage:manage','none','SAFETY_HOLD SAFETY_HOLD_RELEASE'),
  ...define('triage:assess','none','ASSESSMENT_BEGIN'),
  ...define('triage:assess','observation','OBSERVATION_RECORD OBSERVATION_CORRECTION'),
- ...define('triage:assess','text','ASSESSMENT_NARRATIVE ASSESSMENT_DEVICE_SOURCE PATIENT_STATEMENT ALLERGY_REVIEW_REFERENCE MEASUREMENT_DECLINED'),
+ ...define('triage:assess','text','ASSESSMENT_NARRATIVE ASSESSMENT_DEVICE_SOURCE PATIENT_STATEMENT ALLERGY_REVIEW_REFERENCE MEASUREMENT_DECLINED FIRST_LOOK'),
  ...define('triage:sign','none','ASSESSMENT_ATTEST'),
  ...define('triage:sign','text','ASSESSMENT_ADDENDUM'),
  ...define('triage:prioritize','text','CLINICIAN_PRIORITY_SET CLINICIAN_PRIORITY_REVISED REASSESSMENT_DOCUMENTED PRIORITY_EVIDENCE_LINK'),

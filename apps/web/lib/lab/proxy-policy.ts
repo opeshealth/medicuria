@@ -14,6 +14,7 @@ const GET_ROUTES:RegExp[]=[
  new RegExp("^orders/"+U+"$"),
  new RegExp("^orders/"+U+"/results$"),
  new RegExp("^orders/"+U+"/reports$"),
+ new RegExp("^results/"+U+"$"),
  new RegExp("^worklist$"),
  new RegExp("^critical$"),
  new RegExp("^critical/open$"),

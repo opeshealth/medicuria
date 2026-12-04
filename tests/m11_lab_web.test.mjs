@@ -35,7 +35,7 @@ test("the laboratory BFF allows exactly the documented routes", () => {
   if (method==="get") gets++; else posts++;
   assert.equal(lab.upstreamRoute(concrete),path.replaceAll("{id}",ID).replace("{kind}","TEST").replace("{status}","REQUESTED"));
  }
- assert.equal(gets,10);
+ assert.equal(gets,11);
  assert.equal(posts,19);
  for (const r of ["delete/"+ID,"orders/"+ID+"/purge","orders/not-a-uuid","config/test","config/TEST/extra","results/"+ID+"/verifications/x","../orders","orders//accept","critical/"+ID+"/sweep","specimens/"+ID]) {
   assert.ok(!lab.policy("POST",r)&&!lab.policy("GET",r), r);

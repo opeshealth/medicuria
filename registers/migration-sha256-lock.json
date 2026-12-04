@@ -85,6 +85,7 @@
     "V207__m01_identity_proof_revocation.sql": "4a66dfab80ebb172334bec17e3a52f489752b7a566e2de11fd58ba91fc22b269",
     "V208__m33_revocation_closes_clinical_grants.sql": "5535030dca82adeacd38d82890366536f00475e934cd3c253f7e63ad648bfccc",
     "V209__m12_viewer_launch_patient_fk.sql": "35051c1b40d64534c7368b07664aa9279fb613e479c1235859244aecb8be00c1",
-    "V211__m01_administrative_sex.sql": "581a23b6b00cee051c05f8db3a66ab263730ac2bd1ed2430fda24d4f4278415f"
+    "V211__m01_administrative_sex.sql": "581a23b6b00cee051c05f8db3a66ab263730ac2bd1ed2430fda24d4f4278415f",
+    "V212__m39_fence_identity_proof_revocations.sql": "5f6342fca1372ec3cec6dd53a478df4b230939d6bb61ddcd4ee3a07890f66a6a"
   }
 }

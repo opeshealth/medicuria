@@ -58,7 +58,7 @@ export function PharmacySettings({lang,get,post,busy,setNotice}:{lang:Locale;get
   </div>
   <div className={styles.actions}><button className={styles.primaryAction} type="button" disabled={busy} onClick={propose}>{t.propose}</button></div>
   {rows&&!rows.length&&<p role="status">{t.none}</p>}
-  {rows&&rows.length>0&&<><label className={styles.field} htmlFor="m13set-note">{t.note}<input id="m13set-note" value={note} onChange={e=>setNote(e.target.value)}/></label>}
+  {rows&&rows.length>0&&<><label className={styles.field} htmlFor="m13set-note">{t.note}<input id="m13set-note" value={note} onChange={e=>setNote(e.target.value)}/></label>
    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">{t.key}</th><th scope="col">{t.version}</th><th scope="col">{t.value}</th><th scope="col">{t.status}</th><th scope="col">{t.proposedBy}</th><th scope="col"></th></tr></thead>
    <tbody>{rows.map(r=><tr key={s(r.configId)}><td>{s(r.configKey)}</td><td>{s(r.version)}</td><td><code>{s(r.body)}</code></td><td>{t.states[s(r.status)]??s(r.status)}</td><td>{s(r.proposedBy).slice(0,8)}</td>
     <td>{r.status==="PROPOSED"&&<><button type="button" disabled={busy} onClick={()=>review(s(r.configId),true)}>{t.approve}</button><button type="button" disabled={busy} onClick={()=>review(s(r.configId),false)}>{t.reject}</button></>}
