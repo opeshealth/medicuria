@@ -2197,6 +2197,22 @@
    "count": 1,
    "category": "validation_bound",
    "reason": "Upper bound of the reception day-list read window (one local day plus time-zone slack); it limits query size and no hospital rule depends on it."
+  },
+  {
+   "file": "services/programmes-core/src/main/java/org/medicuria/programmes/Coverage.java",
+   "kind": "duration",
+   "text": "plusMonths(1)",
+   "count": 3,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic: the end of the calendar month being closed (FIN-F-P12 closes one month), not a chosen duration."
+  },
+  {
+   "file": "services/programmes-core/src/main/java/org/medicuria/programmes/Coverage.java",
+   "kind": "duration",
+   "text": "minusDays(1)",
+   "count": 2,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic: the last day of a cost snapshot period whose end date is exclusive, not a chosen duration."
   }
  ]
 }

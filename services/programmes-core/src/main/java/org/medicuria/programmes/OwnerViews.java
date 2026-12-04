@@ -1,0 +1,152 @@
+package org.medicuria.programmes;
+
+import static org.medicuria.programmes.Db.m;
+
+import java.time.*;
+import java.util.*;
+import org.springframework.stereotype.Service;
+import org.medicuria.programmes.Domain.*;
+
+/**
+ * Programme pages that only read owner data, live, through the owner's existing read API. Nothing is stored here. MAL-F-P13 reads pharmacy stock (M13)
+ * and stores (M22) filtered by the approved commodity list; FIN-F-P08 reads payer allocations of issued invoices in billing (M19) and bands them by age.
+ * When an owner does not answer, or its answer is cut at its own page limit, the page shows no figure at all: a partial balance or a partial ageing
+ * would read as a real one.
+ */
+@Service
+public class OwnerViews {
+ static final String S="medicuria_programmes.";
+ static final String M13_STOCK="/api/v1/pharmacy/stock",M22_REORDER="/api/v1/operations/M22/stores/reports/reorder?limit=200";
+ static final String M19_ISSUED="/api/v1/operations/M19/billing/invoices?status=ISSUED&limit=200",M19_ALLOCATIONS="/api/v1/operations/M19/billing/ledger/invoices/%s/allocations";
+ /** The page size each owner answers with at most; an answer of that size may be cut, so it counts as incomplete. */
+ static final int M13_PAGE=500,M22_PAGE=200,M19_PAGE=200;
+ private final Db db;private final OwnerReads reads;
+ public OwnerViews(Db db,OwnerReads reads){this.db=db;this.reads=reads;}
+
+ @SuppressWarnings("unchecked") private static List<Map<String,Object>> list(Object o){
+  if(!(o instanceof List<?> l))return null;
+  for(Object x:l)if(!(x instanceof Map))return null;
+  return (List<Map<String,Object>>)o;
+ }
+ private static Long num(Object o){
+  if(o instanceof Number n){double d=n.doubleValue();return d==Math.rint(d)&&!Double.isInfinite(d)?n.longValue():null;}
+  if(o instanceof String s)try{return new java.math.BigDecimal(s).longValueExact();}catch(ArithmeticException|NumberFormatException e){return null;}
+  return null;
+ }
+ private static String str(Object o){return o==null?null:o.toString();}
+ private static Map<String,Object> owner(String module,String state,Instant at,Integer rows){return m("module",module,"state",state,"readAt",at==null?null:at.toString(),"rows",rows);}
+
+ // ================================================================== MAL-F-P13
+ /**
+  * Balances of each approved commodity. M13 gives batches with their unit and expiry: available stock counts only ACTIVE batches that have not expired,
+  * and a code held in two units shows no total. M22 gives usable stock and the reorder point of each store item with a reorder level, by its SKU. The two
+  * owners are never added together because their units are not known to agree. A stock-out is a code with no usable stock in either owner.
+  */
+ @SuppressWarnings("unchecked")
+ public Map<String,Object> commodities(Actor a){
+  a.require(Perm.SURVEILLANCE_READ);
+  Map<String,Object> local=db.scoped(a,()->{
+   var l=db.rows("SELECT codes,revision,approval_ref FROM "+S+"code_lists WHERE programme='MAL' AND purpose='COMMODITY' AND status='ACTIVE'");
+   return m("list",l.isEmpty()?null:l.getFirst(),"staleMinutes",FacilitySettings.current(db).get("commodity_stale_minutes"));
+  });
+  var list=(Map<String,Object>)local.get("list");
+  if(list==null)return m("state","LIST_NOT_APPROVED","items",List.of(),"owners",List.of(),"staleAfterMinutes",local.get("staleMinutes"));
+  List<String> codes=(List<String>)list.get("codes");
+  Instant asked=db.clock.instant();
+  var pharmacy=reads.read(a,"M13",M13_STOCK).map(OwnerViews::list).orElse(null);
+  Instant pharmacyAt=db.clock.instant();
+  var stores=reads.read(a,"M22",M22_REORDER).map(OwnerViews::list).orElse(null);
+  Instant storesAt=db.clock.instant();
+  String ps=pharmacy==null?"UNAVAILABLE":pharmacy.size()>=M13_PAGE?"INCOMPLETE":"READ",ss=stores==null?"UNAVAILABLE":stores.size()>=M22_PAGE?"INCOMPLETE":"READ";
+  var owners=List.of(owner("M13",ps,"READ".equals(ps)?pharmacyAt:null,pharmacy==null?null:pharmacy.size()),owner("M22",ss,"READ".equals(ss)?storesAt:null,stores==null?null:stores.size()));
+  var head=m("listRevision",list.get("revision"),"approvalRef",list.get("approvalRef"),"owners",owners,"askedAt",asked.toString(),"staleAfterMinutes",local.get("staleMinutes"));
+  if(!"READ".equals(ps)||!"READ".equals(ss)){head.put("state",pharmacy==null||stores==null?"UNAVAILABLE":"INCOMPLETE");head.put("items",List.of());return head;}
+  LocalDate today=LocalDate.ofInstant(pharmacyAt,ZoneOffset.UTC);
+  List<Map<String,Object>> items=new ArrayList<>();
+  for(String code:codes){
+   long available=0,expired=0,held=0;int batches=0;Set<String> units=new TreeSet<>();LocalDate nearest=null;boolean bad=false;
+   for(var r:pharmacy){
+    if(!code.equals(str(r.get("productCode"))))continue;
+    batches++;if(r.get("unit")!=null)units.add(str(r.get("unit")));
+    Long onHand=num(r.get("onHand")),free=num(r.get("available"));
+    if(r.get("onHand")==null){continue;} // a batch with no balance row holds nothing
+    if(onHand==null||free==null){bad=true;continue;}
+    LocalDate exp;try{exp=r.get("expiryDate")==null?null:LocalDate.parse(str(r.get("expiryDate")));}catch(java.time.format.DateTimeParseException e){bad=true;continue;}
+    if(exp!=null&&exp.isBefore(today)){expired+=onHand;continue;}
+    if(!"ACTIVE".equals(r.get("status"))){held+=onHand;continue;}
+    available+=Math.max(free,0);
+    if(exp!=null&&onHand>0&&(nearest==null||exp.isBefore(nearest)))nearest=exp;
+   }
+   Long storesUsable=null,reorderPoint=null;Boolean below=null;int storeItems=0;
+   for(var r:stores){
+    if(!code.equals(str(r.get("sku"))))continue;
+    storeItems++;Long u=num(r.get("usableAvailable")),p=num(r.get("reorderPoint"));
+    if(u==null||p==null){bad=true;continue;}
+    storesUsable=(storesUsable==null?0:storesUsable)+u;reorderPoint=(reorderPoint==null?0:reorderPoint)+p;
+    below=(below!=null&&below)||Boolean.TRUE.equals(r.get("belowReorderPoint"));
+   }
+   boolean unitConflict=units.size()>1;
+   Long pharmacyAvailable=batches==0||unitConflict||bad?null:available;
+   String status=bad?"UNREADABLE":unitConflict?"UNIT_CONFLICT":batches==0&&storeItems==0?"NOT_STOCKED":
+    (pharmacyAvailable==null||pharmacyAvailable==0)&&(storesUsable==null||storesUsable==0)?"STOCK_OUT":Boolean.TRUE.equals(below)?"BELOW_REORDER":"AVAILABLE";
+   items.add(m("code",code,"status",status,"pharmacyAvailable",pharmacyAvailable,"pharmacyUnit",units.size()==1?units.iterator().next():null,"pharmacyBatches",batches,
+    "heldOnHand",held,"expiredOnHand",expired,"nearestExpiry",nearest==null?null:nearest.toString(),"daysToNearestExpiry",nearest==null?null:java.time.temporal.ChronoUnit.DAYS.between(today,nearest),
+    "storesUsable",storesUsable,"storesReorderPoint",reorderPoint,"storesItems",storeItems,"belowReorderPoint",below));
+  }
+  head.put("state","READ");head.put("items",items);
+  return head;
+ }
+
+ // ================================================================== FIN-F-P08
+ /**
+  * Open payer allocations (ALLOCATED, not settled or released) of issued M19 invoices, by payer and currency, in four age bands counted from the issue
+  * date: 0 to N days, N+1 to 2N, 2N+1 to 3N, and older; N is the facility setting. Settled and released allocations are not receivables. The read covers
+  * the M19 page of issued invoices; a full page cannot prove it holds them all, so the page then shows no total.
+  */
+ public Map<String,Object> payerAgeing(Actor a){
+  a.require(Perm.FINANCE_READ);
+  long band=db.scoped(a,()->FacilitySettings.current(db).get("ageing_bucket_days"));
+  Instant asked=db.clock.instant();
+  var head=m("askedAt",asked.toString(),"bandDays",band);
+  var invoices=reads.read(a,"M19",M19_ISSUED).map(OwnerViews::list).orElse(null);
+  if(invoices==null){head.putAll(m("state","UNAVAILABLE","owners",List.of(owner("M19","UNAVAILABLE",null,null)),"payers",List.of()));return head;}
+  if(invoices.size()>=M19_PAGE){head.putAll(m("state","INCOMPLETE","owners",List.of(owner("M19","INCOMPLETE",null,invoices.size())),"payers",List.of()));return head;}
+  LocalDate today=LocalDate.ofInstant(asked,ZoneOffset.UTC);
+  Map<String,Map<String,Object>> payers=new TreeMap<>();int read=0;
+  for(var inv:invoices){
+   Long allocated=num(inv.get("payerAllocatedMinor")),settled=num(inv.get("payerSettledMinor"));
+   if(allocated==null||settled==null||str(inv.get("invoiceId"))==null)return failed(head,invoices.size());
+   if(allocated<=0)continue;
+   UUID invoice;try{invoice=UUID.fromString(str(inv.get("invoiceId")));}catch(IllegalArgumentException e){return failed(head,invoices.size());}
+   LocalDate issued;try{issued=LocalDate.ofInstant(Instant.parse(str(inv.get("issuedAt"))),ZoneOffset.UTC);}catch(RuntimeException e){return failed(head,invoices.size());}
+   var allocations=reads.read(a,"M19",M19_ALLOCATIONS.formatted(invoice)).map(OwnerViews::list).orElse(null);
+   if(allocations==null){head.putAll(m("state","UNAVAILABLE","owners",List.of(owner("M19","UNAVAILABLE",null,invoices.size())),"payers",List.of()));return head;}
+   read++;
+   long days=Math.max(0,java.time.temporal.ChronoUnit.DAYS.between(issued,today));
+   int b=(int)Math.min(3,days==0?0:(days-1)/band);
+   for(var al:allocations){
+    if(!"ALLOCATED".equals(al.get("status")))continue;
+    Long amount=num(al.get("amountMinor"));String payer=str(al.get("payerRef")),cur=str(al.get("currency"));
+    if(amount==null||amount<=0||payer==null||cur==null||!cur.matches("[A-Z]{3}"))return failed(head,invoices.size());
+    var p=payers.computeIfAbsent(payer+"|"+cur,x->m("payerRef",payer,"currency",cur,"bands",new long[4],"openMinor",0L,"allocations",0L,"oldestIssued",null,"claimRefsMissing",0L));
+    ((long[])p.get("bands"))[b]=Math.addExact(((long[])p.get("bands"))[b],amount);
+    p.put("openMinor",Math.addExact((Long)p.get("openMinor"),amount));p.put("allocations",(Long)p.get("allocations")+1);
+    if(al.get("claimRef")==null)p.put("claimRefsMissing",(Long)p.get("claimRefsMissing")+1);
+    if(p.get("oldestIssued")==null||issued.isBefore(LocalDate.parse((String)p.get("oldestIssued"))))p.put("oldestIssued",issued.toString());
+   }
+  }
+  List<Map<String,Object>> out=new ArrayList<>();
+  for(var p:payers.values()){
+   long[] bs=(long[])p.remove("bands");
+   p.put("bands",List.of(m("fromDay",0L,"toDay",band,"amountMinor",bs[0]),m("fromDay",band+1,"toDay",2*band,"amountMinor",bs[1]),
+    m("fromDay",2*band+1,"toDay",3*band,"amountMinor",bs[2]),m("fromDay",3*band+1,"toDay",null,"amountMinor",bs[3])));
+   p.put("overdueMinor",bs[1]+bs[2]+bs[3]);
+   out.add(p);
+  }
+  head.putAll(m("state","READ","owners",List.of(owner("M19","READ",db.clock.instant(),invoices.size())),"invoicesWithPayerShare",read,"payers",out));
+  return head;
+ }
+ private static Map<String,Object> failed(Map<String,Object> head,int rows){
+  head.putAll(m("state","UNREADABLE","owners",List.of(owner("M19","UNREADABLE",null,rows)),"payers",List.of()));return head;
+ }
+}

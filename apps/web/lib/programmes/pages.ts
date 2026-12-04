@@ -68,6 +68,10 @@ const ERR:Record<string,[string,string]>={
  unknown_code:["This classification is not in the approved definition.","Cette classification n'est pas dans la définition approuvée."],
  roster_exists:["This report is already expected for this period.","Ce rapport est déjà attendu pour cette période."],
  draft_exists:["A draft already waits for approval.","Un brouillon attend déjà l'approbation."],
+ period_locked:["This month is closed: its finance records cannot change.","Ce mois est clôturé : ses enregistrements financiers ne peuvent plus changer."],
+ open_items_in_period:["The month still has a draft cost snapshot or an unsettled remittance difference.","Le mois a encore un instantané de coûts en brouillon ou un écart de remise non réglé."],
+ report_not_in_period:["An included report is not an approved record of this month.","Un rapport inclus n'est pas un enregistrement approuvé de ce mois."],
+ period_not_ended:["Only a month that has ended can be closed.","Seul un mois terminé peut être clôturé."],
  zero_not_allowed:["A zero report needs a complete period with no case.","Un rapport zéro demande une période complète sans cas."],
  zero_attestation_required:["No case was found: confirm the zero report explicitly.","Aucun cas trouvé : confirmez explicitement le rapport zéro."],
  source_changed:["Cases changed since the draft. Draft again.","Les cas ont changé depuis le brouillon. Refaites le brouillon."],
@@ -159,7 +163,13 @@ const W:Record<string,[string,string]>={
  costCentres:["Cost centres","Centres de coûts"],code:["Code","Code"],labelEn:["Name in English","Nom en anglais"],labelFr:["Name in French","Nom en français"],
  direct:["Direct cost (minor units)","Coût direct (unités mineures)"],allocated:["Allocated cost (minor units)","Coût réparti (unités mineures)"],basis:["Allocation basis","Base de répartition"],
  financeApproval:["Finance approval reference","Référence de l'approbation financière"],sources:["Source references, one per line","Références des sources, une par ligne"],
- crosswalk:["Crosswalk lines, one per line: local | health-accounts code","Lignes de correspondance, une par ligne : local | code des comptes de la santé"]
+ crosswalk:["Crosswalk lines, one per line: local | health-accounts code","Lignes de correspondance, une par ligne : local | code des comptes de la santé"],
+ ownerRead:["Read from","Lu dans"],readAt:["Read at","Lu à"],staleReading:["This reading is older than the facility limit. Reload before you act on it.","Cette lecture dépasse la limite de l'établissement. Rechargez avant d'agir."],
+ ownerDown:["An owner module did not answer, or its answer was incomplete. No balance is shown, so that no partial figure is taken as a real one.","Un module responsable n'a pas répondu, ou sa réponse était incomplète. Aucun solde n'est affiché, afin qu'aucun chiffre partiel ne passe pour réel."],
+ listMissing:["No approved commodity list: no balance is shown.","Aucune liste de produits approuvée : aucun solde n'est affiché."],
+ bandDays:["Days per band","Jours par tranche"],ageingDown:["M19 did not answer, or its answer was incomplete or unreadable. No ageing is shown.","M19 n'a pas répondu, ou sa réponse était incomplète ou illisible. Aucune ancienneté n'est affichée."],
+ closes:["Monthly closes","Clôtures mensuelles"],periodMonth:["Month (first day)","Mois (premier jour)"],reports:["Included reports, one per line: COST_SNAPSHOT | id, REMITTANCE | id or DOCUMENT | reference","Rapports inclus, un par ligne : COST_SNAPSHOT | id, REMITTANCE | id ou DOCUMENT | référence"],
+ propose2:["Propose the close","Proposer la clôture"],closeIt:["Close the month","Clôturer le mois"]
 };
 export function word(lang:Lang,key:keyof typeof W|string){const w=W[key];return w?w[lang==="fr"?1:0]:key;}
 export const WORD_KEYS=Object.keys(W);
@@ -223,8 +233,8 @@ export const MAL_PAGES:{slug:MalSlug;id:string;en:string;fr:string;introEn:strin
   introEn:"Deliveries of an approved campaign round. Stock issue stays in M22.",
   introFr:"Distributions d'une campagne approuvée par tournée. La sortie de stock reste dans M22."},
  {slug:"stock",id:"MAL-F-P13",en:"Test, antimalarial and prevention commodity status",fr:"État des produits de test, antipaludiques et de prévention",
-  introEn:"The approved commodity list. Balances are kept in pharmacy stock (M13-S06) and stores (M22-S01).",
-  introFr:"La liste approuvée des produits. Les soldes sont tenus dans le stock de pharmacie (M13-S06) et les magasins (M22-S01)."},
+  introEn:"Balances of the approved commodities, read live from pharmacy stock (M13-S06) and stores (M22-S01) with the time of the reading. Stock is changed only in those screens.",
+  introFr:"Soldes des produits approuvés, lus en direct dans le stock de pharmacie (M13-S06) et les magasins (M22-S01), avec l'heure de la lecture. Le stock ne se modifie que dans ces écrans."},
  {slug:"report",id:"MAL-F-P14",en:"Facility malaria report and correction",fr:"Rapport de paludisme de l'établissement et correction",
   introEn:"Malaria reports of the facility from the shared report kernel: explicit zero, completeness, two-person submission and superseding corrections through the reporting route.",
   introFr:"Rapports de paludisme de l'établissement issus du noyau de rapports partagé : zéro explicite, complétude, soumission à deux personnes et corrections qui remplacent la version précédente par le circuit de rapport."}
@@ -289,7 +299,9 @@ export const FIN_PAGES:{slug:FinSlug;id:string;en:string;fr:string;introEn:strin
   introEn:"Claims are prepared in M20; submitted claims leave through the exchange outbox. No payload is shown.",introFr:"Les demandes se préparent dans M20 ; les demandes soumises partent par la file d'échange. Aucun contenu n'est affiché."},
  {slug:"claim-detail",id:"FIN-F-P07",en:"Claim status, denial and correction",fr:"Statut, refus et correction des demandes",
   introEn:"Payer decisions arrive in the OHN feedback inbox; a person applies each one in M20 and records it on X-F-P06.",introFr:"Les décisions du payeur arrivent dans les retours d'OHN ; une personne applique chacune dans M20 et l'enregistre sur X-F-P06."},
- {slug:"receivables",id:"FIN-F-P08",en:"Payer receivables and ageing",fr:"Créances des payeurs et ancienneté",introEn:"Ageing is read in the M19 billing account.",introFr:"L'ancienneté se lit dans le compte de facturation M19."},
+ {slug:"receivables",id:"FIN-F-P08",en:"Payer receivables and ageing",fr:"Créances des payeurs et ancienneté",
+  introEn:"Open payer shares of issued M19 invoices, read live from M19 and banded by days since issue. Settled and released shares are not receivables. Nothing is copied here.",
+  introFr:"Parts payeurs ouvertes des factures M19 émises, lues en direct dans M19 et réparties par jours depuis l'émission. Les parts réglées ou libérées ne sont pas des créances. Rien n'est copié ici."},
  {slug:"remittance",id:"FIN-F-P09",en:"Remittance matching and payment allocation",fr:"Rapprochement des remises et affectation des paiements",
   introEn:"Record the payer's remittance advice. A difference waits in the queue until a second person accepts how it is settled in M19 or M20; nothing is written off here.",
   introFr:"Enregistrez l'avis de remise du payeur. Un écart attend dans la file jusqu'à ce qu'une seconde personne accepte son règlement dans M19 ou M20 ; rien n'est passé en perte ici."},
@@ -298,7 +310,9 @@ export const FIN_PAGES:{slug:FinSlug;id:string;en:string;fr:string;introEn:strin
  {slug:"cost-centres",id:"FIN-F-P11",en:"Hospital cost centres and service costing",fr:"Centres de coûts et coût des services",
   introEn:"Cost centres and versioned cost snapshots. Each snapshot names its allocation basis and finance approval, and a second person approves it. No basis or cost is shipped.",
   introFr:"Centres de coûts et instantanés de coûts versionnés. Chaque instantané nomme sa base de répartition et l'approbation financière, et une seconde personne l'approuve. Aucune base ni aucun coût n'est livré."},
- {slug:"cash-close",id:"FIN-F-P12",en:"Cash session and financial close",fr:"Session de caisse et clôture financière",introEn:"Cash sessions are reconciled in M19. A monthly close has no owner yet.",introFr:"Les sessions de caisse se rapprochent dans M19. La clôture mensuelle n'a pas encore de responsable."},
+ {slug:"cash-close",id:"FIN-F-P12",en:"Cash session and financial close",fr:"Session de caisse et clôture financière",
+  introEn:"Cash sessions are reconciled in M19. The monthly close of the programme finance records names the reports it includes; a second person closes the month, and a closed month is locked.",
+  introFr:"Les sessions de caisse se rapprochent dans M19. La clôture mensuelle des enregistrements financiers des programmes nomme les rapports inclus ; une seconde personne clôture le mois, et un mois clôturé est verrouillé."},
  {slug:"report",id:"FIN-F-P13",en:"Facility financing and expenditure reporting",fr:"Rapport de financement et de dépenses de l'établissement",
   introEn:"The approved crosswalk from local cost codes to health-accounts codes. The report itself waits for approved definitions and an expenditure feed.",
   introFr:"La table de correspondance approuvée des codes de coûts locaux vers les codes des comptes de la santé. Le rapport attend des définitions approuvées et un flux de dépenses."}

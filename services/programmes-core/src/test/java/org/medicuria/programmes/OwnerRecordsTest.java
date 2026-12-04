@@ -34,4 +34,15 @@ class OwnerRecordsTest {
   assertEquals(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,Platform.Errors.status("owner_unavailable"),"a caller retries an owner outage");
   assertEquals(org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY,Platform.Errors.status("owner_record_not_found"));
  }
+ @Test void ownerReadsFailClosed()throws Exception{
+  assertTrue(of(Map.of()).read(a,"M13","/api/v1/pharmacy/stock").isEmpty(),"not configured");
+  var env=Map.of("MEDICURIA_PROGRAMMES_OWNER_M13_ORIGIN","https://127.0.0.1:9","MEDICURIA_PROGRAMMES_OWNER_TOKEN_DIR",dir.toString());
+  assertTrue(of(env).read(a,"M13","/api/v1/pharmacy/stock").isEmpty(),"no token file");
+  Files.writeString(dir.resolve(a.facility()+".M13.jwt"),"a.b.c");
+  assertTrue(of(env).read(a,"M13","/api/v1/pharmacy/stock").isEmpty(),"owner not reachable");
+  assertTrue(of(env).read(a,"M13","/api/v1/../admin").isEmpty(),"no path escape");
+  assertTrue(of(env).read(a,"M13","https://elsewhere.invalid/x").isEmpty(),"only a path of the configured origin");
+  assertTrue(of(env).read(a,"pharmacy","/api/v1/pharmacy/stock").isEmpty(),"only a module id");
+  assertTrue(of(Map.of("MEDICURIA_PROGRAMMES_OWNER_M13_ORIGIN","http://127.0.0.1:9","MEDICURIA_PROGRAMMES_OWNER_TOKEN_DIR",dir.toString())).read(a,"M13","/api/v1/pharmacy/stock").isEmpty(),"plain HTTP");
+ }
 }

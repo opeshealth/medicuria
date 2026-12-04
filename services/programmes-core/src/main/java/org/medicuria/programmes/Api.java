@@ -15,8 +15,8 @@ import org.medicuria.programmes.Domain.*;
 @RequestMapping("/api/v1/programmes")
 public class Api {
  private static final String K="Idempotency-Key";
- private final Clock clock;private final Governance g;private final Exchange x;private final FacilitySettings settings;private final Surveillance sur;private final HealthIds hid;private final Care care;private final Coverage cov;private final UhcAdapters uhc;
- public Api(Clock clock,Governance g,Exchange x,FacilitySettings settings,Surveillance sur,HealthIds hid,Care care,Coverage cov,UhcAdapters uhc){this.uhc=uhc;this.care=care;this.cov=cov;this.hid=hid;this.clock=clock;this.g=g;this.x=x;this.settings=settings;this.sur=sur;}
+ private final Clock clock;private final Governance g;private final Exchange x;private final FacilitySettings settings;private final Surveillance sur;private final HealthIds hid;private final Care care;private final Coverage cov;private final UhcAdapters uhc;private final OwnerViews views;
+ public Api(Clock clock,Governance g,Exchange x,FacilitySettings settings,Surveillance sur,HealthIds hid,Care care,Coverage cov,UhcAdapters uhc,OwnerViews views){this.uhc=uhc;this.views=views;this.care=care;this.cov=cov;this.hid=hid;this.clock=clock;this.g=g;this.x=x;this.settings=settings;this.sur=sur;}
  private Actor actor(Jwt j){return Platform.actorFrom(j,clock.instant());}
  private static UUID key(String h){
   if(h==null)throw new Violation("idempotency_key_required");
@@ -102,6 +102,7 @@ public class Api {
  @GetMapping("/mal/cases/{id}/outcomes") public ResponseEntity<Map<String,Object>> malOutcomes(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(care.outcomes(actor(j),id));}
  @PostMapping("/mal/cases/{id}/outcomes") public ResponseEntity<Object> malOutcome(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody Care.OutcomeRequest b,@AuthenticationPrincipal Jwt j){return out(care.proposeOutcome(actor(j),key(k),id,req(b)));}
  @PostMapping("/mal/outcomes/{id}/review") public ResponseEntity<Object> malOutcomeReview(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody Care.OutcomeReview b,@AuthenticationPrincipal Jwt j){return out(care.reviewOutcome(actor(j),key(k),id,req(b)));}
+ @GetMapping("/mal/commodities") public ResponseEntity<Map<String,Object>> malCommodities(@AuthenticationPrincipal Jwt j){return ok(views.commodities(actor(j)));}
  @GetMapping("/mal/interventions") public ResponseEntity<Map<String,Object>> malInterventions(@RequestParam(required=false)String kind,@RequestParam(required=false)UUID patient,@AuthenticationPrincipal Jwt j){return ok(care.interventions(actor(j),kind,patient));}
  @PostMapping("/mal/interventions") public ResponseEntity<Object> malIntervention(@RequestHeader(value=K,required=false)String k,@RequestBody Care.InterventionRequest b,@AuthenticationPrincipal Jwt j){return out(care.recordIntervention(actor(j),key(k),req(b)));}
  @PostMapping("/mal/interventions/{id}/void") public ResponseEntity<Object> malInterventionVoid(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody Care.Withdraw b,@AuthenticationPrincipal Jwt j){return out(care.voidIntervention(actor(j),key(k),id,req(b)));}
@@ -128,7 +129,11 @@ public class Api {
  @PostMapping("/uhc/tariffs/{id}/decision") public ResponseEntity<Object> uhcTariffDecision(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody UhcAdapters.Decision b,@AuthenticationPrincipal Jwt j){return out(uhc.decideTariff(actor(j),key(k),id,req(b)));}
  @PostMapping("/uhc/tariffs/{id}/retire") public ResponseEntity<Object> uhcTariffRetire(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody UhcAdapters.Decision b,@AuthenticationPrincipal Jwt j){return out(uhc.retireTariff(actor(j),key(k),id,req(b)));}
  @GetMapping("/uhc/consumption") public ResponseEntity<Map<String,Object>> uhcConsumption(@AuthenticationPrincipal Jwt j){return ok(uhc.consumption(actor(j)));}
- // ---- FIN-F-P09, P11
+ // ---- FIN-F-P08, P09, P11, P12
+ @GetMapping("/fin/receivables") public ResponseEntity<Map<String,Object>> finReceivables(@AuthenticationPrincipal Jwt j){return ok(views.payerAgeing(actor(j)));}
+ @GetMapping("/fin/closes") public ResponseEntity<Map<String,Object>> finCloses(@AuthenticationPrincipal Jwt j){return ok(cov.closes(actor(j)));}
+ @PostMapping("/fin/closes") public ResponseEntity<Object> finClose(@RequestHeader(value=K,required=false)String k,@RequestBody Coverage.CloseRequest b,@AuthenticationPrincipal Jwt j){return out(cov.proposeClose(actor(j),key(k),req(b)));}
+ @PostMapping("/fin/closes/{id}/decision") public ResponseEntity<Object> finCloseDecision(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody Coverage.CloseDecision b,@AuthenticationPrincipal Jwt j){return out(cov.decideClose(actor(j),key(k),id,req(b)));}
  @GetMapping("/fin/remittances") public ResponseEntity<Map<String,Object>> finRemittances(@RequestParam(required=false)String status,@AuthenticationPrincipal Jwt j){return ok(cov.remittances(actor(j),status));}
  @PostMapping("/fin/remittances") public ResponseEntity<Object> finRemittance(@RequestHeader(value=K,required=false)String k,@RequestBody Coverage.RemittanceRequest b,@AuthenticationPrincipal Jwt j){return out(cov.recordRemittance(actor(j),key(k),req(b)));}
  @PostMapping("/fin/remittance-lines/{id}/proposal") public ResponseEntity<Object> finLineProposal(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody Coverage.LineProposal b,@AuthenticationPrincipal Jwt j){return out(cov.proposeLine(actor(j),key(k),id,req(b)));}

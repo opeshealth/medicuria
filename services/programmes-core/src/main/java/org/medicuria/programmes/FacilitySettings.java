@@ -28,7 +28,9 @@ public class FacilitySettings {
   new Spec("uhc_registry_adapter","CSU national registry lookup (0 off, 1 on)","Recherche au registre national CSU (0 désactivé, 1 activé)",0,0,1),
   new Spec("uhc_authority_adapter","Enrolment authority decision lookup (0 off, 1 on)","Consultation des décisions de l'autorité d'adhésion (0 désactivé, 1 activé)",0,0,1),
   new Spec("uhc_eligibility_adapter","Payer eligibility check (0 off, 1 on)","Vérification de l'éligibilité auprès du payeur (0 désactivé, 1 activé)",0,0,1),
-  new Spec("uhc_tariff_adapter","Payer package and tariff lookup (0 off, 1 on)","Consultation des forfaits et tarifs du payeur (0 désactivé, 1 activé)",0,0,1));
+  new Spec("uhc_tariff_adapter","Payer package and tariff lookup (0 off, 1 on)","Consultation des forfaits et tarifs du payeur (0 désactivé, 1 activé)",0,0,1),
+  new Spec("commodity_stale_minutes","Minutes after which a commodity balance read from M13 or M22 is shown as stale","Minutes après lesquelles un solde de produit lu dans M13 ou M22 est signalé comme périmé",15,1,1440),
+  new Spec("ageing_bucket_days","Days in each payer ageing band (four bands; the last is open)","Jours par tranche d'ancienneté des créances des payeurs (quatre tranches ; la dernière est ouverte)",30,7,120));
  public record Change(Long value,Long expectedVersion,String reason){}
  private final Db db;
  public FacilitySettings(Db db){this.db=db;}
