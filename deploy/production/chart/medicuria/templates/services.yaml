@@ -7,6 +7,7 @@
 {{- $proof := and (eq $name "scheduling-core") $root.Values.identityProof.enabled }}
 {{- $signing := and (eq $name "operations-core") $root.Values.nativeSigning.enabled }}
 {{- if and $signing (not (has $root.Values.nativeSigning.kekId $root.Values.nativeSigning.kekIds)) }}{{ fail "nativeSigning.kekId must be one of nativeSigning.kekIds" }}{{ end }}
+{{- $backup := and (eq $name "reliability-core") $root.Values.reliabilityBackup.enabled }}
 {{- $structuredJvm := has $name (list "insurance-core" "specialty-core") }}
 {{- $selector := dict "root" $root "name" $name }}
 {{- $secretName := printf "%s-%s" (include "medicuria.name" $root) $name }}
@@ -75,6 +76,18 @@ spec:
       serviceAccountName: {{ $secretName }}
       automountServiceAccountToken: false
       securityContext: {{- include "medicuria.podSecurity" 10001 | nindent 8 }}
+      {{- if $backup }}
+      # M40 restores build each target schema from that service's own migrations, copied from the digest-pinned migrator image.
+      initContainers:
+        - name: backup-migrations
+          image: {{ include "medicuria.image" (dict "name" "migrator" "image" $root.Values.migrator.image) }}
+          imagePullPolicy: IfNotPresent
+          securityContext: {{- include "medicuria.containerSecurity" . | nindent 12 }}
+          command: ["sh", "-ec", {{ include "medicuria.backupMigrationsCopy" $root | quote }}]
+          resources: {{- toYaml $root.Values.migrator.resources | nindent 12 }}
+          volumeMounts:
+            - {name: backup-migrations, mountPath: /run/medicuria/backup-migrations}
+      {{- end }}
       containers:
         - name: {{ $name }}
           image: {{ include "medicuria.image" (dict "name" $name "image" $v.image) }}
@@ -107,6 +120,12 @@ spec:
             # The management plane and the recovery evidence must keep writing while a cell is fenced.
             {{- if not (has $name (list "cell-lifecycle-core" "reliability-core")) }}
             {{- include "medicuria.cellPlacementEnv" $root | nindent 12 }}
+            {{- end }}
+            {{- if $backup }}
+            # M40 logical backups: targets (ConfigMap), encrypted archive volume, logins and facility keys (ExternalSecret).
+            - {name: SPRING_CONFIG_ADDITIONAL_LOCATION, value: "file:/etc/medicuria/backup/targets.yml"}
+            - {name: MEDICURIA_RELIABILITY_BACKUP_ARCHIVE_DIR, value: /var/lib/medicuria/backups}
+            - {name: MEDICURIA_RELIABILITY_BACKUP_SECRETS_DIR, value: /run/medicuria/backup}
             {{- end }}
             {{- if $proof }}
             - {name: MEDICURIA_SCHEDULING_IDENTITY_PROOF_KEYS_DIR, value: /run/medicuria/identity-proof-keys}
@@ -174,6 +193,12 @@ spec:
             - {name: signing-attestors, mountPath: /run/medicuria/signing-attestors, readOnly: true}
             {{- end }}
             - {name: tmp, mountPath: /tmp}
+            {{- if $backup }}
+            - {name: backup-targets, mountPath: /etc/medicuria/backup, readOnly: true}
+            - {name: backup-secrets, mountPath: /run/medicuria/backup, readOnly: true}
+            - {name: backup-archive, mountPath: /var/lib/medicuria/backups}
+            - {name: backup-migrations, mountPath: /run/medicuria/backup-migrations, readOnly: true}
+            {{- end }}
             {{- if and (eq $name "programmes-core") $v.ohnSecretName }}
             - {name: ohn-secrets, mountPath: /run/medicuria/ohn-secrets, readOnly: true}
             {{- end }}
@@ -192,6 +217,16 @@ spec:
         {{- end }}
         - name: tmp
           emptyDir: {sizeLimit: 256Mi}
+        {{- if $backup }}
+        - name: backup-targets
+          configMap: {name: {{ include "medicuria.name" $root }}-reliability-backup-targets}
+        - name: backup-secrets
+          secret: {secretName: {{ include "medicuria.name" $root }}-reliability-backup, defaultMode: 0400}
+        - name: backup-archive
+          persistentVolumeClaim: {claimName: {{ required "reliabilityBackup.archiveClaim is required" $root.Values.reliabilityBackup.archiveClaim | quote }}}
+        - name: backup-migrations
+          emptyDir: {sizeLimit: 64Mi}
+        {{- end }}
         {{- if and (eq $name "programmes-core") $v.ohnSecretName }}
         # OHN client secret, signing key and certificate of this hospital, named <facility id>.<reference>. The pages show only whether each is set.
         - name: ohn-secrets

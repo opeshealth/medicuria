@@ -1,0 +1,208 @@
+# SYNTHETIC-DATA TEST STACK ONLY. M40 logical backup targets of the synthetic stack: one entry per service data schema.
+# Loaded by reliability-core through SPRING_CONFIG_ADDITIONAL_LOCATION (compose.yaml) and read by db-init.sh, which creates one empty restore
+# database per target owned by the restricted restore login. No secret is here: the *-secret-ref values name files that secrets.sh writes
+# into the stack's secret volume. Checked by BackupTargetsContextTest.
+# Not targets: the medicuria_*_fence schemas. They hold the M39 cell write fence (placement and write mode), which commissioning sets per
+# database; restoring an old fence state into a database is never done from a backup.
+medicuria:
+  reliability:
+    backup:
+      targets:
+        - name: analytics
+          schema: medicuria_analytics
+          jdbc-url: jdbc:postgresql://postgres:5432/analytics_synthetic_test
+          reader-user: medicuria_backup_reader
+          reader-secret-ref: backup-reader-password
+          migrations-dir: /services/analytics-core/db/migration
+          restore-jdbc-url: jdbc:postgresql://postgres:5432/restore_analytics_synthetic_test
+          restore-user: medicuria_backup_restore
+          restore-secret-ref: backup-restore-password
+        - name: audit
+          schema: medicuria_audit
+          jdbc-url: jdbc:postgresql://postgres:5432/audit_synthetic_test
+          reader-user: medicuria_backup_reader
+          reader-secret-ref: backup-reader-password
+          migrations-dir: /services/audit-core/db/migration
+          restore-jdbc-url: jdbc:postgresql://postgres:5432/restore_audit_synthetic_test
+          restore-user: medicuria_backup_restore
+          restore-secret-ref: backup-restore-password
+        - name: fleet
+          schema: medicuria_fleet
+          jdbc-url: jdbc:postgresql://postgres:5432/fleet_synthetic_test
+          reader-user: medicuria_backup_reader
+          reader-secret-ref: backup-reader-password
+          migrations-dir: /services/cell-lifecycle-core/db/migration
+          restore-jdbc-url: jdbc:postgresql://postgres:5432/restore_fleet_synthetic_test
+          restore-user: medicuria_backup_restore
+          restore-secret-ref: backup-restore-password
+        - name: content
+          schema: medicuria_content
+          jdbc-url: jdbc:postgresql://postgres:5432/content_synthetic_test
+          reader-user: medicuria_backup_reader
+          reader-secret-ref: backup-reader-password
+          migrations-dir: /services/clinical-content-core/db/migration
+          restore-jdbc-url: jdbc:postgresql://postgres:5432/restore_content_synthetic_test
+          restore-user: medicuria_backup_restore
+          restore-secret-ref: backup-restore-password
+        - name: hr
+          schema: medicuria_hr
+          jdbc-url: jdbc:postgresql://postgres:5432/hr_synthetic_test
+          reader-user: medicuria_backup_reader
+          reader-secret-ref: backup-reader-password
+          migrations-dir: /services/hr-payroll-core/db/migration
+          restore-jdbc-url: jdbc:postgresql://postgres:5432/restore_hr_synthetic_test
+          restore-user: medicuria_backup_restore
+          restore-secret-ref: backup-restore-password
+        - name: insurance
+          schema: medicuria_insurance
+          jdbc-url: jdbc:postgresql://postgres:5432/insurance_synthetic_test
+          reader-user: medicuria_backup_reader
+          reader-secret-ref: backup-reader-password
+          migrations-dir: /services/insurance-core/db/migration
+          restore-jdbc-url: jdbc:postgresql://postgres:5432/restore_insurance_synthetic_test
+          restore-user: medicuria_backup_restore
+          restore-secret-ref: backup-restore-password
+        - name: integration
+          schema: medicuria_integration
+          jdbc-url: jdbc:postgresql://postgres:5432/integration_synthetic_test
+          reader-user: medicuria_backup_reader
+          reader-secret-ref: backup-reader-password
+          migrations-dir: /services/integration-management-core/db/migration
+          restore-jdbc-url: jdbc:postgresql://postgres:5432/restore_integration_synthetic_test
+          restore-user: medicuria_backup_restore
+          restore-secret-ref: backup-restore-password
+        - name: nutrition
+          schema: medicuria_nutrition
+          jdbc-url: jdbc:postgresql://postgres:5432/nutrition_synthetic_test
+          reader-user: medicuria_backup_reader
+          reader-secret-ref: backup-reader-password
+          migrations-dir: /services/nutrition-core/db/migration
+          restore-jdbc-url: jdbc:postgresql://postgres:5432/restore_nutrition_synthetic_test
+          restore-user: medicuria_backup_restore
+          restore-secret-ref: backup-restore-password
+        - name: offline
+          schema: medicuria_offline
+          jdbc-url: jdbc:postgresql://postgres:5432/offline_synthetic_test
+          reader-user: medicuria_backup_reader
+          reader-secret-ref: backup-reader-password
+          migrations-dir: /services/offline-sync-core/db/migration
+          restore-jdbc-url: jdbc:postgresql://postgres:5432/restore_offline_synthetic_test
+          restore-user: medicuria_backup_restore
+          restore-secret-ref: backup-restore-password
+        - name: programmes
+          schema: medicuria_programmes
+          jdbc-url: jdbc:postgresql://postgres:5432/programmes_synthetic_test
+          reader-user: medicuria_backup_reader
+          reader-secret-ref: backup-reader-password
+          migrations-dir: /services/programmes-core/db/migration
+          restore-jdbc-url: jdbc:postgresql://postgres:5432/restore_programmes_synthetic_test
+          restore-user: medicuria_backup_restore
+          restore-secret-ref: backup-restore-password
+        - name: operations
+          schema: medicuria_operations
+          jdbc-url: jdbc:postgresql://postgres:5432/operations_synthetic_test
+          reader-user: medicuria_backup_reader
+          reader-secret-ref: backup-reader-password
+          migrations-dir: /services/operations-core/db/migration
+          restore-jdbc-url: jdbc:postgresql://postgres:5432/restore_operations_synthetic_test
+          restore-user: medicuria_backup_restore
+          restore-secret-ref: backup-restore-password
+        - name: pharmacy
+          schema: medicuria_pharmacy
+          jdbc-url: jdbc:postgresql://postgres:5432/pharmacy_synthetic_test
+          reader-user: medicuria_backup_reader
+          reader-secret-ref: backup-reader-password
+          migrations-dir: /services/pharmacy-core/db/migration
+          restore-jdbc-url: jdbc:postgresql://postgres:5432/restore_pharmacy_synthetic_test
+          restore-user: medicuria_backup_restore
+          restore-secret-ref: backup-restore-password
+        - name: portal
+          schema: medicuria_portal
+          jdbc-url: jdbc:postgresql://postgres:5432/portal_synthetic_test
+          reader-user: medicuria_backup_reader
+          reader-secret-ref: backup-reader-password
+          migrations-dir: /services/portal-core/db/migration
+          restore-jdbc-url: jdbc:postgresql://postgres:5432/restore_portal_synthetic_test
+          restore-user: medicuria_backup_restore
+          restore-secret-ref: backup-restore-password
+        - name: privacy
+          schema: medicuria_privacy
+          jdbc-url: jdbc:postgresql://postgres:5432/privacy_synthetic_test
+          reader-user: medicuria_backup_reader
+          reader-secret-ref: backup-reader-password
+          migrations-dir: /services/privacy-core/db/migration
+          restore-jdbc-url: jdbc:postgresql://postgres:5432/restore_privacy_synthetic_test
+          restore-user: medicuria_backup_restore
+          restore-secret-ref: backup-restore-password
+        - name: referrals
+          schema: medicuria_referral
+          jdbc-url: jdbc:postgresql://postgres:5432/referrals_synthetic_test
+          reader-user: medicuria_backup_reader
+          reader-secret-ref: backup-reader-password
+          migrations-dir: /services/referrals-core/db/migration
+          restore-jdbc-url: jdbc:postgresql://postgres:5432/restore_referrals_synthetic_test
+          restore-user: medicuria_backup_restore
+          restore-secret-ref: backup-restore-password
+        - name: audit-relay
+          schema: medicuria_audit_relay
+          jdbc-url: jdbc:postgresql://postgres:5432/audit_relay_synthetic_test
+          reader-user: medicuria_backup_reader
+          reader-secret-ref: backup-reader-password
+          migrations-dir: /services/audit-relay/db/migration
+          restore-jdbc-url: jdbc:postgresql://postgres:5432/restore_audit_relay_synthetic_test
+          restore-user: medicuria_backup_restore
+          restore-secret-ref: backup-restore-password
+        - name: analytics-feed
+          schema: medicuria_analytics_feed
+          jdbc-url: jdbc:postgresql://postgres:5432/analytics_feed_synthetic_test
+          reader-user: medicuria_backup_reader
+          reader-secret-ref: backup-reader-password
+          migrations-dir: /services/analytics-feed/db/migration
+          restore-jdbc-url: jdbc:postgresql://postgres:5432/restore_analytics_feed_synthetic_test
+          restore-user: medicuria_backup_restore
+          restore-secret-ref: backup-restore-password
+        - name: reliability
+          schema: medicuria_reliability
+          jdbc-url: jdbc:postgresql://postgres:5432/reliability_synthetic_test
+          reader-user: medicuria_backup_reader
+          reader-secret-ref: backup-reader-password
+          migrations-dir: /services/reliability-core/db/migration
+          restore-jdbc-url: jdbc:postgresql://postgres:5432/restore_reliability_synthetic_test
+          restore-user: medicuria_backup_restore
+          restore-secret-ref: backup-restore-password
+        - name: scheduling
+          schema: medicuria_schedule
+          jdbc-url: jdbc:postgresql://postgres:5432/scheduling_synthetic_test
+          reader-user: medicuria_backup_reader
+          reader-secret-ref: backup-reader-password
+          migrations-dir: /services/scheduling-core/db/migration
+          restore-jdbc-url: jdbc:postgresql://postgres:5432/restore_scheduling_synthetic_test
+          restore-user: medicuria_backup_restore
+          restore-secret-ref: backup-restore-password
+        - name: specialty
+          schema: medicuria_specialty
+          jdbc-url: jdbc:postgresql://postgres:5432/specialty_synthetic_test
+          reader-user: medicuria_backup_reader
+          reader-secret-ref: backup-reader-password
+          migrations-dir: /services/specialty-core/db/migration
+          restore-jdbc-url: jdbc:postgresql://postgres:5432/restore_specialty_synthetic_test
+          restore-user: medicuria_backup_restore
+          restore-secret-ref: backup-restore-password
+        - name: clinical
+          schema: public
+          jdbc-url: jdbc:postgresql://postgres:5432/clinical_synthetic_test
+          reader-user: medicuria_backup_reader
+          reader-secret-ref: backup-reader-password
+          migrations-dir: /services/clinical-core/db/migration
+          restore-jdbc-url: jdbc:postgresql://postgres:5432/restore_clinical_synthetic_test
+          restore-user: medicuria_backup_restore
+          restore-secret-ref: backup-restore-password
+        - name: clinical-nutrition-delivery
+          schema: m07_nutrition_delivery
+          jdbc-url: jdbc:postgresql://postgres:5432/clinical_synthetic_test
+          reader-user: medicuria_backup_reader
+          reader-secret-ref: backup-reader-password
+          migrations-dir: /services/clinical-core/db/migration
+          restore-jdbc-url: jdbc:postgresql://postgres:5432/restore_clinical_nutrition_delivery_synthetic_test
+          restore-user: medicuria_backup_restore
+          restore-secret-ref: backup-restore-password

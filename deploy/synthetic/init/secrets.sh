@@ -4,6 +4,8 @@
 set -eu
 umask 077
 OUT=/secrets
+# The M40 backup archive volume belongs to reliability-core (uid 10001) alone, also on a stack whose secrets already exist.
+if [ -d /backup-archive ]; then chown 10001:10001 /backup-archive; chmod 700 /backup-archive; fi
 [ -f "$OUT/.done" ] && { echo "secrets already generated for this volume"; exit 0; }
 
 hex() { od -An -N24 -tx1 /dev/urandom | tr -d ' \n'; }
@@ -600,6 +602,18 @@ printf '{"issuer":"%s","cell":"%s","facility":"%s","proposer":{"client":"medicur
   "$ISSUER" "$CELL" "$FACILITY" "$ROUTEPROP_SECRET" "$ROUTEPROP" "$ROUTEACT_SECRET" "$ROUTEACT" "$M02SEED_SECRET" "$M02SEED" "$M37RECIPIENT" "$M37APPROVER" > "$OUT/m37-seed/seed.json"
 printf '{"issuer":"%s","facility":"%s","client":"medicuria-synthetic-m37-roster","secret":"%s","audience":"medicuria-synthetic-scheduling"}\n' \
   "$ISSUER" "$FACILITY" "$M37ROSTER_SECRET" > "$OUT/m37-roster-token/client.json"
+
+# SYNTHETIC M40 logical backups (compose.yaml and backup/targets.yml). Two PostgreSQL logins, random per stack and never committed:
+#   medicuria_backup_reader   read only: pg_read_all_data and BYPASSRLS, so a backup holds every facility's rows. Never superuser, owns nothing.
+#   medicuria_backup_restore  plain owner of the empty restore databases only. No superuser, no BYPASSRLS: FORCE RLS holds it after a restore.
+# The archive key is a throw-away AES-256 key of the one synthetic facility, named <facility id>.<key reference> as BackupConfig requires.
+mkdir -p "$OUT/reliability-core/backup"
+BACKUP_READER_PW=$(hex); BACKUP_RESTORE_PW=$(hex)
+printf '%s' "$BACKUP_READER_PW" > "$OUT/reliability-core/backup/backup-reader-password"
+printf '%s' "$BACKUP_RESTORE_PW" > "$OUT/reliability-core/backup/backup-restore-password"
+head -c32 /dev/urandom | base64 -w0 > "$OUT/reliability-core/backup/$FACILITY.synthetic-backup-1"
+printf 'medicuria_backup_reader %s\nmedicuria_backup_restore %s\n' "$BACKUP_READER_PW" "$BACKUP_RESTORE_PW" > "$OUT/db/backup_roles"
+chmod 600 "$OUT/reliability-core/backup/"* "$OUT/db/backup_roles"
 
 rm -rf "$TMP"
 # Ownership per consumer: services run as uid 10001, the postgres image as uid 999.

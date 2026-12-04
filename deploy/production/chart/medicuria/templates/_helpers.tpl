@@ -254,3 +254,14 @@ An incomplete or ambiguous connection refuses to render, because clinical-core w
     matchLabels:
       {{- toYaml .Values.edge.podLabels | nindent 6 }}
 {{- end -}}
+
+{{/* M40 backup: the service directories (under services/) whose migrations a restore needs, one per line, from reliabilityBackup.targets. */}}
+{{- define "medicuria.backupServices" -}}
+{{- $dirs := list -}}
+{{- range .Values.reliabilityBackup.targets }}{{ $dirs = append $dirs .service }}{{ end -}}
+{{- $dirs | uniq | sortAlpha | join "\n" -}}
+{{- end -}}
+
+{{- define "medicuria.backupMigrationsCopy" -}}
+for d in {{ include "medicuria.backupServices" . | splitList "\n" | join " " }}; do mkdir -p /run/medicuria/backup-migrations/$d; cp /opt/medicuria/services/$d/db/migration/V*.sql /run/medicuria/backup-migrations/$d/; done
+{{- end -}}

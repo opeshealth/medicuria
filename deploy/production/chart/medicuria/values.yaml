@@ -188,6 +188,25 @@ network:
   dnsPodLabels:
     k8s-app: kube-dns
 
+# M40 logical backups by reliability-core (encrypted, streamed, two-person restore). Off until the deployer supplies every value below; none has a default.
+reliabilityBackup:
+  enabled: false
+  # Existing PersistentVolumeClaim for the encrypted archives, provisioned and retained by the deployer. ReadWriteMany when reliability-core has
+  # more than one replica. Archives are AES-256-GCM sealed; the claim still belongs on storage with its own access control and off-site copy.
+  archiveClaim: ""
+  # PostgreSQL logins, created by the deployer. readerUser: read only (pg_read_all_data and BYPASSRLS), never superuser, owns nothing.
+  # restoreUser: plain owner of the empty restore databases only, no superuser and no BYPASSRLS. Passwords come from the secret store at
+  # <pathPrefix>/reliability-core/backup-reader-password and <pathPrefix>/reliability-core/backup-restore-password.
+  readerUser: ""
+  restoreUser: ""
+  # Archive keys: base64 AES-256, one per facility and key reference, at <pathPrefix>/reliability-core/backup-keys/<facilityId>/<keyRef>.
+  # Mounted as <facilityId>.<keyRef>, so a facility can only ever name its own key. Example: [{facilityId: <uuid>, keyRef: archive-2027}]
+  keys: []
+  # One entry per service data schema. database and restoreDatabase are the medicuria_<value> databases on database.host; service is the
+  # directory under services/ whose migrations rebuild the schema; each target restores only into its own empty restoreDatabase.
+  # Example: [{name: reliability, schema: medicuria_reliability, service: reliability-core, database: reliability, restoreDatabase: restore_reliability}]
+  targets: []
+
 # clinical-core key custody. No production adapter ships in this repository; see KMS_PROVIDER_INTERFACE.md.
 kms:
   provider: ""

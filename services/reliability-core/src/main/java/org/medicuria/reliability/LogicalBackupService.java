@@ -5,7 +5,6 @@ import static org.medicuria.reliability.Db.m;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
-import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.sql.Connection;
@@ -15,9 +14,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.zip.*;
-import javax.crypto.Cipher;
-import javax.crypto.spec.GCMParameterSpec;
-import javax.crypto.spec.SecretKeySpec;
 import org.postgresql.PGConnection;
 import org.postgresql.copy.CopyManager;
 import org.springframework.stereotype.Service;
@@ -27,20 +23,24 @@ import org.medicuria.reliability.domain.Domain.*;
 
 /**
  * Logical backup and two-person restore of every configured service schema.
- * <p>Archive: a zip (manifest of tables with row count and SHA-256 of their COPY text, plus sequence positions; one COPY entry per table),
- * encrypted with AES-256-GCM under the facility key named by the key reference. The catalogue digest is the SHA-256 of the encrypted file.
+ * <p>Archive: a zip (one COPY entry per table, parents first, then a manifest of tables with row count and SHA-256 of their COPY text, plus
+ * sequence positions), encrypted in authenticated segments with AES-256-GCM under the facility key named by the key reference
+ * ({@link ArchiveCipher}). It is streamed both ways, so memory use does not grow with the database. The catalogue digest is the SHA-256 of
+ * the encrypted file.
  * A missing key, credential or target refuses the operation before any data is read.
  * <p>Restore: a VERIFIED backup, requested by one person and approved by another, is checked (file digest, authenticated decryption,
  * every table checksum) before the target is touched. The target schema is built from that target's migrations, so grants, policies and
  * FORCE row level security come from source control, never from the archive. The restore role is a plain owner of the empty target
  * database: it is refused if it is a superuser or has BYPASSRLS. As table owner it lifts FORCE and its own triggers only inside the one
- * load transaction, loads parent tables before children, re-hashes the result, puts FORCE back and confirms it before commit.
+ * load transaction, streams parent tables before children, re-hashes the result, puts FORCE back and confirms it before commit.
  * <p>Retention and the full-backup interval are facility settings. Every create, verification, request, approval, restore and refusal is audited.
  */
 @Service
 public class LogicalBackupService {
- static final String FORMAT="medicuria-logical-backup/2";
- static final byte[] MAGIC="MCBK2\n".getBytes(StandardCharsets.US_ASCII);
+ static final String FORMAT="medicuria-logical-backup/3";
+ static final byte[] MAGIC=ArchiveCipher.MAGIC;
+ /** The manifest is the only entry read whole; it holds one short line per table and sequence. */
+ static final int MANIFEST_MAX=4<<20;
  final Db db;final BackupService backups;final BackupConfig cfg;
  private final SecureRandom random=new SecureRandom();
  public LogicalBackupService(Db db,BackupService backups,BackupConfig cfg){this.db=db;this.backups=backups;this.cfg=cfg;}
@@ -51,8 +51,9 @@ public class LogicalBackupService {
  public record RestoreDecision(Long expectedVersion){}
  record TableEntry(String table,long rows,String sha256){}
  record SeqEntry(String name,long lastValue,boolean called){}
+ /** Tables in archive order, which is a parents-before-children order of the source schema whenever it has one. */
  record Manifest(String format,String schema,List<TableEntry> tables,List<SeqEntry> sequences){}
- record Opened(Manifest manifest,Map<String,byte[]> data,String digest){}
+ record Checked(Manifest manifest,String digest){}
 
  // ------------------------------------------------------------------ archive format
  static String hex(byte[] b){return HexFormat.of().formatHex(b);}
@@ -71,83 +72,107 @@ public class LogicalBackupService {
   }
   return out;
  }
- static byte[] copyOut(Connection c,String schema,String table)throws SQLException,IOException{
-  CopyManager cm=c.unwrap(PGConnection.class).getCopyAPI();
-  ByteArrayOutputStream out=new ByteArrayOutputStream();
-  cm.copyOut("COPY (SELECT * FROM "+q(schema,table)+" t ORDER BY t::text) TO STDOUT",out);
-  return out.toByteArray();
+ /** Passes bytes on (never closing the target) while counting lines and hashing them: one table's COPY text is never held whole. */
+ static final class Tally extends OutputStream{
+  final OutputStream to;final MessageDigest d=sha();long lines;
+  Tally(OutputStream to){this.to=to;}
+  @Override public void write(int b)throws IOException{write(new byte[]{(byte)b},0,1);}
+  @Override public void write(byte[] b,int off,int len)throws IOException{
+   d.update(b,off,len);for(int i=off;i<off+len;i++)if(b[i]=='\n')lines++;
+   if(to!=null)to.write(b,off,len);
+  }
+  String sha256(){return hex(d.digest());}
  }
- static long lines(byte[] b){long n=0;for(byte x:b)if(x=='\n')n++;return n;}
+ /** Streams one table's COPY text, in a stable row order, into {@code out}; returns its line count and SHA-256. */
+ static Tally copyOut(Connection c,String schema,String table,OutputStream out)throws SQLException,IOException{
+  CopyManager cm=c.unwrap(PGConnection.class).getCopyAPI();
+  Tally t=new Tally(out);
+  cm.copyOut("COPY (SELECT * FROM "+q(schema,table)+" t ORDER BY t::text) TO STDOUT",t);
+  return t;
+ }
  static byte[] aad(UUID facility,String keyRef){return (FORMAT+"|"+facility+"|"+keyRef).getBytes(StandardCharsets.UTF_8);}
 
- /** The plain zip of one schema, read in one repeatable-read, read-only snapshot. */
- static byte[] dumpZip(Connection source,String schema)throws SQLException,IOException{
+ /** Parents first when the source's foreign keys allow it; otherwise name order, which a restore then refuses as a cycle. */
+ static List<String> archiveOrder(Connection source,String schema)throws SQLException{
+  List<String> tables=names(source,schema,"{r}");
+  try{return loadOrder(source,schema,tables);}catch(Violation cycle){return tables;}
+ }
+ /**
+  * Streams one schema, read in one repeatable-read, read-only snapshot, as a zip into {@code sink} (which it closes): one COPY entry per
+  * table in archive order, then the manifest. Memory use does not grow with the size of a table.
+  */
+ static Manifest dump(Connection source,String schema,OutputStream sink)throws SQLException,IOException{
   boolean ac=source.getAutoCommit();source.setAutoCommit(false);
   try{
    try(Statement s=source.createStatement()){s.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");}
    StringBuilder mf=new StringBuilder(FORMAT+"\n"+schema+"\n");
-   ByteArrayOutputStream bytes=new ByteArrayOutputStream();
-   try(ZipOutputStream z=new ZipOutputStream(bytes)){
-    for(String t:names(source,schema,"{r}")){
-     byte[] data=copyOut(source,schema,t);
-     z.putNextEntry(new ZipEntry("tables/"+t+".copy"));z.write(data);z.closeEntry();
-     mf.append("table\t").append(t).append('\t').append(lines(data)).append('\t').append(hex(sha().digest(data))).append('\n');
+   List<TableEntry> tables=new ArrayList<>();List<SeqEntry> seqs=new ArrayList<>();
+   try(ZipOutputStream z=new ZipOutputStream(sink)){
+    for(String t:archiveOrder(source,schema)){
+     z.putNextEntry(new ZipEntry("tables/"+t+".copy"));
+     Tally n=copyOut(source,schema,t,z);
+     z.closeEntry();
+     TableEntry e=new TableEntry(t,n.lines,n.sha256());tables.add(e);
+     mf.append("table\t").append(t).append('\t').append(e.rows()).append('\t').append(e.sha256()).append('\n');
     }
     for(String sq:names(source,schema,"{S}"))try(Statement s=source.createStatement();var rs=s.executeQuery("SELECT last_value,is_called FROM "+q(schema,sq))){
-     rs.next();mf.append("seq\t").append(sq).append('\t').append(rs.getLong(1)).append('\t').append(rs.getBoolean(2)).append('\n');
+     rs.next();seqs.add(new SeqEntry(sq,rs.getLong(1),rs.getBoolean(2)));
+     mf.append("seq\t").append(sq).append('\t').append(rs.getLong(1)).append('\t').append(rs.getBoolean(2)).append('\n');
     }
     z.putNextEntry(new ZipEntry("manifest.tsv"));z.write(mf.toString().getBytes(StandardCharsets.UTF_8));z.closeEntry();
    }
-   source.commit();return bytes.toByteArray();
+   source.commit();return new Manifest(FORMAT,schema,tables,seqs);
   }finally{source.setAutoCommit(ac);}
  }
- byte[] encrypt(byte[] plain,byte[] key,byte[] aad){
-  try{
-   byte[] iv=new byte[12];random.nextBytes(iv);
-   Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(key,"AES"),new GCMParameterSpec(128,iv));c.updateAAD(aad);
-   byte[] ct=c.doFinal(plain);
-   ByteArrayOutputStream out=new ByteArrayOutputStream();out.write(MAGIC);out.write(iv);out.write(ct);return out.toByteArray();
-  }catch(GeneralSecurityException|IOException e){throw new IllegalStateException("backup_encryption_failed",e);}
- }
- static byte[] decrypt(byte[] file,byte[] key,byte[] aad){
-  if(file.length<MAGIC.length+12+16||!Arrays.equals(Arrays.copyOf(file,MAGIC.length),MAGIC))throw new Violation("backup_tampered");
-  try{
-   Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
-   c.init(Cipher.DECRYPT_MODE,new SecretKeySpec(key,"AES"),new GCMParameterSpec(128,file,MAGIC.length,12));c.updateAAD(aad);
-   return c.doFinal(file,MAGIC.length+12,file.length-MAGIC.length-12);
-  }catch(GeneralSecurityException e){throw new Violation("backup_tampered");}
- }
- /** Digest, authenticated decryption, then every table checksum and row count against the manifest. Any difference is backup_tampered. */
- static Opened open(Path file,String expectedDigest,byte[] key,byte[] aad)throws IOException{
-  String digest=fileDigest(file);
-  if(expectedDigest==null||!digest.equals(expectedDigest.trim()))throw new Violation("backup_tampered");
-  byte[] zip=decrypt(Files.readAllBytes(file),key,aad);
-  Map<String,byte[]> data=new HashMap<>();String mtext=null;
-  try(ZipInputStream z=new ZipInputStream(new ByteArrayInputStream(zip))){
-   ZipEntry e;
-   while((e=z.getNextEntry())!=null){
-    byte[] b=z.readAllBytes();
-    if(e.getName().equals("manifest.tsv"))mtext=new String(b,StandardCharsets.UTF_8);
-    else if(e.getName().startsWith("tables/")&&e.getName().endsWith(".copy"))data.put(e.getName().substring(7,e.getName().length()-5),b);
-    else throw new Violation("backup_tampered");
-   }
-  }catch(ZipException ex){throw new Violation("backup_tampered");}
-  if(mtext==null)throw new Violation("backup_tampered");
+ static Manifest parseManifest(String mtext){
   String[] l=mtext.split("\n");
   if(l.length<2||!FORMAT.equals(l[0])||!l[1].matches(NAME))throw new Violation("backup_tampered");
-  List<TableEntry> tables=new ArrayList<>();List<SeqEntry> seqs=new ArrayList<>();
+  List<TableEntry> tables=new ArrayList<>();List<SeqEntry> seqs=new ArrayList<>();Set<String> seen=new HashSet<>();
   for(int i=2;i<l.length;i++){
    String[] p=l[i].split("\t");
-   if(p.length==4&&p[0].equals("table")&&p[1].matches(NAME)&&p[2].matches("[0-9]{1,18}")&&p[3].matches("[0-9a-f]{64}"))tables.add(new TableEntry(p[1],Long.parseLong(p[2]),p[3]));
+   if(p.length==4&&p[0].equals("table")&&p[1].matches(NAME)&&p[2].matches("[0-9]{1,18}")&&p[3].matches("[0-9a-f]{64}")&&seen.add(p[1]))tables.add(new TableEntry(p[1],Long.parseLong(p[2]),p[3]));
    else if(p.length==4&&p[0].equals("seq")&&p[1].matches(NAME)&&p[2].matches("-?[0-9]{1,18}")&&p[3].matches("true|false"))seqs.add(new SeqEntry(p[1],Long.parseLong(p[2]),Boolean.parseBoolean(p[3])));
    else throw new Violation("backup_tampered");
   }
-  if(tables.size()!=data.size())throw new Violation("backup_tampered");
-  for(TableEntry t:tables){
-   byte[] b=data.get(t.table());
-   if(b==null||!hex(sha().digest(b)).equals(t.sha256())||lines(b)!=t.rows())throw new Violation("backup_tampered");
-  }
-  return new Opened(new Manifest(l[0],l[1],tables,seqs),data,digest);
+  return new Manifest(l[0],l[1],tables,seqs);
+ }
+ static String tableOf(ZipEntry e){
+  String n=e.getName();
+  if(!n.startsWith("tables/")||!n.endsWith(".copy"))throw new Violation("backup_tampered");
+  String t=n.substring(7,n.length()-5);
+  if(!t.matches(NAME))throw new Violation("backup_tampered");
+  return t;
+ }
+ /** Bounded read of the manifest entry. */
+ static String manifestText(InputStream zip)throws IOException{
+  byte[] b=zip.readNBytes(MANIFEST_MAX+1);
+  if(b.length>MANIFEST_MAX)throw new Violation("backup_tampered");
+  return new String(b,StandardCharsets.UTF_8);
+ }
+ /**
+  * Digest, then one streamed pass of authenticated decryption that checks every table checksum and row count against the manifest, and the
+  * table entries against the manifest order. Nothing is kept but the manifest. Any difference is backup_tampered.
+  */
+ static Checked check(Path file,String expectedDigest,byte[] key,byte[] aad)throws IOException{
+  String digest=fileDigest(file);
+  if(expectedDigest==null||!digest.equals(expectedDigest.trim()))throw new Violation("backup_tampered");
+  List<TableEntry> seen=new ArrayList<>();String mtext=null;
+  try(ArchiveCipher.Reader in=new ArchiveCipher.Reader(new BufferedInputStream(Files.newInputStream(file)),key,aad)){
+   ZipInputStream z=new ZipInputStream(in);
+   ZipEntry e;byte[] buf=new byte[65536];
+   while((e=z.getNextEntry())!=null){
+    if(mtext!=null)throw new Violation("backup_tampered");                // the manifest is the last entry
+    if(e.getName().equals("manifest.tsv")){mtext=manifestText(z);continue;}
+    String t=tableOf(e);Tally n=new Tally(null);int r;
+    while((r=z.read(buf))>0)n.write(buf,0,r);
+    seen.add(new TableEntry(t,n.lines,n.sha256()));
+   }
+   in.drain();                                                             // authenticates the rest, through the last segment
+  }catch(ZipException ex){throw new Violation("backup_tampered");}
+  if(mtext==null)throw new Violation("backup_tampered");
+  Manifest m=parseManifest(mtext);
+  if(!m.tables().equals(seen))throw new Violation("backup_tampered");
+  return new Checked(m,digest);
  }
  static String targetOf(Map<String,Object> backup){
   String ref=String.valueOf(backup.get("databaseRef"));
@@ -173,15 +198,14 @@ public class LogicalBackupService {
   Path file=cfg.archive(snapshot+".mcbk");
   try{
    if(!Files.exists(file)){
-    byte[] zip;
-    try(Connection c=cfg.reader(t)){
-     try(Statement s=c.createStatement();var rs=s.executeQuery("SELECT rolsuper FROM pg_roles WHERE rolname=current_user")){rs.next();if(rs.getBoolean(1))throw new Violation("backup_reader_not_restricted");}
-     zip=dumpZip(c,t.schema());
-    }
     Files.createDirectories(file.getParent());
     Path tmp=Files.createTempFile(file.getParent(),".part-",".mcbk");
-    Files.write(tmp,encrypt(zip,key,aad(a.facility(),r.keyRef())));
-    Files.move(tmp,file,StandardCopyOption.ATOMIC_MOVE);
+    try(Connection c=cfg.reader(t)){
+     try(Statement s=c.createStatement();var rs=s.executeQuery("SELECT rolsuper FROM pg_roles WHERE rolname=current_user")){rs.next();if(rs.getBoolean(1))throw new Violation("backup_reader_not_restricted");}
+     // Streamed: COPY text -> zip -> segmented AES-256-GCM -> file. A failure leaves only the temporary file, which is removed.
+     dump(c,t.schema(),new ArchiveCipher.Writer(new BufferedOutputStream(Files.newOutputStream(tmp),65536),key,aad(a.facility(),r.keyRef()),random,ArchiveCipher.SEGMENT));
+     Files.move(tmp,file,StandardCopyOption.ATOMIC_MOVE);
+    }finally{Files.deleteIfExists(tmp);}
    }
    long size=Files.size(file);String digest=fileDigest(file);
    Instant finished=db.clock.instant();
@@ -205,7 +229,7 @@ public class LogicalBackupService {
   try{if(present)observed=fileDigest(file);}catch(IOException e){present=false;}
   byte[] key=null;
   try{key=cfg.encryptionKey(a.facility(),keyRef);keyOk=true;}catch(Violation e){keyOk=false;}
-  if(present&&keyOk)try{open(file,recorded,key,aad(a.facility(),keyRef));intact=true;}catch(Violation|IOException e){intact=false;}
+  if(present&&keyOk)try{check(file,recorded,key,aad(a.facility(),keyRef));intact=true;}catch(Violation|IOException e){intact=false;}
   boolean ready;
   String evidence=v==null||v.restoreReadinessEvidence()==null?"":v.restoreReadinessEvidence().strip();
   try{cfg.migrations(t);ready=t.restoreJdbcUrl()!=null&&!t.restoreJdbcUrl().isBlank()&&evidence.length()>=3&&evidence.length()<=160&&evidence.chars().noneMatch(c->c<32);}catch(Violation e){ready=false;}
@@ -298,9 +322,10 @@ public class LogicalBackupService {
    if(!"VERIFIED".equals(b.get("status")))throw new Violation("backup_not_verified");
    Target t=cfg.target(targetOf(b));
    String keyRef=String.valueOf(b.get("keyRef")).trim();
-   Opened o=open(cfg.archive(fileOf(b)),String.valueOf(b.get("digest")),cfg.encryptionKey(a.facility(),keyRef),aad(a.facility(),keyRef));
+   Path file=cfg.archive(fileOf(b));byte[] key=cfg.encryptionKey(a.facility(),keyRef),aad=aad(a.facility(),keyRef);
+   Checked o=check(file,String.valueOf(b.get("digest")),key,aad);
    if(!o.manifest().schema().equals(t.schema()))throw new Violation("restore_target_mismatch");
-   try(Connection target=cfg.restorer(t)){load(target,o,cfg.migrations(t));}
+   try(Connection target=cfg.restorer(t);InputStream archive=new ArchiveCipher.Reader(new BufferedInputStream(Files.newInputStream(file)),key,aad)){load(target,o.manifest(),archive,cfg.migrations(t));}
    long rows=o.manifest().tables().stream().mapToLong(TableEntry::rows).sum();
    db.scoped(a,()->{db.audit(a,cmd,"BACKUP",backupId,"RESTORE","VERIFIED","RESTORED",version,m("target",t.name(),"tables",o.manifest().tables().size(),"rows",rows));return 0;});
    return m("backupId",backupId.toString(),"target",t.name(),"schema",o.manifest().schema(),"tables",o.manifest().tables().size(),"rows",rows,"digest",o.digest());
@@ -311,13 +336,23 @@ public class LogicalBackupService {
   db.scoped(a,()->{db.audit(a,cmd,"BACKUP",backupId,"RESTORE_REFUSED",null,"REFUSED",version,m("reason",reason));return 0;});
  }
 
- /** Parents before children, from the foreign keys of the freshly migrated schema. A cycle is refused rather than guessed. */
- static List<String> loadOrder(Connection c,String schema,List<String> tables)throws SQLException{
+ static Map<String,Set<String>> parents(Connection c,String schema,Collection<String> tables)throws SQLException{
   Map<String,Set<String>> parents=new HashMap<>();
   for(String t:tables)parents.put(t,new HashSet<>());
   try(var ps=c.prepareStatement("SELECT ch.relname,pa.relname FROM pg_constraint k JOIN pg_class ch ON ch.oid=k.conrelid JOIN pg_class pa ON pa.oid=k.confrelid JOIN pg_namespace n ON n.oid=ch.relnamespace WHERE k.contype='f' AND n.nspname=? AND ch.oid<>pa.oid")){
    ps.setString(1,schema);try(var rs=ps.executeQuery()){while(rs.next())if(parents.containsKey(rs.getString(1))&&parents.containsKey(rs.getString(2)))parents.get(rs.getString(1)).add(rs.getString(2));}
   }
+  return parents;
+ }
+ /** True when every table comes after all of its parents in {@code order}. */
+ static boolean parentsFirst(Connection c,String schema,List<String> order)throws SQLException{
+  Map<String,Set<String>> parents=parents(c,schema,order);Set<String> done=new HashSet<>();
+  for(String t:order){if(!done.containsAll(parents.get(t)))return false;done.add(t);}
+  return true;
+ }
+ /** Parents before children, from the foreign keys of the freshly migrated schema. A cycle is refused rather than guessed. */
+ static List<String> loadOrder(Connection c,String schema,List<String> tables)throws SQLException{
+  Map<String,Set<String>> parents=parents(c,schema,tables);
   List<String> out=new ArrayList<>();Set<String> done=new HashSet<>();
   while(out.size()<tables.size()){
    boolean moved=false;
@@ -326,26 +361,46 @@ public class LogicalBackupService {
   }
   return out;
  }
- /** Loads an opened archive into an empty database as its restricted owner. Superuser or BYPASSRLS restore roles are refused. */
- static void load(Connection target,Opened o,List<Path> migrations)throws SQLException,IOException{
-  String schema=o.manifest().schema();
+ /**
+  * Streams a checked archive ({@code archive} is its decrypted zip) into an empty schema as its restricted owner. Superuser or BYPASSRLS
+  * restore roles are refused. An existing schema is refused unless it is the empty, database-owned schema every fresh database has ({@code public}).
+  * Entries load in archive order, which must put every parent before its children in the freshly migrated schema; each entry must be the
+  * manifest's next table, and the loaded rows are hashed again against the manifest before commit.
+  */
+ static void load(Connection target,Manifest manifest,InputStream archive,List<Path> migrations)throws SQLException,IOException{
+  String schema=manifest.schema();
   try(Statement s=target.createStatement()){
    try(var rs=s.executeQuery("SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname=current_user")){rs.next();if(rs.getBoolean(1))throw new Violation("restore_role_not_restricted");}
   }
-  try(var ps=target.prepareStatement("SELECT count(*) FROM pg_namespace WHERE nspname=?")){ps.setString(1,schema);try(var rs=ps.executeQuery()){rs.next();if(rs.getLong(1)!=0)throw new Violation("restore_target_not_empty");}}
+  try(var ps=target.prepareStatement("SELECT count(*) FROM pg_namespace s WHERE s.nspname=? AND (s.nspowner<>'pg_database_owner'::regrole OR EXISTS(SELECT 1 FROM pg_class c WHERE c.relnamespace=s.oid) OR EXISTS(SELECT 1 FROM pg_proc p WHERE p.pronamespace=s.oid) OR EXISTS(SELECT 1 FROM pg_type y WHERE y.typnamespace=s.oid))")){
+   ps.setString(1,schema);
+   try(var rs=ps.executeQuery()){rs.next();if(rs.getLong(1)!=0)throw new Violation("restore_target_not_empty");}
+  }
   boolean ac=target.getAutoCommit();target.setAutoCommit(false);
   try(Statement s=target.createStatement()){
    for(Path p:migrations)s.execute(Files.readString(p).replaceAll("(?m)^\\s*(BEGIN|COMMIT);\\s*$",""));
-   List<String> tables=o.manifest().tables().stream().map(TableEntry::table).toList();
-   if(!names(target,schema,"{r}").equals(tables))throw new Violation("restore_schema_mismatch");
+   List<String> tables=manifest.tables().stream().map(TableEntry::table).toList();
+   if(!names(target,schema,"{r}").equals(tables.stream().sorted().toList()))throw new Violation("restore_schema_mismatch");
+   loadOrder(target,schema,tables);                                       // a foreign key cycle is refused, never guessed
+   if(!parentsFirst(target,schema,tables))throw new Violation("restore_order_mismatch");
    for(String t:tables)s.execute("ALTER TABLE "+q(schema,t)+" NO FORCE ROW LEVEL SECURITY, DISABLE TRIGGER USER");
    CopyManager cm=target.unwrap(PGConnection.class).getCopyAPI();
-   for(String t:loadOrder(target,schema,tables))cm.copyIn("COPY "+q(schema,t)+" FROM STDIN",new ByteArrayInputStream(o.data().get(t)));
-   for(TableEntry t:o.manifest().tables()){
-    byte[] again=copyOut(target,schema,t.table());
-    if(lines(again)!=t.rows()||!hex(sha().digest(again)).equals(t.sha256()))throw new Violation("restore_checksum_mismatch");
+   try{
+    ZipInputStream z=new ZipInputStream(archive);
+    for(String t:tables){
+     ZipEntry e=z.getNextEntry();
+     if(e==null||!tableOf(e).equals(t))throw new Violation("backup_tampered");
+     cm.copyIn("COPY "+q(schema,t)+" FROM STDIN",z);                 // reads to the end of this entry only
+    }
+    ZipEntry e=z.getNextEntry();
+    if(e==null||!e.getName().equals("manifest.tsv")||!parseManifest(manifestText(z)).equals(manifest)||z.getNextEntry()!=null)throw new Violation("backup_tampered");
+    if(archive instanceof ArchiveCipher.Reader r)r.drain();
+   }catch(ZipException ex){throw new Violation("backup_tampered");}
+   for(TableEntry t:manifest.tables()){
+    Tally again=copyOut(target,schema,t.table(),null);
+    if(again.lines!=t.rows()||!again.sha256().equals(t.sha256()))throw new Violation("restore_checksum_mismatch");
    }
-   for(SeqEntry sq:o.manifest().sequences())try(var ps=target.prepareStatement("SELECT setval(?::regclass,?,?)")){ps.setString(1,q(schema,sq.name()));ps.setLong(2,sq.lastValue());ps.setBoolean(3,sq.called());ps.execute();}
+   for(SeqEntry sq:manifest.sequences())try(var ps=target.prepareStatement("SELECT setval(?::regclass,?,?)")){ps.setString(1,q(schema,sq.name()));ps.setLong(2,sq.lastValue());ps.setBoolean(3,sq.called());ps.execute();}
    for(String t:tables)s.execute("ALTER TABLE "+q(schema,t)+" ENABLE TRIGGER USER, FORCE ROW LEVEL SECURITY");
    try(var ps=target.prepareStatement("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=? AND c.relkind='r' AND NOT (c.relrowsecurity AND c.relforcerowsecurity)")){
     ps.setString(1,schema);try(var rs=ps.executeQuery()){rs.next();if(rs.getLong(1)!=0)throw new Violation("restore_rls_missing");}
