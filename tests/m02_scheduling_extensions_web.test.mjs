@@ -8,7 +8,7 @@ const id="0f6b2c3e-1a2b-4c3d-8e4f-5a6b7c8d9e0f";
 const q=s=>new URLSearchParams(s);
 
 test("M02 BFF allowlist covers availability, links, paging, facility zone and recurrence only",()=>{
- for(const r of ["slots","slots/page","appointments/page","appointments/"+id,"resources/"+id+"/availability","appointments/"+id+"/links","facility/settings","roster/shifts"])
+ for(const r of ["slots","slots/page","appointments/page","appointments/"+id,"resources/"+id+"/availability","appointments/"+id+"/links","facility/settings","roster/shifts","appointments/day"])
   assert.ok(policy.allowed("GET",r),"GET "+r);
  for(const r of ["appointments/"+id+"/links","facility/settings","recurrence-rules","appointments/"+id+"/confirm","waitlist/"+id+"/accept"])
   assert.ok(policy.allowed("POST",r),"POST "+r);
@@ -40,6 +40,9 @@ test("M02 BFF query allowlist rejects unknown, repeated and malformed parameters
  assert.equal(policy.scopedQuery("recurrence-rules",q("")),null);
  assert.equal(policy.scopedQuery("roster/shifts",q("resourceId="+id+"&from=2026-12-01T09:00:00Z&to=2026-12-02T09:00:00Z")).get("resourceId"),id);
  assert.equal(policy.scopedQuery("roster/shifts",q("resourceId=nope&from=2026-12-01T09:00:00Z&to=2026-12-02T09:00:00Z")),null);
+ assert.equal(policy.scopedQuery("appointments/day",q("from=2026-12-04T00:00:00Z&to=2026-12-05T00:00:00Z&limit=50")).get("limit"),"50");
+ assert.equal(policy.scopedQuery("appointments/day",q("from=2026-12-04T00:00:00Z")),null,"the day read needs a bounded window");
+ assert.ok(!policy.allowed("POST","appointments/day"),"the day read is read-only");
  assert.ok(!policy.validSegments(["resources",id,"availability","x"]));
  assert.ok(!policy.validSegments(["..","x"]));
 });

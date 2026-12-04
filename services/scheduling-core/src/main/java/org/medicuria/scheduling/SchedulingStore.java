@@ -321,6 +321,33 @@ public class SchedulingStore {
    return out;
   });
  }
+ /**
+  * Appointments whose slot starts inside a bounded window (at most 36 hours), earliest first: the "today's clinic" read of the clinician home.
+  * Read-only, facility scoped like page(); patient linkage only for holders of m02:read_patient. truncated=true when more rows exist than the limit.
+  */
+ public Map<String,Object> day(Actor a,Instant from,Instant to,int limit){
+  a.require("m02:read");
+  if(from==null||to==null||!to.isAfter(from)||java.time.Duration.between(from,to).toHours()>36||limit<1||limit>100)throw new Denied("invalid_window");
+  return scoped(a,()->{
+   var rows=jdbc.queryForList("SELECT p.id,p.status,p.version,p.patient_ref,s.starts_at,s.ends_at,r.resource_code,r.resource_type "+
+    "FROM medicuria_schedule.appointments p JOIN medicuria_schedule.slots s ON s.cell_id=p.cell_id AND s.facility_id=p.facility_id AND s.id=p.slot_id "+
+    "JOIN medicuria_schedule.resources r ON r.cell_id=s.cell_id AND r.facility_id=s.facility_id AND r.id=s.resource_id "+
+    "WHERE p.cell_id=? AND p.facility_id=? AND s.starts_at>=? AND s.starts_at<? ORDER BY s.starts_at,p.id LIMIT ?",
+    a.cell(),a.facility(),java.sql.Timestamp.from(from),java.sql.Timestamp.from(to),limit+1);
+   boolean more=rows.size()>limit;
+   List<Map<String,Object>> items=new ArrayList<>();
+   for(var m:more?rows.subList(0,limit):rows){
+    Map<String,Object> o=new LinkedHashMap<>();
+    o.put("appointmentId",str(m.get("id")));o.put("status",str(m.get("status")));o.put("version",((Number)m.get("version")).longValue());
+    if(a.grants().contains("m02:read_patient"))o.put("patientRef",m.get("patient_ref")==null?null:str(m.get("patient_ref")));
+    o.put("startsAt",((Timestamp)m.get("starts_at")).toInstant().toString());o.put("endsAt",((Timestamp)m.get("ends_at")).toInstant().toString());
+    o.put("resourceCode",str(m.get("resource_code")));o.put("resourceType",str(m.get("resource_type")));
+    items.add(o);
+   }
+   Map<String,Object> out=new LinkedHashMap<>();out.put("items",items);out.put("truncated",more);
+   return out;
+  });
+ }
  /** Binds the appointment once to the encounter created at check-in and/or the originating referral (opaque ids). */
  public Reply link(Actor a,UUID key,UUID id,LinkRequest req){
   a.require("m02:link");

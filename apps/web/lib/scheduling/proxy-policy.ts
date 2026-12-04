@@ -19,7 +19,7 @@ export function validSegments(parts:unknown):parts is string[]{
 export function allowed(method:"GET"|"POST",route:string){
  if(method==="GET"){
   return tables.includes(route)||pageRoute.test(route)||single.test(route)||links.test(route)||availability.test(route)||history.test(route)||
-   route==="facility/settings"||route==="roster/shifts";
+   route==="facility/settings"||route==="roster/shifts"||route==="appointments/day";
  }
  return route==="patient-selection"||route==="patient-proofs"||tables.includes(route)||appointment.test(route)||waitlist.test(route)||slotBlock.test(route)||links.test(route)||
   route==="facility/settings"||route==="recurrence-rules";
@@ -30,15 +30,16 @@ const rules:Record<string,Record<string,(v:string)=>boolean>>={
  list:{limit:limitOk},
  page:{limit:limitOk,after:v=>/^[A-Za-z0-9_-]{20,120}$/.test(v)},
  availability:{from:instantOk,to:instantOk,limit:limitOk},
+ day:{from:instantOk,to:instantOk,limit:limitOk},
  roster:{resourceId:v=>new RegExp("^"+uuid+"$").test(v),from:instantOk,to:instantOk,limit:limitOk},
  history:{limit:limitOk},
  none:{}
 };
-const required:Record<string,string[]>={availability:["from","to"],roster:["resourceId","from","to"]};
+const required:Record<string,string[]>={availability:["from","to"],day:["from","to"],roster:["resourceId","from","to"]};
 /** Returns the sanitised query for a GET route, or null when any parameter is unknown, repeated or malformed. */
 export function scopedQuery(route:string,q:URLSearchParams):URLSearchParams|null{
  const kind=tables.includes(route)?"list":pageRoute.test(route)?"page":availability.test(route)?"availability":
-  route==="roster/shifts"?"roster":history.test(route)?"history":(single.test(route)||links.test(route)||route==="facility/settings")?"none":null;
+  route==="roster/shifts"?"roster":route==="appointments/day"?"day":history.test(route)?"history":(single.test(route)||links.test(route)||route==="facility/settings")?"none":null;
  if(!kind)return null;
  const keys=[...q.keys()];
  if(new Set(keys).size!==keys.length)return null;

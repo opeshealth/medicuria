@@ -258,6 +258,19 @@ paths:
         '401': {description: Authentication required}
         '403': {description: Access denied}
         '422': {description: Invalid window or limit}
+  /api/v1/scheduling/appointments/day:
+    get:
+      operationId: listAppointmentsInWindow
+      description: Read-only. Appointments whose slot starts inside a window of at most 36 hours, earliest first (the clinician home's "today's clinic"). Facility scoped; patientRef only for holders of m02:read_patient; truncated is true when more rows exist than the limit.
+      parameters:
+        - {name: from, in: query, required: true, schema: {type: string, format: date-time}}
+        - {name: to, in: query, required: true, schema: {type: string, format: date-time}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+      responses:
+        '200': {description: "{items:[{appointmentId,status,version,patientRef?,startsAt,endsAt,resourceCode,resourceType}],truncated}"}
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '422': {description: Invalid window or limit}
   /api/v1/scheduling/appointments/{id}/links:
     post:
       operationId: linkAppointmentEncounterReferral
