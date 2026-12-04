@@ -633,6 +633,8 @@ rm -rf "$TMP"
 # Ownership per consumer: services run as uid 10001, the postgres image as uid 999.
 chown -R 10001:10001 "$OUT"
 chown -R 999:999 "$OUT/db" "$OUT/seed"
-chown -R 1000:1000 "$OUT/web" "$OUT/tls-edge" "$OUT/m37-seed" "$OUT/m37-roster-token"
+chown -R 1000:1000 "$OUT/web" "$OUT/tls-edge" "$OUT/m37-seed"
+# m37-roster-token runs as uid 0 with every capability dropped, so it can only read files it owns.
+chown -R 0:0 "$OUT/m37-roster-token"
 touch "$OUT/.done"
 echo "throwaway secrets generated"

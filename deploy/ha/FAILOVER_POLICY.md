@@ -36,3 +36,15 @@ Do not automatically fail back when a former primary returns. Rebuild it as a re
 ## Failure qualification matrix
 
 Test primary power loss, PostgreSQL process death, a running primary isolated from quorum, standby loss, coordination-member loss, storage loss, endpoint failure, OIDC outage, KMS outage and maintenance drain. Repeatedly query both former and new endpoints for writable authority. Prove that a stale replica is refused and that a failed fencing action prevents promotion. Record actual data-loss and outage windows. No zero-data-loss or zero-downtime claim follows from the topology file.
+
+## Automatic failover in the synthetic stack (4 December 2026)
+
+The owner's direction is that a hospital must not depend on a person being present for the platform to come back. The synthetic stack therefore
+carries an opt-in automatic failover set (`deploy/synthetic/compose.ha.yaml`, `MEDICURIA_SYNTHETIC_FAILOVER=1`): two PostgreSQL nodes run by Patroni
+with synchronous replication, one etcd witness, and an HAProxy router that follows the leader. A stopped leader is replaced by the standby without an
+approval step; a returning former leader rejoins as the standby and is never given writes back automatically.
+
+This proves the mechanism on one machine with synthetic data. It is not the qualification this document requires for a site: one witness is not a
+quorum, both nodes share one host and one disk, there is no out-of-band fence, and the failure matrix above has not been run. A site that wants
+unattended failover still needs two database servers, three witnesses on separate machines, and its own measured RPO and RTO; the approval step in
+the controlled sequence above then becomes a site policy choice, recorded with that evidence.

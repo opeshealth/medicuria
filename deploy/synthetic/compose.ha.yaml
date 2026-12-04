@@ -1,0 +1,72 @@
+# SYNTHETIC-DATA TEST STACK ONLY. Database failover overlay: add "-f compose.ha.yaml" after compose.yaml.
+# The single PostgreSQL container becomes a set that survives the loss of its leader without a person:
+#   pg-a, pg-b   two PostgreSQL nodes run by Patroni. One leads; the other is a live copy and takes over by itself.
+#   pg-witness   etcd, the vote that says which node leads, so the two can never both accept writes.
+#   postgres     the router. Services keep using the address "postgres"; it always points at the current leader.
+# On one machine this proves the mechanism only. A hospital puts pg-a and pg-b on two servers and runs three witnesses on separate machines
+# (deploy/ha/FAILOVER_POLICY.md). Timings: FAILOVER_TTL_SECONDS, FAILOVER_MAX_LAG_BYTES, FAILOVER_SYNCHRONOUS (ha/node.sh).
+x-pg-node: &pg-node
+  image: medicuria-synthetic/pg-ha
+  build: { context: ./ha }
+  user: postgres
+  restart: unless-stopped
+  networks: [backend]
+  entrypoint: ["sh", "/ha/node.sh"]
+  stop_grace_period: 40s
+  healthcheck:
+    test: ["CMD", "python3", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8008/health',timeout=2)"]
+    interval: 5s
+    timeout: 4s
+    retries: 40
+  depends_on:
+    secrets-init: { condition: service_completed_successfully }
+    pg-witness: { condition: service_healthy }
+
+services:
+  pg-witness:
+    image: medicuria-synthetic/pg-ha
+    build: { context: ./ha }
+    user: postgres
+    restart: unless-stopped
+    networks: [backend]
+    entrypoint: ["etcd", "--name", "witness", "--data-dir", "/var/lib/witness/data", "--listen-client-urls", "http://0.0.0.0:2379", "--advertise-client-urls", "http://pg-witness:2379"]
+    volumes:
+      - pg-witness-data:/var/lib/witness
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:2379/health',timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  pg-a:
+    <<: *pg-node
+    environment: { NODE: pg-a }
+    volumes:
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: db } }
+      - pg-a-data:/var/lib/postgresql
+
+  pg-b:
+    <<: *pg-node
+    environment: { NODE: pg-b }
+    volumes:
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: db } }
+      - pg-b-data:/var/lib/postgresql
+
+  postgres:
+    image: medicuria-synthetic/pg-ha
+    build: { context: ./ha }
+    entrypoint: ["haproxy"]
+    command: ["-f", "/ha/haproxy.cfg"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+    depends_on:
+      pg-a: { condition: service_healthy }
+      pg-b: { condition: service_healthy }
+
+volumes:
+  pg-witness-data: {}
+  pg-a-data: {}
+  pg-b-data: {}

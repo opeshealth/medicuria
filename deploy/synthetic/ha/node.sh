@@ -1,0 +1,50 @@
+#!/bin/sh
+# One PostgreSQL node of the failover set. Patroni starts PostgreSQL, keeps the standby a live copy of the leader, and promotes the standby by
+# itself when the leader stops answering. A returning former leader rejoins as the standby (pg_rewind); it never takes writes back on its own.
+# Timings and the allowed lag are the values under bootstrap.dcs; change them on a running set with "patronictl edit-config".
+set -eu
+PW=$(cat /run/medicuria/postgres_password)
+REPL=$(printf '%s:replication' "$PW" | sha256sum | cut -c1-48)
+umask 077
+cat > /tmp/patroni.yml <<EOF
+scope: medicuria
+name: $NODE
+restapi:
+  listen: 0.0.0.0:8008
+  connect_address: $NODE:8008
+etcd3:
+  hosts: pg-witness:2379
+bootstrap:
+  dcs:
+    ttl: ${FAILOVER_TTL_SECONDS:-30}
+    loop_wait: 10
+    retry_timeout: 10
+    maximum_lag_on_failover: ${FAILOVER_MAX_LAG_BYTES:-1048576}
+    synchronous_mode: ${FAILOVER_SYNCHRONOUS:-true}
+    postgresql:
+      use_pg_rewind: true
+      parameters:
+        ssl: "on"
+        ssl_cert_file: /run/medicuria/server.crt
+        ssl_key_file: /run/medicuria/server.key
+        wal_level: replica
+        hot_standby: "on"
+        wal_log_hints: "on"
+  initdb:
+    - encoding: UTF8
+    - data-checksums
+postgresql:
+  listen: 0.0.0.0:5432
+  connect_address: $NODE:5432
+  data_dir: /var/lib/postgresql/node
+  bin_dir: /usr/lib/postgresql/18/bin
+  authentication:
+    superuser: { username: postgres, password: "$PW" }
+    replication: { username: replicator, password: "$REPL" }
+    rewind: { username: postgres, password: "$PW" }
+  pg_hba:
+    - local all all trust
+    - host replication replicator all scram-sha-256
+    - host all all all scram-sha-256
+EOF
+exec patroni /tmp/patroni.yml
