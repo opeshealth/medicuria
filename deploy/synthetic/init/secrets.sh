@@ -320,7 +320,7 @@ facilities|SYNTHETIC facilities technician|$FACILITIES|$TENANT|$FACILITY|$CELL|m
 driver|SYNTHETIC transport driver|$DRIVER|$TENANT|$FACILITY|$CELL|medicuria-synthetic-operations=m25:read,m25:track,m25:respond,m25:arrive,m25:complete
 dietitian|SYNTHETIC dietitian|$DIETITIAN|$TENANT|$FACILITY|$CELL|medicuria-synthetic-nutrition=m26:order_read,m26:worklist_read,m26:order_prescribe
 mortuary|SYNTHETIC mortuary attendant|$MORTUARY|$TENANT|$FACILITY|$CELL|medicuria-synthetic-operations=m27:read,m27:identify,m27:store,m27:transfer
-itadmin|SYNTHETIC platform administrator|$ITADMIN|$TENANT|$FACILITY|$CELL|medicuria-synthetic-reliability=m40:health_read,m40:telemetry_read,m40:backup_read,m40:recovery_read,m40:policy_manage
+itadmin|SYNTHETIC platform administrator|$ITADMIN|$TENANT|$FACILITY|$CELL|medicuria-synthetic-reliability=m40:health_read,m40:telemetry_read,m40:backup_read,m40:recovery_read,m40:policy_manage;medicuria-synthetic-operations=m37:inbox
 auditor|SYNTHETIC auditor|$AUDITOR|$TENANT|$FACILITY|$CELL|medicuria-synthetic-audit=m34:read,m34:search,m34:timeline
 patient|SYNTHETIC patient|$PORTALACCT|$TENANT|$FACILITY|$CELL|medicuria-synthetic-portal=patient.self
 offlineoperator|SYNTHETIC M38 mobile device operator|$OFFLINEOP|$TENANT|$FACILITY|$CELL|medicuria-synthetic-offline=m38:device_manage,m38:sync_read,m38:sync_submit
@@ -568,6 +568,7 @@ $DEVTECH|$DEVP
 $DEVAPPROVER|$DEVA
 $BILLINGSVC|m19:read,m19:payer
 $CLINICIAN|m37:inbox
+$ITADMIN|m37:inbox
 $LABALERT|m37:create
 $OHNNOTICE|m37:create
 $M06DEVICES|m36:read
@@ -616,8 +617,8 @@ M02SEED=$(uuid); M37ROSTER=$(uuid); ROUTEPROP_SECRET=$(hex); ROUTEACT_SECRET=$(h
 } >> "$OUT/issuer/service_clients"
 mkdir -p "$OUT/m37-seed" "$OUT/m37-roster-token"
 cp "$TMP/ca.pem" "$OUT/m37-seed/ca.pem"; cp "$TMP/ca.pem" "$OUT/m37-roster-token/ca.pem"
-printf '{"issuer":"%s","cell":"%s","facility":"%s","proposer":{"client":"medicuria-synthetic-seed-routeproposer","secret":"%s","actor":"%s"},"activator":{"client":"medicuria-synthetic-seed-routeactivator","secret":"%s","actor":"%s"},"scheduler":{"client":"medicuria-synthetic-seed-m02","secret":"%s","actor":"%s"},"onDuty":["%s"],"escalation":"%s"}\n' \
-  "$ISSUER" "$CELL" "$FACILITY" "$ROUTEPROP_SECRET" "$ROUTEPROP" "$ROUTEACT_SECRET" "$ROUTEACT" "$M02SEED_SECRET" "$M02SEED" "$M37RECIPIENT" "$M37APPROVER" > "$OUT/m37-seed/seed.json"
+printf '{"issuer":"%s","cell":"%s","facility":"%s","proposer":{"client":"medicuria-synthetic-seed-routeproposer","secret":"%s","actor":"%s"},"activator":{"client":"medicuria-synthetic-seed-routeactivator","secret":"%s","actor":"%s"},"scheduler":{"client":"medicuria-synthetic-seed-m02","secret":"%s","actor":"%s"},"onDuty":["%s"],"escalation":"%s","admins":["%s"]}\n' \
+  "$ISSUER" "$CELL" "$FACILITY" "$ROUTEPROP_SECRET" "$ROUTEPROP" "$ROUTEACT_SECRET" "$ROUTEACT" "$M02SEED_SECRET" "$M02SEED" "$M37RECIPIENT" "$M37APPROVER" "$ITADMIN" > "$OUT/m37-seed/seed.json"
 printf '{"issuer":"%s","facility":"%s","client":"medicuria-synthetic-m37-roster","secret":"%s","audience":"medicuria-synthetic-scheduling"}\n' \
   "$ISSUER" "$FACILITY" "$M37ROSTER_SECRET" > "$OUT/m37-roster-token/client.json"
 

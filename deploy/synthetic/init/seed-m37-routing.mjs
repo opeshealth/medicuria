@@ -90,8 +90,51 @@ export async function seed(cfg,{schedulingBase,operationsBase,now=Date.now(),day
  return {resourceId,shifts,version};
 }
 
+// OHN client certificate notices (programmes-core CertificateAlerts): the role they are addressed to, routed to the demo administrator, and their template.
+export const ADMIN_ROLE="OHN_CONNECTION_ADMIN";
+export const ADMIN_TEMPLATE="OHN_CERTIFICATE_EXPIRY";
+export const ADMIN_RESOURCE_CODE="SYN_OHN_CONNECTION_ADMIN";
+export const ADMIN_TEMPLATES={
+ en:"The OHN connection certificate needs attention ({{reference}}). Open the OHN connection screen.",
+ fr:"Le certificat de la connexion OHN demande votre attention ({{reference}}). Ouvrez l ecran de la connexion OHN."
+};
+/** Same steps as seed(), for the administrator role. Skipped when seed.json names no administrator. */
+export async function seedAdmins(cfg,{schedulingBase,operationsBase,now=Date.now(),days=7,log=console.log}){
+ if(!cfg.admins?.length)return null;
+ const m02=client(schedulingBase+"/api/v1/scheduling",await token(cfg,cfg.scheduler,"medicuria-synthetic-scheduling"));
+ const proposer=client(operationsBase,await token(cfg,cfg.proposer,"medicuria-synthetic-operations"));
+ const activator=client(operationsBase,await token(cfg,cfg.activator,"medicuria-synthetic-operations"));
+ const mapped=expect(await m02("GET","/staff-resources"),[200],"staff map read").items??[];
+ let resourceId=mapped.find(m=>cfg.admins.includes(m.staffRef)&&m.active)?.resourceId;
+ if(!resourceId)resourceId=expect(await m02("POST","/resources",{resourceCode:ADMIN_RESOURCE_CODE,resourceType:"PROVIDER",rosterRequired:true,requiredQualification:null}),[201],"administrator resource").id;
+ for(const staffRef of cfg.admins){
+  const known=mapped.find(m=>m.staffRef===staffRef);
+  if(known&&known.active&&known.resourceId===resourceId)continue;
+  expect(await m02("POST","/staff-resources",{staffRef,resourceId,active:true,expectedVersion:known?known.version:0}),[200,201],"administrator staff map");
+ }
+ const at=new Date(now).toISOString(),soon=new Date(now+1000).toISOString();
+ const current=expect(await m02("GET","/roster/shifts?resourceId="+resourceId+"&from="+encodeURIComponent(at)+"&to="+encodeURIComponent(soon)+"&limit=100"),[200],"administrator roster read").shifts??[];
+ for(const staffRef of cfg.admins){
+  if(current.some(s=>s.staffRef===staffRef))continue;
+  for(const w of shiftWindows(now,days))expect(await m02("POST","/roster/shifts",{resourceId,staffRef,...w,qualifications:[],source:"synthetic-seed",sourceEventId:randomUUID()}),[200,201],"administrator roster shift");
+ }
+ for(const [locale,body] of Object.entries(ADMIN_TEMPLATES)){
+  const {version}=expect(await proposer("POST","/api/v1/operations/connectors/M37/templates",{templateRef:ADMIN_TEMPLATE,locale,body}),[200],"administrator template "+locale);
+  expect(await activator("POST","/api/v1/operations/connectors/M37/templates/activate",{templateRef:ADMIN_TEMPLATE,locale,version}),[204],"administrator template activation "+locale);
+ }
+ const routes=expect(await proposer("GET","/api/v1/operations/connectors/M37/role-routes"),[200],"role routes read");
+ if(!routes.some(r=>r.roleKey===ADMIN_ROLE&&r.status==="ACTIVE"&&r.resourceIds.includes(resourceId))){
+  const {version}=expect(await proposer("POST","/api/v1/operations/connectors/M37/role-routes",
+   {roleKey:ADMIN_ROLE,resourceIds:[resourceId],escalationRef:"staff:"+cfg.escalation,reason:"SYNTHETIC demo administrator for OHN certificate notices"}),[200],"administrator role route proposal");
+  expect(await activator("POST","/api/v1/operations/connectors/M37/role-routes/activate",{roleKey:ADMIN_ROLE,version}),[204],"administrator role route activation");
+ }
+ log("M37 SYNTHETIC role:"+ADMIN_ROLE+" routed to the demo administrator; template "+ADMIN_TEMPLATE+" active (en, fr)");
+ return {resourceId};
+}
+
 if(import.meta.url===`file://${process.argv[1]}`||process.argv[1]?.endsWith("seed-m37-routing.mjs")){
  const cfg=JSON.parse(readFileSync(process.env.MEDICURIA_M37_SEED_FILE??"/run/medicuria/seed.json","utf8"));
  seed(cfg,{schedulingBase:process.env.MEDICURIA_SCHEDULING_API_ORIGIN??"http://scheduling-core:8102",operationsBase:process.env.MEDICURIA_OPS_API_ORIGIN??"http://operations-core:8094"})
+  .then(()=>seedAdmins(cfg,{schedulingBase:process.env.MEDICURIA_SCHEDULING_API_ORIGIN??"http://scheduling-core:8102",operationsBase:process.env.MEDICURIA_OPS_API_ORIGIN??"http://operations-core:8094"}))
   .then(()=>console.log("seeded SYNTHETIC M37 role routing"),e=>{console.error("M37 seed failed: "+e.message);process.exit(1);});
 }
