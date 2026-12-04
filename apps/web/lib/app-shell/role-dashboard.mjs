@@ -19,7 +19,7 @@ export const DASHBOARD_CARDS=Object.freeze([
  {id:"imaging-requests",module:"M12",api:"/api/imaging/proxy/worklists/requests",target:"M12-S01",en:"Imaging requests",fr:"Demandes d’imagerie"},
  {id:"imaging-verification",module:"M12",api:"/api/imaging/proxy/worklists/verification",target:"M12-S01",en:"Reports waiting for verification",fr:"Comptes rendus à valider"},
  {id:"registry-provisional",module:"M01",api:"/api/registry/proxy/provisional-worklist",target:"M01-S01",en:"Provisional identities to resolve",fr:"Identités provisoires à régulariser"},
- {id:"appointments",module:"M02",api:"/api/scheduling/proxy/appointments/page",target:"M02-S01",en:"Appointments (most recently booked)",fr:"Rendez-vous (derniers enregistrés)"},
+ {id:"appointments",module:"M02",api:"/api/scheduling/proxy/appointments/page",today:true,zone:"/api/scheduling/proxy/facility/settings",target:"M02-S01",en:"Today's appointments",fr:"Rendez-vous du jour"},
  {id:"waitlist",module:"M02",api:"/api/scheduling/proxy/waitlist/page",target:"M02-S01",en:"Waiting list",fr:"Liste d’attente"},
  {id:"ward-occupancy",module:"M04",api:"/api/beds/proxy/occupancy",list:"wards",target:"M04-S01",en:"Wards with occupancy",fr:"Services et occupation"},
  {id:"billing-invoices",module:"M19",api:"/api/m19/proxy/invoices",target:"M19-S01",en:"Invoices",fr:"Factures"},
@@ -50,11 +50,43 @@ export const DASHBOARD_CARDS=Object.freeze([
  {id:"programmes-exceptions",module:"probe",api:"/api/programmes/proxy/exceptions?page=0&size=25",urgent:true,target:"/workforce/programmes/exchange",en:"Programme exchange exceptions",fr:"Exceptions d’échange des programmes"},
 ]);
 export const MAX_CARDS=8;
-/** The card's request URL. "today" cards ask the service for the local calendar day (ISO instants, as the route allows). */
-export function cardUrl(card,now=new Date()){
+/** Wall clock of a time zone at one instant, as a UTC-based Date. */
+function clockIn(zone,at){
+ const part={};
+ for(const p of new Intl.DateTimeFormat("en-GB",{timeZone:zone,hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}).formatToParts(at))part[p.type]=Number(p.value);
+ return Date.UTC(part.year,part.month-1,part.day,part.hour,part.minute,part.second);
+}
+/** The instant of local midnight y-m-d in a zone (DST-safe: the offset is re-read at the candidate). */
+function midnightIn(zone,y,m,d){
+ const wall=Date.UTC(y,m,d);let t=wall;
+ for(let i=0;i<3;i++)t=wall-(clockIn(zone,new Date(t))-t);
+ return new Date(t);
+}
+/** [start,end) of the calendar day containing now, in the facility zone. Null when the zone is unknown to this browser. */
+export function dayIn(zone,now=new Date()){
+ try{
+  const c=new Date(clockIn(zone,now));
+  return {start:midnightIn(zone,c.getUTCFullYear(),c.getUTCMonth(),c.getUTCDate()),end:midnightIn(zone,c.getUTCFullYear(),c.getUTCMonth(),c.getUTCDate()+1)};
+ }catch{return null;}
+}
+const iso=d=>d.toISOString().replace(/\.\d{3}Z$/,"Z");
+/**
+ * The card's request URL. "today" cards ask the service for the calendar day (ISO instants, as the route allows).
+ * A card with a zone route counts the facility day (M02-S05 time zone): without that zone it has no URL (null), never the browser's day.
+ */
+export function cardUrl(card,now=new Date(),zone){
  if(!card.today)return card.api;
- const start=new Date(now.getFullYear(),now.getMonth(),now.getDate()),end=new Date(start.getTime()+86400000);
- return card.api+"?from="+encodeURIComponent(start.toISOString().replace(/\.\d{3}Z$/,"Z"))+"&to="+encodeURIComponent(end.toISOString().replace(/\.\d{3}Z$/,"Z"));
+ let start,end;
+ if(card.zone){
+  const day=zone?dayIn(zone,now):null;
+  if(!day)return null;
+  ({start,end}=day);
+ }else{start=new Date(now.getFullYear(),now.getMonth(),now.getDate());end=new Date(start.getTime()+86400000);}
+ return card.api+"?from="+encodeURIComponent(iso(start))+"&to="+encodeURIComponent(iso(end));
+}
+/** The facility time zone from the owner's settings answer ({configured,timeZone}); null when it is not set. */
+export function zoneOf(body){
+ return body&&body.configured===true&&typeof body.timeZone==="string"&&body.timeZone?body.timeZone:null;
 }
 
 const CLINICAL_AREAS=new Set(["M01","M02","M03","M04","M05","M06","M07","M08","M09","M10","M11","M12","M13","M14","M15","M16","M17"]);

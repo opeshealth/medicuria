@@ -2157,6 +2157,38 @@
    "text": "plusDays(1)",
    "category": "protocol_constant",
    "reason": "A date-only payer expiry is valid through that whole day, so it ends at the start of the next day; not a hospital choice"
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(3)",
+   "count": 2,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(60)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
   }
  ]
 }

@@ -129,6 +129,16 @@ test("card endpoints follow the service contracts: list keys, no stray query key
  const iso=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;assert.match(url.searchParams.get("from"),iso);assert.match(url.searchParams.get("to"),iso);
  assert.equal(Date.parse(url.searchParams.get("to"))-Date.parse(url.searchParams.get("from")),86400000);
  assert.equal(dash.cardUrl(by("pharmacy-queue")),"/api/pharmacy/proxy/queue");
+ // Today's appointments count the facility day in the M02 zone, never the browser's; without a zone there is no URL.
+ const appts=by("appointments");assert.equal(appts.en,"Today's appointments");assert.equal(appts.fr,"Rendez-vous du jour");
+ assert.equal(dash.cardUrl(appts,new Date("2026-12-04T23:30:00Z"),null),null);
+ const lagos=new URL(dash.cardUrl(appts,new Date("2026-12-04T23:30:00Z"),"Africa/Douala"),"https://x.invalid");
+ assert.equal(lagos.searchParams.get("from"),"2026-12-04T23:00:00Z","already 5 December in Douala");assert.equal(lagos.searchParams.get("to"),"2026-12-05T23:00:00Z");
+ const ny=new URL(dash.cardUrl(appts,new Date("2026-03-08T12:00:00Z"),"America/New_York"),"https://x.invalid");
+ assert.equal(ny.searchParams.get("from"),"2026-03-08T05:00:00Z");assert.equal(ny.searchParams.get("to"),"2026-03-09T04:00:00Z","a 23-hour DST day");
+ assert.equal(dash.zoneOf({configured:true,timeZone:"Africa/Douala"}),"Africa/Douala");
+ assert.equal(dash.zoneOf({configured:false}),null);assert.equal(dash.zoneOf(null),null);
+ assert.equal(dash.dayIn("Not/AZone"),null);
  for(const [id,m] of [["theatre-today","M14"],["blood-available","M15"],["duty-alerts","M37"]])assert.equal(by(id).module,m);
 });
 test("role home order follows UIUX v1.1: urgent exceptions, quick actions, work lists, then statistics",()=>{

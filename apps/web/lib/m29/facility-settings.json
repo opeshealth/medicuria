@@ -1511,6 +1511,26 @@
   }
  },
  {
+  "key": "m18.facilityTimeZone",
+  "module": "M18",
+  "labelEn": "Patient portal time zone (from M02)",
+  "labelFr": "Fuseau horaire du portail patient (depuis M02)",
+  "type": "string",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "scheduling (M02)",
+  "readApi": "GET /api/v1/scheduling/facility/settings",
+  "writeApi": "POST /api/v1/scheduling/facility/settings",
+  "screenId": "M02-S05",
+  "permission": "m02:facility_settings",
+  "effect": "immediate",
+  "state": "working",
+  "basis": "portal-core reads the M02 zone (cached one minute) and serves it at GET /api/v1/portal/me/time-zone; MEDICURIA_PORTAL_FACILITY_ZONE is only the fallback when M02 is not connected. With neither, patient screens show UTC and say so.",
+  "web": {
+   "read": "/api/scheduling/proxy/facility/settings"
+  }
+ },
+ {
   "key": "m19.currencies",
   "module": "M19",
   "labelEn": "Billing currencies",

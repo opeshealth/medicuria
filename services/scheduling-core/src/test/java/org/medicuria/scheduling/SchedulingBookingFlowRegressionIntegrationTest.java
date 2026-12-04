@@ -165,6 +165,22 @@ class SchedulingBookingFlowRegressionIntegrationTest{
   assertEquals(401,call("GET",B+"/appointments/"+appt,null,null).statusCode());
   assertEquals(404,call("GET",B+"/appointments/not-a-uuid",t("m02:read"),null).statusCode());
   assertEquals(200,call("GET",B+"/appointments/page?limit=5",t("m02:read"),null).statusCode(),"the paging route is not shadowed by the id route");
+  // date-range page: appointments whose slot starts in [from,to), earliest first, with the window total
+  Instant apptStart=Instant.parse((String)plain.get("startsAt"));
+  var inRange=call("GET",B+"/appointments/page?limit=1&from="+apptStart.minusSeconds(60)+"&to="+apptStart.plusSeconds(60),t("m02:read"),null);
+  assertEquals(200,inRange.statusCode(),inRange.body());
+  assertTrue(inRange.body().contains(appt),"the booked appointment is in its own window");
+  assertTrue(inRange.body().contains("\"total\":1"),inRange.body());
+  assertFalse(inRange.body().contains("patient_ref"),"the range keeps the minimum-necessary projection");
+  var outRange=call("GET",B+"/appointments/page?from="+apptStart.plusSeconds(3600)+"&to="+apptStart.plusSeconds(7200),t("m02:read"),null);
+  assertEquals(200,outRange.statusCode());assertTrue(outRange.body().contains("\"total\":0"),outRange.body());assertFalse(outRange.body().contains(appt));
+  var foreignRange=call("GET",B+"/appointments/page?from="+apptStart.minusSeconds(60)+"&to="+apptStart.plusSeconds(60),token(OTHER_CELL,OTHER_FAC,"m02:read"),null);
+  assertEquals(200,foreignRange.statusCode());assertTrue(foreignRange.body().contains("\"total\":0"),"another cell sees none");assertFalse(foreignRange.body().contains(appt));
+  assertEquals(422,call("GET",B+"/appointments/page?from="+apptStart+"&to="+apptStart.minusSeconds(1),t("m02:read"),null).statusCode(),"an inverted window is refused");
+  assertEquals(422,call("GET",B+"/appointments/page?from="+apptStart+"&to="+apptStart.plusSeconds(40L*86400),t("m02:read"),null).statusCode(),"a window over 31 days is refused");
+  assertEquals(422,call("GET",B+"/appointments/page?from="+apptStart,t("m02:read"),null).statusCode(),"from needs to");
+  assertEquals(422,call("GET",B+"/slots/page?from="+apptStart+"&to="+apptStart.plusSeconds(60),t("m02:read"),null).statusCode(),"only appointments take a range");
+  assertEquals(403,call("GET",B+"/appointments/page?from="+apptStart+"&to="+apptStart.plusSeconds(60),t("m02:book"),null).statusCode());
 
   // lifecycle with the guarded transitions
   assertEquals(409,call("POST",B+"/appointments/"+appt+"/arrive",t("m02:arrive"),"{\"expectedVersion\":1}").statusCode(),"cannot arrive before confirmation");

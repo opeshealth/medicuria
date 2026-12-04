@@ -271,6 +271,48 @@ public class SchedulingStore {
  }
 
  /**
+  * Appointments whose slot starts inside [from,to) (at most 31 days), earliest first, with the scoped total of the whole window.
+  * Keyset cursor on (slot start, id); the same minimum-necessary projection as page(). Only appointments take a date range.
+  */
+ public Map<String,Object> appointmentRange(Actor a,String table,Instant from,Instant to,int limit,String cursor){
+  a.require("m02:read");
+  if(!"appointments".equals(table))throw new Denied("invalid_collection");
+  if(limit<1||limit>100)throw new Denied("invalid_collection");
+  if(from==null||to==null||!to.isAfter(from)||java.time.Duration.between(from,to).toDays()>31)throw new Denied("invalid_window");
+  final Timestamp after;final UUID afterId;
+  if(cursor==null||cursor.isEmpty()){after=null;afterId=null;}
+  else{
+   if(!cursor.matches("[A-Za-z0-9_-]{20,120}"))throw new Denied("invalid_cursor");
+   try{
+    String[] parts=new String(Base64.getUrlDecoder().decode(cursor),java.nio.charset.StandardCharsets.UTF_8).split("[|]");
+    if(parts.length!=3||!parts[0].equals("appointments-range"))throw new Denied("invalid_cursor");
+    after=Timestamp.from(Instant.parse(parts[1]));afterId=UUID.fromString(parts[2]);
+   }catch(IllegalArgumentException|java.time.format.DateTimeParseException e){throw new Denied("invalid_cursor");}
+  }
+  Timestamp f=Timestamp.from(from),t=Timestamp.from(to);
+  String base="FROM medicuria_schedule.appointments p JOIN medicuria_schedule.slots s ON s.cell_id=p.cell_id AND s.facility_id=p.facility_id AND s.id=p.slot_id "+
+   "WHERE p.cell_id=? AND p.facility_id=? AND s.starts_at>=? AND s.starts_at<? ";
+  return scoped(a,()->{
+   Long total=jdbc.queryForObject("SELECT count(*) "+base,Long.class,a.cell(),a.facility(),f,t);
+   List<Map<String,Object>> rows=after==null
+    ?jdbc.queryForList("SELECT p.*,s.starts_at,s.ends_at "+base+"ORDER BY s.starts_at,p.id LIMIT ?",a.cell(),a.facility(),f,t,limit+1)
+    :jdbc.queryForList("SELECT p.*,s.starts_at,s.ends_at "+base+"AND (s.starts_at>? OR (s.starts_at=? AND p.id>?)) ORDER BY s.starts_at,p.id LIMIT ?",
+      a.cell(),a.facility(),f,t,after,after,afterId,limit+1);
+   boolean more=rows.size()>limit;
+   List<Map<String,Object>> items=more?new ArrayList<>(rows.subList(0,limit)):rows;
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("items",project(a,items));
+   out.put("total",total==null?0L:total);
+   if(more){
+    var last=items.get(items.size()-1);
+    String raw="appointments-range|"+((Timestamp)last.get("starts_at")).toInstant()+"|"+last.get("id");
+    out.put("nextCursor",Base64.getUrlEncoder().withoutPadding().encodeToString(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+   }
+   return out;
+  });
+ }
+
+ /**
   * Single-appointment read (additive, read-only, no row lock). Out-of-scope and unknown ids are indistinguishable (not_found), so it is not an existence oracle.
   * Patient linkage is returned only to holders of m02:read_patient. Carries no clinical data; whether the appointment is still usable is the caller's decision from status.
   */

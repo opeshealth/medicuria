@@ -5,7 +5,7 @@ import {AlertTriangle,ArrowRight,CircleCheck,CloudOff,LayoutGrid,LoaderCircle,Lo
 import {MODULE_ICONS} from "./module-icons.mjs";
 import catalog from "../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../lib/app-shell/navigation-intent";
-import {cardPhase,cardUrl,selectCards,DASHBOARD_TEXT,type CardPhase,type DashboardCard} from "../../lib/app-shell/role-dashboard.mjs";
+import {cardPhase,cardUrl,selectCards,zoneOf,DASHBOARD_TEXT,type CardPhase,type DashboardCard} from "../../lib/app-shell/role-dashboard.mjs";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
 import styles from "./workspace-home.module.css";
 import {DiagnosticsDashboard} from "../dashboards/diagnostics/DiagnosticsDashboard";
@@ -20,7 +20,16 @@ const targetOf=(card:DashboardCard)=>card.target.startsWith("/")?card.target:rou
 export async function readCard(card:DashboardCard,signal:AbortSignal):Promise<CardPhase>{
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {phase:"unavailable"};
  try{
-  const res=await fetch(cardUrl(card),{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",signal});
+  let zone:string|null=null;
+  if(card.zone){
+   // The facility day comes from the M02 time zone setting; without it the count is not shown (never the browser's day).
+   const z=await fetch(card.zone,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",signal});
+   if(!z.ok)return cardPhase(z.status,null,card.list);
+   try{zone=zoneOf(await z.json());}catch{return {phase:"unavailable"};}
+  }
+  const url=cardUrl(card,new Date(),zone);
+  if(!url)return {phase:"unavailable"};
+  const res=await fetch(url,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",signal});
   let body:unknown=null;
   if(res.ok){try{body=await res.json();}catch{return {phase:"unavailable"};}}
   return cardPhase(res.status,body,card.list);
