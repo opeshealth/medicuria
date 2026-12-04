@@ -1,7 +1,8 @@
 "use client";
 import {useEffect,useState} from "react";
 import Link from "next/link";
-import {AlertTriangle,ArrowRight,RefreshCw} from "lucide-react";
+import {AlertTriangle,ArrowRight,CircleCheck,CloudOff,LayoutGrid,LoaderCircle,Lock,LogIn,RefreshCw} from "lucide-react";
+import {MODULE_ICONS} from "./module-icons.mjs";
 import catalog from "../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../lib/app-shell/navigation-intent";
 import {cardPhase,cardUrl,selectCards,DASHBOARD_TEXT,type CardPhase,type DashboardCard} from "../../lib/app-shell/role-dashboard.mjs";
@@ -24,16 +25,21 @@ export async function readCard(card:DashboardCard,signal:AbortSignal):Promise<Ca
  }catch{return {phase:"unavailable"};}
 }
 
+/** One icon per non-count state, so a state never relies on colour alone. */
+const STATE_ICONS:Partial<Record<Loaded["phase"],typeof LayoutGrid>>={loading:LoaderCircle,empty:CircleCheck,unavailable:CloudOff,denied:Lock,login:LogIn};
+
 export function RoleDashboardCards({cards,lang,loaded}:{cards:DashboardCard[];lang:Lang;loaded:Record<string,Loaded>}){
  const t=DASHBOARD_TEXT[lang];
  return <ul className={styles.dashGrid}>{cards.map(card=>{
   const state=loaded[card.id]??{phase:"loading"},target=targetOf(card);
   if(card.module==="probe"&&state.phase!=="ready"&&state.phase!=="empty")return null;
   const alert=!!card.urgent&&state.phase==="ready";
+  const Icon=alert?AlertTriangle:(MODULE_ICONS as Record<string,typeof LayoutGrid>)[card.module]??LayoutGrid;
+  const StateIcon=STATE_ICONS[state.phase];
   return <li key={card.id} className={styles.dashCard} data-dashboard-card={card.id} data-phase={state.phase} data-alert={alert||undefined}>
-   <h3>{alert&&<AlertTriangle aria-hidden="true"/>}{card[lang]}</h3>
+   <h3><Icon aria-hidden="true"/>{card[lang]}</h3>
    {state.phase==="ready"?<p className={styles.dashCount}><strong>{state.more?t.more+" ":""}{state.count}</strong>{alert&&<span className={styles.dashAlert}>{t.alert}</span>}</p>
-    :<p role="status" className={styles.dashState}>{state.phase==="loading"?t.loading:t[state.phase]}</p>}
+    :<p role="status" className={styles.dashState}>{StateIcon&&<StateIcon aria-hidden="true"/>}<span>{state.phase==="loading"?t.loading:t[state.phase]}</span></p>}
    {target&&state.phase!=="denied"&&<Link className={styles.overviewLink} href={target} onClick={event=>workspaceNavigationIntent(event,target)}>{t.open}<ArrowRight aria-hidden="true"/></Link>}
   </li>;})}</ul>;
 }
@@ -61,7 +67,7 @@ export function RoleAlerts({data,lang}:{data:RoleDashboardData;lang:Lang}){
  if(!shown.length&&!down)return null;
  return <section className={styles.dashboard} aria-labelledby="role-alerts" data-role-alerts>
   <div className={styles.overviewHeading}><h2 id="role-alerts">{t.alerts}</h2><button type="button" onClick={data.refresh}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>
-  {down>0&&<p role="status" className={styles.dashState} data-service-status>{t.service.replace("{n}",String(down))}</p>}
+  {down>0&&<p role="status" className={styles.dashNotice} data-service-status>{t.service.replace("{n}",String(down))}</p>}
   {shown.length>0&&<RoleDashboardCards cards={cards} lang={lang} loaded={data.loaded}/>}
  </section>;
 }
