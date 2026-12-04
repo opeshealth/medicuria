@@ -38,6 +38,7 @@ export const DASHBOARD_CARDS=Object.freeze([
  {id:"transport",module:"M25",api:"/api/operations/proxy/M25/items",target:"M25-S01",en:"Transport requests",fr:"Demandes de transport"},
  {id:"nutrition-worklist",module:"M26",api:"/api/nutrition/proxy/worklist",target:"M26-S01",en:"Diet orders to prepare",fr:"Régimes à préparer"},
  {id:"mortuary-cases",module:"M27",api:"/api/operations/proxy/M27/cases",target:"M27-S01",en:"Mortuary cases",fr:"Dossiers de la morgue"},
+ {id:"org-changes",module:"M29",api:"/api/operations/proxy/M29/items",target:"M29-S01",en:"Facility structure and settings changes",fr:"Modifications de la structure et des paramètres"},
  {id:"notifications",module:"M37",api:"/api/operations/proxy/connectors/M37/queue",target:"M37-S01",en:"Notifications to deliver",fr:"Notifications à transmettre"},
  {id:"audit-exports",module:"M34",api:"/api/audit/proxy/exports",target:"M34-S01",en:"Audit exports to review",fr:"Exports d’audit à examiner"},
  {id:"audit-retention",module:"M34",api:"/api/audit/proxy/retention/reviews",target:"M34-S01",en:"Retention reviews",fr:"Revues de conservation"},

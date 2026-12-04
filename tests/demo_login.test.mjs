@@ -49,7 +49,7 @@ test("server routes re-check the gate and demo sign-in is POST, same-origin",()=
  assert.match(read("apps/web/app/login/page.tsx"),/const demo=demoLoginEnabled\(process\.env\)/);
 });
 test("the requested role cards exist, each mapped to one distinct seeded persona",()=>{
- assert.deepEqual(DEMO_ROLES.map(r=>r.id),["doctor","nurse","patient","pharmacist","lab-technician","radiographer","receptionist","ward-manager","accountant","hr-manager","procurement","stores","facilities","driver","dietitian","mortuary","it-admin","auditor","programmes-coverage","programmes-finance"]);
+ assert.deepEqual(DEMO_ROLES.map(r=>r.id),["doctor","nurse","patient","pharmacist","lab-technician","radiographer","radiologist","receptionist","ward-manager","accountant","hr-manager","procurement","stores","facilities","driver","dietitian","mortuary","facility-admin","facility-approver","it-admin","auditor","programmes-coverage","programmes-finance"]);
  assert.equal(new Set(DEMO_ROLES.map(r=>r.persona)).size,DEMO_ROLES.length);
  for(const r of DEMO_ROLES){
   assert.ok(personas.has(r.persona),r.persona);

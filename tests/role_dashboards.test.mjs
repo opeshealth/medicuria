@@ -30,7 +30,7 @@ function load(relative){
 }
 const {RoleDashboard,RoleDashboardCards}=load("apps/web/components/app-shell/RoleDashboard.tsx");
 // Each demo staff role and the modules its seeded persona can open (the server derives these statuses from grants).
-const ROLE_MODULES={doctor:["M05","M01","M11","M02"],nurse:["M10","M09","M11"],pharmacist:["M13"],"lab-technician":["M11"],radiographer:["M12"],receptionist:["M01","M02"],
+const ROLE_MODULES={doctor:["M05","M01","M11","M02"],nurse:["M10","M09","M11"],pharmacist:["M13"],"lab-technician":["M11"],radiographer:["M12"],radiologist:["M12"],"facility-admin":["M29"],"facility-approver":["M29"],receptionist:["M01","M02"],
  "ward-manager":["M04","M10"],accountant:["M19","M20"],"hr-manager":["M24"],procurement:["M21"],stores:["M22"],facilities:["M23"],driver:["M25"],dietitian:["M26"],mortuary:["M27"],"it-admin":["M40"],auditor:["M34"],"programmes-coverage":[],"programmes-finance":[]};
 const area=role=>new URL(DEMO_ROLES.find(r=>r.id===role).home,"https://x.invalid").searchParams.get("area");
 

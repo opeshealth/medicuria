@@ -4,7 +4,7 @@ import {DEMO_ROLES,demoLoginEnabled} from "../../lib/demo-login.mjs";
 import {opsConfig,opsDiscovery} from "../../lib/operations-auth";
 import {requestLanguage} from "../../lib/app-shell/request-language";
 import {LoginLanguagePreference} from "./LoginLanguagePreference";
-import {Ambulance,Archive,ArrowRight,BedDouble,Boxes,BriefcaseBusiness,ChevronDown,ClipboardCheck,FlaskConical,HandCoins,HeartHandshake,History,Pill,ScanLine,Settings,ShoppingCart,Stethoscope,UserRound,Users,Utensils,Wallet,Wrench,type LucideIcon} from "lucide-react";
+import {Ambulance,Archive,ArrowRight,BedDouble,Boxes,BriefcaseBusiness,ChevronDown,ClipboardCheck,FlaskConical,HandCoins,HeartHandshake,History,Pill,ScanLine,Settings,Building2,ShieldCheck,FileScan,ShoppingCart,Stethoscope,UserRound,Users,Utensils,Wallet,Wrench,type LucideIcon} from "lucide-react";
 import styles from "./login.module.css";
 
 export const dynamic="force-dynamic";
@@ -20,7 +20,7 @@ const TEXT={
 const FEATURED=["doctor","nurse","pharmacist","lab-technician","accountant","it-admin"];
 const ICONS:Record<string,LucideIcon>={
  doctor:Stethoscope,nurse:ClipboardCheck,patient:UserRound,pharmacist:Pill,"lab-technician":FlaskConical,
- radiographer:ScanLine,receptionist:Users,"ward-manager":BedDouble,accountant:Wallet,"hr-manager":BriefcaseBusiness,
+ radiographer:ScanLine,radiologist:FileScan,"facility-admin":Building2,"facility-approver":ShieldCheck,receptionist:Users,"ward-manager":BedDouble,accountant:Wallet,"hr-manager":BriefcaseBusiness,
  procurement:ShoppingCart,stores:Boxes,facilities:Wrench,driver:Ambulance,dietitian:Utensils,
  mortuary:Archive,"it-admin":Settings,auditor:History,
  "programmes-coverage":HeartHandshake,"programmes-finance":HandCoins
