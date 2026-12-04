@@ -15,3 +15,6 @@ __pycache__/
 *.py[cod]
 *.tsbuildinfo
 apps/web/next-env.d.ts
+
+# Reports from tools/local_ci.py
+.local-ci/

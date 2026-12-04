@@ -61,6 +61,7 @@ jobs:
           set -e
           for f in             appointment_migration_gate_test.py \
             migration_inventory_gate_test.py \
+            test_local_ci.py \
             test_locked_mobile_shells.py \
             test_loopback_http_contract.py \
             test_m01_attributes_contract.py \
