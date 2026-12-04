@@ -153,6 +153,18 @@ class LogicalBackupRestorePgTest {
   try(var l=Files.list(archive)){assertEquals(files,l.count(),"a refused create writes nothing");}
  }
 
+ @Test void anotherFacilityReusingTheIdempotencyKeyGetsItsOwnArchive()throws Exception{
+  seed();
+  byte[] key=new byte[32];new SecureRandom().nextBytes(key);
+  Files.writeString(secrets.resolve(otherFacility+".k1"),Base64.getEncoder().encodeToString(key));
+  Actor elsewhere=actor(cell,otherFacility,Perm.BACKUP_CREATE,Perm.BACKUP_READ);
+  UUID cmd=k();
+  Map<String,Object> mine=body(lb.create(ops,cmd,new CreateRequest("reliability","k1")));
+  Map<String,Object> theirs=body(lb.create(elsewhere,cmd,new CreateRequest("reliability","k1")));
+  assertNotEquals(mine.get("objectRefs"),theirs.get("objectRefs"),"one facility never adopts another facility's archive");
+  assertNotEquals(mine.get("digest"),theirs.get("digest"));
+ }
+
  @Test void artifactVerificationRecomputesDigestKeyAndChecksums()throws Exception{
   seed();
   UUID good=verified("reliability");
