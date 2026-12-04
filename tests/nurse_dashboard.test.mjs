@@ -1,0 +1,178 @@
+// Nursing role home: pure data rules (lib/dashboards/nurse.mjs) and a server render of the component.
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync,existsSync,statSync} from "node:fs";
+import path from "node:path";
+import {createRequire} from "node:module";
+import {fileURLToPath,pathToFileURL} from "node:url";
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
+const appRequire=createRequire(path.join(root,"apps/web/package.json"));
+const React=appRequire("react"),{renderToStaticMarkup}=appRequire("react-dom/server"),ts=appRequire("typescript");
+const nurse=await import(pathToFileURL(path.join(root,"apps/web/lib/dashboards/nurse.mjs")).href);
+const catalog=JSON.parse(readFileSync(path.join(root,"apps/web/lib/app-shell/catalog.json"),"utf8"));
+const screens=new Set(catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens.map(s=>s.id))));
+const {DEMO_ROLES}=await import(pathToFileURL(path.join(root,"apps/web/lib/demo-login.mjs")).href);
+const modules=new Set(catalog.groups.flatMap(g=>g.modules.map(m=>m.id)));
+
+const cache=new Map();
+function resolveLocal(from,name){
+ const t=path.resolve(path.dirname(from),name);
+ for(const c of [t+".ts",t+".tsx",path.join(t,"index.ts")])if(existsSync(c)&&statSync(c).isFile())return c;
+ return null;
+}
+function load(file){
+ if(cache.has(file))return cache.get(file).exports;
+ const module={exports:{}};cache.set(file,module);
+ const out=ts.transpileModule(readFileSync(file,"utf8"),{fileName:file,compilerOptions:{esModuleInterop:true,jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const from=createRequire(file);
+ new Function("require","module","exports",out)(name=>{
+  if(name==="react"||name.startsWith("react/"))return appRequire(name);
+  if(name==="next/link")return {__esModule:true,default:({children,...p})=>React.createElement("a",p,children)};
+  if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
+  if(name.endsWith("dashboards/nurse.mjs"))return nurse;
+  if(name.includes("facility-profile"))return {useFacilityProfile(){},showTime:v=>"04/12/2026 "+String(v).slice(11,16)};
+  if(name.includes("navigation-intent"))return {workspaceNavigationIntent(){}};
+  if(name.startsWith(".")){const r=resolveLocal(file,name);if(r)return load(r);}
+  return from(name);
+ },module,module.exports);return module.exports;
+}
+const {NurseDashboard}=load(path.join(root,"apps/web/components/dashboards/nurse/NurseDashboard.tsx"));
+
+const W1="11111111-1111-4111-8111-111111111111",P1="aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",P2="bbbbbbbb-cccc-4ddd-8eee-ffffffffffff";
+const B1="22222222-2222-4222-8222-222222222222",B2="33333333-3333-4333-8333-333333333333",B3="44444444-4444-4444-8444-444444444444";
+const T1="55555555-5555-4555-8555-555555555555",T2="66666666-6666-4666-8666-666666666666",D1="77777777-7777-4777-8777-777777777777";
+const now=new Date(2026,11,4,10,0,0);
+const at=(h,m=0)=>new Date(2026,11,4,h,m).toISOString();
+
+test("nursing roles and work areas choose this home; the ward manager gets the charge view",()=>{
+ for(const a of ["M10","M09","M06","M04"])assert.ok(nurse.isNursingArea(a),a);
+ for(const a of [undefined,"M05","M11","M13","programmes"])assert.equal(nurse.isNursingArea(a),false,String(a));
+ assert.ok(nurse.isChargeView("M04"));assert.equal(nurse.isChargeView("M10"),false);
+ assert.ok(nurse.sourcesFor("M04").includes("rosters")&&nurse.sourcesFor("M04").includes("census"));
+ assert.ok(!nurse.sourcesFor("M10").includes("rosters"));
+ assert.ok(nurse.isNursingArea(new URL(DEMO_ROLES.find(r=>r.id==="nurse").home,"https://x.invalid").searchParams.get("area")));
+ assert.ok(nurse.isChargeView(new URL(DEMO_ROLES.find(r=>r.id==="ward-manager").home,"https://x.invalid").searchParams.get("area")));
+});
+
+test("every source is an allow-listed BFF list route gated by a real module, and every link is a canonical screen",()=>{
+ for(const [k,s] of Object.entries(nurse.SOURCES)){
+  assert.ok(modules.has(s.module),k);
+  assert.match(s.url,/^\/api\/(?:beds|nursing|dose-administration|hr|operations)\/proxy\/|^\/api\/clinical\/observation-governance\/alerts\?/,k);
+ }
+ for(const id of Object.values(nurse.SCREENS))assert.ok(screens.has(id),id);
+ assert.equal(nurse.screenRoute("M09-S01"),"/workforce/clinical/M09-S01");
+ assert.equal(nurse.boardUrl(W1),"/api/beds/proxy/board/"+W1);assert.equal(nurse.boardUrl("../x"),null);
+ assert.equal(nurse.wardTasksUrl(W1),"/api/nursing/proxy/wards/"+W1+"/tasks?limit=100");
+ assert.equal(nurse.allergyUrl(P1),"/api/allergies/proxy/summary/"+P1);assert.equal(nurse.allergyUrl("x"),null);
+ assert.ok(nurse.mayRead({M09:"available"},"doses"));assert.ok(nurse.mayRead({M09:"check"},"doses"));
+ for(const s of [undefined,"role","off","setup"])assert.equal(nurse.mayRead({M09:s},"doses"),false);
+});
+
+test("the BFF allow-lists accept every URL this home reads",()=>{
+ const src=readFileSync(path.join(root,"apps/web/lib/nursing/proxy-policy.ts"),"utf8");
+ for(const r of ["my-tasks","tasks-to-verify","my-handovers","wards/\"+U+\"/tasks"])assert.ok(src.includes(r),r);
+ const bedSrc=readFileSync(path.join(root,"apps/web/lib/beds/proxy-policy.ts"),"utf8");
+ for(const r of ["occupancy","census","throughput","encounter-worklist","board"])assert.ok(bedSrc.includes(r),r);
+ assert.ok(readFileSync(path.join(root,"apps/web/lib/hr/proxy-policy.ts"),"utf8").includes('"rosters", `rosters/${uuid}`'));
+ assert.ok(readFileSync(path.join(root,"apps/web/lib/allergies/allergy-bff.mjs"),"utf8").includes('summary:{method:"GET"'));
+ assert.ok(readFileSync(path.join(root,"apps/web/lib/dose-administration/dose-administration-bff.mjs"),"utf8").includes("worklist:{method:\"GET\""));
+});
+
+test("only a successful recognisable read may be empty; the module gate is not 'nothing waiting'",()=>{
+ const p=nurse.parserFor("doses");
+ assert.deepEqual(nurse.readPhase(200,{items:[],total:0},p),{phase:"empty",rows:[],total:0});
+ const r=nurse.readPhase(200,{items:[{doseId:D1,patientId:P1,medicationDisplay:"Paracetamol",scheduledAt:at(9),overdue:true}],total:3,overdue:2},p);
+ assert.equal(r.phase,"ready");assert.equal(r.more,true);assert.equal(r.total,3);assert.equal(r.overdue,2);
+ assert.equal(nurse.readPhase(200,{unexpected:[]},p).phase,"unavailable");
+ assert.equal(nurse.readPhase(200,null,p).phase,"unavailable");
+ assert.equal(nurse.readPhase(401,null,p).phase,"login");
+ for(const s of [403,404])assert.equal(nurse.readPhase(s,null,p).phase,"denied");
+ assert.equal(nurse.readPhase(503,{status:503,code:"module_not_authorized"},p).phase,"off");
+ assert.equal(nurse.readPhase(503,{error:"module_not_authorized"},p).phase,"off");
+ for(const s of [0,400,500,502,503])assert.equal(nurse.readPhase(s,{},p).phase,"unavailable");
+});
+
+test("parsers keep only well-formed rows and never invent fields",()=>{
+ const tasks=nurse.parserFor("myTasks")({tasks:[{taskId:T1,patientId:P1,encounterId:B1,description:"Wound dressing",priority:"URGENT",dueAt:at(9),overdue:true,critical:true},{taskId:"bad"}],nextAfter:T1});
+ assert.equal(tasks.length,1);assert.equal(tasks[0].overdue,true);assert.equal(tasks[0].description,"Wound dressing");
+ const duty=nurse.parserFor("duty")([{item_id:"n1",title:"Critical potassium",severity:"HIGH",state:"ESCALATED",local_escalated_at:at(9),created_at:at(9)},{state:"QUEUED"}]);
+ assert.equal(duty.length,1);assert.equal(duty[0].escalated,true);
+ const allergy=nurse.parserFor("allergy");
+ assert.deepEqual(allergy({assessmentState:"HAS_ALLERGIES",entries:[{criticality:"high",substance:{display:"Penicillin"}}]}),[{state:"HAS_ALLERGIES",substances:["Penicillin"],high:true}]);
+ assert.equal(allergy({assessmentState:"MAYBE"}),null,"an unknown state is unavailable, never 'no allergies'");
+ assert.equal(nurse.parserFor("occupancy")({wards:[{wardId:W1,ward:"W1",name:"Medical",bedsInService:10,occupied:7,free:3}]})[0].free,3);
+});
+
+test("the ward board joins tasks, doses, alerts and allergies by patient and flags rows needing action",()=>{
+ const beds=[{bedId:B1,bed:"A1",status:"IN_SERVICE",patientId:P1,encounterId:B3,assignedAt:at(8)},{bedId:B2,bed:"A2",status:"IN_SERVICE",patientId:P2,encounterId:B3,assignedAt:at(7)},{bedId:B3,bed:"A3",status:"OUT_OF_SERVICE",patientId:null,encounterId:null,assignedAt:null}];
+ const tasks=[{taskId:T1,patientId:P1,overdue:true},{taskId:T2,patientId:P1,overdue:false}];
+ const doses=[{doseId:D1,patientId:P2,overdue:false}];
+ const allergies=new Map([[P1,{phase:"ready",rows:[{state:"HAS_ALLERGIES",substances:["Latex"],high:false}]}],[P2,{phase:"denied"}]]);
+ const rows=nurse.buildBoard(beds,{tasks,doses,observations:[],allergies});
+ assert.equal(rows[0].tasksOverdue,1);assert.equal(rows[0].tasksOpen,2);assert.equal(rows[0].allergy.state,"HAS_ALLERGIES");
+ assert.ok(nurse.needsAttention(rows[0]));assert.equal(nurse.needsAttention(rows[1]),false);
+ assert.equal(rows[1].dosesDue,1);assert.equal(rows[1].allergy.phase,"denied");
+ assert.equal(rows[2].occupied,false);assert.equal(rows[2].allergy,null);
+ const unread=nurse.buildBoard(beds,{});
+ assert.equal(unread[0].tasksOpen,null,"an unread source is a dash, not zero");assert.equal(unread[0].allergy.phase,"unread");
+});
+
+test("urgent figures come only from successful reads",()=>{
+ const loaded={doses:{phase:"ready",rows:[{overdue:true}],overdue:4,more:true},myTasks:{phase:"empty",rows:[]},wardTasks:{phase:"ready",rows:[{taskId:T1,overdue:true}]},
+  observations:{phase:"unavailable"},duty:{phase:"ready",rows:[{state:"ACKNOWLEDGED"},{state:"QUEUED"}]}};
+ const f=Object.fromEntries(nurse.urgentFigures(loaded).map(x=>[x.key,x]));
+ assert.equal(f.doses.count,4,"the service's overdue count across all pages");
+ assert.equal(f.myTasks.count,1,"ward tasks join my own");
+ assert.equal(f.observations.count,undefined);assert.equal(f.observations.phase,"unavailable");
+ assert.equal(f.duty.count,1,"acknowledged alerts are not waiting");
+ assert.equal(f.handovers.phase,"loading");
+});
+
+test("times, ADT today and staffing are derived from the rows, in EN and FR",()=>{
+ assert.equal(nurse.dueText(at(9,35),"en",now,true),"overdue 25 min");
+ assert.equal(nurse.dueText(at(11,5),"en",now,false),"due in 1 h 5 min");
+ assert.equal(nurse.dueText(at(11,5),"fr",now,false),"dans 1 h 05");
+ assert.equal(nurse.dueText(null,"fr",now),"sans heure");
+ assert.equal(nurse.patientRef(P1),"AAAA-AAAA");assert.equal(nurse.patientRef(null),"—");
+ const enc=[{encounterId:T1,patientId:P1,stage:"ACTIVE",startedAt:at(8),updatedAt:at(8)},{encounterId:T2,patientId:P2,stage:"DISCHARGE_PLANNED",startedAt:new Date(2026,11,1).toISOString(),updatedAt:at(9)},
+  {encounterId:D1,patientId:P2,stage:"DISCHARGED",startedAt:new Date(2026,11,1).toISOString(),updatedAt:new Date(2026,11,3).toISOString()}];
+ const day=nurse.adtToday(enc,now);
+ assert.equal(day.admitted.length,1);assert.equal(day.dischargePlanned.length,1);assert.equal(day.discharged.length,0,"yesterday's discharge is not today's");
+ const rosters=[{id:W1,status:"PUBLISHED",periodStart:"2026-12-01",periodEnd:"2026-12-07",department:"MED"},{id:B1,status:"PUBLISHED",periodStart:"2026-11-01",periodEnd:"2026-11-07"}];
+ assert.deepEqual(nurse.rostersToday(rosters,now).map(r=>r.id),[W1]);
+ const s=nurse.shiftsToday([{id:"a",startsAt:at(7),endsAt:at(15)},{id:"b",startsAt:at(15),endsAt:at(23)},{id:"c",startsAt:at(0),endsAt:at(7)}],now);
+ assert.deepEqual(s.on.map(x=>x.id),["a"]);assert.deepEqual(s.later.map(x=>x.id),["b"]);
+ assert.deepEqual(Object.keys(nurse.NURSE_TEXT.en).sort(),Object.keys(nurse.NURSE_TEXT.fr).sort());
+});
+
+const state=(statuses)=>({signedIn:true,identityReady:true,user:"u",facility:"f",statuses});
+test("server render: loading states, panels and EN/FR, with the charge panels only for the ward manager",()=>{
+ const all={M04:"available",M06:"available",M07:"available",M09:"available",M10:"available",M24:"available",M37:"available"};
+ const en=renderToStaticMarkup(React.createElement(NurseDashboard,{state:state(all),lang:"en",workArea:"M10"}));
+ for(const s of ["Ward nursing","Needs attention now","Doses overdue","Ward board","Medication round","Observations","My nursing tasks","Tasks to verify","Handovers to acknowledge","Admissions, transfers and discharges","Critical and on-duty alerts","Loading…"])assert.ok(en.includes(s),s);
+ assert.ok(!en.includes("Staffing on shift"));assert.ok(!en.includes("Bed capacity"));
+ assert.match(en,/early-warning scores are not connected/);assert.match(en,/Patient names, acuity, isolation and fall-risk flags are not connected/);
+ for(const id of ["M04-S04","M09-S01","M06-S02","M10-S01","M10-S04","M37-S01","M04-S01"])assert.ok(en.includes('href="/workforce/clinical/'+id+'"'),id);
+ assert.doesNotMatch(en,/Nothing waiting/,"nothing is empty before a read");
+ const fr=renderToStaticMarkup(React.createElement(NurseDashboard,{state:state(all),lang:"fr",workArea:"M04"}));
+ for(const s of ["Soins infirmiers du service","À traiter maintenant","Tableau du service","Tour des médicaments","Effectifs du poste","Capacité en lits","Chargement…"])assert.ok(fr.includes(s),s);
+ assert.match(fr,/data-nurse-home="charge"/);
+});
+
+test("ModuleHome hands nursing areas to this home with a small hook and keeps the generic cards for others",()=>{
+ const src=readFileSync(path.join(root,"apps/web/components/app-shell/ModuleHome.tsx"),"utf8");
+ assert.match(src,/import \{NurseDashboard,isNursingArea\} from "\.\.\/dashboards\/nurse\/NurseDashboard";/);
+ assert.match(src,/isNursingArea\(workArea\)\?<NurseDashboard state=\{state\} lang=\{lang\} workArea=\{workArea\}\/>:null/);
+ assert.match(src,/useRoleDashboard\(state,workArea,scope==="workforce"&&allowed&&!roleHome\)/);
+});
+
+test("styles: tokens only, no shadows or gradients, 20px minimum text, 48px touch targets",()=>{
+ const css=readFileSync(path.join(root,"apps/web/components/dashboards/nurse/nurse.module.css"),"utf8");
+ assert.doesNotMatch(css,/#[0-9a-f]{3,8}\b/i,"no hex colours");
+ assert.doesNotMatch(css,/shadow|gradient/i);
+ for(const m of css.matchAll(/font-size:(\d+)px/g))assert.ok(Number(m[1])>=20,m[0]);
+ assert.match(css,/\.wardPick select\{min-height:48px/);assert.match(css,/\.refresh\{[^}]*min-height:48px/);assert.match(css,/\.rowLink\{[^}]*min-height:48px/);
+ assert.match(css,/outline:3px solid var\(--focus\)/);
+ const tsx=readFileSync(path.join(root,"apps/web/components/dashboards/nurse/NurseDashboard.tsx"),"utf8");
+ assert.doesNotMatch(tsx,/#[0-9a-f]{6}\b/i);assert.doesNotMatch(tsx,/style=\{/,"no inline styles");
+});

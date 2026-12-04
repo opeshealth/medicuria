@@ -1,0 +1,243 @@
+// Nursing role home (G-S04) for the ward nurse, the ward manager / charge nurse and the administering nurse.
+// Every row comes from an existing authorised BFF list route; each read is re-authorised by its service. Nothing is invented:
+// a failed read is never shown as "nothing waiting", and data the platform does not hold yet is reported as not connected.
+// Pure functions only (no React, no fetch) so they are unit-tested in tests/nurse_dashboard.test.mjs.
+
+/** Work areas whose home is the nursing dashboard. M04 is the ward manager's area and adds the charge-nurse panels. */
+export const NURSING_AREAS=Object.freeze(["M04","M06","M09","M10"]);
+export const isNursingArea=area=>typeof area==="string"&&NURSING_AREAS.includes(area);
+export const isChargeView=area=>area==="M04";
+
+const U=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export const validId=v=>typeof v==="string"&&U.test(v);
+
+/** Canonical screens the rows open (/workforce/clinical/<SCREEN_ID>). */
+export const SCREENS=Object.freeze({board:"M04-S04",encounters:"M04-S01",capacity:"M04-S04",doses:"M09-S01",tasks:"M10-S01",verify:"M10-S01",handovers:"M10-S04",observations:"M06-S02",capture:"M06-S01",duty:"M37-S01",roster:"M24-S03",allergies:"M07-S01"});
+export const screenRoute=id=>"/workforce/clinical/"+id;
+
+/** The list reads. module: the catalog module whose server status gates the read. */
+export const SOURCES=Object.freeze({
+ occupancy:{module:"M04",url:"/api/beds/proxy/occupancy"},
+ census:{module:"M04",url:"/api/beds/proxy/census"},
+ throughput:{module:"M04",url:"/api/beds/proxy/throughput/1"},
+ encounters:{module:"M04",url:"/api/beds/proxy/encounter-worklist"},
+ doses:{module:"M09",url:"/api/dose-administration/proxy/worklist?page=0&size=100"},
+ myTasks:{module:"M10",url:"/api/nursing/proxy/my-tasks?limit=100"},
+ verify:{module:"M10",url:"/api/nursing/proxy/tasks-to-verify?limit=100"},
+ handovers:{module:"M10",url:"/api/nursing/proxy/my-handovers"},
+ observations:{module:"M06",url:"/api/clinical/observation-governance/alerts?limit=50"},
+ duty:{module:"M37",url:"/api/operations/proxy/connectors/M37/inbox"},
+ rosters:{module:"M24",url:"/api/hr/proxy/rosters?status=PUBLISHED&size=25"},
+});
+export const boardUrl=wardId=>validId(wardId)?"/api/beds/proxy/board/"+wardId.toLowerCase():null;
+export const wardTasksUrl=wardId=>validId(wardId)?"/api/nursing/proxy/wards/"+wardId.toLowerCase()+"/tasks?limit=100":null;
+export const allergyUrl=patientId=>validId(patientId)?"/api/allergies/proxy/summary/"+patientId.toLowerCase():null;
+export const rosterUrl=id=>validId(id)?"/api/hr/proxy/rosters/"+id.toLowerCase():null;
+/** At most this many allergy summaries are read for one ward board (one bounded read per occupied bed). */
+export const MAX_ALLERGY_READS=40;
+/** Rows shown per panel before "open the full list". */
+export const PANEL_ROWS=8;
+
+/** Which sources this home reads. The charge view adds bed capacity and staffing. */
+export function sourcesFor(area){
+ const base=["occupancy","throughput","encounters","doses","myTasks","verify","handovers","observations","duty"];
+ return isChargeView(area)?[...base,"census","rosters"]:base;
+}
+const navigable=s=>s==="available"||s==="check";
+/** A source is read only when the server lets this session open its module. */
+export const mayRead=(statuses,key)=>navigable(statuses?.[SOURCES[key]?.module]);
+
+const isObj=v=>!!v&&typeof v==="object"&&!Array.isArray(v);
+const str=v=>typeof v==="string"&&v.length>0?v:null;
+const time=v=>{const s=str(v);if(!s)return null;const t=Date.parse(s);return Number.isFinite(t)?s:null;};
+const int=v=>Number.isSafeInteger(v)&&v>=0?v:null;
+const pick=(o,...keys)=>{for(const k of keys)if(o[k]!==undefined&&o[k]!==null)return o[k];return null;};
+
+// ---------------------------------------------------------------- parsers: body -> rows, or null when the body is not recognisable
+export const PARSERS=Object.freeze({
+ occupancy:b=>isObj(b)&&Array.isArray(b.wards)?b.wards.filter(w=>isObj(w)&&validId(w.wardId)).map(w=>({wardId:w.wardId.toLowerCase(),ward:str(w.ward)??"",name:str(w.name)??"",bedsInService:int(w.bedsInService)??0,bedsOutOfService:int(w.bedsOutOfService)??0,occupied:int(w.occupied)??0,free:int(w.free)??0})):null,
+ census:b=>isObj(b)&&Array.isArray(b.wards)?b.wards.filter(isObj).map(w=>({wardId:str(w.wardId),ward:str(w.ward)??"",name:str(w.name)??"",bedsInService:int(w.bedsInService)??0,bedsOutOfService:int(w.bedsOutOfService)??0,occupied:int(w.occupied)??0,free:int(w.free)??0,occupancyPercent:typeof w.occupancyPercent==="number"?w.occupancyPercent:null})):null,
+ throughput:b=>isObj(b)&&isObj(b.facility)?[{admissions:int(b.facility.admissions),discharged:int(b.facility.discharged),deceased:int(b.facility.deceased),transfersOut:int(b.facility.transfersOut)}]:null,
+ board:b=>isObj(b)&&Array.isArray(b.beds)?b.beds.filter(x=>isObj(x)&&validId(x.bedId)).map(x=>({bedId:x.bedId.toLowerCase(),bed:str(x.bed)??"",status:str(x.status)??"",patientId:validId(x.patientId)?x.patientId.toLowerCase():null,encounterId:validId(x.encounterId)?x.encounterId.toLowerCase():null,assignedAt:time(x.assignedAt)})):null,
+ encounters:b=>isObj(b)&&Array.isArray(b.items)?b.items.filter(x=>isObj(x)&&validId(x.encounterId)&&validId(x.patientId)).map(x=>({encounterId:x.encounterId.toLowerCase(),patientId:x.patientId.toLowerCase(),stage:str(x.stage)??"",startedAt:time(x.startedAt),updatedAt:time(x.updatedAt)})):null,
+ doses:b=>isObj(b)&&Array.isArray(b.items)?b.items.filter(x=>isObj(x)&&validId(x.doseId)).map(x=>({doseId:x.doseId.toLowerCase(),patientId:validId(x.patientId)?x.patientId.toLowerCase():null,medication:str(x.medicationDisplay)??"",scheduledAt:time(x.scheduledAt),overdue:x.overdue===true})):null,
+ tasks:b=>isObj(b)&&Array.isArray(b.tasks)?b.tasks.filter(x=>isObj(x)&&validId(x.taskId)).map(x=>({taskId:x.taskId.toLowerCase(),patientId:validId(x.patientId)?x.patientId.toLowerCase():null,encounterId:validId(x.encounterId)?x.encounterId.toLowerCase():null,description:str(x.description)??str(x.categoryDisplay)??"",category:str(x.categoryDisplay)??"",priority:str(x.priority)??"",status:str(x.status)??"",dueAt:time(x.dueAt),overdue:x.overdue===true,critical:x.critical===true,verificationPending:x.verificationPending===true})):null,
+ handovers:b=>isObj(b)&&Array.isArray(b.handovers)?b.handovers.filter(x=>isObj(x)&&validId(x.handoverId)).map(x=>({handoverId:x.handoverId.toLowerCase(),patientId:validId(x.patientId)?x.patientId.toLowerCase():null,status:str(x.status)??"",submittedAt:time(x.submittedAt),outstanding:Array.isArray(x.outstandingTaskIds)?x.outstandingTaskIds.length:0})):null,
+ observations:b=>isObj(b)&&Array.isArray(b.items)?b.items.filter(x=>isObj(x)&&validId(x.alertId)).map(x=>({alertId:x.alertId.toLowerCase(),patientId:validId(x.patientId)?x.patientId.toLowerCase():null,kind:str(x.kind)??"",direction:str(x.direction),reason:str(x.reason),raisedAt:time(x.raisedAt),acknowledged:!!x.acknowledgedBy,resolved:x.resolved===true,route:str(x.route)??""})):null,
+ duty:b=>{const list=Array.isArray(b)?b:isObj(b)&&Array.isArray(b.items)?b.items:null;if(!list)return null;
+  return list.filter(isObj).map(x=>({id:str(pick(x,"item_id","itemId"))??"",title:str(x.title)??"",severity:str(x.severity),state:str(x.state)??"",escalated:!!pick(x,"local_escalated_at","localEscalatedAt")||x.state==="ESCALATED",ackDeadline:time(pick(x,"ack_deadline_at","ackDeadlineAt")),createdAt:time(pick(x,"created_at","createdAt"))})).filter(x=>x.id);},
+ rosters:b=>isObj(b)&&Array.isArray(b.items)?b.items.filter(x=>isObj(x)&&validId(x.id)).map(x=>({id:x.id.toLowerCase(),department:str(x.departmentCode)??"",periodStart:str(x.periodStart),periodEnd:str(x.periodEnd),status:str(x.status)??""})):null,
+ roster:b=>isObj(b)&&Array.isArray(b.shifts)?b.shifts.filter(isObj).map(x=>({id:str(x.id)??"",template:str(x.templateCode)??"",staffNumber:str(x.staffNumber),familyName:str(x.familyName),startsAt:time(x.startsAt),endsAt:time(x.endsAt),overtime:x.overtime===true})):null,
+ allergy:b=>{if(!isObj(b)||!["HAS_ALLERGIES","NO_KNOWN_ALLERGIES","NOT_ASSESSED"].includes(b.assessmentState))return null;
+  const entries=Array.isArray(b.entries)?b.entries.filter(isObj):[];
+  return [{state:b.assessmentState,substances:entries.map(e=>str(e.substance?.display)??str(e.substance?.text)).filter(Boolean),high:entries.some(e=>e.criticality==="high")}];},
+});
+const PARSER_OF={myTasks:"tasks",verify:"tasks",wardTasks:"tasks"};
+export const parserFor=key=>PARSERS[PARSER_OF[key]??key];
+
+/**
+ * ready | empty | denied | login | off | unavailable. Only a successful, recognisable read may be "empty".
+ * off: the service says the module is not switched on at this hospital (Issue #71 gate), which is not the same as nothing waiting.
+ */
+export function readPhase(status,body,parse){
+ if(status===401)return {phase:"login"};
+ if(status===403||status===404)return {phase:"denied"};
+ if(status===503&&isObj(body)&&[body.code,body.error].includes("module_not_authorized"))return {phase:"off"};
+ if(status<200||status>=300)return {phase:"unavailable"};
+ const rows=parse?parse(body):null;
+ if(!rows)return {phase:"unavailable"};
+ const more=isObj(body)&&!!(body.nextAfter||body.nextCursor||body.truncated===true||(int(body.total)!==null&&int(body.total)>rows.length));
+ const total=isObj(body)&&int(body.total)!==null?body.total:rows.length;
+ // The dose worklist counts its overdue doses across every page.
+ const overdue=isObj(body)&&int(body.overdue)!==null?body.overdue:undefined;
+ return rows.length===0?{phase:"empty",rows:[],total:0}:{phase:"ready",rows,more,total,...(overdue===undefined?{}:{overdue})};
+}
+export const hasRows=s=>s?.phase==="ready"||s?.phase==="empty";
+
+// ---------------------------------------------------------------- display helpers
+/** A short, non-identifying reference for a row; never a substitute for checking two identifiers on the record. */
+export function patientRef(id){return validId(id)?id.slice(0,4).toUpperCase()+"-"+id.slice(4,8).toUpperCase():"—";}
+const DAY=86400000;
+/** Local calendar day [start,end) of now. */
+export function dayWindow(now=new Date()){const s=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();return [s,s+DAY];}
+export const isToday=(iso,now=new Date())=>{if(!iso)return false;const t=Date.parse(iso),[s,e]=dayWindow(now);return t>=s&&t<e;};
+/** Signed whole minutes from now to iso (negative: in the past). */
+export const minutesFrom=(iso,now=new Date())=>iso?Math.round((Date.parse(iso)-now.getTime())/60000):null;
+export function durationText(minutes,lang){
+ const m=Math.abs(minutes),h=Math.floor(m/60),r=m%60;
+ return h>0?(lang==="fr"?`${h} h ${String(r).padStart(2,"0")}`:`${h} h ${r} min`):`${r} min`;
+}
+/** "overdue 25 min" / "due in 10 min", from the service's own overdue flag when it gives one. */
+export function dueText(iso,lang,now=new Date(),overdueFlag){
+ const t=NURSE_TEXT[lang],m=minutesFrom(iso,now);
+ if(m===null)return t.noTime;
+ const late=overdueFlag===undefined?m<0:overdueFlag;
+ if(late)return t.overdueBy.replace("{d}",durationText(Math.min(m,0),lang));
+ return m<=0?t.dueNow:t.dueIn.replace("{d}",durationText(m,lang));
+}
+
+// ---------------------------------------------------------------- derived views
+/** Tasks from the ward list and my own list, one row per task, overdue and critical first, then by due time. */
+export function mergeTasks(...lists){
+ const seen=new Map();
+ for(const list of lists)for(const t of list??[])if(!seen.has(t.taskId))seen.set(t.taskId,t);
+ return [...seen.values()].sort((a,b)=>Number(b.overdue)-Number(a.overdue)||Number(b.critical)-Number(a.critical)||(Date.parse(a.dueAt??"")||Infinity)-(Date.parse(b.dueAt??"")||Infinity));
+}
+export const sortDoses=doses=>[...doses].sort((a,b)=>Number(b.overdue)-Number(a.overdue)||(Date.parse(a.scheduledAt??"")||Infinity)-(Date.parse(b.scheduledAt??"")||Infinity));
+/** Unresolved observation alerts, critical before "interpretation unavailable", newest first. */
+export const openObservationAlerts=rows=>rows.filter(a=>!a.resolved).sort((a,b)=>Number(b.kind==="CRITICAL")-Number(a.kind==="CRITICAL")||(Date.parse(b.raisedAt??"")||0)-(Date.parse(a.raisedAt??"")||0));
+/** On-duty alerts still waiting: not acknowledged, escalated first. */
+export const openDutyAlerts=rows=>rows.filter(a=>a.state!=="ACKNOWLEDGED").sort((a,b)=>Number(b.escalated)-Number(a.escalated)||(Date.parse(b.createdAt??"")||0)-(Date.parse(a.createdAt??"")||0));
+
+/**
+ * One row per bed. Task, dose and alert counts join on the patient of the active assignment.
+ * allergies: Map patientId -> {phase,rows}. Absent means not read (shown as not checked, never as "no allergies").
+ */
+export function buildBoard(beds,{tasks=null,doses=null,observations=null,allergies=new Map()}={}){
+ const by=(rows,f)=>{if(!rows)return null;const m=new Map();for(const r of rows)if(r.patientId&&f(r))m.set(r.patientId,(m.get(r.patientId)??0)+1);return m;};
+ const overdueTasks=by(tasks,t=>t.overdue),openTasks=by(tasks,()=>true),dueDoses=by(doses,()=>true),lateDoses=by(doses,d=>d.overdue),alerts=by(observations,a=>!a.resolved);
+ const n=(m,id)=>m?(m.get(id)??0):null;
+ return beds.map(b=>{
+  const p=b.patientId,a=p?allergies.get(p):undefined;
+  return {...b,occupied:!!p,
+   tasksOpen:p?n(openTasks,p):null,tasksOverdue:p?n(overdueTasks,p):null,
+   dosesDue:p?n(dueDoses,p):null,dosesOverdue:p?n(lateDoses,p):null,
+   alerts:p?n(alerts,p):null,
+   allergy:!p?null:!a?{phase:"unread"}:a.phase==="ready"?{phase:"ready",...a.rows[0]}:{phase:a.phase}};
+ });
+}
+export const needsAttention=row=>!!row.occupied&&((row.tasksOverdue??0)>0||(row.dosesOverdue??0)>0||(row.alerts??0)>0);
+
+/** Admissions, discharges and planned movements in the caller's encounter scope, from the first page of the worklist. */
+export function adtToday(encounters,now=new Date()){
+ const rows=encounters??[];
+ return {
+  admitted:rows.filter(e=>(e.stage==="ACTIVE"||e.stage==="DISCHARGE_PLANNED")&&isToday(e.startedAt,now)),
+  dischargePlanned:rows.filter(e=>e.stage==="DISCHARGE_PLANNED"),
+  discharged:rows.filter(e=>e.stage==="DISCHARGED"&&isToday(e.updatedAt,now)),
+  expected:rows.filter(e=>e.stage==="PLANNED"),
+ };
+}
+const localDate=(now)=>`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
+/** Published rosters whose period covers today. */
+export const rostersToday=(rosters,now=new Date())=>(rosters??[]).filter(r=>r.status==="PUBLISHED"&&r.periodStart&&r.periodEnd&&r.periodStart<=localDate(now)&&localDate(now)<=r.periodEnd);
+/** Shifts on now, then the rest of today's shifts still to start. */
+export function shiftsToday(shifts,now=new Date()){
+ const t=now.getTime(),[,end]=dayWindow(now);
+ const on=[],later=[];
+ for(const s of shifts??[]){const a=Date.parse(s.startsAt??""),b=Date.parse(s.endsAt??"");if(!Number.isFinite(a)||!Number.isFinite(b))continue;
+  if(a<=t&&t<b)on.push(s);else if(a>t&&a<end)later.push(s);}
+ const order=(x,y)=>Date.parse(x.startsAt)-Date.parse(y.startsAt);
+ return {on:on.sort(order),later:later.sort(order)};
+}
+
+/** The urgent strip: each figure only from a successful read; otherwise the state of that read. */
+export function urgentFigures(loaded){
+ const fig=(key,count,screen)=>{const s=loaded[key];return hasRows(s)?{key,count:count(s.rows,s),more:!!s.more,screen}:{key,phase:s?.phase??"loading",screen};};
+ // Tasks: my own list, plus the ward's list once it has been read; a failed ward read does not hide my own overdue tasks.
+ const ward=hasRows(loaded.wardTasks)?loaded.wardTasks.rows:[];
+ return [
+  fig("doses",(r,s)=>s.overdue??r.filter(d=>d.overdue).length,SCREENS.doses),
+  fig("myTasks",r=>mergeTasks(r,ward).filter(t=>t.overdue).length,SCREENS.tasks),
+  fig("observations",r=>openObservationAlerts(r).length,SCREENS.observations),
+  fig("duty",r=>openDutyAlerts(r).length,SCREENS.duty),
+  fig("handovers",r=>r.length,SCREENS.handovers),
+ ];
+}
+
+export const NURSE_TEXT=Object.freeze({
+ en:{
+  title:"Ward nursing",subtitle:"Your ward, medicines, observations and handovers for this shift.",chargeSubtitle:"Ward board, capacity and staffing for the shift in charge.",
+  ward:"Ward",chooseWard:"Choose a ward",refresh:"Refresh",asOf:"Updated {t}",urgent:"Needs attention now",
+  u_doses:"Doses overdue",u_myTasks:"Nursing tasks overdue",u_observations:"Observation alerts open",u_duty:"On-duty alerts waiting",u_handovers:"Handovers to acknowledge",
+  attention:"Act now",clear:"None waiting",open:"Open",openList:"Open full list",more:"more than ",firstPage:"From the first page of results.",
+  loading:"Loading…",empty:"Nothing waiting.",denied:"Your role cannot view this list.",login:"Sign in again to see this list.",off:"This module is not switched on at this hospital.",unavailable:"Could not be read. This does not mean there is nothing waiting.",
+  board:"Ward board",boardCaption:"Beds on {w}, with tasks, doses and alerts for each patient",boardNone:"Choose a ward to see its beds.",bed:"Bed",patient:"Patient",since:"In bed since",allergies:"Allergies",tasks:"Tasks",doses:"Doses",alerts:"Alerts",flags:"Flags",
+  free:"Free",outOfService:"Out of service",noOverdue:"{n} open",overdueN:"{n} overdue",dueN:"{n} due",alertN:"{n} open",
+  allergyHas:"Allergies",allergyNka:"No known allergies",allergyNot:"Not assessed",allergyUnread:"Not checked",allergyOff:"Not available",allergyHigh:"High risk",
+  boardNotConnected:"Patient names, acuity, isolation and fall-risk flags are not connected to this board yet. Check two identifiers on the patient record before any care.",
+  refNote:"Patient references are the start of the record number, not an identity check.",
+  medRound:"Medication round",medCaption:"Doses due or overdue, earliest first",time:"Due",medication:"Medicine",status:"Status",overdue:"Overdue",due:"Due",
+  obs:"Observations",obsCaption:"Observation alerts not yet resolved",kind:"Alert",raised:"Raised",critical:"Critical value",uninterpretable:"Value could not be interpreted",high:"high",low:"low",ack:"Acknowledged",notAck:"Not acknowledged",
+  obsNotConnected:"Observation schedules and early-warning scores are not connected yet. Record observations as your care plan and local policy require.",recordObs:"Record observations",
+  myTasks:"My nursing tasks",tasksCaption:"Your tasks and your ward's tasks, overdue first",task:"Task",priority:"Priority",critFlag:"Critical",
+  verify:"Tasks to verify",verifyCaption:"Tasks performed and waiting for a second nurse",
+  handovers:"Handovers to acknowledge",handoverCaption:"Handovers sent to you",received:"Sent",outstanding:"Outstanding tasks",
+  adt:"Admissions, transfers and discharges",adtCaption:"Encounters in your care scope today",admittedToday:"Admitted today",dischargePlanned:"Discharge planned",dischargedToday:"Discharged today",expected:"Expected admissions",
+  last24:"Last 24 hours, whole hospital",admissions:"Admissions",discharges:"Discharges",transfersOut:"Transfers out",stage:"Stage",started:"Started",
+  stage_PLANNED:"Expected",stage_ACTIVE:"Admitted",stage_DISCHARGE_PLANNED:"Discharge planned",stage_DISCHARGED:"Discharged",
+  duty:"Critical and on-duty alerts",dutyCaption:"Alerts sent to you or your on-duty role",alert:"Alert",severity:"Severity",escalated:"Escalated",waiting:"Waiting",ackBy:"Acknowledge by",
+  staffing:"Staffing on shift",staffCaption:"Staff on published rosters covering today",onNow:"On shift now",later:"Later today",staff:"Staff",shift:"Shift",ends:"Ends",starts:"Starts",dept:"Department",overtime:"Overtime",noRoster:"No published roster covers today.",
+  capacity:"Bed capacity",capCaption:"Beds in service, occupied and free per ward",occupied:"Occupied",freeBeds:"Free",oos:"Out of service",occupancy:"Occupancy",inService:"In service",
+  overdueBy:"overdue {d}",dueIn:"due in {d}",dueNow:"due now",noTime:"no time",
+  noWards:"No wards are set up yet.",notJoined:"Some columns could not be read and show a dash: {l}.",acknowledge:"Acknowledge",full:"Full",shownOf:"Showing {n} of {t}.",
+  p_ROUTINE:"Routine",p_URGENT:"Urgent",p_ASAP:"As soon as possible",p_STAT:"Immediately",
+ },
+ fr:{
+  title:"Soins infirmiers du service",subtitle:"Votre service, vos médicaments, observations et transmissions pour ce poste.",chargeSubtitle:"Tableau du service, capacité et effectifs pour le poste en responsabilité.",
+  ward:"Service",chooseWard:"Choisir un service",refresh:"Actualiser",asOf:"Mis à jour à {t}",urgent:"À traiter maintenant",
+  u_doses:"Doses en retard",u_myTasks:"Tâches infirmières en retard",u_observations:"Alertes d’observation ouvertes",u_duty:"Alertes de garde en attente",u_handovers:"Transmissions à acquitter",
+  attention:"À traiter",clear:"Rien en attente",open:"Ouvrir",openList:"Ouvrir la liste complète",more:"plus de ",firstPage:"D’après la première page de résultats.",
+  loading:"Chargement…",empty:"Rien en attente.",denied:"Votre rôle ne permet pas de consulter cette liste.",login:"Reconnectez-vous pour voir cette liste.",off:"Ce module n’est pas activé dans cet hôpital.",unavailable:"Lecture impossible. Cela ne signifie pas qu’il n’y a rien en attente.",
+  board:"Tableau du service",boardCaption:"Lits de {w}, avec les tâches, doses et alertes de chaque patient",boardNone:"Choisissez un service pour voir ses lits.",bed:"Lit",patient:"Patient",since:"Au lit depuis",allergies:"Allergies",tasks:"Tâches",doses:"Doses",alerts:"Alertes",flags:"Signalements",
+  free:"Libre",outOfService:"Hors service",noOverdue:"{n} ouvertes",overdueN:"{n} en retard",dueN:"{n} dues",alertN:"{n} ouvertes",
+  allergyHas:"Allergies",allergyNka:"Aucune allergie connue",allergyNot:"Non évaluées",allergyUnread:"Non vérifiées",allergyOff:"Non disponibles",allergyHigh:"Risque élevé",
+  boardNotConnected:"Les noms des patients, le niveau de dépendance, l’isolement et le risque de chute ne sont pas encore reliés à ce tableau. Vérifiez deux identifiants dans le dossier avant tout soin.",
+  refNote:"Les références patient sont le début du numéro de dossier, pas une vérification d’identité.",
+  medRound:"Tour des médicaments",medCaption:"Doses dues ou en retard, les plus anciennes d’abord",time:"Prévue",medication:"Médicament",status:"État",overdue:"En retard",due:"Due",
+  obs:"Observations",obsCaption:"Alertes d’observation non résolues",kind:"Alerte",raised:"Émise",critical:"Valeur critique",uninterpretable:"Valeur non interprétable",high:"haute",low:"basse",ack:"Acquittée",notAck:"Non acquittée",
+  obsNotConnected:"Les plans d’observation et les scores d’alerte précoce ne sont pas encore reliés. Relevez les observations selon le plan de soins et la politique locale.",recordObs:"Saisir des observations",
+  myTasks:"Mes tâches infirmières",tasksCaption:"Vos tâches et celles du service, les retards d’abord",task:"Tâche",priority:"Priorité",critFlag:"Critique",
+  verify:"Tâches à vérifier",verifyCaption:"Tâches réalisées en attente d’un second infirmier",
+  handovers:"Transmissions à acquitter",handoverCaption:"Transmissions qui vous sont adressées",received:"Envoyée",outstanding:"Tâches en suspens",
+  adt:"Admissions, transferts et sorties",adtCaption:"Séjours de votre périmètre de soins aujourd’hui",admittedToday:"Admis aujourd’hui",dischargePlanned:"Sortie prévue",dischargedToday:"Sortis aujourd’hui",expected:"Admissions attendues",
+  last24:"Dernières 24 heures, tout l’hôpital",admissions:"Admissions",discharges:"Sorties",transfersOut:"Transferts sortants",stage:"Étape",started:"Début",
+  stage_PLANNED:"Attendu",stage_ACTIVE:"Admis",stage_DISCHARGE_PLANNED:"Sortie prévue",stage_DISCHARGED:"Sorti",
+  duty:"Alertes critiques et de garde",dutyCaption:"Alertes qui vous sont adressées ou à votre rôle de garde",alert:"Alerte",severity:"Gravité",escalated:"Escaladée",waiting:"En attente",ackBy:"À acquitter avant",
+  staffing:"Effectifs du poste",staffCaption:"Personnel des plannings publiés couvrant aujourd’hui",onNow:"En poste",later:"Plus tard aujourd’hui",staff:"Personnel",shift:"Poste",ends:"Fin",starts:"Début",dept:"Service",overtime:"Heures supplémentaires",noRoster:"Aucun planning publié ne couvre aujourd’hui.",
+  capacity:"Capacité en lits",capCaption:"Lits en service, occupés et libres par service",occupied:"Occupés",freeBeds:"Libres",oos:"Hors service",occupancy:"Occupation",inService:"En service",
+  overdueBy:"en retard de {d}",dueIn:"dans {d}",dueNow:"à faire maintenant",noTime:"sans heure",
+  noWards:"Aucun service n’est encore configuré.",notJoined:"Certaines colonnes n’ont pas pu être lues et affichent un tiret : {l}.",acknowledge:"Acquitter",full:"Complet",shownOf:"{n} affichés sur {t}.",
+  p_ROUTINE:"Routine",p_URGENT:"Urgent",p_ASAP:"Dès que possible",p_STAT:"Immédiat",
+ },
+});
