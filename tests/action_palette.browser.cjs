@@ -61,7 +61,7 @@ async function workspace(browser, role, check, width = 1440) {
       if (!await persona.isVisible()) await persona.locator("xpath=ancestor::details").locator("summary").click();
       await persona.click();
     }
-    await page.waitForURL(url => url.origin === origin && (url.pathname === role.home || url.pathname.startsWith(role.home + "/")), {waitUntil: "domcontentloaded"});
+    await page.waitForURL(url => url.origin === origin && (url.pathname === new URL(role.home, origin).pathname || url.pathname.startsWith(new URL(role.home, origin).pathname + "/")), {waitUntil: "domcontentloaded"});
     await page.mouse.move(0, 0);
     await check(page);
     console.log("PASS workspace", role.id, width);

@@ -9,6 +9,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
 import {isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
 import {WorkspaceOverview} from "./WorkspaceOverview";
+import {RoleDashboard} from "./RoleDashboard";
 import {WorkforceAttendance} from "../hr/WorkforceAttendance";
 import styles from "./workspace-home.module.css";
 
@@ -100,7 +101,8 @@ export function ModuleHome({scope,state,workArea}:{scope:"workforce"|"platform";
   </header>
   {!state.identityReady?<section className={styles.refusal} role="status"><ShieldCheck aria-hidden="true"/><div><h2>{t.setup}</h2><p>{t.setupBody}</p></div></section>
    :!state.signedIn?<section className={styles.refusal}><ShieldCheck aria-hidden="true"/><div><h2>{t.signin}</h2><p>{t.signinBody}</p><a className={styles.signin} href="/login">{t.signInAction}<ArrowRight aria-hidden="true"/></a></div></section>
-   :<><div className={styles.layout} data-overview={showOverview||undefined}>
+   :<>{scope==="workforce"&&<RoleDashboard key={JSON.stringify([state.user,state.facility])} state={state} lang={lang} workArea={workArea}/>}
+   <div className={styles.layout} data-overview={showOverview||undefined}>
     <section className={styles.tasks} aria-labelledby="workspace-tasks"><div className={styles.sectionHeading}><h2 id="workspace-tasks">{t.start}</h2>{tasks.length>0&&!confirmed.length&&<p className={styles.description}>{t.check}</p>}</div>
      {showPlatform&&<p className={styles.platformStart}><Link className={styles.signin} href="/platform" onClick={event=>startingTaskIntent(event,"/platform")}><Settings2 aria-hidden="true"/>{t.platformAction}<ArrowRight aria-hidden="true"/></Link></p>}
      {tasks.length===0?(showPlatform?null:<div className={styles.empty} role="status"><h3>{t.empty}</h3><p>{t.emptyBody}</p></div>):groups.map(group=>{
