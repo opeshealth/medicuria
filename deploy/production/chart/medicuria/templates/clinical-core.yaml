@@ -42,6 +42,16 @@
 {{- $items = append $items (dict "key" "identity-proof-key" "remote" "clinical-core/identity-proof-key") }}
 {{- end }}
 {{- $alertClient := and .Values.laboratoryAlerts.enabled .Values.laboratoryAlerts.clientId }}
+{{- $labProg := .Values.laboratoryProgrammes }}
+{{- $programmes := index .Values.services "programmes-core" }}
+{{- if $labProg.enabled }}
+{{- if not .Values.bedProjection.enabled }}{{ fail "laboratoryProgrammes requires bedProjection: it supplies the outbox login that reads the events" }}{{ end }}
+{{- if not (and $programmes.enabled $programmes.host $programmes.oidcAudience) }}{{ fail "laboratoryProgrammes requires programmes-core to be enabled with its host and oidcAudience" }}{{ end }}
+{{- if not (and $v.host $v.oidcAudience) }}{{ fail "laboratoryProgrammes requires clinicalCore.host and clinicalCore.oidcAudience" }}{{ end }}
+{{- if not (regexMatch "^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$" $labProg.clientId) }}{{ fail "laboratoryProgrammes.clientId is required" }}{{ end }}
+{{- if not $labProg.serviceActorId }}{{ fail "laboratoryProgrammes.serviceActorId is required" }}{{ end }}
+{{- $items = append $items (dict "key" "m11-programmes-client-secret" "remote" "clinical-core/m11-programmes/client-secret") }}
+{{- end }}
 {{- range $sk := $k.providerSecretKeys }}{{ $items = append $items (dict "key" (lower $sk) "remote" (printf "clinical-core/kms/%s" (lower $sk))) }}{{ end }}
 {{- $fileNames := dict }}
 {{- $environmentNames := dict }}
@@ -210,6 +220,20 @@ spec:
             - {name: {{ $reader.prefix }}TOKEN_DIR, value: /run/medicuria/{{ $reader.slug }}}
             {{- end }}
             {{- end }}
+            {{- if $labProg.enabled }}
+            # M11 verified results to programmes-core (LabProgrammeRelay): writes and code lists on programmes-core, the result itself from clinical-core.
+            - {name: MEDICURIA_M11_PROGRAMMES_SYNTHETIC, value: "false"}
+            {{- range $pair := list (list "" $programmes.host $programmes.oidcAudience) (list "READ_" $v.host $v.oidcAudience) (list "CODES_" $programmes.host $programmes.oidcAudience) }}
+            {{- $p := printf "MEDICURIA_M11_PROGRAMMES_%s" (index $pair 0) }}
+            - {name: {{ $p }}ORIGIN, value: {{ printf "https://%s" (index $pair 1) | quote }}}
+            - {name: {{ $p }}ISSUER, value: {{ $root.Values.oidc.issuer | quote }}}
+            - {name: {{ $p }}AUDIENCE, value: {{ index $pair 2 | quote }}}
+            - {name: {{ $p }}SERVICE_ACTOR_ID, value: {{ $labProg.serviceActorId | quote }}}
+            - {name: {{ $p }}TOKEN_ENDPOINT, value: {{ include "medicuria.tokenEndpoint" (dict "root" $root "for" "laboratoryProgrammes") | quote }}}
+            - {name: {{ $p }}CLIENT_ID, value: {{ $labProg.clientId | quote }}}
+            - {name: {{ $p }}CLIENT_SECRET_FILE, value: /run/medicuria/m11-programmes/client-secret}
+            {{- end }}
+            {{- end }}
             {{- if $root.Values.medicationContent.enabled }}
             - {name: MEDICURIA_M08_CONTENT_PACKAGE_KEY, value: {{ $root.Values.medicationContent.packageKey | quote }}}
             {{- end }}
@@ -297,10 +321,14 @@ spec:
             {{- range $key, $reader := $readers }}
             - {name: {{ $reader.slug }}, mountPath: /run/medicuria/{{ $reader.slug }}, readOnly: true}
             {{- end }}
+            {{- if $labProg.enabled }}
+            - {name: m11-programmes, mountPath: /run/medicuria/m11-programmes, readOnly: true}
+            {{- end }}
             {{- range $imgSources }}
             - {name: {{ .name }}, mountPath: /run/medicuria/{{ .name }}, readOnly: true}
             {{- end }}
             - {name: tmp, mountPath: /tmp}
+      {{- include "medicuria.placement" $selector | nindent 6 }}
       volumes:
         {{- range $source := $imgSources }}
         - name: {{ $source.name }}
@@ -346,6 +374,14 @@ spec:
                     - {key: token, path: {{ printf "%s.jwt" $facility | quote }}}
               {{- end }}
           {{- end }}
+        {{- end }}
+        {{- if $labProg.enabled }}
+        - name: m11-programmes
+          secret:
+            secretName: {{ $secretName }}
+            defaultMode: 0440
+            items:
+              - {key: m11-programmes-client-secret, path: client-secret}
         {{- end }}
         {{- if $proof.enabled }}
         - name: identity-proof

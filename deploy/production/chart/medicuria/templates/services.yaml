@@ -12,8 +12,12 @@
 {{- $secretName := printf "%s-%s" (include "medicuria.name" $root) $name }}
 {{- $items := list (dict "key" "db-password" "remote" (printf "%s/db-password" $name)) }}
 {{- range $env, $key := (default dict $f.secrets) }}{{ $items = append $items (dict "key" $key "remote" (printf "%s/%s" $name $key)) }}{{ end }}
+{{- include "medicuria.connectionsCheck" $selector }}
+{{- $items = concat $items (include "medicuria.connectionSecretItems" $selector | fromYamlArray) }}
+{{- $conn := dict "root" $root "name" $name "secretName" $secretName }}
 ---
 {{ include "medicuria.externalSecret" (dict "root" $root "name" $secretName "items" $items) }}
+{{- include "medicuria.connectionSecrets" $selector }}
 ---
 apiVersion: v1
 kind: ServiceAccount
@@ -117,9 +121,9 @@ spec:
             {{- end }}
             {{- if $signing }}
             # M31 native signing: SigningKeys reads one file per key; the file name is the key id.
-            - {name: MEDICURIA_OPS_SIGNING_KEKDIRECTORY, value: /run/medicuria/signing-keks}
-            - {name: MEDICURIA_OPS_SIGNING_KEKID, value: {{ $root.Values.nativeSigning.kekId | quote }}}
-            - {name: MEDICURIA_OPS_SIGNING_ATTESTATIONDIRECTORY, value: /run/medicuria/signing-attestors}
+            - {name: MEDICURIA_OPS_SIGNING_KEK_DIRECTORY, value: /run/medicuria/signing-keks}
+            - {name: MEDICURIA_OPS_SIGNING_KEK_ID, value: {{ $root.Values.nativeSigning.kekId | quote }}}
+            - {name: MEDICURIA_OPS_SIGNING_ATTESTATION_DIRECTORY, value: /run/medicuria/signing-attestors}
             {{- end }}
             {{- if $f.zone }}
             - name: MEDICURIA_{{ $f.prefix }}_FACILITY_ZONE
@@ -146,6 +150,7 @@ spec:
               valueFrom:
                 secretKeyRef: {name: {{ $secretName }}, key: {{ $key }}}
             {{- end }}
+            {{- include "medicuria.connectionEnv" $conn | nindent 12 }}
             {{- include "medicuria.gateEnv" (dict "root" $root "gates" (default list $f.gates)) | nindent 12 }}
           # Every route needs a verified JWT, so an anonymous 401 proves the context started and the security chain is live. No service ships actuator.
           startupProbe:
@@ -177,6 +182,8 @@ spec:
             {{- if and (eq $name "programmes-core") $v.ohnSecretName }}
             - {name: ohn-secrets, mountPath: /run/medicuria/ohn-secrets, readOnly: true}
             {{- end }}
+            {{- include "medicuria.connectionMounts" $conn | nindent 12 }}
+      {{- include "medicuria.placement" $selector | nindent 6 }}
       volumes:
         - name: trust
           secret: {{- include "medicuria.jvmTrustVolume" (dict "root" $root) | nindent 12 }}
@@ -197,6 +204,7 @@ spec:
         - name: ohn-secrets
           secret: {secretName: {{ $v.ohnSecretName | quote }}, defaultMode: 0400}
         {{- end }}
+        {{- include "medicuria.connectionVolumes" $conn | nindent 8 }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

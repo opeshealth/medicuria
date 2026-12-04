@@ -75,6 +75,12 @@ Each service reads the issuer's OpenID Connect discovery document before it acce
 | `nutrition-delivery/writer-client-secret` | When `nutritionDelivery` is enabled: the M26 writer client. The worker gets tokens of at most 900 seconds at `oidc.tokenEndpoint` |
 | `clinical-core/<m08-content, m09-devices, m06-content, m06-devices, m06-alerts, m11-alerts or m03-clearance>/<facility UUID>/token` | When the matching connection is enabled: one short-lived service token per facility |
 | `clinical-core/m12-scheduling/<facility>/token`; `clinical-core/m12-pacs/<facility>/token`, `.../launch-key` | Only with `imaging` enabled: M02 reader token; PACS search bearer and RSA launch-signing key |
+| `<referrals-core, privacy-core or operations-core>/evidence-issuer-db-password`, `.../evidence-signing-key` | When `evidenceIssuers.<referrals, privacy or operations>.enabled`: the password of the M16, M32 or M27 issuer login (the service and the provision job) and the Ed25519 PKCS#8 PEM that signs issued evidence. See [M33 connections](M33_AUTHORITY_COMMISSIONING.md) |
+| `operations-core/m37-roster/<facility UUID>/token` | When `m37Roster.enabled`: an M02 service token (`m02:read`) per facility, so M37 role messages reach whoever is on duty |
+| `clinical-core/m11-programmes/client-secret` | When `laboratoryProgrammes.enabled`: the M11 relay client. Needs `oidc.tokenEndpoint`, `bedProjection` and programmes-core |
+| `insurance-core/m20-programmes/client-secret` | When `claimProgrammesRelay.enabled`: the M20 claim relay client. Needs `oidc.tokenEndpoint` and programmes-core |
+| `insurance-core/m20-ledger/client-secret` | When `insuranceBillingLedger.clientId` is set: the M20 service principal on the M19 ledger |
+| `programmes-core/owner-reads/<facility UUID>/<m04, m09, m11, m13, m16, m17, m19 or m20>` | When `services.programmes-core.ownerReads.enabled`: a read token per facility for each enabled owning module |
 | `clinical-core/identity-proof-key` | When `identityProof.enabled`: Ed25519 PKCS#8 PEM that signs local identity proofs. Its public key goes in `identityProof.publicKeys` |
 | `clinical-core/kms/<lowercased env name>` | One per `kms.providerSecretKeys` entry |
 | `web/ops-oidc-client-secret` | When `web.opsOidc.clientId` is set |

@@ -96,6 +96,60 @@ laboratoryAlerts:
   facilityIds: []
   refreshSeconds: 30
 
+# Optional M11 relay of verified laboratory results to programmes-core (malaria evidence). Needs bedProjection and programmes-core. Off: results stay pending.
+# The relay asks the issuer (oidc.tokenEndpoint) for its own tokens as clientId; the client secret is at <pathPrefix>/clinical-core/m11-programmes/client-secret.
+laboratoryProgrammes:
+  enabled: false
+  clientId: ""
+  serviceActorId: ""
+
+# Optional M20 relay of submitted claims to programmes-core (FIN). Off: claims stay pending in M20. Secret: <pathPrefix>/insurance-core/m20-programmes/client-secret.
+# The delivery timings have no default and must all be set when enabled. facilityIds are the facilities of this cell the relay sends for.
+claimProgrammesRelay:
+  enabled: false
+  clientId: ""
+  serviceActorId: ""
+  facilityIds: []
+  maxAttempts: 10
+  batch: 25
+  backoffSeconds: null
+  maxBackoffSeconds: null
+  leaseSeconds: null
+  intervalSeconds: null
+  timeoutSeconds: null
+
+# Optional M20 reads of charges and posting of settlements on the M19 ledger (operations-core). With clientId M20 uses its own service principal
+# (secret <pathPrefix>/insurance-core/m20-ledger/client-secret); without it the signed-in user's token is passed on. Off: settlement is refused.
+insuranceBillingLedger:
+  enabled: false
+  clientId: ""
+
+# Two-person evidence issuers (M16 referrals, M32 privacy, M27 mortuary). Each stays closed until enabled here and commissioned: see M33_AUTHORITY_COMMISSIONING.md.
+# Enabling one gives its helper role a restricted login (password at <pathPrefix>/<service>/evidence-issuer-db-password) and mounts the Ed25519 private key
+# (PKCS#8 PEM at <pathPrefix>/<service>/evidence-signing-key). signingKeyId names that key to the verifiers.
+evidenceIssuers:
+  referrals: {enabled: false, signingKeyId: ""}
+  privacy: {enabled: false, signingKeyId: ""}
+  operations: {enabled: false, signingKeyId: ""}
+
+# M37 role messages go to whoever is on duty in the M02 roster. Off: every role message is held and escalated. One facility service token
+# (m02:read) per facility at <pathPrefix>/operations-core/m37-roster/<facility id>/token.
+m37Roster:
+  enabled: false
+  facilityIds: []
+  refreshSeconds: 30
+  timeoutSeconds: 5
+
+# Spread of the replicas of each service over nodes and zones, and a PodDisruptionBudget per service with two or more replicas.
+# In deploymentProfile "distributed" the node anti-affinity is required and every service needs two or more replicas, so the cluster needs at least
+# as many schedulable nodes as the largest replica count.
+placement:
+  nodeTopologyKey: kubernetes.io/hostname
+  zoneTopologyKey: topology.kubernetes.io/zone
+  nodeSelector: {}
+  tolerations: []
+  podDisruptionBudget: {enabled: true, maxUnavailable: 1}
+
 # M37 escalation sweep in operations-core: a message nobody answered in time is escalated automatically. Default on. Off only while another approved
 # process escalates; the button on M37 keeps working either way.
 m37Sweep:
@@ -363,6 +417,13 @@ services:
     image: {repository: "", digest: ""}
     ohnSecretName: ""
     ohnEgressCidrs: []
+    # Signed deployment authorization reference. Empty: no facility sends real data to OHN, whatever is configured on X-F-P01.
+    realDataAuthorization: ""
+    # The exchange worker that sends approved submissions. Off only while another approved process sends them.
+    workerEnabled: true
+    # Checks that a record named in a submission exists in its owning module (M04, M09, M11, M13, M16, M17, M19, M20, enabled services only).
+    # One facility service token per module at <pathPrefix>/programmes-core/owner-reads/<facility id>/<module, lowercase>. Off: such checks answer unavailable.
+    ownerReads: {enabled: false, facilityIds: [], refreshSeconds: 30}
     resources:
       requests: {cpu: 100m, memory: 512Mi}
       limits: {cpu: "1", memory: 768Mi}

@@ -30,6 +30,13 @@ The Spring `ENTRYPOINT` sources `/run/medicuria/service.env` only when that file
 - Issue #71 modules (M07-M15, M17-M20, M36) are off by default. Enabling one takes a written authorization reference, which the chart cannot verify.
 - Demo login cannot be enabled: the chart has no setting for `MEDICURIA_ALLOW_DEMO_SESSIONS` or its siblings, offers no free-form environment, and the values schema rejects unknown keys. Staff login stays 503 until `web.identity.enabled`.
 
+### Placement and the distributed profile
+
+- Every service, clinical-core and web has its own database (`medicuria_<db>`) with its own migrator and runtime roles, its own NetworkPolicy, and a PodDisruptionBudget (`maxUnavailable: 1`) when it runs two or more replicas. Replicas spread over zones (`placement.zoneTopologyKey`).
+- `deploymentProfile: standalone` (default) prefers to place replicas of one service on different nodes. `distributed` requires it (`placement.nodeTopologyKey`), refuses to render a service with fewer than two replicas, and is the only profile that allows the M39 cell fleet. The cluster needs at least as many schedulable nodes as the largest replica count, or the extra replicas stay pending.
+- All service databases still live on the one PostgreSQL server named by `database.host`; the chart has no per-service database host. Spreading databases over several servers needs a separate provision step per server and is not built.
+- Single-replica workers (grant sync, nutrition delivery, analytics feed, audit relay) get no budget: one would block every node drain.
+
 ### Database upgrades
 
 Each service migration job holds one PostgreSQL session advisory lock from ledger initialization through the last file. It checks each stored SHA-256 under that lock. Each pending file, its runtime-role check and its receipt commit in the same transaction. After an interruption, rerun the job against the same service database with the same reviewed SQL. A changed checksum stops the job and requires investigation against the signed release artifact.

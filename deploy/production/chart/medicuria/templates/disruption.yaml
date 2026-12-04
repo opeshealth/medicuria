@@ -1,0 +1,28 @@
+{{- /*
+Placement of the hospital services across nodes. Every Deployment that serves traffic gets a PodDisruptionBudget (a node drain or upgrade never takes
+all its replicas at once) and the anti-affinity and zone spread of medicuria.placement. In the distributed profile the anti-affinity is required, so two
+replicas of one service never share a node, and every service needs at least two replicas.
+*/ -}}
+{{- $root := . -}}
+{{- $reg := include "medicuria.registry" . | fromYaml -}}
+{{- $deployments := dict "web" .Values.web.replicas -}}
+{{- if .Values.clinicalCore.enabled }}{{ $_ := set $deployments "clinical-core" .Values.clinicalCore.replicas }}{{ end -}}
+{{- range $name := keys $reg }}{{ $s := index $root.Values.services $name }}{{ if $s.enabled }}{{ $_ := set $deployments $name $s.replicas }}{{ end }}{{ end -}}
+{{- $distributed := eq .Values.deploymentProfile "distributed" -}}
+{{- range $name := keys $deployments | sortAlpha }}
+{{- $replicas := int (index $deployments $name) }}
+{{- if and $distributed (lt $replicas 2) }}{{ fail (printf "deploymentProfile distributed requires at least two replicas of %s" $name) }}{{ end }}
+{{- if and $root.Values.placement.podDisruptionBudget.enabled (ge $replicas 2) }}
+{{- $selector := dict "root" $root "name" $name }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  labels: {{- include "medicuria.labels" $selector | nindent 4 }}
+spec:
+  maxUnavailable: {{ $root.Values.placement.podDisruptionBudget.maxUnavailable }}
+  selector:
+    matchLabels: {{- include "medicuria.selector" $selector | nindent 6 }}
+{{- end }}
+{{- end }}
