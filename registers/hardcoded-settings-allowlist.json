@@ -2213,6 +2213,22 @@
    "count": 2,
    "category": "protocol_constant",
    "reason": "Calendar arithmetic: the last day of a cost snapshot period whose end date is exclusive, not a chosen duration."
+  },
+  {
+   "file": "services/programmes-core/src/main/java/org/medicuria/programmes/LedgerReads.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/analytics-core/src/main/java/org/medicuria/analytics/ProgrammeIndicatorService.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "An inclusive period end becomes the exclusive start of the next calendar day in the facility time zone; calendar arithmetic, not a hospital value."
   }
  ]
 }

@@ -5,6 +5,7 @@ import styles from "../offline/offline.module.css";
 import {FIN_PAGES,type FinSlug} from "../../lib/programmes/pages";
 import {Decide,Loaded,Pick,Table,Text,lines,useCommand,useData,type Ctx,type Paged,type Row} from "./ExchangeWorkspace";
 import {CodeLists,OwnerReadings,OwnerScreens,Unavailable} from "./CareWorkspace";
+import {ExpenditureFeeds,IndicatorsPanel} from "./IndicatorsPanel";
 import {Frame} from "./SurveillanceWorkspace";
 
 /**
@@ -130,7 +131,7 @@ const BODY:Record<FinSlug,(p:{c:Ctx})=>ReactNode>={
  refunds:({c})=><><OwnerScreens c={c} ids={["M19-S06"]}/><p className={styles.hint}><a className={styles.link} href="/workforce/programmes/uhc/consumption">UHC-F-P08</a></p></>,
  "cost-centres":CostCentres,
  "cash-close":({c})=><><OwnerScreens c={c} ids={["M19-S07"]}/><Closes c={c}/></>,
- report:({c})=><><CodeLists c={c} programme="FIN" purpose="SHA_CROSSWALK" pairs/><Unavailable c={c} en="The financing and expenditure report needs approved definitions and an expenditure feed from M19; neither exists yet, so no report is produced." fr="Le rapport de financement et de dépenses demande des définitions approuvées et un flux de dépenses de M19 ; aucun n'existe encore, donc aucun rapport n'est produit."/></>
+ report:({c})=><><CodeLists c={c} programme="FIN" purpose="SHA_CROSSWALK" pairs/><ExpenditureFeeds c={c}/><IndicatorsPanel c={c} page="FIN-F-P13"/></>
 };
 export function FinanceWorkspace({slug}:{slug:FinSlug}){
  return <Frame pages={FIN_PAGES} base="/workforce/programmes/fin/" slug={slug} eyebrow="finEyebrow" nav="finNav" Body={BODY[slug]}/>;

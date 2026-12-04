@@ -70,6 +70,9 @@ test("proxy allow-list admits only documented browser routes and never ingestion
   "schedules/run-due", "exports/expire-due", "../x", "actuator/health", "runs/not-a-uuid/exports"])
   assert.ok(!policy.isAllowed("POST", p), p);
  for (const p of ["sources", "feed-settings"]) assert.ok(policy.isAllowed("GET", p), p);
+ assert.ok(policy.isAllowed("GET", "programme-indicators") && policy.isAllowed("POST", `programme-indicators/${U}/values`), "programme indicators of the programme pages");
+ assert.ok(!policy.isAllowed("POST", "programme-indicators/x/values") && !policy.isAllowed("GET", `programme-indicators/${U}/values`));
+ assert.ok(policy.safeQuery(new URLSearchParams("pageId=UHC-F-P12")));
  for (const p of ["quarantine", "feed-sources", `sources/${U}`, `sources/${U}/credentials`]) assert.ok(!policy.isAllowed("GET", p), p);
  assert.ok(!policy.isAllowed("PUT", "reports") && !policy.isAllowed("DELETE", `runs/${U}`));
  assert.ok(!policy.isAllowed("GET", `exports/${U}/download`), "mutations are not readable");

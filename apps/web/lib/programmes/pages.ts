@@ -82,6 +82,7 @@ const ERR:Record<string,[string,string]>={
  health_id_already_linked:["This patient already has an OHN Health ID link.","Ce patient a déjà un lien d'identifiant de santé OHN."],
  request_pending:["A Health ID request already waits for this patient.","Une demande d'identifiant de santé attend déjà pour ce patient."],
  report_route_required:["No active reporting route covers this unit and period.","Aucun circuit de rapport actif ne couvre cette unité et cette période."],
+ ledger_currency_ambiguous:["M19 does not have exactly one active currency, so its balances cannot be read as one amount. Nothing was recorded.","M19 n'a pas exactement une devise active, ses soldes ne peuvent donc pas être lus comme un seul montant. Rien n'a été enregistré."],
  code_list_not_approved:["No approved code list exists for this use. Nothing is accepted until two people approve one.","Aucune liste de codes approuvée n'existe pour cet usage. Rien n'est accepté tant que deux personnes n'en ont pas approuvé une."],
  code_not_approved:["This code is not on the approved list.","Ce code n'est pas dans la liste approuvée."],
  already_linked:["This record is already linked.","Cet enregistrement est déjà lié."],
@@ -197,8 +198,8 @@ export const surPageOf=(slug:string)=>SUR_PAGES.find(p=>p.slug===slug);
 export type MalSlug="dashboard"|"screening"|"orders"|"results"|"cases"|"case-review"|"care"|"admission"|"outcomes"|"maternal"|"vaccination"|"campaigns"|"stock"|"report";
 export const MAL_PAGES:{slug:MalSlug;id:string;en:string;fr:string;introEn:string;introFr:string}[]=[
  {slug:"dashboard",id:"MAL-F-P01",en:"Malaria ward and facility overview",fr:"Vue d'ensemble du paludisme du service et de l'établissement",
-  introEn:"Counts of the shared case record and its completeness. Programme indicators are not shown until their definitions are approved (gate G2).",
-  introFr:"Comptes du dossier de cas partagé et sa complétude. Les indicateurs du programme ne s'affichent pas avant l'approbation de leurs définitions (étape G2)."},
+  introEn:"Counts of the shared case record and its completeness. Programme indicators are computed by M28 only for definitions that two people approved (gate G2); none ships.",
+  introFr:"Comptes du dossier de cas partagé et sa complétude. Les indicateurs du programme sont calculés par M28 seulement pour les définitions approuvées par deux personnes (étape G2) ; aucune n'est livrée."},
  {slug:"screening",id:"MAL-F-P02",en:"Fever screening and risk assessment",fr:"Dépistage de la fièvre et évaluation du risque",
   introEn:"Triage happens in M03 and diagnosis in M05. Link the triage case and the diagnosis to the malaria case; no second triage record and no screening rule is shipped.",
   introFr:"Le triage se fait dans M03 et le diagnostic dans M05. Liez le cas de triage et le diagnostic au cas de paludisme ; pas de second dossier de triage ni de règle de dépistage livrée."},
@@ -278,8 +279,8 @@ export const UHC_PAGES:{slug:UhcSlug;id:string;en:string;fr:string;introEn:strin
   introEn:"A grievance is reviewed and decided by an independent person. Claim appeals stay in M20.",
   introFr:"Une réclamation est revue et décidée par une personne indépendante. Les recours sur les demandes de remboursement restent dans M20."},
  {slug:"reports",id:"UHC-F-P12",en:"Facility coverage utilisation and access report",fr:"Rapport d'utilisation et d'accès à la couverture",
-  introEn:"Not available: the utilisation indicators have no approved definition yet.",
-  introFr:"Non disponible : les indicateurs d'utilisation n'ont pas encore de définition approuvée."}
+  introEn:"Utilisation and access indicators over coverage requests and remittance lines. M28 computes a value only for a definition that two people approved; none ships.",
+  introFr:"Indicateurs d'utilisation et d'accès sur les demandes de couverture et les lignes de remise. M28 calcule une valeur seulement pour une définition approuvée par deux personnes ; aucune n'est livrée."}
 ];
 export const uhcPageOf=(slug:string)=>UHC_PAGES.find(p=>p.slug===slug);
 
@@ -314,7 +315,7 @@ export const FIN_PAGES:{slug:FinSlug;id:string;en:string;fr:string;introEn:strin
   introEn:"Cash sessions are reconciled in M19. The monthly close of the programme finance records names the reports it includes; a second person closes the month, and a closed month is locked.",
   introFr:"Les sessions de caisse se rapprochent dans M19. La clôture mensuelle des enregistrements financiers des programmes nomme les rapports inclus ; une seconde personne clôture le mois, et un mois clôturé est verrouillé."},
  {slug:"report",id:"FIN-F-P13",en:"Facility financing and expenditure reporting",fr:"Rapport de financement et de dépenses de l'établissement",
-  introEn:"The approved crosswalk from local cost codes to health-accounts codes. The report itself waits for approved definitions and an expenditure feed.",
-  introFr:"La table de correspondance approuvée des codes de coûts locaux vers les codes des comptes de la santé. Le rapport attend des définitions approuvées et un flux de dépenses."}
+  introEn:"The approved crosswalk from M19 expense accounts to health-accounts functions, reads of the M19 ledger, and indicators that M28 computes from approved definitions only.",
+  introFr:"La table de correspondance approuvée des comptes de charges M19 vers les fonctions des comptes de la santé, les lectures du grand livre M19 et les indicateurs que M28 calcule seulement à partir de définitions approuvées."}
 ];
 export const finPageOf=(slug:string)=>FIN_PAGES.find(p=>p.slug===slug);
