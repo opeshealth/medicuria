@@ -18,3 +18,18 @@
 .moreStarts>summary{min-height:44px;padding:8px 0;font-size:20px;line-height:1.5;color:#073656;cursor:pointer;font-weight:600}
 .moreStarts>summary:focus-visible{outline:3px solid #1664d4;outline-offset:4px}
 .moreStarts>p{margin:8px 0 16px}.moreStarts>ul{margin-top:16px}
+
+.dashboard{margin-bottom:clamp(28px,3vw,44px);min-width:0}
+.dashGrid{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:16px}
+.dashCard{background:#fff;border:1px solid #cbd2d5;border-radius:10px;padding:20px;min-width:0;display:flex;flex-direction:column;gap:8px}
+.dashCard[data-alert]{border-color:#b42318;border-left-width:6px}
+.dashCard h3{display:flex;gap:8px;align-items:flex-start;font-size:20px;line-height:1.4;font-weight:600;color:#073656;margin:0}
+.dashCard h3 svg{width:22px;height:22px;flex-shrink:0;color:#b42318;fill:none;margin-top:3px}
+.dashCount{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.dashCount strong{font-size:32px;line-height:1.2;color:#073656;font-variant-numeric:tabular-nums}
+.dashAlert{font-size:20px;font-weight:600;color:#b42318}
+.dashState{font-size:20px;line-height:1.5;color:#475569}
+.dashCard .overviewLink{margin-top:auto;gap:8px}
+.dashCard .overviewLink svg{width:20px;height:20px;fill:none}
+.dashCard .overviewLink:focus-visible{outline:3px solid #1664d4;outline-offset:4px}
+@media(max-width:600px){.dashGrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:12px}.dashCard{padding:16px}.dashCount strong{font-size:28px}}

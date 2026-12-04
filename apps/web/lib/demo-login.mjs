@@ -4,26 +4,27 @@
  */
 export const SYNTHETIC_ISSUER="https://oidc-synthetic.test";
 const role=(id,persona,home,en,fr,portal=false)=>Object.freeze({id,persona,home,portal,en,fr});
-const clinical=screen=>"/workforce/clinical/"+screen;
+// Staff land on the role home (G-S04); the area orders that role's own work first.
+const home=area=>"/workforce?area="+area;
 export const DEMO_ROLES=Object.freeze([
- role("doctor","clinician",clinical("M05-S01"),"Doctor","Médecin"),
- role("nurse","marnurse",clinical("M09-S01"),"Nurse","Infirmier ou infirmière"),
+ role("doctor","clinician",home("M05"),"Doctor","Médecin"),
+ role("nurse","marnurse",home("M10"),"Nurse","Infirmier ou infirmière"),
  role("patient","patient","/portal/patient","Patient","Patient",true),
- role("pharmacist","pharmacist",clinical("M13-S01"),"Pharmacist","Pharmacien"),
- role("lab-technician","labtech",clinical("M11-S01"),"Lab technician","Technicien de laboratoire"),
- role("radiographer","imagingtech",clinical("M12-S01"),"Radiographer","Manipulateur en radiologie"),
- role("receptionist","registrar",clinical("M01-S01"),"Receptionist","Réceptionniste"),
- role("ward-manager","wardmanager",clinical("M04-S01"),"Ward manager","Responsable de service"),
- role("accountant","billing","/workforce/revenue/billing","Accountant / Billing","Comptable / Facturation"),
- role("hr-manager","hrmanager","/workforce/hr","HR manager","Responsable RH"),
- role("procurement","procurement","/workforce/operations/M21","Procurement officer","Responsable des achats"),
- role("stores","storekeeper","/workforce/operations/M22","Stores","Magasin"),
- role("facilities","facilities","/workforce/operations/M23","Facilities / Maintenance","Installations / Maintenance"),
- role("driver","driver","/workforce/operations/M25","Driver / Transport","Chauffeur / Transport"),
- role("dietitian","dietitian","/workforce/nutrition","Dietitian","Diététicien"),
- role("mortuary","mortuary","/workforce/mortuary","Mortuary","Morgue"),
- role("it-admin","itadmin","/workforce/reliability","IT / Platform administrator","Administrateur informatique / plateforme"),
- role("auditor","auditor","/workforce/audit","Auditor","Auditeur"),
+ role("pharmacist","pharmacist",home("M13"),"Pharmacist","Pharmacien"),
+ role("lab-technician","labtech",home("M11"),"Lab technician","Technicien de laboratoire"),
+ role("radiographer","imagingtech",home("M12"),"Radiographer","Manipulateur en radiologie"),
+ role("receptionist","registrar",home("M01"),"Receptionist","Réceptionniste"),
+ role("ward-manager","wardmanager",home("M04"),"Ward manager","Responsable de service"),
+ role("accountant","billing",home("M19"),"Accountant / Billing","Comptable / Facturation"),
+ role("hr-manager","hrmanager",home("M24"),"HR manager","Responsable RH"),
+ role("procurement","procurement",home("M21"),"Procurement officer","Responsable des achats"),
+ role("stores","storekeeper",home("M22"),"Stores","Magasin"),
+ role("facilities","facilities",home("M23"),"Facilities / Maintenance","Installations / Maintenance"),
+ role("driver","driver",home("M25"),"Driver / Transport","Chauffeur / Transport"),
+ role("dietitian","dietitian",home("M26"),"Dietitian","Diététicien"),
+ role("mortuary","mortuary",home("M27"),"Mortuary","Morgue"),
+ role("it-admin","itadmin",home("M40"),"IT / Platform administrator","Administrateur informatique / plateforme"),
+ role("auditor","auditor",home("M34"),"Auditor","Auditeur"),
 ]);
 export function demoLoginEnabled(env){
  return env?.MEDICURIA_DEMO_LOGIN==="true"&&
