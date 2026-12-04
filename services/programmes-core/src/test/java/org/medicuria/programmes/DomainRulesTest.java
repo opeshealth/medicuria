@@ -18,7 +18,7 @@ class DomainRulesTest {
   assertEquals("invalid_payload",code(()->Domain.canonical(Map.of("a",1.5))));
  }
  @Test void everyDatasetHasAnOhnEventNameAndOnlyInboundDatasetsHaveAnOwner(){
-  assertEquals(15,Domain.DATASETS.size());
+  assertEquals(17,Domain.DATASETS.size());
   for(Dataset d:Domain.DATASETS.values()){
    assertTrue(d.code().matches("[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+"),d.code());
    assertEquals(d.outbound(),d.inboxPermission()==null);

@@ -598,4 +598,68 @@ class ExchangePgIntegrationTest {
   assertEquals(0L,count("SELECT count(*) FROM "+T+"identity_links WHERE patient_ref=? AND status='LINKED'",other),"a second person still approves");
   assertThrows(DataAccessException.class,()->admin.update("DELETE FROM "+T+"health_id_requests"));
  }
+
+ // ---- M01 merges told to OHN, OHN-04 decisions back as proposals
+ static final String NOTICE=IdentityMerges.NOTICE,DECIDED=IdentityMerges.DECIDED;
+ Map<String,Object> decided(String ref,int noticeVersion,int version,String kind,String decision,String survivor,String retired)throws Exception{
+  Map<String,Object> e=new TreeMap<>(),p=new TreeMap<>(Map.of("notice_ref",ref,"notice_version",noticeVersion,"kind",kind,"decision",decision,"survivor_health_id",survivor,"retired_health_id",retired,"decided_at",clock.now.toString()));
+  UUID event=k();
+  e.put("schema_version","1.0.0");e.put("event_id",event.toString());e.put("event_type",DECIDED);e.put("source_system",OHN+"/ohn-04");e.put("source_record_ref","N1");e.put("aggregate_type","facility_merge_notice");e.put("aggregate_ref",ref);e.put("aggregate_version",version);
+  e.put("operation","upsert");e.put("tenant_ref",org.toString());e.put("jurisdiction_ref",juris.toString());e.put("facility_ref",ohnFacility.toString());e.put("authority_epoch",1);e.put("purpose","IDENTITY");
+  e.put("legal_basis_ref","LAW-SYN-1");e.put("policy_version","1");e.put("observed_at",clock.now.toString());e.put("recorded_at",clock.now.toString());e.put("correlation_id",event.toString());e.put("payload_digest",Domain.sha256(Domain.canonical(p)));e.put("payload",p);
+  Signature s=Signature.getInstance("Ed25519");s.initSign(peerKeys.getPrivate());s.update(Domain.canonical(e).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+  e.put("signature_ref","ohn;ed25519;"+Base64.getEncoder().encodeToString(s.sign()));
+  return e;
+ }
+ UUID linked(UUID patient,String hid){
+  var l=b(g.proposeLink(maker,k(),new LinkRequest(patient,"OHN",hid,"ISSUER_CONFIRMED",null,List.of("ohn-resolve:SYN"),"Synthetic link")));
+  g.decideLink(checker,k(),id(l),new LinkDecision(v(l),"APPROVE","Synthetic check"));return id(l);
+ }
+ @SuppressWarnings("unchecked") @Test void m01MergesAreToldToOhnOnceAndOhnDecisionsBecomeProposalsForASecondPerson()throws Exception{
+  var merges=new IdentityMerges(db,x);
+  connect("ohn_event",NOTICE,DECIDED);policy(NOTICE,"STATUTORY");policy(DECIDED,"STATUTORY");on(NOTICE);on(DECIDED);
+  UUID kept=k(),gone=k(),lone=k(),other=k();String hk="HID-"+k(),hg="HID-"+k();
+  linked(kept,hk);UUID goneLink=linked(gone,hg);
+  var relay=new Actor(k(),cell,facility,Set.of(Perm.OUTBOX_COMMAND));
+  // only the M01 relay may hand over; a pair without two OHN links is recorded and nothing leaves
+  assertEquals("permission_denied",code(()->merges.handover(new Actor(k(),cell,facility,Set.of(Perm.IDENTITY_COMMAND)),k(),new IdentityMerges.Handover("MERGED",gone,kept,clock.now,true))));
+  var skipped=b(merges.handover(relay,k(),new IdentityMerges.Handover("MERGED",lone,kept,clock.now,true)));
+  assertEquals("NOT_APPLICABLE",skipped.get("status"));assertEquals("health_id_not_linked",skipped.get("skipReason"));
+  assertEquals("NOT_APPLICABLE",b(merges.handover(relay,k(),new IdentityMerges.Handover("UNMERGED",other,kept,clock.now,true))).get("status"),"a reversal of an untold merge is not told");
+  long before=count("SELECT count(*) FROM "+T+"outbox_messages");
+  UUID mergeEvent=k();var handover=new IdentityMerges.Handover("MERGED",gone,kept,clock.now,true);
+  var sent=merges.handover(relay,mergeEvent,handover);assertEquals(201,sent.status());
+  assertEquals(201,merges.handover(relay,mergeEvent,handover).status(),"the same outbox event again is the same answer");
+  assertEquals(before+1,count("SELECT count(*) FROM "+T+"outbox_messages"),"one notice for one merge");
+  var n=b(sent);String ref=(String)n.get("noticeRef");
+  assertTrue(ref.startsWith("m01-merge:"));assertFalse(ref.contains(gone.toString())||ref.contains(kept.toString()),"local patient numbers stay local");
+  var msg=admin.queryForMap("SELECT dataset,aggregate_ref,aggregate_version,operation,payload::text AS payload FROM "+T+"outbox_messages WHERE event_id=?",UUID.fromString(String.valueOf(n.get("messageEventId"))));
+  assertEquals(NOTICE,msg.get("dataset"));assertEquals(1,((Number)msg.get("aggregate_version")).intValue());
+  assertTrue(String.valueOf(msg.get("payload")).contains(hg)&&String.valueOf(msg.get("payload")).contains(hk)&&!String.valueOf(msg.get("payload")).contains(gone.toString()));
+  assertEquals("merge_already_told",b(merges.handover(relay,k(),handover)).get("skipReason"));
+  x.send(worker);assertEquals(1,peer.bodies.stream().filter(s->s.contains("\"source_event_id\":\""+n.get("messageEventId")+"\"")).distinct().count(),"the notice leaves through the exchange");
+
+  // the national decision: accepted. It proposes the unlink of the retired Health ID; it does not unlink.
+  peer.feedback=List.of(delivery(decided(ref,1,1,"merge","accepted",hk,hg)));x.receive(worker);
+  assertEquals(1,merges.applyDecisions(worker));assertEquals(0,merges.applyDecisions(worker));
+  var link=admin.queryForMap("SELECT status,proposed_by FROM "+T+"identity_links WHERE id=?",goneLink);
+  assertEquals("UNLINK_PROPOSED",link.get("status"));assertEquals(worker.id(),link.get("proposed_by"));
+  assertEquals("APPLIED",admin.queryForObject("SELECT state FROM "+T+"inbox_messages WHERE dataset=?",String.class,DECIDED));
+  var now=g.links(maker,gone).toString();assertTrue(now.contains("UNLINK_PROPOSED"));
+  var proposal=((List<Map<String,Object>>)g.links(maker,gone).get("items")).getFirst();
+  assertEquals("UNLINKED",b(g.decideLink(checker,k(),goneLink,new LinkDecision(v(proposal),"APPROVE","Checked by a person"))).get("status"),"a person approves the change");
+
+  // the reversal is told with the Health IDs of the merge, as version 2; its acceptance proposes the Health ID again for the restored patient
+  var rev=b(merges.handover(relay,k(),new IdentityMerges.Handover("UNMERGED",gone,kept,clock.now,true)));
+  assertEquals("SENT",rev.get("status"));assertEquals(2,((Number)rev.get("noticeVersion")).intValue());
+  peer.feedback=List.of(delivery(decided(ref,2,2,"reversal","accepted",hk,hg)));x.receive(worker);assertEquals(1,merges.applyDecisions(worker));
+  assertEquals(1L,count("SELECT count(*) FROM "+T+"identity_links WHERE patient_ref=? AND external_identifier=? AND status='PROPOSED' AND proposed_by=?",gone,hg,worker.id()));
+  assertEquals(0L,count("SELECT count(*) FROM "+T+"identity_links WHERE patient_ref=? AND status='LINKED'",gone),"a second person still approves");
+
+  // a decision for a notice this facility never sent is refused and changes nothing
+  peer.feedback=List.of(delivery(decided("m01-merge:"+k(),1,1,"merge","accepted",hk,hg)));x.receive(worker);
+  assertEquals(0,merges.applyDecisions(worker));assertEquals(1L,count("SELECT count(*) FROM "+T+"inbox_messages WHERE dataset=? AND state='REFUSED'",DECIDED));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE "+T+"ohn_merge_notices SET retired_health_id='HID-x',version=version+1"));
+  var stranger=new Actor(k(),cell,k(),Perm.ALL);assertEquals(0,((List<?>)merges.notices(stranger,null).get("items")).size(),"another facility sees nothing");
+ }
 }

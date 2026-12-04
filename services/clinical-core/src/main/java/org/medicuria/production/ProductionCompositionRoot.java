@@ -62,7 +62,7 @@ public final class ProductionCompositionRoot {
  /** Actor recorded for reading reviewed observation policies, which happens outside any user-owned query. Holds only the policy-read capability. */
  private static final UUID POLICY_READER=UUID.nameUUIDFromBytes("medicuria.system.observation-policy-reader".getBytes(StandardCharsets.UTF_8));
 
- public record Assembly(HttpHandler router,PinnedJwksVerifier verifier,List<String> warnings,org.medicuria.events.ClinicalOutboxRunner outbox,org.medicuria.events.ClinicalOutboxRunner laboratoryAlerts,org.medicuria.events.ClinicalOutboxRunner observationAlerts,org.medicuria.events.ClinicalOutboxRunner identityProofs,org.medicuria.events.ClinicalOutboxRunner laboratoryProgrammes){}
+ public record Assembly(HttpHandler router,PinnedJwksVerifier verifier,List<String> warnings,org.medicuria.events.ClinicalOutboxRunner outbox,org.medicuria.events.ClinicalOutboxRunner laboratoryAlerts,org.medicuria.events.ClinicalOutboxRunner observationAlerts,org.medicuria.events.ClinicalOutboxRunner identityProofs,org.medicuria.events.ClinicalOutboxRunner laboratoryProgrammes,org.medicuria.events.ClinicalOutboxRunner ohnMerges){}
  @FunctionalInterface private interface Scoped { Connection open(TrustedAccessContext actor)throws SQLException; }
 
  private static ProductionStartupRefused no(String code){return new ProductionStartupRefused(code);}
@@ -335,7 +335,7 @@ public final class ProductionCompositionRoot {
     route("dose-administration",u->DoseAdministrationHttpHandler.handles(u.getRawPath()),doseAdministration),
     route("imaging-viewer-gate",u->org.medicuria.imaging.ImagingViewerGate.handles(u.getRawPath()),viewerGate),
     route("imaging",u->!org.medicuria.imaging.ImagingViewerGate.handles(u.getRawPath())&&startsWith(u,"/api/v1/imaging/"),imaging));
-  org.medicuria.events.ClinicalOutboxRunner outbox=null,laboratoryAlerts=null,criticalObservations=null,identityProofs=null,laboratoryProgrammes=null;
+  org.medicuria.events.ClinicalOutboxRunner outbox=null,laboratoryAlerts=null,criticalObservations=null,identityProofs=null,laboratoryProgrammes=null,ohnMerges=null;
   if(cfg.outboxDb()!=null){
    DataSource outboxDb=driverManager(cfg,cfg.outboxDb());verifyRestrictedRole(outboxDb,"outbox_database");
    outbox=org.medicuria.facility.BedProjectionOutbox.runner(clinical,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),clock);
@@ -344,9 +344,11 @@ public final class ProductionCompositionRoot {
    laboratoryProgrammes=org.medicuria.laboratory.LabProgrammeRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);
    criticalObservations=org.medicuria.observation.CriticalAlertRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),observationAlerts,cfg.cell(),cfg.tenant(),clock,warnings);
    identityProofs=org.medicuria.registration.PatientProofRevocationRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);
+   // Off unless MEDICURIA_M01_PROGRAMMES_* is configured: merges and reversals then stay pending and OHN is not told.
+   ohnMerges=org.medicuria.registration.PatientOhnMergeRelay.configured(env,org.medicuria.facility.BedProjectionOutbox.connections(outboxDb),cfg.cell(),cfg.tenant(),clock,warnings);
   }else warnings.add("MEDICURIA_OUTBOX_DB is not configured: clinical outbox events stay pending, critical observation alerts stay on the local worklist without an M37 message, and the bed-state projection is not updated.");
   projection.worker(outbox);
-  return new Assembly(new ProductionRouter(routes),verifier,List.copyOf(warnings),outbox,laboratoryAlerts,criticalObservations,identityProofs,laboratoryProgrammes);
+  return new Assembly(new ProductionRouter(routes),verifier,List.copyOf(warnings),outbox,laboratoryAlerts,criticalObservations,identityProofs,laboratoryProgrammes,ohnMerges);
  }
  private static ProductionRouter.Route route(String name,java.util.function.Predicate<URI> owns,HttpHandler handler){return new ProductionRouter.Route(name,owns,handler);}
  private static boolean startsWith(URI u,String prefix){return u.getRawPath()!=null&&u.getRawPath().startsWith(prefix);}
@@ -368,6 +370,7 @@ public final class ProductionCompositionRoot {
   if(a.laboratoryAlerts()!=null)a.laboratoryAlerts().start(Duration.ofSeconds(5));
   if(a.observationAlerts()!=null)a.observationAlerts().start(Duration.ofSeconds(5));
   if(a.identityProofs()!=null)a.identityProofs().start(Duration.ofSeconds(5));
+  if(a.ohnMerges()!=null)a.ohnMerges().start(Duration.ofSeconds(5));
   server.start();
   return server;
  }

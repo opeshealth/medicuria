@@ -485,6 +485,8 @@ public class Exchange {
    return r;
   });
  }
+ /** Whether the connection's profile returns the local owner's decision to OHN (the specification path) or only that the message is stored (OHN-24). */
+ boolean ohnCanReconcile(Map<String,Object> c){return ohn.canReconcile(c);}
  public record FeedbackDecision(Long expectedVersion,String decision,String ownerRecordRef,String reason){}
  /** Records what the local owner did. The owner module holds the record; this service writes no chart, claim, ledger or policy pack. */
  public Reply decideFeedback(Actor a,UUID cmd,UUID id,FeedbackDecision q){

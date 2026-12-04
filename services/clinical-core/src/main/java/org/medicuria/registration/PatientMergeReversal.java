@@ -220,7 +220,7 @@ public final class PatientMergeReversal {
     PatientIdentityProofService.revokeOnIdentityChange(db,c,a,command,source,rev,"MERGE_REVERSED",now);
     PatientIdentityProofService.revokeOnIdentityChange(db,c,a,command,target,t.revision(),"MERGE_REVERSED",now);
    }
-   db.outbox(c,a,source,rev,approve?"patient.unmerged":"patient.unmerge.rejected",command);
+   if(approve)db.outbox(c,a,source,rev,"patient.unmerged",command,target);else db.outbox(c,a,source,rev,"patient.unmerge.rejected",command);
    return new Outcome(false,rev);
   });
  }
