@@ -14,9 +14,9 @@ const WEB = `https://web-synthetic.test:${WEB_PORT}`;
 const OUT = process.env.E2E_OUT || path.join(process.cwd(), "e2e-synthetic-results");
 fs.mkdirSync(OUT, { recursive: true });
 
-const ROLES = { doctor: "clinician", nurse: "marnurse", patient: "patient", pharmacist: "pharmacist", "lab-technician": "labtech", radiographer: "imagingtech", receptionist: "registrar",
+const ROLES = { doctor: "clinician", nurse: "marnurse", patient: "patient", pharmacist: "pharmacist", "lab-technician": "labtech", radiographer: "imagingtech", radiologist: "imagingreporter", receptionist: "registrar",
   "ward-manager": "wardmanager", accountant: "billing", "hr-manager": "hrmanager", procurement: "procurement", stores: "storekeeper", facilities: "facilities", driver: "driver",
-  dietitian: "dietitian", mortuary: "mortuary", "it-admin": "itadmin", auditor: "auditor", "programmes-coverage": "coveragemaker", "programmes-finance": "financemaker" };
+  dietitian: "dietitian", mortuary: "mortuary", "facility-admin": "orgeditor", "facility-approver": "orgreviewer", "it-admin": "itadmin", auditor: "auditor", "programmes-coverage": "coveragemaker", "programmes-finance": "financemaker" };
 const HOME = Object.fromEntries(Object.keys(ROLES).map(r => [r, r === "patient" ? "/portal/patient" : "/workforce"]));
 
 const personaFile = execFileSync("docker", ["compose", "-f", "deploy/synthetic/compose.yaml", "-f", "deploy/synthetic/compose.e2e.yaml", "exec", "-T", "oidc-issuer", "cat", "/run/medicuria/personas.txt"], { encoding: "utf8" });
@@ -36,7 +36,7 @@ const check = (name, ok, detail = "") => { console.log(`${ok ? "PASS" : "FAIL"} 
   await page.goto(WEB + "/", { waitUntil: "domcontentloaded" });
   check("/ goes to /login", new URL(page.url()).pathname === "/login", page.url());
   check("demo banner shown", /Demo environment, synthetic data only/.test(await page.locator('[data-testid="demo-banner"]').innerText()));
-  check("20 role cards", (await page.locator("button[data-demo-role]").count()) === 20);
+  check(Object.keys(ROLES).length + " role cards", (await page.locator("button[data-demo-role]").count()) === Object.keys(ROLES).length);
   check("no password input", (await page.locator('input[type="password"]').count()) === 0);
   await page.screenshot({ path: path.join(OUT, "login-desktop.png"), fullPage: true });
   await page.setViewportSize({ width: 320, height: 800 });
