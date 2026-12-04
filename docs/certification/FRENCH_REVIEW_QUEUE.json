@@ -19770,6 +19770,94 @@
    "origin": "existing-inline-french",
    "needsClinicalTerminologyReview": true,
    "reviewed": false
+  },
+  {
+   "key": "print.bound.birthInfo",
+   "en": "Birth information:",
+   "fr": "Information de naissance :",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "drafted-2026-12-04",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_birth_KNOWN",
+   "en": "date of birth recorded",
+   "fr": "date de naissance enregistrée",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "drafted-2026-12-04",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_birth_ESTIMATED_AGE",
+   "en": "age estimated",
+   "fr": "âge estimé",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "drafted-2026-12-04",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.is_birth_UNKNOWN",
+   "en": "unknown",
+   "fr": "inconnue",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "drafted-2026-12-04",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.preferredLanguage",
+   "en": "Preferred language:",
+   "fr": "Langue souhaitée :",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "drafted-2026-12-04",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.interpreterUnknown",
+   "en": "interpreter need not recorded",
+   "fr": "besoin d'interprète non enregistré",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "drafted-2026-12-04",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.facility",
+   "en": "Facility",
+   "fr": "Établissement",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "drafted-2026-12-04",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "print.bound.noFacility",
+   "en": "No hospital profile is saved in the facility settings",
+   "fr": "Aucun profil d'hôpital n'est enregistré dans les paramètres de l'établissement",
+   "source": [
+    "apps/web/lib/print-bound/bindings.ts"
+   ],
+   "origin": "drafted-2026-12-04",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
   }
  ]
 }

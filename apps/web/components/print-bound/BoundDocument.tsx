@@ -4,7 +4,8 @@ import {useCallback,useEffect,useState} from "react";
 import {flushSync} from "react-dom";
 import {checkPrintGate} from "../../app/ui/printables/issuance-gate";
 import {NO_PRINT_EVIDENCE} from "../../lib/m18/documents";
-import {STRINGS,at,load,present,type BoundCode,type Cell,type Reason} from "../../lib/print-bound/bindings";
+import {readFacilityProfile,type Profile} from "../../lib/m29/facility-settings";
+import {STRINGS,at,letterhead,load,present,type BoundCode,type Cell,type Reason} from "../../lib/print-bound/bindings";
 import type {DocumentTemplate} from "../../app/documents/DocumentRenderer";
 import {PrintMark,PrintText,frenchText} from "../print-marks/PrintMark";
 import "../../app/documents/document-print.css";
@@ -14,6 +15,8 @@ export function BoundDocument({code,tpl,reference}:{code:BoundCode;tpl:DocumentT
  const [state,setState]=useState<State>({k:"loading"});
  const [changed,setChanged]=useState(false);
  const [brand,setBrand]=useState<Record<string,string>>({});
+ const [profile,setProfile]=useState<Profile|null>(null);
+ useEffect(()=>{void readFacilityProfile().then(setProfile);},[]);
  useEffect(()=>{void fetch("/api/operations/proxy/M31/print-branding",{credentials:"same-origin",cache:"no-store"}).then(async r=>{if(r.ok)setBrand((await r.json()).branding??{});}).catch(()=>{});},[]);
  const fetchState=useCallback(async():Promise<State>=>{
   const out=await load(code,reference,async url=>{
@@ -47,7 +50,9 @@ export function BoundDocument({code,tpl,reference}:{code:BoundCode;tpl:DocumentT
   <main className="syn-doc-paper print-marked" data-template-id={tpl.id} aria-label={title}>
    <PrintMark id={tpl.id} title={tpl.title} locale={lang} kind="preview" reference={state.k==="ready"?reference:null}/>
    <div className="syn-doc-sample-ribbon">{t.ribbon}</div>
-   {[lang==="fr"?brand.nameFr:brand.nameEn,brand.address,brand.contact].filter(Boolean).map((x,i)=><p key={i} style={{whiteSpace:"pre-wrap",margin:0}}>{x}</p>)}
+   {(()=>{const h=letterhead(profile,brand,lang);return <header className="syn-doc-letterhead" aria-label={t.facility}>
+    {h.logo&&<img src={h.logo} alt="" style={{maxHeight:"48px",maxWidth:"160px"}}/>}
+    <div><strong>{h.name??<em>[{t.noFacility}]</em>}</strong>{h.lines.map((x,i)=><p key={i} style={{whiteSpace:"pre-wrap",margin:0}}>{x}</p>)}</div></header>;})()}
    <h1><PrintText text={tpl.title} locale={lang}/></h1>
    <p role="note">{t.note}</p>
    {state.k==="loading"&&<p role="status">{t.loading}…</p>}
@@ -60,7 +65,7 @@ export function BoundDocument({code,tpl,reference}:{code:BoundCode;tpl:DocumentT
     <ul>{s.fields.map(f=><li key={f.id}><PrintText text={f.label} locale={lang}/>: {show(doc.fields[f.id])}</li>)}</ul>
    </section>)}
    {doc?.texts.map((x,i)=><section className="syn-doc-section" key={i} aria-labelledby={"x-"+i}><h2 id={"x-"+i}>{x.heading}</h2><p style={{whiteSpace:"pre-wrap"}}>{x.body}</p></section>)}
-   {(lang==="fr"?brand.footerFr:brand.footerEn)&&<p style={{whiteSpace:"pre-wrap"}}>{lang==="fr"?brand.footerFr:brand.footerEn}</p>}
+   {letterhead(profile,brand,lang).footer&&<p style={{whiteSpace:"pre-wrap"}}>{letterhead(profile,brand,lang).footer}</p>}
    <section aria-labelledby="gate-h"><h2 id="gate-h" style={{breakAfter:"avoid"}}>{t.gate}</h2><p>{t.blockers}:</p><ul>{gate.blockers.map(b=><li key={b}><code>{b}</code></li>)}</ul></section>
   </main>
  </div>;
