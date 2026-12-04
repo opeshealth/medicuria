@@ -392,7 +392,7 @@ class FleetPgIntegrationTest {
   UUID[] f=migrationFixture();Map<String,Object> g=frozen(f);
   UUID key=k();Reply first=migrations.step(ops,key,id(g),fence(g)),again=migrations.step(ops,key,id(g),fence(g));
   assertEquals(202,first.status());assertEquals(202,again.status());
-  assertEquals(18L,count("SELECT count(*) FROM medicuria_fleet.cell_fence_orders"),"one order per fenced database, once");
+  assertEquals(19L,count("SELECT count(*) FROM medicuria_fleet.cell_fence_orders"),"one order per fenced database, once");
   assertEquals(1L,count("SELECT count(*) FROM medicuria_fleet.audit_events WHERE action='CELL_FENCED_ORDERED'"));
   assertEquals("cell_fence_pending",code(()->migrations.step(ops,k(),id(g),fence(g))));
   assertEquals("DRAINING",state(f[1]));
@@ -425,7 +425,7 @@ class FleetPgIntegrationTest {
   Map<String,Object> rb=body(ok(migrations.rollback(ops,k(),id(g),new MigrationService.Rollback(ver(g),"One database is unreachable",null))));
   assertEquals("ROLLED_BACK",rb.get("state"));
   assertEquals(1L,count("SELECT count(*) FROM medicuria_fleet.cell_fence_orders WHERE status='WITHDRAWN'"));
-  assertTrue(offered(f[1]).size()==18&&offered(f[1]).stream().allMatch(x->"ACTIVE".equals(x.get("desiredState"))&&Objects.equals(1L,x.get("placementEpoch"))),"every database is reopened at the same epoch");
+  assertTrue(offered(f[1]).size()==19&&offered(f[1]).stream().allMatch(x->"ACTIVE".equals(x.get("desiredState"))&&Objects.equals(1L,x.get("placementEpoch"))),"every database is reopened at the same epoch");
   assertEquals(0L,count("SELECT count(*) FROM medicuria_fleet.audit_events e LEFT JOIN medicuria_fleet.outbox x USING(event_id) WHERE x.event_id IS NULL"));
  }
  @Test void theDatabaseListComesFromTheApprovedConfigurationAndAnInvalidOneIsRefused(){

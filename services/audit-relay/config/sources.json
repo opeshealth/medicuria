@@ -56,6 +56,7 @@
   "medicuria_analytics.facility_setting_history": "Values behind a change; the same command writes a SETTING event to medicuria_analytics.audit_events, which is forwarded",
   "medicuria_hr.facility_setting_history": "Values behind a change; the same command writes a SETTING event to medicuria_hr.audit_events, which is forwarded",
   "medicuria_nutrition.facility_setting_history": "Values behind a change; the same command writes a SETTING event to medicuria_nutrition.audit_events, which is forwarded",
+  "medicuria_programmes.facility_setting_history": "Values behind a change; the same command writes a SETTING event to medicuria_programmes.audit_events, which is forwarded",
   "medicuria_integration.facility_setting_history": "Values behind a change; the same command writes a SETTING event to medicuria_integration.audit_events, which is forwarded",
   "medicuria_offline.facility_setting_history": "Values behind a change; the same command writes a SETTING event to medicuria_offline.audit_events, which is forwarded",
   "medicuria_reliability.facility_setting_history": "Values behind a change; the same command writes a SETTING event to medicuria_reliability.audit_events, which is forwarded",
