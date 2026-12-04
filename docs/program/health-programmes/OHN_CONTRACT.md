@@ -52,6 +52,33 @@ OHN issues the national patient Health ID; Medicuria never creates one. M01 keep
 
 A request waits while OHN is unreachable and is resent with the same idempotency key, so one request issues at most one Health ID. A refusal ends the request with OHN's code.
 
+### 2.2 Patient merges told to OHN (OHN-24 to OHN-03/OHN-04)
+
+When M01 approves a merge (`patient.merged`) or the reversal of a merge (`patient.unmerged`), the M01 outbox relay (`PatientOhnMergeRelay`, settings `MEDICURIA_M01_PROGRAMMES_*`, off by default) hands it to `POST /api/v1/programmes/identity/merge-notices` with the outbox event id as Idempotency-Key. Both events now carry the other patient of the pair (`targetPatientId`, an id only).
+
+| Case | What happens |
+|---|---|
+| Merge, both patients hold a LINKED OHN Health ID | Notice queued in the exchange outbox in the same transaction (`identity.merge.notified.v1`) |
+| Merge, either patient has no LINKED OHN link | Recorded as `NOT_APPLICABLE` (`health_id_not_linked`); nothing leaves |
+| Reversal of a merge that was told | Notice with the Health IDs of that merge, as the next version |
+| Reversal of a merge that was not told | `NOT_APPLICABLE` (`merge_not_told`) |
+| The same outbox event again | The same answer; nothing is queued twice |
+
+**Outbound `identity.merge.notified.v1`:** aggregate type `patient_merge`, aggregate reference `m01-merge:{name-based UUID of cell, facility and the two patients}` (local patient numbers never travel), version 1 for the merge, 2 for its reversal, 3 for a later merge of the same pair. Payload: `kind` (`merge` or `reversal`), `survivor_health_id` (the patient kept), `retired_health_id` (the patient merged away). It needs, like every dataset, the connection scope, an active sharing policy and the dataset switch.
+
+**Inbound `identity.merge.decided.v1`** (owner M01, permission `programmes:identity:command`): `notice_ref`, `notice_version`, `kind`, `decision` (`accepted` or `declined`), `survivor_health_id`, `retired_health_id`, `decided_at`, optional `merge_case_ref`. The worker applies it after each feedback read:
+
+| Decision | Proposed link change (a second person approves it on the identity links page) |
+|---|---|
+| Merge accepted | The LINKED OHN link of the retired Health ID on the merged-away patient becomes `UNLINK_PROPOSED` |
+| Reversal accepted | A `PROPOSED` OHN link of the retired Health ID for the restored patient, when neither has an active link |
+| Declined | No change |
+| Unknown notice, other version, other kind or other Health IDs | The message is `REFUSED`; nothing changes |
+
+Nothing is linked or unlinked without a person. Records: table `ohn_merge_notices` (V013, forced row security), read at `GET /api/v1/programmes/identity/merge-notices?patient=`.
+
+**OHN side** (branch `claude/health-exchange-receiving`): OHN-24 routes an inbound dataset with destination `identity_merge` to OHN-04 `POST /api/ohn/v1/crosswalk-governance/facility-merge-notices`; an identity supervisor accepts or declines each notice; OHN-24 reads `GET .../facility-merge-notices/decisions?after=` and publishes each decision as signed feedback (`identity.merge.decided.v1`, aggregate type `facility_merge_notice`, aggregate reference the notice reference) to the facility and source namespace that sent it. OHN operators register both schemas and datasets; nothing is seeded.
+
 ## 3. Envelope
 
 Medicuria builds the section 11 envelope once and freezes its bytes at the first transmission. Each resend has the same bytes.
@@ -141,7 +168,7 @@ Kept by Medicuria, for OHN to correct in its OpenAPI file: the envelope names ar
 8. A business answer to feedback: applied or refused.
 9. Points 5 to 8 exist together when OHN serves the specification paths in `contracts/openapi/medicuria-ohn-exchange-v1.yaml`. The hospital then changes the destination profile to `health_exchange_v1`. No Medicuria release is needed for that.
 10. An identity link event type. The specification has none, so identity links stay local.
-11. OHN-04 merge notices as signed feedback events (merged, unmerged, Health ID retired), so Medicuria can propose the matching link change to a second person. Medicuria does not follow M01 merges and reversals to OHN yet: OHN has no endpoint that takes a facility merge notice.
+11. Done on the OHN receiving branch (section 2.2): facility merge notices reach OHN-04 through OHN-24, and OHN-04 decisions come back as signed feedback. To confirm by OHN: the dataset registration in each jurisdiction, and the Health ID retirement event when OHN-04 retires a Health ID for a reason other than a facility notice.
 12. Confirm that `/health-ids/resolve`, `/mpi/match` and `/patients` accept the `health_exchange_sender` facility token, or name the role and purpose they need.
 
 Destination profile `disabled` is the first choice on X-F-P01 and can never be activated. With no active connection Medicuria reports `not configured`, local work continues and messages wait.

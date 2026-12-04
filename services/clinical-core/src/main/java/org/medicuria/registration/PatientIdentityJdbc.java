@@ -113,6 +113,11 @@ public final class PatientIdentityJdbc {
   exec(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,'patient',?,?,?,1,?,'{}'::jsonb)",
    a.tenantId(),a.facilityId(),UUID.randomUUID(),patient,revision,type,correlation);
  }
+ /** A merge or its reversal names the other patient of the pair (an id only), so its consumers need not guess it from the lineage. */
+ void outbox(Connection c,TrustedAccessContext a,UUID patient,long revision,String type,UUID correlation,UUID other) throws SQLException {
+  exec(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,'patient',?,?,?,1,?,jsonb_build_object('targetPatientId',?::text))",
+   a.tenantId(),a.facilityId(),UUID.randomUUID(),patient,revision,type,correlation,other.toString());
+ }
 
  /** Demographic update (plain) or correction (extra authority; the only way to change name or birth data of a VERIFIED identity). */
  public Outcome changeDemographics(TrustedAccessContext a,UUID command,UUID patient,long expectedRevision,RegistrationDraft draft,boolean correction,String reasonCode,Instant now){
@@ -240,7 +245,7 @@ public final class PatientIdentityJdbc {
     rev=s.revision()+1;
     event(c,a,command,source,rev,kind,reasonCode,null,target,now);
     if(exec(c,"UPDATE patient_master_index SET identity_status='MERGED',merged_into_patient_id=?,revision=? WHERE patient_id=? AND revision=?",target,rev,source,s.revision())!=1)throw new Refused("stale_merge_basis");
-    outbox(c,a,source,rev,"patient.merged",command);
+    outbox(c,a,source,rev,"patient.merged",command,target);
     PatientIdentityProofService.revokeOnIdentityChange(this,c,a,command,source,rev,"PATIENT_MERGED",now);
    }else{
     event(c,a,command,source,rev,kind,reasonCode,null,target,now);

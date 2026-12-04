@@ -20,9 +20,9 @@ import org.medicuria.programmes.Domain.*;
 @Component
 public class Worker {
  private static final Logger LOG=LoggerFactory.getLogger(Worker.class);
- private final Db db;private final Exchange exchange;private final HealthIds healthIds;private final boolean enabled;
+ private final Db db;private final Exchange exchange;private final HealthIds healthIds;private final IdentityMerges merges;private final boolean enabled;
  private final Map<String,Instant> last=new ConcurrentHashMap<>();
- public Worker(Db db,Exchange exchange,HealthIds healthIds,@Value("${medicuria.programmes.worker-enabled}")boolean enabled){this.db=db;this.exchange=exchange;this.healthIds=healthIds;this.enabled=enabled;}
+ public Worker(Db db,Exchange exchange,HealthIds healthIds,IdentityMerges merges,@Value("${medicuria.programmes.worker-enabled}")boolean enabled){this.db=db;this.exchange=exchange;this.healthIds=healthIds;this.merges=merges;this.enabled=enabled;}
 
  @Scheduled(fixedDelay=5000,initialDelay=15000)
  public void tick(){
@@ -36,7 +36,7 @@ public class Worker {
     var set=db.scoped(a,()->FacilitySettings.current(db));
     step(s[1],"send",set.get("send_interval_seconds"),()->exchange.send(a));
     step(s[1],"health-ids",set.get("send_interval_seconds"),()->healthIds.sendRequests(a));
-    step(s[1],"feedback",set.get("feedback_interval_seconds"),()->{exchange.receive(a);exchange.pollReceipts(a);exchange.acknowledge(a);});
+    step(s[1],"feedback",set.get("feedback_interval_seconds"),()->{exchange.receive(a);merges.applyDecisions(a);exchange.pollReceipts(a);exchange.acknowledge(a);});
     step(s[1],"reconcile",Math.min(3600,set.get("reconcile_interval_hours")*900),()->exchange.autoReconcile(a));
    }catch(RuntimeException e){LOG.warn("programmes worker: facility {} pass failed ({})",s[1],e instanceof Violation v?v.code():e.getClass().getSimpleName());}
   }

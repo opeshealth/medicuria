@@ -75,6 +75,7 @@ public final class Domain {
    out("programme.intervention.recorded.v1","intervention_ref,programme,campaign_round,product_code,quantity,unit,delivery_status,delivered_at,policy_version","recipient_ref,lot"),
    out("report.snapshot.approved.v1",REPORT,""),
    out("report.snapshot.revised.v1",REPORT+",supersedes",""),
+   out("identity.merge.notified.v1","kind,survivor_health_id,retired_health_id",""),
    out("claims.claim.submitted.v1","claim_ref,revision,provider,payer,service_date,lines,currency,eligibility_ref","preauthorization_ref,supersedes"),
    in("claims.claim.adjudicated.v1","M20",Perm.INBOX_BILLING,"claim_ref,revision,payer,lines,currency,decision","reason,approved_amount"),
    in("coverage.eligibility.decided.v1","M20",Perm.INBOX_BILLING,"inquiry_ref,scheme_ref,member_ref,service_date,package_version,decision,expiry","service_line_restrictions,reason_codes"),
@@ -83,6 +84,7 @@ public final class Domain {
    in("finance.settlement.reversed.v1","M19",Perm.INBOX_BILLING,"instruction_ref,external_txn_ref,obligation_refs,settled_amount,currency,value_date,status,remittance_ref,reversal_of",""),
    in("surveillance.task.assigned.v1","SUR",Perm.INBOX_SURVEILLANCE,"task_ref,condition,assigned_org,due_at,purpose,evidence_ref,action_code","incident_ref"),
    in("surveillance.task.feedback.v1","SUR",Perm.INBOX_SURVEILLANCE,"task_ref,condition,assigned_org,purpose,action_code","incident_ref,due_at,evidence_ref"),
+   in("identity.merge.decided.v1","M01",Perm.IDENTITY_COMMAND,"notice_ref,notice_version,kind,decision,survivor_health_id,retired_health_id,decided_at","merge_case_ref"),
    in("policy.pack.published.v1","M30",Perm.INBOX_POLICY,"pack_ref,version,effective_from,jurisdiction,signature_ref,approval_refs,compatibility_range,digest","effective_to")))m.put(d.code(),d);
   DATASETS=Collections.unmodifiableMap(m);
  }
