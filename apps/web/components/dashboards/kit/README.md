@@ -20,3 +20,10 @@ Do not add hex colours, shadows, gradients or text under 20px in dashboard CSS: 
 
 Rules kept from the generic `RoleDashboard`: urgent first, then quick actions, then work lists, then statistics (UIUX v1.1);
 EN and FR text for every label; focus outlines come from the kit (3px `--focus`); targets at least 44px.
+
+## Forms
+
+`FormSection` (fieldset + legend, `columns={2}` for two columns from 900px), `Field` (label, `required` marker with EN/FR words for screen readers,
+`hint`, inline `error`, all wired by `aria-describedby`), `FormError` (server error kept in the form, `role="alert"`) and `FormActions`
+(secondary first, primary last; `busy` disables and sets `aria-busy`). The same classes (`form-section`, `field`, `form-actions`,
+`button-secondary`, `button-danger`) are global in `globals.css` for forms that are not React-composed.

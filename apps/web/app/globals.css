@@ -152,3 +152,26 @@ button{white-space:normal;overflow-wrap:anywhere;min-width:0}
 :where(button[class]:not(:disabled)){background-color:var(--surface);color:var(--navy);border-color:var(--control-border)}
 :where(img,video,canvas){max-width:100%}
 :where(table){border-collapse:collapse}
+
+/* Forms platform-wide (zero specificity: component styles still win). */
+:where(label:has(+ :is(input,select,textarea):required),label:has(+ div :is(input,select,textarea):required))::after{content:" *";color:var(--danger);font-weight:700}
+:where(input,select,textarea):user-invalid{border-color:var(--danger);outline:2px solid var(--danger);outline-offset:1px}
+:where(input,select,textarea)[aria-invalid="true"]{border-color:var(--danger);border-width:2px}
+:where(input[type="date"],input[type="time"],input[type="datetime-local"]){min-width:12ch}
+:where(textarea){resize:vertical;line-height:1.5}
+:where(select){cursor:pointer}
+:where(button,input[type="submit"])[aria-busy="true"]{cursor:progress;opacity:.75}
+:where(fieldset){min-width:0}
+:where(legend){font-weight:650;color:var(--navy);padding:0 4px}
+/* Shared form layout utilities for new or migrated forms (see components/dashboards/kit/README.md). */
+.form-section{display:grid;grid-template-columns:minmax(0,1fr);gap:16px 24px;border:1px solid var(--border-strong);border-radius:var(--radius);padding:clamp(16px,2vw,24px);margin:0 0 20px;background:var(--surface);min-width:0}
+.form-section>legend,.form-section>h2,.form-section>h3{grid-column:1/-1}
+@media(min-width:900px){.form-section[data-columns="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}.form-section .field-wide{grid-column:1/-1}}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field>label{font-weight:600;color:var(--text)}
+.field-hint{color:var(--muted)}
+.field-error{color:var(--danger);font-weight:600}
+.form-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:12px;padding-top:16px;margin-top:8px;border-top:1px solid var(--border)}
+@media(max-width:600px){.form-actions{flex-direction:column-reverse}.form-actions>*{width:100%}}
+.button-secondary{background:var(--surface);color:var(--navy);border:1px solid var(--control-border)}
+.button-danger{background:var(--danger);color:#FFFFFF;border:1px solid var(--danger)}
