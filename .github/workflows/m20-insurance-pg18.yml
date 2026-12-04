@@ -54,7 +54,7 @@ jobs:
           MEDICURIA_M20_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m20_ci
           MEDICURIA_M20_TEST_ADMIN_USER: postgres
           MEDICURIA_M20_TEST_ADMIN_PASSWORD: m20-admin-ci
-        run: mvn -B -ntp -Dtest=InsuranceAdmissionTest,InsurancePgIntegrationTest,InsuranceJwtHttpIntegrationTest,BillingLedgerAdapterHttpTest,BillingLedgerAdapterPgTest test
+        run: mvn -B -ntp -Dtest=InsuranceAdmissionTest,InsurancePgIntegrationTest,InsuranceJwtHttpIntegrationTest,BillingLedgerAdapterHttpTest,BillingLedgerAdapterPgTest,ClaimProgrammesRelayPgTest test
       - name: Require the PostgreSQL integration classes ran
         run: python3 tools/assert_surefire_ran.py services/insurance-core/target/surefire-reports --required tools/pg_required/insurance-core.txt --allow tools/pg_skip_allowlist.txt
       - name: Clinical acceptance explicitly withheld

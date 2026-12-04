@@ -11,7 +11,7 @@ Built at the product owner's direction. Source for this module was unknown (Issu
 - Identity: validated JWT only (issuer, audience, expiry, 15-minute grant window, closed permission vocabulary `m20:*`). No auth provider or patient-identity contract is defined here.
 
 ## Safety properties (tested on PostgreSQL)
-FORCE RLS on 16 tables, restricted non-owner runtime role (checked per transaction), idempotent commands, audit + outbox in the same transaction, optimistic versions, forward-only lifecycles enforced by DB triggers, immutable claim versions/validations/eligibility/settlements/audit/outbox, maker-checker (payer activation, authorization decision, claim validation, adjudication confirmation, appeal decision), settlement amount must equal the confirmed approved amount (no override path).
+FORCE RLS on 17 tables, restricted non-owner runtime role (checked per transaction), idempotent commands, audit + outbox in the same transaction, optimistic versions, forward-only lifecycles enforced by DB triggers, immutable claim versions/validations/eligibility/settlements/audit/outbox, maker-checker (payer activation, authorization decision, claim validation, adjudication confirmation, appeal decision), settlement amount must equal the confirmed approved amount (no override path).
 
 ## Deliberately not built
 Gateway-initiated eligibility (270/271-style), remittance parsing, document/file storage (evidence is reference + SHA-256 only), settlement-variance override, browser UI for payer configuration, unified printable catalog reconciliation (DOC-M20-* vs HT-INS-*).

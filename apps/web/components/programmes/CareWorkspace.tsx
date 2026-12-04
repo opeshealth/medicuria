@@ -150,7 +150,7 @@ export const MAL_CARE:Record<Exclude<MalSlug,"cases"|"case-review"|"report">,(p:
  dashboard:Overview,
  screening:({c})=><><OwnerScreens c={c} ids={["M03-S03","M05-S03"]}/><CareLinks c={c} page="MAL-F-P02" kinds={["TRIAGE","DIAGNOSIS"]}/></>,
  orders:({c})=><><OwnerScreens c={c} ids={["M11-S01","M11-S02"]}/><CodeLists c={c} programme="MAL" purpose="TEST"/><CareLinks c={c} page="MAL-F-P03" kinds={["LAB_ORDER"]} test/></>,
- results:({c})=><><OwnerScreens c={c} ids={["M11-S07","M11-S09"]}/><Results c={c}/></>,
+ results:({c})=><><OwnerScreens c={c} ids={["M11-S07","M11-S09"]}/><Results c={c}/><CodeLists c={c} programme="MAL" purpose="TEST_SYSTEM" pairs/><CodeLists c={c} programme="MAL" purpose="ORGANISM_MAP" pairs/></>,
  care:({c})=><><OwnerScreens c={c} ids={["M08-S01","M09-S01","M13-S01"]}/><CareLinks c={c} page="MAL-F-P07" kinds={["PRESCRIPTION","ADMINISTRATION","DISPENSE"]}/></>,
  admission:({c})=><><OwnerScreens c={c} ids={["M04-S03","M04-S07","M16-S01"]}/><CareLinks c={c} page="MAL-F-P08" kinds={["ADMISSION","DISCHARGE","REFERRAL"]}/></>,
  outcomes:({c})=><><OwnerScreens c={c} ids={["M04-S07","M05-S03"]}/><Outcomes c={c}/></>,

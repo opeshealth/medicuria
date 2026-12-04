@@ -435,15 +435,22 @@ class ExchangePgIntegrationTest {
   assertEquals(6,((List<?>)c.links(maker,kase,null,null).get("items")).size());
   // P04: the M11 relay sends verified evidence; test, method, specimen and organism travel together and a correction supersedes.
   var reader=new Actor(k(),cell,facility,Set.of(Perm.SURVEILLANCE_COMMAND));
-  Care.LabEvidence ev=new Care.LabEvidence("RES-SYN-1",1,"ORD-1",patient,kase,"SYN-RDT","LOCAL","1","RDT","BLOOD","PF","POSITIVE","final",clock.now.minusSeconds(60),true);
-  assertEquals("permission_denied",code(()->c.labEvidence(reader,k(),ev)));
+  Care.LabEvidence local=new Care.LabEvidence("RES-SYN-1",1,"ORD-1",patient,kase,"SYN-RDT","LOCAL","1","RDT","BLOOD","PF","POSITIVE","final",clock.now.minusSeconds(60),true);
+  assertEquals("permission_denied",code(()->c.labEvidence(reader,k(),local)));
   assertEquals("invalid_field",code(()->c.labEvidence(maker,k(),new Care.LabEvidence("RES-SYN-1",1,"ORD-1",patient,kase,"SYN-RDT","LOCAL","1","RDT","BLOOD",null,"POSITIVE","final",clock.now,true))));
+  assertEquals("code_list_not_approved",code(()->c.labEvidence(maker,k(),local)),"no approved code system list, nothing is accepted");
+  activeList(c,"MAL","TEST_SYSTEM","SYN-RDT|SYN-SYSTEM|1");
+  assertEquals("code_not_approved",code(()->c.labEvidence(maker,k(),local)),"the test system must be the approved one");
+  Care.LabEvidence ev=new Care.LabEvidence("RES-SYN-1",1,"ORD-1",patient,kase,"SYN-RDT","SYN-SYSTEM","1","RDT","BLOOD","PF","POSITIVE","final",clock.now.minusSeconds(60),true);
+  assertEquals("code_list_not_approved",code(()->c.labEvidence(maker,k(),ev)),"no approved organism map, nothing is accepted");
+  activeList(c,"MAL","ORGANISM_MAP","SYN-A-PF|PF","SYN-A-PV|PV");
+  assertEquals("invalid_field",code(()->c.proposeCodeList(maker,k(),new Care.CodeListRequest("MAL","TEST_SYSTEM",List.of("SYN-RDT|SYN-SYSTEM"),"APP-SYN","Synthetic short tuple"))));
   var e1=b(c.labEvidence(maker,k(),ev));UUID first=(UUID)e1.get("eventId");
   assertEquals("committed_local",state(first));assertEquals(id(e1),id(b(c.labEvidence(maker,k(),ev))),"the relay repeating itself adds nothing");
-  var e2=b(c.labEvidence(maker,k(),new Care.LabEvidence("RES-SYN-1",2,"ORD-1",patient,kase,"SYN-RDT","LOCAL","1","RDT","BLOOD","PV","POSITIVE","corrected",clock.now.minusSeconds(30),true)));
+  var e2=b(c.labEvidence(maker,k(),new Care.LabEvidence("RES-SYN-1",2,"ORD-1",patient,kase,"SYN-RDT","SYN-SYSTEM","1","RDT","BLOOD","PV","POSITIVE","corrected",clock.now.minusSeconds(30),true)));
   assertEquals(first,admin.queryForObject("SELECT supersedes_event_id FROM "+T+"outbox_messages WHERE event_id=?",UUID.class,e2.get("eventId")));
   assertEquals("clinical.diagnostic.corrected.v1",admin.queryForObject("SELECT dataset FROM "+T+"outbox_messages WHERE event_id=?",String.class,e2.get("eventId")));
-  assertEquals("newer_version_exists",code(()->c.labEvidence(maker,k(),new Care.LabEvidence("RES-SYN-1",1,"ORD-2",patient,kase,"SYN-RDT","LOCAL","1","RDT","BLOOD","PF","POSITIVE","final",clock.now,true))));
+  assertEquals("newer_version_exists",code(()->c.labEvidence(maker,k(),new Care.LabEvidence("RES-SYN-1",1,"ORD-2",patient,kase,"SYN-RDT","SYN-SYSTEM","1","RDT","BLOOD","PF","POSITIVE","final",clock.now,true))));
   var o=c.overview(maker);assertEquals(true,o.get("configured"));assertNull(o.get("indicators"));assertEquals("G2",o.get("indicatorsBlockedBy"));
   assertThrows(DataAccessException.class,()->admin.update("DELETE FROM "+T+"care_links"));
  }

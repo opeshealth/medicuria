@@ -1,3 +1,4 @@
 InsurancePgIntegrationTest
 BillingLedgerAdapterPgTest
 InsuranceJwtHttpIntegrationTest
+ClaimProgrammesRelayPgTest

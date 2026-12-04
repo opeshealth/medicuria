@@ -71,7 +71,7 @@ public class InsuranceStore{
    return response;
   });
  }
- private void event(Actor a,UUID key,String kind,UUID id,String from,String to,long version,String action){
+ private UUID event(Actor a,UUID key,String kind,UUID id,String from,String to,long version,String action){
   UUID event=UUID.randomUUID();
   jdbc.update("INSERT INTO medicuria_insurance.transition_events(id,cell_id,facility_id,aggregate_kind,aggregate_id,from_status,to_status,actor_id,version) VALUES(?,?,?,?,?,?,?,?,?)",
    UUID.randomUUID(),a.cell(),a.facility(),kind,id,from,to,a.id(),version);
@@ -80,6 +80,7 @@ public class InsuranceStore{
   Map<String,Object> p=new LinkedHashMap<>();p.put("id",id.toString());p.put("kind",kind);p.put("status",to);p.put("version",version);
   jdbc.update("INSERT INTO medicuria_insurance.outbox(id,cell_id,facility_id,aggregate_id,event_type,payload) VALUES(?,?,?,?,?,?::jsonb)",
    event,a.cell(),a.facility(),id,"m20."+kind.toLowerCase()+"."+action,encode(p));
+  return event;
  }
  private static Reply ok(int status,UUID id,String state,long version){
   Map<String,Object> m=new LinkedHashMap<>();m.put("id",id.toString());m.put("status",state);m.put("version",version);return new Reply(status,m);
@@ -440,9 +441,12 @@ public class InsuranceStore{
   jdbc.update("INSERT INTO medicuria_insurance.claim_versions(claim_id,claim_version,cell_id,facility_id,lines,total_minor,currency,authorization_ids,ledger_snapshot_ref,evidence,content_sha256,created_by) VALUES(?,?,?,?,?::jsonb,?,?,?::uuid[],?,?::jsonb,?,?)",
    claim,version,a.cell(),a.facility(),encode(b.lines()),b.total(),b.currency(),uuidArray,b.snapshot(),encode(ev),versionSha(b,auths,ev),a.id());
  }
- public Reply prepareClaim(Actor a,UUID key,UUID encounter,UUID coverage,List<UUID> authIds,List<Evidence> evidence){
+ public Reply prepareClaim(Actor a,UUID key,UUID encounter,UUID coverage,List<UUID> authIds,List<Evidence> evidence){return prepareClaim(a,key,encounter,coverage,authIds,evidence,null);}
+ /** As above, with the date of service the preparer recorded (optional; a claim without it is never relayed to the programmes service). */
+ public Reply prepareClaim(Actor a,UUID key,UUID encounter,UUID coverage,List<UUID> authIds,List<Evidence> evidence,LocalDate serviceDate){
   a.require("m20:claim_prepare");id(encounter);id(coverage);
   Map<String,Object> payload=new LinkedHashMap<>();payload.put("n",encounter);payload.put("c",coverage);payload.put("a",authIds);payload.put("e",evidence);
+  if(serviceDate!=null)payload.put("d",serviceDate.toString());
   return command(a,key,"claim.prepare",payload,()->{
    var cov=lock(a,"coverages",coverage);
    if(!"ACTIVE".equals(cov.get("status")))throw new Problem("coverage_not_active");
@@ -452,8 +456,9 @@ public class InsuranceStore{
    if(open!=null&&open>0)throw new Problem("duplicate_entry");
    List<UUID> auths=checkAuths(a,coverage,encounter,authIds);List<Evidence> ev=checkEvidence(evidence);
    Built b=buildLines(a,encounter);UUID id=UUID.randomUUID();
-   jdbc.update("INSERT INTO medicuria_insurance.claims(id,cell_id,facility_id,patient_ref,encounter_ref,coverage_id,payer_id,currency,total_minor,prepared_by) VALUES(?,?,?,?,?,?,?,?,?,?)",
-    id,a.cell(),a.facility(),cov.get("patient_ref"),encounter,coverage,payer,b.currency(),b.total(),a.id());
+   if(serviceDate!=null&&(serviceDate.isAfter(LocalDate.now(clock))||serviceDate.isBefore(((java.sql.Date)cov.get("coverage_from")).toLocalDate())))throw new Problem("invalid_service_date");
+   jdbc.update("INSERT INTO medicuria_insurance.claims(id,cell_id,facility_id,patient_ref,encounter_ref,coverage_id,payer_id,currency,total_minor,prepared_by,service_date) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+    id,a.cell(),a.facility(),cov.get("patient_ref"),encounter,coverage,payer,b.currency(),b.total(),a.id(),serviceDate==null?null:java.sql.Date.valueOf(serviceDate));
    insertVersion(a,id,1,b,auths,ev);
    event(a,key,"CLAIM",id,null,"DRAFT",1,"prepare");return ok(201,id,"DRAFT",1);
   });
@@ -536,7 +541,10 @@ public class InsuranceStore{
    String receipt=req(gateway.send(PayerGateway.Kind.CLAIM,payer,claimId,content.trim(),key),160,"payer_gateway_failed");
    long v=expected+1;
    jdbc.update("UPDATE medicuria_insurance.claims SET status='SUBMITTED',version=?,submitted_by=?,submitted_at=clock_timestamp(),receipt_ref=?,updated_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",v,a.id(),receipt,claimId,a.cell(),a.facility());
-   event(a,key,"CLAIM",claimId,"VALIDATED","SUBMITTED",v,"submit");return ok(200,claimId,"SUBMITTED",v);
+   UUID submitted=event(a,key,"CLAIM",claimId,"VALIDATED","SUBMITTED",v,"submit");
+   // Queued for the programmes (FIN) relay with the audit and outbox rows; it stays PENDING while the relay is not configured.
+   jdbc.update("INSERT INTO medicuria_insurance.claim_relay(event_id,cell_id,facility_id,claim_id,claim_version) VALUES(?,?,?,?,?)",submitted,a.cell(),a.facility(),claimId,cv);
+   return ok(200,claimId,"SUBMITTED",v);
   });
  }
  public Reply cancelClaim(Actor a,UUID key,UUID claimId,long expected){

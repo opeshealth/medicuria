@@ -39,6 +39,7 @@ META = {
     ("POST", "/results/{id}/verifications"): ("verifyLabResult", "Second step: verify or return a result (entry != verifier, qualified verifier; enforced in the database)", "lab:verify", ["lab.result.verified", "lab.result.returned", "lab.critical.created", "lab.order.verified"]),
     ("POST", "/results/{id}/amendments"): ("amendLabResult", "Amend a verified result with a new entry that must itself be verified", "lab:amend", ["lab.result.entered", "lab.result.amended"]),
     ("GET", "/orders/{id}/results"): ("listLabResults", "Results of an order with provenance; delta and QC reported NOT_CONFIGURED", "lab:read", []),
+    ("GET", "/results/{id}"): ("getLabResultOrder", "The order a result belongs to (result id and order id only), in the care scope of the caller", "lab:read", []),
     ("GET", "/critical"): ("listCriticalNotifications", "All critical-result notifications", "lab:read", []),
     ("GET", "/critical/open"): ("listOpenCriticalNotifications", "Open and escalated critical-result notifications", "lab:read", []),
     ("POST", "/critical/{id}/attempts"): ("recordCriticalAttempt", "Append a manual communication attempt", "lab:critical_ack", ["lab.critical.attempted"]),

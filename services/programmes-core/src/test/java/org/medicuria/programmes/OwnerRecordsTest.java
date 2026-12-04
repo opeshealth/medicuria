@@ -30,4 +30,8 @@ class OwnerRecordsTest {
   assertEquals("owner_unavailable",assertThrows(Violation.class,()->OwnerRecords.require((x,k,r,p)->OwnerRecords.Answer.UNAVAILABLE,a,"LAB_ORDER","O",null)).code());
   assertEquals("owner_record_not_found",assertThrows(Violation.class,()->OwnerRecords.require((x,k,r,p)->OwnerRecords.Answer.ABSENT,a,"LAB_ORDER","O",null)).code());
  }
+ @Test void anUnavailableOwnerIsAnOutageNotARefusal(){
+  assertEquals(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,Platform.Errors.status("owner_unavailable"),"a caller retries an owner outage");
+  assertEquals(org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY,Platform.Errors.status("owner_record_not_found"));
+ }
 }

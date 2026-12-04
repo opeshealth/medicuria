@@ -31,7 +31,9 @@ public class Care {
  // ================================================================== approved code lists (shared by MAL, UHC and FIN pages)
  public record CodeListRequest(String programme,String purpose,List<String> codes,String approvalRef,String reason){}
  public record CodeListDecision(Long expectedVersion,Boolean approve,String reason){}
- static final Map<String,Set<String>> PURPOSES=Map.of("MAL",Set.of("TEST","PRODUCT","COMMODITY"),"UHC",Set.of(),"FIN",Set.of("SHA_CROSSWALK"));
+ static final Map<String,Set<String>> PURPOSES=Map.of("MAL",Set.of("TEST","PRODUCT","COMMODITY","TEST_SYSTEM","ORGANISM_MAP"),"UHC",Set.of(),"FIN",Set.of("SHA_CROSSWALK"));
+ /** Lists whose entries are tuples: the first part is the local code, which maps once. TEST_SYSTEM is test|system|version, the others local|target. */
+ static final Map<String,Integer> TUPLES=Map.of("SHA_CROSSWALK",2,"ORGANISM_MAP",2,"TEST_SYSTEM",3);
  private static String perm(String programme,String kind){
   return switch(programme){
    case "MAL"->kind.equals("read")?Perm.SURVEILLANCE_READ:kind.equals("command")?Perm.SURVEILLANCE_COMMAND:Perm.SURVEILLANCE_APPROVE;
@@ -50,13 +52,14 @@ public class Care {
   if(q.codes()==null||q.codes().isEmpty()||q.codes().size()>500)throw new Violation("invalid_field",List.of("codes"));
   var codes=new ArrayList<String>();
   for(String c:new LinkedHashSet<>(q.codes())){
-   if("SHA_CROSSWALK".equals(q.purpose())){
-    // local|target: the target is the approved health-accounts code (for example an SHA 2011 function); one local code maps once.
-    String[] pair=c==null?new String[0]:c.split("\\|",-1);
-    if(pair.length!=2)throw new Violation("invalid_field",List.of("codes"));
-    code(pair[0].strip(),"codes");code(pair[1].strip(),"codes");
-    if(codes.stream().anyMatch(x->x.startsWith(pair[0].strip()+"|")))throw new Violation("ambiguous_code",List.of(pair[0].strip()));
-    codes.add(pair[0].strip()+"|"+pair[1].strip());
+   Integer arity=TUPLES.get(q.purpose());
+   if(arity!=null){
+    // local|target (for example an SHA 2011 function, or an organism), or test|system|version; one local code maps once.
+    String[] part=c==null?new String[0]:c.split("\\|",-1);
+    if(part.length!=arity)throw new Violation("invalid_field",List.of("codes"));
+    var tuple=new ArrayList<String>();for(String x:part)tuple.add(code(x.strip(),"codes"));
+    if(codes.stream().anyMatch(x->x.startsWith(tuple.getFirst()+"|")))throw new Violation("ambiguous_code",List.of(tuple.getFirst()));
+    codes.add(String.join("|",tuple));
    }else codes.add(code(c==null?null:c.strip(),"codes"));
   }
   return db.command(a,cmd,"CODE_LIST",q,()->{
@@ -171,6 +174,10 @@ public class Care {
   need(q.observedAt(),"observedAt");need(q.synthetic(),"synthetic");
   return db.command(a,cmd,"LAB_EVIDENCE",q,()->{
    approved("MAL","TEST",q.testCode(),"testCode");
+   // The test's code system and version, and the organism, must be the approved mapping the relay used: nothing invented travels on.
+   approved("MAL","TEST_SYSTEM",q.testCode()+"|"+q.testSystem()+"|"+q.testVersion(),"testSystem");
+   @SuppressWarnings("unchecked") var organisms=(List<String>)approved("MAL","ORGANISM_MAP",null,"organism").get("codes");
+   if(organisms.stream().noneMatch(x->x.endsWith("|"+q.organism())))throw new Violation("code_not_approved",List.of("organism"));
    if(q.caseId()!=null)malariaCase(q.caseId(),q.patientRef());
    var same=db.rows("SELECT * FROM "+S+"care_links WHERE kind='LAB_RESULT' AND target_ref=? AND target_version=?",q.resultRef(),q.resultVersion());
    if(!same.isEmpty()){

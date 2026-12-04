@@ -36,7 +36,7 @@ public class InsuranceApi{
  public record VersionRequest(long expectedVersion){}
  public record AuthorizationDecision(long expectedVersion,String outcome,String decisionRef,String decisionSha256,Long approvedMinor,
    Integer limitUnits,String denialReasonCode,Instant validUntil){}
- public record ClaimRequest(UUID encounterRef,UUID coverageId,List<UUID> authorizationIds,List<Evidence> evidence){}
+ public record ClaimRequest(UUID encounterRef,UUID coverageId,List<UUID> authorizationIds,List<Evidence> evidence,java.time.LocalDate serviceDate){}
  public record ReviseRequest(long expectedVersion,List<UUID> authorizationIds,List<Evidence> evidence){}
  public record AdjudicationRequest(long expectedVersion,String outcome,Long approvedMinor,List<Map<String,Object>> deniedLines,String remittanceRef,String responseSha256){}
  public record ConfirmRequest(long expectedVersion,UUID claimId){}
@@ -92,7 +92,7 @@ public class InsuranceApi{
  @GetMapping("/claims/{id}") public ResponseEntity<Map<String,Object>> claim(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){return ok(store.claim(a(jwt),id));}
  @GetMapping("/claims/{id}/history") public ResponseEntity<List<Map<String,Object>>> claimHistory(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,@RequestParam(defaultValue="25")int limit){return ok(store.history(a(jwt),"CLAIM",id,limit));}
  @PostMapping("/claims") public ResponseEntity<Object> prepare(@AuthenticationPrincipal Jwt jwt,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody ClaimRequest r){
-  return reply(store.prepareClaim(a(jwt),key(key),r.encounterRef(),r.coverageId(),r.authorizationIds(),r.evidence()));
+  return reply(store.prepareClaim(a(jwt),key(key),r.encounterRef(),r.coverageId(),r.authorizationIds(),r.evidence(),r.serviceDate()));
  }
  @PostMapping("/claims/{id}/revise") public ResponseEntity<Object> revise(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody ReviseRequest r){
   return reply(store.reviseClaim(a(jwt),key(key),id,r.expectedVersion(),r.authorizationIds(),r.evidence()));

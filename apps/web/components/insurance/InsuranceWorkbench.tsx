@@ -30,7 +30,7 @@ const dictionary={
   patient:"Patient UUID",payer:"Payer UUID",policy:"Policy reference",member:"Member reference",holder:"Policy holder reference",from:"Coverage from",to:"Coverage to",
   coverageCreate:"Register coverage",coverage:"Coverage UUID",responseRef:"Payer response reference",responseSha:"Payer response SHA-256",decision:"Eligibility decision",
   confirmedFrom:"Confirmed from",confirmedTo:"Confirmed to",exclusions:"Exclusions noted",validUntil:"Decision valid until",recordElig:"Record eligibility decision",
-  history:"Eligibility checks",eligibility:"Eligibility check UUID",encounter:"Encounter UUID",reqFrom:"Requested from",reqTo:"Requested to",
+  history:"Eligibility checks",eligibility:"Eligibility check UUID",encounter:"Encounter UUID",serviceDate:"Date of service",reqFrom:"Requested from",reqTo:"Requested to",
   services:"Services (one per line: system,code,quantity,estimatedMinor)",support:"Clinical support reference",supportSha:"Clinical support SHA-256",due:"Payer response due (if communicated)",
   createAuth:"Save authorization draft",submitAuth:"Submit authorization request",openAuth:"Open authorization",overdue:"Overdue",
   outcome:"Outcome",decisionRef:"Payer decision reference",decisionSha:"Payer decision SHA-256",approved:"Approved amount (minor units)",limitUnits:"Approved limit (units)",
@@ -52,7 +52,7 @@ const dictionary={
   patient:"UUID du patient",payer:"UUID du payeur",policy:"Référence de la police",member:"Référence du membre",holder:"Référence du titulaire",from:"Couverture du",to:"Couverture au",
   coverageCreate:"Enregistrer la couverture",coverage:"UUID de la couverture",responseRef:"Référence de la réponse du payeur",responseSha:"SHA-256 de la réponse du payeur",decision:"Décision d'éligibilité",
   confirmedFrom:"Confirmée du",confirmedTo:"Confirmée au",exclusions:"Exclusions relevées",validUntil:"Décision valide jusqu'à",recordElig:"Enregistrer la décision d'éligibilité",
-  history:"Vérifications d'éligibilité",eligibility:"UUID de la vérification d'éligibilité",encounter:"UUID de la consultation",reqFrom:"Demandée du",reqTo:"Demandée au",
+  history:"Vérifications d'éligibilité",eligibility:"UUID de la vérification d'éligibilité",encounter:"UUID de la consultation",serviceDate:"Date de service",reqFrom:"Demandée du",reqTo:"Demandée au",
   services:"Services (un par ligne : système,code,quantité,estimationMineure)",support:"Référence du justificatif clinique",supportSha:"SHA-256 du justificatif clinique",due:"Réponse du payeur attendue (si communiquée)",
   createAuth:"Enregistrer le brouillon",submitAuth:"Soumettre la demande d'autorisation",openAuth:"Ouvrir l'autorisation",overdue:"En retard",
   outcome:"Résultat",decisionRef:"Référence de la décision du payeur",decisionSha:"SHA-256 de la décision",approved:"Montant approuvé (unités mineures)",limitUnits:"Limite approuvée (unités)",
@@ -66,7 +66,7 @@ const dictionary={
 } as const;
 type Form=Record<string,string>;
 const initial:Form={patientRef:"",payerId:"",policyRef:"",memberRef:"",holderRef:"",coverageFrom:"",coverageTo:"",coverageId:"",responseRef:"",responseSha:"",
- decision:"ELIGIBLE",confirmedFrom:"",confirmedTo:"",exclusions:"",validUntil:"",eligibilityId:"",encounterRef:"",reqFrom:"",reqTo:"",services:"",supportRef:"",
+ decision:"ELIGIBLE",confirmedFrom:"",confirmedTo:"",exclusions:"",validUntil:"",eligibilityId:"",encounterRef:"",serviceDate:"",reqFrom:"",reqTo:"",services:"",supportRef:"",
  supportSha:"",due:"",outcome:"APPROVED",decisionRef:"",decisionSha:"",approvedMinor:"",limitUnits:"",denialReason:"",authIds:"",evidence:"",remittance:"",
  responseDigest:"",deniedLines:"",groundCode:"",adjudicationId:"",appealId:"",appealOutcome:"OVERTURNED",paymentRef:"",amountMinor:""};
 function Field({label,value,onChange,type="text",invalid=false}:{label:string;value:string;onChange:(v:string)=>void;type?:string;invalid?:boolean}){
@@ -165,7 +165,7 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
  const prepare=()=>{
   const ev=parseEvidence(form.evidence),auths=form.authIds.split(",").map(x=>x.trim()).filter(Boolean);
   if(!uuid.test(form.encounterRef)||!uuid.test(form.coverageId)||!ev||auths.some(x=>!uuid.test(x)))return invalid();
-  void run("claim-prepare",{encounterRef:form.encounterRef,coverageId:form.coverageId,authorizationIds:auths,evidence:ev});
+  void run("claim-prepare",{encounterRef:form.encounterRef,coverageId:form.coverageId,authorizationIds:auths,evidence:ev,...(form.serviceDate?{serviceDate:form.serviceDate}:{})});
  };
  const revise=()=>{
   const c=need();if(!c)return;
@@ -291,7 +291,7 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
     <h2>{t.prepare}</h2>
     <form onSubmit={e=>{e.preventDefault();prepare();}}><div className={styles.grid}>
      <Field label={t.encounter} value={form.encounterRef} onChange={change("encounterRef")}/><Field label={t.coverage} value={form.coverageId} onChange={change("coverageId")}/>
-     <Field label={t.authIds} value={form.authIds} onChange={change("authIds")}/></div>
+     <Field label={t.authIds} value={form.authIds} onChange={change("authIds")}/><Field label={t.serviceDate} type="date" value={form.serviceDate} onChange={change("serviceDate")}/></div>
      <Area label={t.evidence} value={form.evidence} onChange={change("evidence")}/>
      <div className={styles.actions}><button disabled={busy} type="submit">{t.prepare}</button>
       {status==="DRAFT"||status==="VALIDATED"?<button type="button" disabled={busy} onClick={revise}>{t.revise}</button>:null}</div></form>
