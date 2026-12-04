@@ -83,7 +83,6 @@ const ERR:Record<string,[string,string]>={
  already_linked:["This record is already linked.","Cet enregistrement est déjà lié."],
  patient_mismatch:["The record belongs to another patient than the case.","L'enregistrement concerne un autre patient que le cas."],
  authority_answer_conflict:["The authority declined this request; it cannot be approved here.","L'autorité a refusé cette demande ; elle ne peut pas être approuvée ici."],
- idempotency_collision:["This form was already sent with other values. Start a new check.","Ce formulaire a déjà été envoyé avec d'autres valeurs. Commencez une nouvelle vérification."],
  independent_reviewer_required:["Only the independent reviewer can decide this grievance.","Seul le réviseur indépendant peut décider cette réclamation."],
  already_recorded:["This was already recorded.","Ceci a déjà été enregistré."],
  owner_record_not_found:["The owner module does not know this record. Check the reference.","Le module responsable ne connaît pas cet enregistrement. Vérifiez la référence."],

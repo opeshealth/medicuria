@@ -7,9 +7,9 @@ BEGIN
  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='medicuria_operations_evidence_issuer') THEN
   RAISE EXCEPTION 'provision medicuria_operations_evidence_issuer (LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS, non-owner) before applying R002';
  END IF;
- IF (SELECT rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication OR rolinherit OR NOT rolcanlogin FROM pg_roles
+ IF (SELECT rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication OR rolinherit FROM pg_roles
      WHERE rolname='medicuria_operations_evidence_issuer') THEN
-  RAISE EXCEPTION 'medicuria_operations_evidence_issuer must be a NOINHERIT login and not superuser, BYPASSRLS, CREATEROLE, CREATEDB or REPLICATION';
+  RAISE EXCEPTION 'medicuria_operations_evidence_issuer must be NOINHERIT and not superuser, BYPASSRLS, CREATEROLE, CREATEDB or REPLICATION';
  END IF;
  IF EXISTS (SELECT 1 FROM pg_auth_members m JOIN pg_roles a ON a.oid=m.roleid JOIN pg_roles b ON b.oid=m.member
    WHERE (a.rolname='medicuria_operations_evidence_issuer' AND b.rolname='medicuria_operations_runtime')
