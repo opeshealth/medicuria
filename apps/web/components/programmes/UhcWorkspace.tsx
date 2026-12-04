@@ -131,7 +131,7 @@ function Tariffs({c}:{c:Ctx}){
 /** X-F-P01 for coverage: one person drafts an adapter, a second activates it; anyone with the right may stop it. Secrets are named, never typed here. */
 function Adapters({c}:{c:Ctx}){
  const {r,reload}=useData<{kinds:Row[];items:Row[];realDataAuthorized:boolean}>("uhc/adapters");
- const [f,setF]=useState<Record<string,string>>({kind:"ELIGIBILITY",mode:"SYNTHETIC",auth:"OAUTH_CLIENT_CREDENTIALS",timeout:"10000",minutes:"30"});const cmd=useCommand(c,reload);
+ const [f,setF]=useState<Record<string,string>>({kind:"ELIGIBILITY",mode:"SYNTHETIC",auth:"OAUTH_CLIENT_CREDENTIALS",timeout:"10000",minutes:""});const cmd=useCommand(c,reload);
  const t=(k:string,label:string,type?:string)=><Text id={"ad-"+k} label={c.w(label)} value={f[k]??""} set={v=>setF({...f,[k]:v})} type={type}/>;
  const oauth=f.auth==="OAUTH_CLIENT_CREDENTIALS";
  return <section className={styles.panel}><h2>{c.w("adapters")}</h2><Loaded c={c} r={r} reload={reload}>{d=><>

@@ -2150,6 +2150,13 @@
    "text": "+86400000",
    "category": "protocol_constant",
    "reason": "Milliseconds in one day, used to compute the end of the local day for the theatre-today card; not a phone number"
+  },
+  {
+   "file": "services/programmes-core/src/main/java/org/medicuria/programmes/UhcAdapters.java",
+   "kind": "duration",
+   "text": "plusDays(1)",
+   "category": "protocol_constant",
+   "reason": "A date-only payer expiry is valid through that whole day, so it ends at the start of the next day; not a hospital choice"
   }
  ]
 }
