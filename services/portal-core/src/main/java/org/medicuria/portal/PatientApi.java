@@ -90,8 +90,9 @@ public class PatientApi {
  @GetMapping("/me/bills") public ResponseEntity<Map<String,Object>> bills(@AuthenticationPrincipal Jwt jwt,
    @RequestParam(required=false)UUID subject){return ok(patient.bills(session(jwt),subject));}
  @PostMapping("/me/bills/pay") public ResponseEntity<Map<String,Object>> pay(@AuthenticationPrincipal Jwt jwt,
-   @RequestParam(required=false)UUID subject,@RequestParam String invoice){
-  return ok(patient.startPayment(session(jwt),subject,invoice));}
+   @RequestParam(required=false)UUID subject,@RequestParam String invoice,
+   @RequestHeader(value="Idempotency-Key",required=false)String key){
+  return ok(patient.startPayment(session(jwt),key(key),subject,invoice));}
 
  @GetMapping("/me/preferences") public ResponseEntity<Map<String,Object>> preferences(@AuthenticationPrincipal Jwt jwt,
    @RequestParam(required=false)UUID subject){return ok(patient.preferences(session(jwt),subject));}

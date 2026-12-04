@@ -33,7 +33,8 @@ public final class PatientPorts {
  /** Billing/payment source (owner unknown). */
  public interface BillingSource {
   Map<String,Object> statement(UUID cell,UUID facility,UUID subject);
-  Map<String,Object> startPayment(UUID cell,UUID facility,UUID subject,String invoiceRef);
+  /** paymentKey is the caller's Idempotency-Key: an implementation must start at most one payment per key, so a retry or double click never pays twice. */
+  Map<String,Object> startPayment(UUID cell,UUID facility,UUID subject,String invoiceRef,UUID paymentKey);
  }
 
  @Configuration(proxyBeanMethods=false)
@@ -52,7 +53,7 @@ public final class PatientPorts {
   @Bean @ConditionalOnMissingBean BillingSource unavailableBilling(){
    return new BillingSource(){
     public Map<String,Object> statement(UUID c,UUID f,UUID s){throw new Problem("billing_unavailable");}
-    public Map<String,Object> startPayment(UUID c,UUID f,UUID s,String i){throw new Problem("billing_unavailable");}
+    public Map<String,Object> startPayment(UUID c,UUID f,UUID s,String i,UUID k){throw new Problem("billing_unavailable");}
    };
   }
  }

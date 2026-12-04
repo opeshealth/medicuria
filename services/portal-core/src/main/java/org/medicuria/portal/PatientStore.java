@@ -376,11 +376,12 @@ public class PatientStore {
    return billing.statement(a.cell(),a.facility(),sub);
   });
  }
- public Map<String,Object> startPayment(PatientSession s,UUID requested,String invoiceRef){
+ public Map<String,Object> startPayment(PatientSession s,UUID paymentKey,UUID requested,String invoiceRef){
+  if(paymentKey==null)throw new Problem("idempotency_key_required");
   Actor a=actor(s);ref(invoiceRef);
   return store.scoped(a,()->{
    UUID sub=authorize(s,a,requested,SCOPE_BILLING,null,false);
-   return billing.startPayment(a.cell(),a.facility(),sub,invoiceRef);
+   return billing.startPayment(a.cell(),a.facility(),sub,invoiceRef,paymentKey);
   });
  }
 

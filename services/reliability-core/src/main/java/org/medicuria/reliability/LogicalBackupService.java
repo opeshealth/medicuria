@@ -290,22 +290,31 @@ public class LogicalBackupService {
    return new Reply(200,db.one(RR+" WHERE id=?",id));
   });
  }
- /** Runs an APPROVED restore once. The outcome (completed or the refusal code) is recorded on the request and audited either way. */
+ /**
+  * Runs an APPROVED restore once. The request is first claimed (APPROVED -> EXECUTING) in one atomic row update, so a retry or a second caller can
+  * never start the same restore again; only the claimant then runs it. The outcome (completed or the refusal code) is recorded and audited either way.
+  * A request left EXECUTING by a crash is not run again: a new request and approval are needed.
+  */
  public Reply executeRestore(Actor a,UUID cmd,UUID id,RestoreDecision d){
   a.require(Perm.RESTORE_REQUEST);
   if(d==null||d.expectedVersion()==null||cmd==null)throw new Violation("invalid_restore_request");
-  Map<String,Object> r=db.scoped(a,()->db.one(RR+" WHERE id=?",id));
-  if(((Number)r.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
-  if(!"APPROVED".equals(r.get("status")))throw new Violation("invalid_transition");
-  UUID backupId=UUID.fromString(String.valueOf(r.get("backupId")));
+  long claimed=d.expectedVersion()+1;
+  UUID backupId=db.scoped(a,()->{
+   Map<String,Object> r=db.rows(RR+" WHERE id=? FOR UPDATE",id).stream().findFirst().orElseThrow(()->new Violation("not_found"));
+   if(((Number)r.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
+   if(!"APPROVED".equals(r.get("status")))throw new Violation("invalid_transition");
+   db.jdbc.update("UPDATE medicuria_reliability.restore_requests SET status='EXECUTING',executed_by=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",a.id(),id);
+   db.audit(a,cmd,"RESTORE",id,"EXECUTE_START","APPROVED","EXECUTING",claimed,m());
+   return UUID.fromString(String.valueOf(r.get("backupId")));
+  });
   String outcome;Map<String,Object> result=null;
   try{result=restore(a,cmd,backupId);outcome="RESTORED";}catch(Violation v){outcome=v.code();}
   final String out=outcome;final Map<String,Object> res=result;
   return db.command(a,cmd,"RESTORE_EXECUTE|"+id,d,()->{
    String to=res!=null?"COMPLETED":"FAILED";
-   int n=db.jdbc.update("UPDATE medicuria_reliability.restore_requests SET status=?,executed_by=?,outcome=?,version=version+1,updated_at=clock_timestamp() WHERE id=? AND version=? AND status='APPROVED'",to,a.id(),out,id,d.expectedVersion());
+   int n=db.jdbc.update("UPDATE medicuria_reliability.restore_requests SET status=?,outcome=?,version=version+1,updated_at=clock_timestamp() WHERE id=? AND version=? AND status='EXECUTING' AND executed_by=?",to,out,id,claimed,a.id());
    if(n!=1)throw new Violation("stale_version");
-   db.audit(a,cmd,"RESTORE",id,res!=null?"EXECUTE":"EXECUTE_FAILED","APPROVED",to,d.expectedVersion()+1,m("outcome",out));
+   db.audit(a,cmd,"RESTORE",id,res!=null?"EXECUTE":"EXECUTE_FAILED","EXECUTING",to,claimed+1,m("outcome",out));
    Map<String,Object> body=new LinkedHashMap<>(db.one(RR+" WHERE id=?",id));if(res!=null)body.put("result",res);
    return new Reply(res!=null?200:409,body);
   });

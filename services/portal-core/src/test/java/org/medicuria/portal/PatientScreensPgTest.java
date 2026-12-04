@@ -57,7 +57,7 @@ class PatientScreensPgTest {
    (c,f,svc,from,to)->{throw new Problem("slots_unavailable");},
    new BillingSource(){
     public Map<String,Object> statement(UUID c,UUID f,UUID s){throw new Problem("billing_unavailable");}
-    public Map<String,Object> startPayment(UUID c,UUID f,UUID s,String i){throw new Problem("billing_unavailable");}});
+    public Map<String,Object> startPayment(UUID c,UUID f,UUID s,String i,UUID k){throw new Problem("billing_unavailable");}});
   store.configure(who(A),key(),new ConfigValue("RELATIONSHIP","TEST_RELATIONSHIP",true));
   for(String sc:List.of("VIEW_RECORD","SEND_MESSAGES","MANAGE_APPOINTMENTS"))
    store.configure(who(A),key(),new ConfigValue("SCOPE",sc,true));
@@ -219,7 +219,8 @@ class PatientScreensPgTest {
   assertEquals("slots_unavailable",code(()->ps.freeSlots(sess(patientAcct),null,"TEST_SERVICE",Instant.now(),Instant.now().plusSeconds(3600))));
   assertEquals("service_not_configured",code(()->ps.freeSlots(sess(patientAcct),null,"UNKNOWN_SERVICE",Instant.now(),Instant.now().plusSeconds(3600))));
   assertEquals("billing_unavailable",code(()->ps.bills(sess(patientAcct),null)));
-  assertEquals("billing_unavailable",code(()->ps.startPayment(sess(patientAcct),null,"INVOICE-REF-1")));
+  assertEquals("billing_unavailable",code(()->ps.startPayment(sess(patientAcct),UUID.randomUUID(),null,"INVOICE-REF-1")));
+  assertEquals("idempotency_key_required",code(()->ps.startPayment(sess(patientAcct),null,null,"INVOICE-REF-1")),"a payment never starts without a duplicate-request key");
  }
  @Test void preferencesAndCorrections(){
   assertNull(ps.preferences(sess(patientAcct),null).get("preferences"));

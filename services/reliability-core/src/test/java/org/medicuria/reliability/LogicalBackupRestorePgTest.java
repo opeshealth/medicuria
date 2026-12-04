@@ -193,7 +193,7 @@ class LogicalBackupRestorePgTest {
   assertEquals("COMPLETED",done.get("status"));assertEquals("RESTORED",done.get("outcome"));
   assertEquals("stale_version",code(()->lb.executeRestore(ops,k(),id(r),new RestoreDecision(ver(a)))));
   assertEquals("invalid_transition",code(()->lb.executeRestore(ops,k(),id(r),new RestoreDecision(ver(done)))),"a restore runs once");
-  for(String act:List.of("REQUEST","APPROVE","EXECUTE"))assertEquals(1L,audits(id(r),act),act);
+  for(String act:List.of("REQUEST","APPROVE","EXECUTE_START","EXECUTE"))assertEquals(1L,audits(id(r),act),act);
   assertEquals(1L,audits(b,"RESTORE"));
   String fresh=dbUrl(freshDb);
   assertEquals(0L,count(fresh,adminUser,adminPassword,"SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_reliability' AND c.relkind='r' AND NOT (c.relrowsecurity AND c.relforcerowsecurity)"));
