@@ -84,6 +84,7 @@ jobs:
             test_facility_settings_tools.py \
             test_m29_facility_profile_openapi_parity.py \
             migration_inventory_gate_test.py \
+            test_local_ci.py \
             test_locked_mobile_shells.py \
             test_loopback_http_contract.py \
             test_m01_attributes_contract.py \
