@@ -1,0 +1,37 @@
+"use client";
+import {useId,type ReactNode,type ReactElement,cloneElement} from "react";
+
+type Lang="en"|"fr";
+const REQUIRED={en:"required",fr:"obligatoire"};
+
+/** A titled group of fields: one column on a phone, two from 900px when columns={2}. */
+export function FormSection({legend,columns=1,children}:{legend:string;columns?:1|2;children:ReactNode}){
+ return <fieldset className="form-section" data-columns={columns}><legend>{legend}</legend>{children}</fieldset>;
+}
+
+/**
+ * Label, required marker, hint and inline error wired to one control by id and aria-describedby.
+ * The control keeps its own value, handlers and name; Field only adds id, required and the ARIA links.
+ */
+export function Field({label,lang,required,hint,error,wide,children}:{
+ label:string;lang:Lang;required?:boolean;hint?:string;error?:string|null;wide?:boolean;children:ReactElement<Record<string,unknown>>;
+}){
+ const id=useId(),hintId=hint?id+"-hint":undefined,errorId=error?id+"-error":undefined;
+ const describedBy=[hintId,errorId].filter(Boolean).join(" ")||undefined;
+ return <div className={"field"+(wide?" field-wide":"")}>
+  <label htmlFor={id}>{label}{required&&<span aria-hidden="true" style={{color:"var(--danger)"}}> *</span>}{required&&<span className="visually-hidden"> ({REQUIRED[lang]})</span>}</label>
+  {cloneElement(children,{id,required,"aria-invalid":error?true:undefined,"aria-describedby":describedBy})}
+  {hint&&<span id={hintId} className="field-hint">{hint}</span>}
+  {error&&<span id={errorId} className="field-error">{error}</span>}
+ </div>;
+}
+
+/** Server or submit error kept inside the form until the next attempt. */
+export function FormError({message}:{message?:string|null}){
+ return message?<div role="alert" className="field-error" style={{background:"var(--danger-bg)",border:"1px solid var(--danger)",borderRadius:"var(--radius-sm)",padding:"12px 16px"}}>{message}</div>:null;
+}
+
+/** Action bar: cancel/secondary first, primary last (rightmost on wide screens, top on a phone). Primary shows a busy state. */
+export function FormActions({primary,busy,busyLabel,disabled,secondary}:{primary:string;busy?:boolean;busyLabel?:string;disabled?:boolean;secondary?:ReactNode}){
+ return <div className="form-actions">{secondary}<button type="submit" disabled={disabled||busy} aria-busy={busy||undefined}>{busy?(busyLabel??primary):primary}</button></div>;
+}

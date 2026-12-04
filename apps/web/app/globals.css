@@ -1,6 +1,10 @@
 @import "../../../packages/ux-core/src/action-colors.css";
 
 :root{color-scheme:light;--canvas:#F7F5F0;--surface:#FFFFFF;--subtle:#F0EEE7;--navy:#073656;--text:#172B4D;--muted:#475569;--border:#DEDCD5;--selected-bg:#E8F0FE;--selected-fg:#0B4AA2;--focus:#1664D4}
+/* Shared state and shape tokens: one source for every shell, dashboard and module style. Pairs meet WCAG AA on their background. */
+:root{--surface-hover:#FBFAF7;--border-strong:#CBD2D5;--control-border:#64748B;--link:#0B4AA2;
+ --danger:#B42318;--danger-bg:#FDECEC;--warning:#854D0E;--warning-bg:#FFF4D6;--info:#174EA6;--info-bg:#EAF2FF;--success:#166534;--success-bg:#EAF6EE;
+ --radius:10px;--radius-sm:6px}
 *{box-sizing:border-box}html{font-family:Inter,system-ui,-apple-system,sans-serif;font-size:16px;line-height:1.5}body{margin:0;background:var(--canvas);color:var(--text)}a{color:#0B4AA2;text-underline-offset:3px}button,input{font:inherit}button{min-height:44px;padding:10px 16px;border-radius:8px;border:1px solid var(--border)}button:disabled{background:#EDF2F7;color:#475569;cursor:not-allowed}a:focus-visible,button:focus-visible{outline:3px solid var(--focus);outline-offset:3px}h1,h2,p{overflow-wrap:anywhere}h1{font-size:28px;line-height:1.2;margin:10px 0 16px}h2{font-size:20px;line-height:1.3;margin:0 0 10px}.eyebrow{font-size:14px;font-weight:700;letter-spacing:.04em;color:var(--muted)}.shell{display:grid;grid-template-columns:248px minmax(0,1fr);grid-template-rows:64px minmax(0,1fr);min-height:100vh}.topbar{grid-column:1/-1;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:24px;padding:0 24px;min-width:0}.brand{font-weight:800;color:var(--navy);font-size:20px;text-decoration:none;white-space:nowrap}.topbar-context{font-size:14px;color:var(--muted);min-width:0;overflow-wrap:anywhere}.sidebar{background:var(--navy);color:#fff;padding:26px 18px;min-width:0}.sidebar-label{font-size:12px;font-weight:700;letter-spacing:.07em;color:#fff}.sidebar-empty{font-size:14px;line-height:1.6;color:#fff}.sidebar a{display:block;color:#fff;min-height:44px;padding:10px;border-radius:8px}.back-link{margin-top:20px}.main{padding:32px clamp(16px,3vw,48px);min-width:0;max-width:1440px;width:100%}.breadcrumb{color:var(--muted);font-size:14px}.lead{max-width:75ch}.task-panel,.secondary-panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px;margin:24px 0;max-width:1000px}.task-panel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 24px;align-items:center}.task-panel p{margin:6px 0}.task-panel .hint{grid-column:1/-1;color:var(--muted);font-size:14px}.secondary-panel{background:var(--subtle)}.skip-link{position:absolute;left:-9999px;top:8px;background:#fff;padding:12px;z-index:10}.skip-link:focus{left:12px}.mobile-bottom{display:none}.entry{min-height:100vh;display:grid;place-items:center;padding:24px}.entry-card{width:min(100%,720px);background:#fff;border:1px solid var(--border);border-radius:12px;padding:clamp(24px,4vw,48px)}.notice{background:#EAF2FF;color:#174EA6;padding:16px;border-radius:8px}.entry-links{display:flex;gap:12px;flex-wrap:wrap;margin-top:24px}.entry-links a{min-height:44px;padding:10px 14px;border:1px solid var(--border);border-radius:8px}
 @media(max-width:1199px){.shell{grid-template-columns:200px minmax(0,1fr)}}
 @media(max-width:767px){.shell{display:block;padding-bottom:72px}.topbar{min-height:64px;padding:12px 16px;align-items:flex-start;flex-direction:column;gap:2px}.sidebar{display:none}.main{padding:24px 16px}h1{font-size:24px}.task-panel{display:block;padding:18px}.task-panel button{margin-top:16px;width:100%}.mobile-bottom{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--border);min-height:64px;padding-bottom:env(safe-area-inset-bottom);z-index:5}.mobile-bottom a,.mobile-bottom span{min-height:56px;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px 4px;color:var(--text);font-size:14px;overflow-wrap:anywhere}}
@@ -135,3 +139,39 @@ button{white-space:normal;overflow-wrap:anywhere;min-width:0}
   background: var(--button-fill);
   color: var(--button-label);
 }
+
+/* Form controls without a component style: one height, border and focus ring platform-wide.
+   :where() keeps specificity at zero so any module or component class still wins. */
+:where(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"],[type="color"],[type="submit"],[type="button"],[type="hidden"]),select,textarea){
+ font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--control-border);border-radius:var(--radius-sm);min-height:44px;padding:8px 12px;max-width:100%;min-width:0}
+:where(textarea){min-height:96px}
+:where(input,select,textarea):focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+:where(input,select,textarea):disabled{background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border-strong);cursor:not-allowed}
+:where(input[type="checkbox"],input[type="radio"]){accent-color:var(--action);width:20px;height:20px}
+/* Buttons that carry a module class but no colours of their own read as secondary actions, not as unstyled browser grey. */
+:where(button[class]:not(:disabled)){background-color:var(--surface);color:var(--navy);border-color:var(--control-border)}
+:where(img,video,canvas){max-width:100%}
+:where(table){border-collapse:collapse}
+
+/* Forms platform-wide (zero specificity: component styles still win). */
+:where(label:has(+ :is(input,select,textarea):required),label:has(+ div :is(input,select,textarea):required))::after{content:" *";color:var(--danger);font-weight:700}
+:where(input,select,textarea):user-invalid{border-color:var(--danger);outline:2px solid var(--danger);outline-offset:1px}
+:where(input,select,textarea)[aria-invalid="true"]{border-color:var(--danger);border-width:2px}
+:where(input[type="date"],input[type="time"],input[type="datetime-local"]){min-width:12ch}
+:where(textarea){resize:vertical;line-height:1.5}
+:where(select){cursor:pointer}
+:where(button,input[type="submit"])[aria-busy="true"]{cursor:progress;opacity:.75}
+:where(fieldset){min-width:0}
+:where(legend){font-weight:650;color:var(--navy);padding:0 4px}
+/* Shared form layout utilities for new or migrated forms (see components/dashboards/kit/README.md). */
+.form-section{display:grid;grid-template-columns:minmax(0,1fr);gap:16px 24px;border:1px solid var(--border-strong);border-radius:var(--radius);padding:clamp(16px,2vw,24px);margin:0 0 20px;background:var(--surface);min-width:0}
+.form-section>legend,.form-section>h2,.form-section>h3{grid-column:1/-1}
+@media(min-width:900px){.form-section[data-columns="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}.form-section .field-wide{grid-column:1/-1}}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field>label{font-weight:600;color:var(--text)}
+.field-hint{color:var(--muted)}
+.field-error{color:var(--danger);font-weight:600}
+.form-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:12px;padding-top:16px;margin-top:8px;border-top:1px solid var(--border)}
+@media(max-width:600px){.form-actions{flex-direction:column-reverse}.form-actions>*{width:100%}}
+.button-secondary{background:var(--surface);color:var(--navy);border:1px solid var(--control-border)}
+.button-danger{background:var(--danger);color:#FFFFFF;border:1px solid var(--danger)}
