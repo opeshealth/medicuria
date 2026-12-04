@@ -74,7 +74,7 @@ public final class Rules {
   }
  }
  public static String ref(String input){
-  if(input==null||input.strip().length()<3||input.length()>160)throw new Problem("invalid_reference");
+  if(input==null||!input.equals(input.strip())||input.length()<3||input.length()>160)throw new Problem("invalid_reference");
   return input;
  }
  public static String code(String input){

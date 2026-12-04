@@ -33,4 +33,8 @@ class RulesTest {
   assertThrows(Problem.class,()->new ConfigValue("OTHER","A_B",true));
   assertEquals(List.of("A_B","C_D"),new ProxyDraft(u,u,"PARENT",List.of("C_D","A_B","C_D"),"evidence",s,s.plusSeconds(1)).scopes());
  }
+ @Test void referencesAreStoredExactlyAsValidated(){
+  assertEquals("INV-1",ref("INV-1"));
+  for(String bad:new String[]{" INV-1","INV-1 ","	INV-1","  a  ","ab"})assertThrows(Problem.class,()->ref(bad),bad);
+ }
 }
