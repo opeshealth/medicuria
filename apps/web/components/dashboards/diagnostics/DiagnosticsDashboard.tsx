@@ -94,6 +94,8 @@ const countText=(t:T,count:number|null,capped:boolean)=>count===null?"—":cappe
 function UrgentStrip({role,reads,t,now}:{role:DiagnosticsRole;reads:Reads;t:T;now:number}){
  const items=urgentItems(role,reads,now),down=failedReads(role,reads);
  const loading=SOURCES[role].some(s=>!reads[s.id]);
+ // Nothing urgent is one quiet line under the figures, not a card.
+ if(!items.length&&!down)return <div data-span={12} data-calm className={styles.calm}><StateMessage kind={loading?"loading":"empty"} message={loading?t.loading:t.noUrgent}/></div>;
  return <Panel id="diag-urgent" title={t.urgentTitle} icon={Siren} tone={items.length?"urgent":undefined}>
   {down>0&&<StateMessage kind="unavailable" message={fill(t.service,{n:down})}/>}
   {items.length>0?<ul className={styles.urgent} data-urgent-strip>{items.map(item=>{const target=href(item.target);
@@ -114,7 +116,18 @@ function PharmacyPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number
  const stockTile=(label:string,list:Row[],src:string,screen:string,tone:Tone)=>{const ph=combinedPhase(reads,[src]);
   return ph==="ready"||ph==="empty"?<StatTile label={label} value={countText(t,list.length,!!(reads[src] as Read)?.capped)} tone={list.length?tone:undefined}
    badge={list.length?(tone==="urgent"?t.attention:t.check):undefined} href={href(screen)} linkLabel={t.open}/>:<StatTile label={label} state={stateFor(ph,t)}/>;};
+ const kpi=(label:string,n:number,screen:string,tone?:Tone)=>qPhase==="ready"||qPhase==="empty"
+  ?<StatTile label={label} value={countText(t,n,!!(reads.queue as Read)?.capped)} tone={n&&tone?tone:undefined} href={href(screen)} linkLabel={t.open}/>
+  :<StatTile label={label} state={stateFor(qPhase,t)}/>;
+ const exPhase=combinedPhase(reads,["exceptions"]);
  return <>
+  <div data-span={12} data-kpi-row><TileList label={p.kpis}>
+   {kpi(p.inQueue,v.queue.length,g.queue)}
+   {kpi(stage("verify"),v.toVerify.length,g.queue)}
+   {kpi(stage("release"),v.inRelease.length,g.queue)}
+   {kpi(stage("handover"),v.toHandOver.length,g.queue)}
+   {exPhase==="ready"||exPhase==="empty"?<StatTile label={p.interventions} value={countText(t,v.exceptions.length,!!(reads.exceptions as Read)?.capped)} tone={v.exceptions.length?"warning":undefined} href={href(g.exceptions)} linkLabel={t.open}/>:<StatTile label={p.interventions} state={stateFor(exPhase,t)}/>}
+  </TileList></div>
   <Panel id="diag-queue" span={8} headingLevel={3} icon={Pill} title={p.queue} description={p.queueDesc} action={<Open screen={g.queue} t={t}/>}>
    {qPhase==="ready"&&<Counts label={p.stageCounts} items={(["verify","release","handover","denied"] as const).map(s=>({value:s,label:stage(s),count:v.queue.filter(r=>r.stage===s).length})).filter(x=>x.count>0)}/>}
    <Rows t={t} screen={g.queue} phase={qPhase} capped={(reads.queue as Read)?.capped} caption={p.queue} rows={v.queue} rowKey={r=>show(r.orderRef)}

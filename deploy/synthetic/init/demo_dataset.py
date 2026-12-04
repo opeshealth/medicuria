@@ -7,6 +7,8 @@ archive (the generator scripts in the archive are never executed) and writes int
   encounters.txt         one deterministic UUID per demo reference encounter, provisioned through the real clinical API by init/seed-clinical.sh
   admissions.txt         the demo inpatients who are admitted now (at most MAX_ADMISSIONS): encounter UUID, bed UUID, ward UUID, date of birth,
                          language and name, tab separated. init/seed.sh registers them and init/seed-clinical.sh admits them through the real API.
+  patients.txt           every other demo patient: deterministic UUID, date of birth, language, administrative sex and name, tab separated.
+                         init/seed.sh registers them so the patient list holds the whole fictional baseline.
 Usage: python3 -I demo_dataset.py <zip> <out_dir>
 """
 import hashlib
@@ -25,6 +27,16 @@ MAX_ADMISSIONS = 6  # init/secrets.sh puts this many demo patient ids in the syn
 def sql_md5_uuid(demo_id: str) -> str:
     """The id init/seed-demo-clinical.sql gives a demo ward or bed: md5('SYNTHETIC-DEMO:'||id)::uuid."""
     return str(uuid.UUID(hashlib.md5(("SYNTHETIC-DEMO:" + demo_id).encode()).hexdigest()))
+
+
+def person(p: dict):
+    """(date of birth, language, administrative sex, name) of a demo patient, or None when the record cannot be registered."""
+    name = re.sub(r"[^A-Za-z\u00c0-\u00ff' -]", "", str(p.get("name", "")))[:80].strip()
+    dob = str(p.get("date_of_birth", ""))
+    if not name or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", dob):
+        return None
+    sex = p.get("sex") if p.get("sex") in ("male", "female", "other") else "unknown"
+    return dob, "fr" if p.get("language") == "fr" else "en", sex, name
 
 
 def admissions(records: dict) -> list:
@@ -46,11 +58,10 @@ def admissions(records: dict) -> list:
             continue
         used.add(bed)
         p = patients[e["patient_id"]]
-        name = re.sub(r"[^A-Za-z\u00c0-\u00ff' -]", "", str(p.get("name", "")))[:80].strip()
-        dob = str(p.get("date_of_birth", ""))
-        if not name or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", dob):
+        who = person(p)
+        if who is None:
             continue
-        out.append((demo_uuid(e["id"]), sql_md5_uuid(bed), sql_md5_uuid(beds[bed]["room_id"]), dob, "fr" if p.get("language") == "fr" else "en", name, e["id"]))
+        out.append((demo_uuid(e["id"]), sql_md5_uuid(bed), sql_md5_uuid(beds[bed]["room_id"]), who[0], who[1], who[2], who[3], e["id"], p["id"]))
         if len(out) == MAX_ADMISSIONS:
             break
     return out
@@ -79,7 +90,7 @@ def main(zip_path: str, out_dir: str) -> int:
     encounters += [e["id"] for e in data["baseline"]["records"]["encounters"]]
     # An admitted inpatient's encounter belongs to that demo patient (admissions.txt), so it is not also provisioned for the one synthetic patient.
     admitted = admissions(data["baseline"]["records"])
-    seen, picked = {row[6] for row in admitted}, []
+    seen, picked = {row[7] for row in admitted}, []
     for e in encounters:
         if e not in seen:
             seen.add(e)
@@ -87,8 +98,11 @@ def main(zip_path: str, out_dir: str) -> int:
         if len(picked) == MAX_ENCOUNTERS:
             break
     (out / "encounters.txt").write_text("".join(f"{demo_uuid(e)} {e}\n" for e in picked), encoding="utf-8")
-    (out / "admissions.txt").write_text("".join("\t".join(row[:6]) + "\n" for row in admitted), encoding="utf-8", newline="\n")
-    print(f"demo dataset: baseline extracted, {len(picked)} encounters selected, {len(admitted)} admitted inpatients")
+    (out / "admissions.txt").write_text("".join("\t".join(row[:7]) + "\n" for row in admitted), encoding="utf-8", newline="\n")
+    inpatients = {row[8] for row in admitted}
+    others = [(demo_uuid(p["id"]),) + person(p) for p in data["baseline"]["records"].get("patients", []) if p["id"] not in inpatients and person(p)]
+    (out / "patients.txt").write_text("".join("\t".join(row) + "\n" for row in others), encoding="utf-8", newline="\n")
+    print(f"demo dataset: baseline extracted, {len(picked)} encounters selected, {len(admitted)} admitted inpatients, {len(others)} other patients")
     return 0
 
 

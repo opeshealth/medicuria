@@ -166,13 +166,13 @@ test("ModuleHome hands nursing areas to this home with a small hook and keeps th
  assert.match(src,/useRoleDashboard\(state,workArea,scope==="workforce"&&allowed&&!roleHome\)/);
 });
 
-test("styles: tokens only, no shadows or gradients, 20px minimum text, 48px touch targets",()=>{
+test("styles: tokens only, no shadows or gradients, UI/UX v1.1 section 6 type sizes, 48px touch targets",()=>{
  const css=readFileSync(path.join(root,"apps/web/components/dashboards/nurse/nurse.module.css"),"utf8");
  assert.doesNotMatch(css,/#[0-9a-f]{3,8}\b/i,"no hex colours");
  assert.doesNotMatch(css,/shadow|gradient/i);
- for(const m of css.matchAll(/font-size:(\d+)px/g))assert.ok(Number(m[1])>=20,m[0]);
+ for(const m of css.matchAll(/font-size:\s*([\d.]+)(px|rem)/g))assert.ok(Number(m[1])*(m[2]==="rem"?16:1)>=12,"UI/UX v1.1 s6: no text under 12px, "+m[0]);
  assert.match(css,/\.wardPick select\{min-height:48px/);assert.match(css,/\.refresh\{[^}]*min-height:48px/);assert.match(css,/\.rowLink\{[^}]*min-height:48px/);
- assert.match(css,/outline:3px solid var\(--focus\)/);
+ assert.match(css,/outline:2px solid var\(--focus\)/);
  const tsx=readFileSync(path.join(root,"apps/web/components/dashboards/nurse/NurseDashboard.tsx"),"utf8");
  assert.doesNotMatch(tsx,/#[0-9a-f]{6}\b/i);assert.doesNotMatch(tsx,/style=\{/,"no inline styles");
 });

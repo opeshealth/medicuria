@@ -153,7 +153,8 @@ test("returning staff see their current work area first when the service decides
  const confirmed={M11:"check",M13:"available",M01:"check"};
  // The area may swap the role dashboard (M11 has its own diagnostics home) but never promotes an unconfirmed starting task.
  const starts=html=>(html.match(/<section class="taskGroup"[\s\S]*?<\/section>/g)||[]).join("");
- assert.equal(starts(render(confirmed,{},"workforce","M11")),starts(render(confirmed)));assert.ok(starts(render(confirmed)).includes("Open the dispensing queue"));
+ // A role dashboard is the whole home: no second list of starting tasks under it.
+ assert.equal(starts(render(confirmed,{},"workforce","M11")),"");assert.ok(starts(render(confirmed)).includes("Open the dispensing queue"));
  const denied=render({...statuses,M11:"role"},{},"workforce","M11");
  assert.doesNotMatch(denied,/Review laboratory orders/);
  assert.doesNotMatch(render(statuses,{signedIn:false},"workforce","M11"),/Review laboratory orders/);

@@ -106,14 +106,16 @@ export function ModuleHome({scope,state,workArea}:{scope:"workforce"|"platform";
  const moreTasks=candidates.filter(candidate=>!tasks.some(task=>task.id===candidate.id));
  const groups=scope==="platform"?["platform"] as const:["care","coordination","operations"] as const;
  const shared=(id:string)=>catalog.shared.screens.find(screen=>screen.id===id)?.route;
- return <main className={styles.workspace} lang={lang} data-shell-home={scope}>
+ // A role with its own dashboard gets that dashboard alone: one screen, no second list of starting tasks under it.
+ const dash=scope==="workforce"&&state.identityReady&&state.signedIn&&hasConfirmed&&(!!roleHome||!!roleWork.diagnostics);
+ return <main className={styles.workspace} lang={lang} data-shell-home={scope} data-dash={dash||undefined}>
   <header className={styles.heading}>
    <h1>{t.title}</h1>
   </header>
   {!state.identityReady?<section className={styles.refusal} role="status"><ShieldCheck aria-hidden="true"/><div><h2>{t.setup}</h2><p>{t.setupBody}</p></div></section>
    :!state.signedIn?<section className={styles.refusal}><ShieldCheck aria-hidden="true"/><div><h2>{t.signin}</h2><p>{t.signinBody}</p><a className={styles.signin} href="/login">{t.signInAction}<ArrowRight aria-hidden="true"/></a></div></section>
    :<>{scope==="workforce"&&(roleHome??<RoleAlerts data={roleWork} lang={lang}/>)}
-   <div className={styles.layout} data-overview={showOverview||undefined}>
+   {!dash&&<div className={styles.layout} data-overview={showOverview||undefined}>
     <section className={styles.tasks} aria-labelledby="workspace-tasks"><div className={styles.sectionHeading}><h2 id="workspace-tasks">{t.start}</h2>{tasks.length>0&&!confirmed.length&&<p className={styles.description}>{t.check}</p>}</div>
      {showPlatform&&<p className={styles.platformStart}><Link className={styles.signin} href="/platform" onClick={event=>startingTaskIntent(event,"/platform")}><Settings2 aria-hidden="true"/>{t.platformAction}<ArrowRight aria-hidden="true"/></Link></p>}
      {tasks.length===0?(showPlatform?null:<div className={styles.empty} role="status"><h3>{t.empty}</h3><p>{t.emptyBody}</p></div>):groups.map(group=>{
@@ -128,11 +130,11 @@ export function ModuleHome({scope,state,workArea}:{scope:"workforce"|"platform";
      {scope==="workforce"&&!roleHome&&<RoleWorklists data={roleWork} lang={lang}/>}
     </section>
     {showOverview&&<WorkspaceOverview context={state} lang={lang} registry={showRegistry} analytics={showAnalytics}/>}
-   </div>
+   </div>}
    <aside className={styles.aside} aria-label={t.support}>
     {scope==="workforce"&&allowed&&isNavigableStatus(state.statuses.M24)&&
      <WorkforceAttendance key={JSON.stringify([state.user,state.facility])} lang={lang}/>}
-    <section className={styles.support}>
+    {!dash&&<><section className={styles.support}>
      <h2>{t.support}</h2>
      {shared("G-S11")&&<Link href={shared("G-S11")!} onClick={event=>startingTaskIntent(event,shared("G-S11")!)}>{t.help}<ArrowRight aria-hidden="true"/></Link>}
      {shared("G-S06")&&<Link href={shared("G-S06")!} onClick={event=>startingTaskIntent(event,shared("G-S06")!)}>{t.preferences}<ArrowRight aria-hidden="true"/></Link>}
@@ -140,7 +142,7 @@ export function ModuleHome({scope,state,workArea}:{scope:"workforce"|"platform";
     <section className={styles.privacy}>
      <ShieldCheck aria-hidden="true" strokeWidth={1.6}/>
      <h2>{t.privacy}</h2><p>{t.privacyBody}</p>
-    </section>
+    </section></>}
    </aside></>}
  </main>;
 }

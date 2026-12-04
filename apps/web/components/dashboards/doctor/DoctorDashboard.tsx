@@ -1,7 +1,7 @@
 "use client";
 import type {ReactNode} from "react";
 import Link from "next/link";
-import {Activity,BedDouble,CalendarClock,ClipboardList,FilePen,FlaskConical,HeartPulse,Pill,RefreshCw,Scissors,Search,Send,Siren,Stethoscope,TriangleAlert,Users,ArrowLeftRight} from "lucide-react";
+import {Activity,BedDouble,CalendarClock,ClipboardList,FilePen,FlaskConical,HeartPulse,Pill,RefreshCw,Scissors,Search,Send,Siren,TriangleAlert,Users,ArrowLeftRight} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {useFacilityProfile,showTime} from "../../../lib/facility-profile";
@@ -69,8 +69,8 @@ function More({count,shown,t,screen}:{count:number;shown:number;t:T;screen:strin
  return <p className={styles.more}><ScreenLink screen={screen}>{fill(t.more,count-shown)}</ScreenLink></p>;
 }
 
-function ListPanel<Row>({id,title,hint,icon,screen,phase,rows,columns,rowKey,rowTone,t,span=6,caption}:{
- id:string;title:string;hint:string;icon:typeof Users;screen:string;phase:Loaded;rows:Row[];columns:Column<Row>[];rowKey:(r:Row)=>string;rowTone?:(r:Row)=>Tone|undefined;t:T;span?:6|12;caption?:string;
+function ListPanel<Row>({id,title,hint,icon,screen,phase,rows,columns,rowKey,rowTone,t,span=4,caption}:{
+ id:string;title:string;hint:string;icon:typeof Users;screen:string;phase:Loaded;rows:Row[];columns:Column<Row>[];rowKey:(r:Row)=>string;rowTone?:(r:Row)=>Tone|undefined;t:T;span?:4|8;caption?:string;
 }){
  if(phase==="off")return null;
  const href=routes.get(screen),shown=rows.slice(0,LIMITS.rows);
@@ -119,7 +119,8 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
  const order=panelOrder(workArea);
  // Patients stay full width at the top unless the persona's own list leads (surgeon: theatre, ED: triage); the lead then spans both columns.
  const lead=order[0]!=="patients"?order[0]:null;
- const span=(id:PanelId):6|12=>id==="patients"||id===lead?12:6;
+ // One screen: the main list takes two thirds, the other lists stack in the right-hand third.
+ const span=(id:PanelId):4|8=>id===(lead??"patients")?8:4;
  const panels:Record<PanelId,ReactNode>={
   patients:<ListPanel key="patients" id="patients" span={span("patients")} title={t.patients} hint={t.patientsHint} icon={BedDouble} screen="M04-S01" t={t} phase={ph("encounters")} rows={patients}
    rowKey={p=>p.encounterId} rowTone={p=>(d.alerts??[]).some(a=>a.patientId===p.patientId&&a.kind==="CRITICAL"&&!a.acknowledged)?"urgent":undefined}
@@ -195,37 +196,32 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date()}:{d
 
  return <section className={styles.home} aria-labelledby="doctor-home" data-doctor-dashboard data-work-area={workArea}>
   <div className={styles.head}>
-   <div><h2 id="doctor-home"><Stethoscope aria-hidden="true"/>{t.title}</h2><p className={styles.sub}>{t.subtitle}</p></div>
-   <div className={styles.refresh}>
-    {data.updatedAt&&<span className={styles.muted} aria-live="polite">{t.updated.replace("{t}",clock(data.updatedAt.toISOString()))}</span>}
+   <div><h2 id="doctor-home">{t.title}</h2>
+    {data.updatedAt&&<p className={styles.sub} aria-live="polite">{t.updated.replace("{t}",clock(data.updatedAt.toISOString()))}</p>}</div>
+   <div className={styles.toolbar}>
+    {actions.length>0&&<nav className={styles.actions} aria-label={t.actions}>
+     <ul>{actions.map(a=>{const I=ACTION_ICON[a.id];return <li key={a.id}><ScreenLink screen={a.screen} className={styles.quickAction}><I aria-hidden="true"/>{t["qa_"+a.id]}</ScreenLink></li>;})}</ul>
+    </nav>}
     <button type="button" className={styles.button} onClick={data.refresh} aria-busy={anyLoading||undefined}><RefreshCw aria-hidden="true"/>{t.refresh}</button>
    </div>
   </div>
 
-  <Panel id="doctor-urgent" title={t.urgent} icon={TriangleAlert} tone={urgent.length?"urgent":undefined}>
+  {stats.length>0&&<div id="doctor-stats"><TileList label={t.stats}>{stats.map(s=><StatTile key={s.id} label={t[s.id]} value={s.ok?s.value:undefined}
+   state={s.ok?undefined:{kind:anyLoading?"loading":"unavailable",message:anyLoading?t.loading:t.unavailable}} href={routes.get(s.screen)} linkLabel={t.open}/>)}</TileList></div>}
+
+  {urgent.length>0||down>0?<Panel id="doctor-urgent" title={t.urgent} icon={TriangleAlert} tone={urgent.length?"urgent":undefined}>
    <div data-doctor-urgent>
     {down>0&&<p className={styles.partial} role="status">{fill(t.urgentPartial,down)}</p>}
-    {urgent.length?<TileList label={t.urgent}>{urgent.map(u=><StatTile key={u.id} label={t[u.id]} value={u.count} icon={URGENT_ICON[u.id]} tone="urgent" badge={t.act} href={routes.get(u.target)} linkLabel={t.open}/>)}</TileList>
-     :anyLoading?<StateMessage kind="loading" message={t.loading}/>:<StateMessage kind={down?"unavailable":"empty"} message={down?t.unavailable:t.urgentNone}/>}
+    {urgent.length>0&&<TileList label={t.urgent}>{urgent.map(u=><StatTile key={u.id} label={t[u.id]} value={u.count} icon={URGENT_ICON[u.id]} tone="urgent" badge={t.act} href={routes.get(u.target)} linkLabel={t.open}/>)}</TileList>}
    </div>
-  </Panel>
+  </Panel>:<div className={styles.calm} data-doctor-urgent><StateMessage kind={anyLoading?"loading":"empty"} message={anyLoading?t.loading:t.urgentNone}/></div>}
 
-  {actions.length>0&&<nav className={styles.actions} aria-label={t.actions}>
-   <h3 className={styles.actionsTitle}>{t.actions}</h3>
-   <ul>{actions.map(a=>{const I=ACTION_ICON[a.id];return <li key={a.id}><ScreenLink screen={a.screen} className={styles.quickAction}><I aria-hidden="true"/>{t["qa_"+a.id]}</ScreenLink></li>;})}</ul>
-  </nav>}
-
-  <DashboardGrid>
+  <div className={styles.board} data-lead={lead??"patients"}><DashboardGrid>
    {lead&&panels[lead]}
    {panels.patients}
    {rest.map(p=>panels[p])}
-  </DashboardGrid>
+  </DashboardGrid></div>
 
   {data.namesConnected&&<p className={styles.note}>{t.mrn}</p>}
-
-  {stats.length>0&&<Panel id="doctor-stats" title={t.stats} icon={Users}>
-   <TileList label={t.stats}>{stats.map(s=><StatTile key={s.id} label={t[s.id]} value={s.ok?s.value:undefined}
-    state={s.ok?undefined:{kind:anyLoading?"loading":"unavailable",message:anyLoading?t.loading:t.unavailable}} href={routes.get(s.screen)} linkLabel={t.open}/>)}</TileList>
-  </Panel>}
  </section>;
 }

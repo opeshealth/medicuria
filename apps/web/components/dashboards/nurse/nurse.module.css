@@ -1,30 +1,33 @@
-/* Nursing home. Tokens from apps/web/app/globals.css only; 20px minimum text, 48px touch targets for ward tablets, flat surfaces. */
-.home{display:grid;gap:clamp(20px,2.5vw,32px);margin-bottom:clamp(28px,3vw,44px);min-width:0;font-size:20px;line-height:1.5;color:var(--text)}
+/* Nursing home. Tokens from apps/web/app/globals.css only; 16px body text, 48px touch targets for ward tablets, flat surfaces. */
+.home{display:grid;gap:20px;min-width:0;font-size:1rem;line-height:1.5;color:var(--text)}
 .head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 24px;min-width:0}
-.head h2{margin:0;font-size:28px;line-height:1.3;font-weight:650;color:var(--navy)}
-.head p{margin:4px 0 0;color:var(--muted);font-size:20px}
+.head h2{margin:0;font-size:1.25rem;line-height:1.4;font-weight:600;color:var(--navy)}
+.head p{margin:4px 0 0;color:var(--muted);font-size:.875rem;line-height:1.43}
 .controls{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 16px}
 .wardPick{display:grid;gap:6px;min-width:min(100%,280px)}
-.wardPick label{font-weight:600;color:var(--text);font-size:20px}
-.wardPick select{min-height:48px;font:inherit;font-size:20px;padding:8px 12px;border:1px solid var(--control-border);border-radius:var(--radius-sm);background:var(--surface);color:var(--text)}
-.wardPick select:focus-visible,.refresh:focus-visible,.rowLink:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
-.refresh{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:10px 18px;font:inherit;font-size:20px;color:var(--navy);background:var(--surface);border:1px solid var(--control-border);border-radius:var(--radius-sm);cursor:pointer}
+.wardPick label{font-weight:600;color:var(--text);font-size:1rem}
+.wardPick select{min-height:48px;font:inherit;font-size:1rem;padding:8px 12px;border:1px solid var(--control-border);border-radius:8px;background:var(--surface);color:var(--text)}
+.wardPick select:focus-visible,.refresh:focus-visible,.rowLink:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.refresh{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:10px 18px;font:inherit;font-size:1rem;color:var(--navy);background:var(--surface);border:1px solid var(--control-border);border-radius:8px;cursor:pointer}
 .refresh svg{width:22px;height:22px;fill:none}
-.asOf{color:var(--muted);font-size:20px;margin:0}
+.asOf{color:var(--muted);font-size:.875rem;margin:-12px 0 0}
 .strip{display:grid;gap:12px}
-.strip>h2{margin:0;font-size:23px;line-height:1.35;font-weight:650;color:var(--navy)}
-.note{display:flex;gap:12px;align-items:flex-start;margin:16px 0 0;padding:14px 16px;border:1px dashed var(--warning);border-radius:var(--radius-sm);background:var(--warning-bg);color:var(--warning);font-size:20px}
-.note svg{width:24px;height:24px;flex-shrink:0;fill:none;margin-top:2px}
+.strip>h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.note{display:flex;gap:12px;align-items:flex-start;margin:16px 0 0;padding:12px 16px;border-radius:8px;background:var(--subtle);color:var(--muted);font-size:.875rem;line-height:1.43}
+.note svg{width:20px;height:20px;flex-shrink:0;fill:none;margin-top:2px}
 .muted{color:var(--muted)}
 .cellStack{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
 .ref{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
 .rowLink{display:inline-flex;align-items:center;gap:8px;min-height:48px;min-width:48px;color:var(--link);font-weight:600;text-underline-offset:4px}
 .rowLink svg{width:20px;height:20px;fill:none}
-.sub{margin:20px 0 8px;font-size:20px;font-weight:650;color:var(--navy)}
+.sub{margin:20px 0 8px;font-size:1rem;font-weight:600;color:var(--navy)}
 .figures{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr));gap:12px;margin:0 0 16px}
-.figures>div{border:1px solid var(--border-strong);border-radius:var(--radius-sm);padding:12px 16px;background:var(--subtle);min-width:0}
-.figures dt{font-size:20px;color:var(--muted)}
-.figures dd{margin:0;font-size:28px;font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums}
+.figures>div{border:1px solid var(--border);border-radius:12px;padding:16px 20px;background:var(--surface);min-width:0}
+.figures dt{font-size:.875rem;line-height:1.43;font-weight:600;color:var(--muted)}
+.figures dd{margin:0;font-size:1.75rem;line-height:1.29;font-weight:600;color:var(--navy);font-variant-numeric:tabular-nums}
 @media(forced-colors:active){.note,.figures>div{border-color:CanvasText}}
 @media(max-width:600px){.controls{width:100%}.wardPick{width:100%}.refresh{width:100%;justify-content:center}}
 .nowrap{white-space:nowrap}
+
+/* One screen: the ward board takes two thirds; the short lists stack beside it. */
+@media(min-width:1200px){.home section[id="nurse-board"]{grid-row:span 4}}

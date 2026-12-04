@@ -57,20 +57,32 @@ if [ -f /demo/medicuria-demo.json ]; then
   # same synthetic M32 authority evidence as the one synthetic patient. Admin SQL like that patient; init/seed-clinical.sh admits them through the real API.
   if [ -f /demo/admissions.txt ]; then
     i=0
-    while IFS="$(printf '\t')" read -r _enc _bed _ward dob lang name; do
+    # reg PATIENT DOB LANG SEX NAME: a fictional demo person with a confirmed identity, as the baseline describes its registered patients.
+    reg() {
+      $CL -v t="$TENANT" -v f="$FACILITY" -v p="$1" -v dob="$2" -v lang="$3" -v sex="$4" -v name="$5" <<'SQL'
+INSERT INTO patient_master_index(tenant_id,patient_id,home_facility_id,identity_status) VALUES(:'t',:'p',:'f','VERIFIED') ON CONFLICT DO NOTHING;
+INSERT INTO patient_registration_demographics(tenant_id,patient_id,facility_id,legal_name,date_of_birth,birth_information_status,preferred_language,administrative_sex,recorded_at)
+ SELECT :'t',:'p',:'f',:'name',:'dob','KNOWN',:'lang',:'sex',now() WHERE NOT EXISTS(SELECT 1 FROM patient_registration_demographics WHERE tenant_id=:'t' AND patient_id=:'p');
+SQL
+    }
+    while IFS="$(printf '\t')" read -r _enc _bed _ward dob lang sex name; do
       pid=$(printf '%s' "$DEMO_PATIENTS" | cut -d, -f"$((i+1))"); [ -n "$pid" ] || break
       i=$((i+1))
-      $CL -v t="$TENANT" -v f="$FACILITY" -v p="$pid" -v dob="$dob" -v lang="$lang" -v name="SYNTHETIC-DEMO $name" <<'SQL'
-INSERT INTO patient_master_index(tenant_id,patient_id,home_facility_id,identity_status) VALUES(:'t',:'p',:'f','PROVISIONAL') ON CONFLICT DO NOTHING;
-INSERT INTO patient_registration_demographics(tenant_id,patient_id,facility_id,legal_name,date_of_birth,birth_information_status,preferred_language,recorded_at)
- SELECT :'t',:'p',:'f',:'name',:'dob','KNOWN',:'lang',now() WHERE NOT EXISTS(SELECT 1 FROM patient_registration_demographics WHERE tenant_id=:'t' AND patient_id=:'p');
-SQL
+      reg "$pid" "$dob" "$lang" "$sex" "$name"
       $PV -v c="$CELL" -v f="$FACILITY" -v p="$pid" -v a="$APPROVER" <<'SQL'
 INSERT INTO medicuria_privacy.authority_evidence(proof_id,cell_id,facility_id,subject_ref,purpose,recipient,operation,source_ref,issuer,approved_by,valid_from,valid_until,digest_sha256)
  SELECT gen_random_uuid(),:'c',:'f',:'p','SYNTHETIC_E2E_CARE','SYNTHETIC_CARE_TEAM','READ','SYNTHETIC-SEED','SYNTHETIC-E2E',:'a',now()-interval '1 minute',now()+interval '7 days',repeat('a',64)
  WHERE NOT EXISTS(SELECT 1 FROM medicuria_privacy.authority_evidence WHERE subject_ref=:'p' AND purpose='SYNTHETIC_E2E_CARE');
 SQL
     done < /demo/admissions.txt
+    n=0
+    if [ -f /demo/patients.txt ]; then
+      while IFS="$(printf '\t')" read -r pid dob lang sex name; do
+        [ -n "$pid" ] || continue
+        reg "$pid" "$dob" "$lang" "$sex" "$name"; n=$((n+1))
+      done < /demo/patients.txt
+    fi
+    echo "seeded SYNTHETIC-DEMO patients outside the care scope: $n"
     echo "seeded SYNTHETIC-DEMO inpatients: $i"
   fi
   echo "seeded SYNTHETIC-DEMO: wards=$($CL -Atc "SELECT count(*) FROM ward_units WHERE ward_name LIKE 'SYNTHETIC-DEMO %'") demo_items=$(psql -d $DB -Atc "SELECT count(*) FROM medicuria_operations.items WHERE fields->>'title' LIKE 'SYNTHETIC-DEMO %'")"

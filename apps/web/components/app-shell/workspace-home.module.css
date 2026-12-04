@@ -49,3 +49,8 @@
 @media(forced-colors:active){.dashCard[data-alert]{border-color:CanvasText}.dashAlert{border-color:CanvasText}}
 @media(max-width:600px){.dashGrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:12px}.dashCard{padding:16px;min-height:0}.dashCount strong{font-size:30px}}
 @media(max-width:420px){.dashGrid{grid-template-columns:minmax(0,1fr)}}
+
+/* Role dashboard home: the dashboard is the page. Compact frame, spec body size, page title kept for the outline only. */
+.workspace[data-dash]{font-size:1rem;padding:24px clamp(16px,2.5vw,32px) 32px}
+.workspace[data-dash] .heading{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.workspace[data-dash] .aside:empty{display:none}

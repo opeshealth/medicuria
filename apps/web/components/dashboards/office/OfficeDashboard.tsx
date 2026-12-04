@@ -120,14 +120,16 @@ export function OfficeDashboardView({board,statuses,loaded,at,lang,connected,ref
  return <section className={styles.office} aria-labelledby="office-title" data-office-dashboard={board.id} lang={lang}>
   <div className={styles.head}>
    <div><h2 id="office-title">{board.title[lang]}</h2>{at&&<p className={styles.quiet}>{t.asOf.replace("{t}",new Intl.DateTimeFormat(lang==="fr"?"fr":"en-GB",{hour:"2-digit",minute:"2-digit"}).format(at))}</p>}</div>
-   {connected&&<PanelAction onClick={refresh} icon={RefreshCw}>{t.refresh}</PanelAction>}
+   <div className={styles.toolbar}>
+    {connected&&actions.length>0&&<nav className={styles.actions} aria-label={t.actions}><ul>{actions.map(a=>{const href=route(a.screen)!;
+    return <li key={a.screen}><Link href={href} onClick={e=>workspaceNavigationIntent(e,href)}>{a[lang]}<ArrowRight aria-hidden="true"/></Link></li>;})}</ul></nav>}
+    {connected&&<button type="button" className={styles.refresh} onClick={refresh}><RefreshCw aria-hidden="true"/>{t.refresh}</button>}
+   </div>
   </div>
   {!connected?<StateMessage kind="denied" message={t.notConnected}/>:<>
-   <UrgentStrip board={board} loaded={loaded} ctx={ctx} statuses={statuses}/>
-   {actions.length>0&&<nav className={styles.actions} aria-label={t.actions}><ul>{actions.map(a=>{const href=route(a.screen)!;
-    return <li key={a.screen}><Link href={href} onClick={e=>workspaceNavigationIntent(e,href)}>{a[lang]}<ArrowRight aria-hidden="true"/></Link></li>;})}</ul></nav>}
    {tiles.length>0&&<section aria-labelledby="office-figures" className={styles.figures}><h3 id="office-figures" className={styles.sub}>{t.figures}</h3>
     <TileList>{tiles.map(x=><Tile key={x.id} tile={x} loaded={loaded} ctx={ctx}/>)}</TileList></section>}
+   <UrgentStrip board={board} loaded={loaded} ctx={ctx} statuses={statuses}/>
    {panels.length>0&&<DashboardGrid>{panels.map((p,i)=><OfficePanelView key={p.id} panel={p} loaded={loaded} ctx={ctx} index={i}/>)}</DashboardGrid>}
   </>}
  </section>;

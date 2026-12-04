@@ -190,7 +190,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
   </section>
 
   <DashboardGrid>
-   <Panel id="nurse-board" title={t.board} icon={BedDouble} span={12} action={<OpenAll screen={SCREENS.board} t={t}/>}
+   <Panel id="nurse-board" title={t.board} icon={BedDouble} span={8} action={<OpenAll screen={SCREENS.board} t={t}/>}
     description={currentWard?`${currentWard.ward}${currentWard.name?" — "+currentWard.name:""}: ${currentWard.occupied} ${t.occupied.toLowerCase()}, ${currentWard.free} ${t.freeBeds.toLowerCase()}`:undefined}>
     {!hasRows(loaded.occupancy)?<StateMessage {...stateOf(loaded.occupancy?.phase,t)}/>
      :!home.wards.length?<StateMessage kind="empty" message={t.noWards}/>
@@ -201,7 +201,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
     <p className={styles.note}><Info aria-hidden="true"/>{t.boardNotConnected} {t.refNote}</p>
    </Panel>
 
-   <Panel id="nurse-doses" title={t.medRound} icon={Pill} span={12} tone={hasRows(loaded.doses)&&doses.some(d=>d.overdue)?"urgent":undefined} action={<OpenAll screen={SCREENS.doses} t={t}/>}>
+   <Panel id="nurse-doses" title={t.medRound} icon={Pill} span={4} tone={hasRows(loaded.doses)&&doses.some(d=>d.overdue)?"urgent":undefined} action={<OpenAll screen={SCREENS.doses} t={t}/>}>
     <WorklistTable<Dose> caption={t.medCaption} rows={doses.slice(0,PANEL_ROWS)} rowKey={d=>d.doseId} rowTone={d=>d.overdue?"urgent":undefined}
      state={hasRows(loaded.doses)&&doses.length?undefined:stateOf(loaded.doses?.phase,t)}
      columns={[
@@ -214,7 +214,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
     <Shown read={loaded.doses} shown={Math.min(doses.length,PANEL_ROWS)} t={t}/>
    </Panel>
 
-   <Panel id="nurse-obs" title={t.obs} icon={HeartPulse} span={12} tone={obs.some(a=>a.kind==="CRITICAL")?"urgent":undefined} action={<OpenAll screen={SCREENS.observations} t={t}/>}>
+   <Panel id="nurse-obs" title={t.obs} icon={HeartPulse} span={4} tone={obs.some(a=>a.kind==="CRITICAL")?"urgent":undefined} action={<OpenAll screen={SCREENS.observations} t={t}/>}>
     <WorklistTable<ObservationAlert> caption={t.obsCaption} rows={obs.slice(0,PANEL_ROWS)} rowKey={a=>a.alertId} rowTone={a=>a.kind==="CRITICAL"?"urgent":"warning"}
      state={hasRows(loaded.observations)&&obs.length?undefined:hasRows(loaded.observations)?{kind:"empty",message:t.empty}:stateOf(loaded.observations?.phase,t)}
      columns={[
@@ -227,19 +227,19 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
     <p className={styles.note}><Info aria-hidden="true"/><span>{t.obsNotConnected} <Go screen={SCREENS.capture}>{t.recordObs}</Go></span></p>
    </Panel>
 
-   <Panel id="nurse-tasks" title={t.myTasks} icon={ClipboardList} span={12} tone={tasks.some(x=>x.overdue)?"urgent":undefined} action={<OpenAll screen={SCREENS.tasks} t={t}/>}>
+   <Panel id="nurse-tasks" title={t.myTasks} icon={ClipboardList} span={4} tone={tasks.some(x=>x.overdue)?"urgent":undefined} action={<OpenAll screen={SCREENS.tasks} t={t}/>}>
     <WorklistTable<Task> caption={t.tasksCaption} rows={tasks.slice(0,PANEL_ROWS)} rowKey={x=>x.taskId} rowTone={x=>x.overdue?"urgent":undefined}
      state={taskRead&&hasRows(taskRead)&&tasks.length?undefined:stateOf(taskRead?.phase,t)} columns={taskColumns(t,lang,SCREENS.tasks)}/>
     <Shown read={taskRead} shown={Math.min(tasks.length,PANEL_ROWS)} t={t}/>
    </Panel>
 
-   <Panel id="nurse-verify" title={t.verify} icon={ClipboardCheck} span={12} action={<OpenAll screen={SCREENS.verify} t={t}/>}>
+   <Panel id="nurse-verify" title={t.verify} icon={ClipboardCheck} span={4} action={<OpenAll screen={SCREENS.verify} t={t}/>}>
     <WorklistTable<Task> caption={t.verifyCaption} rows={rows<Task>("verify").slice(0,PANEL_ROWS)} rowKey={x=>x.taskId}
      state={hasRows(loaded.verify)&&rows<Task>("verify").length?undefined:stateOf(loaded.verify?.phase,t)} columns={taskColumns(t,lang,SCREENS.verify)}/>
     <Shown read={loaded.verify} shown={Math.min(rows<Task>("verify").length,PANEL_ROWS)} t={t}/>
    </Panel>
 
-   <Panel id="nurse-handovers" title={t.handovers} icon={MessagesSquare} span={12} action={<OpenAll screen={SCREENS.handovers} t={t}/>}>
+   <Panel id="nurse-handovers" title={t.handovers} icon={MessagesSquare} span={4} action={<OpenAll screen={SCREENS.handovers} t={t}/>}>
     <WorklistTable<Handover> caption={t.handoverCaption} rows={rows<Handover>("handovers").slice(0,PANEL_ROWS)} rowKey={h=>h.handoverId}
      state={hasRows(loaded.handovers)&&rows<Handover>("handovers").length?undefined:stateOf(loaded.handovers?.phase,t)}
      columns={[
@@ -250,7 +250,7 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
      ]}/>
    </Panel>
 
-   <Panel id="nurse-duty" title={t.duty} icon={BellRing} span={12} tone={duty.length?"urgent":undefined} action={<OpenAll screen={SCREENS.duty} t={t}/>}>
+   <Panel id="nurse-duty" title={t.duty} icon={BellRing} span={4} tone={duty.length?"urgent":undefined} action={<OpenAll screen={SCREENS.duty} t={t}/>}>
     <WorklistTable<DutyAlert> caption={t.dutyCaption} rows={duty.slice(0,PANEL_ROWS)} rowKey={a=>a.id} rowTone={a=>a.escalated?"urgent":"warning"}
      state={hasRows(loaded.duty)&&duty.length?undefined:hasRows(loaded.duty)?{kind:"empty",message:t.empty}:stateOf(loaded.duty?.phase,t)}
      columns={[
@@ -262,15 +262,15 @@ export function NurseDashboard({state,lang,workArea}:{state:ShellState;lang:Lang
      ]}/>
    </Panel>
 
-   <Panel id="nurse-adt" title={t.adt} icon={ArrowLeftRight} span={12} action={<OpenAll screen={SCREENS.encounters} t={t}/>}>
+   <Panel id="nurse-adt" title={t.adt} icon={ArrowLeftRight} span={4} action={<OpenAll screen={SCREENS.encounters} t={t}/>}>
     <Adt loaded={loaded} t={t}/>
    </Panel>
 
-   {charge&&<Panel id="nurse-staffing" title={t.staffing} icon={Users} span={12} action={<OpenAll screen={SCREENS.roster} t={t}/>}>
+   {charge&&<Panel id="nurse-staffing" title={t.staffing} icon={Users} span={4} action={<OpenAll screen={SCREENS.roster} t={t}/>}>
     <Staff staffing={home.staffing} t={t}/>
    </Panel>}
 
-   {charge&&<Panel id="nurse-capacity" title={t.capacity} icon={ListChecks} span={12} action={<OpenAll screen={SCREENS.capacity} t={t}/>}>
+   {charge&&<Panel id="nurse-capacity" title={t.capacity} icon={ListChecks} span={4} action={<OpenAll screen={SCREENS.capacity} t={t}/>}>
     <WorklistTable<Ward> caption={t.capCaption} rows={rows<Ward>("census")} rowKey={w=>w.wardId??w.ward}
      rowTone={w=>w.bedsInService>0&&w.free===0?"warning":undefined}
      state={hasRows(loaded.census)&&rows<Ward>("census").length?undefined:stateOf(loaded.census?.phase,t)}

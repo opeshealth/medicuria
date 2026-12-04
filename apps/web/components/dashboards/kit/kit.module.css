@@ -1,71 +1,78 @@
-/* Shared dashboard kit. Tokens from apps/web/app/globals.css only; flat surfaces, 20px minimum reading size, no shadows or gradients. */
-.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:clamp(16px,2vw,24px);min-width:0;align-items:start}
+/* Shared dashboard kit, UI/UX Master v1.1 sections 5 and 6. Tokens from apps/web/app/globals.css only: white cards on the cream canvas, decorative
+   1px borders, 12px card radius, no shadows, gradients or glow. Type: body 16/24, section title 20/28, card heading 16/24, table 14/20, KPI number 28/36. */
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:24px;min-width:0;align-items:stretch}
 .grid>*{grid-column:span 12;min-width:0}
 @media(min-width:768px){.grid>[data-span="6"],.grid>[data-span="4"],.grid>[data-span="3"],.grid>[data-span="8"]{grid-column:span 6}.grid>[data-span="12"]{grid-column:span 12}}
 @media(min-width:1200px){.grid>[data-span="4"]{grid-column:span 4}.grid>[data-span="3"]{grid-column:span 3}.grid>[data-span="8"]{grid-column:span 8}}
-.tiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:16px;min-width:0}
-@media(max-width:420px){.tiles{grid-template-columns:minmax(0,1fr)}}
+.tiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:16px;min-width:0}
+@media(max-width:767px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
+@media(max-width:359px){.tiles{grid-template-columns:minmax(0,1fr)}}
 
-.panel{background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius);padding:clamp(16px,2vw,24px);min-width:0;font-size:20px;line-height:1.5;color:var(--text)}
-.panel[data-tone="urgent"]{border-color:var(--danger);border-inline-start-width:6px}
-.panelHead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;margin:0 0 16px}
-.panelHead h2,.panelHead h3{display:flex;gap:10px;align-items:flex-start;margin:0;font-size:23px;line-height:1.35;font-weight:650;color:var(--navy);overflow-wrap:anywhere;min-width:0}
-.panelHead svg{width:24px;height:24px;flex-shrink:0;fill:none;margin-top:3px}
-.panel[data-tone="urgent"] .panelHead :is(h2,h3){color:var(--danger)}
-.panelDescription{margin:4px 0 0;color:var(--muted);font-size:20px}
-.action{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;border:1px solid var(--control-border);border-radius:var(--radius-sm);background:var(--surface);color:var(--navy);font:inherit;font-size:20px;text-decoration:none;cursor:pointer}
+.panel{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;container-type:inline-size;min-width:0;font-size:1rem;line-height:1.5;color:var(--text)}
+@media(max-width:767px){.panel{padding:16px}}
+.panel[data-tone="urgent"]{border-inline-start:4px solid var(--danger)}
+.panelHead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin:0 0 12px;align-items:center}
+.panelHead>div{min-width:0;flex:1 1 160px}
+.panelHead h2,.panelHead h3{display:flex;gap:8px;align-items:flex-start;margin:0;font-size:1rem;line-height:1.5;font-weight:600;color:var(--navy);overflow-wrap:break-word;min-width:0}
+.panelHead svg{width:20px;height:20px;flex-shrink:0;fill:none;margin-top:2px;color:var(--muted)}
+.panelDescription{margin:4px 0 0;color:var(--muted);font-size:.875rem;line-height:1.43}
+.panel[data-span="4"] .panelDescription,.panel[data-span="3"] .panelDescription{display:none}
+/* Panel action: a quiet "view all" link with a full-size hit area, so a row of panels does not read as a row of buttons. */
+.action{display:inline-flex;align-items:center;gap:4px;min-height:44px;margin:-10px 0;padding:0 4px;border:0;border-radius:8px;background:none;color:var(--link);font:inherit;font-size:.875rem;line-height:1.43;font-weight:600;text-decoration:none;cursor:pointer;white-space:nowrap}
+.action:hover{text-decoration:underline;text-underline-offset:3px}
 .action svg{width:20px;height:20px;fill:none}
-.action:focus-visible,.tile a:focus-visible,.table a:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.action:focus-visible,.tile a:focus-visible,.table a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 
-.tile{position:relative;display:flex;flex-direction:column;gap:8px;min-height:140px;background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius);padding:20px;min-width:0}
-.tileLabel{display:flex;gap:10px;align-items:flex-start;margin:0;font-size:20px;line-height:1.4;font-weight:600;color:var(--navy);overflow-wrap:anywhere}
-.tileLabel svg{width:24px;height:24px;flex-shrink:0;fill:none;margin-top:2px}
-.tileValue{margin:0;font-size:36px;line-height:1.1;font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.tileHint{margin:0;font-size:20px;color:var(--muted)}
-.tile a{margin-top:auto;display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--navy);font-weight:600;font-size:20px;text-underline-offset:4px}
-.tile a::after{content:"";position:absolute;inset:0;border-radius:inherit}
-.tile a svg{width:20px;height:20px;fill:none}
-.tile:has(a):hover{border-color:var(--navy)}
-.tile[data-tone="urgent"]{border-color:var(--danger);border-inline-start-width:6px;background:var(--danger-bg)}
-.tile[data-tone="urgent"] :is(.tileLabel,.tileValue){color:var(--danger)}
-.tile[data-tone="warning"]{border-color:var(--warning);border-inline-start-width:6px}
-.tile[data-tone="good"] .tileValue{color:var(--success)}
-.badge{display:inline-flex;align-items:center;align-self:flex-start;gap:6px;font-size:20px;line-height:1.3;font-weight:700;border-radius:999px;padding:2px 10px;border:1px solid currentColor}
+/* KPI tile: quiet label, one large figure, optional status words. */
+.tile{position:relative;display:flex;flex-direction:column;gap:4px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 20px;min-width:0}
+.tileLabel{display:flex;gap:8px;align-items:flex-start;margin:0;font-size:.875rem;line-height:1.43;font-weight:600;color:var(--muted);overflow-wrap:break-word}
+.tileLabel svg{width:20px;height:20px;flex-shrink:0;fill:none}
+.tileValue{margin:0;font-size:1.75rem;line-height:1.29;font-weight:600;color:var(--navy);font-variant-numeric:tabular-nums;overflow-wrap:break-word}
+.tileHint{margin:0;font-size:.875rem;line-height:1.43;color:var(--muted)}
+.tile a{position:absolute;inset:0;border-radius:inherit;display:flex;justify-content:flex-end;align-items:flex-start;padding:16px;font-size:0;line-height:0;color:var(--muted)}
+.tile a svg{width:16px;height:16px;fill:none}
+.tile:has(a) .tileLabel{padding-inline-end:24px}
+.tile:has(a):hover{background:var(--surface-hover)}
+.tile[data-tone="urgent"]{border-inline-start:4px solid var(--danger)}
+.tile[data-tone="urgent"] .tileValue{color:var(--danger)}
+.tile[data-tone="warning"]{border-inline-start:4px solid var(--warning)}
+.tile .state{padding:0;border:0;background:none;font-size:.875rem}
+.badge{display:inline-flex;align-items:center;align-self:flex-start;gap:4px;font-size:.75rem;line-height:1.33;font-weight:600;border-radius:4px;padding:2px 8px}
 .badge[data-tone="urgent"]{color:var(--danger);background:var(--danger-bg)}
 .badge[data-tone="warning"]{color:var(--warning);background:var(--warning-bg)}
 .badge[data-tone="good"]{color:var(--success);background:var(--success-bg)}
 .badge[data-tone="info"],.badge:not([data-tone]){color:var(--info);background:var(--info-bg)}
 
-.tableWrap{overflow-x:auto;min-width:0;max-width:100%;border:1px solid var(--border-strong);border-radius:var(--radius-sm);overscroll-behavior-x:contain}
-.tableWrap:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-.table{width:100%;border-collapse:collapse;font-size:20px;line-height:1.45}
-.table caption{text-align:start;padding:0 0 12px;color:var(--muted);caption-side:top}
-.table th,.table td{text-align:start;padding:10px 14px;border-bottom:1px solid var(--border);vertical-align:top;overflow-wrap:anywhere}
-.table th{background:var(--subtle);color:var(--navy);font-weight:650;white-space:nowrap}
+.tableWrap{overflow-x:auto;min-width:0;max-width:100%;border:1px solid var(--border);border-radius:8px;overscroll-behavior-x:contain}
+.tableWrap:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.table{width:100%;border-collapse:collapse;font-size:.875rem;line-height:1.43}
+.table caption{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.table th,.table td{text-align:start;padding:10px 16px;border-bottom:1px solid var(--border);vertical-align:top;overflow-wrap:break-word}
+.table th{background:var(--subtle);color:var(--muted);font-weight:600;white-space:nowrap;height:44px;vertical-align:middle;padding-block:0}
+.table td{height:48px;vertical-align:middle}
+.table tbody tr{min-height:48px}
+.table tbody tr:hover td{background:var(--surface-hover)}
 .table tbody tr:last-child td{border-bottom:0}
-.table tr[data-tone="urgent"] td{background:var(--danger-bg)}
-.table tr[data-tone="urgent"] td:first-child{border-inline-start:6px solid var(--danger)}
+.table tr[data-tone="urgent"] td:first-child{border-inline-start:4px solid var(--danger)}
 .table td[data-numeric],.table th[data-numeric]{text-align:end;font-variant-numeric:tabular-nums}
-.table a{color:var(--link);min-height:44px;display:inline-flex;align-items:center}
-/* Phone: each row becomes a labelled block, so no column is cut off. */
-@media(max-width:600px){
+.table a{color:var(--link);font-weight:600;text-underline-offset:3px}
+/* Phone: each row becomes a labelled record card, so no column is cut off. */
+@container (max-width:520px){
  .tableWrap[data-stack]{border:0;overflow:visible}
  .tableWrap[data-stack] .table thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:clip}
- .tableWrap[data-stack] .table tr{display:block;border:1px solid var(--border-strong);border-radius:var(--radius-sm);margin-bottom:12px;background:var(--surface)}
- .tableWrap[data-stack] .table td{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);gap:12px;border-bottom:1px solid var(--border)}
- .tableWrap[data-stack] .table td::before{content:attr(data-label);font-weight:650;color:var(--muted)}
+ .tableWrap[data-stack] .table tr{display:block;border:1px solid var(--border);border-radius:8px;margin-bottom:8px;background:var(--surface);padding:4px 0}
+ .tableWrap[data-stack] .table td{display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr);gap:12px;border:0;height:auto;padding:4px 12px}
+ .tableWrap[data-stack] .table td::before{content:attr(data-label);font-weight:600;color:var(--muted)}
  .tableWrap[data-stack] .table td[data-numeric]{text-align:start}
 }
 
-.state{display:flex;gap:12px;align-items:flex-start;padding:16px;border-radius:var(--radius-sm);font-size:20px;line-height:1.5;border:1px solid var(--border-strong);background:var(--subtle);color:var(--text);overflow-wrap:anywhere}
-.state svg{width:24px;height:24px;flex-shrink:0;fill:none;margin-top:2px}
-.state p{margin:0}.state strong{display:block}
-.state[data-kind="empty"]{background:var(--success-bg);border-color:var(--success);color:var(--success)}
-.state[data-kind="unavailable"]{background:var(--warning-bg);border-color:var(--warning);color:var(--warning);border-style:dashed}
-.state[data-kind="error"]{background:var(--danger-bg);border-color:var(--danger);color:var(--danger)}
-.state[data-kind="denied"],.state[data-kind="login"]{background:var(--subtle);color:var(--text)}
-.state[data-kind="loading"]{color:var(--muted)}
+/* States. An empty list is quiet supporting text, never a coloured banner; only a failed read or an error is an alert with a 4px leading border. */
+.state{display:flex;gap:8px;align-items:flex-start;padding:4px 0;font-size:.875rem;line-height:1.43;color:var(--muted);overflow-wrap:break-word}
+.state svg{width:20px;height:20px;flex-shrink:0;fill:none}
+.state p{margin:0}.state strong{display:block;color:var(--text)}
+.state[data-kind="unavailable"]{padding:12px 16px;border-radius:8px;border-inline-start:4px solid var(--warning);background:var(--warning-bg);color:var(--warning)}
+.state[data-kind="error"]{padding:12px 16px;border-radius:8px;border-inline-start:4px solid var(--danger);background:var(--danger-bg);color:var(--danger)}
 .state[data-kind="loading"] svg{animation:kitSpin 1.2s linear infinite}
 @keyframes kitSpin{to{rotate:360deg}}
 @media(prefers-reduced-motion:reduce){.state[data-kind="loading"] svg{animation:none}}
-@media(forced-colors:active){.panel,.tile,.state,.badge{border-color:CanvasText}}
+@media(forced-colors:active){.panel,.tile,.state,.badge{border:1px solid CanvasText}}

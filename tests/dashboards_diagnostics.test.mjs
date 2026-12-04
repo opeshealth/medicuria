@@ -226,13 +226,12 @@ test("the role home shows the diagnostics home instead of the generic cards for 
  const src=readFileSync(path.join(root,"apps/web/components/app-shell/RoleDashboard.tsx"),"utf8");
  assert.ok(src.split("\n").filter(l=>/[Dd]iagnostics/.test(l)).length<=8,"the hook stays small");
 });
-test("styles use shared tokens only: no hex colours, shadows, gradients or text under 20px; layout is responsive",()=>{
+test("styles use shared tokens only: no hex colours, shadows or gradients; UI/UX v1.1 section 6 type sizes; layout is responsive",()=>{
  const css=readFileSync(path.join(root,"apps/web/components/dashboards/diagnostics/diagnostics.module.css"),"utf8");
  assert.doesNotMatch(css,/#[0-9a-fA-F]{3,8}\b/);assert.doesNotMatch(css,/shadow|gradient/i);
- for(const m of css.matchAll(/font-size:\s*(\d+(?:\.\d+)?)px/g))assert.ok(Number(m[1])>=20,"font-size "+m[1]);
- assert.doesNotMatch(css,/font-size:\s*(?:0?\.\d+|1(?:\.\d+)?)r?em/);
+ for(const m of css.matchAll(/font-size:\s*([\d.]+)(px|rem)/g))assert.ok(Number(m[1])*(m[2]==="rem"?16:1)>=12,"UI/UX v1.1 s6: no text under 12px, "+m[0]);
  assert.match(css,/@media\(max-width:600px\)/);assert.match(css,/repeat\(auto-fill,minmax\(min\(100%,300px\),1fr\)\)/);
- assert.match(css,/:focus-visible\{outline:3px solid var\(--focus\)/);
+ assert.match(css,/:focus-visible\{outline:2px solid var\(--focus\)/);
  const src=readFileSync(path.join(root,"apps/web/lib/dashboards/diagnostics.mjs"),"utf8")+readFileSync(path.join(root,"apps/web/components/dashboards/diagnostics/DiagnosticsDashboard.tsx"),"utf8");
  assert.doesNotMatch(src,/XAF|FCFA|Yaound|Douala|\+237|withinDays=\d|expiry_warning_days/,"no hospital value hardcoded");
 });
