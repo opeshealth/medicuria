@@ -13,7 +13,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / 'services/programmes-core/src/main/java/org/medicuria/programmes'
 OUT = ROOT / 'contracts/openapi/medicuria-programmes-v1.yaml'
-FIELDS = {'g': 'Governance', 'x': 'Exchange', 'settings': 'FacilitySettings', 'sur': 'Surveillance', 'hid': 'HealthIds', 'care': 'Care', 'cov': 'Coverage', 'uhc': 'UhcAdapters'}
+FIELDS = {'g': 'Governance', 'x': 'Exchange', 'settings': 'FacilitySettings', 'sur': 'Surveillance', 'hid': 'HealthIds', 'care': 'Care', 'cov': 'Coverage', 'uhc': 'UhcAdapters', 'views': 'OwnerViews'}
 SCALAR = {'String': {'type': 'string'}, 'UUID': {'type': 'string', 'format': 'uuid'}, 'LocalDate': {'type': 'string', 'format': 'date'}, 'Instant': {'type': 'string', 'format': 'date-time'},
           'Integer': {'type': 'integer'}, 'int': {'type': 'integer'}, 'Long': {'type': 'integer'}, 'Boolean': {'type': 'boolean'}}
 

@@ -92,12 +92,16 @@ test("malaria care, coverage and finance pages have their routes, EN/FR text and
  const care=readFileSync("apps/web/components/programmes/CareWorkspace.tsx","utf8"),fin=readFileSync("apps/web/components/programmes/FinanceWorkspace.tsx","utf8"),uhc=readFileSync("apps/web/components/programmes/UhcWorkspace.tsx","utf8");
  for(const src of [care,fin,uhc]){assert.ok(!/opeshealthnetwork/i.test(src));assert.ok(src.includes('"/workforce/clinical/"')||src.includes("OwnerScreens"));}
  // Pages without an owner, adapter or approved definition say so and change nothing.
- for(const [src,n] of [[care,2],[uhc,2],[fin,4]])assert.ok((src.match(/<Unavailable /g)??[]).length>=n);
+ for(const [src,n] of [[care,1],[uhc,2],[fin,2]])assert.ok((src.match(/<Unavailable /g)??[]).length>=n);
+ // Owner reads (MAL-F-P13, FIN-F-P08) show no figure when an owner is down or its answer is incomplete.
+ for(const src of [care,fin])assert.ok(src.includes('data-fail-closed="true"')&&src.includes('d.state!=="READ"'));
  assert.ok(!/dose|regimen/i.test(care.replace(/no regimen or dose|aucun schéma ni dose|no dose rule|aucune règle de dose/gi,"")),"no dose or regimen field");
 });
 test("care, coverage and finance commands are allowlisted; owner relays stay out of the browser",()=>{
  for(const p of ["code-lists","code-lists/"+id+"/decision","mal/links","mal/links/"+id+"/withdraw","mal/cases/"+id+"/outcomes","mal/outcomes/"+id+"/review","mal/interventions","mal/interventions/"+id+"/void",
-  "uhc/applications","uhc/applications/"+id+"/review","uhc/applications/"+id+"/decision","uhc/applications/"+id+"/owner-record","fin/remittances","fin/remittance-lines/"+id+"/proposal","fin/cost-snapshots/"+id+"/decision"])assert.ok(allowed("POST",p),p);
+  "uhc/applications","uhc/applications/"+id+"/review","uhc/applications/"+id+"/decision","uhc/applications/"+id+"/owner-record","fin/remittances","fin/remittance-lines/"+id+"/proposal","fin/cost-snapshots/"+id+"/decision","fin/closes","fin/closes/"+id+"/decision"])assert.ok(allowed("POST",p),p);
+ for(const p of ["mal/commodities","fin/receivables","fin/closes"])assert.ok(allowed("GET",p),p);
+ assert.ok(!allowed("POST","fin/closes/"+id+"/reopen"),"a closed month is never reopened from the browser");
  assert.ok(!allowed("POST","mal/lab-evidence"),"verified results come from the M11 relay only");
  assert.ok(!allowed("POST","mal/links/"+id+"/delete"));assert.ok(!allowed("POST","fin/remittances/"+id+"/write-off"));
  assert.equal(query("GET","mal/links",new URLSearchParams("page=MAL-F-P03"))?.toString(),"page=MAL-F-P03");
@@ -105,7 +109,7 @@ test("care, coverage and finance commands are allowlisted; owner relays stay out
  assert.equal(query("GET","code-lists",new URLSearchParams("programme=SUR")),null);
  assert.equal(query("GET","inbox",new URLSearchParams("page=0&size=100&dataset=coverage.eligibility.decided.v1"))?.toString(),"page=0&size=100&dataset=coverage.eligibility.decided.v1");
  for(const f of ["UhcWorkspace","FinanceWorkspace"])assert.ok(!/items\.filter\(x=>x\.dataset/.test(readFileSync("apps/web/components/programmes/"+f+".tsx","utf8")),f+" filters on the server");
- for(const k of ["code_list_not_approved","code_not_approved","patient_mismatch","independent_reviewer_required"])assert.notEqual(errorText("en",k),errorText("fr",k),k);
+ for(const k of ["code_list_not_approved","code_not_approved","patient_mismatch","independent_reviewer_required","period_locked","open_items_in_period","report_not_in_period","period_not_ended"])assert.notEqual(errorText("en",k),errorText("fr",k),k);
 });
 test("UHC adapters: configuration, checks and tariffs are allowlisted; consumption stays closed",async()=>{
  for(const p of ["uhc/adapters","uhc/adapters/"+id+"/decision","uhc/adapters/"+id+"/stop","uhc/eligibility/check","uhc/registry/search","uhc/authority/check","uhc/tariffs/lookup",

@@ -4,7 +4,7 @@ import type {ReactNode} from "react";
 import styles from "../offline/offline.module.css";
 import {FIN_PAGES,type FinSlug} from "../../lib/programmes/pages";
 import {Decide,Loaded,Pick,Table,Text,lines,useCommand,useData,type Ctx,type Paged,type Row} from "./ExchangeWorkspace";
-import {CodeLists,OwnerScreens,Unavailable} from "./CareWorkspace";
+import {CodeLists,OwnerReadings,OwnerScreens,Unavailable} from "./CareWorkspace";
 import {Frame} from "./SurveillanceWorkspace";
 
 /**
@@ -85,6 +85,38 @@ function Snapshot({c,centre,after}:{c:Ctx;centre:string;after:()=>void}){
    directMinor:Number(f.direct),allocatedMinor:Number(f.allocated),allocationBasis:f.basis,financeApprovalRef:f.approval,sourceRefs:lines(f.sources??""),reason:f.reason})}>{c.w("save")}</button></div>{cmd.view}</details>;
 }
 
+
+// ---- FIN-F-P08: payer ageing read live from M19
+function Receivables({c}:{c:Ctx}){
+ const {r,reload}=useData<{state:string;bandDays:number;owners:Row[];payers:Row[]}>("fin/receivables");
+ return <section className={styles.panel}><Loaded c={c} r={r} reload={reload}>{d=>{
+  const band=(p:Row,i:number)=>String(((p.bands as Row[])??[])[i]?.amountMinor??"—");const n=d.bandDays;
+  return <><OwnerReadings c={c} owners={d.owners}/><p>{c.w("bandDays")}: <strong>{n}</strong></p>
+   {d.state!=="READ"?<div className={`${styles.banner} ${styles.bannerDanger}`} role="alert" data-fail-closed="true">{c.w("ageingDown")}</div>
+   :<Table c={c} rows={d.payers.map(p=>({...p,b0:band(p,0),b1:band(p,1),b2:band(p,2),b3:band(p,3)}))} cols={[["payerRef","Payer","Payeur"],["currency","Currency","Devise"],
+     ["b0",`0–${n} days`,`0–${n} jours`],["b1",`${n+1}–${2*n} days`,`${n+1}–${2*n} jours`],["b2",`${2*n+1}–${3*n} days`,`${2*n+1}–${3*n} jours`],["b3",`Over ${3*n} days`,`Plus de ${3*n} jours`],
+     ["openMinor","Open","Ouvert"],["overdueMinor",`Over ${n} days`,`Plus de ${n} jours`],["oldestIssued","Oldest issue date","Plus ancienne émission"],["claimRefsMissing","Shares without claim","Parts sans demande"]]}/>}
+   <p className={styles.hint}>{c.lang==="fr"?"Montants en unités mineures de la devise. Les soldes se corrigent dans M19 et M20 seulement.":"Amounts in minor units of the currency. Balances are corrected only in M19 and M20."}</p>
+   <p><button type="button" className={styles.btn} onClick={reload}>{c.lang==="fr"?"Relire":"Read again"}</button></p></>;}}</Loaded></section>;
+}
+
+// ---- FIN-F-P12: monthly close, two people, locked once closed
+function Closes({c}:{c:Ctx}){
+ const {r,reload}=useData<{items:Row[]}>("fin/closes");
+ const [f,setF]=useState<Record<string,string>>({});const cmd=useCommand(c,reload);
+ const reports=lines(f.reports??"").map(l=>l.split("|").map(x=>x.trim()).join("|"));
+ return <>
+  <section className={styles.panel}><h2>{c.w("closes")}</h2><Loaded c={c} r={r} reload={reload}>{d=><Table c={c} rows={d.items} cols={[["periodMonth","Month","Mois"],["status","Status","Statut"],["reportRefs","Included reports","Rapports inclus"],
+   ["proposedBy","Proposed by","Proposé par"],["closedBy","Decided by","Décidé par"],["decidedAt","Decided","Décidé"]]}
+   action={x=>x.status==="PROPOSED"?<Decide c={c} path={`fin/closes/${x.id}/decision`} version={x.version} after={reload} buttons={[{label:c.w("closeIt"),body:{approve:true}},{label:c.w("reject"),body:{approve:false},danger:true}]}/>:null}/>}</Loaded></section>
+  <section className={styles.panel}><h2>{c.w("propose2")}</h2><div className={styles.formGrid}>
+   <Text id="fc-month" label={c.w("periodMonth")} value={f.month??""} set={v=>setF({...f,month:v})} type="date"/>
+   <Text id="fc-reports" label={c.w("reports")} value={f.reports??""} set={v=>setF({...f,reports:v})} area/>
+   <Text id="fc-reason" label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
+   <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy||!f.month||!reports.length}
+    onClick={()=>void cmd.run("fin/closes",{periodMonth:f.month,reports,reason:f.reason})}>{c.w("propose2")}</button></div>{cmd.view}</section></>;
+}
+
 const BODY:Record<FinSlug,(p:{c:Ctx})=>ReactNode>={
  dashboard:({c})=><><OwnerScreens c={c} ids={["M28-S03","M19-S01","M20-S05"]}/><Exceptions c={c}/></>,
  "charge-capture":({c})=><OwnerScreens c={c} ids={["M19-S02"]}/>,
@@ -93,11 +125,11 @@ const BODY:Record<FinSlug,(p:{c:Ctx})=>ReactNode>={
  cashier:({c})=><><OwnerScreens c={c} ids={["M19-S04","M19-S05"]}/><Unavailable c={c} en="Live mobile money and real payment exchange stay off until gate G4 is closed by its owner." fr="L'argent mobile réel et l'échange de paiements réels restent désactivés jusqu'à la clôture de l'étape G4 par son responsable."/></>,
  claims:({c})=><><OwnerScreens c={c} ids={["M20-S04"]}/><ClaimMessages c={c}/></>,
  "claim-detail":({c})=><><OwnerScreens c={c} ids={["M20-S05","M20-S06"]}/><ClaimDecisions c={c}/></>,
- receivables:({c})=><><OwnerScreens c={c} ids={["M19-S01"]}/><Unavailable c={c} en="Payer ageing is not read on this page yet: no ageing query of M19 is connected. Use the billing account." fr="L'ancienneté des créances des payeurs n'est pas encore lue sur cette page : aucune requête d'ancienneté de M19 n'est connectée. Utilisez le compte de facturation."/></>,
+ receivables:({c})=><><OwnerScreens c={c} ids={["M19-S01"]}/><Receivables c={c}/></>,
  remittance:({c})=><><OwnerScreens c={c} ids={["M20-S06","M19-S04"]}/><Remittance c={c}/></>,
  refunds:({c})=><><OwnerScreens c={c} ids={["M19-S06"]}/><p className={styles.hint}><a className={styles.link} href="/workforce/programmes/uhc/consumption">UHC-F-P08</a></p></>,
  "cost-centres":CostCentres,
- "cash-close":({c})=><><OwnerScreens c={c} ids={["M19-S07"]}/><Unavailable c={c} en="A monthly financial close has no owner module yet. Cash sessions are reconciled in M19-S07." fr="La clôture financière mensuelle n'a pas encore de module responsable. Les sessions de caisse se rapprochent dans M19-S07."/></>,
+ "cash-close":({c})=><><OwnerScreens c={c} ids={["M19-S07"]}/><Closes c={c}/></>,
  report:({c})=><><CodeLists c={c} programme="FIN" purpose="SHA_CROSSWALK" pairs/><Unavailable c={c} en="The financing and expenditure report needs approved definitions and an expenditure feed from M19; neither exists yet, so no report is produced." fr="Le rapport de financement et de dépenses demande des définitions approuvées et un flux de dépenses de M19 ; aucun n'existe encore, donc aucun rapport n'est produit."/></>
 };
 export function FinanceWorkspace({slug}:{slug:FinSlug}){

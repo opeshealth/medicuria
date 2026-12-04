@@ -539,6 +539,118 @@ class ExchangePgIntegrationTest {
   assertEquals("ambiguous_code",code(()->c.proposeCodeList(maker,k(),new Care.CodeListRequest("FIN","SHA_CROSSWALK",List.of("LAB|HC.4.1","LAB|HC.1"),"APP-SYN","Synthetic crosswalk"))));
   assertEquals("ACTIVE",activeList(c,"FIN","SHA_CROSSWALK","LAB|HC.4.1").get("status"));
  }
+ // ---- owner reads (MAL-F-P13, FIN-F-P08) and the monthly close (FIN-F-P12)
+ final Map<String,Object> ownerAnswers=new ConcurrentHashMap<>();
+ OwnerReads ownerReads(){return (a,module,path)->Optional.ofNullable(ownerAnswers.get(module+" "+path));}
+ static Map<String,Object> batch(String code,String unit,String status,String expiry,long onHand,long available){
+  Map<String,Object> r=new HashMap<>();r.put("productCode",code);r.put("unit",unit);r.put("status",status);r.put("expiryDate",expiry);r.put("onHand",onHand);r.put("reserved",onHand-available);r.put("available",available);return r;
+ }
+ @SuppressWarnings("unchecked") static Map<String,Object> item(Map<String,Object> view,String code){
+  return ((List<Map<String,Object>>)view.get("items")).stream().filter(i->code.equals(i.get("code"))).findFirst().orElseThrow();
+ }
+ @Test void commodityBalancesAreReadFromTheOwnersOnlyForApprovedCodesAndFailClosed(){
+  var views=new OwnerViews(db,ownerReads());var c=care(sur());
+  assertEquals("LIST_NOT_APPROVED",views.commodities(maker).get("state"),"nothing is shown before the commodity list is approved");
+  activeList(c,"MAL","COMMODITY","RDT-PF","ACT-AL","LLIN","SP-IPT");
+  LocalDate today=LocalDate.ofInstant(clock.now,ZoneOffset.UTC);
+  assertEquals("UNAVAILABLE",views.commodities(maker).get("state"),"no owner answers");
+  ownerAnswers.put("M13 "+OwnerViews.M13_STOCK,List.of(batch("RDT-PF","test","ACTIVE",today.plusDays(40).toString(),100,80),batch("RDT-PF","test","ACTIVE",today.plusDays(10).toString(),5,5),
+   batch("RDT-PF","test","ACTIVE",today.minusDays(1).toString(),7,7),batch("RDT-PF","test","QUARANTINED",today.plusDays(90).toString(),9,9),
+   batch("ACT-AL","tablet","ACTIVE",today.plusDays(90).toString(),10,10),batch("ACT-AL","pack","ACTIVE",today.plusDays(90).toString(),2,2),batch("PARACETAMOL","tablet","ACTIVE",today.plusDays(90).toString(),500,500)));
+  assertEquals("UNAVAILABLE",views.commodities(maker).get("state"),"M22 still does not answer: no partial balance");
+  assertTrue(((List<?>)views.commodities(maker).get("items")).isEmpty());
+  ownerAnswers.put("M22 "+OwnerViews.M22_REORDER,List.of(Map.of("itemId","i1","sku","LLIN","usableAvailable",0,"reorderPoint",50,"belowReorderPoint",true),
+   Map.of("itemId","i2","sku","RDT-PF","usableAvailable",300,"reorderPoint",100,"belowReorderPoint",false),Map.of("itemId","i3","sku","GLOVES","usableAvailable",1,"reorderPoint",5,"belowReorderPoint",true)));
+  var v=views.commodities(maker);
+  assertEquals("READ",v.get("state"));assertEquals(15L,((Number)v.get("staleAfterMinutes")).longValue());
+  assertEquals(4,((List<?>)v.get("items")).size(),"only approved codes are shown");assertFalse(String.valueOf(v).contains("PARACETAMOL")||String.valueOf(v).contains("GLOVES"));
+  var rdt=item(v,"RDT-PF");
+  assertEquals(85L,((Number)rdt.get("pharmacyAvailable")).longValue(),"expired and quarantined batches are not available");
+  assertEquals(7L,((Number)rdt.get("expiredOnHand")).longValue());assertEquals(9L,((Number)rdt.get("heldOnHand")).longValue());
+  assertEquals(today.plusDays(10).toString(),rdt.get("nearestExpiry"));assertEquals(300L,((Number)rdt.get("storesUsable")).longValue());assertEquals("AVAILABLE",rdt.get("status"));
+  assertEquals("UNIT_CONFLICT",item(v,"ACT-AL").get("status"));assertNull(item(v,"ACT-AL").get("pharmacyAvailable"),"two units are never added");
+  assertEquals("STOCK_OUT",item(v,"LLIN").get("status"));assertEquals("NOT_STOCKED",item(v,"SP-IPT").get("status"));
+  var full=new ArrayList<Object>();for(int i=0;i<OwnerViews.M13_PAGE;i++)full.add(batch("RDT-PF","test","ACTIVE",today.plusDays(40).toString(),1,1));
+  ownerAnswers.put("M13 "+OwnerViews.M13_STOCK,full);
+  assertEquals("INCOMPLETE",views.commodities(maker).get("state"),"a full owner page may be cut");
+  ownerAnswers.put("M13 "+OwnerViews.M13_STOCK,Map.of("not","a list"));
+  assertEquals("UNAVAILABLE",views.commodities(maker).get("state"));
+  var stale=b(settings.change(maker,k(),"commodity_stale_minutes",new FacilitySettings.Change(5L,0L,"Synthetic setting")));assertNotNull(stale);
+  assertEquals(5L,((Number)views.commodities(maker).get("staleAfterMinutes")).longValue());
+  assertEquals("permission_denied",code(()->views.commodities(new Actor(k(),cell,facility,Set.of(Perm.FINANCE_READ)))));
+ }
+ static Map<String,Object> invoice(UUID id,long allocated,long settled,Instant issued){return Map.of("invoiceId",id.toString(),"status","ISSUED","payerAllocatedMinor",allocated,"payerSettledMinor",settled,"issuedAt",issued.toString());}
+ static Map<String,Object> allocation(String payer,String claim,long amount,String status){Map<String,Object> m=new HashMap<>(Map.of("payerRef",payer,"amountMinor",amount,"currency","XAF","status",status));m.put("claimRef",claim);return m;}
+ @SuppressWarnings("unchecked") @Test void payerAgeingBandsOpenAllocationsByIssueDateAndFailsClosed(){
+  var views=new OwnerViews(db,ownerReads());
+  assertEquals("UNAVAILABLE",views.payerAgeing(maker).get("state"));
+  UUID i1=k(),i2=k(),i3=k(),i4=k();
+  ownerAnswers.put("M19 "+OwnerViews.M19_ISSUED,List.of(invoice(i1,5000,0,clock.now.minus(Duration.ofDays(3))),invoice(i2,9000,2000,clock.now.minus(Duration.ofDays(45))),
+   invoice(i3,4000,0,clock.now.minus(Duration.ofDays(200))),invoice(i4,0,0,clock.now.minus(Duration.ofDays(400)))));
+  ownerAnswers.put("M19 "+OwnerViews.M19_ALLOCATIONS.formatted(i1),List.of(allocation("CSU","CLM-1",5000,"ALLOCATED")));
+  ownerAnswers.put("M19 "+OwnerViews.M19_ALLOCATIONS.formatted(i2),List.of(allocation("CSU","CLM-2",7000,"ALLOCATED"),allocation("CSU","CLM-3",2000,"SETTLED")));
+  assertEquals("UNAVAILABLE",views.payerAgeing(maker).get("state"),"one invoice's allocations are missing: no partial ageing");
+  ownerAnswers.put("M19 "+OwnerViews.M19_ALLOCATIONS.formatted(i3),List.of(allocation("MUTUELLE-SYN",null,4000,"ALLOCATED")));
+  var v=views.payerAgeing(maker);assertEquals("READ",v.get("state"));assertEquals(30L,((Number)v.get("bandDays")).longValue());
+  var payers=(List<Map<String,Object>>)v.get("payers");assertEquals(2,payers.size());
+  var csu=payers.stream().filter(p->"CSU".equals(p.get("payerRef"))).findFirst().orElseThrow();
+  var bands=(List<Map<String,Object>>)csu.get("bands");
+  assertEquals(5000L,((Number)bands.get(0).get("amountMinor")).longValue());assertEquals(7000L,((Number)bands.get(1).get("amountMinor")).longValue(),"settled allocations are not receivables");
+  assertEquals(12000L,((Number)csu.get("openMinor")).longValue());assertEquals(7000L,((Number)csu.get("overdueMinor")).longValue());
+  var mut=payers.stream().filter(p->"MUTUELLE-SYN".equals(p.get("payerRef"))).findFirst().orElseThrow();
+  assertEquals(4000L,((Number)((List<Map<String,Object>>)mut.get("bands")).get(3).get("amountMinor")).longValue());assertEquals(1L,((Number)mut.get("claimRefsMissing")).longValue());
+  settings.change(maker,k(),"ageing_bucket_days",new FacilitySettings.Change(60L,0L,"Synthetic setting"));
+  var w=(List<Map<String,Object>>)views.payerAgeing(maker).get("payers");
+  var csu60=(List<Map<String,Object>>)w.stream().filter(p->"CSU".equals(p.get("payerRef"))).findFirst().orElseThrow().get("bands");
+  assertEquals(12000L,((Number)csu60.get(0).get("amountMinor")).longValue(),"bands follow the facility setting");
+  ownerAnswers.put("M19 "+OwnerViews.M19_ALLOCATIONS.formatted(i1),List.of(allocation("CSU","CLM-1",-1,"ALLOCATED")));
+  assertEquals("UNREADABLE",views.payerAgeing(maker).get("state"));
+  var many=new ArrayList<Object>();for(int i=0;i<OwnerViews.M19_PAGE;i++)many.add(invoice(k(),0,0,clock.now));
+  ownerAnswers.put("M19 "+OwnerViews.M19_ISSUED,many);assertEquals("INCOMPLETE",views.payerAgeing(maker).get("state"));
+  assertEquals("permission_denied",code(()->views.payerAgeing(new Actor(k(),cell,facility,Set.of(Perm.SURVEILLANCE_READ)))));
+ }
+ @Test void aMonthClosesWithItsReportsByTwoPeopleAndIsThenLocked(){
+  var cov=new Coverage(db,owners());
+  LocalDate month=LocalDate.ofInstant(clock.now,ZoneOffset.UTC).withDayOfMonth(1).minusMonths(2),current=LocalDate.ofInstant(clock.now,ZoneOffset.UTC).withDayOfMonth(1);
+  var rm=b(cov.recordRemittance(maker,k(),new Coverage.RemittanceRequest("PAYER-SYN","RA-CLOSE-1",month.plusDays(4),"XAF",List.of(new Coverage.RemittanceLine("CLM-9",1000L,800L)),"Synthetic remittance")));
+  UUID remittance=UUID.fromString(String.valueOf(((Map<?,?>)rm.get("remittance")).get("id")));
+  var cc=b(cov.addCostCentre(maker,k(),new Coverage.CostCentreRequest("CC-SYN-CLOSE","Ward","Service","Synthetic cost centre")));
+  var snap=b(cov.draftSnapshot(maker,k(),new Coverage.SnapshotRequest(id(cc),month,month.plusMonths(1),"XAF",1000L,0L,"BASIS-SYN","FIN-APP-SYN",List.of("M19-LEDGER-SYN"),"Synthetic snapshot")));
+  List<String> reports=List.of("COST_SNAPSHOT|"+id(snap),"REMITTANCE|"+remittance,"DOCUMENT|M19-TB-SYN-"+month);
+  assertEquals("period_not_ended",code(()->cov.proposeClose(maker,k(),new Coverage.CloseRequest(current,reports,"Synthetic close"))));
+  assertEquals("invalid_field",code(()->cov.proposeClose(maker,k(),new Coverage.CloseRequest(month.plusDays(1),reports,"Synthetic close"))));
+  assertEquals("invalid_field",code(()->cov.proposeClose(maker,k(),new Coverage.CloseRequest(month,List.of("LEDGER|x"),"Synthetic close"))));
+  assertEquals("open_items_in_period",code(()->cov.proposeClose(maker,k(),new Coverage.CloseRequest(month,reports,"Synthetic close"))),"a draft snapshot and an open difference");
+  cov.decideSnapshot(checker,k(),id(snap),new Coverage.SnapshotDecision(v(snap),true,"Synthetic approval"));
+  var line=admin.queryForMap("SELECT id,version FROM "+T+"remittance_lines WHERE claim_ref='CLM-9'");UUID lid=(UUID)line.get("id");
+  var pr=b(cov.proposeLine(maker,k(),lid,new Coverage.LineProposal(1L,"PARTIAL_ACCEPTED","M20-SYN-9","Synthetic partial")));
+  cov.decideLine(checker,k(),lid,new Coverage.LineDecision(v(pr),true,"Synthetic approval"));
+  assertEquals("report_not_in_period",code(()->cov.proposeClose(maker,k(),new Coverage.CloseRequest(month,List.of("REMITTANCE|"+k()),"Synthetic close"))));
+  var p=b(cov.proposeClose(maker,k(),new Coverage.CloseRequest(month,reports,"Synthetic close")));
+  assertEquals("PROPOSED",p.get("status"));assertEquals(3,((List<?>)p.get("reportRefs")).size());
+  assertEquals("request_pending",code(()->cov.proposeClose(maker,k(),new Coverage.CloseRequest(month,reports,"Synthetic close"))));
+  assertEquals("second_person_required",code(()->cov.decideClose(maker,k(),id(p),new Coverage.CloseDecision(v(p),true,"Synthetic close"))));
+  assertEquals("permission_denied",code(()->cov.decideClose(new Actor(k(),cell,facility,Set.of(Perm.FINANCE_READ,Perm.FINANCE_COMMAND)),k(),id(p),new Coverage.CloseDecision(v(p),true,"Synthetic close"))));
+  var closed=b(cov.decideClose(checker,k(),id(p),new Coverage.CloseDecision(v(p),true,"Synthetic close")));
+  assertEquals("CLOSED",closed.get("status"));assertEquals(checker.id().toString(),String.valueOf(closed.get("closedBy")));
+  assertEquals("period_locked",code(()->cov.recordRemittance(maker,k(),new Coverage.RemittanceRequest("PAYER-SYN","RA-CLOSE-2",month.plusDays(9),"XAF",List.of(new Coverage.RemittanceLine("CLM-10",1L,1L)),"Synthetic remittance"))));
+  assertEquals("period_locked",code(()->cov.draftSnapshot(maker,k(),new Coverage.SnapshotRequest(id(cc),month,month.plusMonths(1),"XAF",2000L,0L,"BASIS-SYN","FIN-APP-SYN",List.of("M19-LEDGER-SYN"),"Synthetic correction"))));
+  assertEquals("period_locked",code(()->cov.proposeClose(maker,k(),new Coverage.CloseRequest(month,reports,"Synthetic close"))));
+  assertTrue(assertThrows(DataAccessException.class,()->admin.update("UPDATE "+T+"financial_closes SET decision_reason='edited',version=version+1 WHERE id=?",id(p))).getMessage().contains("programmes_period_locked"),"a closed month cannot change");
+  assertTrue(assertThrows(DataAccessException.class,()->admin.update("UPDATE "+T+"cost_snapshots SET status='SUPERSEDED',version=version+1 WHERE id=?",id(snap))).getMessage().contains("programmes_period_locked"),"the database refuses a write in a locked month");
+  assertTrue(assertThrows(DataAccessException.class,()->admin.update("INSERT INTO "+T+"remittances(id,cell_id,facility_id,payer_ref,remittance_ref,value_date,currency,total_minor,created_by,reason) VALUES(?,?,?,?,?,?,?,?,?,?)",
+   k(),cell,facility,"P","RA-SQL",month.plusDays(2),"XAF",1L,maker.id(),"Synthetic direct write")).getMessage().contains("programmes_period_locked"));
+  assertThrows(DataAccessException.class,()->admin.update("DELETE FROM "+T+"financial_closes WHERE id=?",id(p)));
+  var next=month.plusMonths(1);
+  var r2=b(cov.recordRemittance(maker,k(),new Coverage.RemittanceRequest("PAYER-SYN","RA-CLOSE-3",next.plusDays(1),"XAF",List.of(new Coverage.RemittanceLine("CLM-11",5L,5L)),"Synthetic remittance")));
+  assertNotNull(r2.get("remittance"),"the next month stays open");
+  var p2=b(cov.proposeClose(maker,k(),new Coverage.CloseRequest(next,List.of("DOCUMENT|M19-TB-SYN-NEXT"),"Synthetic close")));
+  assertEquals("REJECTED",b(cov.decideClose(checker,k(),id(p2),new Coverage.CloseDecision(v(p2),false,"Synthetic rejection"))).get("status"));
+  assertEquals(2,((List<?>)cov.closes(maker).get("items")).size());
+  assertEquals(2L,count("SELECT count(*) FROM "+T+"audit_events WHERE aggregate_type='FINANCIAL_CLOSE' AND aggregate_id=?",id(p)));
+  assertEquals(2L,count("SELECT count(*) FROM "+T+"outbox WHERE aggregate_id=?",id(p)),"audit and outbox in the same transaction");
+  var other=new Actor(k(),k(),k(),Perm.ALL);assertTrue(((List<?>)cov.closes(other).get("items")).isEmpty(),"another facility sees nothing");
+ }
  @Test void routineReportsCountCasesAttestZeroAndSupersedeLateRevisions(){
   connect("ohn_event",REPORT);policy(REPORT,"STATUTORY");on(REPORT);
   var r=route("OHN_PROXY",null);g.decideRoute(checker,k(),id(r),yes(r));

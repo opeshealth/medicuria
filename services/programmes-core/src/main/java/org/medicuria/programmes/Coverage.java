@@ -25,6 +25,10 @@ public class Coverage {
  private static String optional(String v,String field){return v==null||v.isBlank()?null:code(v,field);}
  private static String currency(String v){if(v==null||!v.matches("[A-Z]{3}"))throw new Violation("invalid_field",List.of("currency"));return v;}
  private static long minor(Long v,String field){if(v==null||v<0||v>999_999_999_999L)throw new Violation("invalid_field",List.of(field));return v;}
+ /** FIN-F-P12: a closed month is locked. Call inside a scoped transaction; the database refuses the write too. */
+ private void unlocked(Actor a,LocalDate first,LocalDate last){
+  if(Boolean.TRUE.equals(db.jdbc.queryForObject("SELECT "+S+"period_locked(?,?,?,?)",Boolean.class,a.cell(),a.facility(),first,last)))throw new Violation("period_locked");
+ }
 
  // ================================================================== UHC-F-P03, P09, P10, P11: requests for a patient
  public record ApplicationRequest(String kind,UUID patientRef,String schemeRef,String subject,List<String> evidenceRefs,Long amountMinor,String currency,String reason){}
@@ -173,6 +177,7 @@ public class Coverage {
   for(String claim:claims)OwnerRecords.require(owners,a,"M20_CLAIM",claim,null);
   return db.command(a,cmd,"REMITTANCE",q,()->{
    if(q.valueDate().isAfter(LocalDate.ofInstant(db.clock.instant(),java.time.ZoneOffset.UTC).plusDays(1)))throw new Violation("invalid_field",List.of("valueDate"));
+   unlocked(a,q.valueDate(),q.valueDate());
    if(!db.rows("SELECT id FROM "+S+"remittances WHERE payer_ref=? AND remittance_ref=?",q.payerRef(),q.remittanceRef()).isEmpty())throw new Violation("already_recorded");
    UUID id=UUID.randomUUID();
    db.jdbc.update("INSERT INTO "+S+"remittances(id,cell_id,facility_id,payer_ref,remittance_ref,value_date,currency,total_minor,created_by,reason) VALUES(?,?,?,?,?,?,?,?,?,?)",
@@ -194,18 +199,21 @@ public class Coverage {
   OwnerRecords.require(owners,a,"POSTED".equals(q.resolution())?"M19_PAYMENT":"M20_CLAIM",q.ownerRecordRef(),null);
   return db.command(a,cmd,"REMITTANCE_LINE|"+id,q,()->{
    var r=db.one("SELECT * FROM "+S+"remittance_lines WHERE id=? FOR UPDATE",id);
-   at(r,q.expectedVersion());
+   at(r,q.expectedVersion());lineUnlocked(a,r);
    if(!"DIFFERENCE".equals(r.get("status")))throw new Violation("invalid_transition");
    db.jdbc.update("UPDATE "+S+"remittance_lines SET status='PROPOSED',resolution=?,owner_record_ref=?,proposed_by=?,resolve_reason=?,version=version+1 WHERE id=?",q.resolution(),q.ownerRecordRef(),a.id(),why,id);
    db.audit(a,cmd,"REMITTANCE_LINE",id,"PROPOSED","DIFFERENCE","PROPOSED",version(r)+1,m("resolution",q.resolution()));
    return new Reply(200,db.one("SELECT * FROM "+S+"remittance_lines WHERE id=?",id));
   });
  }
+ private void lineUnlocked(Actor a,Map<String,Object> line){
+  LocalDate d=db.jdbc.queryForObject("SELECT value_date FROM "+S+"remittances WHERE id=?",LocalDate.class,line.get("remittanceId"));unlocked(a,d,d);
+ }
  public Reply decideLine(Actor a,UUID cmd,UUID id,LineDecision q){
   a.require(Perm.FINANCE_APPROVE);boolean yes=need(q.approve(),"approve");String why=reason(q.reason());
   return db.command(a,cmd,"REMITTANCE_LINE_DECISION|"+id,q,()->{
    var r=db.one("SELECT * FROM "+S+"remittance_lines WHERE id=? FOR UPDATE",id);
-   at(r,q.expectedVersion());
+   at(r,q.expectedVersion());lineUnlocked(a,r);
    if(!"PROPOSED".equals(r.get("status")))throw new Violation("invalid_transition");
    if(a.id().equals(r.get("proposedBy")))throw new Violation("second_person_required");
    if(yes)db.jdbc.update("UPDATE "+S+"remittance_lines SET status='RESOLVED',resolved_by=?,resolve_reason=?,version=version+1 WHERE id=?",a.id(),why,id);
@@ -251,6 +259,7 @@ public class Coverage {
   return db.command(a,cmd,"COST_SNAPSHOT",q,()->{
    var c=db.one("SELECT * FROM "+S+"cost_centres WHERE id=?",q.costCentreId());
    if(!"ACTIVE".equals(c.get("status")))throw new Violation("invalid_transition");
+   unlocked(a,q.periodStart(),q.periodEnd().minusDays(1));
    db.jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,54))::text",a.facility()+"|"+q.costCentreId()+"|"+q.periodStart());
    if(!db.rows("SELECT id FROM "+S+"cost_snapshots WHERE cost_centre_id=? AND period_start=? AND status='DRAFT'",q.costCentreId(),q.periodStart()).isEmpty())throw new Violation("draft_exists");
    int rev=db.jdbc.queryForObject("SELECT coalesce(max(revision),0)+1 FROM "+S+"cost_snapshots WHERE cost_centre_id=? AND period_start=?",Integer.class,q.costCentreId(),q.periodStart());
@@ -268,6 +277,7 @@ public class Coverage {
    var r=db.one("SELECT * FROM "+S+"cost_snapshots WHERE id=? FOR UPDATE",id);
    at(r,q.expectedVersion());
    if(!"DRAFT".equals(r.get("status")))throw new Violation("invalid_transition");
+   unlocked(a,LocalDate.parse((String)r.get("periodStart")),LocalDate.parse((String)r.get("periodEnd")).minusDays(1));
    if(a.id().equals(r.get("createdBy")))throw new Violation("second_person_required");
    if(yes)for(var old:db.rows("SELECT id,version FROM "+S+"cost_snapshots WHERE cost_centre_id=? AND period_start=? AND status='APPROVED' FOR UPDATE",r.get("costCentreId"),LocalDate.parse((String)r.get("periodStart")))){
     db.jdbc.update("UPDATE "+S+"cost_snapshots SET status='SUPERSEDED',version=version+1 WHERE id=?",old.get("id"));
@@ -276,6 +286,90 @@ public class Coverage {
    db.jdbc.update("UPDATE "+S+"cost_snapshots SET status=?,approved_by=?,decided_at=clock_timestamp(),version=version+1 WHERE id=?",yes?"APPROVED":"REJECTED",a.id(),id);
    db.audit(a,cmd,"COST_SNAPSHOT",id,yes?"APPROVED":"REJECTED","DRAFT",yes?"APPROVED":"REJECTED",version(r)+1,m("reason",why));
    return new Reply(200,db.one("SELECT * FROM "+S+"cost_snapshots WHERE id=?",id));
+  });
+ }
+
+ // ================================================================== FIN-F-P12: monthly financial close of the programme finance records
+ /** Kinds of report a close includes: an approved cost snapshot or a remittance of this service, or a document reference (for example the M19 trial balance export). */
+ static final Set<String> CLOSE_KINDS=Set.of("COST_SNAPSHOT","REMITTANCE","DOCUMENT");
+ public record CloseRequest(LocalDate periodMonth,List<String> reports,String reason){}
+ public record CloseDecision(Long expectedVersion,Boolean approve,String reason){}
+ public Map<String,Object> closes(Actor a){
+  a.require(Perm.FINANCE_READ);
+  return db.scoped(a,()->m("items",db.rows("SELECT * FROM "+S+"financial_closes ORDER BY period_month DESC,created_at DESC LIMIT 60")));
+ }
+ /** Open items of the month: a cost snapshot still in draft or a remittance difference not yet settled. A month with open items cannot close. */
+ private long openItems(LocalDate month){
+  LocalDate next=month.plusMonths(1);
+  return db.jdbc.queryForObject("SELECT (SELECT count(*) FROM "+S+"cost_snapshots WHERE status='DRAFT' AND period_start<? AND period_end>?)"+
+   "+(SELECT count(*) FROM "+S+"remittance_lines l JOIN "+S+"remittances r ON r.id=l.remittance_id WHERE l.status IN('DIFFERENCE','PROPOSED') AND r.value_date>=? AND r.value_date<?)",
+   Long.class,next,month,month,next);
+ }
+ /** Each included report must exist here and belong to the month: an approved cost snapshot that covers part of it, or a remittance valued in it. */
+ private void included(List<String> refs,LocalDate month){
+  LocalDate next=month.plusMonths(1);
+  for(String ref:refs){
+   String[] p=ref.split("\\|",2);
+   switch(p[0]){
+    case "COST_SNAPSHOT"->{
+     var l=db.rows("SELECT status,period_start,period_end FROM "+S+"cost_snapshots WHERE id=?::uuid AND period_start<? AND period_end>?",p[1],next,month);
+     if(l.isEmpty()||!"APPROVED".equals(l.getFirst().get("status")))throw new Violation("report_not_in_period",List.of(ref));
+    }
+    case "REMITTANCE"->{
+     if(db.rows("SELECT id FROM "+S+"remittances WHERE id=?::uuid AND value_date>=? AND value_date<?",p[1],month,next).isEmpty())throw new Violation("report_not_in_period",List.of(ref));
+    }
+    default->{}
+   }
+  }
+ }
+ /**
+  * One person proposes the close of an ended month, naming the reports it includes. The month must have no open item. The second person closes it;
+  * from then the month is locked.
+  */
+ public Reply proposeClose(Actor a,UUID cmd,CloseRequest q){
+  a.require(Perm.FINANCE_COMMAND);
+  LocalDate month=need(q.periodMonth(),"periodMonth");if(month.getDayOfMonth()!=1)throw new Violation("invalid_field",List.of("periodMonth"));
+  String why=reason(q.reason());
+  if(q.reports()==null||q.reports().isEmpty()||q.reports().size()>200)throw new Violation("invalid_field",List.of("reports"));
+  var refs=new LinkedHashSet<String>();
+  for(String r:q.reports()){
+   String[] p=r==null?new String[0]:r.split("\\|",-1);
+   if(p.length!=2||!CLOSE_KINDS.contains(p[0]))throw new Violation("invalid_field",List.of("reports"));
+   String ref=code(p[1].strip(),"reports");
+   if(!"DOCUMENT".equals(p[0]))try{UUID.fromString(ref);}catch(IllegalArgumentException e){throw new Violation("invalid_field",List.of("reports"));}
+   refs.add(p[0]+"|"+ref);
+  }
+  return db.command(a,cmd,"FINANCIAL_CLOSE",q,()->{
+   if(month.plusMonths(1).isAfter(LocalDate.ofInstant(db.clock.instant(),java.time.ZoneOffset.UTC)))throw new Violation("period_not_ended");
+   db.jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,55))::text",a.facility()+"|close|"+month);
+   unlocked(a,month,month);
+   if(!db.rows("SELECT id FROM "+S+"financial_closes WHERE period_month=? AND status='PROPOSED'",month).isEmpty())throw new Violation("request_pending");
+   if(openItems(month)>0)throw new Violation("open_items_in_period");
+   included(List.copyOf(refs),month);
+   UUID id=UUID.randomUUID();
+   db.jdbc.update("INSERT INTO "+S+"financial_closes(id,cell_id,facility_id,period_month,report_refs,status,proposed_by,reason) VALUES(?,?,?,?,?,'PROPOSED',?,?)",
+    id,a.cell(),a.facility(),month,refs.toArray(String[]::new),a.id(),why);
+   db.audit(a,cmd,"FINANCIAL_CLOSE",id,"PROPOSED",null,"PROPOSED",1,m("period",month.toString(),"reports",refs.size()));
+   return new Reply(201,db.one("SELECT * FROM "+S+"financial_closes WHERE id=?",id));
+  });
+ }
+ public Reply decideClose(Actor a,UUID cmd,UUID id,CloseDecision q){
+  a.require(Perm.FINANCE_APPROVE);boolean yes=need(q.approve(),"approve");String why=reason(q.reason());
+  return db.command(a,cmd,"FINANCIAL_CLOSE_DECISION|"+id,q,()->{
+   var r=db.one("SELECT * FROM "+S+"financial_closes WHERE id=? FOR UPDATE",id);
+   at(r,q.expectedVersion());
+   if(!"PROPOSED".equals(r.get("status")))throw new Violation("invalid_transition");
+   if(a.id().equals(r.get("proposedBy")))throw new Violation("second_person_required");
+   LocalDate month=LocalDate.parse((String)r.get("periodMonth"));
+   db.jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,55))::text",a.facility()+"|close|"+month);
+   if(yes){
+    if(openItems(month)>0)throw new Violation("open_items_in_period");
+    @SuppressWarnings("unchecked") List<String> refs=(List<String>)r.get("reportRefs");included(refs,month);
+   }
+   String to=yes?"CLOSED":"REJECTED";
+   db.jdbc.update("UPDATE "+S+"financial_closes SET status=?,closed_by=?,decision_reason=?,decided_at=clock_timestamp(),version=version+1 WHERE id=?",to,a.id(),why,id);
+   db.audit(a,cmd,"FINANCIAL_CLOSE",id,to,"PROPOSED",to,version(r)+1,m("period",month.toString()));
+   return new Reply(200,db.one("SELECT * FROM "+S+"financial_closes WHERE id=?",id));
   });
  }
 }

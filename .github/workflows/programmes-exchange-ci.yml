@@ -22,6 +22,7 @@ on:
   pull_request:
     paths:
       - 'services/programmes-core/**'
+      - 'tools/pg_required/programmes-core.txt'
       - 'contracts/openapi/medicuria-programmes-v1.yaml'
       - 'apps/web/components/programmes/**'
       - 'apps/web/lib/programmes/**'
