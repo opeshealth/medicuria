@@ -10,7 +10,7 @@ export MSYS_NO_PATHCONV=1
 DC=(docker compose -f compose.yaml)
 TIMEOUT=${MEDICURIA_SYNTHETIC_TIMEOUT:-600}
 CORE=(oidc-issuer clinical-core analytics-core audit-core cell-lifecycle-core clinical-content-core integration-management-core
-      offline-sync-core operations-core portal-core privacy-core referrals-core reliability-core scheduling-core web insurance-core specialty-core)
+      offline-sync-core programmes-core operations-core portal-core privacy-core referrals-core reliability-core scheduling-core web insurance-core specialty-core)
 # Workers have no port and no healthcheck: they must simply stay running.
 WORKERS=(audit-relay analytics-feed)
 fail=0

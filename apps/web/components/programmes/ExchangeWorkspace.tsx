@@ -1,0 +1,314 @@
+"use client";
+import Link from "next/link";
+import {useCallback,useEffect,useState} from "react";
+import type {ReactNode} from "react";
+import styles from "../offline/offline.module.css";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
+import {PatientPicker} from "../shared-pickers/pickers";
+import {call,type Failure,type Result} from "../../lib/programmes/client";
+import {PAGES,errorText,word,type Lang,type Slug} from "../../lib/programmes/pages";
+
+export type Row=Record<string,unknown>;
+export type Ctx={lang:Lang;w:(k:string)=>string};
+export const s=(v:unknown)=>v===null||v===undefined||v===""?"—":Array.isArray(v)?v.join(", "):String(v);
+export const when=(lang:Lang,v:unknown)=>{if(typeof v!=="string")return "—";const d=new Date(v);return Number.isNaN(d.getTime())?v:d.toLocaleString(lang==="fr"?"fr-FR":"en-GB");};
+export const lines=(t:string)=>t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+const pairs=(t:string)=>lines(t).map(l=>{const [a,b]=l.split("|").map(x=>x.trim());return {source:a??"",target:b??""};});
+const tone=(v:unknown)=>{const x=String(v).toUpperCase();
+ if(["ACTIVE","ON","PASSED","LINKED","APPLIED","RECONCILED","RESOLVED","CONFIGURED","RECEIVED"].includes(x))return styles.bOk;
+ if(["FAILED","REJECTED","QUARANTINED","MISMATCH","UNAVAILABLE","REFUSED","FENCED"].includes(x))return styles.bDanger;
+ if(["DRAFT","REQUESTED","PROPOSED","OPEN","PENDING","UNKNOWN","RETRY_SCHEDULED","UNLINK_PROPOSED","STORED_ONLY"].includes(x))return styles.bWarn;
+ return styles.bNeutral;};
+export const Badge=({v}:{v:unknown})=><span className={`${styles.badge} ${tone(v)}`}>{s(v)}</span>;
+
+export function useData<T>(path:string|null){
+ const [r,setR]=useState<Result<T>|null>(null);const [tick,setTick]=useState(0);
+ useEffect(()=>{let live=true;setR(null);if(path)void call<T>("GET",path).then(x=>{if(live)setR(x);});return()=>{live=false;};},[path,tick]);
+ return {r,reload:useCallback(()=>setTick(t=>t+1),[])};
+}
+export function Problem({c,f,onRetry}:{c:Ctx;f:Failure;onRetry?:()=>void}){
+ return <div className={`${styles.banner} ${f.status===403||f.status===401?styles.bannerWarn:styles.bannerDanger}`} role="alert">
+  <strong>{errorText(c.lang,f.code)}</strong>{f.details.length>0&&<p className={styles.mono}>{f.details.join(" · ")}</p>}
+  {f.status===401&&<p><a className={styles.link} href="/login?workspace=operations">{c.lang==="fr"?"Se connecter":"Sign in"}</a></p>}
+  {onRetry&&<div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onRetry}>{c.w("retry")}</button></div>}
+ </div>;
+}
+export function Loaded<T>({c,r,reload,children}:{c:Ctx;r:Result<T>|null;reload:()=>void;children:(d:T)=>ReactNode}){
+ if(!r)return <div className={styles.state} role="status"><h3>{c.w("loading")}</h3></div>;
+ if(!r.ok)return <Problem c={c} f={r} onRetry={reload}/>;
+ return <>{children(r.data)}</>;
+}
+/** One command form: one idempotency key per attempt, kept after a lost answer so a repeat is the same command. */
+export function useCommand(c:Ctx,after:()=>void){
+ const [busy,setBusy]=useState(false),[fail,setFail]=useState<Failure|null>(null),[ok,setOk]=useState(false);
+ const [key,setKey]=useState(()=>crypto.randomUUID());
+ const run=async(path:string,body:object)=>{
+  setBusy(true);setFail(null);setOk(false);
+  const r=await call<Row>("POST",path,body,key);setBusy(false);
+  if(r.ok){setOk(true);setKey(crypto.randomUUID());after();return r.data;}
+  if(r.status!==0)setKey(crypto.randomUUID());
+  setFail(r);return null;
+ };
+ const view=<>{fail&&<Problem c={c} f={fail}/>}{ok&&<div className={`${styles.banner} ${styles.bannerOk}`} role="status">{c.w("done")}</div>}</>;
+ return {run,busy,view};
+}
+export function Text({id,label,value,set,area,type="text",hint}:{id:string;label:string;value:string;set:(v:string)=>void;area?:boolean;type?:string;hint?:string}){
+ return <div className={`${styles.field} ${area?styles.wide:""}`}><label htmlFor={id}>{label}</label>
+  {area?<textarea id={id} className={styles.input} value={value} onChange={e=>set(e.target.value)}/>:<input id={id} className={styles.input} type={type} value={value} onChange={e=>set(e.target.value)} autoComplete="off"/>}
+  {hint&&<span className={styles.hint}>{hint}</span>}</div>;
+}
+export function Pick({id,label,value,set,options}:{id:string;label:string;value:string;set:(v:string)=>void;options:string[]}){
+ return <div className={styles.field}><label htmlFor={id}>{label}</label><select id={id} className={styles.input} value={value} onChange={e=>set(e.target.value)}>{options.map(o=><option key={o} value={o}>{o||"—"}</option>)}</select></div>;
+}
+export function Table({rows,cols,c,action}:{rows:Row[];cols:[string,string,string][];c:Ctx;action?:(r:Row)=>ReactNode}){
+ if(!rows.length)return <div className={styles.state} role="status"><h3>{c.w("empty")}</h3></div>;
+ const cell=(r:Row,k:string)=>k.endsWith("At")||k==="createdAt"?when(c.lang,r[k]):/status|state$/i.test(k)?<Badge v={r[k]}/>:s(r[k]);
+ return <div style={{overflowX:"auto"}}><table className={styles.table}><thead><tr>{cols.map(x=><th key={x[0]} scope="col">{c.lang==="fr"?x[2]:x[1]}</th>)}{action&&<th scope="col"><span className={styles.hint}>{c.w("details")}</span></th>}</tr></thead>
+  <tbody>{rows.map((r,i)=><tr key={String(r.id??r.eventId??r.dataset??i)}>{cols.map(x=><td key={x[0]}>{cell(r,x[0])}</td>)}{action&&<td>{action(r)}</td>}</tr>)}</tbody></table></div>;
+}
+/** Approve or reject (or stop) a row by its version, with a reason. The service refuses the same person who drafted it. */
+export function Decide({c,path,version,after,buttons}:{c:Ctx;path:string;version:unknown;after:()=>void;buttons:{label:string;body:object;danger?:boolean;to?:string}[]}){
+ const [reason,setReason]=useState("");const cmd=useCommand(c,after);const id="d"+path.replace(/\W/g,"");
+ return <div><Text id={id} label={c.w("reason")} value={reason} set={setReason}/>
+  <div className={styles.actions}>{buttons.map(b=><button key={b.label} type="button" disabled={cmd.busy||reason.trim().length<5} className={`${styles.btn} ${b.danger?styles.btnDanger:styles.btnSecondary}`}
+   onClick={()=>void cmd.run(b.to??path,{expectedVersion:Number(version),reason,...b.body})}>{b.label}</button>)}</div>{cmd.view}</div>;
+}
+
+// ---- X-F-P01
+type Conn={state:string;realDataAuthorized:boolean;revisions:Row[];datasets:Row[]};
+const CONN_FIELDS:[string,string,string,string?][]=[
+ ["baseUrl","OHN base address","Adresse de base OHN","url"],["tokenUrl","Token address","Adresse du jeton","url"],["exchangeTokenUrl","OHN token exchange address (platform clients)","Adresse d'échange de jeton OHN (clients de la plateforme)","url"],["tokenAudience","Token audience (platform clients)","Audience du jeton (clients de la plateforme)"],["issuer","OHN issuer code","Code émetteur OHN"],["clientRef","Client id","Identifiant client"],
+ ["jurisdictionRef","Jurisdiction id","Identifiant de juridiction"],["organizationRef","Organisation id","Identifiant d'organisation"],["ohnFacilityRef","OHN facility id","Identifiant OHN de l'établissement"],
+ ["sourceSystemRef","Source system id","Identifiant du système source"],["role","Publishing role","Rôle de publication"],["purpose","Publishing purpose","Finalité de publication"],
+ ["feedbackRole","Feedback role (optional)","Rôle de retour (facultatif)"],["feedbackPurpose","Feedback purpose (optional)","Finalité de retour (facultative)"],["feedbackSubscriptionRef","Subscription id (optional)","Identifiant d'abonnement (facultatif)"],
+ ["secretRef","Client secret or assertion key name","Nom du secret client ou de la clé d'assertion"],["signingKeyRef","Signing key name","Nom de la clé de signature"],["peerKeyRef","OHN public key name (optional)","Nom de la clé publique OHN (facultatif)"],
+ ["certificateRef","Client certificate name (optional)","Nom du certificat client (facultatif)"],["authorityRef","Authority reference","Référence d'autorité"],["authorityEpoch","Authority epoch","Époque d'autorité","number"],
+ ["gateEvidenceRef","Gate evidence reference (real mode)","Référence de preuve de validation (mode réel)"]];
+function Connection({c}:{c:Ctx}){
+ const {r,reload}=useData<Conn>("connection");
+ const [f,setF]=useState<Record<string,string>>({mode:"SYNTHETIC",profile:"disabled",authorityEpoch:"1"});
+ const [scope,setScope]=useState<string[]>([]);const [priv,setPriv]=useState(false);const [reason,setReason]=useState("");
+ const cmd=useCommand(c,reload);
+ const create=()=>{const body:Row={mode:f.mode,profile:f.profile,privateNetworkApproved:priv,datasetScope:scope,reason};
+  for(const [k,,,t] of CONN_FIELDS){const v=(f[k]??"").trim();body[k]=v===""?null:t==="number"?Number(v):v;}
+  void cmd.run("connection",body);};
+ return <Loaded c={c} r={r} reload={reload}>{d=><>
+  <div className={`${styles.banner} ${d.state==="CONFIGURED"?styles.bannerOk:styles.bannerInfo}`} role="status"><strong>{d.state==="CONFIGURED"?c.w("configured"):c.w("notConfigured")}</strong>
+   {!d.realDataAuthorized&&<p>{c.w("realOff")}</p>}</div>
+  <section className={styles.panel} aria-labelledby="conn-revs"><h2 id="conn-revs">{c.w("revision")}</h2>
+   <Table c={c} rows={d.revisions} cols={[["revision","Revision","Révision"],["status","Status","Statut"],["mode","Mode","Mode"],["profile","Profile","Profil"],["baseUrl","Address","Adresse"],["handshakeStatus","Test","Test"],["authorityEpoch","Epoch","Époque"],["createdAt","Created","Créé"]]}
+    action={x=><>
+     <p className={styles.hint}>{Object.entries((x.secretsSet??{}) as Record<string,boolean>).map(([k,v])=>k+": "+(v?c.w("secretSet"):c.w("secretMissing"))).join(" · ")}</p>
+     {x.status==="DRAFT"&&<><HandshakeButton c={c} id={String(x.id)} version={x.version} after={reload}/>
+      <Decide c={c} path={`connection/${x.id}/decision`} version={x.version} after={reload} buttons={[{label:c.w("approve"),body:{approve:true}},{label:c.w("reject"),body:{approve:false},danger:true}]}/></>}
+     {x.status==="ACTIVE"&&<Decide c={c} path={`connection/${x.id}/stop`} version={x.version} after={reload} buttons={[{label:c.w("stop"),body:{approve:true},danger:true}]}/>}
+    </>}/></section>
+  <section className={styles.panel} aria-labelledby="conn-ds"><h2 id="conn-ds">{c.w("dataset")}</h2>
+   <Table c={c} rows={d.datasets} cols={[["dataset","Dataset","Jeu de données"],["direction","Direction","Sens"],["state","State","État"],["inScope","In scope","Dans le périmètre"],["policyActive","Policy active","Politique active"]]}
+    action={x=><Decide c={c} path={`datasets/${x.dataset}/switch`} version={x.version} after={reload} buttons={[
+     ...(x.state==="OFF"?[{label:c.w("requestOn"),body:{action:"REQUEST_ON"}}]:[]),...(x.state==="REQUESTED"?[{label:c.w("approveOn"),body:{action:"APPROVE_ON"}}]:[]),
+     ...(x.state!=="OFF"?[{label:c.w("off"),body:{action:"OFF"},danger:true}]:[])]}/>}/></section>
+  <section className={styles.panel} aria-labelledby="conn-new"><h2 id="conn-new">{c.w("newDraft")}</h2>
+   <div className={styles.formGrid}>
+    <Pick id="c-mode" label="Mode" value={f.mode} set={v=>setF({...f,mode:v})} options={["SYNTHETIC","REAL"]}/>
+    <Pick id="c-profile" label={c.lang==="fr"?"Profil de destination":"Destination profile"} value={f.profile} set={v=>setF({...f,profile:v})} options={["disabled","ohn_event","health_exchange_v1"]}/>
+    {CONN_FIELDS.map(([k,en,fr,t])=><Text key={k} id={"c-"+k} label={c.lang==="fr"?fr:en} type={t??"text"} value={f[k]??""} set={v=>setF({...f,[k]:v})}/>)}
+    <label className={styles.check}><input type="checkbox" checked={priv} onChange={e=>setPriv(e.target.checked)}/>{c.lang==="fr"?"Réseau privé approuvé":"Private network approved"}</label>
+    <fieldset className={`${styles.fieldset} ${styles.wide}`}><legend>{c.w("dataset")}</legend><div className={styles.checkRow}>
+     {d.datasets.map(x=>{const k=String(x.dataset);return <label key={k} className={styles.check}><input type="checkbox" checked={scope.includes(k)} onChange={e=>setScope(e.target.checked?[...scope,k]:scope.filter(y=>y!==k))}/>{k}</label>;})}</div></fieldset>
+    <Text id="c-reason" label={c.w("reason")} value={reason} set={setReason} area/>
+   </div>
+   <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy} onClick={create}>{c.w("save")}</button></div>{cmd.view}</section>
+  <section className={styles.panel} aria-labelledby="conn-set"><h2 id="conn-set">{c.w("settings")}</h2><ModuleSettingsPanel base="/api/programmes/proxy/facility-settings" lang={c.lang}/></section>
+ </>}</Loaded>;
+}
+function HandshakeButton({c,id,version,after}:{c:Ctx;id:string;version:unknown;after:()=>void}){
+ const cmd=useCommand(c,after);
+ return <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={cmd.busy} onClick={()=>void cmd.run(`connection/${id}/handshake`,{expectedVersion:Number(version)})}>{c.w("test")}</button>{cmd.view}</div>;
+}
+
+// ---- X-F-P02
+type Contracts={items:Row[];datasets:{dataset:string;direction:string;required:string[];optional:string[]}[]};
+function Policy({c}:{c:Ctx}){
+ const {r,reload}=useData<Contracts>("policies");
+ const [f,setF]=useState<Record<string,string>>({basis:"STATUTORY"});const [fields,setFields]=useState<string[]>([]);const cmd=useCommand(c,reload);
+ return <Loaded c={c} r={r} reload={reload}>{d=>{const ds=d.datasets.find(x=>x.dataset===f.dataset);return <>
+  <section className={styles.panel}><h2>{c.w("revision")}</h2>
+   <Table c={c} rows={d.items} cols={[["dataset","Dataset","Jeu de données"],["revision","Revision","Révision"],["status","Status","Statut"],["purpose","Purpose","Finalité"],["basis","Basis","Base"],["legalBasis","Legal basis","Base légale"],["recipient","Recipient","Destinataire"],["effectiveFrom","From","Du"],["effectiveTo","To","Au"]]}
+    action={x=>x.status==="DRAFT"?<Decide c={c} path={`policies/${x.id}/decision`} version={x.version} after={reload} buttons={[{label:c.w("approve"),body:{approve:true}},{label:c.w("reject"),body:{approve:false},danger:true}]}/>
+     :x.status==="ACTIVE"?<Decide c={c} path={`policies/${x.id}/stop`} version={x.version} after={reload} buttons={[{label:c.w("stop"),body:{approve:true},danger:true}]}/>:null}/></section>
+  <section className={styles.panel}><h2>{c.w("newDraft")}</h2><div className={styles.formGrid}>
+   <Pick id="p-ds" label={c.w("dataset")} value={f.dataset??""} set={v=>{setF({...f,dataset:v});setFields(d.datasets.find(x=>x.dataset===v)?.required??[]);}} options={["",...d.datasets.map(x=>x.dataset)]}/>
+   <Pick id="p-basis" label={c.lang==="fr"?"Base":"Basis"} value={f.basis} set={v=>setF({...f,basis:v})} options={["STATUTORY","CONSENT"]}/>
+   {([["purpose","Purpose","Finalité"],["legalBasis","Legal basis reference","Référence de base légale"],["recipient","Recipient","Destinataire"],["dataClassification","Data classification","Classification"],["retentionRef","Retention reference","Référence de conservation"],["approvalRef","Approval reference","Référence d'approbation"]] as const)
+    .map(([k,en,fr])=><Text key={k} id={"p-"+k} label={c.lang==="fr"?fr:en} value={f[k]??""} set={v=>setF({...f,[k]:v})}/>)}
+   <Text id="p-from" type="date" label={c.lang==="fr"?"Effet du":"Effective from"} value={f.effectiveFrom??""} set={v=>setF({...f,effectiveFrom:v})}/>
+   <Text id="p-to" type="date" label={c.lang==="fr"?"Effet jusqu'au (facultatif)":"Effective to (optional)"} value={f.effectiveTo??""} set={v=>setF({...f,effectiveTo:v})}/>
+   {ds&&<fieldset className={`${styles.fieldset} ${styles.wide}`}><legend>{c.w("field")}</legend><div className={styles.checkRow}>
+    {[...ds.required,...ds.optional].map(k=><label key={k} className={styles.check}><input type="checkbox" disabled={ds.required.includes(k)} checked={fields.includes(k)} onChange={e=>setFields(e.target.checked?[...fields,k]:fields.filter(y=>y!==k))}/>{k}</label>)}</div></fieldset>}
+   <Text id="p-reason" label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
+   <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy} onClick={()=>void cmd.run("policies",{...f,effectiveTo:f.effectiveTo||null,fieldAllowlist:fields})}>{c.w("save")}</button></div>{cmd.view}</section></>;}}</Loaded>;
+}
+
+// ---- X-F-P03
+function Mapping({c}:{c:Ctx}){
+ const {r,reload}=useData<{items:Row[];datasets:{dataset:string;fields:string[]}[]}>("mappings");
+ const [f,setF]=useState<Record<string,string>>({});const cmd=useCommand(c,reload);
+ return <Loaded c={c} r={r} reload={reload}>{d=><>
+  <section className={styles.panel}><h2>{c.w("revision")}</h2>
+   <Table c={c} rows={d.items} cols={[["dataset","Dataset","Jeu de données"],["field","Field","Champ"],["revision","Revision","Révision"],["status","Status","Statut"],["targetSystem","Target","Cible"],["lineCount","Lines","Lignes"],["fixtureStatus","Test","Test"]]}
+    action={x=>x.status==="DRAFT"?<><FixtureForm c={c} id={String(x.id)} version={x.version} after={reload}/>
+     <Decide c={c} path={`mappings/${x.id}/decision`} version={x.version} after={reload} buttons={[{label:c.w("approve"),body:{approve:true}},{label:c.w("reject"),body:{approve:false},danger:true}]}/></>:null}/></section>
+  <section className={styles.panel}><h2>{c.w("newDraft")}</h2><div className={styles.formGrid}>
+   <Pick id="m-ds" label={c.w("dataset")} value={f.dataset??""} set={v=>setF({...f,dataset:v,field:""})} options={["",...d.datasets.map(x=>x.dataset)]}/>
+   <Pick id="m-field" label={c.w("field")} value={f.field??""} set={v=>setF({...f,field:v})} options={["",...(d.datasets.find(x=>x.dataset===f.dataset)?.fields??[])]}/>
+   {([["sourceSystem","Local code system","Système de codes local"],["targetSystem","Target code system","Système de codes cible"],["approvalRef","Approval reference","Référence d'approbation"]] as const)
+    .map(([k,en,fr])=><Text key={k} id={"m-"+k} label={c.lang==="fr"?fr:en} value={f[k]??""} set={v=>setF({...f,[k]:v})}/>)}
+   <Text id="m-from" type="date" label={c.lang==="fr"?"Effet du":"Effective from"} value={f.effectiveFrom??""} set={v=>setF({...f,effectiveFrom:v})}/>
+   <Text id="m-lines" label={c.w("lines")} value={f.lines??""} set={v=>setF({...f,lines:v})} area/>
+   <Text id="m-reason" label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
+   <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy} onClick={()=>void cmd.run("mappings",{...f,approvalRef:f.approvalRef||null,lines:pairs(f.lines??"")})}>{c.w("save")}</button></div>{cmd.view}</section></>}</Loaded>;
+}
+function FixtureForm({c,id,version,after}:{c:Ctx;id:string;version:unknown;after:()=>void}){
+ const [known,setKnown]=useState(""),[unknown,setUnknown]=useState("");const cmd=useCommand(c,after);
+ return <div><Text id={"k"+id} label={c.w("known")} value={known} set={setKnown} area/><Text id={"u"+id} label={c.w("unknown")} value={unknown} set={setUnknown} area/>
+  <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={cmd.busy} onClick={()=>void cmd.run(`mappings/${id}/test`,{expectedVersion:Number(version),known:pairs(known),unknown:lines(unknown)})}>{c.lang==="fr"?"Tester les codes":"Test the codes"}</button></div>{cmd.view}</div>;
+}
+
+// ---- X-F-P04
+export type Paged={items:Row[];page:number;size:number;total:number};
+export function Pager({c,p,set}:{c:Ctx;p:Paged;set:(n:number)=>void}){
+ const pages=Math.max(1,Math.ceil(p.total/p.size));
+ return <div className={styles.pager}><span role="status">{c.w("page")} {p.page+1} / {pages} · {p.total}</span><span className={styles.actions}>
+  <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={p.page<=0} onClick={()=>set(p.page-1)}>{c.w("previous")}</button>
+  <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={p.page+1>=pages} onClick={()=>set(p.page+1)}>{c.w("next")}</button></span></div>;
+}
+function Outbox({c}:{c:Ctx}){
+ const [page,setPage]=useState(0),[state,setState]=useState(""),[open,setOpen]=useState<string|null>(null);
+ const {r,reload}=useData<Paged&{connection:string;counts:Row[];pausedUntil:string|null}>(`outbox?page=${page}&size=25${state?"&state="+state:""}`);
+ const one=useData<Row>(open?"outbox/"+open:null);
+ return <><div className={styles.filters}><Pick id="o-state" label={c.w("state")} value={state} set={v=>{setState(v);setPage(0);}} options={["","committed_local","queued","transmitting","retry_scheduled","unknown","received","applied","rejected","quarantined","reconciled"]}/>
+  <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={reload}>{c.w("refresh")}</button></div></div>
+ <Loaded c={c} r={r} reload={reload}>{d=><>
+  {d.connection!=="CONFIGURED"&&<div className={`${styles.banner} ${styles.bannerInfo}`} role="status">{c.w("notConfigured")}</div>}
+  {d.pausedUntil&&<div className={`${styles.banner} ${styles.bannerWarn}`} role="status">{c.w("paused")} {when(c.lang,d.pausedUntil)}</div>}
+  <p className={styles.badges} aria-label={c.w("counts")}>{d.counts.map(x=><span key={String(x.state)} className={`${styles.badge} ${tone(x.state)}`}>{s(x.state)}: {s(x.n)}</span>)}</p>
+  <Table c={c} rows={d.items} cols={[["dataset","Dataset","Jeu de données"],["state","State","État"],["aggregateVersion","Version","Version"],["operation","Operation","Opération"],["attempts","Attempts","Tentatives"],["lastCode","Last answer","Dernière réponse"],["holdReason","Held because","Retenu car"],["createdAt","Created","Créé"]]}
+   action={x=><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setOpen(String(x.eventId))}>{c.w("details")}</button>}/>
+  <Pager c={c} p={d} set={setPage}/></>}</Loaded>
+ {open&&<section className={styles.panel} aria-labelledby="o-one"><h2 id="o-one">{c.w("receipts")} <span className={styles.mono}>{open}</span></h2>
+  <Loaded c={c} r={one.r} reload={one.reload}>{m=><Table c={c} rows={(m.receipts as Row[])??[]} cols={[["status","Status","Statut"],["httpStatus","HTTP","HTTP"],["remoteReceiptRef","Receipt","Accusé"],["appliedVersion","Applied version","Version appliquée"],["reasonCode","Reason","Motif"],["recordedAt","Recorded","Enregistré"]]}/>}</Loaded></section>}</>;
+}
+
+// ---- X-F-P05
+function Exceptions({c}:{c:Ctx}){
+ const [page,setPage]=useState(0),[status,setStatus]=useState("OPEN");
+ const {r,reload}=useData<Paged>(`exceptions?page=${page}&size=25${status?"&status="+status:""}`);
+ return <><div className={styles.filters}><Pick id="x-status" label={c.w("status")} value={status} set={v=>{setStatus(v);setPage(0);}} options={["","OPEN","PROPOSED","RESOLVED"]}/></div>
+ <Loaded c={c} r={r} reload={reload}>{d=><><Table c={c} rows={d.items} cols={[["direction","Direction","Sens"],["dataset","Dataset","Jeu de données"],["failureCode","Problem","Problème"],["status","Status","Statut"],["resolution","Resolution","Résolution"],["messageState","Message","Message"],["redrives","Resends","Renvois"],["createdAt","Created","Créé"]]}
+  action={x=>x.status==="OPEN"?<ProposeFix c={c} x={x} after={reload}/>:x.status==="PROPOSED"?<Decide c={c} path={`exceptions/${x.id}/resolution`} version={x.version} after={reload}
+   buttons={[{label:c.w("approve"),body:{action:"APPROVE"}},{label:c.w("returnIt"),body:{action:"RETURN"},danger:true}]}/>:null}/><Pager c={c} p={d} set={setPage}/></>}</Loaded></>;
+}
+function ProposeFix({c,x,after}:{c:Ctx;x:Row;after:()=>void}){
+ const [how,setHow]=useState("REDRIVE"),[ref,setRef]=useState(""),[reason,setReason]=useState("");const cmd=useCommand(c,after);
+ return <div><Pick id={"h"+x.id} label={c.w("resolution")} value={how} set={setHow} options={["REDRIVE","REQUEST_REVISION","CLOSE"]}/>
+  {how==="REQUEST_REVISION"&&<Text id={"r"+x.id} label={c.lang==="fr"?"Référence de la révision à la source":"Source revision reference"} value={ref} set={setRef}/>}
+  <Text id={"w"+x.id} label={c.w("reason")} value={reason} set={setReason}/>
+  <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={cmd.busy||reason.trim().length<5} onClick={()=>void cmd.run(`exceptions/${x.id}/resolution`,{expectedVersion:Number(x.version),action:"PROPOSE",resolution:how,correctedSourceRef:ref||null,reason})}>{c.w("propose")}</button></div>{cmd.view}</div>;
+}
+
+// ---- X-F-P06
+function Inbox({c}:{c:Ctx}){
+ const [page,setPage]=useState(0),[state,setState]=useState("ROUTED"),[open,setOpen]=useState<string|null>(null);
+ const {r,reload}=useData<Paged>(`inbox?page=${page}&size=25${state?"&state="+state:""}`);
+ const one=useData<Row>(open?"inbox/"+open:null);
+ const [ref,setRef]=useState("");
+ return <><div className={styles.filters}><Pick id="i-state" label={c.w("state")} value={state} set={v=>{setState(v);setPage(0);}} options={["","ROUTED","APPLIED","REFUSED","QUARANTINED"]}/></div>
+ <Loaded c={c} r={r} reload={reload}>{d=><><Table c={c} rows={d.items} cols={[["dataset","Dataset","Jeu de données"],["ownerModule","Owner","Responsable"],["state","State","État"],["sourceVersion","Version","Version"],["failureCode","Problem","Problème"],["ackState","Acknowledgement","Accusé"],["receivedAt","Received","Reçu"]]}
+  action={x=><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setOpen(String(x.id))}>{c.w("details")}</button>}/><Pager c={c} p={d} set={setPage}/></>}</Loaded>
+ {open&&<section className={styles.panel}><h2>{c.w("details")}</h2><Loaded c={c} r={one.r} reload={one.reload}>{m=><>
+  {"payload" in m?<pre className={styles.pre}>{JSON.stringify(m.payload,null,2)}</pre>:<p>{c.w("payloadHidden")}</p>}
+  {m.canDecide===true&&<><Text id="i-ref" label={c.w("ownerRecord")} value={ref} set={setRef}/>
+   <Decide c={c} path={`inbox/${open}/decision`} version={m.version} after={()=>{reload();one.reload();}} buttons={[{label:c.w("applied"),body:{decision:"APPLIED",ownerRecordRef:ref||null}},{label:c.w("refused"),body:{decision:"REFUSED"},danger:true}]}/></>}</>}</Loaded></section>}</>;
+}
+
+// ---- X-F-P07
+function Reconciliation({c}:{c:Ctx}){
+ const runs=useData<{items:Row[]}>("reconciliations"),routes=useData<{items:Row[]}>("report-routes");
+ const [f,setF]=useState<Record<string,string>>({publisher:"MEDICURIA_DIRECT"});const run=useCommand(c,runs.reload),route=useCommand(c,routes.reload);
+ const iso=(v:string)=>v?new Date(v).toISOString():null;
+ return <>
+  <section className={styles.panel}><h2>{c.w("runs")}</h2><Loaded c={c} r={runs.r} reload={runs.reload}>{d=><Table c={c} rows={d.items} cols={[["dataset","Dataset","Jeu de données"],["status","Status","Statut"],["automatic","Automatic","Automatique"],["periodStart","From","Du"],["periodEnd","To","Au"],["localCount","Local","Local"],["remoteCount","OHN","OHN"],["reasonCode","Reason","Motif"],["finishedAt","Finished","Terminé"]]}/>}</Loaded>
+   <div className={styles.formGrid}><Text id="r-ds" label={c.w("dataset")} value={f.rds??""} set={v=>setF({...f,rds:v})}/>
+    <Text id="r-s" type="datetime-local" label={c.w("periodStart")} value={f.rs??""} set={v=>setF({...f,rs:v})}/><Text id="r-e" type="datetime-local" label={c.w("periodEnd")} value={f.re??""} set={v=>setF({...f,re:v})}/></div>
+   <div className={styles.actions}><button type="button" className={styles.btn} disabled={run.busy} onClick={()=>void run.run("reconciliations",{dataset:f.rds,periodStart:iso(f.rs??""),periodEnd:iso(f.re??"")})}>{c.w("run")}</button></div>{run.view}</section>
+  <section className={styles.panel}><h2>{c.w("routes")}</h2><Loaded c={c} r={routes.r} reload={routes.reload}>{d=><Table c={c} rows={d.items} cols={[["dataset","Dataset","Jeu de données"],["recipient","Recipient","Destinataire"],["orgUnit","Unit","Unité"],["periodStart","From","Du"],["periodEnd","To","Au"],["publisher","Publisher","Éditeur"],["epoch","Epoch","Époque"],["status","Status","Statut"]]}
+    action={x=>x.status==="PROPOSED"?<Decide c={c} path={`report-routes/${x.id}/decision`} version={x.version} after={routes.reload} buttons={[{label:c.w("approve"),body:{approve:true}},{label:c.w("reject"),body:{approve:false},danger:true}]}/>:null}/>}</Loaded>
+   <div className={styles.formGrid}>
+    <Pick id="t-ds" label={c.w("dataset")} value={f.dataset??""} set={v=>setF({...f,dataset:v})} options={["","report.snapshot.approved.v1","report.snapshot.revised.v1"]}/>
+    <Pick id="t-pub" label={c.lang==="fr"?"Éditeur":"Publisher"} value={f.publisher} set={v=>setF({...f,publisher:v})} options={["MEDICURIA_DIRECT","OHN_PROXY","EXISTING_HMIS"]}/>
+    {([["recipient","Recipient","Destinataire"],["orgUnit","Organisation unit","Unité d'organisation"],["approvalRef","Approval reference","Référence d'approbation"],["replaces","Replaces route id (optional)","Remplace le circuit (facultatif)"]] as const).map(([k,en,fr])=><Text key={k} id={"t-"+k} label={c.lang==="fr"?fr:en} value={f[k]??""} set={v=>setF({...f,[k]:v})}/>)}
+    <Text id="t-s" type="date" label={c.w("periodStart")} value={f.periodStart??""} set={v=>setF({...f,periodStart:v})}/><Text id="t-e" type="date" label={c.w("periodEnd")} value={f.periodEnd??""} set={v=>setF({...f,periodEnd:v})}/>
+    <Text id="t-reason" label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
+   <div className={styles.actions}><button type="button" className={styles.btn} disabled={route.busy} onClick={()=>void route.run("report-routes",{dataset:f.dataset,recipient:f.recipient,orgUnit:f.orgUnit,periodStart:f.periodStart,periodEnd:f.periodEnd,publisher:f.publisher,replaces:f.replaces||null,approvalRef:f.approvalRef,reason:f.reason})}>{c.w("propose")}</button></div>{route.view}</section></>;
+}
+
+// ---- X-F-P08
+/** OHN Health ID: OHN issues it, Medicuria links it. Lookup and match answers are shown, never stored; a link is proposed and a second person approves it. */
+export function HealthIdPanel({c,patient,after}:{c:Ctx;patient:string;after:()=>void}){
+ const [f,setF]=useState<Record<string,string>>({language:c.lang});const [found,setFound]=useState<Row|null>(null);const [match,setMatch]=useState<Row|null>(null);
+ const look=useCommand(c,()=>{}),link=useCommand(c,after),demo=useCommand(c,()=>{}),ask=useCommand(c,after);
+ const reqs=useData<{items:Row[]}>(patient?"health-ids/requests?patient="+patient:null);
+ const t=(k:string,en:string,fr:string,type="text")=><Text key={k} id={"h-"+k} label={c.lang==="fr"?fr:en} value={f[k]??""} set={v=>setF({...f,[k]:v})} type={type}/>;
+ return <section className={styles.panel}><h2>{c.w("healthId")}</h2>
+  <div className={styles.formGrid}>{t("hid","Health ID (HID-…)","Identifiant de santé (HID-…)")}</div>
+  <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={look.busy} onClick={()=>void look.run("health-ids/lookup",{healthId:f.hid}).then(r=>setFound(r))}>{c.w("findHealthId")}</button></div>{look.view}
+  {found&&<><p><Badge v={found.status}/> {s(found.healthId)}</p>{t("reason","Reason (5 to 300 characters)","Motif (5 à 300 caractères)")}
+   <div className={styles.actions}><button type="button" className={styles.btn} disabled={link.busy||!patient} onClick={()=>void link.run("health-ids/links",{patientRef:patient,healthId:found.healthId,candidateRef:null,reason:f.reason})}>{c.w("linkHealthId")}</button></div>{link.view}</>}
+  <h3>{c.w("matchDemo")}</h3><div className={styles.formGrid}>{t("family","Family name","Nom de famille")}{t("given","Given name","Prénom")}{t("birth","Birth date","Date de naissance","date")}
+   <Pick id="h-sex" label={c.lang==="fr"?"Sexe à la naissance":"Sex at birth"} value={f.sex??""} set={v=>setF({...f,sex:v})} options={["","female","male","intersex","unknown"]}/></div>
+  <div className={styles.actions}><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={demo.busy} onClick={()=>void demo.run("health-ids/match",{familyName:f.family,givenName:f.given||null,birthDate:f.birth||null,sexAtBirth:f.sex||null,localIdentifier:null}).then(r=>setMatch(r))}>{c.w("findHealthId")}</button></div>{demo.view}
+  {match&&<><div className={`${styles.banner} ${styles.bannerWarn}`} role="status">{c.w("uncertain")}</div><p className={styles.mono}>OHN {s(match.ohnPatientRef)}</p>
+   <Table c={c} rows={(match.candidates as Row[])??[]} cols={[["id","Candidate","Candidat"],["score","Score","Score"],["status","Status","Statut"]]}/></>}
+  <h3>{c.w("requestHealthId")}</h3><div className={styles.formGrid}>{t("identity","OHN patient identity id (from the search)","Identifiant de l'identité patient OHN (issu de la recherche)")}{t("proofing","OHN identity proofing case id","Identifiant du dossier de vérification d'identité OHN")}
+   <Pick id="h-lang" label={c.w("language")} value={f.language??"en"} set={v=>setF({...f,language:v})} options={["en","fr"]}/>{t("why","Reason (5 to 300 characters)","Motif (5 à 300 caractères)")}</div>
+  <div className={styles.actions}><button type="button" className={styles.btn} disabled={ask.busy||!patient} onClick={()=>void ask.run("health-ids/requests",{patientRef:patient,ohnIdentityRef:f.identity||null,proofingCaseRef:f.proofing||null,language:f.language,reason:f.why}).then(()=>reqs.reload())}>{c.w("requestHealthId")}</button></div>{ask.view}
+  {patient&&<Loaded c={c} r={reqs.r} reload={reqs.reload}>{d=><Table c={c} rows={d.items} cols={[["createdAt","Requested","Demandé"],["status","Status","Statut"],["attempts","Attempts","Essais"],["lastCode","Last answer","Dernière réponse"],["healthId","Health ID","Identifiant de santé"]]}/>}</Loaded>}
+ </section>;
+}
+
+function Identity({c}:{c:Ctx}){
+ const [patient,setPatient]=useState("");const {r,reload}=useData<{items:Row[]}>(patient?"identity-links?patient="+patient:"identity-links");
+ const [f,setF]=useState<Record<string,string>>({assurance:"ISSUER_CONFIRMED"});const cmd=useCommand(c,reload);
+ return <>
+  <section className={styles.panel}><PatientPicker id="x-patient" value={patient} onChange={setPatient} lang={c.lang} label={c.w("patient")}/></section>
+  <HealthIdPanel c={c} patient={patient} after={reload}/>
+  <section className={styles.panel}><Loaded c={c} r={r} reload={reload}>{d=><Table c={c} rows={d.items} cols={[["issuer","Issuer","Émetteur"],["externalIdentifier","Identifier","Identifiant"],["assurance","Assurance","Assurance"],["status","Status","Statut"],["reason","Reason","Motif"],["createdAt","Created","Créé"]]}
+   action={x=>x.status==="PROPOSED"||x.status==="UNLINK_PROPOSED"?<Decide c={c} path={`identity-links/${x.id}/decision`} version={x.version} after={reload} buttons={[{label:c.w("approve"),body:{decision:"APPROVE"}},{label:c.w("reject"),body:{decision:"REJECT"},danger:true}]}/>
+    :x.status==="LINKED"?<Decide c={c} path={`identity-links/${x.id}/decision`} version={x.version} after={reload} buttons={[{label:c.w("unlink"),body:{decision:"PROPOSE_UNLINK"},danger:true}]}/>:null}/>}</Loaded></section>
+  <section className={styles.panel}><h2>{c.w("propose")}</h2><div className={styles.formGrid}>
+   {([["issuer","Issuer code","Code émetteur"],["externalIdentifier","External identifier","Identifiant externe"],["candidateRef","Candidate reference (optional)","Référence du candidat (facultatif)"],["evidence","Evidence references, one per line","Références des preuves, une par ligne"]] as const)
+    .map(([k,en,fr])=><Text key={k} id={"l-"+k} label={c.lang==="fr"?fr:en} value={f[k]??""} set={v=>setF({...f,[k]:v})} area={k==="evidence"}/>)}
+   <Pick id="l-as" label="Assurance" value={f.assurance} set={v=>setF({...f,assurance:v})} options={["ISSUER_CONFIRMED","DOCUMENT_VERIFIED","DEMOGRAPHIC_ONLY"]}/>
+   <Text id="l-reason" label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
+   <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy||!patient} onClick={()=>void cmd.run("identity-links",{patientRef:patient,issuer:f.issuer,externalIdentifier:f.externalIdentifier,assurance:f.assurance,candidateRef:f.candidateRef||null,evidenceRefs:lines(f.evidence??""),reason:f.reason})}>{c.w("propose")}</button></div>{cmd.view}</section></>;
+}
+
+const BODY:Record<Slug,(p:{c:Ctx})=>ReactNode>={connection:Connection,policy:Policy,mapping:Mapping,outbox:Outbox,exceptions:Exceptions,inbox:Inbox,reconciliation:Reconciliation,identity:Identity};
+
+export function ExchangeWorkspace({slug}:{slug:Slug}){
+ const [lang,setLang]=useShellLanguage();
+ useEffect(()=>{document.documentElement.lang=lang;},[lang]);
+ const c:Ctx={lang,w:k=>word(lang,k)};
+ const page=PAGES.find(p=>p.slug===slug)!;const Body=BODY[slug];
+ return <div className={styles.root}><div className={styles.shell}>
+  <header className={styles.header}><div className={styles.headerText}>
+   <p className={styles.eyebrow} data-programme-page={page.id}>{c.w("eyebrow")} · {page.id}</p>
+   <h1 className={styles.title}>{lang==="fr"?page.fr:page.en}</h1><p className={styles.intro}>{lang==="fr"?page.introFr:page.introEn}</p></div>
+   <div className={styles.langBox}><label htmlFor="x-lang">{c.w("language")}</label>
+    <select id="x-lang" className={styles.input} value={lang} onChange={e=>setLang(e.target.value==="fr"?"fr":"en")}><option value="en">English</option><option value="fr">Français</option></select></div></header>
+  <nav aria-label={c.w("nav")}><ul className={styles.nav}>{PAGES.map(p=><li key={p.slug}><Link href={"/workforce/programmes/exchange/"+p.slug} aria-current={p.slug===slug?"page":undefined}>{lang==="fr"?p.fr:p.en}</Link></li>)}</ul></nav>
+  <main id="content" tabIndex={-1}><Body c={c}/></main>
+ </div></div>;
+}

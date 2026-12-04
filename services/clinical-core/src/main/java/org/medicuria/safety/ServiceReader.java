@@ -20,6 +20,11 @@ import org.medicuria.security.TrustedAccessContext;
  default Reply post(TrustedAccessContext actor,String path,Map<String,Object> body){throw new SafetyRefused("unavailable");}
  /** Sends one command under an Idempotency-Key header. A JSON 200, 201 or 409 is the answer; anything else refuses. A reader without a write path refuses. */
  default Reply command(TrustedAccessContext actor,String path,UUID idempotencyKey,Map<String,Object> body){throw new SafetyRefused("unavailable");}
+ /**
+  * Sends one command to a peer that takes its idempotency key as the Idempotency-Key header (the programmes API). The answer is returned for 200, 201, 202,
+  * 400, 409 and 422, so the caller can tell a refusal from an outage; anything else refuses as unavailable.
+  */
+ default Reply command(TrustedAccessContext actor,String path,Map<String,Object> body,UUID idempotencyKey){throw new SafetyRefused("unavailable");}
 
  /**
   * HTTPS client with a short-lived, least-privilege service token per facility, read from a mounted directory on every call (the M24 published roster pattern),
@@ -85,6 +90,9 @@ import org.medicuria.security.TrustedAccessContext;
   @Override public Reply post(TrustedAccessContext actor,String path,Map<String,Object> body){return send(actor,path,ContentJson.canonical(body),Set.of(201,409));}
   @Override public Reply command(TrustedAccessContext actor,String path,UUID idempotencyKey,Map<String,Object> body){
    return send(actor,path,ContentJson.canonical(body),Set.of(200,201,409),java.util.Objects.requireNonNull(idempotencyKey));
+  }
+  @Override public Reply command(TrustedAccessContext actor,String path,Map<String,Object> body,UUID idempotencyKey){
+   return send(actor,path,ContentJson.canonical(body),Set.of(200,201,202,400,409,422),java.util.Objects.requireNonNull(idempotencyKey));
   }
   private Reply send(TrustedAccessContext actor,String path,String body,Set<Integer> answers){return send(actor,path,body,answers,null);}
   private Reply send(TrustedAccessContext actor,String path,String body,Set<Integer> answers,UUID idempotencyKey){

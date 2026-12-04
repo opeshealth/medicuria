@@ -230,4 +230,18 @@ public final class LabResultService {
    return out;
   });
  }
+
+ /** Which order a result belongs to, for a reader that holds only the result id (the programmes relay on lab.result.amended). Care scope applies as on the order. */
+ public Map<String, Object> forResult(TrustedAccessContext a, UUID resultId) {
+  k.guard(a, "lab:read");
+  return k.tx(c -> {
+   UUID order = one(c, "SELECT order_id FROM lab_results WHERE result_id = ?", r -> r.getObject(1, UUID.class), resultId);
+   UUID patient = order == null ? null : one(c, "SELECT patient_id FROM lab_orders WHERE order_id = ?", r -> r.getObject(1, UUID.class), order);
+   if (patient == null || !inScope(a, patient)) throw new Refused("not_found");
+   Map<String, Object> out = new LinkedHashMap<>();
+   out.put("resultId", resultId.toString());
+   out.put("orderId", order.toString());
+   return out;
+  });
+ }
 }

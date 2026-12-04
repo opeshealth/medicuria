@@ -24,6 +24,7 @@ dir_for() {
     integration_synthetic_test) echo integration-management-core ;;
     nutrition_synthetic_test) echo nutrition-core ;;
     offline_synthetic_test) echo offline-sync-core ;;
+    programmes_synthetic_test) echo programmes-core ;;
     operations_synthetic_test) echo operations-core ;;
     pharmacy_synthetic_test) echo pharmacy-core ;;
     portal_synthetic_test) echo portal-core ;;

@@ -42,8 +42,9 @@ public final class ServicePrincipalBillingLedgerBearer implements BillingLedgerC
   if(!(a instanceof JwtAuthenticationToken j)||!j.isAuthenticated())return null;
   try{return UUID.fromString(j.getToken().getClaimAsString("medicuria_facility"));}catch(RuntimeException e){return null;}
  }
- @Override public String get(){
-  UUID facility=requestFacility();
+ @Override public String get(){return forFacility(requestFacility());}
+ /** A token for the service principal in that facility, or null. Also used by the programmes claim relay, which runs outside any request. */
+ public String forFacility(UUID facility){
   if(facility==null)return null;
   Instant now=clock.get();
   Cached c=cache.get(facility);

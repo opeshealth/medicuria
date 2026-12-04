@@ -1,0 +1,69 @@
+package org.medicuria.programmes;
+
+import static org.medicuria.programmes.Db.m;
+
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import org.springframework.stereotype.Service;
+import org.medicuria.programmes.Db.Reply;
+import org.medicuria.programmes.Domain.*;
+
+/** Exchange schedule, retry and time limits of one hospital. No row means the shipped default. Each change is audited and is in force at the next worker pass. */
+@Service
+public class FacilitySettings {
+ record Spec(String key,String labelEn,String labelFr,long fallback,long min,long max){}
+ static final List<Spec> SPECS=List.of(
+  new Spec("send_interval_seconds","Seconds between automatic send passes","Secondes entre deux envois automatiques",30,5,3600),
+  new Spec("feedback_interval_seconds","Seconds between checks for OHN feedback","Secondes entre deux lectures des retours OHN",300,30,86400),
+  new Spec("reconcile_interval_hours","Hours between automatic reconciliations","Heures entre deux rapprochements automatiques",24,1,168),
+  new Spec("retry_base_seconds","First wait after a failed send, in seconds","Première attente après un échec d'envoi, en secondes",30,5,3600),
+  new Spec("retry_max_seconds","Longest wait between two attempts, in seconds","Attente maximale entre deux essais, en secondes",3600,60,86400),
+  new Spec("max_attempts","Attempts before a message is quarantined","Essais avant la mise en quarantaine d'un message",12,1,100),
+  new Spec("max_redrives","Approved resends of one quarantined message","Renvois approuvés d'un message en quarantaine",3,1,10),
+  new Spec("request_timeout_ms","Time limit for one OHN request, in milliseconds","Délai maximal d'une requête OHN, en millisecondes",10000,1000,60000),
+  new Spec("receipt_overdue_minutes","Minutes before a message without receipt is raised","Minutes avant le signalement d'un message sans accusé",60,5,10080),
+  new Spec("circuit_failures","Failures in a row before sending pauses","Échecs consécutifs avant la pause des envois",5,1,50),
+  new Spec("circuit_open_seconds","Length of the pause, in seconds","Durée de la pause, en secondes",300,10,3600),
+  new Spec("health_id_link","OHN Health ID search, link and request (0 off, 1 on)","Recherche, liaison et demande d'identifiant de santé OHN (0 désactivé, 1 activé)",0,0,1));
+ public record Change(Long value,Long expectedVersion,String reason){}
+ private final Db db;
+ public FacilitySettings(Db db){this.db=db;}
+ private static Spec spec(String key){return SPECS.stream().filter(s->s.key().equals(key)).findFirst().orElseThrow(()->new Violation("not_found"));}
+ /** Values in force. Call inside a scoped transaction; row level security limits the rows to the facility. */
+ static Map<String,Long> current(Db db){
+  Map<String,Long> out=new HashMap<>();
+  for(Spec s:SPECS)out.put(s.key(),s.fallback());
+  db.jdbc.query("SELECT setting_key,(value#>>'{}')::bigint AS v FROM medicuria_programmes.facility_settings",rs->{out.replace(rs.getString(1),rs.getLong(2));});
+  return out;
+ }
+ public Map<String,Object> view(Actor a){a.require(Perm.CONNECTION_READ);return db.scoped(a,()->viewOf(a));}
+ private Map<String,Object> viewOf(Actor a){
+  Map<String,Long> versions=new HashMap<>();
+  db.jdbc.query("SELECT setting_key,version FROM medicuria_programmes.facility_settings",rs->{versions.put(rs.getString(1),rs.getLong(2));});
+  var now=current(db);
+  List<Map<String,Object>> out=new ArrayList<>();
+  for(Spec s:SPECS)out.add(m("key",s.key(),"type","INTEGER","labelEn",s.labelEn(),"labelFr",s.labelFr(),"value",now.get(s.key()),"default",s.fallback(),"min",s.min(),"max",s.max(),
+   "locked",List.of(),"version",versions.getOrDefault(s.key(),0L)));
+  return m("settings",out,"canEdit",a.has(Perm.SETTINGS_MANAGE));
+ }
+ public Reply change(Actor a,UUID cmd,String key,Change c){
+  a.require(Perm.SETTINGS_MANAGE);
+  Spec s=spec(key);
+  if(c.value()==null||c.value()<s.min()||c.value()>s.max()||c.expectedVersion()==null||c.expectedVersion()<0)throw new Violation("invalid_setting_value");
+  String reason=Domain.reason(c.reason());
+  return db.command(a,cmd,"FACILITY_SETTING|"+key,c,()->{
+   db.jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,39))::text","programme-settings|"+a.cell()+"|"+a.facility());
+   var now=db.rows("SELECT value::text AS value,version FROM medicuria_programmes.facility_settings WHERE setting_key=?",key);
+   long version=now.isEmpty()?0:((Number)now.getFirst().get("version")).longValue();
+   if(version!=c.expectedVersion())throw new Violation("stale_version");
+   var next=current(db);next.put(key,c.value());
+   if(next.get("retry_base_seconds")>next.get("retry_max_seconds"))throw new Violation("invalid_setting_value");
+   if(now.isEmpty())db.jdbc.update("INSERT INTO medicuria_programmes.facility_settings(cell_id,facility_id,setting_key,value,updated_by) VALUES(?,?,?,to_jsonb(?::bigint),?)",a.cell(),a.facility(),key,c.value(),a.id());
+   else db.jdbc.update("UPDATE medicuria_programmes.facility_settings SET value=to_jsonb(?::bigint),version=version+1,updated_by=?,updated_at=clock_timestamp() WHERE setting_key=?",c.value(),a.id(),key);
+   db.jdbc.update("INSERT INTO medicuria_programmes.facility_setting_history(change_id,cell_id,facility_id,setting_key,version,previous_value,value,reason,actor_id,command_id) VALUES(?,?,?,?,?,?::jsonb,to_jsonb(?::bigint),?,?,?)",
+    UUID.randomUUID(),a.cell(),a.facility(),key,version+1,now.isEmpty()?null:now.getFirst().get("value"),c.value(),reason,a.id(),cmd);
+   db.audit(a,cmd,"SETTING",UUID.nameUUIDFromBytes((a.cell()+"|"+a.facility()+"|"+key).getBytes(StandardCharsets.UTF_8)),"CHANGED",null,"IN_FORCE",version+1,m("key",key));
+   return new Reply(200,viewOf(a));
+  });
+ }
+}

@@ -1,0 +1,105 @@
+"use client";
+import {useState} from "react";
+import type {ReactNode} from "react";
+import styles from "../offline/offline.module.css";
+import {FIN_PAGES,type FinSlug} from "../../lib/programmes/pages";
+import {Decide,Loaded,Pick,Table,Text,lines,useCommand,useData,type Ctx,type Paged,type Row} from "./ExchangeWorkspace";
+import {CodeLists,OwnerScreens,Unavailable} from "./CareWorkspace";
+import {Frame} from "./SurveillanceWorkspace";
+
+/**
+ * Hospital finance pages (FIN-F-P01 to P13). Charges, invoices, payments, refunds and cash sessions stay in M19 and claims in M20: those pages open the
+ * owner screen. Only remittance matching, cost centres and the health-accounts crosswalk are kept here, each decided by a second person.
+ */
+const CLAIM_SENT="claims.claim.submitted.v1",CLAIM_DECIDED="claims.claim.adjudicated.v1";
+function Exceptions({c}:{c:Ctx}){
+ const rem=useData<{differences:number}>("fin/remittances?status=DIFFERENCE");
+ return <section className={styles.panel}><Loaded c={c} r={rem.r} reload={rem.reload}>{d=><p>{c.w("differences")}: <strong>{d.differences}</strong> · <a className={styles.link} href="/workforce/programmes/fin/remittance">FIN-F-P09</a></p>}</Loaded>
+  <p className={styles.hint}>{c.lang==="fr"?"Les soldes et les recettes se lisent dans M19 et M28 ; rien n'est copié ici.":"Balances and revenue are read in M19 and M28; nothing is copied here."}</p></section>;
+}
+function ClaimMessages({c}:{c:Ctx}){
+ const {r,reload}=useData<Paged>("outbox?dataset="+CLAIM_SENT+"&page=0&size=50");
+ return <section className={styles.panel}><Loaded c={c} r={r} reload={reload}>{d=><Table c={c} rows={d.items} cols={[["createdAt","Created","Créé"],["sourceRecordRef","Claim","Demande"],["aggregateVersion","Revision","Révision"],["operation","Operation","Opération"],["state","State","État"],["lastCode","Last answer","Dernière réponse"]]}/>}</Loaded>
+  <p><a className={styles.link} href="/workforce/programmes/exchange/outbox">X-F-P04</a></p></section>;
+}
+function ClaimDecisions({c}:{c:Ctx}){
+ const {r,reload}=useData<Paged>("inbox?page=0&size=100&dataset="+CLAIM_DECIDED);
+ return <section className={styles.panel}><Loaded c={c} r={r} reload={reload}>{d=><Table c={c} rows={d.items} cols={[["receivedAt","Received","Reçu"],["eventId","Message","Message"],["sourceVersion","Version","Version"],["state","State","État"],["ownerRecordRef","M20 record","Enregistrement M20"]]}/>}</Loaded>
+  <p><a className={styles.link} href="/workforce/programmes/exchange/inbox">X-F-P06</a></p></section>;
+}
+
+// ---- FIN-F-P09
+function Remittance({c}:{c:Ctx}){
+ const {r,reload}=useData<{items:Row[];differences:number}>("fin/remittances");
+ const [f,setF]=useState<Record<string,string>>({});const cmd=useCommand(c,reload);
+ const parsed=lines(f.lines??"").map(l=>{const [claim,claimed,paid]=l.split("|").map(x=>x.trim());return {claimRef:claim,claimedMinor:Number(claimed),paidMinor:Number(paid)};});
+ return <>
+  <section className={styles.panel}><Loaded c={c} r={r} reload={reload}>{d=><><p>{c.w("differences")}: <strong>{d.differences}</strong></p>
+   {d.items.map(x=><div key={String(x.id)} className={styles.panel}><h3>{String(x.payerRef)} · {String(x.remittanceRef)} · {String(x.valueDate)} · {String(x.totalMinor)} {String(x.currency)}</h3>
+    <Table c={c} rows={(x.lines as Row[])??[]} cols={[["lineNo","Line","Ligne"],["claimRef","Claim","Demande"],["claimedMinor","Claimed","Réclamé"],["paidMinor","Paid","Payé"],["status","Status","Statut"],["resolution","Settlement","Règlement"],["ownerRecordRef","Record","Enregistrement"]]}
+     action={l=><LineAction c={c} l={l} after={reload}/>}/></div>)}</>}</Loaded></section>
+  <section className={styles.panel}><h2>{c.w("newDraft")}</h2><div className={styles.formGrid}>
+   <Text id="r-payer" label={c.w("payer")} value={f.payer??""} set={v=>setF({...f,payer:v})}/>
+   <Text id="r-ref" label={c.w("remittanceRef")} value={f.ref??""} set={v=>setF({...f,ref:v})}/>
+   <Text id="r-date" label={c.w("valueDate")} value={f.date??""} set={v=>setF({...f,date:v})} type="date"/>
+   <Text id="r-cur" label={c.w("currency")} value={f.cur??""} set={v=>setF({...f,cur:v})}/>
+   <Text id="r-lines" label={c.w("remLines")} value={f.lines??""} set={v=>setF({...f,lines:v})} area/>
+   <Text id="r-reason" label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
+   <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy||parsed.some(p=>!p.claimRef||Number.isNaN(p.claimedMinor)||Number.isNaN(p.paidMinor))}
+    onClick={()=>void cmd.run("fin/remittances",{payerRef:f.payer,remittanceRef:f.ref,valueDate:f.date,currency:f.cur,lines:parsed,reason:f.reason})}>{c.w("record")}</button></div>{cmd.view}</section></>;
+}
+function LineAction({c,l,after}:{c:Ctx;l:Row;after:()=>void}){
+ const [res,setRes]=useState("DENIAL_APPEAL"),[ref,setRef]=useState("");const path="fin/remittance-lines/"+String(l.id);
+ if(l.status==="DIFFERENCE")return <div><Pick id={"lr-"+String(l.id)} label={c.w("resolutionKind")} value={res} set={setRes} options={["DENIAL_APPEAL","PARTIAL_ACCEPTED","PAYER_ERROR","POSTED"]}/>
+  <Text id={"lo-"+String(l.id)} label={c.w("ownerRecord")} value={ref} set={setRef}/>
+  <Decide c={c} path={path+"/proposal"} version={l.version} after={after} buttons={[{label:c.w("propose"),body:{resolution:res,ownerRecordRef:ref}}]}/></div>;
+ if(l.status==="PROPOSED")return <Decide c={c} path={path+"/decision"} version={l.version} after={after} buttons={[{label:c.w("approve"),body:{approve:true}},{label:c.w("returnIt"),body:{approve:false},danger:true}]}/>;
+ return null;
+}
+
+// ---- FIN-F-P11
+function CostCentres({c}:{c:Ctx}){
+ const {r,reload}=useData<{items:Row[]}>("fin/cost-centres");
+ const [f,setF]=useState<Record<string,string>>({});const cmd=useCommand(c,reload);
+ return <>
+  <div className={`${styles.banner} ${styles.bannerWarn}`} role="status">{c.lang==="fr"?"Aucune base de répartition n'est livrée. Chaque instantané nomme la sienne et son approbation financière (étape G4 ouverte).":"No allocation basis is shipped. Each snapshot names its own and its finance approval (gate G4 open)."}</div>
+  <section className={styles.panel}><h2>{c.w("costCentres")}</h2><Loaded c={c} r={r} reload={reload}>{d=>d.items.length?<>{d.items.map(x=><div key={String(x.id)} className={styles.panel}>
+   <h3>{String(x.code)} · {c.lang==="fr"?String(x.labelFr):String(x.labelEn)}</h3>
+   <Table c={c} rows={(x.snapshots as Row[])??[]} cols={[["periodStart","From","Du"],["periodEnd","To","Au"],["revision","Revision","Révision"],["directMinor","Direct","Direct"],["allocatedMinor","Allocated","Réparti"],["currency","Currency","Devise"],["allocationBasis","Basis","Base"],["financeApprovalRef","Approval","Approbation"],["status","Status","Statut"]]}
+    action={s=>s.status==="DRAFT"?<Decide c={c} path={`fin/cost-snapshots/${s.id}/decision`} version={s.version} after={reload} buttons={[{label:c.w("approve"),body:{approve:true}},{label:c.w("reject"),body:{approve:false},danger:true}]}/>:null}/>
+   <Snapshot c={c} centre={String(x.id)} after={reload}/></div>)}</>:<div className={styles.state} role="status"><h3>{c.w("empty")}</h3></div>}</Loaded></section>
+  <section className={styles.panel}><h2>{c.w("newDraft")}</h2><div className={styles.formGrid}>
+   <Text id="cc-code" label={c.w("code")} value={f.code??""} set={v=>setF({...f,code:v})}/>
+   <Text id="cc-en" label={c.w("labelEn")} value={f.en??""} set={v=>setF({...f,en:v})}/>
+   <Text id="cc-fr" label={c.w("labelFr")} value={f.fr??""} set={v=>setF({...f,fr:v})}/>
+   <Text id="cc-reason" label={c.w("reason")} value={f.reason??""} set={v=>setF({...f,reason:v})} area/></div>
+   <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy} onClick={()=>void cmd.run("fin/cost-centres",{code:f.code,labelEn:f.en,labelFr:f.fr,reason:f.reason})}>{c.w("save")}</button></div>{cmd.view}</section></>;
+}
+function Snapshot({c,centre,after}:{c:Ctx;centre:string;after:()=>void}){
+ const [f,setF]=useState<Record<string,string>>({});const cmd=useCommand(c,after);
+ const field=(k:string,label:string,type="text")=><Text key={k} id={"sn-"+k+centre} label={c.w(label)} value={f[k]??""} set={v=>setF({...f,[k]:v})} type={type} area={k==="sources"||k==="reason"}/>;
+ return <details><summary>{c.w("newDraft")}</summary><div className={styles.formGrid}>
+  {field("start","periodStart","date")}{field("end","periodEnd","date")}{field("cur","currency")}{field("direct","direct","number")}{field("allocated","allocated","number")}
+  {field("basis","basis")}{field("approval","financeApproval")}{field("sources","sources")}{field("reason","reason")}</div>
+  <div className={styles.actions}><button type="button" className={styles.btn} disabled={cmd.busy} onClick={()=>void cmd.run("fin/cost-snapshots",{costCentreId:centre,periodStart:f.start,periodEnd:f.end,currency:f.cur,
+   directMinor:Number(f.direct),allocatedMinor:Number(f.allocated),allocationBasis:f.basis,financeApprovalRef:f.approval,sourceRefs:lines(f.sources??""),reason:f.reason})}>{c.w("save")}</button></div>{cmd.view}</details>;
+}
+
+const BODY:Record<FinSlug,(p:{c:Ctx})=>ReactNode>={
+ dashboard:({c})=><><OwnerScreens c={c} ids={["M28-S03","M19-S01","M20-S05"]}/><Exceptions c={c}/></>,
+ "charge-capture":({c})=><OwnerScreens c={c} ids={["M19-S02"]}/>,
+ "cost-estimate":({c})=><><OwnerScreens c={c} ids={["M19-S03","M20-S01"]}/><p className={styles.hint}><a className={styles.link} href="/workforce/programmes/uhc/subsidy">UHC-F-P09</a></p></>,
+ invoice:({c})=><OwnerScreens c={c} ids={["M19-S03"]}/>,
+ cashier:({c})=><><OwnerScreens c={c} ids={["M19-S04","M19-S05"]}/><Unavailable c={c} en="Live mobile money and real payment exchange stay off until gate G4 is closed by its owner." fr="L'argent mobile réel et l'échange de paiements réels restent désactivés jusqu'à la clôture de l'étape G4 par son responsable."/></>,
+ claims:({c})=><><OwnerScreens c={c} ids={["M20-S04"]}/><ClaimMessages c={c}/></>,
+ "claim-detail":({c})=><><OwnerScreens c={c} ids={["M20-S05","M20-S06"]}/><ClaimDecisions c={c}/></>,
+ receivables:({c})=><><OwnerScreens c={c} ids={["M19-S01"]}/><Unavailable c={c} en="Payer ageing is not read on this page yet: no ageing query of M19 is connected. Use the billing account." fr="L'ancienneté des créances des payeurs n'est pas encore lue sur cette page : aucune requête d'ancienneté de M19 n'est connectée. Utilisez le compte de facturation."/></>,
+ remittance:({c})=><><OwnerScreens c={c} ids={["M20-S06","M19-S04"]}/><Remittance c={c}/></>,
+ refunds:({c})=><><OwnerScreens c={c} ids={["M19-S06"]}/><p className={styles.hint}><a className={styles.link} href="/workforce/programmes/uhc/consumption">UHC-F-P08</a></p></>,
+ "cost-centres":CostCentres,
+ "cash-close":({c})=><><OwnerScreens c={c} ids={["M19-S07"]}/><Unavailable c={c} en="A monthly financial close has no owner module yet. Cash sessions are reconciled in M19-S07." fr="La clôture financière mensuelle n'a pas encore de module responsable. Les sessions de caisse se rapprochent dans M19-S07."/></>,
+ report:({c})=><><CodeLists c={c} programme="FIN" purpose="SHA_CROSSWALK" pairs/><Unavailable c={c} en="The financing and expenditure report needs approved definitions and an expenditure feed from M19; neither exists yet, so no report is produced." fr="Le rapport de financement et de dépenses demande des définitions approuvées et un flux de dépenses de M19 ; aucun n'existe encore, donc aucun rapport n'est produit."/></>
+};
+export function FinanceWorkspace({slug}:{slug:FinSlug}){
+ return <Frame pages={FIN_PAGES} base="/workforce/programmes/fin/" slug={slug} eyebrow="finEyebrow" nav="finNav" Body={BODY[slug]}/>;
+}

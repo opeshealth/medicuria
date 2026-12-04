@@ -20,6 +20,7 @@ const routes = {
   "fleet-api-synthetic.test": { host: "cell-lifecycle-core", port: 8100 },
   "integrations-api-synthetic.test": { host: "integration-management-core", port: 8135 },
   "offline-api-synthetic.test": { host: "offline-sync-core", port: 8099 },
+  "programmes-api-synthetic.test": { host: "programmes-core", port: 8137 },
   "reliability-api-synthetic.test": { host: "reliability-core", port: 8101 },
   "pharmacy-api-synthetic.test": { host: "pharmacy-core", port: 8104 },
   "insurance-api-synthetic.test": { host: "insurance-core", port: 8120 },

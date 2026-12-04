@@ -31,6 +31,7 @@ SERVICES = {
     'pharmacy-core': ('V007', 'medicuria_pharmacy', 'org.medicuria.pharmacy', True),
     'portal-core': ('V116', 'medicuria_portal', 'org.medicuria.portal', True),
     'privacy-core': ('V005', 'medicuria_privacy', 'org.medicuria.privacy', True),
+    'programmes-core': ('V002', 'medicuria_programmes', 'org.medicuria.programmes', True),
     'referrals-core': ('V005', 'medicuria_referral', 'org.medicuria.referrals', True),
     'scheduling-core': ('V012', 'medicuria_schedule', 'org.medicuria.scheduling', True),
     'specialty-core': ('V103', 'medicuria_specialty', 'org.medicuria.specialty', True),

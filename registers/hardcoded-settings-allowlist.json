@@ -674,7 +674,23 @@
    "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
   },
   {
+   "file": "services/clinical-core/src/main/java/org/medicuria/laboratory/LabProgrammeRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofMinutes(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
    "file": "services/clinical-core/src/main/java/org/medicuria/laboratory/LabNotificationRelay.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/laboratory/LabProgrammeRelay.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
    "count": 1,
@@ -1237,7 +1253,7 @@
    "file": "services/clinical-core/src/main/java/org/medicuria/testdeployment/SyntheticTestCompositionRoot.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
-   "count": 2,
+   "count": 3,
    "category": "security_ceiling",
    "reason": "Lifetime, freshness or clock-skew limit of a token, grant, approval or identity proof."
   },

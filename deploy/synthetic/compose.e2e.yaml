@@ -132,7 +132,7 @@ services:
       net.ipv4.ip_unprivileged_port_start: "0"
     networks:
       backend:
-        aliases: [clinical-cell.synthetic.internal, privacy-api-synthetic.test, "${MEDICURIA_SYNTHETIC_WEB_HOST:-web-synthetic.test}", clinical-api-synthetic.test, scheduling-api-synthetic.test, ops-api-synthetic.test, hr-api-synthetic.test, nutrition-api-synthetic.test, analytics-api-synthetic.test, audit-api-synthetic.test, content-api-synthetic.test, fleet-api-synthetic.test, integrations-api-synthetic.test, offline-api-synthetic.test, reliability-api-synthetic.test, pharmacy-api-synthetic.test, insurance-api-synthetic.test, specialty-api-synthetic.test, referrals-api-synthetic.test, portal-api-synthetic.test]
+        aliases: [clinical-cell.synthetic.internal, privacy-api-synthetic.test, "${MEDICURIA_SYNTHETIC_WEB_HOST:-web-synthetic.test}", clinical-api-synthetic.test, programmes-api-synthetic.test, scheduling-api-synthetic.test, ops-api-synthetic.test, hr-api-synthetic.test, nutrition-api-synthetic.test, analytics-api-synthetic.test, audit-api-synthetic.test, content-api-synthetic.test, fleet-api-synthetic.test, integrations-api-synthetic.test, offline-api-synthetic.test, reliability-api-synthetic.test, pharmacy-api-synthetic.test, insurance-api-synthetic.test, specialty-api-synthetic.test, referrals-api-synthetic.test, portal-api-synthetic.test]
       edge: {}
     read_only: true
     security_opt: ["no-new-privileges:true"]
@@ -250,6 +250,8 @@ services:
       MEDICURIA_INTEGRATION_MANAGEMENT_OIDC_AUDIENCE: medicuria-synthetic-integration
       MEDICURIA_OFFLINE_API_ORIGIN: https://offline-api-synthetic.test:8443
       MEDICURIA_OFFLINE_OIDC_AUDIENCE: medicuria-synthetic-offline
+      MEDICURIA_PROGRAMMES_API_ORIGIN: https://programmes-api-synthetic.test:8443
+      MEDICURIA_PROGRAMMES_OIDC_AUDIENCE: medicuria-synthetic-programmes
       MEDICURIA_RELIABILITY_API_ORIGIN: https://reliability-api-synthetic.test:8443
       MEDICURIA_RELIABILITY_OIDC_AUDIENCE: medicuria-synthetic-reliability
       MEDICURIA_PHARMACY_API_ORIGIN: https://pharmacy-api-synthetic.test:8443

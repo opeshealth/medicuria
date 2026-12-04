@@ -218,6 +218,7 @@ const router=useRouter();
       return <Link key={group.id} className={styles.areaLink} href={destination} onClick={event=>navigateIntent(event,destination)} aria-current={active?"page":undefined}><Icon size={22} aria-hidden="true"/><span>{group[lang]}</span></Link>;
      })}
      {workAreas.length===0&&<p className={styles.navHint}>{t.noAreas}</p>}
+     {workAreas.length>0&&<Link className={styles.areaLink} href="/workforce/programmes/exchange/connection" onClick={event=>navigateIntent(event,"/workforce/programmes/exchange/connection")} aria-current={pathname.startsWith("/workforce/programmes")?"page":undefined}><LayoutGrid size={22} aria-hidden="true"/><span>{lang==="fr"?"Programmes de santé":"Health programmes"}</span></Link>}
     </nav>
    </aside>
    <div className={styles.content}>

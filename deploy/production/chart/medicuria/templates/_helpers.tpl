@@ -12,6 +12,7 @@ insurance-core: {prefix: INSURANCE, port: 8120, db: insurance, role: medicuria_i
 integration-management-core: {prefix: INTEGRATION_MANAGEMENT, port: 8135, db: integration, role: medicuria_integration_runtime}
 nutrition-core: {prefix: NUTRITION, port: 8095, db: nutrition, role: medicuria_nutrition_runtime, zone: true, governed: {MEDICURIA_NUTRITION_ALLERGY_MAX_AGE_HOURS: allergyMaxAgeHours, MEDICURIA_NUTRITION_MEAL_WINDOW_MINUTES: mealWindowMinutes}}
 offline-sync-core: {prefix: OFFLINE, port: 8099, db: offline, role: medicuria_offline_runtime}
+programmes-core: {prefix: PROGRAMMES, port: 8137, db: programmes, role: medicuria_programmes_runtime, zone: false}
 operations-core: {prefix: OPS, port: 8094, db: operations, role: medicuria_operations_runtime, gates: [M14, M15, M19, M36]}
 pharmacy-core: {prefix: PHARMACY, port: 8096, db: pharmacy, role: medicuria_pharmacy_runtime, zone: true, gates: [M13]}
 portal-core: {prefix: PORTAL, port: 8118, db: portal, role: medicuria_portal_runtime, gates: [M18]}

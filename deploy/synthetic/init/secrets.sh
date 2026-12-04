@@ -51,7 +51,7 @@ keytool -genkeypair -alias edge -keyalg RSA -keysize 2048 -validity 7 -dname "CN
   -keystore "$OUT/tls-edge/tls.p12" -storetype PKCS12 -storepass "$EDGE_PASS" 2>/dev/null
 keytool -certreq -alias edge -keystore "$OUT/tls-edge/tls.p12" -storepass "$EDGE_PASS" 2>/dev/null | \
   keytool -gencert -alias ca -keystore "$TMP/ca.p12" -storepass "$CA_PASS" -validity 7 -rfc \
-    -ext san=dns:clinical-cell.synthetic.internal,dns:privacy-api-synthetic.test,dns:$WEB_HOST,dns:clinical-api-synthetic.test,dns:scheduling-api-synthetic.test,dns:ops-api-synthetic.test,dns:hr-api-synthetic.test,dns:nutrition-api-synthetic.test,dns:analytics-api-synthetic.test,dns:audit-api-synthetic.test,dns:content-api-synthetic.test,dns:fleet-api-synthetic.test,dns:integrations-api-synthetic.test,dns:offline-api-synthetic.test,dns:reliability-api-synthetic.test,dns:pharmacy-api-synthetic.test,dns:insurance-api-synthetic.test,dns:specialty-api-synthetic.test,dns:referrals-api-synthetic.test,dns:portal-api-synthetic.test -ext eku=serverAuth -outfile "$TMP/edge.pem" 2>/dev/null
+    -ext san=dns:clinical-cell.synthetic.internal,dns:privacy-api-synthetic.test,dns:$WEB_HOST,dns:clinical-api-synthetic.test,dns:programmes-api-synthetic.test,dns:scheduling-api-synthetic.test,dns:ops-api-synthetic.test,dns:hr-api-synthetic.test,dns:nutrition-api-synthetic.test,dns:analytics-api-synthetic.test,dns:audit-api-synthetic.test,dns:content-api-synthetic.test,dns:fleet-api-synthetic.test,dns:integrations-api-synthetic.test,dns:offline-api-synthetic.test,dns:reliability-api-synthetic.test,dns:pharmacy-api-synthetic.test,dns:insurance-api-synthetic.test,dns:specialty-api-synthetic.test,dns:referrals-api-synthetic.test,dns:portal-api-synthetic.test -ext eku=serverAuth -outfile "$TMP/edge.pem" 2>/dev/null
 keytool -importcert -noprompt -alias ca -file "$TMP/ca.pem" -keystore "$OUT/tls-edge/tls.p12" -storepass "$EDGE_PASS" 2>/dev/null
 keytool -importcert -noprompt -alias edge -file "$TMP/edge.pem" -keystore "$OUT/tls-edge/tls.p12" -storepass "$EDGE_PASS" 2>/dev/null
 printf '%s' "$EDGE_PASS" > "$OUT/tls-edge/tls.pass"
@@ -89,6 +89,7 @@ insurance-core|INSURANCE|insurance_synthetic_test|medicuria_insurance_runtime
 integration-management-core|INTEGRATION_MANAGEMENT|integration_synthetic_test|medicuria_integration_runtime
 nutrition-core|NUTRITION|nutrition_synthetic_test|medicuria_nutrition_runtime
 offline-sync-core|OFFLINE|offline_synthetic_test|medicuria_offline_runtime
+programmes-core|PROGRAMMES|programmes_synthetic_test|medicuria_programmes_runtime
 operations-core|OPS|operations_synthetic_test|medicuria_operations_runtime
 pharmacy-core|PHARMACY|pharmacy_synthetic_test|medicuria_pharmacy_runtime
 portal-core|PORTAL|portal_synthetic_test|medicuria_portal_runtime

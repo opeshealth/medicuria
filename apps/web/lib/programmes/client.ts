@@ -1,0 +1,19 @@
+export type Failure={ok:false;status:number;code:string;details:string[]};
+export type Result<T>={ok:true;status:number;data:T}|Failure;
+function csrf(){
+ if(typeof document==="undefined")return "";
+ const c=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
+ return c?decodeURIComponent(c.slice("__Host-synq_ops_csrf=".length)):"";
+}
+/** Expected failures are returned, not thrown. The caller keeps one key for each form so a repeat after a lost answer is the same command. */
+export async function call<T>(method:"GET"|"POST",path:string,body?:object,key?:string):Promise<Result<T>>{
+ if(typeof navigator!=="undefined"&&navigator.onLine===false)return {ok:false,status:0,code:"offline",details:[]};
+ try{
+  const r=await fetch("/api/programmes/proxy/"+path,{method,cache:"no-store",credentials:"same-origin",
+   headers:method==="POST"?{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key??crypto.randomUUID(),"x-synq-ops-csrf":csrf()}:{Accept:"application/json"},
+   body:method==="POST"?JSON.stringify(body??{}):undefined});
+  const data=await r.json() as {error?:unknown;details?:unknown};
+  if(r.ok)return {ok:true,status:r.status,data:data as T};
+  return {ok:false,status:r.status,code:typeof data?.error==="string"?data.error:"request_failed",details:Array.isArray(data?.details)?data.details.map(String):[]};
+ }catch{return {ok:false,status:0,code:"programmes_unavailable",details:[]};}
+}

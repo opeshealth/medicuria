@@ -1,0 +1,48 @@
+package org.medicuria.programmes;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.*;
+import java.util.*;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.medicuria.programmes.Domain.*;
+import tools.jackson.databind.json.JsonMapper;
+
+class DomainRulesTest {
+ static String code(Runnable r){try{r.run();return "NO_ERROR";}catch(Violation v){return v.code();}}
+ @Test void canonicalFormIsStableAndRefusesDecimals(){
+  assertEquals("{\"a\":[1,\"x\\\"\",null,true],\"b\":{\"c\":\"\\u000a\"}}",Domain.canonical(Map.of("b",Map.of("c","\n"),"a",Arrays.asList(1,"x\"",null,true))));
+  assertEquals("invalid_payload",code(()->Domain.canonical(Map.of("a",1.5))));
+ }
+ @Test void everyDatasetHasAnOhnEventNameAndOnlyInboundDatasetsHaveAnOwner(){
+  assertEquals(15,Domain.DATASETS.size());
+  for(Dataset d:Domain.DATASETS.values()){
+   assertTrue(d.code().matches("[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+"),d.code());
+   assertEquals(d.outbound(),d.inboxPermission()==null);
+   assertTrue(Collections.disjoint(d.required(),d.optional()));
+  }
+ }
+ @Test void payloadKeysAreExactlyTheMinimumContract(){
+  Dataset d=Domain.dataset("coverage.reservation.changed.v1");
+  Map<String,Object> p=new HashMap<>();for(String f:d.required())p.put(f,"x");
+  d.check(p);p.put("chart_note","x");assertEquals("invalid_payload",code(()->d.check(p)));p.remove("chart_note");p.remove("state");assertEquals("invalid_payload",code(()->d.check(p)));
+ }
+ @Test void backoffGrowsToTheCeiling(){
+  assertEquals(30,Domain.backoffSeconds(1,30,3600,0));assertEquals(120,Domain.backoffSeconds(3,30,3600,0));assertEquals(3600,Domain.backoffSeconds(99,30,3600,0));assertEquals(2880,Domain.backoffSeconds(99,30,3600,1));
+ }
+ @Test void addressesThatCouldReachInternalServicesAreRefused(@TempDir Path dir){
+  var c=new OhnClient(new SecretStore(dir.toString()),JsonMapper.builder().build(),Clock.systemUTC());
+  for(String u:List.of("http://ohn.example.org/api","https://user:pw@ohn.example.org","https://ohn.example.org/?a=1","https://ohn.example.org/#x","https://localhost/x","ftp://ohn.example.org","not a uri"))assertEquals("invalid_endpoint",code(()->c.address(u,true)),u);
+  for(String u:List.of("https://127.0.0.1/x","https://169.254.169.254/latest","https://[::1]/","https://0.0.0.0/"))assertEquals("endpoint_not_allowed",code(()->c.address(u,true)),u);
+  for(String u:List.of("https://10.0.0.8/x","https://192.168.1.4/x","https://100.64.0.1/x","https://[fd00::1]/x")){assertEquals("endpoint_not_allowed",code(()->c.address(u,false)),u);assertEquals("NO_ERROR",code(()->c.address(u,true)),u);}
+  assertEquals("NO_ERROR",code(()->c.address("https://ohn.example.org/api/ohn/v1",false)));
+ }
+ @Test void oneFacilityCannotNameTheSecretOfAnother(@TempDir Path dir)throws Exception{
+  UUID a=UUID.randomUUID(),b=UUID.randomUUID();Files.writeString(dir.resolve(a+".client"),"synthetic");
+  var s=new SecretStore(dir.toString());
+  assertTrue(s.isSet(a,"client"));assertFalse(s.isSet(b,"client"));assertEquals("secret_not_set",code(()->s.text(b,"client")));assertEquals("secret_not_set",code(()->s.text(b,"../"+a+".client")));
+ }
+}

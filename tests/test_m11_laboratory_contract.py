@@ -37,7 +37,7 @@ class Parity(unittest.TestCase):
         got = {(m.upper(), p.replace("/api/v1/clinical/lab", "")) for p, m, _ in ops()}
         want = {(m, gen.final_template(p)) for m, p, _, _ in gen.routes()}
         self.assertEqual(got, want)
-        self.assertEqual(len(got), 29)
+        self.assertEqual(len(got), 30)
 
     def test_every_request_member_is_a_closed_json_member_read_by_the_handler(self):
         for path, method, op in ops():
@@ -116,10 +116,12 @@ class NoClinicalContent(unittest.TestCase):
         code = re.sub(r"//[^\n]*|/\*.*?\*/", "", ALL_JAVA, flags=re.S)
         for word in ("mmol", "mg/dL", "g/L", "mEq", "potassium", "glucose", "haemoglobin", "hemoglobin", "creatinine", "sodium", "LOINC", "10*3/uL"):
             self.assertNotIn(word.lower(), code.lower(), word)
-        # LabNotificationRelay holds only outbox delivery lease and retry delays, not a clinical timer.
-        relay = re.sub(r"//[^\n]*|/\*.*?\*/", "", SERVICES["LabNotificationRelay"], flags=re.S)
-        self.assertIn(relay, code)
-        timed = code.replace(relay, "")
+        # LabNotificationRelay and LabProgrammeRelay hold only outbox delivery lease and retry delays, not a clinical timer.
+        timed = code
+        for name in ("LabNotificationRelay", "LabProgrammeRelay"):
+            relay = re.sub(r"//[^\n]*|/\*.*?\*/", "", SERVICES[name], flags=re.S)
+            self.assertIn(relay, code)
+            timed = timed.replace(relay, "")
         self.assertNotRegex(timed, r"(?i)plusSeconds\(\s*\d|ofMinutes\(|ofHours\(|ofSeconds\(", "no built-in timer or timeout")
         self.assertNotRegex(code, r"(?i)(critical|reference|normal)\w*\s*=\s*-?\d", "no built-in thresholds")
 

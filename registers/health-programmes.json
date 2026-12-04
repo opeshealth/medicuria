@@ -1,0 +1,2959 @@
+{
+ "schema": "medicuria.health-programmes.v1",
+ "specification": "OPES-MEDICURIA-OHN-NHP-003 v2.0",
+ "note": "Programme pages are an addition. They are not canonical screens. Nothing here is approved for clinical, financial or legal use.",
+ "gates": {
+  "G1": "open",
+  "G2": "open",
+  "G3": "open",
+  "G4": "open",
+  "G5": "open",
+  "G6": "open",
+  "G7": "open",
+  "G8": "open"
+ },
+ "pages": [
+  {
+   "id": "MAL-F-P01",
+   "domain": "MAL",
+   "name": "Malaria ward and facility overview",
+   "record": "MalariaProjection",
+   "mode": "query",
+   "roles": [
+    "CL",
+    "SO",
+    "PO"
+   ],
+   "specRoute": "/app/programmes/mal/facility/dashboard",
+   "route": "/workforce/programmes/mal/dashboard",
+   "disposition": "NEW",
+   "owners": [
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    },
+    {
+     "module": "M28",
+     "service": "analytics-core",
+     "evidence": "contracts/openapi/medicuria-m28-analytics-v1.yaml"
+    }
+   ],
+   "existingScreens": [],
+   "apis": [
+    "GET /api/v1/programmes/mal/overview"
+   ],
+   "events": [],
+   "tables": [
+    "medicuria_programmes.sur_cases",
+    "medicuria_programmes.sur_signals",
+    "medicuria_programmes.care_links",
+    "medicuria_programmes.episode_outcomes",
+    "medicuria_programmes.code_lists"
+   ],
+   "missing": "Counts of the case kernel and completeness are built. Programme indicators wait for G2-approved definitions and the M28 projection (analytics-core), which is not built: the page shows that instead of a number.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "MAL-F-P02",
+   "domain": "MAL",
+   "name": "Fever screening and risk assessment",
+   "record": "MalariaAssessment",
+   "mode": "command",
+   "roles": [
+    "NU",
+    "CL"
+   ],
+   "specRoute": "/app/programmes/mal/facility/screening",
+   "route": "/workforce/programmes/mal/screening",
+   "disposition": "EXTEND",
+   "owners": [
+    {
+     "module": "M03",
+     "service": "clinical-core",
+     "evidence": "contracts/openapi/medicuria-m03-triage-restricted-v1.yaml"
+    },
+    {
+     "module": "M05",
+     "service": "clinical-core",
+     "evidence": "contracts/openapi/medicuria-m05-diagnoses-v1.json"
+    }
+   ],
+   "existingScreens": [
+    "M03-S03"
+   ],
+   "apis": [
+    "/api/v1/triage/patients/{patientId}/cases/{caseId}/intake",
+    "GET /api/v1/programmes/mal/links",
+    "POST /api/v1/programmes/mal/links"
+   ],
+   "events": [],
+   "tables": [
+    "medicuria_triage_cases_quarantine",
+    "medicuria_programmes.care_links"
+   ],
+   "missing": "Links to the M03 triage case and the M05 diagnosis are built (references only). No fever screening rule pack is approved (G2); the reference is not checked against M03/M05 by a service call.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "MAL-F-P03",
+   "domain": "MAL",
+   "name": "Malaria test ordering",
+   "record": "DiagnosticOrder",
+   "mode": "command",
+   "roles": [
+    "CL"
+   ],
+   "specRoute": "/app/programmes/mal/facility/orders",
+   "route": "/workforce/programmes/mal/orders",
+   "disposition": "REUSE",
+   "owners": [
+    {
+     "module": "M11",
+     "service": "clinical-core",
+     "evidence": "contracts/openapi/medicuria-m11-laboratory-v1.json"
+    }
+   ],
+   "existingScreens": [
+    "M11-S01",
+    "M11-S02"
+   ],
+   "apis": [
+    "POST /api/v1/clinical/lab/orders",
+    "GET /api/v1/programmes/code-lists",
+    "POST /api/v1/programmes/code-lists",
+    "POST /api/v1/programmes/mal/links"
+   ],
+   "events": [
+    "lab.order.requested"
+   ],
+   "tables": [
+    "lab_orders",
+    "lab_order_items",
+    "medicuria_programmes.code_lists",
+    "medicuria_programmes.care_links"
+   ],
+   "missing": "Approved malaria test list (two people) and order links are built; ordering stays on M11-S02. The list ships empty. Order existence is not checked against M11 by a service call.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "MAL-F-P04",
+   "domain": "MAL",
+   "name": "Malaria laboratory verification",
+   "record": "DiagnosticEvidence",
+   "mode": "command",
+   "roles": [
+    "LA"
+   ],
+   "specRoute": "/app/programmes/mal/facility/results",
+   "route": "/workforce/programmes/mal/results",
+   "disposition": "REUSE",
+   "owners": [
+    {
+     "module": "M11",
+     "service": "clinical-core",
+     "evidence": "contracts/openapi/medicuria-m11-laboratory-v1.json"
+    }
+   ],
+   "existingScreens": [
+    "M11-S07",
+    "M11-S09"
+   ],
+   "apis": [
+    "POST /api/v1/clinical/lab/results/{id}/verifications",
+    "POST /api/v1/clinical/lab/results/{id}/amendments",
+    "POST /api/v1/programmes/mal/lab-evidence",
+    "GET /api/v1/programmes/mal/links"
+   ],
+   "events": [
+    "lab.result.verified",
+    "lab.result.amended"
+   ],
+   "tables": [
+    "lab_results",
+    "lab_result_verifications",
+    "medicuria_programmes.care_links",
+    "medicuria_programmes.outbox_messages"
+   ],
+   "missing": "Relay endpoint and minimum diagnostic dataset to the outbox are built. The M11 relay that calls it is not built in M11 yet; until it is, nothing arrives.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "MAL-F-P05",
+   "domain": "MAL",
+   "name": "Malaria case/episode register",
+   "record": "MalariaEpisode",
+   "mode": "query",
+   "roles": [
+    "CL",
+    "SO"
+   ],
+   "specRoute": "/app/programmes/mal/facility/cases",
+   "route": "/workforce/programmes/mal/cases",
+   "disposition": "NEW",
+   "owners": [
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    },
+    {
+     "module": "M11",
+     "service": "clinical-core",
+     "evidence": "contracts/openapi/medicuria-m11-laboratory-v1.json"
+    },
+    {
+     "module": "M05",
+     "service": "clinical-core",
+     "evidence": "contracts/openapi/medicuria-m05-diagnoses-v1.json"
+    }
+   ],
+   "existingScreens": [],
+   "apis": [
+    "GET /api/v1/clinical/encounters/{encounterId}/diagnoses",
+    "GET /api/v1/programmes/sur/cases",
+    "GET /api/v1/programmes/sur/cases/{id}"
+   ],
+   "events": [
+    "lab.result.verified",
+    "diagnosis.recorded"
+   ],
+   "tables": [
+    "encounter_diagnoses",
+    "medicuria_programmes.sur_cases"
+   ],
+   "missing": "Built as a read-only view over the SUR case kernel (programme MAL). Missing: the M11 and M05 relays and an approved malaria condition (G2).",
+   "status": "built-unverified"
+  },
+  {
+   "id": "MAL-F-P06",
+   "domain": "MAL",
+   "name": "Malaria case classification and correction",
+   "record": "MalariaEpisode",
+   "mode": "command",
+   "roles": [
+    "CL",
+    "SO"
+   ],
+   "specRoute": "/app/programmes/mal/facility/case-review",
+   "route": "/workforce/programmes/mal/case-review",
+   "disposition": "NEW",
+   "owners": [
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    },
+    {
+     "module": "M11",
+     "service": "clinical-core",
+     "evidence": "contracts/openapi/medicuria-m11-laboratory-v1.json"
+    },
+    {
+     "module": "M05",
+     "service": "clinical-core",
+     "evidence": "contracts/openapi/medicuria-m05-diagnoses-v1.json"
+    }
+   ],
+   "existingScreens": [],
+   "apis": [
+    "POST /api/v1/programmes/sur/cases/{id}/revision"
+   ],
+   "events": [
+    "lab.result.amended",
+    "diagnosis.superseded"
+   ],
+   "tables": [
+    "medicuria_programmes.sur_case_revisions"
+   ],
+   "missing": "Built over the SUR case kernel: classification, correction and retraction with history. Missing: the approved malaria rule pack (G2) and the M11 amendment relay.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "MAL-F-P07",
+   "domain": "MAL",
+   "name": "Treatment and care plan",
+   "record": "MalariaCareLink",
+   "mode": "command",
+   "roles": [
+    "CL",
+    "PH"
+   ],
+   "specRoute": "/app/programmes/mal/facility/care",
+   "route": "/workforce/programmes/mal/care",
+   "disposition": "REUSE",
+   "owners": [
+    {
+     "module": "M08",
+     "service": "clinical-core",
+     "evidence": "contracts/openapi/medicuria-m08-medication-v1.json"
+    },
+    {
+     "module": "M09",
+     "service": "clinical-core",
+     "evidence": "contracts/openapi/medicuria-m09-medication-administration-v1.json"
+    },
+    {
+     "module": "M13",
+     "service": "pharmacy-core",
+     "evidence": "contracts/openapi/medicuria-m13-pharmacy-v1.json"
+    }
+   ],
+   "existingScreens": [
+    "M08-S01",
+    "M09-S01",
+    "M13-S01"
+   ],
+   "apis": [
+    "GET /api/v1/medication/patients/{patientId}/orders",
+    "GET /api/v1/pharmacy/orders/{order}/dispenses",
+    "GET /api/v1/programmes/mal/links",
+    "POST /api/v1/programmes/mal/links",
+    "POST /api/v1/programmes/mal/links/{id}/withdraw"
+   ],
+   "events": [
+    "medication.order.changed",
+    "medication.dose.issued"
+   ],
+   "tables": [
+    "medicuria_pharmacy.dispenses",
+    "medicuria_programmes.care_links"
+   ],
+   "missing": "References to M08, M09 and M13 records are built. No regimen or dose is shipped; references are not checked against the owners by a service call.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "MAL-F-P08",
+   "domain": "MAL",
+   "name": "Severe case admission and transfer",
+   "record": "MalariaCareLink",
+   "mode": "command",
+   "roles": [
+    "CL",
+    "NU"
+   ],
+   "specRoute": "/app/programmes/mal/facility/admission",
+   "route": "/workforce/programmes/mal/admission",
+   "disposition": "REUSE",
+   "owners": [
+    {
+     "module": "M04",
+     "service": "clinical-core",
+     "evidence": "contracts/openapi/medicuria-m04-adt-workflow-v1.json"
+    },
+    {
+     "module": "M16",
+     "service": "referrals-core",
+     "evidence": "contracts/openapi/medicuria-m16-referrals-v1.yaml"
+    }
+   ],
+   "existingScreens": [
+    "M04-S03",
+    "M16-S01"
+   ],
+   "apis": [
+    "GET /api/v1/clinical/adt/encounters/{encounterId}/outcome",
+    "POST /api/v1/referrals",
+    "GET /api/v1/programmes/mal/links",
+    "POST /api/v1/programmes/mal/links"
+   ],
+   "events": [
+    "encounter.transfer.accept"
+   ],
+   "tables": [
+    "medicuria_programmes.care_links"
+   ],
+   "missing": "References to M04 admission or discharge and M16 referral are built; not checked against the owners by a service call.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "MAL-F-P09",
+   "domain": "MAL",
+   "name": "Outcome and follow-up",
+   "record": "MalariaEpisode",
+   "mode": "command",
+   "roles": [
+    "CL",
+    "NU"
+   ],
+   "specRoute": "/app/programmes/mal/facility/outcomes",
+   "route": "/workforce/programmes/mal/outcomes",
+   "disposition": "EXTEND",
+   "owners": [
+    {
+     "module": "M04",
+     "service": "clinical-core",
+     "evidence": "contracts/openapi/medicuria-m04-adt-workflow-v1.json"
+    },
+    {
+     "module": "M05",
+     "service": "clinical-core",
+     "evidence": "contracts/openapi/medicuria-m05-diagnoses-v1.json"
+    },
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    }
+   ],
+   "existingScreens": [
+    "M04-S07",
+    "M05-S03"
+   ],
+   "apis": [
+    "POST /api/v1/clinical/adt/encounters/{encounterId}/outcome",
+    "GET /api/v1/programmes/mal/cases/{id}/outcomes",
+    "POST /api/v1/programmes/mal/cases/{id}/outcomes",
+    "POST /api/v1/programmes/mal/outcomes/{id}/review"
+   ],
+   "events": [],
+   "tables": [
+    "medicuria_programmes.episode_outcomes"
+   ],
+   "missing": "Outcome revisions with two-person attribution review and correction of a notified case are built. The outcome values are an engineering list pending G2 review.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "MAL-F-P10",
+   "domain": "MAL",
+   "name": "Malaria in pregnancy and prevention",
+   "record": "InterventionDelivery",
+   "mode": "command",
+   "roles": [
+    "MW",
+    "CL"
+   ],
+   "specRoute": "/app/programmes/mal/facility/maternal",
+   "route": "/workforce/programmes/mal/maternal",
+   "disposition": "EXTEND",
+   "owners": [
+    {
+     "module": "M17",
+     "service": "specialty-core",
+     "evidence": "services/specialty-core/src/main/java/org/medicuria/specialty/SpecialtyApi.java"
+    },
+    {
+     "module": "M09",
+     "service": "clinical-core",
+     "evidence": "contracts/openapi/medicuria-m09-medication-administration-v1.json"
+    }
+   ],
+   "existingScreens": [
+    "M17-P01-S03"
+   ],
+   "apis": [
+    "POST /api/v1/specialty/episodes/{id}/followups",
+    "GET /api/v1/programmes/mal/interventions",
+    "POST /api/v1/programmes/mal/interventions",
+    "POST /api/v1/programmes/mal/interventions/{id}/void"
+   ],
+   "events": [],
+   "tables": [
+    "medicuria_programmes.interventions",
+    "medicuria_programmes.code_lists",
+    "medicuria_programmes.care_links"
+   ],
+   "missing": "Prevention delivery linked to the M17 episode reference, approved product list and outbox event are built. No product or dose ships; the M17 episode is not checked by a service call.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "MAL-F-P11",
+   "domain": "MAL",
+   "name": "Malaria vaccine services",
+   "record": "InterventionDelivery",
+   "mode": "command",
+   "roles": [
+    "NU",
+    "MW"
+   ],
+   "specRoute": "/app/programmes/mal/facility/vaccination",
+   "route": "/workforce/programmes/mal/vaccination",
+   "disposition": "NEW",
+   "owners": [
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    },
+    {
+     "module": "M17",
+     "service": "specialty-core",
+     "evidence": "services/specialty-core/src/main/java/org/medicuria/specialty/SpecialtyApi.java"
+    },
+    {
+     "module": "M13",
+     "service": "pharmacy-core",
+     "evidence": "contracts/openapi/medicuria-m13-pharmacy-v1.json"
+    }
+   ],
+   "existingScreens": [],
+   "apis": [
+    "POST /api/v1/specialty/episodes/{id}/assessments"
+   ],
+   "events": [],
+   "tables": [],
+   "missing": "Fail-closed page. No immunisation register exists in Medicuria; one general immunisation owner must be decided first.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "MAL-F-P12",
+   "domain": "MAL",
+   "name": "Facility/community intervention delivery",
+   "record": "InterventionDelivery",
+   "mode": "command",
+   "roles": [
+    "PO",
+    "CH"
+   ],
+   "specRoute": "/app/programmes/mal/facility/campaigns",
+   "route": "/workforce/programmes/mal/campaigns",
+   "disposition": "NEW",
+   "owners": [
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    },
+    {
+     "module": "M22",
+     "service": "operations-core",
+     "evidence": "contracts/openapi/medicuria-operations-m22-stores-v1.json"
+    }
+   ],
+   "existingScreens": [],
+   "apis": [
+    "GET /api/v1/operations/M22/stores/issue-notes/{referenceCode}",
+    "GET /api/v1/programmes/mal/interventions",
+    "POST /api/v1/programmes/mal/interventions"
+   ],
+   "events": [],
+   "tables": [
+    "medicuria_operations.stock_movements",
+    "medicuria_programmes.interventions",
+    "medicuria_programmes.code_lists"
+   ],
+   "missing": "Campaign round deliveries are built. Campaign and round planning records are not; stock issue stays in M22.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "MAL-F-P13",
+   "domain": "MAL",
+   "name": "RDT, antimalarial and prevention commodity status",
+   "record": "CommoditySnapshot",
+   "mode": "command",
+   "roles": [
+    "PH",
+    "PO"
+   ],
+   "specRoute": "/app/programmes/mal/facility/stock",
+   "route": "/workforce/programmes/mal/stock",
+   "disposition": "REUSE",
+   "owners": [
+    {
+     "module": "M13",
+     "service": "pharmacy-core",
+     "evidence": "contracts/openapi/medicuria-m13-pharmacy-v1.json"
+    },
+    {
+     "module": "M22",
+     "service": "operations-core",
+     "evidence": "contracts/openapi/medicuria-operations-m22-stores-v1.json"
+    }
+   ],
+   "existingScreens": [
+    "M13-S06",
+    "M22-S01"
+   ],
+   "apis": [
+    "GET /api/v1/pharmacy/stock",
+    "GET /api/v1/operations/M22/stores/reports/reorder",
+    "GET /api/v1/programmes/code-lists",
+    "POST /api/v1/programmes/code-lists"
+   ],
+   "events": [],
+   "tables": [
+    "medicuria_pharmacy.stock_balances",
+    "medicuria_operations.stock_balances",
+    "medicuria_programmes.code_lists"
+   ],
+   "missing": "The approved commodity list is built. Balances and their age are not read from M13 or M22 yet: the page sends people to the stock screens.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "MAL-F-P14",
+   "domain": "MAL",
+   "name": "Facility malaria report and correction",
+   "record": "ReportRevision",
+   "mode": "command",
+   "roles": [
+    "SO",
+    "PO",
+    "FA"
+   ],
+   "specRoute": "/app/programmes/mal/facility/report",
+   "route": "/workforce/programmes/mal/report",
+   "disposition": "NEW",
+   "owners": [
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    },
+    {
+     "module": "M28",
+     "service": "analytics-core",
+     "evidence": "contracts/openapi/medicuria-m28-analytics-v1.yaml"
+    }
+   ],
+   "existingScreens": [],
+   "apis": [
+    "GET /api/v1/programmes/sur/reports",
+    "POST /api/v1/programmes/sur/reports/drafts",
+    "POST /api/v1/programmes/sur/reports/{id}/decision"
+   ],
+   "events": [
+    "report.snapshot.approved.v1"
+   ],
+   "tables": [
+    "medicuria_programmes.sur_report_revisions"
+   ],
+   "missing": "Built over the SUR report kernel and the X reporting route. Missing: approved malaria indicator definitions (G2) and the M28 read.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "UHC-F-P01",
+   "domain": "UHC",
+   "name": "Facility CSU and coverage dashboard",
+   "record": "CoverageProjection",
+   "mode": "query",
+   "roles": [
+    "EL",
+    "BI",
+    "FA"
+   ],
+   "specRoute": "/app/programmes/uhc/facility/dashboard",
+   "route": "/workforce/programmes/uhc/dashboard",
+   "disposition": "EXTEND",
+   "owners": [
+    {
+     "module": "M20",
+     "service": "insurance-core",
+     "evidence": "services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceApi.java"
+    },
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    }
+   ],
+   "existingScreens": [
+    "M20-S01"
+   ],
+   "apis": [
+    "GET /api/v1/insurance/coverages",
+    "GET /api/v1/programmes/uhc/overview"
+   ],
+   "events": [],
+   "tables": [
+    "medicuria_insurance.coverages",
+    "medicuria_programmes.applications",
+    "medicuria_programmes.inbox_messages"
+   ],
+   "missing": "The request work queue and coverage feedback counts are built. Coverage status is read on M20-S01.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "UHC-F-P02",
+   "domain": "UHC",
+   "name": "Health ID and CSU lookup",
+   "record": "BeneficiaryView",
+   "mode": "query",
+   "roles": [
+    "EL",
+    "RG"
+   ],
+   "specRoute": "/app/programmes/uhc/facility/beneficiary-search",
+   "route": "/workforce/programmes/uhc/beneficiary-search",
+   "disposition": "EXTEND",
+   "owners": [
+    {
+     "module": "M01",
+     "service": "clinical-core",
+     "evidence": "contracts/openapi/medicuria-m01-patient-registry-v1.json"
+    },
+    {
+     "module": "M20",
+     "service": "insurance-core",
+     "evidence": "services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceApi.java"
+    },
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    }
+   ],
+   "existingScreens": [
+    "M01-S01",
+    "M20-S01"
+   ],
+   "apis": [
+    "GET /api/v1/clinical/patients",
+    "GET /api/v1/insurance/coverages",
+    "GET /api/v1/programmes/identity-links",
+    "POST /api/v1/programmes/health-ids/lookup"
+   ],
+   "events": [],
+   "tables": [
+    "medicuria_insurance.coverages",
+    "medicuria_programmes.identity_links"
+   ],
+   "missing": "Built: patient, OHN Health ID link (X-F-P08) and M20 coverage on one page. Missing: a CSU registry adapter for national eligibility.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "UHC-F-P03",
+   "domain": "UHC",
+   "name": "Assisted enrolment and evidence",
+   "record": "MembershipApplication",
+   "mode": "command",
+   "roles": [
+    "EL",
+    "RG"
+   ],
+   "specRoute": "/app/programmes/uhc/facility/enrolment",
+   "route": "/workforce/programmes/uhc/enrolment",
+   "disposition": "NEW",
+   "owners": [
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    },
+    {
+     "module": "M01",
+     "service": "clinical-core",
+     "evidence": "contracts/openapi/medicuria-m01-patient-registry-v1.json"
+    },
+    {
+     "module": "M20",
+     "service": "insurance-core",
+     "evidence": "services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceApi.java"
+    }
+   ],
+   "existingScreens": [],
+   "apis": [
+    "GET /api/v1/programmes/uhc/applications",
+    "POST /api/v1/programmes/uhc/applications",
+    "POST /api/v1/programmes/uhc/applications/{id}/review",
+    "POST /api/v1/programmes/uhc/applications/{id}/decision"
+   ],
+   "events": [],
+   "tables": [
+    "medicuria_programmes.applications",
+    "medicuria_programmes.application_events"
+   ],
+   "missing": "Enrolment request, evidence references and two-person decision with the authority reference are built. No authority adapter sends the application.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "UHC-F-P04",
+   "domain": "UHC",
+   "name": "Service-date coverage check",
+   "record": "EligibilityInquiry",
+   "mode": "command",
+   "roles": [
+    "EL",
+    "BI",
+    "CL"
+   ],
+   "specRoute": "/app/programmes/uhc/facility/eligibility",
+   "route": "/workforce/programmes/uhc/eligibility",
+   "disposition": "EXTEND",
+   "owners": [
+    {
+     "module": "M20",
+     "service": "insurance-core",
+     "evidence": "services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceApi.java"
+    }
+   ],
+   "existingScreens": [
+    "M20-S01"
+   ],
+   "apis": [
+    "POST /api/v1/insurance/eligibility",
+    "GET /api/v1/programmes/inbox"
+   ],
+   "events": [],
+   "tables": [
+    "medicuria_insurance.eligibility_checks",
+    "medicuria_programmes.inbox_messages"
+   ],
+   "missing": "Reads M20 coverage and eligibility answers in the OHN inbox. The CSU payer adapter is not built: the answer is unknown and care continues.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "UHC-F-P05",
+   "domain": "UHC",
+   "name": "Benefit estimate and patient explanation",
+   "record": "BenefitQuote",
+   "mode": "query",
+   "roles": [
+    "EL",
+    "BI"
+   ],
+   "specRoute": "/app/programmes/uhc/facility/benefits",
+   "route": "/workforce/programmes/uhc/benefits",
+   "disposition": "EXTEND",
+   "owners": [
+    {
+     "module": "M20",
+     "service": "insurance-core",
+     "evidence": "services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceApi.java"
+    },
+    {
+     "module": "M19",
+     "service": "operations-core",
+     "evidence": "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingApi.java"
+    }
+   ],
+   "existingScreens": [
+    "M20-S01"
+   ],
+   "apis": [
+    "GET /api/v1/insurance/payers/{id}/rules",
+    "GET /api/v1/operations/M19/billing/ledger/invoices/{id}/allocations"
+   ],
+   "events": [],
+   "tables": [
+    "medicuria_operations.m19_tariff_prices"
+   ],
+   "missing": "Prints the coverage on record and the explanation. No package or price ships; the amount from the M19 tariff and payer answer is not shown yet.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "UHC-F-P06",
+   "domain": "UHC",
+   "name": "Pre-authorisation and entitlement reservation",
+   "record": "BenefitReservation",
+   "mode": "command",
+   "roles": [
+    "CL",
+    "BI"
+   ],
+   "specRoute": "/app/programmes/uhc/facility/preauthorization",
+   "route": "/workforce/programmes/uhc/preauthorization",
+   "disposition": "EXTEND",
+   "owners": [
+    {
+     "module": "M20",
+     "service": "insurance-core",
+     "evidence": "services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceApi.java"
+    }
+   ],
+   "existingScreens": [
+    "M20-S02",
+    "M20-S03"
+   ],
+   "apis": [
+    "POST /api/v1/insurance/authorizations",
+    "GET /api/v1/programmes/inbox"
+   ],
+   "events": [],
+   "tables": [
+    "medicuria_programmes.inbox_messages"
+   ],
+   "missing": "Reservation messages from the authority are listed. Pre-authorisation stays in M20-S02/S03.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "UHC-F-P07",
+   "domain": "UHC",
+   "name": "Check-in coverage and exception workflow",
+   "record": "CareAccessDecision",
+   "mode": "command",
+   "roles": [
+    "NU",
+    "BI",
+    "CL"
+   ],
+   "specRoute": "/app/programmes/uhc/facility/care-access",
+   "route": "/workforce/programmes/uhc/care-access",
+   "disposition": "EXTEND",
+   "owners": [
+    {
+     "module": "M03",
+     "service": "clinical-core",
+     "evidence": "contracts/openapi/medicuria-m03-triage-restricted-v1.yaml"
+    },
+    {
+     "module": "M19",
+     "service": "operations-core",
+     "evidence": "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingApi.java"
+    },
+    {
+     "module": "M20",
+     "service": "insurance-core",
+     "evidence": "services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceApi.java"
+    }
+   ],
+   "existingScreens": [
+    "M03-S02"
+   ],
+   "apis": [
+    "POST /api/v1/triage/emergency-intake"
+   ],
+   "events": [],
+   "tables": [],
+   "missing": "Read-only coverage explanation at check-in; emergency intake (M03-S02) is never blocked.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "UHC-F-P08",
+   "domain": "UHC",
+   "name": "Covered service consumption",
+   "record": "BenefitConsumption",
+   "mode": "command",
+   "roles": [
+    "BI",
+    "CL"
+   ],
+   "specRoute": "/app/programmes/uhc/facility/consumption",
+   "route": "/workforce/programmes/uhc/consumption",
+   "disposition": "NEW",
+   "owners": [
+    {
+     "module": "M19",
+     "service": "operations-core",
+     "evidence": "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingApi.java"
+    },
+    {
+     "module": "M20",
+     "service": "insurance-core",
+     "evidence": "services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceApi.java"
+    },
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    }
+   ],
+   "existingScreens": [],
+   "apis": [
+    "GET /api/v1/operations/M19/billing/ledger/encounters/{encounterRef}/charges"
+   ],
+   "events": [
+    "m19.charge.posted"
+   ],
+   "tables": [
+    "medicuria_operations.m19_charges"
+   ],
+   "missing": "Fail-closed page. Consume, release and reverse messages have no agreed outbound dataset in specification section 11.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "UHC-F-P09",
+   "domain": "UHC",
+   "name": "Social support, waiver and subsidy requests",
+   "record": "SubsidyApplication",
+   "mode": "command",
+   "roles": [
+    "SW",
+    "EL"
+   ],
+   "specRoute": "/app/programmes/uhc/facility/subsidy",
+   "route": "/workforce/programmes/uhc/subsidy",
+   "disposition": "NEW",
+   "owners": [
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    },
+    {
+     "module": "M19",
+     "service": "operations-core",
+     "evidence": "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingApi.java"
+    }
+   ],
+   "existingScreens": [],
+   "apis": [
+    "POST /api/v1/operations/M19/billing/charges/{id}/discount",
+    "GET /api/v1/programmes/uhc/applications",
+    "POST /api/v1/programmes/uhc/applications",
+    "POST /api/v1/programmes/uhc/applications/{id}/decision",
+    "POST /api/v1/programmes/uhc/applications/{id}/owner-record"
+   ],
+   "events": [],
+   "tables": [
+    "medicuria_programmes.applications",
+    "medicuria_programmes.application_events"
+   ],
+   "missing": "Subsidy request, committee decision and link to the M19 record that applied it are built. M19 applying the allocation is manual.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "UHC-F-P10",
+   "domain": "UHC",
+   "name": "Membership contribution and renewal",
+   "record": "Contribution",
+   "mode": "command",
+   "roles": [
+    "EL",
+    "CA"
+   ],
+   "specRoute": "/app/programmes/uhc/facility/contributions",
+   "route": "/workforce/programmes/uhc/contributions",
+   "disposition": "NEW",
+   "owners": [
+    {
+     "module": "M19",
+     "service": "operations-core",
+     "evidence": "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingApi.java"
+    },
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    }
+   ],
+   "existingScreens": [
+    "M19-S04"
+   ],
+   "apis": [
+    "POST /api/v1/operations/M19/billing/payments",
+    "GET /api/v1/programmes/uhc/applications",
+    "POST /api/v1/programmes/uhc/applications",
+    "POST /api/v1/programmes/uhc/applications/{id}/owner-record"
+   ],
+   "events": [],
+   "tables": [
+    "medicuria_operations.m19_receipts",
+    "medicuria_programmes.applications",
+    "medicuria_programmes.application_events"
+   ],
+   "missing": "Contribution due, authority confirmation and M19 receipt link are built. No authority adapter.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "UHC-F-P11",
+   "domain": "UHC",
+   "name": "Patient coverage complaint or appeal",
+   "record": "Grievance",
+   "mode": "command",
+   "roles": [
+    "EL",
+    "SW",
+    "PT"
+   ],
+   "specRoute": "/app/programmes/uhc/facility/grievances",
+   "route": "/workforce/programmes/uhc/grievances",
+   "disposition": "NEW",
+   "owners": [
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    },
+    {
+     "module": "M20",
+     "service": "insurance-core",
+     "evidence": "services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceApi.java"
+    },
+    {
+     "module": "M18",
+     "service": "portal-core",
+     "evidence": "services/portal-core/src/main/java/org/medicuria/portal/PatientApi.java"
+    }
+   ],
+   "existingScreens": [],
+   "apis": [
+    "POST /api/v1/insurance/claims/{id}/appeals",
+    "GET /api/v1/programmes/uhc/applications",
+    "POST /api/v1/programmes/uhc/applications",
+    "POST /api/v1/programmes/uhc/applications/{id}/review",
+    "POST /api/v1/programmes/uhc/applications/{id}/decision"
+   ],
+   "events": [],
+   "tables": [
+    "medicuria_programmes.applications",
+    "medicuria_programmes.application_events"
+   ],
+   "missing": "Grievance with independent reviewer is built. Escalation to M18 is not.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "UHC-F-P12",
+   "domain": "UHC",
+   "name": "Facility CSU utilisation and access report",
+   "record": "ReportRevision",
+   "mode": "command",
+   "roles": [
+    "FA",
+    "EL",
+    "BI"
+   ],
+   "specRoute": "/app/programmes/uhc/facility/reports",
+   "route": "/workforce/programmes/uhc/reports",
+   "disposition": "NEW",
+   "owners": [
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    },
+    {
+     "module": "M19",
+     "service": "operations-core",
+     "evidence": "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingApi.java"
+    },
+    {
+     "module": "M20",
+     "service": "insurance-core",
+     "evidence": "services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceApi.java"
+    },
+    {
+     "module": "M28",
+     "service": "analytics-core",
+     "evidence": "contracts/openapi/medicuria-m28-analytics-v1.yaml"
+    }
+   ],
+   "existingScreens": [],
+   "apis": [],
+   "events": [],
+   "tables": [],
+   "missing": "Fail-closed page. Utilisation indicators have no approved definition and no signed service and claims feed.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "FIN-F-P01",
+   "domain": "FIN",
+   "name": "Hospital payer and revenue dashboard",
+   "record": "FacilityFinanceProjection",
+   "mode": "query",
+   "roles": [
+    "BI",
+    "FO",
+    "FA"
+   ],
+   "specRoute": "/app/programmes/fin/facility/dashboard",
+   "route": "/workforce/programmes/fin/dashboard",
+   "disposition": "EXTEND",
+   "owners": [
+    {
+     "module": "M19",
+     "service": "operations-core",
+     "evidence": "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingApi.java"
+    },
+    {
+     "module": "M20",
+     "service": "insurance-core",
+     "evidence": "services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceApi.java"
+    },
+    {
+     "module": "M28",
+     "service": "analytics-core",
+     "evidence": "contracts/openapi/medicuria-m28-analytics-v1.yaml"
+    }
+   ],
+   "existingScreens": [
+    "M28-S03"
+   ],
+   "apis": [
+    "GET /api/v1/operations/M19/billing/ledger/trial-balance",
+    "GET /api/v1/insurance/claims",
+    "GET /api/v1/programmes/fin/remittances"
+   ],
+   "events": [],
+   "tables": [
+    "medicuria_operations.m19_journals",
+    "medicuria_programmes.remittance_lines"
+   ],
+   "missing": "Exception view (remittance differences) and owner links are built. M19/M20 balances are read on their own screens.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "FIN-F-P02",
+   "domain": "FIN",
+   "name": "Clinical service charge capture",
+   "record": "Charge",
+   "mode": "command",
+   "roles": [
+    "BI",
+    "CL"
+   ],
+   "specRoute": "/app/programmes/fin/facility/charge-capture",
+   "route": "/workforce/programmes/fin/charge-capture",
+   "disposition": "REUSE",
+   "owners": [
+    {
+     "module": "M19",
+     "service": "operations-core",
+     "evidence": "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingApi.java"
+    }
+   ],
+   "existingScreens": [
+    "M19-S02"
+   ],
+   "apis": [
+    "POST /api/v1/operations/M19/billing/charges"
+   ],
+   "events": [
+    "m19.charge.posted"
+   ],
+   "tables": [
+    "medicuria_operations.m19_charges"
+   ],
+   "missing": "Link to M19-S02.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "FIN-F-P03",
+   "domain": "FIN",
+   "name": "Estimate, coverage and split allocation",
+   "record": "PayerAllocation",
+   "mode": "command",
+   "roles": [
+    "BI"
+   ],
+   "specRoute": "/app/programmes/fin/facility/cost-estimate",
+   "route": "/workforce/programmes/fin/cost-estimate",
+   "disposition": "REUSE",
+   "owners": [
+    {
+     "module": "M19",
+     "service": "operations-core",
+     "evidence": "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingApi.java"
+    },
+    {
+     "module": "M20",
+     "service": "insurance-core",
+     "evidence": "services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceApi.java"
+    }
+   ],
+   "existingScreens": [
+    "M19-S03"
+   ],
+   "apis": [
+    "POST /api/v1/operations/M19/billing/ledger/invoices/{id}/allocations"
+   ],
+   "events": [
+    "m19.payer_allocation.released"
+   ],
+   "tables": [
+    "medicuria_operations.m19_payer_allocations"
+   ],
+   "missing": "Link to M19-S03 and the approved subsidies of UHC-F-P09; the allocation type in M19 is not built.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "FIN-F-P04",
+   "domain": "FIN",
+   "name": "Invoice and corrected invoice",
+   "record": "Invoice",
+   "mode": "command",
+   "roles": [
+    "BI",
+    "FO"
+   ],
+   "specRoute": "/app/programmes/fin/facility/invoice",
+   "route": "/workforce/programmes/fin/invoice",
+   "disposition": "REUSE",
+   "owners": [
+    {
+     "module": "M19",
+     "service": "operations-core",
+     "evidence": "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingApi.java"
+    }
+   ],
+   "existingScreens": [
+    "M19-S03"
+   ],
+   "apis": [
+    "POST /api/v1/operations/M19/billing/accounts/{id}/invoices",
+    "POST /api/v1/operations/M19/billing/invoices/{id}/issue"
+   ],
+   "events": [
+    "m19.invoice.issued"
+   ],
+   "tables": [
+    "medicuria_operations.m19_invoices"
+   ],
+   "missing": "Link to M19-S03.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "FIN-F-P05",
+   "domain": "FIN",
+   "name": "Co-payment, receipts and mobile money",
+   "record": "Collection",
+   "mode": "command",
+   "roles": [
+    "CA"
+   ],
+   "specRoute": "/app/programmes/fin/facility/cashier",
+   "route": "/workforce/programmes/fin/cashier",
+   "disposition": "REUSE",
+   "owners": [
+    {
+     "module": "M19",
+     "service": "operations-core",
+     "evidence": "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingApi.java"
+    }
+   ],
+   "existingScreens": [
+    "M19-S04",
+    "M19-S05"
+   ],
+   "apis": [
+    "POST /api/v1/operations/M19/billing/payments",
+    "POST /api/v1/operations/M19/billing/payments/{id}/lookup"
+   ],
+   "events": [],
+   "tables": [
+    "medicuria_operations.m19_payments",
+    "medicuria_operations.m19_gateway_attempts"
+   ],
+   "missing": "Link to M19-S04/S05. Live money stays off (G4).",
+   "status": "built-unverified"
+  },
+  {
+   "id": "FIN-F-P06",
+   "domain": "FIN",
+   "name": "Claim workbench and validation",
+   "record": "ProviderClaim",
+   "mode": "command",
+   "roles": [
+    "BI"
+   ],
+   "specRoute": "/app/programmes/fin/facility/claims",
+   "route": "/workforce/programmes/fin/claims",
+   "disposition": "REUSE",
+   "owners": [
+    {
+     "module": "M20",
+     "service": "insurance-core",
+     "evidence": "services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceApi.java"
+    }
+   ],
+   "existingScreens": [
+    "M20-S04"
+   ],
+   "apis": [
+    "POST /api/v1/insurance/claims",
+    "POST /api/v1/insurance/claims/{id}/submit",
+    "GET /api/v1/programmes/outbox"
+   ],
+   "events": [],
+   "tables": [
+    "medicuria_insurance.claims",
+    "medicuria_programmes.outbox_messages"
+   ],
+   "missing": "Submitted claim messages are listed (no payload). The M20 relay that submits them is not built in M20.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "FIN-F-P07",
+   "domain": "FIN",
+   "name": "Claim status, denial and correction",
+   "record": "ProviderClaim",
+   "mode": "command",
+   "roles": [
+    "BI"
+   ],
+   "specRoute": "/app/programmes/fin/facility/claim-detail",
+   "route": "/workforce/programmes/fin/claim-detail",
+   "disposition": "REUSE",
+   "owners": [
+    {
+     "module": "M20",
+     "service": "insurance-core",
+     "evidence": "services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceApi.java"
+    }
+   ],
+   "existingScreens": [
+    "M20-S05",
+    "M20-S06"
+   ],
+   "apis": [
+    "GET /api/v1/insurance/claims/{id}/history",
+    "POST /api/v1/insurance/claims/{id}/appeals",
+    "GET /api/v1/programmes/inbox"
+   ],
+   "events": [],
+   "tables": [
+    "medicuria_insurance.claim_versions",
+    "medicuria_programmes.inbox_messages"
+   ],
+   "missing": "Payer decisions in the OHN inbox are listed; a person applies them in M20 and records it on X-F-P06.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "FIN-F-P08",
+   "domain": "FIN",
+   "name": "Payer receivables and ageing",
+   "record": "ReceivableProjection",
+   "mode": "query",
+   "roles": [
+    "FO",
+    "BI"
+   ],
+   "specRoute": "/app/programmes/fin/facility/receivables",
+   "route": "/workforce/programmes/fin/receivables",
+   "disposition": "EXTEND",
+   "owners": [
+    {
+     "module": "M19",
+     "service": "operations-core",
+     "evidence": "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingApi.java"
+    },
+    {
+     "module": "M20",
+     "service": "insurance-core",
+     "evidence": "services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceApi.java"
+    }
+   ],
+   "existingScreens": [
+    "M19-S01"
+   ],
+   "apis": [
+    "GET /api/v1/operations/M19/billing/ledger/accounts/{id}/invoices"
+   ],
+   "events": [],
+   "tables": [
+    "medicuria_operations.m19_invoices"
+   ],
+   "missing": "Link to M19-S01. Payer ageing is not read on this page.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "FIN-F-P09",
+   "domain": "FIN",
+   "name": "Remittance matching and payment allocation",
+   "record": "SettlementMatch",
+   "mode": "command",
+   "roles": [
+    "FO"
+   ],
+   "specRoute": "/app/programmes/fin/facility/remittance",
+   "route": "/workforce/programmes/fin/remittance",
+   "disposition": "EXTEND",
+   "owners": [
+    {
+     "module": "M19",
+     "service": "operations-core",
+     "evidence": "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingApi.java"
+    },
+    {
+     "module": "M20",
+     "service": "insurance-core",
+     "evidence": "services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceApi.java"
+    }
+   ],
+   "existingScreens": [
+    "M20-S06"
+   ],
+   "apis": [
+    "POST /api/v1/operations/M19/billing/ledger/claims/{claimRef}/settlements",
+    "POST /api/v1/insurance/claims/{id}/settlement",
+    "GET /api/v1/programmes/fin/remittances",
+    "POST /api/v1/programmes/fin/remittances",
+    "POST /api/v1/programmes/fin/remittance-lines/{id}/proposal",
+    "POST /api/v1/programmes/fin/remittance-lines/{id}/decision"
+   ],
+   "events": [],
+   "tables": [
+    "medicuria_programmes.remittances",
+    "medicuria_programmes.remittance_lines"
+   ],
+   "missing": "Remittance advice, line matching and two-person difference queue are built. Claim references are not checked against M20 by a service call; no inbound remittance dataset exists.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "FIN-F-P10",
+   "domain": "FIN",
+   "name": "Credit notes, refunds and recoveries",
+   "record": "Refund",
+   "mode": "command",
+   "roles": [
+    "FO",
+    "CA",
+    "FA"
+   ],
+   "specRoute": "/app/programmes/fin/facility/refunds",
+   "route": "/workforce/programmes/fin/refunds",
+   "disposition": "REUSE",
+   "owners": [
+    {
+     "module": "M19",
+     "service": "operations-core",
+     "evidence": "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingApi.java"
+    }
+   ],
+   "existingScreens": [
+    "M19-S06"
+   ],
+   "apis": [
+    "POST /api/v1/operations/M19/billing/payments/{id}/refunds",
+    "POST /api/v1/operations/M19/billing/refunds/{id}/decision"
+   ],
+   "events": [],
+   "tables": [
+    "medicuria_operations.m19_refunds"
+   ],
+   "missing": "Link to M19-S06; entitlement reversal waits for UHC-F-P08.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "FIN-F-P11",
+   "domain": "FIN",
+   "name": "Hospital cost centres and service costing",
+   "record": "CostSnapshot",
+   "mode": "command",
+   "roles": [
+    "FO",
+    "FA"
+   ],
+   "specRoute": "/app/programmes/fin/facility/cost-centres",
+   "route": "/workforce/programmes/fin/cost-centres",
+   "disposition": "NEW",
+   "owners": [
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    },
+    {
+     "module": "M19",
+     "service": "operations-core",
+     "evidence": "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingApi.java"
+    },
+    {
+     "module": "M21",
+     "service": "operations-core",
+     "evidence": "contracts/openapi/medicuria-m21-procurement-routes-v1.json"
+    }
+   ],
+   "existingScreens": [],
+   "apis": [
+    "GET /api/v1/operations/M19/billing/ledger/trial-balance",
+    "GET /api/v1/programmes/fin/cost-centres",
+    "POST /api/v1/programmes/fin/cost-centres",
+    "POST /api/v1/programmes/fin/cost-snapshots",
+    "POST /api/v1/programmes/fin/cost-snapshots/{id}/decision"
+   ],
+   "events": [],
+   "tables": [
+    "medicuria_operations.procurement_budgets",
+    "medicuria_programmes.cost_centres",
+    "medicuria_programmes.cost_snapshots"
+   ],
+   "missing": "Cost centres and two-person versioned snapshots are built. Values are entered, not computed from M19/M21; allocation bases need finance approval (G4).",
+   "status": "built-unverified"
+  },
+  {
+   "id": "FIN-F-P12",
+   "domain": "FIN",
+   "name": "Cash session and financial close",
+   "record": "CashSession",
+   "mode": "command",
+   "roles": [
+    "CA",
+    "FO"
+   ],
+   "specRoute": "/app/programmes/fin/facility/cash-close",
+   "route": "/workforce/programmes/fin/cash-close",
+   "disposition": "REUSE",
+   "owners": [
+    {
+     "module": "M19",
+     "service": "operations-core",
+     "evidence": "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingApi.java"
+    }
+   ],
+   "existingScreens": [
+    "M19-S07"
+   ],
+   "apis": [
+    "POST /api/v1/operations/M19/billing/shifts/{id}/close"
+   ],
+   "events": [],
+   "tables": [
+    "medicuria_operations.m19_shifts"
+   ],
+   "missing": "Link to M19-S07. A monthly close has no owner yet.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "FIN-F-P13",
+   "domain": "FIN",
+   "name": "Facility financing and expenditure reporting",
+   "record": "ReportRevision",
+   "mode": "command",
+   "roles": [
+    "FO",
+    "FA"
+   ],
+   "specRoute": "/app/programmes/fin/facility/report",
+   "route": "/workforce/programmes/fin/report",
+   "disposition": "NEW",
+   "owners": [
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    },
+    {
+     "module": "M19",
+     "service": "operations-core",
+     "evidence": "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingApi.java"
+    },
+    {
+     "module": "M28",
+     "service": "analytics-core",
+     "evidence": "contracts/openapi/medicuria-m28-analytics-v1.yaml"
+    }
+   ],
+   "existingScreens": [],
+   "apis": [
+    "GET /api/v1/operations/M19/billing/ledger/trial-balance",
+    "GET /api/v1/programmes/code-lists",
+    "POST /api/v1/programmes/code-lists"
+   ],
+   "events": [],
+   "tables": [
+    "medicuria_programmes.code_lists"
+   ],
+   "missing": "The approved SHA crosswalk list is built. The report needs approved definitions and an M19 expenditure feed; no report is produced.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "SUR-F-P01",
+   "domain": "SUR",
+   "name": "Facility disease surveillance dashboard",
+   "record": "SurveillanceProjection",
+   "mode": "query",
+   "roles": [
+    "SO",
+    "FA",
+    "CL"
+   ],
+   "specRoute": "/app/programmes/sur/facility/dashboard",
+   "route": "/workforce/programmes/sur/dashboard",
+   "disposition": "NEW",
+   "owners": [
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    }
+   ],
+   "existingScreens": [],
+   "apis": [],
+   "events": [],
+   "tables": [],
+   "missing": "Surveillance projection and deadlines.",
+   "status": "not-built"
+  },
+  {
+   "id": "SUR-F-P02",
+   "domain": "SUR",
+   "name": "Automatic and manual case signal inbox",
+   "record": "SurveillanceSignal",
+   "mode": "command",
+   "roles": [
+    "SO",
+    "CL"
+   ],
+   "specRoute": "/app/programmes/sur/facility/signals",
+   "route": "/workforce/programmes/sur/signals",
+   "disposition": "NEW",
+   "owners": [
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    },
+    {
+     "module": "M11",
+     "service": "clinical-core",
+     "evidence": "contracts/openapi/medicuria-m11-laboratory-v1.json"
+    },
+    {
+     "module": "M05",
+     "service": "clinical-core",
+     "evidence": "contracts/openapi/medicuria-m05-diagnoses-v1.json"
+    }
+   ],
+   "existingScreens": [],
+   "apis": [
+    "GET /api/v1/programmes/sur/signals",
+    "POST /api/v1/programmes/sur/signals",
+    "POST /api/v1/programmes/sur/signals/{id}/review",
+    "GET /api/v1/programmes/sur/conditions",
+    "POST /api/v1/programmes/sur/conditions",
+    "POST /api/v1/programmes/sur/conditions/{id}/decision"
+   ],
+   "events": [
+    "lab.result.verified",
+    "diagnosis.recorded"
+   ],
+   "tables": [
+    "medicuria_programmes.sur_signals",
+    "medicuria_programmes.sur_conditions"
+   ],
+   "missing": "Built: signals, two-person conditions, routing to one open episode. Missing: the M11 and M05 relays that raise signals from approved rules; ships with no rule.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "SUR-F-P03",
+   "domain": "SUR",
+   "name": "Notifiable case notification",
+   "record": "CaseNotification",
+   "mode": "command",
+   "roles": [
+    "SO",
+    "CL"
+   ],
+   "specRoute": "/app/programmes/sur/facility/notification",
+   "route": "/workforce/programmes/sur/notification",
+   "disposition": "NEW",
+   "owners": [
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    },
+    {
+     "module": "M01",
+     "service": "clinical-core",
+     "evidence": "contracts/openapi/medicuria-m01-patient-registry-v1.json"
+    },
+    {
+     "module": "M05",
+     "service": "clinical-core",
+     "evidence": "contracts/openapi/medicuria-m05-diagnoses-v1.json"
+    },
+    {
+     "module": "M11",
+     "service": "clinical-core",
+     "evidence": "contracts/openapi/medicuria-m11-laboratory-v1.json"
+    }
+   ],
+   "existingScreens": [],
+   "apis": [
+    "POST /api/v1/programmes/sur/cases/{id}/notification"
+   ],
+   "events": [
+    "surveillance.case.revised.v1"
+   ],
+   "tables": [
+    "medicuria_programmes.sur_cases",
+    "medicuria_programmes.outbox_messages"
+   ],
+   "missing": "Built: notification through the X outbox in the same transaction, deadline and fallback reference. Missing: approved national condition pack (G2).",
+   "status": "built-unverified"
+  },
+  {
+   "id": "SUR-F-P04",
+   "domain": "SUR",
+   "name": "Facility case list and correction",
+   "record": "CaseNotification",
+   "mode": "command",
+   "roles": [
+    "SO",
+    "CL"
+   ],
+   "specRoute": "/app/programmes/sur/facility/line-list",
+   "route": "/workforce/programmes/sur/line-list",
+   "disposition": "NEW",
+   "owners": [
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    }
+   ],
+   "existingScreens": [],
+   "apis": [
+    "GET /api/v1/programmes/sur/cases",
+    "GET /api/v1/programmes/sur/cases/{id}",
+    "POST /api/v1/programmes/sur/cases/{id}/revision"
+   ],
+   "events": [
+    "surveillance.case.revised.v1",
+    "lab.result.amended"
+   ],
+   "tables": [
+    "medicuria_programmes.sur_cases",
+    "medicuria_programmes.sur_case_revisions"
+   ],
+   "missing": "Built: one case owner, immutable revisions, correction and retraction sent at once. Missing: the M11 amendment relay.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "SUR-F-P05",
+   "domain": "SUR",
+   "name": "Laboratory notifiable result review",
+   "record": "DiagnosticEvidence",
+   "mode": "command",
+   "roles": [
+    "LA",
+    "SO"
+   ],
+   "specRoute": "/app/programmes/sur/facility/lab-alerts",
+   "route": "/workforce/programmes/sur/lab-alerts",
+   "disposition": "EXTEND",
+   "owners": [
+    {
+     "module": "M11",
+     "service": "clinical-core",
+     "evidence": "contracts/openapi/medicuria-m11-laboratory-v1.json"
+    },
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    },
+    {
+     "module": "M37",
+     "service": "operations-core",
+     "evidence": "contracts/openapi/medicuria-m37-notification-delivery-v1.json"
+    }
+   ],
+   "existingScreens": [
+    "M11-S08"
+   ],
+   "apis": [
+    "GET /api/v1/clinical/lab/critical/open"
+   ],
+   "events": [
+    "lab.result.verified",
+    "lab.result.amended"
+   ],
+   "tables": [
+    "lab_results"
+   ],
+   "missing": "A mapping from verified results to approved disease rules. Critical alerts stay in M11 and M37.",
+   "status": "not-built"
+  },
+  {
+   "id": "SUR-F-P06",
+   "domain": "SUR",
+   "name": "Community and event-based surveillance",
+   "record": "EventSignal",
+   "mode": "command",
+   "roles": [
+    "CH",
+    "SO"
+   ],
+   "specRoute": "/app/programmes/sur/facility/community",
+   "route": "/workforce/programmes/sur/community",
+   "disposition": "NEW",
+   "owners": [
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    }
+   ],
+   "existingScreens": [],
+   "apis": [],
+   "events": [],
+   "tables": [],
+   "missing": "Event and community signals with protected reporter.",
+   "status": "not-built"
+  },
+  {
+   "id": "SUR-F-P07",
+   "domain": "SUR",
+   "name": "Facility investigation and case assignment",
+   "record": "InvestigationTask",
+   "mode": "command",
+   "roles": [
+    "SO",
+    "CL"
+   ],
+   "specRoute": "/app/programmes/sur/facility/investigation",
+   "route": "/workforce/programmes/sur/investigation",
+   "disposition": "NEW",
+   "owners": [
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    },
+    {
+     "module": "M37",
+     "service": "operations-core",
+     "evidence": "contracts/openapi/medicuria-m37-notification-delivery-v1.json"
+    }
+   ],
+   "existingScreens": [],
+   "apis": [],
+   "events": [],
+   "tables": [],
+   "missing": "Investigation tasks received through the X inbox.",
+   "status": "not-built"
+  },
+  {
+   "id": "SUR-F-P08",
+   "domain": "SUR",
+   "name": "Contact tracing and exposure worklist",
+   "record": "ContactFollowup",
+   "mode": "command",
+   "roles": [
+    "SO",
+    "CH"
+   ],
+   "specRoute": "/app/programmes/sur/facility/contacts",
+   "route": "/workforce/programmes/sur/contacts",
+   "disposition": "NEW",
+   "owners": [
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    }
+   ],
+   "existingScreens": [],
+   "apis": [],
+   "events": [],
+   "tables": [],
+   "missing": "Contact follow-up with assignment scope and retention.",
+   "status": "not-built"
+  },
+  {
+   "id": "SUR-F-P09",
+   "domain": "SUR",
+   "name": "Disease outcome, death and referral linkage",
+   "record": "SurveillanceCase",
+   "mode": "command",
+   "roles": [
+    "CL",
+    "SO"
+   ],
+   "specRoute": "/app/programmes/sur/facility/outcomes",
+   "route": "/workforce/programmes/sur/outcomes",
+   "disposition": "EXTEND",
+   "owners": [
+    {
+     "module": "M04",
+     "service": "clinical-core",
+     "evidence": "contracts/openapi/medicuria-m04-adt-workflow-v1.json"
+    },
+    {
+     "module": "M16",
+     "service": "referrals-core",
+     "evidence": "contracts/openapi/medicuria-m16-referrals-v1.yaml"
+    },
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    }
+   ],
+   "existingScreens": [
+    "M04-S07",
+    "M16-S05"
+   ],
+   "apis": [
+    "GET /api/v1/clinical/adt/encounters/{encounterId}/outcome",
+    "GET /api/v1/referrals/{id}"
+   ],
+   "events": [],
+   "tables": [],
+   "missing": "Outcome link and reviewed attribution on the case.",
+   "status": "not-built"
+  },
+  {
+   "id": "SUR-F-P10",
+   "domain": "SUR",
+   "name": "Routine IDSR, zero and missing reporting",
+   "record": "ReportRevision",
+   "mode": "command",
+   "roles": [
+    "SO",
+    "FA"
+   ],
+   "specRoute": "/app/programmes/sur/facility/zero-report",
+   "route": "/workforce/programmes/sur/zero-report",
+   "disposition": "NEW",
+   "owners": [
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    },
+    {
+     "module": "M28",
+     "service": "analytics-core",
+     "evidence": "contracts/openapi/medicuria-m28-analytics-v1.yaml"
+    }
+   ],
+   "existingScreens": [],
+   "apis": [
+    "GET /api/v1/programmes/sur/reports",
+    "POST /api/v1/programmes/sur/reports/roster",
+    "POST /api/v1/programmes/sur/reports/drafts",
+    "POST /api/v1/programmes/sur/reports/{id}/decision"
+   ],
+   "events": [
+    "report.snapshot.approved.v1"
+   ],
+   "tables": [
+    "medicuria_programmes.sur_report_roster",
+    "medicuria_programmes.sur_report_revisions"
+   ],
+   "missing": "Built: roster, explicit zero, completeness, two-person submission, superseding revisions. Missing: calendar generation and the M28 indicator read.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "SUR-F-P11",
+   "domain": "SUR",
+   "name": "District feedback and corrective actions",
+   "record": "DataQualityIssue",
+   "mode": "command",
+   "roles": [
+    "SO",
+    "FA"
+   ],
+   "specRoute": "/app/programmes/sur/facility/feedback",
+   "route": "/workforce/programmes/sur/feedback",
+   "disposition": "NEW",
+   "owners": [
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    },
+    {
+     "module": "M37",
+     "service": "operations-core",
+     "evidence": "contracts/openapi/medicuria-m37-notification-delivery-v1.json"
+    }
+   ],
+   "existingScreens": [],
+   "apis": [],
+   "events": [],
+   "tables": [],
+   "missing": "Data quality tasks received through the X inbox.",
+   "status": "not-built"
+  },
+  {
+   "id": "X-F-P01",
+   "domain": "X",
+   "name": "OHN connection and facility registration",
+   "record": "ExchangeConnection",
+   "mode": "command",
+   "roles": [
+    "IT",
+    "FA"
+   ],
+   "specRoute": "/app/exchange/x/facility/connection",
+   "route": "/workforce/programmes/exchange/connection",
+   "disposition": "NEW",
+   "owners": [
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    },
+    {
+     "module": "M35",
+     "service": "integration-management-core",
+     "evidence": "contracts/openapi/medicuria-m35-integrations-v1.yaml"
+    }
+   ],
+   "existingScreens": [
+    "M35-S01"
+   ],
+   "apis": [
+    "POST /api/v1/programmes/connection"
+   ],
+   "events": [
+    "programmes.connection.activated"
+   ],
+   "tables": [
+    "medicuria_programmes.connections"
+   ],
+   "missing": "M35 governs other partners. The OHN connection has its own keys, epoch and receipts, so it is not a second M35 partner record.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "X-F-P02",
+   "domain": "X",
+   "name": "Data sharing policy and consent status",
+   "record": "SharingPolicy",
+   "mode": "command",
+   "roles": [
+    "PR",
+    "FA"
+   ],
+   "specRoute": "/app/exchange/x/facility/policy",
+   "route": "/workforce/programmes/exchange/policy",
+   "disposition": "NEW",
+   "owners": [
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    },
+    {
+     "module": "M32",
+     "service": "privacy-core",
+     "evidence": "contracts/openapi/medicuria-m32-privacy-v1.yaml"
+    }
+   ],
+   "existingScreens": [
+    "M32-S01"
+   ],
+   "apis": [
+    "POST /api/v1/programmes/policies"
+   ],
+   "events": [
+    "programmes.sharing_policy.activated"
+   ],
+   "tables": [
+    "medicuria_programmes.sharing_policies"
+   ],
+   "missing": "Patient consent stays in M32. This page holds dataset policy and the M32 reference.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "X-F-P03",
+   "domain": "X",
+   "name": "Terminology, facility and DHIS2 mappings",
+   "record": "MappingVersion",
+   "mode": "command",
+   "roles": [
+    "IT",
+    "SO",
+    "MR"
+   ],
+   "specRoute": "/app/exchange/x/facility/mapping",
+   "route": "/workforce/programmes/exchange/mapping",
+   "disposition": "NEW",
+   "owners": [
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    },
+    {
+     "module": "M35",
+     "service": "integration-management-core",
+     "evidence": "contracts/openapi/medicuria-m35-integrations-v1.yaml"
+    }
+   ],
+   "existingScreens": [
+    "M35-S05"
+   ],
+   "apis": [
+    "POST /api/v1/programmes/mappings"
+   ],
+   "events": [
+    "programmes.mapping.activated"
+   ],
+   "tables": [
+    "medicuria_programmes.mapping_versions"
+   ],
+   "missing": "M35 holds mapping metadata without codes. Here are the code lines for OHN and DHIS2.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "X-F-P04",
+   "domain": "X",
+   "name": "Outbound message queue and receipts",
+   "record": "OutboundMessage",
+   "mode": "query",
+   "roles": [
+    "IT",
+    "SO",
+    "BI"
+   ],
+   "specRoute": "/app/exchange/x/facility/outbox",
+   "route": "/workforce/programmes/exchange/outbox",
+   "disposition": "NEW",
+   "owners": [
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    }
+   ],
+   "existingScreens": [],
+   "apis": [
+    "GET /api/v1/programmes/outbox"
+   ],
+   "events": [
+    "programmes.message.applied"
+   ],
+   "tables": [
+    "medicuria_programmes.outbox_messages"
+   ],
+   "missing": "Built.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "X-F-P05",
+   "domain": "X",
+   "name": "Exchange errors, quarantine and redrive",
+   "record": "ExchangeException",
+   "mode": "command",
+   "roles": [
+    "IT",
+    "SO",
+    "BI"
+   ],
+   "specRoute": "/app/exchange/x/facility/exceptions",
+   "route": "/workforce/programmes/exchange/exceptions",
+   "disposition": "NEW",
+   "owners": [
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    }
+   ],
+   "existingScreens": [],
+   "apis": [
+    "POST /api/v1/programmes/exceptions/{id}/resolution"
+   ],
+   "events": [
+    "programmes.exception.resolved"
+   ],
+   "tables": [
+    "medicuria_programmes.exchange_exceptions"
+   ],
+   "missing": "Built.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "X-F-P06",
+   "domain": "X",
+   "name": "OHN feedback, decisions and policy updates",
+   "record": "InboundMessage",
+   "mode": "command",
+   "roles": [
+    "IT",
+    "SO",
+    "EL",
+    "BI"
+   ],
+   "specRoute": "/app/exchange/x/facility/inbox",
+   "route": "/workforce/programmes/exchange/inbox",
+   "disposition": "NEW",
+   "owners": [
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    },
+    {
+     "module": "M37",
+     "service": "operations-core",
+     "evidence": "contracts/openapi/medicuria-m37-notification-delivery-v1.json"
+    }
+   ],
+   "existingScreens": [],
+   "apis": [
+    "POST /api/v1/programmes/inbox/{id}/decision"
+   ],
+   "events": [
+    "programmes.feedback.applied"
+   ],
+   "tables": [
+    "medicuria_programmes.inbox_messages"
+   ],
+   "missing": "Built. Local owners read routed feedback; nothing is written to a chart or a ledger.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "X-F-P07",
+   "domain": "X",
+   "name": "Exchange reconciliation and reporting ownership",
+   "record": "ReconciliationRun",
+   "mode": "command",
+   "roles": [
+    "IT",
+    "FA",
+    "SO"
+   ],
+   "specRoute": "/app/exchange/x/facility/reconciliation",
+   "route": "/workforce/programmes/exchange/reconciliation",
+   "disposition": "NEW",
+   "owners": [
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    }
+   ],
+   "existingScreens": [],
+   "apis": [
+    "POST /api/v1/programmes/reconciliations"
+   ],
+   "events": [
+    "programmes.reconciliation.reconciled"
+   ],
+   "tables": [
+    "medicuria_programmes.reconciliation_runs",
+    "medicuria_programmes.report_routes"
+   ],
+   "missing": "Built.",
+   "status": "built-unverified"
+  },
+  {
+   "id": "X-F-P08",
+   "domain": "X",
+   "name": "Local patient linkage and merge review",
+   "record": "IdentityLink",
+   "mode": "command",
+   "roles": [
+    "RG",
+    "PR"
+   ],
+   "specRoute": "/app/exchange/x/facility/identity",
+   "route": "/workforce/programmes/exchange/identity",
+   "disposition": "NEW",
+   "owners": [
+    {
+     "module": "PROGRAMMES",
+     "service": "programmes-core",
+     "evidence": "contracts/openapi/medicuria-programmes-v1.yaml"
+    },
+    {
+     "module": "M01",
+     "service": "clinical-core",
+     "evidence": "contracts/openapi/medicuria-m01-patient-registry-v1.json"
+    }
+   ],
+   "existingScreens": [
+    "M01-S05",
+    "M01-S06"
+   ],
+   "apis": [
+    "POST /api/v1/programmes/identity-links",
+    "POST /api/v1/programmes/health-ids/lookup",
+    "POST /api/v1/programmes/health-ids/match",
+    "POST /api/v1/programmes/health-ids/links",
+    "POST /api/v1/programmes/health-ids/requests"
+   ],
+   "events": [
+    "programmes.identity_link.linked"
+   ],
+   "tables": [
+    "medicuria_programmes.identity_links",
+    "medicuria_programmes.health_id_requests"
+   ],
+   "missing": "OHN Health ID (issuer OHN, OHN-02/03): search by Health ID or demographics, two-person link, request when none exists; off by default. Missing: following M01 merges and reversals to OHN and applying OHN merge notices from the feedback inbox (OHN-04). Local merges stay in M01.",
+   "status": "built-unverified"
+  }
+ ],
+ "workflows": [
+  {
+   "id": "W-M01",
+   "name": "Routine malaria encounter to national report",
+   "facilityPages": [
+    "MAL-F-P02",
+    "MAL-F-P03",
+    "MAL-F-P04",
+    "MAL-F-P06",
+    "MAL-F-P07",
+    "MAL-F-P09",
+    "SUR-F-P03",
+    "X-F-P04"
+   ],
+   "networkPages": [
+    "SUR-N-P03",
+    "MAL-N-P01"
+   ],
+   "status": "not-built",
+   "note": "Facility pages listed; network steps belong to OHN."
+  },
+  {
+   "id": "W-M02",
+   "name": "Amended lab result and corrected count",
+   "facilityPages": [
+    "MAL-F-P04",
+    "MAL-F-P06",
+    "SUR-F-P04",
+    "X-F-P04"
+   ],
+   "networkPages": [
+    "SUR-N-P04",
+    "MAL-N-P11"
+   ],
+   "status": "not-built",
+   "note": "Facility pages listed; network steps belong to OHN."
+  },
+  {
+   "id": "W-M03",
+   "name": "Severe case and referral follow-up",
+   "facilityPages": [
+    "MAL-F-P02",
+    "MAL-F-P08",
+    "MAL-F-P09",
+    "SUR-F-P09"
+   ],
+   "networkPages": [],
+   "status": "not-built",
+   "note": "Facility pages listed; network steps belong to OHN."
+  },
+  {
+   "id": "W-M04",
+   "name": "Prevention campaign and commodity flow",
+   "facilityPages": [
+    "MAL-F-P12",
+    "MAL-F-P13"
+   ],
+   "networkPages": [
+    "MAL-N-P06",
+    "MAL-N-P07",
+    "MAL-N-P08"
+   ],
+   "status": "not-built",
+   "note": "Facility pages listed; network steps belong to OHN."
+  },
+  {
+   "id": "W-M05",
+   "name": "Pregnancy and immunisation programme",
+   "facilityPages": [
+    "MAL-F-P10",
+    "MAL-F-P11",
+    "MAL-F-P14"
+   ],
+   "networkPages": [
+    "MAL-N-P11"
+   ],
+   "status": "not-built",
+   "note": "Facility pages listed; network steps belong to OHN."
+  },
+  {
+   "id": "W-M06",
+   "name": "Efficacy, resistance and programme budgeting",
+   "facilityPages": [],
+   "networkPages": [
+    "MAL-N-P09",
+    "MAL-N-P10",
+    "FIN-N-P04",
+    "FIN-N-P13"
+   ],
+   "status": "ohn-only",
+   "note": "No facility page. OHN only."
+  },
+  {
+   "id": "W-U01",
+   "name": "CSU beneficiary enrolment and eligibility",
+   "facilityPages": [
+    "UHC-F-P02",
+    "UHC-F-P03",
+    "UHC-F-P04"
+   ],
+   "networkPages": [
+    "UHC-N-P04",
+    "UHC-N-P05"
+   ],
+   "status": "not-built",
+   "note": "Facility pages listed; network steps belong to OHN."
+  },
+  {
+   "id": "W-U02",
+   "name": "Covered/partial service and shared cap",
+   "facilityPages": [
+    "UHC-F-P04",
+    "UHC-F-P05",
+    "UHC-F-P06",
+    "UHC-F-P07",
+    "UHC-F-P08",
+    "FIN-F-P06"
+   ],
+   "networkPages": [
+    "UHC-N-P06"
+   ],
+   "status": "not-built",
+   "note": "Facility pages listed; network steps belong to OHN."
+  },
+  {
+   "id": "W-U03",
+   "name": "Contributions, renewal and subsidy",
+   "facilityPages": [
+    "UHC-F-P09",
+    "UHC-F-P10"
+   ],
+   "networkPages": [
+    "UHC-N-P08",
+    "UHC-N-P09",
+    "UHC-N-P05"
+   ],
+   "status": "not-built",
+   "note": "Facility pages listed; network steps belong to OHN."
+  },
+  {
+   "id": "W-U04",
+   "name": "Complaint and appeal",
+   "facilityPages": [
+    "UHC-F-P11",
+    "FIN-F-P07"
+   ],
+   "networkPages": [
+    "UHC-N-P10",
+    "UHC-N-P05"
+   ],
+   "status": "not-built",
+   "note": "Facility pages listed; network steps belong to OHN."
+  },
+  {
+   "id": "W-U05",
+   "name": "National equity and service coverage",
+   "facilityPages": [
+    "UHC-F-P12"
+   ],
+   "networkPages": [
+    "UHC-N-P11",
+    "UHC-N-P12"
+   ],
+   "status": "not-built",
+   "note": "Facility pages listed; network steps belong to OHN."
+  },
+  {
+   "id": "W-F01",
+   "name": "Hospital invoice, payer claim and remittance",
+   "facilityPages": [
+    "FIN-F-P02",
+    "FIN-F-P03",
+    "FIN-F-P04",
+    "FIN-F-P05",
+    "FIN-F-P06",
+    "FIN-F-P09"
+   ],
+   "networkPages": [
+    "FIN-N-P07",
+    "FIN-N-P08",
+    "FIN-N-P10",
+    "FIN-N-P11"
+   ],
+   "status": "not-built",
+   "note": "Facility pages listed; network steps belong to OHN."
+  },
+  {
+   "id": "W-F02",
+   "name": "Refund, reversal and recovery",
+   "facilityPages": [
+    "FIN-F-P10",
+    "FIN-F-P09"
+   ],
+   "networkPages": [
+    "FIN-N-P11",
+    "FIN-N-P12"
+   ],
+   "status": "not-built",
+   "note": "Facility pages listed; network steps belong to OHN."
+  },
+  {
+   "id": "W-F03",
+   "name": "Fund revenue, appropriation and grant restrictions",
+   "facilityPages": [],
+   "networkPages": [
+    "FIN-N-P02",
+    "FIN-N-P03",
+    "FIN-N-P04",
+    "FIN-N-P13",
+    "FIN-N-P12"
+   ],
+   "status": "ohn-only",
+   "note": "No facility page. OHN only."
+  },
+  {
+   "id": "W-F04",
+   "name": "Provider contracting, capitation and purchasing",
+   "facilityPages": [],
+   "networkPages": [
+    "FIN-N-P05",
+    "FIN-N-P06",
+    "FIN-N-P08",
+    "FIN-N-P09",
+    "FIN-N-P10",
+    "FIN-N-P11"
+   ],
+   "status": "ohn-only",
+   "note": "No facility page. OHN only."
+  },
+  {
+   "id": "W-F05",
+   "name": "Facility close and national health accounts",
+   "facilityPages": [
+    "FIN-F-P12",
+    "FIN-F-P11",
+    "FIN-F-P13"
+   ],
+   "networkPages": [
+    "FIN-N-P14",
+    "FIN-N-P16"
+   ],
+   "status": "not-built",
+   "note": "Facility pages listed; network steps belong to OHN."
+  },
+  {
+   "id": "W-S01",
+   "name": "Immediate notifiable event",
+   "facilityPages": [
+    "SUR-F-P02",
+    "SUR-F-P03",
+    "X-F-P04"
+   ],
+   "networkPages": [
+    "SUR-N-P03",
+    "SUR-N-P06"
+   ],
+   "status": "not-built",
+   "note": "Facility pages listed; network steps belong to OHN."
+  },
+  {
+   "id": "W-S02",
+   "name": "Outbreak incident and response",
+   "facilityPages": [
+    "SUR-F-P07"
+   ],
+   "networkPages": [
+    "SUR-N-P06",
+    "SUR-N-P07",
+    "SUR-N-P08",
+    "SUR-N-P11",
+    "SUR-N-P13"
+   ],
+   "status": "not-built",
+   "note": "Facility pages listed; network steps belong to OHN."
+  },
+  {
+   "id": "W-S03",
+   "name": "Community and One Health signals/contact follow-up",
+   "facilityPages": [
+    "SUR-F-P06",
+    "SUR-F-P08"
+   ],
+   "networkPages": [
+    "SUR-N-P10",
+    "SUR-N-P09"
+   ],
+   "status": "not-built",
+   "note": "Facility pages listed; network steps belong to OHN."
+  },
+  {
+   "id": "W-S04",
+   "name": "Weekly/periodic zero, missing and revised reports",
+   "facilityPages": [
+    "SUR-F-P10",
+    "SUR-F-P11"
+   ],
+   "networkPages": [
+    "SUR-N-P05",
+    "SUR-N-P12",
+    "SUR-N-P13"
+   ],
+   "status": "not-built",
+   "note": "Facility pages listed; network steps belong to OHN."
+  },
+  {
+   "id": "W-X01",
+   "name": "Facility onboarding and policy distribution",
+   "facilityPages": [
+    "X-F-P01",
+    "X-F-P02",
+    "X-F-P03"
+   ],
+   "networkPages": [
+    "X-N-P01",
+    "X-N-P02",
+    "X-N-P03"
+   ],
+   "status": "facility-side-built",
+   "note": "X-F-P01 to X-F-P03 are built. The OHN side does not exist yet."
+  },
+  {
+   "id": "W-X02",
+   "name": "Durable delivery, retry and reconciliation",
+   "facilityPages": [
+    "X-F-P04",
+    "X-F-P05",
+    "X-F-P06",
+    "X-F-P07"
+   ],
+   "networkPages": [
+    "X-N-P04",
+    "X-N-P05",
+    "X-N-P07"
+   ],
+   "status": "facility-side-built",
+   "note": "Facility side built and tested with an in-test peer."
+  },
+  {
+   "id": "W-X03",
+   "name": "Identity and authority cutover",
+   "facilityPages": [
+    "X-F-P08",
+    "X-F-P07"
+   ],
+   "networkPages": [
+    "X-N-P02",
+    "X-N-P07"
+   ],
+   "status": "facility-side-built",
+   "note": "Identity links and route epoch built. The OHN cutover is not."
+  },
+  {
+   "id": "W-X04",
+   "name": "Privacy request and incident handling",
+   "facilityPages": [
+    "X-F-P02",
+    "X-F-P05"
+   ],
+   "networkPages": [
+    "X-N-P08",
+    "X-N-P07"
+   ],
+   "status": "facility-side-partial",
+   "note": "Facility side: policy withdrawal stops sending. Privacy requests stay in M32."
+  }
+ ],
+ "auditFindings": [
+  {
+   "id": "A01",
+   "priority": null,
+   "applies": "ohn",
+   "medicuriaAction": "Same rule applies to the SUR and MAL matching built later: test, organism, method and specimen together.",
+   "domain": "SUR"
+  },
+  {
+   "id": "A02",
+   "priority": null,
+   "applies": "both",
+   "medicuriaAction": "Case kernel must retract on correction. The X outbox carries correct and retract operations already.",
+   "domain": "SUR"
+  },
+  {
+   "id": "A03",
+   "priority": null,
+   "applies": "both",
+   "medicuriaAction": "Episode rule comes from an approved pack. Never distinct patients per week.",
+   "domain": "SUR"
+  },
+  {
+   "id": "A04",
+   "priority": null,
+   "applies": "both",
+   "medicuriaAction": "X reconciliation refuses a final result when counts or watermarks differ. Report kernel must block incomplete sources.",
+   "domain": "X,SUR"
+  },
+  {
+   "id": "A05",
+   "priority": null,
+   "applies": "both",
+   "medicuriaAction": "Recompute on policy, area and correction changes.",
+   "domain": "SUR"
+  },
+  {
+   "id": "A06",
+   "priority": null,
+   "applies": "both",
+   "medicuriaAction": "Ships empty. The exchange refuses a synthetic policy in real mode.",
+   "domain": "X"
+  },
+  {
+   "id": "A07",
+   "priority": null,
+   "applies": "ohn",
+   "medicuriaAction": "Programme catalogue on the OHN side.",
+   "domain": "-"
+  },
+  {
+   "id": "A08",
+   "priority": null,
+   "applies": "both",
+   "medicuriaAction": "Own permissions per page and resource; no programme bypass of clinical access.",
+   "domain": "X,MAL,SUR"
+  },
+  {
+   "id": "A09",
+   "priority": null,
+   "applies": "both",
+   "medicuriaAction": "Mapping versions and one publisher per dataset are built. No DHIS2 adapter exists (G6).",
+   "domain": "X"
+  },
+  {
+   "id": "A10",
+   "priority": null,
+   "applies": "ohn",
+   "medicuriaAction": "Suppression is needed in Medicuria for exported aggregates; M28 policies are the owner.",
+   "domain": "UHC,SUR"
+  },
+  {
+   "id": "A11",
+   "priority": null,
+   "applies": "both",
+   "medicuriaAction": "M20 must keep unknown, not covered and pending apart.",
+   "domain": "UHC"
+  },
+  {
+   "id": "A12",
+   "priority": null,
+   "applies": "both",
+   "medicuriaAction": "M19 and M20 settlement stay separate from a payer decision.",
+   "domain": "FIN"
+  },
+  {
+   "id": "A13",
+   "priority": null,
+   "applies": "both",
+   "medicuriaAction": "M19 payment adapters are reused, not rebuilt.",
+   "domain": "FIN"
+  },
+  {
+   "id": "A14",
+   "priority": null,
+   "applies": "both",
+   "medicuriaAction": "M20 is the one benefit decision record and M19 the one payment record.",
+   "domain": "UHC,FIN"
+  },
+  {
+   "id": "A15",
+   "priority": null,
+   "applies": "both",
+   "medicuriaAction": "M13 and M22 stay the stock ledgers.",
+   "domain": "MAL"
+  },
+  {
+   "id": "A16",
+   "priority": null,
+   "applies": "both",
+   "medicuriaAction": "Keys by reference, real mode off, gates open.",
+   "domain": "X"
+  },
+  {
+   "id": "A17",
+   "priority": null,
+   "applies": "both",
+   "medicuriaAction": "Intervention facts need one owner; see MAL-F-P11.",
+   "domain": "MAL"
+  },
+  {
+   "id": "A18",
+   "priority": null,
+   "applies": "both",
+   "medicuriaAction": "This register is the symbol and module inventory.",
+   "domain": "X"
+  },
+  {
+   "id": "A19",
+   "priority": null,
+   "applies": "medicuria",
+   "medicuriaAction": "Emergency intake M03 never asks for coverage or payment.",
+   "domain": "UHC"
+  },
+  {
+   "id": "A20",
+   "priority": null,
+   "applies": "both",
+   "medicuriaAction": "Test evidence is recorded with the commit. Nothing is accepted.",
+   "domain": "X"
+  }
+ ],
+ "controls": [
+  {
+   "id": "C01",
+   "title": "Single authority and deployment composition",
+   "state": "facility-foundation",
+   "note": "capability binding: local service starts and works without OHN"
+  },
+  {
+   "id": "C02",
+   "title": "Identity and geographic scope",
+   "state": "facility-foundation",
+   "note": "issuer-qualified links, two people, no automatic merge"
+  },
+  {
+   "id": "C03",
+   "title": "Clinical safety and governed policies",
+   "state": "not-built",
+   "note": "for MAL and SUR packs"
+  },
+  {
+   "id": "C04",
+   "title": "Revision-aware cases and reporting",
+   "state": "facility-foundation",
+   "note": "operation, aggregate version and supersedes in the envelope; stale versions refused"
+  },
+  {
+   "id": "C05",
+   "title": "Reporting completeness and publication",
+   "state": "facility-foundation",
+   "note": "reconciliation refuses unequal counts; explicit states"
+  },
+  {
+   "id": "C06",
+   "title": "Access, consent and privacy",
+   "state": "facility-foundation",
+   "note": "own permissions, forced row security, policy check at send and receive, field allow-list"
+  },
+  {
+   "id": "C07",
+   "title": "Retention, rights and incident response",
+   "state": "partial",
+   "note": "retention reference on each policy; erasure replay not built"
+  },
+  {
+   "id": "C08",
+   "title": "Offline and downtime",
+   "state": "facility-foundation",
+   "note": "queue survives restart; no remote action offline"
+  },
+  {
+   "id": "C09",
+   "title": "Durable exchange and reconciliation",
+   "state": "facility-foundation",
+   "note": "outbox, inbox, receipts, backoff, quarantine, redrive, reconciliation"
+  },
+  {
+   "id": "C10",
+   "title": "Reporting route and cutover",
+   "state": "facility-foundation",
+   "note": "one route per dataset, recipient, unit and period with epoch"
+  },
+  {
+   "id": "C11",
+   "title": "UHC policy and concurrent entitlement",
+   "state": "not-built",
+   "note": "for UHC"
+  },
+  {
+   "id": "C12",
+   "title": "Care access and emergency",
+   "state": "partial",
+   "note": "no care path calls this service"
+  },
+  {
+   "id": "C13",
+   "title": "Accounting and payment separation",
+   "state": "not-built",
+   "note": "for FIN"
+  },
+  {
+   "id": "C14",
+   "title": "Budget and financial controls",
+   "state": "not-built",
+   "note": "for FIN"
+  },
+  {
+   "id": "C15",
+   "title": "Operational performance and recovery",
+   "state": "not-built",
+   "note": "not measured"
+  },
+  {
+   "id": "C16",
+   "title": "Release gating and regression",
+   "state": "facility-foundation",
+   "note": "real mode needs signed gate evidence and is off; validator in CI"
+  }
+ ]
+}

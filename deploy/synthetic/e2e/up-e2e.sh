@@ -11,7 +11,7 @@ CORE=(oidc-issuer clinical-core operations-core scheduling-core privacy-core web
 PROFILES=()
 # Opt-in: also start the services behind the seven staff BFF proxies. Off by default so the browser journey boots exactly the services it uses.
 if [ "${MEDICURIA_E2E_BFF_BACKENDS:-}" = 1 ]; then
-  CORE+=(analytics-core audit-core clinical-content-core cell-lifecycle-core integration-management-core offline-sync-core reliability-core
+  CORE+=(analytics-core audit-core clinical-content-core cell-lifecycle-core integration-management-core offline-sync-core programmes-core reliability-core
          referrals-core audit-relay analytics-feed)
   PROFILES=(--profile workers)
 fi

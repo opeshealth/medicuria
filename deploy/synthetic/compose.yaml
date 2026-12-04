@@ -242,6 +242,20 @@ services:
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: offline-sync-core } }
 
+  programmes-core:
+    <<: *spring
+    build: { context: ../../services/programmes-core }
+    image: medicuria-synthetic/programmes-core
+    environment:
+      MEDICURIA_PROGRAMMES_JDBC_URL: jdbc:postgresql://postgres:5432/programmes_synthetic_test
+      MEDICURIA_PROGRAMMES_DB_USERNAME: medicuria_programmes_runtime
+      MEDICURIA_PROGRAMMES_OIDC_ISSUER: *issuer
+      MEDICURIA_PROGRAMMES_OIDC_AUDIENCE: medicuria-synthetic-programmes
+      # No OHN address is configured here: the exchange reports "not configured" and messages wait.
+      MEDICURIA_PROGRAMMES_SECRETS_DIR: /run/medicuria/ohn-secrets
+    volumes:
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: programmes-core } }
+
   operations-core:
     <<: *spring
     build: { context: ../../services/operations-core }
@@ -440,6 +454,7 @@ services:
       MEDICURIA_INTEGRATION_MANAGEMENT_API_ORIGIN: http://integration-management-core:8135
       MEDICURIA_NUTRITION_API_ORIGIN: http://nutrition-core:8095
       MEDICURIA_OFFLINE_API_ORIGIN: http://offline-sync-core:8099
+      MEDICURIA_PROGRAMMES_API_ORIGIN: http://programmes-core:8137
       MEDICURIA_OPS_API_ORIGIN: http://operations-core:8094
       # M33 reads the identity schema directly and requires TLS to PostgreSQL. The synthetic stack provisions neither that database nor TLS,
       # so these stay empty and the M33 routes answer 503 m33_not_configured until an operator supplies them.
