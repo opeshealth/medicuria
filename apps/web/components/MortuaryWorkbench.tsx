@@ -1,4 +1,5 @@
 "use client";
+import {EvidencePanel} from "./evidence/EvidencePanel";
 
 import {showTime,useFacilityProfile} from "../lib/facility-profile";
 import {ModuleSettingsPanel} from "./settings/ModuleSettingsPanel";
@@ -486,6 +487,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
      </section>}
    </div>
   </div>}
+  {state==="authorized"&&screen==="M27-S01"&&<EvidencePanel module="M27" lang={language}/>}
   {state==="authorized"&&screen==="M27-S01"&&<ModuleSettingsPanel base="/api/operations/proxy/M27/facility-settings" lang={language}/>}
   <nav className={styles.links} aria-label={say("Mortuary navigation","Navigation de la morgue")}>
    {screen!=="M27-S01"&&<Link href="/workforce/clinical/M27-S01#app-content" onClick={event=>workspaceNavigationIntent(event,"/workforce/clinical/M27-S01")}>{say("Back to the mortuary register","Retour au registre mortuaire")}</Link>}

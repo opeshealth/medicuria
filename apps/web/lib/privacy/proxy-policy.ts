@@ -15,11 +15,16 @@ const transitions:Record<string,string[]>={
  "legal-holds":["release"],
  "erasure-requests":["review","fulfil"]
 };
+// M32-S03 authority evidence: list and record requests, then a different person's issue/reject decision or a revocation. Settings are not proxied here.
+const evidenceAction=new RegExp("^evidence/requests/"+id+"/(?:decision|revocation)$");
+export const EVIDENCE_STATES=["PENDING","ISSUED","REJECTED","REVOKED"];
 export function safeSegments(parts:unknown):parts is string[]{
- return Array.isArray(parts)&&parts.length>=1&&parts.length<=3&&
+ return Array.isArray(parts)&&parts.length>=1&&(parts.length<=3||(parts.length===4&&parts[0]==="evidence"))&&
   parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
 }
 export function isAllowed(method:"GET"|"POST",path:string){
+ if(path==="evidence/requests")return true;
+ if(method==="POST"&&evidenceAction.test(path))return true;
  if(method==="GET")return (COLLECTIONS as readonly string[]).includes(path)||
   path==="authorization/evaluate"||path==="disclosure-accounting";
  if(creatable.includes(path)||path==="directives/expire-due")return true;
@@ -34,7 +39,11 @@ export function safeQuery(path:string,search:URLSearchParams):URLSearchParams|nu
  if(unique.size!==keys.length)return null;
  const limit=(value:string|null)=>value!==null&&/^\d{1,3}$/.test(value)&&Number(value)>=1&&Number(value)<=100;
  const offset=(value:string|null)=>value!==null&&/^\d{1,6}$/.test(value)&&Number(value)<=100000;
- if(path==="authorization/evaluate"){
+ if(path==="evidence/requests"){
+  if(keys.some(k=>k!=="state"))return null;
+  const state=search.get("state");
+  if(state!==null){if(!EVIDENCE_STATES.includes(state))return null;copy.set("state",state);}
+ }else if(path==="authorization/evaluate"){
   if(keys.some(k=>!["subject","purpose","recipient","operation"].includes(k))||keys.length!==4)return null;
   const subject=search.get("subject");
   if(!subject||!UUID.test(subject))return null;

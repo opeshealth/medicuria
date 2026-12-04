@@ -4,19 +4,24 @@ export const STATUSES=["DRAFT","AUTHORIZED","SENT","ACCEPTED","REJECTED","TRANSF
 const reads=new RegExp("^(detail|history|links|escalations)/"+uuid+"$");
 const action=new RegExp("^action/"+uuid+"/(authorize|send|accept|reject|reopen|transfer|attend|close|cancel|withdraw)$");
 const writes=new RegExp("^(link|escalate|ack)/"+uuid+"$");
+// M16-S02 authority evidence: list and record requests, then a different person's issue/reject decision or a revocation. Settings and signing are not proxied here.
+const evidenceList="evidence/requests";
+const evidenceAction=new RegExp("^evidence/requests/"+uuid+"/(decision|revocation)$");
+export const EVIDENCE_STATES=["PENDING","ISSUED","REJECTED","REVOKED"];
 export function validSegments(parts:unknown):parts is string[]{
- return Array.isArray(parts)&&parts.length>=1&&parts.length<=3&&
+ return Array.isArray(parts)&&parts.length>=1&&(parts.length<=3||(parts.length===4&&parts[0]==="evidence"))&&
   parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
 }
 export function policy(method:"GET"|"POST",route:string){
- return method==="GET"?route==="list"||route==="page"||reads.test(route):
-   route==="create"||action.test(route)||writes.test(route);
+ return method==="GET"?route==="list"||route==="page"||route===evidenceList||reads.test(route):
+   route==="create"||route===evidenceList||evidenceAction.test(route)||action.test(route)||writes.test(route);
 }
 const suffixes:Record<string,string>={detail:"",history:"/history",links:"/links",escalations:"/escalations",link:"/links",escalate:"/escalations"};
 export function upstreamRoute(route:string){
  const base="/api/v1/referrals";
  if(route==="list"||route==="create")return base;
  if(route==="page")return base+"/page";
+ if(route===evidenceList||evidenceAction.test(route))return base+"/"+route;
  let m=route.match(new RegExp("^(detail|history|links|escalations|link|escalate)/("+uuid+")$"));
  if(m)return base+"/"+m[2]+suffixes[m[1]];
  m=route.match(new RegExp("^ack/("+uuid+")$"));
@@ -25,8 +30,15 @@ export function upstreamRoute(route:string){
  return m?base+"/"+m[1]+"/"+m[2]:null;
 }
 const ALLOWED_GET=new Set(["limit","status","after"]);
-export function scopedQuery(method:"GET"|"POST",search:URLSearchParams){
+export function scopedQuery(method:"GET"|"POST",search:URLSearchParams,route?:string){
  if(method==="POST")return search.size===0?new URLSearchParams():null;
+ if(route===evidenceList){
+  const keys=[...search.keys()];
+  if(keys.some(k=>k!=="state")||keys.length>1)return null;
+  const v=search.get("state");
+  if(v!==null&&!EVIDENCE_STATES.includes(v))return null;
+  return v===null?new URLSearchParams():new URLSearchParams({state:v});
+ }
  const keys=[...search.keys()];
  if(keys.some(k=>!ALLOWED_GET.has(k))||new Set(keys).size!==keys.length)return null;
  const out=new URLSearchParams();

@@ -9,6 +9,14 @@ on:
       - 'apps/web/app/workforce/referrals/**'
       - 'apps/web/app/api/referrals/**'
       - 'tests/m16_referrals_web.test.mjs'
+      - 'tests/evidence_issuer_screens.test.mjs'
+      - 'apps/web/components/evidence/**'
+      - 'apps/web/lib/evidence/**'
+      - 'apps/web/components/privacy/**'
+      - 'apps/web/lib/privacy/**'
+      - 'apps/web/components/MortuaryWorkbench.tsx'
+      - 'apps/web/app/api/operations/proxy/**'
+      - 'deploy/synthetic/init/personas.catalog'
       - '.github/workflows/m16-referrals-web.yml'
 permissions:
   contents: read
@@ -30,7 +38,7 @@ jobs:
           node --version
           npm ci --no-audit --no-fund
       - name: Contract-test real M16 routes and authenticated API proxy
-        run: node --test tests/m16_referrals_web.test.mjs tests/m16_referrals_openapi.test.mjs
+        run: node --test tests/m16_referrals_web.test.mjs tests/m16_referrals_openapi.test.mjs tests/evidence_issuer_screens.test.mjs
       - name: Build UX and 5 canonical workstations
         run: |
           npm run build --workspace @medicuria/ux-core

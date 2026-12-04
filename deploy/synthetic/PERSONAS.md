@@ -59,6 +59,8 @@ M24 and M26 need governed values and stay off without them. "existing" personas 
 | M16 | `referralclerk` | M16 referral clerk | referrals | m16:read, m16:create, m16:send, m16:withdraw, m16:cancel, m16:link |
 | M16 | `referralauthorizer` | M16 referral authorizer | referrals | m16:read, m16:authorize, m16:escalate, m16:transfer |
 | M16 | `receivingclinician` | M16 receiving clinician | referrals | m16:read, m16:receiving_review, m16:attend, m16:close, m16:escalation_ack |
+| M16 | `referralevidencerequester` | M16 referral evidence requester | referrals | m16:read, m16:evidence_request, m16:evidence_configure |
+| M16 | `referralevidenceissuer` | M16 referral evidence issuer | referrals | m16:read, m16:evidence_issue, m16:evidence_configure |
 | M17 | `specialtyclinician` | M17 specialty clinician | specialty | m17:read, m17:enrol, m17:assess, m17:advance, m17:followup, m17:close, m17:cancel, m17:link |
 | M17 | `specialtyconfigmaker` | M17 configuration maker | specialty | m17:read, m17:configure |
 | M17 | `specialtyconfigchecker` | M17 configuration checker | specialty | m17:read, m17:approve_config |
@@ -103,6 +105,8 @@ M24 and M26 need governed values and stay off without them. "existing" personas 
 | M27 | `mortuaryhandover` | M27 handover officer | operations | m27:read, m27:handover |
 | M27 | `custodyreceiver` | M27 custody receiver and witness | operations | m27:read, m27:custody_receive |
 | M27 | `mortalityreference` | M27 mortality reference officer | operations | m27:read, m27:mortality_reference |
+| M27 | `mortuaryevidencerequester` | M27 mortuary evidence requester | operations | m27:read, m27:evidence_request, m27:evidence_configure |
+| M27 | `mortuaryevidenceissuer` | M27 mortuary evidence issuer | operations | m27:read, m27:evidence_issue, m27:evidence_configure |
 | M28 | `analyticsviewer` | M28 report viewer | analytics | m28:read_operations, m28:read_financial, m28:report_read, m28:report_run, m28:export_request |
 | M28 | `analyticsengineer` | M28 analytics engineer (maker) | analytics | m28:read_operations, m28:report_read, m28:source_manage, m28:metric_manage, m28:report_manage, m28:schedule_manage, m28:quarantine_manage, m28:policy_manage |
 | M28 | `analyticschecker` | M28 analytics checker | analytics | m28:read_operations, m28:report_read, m28:source_verify, m28:metric_approve, m28:report_approve, m28:policy_approve, m28:export_approve, m28:export_download |
@@ -118,6 +122,8 @@ M24 and M26 need governed values and stay off without them. "existing" personas 
 | M32 | `directivemaker` | M32 directive maker | existing | see init/secrets.sh |
 | M32 | `directivechecker` | M32 directive checker | existing | see init/secrets.sh |
 | M32 | `directiveactivator` | M32 directive activator | existing | see init/secrets.sh |
+| M32 | `privacyevidencerequester` | M32 privacy evidence requester | privacy | m32:read, m32:evidence_request, m32:evidence_configure |
+| M32 | `privacyevidenceissuer` | M32 privacy evidence issuer | privacy | m32:read, m32:evidence_issue, m32:evidence_configure |
 | M33 | `identityreviewer` | M33 identity and grant reviewer | clinical | none (session only) |
 | M34 | `auditclerk` | M34 audit search clerk | audit | m34:read, m34:search, m34:timeline, m34:manifest_read, m34:hold_read, m34:export_request, m34:retention_request, m34:hold_place |
 | M34 | `auditreviewer` | M34 audit reviewer | audit | m34:read, m34:search, m34:hold_read, m34:export_review, m34:retention_review, m34:hold_rescind |

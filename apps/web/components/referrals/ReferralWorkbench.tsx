@@ -1,4 +1,5 @@
 "use client";
+import {EvidencePanel} from "../evidence/EvidencePanel";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
@@ -301,6 +302,7 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
      <Field label={t.reason} value={form.escReason} onChange={change("escReason")}/>
      <button type="submit" disabled={busy}>{t.escalate}</button></form>}
    </>}
+   {screen==="M16-S02"&&<EvidencePanel module="M16" lang={lang}/>}
    {screen==="M16-S03"&&<>
     <h2>{t.review}</h2>
     <Field label={t.proof} value={form.transitionProofId} onChange={change("transitionProofId")}/>

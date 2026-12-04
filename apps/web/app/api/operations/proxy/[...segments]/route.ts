@@ -58,6 +58,15 @@ const evidenceRequests=new RegExp("^"+moduleIds+"/items/"+uuid+"/evidence-reques
 const evidenceDecision=new RegExp("^"+moduleIds+"/items/"+uuid+"/evidence-requests/"+uuid+"/decision$");
 extraGet.push(evidenceRequests);
 extraPost.push(evidenceRequests,evidenceDecision);
+// M27-S01 authority evidence: list and record requests, then a different person's issue/reject decision or a revocation. Settings are not proxied here.
+const m27Evidence=/^M27\/authority-evidence\/requests$/;
+extraGet.push(m27Evidence);
+extraPost.push(m27Evidence,new RegExp("^M27/authority-evidence/requests/"+uuid+"/(?:decision|revocation)$"));
+extraQuery.push({test:p=>m27Evidence.test(p),keys:["state"],validate:(sp,url)=>{
+ const st=sp.get("state");
+ if(st!==null){if(!/^(?:PENDING|ISSUED|REJECTED|REVOKED)$/.test(st))return "invalid_state";url.searchParams.set("state",st);}
+ return null;
+}});
 // Facility settings of one module: read, and change one setting (optimistic version, reason and commandId in the body).
 extraGet.push(/^M(?:21|22|23|25|27)\/facility-settings$/);
 extraPost.push(/^M(?:21|22|23|25|27)\/facility-settings\/[a-z][a-z0-9_]{2,59}$/);
@@ -192,6 +201,7 @@ extraQuery.push({test:p=>m31Archive.test(p),keys:["status","offset"],validate:(s
 const m27ReleaseRecord=new RegExp("^M27/cases/"+uuid+"/release-record$");
 const m27Summary=/^M27\/cases\/reports\/summary$/;
 extraGet.push(m27ReleaseRecord,m27Summary);
+
 // ===== proxy slot M27 end =====
 // ===== proxy slot M14 begin =====
 // M14 surgery (built at the product owner's direction; Issue #71 review pending): the documented M14Api routes only. Consent proofs and config issuance are not writable here beyond the maker-checker endpoints.
