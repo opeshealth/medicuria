@@ -9,6 +9,7 @@ import {api as insurance} from "../../lib/insurance/client";
 import {UHC_PAGES,word,type UhcSlug} from "../../lib/programmes/pages";
 import {Badge,Decide,HealthIdPanel,Loaded,Pick,Table,Text,lines,useCommand,useData,type Ctx,type Paged,type Row} from "./ExchangeWorkspace";
 import {OwnerScreens,Unavailable} from "./CareWorkspace";
+import {IndicatorsPanel} from "./IndicatorsPanel";
 
 /** UHC-F-P02: the OHN Health ID link and the M20 coverage of one local patient. Read-only except the Health ID link, which goes through X-F-P08 rules. */
 export function Coverage({c,patient}:{c:Ctx;patient:string}){
@@ -187,7 +188,7 @@ const BODY:Record<UhcSlug,(p:{c:Ctx})=>ReactNode>={
  subsidy:({c})=><><OwnerScreens c={c} ids={["M19-S03"]}/><Applications c={c} kind="SUBSIDY" money owner/></>,
  contributions:({c})=><><OwnerScreens c={c} ids={["M19-S04"]}/><Applications c={c} kind="CONTRIBUTION" money owner/></>,
  grievances:({c})=><><OwnerScreens c={c} ids={["M20-S06"]}/><Applications c={c} kind="GRIEVANCE"/></>,
- reports:({c})=><Unavailable c={c} en="Utilisation and access indicators have no approved definition and no signed service and claim feed yet. No number is produced." fr="Les indicateurs d'utilisation et d'accès n'ont pas encore de définition approuvée ni de flux signé de services et de demandes. Aucun chiffre n'est produit."/>
+ reports:({c})=><IndicatorsPanel c={c} page="UHC-F-P12"/>
 };
 export function UhcWorkspace({slug}:{slug:UhcSlug}){
  const [lang,setLang]=useShellLanguage();
