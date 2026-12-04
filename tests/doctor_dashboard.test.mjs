@@ -164,7 +164,7 @@ test("the workforce home switches to the doctor dashboard only for clinician are
  const {ModuleHome}=load("apps/web/components/app-shell/ModuleHome.tsx");
  const doctor=renderToStaticMarkup(React.createElement(ModuleHome,{scope:"workforce",workArea:"M05",state:STATE}));
  assert.match(doctor,/data-doctor-dashboard/);assert.doesNotMatch(doctor,/data-role-dashboard/);
- const lab=renderToStaticMarkup(React.createElement(ModuleHome,{scope:"workforce",workArea:"M01",state:STATE}));
+ const lab=renderToStaticMarkup(React.createElement(ModuleHome,{scope:"workforce",workArea:"M28",state:STATE}));
  assert.doesNotMatch(lab,/data-doctor-dashboard/);assert.match(lab,/data-role-dashboard/);
 });
 

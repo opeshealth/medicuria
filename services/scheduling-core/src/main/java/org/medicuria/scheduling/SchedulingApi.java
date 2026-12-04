@@ -38,6 +38,7 @@ public class SchedulingApi {
    @RequestParam java.time.Instant from,@RequestParam java.time.Instant to,@RequestParam(defaultValue="50") int limit){
   return ResponseEntity.ok().header("Cache-Control","no-store").body(store.availability(a(jwt),id,from,to,limit));
  }
+ /** Day list for reception and the clinician home: appointments whose slot starts in [from,to), earliest first (read only). */
  @GetMapping("/appointments/day")
  public ResponseEntity<Map<String,Object>> day(@AuthenticationPrincipal Jwt jwt,
    @RequestParam java.time.Instant from,@RequestParam java.time.Instant to,@RequestParam(defaultValue="50") int limit){

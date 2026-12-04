@@ -144,7 +144,7 @@ test("card endpoints follow the service contracts: list keys, no stray query key
 test("role home order follows UIUX v1.1: urgent exceptions, quick actions, work lists, then statistics",()=>{
  const {ModuleHome}=load("apps/web/components/app-shell/ModuleHome.tsx");
  const statuses={M11:"available",M01:"available",M28:"available"};
- const out=renderToStaticMarkup(React.createElement(ModuleHome,{scope:"workforce",workArea:"M01",state:{signedIn:true,identityReady:true,user:"u",facility:null,statuses}}));
+ const out=renderToStaticMarkup(React.createElement(ModuleHome,{scope:"workforce",workArea:"M28",state:{signedIn:true,identityReady:true,user:"u",facility:null,statuses}}));
  const at=re=>out.search(re);
  assert.ok(at(/data-role-alerts/)>=0&&at(/data-role-alerts/)<at(/Start a task/),"alerts before quick actions");
  assert.ok(at(/Start a task/)<at(/data-role-dashboard/),"work lists after quick actions");

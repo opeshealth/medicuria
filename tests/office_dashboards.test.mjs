@@ -1,0 +1,205 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync,existsSync,readdirSync} from "node:fs";
+import path from "node:path";
+import {createRequire} from "node:module";
+import {fileURLToPath,pathToFileURL} from "node:url";
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
+const appRequire=createRequire(path.join(root,"apps/web/package.json"));
+const React=appRequire("react"),{renderToStaticMarkup}=appRequire("react-dom/server"),ts=appRequire("typescript");
+const office=await import(pathToFileURL(path.join(root,"apps/web/lib/dashboards/office.mjs")).href);
+const {officeBodies,bodyFor}=await import(pathToFileURL(path.join(root,"tests/fixtures/office_dashboard_bodies.mjs")).href);
+const catalog=JSON.parse(readFileSync(path.join(root,"apps/web/lib/app-shell/catalog.json"),"utf8"));
+const screens=new Set(catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens.map(s=>s.id))));
+const modules=new Set(catalog.groups.flatMap(g=>g.modules.map(m=>m.id)));
+
+// TypeScript components are transpiled in memory; CSS modules become class-name proxies.
+const cache=new Map();
+function load(relative){
+ const file=path.join(root,relative);if(cache.has(file))return cache.get(file).exports;
+ const module={exports:{}};cache.set(file,module);
+ const out=ts.transpileModule(readFileSync(file,"utf8"),{fileName:file,compilerOptions:{esModuleInterop:true,jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const from=createRequire(file);
+ new Function("require","module","exports",out)(name=>{
+  if(name==="react"||name.startsWith("react/"))return appRequire(name);
+  if(name==="next/link")return {__esModule:true,default:({children,...p})=>React.createElement("a",p,children)};
+  if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
+  if(name.endsWith("office.mjs"))return office;
+  if(name.endsWith("catalog.json"))return catalog;
+  if(name.includes("navigation-intent"))return {workspaceNavigationIntent(){}};
+  if(name.startsWith(".")&&!path.extname(name)){const t=path.resolve(path.dirname(file),name);
+   const f=[".ts",".tsx","/index.ts"].map(x=>t+x).find(existsSync);return load(path.relative(root,f));}
+  if(name.startsWith("."))return from(name);
+  return appRequire(name);
+ },module,module.exports);return module.exports;
+}
+const {OfficeDashboardView}=load("apps/web/components/dashboards/office/OfficeDashboard.tsx");
+
+const NOW=new Date(2026,11,4,10,30,0);
+const all=Object.fromEntries([...modules].map(m=>[m,"available"]));
+/** Loads every planned source through readSource against a fake fetch, like the browser hook does. */
+async function loadAll(board,statuses,respond){
+ const sources=office.plannedSources(board,statuses),fake=async url=>respond(new URL(url,"https://x.invalid"));
+ const out={},reads=new Map();
+ for(const s of sources.filter(s=>!s.parent))reads.set(s.id,office.readSource(s,undefined,fake,undefined,NOW));
+ for(const s of sources.filter(s=>s.parent))reads.set(s.id,(reads.get(s.parent)??Promise.resolve({phase:"denied"})).then(p=>office.readSource(s,p,fake,undefined,NOW)));
+ for(const [id,p] of reads)out[id]=await p;
+ return {sources,loaded:out};
+}
+const json=(status,body)=>({ok:status>=200&&status<300,status,json:async()=>body});
+const fixtures=officeBodies(NOW);
+const ok=u=>{const b=bodyFor(fixtures,u.pathname);return b===undefined?json(404,{error:"route_denied"}):json(200,b);};
+const render=(board,statuses,loaded,lang="en")=>renderToStaticMarkup(React.createElement(OfficeDashboardView,{board,statuses,loaded,at:NOW,lang,connected:Object.keys(loaded).length>0,refresh(){}}));
+const text=html=>html.replace(/<[^>]+>/g," ").replace(/\s+/g," ");
+
+test("office areas map to their dashboards and clinical areas are left to sibling dashboards",()=>{
+ for(const [area,role] of Object.entries({M01:"reception",M02:"reception",M19:"finance",M20:"finance",M24:"hr",M21:"stores",M22:"stores",M23:"stores",management:"management",M40:"sysadmin",M29:"sysadmin",M33:"sysadmin"}))
+  assert.equal(office.officeRoleFor(area),role,area);
+ for(const area of ["M05","M10","M11","M12","M13","M28","programmes",undefined,"__proto__","constructor"])assert.equal(office.officeRoleFor(area),null,String(area));
+});
+
+test("every source, target and action is a real module, catalogued screen and BFF route",()=>{
+ for(const board of Object.values(office.OFFICE_DASHBOARDS)){
+  const ids=new Set(board.sources.map(s=>s.id));
+  for(const s of board.sources){assert.ok(modules.has(s.module),s.id);if(s.parent)assert.ok(ids.has(s.parent),s.id);else assert.match(s.url(NOW),/^\/api\//,s.id);}
+  for(const item of [...board.urgent,...board.tiles,...board.panels]){
+   for(const f of item.from)assert.ok(ids.has(f),board.id+"."+item.id+" reads "+f);
+   if(item.target)assert.ok(screens.has(item.target),board.id+"."+item.id+" -> "+item.target);
+  }
+  for(const p of board.panels)for(const c of p.columns)assert.ok(c.label.en&&c.label.fr,board.id+"."+p.id+"."+c.key);
+  for(const a of board.actions)assert.ok(screens.has(a.screen)&&a.en&&a.fr,a.screen);
+  for(const x of [...board.urgent.map(u=>u.text),...board.tiles.map(t=>t.label),...board.panels.flatMap(p=>[p.title,p.empty])])assert.ok(x.en&&x.fr,JSON.stringify(x));
+  assert.ok(board.title.en&&board.title.fr);
+ }
+ // The new reception day route is allow-listed with a bounded, required window; anything else is refused.
+ const src=readFileSync(path.join(root,"apps/web/lib/scheduling/proxy-policy.ts"),"utf8");
+ assert.match(src,/route==="appointments\/day"/);assert.match(src,/day:\["from","to"\]/);
+});
+
+test("the scheduling BFF allow-list accepts only a well-formed day window",()=>{
+ const src=readFileSync(path.join(root,"apps/web/lib/scheduling/proxy-policy.ts"),"utf8");
+ const js=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const m={exports:{}};new Function("module","exports",js)(m,m.exports);
+ const {allowed,scopedQuery}=m.exports;
+ assert.equal(allowed("GET","appointments/day"),true);assert.equal(allowed("POST","appointments/day"),false);
+ const q=s=>scopedQuery("appointments/day",new URLSearchParams(s));
+ assert.ok(q("from=2026-12-04T00:00:00Z&to=2026-12-05T00:00:00Z&limit=100"));
+ assert.equal(q("from=2026-12-04T00:00:00Z"),null,"to is required");
+ assert.equal(q("from=yesterday&to=2026-12-05T00:00:00Z"),null);
+ assert.equal(q("from=2026-12-04T00:00:00Z&to=2026-12-05T00:00:00Z&limit=500"),null);
+ assert.equal(q("from=2026-12-04T00:00:00Z&to=2026-12-05T00:00:00Z&patientRef=x"),null,"no patient filter");
+ const w=office.dayWindow(NOW);assert.ok(q("from="+w.from+"&to="+w.to+"&limit=100"),"the dashboard's own request is accepted");
+});
+
+test("only modules the server lets this session open are read and shown",()=>{
+ const board=office.OFFICE_DASHBOARDS.stores;
+ const statuses={M22:"available",M21:"role",M23:"off"};
+ assert.deepEqual(office.plannedSources(board,statuses).map(s=>s.module),["M22","M22"]);
+ assert.ok(board.panels.filter(p=>office.visible(p,board,statuses)).every(p=>p.from.every(f=>["reorder","stock"].includes(f))));
+ for(const s of [undefined,"role","off","setup","unreachable","signin"])assert.deepEqual(office.plannedSources(board,{M21:s,M22:s,M23:s}),[]);
+ assert.equal(office.plannedSources(board,{M22:"check"}).length,2,"a server-gated check status is still read (the service decides)");
+});
+
+test("failed reads are never shown as zero or as nothing waiting",async()=>{
+ for(const [status,phase] of [[401,"login"],[403,"denied"],[404,"denied"],[500,"unavailable"],[503,"unavailable"]])
+  assert.equal(office.readPhase(status,null),phase);
+ assert.equal(office.readPhase(200,null),"unavailable");
+ const board=office.OFFICE_DASHBOARDS.finance;
+ const {loaded}=await loadAll(board,all,()=>json(503,{error:"billing_unavailable"}));
+ assert.ok(Object.values(loaded).every(s=>s.phase==="unavailable"));
+ const html=render(board,all,loaded);
+ assert.doesNotMatch(text(html),/Nothing waiting|Everyone booked|No issued invoice/);
+ assert.match(html,/could not be read/);
+ assert.match(html,/data-urgent-unavailable/);
+ assert.doesNotMatch(html,/class="tileValue"/,"no figure is printed for a failed read");
+ // A thrown network error and a non-JSON body are unavailable too.
+ assert.equal((await office.readOne(async()=>{throw new Error("offline");},"/x")).phase,"unavailable");
+ assert.equal((await office.readOne(async()=>({ok:true,status:200,json:async()=>{throw new SyntaxError("x");}}),"/x")).phase,"unavailable");
+ // A body of an unexpected shape becomes unavailable, not zero.
+ const weird=render(board,all,{...loaded,invoices:{phase:"ready",body:{unexpected:true}}});
+ assert.doesNotMatch(text(weird),/Open invoices 0/);
+});
+
+test("reception shows today's queue, arrivals, waiting list and provisional identities from the reads",async()=>{
+ const board=office.OFFICE_DASHBOARDS.reception;
+ const seen=[];
+ const {loaded}=await loadAll(board,all,u=>{seen.push(u.pathname+u.search);return ok(u);});
+ const day=seen.find(u=>u.startsWith("/api/scheduling/proxy/appointments/day?"));
+ const w=office.dayWindow(NOW);assert.equal(day,"/api/scheduling/proxy/appointments/day?from="+encodeURIComponent(w.from)+"&to="+encodeURIComponent(w.to)+"&limit=100");
+ const html=render(board,all,loaded),t=text(html);
+ assert.match(t,/1 expected patient is past their appointment time/,"the confirmed 09:40 booking is late");
+ assert.match(t,/2 provisional identities to resolve/);
+ assert.match(t,/Appointments today 7/);assert.match(t,/Still expected 3/);assert.match(t,/Arrived 3/);assert.match(t,/Did not attend 1/);
+ assert.match(t,/On the waiting list 2/);
+ assert.match(t,/Check-in queue/);assert.match(t,/SYN-CLINIC-B/);assert.match(t,/Late/);
+ assert.match(html,/href="\/workforce\/clinical\/M01-S02"/,"quick register");assert.match(html,/href="\/workforce\/clinical\/M02-S02"/,"quick book");
+ assert.doesNotMatch(html,/00000000-0000-4000-8000-0000000000(2[123])/,"patient identifiers are not printed");
+ const fr=text(render(board,all,loaded,"fr"));
+ assert.match(fr,/File d’accueil/);assert.match(fr,/Rendez-vous du jour 7/);assert.match(fr,/Confirmé/);
+});
+
+test("finance shows invoices, today's payments in configured currency digits, disputes, refunds, claims and authorisations",async()=>{
+ const board=office.OFFICE_DASHBOARDS.finance;
+ const {loaded}=await loadAll(board,all,ok);
+ const t=text(render(board,all,loaded));
+ assert.match(t,/1 payment has an unknown outcome/);assert.match(t,/1 invoice dispute is open/);assert.match(t,/1 prior authorisation is past/);
+ assert.match(t,/Payments today 2/,"yesterday's and unconfirmed payments are excluded");assert.match(t,/Collected: 42,500 XAF/);
+ assert.match(t,/Open invoices 2/);assert.match(t,/Patient balance due: 135,000 XAF/);
+ assert.match(t,/Submitted 2 100,000 XAF/,"claims grouped by status with their amount");
+ assert.match(t,/SYN-INV-0032/);assert.match(t,/Disputed/);assert.match(t,/Overdue/);
+ assert.equal(office.formatMinor(123456,2,"EUR","fr"),"1 234,56 EUR");
+ assert.deepEqual(office.sumByCurrency([{a:1,currency:"XAF"},{a:2,currency:"EUR"},{a:3,currency:"XAF"},{a:1.5,currency:"XAF"}],"a"),[{currency:"EUR",minor:2},{currency:"XAF",minor:4}],"currencies are never added together");
+});
+
+test("HR reads roster checks for current rosters only and shows payment account changes masked",async()=>{
+ const board=office.OFFICE_DASHBOARDS.hr;
+ const seen=[];
+ const {loaded}=await loadAll(board,all,u=>{seen.push(u.pathname);return ok(u);});
+ const checks=seen.filter(p=>p.endsWith("/check"));
+ assert.equal(checks.length,2,"the past roster is not checked");
+ const t=text(render(board,all,loaded));
+ assert.match(t,/1 payment account change needs a second person/);assert.match(t,/2 unfilled shifts in current rosters/);
+ assert.doesNotMatch(t,/overlapping attendance/,"zero overlaps raise no alert");
+ assert.match(t,/\*\*\*\*4321/);assert.match(t,/Leave requests to decide 1/);assert.match(t,/Rosters awaiting review 1/);
+ // An officer without compensation access gets a denied panel, not an empty one.
+ const {loaded:denied}=await loadAll(board,all,u=>u.pathname.includes("payment-account")?json(403,{error:"permission_denied"}):ok(u));
+ const d=text(render(board,all,denied));
+ assert.match(d,/Your role cannot view this list/);assert.doesNotMatch(d,/No payment account change is waiting/);
+ // A roster check that fails is reported as partial, not as zero gaps.
+ const {loaded:partial}=await loadAll(board,all,u=>u.pathname.endsWith(fixtures["/api/hr/proxy/rosters"].items[0].id+"/check")?json(503,{}):ok(u));
+ assert.equal(partial.checks.body.partial,true);assert.match(text(render(board,all,partial)),/Not read/);
+});
+
+test("stores, management and system administration render their real rows",async()=>{
+ const stores=office.OFFICE_DASHBOARDS.stores,{loaded:s}=await loadAll(stores,all,ok),st=text(render(stores,all,s));
+ assert.match(st,/2 stock items are at or below their reorder point/);assert.match(st,/Synthetic gauze/);assert.match(st,/Requisitions to approve 1/);
+ assert.match(st,/Purchase orders awaiting delivery 1/);assert.match(st,/Open work orders 2/);assert.match(st,/SYN-ASSET-INFUSION-04/);
+ const mgmt=office.OFFICE_DASHBOARDS.management,{loaded:m}=await loadAll(mgmt,all,ok),mt=text(render(mgmt,all,m));
+ assert.match(mt,/1 ward has no free bed/);assert.match(mt,/Bed occupancy 78.6 %/);assert.match(mt,/Admissions, last 24 hours 6/);
+ assert.match(mt,/Deaths: 1/);assert.match(mt,/Average length of stay/);assert.match(mt,/Stale/);assert.match(mt,/SYN-INC-7/);assert.doesNotMatch(mt,/SYN-INC-5/,"resolved incidents are not listed");
+ const sys=office.OFFICE_DASHBOARDS.sysadmin,{loaded:y}=await loadAll(sys,all,ok),yt=text(render(sys,all,y));
+ assert.match(yt,/Backup posture needs attention/);assert.match(yt,/1 emergency access grant is past its review deadline/);
+ assert.match(yt,/Settings changes awaiting a second person 2/);assert.match(yt,/Synthetic physiotherapy service/);assert.match(yt,/Access request/);
+});
+
+test("a role with no connected module gets an honest not-connected state",()=>{
+ const html=render(office.OFFICE_DASHBOARDS.management,{},{});
+ assert.match(html,/Not connected/);assert.doesNotMatch(html,/tileValue/);
+});
+
+test("office dashboard CSS uses tokens only: no hex colours, shadows, gradients or text under 20px",()=>{
+ const dir=path.join(root,"apps/web/components/dashboards/office");
+ for(const f of readdirSync(dir).filter(f=>f.endsWith(".css"))){
+  const css=readFileSync(path.join(dir,f),"utf8");
+  assert.doesNotMatch(css,/#[0-9a-fA-F]{3,8}\b/,f);assert.doesNotMatch(css,/shadow|gradient/i,f);
+  for(const [,px] of css.matchAll(/font-size:\s*(\d+)px/g))assert.ok(Number(px)>=20,f+" font-size "+px);
+ }
+ const src=readFileSync(path.join(root,"apps/web/lib/dashboards/office.mjs"),"utf8");
+ assert.doesNotMatch(src,/\b(?:XAF|XOF|EUR|USD|GBP|NGN|KES)\b/,"no hospital currency is hardcoded");
+});
+
+test("the role home hook is one small switch in ModuleHome",()=>{
+ const src=readFileSync(path.join(root,"apps/web/components/app-shell/ModuleHome.tsx"),"utf8");
+ assert.match(src,/officeRoleFor\(workArea\)/);assert.match(src,/<OfficeDashboard state=\{state\} workArea=\{workArea\} lang=\{lang\}\/>/);
+ assert.match(src,/office\?<OfficeDashboard/);assert.match(src,/useRoleDashboard\(state,workArea,scope==="workforce"&&allowed&&!roleHome\)/,"generic cards are not also fetched");
+});

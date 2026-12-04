@@ -14,6 +14,8 @@ import {NurseDashboard,isNursingArea} from "../dashboards/nurse/NurseDashboard";
 import {WorkforceAttendance} from "../hr/WorkforceAttendance";
 import {DoctorDashboard} from "../dashboards/doctor/DoctorDashboard";
 import {isDoctorHome} from "../../lib/dashboards/doctor.mjs";
+import {OfficeDashboard} from "../dashboards/office/OfficeDashboard";
+import {officeRoleFor} from "../../lib/dashboards/office.mjs";
 import styles from "./workspace-home.module.css";
 
 
@@ -75,10 +77,11 @@ function TaskLink({task,lang}:{task:StartingTask;lang:Lang}){
 export function ModuleHome({scope,state,workArea}:{scope:"workforce"|"platform";state:ShellState;workArea?:string}){
  const [lang]=useShellLanguage();const t=T[lang];
  const allowed=state.identityReady&&state.signedIn;
- // A role with its own home replaces the generic work-list cards. Nursing areas take the nurse home; clinician areas the doctor home (rows from their care scope).
+ // A role with its own home replaces the generic work-list cards. Nursing areas take the nurse home; clinician areas the doctor home (rows from their care scope); office areas the office home.
  const nurse=scope==="workforce"&&isNursingArea(workArea);
  const doctor=scope==="workforce"&&allowed&&!nurse&&isDoctorHome(workArea);
- const roleHome=nurse?<NurseDashboard state={state} lang={lang} workArea={workArea}/>:doctor?<DoctorDashboard state={state} lang={lang} workArea={workArea}/>:null;
+ const office=scope==="workforce"&&!nurse&&!doctor&&!!officeRoleFor(workArea);
+ const roleHome=nurse?<NurseDashboard state={state} lang={lang} workArea={workArea}/>:doctor?<DoctorDashboard state={state} lang={lang} workArea={workArea}/>:office?<OfficeDashboard state={state} workArea={workArea} lang={lang}/>:null;
  const roleWork=useRoleDashboard(state,workArea,scope==="workforce"&&allowed&&!roleHome);
  const candidates=allowed?startingTasks.filter(task=>{
   const status=state.statuses[task.id.split("-")[0]];

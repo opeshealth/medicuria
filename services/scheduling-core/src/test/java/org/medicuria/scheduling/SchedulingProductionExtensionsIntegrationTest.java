@@ -263,6 +263,27 @@ private static void code(String expected,org.junit.jupiter.api.function.Executab
   code("permission_denied",()->store.list(actor("m02:read_patient"),"appointments",10));
  }
 
+ @Test @SuppressWarnings("unchecked") void theReceptionDayListIsScopedOrderedBoundedAndHidesThePatientWithoutReadPatient()throws Exception{
+  UUID res=resource("CLINIC");
+  UUID late=booked(slot(res,7200,9000)),early=booked(slot(res,3600,5400)),outside=booked(slot(res,90000,91800));
+  store.appointmentAction(actor("m02:confirm"),key(),early,"confirm",new Version(1));
+  Instant from=Instant.now(),to=from.plusSeconds(4*3600);
+  var day=store.day(actor("m02:read"),from,to,10);
+  var items=(List<Map<String,Object>>)day.get("items");
+  assertEquals(List.of(early.toString(),late.toString()),items.stream().map(m->m.get("appointmentId")).toList(),"earliest slot first, the next-day booking excluded");
+  assertFalse(items.get(0).containsKey("patientRef"));
+  assertEquals(2L,day.get("total"));assertEquals(Map.of("CONFIRMED",1L,"REQUESTED",1L),day.get("statusCounts"));assertEquals(false,day.get("hasMore"));
+  var withPatient=(List<Map<String,Object>>)store.day(actor("m02:read","m02:read_patient"),from,to,1).get("items");
+  assertEquals(1,withPatient.size());assertEquals(PATIENT.toString(),withPatient.get(0).get("patientRef"));
+  assertEquals(true,store.day(actor("m02:read"),from,to,1).get("hasMore"));
+  assertEquals(0L,store.day(new Actor(ACTOR,CELL,OTHER_FAC,Set.of("m02:read")),from,to,10).get("total"),"another facility sees nothing");
+  code("permission_denied",()->store.day(actor("m02:book"),from,to,10));
+  code("invalid_window",()->store.day(actor("m02:read"),from,from.plusSeconds(37*3600),10));
+  code("invalid_window",()->store.day(actor("m02:read"),to,from,10));
+  code("invalid_window",()->store.day(actor("m02:read"),from,to,101));
+  assertNotNull(outside);
+ }
+
  // ---------------------------------------------------------------- fail-closed ports
  @Test void overrideReminderAndProxyAreRefusedUntilGovernanceChannelAndConsentAreConnected()throws Exception{
   UUID res=resource("ROOM");UUID appt=booked(slot(res,3600,5400));

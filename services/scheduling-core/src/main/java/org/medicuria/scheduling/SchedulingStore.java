@@ -337,6 +337,40 @@ public class SchedulingStore {
   });
  }
 
+ /**
+  * Reception day list (read only, no row lock): appointments whose primary slot starts in [from,to) — at most 36 hours — earliest first,
+  * with the status totals of the whole window. Patient linkage only for m02:read_patient; no clinical data.
+  */
+ public Map<String,Object> day(Actor a,Instant from,Instant to,int limit){
+  a.require("m02:read");
+  if(from==null||to==null||!to.isAfter(from)||Duration.between(from,to).compareTo(Duration.ofHours(36))>0||limit<1||limit>100)throw new Denied("invalid_window");
+  boolean patient=a.grants().contains("m02:read_patient");
+  return scoped(a,()->{
+   String join=" FROM medicuria_schedule.appointments p JOIN medicuria_schedule.slots s ON s.cell_id=p.cell_id AND s.facility_id=p.facility_id AND s.id=p.slot_id "+
+    "JOIN medicuria_schedule.resources r ON r.cell_id=s.cell_id AND r.facility_id=s.facility_id AND r.id=s.resource_id "+
+    "WHERE p.cell_id=? AND p.facility_id=? AND s.starts_at>=? AND s.starts_at<?";
+   var rows=jdbc.queryForList("SELECT p.id,p.status,p.version,p.patient_ref,s.starts_at,s.ends_at,r.resource_code,r.resource_type"+join+" ORDER BY s.starts_at,p.id LIMIT ?",
+    a.cell(),a.facility(),Timestamp.from(from),Timestamp.from(to),limit+1);
+   List<Map<String,Object>> items=new ArrayList<>();
+   for(var m:rows.subList(0,Math.min(limit,rows.size()))){
+    Map<String,Object> out=new LinkedHashMap<>();
+    out.put("appointmentId",str(m.get("id")));out.put("status",str(m.get("status")));out.put("version",((Number)m.get("version")).longValue());
+    if(patient)out.put("patientRef",str(m.get("patient_ref")));
+    out.put("startsAt",((Timestamp)m.get("starts_at")).toInstant().toString());out.put("endsAt",((Timestamp)m.get("ends_at")).toInstant().toString());
+    out.put("resourceCode",str(m.get("resource_code")));out.put("resourceType",str(m.get("resource_type")));
+    items.add(out);
+   }
+   Map<String,Object> counts=new TreeMap<>();long total=0;
+   for(var c:jdbc.queryForList("SELECT p.status,count(*) AS n"+join+" GROUP BY p.status",a.cell(),a.facility(),Timestamp.from(from),Timestamp.from(to))){
+    long n=((Number)c.get("n")).longValue();counts.put(str(c.get("status")),n);total+=n;
+   }
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("from",from.toString());out.put("to",to.toString());out.put("items",items);out.put("hasMore",rows.size()>limit);out.put("truncated",rows.size()>limit);
+   out.put("total",total);out.put("statusCounts",counts);
+   return out;
+  });
+ }
+
  public record LinkRequest(UUID encounterRef,UUID referralRef){}
  /** Open, future, unbooked slots of one ACTIVE resource inside a bounded window, earliest first. */
  public Map<String,Object> availability(Actor a,UUID resourceId,Instant from,Instant to,int limit){
@@ -360,33 +394,6 @@ public class SchedulingStore {
    List<Map<String,Object>> items=new ArrayList<>();
    for(var s:slots){Map<String,Object> m=new LinkedHashMap<>();m.put("slotId",str(s.get("id")));m.put("startsAt",((Timestamp)s.get("starts_at")).toInstant().toString());m.put("endsAt",((Timestamp)s.get("ends_at")).toInstant().toString());items.add(m);}
    Map<String,Object> out=new LinkedHashMap<>();out.put("resourceId",resourceId.toString());out.put("resourceCode",str(resource.get("resource_code")));out.put("slots",items);
-   return out;
-  });
- }
- /**
-  * Appointments whose slot starts inside a bounded window (at most 36 hours), earliest first: the "today's clinic" read of the clinician home.
-  * Read-only, facility scoped like page(); patient linkage only for holders of m02:read_patient. truncated=true when more rows exist than the limit.
-  */
- public Map<String,Object> day(Actor a,Instant from,Instant to,int limit){
-  a.require("m02:read");
-  if(from==null||to==null||!to.isAfter(from)||java.time.Duration.between(from,to).toHours()>36||limit<1||limit>100)throw new Denied("invalid_window");
-  return scoped(a,()->{
-   var rows=jdbc.queryForList("SELECT p.id,p.status,p.version,p.patient_ref,s.starts_at,s.ends_at,r.resource_code,r.resource_type "+
-    "FROM medicuria_schedule.appointments p JOIN medicuria_schedule.slots s ON s.cell_id=p.cell_id AND s.facility_id=p.facility_id AND s.id=p.slot_id "+
-    "JOIN medicuria_schedule.resources r ON r.cell_id=s.cell_id AND r.facility_id=s.facility_id AND r.id=s.resource_id "+
-    "WHERE p.cell_id=? AND p.facility_id=? AND s.starts_at>=? AND s.starts_at<? ORDER BY s.starts_at,p.id LIMIT ?",
-    a.cell(),a.facility(),java.sql.Timestamp.from(from),java.sql.Timestamp.from(to),limit+1);
-   boolean more=rows.size()>limit;
-   List<Map<String,Object>> items=new ArrayList<>();
-   for(var m:more?rows.subList(0,limit):rows){
-    Map<String,Object> o=new LinkedHashMap<>();
-    o.put("appointmentId",str(m.get("id")));o.put("status",str(m.get("status")));o.put("version",((Number)m.get("version")).longValue());
-    if(a.grants().contains("m02:read_patient"))o.put("patientRef",m.get("patient_ref")==null?null:str(m.get("patient_ref")));
-    o.put("startsAt",((Timestamp)m.get("starts_at")).toInstant().toString());o.put("endsAt",((Timestamp)m.get("ends_at")).toInstant().toString());
-    o.put("resourceCode",str(m.get("resource_code")));o.put("resourceType",str(m.get("resource_type")));
-    items.add(o);
-   }
-   Map<String,Object> out=new LinkedHashMap<>();out.put("items",items);out.put("truncated",more);
    return out;
   });
  }
