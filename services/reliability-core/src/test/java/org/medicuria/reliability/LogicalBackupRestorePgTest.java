@@ -3,7 +3,9 @@ package org.medicuria.reliability;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
+import java.security.SecureRandom;
 import java.sql.*;
 import java.time.*;
 import java.util.*;
@@ -12,28 +14,29 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.medicuria.reliability.BackupService.Check;
+import org.medicuria.reliability.BackupConfig.Target;
 import org.medicuria.reliability.Db.Reply;
+import org.medicuria.reliability.LogicalBackupService.*;
 import org.medicuria.reliability.ObservabilityService.*;
 import org.medicuria.reliability.domain.Domain.*;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Real logical backup and restore against disposable PostgreSQL 18.x: creation, checksum verification, restore into a FRESH database with
- * the restricted role and FORCE RLS intact, refusal of a tampered archive, settings-driven retention and schedule, and audit of every action.
- * Opt-in with MEDICURIA_RELIABILITY_PG_TEST=1. All data is SYNTHETIC.
+ * Real encrypted logical backup and two-person restore against disposable PostgreSQL 18.x, over two configured targets (the M40 schema and a
+ * second synthetic service schema with a foreign key and a sequence). The backup reader is a non-superuser BYPASSRLS read-only role and the
+ * restore role is a plain owner of the fresh target database (no superuser, no BYPASSRLS). Opt-in with MEDICURIA_RELIABILITY_PG_TEST=1. SYNTHETIC data only.
  */
 class LogicalBackupRestorePgTest {
  static String url,adminUser,adminPassword;
- static final String RUNTIME="medicuria_reliability_runtime",RUNTIME_PW="m40-ci-only";
- static final List<Path> MIGRATIONS=List.of(Path.of("db/migration/V001__m40_reliability.sql"),Path.of("db/migration/V002__m40_backup_policy.sql"),
-  Path.of("db/migration/V003__m40_posture_alarms.sql"),Path.of("db/migration/V004__m40_evidenced_recovery_point.sql"),Path.of("db/migration/V005__m40_facility_settings.sql"));
+ static final String RUNTIME="medicuria_reliability_runtime",RUNTIME_PW="m40-ci-only",READER="medicuria_backup_reader",RESTORER="medicuria_restore_owner";
+ static final String M40="medicuria_reliability",WARD="medicuria_demo_ward";
  static class MutableClock extends Clock{volatile Instant now=Instant.parse("2026-12-01T06:00:00Z");public ZoneId getZone(){return ZoneOffset.UTC;}public Clock withZone(ZoneId z){return this;}public Instant instant(){return now;}}
- @TempDir Path dir;
+ @TempDir Path tmp;
+ Path archive,secrets,wardMigrations;
  MutableClock clock;Db db;BackupService bk;LogicalBackupService lb;FacilitySettings settings;ObservabilityService obs;JdbcTemplate admin;
  final UUID cell=UUID.randomUUID(),facility=UUID.randomUUID(),otherFacility=UUID.randomUUID();
- Actor ops,verifier,other,admin40;
- String freshDb;
+ Actor ops,verifier,approver,other,admin40;
+ String freshDb,pw;
 
  static Actor actor(UUID c,UUID f,String...p){return new Actor(UUID.randomUUID(),c,f,Set.of(p));}
  static UUID k(){return UUID.randomUUID();}
@@ -41,150 +44,213 @@ class LogicalBackupRestorePgTest {
   assumeTrue("1".equals(System.getenv("MEDICURIA_RELIABILITY_PG_TEST")),"set MEDICURIA_RELIABILITY_PG_TEST=1 with disposable PostgreSQL");
   url=System.getenv("MEDICURIA_RELIABILITY_TEST_JDBC_URL");adminUser=System.getenv("MEDICURIA_RELIABILITY_TEST_ADMIN_USER");adminPassword=System.getenv("MEDICURIA_RELIABILITY_TEST_ADMIN_PASSWORD");
  }
+ String dbUrl(String name){return url.replaceFirst("/[^/?]+(\\?|$)","/"+name+"$1");}
+ static String role(String name,String attrs,String pw){return "DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='"+name+"') THEN CREATE ROLE "+name+" "+attrs+"; END IF; ALTER ROLE "+name+" PASSWORD '"+pw+"'; END $$";}
+ static final String WARD_SQL="""
+  BEGIN;
+  CREATE SCHEMA medicuria_demo_ward;
+  CREATE TABLE medicuria_demo_ward.wards(id bigserial PRIMARY KEY, cell_id uuid NOT NULL, facility_id uuid NOT NULL, code text NOT NULL);
+  CREATE TABLE medicuria_demo_ward.beds(id uuid PRIMARY KEY, ward_id bigint NOT NULL REFERENCES medicuria_demo_ward.wards(id), cell_id uuid NOT NULL, facility_id uuid NOT NULL, label text NOT NULL);
+  CREATE FUNCTION medicuria_demo_ward.no_change() RETURNS trigger LANGUAGE plpgsql AS $t$ BEGIN RAISE EXCEPTION 'immutable'; END $t$;
+  CREATE TRIGGER beds_immutable BEFORE UPDATE OR DELETE ON medicuria_demo_ward.beds FOR EACH ROW EXECUTE FUNCTION medicuria_demo_ward.no_change();
+  ALTER TABLE medicuria_demo_ward.wards ENABLE ROW LEVEL SECURITY; ALTER TABLE medicuria_demo_ward.wards FORCE ROW LEVEL SECURITY;
+  ALTER TABLE medicuria_demo_ward.beds ENABLE ROW LEVEL SECURITY; ALTER TABLE medicuria_demo_ward.beds FORCE ROW LEVEL SECURITY;
+  CREATE POLICY scoped ON medicuria_demo_ward.wards FOR ALL TO medicuria_reliability_runtime USING (facility_id=NULLIF(current_setting('medicuria.facility',true),'')::uuid);
+  CREATE POLICY scoped ON medicuria_demo_ward.beds FOR ALL TO medicuria_reliability_runtime USING (facility_id=NULLIF(current_setting('medicuria.facility',true),'')::uuid);
+  GRANT USAGE ON SCHEMA medicuria_demo_ward TO medicuria_reliability_runtime;
+  GRANT SELECT ON medicuria_demo_ward.wards, medicuria_demo_ward.beds TO medicuria_reliability_runtime;
+  COMMIT;
+  """;
+
  @BeforeEach void setUp()throws Exception{
   DriverManagerDataSource ads=new DriverManagerDataSource(url,adminUser,adminPassword);admin=new JdbcTemplate(ads);
-  admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='"+RUNTIME+"') THEN CREATE ROLE "+RUNTIME+" LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD '"+RUNTIME_PW+"'; END IF; END $$");
-  admin.execute("DROP SCHEMA IF EXISTS medicuria_reliability CASCADE");
-  try(Connection c=ads.getConnection();Statement s=c.createStatement()){for(Path p:MIGRATIONS)s.execute(Files.readString(p));}
+  pw="pw-"+UUID.randomUUID();
+  admin.execute(role(RUNTIME,"LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS",RUNTIME_PW));
+  admin.execute(role(READER,"LOGIN INHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION BYPASSRLS",pw));
+  admin.execute("GRANT pg_read_all_data TO "+READER);
+  admin.execute(role(RESTORER,"LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS",pw));
+  admin.execute("DROP SCHEMA IF EXISTS "+M40+" CASCADE");admin.execute("DROP SCHEMA IF EXISTS "+WARD+" CASCADE");
+  wardMigrations=Files.createDirectories(tmp.resolve("ward-migrations"));Files.writeString(wardMigrations.resolve("V001__demo_ward.sql"),WARD_SQL);
+  try(Connection c=ads.getConnection();Statement s=c.createStatement()){
+   for(Path p:new BackupConfig("","",List.of()).migrations(target(M40,"db/migration",RESTORER)))s.execute(Files.readString(p));
+   s.execute(WARD_SQL);
+  }
+  freshDb="m40_restore_"+UUID.randomUUID().toString().replace("-","").substring(0,12);
+  admin.execute("CREATE DATABASE "+freshDb+" OWNER "+RESTORER);
+  archive=Files.createDirectories(tmp.resolve("archive"));secrets=Files.createDirectories(tmp.resolve("secrets"));
+  byte[] key=new byte[32];new SecureRandom().nextBytes(key);
+  Files.writeString(secrets.resolve(facility+".k1"),Base64.getEncoder().encodeToString(key));
+  Files.writeString(secrets.resolve("reader-pw"),pw);Files.writeString(secrets.resolve("restore-pw"),pw);
+  build(RESTORER);
+ }
+ Target target(String schema,String migrations,String restoreUser){
+  return new Target(schema.equals(M40)?"reliability":"demo-ward",schema,url,READER,"reader-pw",migrations,dbUrl(freshDb==null?"none":freshDb),restoreUser,restoreUser.equals(RESTORER)?"restore-pw":"admin-pw");
+ }
+ void build(String restoreUser)throws Exception{
+  if(!restoreUser.equals(RESTORER))Files.writeString(secrets.resolve("admin-pw"),adminPassword);
+  BackupConfig cfg=new BackupConfig(archive.toString(),secrets.toString(),List.of(target(M40,"db/migration",restoreUser),target(WARD,wardMigrations.toString(),restoreUser)));
   DriverManagerDataSource rds=new DriverManagerDataSource(url,RUNTIME,RUNTIME_PW);
   clock=new MutableClock();
   db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,RUNTIME);
-  bk=new BackupService(db);lb=new LogicalBackupService(db,bk);settings=new FacilitySettings(db);obs=new ObservabilityService(db);
-  ops=actor(cell,facility,Perm.SERVICE_MANAGE,Perm.SIGNAL_REPORT,Perm.HEALTH_READ,Perm.BACKUP_RECORD,Perm.BACKUP_READ,Perm.RECOVERY_OPERATE);
+  bk=new BackupService(db);lb=new LogicalBackupService(db,bk,cfg);settings=new FacilitySettings(db);obs=new ObservabilityService(db);
+  ops=actor(cell,facility,Perm.SERVICE_MANAGE,Perm.HEALTH_READ,Perm.BACKUP_CREATE,Perm.BACKUP_READ,Perm.RESTORE_REQUEST,Perm.RECOVERY_READ);
   verifier=actor(cell,facility,Perm.BACKUP_VERIFY,Perm.BACKUP_READ);
+  approver=actor(cell,facility,Perm.RESTORE_APPROVE,Perm.RECOVERY_READ);
   other=actor(cell,otherFacility,Perm.SERVICE_MANAGE,Perm.HEALTH_READ);
   admin40=actor(cell,facility,Perm.POLICY_MANAGE,Perm.HEALTH_READ);
-  freshDb="m40_restore_"+UUID.randomUUID().toString().replace("-","").substring(0,12);
  }
- @AfterEach void dropFresh(){if(admin!=null)admin.execute("DROP DATABASE IF EXISTS "+freshDb+" WITH (FORCE)");}
+ @AfterEach void dropFresh(){if(admin!=null&&freshDb!=null)admin.execute("DROP DATABASE IF EXISTS "+freshDb+" WITH (FORCE)");}
 
- Connection adminConn()throws SQLException{return DriverManager.getConnection(url,adminUser,adminPassword);}
- String freshUrl(){return url.replaceFirst("/[^/?]+(\\?|$)","/"+freshDb+"$1");}
- Connection freshAdmin()throws SQLException{admin.execute("CREATE DATABASE "+freshDb);return DriverManager.getConnection(freshUrl(),adminUser,adminPassword);}
  @SuppressWarnings("unchecked") Map<String,Object> body(Reply r){assertTrue(r.status()<300,r.status()+" "+r.body());return (Map<String,Object>)r.body();}
- static UUID id(Map<String,Object> m){return m.get("id") instanceof UUID u?u:UUID.fromString(String.valueOf(m.get("id")));}
- String code(ThrowingRunnable r){try{r.run();return "NO_ERROR";}catch(Violation v){return v.code();}catch(Exception e){return e.toString();}}
+ @SuppressWarnings("unchecked") Map<String,Object> anyBody(Reply r){return (Map<String,Object>)r.body();}
+ static UUID id(Map<String,Object> m){return UUID.fromString(String.valueOf(m.get("id")));}
+ static long ver(Map<String,Object> m){return ((Number)m.get("version")).longValue();}
  interface ThrowingRunnable{void run()throws Exception;}
- long auditCount(UUID backup,String action){return admin.queryForObject("SELECT count(*) FROM medicuria_reliability.audit_events WHERE aggregate_id=? AND action=?",Long.class,backup,action);}
- Check key(){return new Check("ENCRYPTION_KEY","PASS","kms-ref/synthetic-custody-ticket",null);}
- Check ready(){return new Check("RESTORE_READINESS","PASS","drill/synthetic-runbook-7",null);}
+ String code(ThrowingRunnable r){try{r.run();return "NO_ERROR";}catch(Violation v){return v.code();}catch(Exception e){return e.toString();}}
+ long audits(UUID aggregate,String action){return admin.queryForObject("SELECT count(*) FROM medicuria_reliability.audit_events WHERE aggregate_id=? AND action=?",Long.class,aggregate,action);}
+ Path fileOf(UUID backup){return archive.resolve(String.valueOf(((List<?>)bk.get(ops,backup).get("objectRefs")).getFirst()));}
+ long count(String jdbcUrl,String user,String password,String sql)throws SQLException{
+  try(Connection c=DriverManager.getConnection(jdbcUrl,user,password);Statement s=c.createStatement();ResultSet rs=s.executeQuery(sql)){rs.next();return rs.getLong(1);}
+ }
 
- void seedTwoFacilities(){
+ void seed(){
   body(obs.registerService(ops,k(),new ServiceRequest("clinical-api","Synthetic clinical API","CRITICAL","team-a","db of clinical-api",99.9,List.of())));
   body(obs.registerService(other,k(),new ServiceRequest("other-api","Synthetic other API","SUPPORT","team-b","db of other-api",99.0,List.of())));
+  admin.update("INSERT INTO medicuria_demo_ward.wards(cell_id,facility_id,code) VALUES(?,?,'WARD-A'),(?,?,'WARD-B')",cell,facility,cell,otherFacility);
+  admin.update("INSERT INTO medicuria_demo_ward.beds(id,ward_id,cell_id,facility_id,label) SELECT gen_random_uuid(),id,cell_id,facility_id,code||'-1' FROM medicuria_demo_ward.wards");
  }
- /** Creates the backup as the operator, then verifies it from the artifact as an independent verifier. */
- UUID createAndVerify()throws Exception{
-  Map<String,Object> b;
-  try(Connection src=adminConn()){b=body(lb.create(ops,k(),src,"medicuria_reliability",dir,"kms-ref/cell-synthetic"));}
-  UUID id=id(b);
-  Path file=dir.resolve(((List<?>)b.get("objectRefs")).getFirst().toString());
-  Map<String,Object> v=body(lb.verifyArtifact(verifier,k(),id,file,key(),ready()));
-  assertEquals("VERIFIED",v.get("status"));
+ UUID created(String target){return id(body(lb.create(ops,k(),new CreateRequest(target,"k1"))));}
+ UUID verified(String target){
+  UUID id=created(target);
+  assertEquals("VERIFIED",body(lb.verifyArtifact(verifier,k(),id,new ArtifactVerification("drill/synthetic-runbook-7"))).get("status"));
   return id;
  }
- Path fileOf(UUID id){return dir.resolve(((List<?>)bk.get(ops,id).get("objectRefs")).getFirst().toString());}
+ Map<String,Object> approved(UUID backup){
+  Map<String,Object> r=body(lb.requestRestore(ops,k(),backup,new RestoreRequest("Synthetic restore drill")));
+  return body(lb.approveRestore(approver,k(),id(r),new RestoreDecision(ver(r))));
+ }
 
- @Test void creationWritesAChecksummedArchiveWithFacilityRetentionAndIsAudited()throws Exception{
-  seedTwoFacilities();
+ @Test void creationIsEncryptedWithTheFacilityKeyUsesFacilityRetentionAndFailsClosedWithoutAKey()throws Exception{
+  seed();
   body(settings.change(admin40,k(),"backup_retention_days",new FacilitySettings.Change(45,0L,"Records policy asks for 45 days")));
-  Map<String,Object> b;
-  try(Connection src=adminConn()){b=body(lb.create(ops,k(),src,"medicuria_reliability",dir,"kms-ref/cell-synthetic"));}
-  UUID id=id(b);Path file=fileOf(id);
-  assertTrue(Files.size(file)>0);
-  assertEquals(LogicalBackupService.fileDigest(file),String.valueOf(b.get("digest")).trim(),"catalogue digest is the SHA-256 of the archive");
-  assertEquals(Files.size(file),((Number)b.get("sizeBytes")).longValue());
-  assertEquals("RECORDED",b.get("status"),"creation alone never verifies");
-  Instant fin=Instant.parse((String)b.get("finishedAt")),until=Instant.parse((String)b.get("retentionUntil"));
-  assertEquals(Duration.ofDays(45),Duration.between(fin,until),"retention comes from the facility setting");
-  var mf=LogicalBackupService.open(file,String.valueOf(b.get("digest")).trim()).manifest();
-  assertTrue(mf.tables().stream().anyMatch(t->t.table().equals("services")&&t.rows()==2),"both facilities' rows are in the cell backup");
-  assertEquals(1L,auditCount(id,"RECORD"));
-  assertEquals("permission_denied",code(()->{try(Connection src=adminConn()){lb.create(verifier,k(),src,"medicuria_reliability",dir,"kms-ref/x");}}));
+  Map<String,Object> b=body(lb.create(ops,k(),new CreateRequest("reliability","k1")));
+  Path file=archive.resolve(String.valueOf(((List<?>)b.get("objectRefs")).getFirst()));
+  String raw=new String(Files.readAllBytes(file),StandardCharsets.ISO_8859_1);
+  assertTrue(raw.startsWith("MCBK2\n"));
+  assertFalse(raw.contains("clinical-api")||raw.contains("manifest.tsv")||raw.contains("tables/"),"no plaintext and no readable zip entries in the archive");
+  assertEquals(LogicalBackupService.fileDigest(file),String.valueOf(b.get("digest")).trim());
+  assertEquals("RECORDED",b.get("status"));assertEquals("k1",b.get("keyRef"));assertEquals("target/reliability",b.get("databaseRef"));
+  assertEquals(Duration.ofDays(45),Duration.between(Instant.parse((String)b.get("finishedAt")),Instant.parse((String)b.get("retentionUntil"))));
+  assertEquals(1L,audits(id(b),"RECORD"));
+  long files;try(var l=Files.list(archive)){files=l.count();}
+  assertEquals("backup_key_unavailable",code(()->lb.create(ops,k(),new CreateRequest("reliability","k2"))));
+  assertEquals("backup_key_unavailable",code(()->lb.create(ops,k(),new CreateRequest("reliability","../reader-pw"))));
+  Files.writeString(secrets.resolve(facility+".short"),Base64.getEncoder().encodeToString(new byte[16]));
+  assertEquals("backup_key_unavailable",code(()->lb.create(ops,k(),new CreateRequest("reliability","short"))),"only a 256-bit key is accepted");
+  assertEquals("backup_target_unknown",code(()->lb.create(ops,k(),new CreateRequest("payroll","k1"))));
+  assertEquals("permission_denied",code(()->lb.create(verifier,k(),new CreateRequest("reliability","k1"))));
+  assertEquals("backup_key_unavailable",code(()->lb.create(actor(cell,otherFacility,Perm.BACKUP_CREATE),k(),new CreateRequest("reliability","k1"))),"keys are named by the caller's own facility");
+  try(var l=Files.list(archive)){assertEquals(files,l.count(),"a refused create writes nothing");}
  }
 
- @Test void verificationRecomputesChecksumsAndRejectsAMismatch()throws Exception{
-  seedTwoFacilities();
-  UUID good=createAndVerify();
-  assertEquals(1L,auditCount(good,"VERIFY"));
-  Map<String,Object> b;
-  try(Connection src=adminConn()){b=body(lb.create(ops,k(),src,"medicuria_reliability",dir,"kms-ref/cell-synthetic"));}
-  UUID id=id(b);Path file=fileOf(id);
-  byte[] raw=Files.readAllBytes(file);raw[raw.length/2]^=0x01;Files.write(file,raw);
-  Map<String,Object> v=body(lb.verifyArtifact(verifier,k(),id,file,key(),ready()));
-  assertEquals("VERIFICATION_FAILED",v.get("status"));
-  assertEquals(1L,auditCount(id,"VERIFY_FAILED"));
-  assertEquals("verifier_must_be_independent",code(()->{
-   Map<String,Object> c;try(Connection src=adminConn()){c=body(lb.create(ops,k(),src,"medicuria_reliability",dir,"kms-ref/x"));}
-   lb.verifyArtifact(new Actor(ops.id(),cell,facility,Set.of(Perm.BACKUP_VERIFY,Perm.BACKUP_READ)),k(),id(c),fileOf(id(c)),key(),ready());}));
+ @Test void artifactVerificationRecomputesDigestKeyAndChecksums()throws Exception{
+  seed();
+  UUID good=verified("reliability");
+  assertEquals(1L,audits(good,"VERIFY"));
+  UUID bad=created("reliability");Path f=fileOf(bad);byte[] raw=Files.readAllBytes(f);raw[raw.length-5]^=1;Files.write(f,raw);
+  assertEquals("VERIFICATION_FAILED",body(lb.verifyArtifact(verifier,k(),bad,new ArtifactVerification("drill/7"))).get("status"));
+  assertEquals(1L,audits(bad,"VERIFY_FAILED"));
+  UUID ward=created("demo-ward");
+  assertEquals("verifier_must_be_independent",code(()->lb.verifyArtifact(new Actor(ops.id(),cell,facility,Set.of(Perm.BACKUP_VERIFY)),k(),ward,new ArtifactVerification("drill/7"))));
+  UUID lost=created("reliability");Files.delete(secrets.resolve(facility+".k1"));
+  Map<String,Object> v=body(lb.verifyArtifact(verifier,k(),lost,new ArtifactVerification("drill/7")));
+  assertEquals("VERIFICATION_FAILED",v.get("status"),"a backup nobody can decrypt is not verified");
  }
 
- @Test void restoreIntoAFreshDatabaseKeepsTheRestrictedRoleAndForcedRls()throws Exception{
-  seedTwoFacilities();
-  UUID id=createAndVerify();
-  Map<String,Object> res;
-  try(Connection target=freshAdmin()){res=body(lb.restore(ops,k(),id,fileOf(id),target,MIGRATIONS));}
-  assertTrue(((Number)res.get("rows")).longValue()>0);
-  assertEquals(1L,auditCount(id,"RESTORE"));
-  try(Connection t=DriverManager.getConnection(freshUrl(),adminUser,adminPassword);Statement s=t.createStatement()){
-   ResultSet rs=s.executeQuery("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_reliability' AND c.relkind='r' AND NOT (c.relrowsecurity AND c.relforcerowsecurity)");
-   rs.next();assertEquals(0,rs.getLong(1),"every restored table keeps FORCE ROW LEVEL SECURITY");
-   rs=s.executeQuery("SELECT count(*) FROM medicuria_reliability.services");rs.next();assertEquals(2,rs.getLong(1));
-   rs=s.executeQuery("SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname='"+RUNTIME+"'");rs.next();assertFalse(rs.getBoolean(1));
-  }
-  try(Connection rt=DriverManager.getConnection(freshUrl(),RUNTIME,RUNTIME_PW);Statement s=rt.createStatement()){
-   ResultSet rs=s.executeQuery("SELECT count(*) FROM medicuria_reliability.services");rs.next();
-   assertEquals(0,rs.getLong(1),"no scope, no rows");
+ @Test void twoPersonRestoreIntoAFreshDatabaseAsARestrictedOwnerKeepsForcedRls()throws Exception{
+  seed();
+  UUID b=verified("reliability");
+  Map<String,Object> r=body(lb.requestRestore(ops,k(),b,new RestoreRequest("Synthetic restore drill")));
+  assertEquals("REQUESTED",r.get("status"));
+  assertEquals("invalid_transition",code(()->lb.executeRestore(ops,k(),id(r),new RestoreDecision(ver(r)))),"no restore before approval");
+  assertEquals("approver_must_be_independent",code(()->lb.approveRestore(new Actor(ops.id(),cell,facility,Set.of(Perm.RESTORE_APPROVE)),k(),id(r),new RestoreDecision(ver(r)))));
+  assertEquals("permission_denied",code(()->lb.approveRestore(ops,k(),id(r),new RestoreDecision(ver(r)))));
+  Map<String,Object> a=body(lb.approveRestore(approver,k(),id(r),new RestoreDecision(ver(r))));
+  assertEquals("APPROVED",a.get("status"));
+  Map<String,Object> done=body(lb.executeRestore(ops,k(),id(r),new RestoreDecision(ver(a))));
+  assertEquals("COMPLETED",done.get("status"));assertEquals("RESTORED",done.get("outcome"));
+  assertEquals("stale_version",code(()->lb.executeRestore(ops,k(),id(r),new RestoreDecision(ver(a)))));
+  assertEquals("invalid_transition",code(()->lb.executeRestore(ops,k(),id(r),new RestoreDecision(ver(done)))),"a restore runs once");
+  for(String act:List.of("REQUEST","APPROVE","EXECUTE"))assertEquals(1L,audits(id(r),act),act);
+  assertEquals(1L,audits(b,"RESTORE"));
+  String fresh=dbUrl(freshDb);
+  assertEquals(0L,count(fresh,adminUser,adminPassword,"SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_reliability' AND c.relkind='r' AND NOT (c.relrowsecurity AND c.relforcerowsecurity)"));
+  assertEquals(0L,count(fresh,adminUser,adminPassword,"SELECT count(*) FROM pg_trigger g JOIN pg_class c ON c.oid=g.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_reliability' AND NOT g.tgisinternal AND g.tgenabled='D'"));
+  assertEquals(2L,count(fresh,adminUser,adminPassword,"SELECT count(*) FROM medicuria_reliability.services"));
+  assertEquals(0L,count(fresh,RESTORER,pw,"SELECT count(*) FROM medicuria_reliability.services"),"the restoring owner itself is held by FORCE RLS after commit");
+  assertEquals(0L,count(fresh,RUNTIME,RUNTIME_PW,"SELECT count(*) FROM medicuria_reliability.services"),"no scope, no rows");
+  try(Connection rt=DriverManager.getConnection(fresh,RUNTIME,RUNTIME_PW);Statement s=rt.createStatement()){
    rt.setAutoCommit(false);
    s.execute("SELECT set_config('medicuria.cell','"+cell+"',true),set_config('medicuria.facility','"+facility+"',true)");
-   rs=s.executeQuery("SELECT service_key FROM medicuria_reliability.services");
-   List<String> keys=new ArrayList<>();while(rs.next())keys.add(rs.getString(1));
-   assertEquals(List.of("clinical-api"),keys,"the restored data stays facility scoped");
-   assertThrows(SQLException.class,()->s.execute("DELETE FROM medicuria_reliability.audit_events"),"immutability triggers are live again after restore");
+   ResultSet rs=s.executeQuery("SELECT service_key FROM medicuria_reliability.services");List<String> keys=new ArrayList<>();while(rs.next())keys.add(rs.getString(1));
+   assertEquals(List.of("clinical-api"),keys);
+   assertThrows(SQLException.class,()->s.execute("DELETE FROM medicuria_reliability.audit_events"));
    rt.rollback();
   }
-  // the immutability of the restored audit trail is the same as the source
-  try(Connection t=DriverManager.getConnection(freshUrl(),adminUser,adminPassword);Statement s=t.createStatement()){
-   assertThrows(SQLException.class,()->s.execute("UPDATE medicuria_reliability.audit_events SET action='X'"));
+  try(Connection c=DriverManager.getConnection(fresh,adminUser,adminPassword);Statement s=c.createStatement()){
+   assertThrows(SQLException.class,()->s.execute("UPDATE medicuria_reliability.audit_events SET action='X'"),"immutability triggers are live again");
+  }
+  assertEquals(1L,((Number)lb.restoreRequests(approver,0,25).get("total")).longValue());
+ }
+
+ @Test void everyConfiguredTargetIsBackedUpAndRestoredWithForeignKeysAndSequences()throws Exception{
+  seed();
+  assertEquals(List.of("reliability","demo-ward"),lb.schedule(ops).get("targets"));
+  for(String target:List.of("reliability","demo-ward")){
+   Map<String,Object> a=approved(verified(target));
+   assertEquals("COMPLETED",body(lb.executeRestore(ops,k(),id(a),new RestoreDecision(ver(a)))).get("status"),target);
+  }
+  String fresh=dbUrl(freshDb);
+  assertEquals(2L,count(fresh,adminUser,adminPassword,"SELECT count(*) FROM medicuria_demo_ward.beds b JOIN medicuria_demo_ward.wards w ON w.id=b.ward_id"));
+  assertEquals(0L,count(fresh,adminUser,adminPassword,"SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_demo_ward' AND c.relkind='r' AND NOT c.relforcerowsecurity"));
+  assertTrue(count(fresh,adminUser,adminPassword,"SELECT nextval('medicuria_demo_ward.wards_id_seq')")>2,"the sequence continues after the restored rows");
+  try(Connection c=DriverManager.getConnection(fresh,adminUser,adminPassword);Statement s=c.createStatement()){
+   assertThrows(SQLException.class,()->s.execute("DELETE FROM medicuria_demo_ward.beds"));
   }
  }
 
  @Test void aTamperedArchiveIsRefusedBeforeTheTargetIsTouchedAndTheRefusalIsAudited()throws Exception{
-  seedTwoFacilities();
-  UUID id=createAndVerify();
-  Path file=fileOf(id);
-  byte[] raw=Files.readAllBytes(file);raw[raw.length/3]^=0x20;Files.write(file,raw);
-  try(Connection target=freshAdmin()){
-   assertEquals("backup_tampered",code(()->lb.restore(ops,k(),id,file,target,MIGRATIONS)));
-   try(Statement s=target.createStatement();ResultSet rs=s.executeQuery("SELECT count(*) FROM pg_namespace WHERE nspname='medicuria_reliability'")){rs.next();assertEquals(0,rs.getLong(1),"nothing was restored");}
-  }
-  assertEquals(1L,auditCount(id,"RESTORE_REFUSED"));
-  assertEquals(0L,auditCount(id,"RESTORE"));
-  // a re-zipped archive whose catalogue digest was not updated is refused too: the digest binds the catalogue entry
-  Path forged=dir.resolve("forged.zip");
-  Files.copy(fileOf(id),forged);
-  assertEquals("backup_tampered",code(()->LogicalBackupService.open(forged,"0".repeat(64))));
+  seed();
+  UUID b=verified("reliability");
+  Map<String,Object> a=approved(b);
+  Path f=fileOf(b);byte[] raw=Files.readAllBytes(f);raw[raw.length/2]^=0x20;Files.write(f,raw);
+  Reply r=lb.executeRestore(ops,k(),id(a),new RestoreDecision(ver(a)));
+  assertEquals(409,r.status());assertEquals("FAILED",anyBody(r).get("status"));assertEquals("backup_tampered",anyBody(r).get("outcome"));
+  assertEquals(1L,audits(b,"RESTORE_REFUSED"));assertEquals(0L,audits(b,"RESTORE"));assertEquals(1L,audits(id(a),"EXECUTE_FAILED"));
+  assertEquals(0L,count(dbUrl(freshDb),adminUser,adminPassword,"SELECT count(*) FROM pg_namespace WHERE nspname='medicuria_reliability'"),"nothing was restored");
  }
 
- @Test void anUnverifiedBackupIsNotRestored()throws Exception{
-  seedTwoFacilities();
-  Map<String,Object> b;
-  try(Connection src=adminConn()){b=body(lb.create(ops,k(),src,"medicuria_reliability",dir,"kms-ref/cell-synthetic"));}
-  UUID id=id(b);
-  try(Connection target=freshAdmin()){assertEquals("backup_not_verified",code(()->lb.restore(ops,k(),id,fileOf(id),target,MIGRATIONS)));}
-  assertEquals(1L,auditCount(id,"RESTORE_REFUSED"));
-  assertEquals("permission_denied",code(()->lb.restore(verifier,k(),id,fileOf(id),null,MIGRATIONS)));
+ @Test void aSuperuserRestoreRoleAndANonEmptyTargetAreRefused()throws Exception{
+  seed();
+  build(adminUser);
+  UUID b=verified("reliability");
+  Map<String,Object> a=approved(b);
+  assertEquals("restore_role_not_restricted",anyBody(lb.executeRestore(ops,k(),id(a),new RestoreDecision(ver(a)))).get("outcome"));
+  build(RESTORER);
+  Map<String,Object> a2=approved(b);
+  try(Connection c=DriverManager.getConnection(dbUrl(freshDb),RESTORER,pw);Statement s=c.createStatement()){s.execute("CREATE SCHEMA medicuria_reliability");}
+  assertEquals("restore_target_not_empty",anyBody(lb.executeRestore(ops,k(),id(a2),new RestoreDecision(ver(a2)))).get("outcome"));
+  UUID plain=created("reliability");
+  assertEquals("backup_not_verified",code(()->lb.requestRestore(ops,k(),plain,new RestoreRequest("Synthetic restore drill"))));
  }
 
- @Test void scheduleFollowsTheFacilityInterval()throws Exception{
+ @Test void scheduleFollowsTheFacilityInterval(){
   Map<String,Object> s=lb.schedule(ops);
-  assertEquals(Boolean.TRUE,s.get("due"),"no full backup yet means one is due");
-  assertEquals(24L,((Number)s.get("intervalHours")).longValue());
+  assertEquals(Boolean.TRUE,s.get("due"));assertEquals(24L,((Number)s.get("intervalHours")).longValue());
   body(settings.change(admin40,k(),"backup_full_interval_hours",new FacilitySettings.Change(6,0L,"Pilot wants four backups a day")));
-  createAndVerify();
+  created("reliability");
   s=lb.schedule(ops);
-  assertEquals(6L,((Number)s.get("intervalHours")).longValue());
-  assertEquals(Boolean.FALSE,s.get("due"));
+  assertEquals(6L,((Number)s.get("intervalHours")).longValue());assertEquals(Boolean.FALSE,s.get("due"));
   clock.now=clock.now.plus(Duration.ofHours(7));
   assertEquals(Boolean.TRUE,lb.schedule(ops).get("due"));
   assertEquals("invalid_setting_value",code(()->settings.change(admin40,k(),"backup_retention_days",new FacilitySettings.Change(0,0L,"zero days is not allowed"))));

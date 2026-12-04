@@ -1,0 +1,83 @@
+package org.medicuria.reliability;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.util.*;
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.core.env.Environment;
+import org.springframework.stereotype.Component;
+import org.medicuria.reliability.domain.Domain.Violation;
+
+/**
+ * Where backups come from and go to, and where their secrets live. Every service database or schema to back up is one entry of
+ * {@code medicuria.reliability.backup.targets}; nothing about a target is fixed in code. Passwords and encryption keys are files in the
+ * mounted secret directory, read at use (a rotated secret works without a restart) and never logged, stored or returned.
+ * Encryption keys are named {@code <facility id>.<key reference>} so a facility can only ever name its own key.
+ */
+@Component
+public class BackupConfig {
+ /** One database schema to back up. The reader needs SELECT on every table and BYPASSRLS (read-only, never superuser); the restore role owns the empty target database. */
+ public record Target(String name,String schema,String jdbcUrl,String readerUser,String readerSecretRef,String migrationsDir,String restoreJdbcUrl,String restoreUser,String restoreSecretRef){}
+ static final String REF="[a-z0-9][a-z0-9._-]{1,80}";
+ final Path archiveDir,secretsDir;final List<Target> targets;
+ @org.springframework.beans.factory.annotation.Autowired public BackupConfig(Environment env){
+  this(Binder.get(env).bind("medicuria.reliability.backup.archive-dir",String.class).orElse(""),
+   Binder.get(env).bind("medicuria.reliability.backup.secrets-dir",String.class).orElse(""),
+   Binder.get(env).bind("medicuria.reliability.backup.targets",Bindable.listOf(Target.class)).orElse(List.of()));
+ }
+ public BackupConfig(String archiveDir,String secretsDir,List<Target> targets){
+  this.archiveDir=archiveDir==null||archiveDir.isBlank()?null:Path.of(archiveDir).toAbsolutePath().normalize();
+  this.secretsDir=secretsDir==null||secretsDir.isBlank()?null:Path.of(secretsDir).toAbsolutePath().normalize();
+  Set<String> names=new HashSet<>();
+  for(Target t:targets)if(t.name()==null||!t.name().matches("[a-z][a-z0-9_-]{1,59}")||!names.add(t.name())||t.schema()==null||!t.schema().matches("[a-z_][a-z0-9_]{0,62}"))
+   throw new IllegalStateException("backup_target_invalid");
+  this.targets=List.copyOf(targets);
+ }
+ public List<String> names(){return targets.stream().map(Target::name).toList();}
+ Target target(String name){return targets.stream().filter(t->t.name().equals(name)).findFirst().orElseThrow(()->new Violation("backup_target_unknown"));}
+ Path archive(String file){
+  if(archiveDir==null)throw new Violation("backup_storage_unavailable");
+  if(file==null||!file.matches("[A-Za-z0-9._-]{1,160}"))throw new Violation("backup_tampered");
+  return archiveDir.resolve(file);
+ }
+ private byte[] secret(String name){
+  if(secretsDir==null)throw new Violation("backup_key_unavailable");
+  Path f=secretsDir.resolve(name).normalize();
+  if(!f.getParent().equals(secretsDir))throw new Violation("backup_key_unavailable");
+  try{if(!Files.isRegularFile(f)||Files.size(f)>4096)throw new Violation("backup_key_unavailable");return Files.readAllBytes(f);}
+  catch(IOException e){throw new Violation("backup_key_unavailable");}
+ }
+ /** AES-256 key of the facility, base64 in the secret file. Missing, unreadable or wrong length fails closed. */
+ byte[] encryptionKey(UUID facility,String keyRef){
+  if(keyRef==null||!keyRef.matches(REF))throw new Violation("backup_key_unavailable");
+  try{
+   byte[] k=Base64.getDecoder().decode(new String(secret(facility+"."+keyRef),StandardCharsets.US_ASCII).strip());
+   if(k.length!=32)throw new Violation("backup_key_unavailable");
+   return k;
+  }catch(IllegalArgumentException e){throw new Violation("backup_key_unavailable");}
+ }
+ private String password(String ref){
+  if(ref==null||!ref.matches(REF))throw new Violation("backup_credentials_unavailable");
+  try{String p=new String(secret(ref),StandardCharsets.UTF_8).strip();if(p.isEmpty())throw new Violation("backup_credentials_unavailable");return p;}
+  catch(Violation v){throw new Violation("backup_credentials_unavailable");}
+ }
+ Connection reader(Target t)throws SQLException{return DriverManager.getConnection(t.jdbcUrl(),t.readerUser(),password(t.readerSecretRef()));}
+ Connection restorer(Target t)throws SQLException{
+  if(t.restoreJdbcUrl()==null||t.restoreJdbcUrl().isBlank())throw new Violation("restore_target_unavailable");
+  return DriverManager.getConnection(t.restoreJdbcUrl(),t.restoreUser(),password(t.restoreSecretRef()));
+ }
+ List<Path> migrations(Target t){
+  if(t.migrationsDir()==null||t.migrationsDir().isBlank())throw new Violation("restore_target_unavailable");
+  try(var s=Files.list(Path.of(t.migrationsDir()))){
+   List<Path> out=s.filter(p->p.getFileName().toString().matches("V\\d+__[A-Za-z0-9_]+\\.sql")).sorted(Comparator.comparingInt(p->Integer.parseInt(p.getFileName().toString().substring(1,p.getFileName().toString().indexOf("__"))))).toList();
+   if(out.isEmpty())throw new Violation("restore_target_unavailable");
+   return out;
+  }catch(IOException e){throw new Violation("restore_target_unavailable");}
+ }
+}

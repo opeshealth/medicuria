@@ -4,6 +4,7 @@ import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,Pa
 import {call,newKey} from "../../lib/reliability/client";
 import type {Failure,Page} from "../../lib/reliability/client";
 import {enumLabel} from "../../lib/reliability/i18n";
+import {BackupRuns} from "./BackupRuns";
 
 type Bk={id:string;kind:string;snapshotId:string;walStart:number;walEnd:number;sizeBytes:number;digest:string;keyRef:string;retentionUntil:string;status:string;version:number;expired:boolean;finishedAt:string;objectRefs:string[];
  verification?:{checkKey:string;result:string;evidenceRef:string;observedDigest:string|null}[]};
@@ -81,6 +82,7 @@ function Body(){
     {msg&&<Notice>{msg}</Notice>}
    </>}
   </section>
+  <BackupRuns selected={b?{id:b.id,status:b.status}:null} onChanged={()=>{list.reload();detail.reload();fulls.reload();}}/>
   <section className={styles.panel} aria-labelledby="w-h" aria-live="polite">
    <h2 id="w-h">{t("bk.walCheck")}</h2>
    <div className={styles.formGrid}>

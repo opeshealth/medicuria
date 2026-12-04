@@ -15,8 +15,11 @@ info:
     labelled EXERCISE or REAL. RECOVERY POINT: rpoSeconds is outageStartedAt (the disruption, or the drill reference time) minus lastRecoveredTransactionAt,
     the commit time evidenced in the RESTORE_DB step, rounded up; targetTime is only the request and is never used. rpoSeconds and rpoBreached
     are null (unknown, never a pass) when no transaction was evidenced or the evidence is dated after the disruption; the posture then needs attention
-    and raises RPO_UNKNOWN. IDEMPOTENCY: every POST needs Idempotency-Key (replays return the stored response); transitions carry expectedVersion
-    (mismatch is 409 stale_version).'
+    and raises RPO_UNKNOWN. LOGICAL BACKUP: POST /backup-runs takes an AES-256-GCM encrypted backup of one configured target (every service schema
+    is a configured target) with the facility key from the secret store; a missing key or credential refuses it. Artifact verification recomputes
+    digest, decryption and table checksums. A restore is requested by one person (m40:restore_request), approved by a different person (m40:restore_approve)
+    and then executed once into an empty database by a restricted owner role (no superuser, no BYPASSRLS); FORCE RLS is confirmed before commit.
+    IDEMPOTENCY: every POST needs Idempotency-Key (replays return the stored response); transitions carry expectedVersion (mismatch is 409 stale_version).'
 servers:
 - url: /api/v1/reliability
 security:
@@ -909,6 +912,224 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Verification'
+  /backup-runs:
+    post:
+      operationId: backupRun
+      summary: Backup run
+      description: Requires `m40:backup_create`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-permission: m40:backup_create
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRequest'
+  /backups/{id}/artifact-verification:
+    post:
+      operationId: backupArtifactVerify
+      summary: Backup artifact verify
+      description: Requires `m40:backup_verify`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m40:backup_verify
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArtifactVerification'
+  /backup-schedule:
+    get:
+      operationId: backupSchedule
+      summary: Backup schedule
+      description: Requires `m40:backup_read`.
+      x-permission: m40:backup_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /backups/{id}/restore-requests:
+    post:
+      operationId: restoreRequest
+      summary: Restore request
+      description: Requires `m40:restore_request`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m40:restore_request
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RestoreRequest'
+  /restore-requests:
+    get:
+      operationId: restoreRequestList
+      summary: Restore request list
+      description: Requires `m40:recovery_read`.
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 25
+          minimum: 1
+          maximum: 200
+      x-permission: m40:recovery_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /restore-requests/{id}/approval:
+    post:
+      operationId: restoreApprove
+      summary: Restore approve
+      description: Requires `m40:restore_approve`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m40:restore_approve
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RestoreDecision'
+  /restore-requests/{id}/execution:
+    post:
+      operationId: restoreExecute
+      summary: Restore execute
+      description: Requires `m40:restore_request`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m40:restore_request
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RestoreDecision'
   /wal-continuity:
     get:
       operationId: walContinuity
@@ -1636,8 +1857,35 @@ components:
           type: integer
         reason:
           type: string
+    CreateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        target:
+          type: string
+        keyRef:
+          type: string
+    ArtifactVerification:
+      type: object
+      additionalProperties: false
+      properties:
+        restoreReadinessEvidence:
+          type: string
+    RestoreRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+    RestoreDecision:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
 x-permissions:
   vocabulary:
+  - m40:backup_create
   - m40:backup_read
   - m40:backup_record
   - m40:backup_verify
@@ -1653,6 +1901,8 @@ x-permissions:
   - m40:recovery_read
   - m40:recovery_validate
   - m40:reopen_approve
+  - m40:restore_approve
+  - m40:restore_request
   - m40:service_manage
   - m40:signal_report
   - m40:telemetry_ingest
@@ -1663,3 +1913,4 @@ x-permissions:
   - m40:recovery_authorize
   - m40:recovery_validate
   - m40:reopen_approve
+  - m40:restore_approve
