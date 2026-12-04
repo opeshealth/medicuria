@@ -50,7 +50,7 @@ class ExchangePgIntegrationTest {
   peer=new TestPeer(false);
  }
  @AfterEach void tearDown(){if(peer!=null)peer.close();}
- boolean platform;
+ boolean platform;String cert;
  void build(String authorization){
   ohn=new OhnClient(secrets,JsonMapper.builder().build(),clock,true);g=new Governance(db,secrets,ohn,authorization);settings=new FacilitySettings(db);
   x=new Exchange(db,ohn,secrets,g,(a,s,d,p)->consent,authorization);
@@ -69,9 +69,9 @@ class ExchangePgIntegrationTest {
 
  ConnectionRequest request(String mode,String profile,String gate,String... scope){
   if(platform)return new ConnectionRequest(mode,profile,OHN,peer.base(),peer.base()+"/idp-token",peer.base()+"/external-tokens","ohn-24",false,"medicuria-test",juris,org,ohnFacility,system,"health_exchange_sender","health_exchange",
-   null,null,null,"ohn-assert","ohn-sign","ohn-peer",null,"AGREEMENT-SYN-1",1,gate,List.of(scope),"Synthetic connection");
+   null,null,null,"ohn-assert","ohn-sign","ohn-peer",cert,"AGREEMENT-SYN-1",1,gate,List.of(scope),"Synthetic connection");
   return new ConnectionRequest(mode,profile,OHN,peer.base(),peer.base()+"/token",null,null,false,"medicuria-test",juris,org,ohnFacility,system,"event_publisher","event_publication",
-   "event_subscriber","event_consumption",subscription,"ohn-client","ohn-sign","ohn-peer",null,"AGREEMENT-SYN-1",1,gate,List.of(scope),"Synthetic connection");
+   "event_subscriber","event_consumption",subscription,"ohn-client","ohn-sign","ohn-peer",cert,"AGREEMENT-SYN-1",1,gate,List.of(scope),"Synthetic connection");
  }
  Map<String,Object> connect(String profile,String... scope){
   var c=b(g.createConnection(maker,k(),request("SYNTHETIC",profile,null,scope)));
@@ -117,6 +117,36 @@ class ExchangePgIntegrationTest {
   assertEquals("gate_evidence_required",code(()->g.createConnection(maker,k(),request("REAL","ohn_event",null,DIAG))));
   var c=b(g.createConnection(maker,k(),request("REAL","ohn_event","G1-SYN",DIAG)));var h=b(g.handshake(maker,k(),id(c),new Step(v(c))));
   assertEquals("real_data_not_authorized",code(()->g.decideConnection(checker,k(),id(h),yes(h))));
+ }
+ /** Writes the PKCS#12 client certificate of the facility with keytool: valid from {@code startDays} from now, for {@code days} days. */
+ void keystore(int startDays,int days)throws Exception{
+  Path f=secretsDir.resolve(facility+".ohn-cert");Files.deleteIfExists(f);Files.writeString(secretsDir.resolve(facility+".ohn-cert-pass"),"synthetic-pass");
+  Process p=new ProcessBuilder(Path.of(System.getProperty("java.home"),"bin","keytool").toString(),"-genkeypair","-alias","client","-keyalg","EC","-dname","CN=synthetic-client","-storetype","PKCS12",
+   "-keystore",f.toString(),"-storepass","synthetic-pass","-startdate",(startDays<0?"":"+")+startDays+"d","-validity",String.valueOf(days)).redirectErrorStream(true).start();
+  String out=new String(p.getInputStream().readAllBytes());
+  assertEquals(0,p.waitFor(),out);
+ }
+ @SuppressWarnings("unchecked") String certState(){return String.valueOf(((Map<String,Object>)((List<Map<String,Object>>)g.connections(maker).get("revisions")).getFirst().get("certificate")).get("state"));}
+ @Test void aRealConnectionNeedsAClientCertificateThatIsStillValid()throws Exception{
+  build("AUTH-SYN");
+  var c=b(g.createConnection(maker,k(),request("REAL","ohn_event","G1-SYN",DIAG)));var h=b(g.handshake(maker,k(),id(c),new Step(v(c))));
+  assertEquals("NONE",certState());
+  assertEquals("client_certificate_required",code(()->g.decideConnection(checker,k(),id(h),yes(h))));
+  cert="ohn-cert";keystore(-10,5);
+  var c2=b(g.createConnection(maker,k(),request("REAL","ohn_event","G1-SYN",DIAG)));var h2=b(g.handshake(maker,k(),id(c2),new Step(v(c2))));
+  assertEquals("EXPIRED",certState());
+  assertEquals("certificate_expired",code(()->g.decideConnection(checker,k(),id(h2),yes(h2))));
+  Files.writeString(secretsDir.resolve(facility+".ohn-cert"),"not a keystore");
+  assertEquals("UNREADABLE",certState());
+  assertEquals("certificate_invalid",code(()->g.decideConnection(checker,k(),id(h2),yes(h2))));
+  keystore(0,20);assertEquals("EXPIRING",certState());
+  settings.change(maker,k(),"certificate_warning_days",new FacilitySettings.Change(7L,0L,"Synthetic: warn one week ahead"));
+  assertEquals("VALID",certState());
+  assertEquals("ACTIVE",b(g.decideConnection(checker,k(),id(h2),yes(h2))).get("status"));
+  cert=null;
+  var c3=b(g.createConnection(maker,k(),request("REAL","ohn_event","G1-SYN",DIAG)));var h3=b(g.handshake(maker,k(),id(c3),new Step(v(c3))));
+  settings.change(maker,k(),"require_client_certificate",new FacilitySettings.Change(0L,0L,"Synthetic: certificate not issued yet"));
+  assertEquals("ACTIVE",b(g.decideConnection(checker,k(),id(h3),yes(h3))).get("status"));
  }
  @Test void aDatasetStaysOffUntilTwoPeopleTurnItOn(){
   connect("ohn_event",DIAG);UUID e=enqueue("a",1,null);x.send(worker);assertEquals("dataset_off",hold(e));

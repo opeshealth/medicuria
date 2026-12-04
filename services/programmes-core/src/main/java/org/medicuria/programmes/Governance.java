@@ -74,7 +74,17 @@ public class Governance {
   Map<String,Object> set=new LinkedHashMap<>();
   for(String k:List.of("secretRef","signingKeyRef","peerKeyRef","certificateRef"))set.put(k,secrets.isSet(a.facility(),(String)c.get(k)));
   out.put("secretsSet",set);
+  out.put("certificate",certificate(a,(String)c.get("certificateRef")));
   return out;
+ }
+ /** The client certificate of a connection as staff need to see it: none, valid, about to expire (the facility's warning days), expired or unreadable. Call inside a scoped transaction. */
+ private Map<String,Object> certificate(Actor a,String ref){
+  if(ref==null||!secrets.isSet(a.facility(),ref))return m("state","NONE","expiresAt",null,"daysLeft",null);
+  java.time.Instant end;
+  try{end=secrets.certificateExpiry(a.facility(),ref);}catch(Violation v){return m("state","UNREADABLE","expiresAt",null,"daysLeft",null);}
+  long days=java.time.Duration.between(db.clock.instant(),end).toDays();
+  boolean expired=!end.isAfter(db.clock.instant());
+  return m("state",expired?"EXPIRED":days<=FacilitySettings.current(db).get("certificate_warning_days")?"EXPIRING":"VALID","expiresAt",end.toString(),"daysLeft",expired?0:days);
  }
  static Map<String,Object> active(Db db){var l=db.rows("SELECT * FROM "+S+"connections WHERE status='ACTIVE'");return l.isEmpty()?null:l.getFirst();}
  public Map<String,Object> connections(Actor a){
@@ -151,6 +161,10 @@ public class Governance {
    if("disabled".equals(c.get("profile")))throw new Violation("profile_disabled");
    if(!"PASSED".equals(c.get("handshakeStatus")))throw new Violation("handshake_required");
    if("REAL".equals(c.get("mode"))&&realAuthorization.isBlank())throw new Violation("real_data_not_authorized");
+   String state=(String)certificate(a,(String)c.get("certificateRef")).get("state");
+   // A token alone can be replayed from another machine; with the certificate it cannot. The hospital may switch the rule off in its settings.
+   if("REAL".equals(c.get("mode"))&&"NONE".equals(state)&&FacilitySettings.current(db).get("require_client_certificate")==1)throw new Violation("client_certificate_required");
+   if("EXPIRED".equals(state)||"UNREADABLE".equals(state))throw new Violation("EXPIRED".equals(state)?"certificate_expired":"certificate_invalid");
   },"true"))));
  }
  /** One person may stop the exchange at any time. Local work continues and messages wait. */

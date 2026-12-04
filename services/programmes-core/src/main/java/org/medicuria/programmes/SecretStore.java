@@ -33,6 +33,26 @@ public class SecretStore {
    return Files.readAllBytes(f);
   }catch(IOException e){throw new Violation("secret_not_set");}
  }
+ /**
+  * When the client certificate of {@code ref} stops being valid: the earliest end date among the certificates that have a private key in the
+  * PKCS#12 file. Null when no file is there. A file that cannot be opened is certificate_invalid.
+  */
+ java.time.Instant certificateExpiry(UUID facility,String ref){
+  if(!isSet(facility,ref))return null;
+  try{
+   char[] pass=text(facility,ref+"-pass").toCharArray();
+   java.security.KeyStore ks=java.security.KeyStore.getInstance("PKCS12");
+   ks.load(new java.io.ByteArrayInputStream(bytes(facility,ref)),pass);
+   java.time.Instant first=null;
+   for(String alias:java.util.Collections.list(ks.aliases()))
+    if(ks.isKeyEntry(alias)&&ks.getCertificate(alias) instanceof java.security.cert.X509Certificate x){
+     java.time.Instant end=x.getNotAfter().toInstant();
+     if(first==null||end.isBefore(first))first=end;
+    }
+   if(first==null)throw new Violation("certificate_invalid");
+   return first;
+  }catch(java.security.GeneralSecurityException|IOException e){throw new Violation("certificate_invalid");}
+ }
  String text(UUID facility,String ref){
   String s=new String(bytes(facility,ref),StandardCharsets.UTF_8).strip();
   if(s.isEmpty())throw new Violation("secret_not_set");

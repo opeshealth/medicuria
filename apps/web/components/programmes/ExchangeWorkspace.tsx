@@ -85,6 +85,17 @@ const CONN_FIELDS:[string,string,string,string?][]=[
  ["secretRef","Client secret or assertion key name","Nom du secret client ou de la clé d'assertion"],["signingKeyRef","Signing key name","Nom de la clé de signature"],["peerKeyRef","OHN public key name (optional)","Nom de la clé publique OHN (facultatif)"],
  ["certificateRef","Client certificate name (optional)","Nom du certificat client (facultatif)"],["authorityRef","Authority reference","Référence d'autorité"],["authorityEpoch","Authority epoch","Époque d'autorité","number"],
  ["gateEvidenceRef","Gate evidence reference (real mode)","Référence de preuve de validation (mode réel)"]];
+type Cert={state:"NONE"|"VALID"|"EXPIRING"|"EXPIRED"|"UNREADABLE";expiresAt:string|null;daysLeft:number|null};
+/** When the client certificate of a connection ends, and a plain warning once it is close, past or unreadable. */
+function CertificateLine({fr,cert}:{fr:boolean;cert?:Cert}){
+ if(!cert||cert.state==="NONE")return null;
+ const day=cert.expiresAt?new Date(cert.expiresAt).toLocaleDateString(fr?"fr-FR":"en-GB"):"";
+ const text=cert.state==="UNREADABLE"?(fr?"Le fichier du certificat client ne peut pas être ouvert.":"The client certificate file cannot be opened.")
+  :cert.state==="EXPIRED"?(fr?`Le certificat client a expiré le ${day}. L'échange avec OHN est refusé tant qu'il n'est pas remplacé.`:`The client certificate expired on ${day}. OHN refuses the exchange until it is replaced.`)
+  :cert.state==="EXPIRING"?(fr?`Le certificat client expire le ${day} (dans ${cert.daysLeft} jours). Remplacez-le avant cette date.`:`The client certificate expires on ${day} (in ${cert.daysLeft} days). Replace it before then.`)
+  :(fr?`Certificat client valable jusqu'au ${day}.`:`Client certificate valid until ${day}.`);
+ return cert.state==="VALID"?<p className={styles.hint}>{text}</p>:<p role="alert"><strong>{text}</strong></p>;
+}
 function Connection({c}:{c:Ctx}){
  const {r,reload}=useData<Conn>("connection");
  const [f,setF]=useState<Record<string,string>>({mode:"SYNTHETIC",profile:"disabled",authorityEpoch:"1"});
@@ -100,6 +111,7 @@ function Connection({c}:{c:Ctx}){
    <Table c={c} rows={d.revisions} cols={[["revision","Revision","Révision"],["status","Status","Statut"],["mode","Mode","Mode"],["profile","Profile","Profil"],["baseUrl","Address","Adresse"],["handshakeStatus","Test","Test"],["authorityEpoch","Epoch","Époque"],["createdAt","Created","Créé"]]}
     action={x=><>
      <p className={styles.hint}>{Object.entries((x.secretsSet??{}) as Record<string,boolean>).map(([k,v])=>k+": "+(v?c.w("secretSet"):c.w("secretMissing"))).join(" · ")}</p>
+     <CertificateLine fr={c.lang==="fr"} cert={x.certificate as Cert|undefined}/>
      {x.status==="DRAFT"&&<><HandshakeButton c={c} id={String(x.id)} version={x.version} after={reload}/>
       <Decide c={c} path={`connection/${x.id}/decision`} version={x.version} after={reload} buttons={[{label:c.w("approve"),body:{approve:true}},{label:c.w("reject"),body:{approve:false},danger:true}]}/></>}
      {x.status==="ACTIVE"&&<Decide c={c} path={`connection/${x.id}/stop`} version={x.version} after={reload} buttons={[{label:c.w("stop"),body:{approve:true},danger:true}]}/>}
