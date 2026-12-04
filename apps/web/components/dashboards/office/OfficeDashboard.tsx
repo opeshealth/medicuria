@@ -1,0 +1,134 @@
+"use client";
+import {useEffect,useState} from "react";
+import Link from "next/link";
+import {AlertTriangle,ArrowRight,CircleCheck,RefreshCw} from "lucide-react";
+import catalog from "../../../lib/app-shell/catalog.json";
+import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
+import type {ShellState} from "../../../lib/app-shell/load-shell-state";
+import {OFFICE_DASHBOARDS,OFFICE_TEXT,configuredDigits,derive,itemState,officeRoleFor,plannedSources,readSource,visible,
+ type Lang,type Loaded,type OfficeCell,type OfficeCtx,type OfficeDashboard as Board,type OfficePanel,type OfficeTile,type OfficeUrgent,type SourceState} from "../../../lib/dashboards/office.mjs";
+import {Badge,DashboardGrid,Panel,PanelAction,StatTile,StateMessage,TileList,WorklistTable,type StateKind} from "../kit/index";
+import styles from "./office.module.css";
+
+const routes=new Map(catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens)).map(s=>[s.id,s.route]));
+const route=(screen?:string)=>screen?routes.get(screen):undefined;
+type PhaseState=Exclude<SourceState["phase"],"ready">;
+const STATE_KIND:Record<PhaseState,StateKind>={loading:"loading",denied:"denied",login:"login",unavailable:"unavailable"};
+
+/** Reads every source the server lets this session open; follow-up reads wait for their parent. Restarts on user, facility, grants or refresh. */
+export function useOfficeSources(board:Board|null,state:ShellState){
+ const sources=board?plannedSources(board,state.statuses):[];
+ const key=[state.user,state.facility,board?.id,...sources.map(s=>s.id)].join("|");
+ const [loaded,setLoaded]=useState<Loaded>({});const [tick,setTick]=useState(0);const [at,setAt]=useState<Date|null>(null);
+ useEffect(()=>{
+  const controller=new AbortController(),now=new Date();
+  setLoaded(Object.fromEntries(sources.map(s=>[s.id,{phase:"loading"}])));
+  const done=(id:string,r:SourceState)=>{if(!controller.signal.aborted){setLoaded(prev=>({...prev,[id]:r}));setAt(new Date());}};
+  const reads=new Map<string,Promise<SourceState>>();
+  for(const s of sources.filter(s=>!s.parent))reads.set(s.id,readSource(s,undefined,fetch,controller.signal,now));
+  for(const s of sources.filter(s=>s.parent)){
+   const parent=reads.get(s.parent!);
+   reads.set(s.id,(parent??Promise.resolve<SourceState>({phase:"denied"})).then(p=>readSource(s,p,fetch,controller.signal,now)));
+  }
+  reads.forEach((p,id)=>void p.then(r=>done(id,r)));
+  return ()=>controller.abort();
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[key,tick]);
+ return {sources,loaded,at,refresh:()=>setTick(n=>n+1)};
+}
+
+function cellNode(v:OfficeCell){
+ return typeof v==="object"&&v!==null?<Badge tone={v.tone}>{v.badge}</Badge>:v;
+}
+
+function UrgentStrip({board,loaded,ctx,statuses}:{board:Board;loaded:Loaded;ctx:OfficeCtx;statuses:ShellState["statuses"]}){
+ const t=OFFICE_TEXT[ctx.lang];
+ const shown=board.urgent.filter(u=>visible(u,board,statuses));
+ const results=shown.map(u=>({u,s:itemState(u,loaded)}));
+ const pending=results.some(r=>r.s.phase==="loading");
+ const hits=results.flatMap(({u,s})=>{
+  if(s.phase!=="ready")return [];
+  const c=derive(u.count,s.data,ctx) as ReturnType<OfficeUrgent["count"]>;
+  return c&&c.n>0?[{u,c}]:[];
+ });
+ const failed=results.filter(r=>["unavailable","login"].includes(r.s.phase)).length;
+ if(!shown.length)return null;
+ return <section className={styles.urgent} aria-labelledby="office-urgent" data-office-urgent data-count={hits.length}>
+  <h3 id="office-urgent"><AlertTriangle aria-hidden="true"/>{t.urgent}</h3>
+  {hits.length>0?<ul>{hits.map(({u,c})=>{const href=route(u.target);const text=(c.n===1&&!c.more&&u.one?u.one:u.text)[ctx.lang].replace("{n}",(c.more?t.more+" ":"")+c.n);
+   return <li key={u.id} data-urgent={u.id}>{href?<Link href={href} onClick={e=>workspaceNavigationIntent(e,href)}><span>{text}</span><ArrowRight aria-hidden="true"/></Link>:<span>{text}</span>}</li>;})}</ul>
+   :pending?<p role="status" className={styles.quiet}>{t.loading}</p>
+   :<p role="status" className={styles.calm}><CircleCheck aria-hidden="true"/>{t.nothingUrgent}</p>}
+  {failed>0&&!pending&&<p role="status" className={styles.quiet} data-urgent-unavailable>{t.urgentUnavailable.replace("{n}",String(failed))}</p>}
+ </section>;
+}
+
+function Tile({tile,loaded,ctx}:{tile:OfficeTile;loaded:Loaded;ctx:OfficeCtx}){
+ const t=OFFICE_TEXT[ctx.lang],s=itemState(tile,loaded),href=route(tile.target);
+ const label=tile.label[ctx.lang];
+ if(s.phase!=="ready")return <StatTile label={label} state={{kind:STATE_KIND[s.phase],message:t[s.phase]}}/>;
+ const v=derive(tile.value,s.data,ctx) as ReturnType<OfficeTile["value"]>;
+ if(!v)return <StatTile label={label} state={{kind:"unavailable",message:t.unavailable}}/>;
+ const value=v.more&&typeof v.value==="number"?<><span className={styles.atLeast}>{t.more} </span>{v.value}</>:v.value;
+ return <StatTile label={label} value={value} hint={typeof v.hint==="string"?v.hint:v.hint?.[ctx.lang]} tone={v.tone} badge={v.badge?.[ctx.lang]} href={href} linkLabel={href?t.open:undefined}/>;
+}
+
+const MAX_ROWS=8;
+function OfficePanelView({panel,loaded,ctx,index}:{panel:OfficePanel;loaded:Loaded;ctx:OfficeCtx;index:number}){
+ const t=OFFICE_TEXT[ctx.lang],s=itemState(panel,loaded,{partial:panel.from.length>1}),href=route(panel.target);
+ const action=href?<PanelAction href={href}>{t.openList}<ArrowRight aria-hidden="true"/></PanelAction>:undefined;
+ const id="office-panel-"+panel.id;
+ let body;
+ if(s.phase!=="ready")body=<StateMessage kind={STATE_KIND[s.phase]} message={t[s.phase]}/>;
+ else{
+  const rows=derive(panel.rows,s.data,ctx) as Record<string,unknown>[]|null;
+  if(!rows)body=<StateMessage kind="unavailable" message={t.unavailable}/>;
+  else if(!rows.length)body=<StateMessage kind="empty" message={panel.empty[ctx.lang]}/>;
+  else{
+   const shown=rows.slice(0,MAX_ROWS);
+   const columns=panel.columns.map(c=>({key:c.key,label:c.label[ctx.lang],numeric:c.numeric,render:(r:Record<string,unknown>)=>{
+    const v=derive((row:Record<string,unknown>,x:OfficeCtx)=>c.cell(row,x),r,ctx) as OfficeCell|null;
+    const p=c.key==="rate"&&panel.meter?panel.meter(r):null;
+    return <>{v===null?"":cellNode(v)}{p!==null&&<span className={styles.meter} aria-hidden="true"><span style={{inlineSize:Math.max(0,Math.min(100,p))+"%"}} data-full={p>=100||undefined}/></span>}</>;}}));
+   body=<>
+    <WorklistTable caption={panel.title[ctx.lang]} columns={columns} rows={shown} rowKey={r=>String((panel.key?panel.key(r):r.id)??JSON.stringify(r))}
+     rowTone={panel.rowTone?r=>derive((row:Record<string,unknown>,x:OfficeCtx)=>panel.rowTone!(row,x),r,ctx) as ReturnType<NonNullable<OfficePanel["rowTone"]>>??undefined:undefined}/>
+    {rows.length>MAX_ROWS&&<p className={styles.quiet}>{t.firstRows.replace("{n}",String(MAX_ROWS))}</p>}
+   </>;
+  }
+ }
+ return <Panel id={id} title={panel.title[ctx.lang]} description={panel.description?.[ctx.lang]} span={panel.span??6} action={action} headingLevel={3}>
+  <div data-office-panel={panel.id} data-phase={s.phase} data-index={index}>{body}</div>
+ </Panel>;
+}
+
+/** Office role home: urgent strip, quick actions, figures, then work lists. Renders nothing for areas it does not own. */
+export function OfficeDashboard({state,workArea,lang}:{state:ShellState;workArea?:string;lang:Lang}){
+ const role=officeRoleFor(workArea);const board=role?OFFICE_DASHBOARDS[role]:null;
+ const {sources,loaded,at,refresh}=useOfficeSources(board,state);
+ if(!board)return null;
+ return <OfficeDashboardView board={board} statuses={state.statuses} loaded={loaded} at={at} lang={lang} connected={sources.length>0} refresh={refresh}/>;
+}
+
+/** Presentation only: everything shown comes from the loaded source states. */
+export function OfficeDashboardView({board,statuses,loaded,at,lang,connected,refresh}:{board:Board;statuses:ShellState["statuses"];loaded:Loaded;at:Date|null;lang:Lang;connected:boolean;refresh:()=>void}){
+ const ctx:OfficeCtx={lang,now:at??new Date(),digits:loaded.currencies?.phase==="ready"?configuredDigits(loaded.currencies.body):{}};
+ const t=OFFICE_TEXT[lang];
+ const actions=board.actions.filter(a=>{const s=statuses[a.screen.split("-")[0]];return (s==="available"||s==="check")&&route(a.screen);});
+ const tiles=board.tiles.filter(x=>visible(x,board,statuses));
+ const panels=board.panels.filter(x=>visible(x,board,statuses));
+ return <section className={styles.office} aria-labelledby="office-title" data-office-dashboard={board.id} lang={lang}>
+  <div className={styles.head}>
+   <div><h2 id="office-title">{board.title[lang]}</h2>{at&&<p className={styles.quiet}>{t.asOf.replace("{t}",new Intl.DateTimeFormat(lang==="fr"?"fr":"en-GB",{hour:"2-digit",minute:"2-digit"}).format(at))}</p>}</div>
+   {connected&&<PanelAction onClick={refresh} icon={RefreshCw}>{t.refresh}</PanelAction>}
+  </div>
+  {!connected?<StateMessage kind="denied" message={t.notConnected}/>:<>
+   <UrgentStrip board={board} loaded={loaded} ctx={ctx} statuses={statuses}/>
+   {actions.length>0&&<nav className={styles.actions} aria-label={t.actions}><ul>{actions.map(a=>{const href=route(a.screen)!;
+    return <li key={a.screen}><Link href={href} onClick={e=>workspaceNavigationIntent(e,href)}>{a[lang]}<ArrowRight aria-hidden="true"/></Link></li>;})}</ul></nav>}
+   {tiles.length>0&&<section aria-labelledby="office-figures" className={styles.figures}><h3 id="office-figures" className={styles.sub}>{t.figures}</h3>
+    <TileList>{tiles.map(x=><Tile key={x.id} tile={x} loaded={loaded} ctx={ctx}/>)}</TileList></section>}
+   {panels.length>0&&<DashboardGrid>{panels.map((p,i)=><OfficePanelView key={p.id} panel={p} loaded={loaded} ctx={ctx} index={i}/>)}</DashboardGrid>}
+  </>}
+ </section>;
+}

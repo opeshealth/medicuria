@@ -2150,6 +2150,14 @@
    "text": "+86400000",
    "category": "protocol_constant",
    "reason": "Milliseconds in one day, used to compute the end of the local day for the theatre-today card; not a phone number"
+  },
+  {
+   "file": "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingStore.java",
+   "kind": "duration",
+   "text": "Duration.ofHours(36)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Upper bound of the reception day-list read window (one local day plus time-zone slack); it limits query size and no hospital rule depends on it."
   }
  ]
 }
