@@ -111,7 +111,8 @@ export function countOf(body,listKey){
  const key=listKey&&Array.isArray(body[listKey])?listKey:LIST_KEYS.find(k=>Array.isArray(body[k]));
  if(!key)return null;
  const total=[body.total,body.totalElements,body.totalCount].find(v=>Number.isSafeInteger(v)&&v>=0);
- if(total!==undefined)return {count:total,more:false};
+ // A total from a capped scan (truncated) is a lower bound, never an exact count.
+ if(total!==undefined)return {count:total,more:body.truncated===true};
  const more=!!(body.nextCursor||body.nextAfter||body.next||body.hasMore||body.after||(body.page&&body.page.hasNext));
  return {count:body[key].length,more};
 }
@@ -123,7 +124,7 @@ export function cardPhase(status,body,listKey){
  if(status<200||status>=300)return {phase:"unavailable"};
  const counted=countOf(body,listKey);
  if(!counted)return {phase:"unavailable"};
- return counted.count===0?{phase:"empty",count:0}:{phase:"ready",...counted};
+ return counted.count===0&&!counted.more?{phase:"empty",count:0}:{phase:"ready",...counted};
 }
 
 export const DASHBOARD_TEXT=Object.freeze({

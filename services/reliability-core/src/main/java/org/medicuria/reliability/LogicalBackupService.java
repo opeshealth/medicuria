@@ -195,7 +195,9 @@ public class LogicalBackupService {
   Map<String,Object> settings=db.scoped(a,()->FacilitySettings.current(db));
   Instant started=db.clock.instant();
   String snapshot=t.name()+"-"+cmd;
-  Path file=cfg.archive(snapshot+".mcbk");
+  // The idempotency key is chosen by the client, so the file name also carries the facility: another facility reusing the key must never
+  // adopt (or pre-empt) this facility's archive.
+  Path file=cfg.archive(t.name()+"-"+a.facility()+"-"+cmd+".mcbk");
   try{
    if(!Files.exists(file)){
     Files.createDirectories(file.getParent());

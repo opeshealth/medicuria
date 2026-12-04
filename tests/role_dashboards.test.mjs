@@ -75,6 +75,9 @@ test("only a successful readable list may say nothing is waiting",()=>{
  assert.deepEqual(dash.cardPhase(200,{items:[]}),{phase:"empty",count:0});
  assert.deepEqual(dash.cardPhase(200,{items:[1,2],nextCursor:"x"}),{phase:"ready",count:2,more:true});
  assert.deepEqual(dash.cardPhase(200,{total:7,items:[1]}),{phase:"ready",count:7,more:false});
+ // A capped server scan (M09 worklist "truncated") is a lower bound and never reads as "nothing waiting".
+ assert.deepEqual(dash.cardPhase(200,{items:[1],total:1000,truncated:true}),{phase:"ready",count:1000,more:true});
+ assert.notEqual(dash.cardPhase(200,{items:[],total:0,truncated:true}).phase,"empty");
  assert.deepEqual(dash.cardPhase(200,{wards:[1]},"wards"),{phase:"ready",count:1,more:false});
  assert.deepEqual(dash.cardPhase(200,{unexpected:true}),{phase:"unavailable"});
  assert.deepEqual(dash.cardPhase(200,null),{phase:"unavailable"});
