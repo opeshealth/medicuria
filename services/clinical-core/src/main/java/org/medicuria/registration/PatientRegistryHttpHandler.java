@@ -41,15 +41,34 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
  private final BearerAdmission bearer;private final ScopedConnections connections;private final Posture posture;private final Clock clock;
  private final byte[] fingerprintKey;
  private final IdentityProofSigner proofSigner;private final PatientIdentityProofService.IdentifierCheck identifiers;
+ /** The patient's identity documents for the read ({@link PatientAttributeService#identityDocuments}); null when the attribute store is not wired. */
+ public interface IdentityDocuments { List<Map<String,Object>> read(TrustedAccessContext a,UUID patient,Instant now); }
+ private final IdentityDocuments documents;
  /** Without a proof signer every identity-proof request is refused. */
  public PatientRegistryHttpHandler(BearerAdmission bearer,ScopedConnections connections,Posture posture,Clock clock,byte[] serverFingerprintKey){
   this(bearer,connections,posture,clock,serverFingerprintKey,null,PatientIdentityProofService.NO_IDENTIFIERS);
  }
  public PatientRegistryHttpHandler(BearerAdmission bearer,ScopedConnections connections,Posture posture,Clock clock,byte[] serverFingerprintKey,IdentityProofSigner proofSigner,PatientIdentityProofService.IdentifierCheck identifiers){
-  this.proofSigner=proofSigner;this.identifiers=Objects.requireNonNull(identifiers);
+  this(bearer,connections,posture,clock,serverFingerprintKey,proofSigner,identifiers,null);
+ }
+ public PatientRegistryHttpHandler(BearerAdmission bearer,ScopedConnections connections,Posture posture,Clock clock,byte[] serverFingerprintKey,IdentityProofSigner proofSigner,PatientIdentityProofService.IdentifierCheck identifiers,IdentityDocuments documents){
+  this.proofSigner=proofSigner;this.identifiers=Objects.requireNonNull(identifiers);this.documents=documents;
   this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.posture=Objects.requireNonNull(posture);this.clock=Objects.requireNonNull(clock);
   if(serverFingerprintKey==null||serverFingerprintKey.length<32)throw new IllegalArgumentException("server fingerprint key required");
   this.fingerprintKey=serverFingerprintKey.clone();
+ }
+
+ /**
+  * Adds identityDocuments and identityDocumentsStatus to a patient read. The documents are shown only to a holder of patient:attribute-read who has the
+  * patient in care scope; otherwise the list is null and the status says why (refused, outside_care_scope, unavailable). The demographics read is unaffected.
+  */
+ private void attachDocuments(Map<String,Object> out,TrustedAccessContext a,UUID patient,Instant now){
+  List<Map<String,Object>> list=null;String status;
+  if(documents==null)status="unavailable";
+  else try{list=documents.read(a,patient,now);status="available";}
+  catch(PatientIdentityJdbc.Refused r){status=switch(r.code()){case "permission_denied"->"refused";case "outside_care_scope"->"outside_care_scope";default->"unavailable";};}
+  catch(RuntimeException e){status="unavailable";}
+  out.put("identityDocuments",list);out.put("identityDocumentsStatus",status);
  }
 
  /** Strict flat JSON object: unique keys, string/integer/boolean/null values, bounded. Anything else is refused. */
@@ -231,7 +250,7 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
      send(x,200,render(svc.page(a,limit,after)),rid);return;
     }
     if(isRead&&cand){if(uri.getRawQuery()!=null)throw new IllegalArgumentException("query");Map<String,Object> o=new LinkedHashMap<>();o.put("items",svc.reviewCandidates(a,patient,20));send(x,200,render(o),rid);return;}
-    if(isRead){send(x,200,render(svc.read(a,patient)),rid);return;}
+    if(isRead){Map<String,Object> out=new LinkedHashMap<>(svc.read(a,patient));attachDocuments(out,a,patient,now);send(x,200,render(out),rid);return;}
     if(patient==null&&!merge){ // register
      allow(body,"commandId","legalName","dateOfBirth","estimatedAgeYears","birthInformation","language","duplicateReviewCleared","administrativeSex");
      UUID command=uuid(body.get("commandId"));RegistrationDraft d=draft(body);UUID newPatient=UUID.randomUUID();

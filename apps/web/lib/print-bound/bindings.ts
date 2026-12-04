@@ -138,8 +138,14 @@ export function present(code:BoundCode,records:Record<string,unknown>,locale:Loc
   const p=obj(obj(records.patient).body);person(p.patientId);
   for(const n of [1,2,3,4,5])fields["document_"+n]={gap:"notIssued"};
   fields.document_6={value:t.patientRecord+" "+s(p.patientId)+" / "+t.revision+" "+s(p.revision)};
-  // Identity group: only what the registry holds. No identity document is held by M01's read, so its type, reference and steward stay unconnected.
-  for(const n of [1,2,5])fields["identity_"+n]={gap:"noSource"};
+  // Identity group: the identity documents of the M01 read, shown only to a role with attribute-read and the patient in care scope.
+  // The registry says why a list is missing; a registry without the field has no connected source.
+  const docs=list(p.identityDocuments),state=s(p.identityDocumentsStatus);
+  const docGap:Gap=!state?"noSource":state==="available"?"notRecorded":state==="refused"||state==="outside_care_scope"?"refused":"sourceDown";
+  const many=(f:(d:Json)=>string)=>{const v=docs.map(f).filter(Boolean).join("; ");return v&&state==="available"?{value:v}:{gap:docGap} as Cell;};
+  fields.identity_1=many(d=>join(s(locale==="fr"?d.typeLabelFr:d.typeLabelEn)||s(d.type),d.issuer));
+  fields.identity_2=many(d=>s(d.reference));
+  fields.identity_5=many(d=>s(d.stewardId)?t.steward+" "+s(d.stewardId)+(s(d.recordedAt)?" / "+at(d.recordedAt):""):"");
   fields.identity_3=cell(p.legalName);
   fields.identity_4=cell(word(p.identityStatus));
   fields.identity_6=cell(join(s(p.birthInformation)?t.birthInfo+" "+word("birth_"+s(p.birthInformation)):"",t.revision+" "+s(p.revision)));
@@ -229,7 +235,7 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   policy:"Not included: no hospital policy for this identifier is configured",seeSummary:"No structured source: check the signed summary text below",noPreparation:"No approved preparation instructions are connected: confirm with the service",
   changed:"The record changed after it was opened. Check the updated preview, then print again.",source:"Source record",readAt:"Read from the source",estimatedAge:"Estimated age in years:",patientRecord:"Patient record",
   revision:"Record revision",appointment:"Appointment",status:"Status",version:"Record version",when:"Date and time",place:"Place",encounter:"Encounter",confirmed:"Discharge confirmed",signedText:"Signed text",
-  operation:"Operation",recordedBy:"Outcome recorded by",handover:"Recovery handover acknowledged",surgeon:"Surgeon",start:"Start",end:"End",
+  operation:"Operation",recordedBy:"Outcome recorded by",steward:"Recorded by",handover:"Recovery handover acknowledged",surgeon:"Surgeon",start:"Start",end:"End",
   is_PROVISIONAL:"Provisional, not verified",is_VERIFIED:"Verified",is_MERGED:"Merged",is_REQUESTED:"Requested, not confirmed",is_CONFIRMED:"Confirmed",is_ARRIVED:"Arrived",
   is_CLINIC:"Clinic",is_ROOM:"Room",is_PROVIDER:"Professional",is_EQUIPMENT:"Equipment",is_IMAGING:"Imaging",
   is_DISCHARGED:"Discharged",is_LEFT_AGAINST_ADVICE:"Left against medical advice",is_DECEASED:"Deceased",is_SUSPECTED:"Suspected",is_RULED_OUT:"Ruled out",is_PRIMARY:"Primary",is_SECONDARY:"Secondary",is_COMPLICATION:"Complication",
@@ -252,7 +258,7 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   policy:"Non inclus : aucune règle de l'hôpital n'est configurée pour cet identifiant",seeSummary:"Aucune source structurée : vérifiez le texte du résumé signé ci-dessous",noPreparation:"Aucune consigne de préparation approuvée n'est reliée : confirmez auprès du service",
   changed:"Le dossier a changé depuis son ouverture. Vérifiez l'aperçu mis à jour, puis relancez l'impression.",source:"Dossier source",readAt:"Lu à la source",estimatedAge:"Âge estimé en années :",patientRecord:"Dossier patient",
   revision:"Révision du dossier",appointment:"Rendez-vous",status:"Statut",version:"Version du dossier",when:"Date et heure",place:"Lieu",encounter:"Épisode de soins",confirmed:"Sortie confirmée",signedText:"Texte signé",
-  operation:"Intervention",recordedBy:"Résultat enregistré par",handover:"Transmission de réveil confirmée",surgeon:"Chirurgien",start:"Début",end:"Fin",
+  operation:"Intervention",recordedBy:"Résultat enregistré par",steward:"Enregistré par",handover:"Transmission de réveil confirmée",surgeon:"Chirurgien",start:"Début",end:"Fin",
   is_PROVISIONAL:"Provisoire, non vérifié",is_VERIFIED:"Vérifié",is_MERGED:"Fusionné",is_REQUESTED:"Demandé, non confirmé",is_CONFIRMED:"Confirmé",is_ARRIVED:"Arrivé",
   is_CLINIC:"Consultation",is_ROOM:"Salle",is_PROVIDER:"Professionnel",is_EQUIPMENT:"Équipement",is_IMAGING:"Imagerie",
   is_DISCHARGED:"Sorti",is_LEFT_AGAINST_ADVICE:"Sorti contre avis médical",is_DECEASED:"Décédé",is_SUSPECTED:"Suspecté",is_RULED_OUT:"Écarté",is_PRIMARY:"Principal",is_SECONDARY:"Secondaire",is_COMPLICATION:"Complication",

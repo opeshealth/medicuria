@@ -109,7 +109,7 @@ public final class SyntheticTestCompositionRoot {
    @Override public byte[] hmacKey(){return lookupKey.clone();}};
   java.util.function.Function<TrustedAccessContext,org.medicuria.registration.PatientAttributeService> identifierStore=a->new org.medicuria.registration.PatientAttributeService(()->scoped.forActor(a).open(),attributeKeys,30);
   var patientAttributes=new org.medicuria.registration.PatientAttributeHttpHandler(bearer,identifierStore,null,clock);
-  var registry=new org.medicuria.registration.PatientRegistryHttpHandler(bearer,a->()->scoped.forActor(a).open(),roster,clock,cfg.dataKey(),org.medicuria.registration.IdentityProofSigner.fromEnvironment(env::apply),org.medicuria.registration.PatientIdentityProofService.attributes(identifierStore));
+  var registry=new org.medicuria.registration.PatientRegistryHttpHandler(bearer,a->()->scoped.forActor(a).open(),roster,clock,cfg.dataKey(),org.medicuria.registration.IdentityProofSigner.fromEnvironment(env::apply),org.medicuria.registration.PatientIdentityProofService.attributes(identifierStore),(a,p,t)->identifierStore.apply(a).identityDocuments(a,p,t));
   var provisioning=new EncounterProvisioningHttpHandler(bearer,evidence,new LongitudinalJdbcProvisioning(ds,keys),patients,clock);
   // M07-M12 are the production handlers behind the production gates, wired as ProductionCompositionRoot wires them (M11 is not mounted there yet).
   // Governed inputs stay absent: M08 keeps its refusing services, M09 its orders-only ports, M10 has no shift feed, M12 its refusing scheduling and PACS ports.

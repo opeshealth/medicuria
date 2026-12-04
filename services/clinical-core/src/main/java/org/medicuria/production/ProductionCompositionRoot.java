@@ -246,7 +246,8 @@ public final class ProductionCompositionRoot {
   try{proofSigner=org.medicuria.registration.IdentityProofSigner.fromEnvironment(cfg.environment()::get);}catch(IllegalStateException e){throw no("identity_proof_key_invalid");}
   if(proofSigner==null)warnings.add("MEDICURIA_IDENTITY_PROOF_KEY_FILE is not configured: patient identity proofs for booking are refused.");
   var registry=new PatientRegistryHttpHandler(bearer,a->()->scoped.open(a),roster,clock,fingerprint.activeKey().getEncoded(),proofSigner,
-   org.medicuria.registration.PatientIdentityProofService.attributes(a->new PatientAttributeService(()->scoped.open(a),patientKeys,cfg.patientSearchesPerMinute())));
+   org.medicuria.registration.PatientIdentityProofService.attributes(a->new PatientAttributeService(()->scoped.open(a),patientKeys,cfg.patientSearchesPerMinute())),
+   (a,p,t)->new PatientAttributeService(()->scoped.open(a),patientKeys,cfg.patientSearchesPerMinute()).identityDocuments(a,p,t));
 
   // Triage.
   var triagePort=new TriageJdbcPersistence(clinical,triageKeys);
