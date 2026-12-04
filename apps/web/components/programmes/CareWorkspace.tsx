@@ -1,10 +1,10 @@
 "use client";
-import {useState} from "react";
+import {useEffect,useState} from "react";
 import type {ReactNode} from "react";
 import styles from "../offline/offline.module.css";
 import {PatientPicker} from "../shared-pickers/pickers";
 import type {MalSlug} from "../../lib/programmes/pages";
-import {Badge,Decide,Loaded,Pick,Table,Text,lines,s,useCommand,useData,type Ctx,type Paged,type Row} from "./ExchangeWorkspace";
+import {Badge,Decide,Loaded,Pick,Table,Text,lines,s,useCommand,useData,when,type Ctx,type Paged,type Row} from "./ExchangeWorkspace";
 
 /**
  * Malaria care pages (MAL-F-P01 to P04, P07 to P13) and the kit shared with the coverage and finance pages. Owner modules keep their records; these
@@ -146,6 +146,27 @@ function Deliveries({c,kind}:{c:Ctx;kind:"ANTENATAL"|"CAMPAIGN"}){
     deliveredAt:f.at?new Date(f.at).toISOString():null,policyVersion:f.policy,synthetic,reason:f.reason})}>{c.w("record")}</button></div>{cmd.view}</section></>;
 }
 
+
+/** Owner modules a live read came from, with the time of each read. A reading older than the facility limit is labelled stale. */
+export function OwnerReadings({c,owners,staleAfterMinutes}:{c:Ctx;owners:Row[];staleAfterMinutes?:unknown}){
+ const [now,setNow]=useState(()=>Date.now());
+ useEffect(()=>{const t=setInterval(()=>setNow(Date.now()),30000);return()=>clearInterval(t);},[]);
+ const limit=typeof staleAfterMinutes==="number"?staleAfterMinutes*60000:null;
+ const stale=limit!==null&&owners.some(o=>typeof o.readAt==="string"&&now-new Date(o.readAt).getTime()>limit);
+ return <>{stale&&<div className={`${styles.banner} ${styles.bannerWarn}`} role="status" data-stale="true">{c.w("staleReading")}</div>}
+  <p className={styles.hint}>{owners.map(o=><span key={String(o.module)}>{c.w("ownerRead")} {String(o.module)}: <Badge v={o.state}/> {c.w("readAt")} {when(c.lang,o.readAt)} · </span>)}</p></>;
+}
+/** MAL-F-P13: balances of the approved commodities, read live from M13 and M22. No figure is shown when an owner is down or its answer is incomplete. */
+function Commodities({c}:{c:Ctx}){
+ const {r,reload}=useData<{state:string;items:Row[];owners:Row[];staleAfterMinutes?:number}>("mal/commodities");
+ return <section className={styles.panel}><Loaded c={c} r={r} reload={reload}>{d=>d.state==="LIST_NOT_APPROVED"?<div className={`${styles.banner} ${styles.bannerWarn}`} role="status" data-fail-closed="true">{c.w("listMissing")}</div>
+  :<><OwnerReadings c={c} owners={d.owners} staleAfterMinutes={d.staleAfterMinutes}/>
+   {d.state!=="READ"?<div className={`${styles.banner} ${styles.bannerDanger}`} role="alert" data-fail-closed="true">{c.w("ownerDown")}</div>
+   :<Table c={c} rows={d.items} cols={[["code","Code","Code"],["status","Status","Statut"],["pharmacyAvailable","Pharmacy available (M13)","Disponible pharmacie (M13)"],["pharmacyUnit","Unit","Unité"],
+     ["nearestExpiry","Nearest expiry","Péremption la plus proche"],["daysToNearestExpiry","Days to expiry","Jours avant péremption"],["heldOnHand","Quarantined or recalled","En quarantaine ou rappelé"],
+     ["expiredOnHand","Expired on hand","Périmé en stock"],["storesUsable","Stores usable (M22)","Utilisable magasins (M22)"],["storesReorderPoint","Reorder point","Seuil de réapprovisionnement"]]}/>}
+   <p><button type="button" className={styles.btn} onClick={reload}>{L(c,"Read again","Relire")}</button></p></>}</Loaded></section>;
+}
 export const MAL_CARE:Record<Exclude<MalSlug,"cases"|"case-review"|"report">,(p:{c:Ctx})=>ReactNode>={
  dashboard:Overview,
  screening:({c})=><><OwnerScreens c={c} ids={["M03-S03","M05-S03"]}/><CareLinks c={c} page="MAL-F-P02" kinds={["TRIAGE","DIAGNOSIS"]}/></>,
@@ -157,5 +178,5 @@ export const MAL_CARE:Record<Exclude<MalSlug,"cases"|"case-review"|"report">,(p:
  maternal:({c})=><><OwnerScreens c={c} ids={["M17-P01-S03","M09-S01"]}/><Deliveries c={c} kind="ANTENATAL"/><CareLinks c={c} page="MAL-F-P10" kinds={["ANC_EPISODE"]}/></>,
  vaccination:({c})=><Unavailable c={c} en="One general immunisation owner must be decided first; a malaria-only vaccine register would duplicate it. Nothing is recorded here." fr="Un responsable général de la vaccination doit d'abord être choisi ; un registre de vaccins propre au paludisme en ferait un doublon. Rien n'est enregistré ici."/>,
  campaigns:({c})=><><OwnerScreens c={c} ids={["M22-S01"]}/><Deliveries c={c} kind="CAMPAIGN"/></>,
- stock:({c})=><><OwnerScreens c={c} ids={["M13-S06","M22-S01"]}/><Unavailable c={c} en="Balances and their age are not read here yet: no stock reading from M13 or M22 is connected to this page. Use the stock screens." fr="Les soldes et leur ancienneté ne sont pas encore lus ici : aucune lecture du stock de M13 ou M22 n'est connectée à cette page. Utilisez les écrans de stock."/><CodeLists c={c} programme="MAL" purpose="COMMODITY"/></>
+ stock:({c})=><><OwnerScreens c={c} ids={["M13-S06","M22-S01"]}/><Commodities c={c}/><CodeLists c={c} programme="MAL" purpose="COMMODITY"/></>
 };

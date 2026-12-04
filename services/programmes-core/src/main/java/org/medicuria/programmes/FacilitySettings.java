@@ -24,7 +24,9 @@ public class FacilitySettings {
   new Spec("receipt_overdue_minutes","Minutes before a message without receipt is raised","Minutes avant le signalement d'un message sans accusé",60,5,10080),
   new Spec("circuit_failures","Failures in a row before sending pauses","Échecs consécutifs avant la pause des envois",5,1,50),
   new Spec("circuit_open_seconds","Length of the pause, in seconds","Durée de la pause, en secondes",300,10,3600),
-  new Spec("health_id_link","OHN Health ID search, link and request (0 off, 1 on)","Recherche, liaison et demande d'identifiant de santé OHN (0 désactivé, 1 activé)",0,0,1));
+  new Spec("health_id_link","OHN Health ID search, link and request (0 off, 1 on)","Recherche, liaison et demande d'identifiant de santé OHN (0 désactivé, 1 activé)",0,0,1),
+  new Spec("commodity_stale_minutes","Minutes after which a commodity balance read from M13 or M22 is shown as stale","Minutes après lesquelles un solde de produit lu dans M13 ou M22 est signalé comme périmé",15,1,1440),
+  new Spec("ageing_bucket_days","Days in each payer ageing band (four bands; the last is open)","Jours par tranche d'ancienneté des créances des payeurs (quatre tranches ; la dernière est ouverte)",30,7,120));
  public record Change(Long value,Long expectedVersion,String reason){}
  private final Db db;
  public FacilitySettings(Db db){this.db=db;}

@@ -4692,5 +4692,49 @@
   "web": {
    "read": ""
   }
+ },
+ {
+  "key": "programmes.commodity_stale_minutes",
+  "module": "PROGRAMMES",
+  "labelEn": "Minutes after which a commodity balance read from M13 or M22 is shown as stale",
+  "labelFr": "Minutes après lesquelles un solde de produit lu dans M13 ou M22 est signalé comme périmé",
+  "type": "integer",
+  "default": 15,
+  "min": 1,
+  "max": 1440,
+  "scope": "facility",
+  "ownerService": "programmes-core",
+  "readApi": "GET /api/v1/programmes/facility-settings",
+  "writeApi": "POST /api/v1/programmes/facility-settings/{settingKey}",
+  "screenId": "MAL-F-P13",
+  "permission": "programmes:settings:manage",
+  "effect": "immediate",
+  "basis": "Engineering starting value: a balance is read live from M13 and M22 and labelled stale once the page has held it this long; each hospital changes it with an audited reason.",
+  "state": "working",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "programmes.ageing_bucket_days",
+  "module": "PROGRAMMES",
+  "labelEn": "Days in each payer ageing band (four bands; the last is open)",
+  "labelFr": "Jours par tranche d'ancienneté des créances des payeurs (quatre tranches ; la dernière est ouverte)",
+  "type": "integer",
+  "default": 30,
+  "min": 7,
+  "max": 120,
+  "scope": "facility",
+  "ownerService": "programmes-core",
+  "readApi": "GET /api/v1/programmes/facility-settings",
+  "writeApi": "POST /api/v1/programmes/facility-settings/{settingKey}",
+  "screenId": "FIN-F-P08",
+  "permission": "programmes:settings:manage",
+  "effect": "immediate",
+  "basis": "Common 30-day receivable bands as an engineering starting value; the hospital's finance office sets its own bands with an audited reason.",
+  "state": "working",
+  "web": {
+   "read": ""
+  }
  }
 ]

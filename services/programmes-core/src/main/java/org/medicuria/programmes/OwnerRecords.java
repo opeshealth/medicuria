@@ -9,6 +9,8 @@ import java.nio.file.*;
 import java.time.Duration;
 import java.util.*;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 import org.medicuria.programmes.Domain.*;
 
 /**
@@ -48,31 +50,53 @@ public interface OwnerRecords {
  /**
   * HTTPS reads with a facility service token mounted per owner as {@code <token dir>/<facility>.<module>.jwt}. Settings: MEDICURIA_PROGRAMMES_OWNER_TOKEN_DIR
   * and MEDICURIA_PROGRAMMES_OWNER_<MODULE>_ORIGIN (for example ..._M11_ORIGIN). No redirect is followed; 200 is FOUND, 404 is ABSENT, anything else UNAVAILABLE.
+  * The same transport serves {@link OwnerReads}: only a 200 answer with a JSON body within the size limit is returned.
   */
  @Component
- final class Https implements OwnerRecords {
+ final class Https implements OwnerRecords,OwnerReads {
   private static final Duration TIMEOUT=Duration.ofSeconds(2);
+  static final int MAX_BODY=4*1024*1024;
+  private static final JsonMapper JSON=JsonMapper.builder().build();
   private final Map<String,String> env;private final HttpClient http;
   public Https(){this(System.getenv(),HttpClient.newBuilder().connectTimeout(TIMEOUT).followRedirects(HttpClient.Redirect.NEVER).build());}
   Https(Map<String,String> env,HttpClient http){this.env=Map.copyOf(env);this.http=http;}
   static String enc(String v){return URLEncoder.encode(v,StandardCharsets.UTF_8);}
+  private record Answered(int status,byte[] body){}
+  /** One GET to the owner, or null when the owner is not configured for this facility. The body is read only up to the limit. */
+  private Answered get(Actor a,String module,String path,boolean body)throws IOException,InterruptedException{
+   String origin=env.get("MEDICURIA_PROGRAMMES_OWNER_"+module+"_ORIGIN"),dir=env.get("MEDICURIA_PROGRAMMES_OWNER_TOKEN_DIR");
+   if(origin==null||dir==null||!origin.startsWith("https://"))return null;
+   Path file=Path.of(dir).resolve(a.facility()+"."+module+".jwt");
+   String token=Files.readString(file,StandardCharsets.US_ASCII).strip();
+   if(token.isEmpty()||token.length()>8192||!token.matches("[A-Za-z0-9._-]+"))return null;
+   var request=HttpRequest.newBuilder(URI.create(origin.replaceAll("/+$","")+path)).timeout(TIMEOUT).header("Authorization","Bearer "+token)
+    .header("Accept","application/json").GET().build();
+   if(!body)return new Answered(http.send(request,HttpResponse.BodyHandlers.discarding()).statusCode(),null);
+   var r=http.send(request,HttpResponse.BodyHandlers.ofInputStream());
+   try(var in=r.body()){
+    byte[] b=in.readNBytes(MAX_BODY+1);
+    return new Answered(r.statusCode(),b.length>MAX_BODY?null:b);
+   }
+  }
   @Override public Answer check(Actor a,String kind,String ref,UUID patient){
    String[] read=READS.get(kind);
    if(read==null||ref==null)return Answer.UNAVAILABLE;
    if(read[1].contains("{patient}")&&patient==null)return Answer.UNAVAILABLE;
-   String origin=env.get("MEDICURIA_PROGRAMMES_OWNER_"+read[0]+"_ORIGIN"),dir=env.get("MEDICURIA_PROGRAMMES_OWNER_TOKEN_DIR");
-   if(origin==null||dir==null||!origin.startsWith("https://"))return Answer.UNAVAILABLE;
    try{
-    Path file=Path.of(dir).resolve(a.facility()+"."+read[0]+".jwt");
-    String token=Files.readString(file,StandardCharsets.US_ASCII).strip();
-    if(token.isEmpty()||token.length()>8192||!token.matches("[A-Za-z0-9._-]+"))return Answer.UNAVAILABLE;
-    String path=read[1].replace("{ref}",enc(ref)).replace("{patient}",patient==null?"":patient.toString());
-    var request=HttpRequest.newBuilder(URI.create(origin.replaceAll("/+$","")+path)).timeout(TIMEOUT).header("Authorization","Bearer "+token)
-     .header("Accept","application/json").GET().build();
-    int status=http.send(request,HttpResponse.BodyHandlers.discarding()).statusCode();
-    return status==200?Answer.FOUND:status==404?Answer.ABSENT:Answer.UNAVAILABLE;
+    var r=get(a,read[0],read[1].replace("{ref}",enc(ref)).replace("{patient}",patient==null?"":patient.toString()),false);
+    if(r==null)return Answer.UNAVAILABLE;
+    return r.status()==200?Answer.FOUND:r.status()==404?Answer.ABSENT:Answer.UNAVAILABLE;
    }catch(IOException|IllegalArgumentException|SecurityException e){return Answer.UNAVAILABLE;}
    catch(InterruptedException e){Thread.currentThread().interrupt();return Answer.UNAVAILABLE;}
+  }
+  @Override public Optional<Object> read(Actor a,String module,String path){
+   if(module==null||!module.matches("M[0-9]{2}")||path==null||!path.startsWith("/api/v1/")||path.contains("..")||path.contains("//"))return Optional.empty();
+   try{
+    var r=get(a,module,path,true);
+    if(r==null||r.status()!=200||r.body()==null||r.body().length==0)return Optional.empty();
+    return Optional.ofNullable(JSON.readValue(r.body(),Object.class));
+   }catch(IOException|IllegalArgumentException|SecurityException|JacksonException e){return Optional.empty();}
+   catch(InterruptedException e){Thread.currentThread().interrupt();return Optional.empty();}
   }
  }
 }

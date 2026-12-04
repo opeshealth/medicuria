@@ -2150,6 +2150,22 @@
    "text": "+86400000",
    "category": "protocol_constant",
    "reason": "Milliseconds in one day, used to compute the end of the local day for the theatre-today card; not a phone number"
+  },
+  {
+   "file": "services/programmes-core/src/main/java/org/medicuria/programmes/Coverage.java",
+   "kind": "duration",
+   "text": "plusMonths(1)",
+   "count": 3,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic: the end of the calendar month being closed (FIN-F-P12 closes one month), not a chosen duration."
+  },
+  {
+   "file": "services/programmes-core/src/main/java/org/medicuria/programmes/Coverage.java",
+   "kind": "duration",
+   "text": "minusDays(1)",
+   "count": 2,
+   "category": "protocol_constant",
+   "reason": "Calendar arithmetic: the last day of a cost snapshot period whose end date is exclusive, not a chosen duration."
   }
  ]
 }
