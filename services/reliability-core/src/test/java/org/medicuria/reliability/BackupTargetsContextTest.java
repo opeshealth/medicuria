@@ -1,0 +1,144 @@
+package org.medicuria.reliability;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.*;
+import java.util.regex.*;
+import java.util.stream.*;
+import org.junit.jupiter.api.*;
+import org.springframework.boot.Banner;
+import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
+import org.medicuria.reliability.BackupConfig.Target;
+import org.yaml.snakeyaml.Yaml;
+
+/**
+ * The synthetic stack's backup targets, loaded the way reliability-core loads them when deployed: compose.yaml's environment and mounts for
+ * reliability-core are read, every container path is mapped to its bind-mounted source, and a Spring context binds {@link BackupConfig}
+ * from application.yml plus SPRING_CONFIG_ADDITIONAL_LOCATION. Then every service data schema created by the migrations must be a target,
+ * with its own restore database, the restricted logins and secret files that secrets.sh and db-init.sh provide. SYNTHETIC configuration only.
+ */
+class BackupTargetsContextTest {
+ static final Path ROOT=Path.of("../..").toAbsolutePath().normalize(),SYNTHETIC=ROOT.resolve("deploy/synthetic");
+ static Map<String,Object> service;
+ static Map<String,String> env;
+ static ConfigurableApplicationContext ctx;
+ static BackupConfig cfg;
+
+ @Configuration(proxyBeanMethods=false) @Import(BackupConfig.class) static class OnlyBackupConfig{}
+
+ @SuppressWarnings("unchecked")
+ @BeforeAll static void deployedContext()throws IOException{
+  Map<String,Object> compose=new Yaml().load(Files.readString(SYNTHETIC.resolve("compose.yaml")));
+  service=(Map<String,Object>)((Map<String,Object>)compose.get("services")).get("reliability-core");
+  env=new LinkedHashMap<>();((Map<String,Object>)service.get("environment")).forEach((k,v)->env.put(k,String.valueOf(v)));
+  String location=env.get("SPRING_CONFIG_ADDITIONAL_LOCATION");
+  assertNotNull(location,"compose.yaml points reliability-core at its targets file");
+  assertTrue(location.startsWith("file:"),location);
+  Map<String,Object> props=new LinkedHashMap<>();
+  props.put("spring.config.additional-location","file:"+host(location.substring(5)));
+  for(String k:List.of("MEDICURIA_RELIABILITY_BACKUP_ARCHIVE_DIR","MEDICURIA_RELIABILITY_BACKUP_SECRETS_DIR"))props.put(k,env.get(k));
+  ctx=new SpringApplicationBuilder(OnlyBackupConfig.class).web(WebApplicationType.NONE).bannerMode(Banner.Mode.OFF).logStartupInfo(false).properties(props).run();
+  cfg=ctx.getBean(BackupConfig.class);
+ }
+ @AfterAll static void close(){if(ctx!=null)ctx.close();}
+
+ @SuppressWarnings("unchecked") static List<Map<String,Object>> mounts(){
+  return ((List<Object>)service.get("volumes")).stream().filter(Map.class::isInstance).map(m->(Map<String,Object>)m).toList();
+ }
+ /** The host path of a container path under a bind mount of reliability-core. */
+ static Path host(String containerPath){
+  for(Map<String,Object> m:mounts()){
+   String target=String.valueOf(m.get("target"));
+   if("bind".equals(m.get("type"))&&(containerPath.equals(target)||containerPath.startsWith(target+"/")))
+    return SYNTHETIC.resolve(String.valueOf(m.get("source"))).resolve(containerPath.substring(target.length()).replaceFirst("^/","")).normalize();
+  }
+  throw new AssertionError("not bind-mounted into reliability-core: "+containerPath);
+ }
+ static Map<String,Object> mountAt(String target){return mounts().stream().filter(m->target.equals(m.get("target"))).findFirst().orElseThrow(()->new AssertionError("no mount at "+target));}
+ static String db(String jdbcUrl){Matcher m=Pattern.compile("^jdbc:postgresql://postgres:5432/([a-z0-9_]+)$").matcher(jdbcUrl);assertTrue(m.matches(),jdbcUrl);return m.group(1);}
+
+ /** database -> service directory, from db-init.sh (the list it migrates). */
+ static Map<String,String> databases()throws IOException{
+  Map<String,String> out=new TreeMap<>();
+  Matcher m=Pattern.compile("(?m)^\\s*([a-z0-9_]+_synthetic_test)\\) echo ([a-z0-9-]+) ;;").matcher(Files.readString(SYNTHETIC.resolve("init/db-init.sh")));
+  while(m.find())out.put(m.group(1),m.group(2));
+  return out;
+ }
+ /** The data schemas a service's migrations create tables in (unqualified tables live in public). Cell write fence schemas are excluded. */
+ static Set<String> schemas(String serviceDir)throws IOException{
+  Set<String> out=new TreeSet<>();
+  Pattern table=Pattern.compile("(?i)CREATE\\s+(?:UNLOGGED\\s+)?TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?(\"?[a-z0-9_]+\"?)(\\.)?");
+  try(Stream<Path> files=Files.list(ROOT.resolve("services").resolve(serviceDir).resolve("db/migration"))){
+   for(Path f:files.filter(p->p.getFileName().toString().matches("V\\d+__.*\\.sql")).toList()){
+    Matcher m=table.matcher(Files.readString(f,StandardCharsets.UTF_8));
+    while(m.find())out.add(m.group(2)!=null?m.group(1).replace("\"","").toLowerCase(Locale.ROOT):"public");
+   }
+  }
+  out.removeIf(s->s.endsWith("_fence"));
+  return out;
+ }
+
+ @Test void theSpringContextBindsEveryTargetFromTheDeployedFile(){
+  assertEquals(22,cfg.targets.size());
+  assertEquals(cfg.names().size(),new HashSet<>(cfg.names()).size(),"names are unique");
+  assertEquals(Path.of(env.get("MEDICURIA_RELIABILITY_BACKUP_ARCHIVE_DIR")).toAbsolutePath().normalize(),cfg.archiveDir);
+  assertEquals(Path.of(env.get("MEDICURIA_RELIABILITY_BACKUP_SECRETS_DIR")).toAbsolutePath().normalize(),cfg.secretsDir);
+  assertTrue(cfg.names().containsAll(List.of("reliability","clinical","clinical-nutrition-delivery","operations")));
+ }
+
+ @Test void everyServiceDataSchemaIsATargetAndNothingElse()throws IOException{
+  Set<String> expected=new TreeSet<>();
+  for(var e:databases().entrySet())for(String s:schemas(e.getValue()))expected.add(e.getKey()+"/"+s);
+  Set<String> configured=cfg.targets.stream().map(t->db(t.jdbcUrl())+"/"+t.schema()).collect(Collectors.toCollection(TreeSet::new));
+  assertEquals(expected,configured);
+ }
+
+ @Test void eachTargetRestoresIntoItsOwnEmptyDatabaseFromItsOwnMigrations()throws IOException{
+  Map<String,String> dbs=databases();
+  Set<String> restoreDbs=new HashSet<>();
+  for(Target t:cfg.targets){
+   String source=db(t.jdbcUrl()),restore=db(t.restoreJdbcUrl());
+   assertTrue(restore.startsWith("restore_")&&!dbs.containsKey(restore),t.name()+" restores into a dedicated database");
+   assertTrue(restoreDbs.add(restore),t.name()+" shares a restore database");
+   assertEquals("/services/"+dbs.get(source)+"/db/migration",t.migrationsDir(),t.name()+" rebuilds from the migrations of the service that owns the database");
+   Path dir=host(t.migrationsDir());
+   assertFalse(new BackupConfig("","",List.of()).migrations(new Target(t.name(),t.schema(),null,null,null,dir.toString(),null,null,null)).isEmpty());
+  }
+  String initScript=Files.readString(SYNTHETIC.resolve("init/db-init.sh"));
+  assertTrue(initScript.contains("CREATE DATABASE $rdb OWNER medicuria_backup_restore"),"db-init.sh creates the restore databases from the targets file");
+  assertEquals("/backup",composeDbInitMount(),"db-init reads the same targets file");
+ }
+ @SuppressWarnings("unchecked") static String composeDbInitMount()throws IOException{
+  Map<String,Object> compose=new Yaml().load(Files.readString(SYNTHETIC.resolve("compose.yaml")));
+  List<Object> v=(List<Object>)((Map<String,Object>)((Map<String,Object>)compose.get("services")).get("db-init")).get("volumes");
+  return v.stream().map(String::valueOf).filter(s->s.startsWith("./backup:")).map(s->s.split(":")[1]).findFirst().orElse("missing");
+ }
+
+ @Test void logInsAndSecretsAreTheRestrictedOnesThatTheStackGenerates()throws IOException{
+  String secrets=Files.readString(SYNTHETIC.resolve("init/secrets.sh")),init=Files.readString(SYNTHETIC.resolve("init/db-init.sh"));
+  for(Target t:cfg.targets){
+   assertEquals("medicuria_backup_reader",t.readerUser());
+   assertEquals("medicuria_backup_restore",t.restoreUser());
+   assertTrue(t.readerSecretRef().matches(BackupConfig.REF)&&t.restoreSecretRef().matches(BackupConfig.REF));
+   assertTrue(secrets.contains("\"$OUT/reliability-core/backup/"+t.readerSecretRef()+"\""),"secrets.sh writes "+t.readerSecretRef());
+   assertTrue(secrets.contains("\"$OUT/reliability-core/backup/"+t.restoreSecretRef()+"\""),"secrets.sh writes "+t.restoreSecretRef());
+  }
+  assertTrue(secrets.contains("\"$OUT/reliability-core/backup/$FACILITY.synthetic-backup-1\""),"a key named <facility>.<key reference>");
+  assertTrue(init.contains("medicuria_backup_reader) $PSQL -d postgres -c \"CREATE ROLE $role LOGIN INHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION BYPASSRLS"));
+  assertTrue(init.contains("medicuria_backup_restore) $PSQL -d postgres -c \"CREATE ROLE $role $ATTRS"),"restore login: NOBYPASSRLS, NOSUPERUSER");
+  // The secret directory is the reliability-core subpath of the stack's secret volume, read only.
+  Map<String,Object> sec=mountAt("/run/medicuria");
+  assertEquals("secrets",sec.get("source"));assertEquals(Boolean.TRUE,sec.get("read_only"));
+  assertTrue(env.get("MEDICURIA_RELIABILITY_BACKUP_SECRETS_DIR").startsWith("/run/medicuria/"));
+  // The archive is a writable named volume of its own, not the secret volume and not the container's read-only root.
+  Map<String,Object> archive=mountAt(env.get("MEDICURIA_RELIABILITY_BACKUP_ARCHIVE_DIR"));
+  assertEquals("volume",archive.get("type"));assertEquals("backup-archive",archive.get("source"));assertNotEquals(Boolean.TRUE,archive.get("read_only"));
+ }
+}

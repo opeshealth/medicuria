@@ -136,7 +136,7 @@ class LogicalBackupRestorePgTest {
   Map<String,Object> b=body(lb.create(ops,k(),new CreateRequest("reliability","k1")));
   Path file=archive.resolve(String.valueOf(((List<?>)b.get("objectRefs")).getFirst()));
   String raw=new String(Files.readAllBytes(file),StandardCharsets.ISO_8859_1);
-  assertTrue(raw.startsWith("MCBK2\n"));
+  assertTrue(raw.startsWith("MCBK3\n"));
   assertFalse(raw.contains("clinical-api")||raw.contains("manifest.tsv")||raw.contains("tables/"),"no plaintext and no readable zip entries in the archive");
   assertEquals(LogicalBackupService.fileDigest(file),String.valueOf(b.get("digest")).trim());
   assertEquals("RECORDED",b.get("status"));assertEquals("k1",b.get("keyRef"));assertEquals("target/reliability",b.get("databaseRef"));
@@ -242,6 +242,40 @@ class LogicalBackupRestorePgTest {
   assertEquals("restore_target_not_empty",anyBody(lb.executeRestore(ops,k(),id(a2),new RestoreDecision(ver(a2)))).get("outcome"));
   UUID plain=created("reliability");
   assertEquals("backup_not_verified",code(()->lb.requestRestore(ops,k(),plain,new RestoreRequest("Synthetic restore drill"))));
+ }
+
+ @Test void aLargeTableStreamsAcrossManyEncryptedSegmentsAndRestoresParentsFirst()throws Exception{
+  // Random text that the zip cannot squeeze: well over 1 MiB of COPY text per table, so the archive spans several 1 MiB segments; beds (children) sort before wards (parents) by name.
+  admin.update("INSERT INTO medicuria_demo_ward.wards(cell_id,facility_id,code) SELECT ?,?,'WARD-'||g||'-'||md5(random()::text)||md5(random()::text)||md5(random()::text) FROM generate_series(1,30000) g",cell,facility);
+  admin.update("INSERT INTO medicuria_demo_ward.beds(id,ward_id,cell_id,facility_id,label) SELECT gen_random_uuid(),id,cell_id,facility_id,code||'-1' FROM medicuria_demo_ward.wards");
+  UUID b=verified("demo-ward");
+  assertTrue(Files.size(fileOf(b))>2L*ArchiveCipher.SEGMENT,"several segments");
+  Map<String,Object> a=approved(b);
+  Map<String,Object> done=body(lb.executeRestore(ops,k(),id(a),new RestoreDecision(ver(a))));
+  assertEquals("COMPLETED",done.get("status"));
+  assertEquals(60000L,((Number)((Map<?,?>)done.get("result")).get("rows")).longValue());
+  assertEquals(30000L,count(dbUrl(freshDb),adminUser,adminPassword,"SELECT count(*) FROM medicuria_demo_ward.beds b JOIN medicuria_demo_ward.wards w ON w.id=b.ward_id"));
+ }
+
+ @Test void aTargetInTheFreshDatabasesPublicSchemaRestores()throws Exception{
+  // clinical-core keeps its tables in public, which every fresh database already has (empty, owned by pg_database_owner).
+  Path pub=Files.createDirectories(tmp.resolve("public-migrations"));
+  Files.writeString(pub.resolve("V001__pub.sql"),WARD_SQL.replace("CREATE SCHEMA medicuria_demo_ward;","").replace("medicuria_demo_ward.","public.").replace("ON SCHEMA medicuria_demo_ward","ON SCHEMA public"));
+  String src="m40_pubsrc_"+UUID.randomUUID().toString().replace("-","").substring(0,12);
+  admin.execute("CREATE DATABASE "+src);
+  try{
+   try(Connection c=DriverManager.getConnection(dbUrl(src),adminUser,adminPassword);Statement s=c.createStatement()){
+    s.execute(Files.readString(pub.resolve("V001__pub.sql")));
+    s.execute("INSERT INTO public.wards(cell_id,facility_id,code) VALUES('"+cell+"','"+facility+"','PUB-A')");
+   }
+   BackupConfig cfg=new BackupConfig(archive.toString(),secrets.toString(),List.of(new Target("clinical","public",dbUrl(src),READER,"reader-pw",pub.toString(),dbUrl(freshDb),RESTORER,"restore-pw")));
+   lb=new LogicalBackupService(db,bk,cfg);
+   Map<String,Object> a=approved(verified("clinical"));
+   assertEquals("COMPLETED",body(lb.executeRestore(ops,k(),id(a),new RestoreDecision(ver(a)))).get("status"));
+   assertEquals(1L,count(dbUrl(freshDb),adminUser,adminPassword,"SELECT count(*) FROM public.wards"));
+   Map<String,Object> again=approved(verified("clinical"));
+   assertEquals("restore_target_not_empty",anyBody(lb.executeRestore(ops,k(),id(again),new RestoreDecision(ver(again)))).get("outcome"),"a used public schema is not empty");
+  }finally{admin.execute("DROP DATABASE IF EXISTS "+src+" WITH (FORCE)");}
  }
 
  @Test void scheduleFollowsTheFacilityInterval(){

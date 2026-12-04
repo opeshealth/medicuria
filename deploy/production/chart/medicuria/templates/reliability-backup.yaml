@@ -1,0 +1,44 @@
+{{- /* M40 logical backups by reliability-core: targets, logins and facility archive keys. Off unless reliabilityBackup.enabled. */ -}}
+{{- $b := .Values.reliabilityBackup -}}
+{{- if $b.enabled }}
+{{- if not (index .Values.services "reliability-core").enabled }}{{ fail "reliabilityBackup needs services.reliability-core.enabled" }}{{ end }}
+{{- if not .Values.migrator.image.repository }}{{ fail "reliabilityBackup needs migrator.image: restores build each schema from its migrations" }}{{ end }}
+{{- $reader := required "reliabilityBackup.readerUser is required" $b.readerUser -}}
+{{- $restorer := required "reliabilityBackup.restoreUser is required" $b.restoreUser -}}
+{{- if eq $reader $restorer }}{{ fail "reliabilityBackup.readerUser and restoreUser must be different logins" }}{{ end }}
+{{- if not $b.targets }}{{ fail "reliabilityBackup.targets needs at least one target" }}{{ end }}
+{{- if not $b.keys }}{{ fail "reliabilityBackup.keys needs at least one facility key" }}{{ end }}
+{{- $names := list }}{{ $sources := list }}{{ $restores := list }}
+{{- range $b.targets }}{{ $names = append $names .name }}{{ $sources = append $sources .database }}{{ $restores = append $restores .restoreDatabase }}{{ end }}
+{{- if ne (len $names) (len (uniq $names)) }}{{ fail "reliabilityBackup.targets names must be unique" }}{{ end }}
+{{- if ne (len $restores) (len (uniq $restores)) }}{{ fail "each reliabilityBackup target needs its own restoreDatabase" }}{{ end }}
+{{- range $restores }}{{ if has . $sources }}{{ fail (printf "reliabilityBackup restoreDatabase %s is also a backed-up database" .) }}{{ end }}{{ end }}
+{{- $prefix := include "medicuria.name" . }}
+{{- $items := list (dict "key" "backup-reader-password" "remote" "reliability-core/backup-reader-password") (dict "key" "backup-restore-password" "remote" "reliability-core/backup-restore-password") }}
+{{- range $b.keys }}{{ $items = append $items (dict "key" (printf "%s.%s" .facilityId .keyRef) "remote" (printf "reliability-core/backup-keys/%s/%s" .facilityId .keyRef)) }}{{ end }}
+---
+{{ include "medicuria.externalSecret" (dict "root" . "name" (printf "%s-reliability-backup" $prefix) "items" $items) }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $prefix }}-reliability-backup-targets
+  labels: {{- include "medicuria.labels" (dict "root" . "name" "reliability-core") | nindent 4 }}
+data:
+  targets.yml: |
+    medicuria:
+      reliability:
+        backup:
+          targets:
+          {{- range $b.targets }}
+            - name: {{ .name }}
+              schema: {{ .schema }}
+              jdbc-url: {{ include "medicuria.jdbc" (dict "root" $ "db" .database) | quote }}
+              reader-user: {{ $reader }}
+              reader-secret-ref: backup-reader-password
+              migrations-dir: /run/medicuria/backup-migrations/{{ .service }}
+              restore-jdbc-url: {{ include "medicuria.jdbc" (dict "root" $ "db" .restoreDatabase) | quote }}
+              restore-user: {{ $restorer }}
+              restore-secret-ref: backup-restore-password
+          {{- end }}
+{{- end }}

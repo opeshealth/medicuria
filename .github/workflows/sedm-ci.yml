@@ -93,6 +93,7 @@ jobs:
           python deploy/production/tests/clinical_optional_connections.py --helm "$RUNNER_TEMP/linux-amd64/helm"
           python deploy/production/tests/sedm_imaging_connections.py --helm "$RUNNER_TEMP/linux-amd64/helm"
           python deploy/production/tests/sedm_grant_sync.py --helm "$RUNNER_TEMP/linux-amd64/helm"
+          python deploy/production/tests/sedm_reliability_backup.py --helm "$RUNNER_TEMP/linux-amd64/helm"
           python deploy/production/tests/web_m33_connections.py --helm "$RUNNER_TEMP/linux-amd64/helm"
           python deploy/production/tests/sedm_chart_connections.py --helm "$RUNNER_TEMP/linux-amd64/helm"
       - name: Ansible syntax only, no target host mutation

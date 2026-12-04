@@ -63,6 +63,24 @@ while read -r db role pw; do
   echo "$svc: migrations_applied=$count ok=$ok tables_without_force_rls=$norls"
 done < /run/medicuria/role_passwords
 
+# SYNTHETIC M40 backup logins (secrets.sh). The reader reads every service database and owns nothing; the restore login owns only the empty
+# restore database of each target in backup/targets.yml, the single list of targets. Both postures are asserted below.
+if [ -f /run/medicuria/backup_roles ]; then
+  while read -r role pw; do
+    case "$role" in
+      medicuria_backup_reader) $PSQL -d postgres -c "CREATE ROLE $role LOGIN INHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION BYPASSRLS PASSWORD '$pw'" -c "GRANT pg_read_all_data TO $role" || rc=1 ;;
+      medicuria_backup_restore) $PSQL -d postgres -c "CREATE ROLE $role $ATTRS PASSWORD '$pw'" || rc=1 ;;
+    esac
+  done < /run/medicuria/backup_roles
+  for rdb in $(sed -n 's#^ *restore-jdbc-url: *jdbc:postgresql://postgres:5432/\([a-z0-9_]*\) *$#\1#p' /backup/targets.yml); do
+    $PSQL -d postgres -c "CREATE DATABASE $rdb OWNER medicuria_backup_restore" -c "REVOKE ALL ON DATABASE $rdb FROM PUBLIC" || rc=1
+  done
+  bad=$(psql -d postgres -Atc "SELECT count(*) FROM pg_roles WHERE (rolname='medicuria_backup_reader' AND (rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR NOT pg_has_role(oid,'pg_read_all_data','USAGE'))) OR (rolname='medicuria_backup_restore' AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication))")
+  owners=$(psql -d postgres -Atc "SELECT count(*) FROM pg_database d JOIN pg_roles r ON r.oid=d.datdba WHERE r.rolname='medicuria_backup_restore' AND d.datname NOT LIKE 'restore\_%'")
+  if [ "$bad" != 0 ] || [ "$owners" != 0 ]; then echo "FAIL backup roles not restricted (bad=$bad owners=$owners)"; rc=1; fi
+  echo "backup: restore_databases=$(sed -n 's#^ *restore-jdbc-url: *##p' /backup/targets.yml | wc -l) roles_ok=$([ "$bad" = 0 ] && echo yes || echo no)"
+fi
+
 # The optional M07 to M26 delivery login, commissioned with the production script. Its facility binding is written by seed.sh.
 $PSQL -d postgres -c "CREATE ROLE medicuria_nutrition_delivery NOLOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS" \
   -c "GRANT medicuria_nutrition_delivery TO medicuria_nutrition_relay WITH ADMIN FALSE, INHERIT FALSE, SET TRUE" || rc=1

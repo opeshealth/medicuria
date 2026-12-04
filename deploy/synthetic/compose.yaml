@@ -31,6 +31,7 @@ services:
     network_mode: none
     volumes:
       - secrets:/secrets
+      - backup-archive:/backup-archive
       - ./init:/init:ro
       - ../../services:/services:ro
 
@@ -62,6 +63,7 @@ services:
       - ../../services:/services:ro
       - ../production/commissioning:/commissioning:ro
       - authority:/authority:ro
+      - ./backup:/backup:ro
     depends_on:
       postgres: { condition: service_healthy }
       audit-relay-authority: { condition: service_completed_successfully, required: false }
@@ -345,8 +347,17 @@ services:
       MEDICURIA_RELIABILITY_DB_USERNAME: medicuria_reliability_runtime
       MEDICURIA_RELIABILITY_OIDC_ISSUER: *issuer
       MEDICURIA_RELIABILITY_OIDC_AUDIENCE: medicuria-synthetic-reliability
+      # SYNTHETIC M40 logical backups: the targets (every service data schema), the archive volume and the secret directory holding the
+      # backup logins and the synthetic facility key (secrets.sh). Each target restores only into its own empty restore database (db-init.sh).
+      SPRING_CONFIG_ADDITIONAL_LOCATION: file:/etc/medicuria/backup/targets.yml
+      MEDICURIA_RELIABILITY_BACKUP_ARCHIVE_DIR: /var/lib/medicuria/backups
+      MEDICURIA_RELIABILITY_BACKUP_SECRETS_DIR: /run/medicuria/backup
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: reliability-core } }
+      - { type: volume, source: backup-archive, target: /var/lib/medicuria/backups }
+      - { type: bind, source: ./backup, target: /etc/medicuria/backup, read_only: true }
+      # Restores build each target schema from its own migrations, never from the archive.
+      - { type: bind, source: ../../services, target: /services, read_only: true }
 
   scheduling-core:
     <<: *spring
@@ -481,3 +492,5 @@ networks:
 volumes:
   secrets: {}
   authority: {}
+  # SYNTHETIC encrypted backup archives. Removed with the stack (up.sh --down / down -v).
+  backup-archive: {}

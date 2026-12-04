@@ -16,6 +16,11 @@ on:
       - 'tools/gen_m40_openapi.py'
       - '.github/workflows/m40-reliability-ci.yml'
       - 'tools/pg_required/reliability-core.txt'
+      - 'deploy/synthetic/backup/**'
+      - 'deploy/synthetic/compose.yaml'
+      - 'deploy/synthetic/init/secrets.sh'
+      - 'deploy/synthetic/init/db-init.sh'
+      - 'services/*/db/migration/**'
   pull_request:
     branches:
       - main
@@ -27,6 +32,11 @@ on:
       - 'tests/m40_reliability_frontend.test.mjs'
       - '.github/workflows/m40-reliability-ci.yml'
       - 'tools/pg_required/reliability-core.txt'
+      - 'deploy/synthetic/backup/**'
+      - 'deploy/synthetic/compose.yaml'
+      - 'deploy/synthetic/init/secrets.sh'
+      - 'deploy/synthetic/init/db-init.sh'
+      - 'services/*/db/migration/**'
 permissions:
   contents: read
 concurrency:

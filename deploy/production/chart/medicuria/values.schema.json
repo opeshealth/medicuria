@@ -558,6 +558,122 @@
    ]},
    "then": {"properties": {"facilityIds": {"minItems": 1}}}
   },
+  "reliabilityBackup": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "enabled",
+    "archiveClaim",
+    "readerUser",
+    "restoreUser",
+    "keys",
+    "targets"
+   ],
+   "properties": {
+    "enabled": {
+     "type": "boolean"
+    },
+    "archiveClaim": {
+     "type": "string",
+     "pattern": "^([a-z0-9]([-a-z0-9]{0,251}[a-z0-9])?)?$"
+    },
+    "readerUser": {
+     "type": "string",
+     "pattern": "^([a-z_][a-z0-9_]{0,62})?$"
+    },
+    "restoreUser": {
+     "type": "string",
+     "pattern": "^([a-z_][a-z0-9_]{0,62})?$"
+    },
+    "keys": {
+     "type": "array",
+     "maxItems": 64,
+     "uniqueItems": true,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "facilityId",
+       "keyRef"
+      ],
+      "properties": {
+       "facilityId": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+       },
+       "keyRef": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9._-]{1,80}$"
+       }
+      }
+     }
+    },
+    "targets": {
+     "type": "array",
+     "maxItems": 64,
+     "uniqueItems": true,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "name",
+       "schema",
+       "service",
+       "database",
+       "restoreDatabase"
+      ],
+      "properties": {
+       "name": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]{1,59}$"
+       },
+       "schema": {
+        "type": "string",
+        "pattern": "^[a-z_][a-z0-9_]{0,62}$"
+       },
+       "service": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]{1,60}$"
+       },
+       "database": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{0,50}$"
+       },
+       "restoreDatabase": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{0,50}$"
+       }
+      }
+     }
+    }
+   },
+   "if": {
+    "properties": {
+     "enabled": {
+      "const": true
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "archiveClaim": {
+      "minLength": 1
+     },
+     "readerUser": {
+      "minLength": 1
+     },
+     "restoreUser": {
+      "minLength": 1
+     },
+     "keys": {
+      "minItems": 1
+     },
+     "targets": {
+      "minItems": 1
+     }
+    }
+   }
+  },
   "secretStore": {
    "type": "object",
    "additionalProperties": false,
