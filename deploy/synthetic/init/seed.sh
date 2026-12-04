@@ -28,12 +28,8 @@ while IFS='|' read -r who perms; do
   [ -n "$who" ] || continue
   $PSQL -v approver="$APPROVER" -v actor="$who" -v perms="$perms" -f "$S/m27_synthetic_roster.sql"
 done < /run/medicuria/ops_grants.txt
-# SYNTHETIC M37 template M06_CRITICAL_OBSERVATION, English and French: identifiers only (the M37 reference), never a value, code or patient.
-# A real hospital writes its own text and activates it through M37 with two people; this throw-away stack writes it already active.
-# No route for role:M06_ON_DUTY_TEAM is seeded, so a critical alert here is held and its escalation recorded until M37-S03 activates one.
-$PSQL -c "INSERT INTO medicuria_operations.notification_templates(cell_id,facility_id,template_ref,version,locale,body,active,created_by) VALUES
- ('$CELL','$FACILITY','M06_CRITICAL_OBSERVATION',1,'en','Critical observation alert {{reference}} awaits acknowledgement. Open the M06 alert worklist.',true,'$APPROVER'),
- ('$CELL','$FACILITY','M06_CRITICAL_OBSERVATION',1,'fr','Alerte d observation critique {{reference}} en attente d accuse de reception. Ouvrez la liste des alertes M06.',true,'$APPROVER')"
+# M37 template M06_CRITICAL_OBSERVATION and route role:M06_ON_DUTY_TEAM are not written here: compose.e2e.yaml's m37-seed registers them through
+# the M37 API, one persona proposing and another activating (init/seed-m37-routing.mjs), after the M02 roster shifts it ingests.
 # Clinical reference data the registry and bed board need; there is no admin API for facilities or wards. Synthetic codes only.
 CL="psql -d clinical_synthetic_test -v ON_ERROR_STOP=1 -q"
 $CL -c "INSERT INTO hospital_cells(cell_id,cell_status) VALUES('$CELL','ACTIVE')"

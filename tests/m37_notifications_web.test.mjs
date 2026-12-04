@@ -137,3 +137,33 @@ test("M37-S03 shows only whether receipt keys are set; the proxy reads that stat
  assert.ok(!/m37Settings=.*receipt-keys/.test(proxy),"never writable");
  for(const s of ['"connectors/M37/receipt-keys"',"Receipt keys are set","Les clés de reçu sont définies","Receipt keys are not set","Les clés de reçu ne sont pas définies"])assert.ok(ui.includes(s),s);
 });
+
+test("M37-S03 role routes: proxy allows read/propose/activate only, and the form keeps the two-person rule server-side", () => {
+ const start=proxy.indexOf("const m37RoleRoutes="),end=proxy.indexOf("extraGet.push(m37RoleRoutes);");
+ assert.ok(start>0&&end>start,"role route patterns present");
+ const {r,a}=new Function(proxy.slice(start,end)+";return {r:m37RoleRoutes,a:m37RoleActivate};")();
+ assert.ok(r.test("connectors/M37/role-routes")&&a.test("connectors/M37/role-routes/activate"));
+ for (const bad of ["connectors/M37/role-routes/","connectors/M37/role-routes/x","connectors/M37/role-routes/activate/x","connectors/M38/role-routes"]) assert.ok(!r.test(bad)&&!a.test(bad),bad);
+ assert.ok(proxy.includes("extraGet.push(m37RoleRoutes);")&&!proxy.includes("extraGet.push(m37RoleActivate"));
+ const ui=read(root+"components/notifications/RoleRoutes.tsx"),wb=read(root+"components/notifications/NotificationWorkbench.tsx");
+ assert.ok(wb.includes("<RoleRoutes api={api} lang={lang}/>"));
+ assert.ok(ui.includes('"connectors/M37/role-routes/activate"')&&ui.includes('"maker_checker_required"'));
+ // no client-side shortcut: the form never sends an approver or a status
+ assert.ok(!/approvedBy\s*:/.test(ui.slice(ui.indexOf("const propose"))));
+ for (const k of ["heading","propose","activate","twoPeople","none"]) assert.ok(/fr:\{heading:"Routes de rôle"/.test(ui)&&ui.includes(k+":"),k);
+});
+
+test("M37-S03 role route form validation mirrors the server rules", async () => {
+ const src=read(root+"components/notifications/RoleRoutes.tsx");
+ const body=src.slice(src.indexOf("const UUID="),src.indexOf("const text="))
+  .replace(/export function checkRoleRoute\(([^)]*)\):[^{]*\{/,"function checkRoleRoute(role,resources,escalation,reason){");
+ const check=new Function(body+";return checkRoleRoute;")();
+ const id="0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",id2="1a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+ assert.deepEqual(check("m06_on_duty_team",id+", "+id2,"staff:"+id,"Ward A team"),{roleKey:"M06_ON_DUTY_TEAM",resourceIds:[id,id2],escalationRef:"staff:"+id,reason:"Ward A team"});
+ assert.equal(check("M06_X",id+","+id,"staff:"+id,"dup ids"),null);
+ assert.equal(check("M06_X",id,"role:M06_X","self escalation"),null);
+ assert.equal(check("M06_X",id,"staff:nope","bad"),null);
+ assert.equal(check("M06_X",id,"role:OTHER_ROLE","shrt".slice(0,4)),null);
+ assert.equal(check("x",id,"role:OTHER_ROLE","valid reason"),null);
+ assert.ok(check("M06_X",id,"role:OTHER_ROLE","valid reason"));
+});

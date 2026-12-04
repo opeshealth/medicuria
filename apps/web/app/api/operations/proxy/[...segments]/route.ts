@@ -46,6 +46,11 @@ const extraGet:RegExp[]=[];
 // M37-S03: whether receipt (callback) keys are set. Read only; the keys stay in the secret store.
 extraGet.push(/^connectors\/M37\/receipt-keys$/);
 const extraPost:RegExp[]=[];
+// M37-S03 role routes: read (GET), propose (POST) and activate (POST). The server requires two different people (m37:approve proposes, m37:activate activates).
+const m37RoleRoutes=/^connectors\/M37\/role-routes$/;
+const m37RoleActivate=/^connectors\/M37\/role-routes\/activate$/;
+extraGet.push(m37RoleRoutes);
+extraPost.push(m37RoleRoutes,m37RoleActivate);
 const extraLimited:RegExp[]=[];
 const extraQuery:ExtraQuery[]=[];
 // Evidence issuance requests and decisions (maker-checker). Mortuary is deliberately absent: M27 evidence has its own path.

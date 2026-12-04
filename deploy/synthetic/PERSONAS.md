@@ -129,6 +129,8 @@ M24 and M26 need governed values and stay off without them. "existing" personas 
 | M37 | `notificationcomposer` | M37 notification composer | operations | m37:read, m37:create, m37:publish, m37:retry, m37:redrive, m37:escalate |
 | M37 | `notificationapprover` | M37 notification approver | operations | m37:read, m37:approve, m37:activate |
 | M37 | `notificationrecipient` | M37 notification recipient | operations | m37:read, m37:acknowledge, m37:receipt |
+| M37 | `routeproposer` | M37 role route proposer | operations | m37:read, m37:deliver, m37:approve |
+| M37 | `routeactivator` | M37 role route activator | operations | m37:read, m37:deliver, m37:activate |
 | M38 | `offlineclerk` | M38 offline clerk | offline | m38:sync_read, m38:sync_submit, m38:history_read, m38:conflict_resolve, m38:device_manage |
 | M38 | `offlinesupervisor` | M38 transfer supervisor | offline | m38:sync_read, m38:history_read, m38:contract_manage, m38:transfer_propose, m38:transfer_operate, m38:domain_confirm |
 | PROGRAMMES | `programmesmaker` | programmes exchange maker | programmes | programmes:connection:read, programmes:policy:read, programmes:mapping:read, programmes:outbox:read, programmes:exceptions:read, programmes:inbox:read, programmes:reconciliation:read, programmes:identity:read, programmes:connection:command, programmes:policy:command, programmes:mapping:command, programmes:exceptions:command, programmes:reconciliation:command, programmes:identity:command, programmes:settings:manage, programmes:surveillance:read, programmes:surveillance:command, programmes:surveillance:signal |

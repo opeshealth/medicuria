@@ -8,6 +8,7 @@ import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {PersonalInbox} from "./PersonalInbox";
 import {DeliveryLimits,ProviderShare} from "./ProviderShare";
+import {RoleRoutes} from "./RoleRoutes";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 export type Screen="M37-S01"|"M37-S02"|"M37-S03"|"M37-S04";
 type Locale="en"|"fr";
@@ -197,7 +198,7 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
     {sel?.state==="DEAD_LETTERED"&&<div className={styles.grid}>
      <label className={styles.field} htmlFor="rd-why">{t.reason}<input id="rd-why" value={reason} maxLength={200} spellCheck={false} autoComplete="off" onChange={e=>setReason(e.target.value)}/></label>
      <div className={styles.actions}><button type="button" disabled={busy} onClick={redrive}>{t.redrive}</button></div></div>}</div>}
-  {screen==="M37-S03"&&cfg&&<><ProviderShare api={api} lang={lang}/><DeliveryLimits api={api} lang={lang}/><ReceiptKeys lang={lang}/></>}
+  {screen==="M37-S03"&&cfg&&<><ProviderShare api={api} lang={lang}/><DeliveryLimits api={api} lang={lang}/><RoleRoutes api={api} lang={lang}/><ReceiptKeys lang={lang}/></>}
   {screen==="M37-S03"&&cfg&&<div className={styles.panel}>
    <h2>{t.settingsTitle}</h2><p className={styles.muted}>{t.settingsNote}</p>
    <div className={styles.grid}>
