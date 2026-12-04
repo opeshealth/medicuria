@@ -155,18 +155,19 @@ class ExchangePgIntegrationTest {
   var sent=new ArrayList<String>();boolean[] up={true};
   var alerts=new CertificateAlerts(db,g,(a,command,recipient,title,severity,reference)->{if(up[0])sent.add(recipient+"|"+severity+"|"+title+"|"+command);return up[0];});
   assertEquals(0,alerts.check(worker),"a certificate with more than the warning days left is not announced");
-  later(15*86400);assertEquals(2,alerts.check(worker),"the proposer and the approver are told once");
+  later(15*86400);assertEquals(3,alerts.check(worker),"the proposer, the approver and the administrator role are told once");
+  assertTrue(sent.stream().anyMatch(m->m.startsWith(CertificateAlerts.ROLE+"|NORMAL|")));
   assertTrue(sent.stream().anyMatch(m->m.startsWith(maker.id()+"|NORMAL|OHN connection certificate is about to expire")));
   assertTrue(sent.stream().anyMatch(m->m.startsWith(checker.id()+"|NORMAL|")));
   later(86400);assertEquals(0,alerts.check(worker),"the same stage is not repeated");
   up[0]=false;later(20*86400);assertEquals(0,alerts.check(worker),"M37 is down: nothing is taken");
-  up[0]=true;assertEquals(2,alerts.check(worker),"and the message is offered again when M37 is back");
+  up[0]=true;assertEquals(3,alerts.check(worker),"and the message is offered again when M37 is back");
   assertTrue(sent.stream().anyMatch(m->m.contains("|HIGH|OHN connection certificate expires within seven days")));
   settings.change(maker,k(),"certificate_notify",new FacilitySettings.Change(0L,0L,"Synthetic: messages switched off"));
   later(10*86400);assertEquals(0,alerts.check(worker),"the hospital switched the messages off");
   settings.change(maker,k(),"certificate_notify",new FacilitySettings.Change(1L,1L,"Synthetic: messages switched on"));
-  assertEquals(2,alerts.check(worker));assertTrue(sent.stream().anyMatch(m->m.contains("|HIGH|OHN connection certificate has expired")));
-  assertEquals(6,new HashSet<>(sent.stream().map(m->m.substring(m.lastIndexOf('|'))).toList()).size(),"each person and stage has its own command");
+  assertEquals(3,alerts.check(worker));assertTrue(sent.stream().anyMatch(m->m.contains("|HIGH|OHN connection certificate has expired")));
+  assertEquals(9,new HashSet<>(sent.stream().map(m->m.substring(m.lastIndexOf('|'))).toList()).size(),"each person and stage has its own command");
   // After a restart the same command ids are offered again, so M37 recognises them.
   var restarted=new ArrayList<String>();new CertificateAlerts(db,g,(a,command,recipient,title,severity,reference)->restarted.add(command.toString())).check(worker);
   assertTrue(sent.stream().filter(m->m.contains("has expired")).allMatch(m->restarted.contains(m.substring(m.lastIndexOf('|')+1))));

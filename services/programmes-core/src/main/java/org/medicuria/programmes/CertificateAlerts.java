@@ -19,8 +19,8 @@ import org.medicuria.programmes.Domain.*;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Tells the two people who set up the active OHN connection when its client certificate is about to expire, has expired or cannot be read.
- * One M37 internal message per person and stage (warning period, seven days, one day, expired, unreadable), so nobody is told the same thing twice.
+ * Tells the two people who set up the active OHN connection, and the OHN connection administrator role, when its client certificate is about to expire, has expired or cannot be read.
+ * One M37 internal message per recipient and stage (warning period, seven days, one day, expired, unreadable), so nobody is told the same thing twice.
  * The message carries a fixed title only: no address, key or certificate content. If M37 cannot take it, the same message is offered again on the next pass.
  */
 @Component
@@ -28,6 +28,8 @@ public class CertificateAlerts {
  /** Hands one message to M37. False when M37 is not connected or does not take it; the caller tries again later. */
  public interface Sink { boolean send(Actor a,UUID commandId,String recipient,String title,String severity,String reference); }
  private static final Logger LOG=LoggerFactory.getLogger(CertificateAlerts.class);
+ /** The M37 role that also gets every notice, so it still arrives when both people have left. The hospital routes it to staff in M37 (two people); until then M37 holds the message and raises it to its escalation readers. */
+ public static final String ROLE="role:OHN_CONNECTION_ADMIN";
  private record Due(String stage,String title,String severity,String reference,List<UUID> people,String key){}
  private final Db db;private final Governance governance;private final Sink sink;
  private final Set<UUID> handed=ConcurrentHashMap.newKeySet();
@@ -56,11 +58,14 @@ public class CertificateAlerts {
   Due due=db.scoped(a,()->Optional.ofNullable(due(a))).orElse(null);
   if(due==null)return 0;
   int taken=0;
-  for(UUID person:due.people()){
+  var recipients=new ArrayList<String>();
+  for(UUID p:due.people())recipients.add(p.toString());
+  recipients.add(ROLE);
+  for(String person:recipients){
    UUID command=UUID.nameUUIDFromBytes(("ohn-certificate|"+a.facility()+"|"+due.key()+"|"+person).getBytes(StandardCharsets.UTF_8));
    if(handed.contains(command))continue;
    boolean ok;
-   try{ok=sink.send(a,command,person.toString(),due.title(),due.severity(),due.reference());}catch(RuntimeException e){ok=false;}
+   try{ok=sink.send(a,command,person,due.title(),due.severity(),due.reference());}catch(RuntimeException e){ok=false;}
    if(ok){handed.add(command);taken++;}
    else LOG.warn("OHN certificate notice ({}) of facility {} was not taken by M37; it is offered again",due.stage(),a.facility());
   }
