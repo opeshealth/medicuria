@@ -52,6 +52,9 @@ on:
       - 'apps/web/app/workforce/clinical/*.tsx'
       - 'apps/web/components/**/*.tsx'
       - 'apps/web/components/app-shell/**'
+      - 'apps/web/components/dashboards/**'
+      - 'apps/web/lib/dashboards/**'
+      - 'tests/dashboards_*'
       - 'apps/web/components/shared-pickers/**'
       - 'apps/web/components/notes/**'
       - 'apps/web/components/registry/**'
@@ -160,6 +163,8 @@ jobs:
           tests/m03_connected_screens_web.test.mjs tests/m03_emergency_intake_web.test.mjs
           tests/m04_encounter_screens_web.test.mjs tests/m17_specialty_web.test.mjs
           tests/m15_blood_web.test.mjs tests/m18_portal_frontend.test.mjs
+      - name: Diagnostics role homes (pharmacist, laboratory, imaging, blood bank)
+        run: node --test tests/dashboards_diagnostics.test.mjs
       - name: Build actual web application
         run: |
           npm run build --workspace=packages/ux-core
@@ -192,6 +197,7 @@ jobs:
           node tests/workspace_recommendations.browser.mjs
           node tests/shared_navigation_usability.browser.mjs
           node tests/shared_shell_tablet_accessibility.browser.mjs
+          node tests/dashboards_diagnostics.browser.mjs
           node tests/m04_clinical_entry.browser.mjs
           node tests/m25_m27_presentation.browser.mjs
           node tests/operations_workbench_editability.browser.mjs

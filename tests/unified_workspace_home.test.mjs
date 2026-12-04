@@ -151,7 +151,9 @@ test("returning staff see their current work area first when the service decides
   assert.equal(render(statuses,{},"workforce",area),fallback);
  }
  const confirmed={M11:"check",M13:"available",M01:"check"};
- assert.equal(render(confirmed,{},"workforce","M11"),render(confirmed));
+ // The area may swap the role dashboard (M11 has its own diagnostics home) but never promotes an unconfirmed starting task.
+ const starts=html=>(html.match(/<section class="taskGroup"[\s\S]*?<\/section>/g)||[]).join("");
+ assert.equal(starts(render(confirmed,{},"workforce","M11")),starts(render(confirmed)));assert.ok(starts(render(confirmed)).includes("Open the dispensing queue"));
  const denied=render({...statuses,M11:"role"},{},"workforce","M11");
  assert.doesNotMatch(denied,/Review laboratory orders/);
  assert.doesNotMatch(render(statuses,{signedIn:false},"workforce","M11"),/Review laboratory orders/);
