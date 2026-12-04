@@ -11,6 +11,15 @@ services:
       MEDICURIA_SYNTHETIC_WEB_HOST: ${MEDICURIA_SYNTHETIC_WEB_HOST:-web-synthetic.test}
       MEDICURIA_M05_TEST_CHARTER: ${MEDICURIA_M05_TEST_CHARTER:-0}
 
+  # OHN client certificate expiry notices go to M37 with a token the service asks from the issuer.
+  programmes-core:
+    environment:
+      MEDICURIA_PROGRAMMES_NOTIFY_ORIGIN: https://ops-api-synthetic.test:8443
+      MEDICURIA_PROGRAMMES_NOTIFY_TOKEN_ENDPOINT: https://oidc-synthetic.test/token
+      MEDICURIA_PROGRAMMES_NOTIFY_CLIENT_ID: medicuria-synthetic-ohn-notices
+      MEDICURIA_PROGRAMMES_NOTIFY_CLIENT_SECRET_FILE: /run/medicuria/notify_client_secret
+      MEDICURIA_PROGRAMMES_NOTIFY_AUDIENCE: medicuria-synthetic-operations
+
   clinical-core:
     networks:
       backend:

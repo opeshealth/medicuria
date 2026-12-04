@@ -37,3 +37,10 @@ medicuria:
     # Empty: no facility may send real data. A signed deployment authorization reference is required.
     real-data-authorization: ${MEDICURIA_PROGRAMMES_REAL_DATA_AUTHORIZATION:}
     worker-enabled: ${MEDICURIA_PROGRAMMES_WORKER_ENABLED:true}
+    # M37 messages about the OHN client certificate. Empty: the warning is shown on the connection screen only.
+    notify:
+      origin: ${MEDICURIA_PROGRAMMES_NOTIFY_ORIGIN:}
+      token-endpoint: ${MEDICURIA_PROGRAMMES_NOTIFY_TOKEN_ENDPOINT:}
+      client-id: ${MEDICURIA_PROGRAMMES_NOTIFY_CLIENT_ID:}
+      client-secret-file: ${MEDICURIA_PROGRAMMES_NOTIFY_CLIENT_SECRET_FILE:}
+      audience: ${MEDICURIA_PROGRAMMES_NOTIFY_AUDIENCE:}

@@ -78,7 +78,7 @@ public class Governance {
   return out;
  }
  /** The client certificate of a connection as staff need to see it: none, valid, about to expire (the facility's warning days), expired or unreadable. Call inside a scoped transaction. */
- private Map<String,Object> certificate(Actor a,String ref){
+ Map<String,Object> certificate(Actor a,String ref){
   if(ref==null||!secrets.isSet(a.facility(),ref))return m("state","NONE","expiresAt",null,"daysLeft",null);
   java.time.Instant end;
   try{end=secrets.certificateExpiry(a.facility(),ref);}catch(Violation v){return m("state","UNREADABLE","expiresAt",null,"daysLeft",null);}

@@ -32,7 +32,8 @@ public class FacilitySettings {
   new Spec("commodity_stale_minutes","Minutes after which a commodity balance read from M13 or M22 is shown as stale","Minutes après lesquelles un solde de produit lu dans M13 ou M22 est signalé comme périmé",15,1,1440),
   new Spec("ageing_bucket_days","Days in each payer ageing band (four bands; the last is open)","Jours par tranche d'ancienneté des créances des payeurs (quatre tranches ; la dernière est ouverte)",30,7,120),
   new Spec("require_client_certificate","Require a client certificate before a real-data OHN connection is approved (0 off, 1 on)","Exiger un certificat client avant l'approbation d'une connexion OHN en données réelles (0 désactivé, 1 activé)",1,0,1),
-  new Spec("certificate_warning_days","Days before the client certificate expires when the warning starts","Jours avant l'expiration du certificat client à partir desquels l'avertissement s'affiche",30,1,365));
+  new Spec("certificate_warning_days","Days before the client certificate expires when the warning starts","Jours avant l'expiration du certificat client à partir desquels l'avertissement s'affiche",30,1,365),
+  new Spec("certificate_notify","Send a message to the people who set up the OHN connection when its certificate is about to expire (0 off, 1 on)","Envoyer un message aux personnes qui ont configuré la connexion OHN lorsque son certificat arrive à expiration (0 désactivé, 1 activé)",1,0,1));
  public record Change(Long value,Long expectedVersion,String reason){}
  private final Db db;
  public FacilitySettings(Db db){this.db=db;}

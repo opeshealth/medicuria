@@ -148,6 +148,30 @@ class ExchangePgIntegrationTest {
   settings.change(maker,k(),"require_client_certificate",new FacilitySettings.Change(0L,0L,"Synthetic: certificate not issued yet"));
   assertEquals("ACTIVE",b(g.decideConnection(checker,k(),id(h3),yes(h3))).get("status"));
  }
+ @Test void thePeopleWhoSetUpTheConnectionAreToldBeforeItsCertificateExpires()throws Exception{
+  build("AUTH-SYN");cert="ohn-cert";keystore(0,40);
+  var c=b(g.createConnection(maker,k(),request("REAL","ohn_event","G1-SYN",DIAG)));var h=b(g.handshake(maker,k(),id(c),new Step(v(c))));
+  assertEquals("ACTIVE",b(g.decideConnection(checker,k(),id(h),yes(h))).get("status"));
+  var sent=new ArrayList<String>();boolean[] up={true};
+  var alerts=new CertificateAlerts(db,g,(a,command,recipient,title,severity,reference)->{if(up[0])sent.add(recipient+"|"+severity+"|"+title+"|"+command);return up[0];});
+  assertEquals(0,alerts.check(worker),"a certificate with more than the warning days left is not announced");
+  later(15*86400);assertEquals(2,alerts.check(worker),"the proposer and the approver are told once");
+  assertTrue(sent.stream().anyMatch(m->m.startsWith(maker.id()+"|NORMAL|OHN connection certificate is about to expire")));
+  assertTrue(sent.stream().anyMatch(m->m.startsWith(checker.id()+"|NORMAL|")));
+  later(86400);assertEquals(0,alerts.check(worker),"the same stage is not repeated");
+  up[0]=false;later(20*86400);assertEquals(0,alerts.check(worker),"M37 is down: nothing is taken");
+  up[0]=true;assertEquals(2,alerts.check(worker),"and the message is offered again when M37 is back");
+  assertTrue(sent.stream().anyMatch(m->m.contains("|HIGH|OHN connection certificate expires within seven days")));
+  settings.change(maker,k(),"certificate_notify",new FacilitySettings.Change(0L,0L,"Synthetic: messages switched off"));
+  later(10*86400);assertEquals(0,alerts.check(worker),"the hospital switched the messages off");
+  settings.change(maker,k(),"certificate_notify",new FacilitySettings.Change(1L,1L,"Synthetic: messages switched on"));
+  assertEquals(2,alerts.check(worker));assertTrue(sent.stream().anyMatch(m->m.contains("|HIGH|OHN connection certificate has expired")));
+  assertEquals(6,new HashSet<>(sent.stream().map(m->m.substring(m.lastIndexOf('|'))).toList()).size(),"each person and stage has its own command");
+  // After a restart the same command ids are offered again, so M37 recognises them.
+  var restarted=new ArrayList<String>();new CertificateAlerts(db,g,(a,command,recipient,title,severity,reference)->restarted.add(command.toString())).check(worker);
+  assertTrue(sent.stream().filter(m->m.contains("has expired")).allMatch(m->restarted.contains(m.substring(m.lastIndexOf('|')+1))));
+  keystore(0,400);later(-46*86400);assertEquals(0,alerts.check(worker),"a renewed certificate is quiet again");
+ }
  @Test void aDatasetStaysOffUntilTwoPeopleTurnItOn(){
   connect("ohn_event",DIAG);UUID e=enqueue("a",1,null);x.send(worker);assertEquals("dataset_off",hold(e));
   assertEquals("policy_not_configured",code(()->g.setSwitch(maker,k(),DIAG,new SwitchRequest("REQUEST_ON",0L,"Synthetic request"))));

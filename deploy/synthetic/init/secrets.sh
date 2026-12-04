@@ -181,6 +181,11 @@ printf 'medicuria-synthetic-m11-alerts|%s|medicuria-synthetic-operations|%s|%s|m
 printf 'medicuria-synthetic-m07-writer|%s|medicuria-synthetic-nutrition|%s|%s|m26:clinical_feed|%s\n' "$NUTRIWRITER_SECRET" "$CELL" "$FACILITY" "$NUTRIWRITER" >> "$OUT/issuer/service_clients"
 printf 'medicuria-synthetic-m07-m32|%s|medicuria-synthetic-privacy|%s|%s|m32:policy_evaluate\n' "$NUTRI_M32_SECRET" "$CELL" "$FACILITY" >> "$OUT/issuer/service_clients"
 printf '%s' "$LABALERT_SECRET" > "$OUT/clinical-core/m11_alerts_client_secret"
+# OHN client certificate expiry notices to M37: one service principal with one permission.
+OHNNOTICE=$(uuid); OHNNOTICE_SECRET=$(hex)
+printf 'medicuria-synthetic-ohn-notices|%s|medicuria-synthetic-operations|%s|%s|m37:create|%s
+' "$OHNNOTICE_SECRET" "$CELL" "$FACILITY" "$OHNNOTICE" >> "$OUT/issuer/service_clients"
+printf '%s' "$OHNNOTICE_SECRET" > "$OUT/programmes-core/notify_client_secret"
 # M06: codes and units from M30, device proof from M36 and critical alerts to M37. One service principal each, with only its own permissions and its own
 # actor id (the chart refuses a shared one). The issuer gives each its token and the reader renews it; operations-core admits M36 and M37 through seed.sh grants.
 M06CONTENT=$(uuid); M06CONTENT_SECRET=$(hex); M06DEVICES=$(uuid); M06DEVICES_SECRET=$(hex); M06ALERTS=$(uuid); M06ALERTS_SECRET=$(hex)
@@ -564,6 +569,7 @@ $DEVAPPROVER|$DEVA
 $BILLINGSVC|m19:read,m19:payer
 $CLINICIAN|m37:inbox
 $LABALERT|m37:create
+$OHNNOTICE|m37:create
 $M06DEVICES|m36:read
 $M06ALERTS|m37:create
 $CLEARANCESVC|m19:clearance_read
