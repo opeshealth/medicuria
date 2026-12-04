@@ -20,7 +20,7 @@ public final class Rules {
   "m32:disclosure_request","m32:disclosure_review","m32:policy_evaluate",
   "m32:case_create","m32:case_review","m32:retention_manage","m32:retention_review",
   "m32:hold_manage","m32:erasure_request","m32:erasure_review","m32:erasure_fulfil",
-  "m32:disclosure_account");
+  "m32:disclosure_account","m32:evidence_request","m32:evidence_issue","m32:evidence_configure");
  public static final class Problem extends RuntimeException {
   private final String code;
   public Problem(String code){super(code);this.code=code;}

@@ -50,3 +50,4 @@ TransportTrackingPgTest
 FacilityProfilePgTest
 PaymentClearancePgTest
 NotificationRoleRecipientPgTest
+MortuaryEvidenceIssuancePgTest

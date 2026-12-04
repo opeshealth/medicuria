@@ -34,7 +34,8 @@ public class ReferralApplication{
  }
  public static final Set<String> PERMISSIONS=Set.of("m16:read","m16:create","m16:authorize",
   "m16:send","m16:receiving_review","m16:transfer","m16:attend","m16:close","m16:cancel",
-  "m16:withdraw","m16:link","m16:escalate","m16:escalation_ack");
+  "m16:withdraw","m16:link","m16:escalate","m16:escalation_ack",
+  "m16:evidence_request","m16:evidence_issue","m16:evidence_configure");
  public static final class Problem extends RuntimeException{
   public final String code;
   public Problem(String code){super(code);this.code=code;}
@@ -89,8 +90,10 @@ public class ReferralApplication{
     case "grant_denied","permission_denied","independent_checker_required","consent_denied"->403;
     case "not_found"->404;
     case "invalid_transition","stale_version","evidence_unavailable","idempotency_collision",
-         "proof_wrong_scope"->409;
-    case "db_role_denied","consent_unavailable","consent_not_configured"->503;
+         "proof_wrong_scope","evidence_request_already_decided","evidence_not_issued","evidence_claim_changed",
+         "setting_proposal_open","setting_already_decided"->409;
+    case "db_role_denied","consent_unavailable","consent_not_configured","evidence_issuer_not_configured",
+         "evidence_signing_not_configured","evidence_settings_not_approved"->503;
     default->422;
    };
    return ResponseEntity.status(status).header("Cache-Control","no-store").body(Map.of("error",e.code));

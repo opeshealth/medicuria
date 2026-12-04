@@ -7,6 +7,7 @@ on:
   pull_request:
     paths:
       - 'services/privacy-core/**'
+      - 'tools/pg_required/privacy-core.txt'
       - '.github/workflows/m32-privacy-pg18.yml'
 permissions:
   contents: read
@@ -58,7 +59,9 @@ jobs:
           MEDICURIA_PRIVACY_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m32_ci
           MEDICURIA_PRIVACY_TEST_ADMIN_USER: postgres
           MEDICURIA_PRIVACY_TEST_ADMIN_PASSWORD: m32-admin-ci
-        run: mvn -B -ntp -Dtest=PrivacyPgIntegrationTest test
+        run: mvn -B -ntp -Dtest=PrivacyPgIntegrationTest,PrivacyEvidenceIssuancePgTest test
+      - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
+        run: python3 tools/assert_surefire_ran.py services/privacy-core/target/surefire-reports --required tools/pg_required/privacy-core.txt --allow tools/pg_skip_allowlist.txt
       - name: Explicit release denial
         if: always()
         run: echo "Synthetic consent/authority PostgreSQL tests only. Clinical/legal acceptance DENIED."

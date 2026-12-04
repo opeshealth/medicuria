@@ -150,7 +150,8 @@ class ReferralPgIntegrationTest{
   assertThrows(DataAccessException.class,()->admin.update(
    "UPDATE medicuria_referral.referrals SET status='AUTHORIZED',version=2,authorized_by=? WHERE id=?",
    AUTHOR,id(first)));
-  assertEquals(10,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n "+
+  // V006 added the evidence request ledger and its two-person settings.
+  assertEquals(12,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n "+
     "ON n.oid=c.relnamespace WHERE n.nspname='medicuria_referral' AND c.relkind='r' "+
     "AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
   assertFalse(admin.queryForObject("SELECT has_table_privilege("+
