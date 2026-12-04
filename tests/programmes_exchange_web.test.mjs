@@ -107,3 +107,16 @@ test("care, coverage and finance commands are allowlisted; owner relays stay out
  for(const f of ["UhcWorkspace","FinanceWorkspace"])assert.ok(!/items\.filter\(x=>x\.dataset/.test(readFileSync("apps/web/components/programmes/"+f+".tsx","utf8")),f+" filters on the server");
  for(const k of ["code_list_not_approved","code_not_approved","patient_mismatch","independent_reviewer_required"])assert.notEqual(errorText("en",k),errorText("fr",k),k);
 });
+test("UHC adapters: configuration, checks and tariffs are allowlisted; consumption stays closed",async()=>{
+ for(const p of ["uhc/adapters","uhc/adapters/"+id+"/decision","uhc/adapters/"+id+"/stop","uhc/eligibility/check","uhc/registry/search","uhc/authority/check","uhc/tariffs/lookup",
+  "uhc/tariffs","uhc/tariffs/"+id+"/decision","uhc/tariffs/"+id+"/retire"])assert.ok(allowed("POST",p),p);
+ assert.ok(!allowed("POST","uhc/consumption"),"no consumption command exists");assert.ok(!allowed("POST","uhc/adapters/"+id+"/delete"));
+ assert.equal(query("GET","uhc/answers",new URLSearchParams("kind=ELIGIBILITY&subject="+id))?.toString(),"kind=ELIGIBILITY&subject="+id);
+ assert.equal(query("GET","uhc/answers",new URLSearchParams("subject=x")),null);
+ const uhc=readFileSync("apps/web/components/programmes/UhcWorkspace.tsx","utf8");
+ assert.ok(uhc.includes('"uhc/eligibility/check"')&&uhc.includes('"uhc/registry/search"')&&uhc.includes('"uhc/authority/check"')&&uhc.includes('"uhc/tariffs/lookup"'));
+ assert.ok(/consumption:.*<Unavailable /.test(uhc),"UHC-F-P08 stays fail-closed");
+ const {word}=await import("../apps/web/lib/programmes/pages.ts");
+ for(const k of ["notBinding","checkEligibility","searchRegistry","askAuthority","lookupTariff","adapters","tariffs"])assert.notEqual(word("en",k),word("fr",k),k);
+ assert.notEqual(errorText("en","authority_answer_conflict"),errorText("fr","authority_answer_conflict"));
+});

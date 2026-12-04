@@ -15,8 +15,8 @@ import org.medicuria.programmes.Domain.*;
 @RequestMapping("/api/v1/programmes")
 public class Api {
  private static final String K="Idempotency-Key";
- private final Clock clock;private final Governance g;private final Exchange x;private final FacilitySettings settings;private final Surveillance sur;private final HealthIds hid;private final Care care;private final Coverage cov;
- public Api(Clock clock,Governance g,Exchange x,FacilitySettings settings,Surveillance sur,HealthIds hid,Care care,Coverage cov){this.care=care;this.cov=cov;this.hid=hid;this.clock=clock;this.g=g;this.x=x;this.settings=settings;this.sur=sur;}
+ private final Clock clock;private final Governance g;private final Exchange x;private final FacilitySettings settings;private final Surveillance sur;private final HealthIds hid;private final Care care;private final Coverage cov;private final UhcAdapters uhc;
+ public Api(Clock clock,Governance g,Exchange x,FacilitySettings settings,Surveillance sur,HealthIds hid,Care care,Coverage cov,UhcAdapters uhc){this.uhc=uhc;this.care=care;this.cov=cov;this.hid=hid;this.clock=clock;this.g=g;this.x=x;this.settings=settings;this.sur=sur;}
  private Actor actor(Jwt j){return Platform.actorFrom(j,clock.instant());}
  private static UUID key(String h){
   if(h==null)throw new Violation("idempotency_key_required");
@@ -113,6 +113,21 @@ public class Api {
  @PostMapping("/uhc/applications/{id}/decision") public ResponseEntity<Object> uhcDecision(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody Coverage.ApplicationDecision b,@AuthenticationPrincipal Jwt j){return out(cov.decide(actor(j),key(k),id,req(b)));}
  @PostMapping("/uhc/applications/{id}/withdraw") public ResponseEntity<Object> uhcWithdraw(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody Coverage.ApplicationStep b,@AuthenticationPrincipal Jwt j){return out(cov.withdraw(actor(j),key(k),id,req(b)));}
  @PostMapping("/uhc/applications/{id}/owner-record") public ResponseEntity<Object> uhcOwnerRecord(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody Coverage.OwnerRecord b,@AuthenticationPrincipal Jwt j){return out(cov.ownerRecord(actor(j),key(k),id,req(b)));}
+ // ---- UHC adapters: X-F-P01 configuration; UHC-F-P02 registry, P03 authority, P04 eligibility, P05 tariff; P08 stays closed
+ @GetMapping("/uhc/adapters") public ResponseEntity<Map<String,Object>> uhcAdapters(@AuthenticationPrincipal Jwt j){return ok(uhc.adapters(actor(j)));}
+ @PostMapping("/uhc/adapters") public ResponseEntity<Object> uhcAdapterDraft(@RequestHeader(value=K,required=false)String k,@RequestBody UhcAdapters.AdapterRequest b,@AuthenticationPrincipal Jwt j){return out(uhc.draftAdapter(actor(j),key(k),req(b)));}
+ @PostMapping("/uhc/adapters/{id}/decision") public ResponseEntity<Object> uhcAdapterDecision(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody UhcAdapters.Decision b,@AuthenticationPrincipal Jwt j){return out(uhc.decideAdapter(actor(j),key(k),id,req(b)));}
+ @PostMapping("/uhc/adapters/{id}/stop") public ResponseEntity<Object> uhcAdapterStop(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody UhcAdapters.Decision b,@AuthenticationPrincipal Jwt j){return out(uhc.stopAdapter(actor(j),key(k),id,req(b)));}
+ @GetMapping("/uhc/answers") public ResponseEntity<Map<String,Object>> uhcAnswers(@RequestParam(required=false)String kind,@RequestParam(required=false)UUID subject,@AuthenticationPrincipal Jwt j){return ok(uhc.calls(actor(j),kind,subject));}
+ @PostMapping("/uhc/eligibility/check") public ResponseEntity<Object> uhcEligibility(@RequestHeader(value=K,required=false)String k,@RequestBody UhcAdapters.EligibilityCheck b,@AuthenticationPrincipal Jwt j){return out(uhc.checkEligibility(actor(j),key(k),req(b)));}
+ @PostMapping("/uhc/registry/search") public ResponseEntity<Object> uhcRegistry(@RequestHeader(value=K,required=false)String k,@RequestBody UhcAdapters.RegistrySearch b,@AuthenticationPrincipal Jwt j){return out(uhc.searchRegistry(actor(j),key(k),req(b)));}
+ @PostMapping("/uhc/authority/check") public ResponseEntity<Object> uhcAuthority(@RequestHeader(value=K,required=false)String k,@RequestBody UhcAdapters.AuthorityCheck b,@AuthenticationPrincipal Jwt j){return out(uhc.checkAuthority(actor(j),key(k),req(b)));}
+ @PostMapping("/uhc/tariffs/lookup") public ResponseEntity<Object> uhcTariffLookup(@RequestHeader(value=K,required=false)String k,@RequestBody UhcAdapters.TariffLookup b,@AuthenticationPrincipal Jwt j){return out(uhc.lookupTariff(actor(j),key(k),req(b)));}
+ @GetMapping("/uhc/tariffs") public ResponseEntity<Map<String,Object>> uhcTariffs(@RequestParam(required=false)String source,@AuthenticationPrincipal Jwt j){return ok(uhc.tariffs(actor(j),source));}
+ @PostMapping("/uhc/tariffs") public ResponseEntity<Object> uhcTariffDraft(@RequestHeader(value=K,required=false)String k,@RequestBody UhcAdapters.TariffRequest b,@AuthenticationPrincipal Jwt j){return out(uhc.draftTariff(actor(j),key(k),req(b)));}
+ @PostMapping("/uhc/tariffs/{id}/decision") public ResponseEntity<Object> uhcTariffDecision(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody UhcAdapters.Decision b,@AuthenticationPrincipal Jwt j){return out(uhc.decideTariff(actor(j),key(k),id,req(b)));}
+ @PostMapping("/uhc/tariffs/{id}/retire") public ResponseEntity<Object> uhcTariffRetire(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody UhcAdapters.Decision b,@AuthenticationPrincipal Jwt j){return out(uhc.retireTariff(actor(j),key(k),id,req(b)));}
+ @GetMapping("/uhc/consumption") public ResponseEntity<Map<String,Object>> uhcConsumption(@AuthenticationPrincipal Jwt j){return ok(uhc.consumption(actor(j)));}
  // ---- FIN-F-P09, P11
  @GetMapping("/fin/remittances") public ResponseEntity<Map<String,Object>> finRemittances(@RequestParam(required=false)String status,@AuthenticationPrincipal Jwt j){return ok(cov.remittances(actor(j),status));}
  @PostMapping("/fin/remittances") public ResponseEntity<Object> finRemittance(@RequestHeader(value=K,required=false)String k,@RequestBody Coverage.RemittanceRequest b,@AuthenticationPrincipal Jwt j){return out(cov.recordRemittance(actor(j),key(k),req(b)));}

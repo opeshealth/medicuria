@@ -72,6 +72,13 @@ public class OhnClient {
  }
 
  private Result call(UUID facility,Map<String,Object> c,String method,String url,String contentType,String body,String bearer,String basic,long timeout){
+  return call(facility,c,method,url,contentType,body,bearer,basic,timeout,Map.of());
+ }
+ /**
+  * The same guarded request for another configured HTTPS service (UHC adapters). {@code headers} adds plain request headers such as Idempotency-Key;
+  * the address checks, the response limit and the mTLS certificate of {@code certificateRef} apply unchanged.
+  */
+ Result call(UUID facility,Map<String,Object> c,String method,String url,String contentType,String body,String bearer,String basic,long timeout,Map<String,String> headers){
   // The configured address is checked without the query that a feed cursor adds; the cursor itself is percent-encoded by the caller.
   int q=url==null?-1:url.indexOf('?');
   URI u=address(q<0?url:url.substring(0,q),Boolean.TRUE.equals(c.get("privateNetworkApproved")));
@@ -84,6 +91,7 @@ public class OhnClient {
   if(body!=null)r.header("Content-Type",contentType);
   if(bearer!=null)r.header("Authorization","Bearer "+bearer);
   if(basic!=null)r.header("Authorization","Basic "+basic);
+  headers.forEach((k,v)->{if(!k.matches("[A-Za-z][A-Za-z0-9-]{1,40}")||v==null||!v.matches("[!-~]{1,200}"))throw new Violation("invalid_header");r.header(k,v);});
   r.method(method,body==null?HttpRequest.BodyPublishers.noBody():HttpRequest.BodyPublishers.ofString(body));
   try(HttpClient client=http(facility,c,timeout)){
    HttpResponse<InputStream> x=client.send(r.build(),HttpResponse.BodyHandlers.ofInputStream());

@@ -81,6 +81,23 @@ public class Db {
   });
  }
 
+ /**
+  * The stored reply of a command that was already answered, so a caller can skip an outside call it made before. Same rules as {@link #command}: another
+  * request under the same key is an idempotency_collision. Empty when the command is new or still unanswered.
+  */
+ public Optional<Reply> replay(Actor actor,UUID commandId,String kind,Object request){
+  if(commandId==null)throw new Violation("idempotency_key_required");
+  String hash=sha(kind+"|"+encode(request));
+  return scoped(actor,()->{
+   var l=jdbc.queryForList("SELECT request_hash,response::text AS response,http_status FROM medicuria_programmes.command_idempotency "+
+    "WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=?",actor.cell(),actor.facility(),actor.id(),commandId);
+   if(l.isEmpty())return Optional.<Reply>empty();
+   if(!hash.equals(l.getFirst().get("request_hash").toString().trim()))throw new Violation("idempotency_collision");
+   Object body=l.getFirst().get("response");
+   return body==null?Optional.<Reply>empty():Optional.of(new Reply(((Number)l.getFirst().get("http_status")).intValue(),decode((String)body)));
+  });
+ }
+
  /** Event names, for example programmes.connection.activated. */
  static String eventType(String aggregate,String action){return "programmes."+aggregate.toLowerCase(Locale.ROOT)+"."+action.toLowerCase(Locale.ROOT);}
 
