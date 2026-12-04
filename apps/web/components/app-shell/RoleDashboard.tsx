@@ -4,7 +4,7 @@ import Link from "next/link";
 import {AlertTriangle,ArrowRight,RefreshCw} from "lucide-react";
 import catalog from "../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../lib/app-shell/navigation-intent";
-import {cardPhase,selectCards,DASHBOARD_TEXT,type CardPhase,type DashboardCard} from "../../lib/app-shell/role-dashboard.mjs";
+import {cardPhase,cardUrl,selectCards,DASHBOARD_TEXT,type CardPhase,type DashboardCard} from "../../lib/app-shell/role-dashboard.mjs";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
 import styles from "./workspace-home.module.css";
 
@@ -17,7 +17,7 @@ const targetOf=(card:DashboardCard)=>card.target.startsWith("/")?card.target:rou
 export async function readCard(card:DashboardCard,signal:AbortSignal):Promise<CardPhase>{
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {phase:"unavailable"};
  try{
-  const res=await fetch(card.api,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",signal});
+  const res=await fetch(cardUrl(card),{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",signal});
   let body:unknown=null;
   if(res.ok){try{body=await res.json();}catch{return {phase:"unavailable"};}}
   return cardPhase(res.status,body,card.list);
@@ -38,10 +38,11 @@ export function RoleDashboardCards({cards,lang,loaded}:{cards:DashboardCard[];la
   </li>;})}</ul>;
 }
 
-/** Role home (G-S04): assigned work and urgent exceptions first, quick actions follow in ModuleHome. */
-export function RoleDashboard({state,lang,workArea}:{state:ShellState;lang:Lang;workArea?:string}){
- const cards=selectCards(state.statuses,workArea);
- const key=cards.map(c=>c.id).join(",");
+export type RoleDashboardData={cards:DashboardCard[];loaded:Record<string,Loaded>;refresh:()=>void};
+/** One read per selected card; restarts when the session context (user, facility, grants) or a refresh changes. */
+export function useRoleDashboard(state:ShellState,workArea:string|undefined,enabled:boolean):RoleDashboardData{
+ const cards=enabled?selectCards(state.statuses,workArea):[];
+ const key=[state.user,state.facility,...cards.map(c=>c.id)].join("|");
  const [loaded,setLoaded]=useState<Record<string,Loaded>>({});const [tick,setTick]=useState(0);
  useEffect(()=>{
   const controller=new AbortController();setLoaded({});
@@ -49,10 +50,32 @@ export function RoleDashboard({state,lang,workArea}:{state:ShellState;lang:Lang;
   return ()=>controller.abort();
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[key,tick]);
- const t=DASHBOARD_TEXT[lang];
- return <section className={styles.dashboard} aria-labelledby="role-dashboard" data-role-dashboard>
-  <div className={styles.overviewHeading}><h2 id="role-dashboard">{t.title}</h2>{cards.length>0&&<button type="button" onClick={()=>setTick(n=>n+1)}><RefreshCw aria-hidden="true"/>{t.refresh}</button>}</div>
-  {cards.some(c=>c.module!=="probe")?<p className={styles.description}>{t.firstPage}</p>:<p role="status" className={styles.dashState}>{t.none}</p>}
-  <RoleDashboardCards cards={cards} lang={lang} loaded={loaded}/>
+ return {cards,loaded,refresh:()=>setTick(n=>n+1)};
+}
+const isAlert=(c:DashboardCard)=>!!c.urgent;
+/** Urgent actionable exceptions: shown first on the role home, above quick actions (UIUX v1.1 workforce order). */
+export function RoleAlerts({data,lang}:{data:RoleDashboardData;lang:Lang}){
+ const t=DASHBOARD_TEXT[lang],cards=data.cards.filter(isAlert);
+ const shown=cards.filter(c=>c.module!=="probe"||["ready","empty"].includes(data.loaded[c.id]?.phase??""));
+ const down=data.cards.filter(c=>c.module!=="probe"&&data.loaded[c.id]?.phase==="unavailable").length;
+ if(!shown.length&&!down)return null;
+ return <section className={styles.dashboard} aria-labelledby="role-alerts" data-role-alerts>
+  <div className={styles.overviewHeading}><h2 id="role-alerts">{t.alerts}</h2><button type="button" onClick={data.refresh}><RefreshCw aria-hidden="true"/>{t.refresh}</button></div>
+  {down>0&&<p role="status" className={styles.dashState} data-service-status>{t.service.replace("{n}",String(down))}</p>}
+  {shown.length>0&&<RoleDashboardCards cards={cards} lang={lang} loaded={data.loaded}/>}
  </section>;
+}
+/** Assigned work lists: after quick actions, before secondary statistics. */
+export function RoleWorklists({data,lang}:{data:RoleDashboardData;lang:Lang}){
+ const t=DASHBOARD_TEXT[lang],cards=data.cards.filter(c=>!isAlert(c));
+ const own=data.cards.some(c=>c.module!=="probe");
+ return <section className={styles.dashboard} aria-labelledby="role-dashboard" data-role-dashboard>
+  <div className={styles.sectionHeading}><h2 id="role-dashboard">{t.title}</h2>{own?<p className={styles.description}>{t.firstPage}</p>:<p role="status" className={styles.dashState}>{t.none}</p>}</div>
+  <RoleDashboardCards cards={cards} lang={lang} loaded={data.loaded}/>
+ </section>;
+}
+/** Both parts together (used where the home has no task column). */
+export function RoleDashboard({state,lang,workArea}:{state:ShellState;lang:Lang;workArea?:string}){
+ const data=useRoleDashboard(state,workArea,true);
+ return <><RoleAlerts data={data} lang={lang}/><RoleWorklists data={data} lang={lang}/></>;
 }
