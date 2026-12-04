@@ -52,6 +52,9 @@ on:
       - 'apps/web/app/workforce/clinical/*.tsx'
       - 'apps/web/components/**/*.tsx'
       - 'apps/web/components/app-shell/**'
+      - 'apps/web/components/dashboards/**'
+      - 'apps/web/lib/dashboards/**'
+      - 'tests/nurse_dashboard.test.mjs'
       - 'apps/web/components/shared-pickers/**'
       - 'apps/web/components/notes/**'
       - 'apps/web/components/registry/**'
@@ -142,7 +145,7 @@ jobs:
           tests/m31_template_designer.test.mjs tests/platform_shell_layout.test.mjs
           tests/m05_note_editor_persistence.test.mjs tests/hr_employment_persistence.test.mjs
           tests/m31_template_editor_persistence.test.mjs
-          tests/unified_workspace_navigation.test.mjs tests/unified_workspace_home.test.mjs tests/role_dashboards.test.mjs tests/staff_worklists_bff.test.mjs
+          tests/unified_workspace_navigation.test.mjs tests/unified_workspace_home.test.mjs tests/role_dashboards.test.mjs tests/nurse_dashboard.test.mjs tests/staff_worklists_bff.test.mjs
           tests/m04_encounter_workspace_navigation.test.mjs tests/m11_lab_workspace_navigation.test.mjs
           tests/m13_pharmacy_workspace.test.mjs
           tests/m06_lifecycle_web.test.mjs tests/m06_governance_web.test.mjs
