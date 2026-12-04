@@ -22,7 +22,8 @@ function load(relative){
   if(name==="react"||name.startsWith("react/"))return appRequire(name);
   if(name==="next/link")return {__esModule:true,default:({children,...p})=>React.createElement("a",p,children)};
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
-  if(name.endsWith(".mjs"))return dash;
+  if(name.endsWith("role-dashboard.mjs"))return dash;
+  if(name.includes("facility-profile"))return {useFacilityProfile(){},showTime:String};
   if(name.startsWith(".")&&!path.extname(name)){const t=path.resolve(path.dirname(file),name);return load(path.relative(root,t+(existsSync(t+".ts")?".ts":".tsx")));}
   return from(name);
  },module,module.exports);return module.exports;
@@ -30,13 +31,13 @@ function load(relative){
 const {RoleDashboard,RoleDashboardCards}=load("apps/web/components/app-shell/RoleDashboard.tsx");
 // Each demo staff role and the modules its seeded persona can open (the server derives these statuses from grants).
 const ROLE_MODULES={doctor:["M05","M01","M11","M02"],nurse:["M10","M09","M11"],pharmacist:["M13"],"lab-technician":["M11"],radiographer:["M12"],receptionist:["M01","M02"],
- "ward-manager":["M04","M10"],accountant:["M19","M20"],"hr-manager":["M24"],procurement:["M21"],stores:["M22"],facilities:["M23"],driver:["M25"],dietitian:["M26"],mortuary:["M27"],"it-admin":["M40"],auditor:["M34"]};
+ "ward-manager":["M04","M10"],accountant:["M19","M20"],"hr-manager":["M24"],procurement:["M21"],stores:["M22"],facilities:["M23"],driver:["M25"],dietitian:["M26"],mortuary:["M27"],"it-admin":["M40"],auditor:["M34"],"programmes-coverage":[],"programmes-finance":[]};
 const area=role=>new URL(DEMO_ROLES.find(r=>r.id===role).home,"https://x.invalid").searchParams.get("area");
 
 test("every staff role lands on the role home, ordered by its own work area",()=>{
  for(const role of DEMO_ROLES){
   if(role.portal){assert.match(role.home,/^\/portal\//);continue;}
-  assert.match(role.home,/^\/workforce\?area=M\d{2}$/,role.id);assert.ok(modules.has(area(role.id)),role.id);
+  assert.match(role.home,/^\/workforce\?area=(?:M\d{2}|programmes)$/,role.id);assert.ok(modules.has(area(role.id))||area(role.id)==="programmes",role.id);
   assert.ok(ROLE_MODULES[role.id],"role covered by dashboard test: "+role.id);
  }
 });
@@ -45,6 +46,7 @@ test("each role's dashboard shows its own work first and only modules it may ope
   const statuses=Object.fromEntries([...modules].map(m=>[m,granted.includes(m)?"available":"role"]));
   const cards=dash.selectCards(statuses,area(role));
   const own=cards.filter(c=>c.module!=="probe");
+  if(area(role)==="programmes"){assert.equal(own.length,0);assert.equal(cards[0].module,"probe",role+" programme cards first");continue;}
   assert.ok(own.length>0,role+" has at least one work list");
   assert.ok(own.every(c=>granted.includes(c.module)),role+" sees only permitted modules");
   if(dash.DASHBOARD_CARDS.some(c=>c.module===area(role)))assert.equal(own[0].module,area(role),role+" own area first");
@@ -110,5 +112,47 @@ test("dashboard layout adapts to desktop, tablet and phone widths without hardco
  assert.match(css,/@media\(max-width:600px\)\{\.dashGrid/);
  const src=readFileSync(path.join(root,"apps/web/lib/app-shell/role-dashboard.mjs"),"utf8")+readFileSync(path.join(root,"apps/web/components/app-shell/RoleDashboard.tsx"),"utf8");
  assert.doesNotMatch(src,/Hospital (?:General|Central)|XAF|FCFA|Yaound|Douala|\+237/);
- assert.match(readFileSync(path.join(root,"apps/web/components/app-shell/ModuleHome.tsx"),"utf8"),/scope==="workforce"&&<RoleDashboard/);
+ 
+});
+test("card endpoints follow the service contracts: list keys, no stray query keys, today range",()=>{
+ const by=id=>dash.DASHBOARD_CARDS.find(c=>c.id===id);
+ assert.deepEqual(dash.cardPhase(200,{notifications:[1]},by("lab-critical").list),{phase:"ready",count:1,more:false});
+ assert.deepEqual(dash.cardPhase(200,{specimens:[]},by("lab-worklist").list),{phase:"empty",count:0});
+ assert.deepEqual(dash.cardPhase(200,{tasks:[1],nextAfter:"x"},by("nursing-my-tasks").list),{phase:"ready",count:1,more:true});
+ assert.deepEqual(dash.cardPhase(200,{handovers:[1,2]},by("nursing-handovers").list),{phase:"ready",count:2,more:false});
+ assert.deepEqual(dash.cardPhase(200,[1,2,3]),{phase:"ready",count:3,more:false},"bare arrays (pharmacy, operations, billing, M37 inbox)");
+ assert.deepEqual(dash.cardPhase(200,{items:[1],page:0,size:25,total:40}),{phase:"ready",count:40,more:false},"paged services report their total");
+ assert.deepEqual(dash.cardPhase(200,{items:[1],nextCursor:"c"}),{phase:"ready",count:1,more:true},"scheduling cursor");
+ // Routes whose proxy accepts no query must be called without one.
+ for(const id of ["lab-critical","lab-worklist","nursing-handovers","pharmacy-queue","imaging-requests","imaging-verification","registry-provisional","ward-occupancy"])assert.ok(!by(id).api.includes("?"),id);
+ const url=new URL(dash.cardUrl(by("theatre-today"),new Date(2026,11,4,15)),"https://x.invalid");
+ const iso=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;assert.match(url.searchParams.get("from"),iso);assert.match(url.searchParams.get("to"),iso);
+ assert.equal(Date.parse(url.searchParams.get("to"))-Date.parse(url.searchParams.get("from")),86400000);
+ assert.equal(dash.cardUrl(by("pharmacy-queue")),"/api/pharmacy/proxy/queue");
+ for(const [id,m] of [["theatre-today","M14"],["blood-available","M15"],["duty-alerts","M37"]])assert.equal(by(id).module,m);
+});
+test("role home order follows UIUX v1.1: urgent exceptions, quick actions, work lists, then statistics",()=>{
+ const {ModuleHome}=load("apps/web/components/app-shell/ModuleHome.tsx");
+ const statuses={M11:"available",M01:"available",M28:"available"};
+ const out=renderToStaticMarkup(React.createElement(ModuleHome,{scope:"workforce",workArea:"M11",state:{signedIn:true,identityReady:true,user:"u",facility:null,statuses}}));
+ const at=re=>out.search(re);
+ assert.ok(at(/data-role-alerts/)>=0&&at(/data-role-alerts/)<at(/Start a task/),"alerts before quick actions");
+ assert.ok(at(/Start a task/)<at(/data-role-dashboard/),"work lists after quick actions");
+ assert.ok(at(/data-role-dashboard/)<at(/At a glance/),"statistics last");
+ assert.match(out,/Needs attention now/);
+ const platform=renderToStaticMarkup(React.createElement(ModuleHome,{scope:"platform",state:{signedIn:true,identityReady:true,user:"u",facility:null,statuses:{M40:"available"}}}));
+ assert.doesNotMatch(platform,/data-role-alerts|data-role-dashboard/,"platform home stays a platform home");
+ const signedOut=renderToStaticMarkup(React.createElement(ModuleHome,{scope:"workforce",state:{signedIn:false,identityReady:true,user:null,facility:null,statuses}}));
+ assert.doesNotMatch(signedOut,/data-role-alerts|data-role-dashboard/);
+});
+test("clinical homes never start with finance or programme cards; finance homes keep theirs",()=>{
+ const all={M05:"available",M11:"available",M19:"available",M20:"available"};
+ assert.ok(dash.selectCards(all,"M05").every(c=>!["M19","M20","probe"].includes(c.module)));
+ assert.equal(dash.selectCards(all,"M19")[0].module,"M19");
+});
+test("an unreadable work list is reported as a service status, never as zero",()=>{
+ const {RoleAlerts}=load("apps/web/components/app-shell/RoleDashboard.tsx");
+ const cards=dash.DASHBOARD_CARDS.filter(c=>["lab-critical","lab-worklist"].includes(c.id));
+ const out=renderToStaticMarkup(React.createElement(RoleAlerts,{lang:"fr",data:{cards,refresh(){},loaded:{"lab-critical":{phase:"unavailable"},"lab-worklist":{phase:"unavailable"}}}}));
+ assert.match(out,/data-service-status[^>]*>2 de vos listes de travail/);assert.doesNotMatch(out,/<strong>0<\/strong>/);
 });

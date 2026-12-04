@@ -10,6 +10,11 @@ const seed=read("deploy/synthetic/init/secrets.sh");
 const personas=new Map(seed.split("\n").filter(l=>/^[a-z]+\|SYNTHETIC [^|]*\|\$[A-Z]+\|\$TENANT\|\$FACILITY\|\$CELL\|/.test(l)).map(l=>{
  const f=l.trim().split("|");return [f[0],{label:f[1],ents:f[6].split(";")}];
 }));
+// Catalogue personas are written to the issuer by secrets.sh at seed time, with the same fields.
+for(const l of read("deploy/synthetic/init/personas.catalog").split("\n")){
+ const f=l.trim().split("|");if(l.startsWith("#")||f.length<5||f[3]==="existing"||personas.has(f[1]))continue;
+ personas.set(f[1],{label:f[2],ents:["medicuria-synthetic-"+f[3]+"="+f[4]]});
+}
 const held=p=>p.ents.flatMap(e=>e.split("=")[1]?.split(",").filter(Boolean)??[]);
 
 test("demo panel is off by default and with a partial configuration",()=>{
@@ -44,12 +49,12 @@ test("server routes re-check the gate and demo sign-in is POST, same-origin",()=
  assert.match(read("apps/web/app/login/page.tsx"),/const demo=demoLoginEnabled\(process\.env\)/);
 });
 test("the requested role cards exist, each mapped to one distinct seeded persona",()=>{
- assert.deepEqual(DEMO_ROLES.map(r=>r.id),["doctor","nurse","patient","pharmacist","lab-technician","radiographer","receptionist","ward-manager","accountant","hr-manager","procurement","stores","facilities","driver","dietitian","mortuary","it-admin","auditor"]);
+ assert.deepEqual(DEMO_ROLES.map(r=>r.id),["doctor","nurse","patient","pharmacist","lab-technician","radiographer","receptionist","ward-manager","accountant","hr-manager","procurement","stores","facilities","driver","dietitian","mortuary","it-admin","auditor","programmes-coverage","programmes-finance"]);
  assert.equal(new Set(DEMO_ROLES.map(r=>r.persona)).size,DEMO_ROLES.length);
  for(const r of DEMO_ROLES){
   assert.ok(personas.has(r.persona),r.persona);
   assert.match(personas.get(r.persona).label,/^SYNTHETIC /);
-  assert.ok(r.en&&r.fr,r.id);assert.match(r.home,r.portal?/^\/portal\//:/^\/workforce\?area=M\d{2}$/);
+  assert.ok(r.en&&r.fr,r.id);assert.match(r.home,r.portal?/^\/portal\//:/^\/workforce\?area=(?:M\d{2}|programmes)$/);
  }
  assert.equal(demoRole("nobody"),null);assert.equal(demoRole(undefined),null);
 });
@@ -61,6 +66,7 @@ test("no persona holds every capability and new personas carry no approval or co
   if(k==="scheduler")assert.deepEqual(p.ents.map(e=>e.split("=")[0]),["medicuria-synthetic-scheduling","$CLIN"]);
   else assert.equal(p.ents.length,["clinician","pharmacist","pharmacistdenied"].includes(k)?2:1,k+": one audience per persona");
  }
+ for(const k of ["coveragemaker","financemaker"])assert.doesNotMatch(held(personas.get(k)).join(","),/approve|config|authorize|manage|activate/,k);
  for(const k of ["billing","hrmanager","storekeeper","facilities","driver","dietitian","mortuary","itadmin","auditor","patient"])
   assert.doesNotMatch(held(personas.get(k)).join(","),/approve|config|authorize|manage|activate/,k);
 });

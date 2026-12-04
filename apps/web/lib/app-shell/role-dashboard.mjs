@@ -4,16 +4,20 @@
 
 /** module: catalog id gating the card ("probe" cards show only after an authorised read). urgent: an alert when non-zero. */
 export const DASHBOARD_CARDS=Object.freeze([
- {id:"lab-critical",module:"M11",api:"/api/lab/proxy/critical/open",urgent:true,target:"M11-S01",en:"Critical results awaiting acknowledgement",fr:"Résultats critiques à acquitter"},
- {id:"lab-worklist",module:"M11",api:"/api/lab/proxy/worklist",target:"M11-S01",en:"Laboratory worklist",fr:"Liste de travail du laboratoire"},
- {id:"nursing-my-tasks",module:"M10",api:"/api/nursing/proxy/my-tasks",target:"M10-S01",en:"My nursing tasks",fr:"Mes tâches infirmières"},
- {id:"nursing-verify",module:"M10",api:"/api/nursing/proxy/tasks-to-verify",target:"M10-S01",en:"Tasks waiting for verification",fr:"Tâches à vérifier"},
- {id:"nursing-handovers",module:"M10",api:"/api/nursing/proxy/my-handovers",target:"M10-S01",en:"Handovers to acknowledge",fr:"Transmissions à acquitter"},
+ {id:"lab-critical",module:"M11",api:"/api/lab/proxy/critical/open",list:"notifications",urgent:true,target:"M11-S01",en:"Critical results awaiting acknowledgement",fr:"Résultats critiques à acquitter"},
+ {id:"duty-alerts",module:"M37",api:"/api/operations/proxy/connectors/M37/inbox",urgent:true,target:"M37-S01",en:"My on-duty alerts",fr:"Mes alertes de garde"},
+ {id:"lab-worklist",module:"M11",api:"/api/lab/proxy/worklist",list:"specimens",target:"M11-S01",en:"Laboratory worklist",fr:"Liste de travail du laboratoire"},
+ {id:"nursing-my-tasks",module:"M10",api:"/api/nursing/proxy/my-tasks",list:"tasks",target:"M10-S01",en:"My nursing tasks",fr:"Mes tâches infirmières"},
+ {id:"nursing-verify",module:"M10",api:"/api/nursing/proxy/tasks-to-verify",list:"tasks",target:"M10-S01",en:"Tasks waiting for verification",fr:"Tâches à vérifier"},
+ {id:"nursing-handovers",module:"M10",api:"/api/nursing/proxy/my-handovers",list:"handovers",target:"M10-S01",en:"Handovers to acknowledge",fr:"Transmissions à acquitter"},
+ {id:"theatre-today",module:"M14",api:"/api/operations/proxy/M14/cases",today:true,target:"M14-S01",en:"Theatre cases today",fr:"Interventions du jour"},
+ {id:"blood-available",module:"M15",api:"/api/m15/proxy/units?state=AVAILABLE",target:"M15-S01",en:"Blood units available",fr:"Unités de sang disponibles"},
+ {id:"blood-quarantined",module:"M15",api:"/api/m15/proxy/units?state=QUARANTINED",target:"M15-S01",en:"Blood units in quarantine",fr:"Unités de sang en quarantaine"},
  {id:"pharmacy-queue",module:"M13",api:"/api/pharmacy/proxy/queue",target:"M13-S01",en:"Prescriptions to dispense",fr:"Prescriptions à dispenser"},
  {id:"imaging-requests",module:"M12",api:"/api/imaging/proxy/worklists/requests",target:"M12-S01",en:"Imaging requests",fr:"Demandes d’imagerie"},
  {id:"imaging-verification",module:"M12",api:"/api/imaging/proxy/worklists/verification",target:"M12-S01",en:"Reports waiting for verification",fr:"Comptes rendus à valider"},
  {id:"registry-provisional",module:"M01",api:"/api/registry/proxy/provisional-worklist",target:"M01-S01",en:"Provisional identities to resolve",fr:"Identités provisoires à régulariser"},
- {id:"appointments",module:"M02",api:"/api/scheduling/proxy/appointments/page",target:"M02-S01",en:"Appointments",fr:"Rendez-vous"},
+ {id:"appointments",module:"M02",api:"/api/scheduling/proxy/appointments/page",target:"M02-S01",en:"Appointments (most recently booked)",fr:"Rendez-vous (derniers enregistrés)"},
  {id:"waitlist",module:"M02",api:"/api/scheduling/proxy/waitlist/page",target:"M02-S01",en:"Waiting list",fr:"Liste d’attente"},
  {id:"ward-occupancy",module:"M04",api:"/api/beds/proxy/occupancy",list:"wards",target:"M04-S01",en:"Wards with occupancy",fr:"Services et occupation"},
  {id:"billing-invoices",module:"M19",api:"/api/m19/proxy/invoices",target:"M19-S01",en:"Invoices",fr:"Factures"},
@@ -38,15 +42,29 @@ export const DASHBOARD_CARDS=Object.freeze([
  {id:"reliability-incidents",module:"M40",api:"/api/reliability/proxy/incidents",urgent:true,target:"M40-S01",en:"Service incidents",fr:"Incidents de service"},
  {id:"reliability-alarms",module:"M40",api:"/api/reliability/proxy/posture-alarms",urgent:true,target:"M40-S01",en:"Backup posture alarms",fr:"Alarmes de sauvegarde"},
  {id:"programmes-inbox",module:"probe",api:"/api/programmes/proxy/inbox?page=0&size=25",target:"/workforce/programmes",en:"Programme feedback inbox",fr:"Retours des programmes"},
+ {id:"programmes-coverage",module:"probe",api:"/api/programmes/proxy/uhc/applications?status=SUBMITTED",target:"/workforce/programmes/uhc",en:"Coverage applications to review",fr:"Demandes de couverture à examiner"},
+ {id:"programmes-remittances",module:"probe",api:"/api/programmes/proxy/fin/remittances",list:"items",target:"/workforce/programmes/fin",en:"Programme remittances",fr:"Versements des programmes"},
  {id:"programmes-exceptions",module:"probe",api:"/api/programmes/proxy/exceptions?page=0&size=25",urgent:true,target:"/workforce/programmes/exchange",en:"Programme exchange exceptions",fr:"Exceptions d’échange des programmes"},
 ]);
 export const MAX_CARDS=8;
+/** The card's request URL. "today" cards ask the service for the local calendar day (ISO instants, as the route allows). */
+export function cardUrl(card,now=new Date()){
+ if(!card.today)return card.api;
+ const start=new Date(now.getFullYear(),now.getMonth(),now.getDate()),end=new Date(start.getTime()+86400000);
+ return card.api+"?from="+encodeURIComponent(start.toISOString().replace(/\.\d{3}Z$/,"Z"))+"&to="+encodeURIComponent(end.toISOString().replace(/\.\d{3}Z$/,"Z"));
+}
 
+const CLINICAL_AREAS=new Set(["M01","M02","M03","M04","M05","M06","M07","M08","M09","M10","M11","M12","M13","M14","M15","M16","M17"]);
+const FINANCE=new Set(["M19","M20"]);
 const navigable=status=>status==="available"||status==="check";
 /** Cards whose module the server lets this session open, the role's own work area first, urgent cards before the rest. */
 export function selectCards(statuses,workArea){
- const eligible=DASHBOARD_CARDS.filter(card=>card.module==="probe"||navigable(statuses?.[card.module]));
- const rank=card=>(card.module===workArea?0:2)+(card.urgent?0:1)+(card.module==="probe"?4:0);
+ // Clinical homes never start with finance cards (UIUX v1.1 workforce shell); billing and claims stay on their own homes.
+ const clinicalHome=CLINICAL_AREAS.has(workArea);
+ const eligible=DASHBOARD_CARDS.filter(card=>(card.module==="probe"?!clinicalHome:navigable(statuses?.[card.module]))&&!(clinicalHome&&FINANCE.has(card.module)));
+ // Programme cards belong to the programmes area; elsewhere they follow the role's own modules.
+ const mine=card=>card.module===workArea||(card.module==="probe"&&workArea==="programmes");
+ const rank=card=>(mine(card)?0:2)+(card.urgent?0:1)+(card.module==="probe"&&!mine(card)?4:0);
  return eligible.map((card,index)=>({card,index})).sort((a,b)=>rank(a.card)-rank(b.card)||a.index-b.index).slice(0,MAX_CARDS).map(x=>x.card);
 }
 
@@ -59,7 +77,7 @@ export function countOf(body,listKey){
  if(!key)return null;
  const total=[body.total,body.totalElements,body.totalCount].find(v=>Number.isSafeInteger(v)&&v>=0);
  if(total!==undefined)return {count:total,more:false};
- const more=!!(body.nextCursor||body.next||body.hasMore||body.after||(body.page&&body.page.hasNext));
+ const more=!!(body.nextCursor||body.nextAfter||body.next||body.hasMore||body.after||(body.page&&body.page.hasNext));
  return {count:body[key].length,more};
 }
 
@@ -74,6 +92,6 @@ export function cardPhase(status,body,listKey){
 }
 
 export const DASHBOARD_TEXT=Object.freeze({
- en:{title:"Your work today",refresh:"Refresh",open:"Open",loading:"Loading…",empty:"Nothing waiting.",denied:"Your role cannot view this list.",login:"Sign in again to see this list.",unavailable:"Unavailable. This list could not be read, so this does not mean there is nothing waiting.",more:"more than",alert:"Needs attention",none:"No work lists are available for your role yet. Use the tasks below.",firstPage:"First page of results"},
- fr:{title:"Votre travail du jour",refresh:"Actualiser",open:"Ouvrir",loading:"Chargement…",empty:"Rien en attente.",denied:"Votre rôle ne permet pas de consulter cette liste.",login:"Reconnectez-vous pour voir cette liste.",unavailable:"Indisponible. Cette liste n’a pas pu être lue ; cela ne signifie pas qu’il n’y a rien en attente.",more:"plus de",alert:"À traiter",none:"Aucune liste de travail n’est disponible pour votre rôle. Utilisez les tâches ci-dessous.",firstPage:"Première page de résultats"},
+ en:{title:"Your work today",alerts:"Needs attention now",service:"{n} of your work lists could not be read. Their counts are not shown.",refresh:"Refresh",open:"Open",loading:"Loading…",empty:"Nothing waiting.",denied:"Your role cannot view this list.",login:"Sign in again to see this list.",unavailable:"Unavailable. This list could not be read, so this does not mean there is nothing waiting.",more:"more than",alert:"Needs attention",none:"No work lists are available for your role yet. Use the tasks below.",firstPage:"First page of results"},
+ fr:{title:"Votre travail du jour",alerts:"À traiter maintenant",service:"{n} de vos listes de travail n’ont pas pu être lues. Leurs nombres ne sont pas affichés.",refresh:"Actualiser",open:"Ouvrir",loading:"Chargement…",empty:"Rien en attente.",denied:"Votre rôle ne permet pas de consulter cette liste.",login:"Reconnectez-vous pour voir cette liste.",unavailable:"Indisponible. Cette liste n’a pas pu être lue ; cela ne signifie pas qu’il n’y a rien en attente.",more:"plus de",alert:"À traiter",none:"Aucune liste de travail n’est disponible pour votre rôle. Utilisez les tâches ci-dessous.",firstPage:"Première page de résultats"},
 });

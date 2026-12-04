@@ -25,6 +25,8 @@ export const DEMO_ROLES=Object.freeze([
  role("mortuary","mortuary",home("M27"),"Mortuary","Morgue"),
  role("it-admin","itadmin",home("M40"),"IT / Platform administrator","Administrateur informatique / plateforme"),
  role("auditor","auditor",home("M34"),"Auditor","Auditeur"),
+ role("programmes-coverage","coveragemaker",home("programmes"),"Programmes coverage officer","Agent de couverture des programmes"),
+ role("programmes-finance","financemaker",home("programmes"),"Programmes finance officer","Agent financier des programmes"),
 ]);
 export function demoLoginEnabled(env){
  return env?.MEDICURIA_DEMO_LOGIN==="true"&&
