@@ -207,6 +207,8 @@ An incomplete or ambiguous connection refuses to render, because clinical-core w
 {{- $more := list -}}
 {{- if $v.nursingRoster.enabled }}{{ $more = append $more (list "nursingRoster" $v.nursingRoster.serviceActorId) }}{{ end -}}
 {{- if $v.imaging.scheduling.enabled }}{{ $more = append $more (list "imaging.scheduling" $v.imaging.scheduling.serviceActorId) }}{{ end -}}
+{{- if $v.laboratoryProgrammes.enabled }}{{ $more = append $more (list "laboratoryProgrammes" $v.laboratoryProgrammes.serviceActorId) }}{{ end -}}
+{{- if $v.claimProgrammesRelay.enabled }}{{ $more = append $more (list "claimProgrammesRelay" $v.claimProgrammesRelay.serviceActorId) }}{{ end -}}
 {{- range $pair := $more -}}
 {{- $id := lower (toString (index $pair 1)) -}}
 {{- if hasKey $actors $id }}{{ fail (printf "%s and %s share serviceActorId: each connection needs its own service principal" (get $actors $id) (index $pair 0)) }}{{ end -}}

@@ -160,6 +160,7 @@ spec:
           volumeMounts:
             - {name: tmp, mountPath: /tmp}
             - {name: next-cache, mountPath: /app/apps/web/.next/cache}
+      {{- include "medicuria.placement" $selector | nindent 6 }}
       volumes:
         - name: tmp
           emptyDir: {sizeLimit: 256Mi}
