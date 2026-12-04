@@ -5,11 +5,14 @@ export const dynamic="force-dynamic";
 type Context={params:Promise<{segments:string[]}>};
 const headers={"Cache-Control":"no-store, private","Content-Type":"application/json; charset=utf-8","X-Content-Type-Options":"nosniff"};
 function fail(status:number,code:string):Response{return new Response(JSON.stringify({status,code}),{status,headers});}
-/** M09 BFF [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]: /api/dose-administration/proxy/<verb>/<uuid>. Every route is 503 module_not_authorized until MEDICURIA_M09_ENABLED=true AND MEDICURIA_M09_AUTHORIZATION_REF are set. */
+/** M09 BFF [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]: /api/dose-administration/proxy/<verb>/<uuid>, and GET /api/dose-administration/proxy/worklist[?page=&size=]. Every route is 503 module_not_authorized until MEDICURIA_M09_ENABLED=true AND MEDICURIA_M09_AUTHORIZATION_REF are set. */
 async function run(request:Request,context:Context,method:"GET"|"POST"):Promise<Response>{
  if(!moduleAuthorized())return fail(503,"module_not_authorized");
  const segments=(await context.params).segments;
- if(!Array.isArray(segments)||segments.length!==2||!segments.every(x=>typeof x==="string"&&/^[a-zA-Z0-9-]{1,40}$/.test(x)))return fail(404,"not_found");
+ if(!Array.isArray(segments)||!segments.every(x=>typeof x==="string"&&/^[a-zA-Z0-9-]{1,40}$/.test(x)))return fail(404,"not_found");
+ // The role-home worklist is the one verb without a subject: /api/dose-administration/proxy/worklist.
+ if(segments.length===1&&segments[0]==="worklist"&&method==="GET")return handleDoseAdministrationRequest(request,"worklist",null,null);
+ if(segments.length!==2)return fail(404,"not_found");
  let body:string|null=null;
  if(method==="POST"){
   const length=Number(request.headers.get("content-length")||"0");

@@ -6,6 +6,8 @@
 export const DASHBOARD_CARDS=Object.freeze([
  {id:"lab-critical",module:"M11",api:"/api/lab/proxy/critical/open",list:"notifications",urgent:true,target:"M11-S01",en:"Critical results awaiting acknowledgement",fr:"Résultats critiques à acquitter"},
  {id:"duty-alerts",module:"M37",api:"/api/operations/proxy/connectors/M37/inbox",urgent:true,target:"M37-S01",en:"My on-duty alerts",fr:"Mes alertes de garde"},
+ {id:"notes-to-sign",module:"M05",api:"/api/clinical/notes/awaiting-signature?page=0&size=25",target:"M05-S01",en:"Notes awaiting my signature",fr:"Notes en attente de ma signature"},
+ {id:"doses-due",module:"M09",api:"/api/dose-administration/proxy/worklist?page=0&size=25",urgent:true,target:"M09-S01",en:"Doses due or overdue",fr:"Doses dues ou en retard"},
  {id:"lab-worklist",module:"M11",api:"/api/lab/proxy/worklist",list:"specimens",target:"M11-S01",en:"Laboratory worklist",fr:"Liste de travail du laboratoire"},
  {id:"nursing-my-tasks",module:"M10",api:"/api/nursing/proxy/my-tasks",list:"tasks",target:"M10-S01",en:"My nursing tasks",fr:"Mes tâches infirmières"},
  {id:"nursing-verify",module:"M10",api:"/api/nursing/proxy/tasks-to-verify",list:"tasks",target:"M10-S01",en:"Tasks waiting for verification",fr:"Tâches à vérifier"},

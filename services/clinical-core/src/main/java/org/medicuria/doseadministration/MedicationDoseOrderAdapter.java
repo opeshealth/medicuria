@@ -27,5 +27,6 @@ public final class MedicationDoseOrderAdapter implements DoseOrderPort {
  }
  @Override public Optional<DoseOrder> readDose(Connection c,TrustedAccessContext a,UUID doseId) throws SQLException {return doses.readDose(c,a,doseId).map(MedicationDoseOrderAdapter::map);}
  @Override public Optional<DoseOrder> lockDose(Connection c,TrustedAccessContext a,UUID doseId) throws SQLException {return doses.lockDose(c,a,doseId).map(MedicationDoseOrderAdapter::map);}
+ @Override public List<DoseOrder> dueInScope(Connection c,TrustedAccessContext a,Set<UUID> patients,java.time.Instant dueBy,int limit) throws SQLException {return doses.dueInScope(c,a,patients,dueBy,limit).stream().map(MedicationDoseOrderAdapter::map).toList();}
  @Override public List<DoseOrder> dueDoses(Connection c,TrustedAccessContext a,UUID patientId) throws SQLException {return doses.dueDoses(c,a,patientId).stream().map(MedicationDoseOrderAdapter::map).toList();}
 }

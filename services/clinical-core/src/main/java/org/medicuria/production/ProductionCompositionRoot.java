@@ -221,6 +221,7 @@ public final class ProductionCompositionRoot {
   var bed=new BedOccupancyHttpHandler(bearer,beds,clock,new GatedPlacementGuard(encounters,clock,patientGate),projection);
   var adt=new AdtWorkflowHttpHandler(bearer,beds,clock,encounters,patientGate);
   var encounterWorklist=new EncounterWorklistHttpHandler(bearer,beds,clock);
+  var noteSignatures=new org.medicuria.longitudinal.NoteSignatureWorklistHttpHandler(bearer,beds,clock);
   DiagnosisHttpHandler.ScopedConnections diagnosesScope=a->()->scoped.open(a);
   var diagnoses=new DiagnosisHttpHandler(bearer,diagnosesScope,clock);
   var attachments=new AttachmentAuthorityHttpHandler(bearer,diagnosesScope,clock);
@@ -312,6 +313,7 @@ public final class ProductionCompositionRoot {
     route("provisioning",u->EncounterProvisioningHttpHandler.handles(u.getRawPath()),provisioning),
     route("longitudinal",u->LongitudinalHttpHandler.handles(u.getRawPath()),longitudinalHandler),
     route("encounter-worklist",u->EncounterWorklistHttpHandler.handles(u.getRawPath()),encounterWorklist),
+    route("note-signature-worklist",u->org.medicuria.longitudinal.NoteSignatureWorklistHttpHandler.handles(u.getRawPath()),noteSignatures),
     route("patient-attributes",u->PatientAttributeHttpHandler.handles(u.getRawPath()),patientAttributes),
     route("registry",u->PatientRegistryHttpHandler.handles(u.getRawPath()),registry),
     route("beds",u->BedOccupancyHttpHandler.handles(u.getRawPath()),bed),

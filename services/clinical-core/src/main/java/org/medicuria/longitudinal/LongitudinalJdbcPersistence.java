@@ -128,6 +128,7 @@ public final class LongitudinalJdbcPersistence implements Persistence {
     p.setQueryTimeout(10);bind(p,scope,1);p.setObject(5,event.commandId());p.setLong(6,event.revision());p.setString(7,event.hash());p.setString(8,event.action());one(p.executeUpdate(),"clinical outbox write incomplete");
    }catch(SQLException e){throw new IllegalStateException("clinical outbox write failed",e);}
    try{EncounterWorklistIndex.write(db,next,event.at());}catch(SQLException e){throw new IllegalStateException("clinical worklist index write failed",e);}
+   try{NoteSignatureWorklistIndex.write(db,next,event.at());}catch(SQLException e){throw new IllegalStateException("note signature worklist index write failed",e);}
    written=true;
   }
  }

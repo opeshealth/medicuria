@@ -65,7 +65,7 @@ test("urgent alerts lead within the role's area",()=>{
 test("every card targets an existing screen and an allow-listed BFF route, with EN and FR labels",()=>{
  for(const c of dash.DASHBOARD_CARDS){
   assert.ok(c.target.startsWith("/workforce/")||screens.has(c.target),c.id);
-  assert.match(c.api,/^\/api\/[a-z0-9-]+\/proxy\//,c.id);
+  assert.match(c.api,/^\/api\/(?:[a-z0-9-]+\/proxy\/|clinical\/notes\/awaiting-signature\?)/,c.id);
   assert.ok(c.en&&c.fr&&c.en!==c.fr,c.id);
   assert.ok(c.module==="probe"||modules.has(c.module),c.id);
  }
@@ -155,4 +155,14 @@ test("an unreadable work list is reported as a service status, never as zero",()
  const cards=dash.DASHBOARD_CARDS.filter(c=>["lab-critical","lab-worklist"].includes(c.id));
  const out=renderToStaticMarkup(React.createElement(RoleAlerts,{lang:"fr",data:{cards,refresh(){},loaded:{"lab-critical":{phase:"unavailable"},"lab-worklist":{phase:"unavailable"}}}}));
  assert.match(out,/data-service-status[^>]*>2 de vos listes de travail/);assert.doesNotMatch(out,/<strong>0<\/strong>/);
+});
+test("M05 and M09 staff worklist cards call the new paged cell routes and read their totals",()=>{
+ const by=id=>dash.DASHBOARD_CARDS.find(c=>c.id===id);
+ assert.equal(by("notes-to-sign").module,"M05");assert.equal(by("doses-due").module,"M09");assert.ok(by("doses-due").urgent);
+ assert.equal(by("notes-to-sign").api,"/api/clinical/notes/awaiting-signature?page=0&size=25");
+ assert.equal(by("doses-due").api,"/api/dose-administration/proxy/worklist?page=0&size=25");
+ assert.deepEqual(dash.cardPhase(200,{items:[{}],page:0,size:25,total:31}),{phase:"ready",count:31,more:false});
+ assert.equal(dash.selectCards({M05:"available",M11:"available"},"M05")[0].id,"notes-to-sign","a doctor's own notes come first");
+ assert.equal(dash.selectCards({M09:"available",M10:"available"},"M10")[0].module,"M10");
+ assert.ok(dash.selectCards({M09:"available",M10:"available"},"M10").some(c=>c.id==="doses-due"));
 });

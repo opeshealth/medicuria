@@ -48,7 +48,7 @@ test("T17 OpenAPI parity: BFF allow-list, Java handler routes and vocabularies e
  // Governed policy routes have their own allow-list (administrationPolicyRoute), asserted in tests/ops_gated_wiring.test.mjs.
  const governed=["POST /api/v1/clinical/medication-administration-policies","GET /api/v1/clinical/medication-administration-policies/{id}","POST /api/v1/clinical/medication-administration-policies/{id}/approve"];
  for(const g of governed)assert.ok(spec.delete(g),"governed route not in contract: "+g);
- assert.deepEqual([...bff].sort(),[...spec].sort());assert.equal(spec.size,8);
+ assert.deepEqual([...bff].sort(),[...spec].sort());assert.equal(spec.size,9);
  for(const seg of ["medication-administration-record","medication-dose-checks","medication-dose-witnesses","medication-administrations","medication-dose-outcomes","/corrections","/fhir"])assert.ok(HANDLER.includes(seg),seg);
  const props=p=>SPEC.paths[p].post.requestBody.content["application/json"].schema.properties;
  const P="/api/v1/clinical",A=P+"/medication-administrations";
