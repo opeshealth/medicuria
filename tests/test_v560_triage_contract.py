@@ -17,7 +17,9 @@ class V560Contract(unittest.TestCase):
   source=(ROOT/'services/clinical-core/src/main/java/org/medicuria/triage/TriageAuthenticatedCommandGateway.java').read_text()
   block=source.split('UnaryOperator<TriageCase> action=switch(input.action()) {')[1].split('   default ->')[0]
   java=set(re.findall(r'case "([A-Z_]+)"',block))
-  self.assertEqual(wire,java);self.assertEqual(len(wire),49)
+  # Commands handled before the switch (PAYMENT_CHECK reads the M03 payment clearance and changes no case).
+  java|=set(re.findall(r'input\.action\(\)\.equals\("([A-Z_]+)"\)',source.split('UnaryOperator<TriageCase> action=switch')[0]))
+  self.assertEqual(wire,java);self.assertEqual(len(wire),51)
  def test_privacy_and_boundaries(self):
   d=yaml.safe_load((ROOT/'contracts/openapi/medicuria-m03-triage-restricted-v1.yaml').read_text())
   for key in ('TriageCommand','TriageIntake','TriageWorklist','ObservationEvidence'):

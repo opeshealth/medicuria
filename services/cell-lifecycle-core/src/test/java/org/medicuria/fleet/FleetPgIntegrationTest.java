@@ -419,9 +419,9 @@ class FleetPgIntegrationTest {
   assertEquals(1L,count("SELECT count(*) FROM medicuria_fleet.audit_events WHERE aggregate_type='CELL_FENCE_ORDER'"),"a repeated confirmation changes nothing");
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_fleet.cell_fence_orders SET status='PENDING',receipt=NULL,confirmed_by=NULL,confirmed_at=NULL WHERE id=?",id(o)));
   assertThrows(DataAccessException.class,()->admin.update("DELETE FROM medicuria_fleet.cell_fence_orders"));
-  for(var x:offered(f[1]).subList(0,16))ok(fences.confirm(worker,k(),id(x),receipt(x,"FENCED")));
+  for(var x:offered(f[1]).subList(0,17))ok(fences.confirm(worker,k(),id(x),receipt(x,"FENCED")));
   Violation last=assertThrows(Violation.class,()->migrations.step(ops,k(),id(g),fence(g)));
-  assertEquals(List.of("specialty-core"),last.details(),"seventeen of eighteen is not enough");
+  assertEquals(List.of("specialty-core"),last.details(),"eighteen of nineteen is not enough");
   Map<String,Object> rb=body(ok(migrations.rollback(ops,k(),id(g),new MigrationService.Rollback(ver(g),"One database is unreachable",null))));
   assertEquals("ROLLED_BACK",rb.get("state"));
   assertEquals(1L,count("SELECT count(*) FROM medicuria_fleet.cell_fence_orders WHERE status='WITHDRAWN'"));
