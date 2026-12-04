@@ -27,11 +27,12 @@ test("each M06 connection is its own issuer client with only its own permissions
  assert.ok(!/\$M06CONTENT\|/.test(secrets),"clinical-content-core reads permissions from the token; no operations grant");
 });
 
-test("the synthetic M37 template exists in English and French and carries identifiers only",()=>{
- for(const l of ["'en'","'fr'"])assert.match(seed,new RegExp(`'M06_CRITICAL_OBSERVATION',1,${l},'[^']*\\{\\{reference\\}\\}[^']*',true`));
- const bodies=[...seed.matchAll(/'M06_CRITICAL_OBSERVATION',1,'(?:en|fr)','([^']*)'/g)].map(m=>m[1]);
- assert.equal(bodies.length,2);
- for(const b of bodies)assert.ok(!/patient|\d{6,}|value|mmol|bpm/i.test(b),b);
+test("the synthetic M37 template exists in English and French, carries identifiers only and is activated through M37 by two people",async()=>{
+ const {TEMPLATES,TEMPLATE}=await import("../deploy/synthetic/init/seed-m37-routing.mjs");
+ assert.equal(TEMPLATE,"M06_CRITICAL_OBSERVATION");
+ assert.deepEqual(Object.keys(TEMPLATES).sort(),["en","fr"]);
+ for(const b of Object.values(TEMPLATES)){assert.ok(b.includes("{{reference}}"),b);assert.ok(!/patient|\d{6,}|value|mmol|bpm/i.test(b),b);}
+ assert.ok(!seed.includes("notification_templates"),"the template is no longer written already active with SQL");
 });
 
 test("the chart refuses two optional connections that share a service actor id",()=>{

@@ -84,6 +84,46 @@ services:
       MEDICURIA_M19_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
       MEDICURIA_M36_ENABLED: "true"
       MEDICURIA_M36_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      # M37 role recipients read the M02 roster through the TLS edge with the m02:read token that m37-roster-token keeps fresh.
+      MEDICURIA_OPS_NOTIFY_ROSTERURL: https://scheduling-api-synthetic.test:8443
+      MEDICURIA_OPS_NOTIFY_ROSTERTOKENDIR: /run/medicuria-roster
+    volumes:
+      - { type: volume, source: m37-roster-token, target: /run/medicuria-roster, read_only: true }
+
+  # SYNTHETIC: renews operations-core's M02 roster token (m02:read, one facility) from the issuer. Writes only into its own volume.
+  m37-roster-token:
+    image: medicuria-synthetic/web
+    restart: "on-failure:10"
+    user: "0:0"
+    networks: [backend]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    entrypoint: ["node", "/app/deploy/synthetic/e2e/m37-roster-token.mjs"]
+    environment:
+      NODE_EXTRA_CA_CERTS: /run/medicuria/ca.pem
+    volumes:
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: m37-roster-token } }
+      - { type: volume, source: m37-roster-token, target: /out }
+      - ./e2e:/app/deploy/synthetic/e2e:ro
+    depends_on:
+      oidc-issuer: { condition: service_healthy }
+
+  # SYNTHETIC M37 role routing seed (init/seed-m37-routing.mjs): M02 resource, staff map and roster shifts covering now, then the M37 template and
+  # role:M06_ON_DUTY_TEAM, each proposed by one persona and activated by another, all through the real APIs. Run by up-e2e.sh after seed.
+  m37-seed:
+    image: medicuria-synthetic/web
+    profiles: [tools]
+    networks: [backend]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    entrypoint: ["node", "/init/seed-m37-routing.mjs"]
+    environment:
+      NODE_EXTRA_CA_CERTS: /run/medicuria/ca.pem
+    volumes:
+      - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: m37-seed } }
+      - ./init:/init:ro
 
   pharmacy-core:
     profiles: !reset []
@@ -322,3 +362,6 @@ services:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: probe } }
       - ./init:/init:ro
       - ${MEDICURIA_DEMO_DATA_DIR:-./e2e}:/demo:ro
+
+volumes:
+  m37-roster-token: {}

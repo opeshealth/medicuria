@@ -578,10 +578,30 @@ PATIENT=$PATIENT
 KID=$KID
 EOF
 
+# SYNTHETIC M37 role routing (compose.e2e.yaml). The M37 seed signs in as two catalog personas (routeproposer, routeactivator): an issuer
+# client per persona carries that persona's own actor id and permissions, so the two-person rule is met by two people, as in M37-S03.
+# The M02 seed principal creates the demo resource, its staff map and the roster shifts; the roster reader gives operations-core its m02:read token.
+persona_sub() { grep "^$1|" "$OUT/issuer/personas.txt" | head -n1 | cut -d'|' -f3; }
+ROUTEPROP=$(persona_sub routeproposer); ROUTEACT=$(persona_sub routeactivator); M37RECIPIENT=$(persona_sub notificationrecipient); M37APPROVER=$(persona_sub notificationapprover)
+[ -n "$ROUTEPROP" ] && [ -n "$ROUTEACT" ] && [ -n "$M37RECIPIENT" ] && [ -n "$M37APPROVER" ] || { echo "M37 seed personas missing from personas.catalog" >&2; exit 1; }
+M02SEED=$(uuid); M37ROSTER=$(uuid); ROUTEPROP_SECRET=$(hex); ROUTEACT_SECRET=$(hex); M02SEED_SECRET=$(hex); M37ROSTER_SECRET=$(hex)
+{
+  printf 'medicuria-synthetic-seed-routeproposer|%s|medicuria-synthetic-operations|%s|%s|m37:read,m37:deliver,m37:approve|%s\n' "$ROUTEPROP_SECRET" "$CELL" "$FACILITY" "$ROUTEPROP"
+  printf 'medicuria-synthetic-seed-routeactivator|%s|medicuria-synthetic-operations|%s|%s|m37:read,m37:deliver,m37:activate|%s\n' "$ROUTEACT_SECRET" "$CELL" "$FACILITY" "$ROUTEACT"
+  printf 'medicuria-synthetic-seed-m02|%s|medicuria-synthetic-scheduling|%s|%s|m02:read,m02:resource_write,m02:facility_settings,m02:roster_ingest|%s\n' "$M02SEED_SECRET" "$CELL" "$FACILITY" "$M02SEED"
+  printf 'medicuria-synthetic-m37-roster|%s|medicuria-synthetic-scheduling|%s|%s|m02:read|%s\n' "$M37ROSTER_SECRET" "$CELL" "$FACILITY" "$M37ROSTER"
+} >> "$OUT/issuer/service_clients"
+mkdir -p "$OUT/m37-seed" "$OUT/m37-roster-token"
+cp "$TMP/ca.pem" "$OUT/m37-seed/ca.pem"; cp "$TMP/ca.pem" "$OUT/m37-roster-token/ca.pem"
+printf '{"issuer":"%s","cell":"%s","facility":"%s","proposer":{"client":"medicuria-synthetic-seed-routeproposer","secret":"%s","actor":"%s"},"activator":{"client":"medicuria-synthetic-seed-routeactivator","secret":"%s","actor":"%s"},"scheduler":{"client":"medicuria-synthetic-seed-m02","secret":"%s","actor":"%s"},"onDuty":["%s"],"escalation":"%s"}\n' \
+  "$ISSUER" "$CELL" "$FACILITY" "$ROUTEPROP_SECRET" "$ROUTEPROP" "$ROUTEACT_SECRET" "$ROUTEACT" "$M02SEED_SECRET" "$M02SEED" "$M37RECIPIENT" "$M37APPROVER" > "$OUT/m37-seed/seed.json"
+printf '{"issuer":"%s","facility":"%s","client":"medicuria-synthetic-m37-roster","secret":"%s","audience":"medicuria-synthetic-scheduling"}\n' \
+  "$ISSUER" "$FACILITY" "$M37ROSTER_SECRET" > "$OUT/m37-roster-token/client.json"
+
 rm -rf "$TMP"
 # Ownership per consumer: services run as uid 10001, the postgres image as uid 999.
 chown -R 10001:10001 "$OUT"
 chown -R 999:999 "$OUT/db" "$OUT/seed"
-chown -R 1000:1000 "$OUT/web" "$OUT/tls-edge"
+chown -R 1000:1000 "$OUT/web" "$OUT/tls-edge" "$OUT/m37-seed" "$OUT/m37-roster-token"
 touch "$OUT/.done"
 echo "throwaway secrets generated"

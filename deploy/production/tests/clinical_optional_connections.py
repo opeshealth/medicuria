@@ -24,6 +24,9 @@ RELAY = {"bedProjection": {"enabled": True}, "laboratoryAlerts": ALERTS}
 PEER = {"enabled": True, "serviceActorId": ACTOR, "facilityIds": FACILITIES}
 M06 = {"observationContent": {**PEER, "packageKey": "RENDER-ONLY"}, "observationDevices": {**PEER, "serviceActorId": "10000000-0000-4000-8000-000000000014"},
        "observationAlerts": {**PEER, "serviceActorId": "10000000-0000-4000-8000-000000000015"}, "paymentClearance": {**PEER, "serviceActorId": "10000000-0000-4000-8000-000000000016"}}
+HR_SERVICE = {"enabled": True, "host": "hr.render.invalid", "oidcAudience": "render-hr", "governed": {"minRestHours": 11},
+              "image": {"repository": "fixture.invalid/hr", "digest": "sha256:" + "0" * 64}}
+M02_SERVICE = {"enabled": True, "host": "scheduling.render.invalid", "oidcAudience": "render-scheduling"}
 OUTBOX = {"MEDICURIA_OUTBOX_DB_URL", "MEDICURIA_OUTBOX_DB_USER", "MEDICURIA_OUTBOX_DB_PASSWORD"}
 OPTIONAL = ("MEDICURIA_M08_CONTENT_", "MEDICURIA_M09_DEVICES_", "MEDICURIA_M06_", "MEDICURIA_M11_ALERTS_", "MEDICURIA_M03_CLEARANCE_")
 
@@ -53,6 +56,14 @@ def clinical(docs):
 
 
 class OptionalClinicalConnections(unittest.TestCase):
+    def test_roster_and_appointment_readers_with_their_own_ids_render(self):
+        hr = {"hr-payroll-core": HR_SERVICE, "scheduling-core": M02_SERVICE}
+        docs = documents({**M06, "services": hr, "nursingRoster": {"enabled": True, "facilityIds": FACILITIES, "serviceActorId": "10000000-0000-4000-8000-000000000021"},
+                          "imaging": {"facilityIds": FACILITIES, "scheduling": {"enabled": True, "serviceActorId": "10000000-0000-4000-8000-000000000022"}}})
+        _, _, env = clinical(docs)
+        self.assertEqual(env["MEDICURIA_M10_ROSTER_SERVICE_ACTOR_ID"]["value"], "10000000-0000-4000-8000-000000000021")
+        self.assertEqual(env["MEDICURIA_M12_SCHEDULING_SERVICE_ACTOR_ID"]["value"], "10000000-0000-4000-8000-000000000022")
+
     def test_nothing_is_rendered_by_default(self):
         docs = documents({})
         _, _, env = clinical(docs)
@@ -242,6 +253,14 @@ class OptionalClinicalConnections(unittest.TestCase):
         cases += [({**M06, "observationAlerts": {**M06["observationAlerts"], "serviceActorId": ACTOR}}, "share serviceActorId"),
                   ({"observationContent": M06["observationContent"], "observationDevices": {**PEER, "serviceActorId": ACTOR.upper()}}, "share serviceActorId"),
                   ({**BOTH, **RELAY, "laboratoryAlerts": {**ALERTS, "serviceActorId": CONTENT["serviceActorId"]}}, "share serviceActorId")]
+        # The M10 nursing roster reader and the M12 appointment reader are service principals too: neither may reuse another connection's id.
+        hr = {"hr-payroll-core": HR_SERVICE, "scheduling-core": M02_SERVICE}
+        roster = {"enabled": True, "facilityIds": FACILITIES, "refreshSeconds": 30}
+        imaging = {"facilityIds": FACILITIES, "scheduling": {"enabled": True}}
+        cases += [({**M06, "services": hr, "nursingRoster": {**roster, "serviceActorId": M06["observationAlerts"]["serviceActorId"].upper()}}, "observationAlerts and nursingRoster share serviceActorId"),
+                  ({**BOTH, "services": hr, "imaging": {**imaging, "scheduling": {"enabled": True, "serviceActorId": DEVICES["serviceActorId"]}}}, "bedsideDevices and imaging.scheduling share serviceActorId"),
+                  ({"services": hr, "nursingRoster": {**roster, "serviceActorId": ACTOR}, "imaging": {**imaging, "scheduling": {"enabled": True, "serviceActorId": ACTOR}}},
+                   "nursingRoster and imaging.scheduling share serviceActorId")]
         cases += [({"observationContent": {**M06["observationContent"], "packageKey": ""}}, "packageKey"),
                   ({"observationContent": PEER}, "packageKey"), ({"observationAlerts": {**PEER, "packageKey": "NOT-USED"}}, "packageKey")]
         for values, message in cases:

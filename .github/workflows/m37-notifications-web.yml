@@ -7,6 +7,14 @@ on:
       - 'apps/web/app/api/operations/**'
       - 'apps/web/app/workforce/clinical/**'
       - 'tests/m37_notifications_web.test.mjs'
+      - 'tests/m37_synthetic_routing_seed.test.mjs'
+      - 'deploy/synthetic/init/seed-m37-routing.mjs'
+      - 'deploy/synthetic/init/seed.sh'
+      - 'deploy/synthetic/init/secrets.sh'
+      - 'deploy/synthetic/init/personas.catalog'
+      - 'deploy/synthetic/compose.e2e.yaml'
+      - 'deploy/synthetic/e2e/up-e2e.sh'
+      - 'deploy/synthetic/e2e/m37-roster-token.mjs'
       - 'tests/test_m37_notification_openapi_parity.py'
       - 'contracts/openapi/medicuria-m37-notification-delivery-v1.json'
       - 'services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryApi.java'
@@ -17,6 +25,14 @@ on:
       - 'apps/web/app/api/operations/**'
       - 'apps/web/app/workforce/clinical/**'
       - 'tests/m37_notifications_web.test.mjs'
+      - 'tests/m37_synthetic_routing_seed.test.mjs'
+      - 'deploy/synthetic/init/seed-m37-routing.mjs'
+      - 'deploy/synthetic/init/seed.sh'
+      - 'deploy/synthetic/init/secrets.sh'
+      - 'deploy/synthetic/init/personas.catalog'
+      - 'deploy/synthetic/compose.e2e.yaml'
+      - 'deploy/synthetic/e2e/up-e2e.sh'
+      - 'deploy/synthetic/e2e/m37-roster-token.mjs'
       - 'tests/test_m37_notification_openapi_parity.py'
       - 'contracts/openapi/medicuria-m37-notification-delivery-v1.json'
       - 'services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryApi.java'
@@ -36,7 +52,7 @@ jobs:
         with:
           node-version: '26'
       - name: Proxy allow-list, screen wiring and honesty contract tests
-        run: node --test tests/m37_notifications_web.test.mjs tests/m23_maintenance_frontend.test.mjs tests/mortuary_screen_contract.test.mjs
+        run: node --test tests/m37_notifications_web.test.mjs tests/m37_synthetic_routing_seed.test.mjs tests/m23_maintenance_frontend.test.mjs tests/mortuary_screen_contract.test.mjs
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'

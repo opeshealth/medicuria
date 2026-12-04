@@ -28,6 +28,8 @@ if [ "${1:-}" != "--nobuild" ]; then
   done
 fi
 "${DC[@]}" "${PROFILES[@]}" up -d --no-build "${CORE[@]}" 2>&1 | tail -12
+# SYNTHETIC: keeps operations-core's M02 roster token fresh (web image, no build of its own; no health endpoint, so not in readiness).
+"${DC[@]}" up -d --no-build m37-roster-token 2>&1 | tail -2
 ok=1
 bash ./readiness.sh --wait "$TIMEOUT" "${CORE[@]}" | tee /tmp/e2e-readiness.txt
 if [ "${PIPESTATUS[0]}" != 0 ]; then
@@ -42,6 +44,8 @@ if [ -f "$DEMO_ZIP" ]; then
   chmod -R a+rX "$MEDICURIA_DEMO_DATA_DIR"
 fi
 "${DC[@]}" --profile tools run --rm --no-deps seed || ok=0
+# SYNTHETIC M37 role routing through the real M02 and M37 APIs (two personas); needs the grants seed just wrote.
+"${DC[@]}" --profile tools run --rm --no-deps m37-seed || ok=0
 [ -n "${MEDICURIA_DEMO_DATA_DIR:-}" ] && { "${DC[@]}" --profile tools run --rm --no-deps clinical-seed || ok=0; }
 [ "$ok" = 1 ] && { echo "STACK READY"; exit 0; }
 echo "STACK NOT READY"; exit 1

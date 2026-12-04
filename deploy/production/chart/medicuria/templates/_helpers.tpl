@@ -196,12 +196,21 @@ An incomplete or ambiguous connection refuses to render, because clinical-core w
 {{- $_ := set $out $key (merge (dict "host" $peer.host "audience" $peer.oidcAudience) $r) -}}
 {{- end -}}
 {{- end -}}
-{{- /* Each connection is its own service principal with its own narrow permissions. A shared service actor id would let one token's grants answer for another connection, so it refuses to render. */ -}}
+{{- /* Each connection (the readers above, the M10 roster reader and the M12 appointment reader) is its own service principal with its own narrow permissions. A shared service actor id would let one token's grants answer for another connection, so it refuses to render. */ -}}
 {{- $actors := dict -}}
 {{- range $key := keys $out | sortAlpha -}}
 {{- $id := lower (toString (index $v $key).serviceActorId) -}}
 {{- if hasKey $actors $id }}{{ fail (printf "%s and %s share serviceActorId: each connection needs its own service principal" (get $actors $id) $key) }}{{ end -}}
 {{- $_ := set $actors $id $key -}}
+{{- end -}}
+{{- /* The M10 nursing roster reader and the M12 appointment reader are service principals too: none may reuse another connection's actor id. */ -}}
+{{- $more := list -}}
+{{- if $v.nursingRoster.enabled }}{{ $more = append $more (list "nursingRoster" $v.nursingRoster.serviceActorId) }}{{ end -}}
+{{- if $v.imaging.scheduling.enabled }}{{ $more = append $more (list "imaging.scheduling" $v.imaging.scheduling.serviceActorId) }}{{ end -}}
+{{- range $pair := $more -}}
+{{- $id := lower (toString (index $pair 1)) -}}
+{{- if hasKey $actors $id }}{{ fail (printf "%s and %s share serviceActorId: each connection needs its own service principal" (get $actors $id) (index $pair 0)) }}{{ end -}}
+{{- $_ := set $actors $id (index $pair 0) -}}
 {{- end -}}
 {{- if and $v.laboratoryAlerts.enabled (not $v.bedProjection.enabled) }}{{ fail "laboratoryAlerts requires bedProjection: it supplies the outbox login that reads the events" }}{{ end -}}
 {{- if and $v.observationAlerts.enabled (not $v.bedProjection.enabled) }}{{ fail "observationAlerts requires bedProjection: it supplies the outbox login that reads the events" }}{{ end -}}
