@@ -58,10 +58,10 @@ M06 is not a gated module. These connections act on real captures as soon as the
 Before enabling `observationAlerts`:
 
 1. In M37, publish a template with the key `M06_CRITICAL_OBSERVATION` through its normal two-person approval. Until then M37 refuses the message and the alerts stay "nobody alerted yet".
-2. In M37, give the role `M06_ON_DUTY_TEAM` its recipients.
+2. In M37, activate a role route for `M06_ON_DUTY_TEAM` (`POST /api/v1/operations/connectors/M37/role-routes`, then `.../role-routes/activate` by a second person): the M02 resources whose people on shift form the team, and the escalation target (`staff:<id>` or `role:<KEY>`). M37 reads who is on shift from the M02 roster (`medicuria.ops.notify.roster-url` and `roster-token-dir`, one `{facilityId}.jwt` with `m02:read`). Without a route, a roster or anybody on duty, the message is held, the hold and the escalation are recorded with audit and outbox, it is retried, and `m37:acknowledge` holders see it in their inbox. It is never dropped.
 3. Give staff `observation:alert_read`, `observation:alert_acknowledge`, `observation:alert_act` and `observation:alert_escalate` as their duties require. Administrators need `observation:settings_manage` to change the role, the template, the reminder and the retry interval on M06-S03. `M06_ON_DUTY_TEAM` and `M06_CRITICAL_OBSERVATION` are only the defaults.
 
-M06 uses three service identities: content, devices and alerts. `observationAlerts` is the only connection that writes. Give it its own service identity with `m37:create` and nothing else. Do not reuse a reader identity.
+M06 uses three service identities: content, devices and alerts. `observationAlerts` is the only connection that writes. Give it its own service identity with `m37:create` and nothing else. Do not reuse a reader identity. The chart refuses to render two enabled connections with the same `serviceActorId`.
 
 ## Service tokens for M06, M08 and M09
 

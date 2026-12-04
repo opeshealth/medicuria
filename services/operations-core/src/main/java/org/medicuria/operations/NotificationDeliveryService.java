@@ -38,11 +38,17 @@ public final class NotificationDeliveryService {
  private final Clock clock;
  private final int providerPerMinute,tenantPerMinute,recipientPerMinute;
  private final RecipientDirectory directory;
+ private final OnDutyRoster roster;
 
  public NotificationDeliveryService(OperationsStore store,JdbcTemplate jdbc,OperationsConnectorService connector,
   NotificationDispatcher dispatcher,NotificationRetryPolicy retry,NotificationRateLimiter limiter,
   JsonMapper json,Clock clock,int providerPerMinute,int tenantPerMinute,int recipientPerMinute,RecipientDirectory directory){
-  this.directory=Objects.requireNonNull(directory);
+  this(store,jdbc,connector,dispatcher,retry,limiter,json,clock,providerPerMinute,tenantPerMinute,recipientPerMinute,directory,OnDutyRoster.UNAVAILABLE);
+ }
+ public NotificationDeliveryService(OperationsStore store,JdbcTemplate jdbc,OperationsConnectorService connector,
+  NotificationDispatcher dispatcher,NotificationRetryPolicy retry,NotificationRateLimiter limiter,
+  JsonMapper json,Clock clock,int providerPerMinute,int tenantPerMinute,int recipientPerMinute,RecipientDirectory directory,OnDutyRoster roster){
+  this.directory=Objects.requireNonNull(directory);this.roster=Objects.requireNonNull(roster);
   this.store=store;this.jdbc=jdbc;this.connector=connector;this.dispatcher=dispatcher;this.retry=retry;
   this.limiter=limiter;this.json=json;this.clock=clock;this.providerPerMinute=providerPerMinute;
   this.tenantPerMinute=tenantPerMinute;this.recipientPerMinute=recipientPerMinute;
@@ -387,6 +393,8 @@ public final class NotificationDeliveryService {
    try{
     Prepared p=store.scoped(a,()->prepare(a,l));
     if(p.refusal()!=null){refuse(a,l.itemId(),l.leaseId(),p.refusal(),trace);refused++;continue;}
+    String role=roleKey(l.recipientRef());
+    if("internal".equals(l.channel())&&role!=null){if(deliverToRole(a,l,resolveRole(a,role),trace))sent++;else deferred++;continue;}
     if("internal".equals(l.channel())){deliverLocally(a,l,trace);sent++;continue;}
     String rate=rateCheck(a,l,p.escalation());
     if(rate!=null){complete(a,l.itemId(),l.leaseId(),new DispatchResult.NotConfigured(rate),trace);deferred++;continue;}
@@ -421,7 +429,7 @@ public final class NotificationDeliveryService {
   boolean external=!"internal".equals(j.channel());
   if(!settings(a).enabled(j.channel()))return new Prepared(null,"channel_disabled");
   // An inbox belongs to a person. A message nobody could open is refused and raised, not reported as delivered.
-  if(!external&&!person(j.recipient()))return new Prepared(null,"recipient_unresolved");
+  if(!external&&!person(j.recipient())&&roleKey(j.recipient())==null)return new Prepared(null,"recipient_unresolved");
   if(external){
    var denied=directory.refusal(a,j.recipient(),j.channel());
    if(denied.isPresent())return new Prepared(null,denied.get());
@@ -448,6 +456,116 @@ public final class NotificationDeliveryService {
   }
   try{return new Prepared(NotificationTemplates.render(bodies.getFirst(),vars,j.channel()),null,escalation(a,j.item()));}
   catch(WorkflowViolation e){return new Prepared(null,e.getMessage());}
+ }
+
+ // ---------------------------------------------------------------- role recipients (role:KEY)
+ private static final java.util.regex.Pattern ROLE=java.util.regex.Pattern.compile("role:([A-Z][A-Z0-9_]{2,63})");
+ private static final java.util.regex.Pattern STAFF=java.util.regex.Pattern.compile("staff:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
+ /** The role key of a role:KEY reference, otherwise null. */
+ static String roleKey(String recipient){var m=ROLE.matcher(recipient==null?"":recipient);return m.matches()?m.group(1):null;}
+ public record RoleRoute(String roleKey,int version,List<UUID> resourceIds,String escalationRef,String status,UUID proposedBy,UUID approvedBy){}
+ private List<RoleRoute> routes(OperationWorkflow.Actor a,String role,String status){
+  return jdbc.query("SELECT role_key,version,resource_ids,escalation_ref,status,proposed_by,approved_by FROM medicuria_operations.notification_role_routes "+
+   "WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR role_key=?) AND (?::text IS NULL OR status=?) ORDER BY role_key,version DESC LIMIT 200",
+   (rs,i)->new RoleRoute(rs.getString(1),rs.getInt(2),List.of((UUID[])rs.getArray(3).getArray()),rs.getString(4),rs.getString(5),
+    rs.getObject(6,UUID.class),rs.getObject(7,UUID.class)),a.cell(),a.facility(),role,role,status,status);
+ }
+ private RoleRoute activeRoute(OperationWorkflow.Actor a,String role){var r=routes(a,role,"ACTIVE");return r.isEmpty()?null:r.getFirst();}
+ public List<RoleRoute> listRoleRoutes(OperationWorkflow.Actor a){a.require("m37:deliver");return store.scoped(a,()->routes(a,null,null));}
+ /** First person of the two-person rule: proposes which M02 resources form the role and who is asked when nobody is on duty. */
+ public int proposeRoleRoute(OperationWorkflow.Actor a,String role,List<UUID> resourceIds,String escalationRef,String reason){
+  a.require("m37:approve");
+  if(role==null||!ROLE.matcher("role:"+role).matches()||resourceIds==null||resourceIds.isEmpty()||resourceIds.size()>32||resourceIds.stream().anyMatch(Objects::isNull)
+     ||new HashSet<>(resourceIds).size()!=resourceIds.size()||escalationRef==null||!(STAFF.matcher(escalationRef).matches()||ROLE.matcher(escalationRef).matches())
+     ||escalationRef.equals("role:"+role)||reason==null||reason.strip().length()<5||reason.length()>300)throw new WorkflowViolation("invalid_role_route");
+  return store.scoped(a,()->{
+   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext(?))::text",a.cell()+"|"+a.facility()+"|m37-role|"+role);
+   Integer v=jdbc.queryForObject("SELECT COALESCE(MAX(version),0)+1 FROM medicuria_operations.notification_role_routes WHERE cell_id=? AND facility_id=? AND role_key=?",
+    Integer.class,a.cell(),a.facility(),role);
+   jdbc.update(c->{var p=c.prepareStatement("INSERT INTO medicuria_operations.notification_role_routes(cell_id,facility_id,role_key,version,resource_ids,escalation_ref,reason,proposed_by) VALUES(?,?,?,?,?,?,?,?)");
+    p.setObject(1,a.cell());p.setObject(2,a.facility());p.setString(3,role);p.setInt(4,v);p.setArray(5,c.createArrayOf("uuid",resourceIds.toArray()));
+    p.setString(6,escalationRef);p.setString(7,reason.strip());p.setObject(8,a.actor());return p;});
+   return v;
+  });
+ }
+ /** Second person: a different principal activates the proposal; the previous active version is superseded. */
+ public void activateRoleRoute(OperationWorkflow.Actor a,String role,int version){
+  a.require("m37:activate");
+  store.scoped(a,()->{
+   jdbc.queryForObject("SELECT set_config('medicuria.actor',?,true)",String.class,a.actor().toString());
+   var rows=jdbc.queryForList("SELECT proposed_by,status FROM medicuria_operations.notification_role_routes WHERE cell_id=? AND facility_id=? AND role_key=? AND version=? FOR UPDATE",
+    a.cell(),a.facility(),role,version);
+   if(rows.isEmpty())throw new WorkflowViolation("not_found");
+   if(!"PROPOSED".equals(rows.getFirst().get("status")))throw new WorkflowViolation("role_route_not_proposed");
+   if(a.actor().equals(rows.getFirst().get("proposed_by")))throw new WorkflowViolation("maker_checker_required");
+   jdbc.update("UPDATE medicuria_operations.notification_role_routes SET status='SUPERSEDED' WHERE cell_id=? AND facility_id=? AND role_key=? AND status='ACTIVE'",
+    a.cell(),a.facility(),role);
+   jdbc.update("UPDATE medicuria_operations.notification_role_routes SET status='ACTIVE',approved_by=?,approved_at=clock_timestamp() WHERE cell_id=? AND facility_id=? "+
+    "AND role_key=? AND version=?",a.actor(),a.cell(),a.facility(),role,version);
+   return Boolean.TRUE;
+  });
+ }
+ private boolean roleMember(OperationWorkflow.Actor a,UUID item){
+  return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.notification_role_deliveries WHERE cell_id=? AND facility_id=? "+
+   "AND item_id=? AND staff_ref=?)",Boolean.class,a.cell(),a.facility(),item,a.actor()));
+ }
+ /** Who receives a role message now. people is empty when nobody can be reached; reason is set whenever the role itself had nobody. */
+ record Resolution(String role,Integer routeVersion,List<UUID> people,String via,String reason,String escalationRef){}
+ /** Network calls happen here, outside every database transaction. Only people with a current workforce grant in this facility count. */
+ Resolution resolveRole(OperationWorkflow.Actor a,String role){
+  RoleRoute r=store.scoped(a,()->Optional.ofNullable(activeRoute(a,role))).orElse(null);
+  if(r==null)return new Resolution(role,null,List.of(),null,"role_not_addressable",null);
+  var onDuty=granted(a,roster.onDuty(a.cell(),a.facility(),r.resourceIds(),clock.instant()));
+  if(onDuty.isPresent()&&!onDuty.get().isEmpty())return new Resolution(role,r.version(),onDuty.get(),"ROLE",null,r.escalationRef());
+  String reason=onDuty.isEmpty()?"roster_unavailable":"nobody_on_duty";
+  List<UUID> target=List.of();
+  if(r.escalationRef().startsWith("staff:"))target=granted(a,Optional.of(Set.of(UUID.fromString(r.escalationRef().substring(6))))).orElse(List.of());
+  else{
+   RoleRoute e=store.scoped(a,()->Optional.ofNullable(activeRoute(a,r.escalationRef().substring(5)))).orElse(null);
+   if(e!=null)target=granted(a,roster.onDuty(a.cell(),a.facility(),e.resourceIds(),clock.instant())).orElse(List.of());
+  }
+  return new Resolution(role,r.version(),target,target.isEmpty()?null:"ESCALATION",reason,r.escalationRef());
+ }
+ private Optional<List<UUID>> granted(OperationWorkflow.Actor a,Optional<Set<UUID>> people){
+  if(people.isEmpty())return Optional.empty();
+  if(people.get().isEmpty())return Optional.of(List.of());
+  return Optional.of(store.scoped(a,()->jdbc.queryForList("SELECT DISTINCT actor_id FROM medicuria_operations.workforce_grants WHERE cell_id=? AND facility_id=? "+
+   "AND actor_id=ANY(?::uuid[]) AND active AND valid_until>clock_timestamp() ORDER BY actor_id LIMIT 200",UUID.class,a.cell(),a.facility(),
+   people.get().stream().map(UUID::toString).toArray(String[]::new))));
+ }
+ /**
+  * Delivers a role message to everyone resolved, or holds it. A hold is never silent: the hold and the escalation are recorded, with audit and
+  * outbox, in the same transaction, and the message is tried again later. Returns true when it was delivered.
+  */
+ boolean deliverToRole(OperationWorkflow.Actor a,NotificationLease l,Resolution res,String trace){
+  return store.scoped(a,()->{
+   Job j=lockJob(a,l.itemId(),"AND lease_id=? AND lease_until>clock_timestamp() AND state IN('QUEUED','FAILED','RETRYING')",l.leaseId());
+   if(j==null)throw new WorkflowViolation("lease_lost");
+   String outcome=res.people().isEmpty()?"HELD":"ESCALATED";
+   String before=jdbc.queryForObject("SELECT COALESCE(last_error_code,'') FROM medicuria_operations.notification_jobs WHERE cell_id=? AND facility_id=? AND item_id=?",
+    String.class,a.cell(),a.facility(),j.item());
+   if(res.reason()!=null&&!(res.people().isEmpty()&&res.reason().equals(before))){
+    jdbc.update("INSERT INTO medicuria_operations.notification_role_holds(hold_id,cell_id,facility_id,item_id,role_key,route_version,reason,escalation_ref,outcome) "+
+     "VALUES(?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),j.item(),res.role(),res.routeVersion(),res.reason(),res.escalationRef(),outcome);
+    audit(a,j.item(),"M37_ROLE_ESCALATION",j.state(),j.state(),res.reason(),trace);
+   }
+   if(res.people().isEmpty()){
+    writeAttempt(a,j,l.leaseId(),"CONFIG",res.reason(),null,trace,LOCAL_INBOX);
+    jdbc.update("UPDATE medicuria_operations.notification_jobs SET delivery_attempts=GREATEST(delivery_attempts-1,0),lease_id=NULL,lease_until=NULL,"+
+     "next_attempt_at=?,last_error_code=?,last_error_class='CONFIG',updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND item_id=?",
+     ts(clock.instant().plus(CONFIG_WAIT)),res.reason(),a.cell(),a.facility(),j.item());
+    if(!res.reason().equals(before))audit(a,j.item(),"M37_ROLE_HELD",j.state(),j.state(),res.reason(),trace);
+    return Boolean.FALSE;
+   }
+   for(UUID p:res.people())
+    jdbc.update("INSERT INTO medicuria_operations.notification_role_deliveries(cell_id,facility_id,item_id,staff_ref,role_key,route_version,via) VALUES(?,?,?,?,?,?,?) "+
+     "ON CONFLICT DO NOTHING",a.cell(),a.facility(),j.item(),p,res.role(),res.routeVersion(),res.via());
+   writeAttempt(a,j,l.leaseId(),"ACCEPTED",null,null,trace,LOCAL_INBOX);
+   jdbc.update("UPDATE medicuria_operations.notification_jobs SET sent_at=clock_timestamp(),delivered_at=clock_timestamp(),last_error_code=NULL,last_error_class=NULL,"+
+    "ack_deadline_at=clock_timestamp()+make_interval(mins=>?) WHERE cell_id=? AND facility_id=? AND item_id=?",settings(a).ack(),a.cell(),a.facility(),j.item());
+   move(a,j,"DELIVERED","ROLE".equals(res.via())?"M37_DELIVERED_ROLE":"M37_DELIVERED_ESCALATION",null,null,null,trace);
+   return Boolean.TRUE;
+  });
  }
 
  // ---------------------------------------------------------------- signed provider receipts
@@ -512,12 +630,13 @@ public final class NotificationDeliveryService {
   if(!accountable)a.require("m37:inbox");
   store.scoped(a,()->{
    Job j=lockJob(a,item,"");
-   if(j==null||(!accountable&&!own(a,j.recipient())))throw new WorkflowViolation("not_found");
+   boolean mine=j!=null&&(own(a,j.recipient())||roleMember(a,item));
+   if(j==null||(!accountable&&!mine))throw new WorkflowViolation("not_found");
    if("ACKNOWLEDGED".equals(j.state()))return Boolean.TRUE; // idempotent
    boolean local=localEscalated(a,item);
    if(!local&&!Set.of("DELIVERED","ESCALATED").contains(j.state()))throw new WorkflowViolation("not_delivered");
    // The addressed recipient acknowledges a delivered message; once escalated, any accountable m37:acknowledge holder may take it.
-   if(!local&&"DELIVERED".equals(j.state())&&!own(a,j.recipient()))
+   if(!local&&"DELIVERED".equals(j.state())&&!mine)
     throw new WorkflowViolation("notification_recipient_mismatch");
    jdbc.update("UPDATE medicuria_operations.notification_jobs SET acknowledged_by=? WHERE cell_id=? AND facility_id=? AND item_id=?",
     a.actor(),a.cell(),a.facility(),item);
@@ -593,9 +712,12 @@ public final class NotificationDeliveryService {
   return store.scoped(a,()->jdbc.queryForList("SELECT n.item_id,i.fields->>'title' AS title,i.fields->>'severity' AS severity,i.fields->>'escalationRef' AS reference,"+
    "n.template_ref,n.channel,n.state,n.local_escalated_at,n.ack_deadline_at,n.created_at FROM medicuria_operations.notification_jobs n "+
    "JOIN medicuria_operations.items i ON i.cell_id=n.cell_id AND i.facility_id=n.facility_id AND i.id=n.item_id "+
-   "WHERE n.cell_id=? AND n.facility_id=? AND (n.recipient_ref IN (?,?) OR (? AND (n.state='ESCALATED' OR (n.state<>'ACKNOWLEDGED' AND (n.local_escalated_at IS NOT NULL OR (n.state='DEAD_LETTERED' AND "+OperationsConnectorService.ESCALATION+")))))) "+
+   "WHERE n.cell_id=? AND n.facility_id=? AND (n.recipient_ref IN (?,?) OR EXISTS(SELECT 1 FROM medicuria_operations.notification_role_deliveries d WHERE d.cell_id=n.cell_id "+
+   "AND d.facility_id=n.facility_id AND d.item_id=n.item_id AND d.staff_ref=?) OR (? AND (n.state='ESCALATED' OR (n.state<>'ACKNOWLEDGED' AND (n.local_escalated_at IS NOT NULL OR "+
+   "(n.state='DEAD_LETTERED' AND "+OperationsConnectorService.ESCALATION+") OR (n.state='QUEUED' AND EXISTS(SELECT 1 FROM medicuria_operations.notification_role_holds h "+
+   "WHERE h.cell_id=n.cell_id AND h.facility_id=n.facility_id AND h.item_id=n.item_id AND h.outcome='HELD'))))))) "+
    "AND (?::timestamptz IS NULL OR (date_trunc('milliseconds',n.created_at),n.item_id)<(?::timestamptz,?::uuid)) ORDER BY date_trunc('milliseconds',n.created_at) DESC,n.item_id DESC LIMIT ?",
-   a.cell(),a.facility(),a.actor().toString(),"staff:"+a.actor(),a.permissions().contains("m37:acknowledge"),before==null?null:ts(before),before==null?null:ts(before),beforeId,limit));
+   a.cell(),a.facility(),a.actor().toString(),"staff:"+a.actor(),a.actor(),a.permissions().contains("m37:acknowledge"),before==null?null:ts(before),before==null?null:ts(before),beforeId,limit));
  }
  public List<Map<String,Object>> attempts(OperationWorkflow.Actor a,UUID item,int limit){
   a.require("m37:deliver");bounded(limit);

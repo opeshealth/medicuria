@@ -67,6 +67,17 @@ public final class NotificationDeliveryApi {
  @PostMapping("/api/v1/operations/connectors/M37/templates/activate")
  public ResponseEntity<Void> activate(@RequestBody ActivateRequest r,@AuthenticationPrincipal Jwt jwt){
   service.activateTemplate(actor(jwt),r.templateRef(),r.locale(),r.version());return ResponseEntity.noContent().build();}
+ /** Role recipients (role:KEY): which M02 resources form the role and its escalation target. Two people: m37:approve proposes, another m37:activate activates. */
+ public record RoleRouteRequest(String roleKey,List<UUID> resourceIds,String escalationRef,String reason){}
+ public record RoleRouteActivateRequest(String roleKey,int version){}
+ @GetMapping("/api/v1/operations/connectors/M37/role-routes")
+ public List<NotificationDeliveryService.RoleRoute> roleRoutes(@AuthenticationPrincipal Jwt jwt){return service.listRoleRoutes(actor(jwt));}
+ @PostMapping("/api/v1/operations/connectors/M37/role-routes")
+ public Map<String,Integer> proposeRoleRoute(@RequestBody RoleRouteRequest r,@AuthenticationPrincipal Jwt jwt){
+  return Map.of("version",service.proposeRoleRoute(actor(jwt),r.roleKey(),r.resourceIds(),r.escalationRef(),r.reason()));}
+ @PostMapping("/api/v1/operations/connectors/M37/role-routes/activate")
+ public ResponseEntity<Void> activateRoleRoute(@RequestBody RoleRouteActivateRequest r,@AuthenticationPrincipal Jwt jwt){
+  service.activateRoleRoute(actor(jwt),r.roleKey(),r.version());return ResponseEntity.noContent().build();}
 
 
  public record RedriveRequest(String reason){}

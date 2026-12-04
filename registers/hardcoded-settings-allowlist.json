@@ -2050,6 +2050,27 @@
    "text": "${medicuria.scheduling.m24-roster.period-seconds:60}",
    "category": "technical_timeout",
    "reason": "Deployment property for the roster sync poll period, bounded 15-3600 s; not a hospital choice"
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationConfig.java",
+   "kind": "duration",
+   "text": "${medicuria.ops.notify.roster-timeout-seconds:5}",
+   "category": "technical_timeout",
+   "reason": "Deployment property for the M02 roster HTTP timeout used to resolve M37 role recipients; bounded to 10 s by the adapter; not a hospital choice"
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/OnDutyRoster.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "category": "technical_timeout",
+   "reason": "Upper bound the M02 roster adapter accepts for its HTTP timeout"
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/OnDutyRoster.java",
+   "kind": "duration",
+   "text": "plusSeconds(1)",
+   "category": "technical_timeout",
+   "reason": "One-second query window around now when asking M02 which shifts cover the present moment; not a clinical or hospital value"
   }
  ]
 }

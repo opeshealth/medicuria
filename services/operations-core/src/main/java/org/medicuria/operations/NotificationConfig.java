@@ -47,12 +47,22 @@ public class NotificationConfig {
  }
  @Bean NotificationDeliveryService notificationDeliveryService(OperationsStore store,JdbcTemplate jdbc,
   OperationsConnectorService connector,NotificationDispatcher dispatcher,NotificationRetryPolicy retry,
-  NotificationRateLimiter limiter,JsonMapper json,RecipientDirectory directory,
+  NotificationRateLimiter limiter,JsonMapper json,RecipientDirectory directory,OnDutyRoster roster,
   @Value("${medicuria.ops.notify.provider-per-minute:120}")int provider,
   @Value("${medicuria.ops.notify.tenant-per-minute:300}")int tenant,
   @Value("${medicuria.ops.notify.recipient-per-minute:6}")int recipient){
   return new NotificationDeliveryService(store,jdbc,connector,dispatcher,retry,limiter,json,Clock.systemUTC(),
-   provider,tenant,recipient,directory);
+   provider,tenant,recipient,directory,roster);
+ }
+ /**
+  * Role recipients (role:KEY) are resolved through the M02 roster read model. Without roster-url and roster-token-dir every role message is
+  * held and its escalation recorded (fail closed); nothing is dropped. The token directory holds one {facilityId}.jwt with m02:read.
+  */
+ @Bean OnDutyRoster onDutyRoster(@Value("${medicuria.ops.notify.roster-url:}")String url,
+  @Value("${medicuria.ops.notify.roster-token-dir:}")String tokenDir,
+  @Value("${medicuria.ops.notify.roster-timeout-seconds:5}")int timeout,JsonMapper json){
+  if(url.isBlank()||tokenDir.isBlank())return OnDutyRoster.UNAVAILABLE;
+  return new OnDutyRoster.M02Http(URI.create(url),java.nio.file.Path.of(tokenDir),Duration.ofSeconds(timeout),json);
  }
  /** Staff via the workforce roster; patients via the M01 contact seam, which stays fail-closed until M01 exposes a contract. */
  @Bean RecipientDirectory.PatientContactResolver patientContactResolver(){return RecipientDirectory.PatientContactResolver.FAIL_CLOSED;}

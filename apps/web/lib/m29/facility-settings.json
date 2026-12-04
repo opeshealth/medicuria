@@ -3795,6 +3795,54 @@
   }
  },
  {
+  "key": "m37.roleRecipients",
+  "module": "M37",
+  "labelEn": "Roles that can receive messages, and the M02 resources whose people on shift form each role",
+  "labelFr": "Rôles pouvant recevoir des messages, et ressources M02 dont le personnel de garde forme chaque rôle",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/connectors/M37/role-routes",
+  "writeApi": "POST /api/v1/operations/connectors/M37/role-routes",
+  "screenId": "M37-S03",
+  "permission": "m37:approve",
+  "effect": "immediate",
+  "basis": "Two people: m37:approve proposes a route version, a different m37:activate holder activates it (POST .../role-routes/activate). No role is addressable by default; a message to a role without an active route is held and its escalation recorded.",
+  "table": "medicuria_operations.notification_role_routes",
+  "clinical": false,
+  "gapEn": "M37-S03 has no form for role routes yet; they are set through the API.",
+  "gapFr": "M37-S03 n'a pas encore de formulaire pour les rôles ; ils se règlent par l'API.",
+  "web": {
+   "read": ""
+  },
+  "state": "working"
+ },
+ {
+  "key": "m37.roleEscalationTarget",
+  "module": "M37",
+  "labelEn": "Who is asked when nobody in a role is on duty (one person or another role)",
+  "labelFr": "Qui est sollicité quand personne du rôle n'est de garde (une personne ou un autre rôle)",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/connectors/M37/role-routes",
+  "writeApi": "POST /api/v1/operations/connectors/M37/role-routes",
+  "screenId": "M37-S03",
+  "permission": "m37:approve",
+  "effect": "immediate",
+  "basis": "Part of the same two-person route version (escalationRef, staff:<id> or role:<KEY>). If the target cannot be reached either, the message stays held, is retried and is shown to m37:acknowledge holders.",
+  "table": "medicuria_operations.notification_role_routes",
+  "clinical": false,
+  "gapEn": "M37-S03 has no form for role routes yet; they are set through the API.",
+  "gapFr": "M37-S03 n'a pas encore de formulaire pour les rôles ; ils se règlent par l'API.",
+  "web": {
+   "read": ""
+  },
+  "state": "working"
+ },
+ {
   "key": "device_stale_minutes",
   "module": "M38",
   "labelEn": "Minutes without contact before a device is shown as stale",

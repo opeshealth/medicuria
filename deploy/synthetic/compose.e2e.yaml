@@ -30,6 +30,25 @@ services:
       MEDICURIA_M11_ALERTS_TOKEN_ENDPOINT: https://oidc-synthetic.test/token
       MEDICURIA_M11_ALERTS_CLIENT_ID: medicuria-synthetic-m11-alerts
       MEDICURIA_M11_ALERTS_CLIENT_SECRET_FILE: /run/medicuria/m11_alerts_client_secret
+      # M06 readers and the M06 critical alert writer: one issuer client each (secrets.sh); the actor ids arrive in service.env.
+      MEDICURIA_M06_CONTENT_ORIGIN: https://content-api-synthetic.test:8443
+      MEDICURIA_M06_CONTENT_ISSUER: https://oidc-synthetic.test
+      MEDICURIA_M06_CONTENT_AUDIENCE: medicuria-synthetic-content
+      MEDICURIA_M06_CONTENT_TOKEN_ENDPOINT: https://oidc-synthetic.test/token
+      MEDICURIA_M06_CONTENT_CLIENT_ID: medicuria-synthetic-m06-content
+      MEDICURIA_M06_CONTENT_CLIENT_SECRET_FILE: /run/medicuria/m06_content_client_secret
+      MEDICURIA_M06_DEVICES_ORIGIN: https://ops-api-synthetic.test:8443
+      MEDICURIA_M06_DEVICES_ISSUER: https://oidc-synthetic.test
+      MEDICURIA_M06_DEVICES_AUDIENCE: medicuria-synthetic-operations
+      MEDICURIA_M06_DEVICES_TOKEN_ENDPOINT: https://oidc-synthetic.test/token
+      MEDICURIA_M06_DEVICES_CLIENT_ID: medicuria-synthetic-m06-devices
+      MEDICURIA_M06_DEVICES_CLIENT_SECRET_FILE: /run/medicuria/m06_devices_client_secret
+      MEDICURIA_M06_ALERTS_ORIGIN: https://ops-api-synthetic.test:8443
+      MEDICURIA_M06_ALERTS_ISSUER: https://oidc-synthetic.test
+      MEDICURIA_M06_ALERTS_AUDIENCE: medicuria-synthetic-operations
+      MEDICURIA_M06_ALERTS_TOKEN_ENDPOINT: https://oidc-synthetic.test/token
+      MEDICURIA_M06_ALERTS_CLIENT_ID: medicuria-synthetic-m06-alerts
+      MEDICURIA_M06_ALERTS_CLIENT_SECRET_FILE: /run/medicuria/m06_alerts_client_secret
       MEDICURIA_M07_ENABLED: "true"
       MEDICURIA_M07_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
       MEDICURIA_M08_ENABLED: "true"
