@@ -323,4 +323,39 @@ class LogicalBackupRestorePgTest {
   Files.writeString(secrets.resolve("auto-scopes"),"not-a-uuid "+facility+" k1\n");
   assertThrows(IllegalStateException.class,auto::run);
  }
+ /** The failover set is read through its control interface, and the hospital's settings are written to it only when they differ. */
+ @Test void failoverStatusIsReadAndSettingsAreApplied()throws Exception{
+  Files.writeString(secrets.resolve("auto-scopes"),cell+" "+facility+" k1");
+  Files.writeString(secrets.resolve("failover-api-password"),"api-secret");
+  Map<String,Object> config=new java.util.concurrent.ConcurrentHashMap<>(Map.of("ttl",30,"maximum_lag_on_failover",1048576,"synchronous_mode",true));
+  List<String> auth=new java.util.concurrent.CopyOnWriteArrayList<>();
+  var server=com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1",0),0);
+  server.createContext("/cluster",x->{
+   byte[] b=db.encode(Db.m("members",List.of(Db.m("name","pg-a","role","leader","state","running"),Db.m("name","pg-b","role","sync_standby","state","streaming","lag",0)))).getBytes(StandardCharsets.UTF_8);
+   x.sendResponseHeaders(200,b.length);x.getResponseBody().write(b);x.close();});
+  server.createContext("/config",x->{
+   if(x.getRequestMethod().equals("PATCH")){
+    auth.add(String.valueOf(x.getRequestHeaders().getFirst("Authorization")));
+    @SuppressWarnings("unchecked") Map<String,Object> p=(Map<String,Object>)db.decode(new String(x.getRequestBody().readAllBytes(),StandardCharsets.UTF_8));
+    config.putAll(p);
+   }
+   byte[] b=db.encode(config).getBytes(StandardCharsets.UTF_8);
+   x.sendResponseHeaders(200,b.length);x.getResponseBody().write(b);x.close();});
+  server.start();
+  try{
+   FailoverService f=new FailoverService(db,cfg,List.of("http://127.0.0.1:"+server.getAddress().getPort()));
+   Map<String,Object> st=f.status(admin40);
+   assertEquals("pg-a",st.get("leader"));assertEquals(true,st.get("standbyReady"));assertEquals(30L,st.get("takeoverSeconds"));assertEquals(true,st.get("synchronous"));
+   assertFalse(f.apply(),"the shipped defaults are already in force");
+   settings.change(admin40,k(),"failover_takeover_seconds",new FacilitySettings.Change(60L,0L,"slow link between the servers"));
+   assertTrue(f.apply());
+   assertEquals(60,((Number)config.get("ttl")).intValue());assertEquals(20,((Number)config.get("loop_wait")).intValue());assertEquals(20,((Number)config.get("retry_timeout")).intValue());
+   assertEquals("Basic "+Base64.getEncoder().encodeToString("medicuria:api-secret".getBytes(StandardCharsets.UTF_8)),auth.getFirst());
+   assertFalse(f.apply(),"nothing is written twice");
+   assertEquals(1,auth.size());
+   assertThrows(Violation.class,()->f.status(approver),"status needs the health permission");
+   assertEquals(false,new FailoverService(db,cfg,List.of()).status(admin40).get("configured"));
+   assertThrows(IllegalStateException.class,()->new FailoverService(db,cfg,List.of("http://bad host/")));
+  }finally{server.stop(0);}
+ }
 }

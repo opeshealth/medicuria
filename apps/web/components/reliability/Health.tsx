@@ -7,6 +7,28 @@ import {enumLabel} from "../../lib/reliability/i18n";
 
 type Svc={id:string;serviceKey:string;name:string;tier:string;ownerRef:string;recoveryBoundary:string;sloTargetPct:string|number;health:string;dependencyDegraded:boolean;signals:Record<string,string|number>};
 type Board={services:Svc[];serverTime:string;freshnessSeconds:number};
+type Member={name:string;role:"LEADER"|"SYNC_STANDBY"|"STANDBY";state:string;lagBytes:number|null};
+type FailoverState={configured:boolean;reachable:boolean;leader?:string|null;standbyReady?:boolean;members:Member[];takeoverSeconds?:number};
+
+/** The database failover set: which server leads and whether the standby could take over now. Read only; the values are facility settings. */
+function Failover(){
+ const {t}=useRl();
+ const f=useLoad<FailoverState>(s=>call<FailoverState>("GET","failover",{signal:s}),[]);
+ if(!f.data)return null;
+ const d=f.data;
+ return <section className={styles.panel} aria-labelledby="fo-h">
+  <h2 id="fo-h">{t("fo.title")}</h2>
+  {!d.configured?<p className={styles.hint}>{t("fo.off")}</p>:!d.reachable?<p><Badge tone={toneFor("DOWN")}>{t("fo.down")}</Badge></p>:<>
+   <p className={styles.hint}>{t("fo.intro")}</p>
+   <p><Badge tone={toneFor(d.standbyReady?"HEALTHY":"DOWN")}>{t(d.standbyReady?"fo.ready":"fo.notReady")}</Badge></p>
+   <div className={styles.tableWrap}><table className={styles.table}>
+    <thead><tr><th>{t("fo.server")}</th><th>{t("fo.role")}</th><th>{t("fo.state")}</th><th>{t("fo.behind")}</th></tr></thead>
+    <tbody>{d.members.map(x=><tr key={x.name}><td className={styles.mono}>{x.name}</td><td>{t(`fo.${x.role}`)}</td><td>{x.state}</td><td>{x.lagBytes===null?"—":String(Math.ceil(x.lagBytes/1024))}</td></tr>)}</tbody>
+   </table></div>
+   {d.takeoverSeconds?<p className={styles.hint}>{t("fo.takeover",{n:d.takeoverSeconds})} {t("fo.change")}</p>:null}
+  </>}
+ </section>;
+}
 
 function Body(){
  const {t,lang}=useRl();
@@ -41,6 +63,7 @@ function Body(){
     </li>)}</ul>
    </>}
   </section>
+  <Failover/>
   <ModuleSettingsPanel base="/api/reliability/proxy/facility-settings" lang={lang}/>
  </>;
 }

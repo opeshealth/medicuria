@@ -2,7 +2,7 @@
 // Service registration, health signals, telemetry ingestion and backup recording are machine-to-machine and are NOT reachable from a browser.
 const uuid = "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 const re = (p: string) => new RegExp("^" + p + "$");
-const GET_ROUTES = ["health-board", "incidents", `incidents/${uuid}`, "backups", `backups/${uuid}`, "wal-continuity", "recoveries", `recoveries/${uuid}`, "recovery-measurements", "telemetry/events", "telemetry/access-log", "backup-policies", "backup-posture", "posture-alarms", "facility-settings", "backup-schedule", "restore-requests"].map(re);
+const GET_ROUTES = ["health-board", "incidents", `incidents/${uuid}`, "backups", `backups/${uuid}`, "wal-continuity", "recoveries", `recoveries/${uuid}`, "recovery-measurements", "telemetry/events", "telemetry/access-log", "backup-policies", "backup-posture", "posture-alarms", "facility-settings", "backup-schedule", "restore-requests", "failover"].map(re);
 const POST_ROUTES = [
  "incidents", `incidents/${uuid}/acknowledgement`, `incidents/${uuid}/assignment`, `incidents/${uuid}/notes`, `incidents/${uuid}/escalation`, `incidents/${uuid}/status`, `incidents/${uuid}/resolution`,
  `backups/${uuid}/verification`, "backup-runs", `backups/${uuid}/artifact-verification`, `backups/${uuid}/restore-requests`, `restore-requests/${uuid}/approval`, `restore-requests/${uuid}/execution`,

@@ -624,6 +624,9 @@ BACKUP_READER_PW=$(hex); BACKUP_RESTORE_PW=$(hex)
 printf '%s' "$BACKUP_READER_PW" > "$OUT/reliability-core/backup/backup-reader-password"
 printf '%s' "$BACKUP_RESTORE_PW" > "$OUT/reliability-core/backup/backup-restore-password"
 head -c32 /dev/urandom | base64 -w0 > "$OUT/reliability-core/backup/$FACILITY.synthetic-backup-1"
+# The failover set's control interface (compose.ha.yaml): the database nodes check this password, reliability-core presents it.
+FAILOVER_API_PW=$(hex)
+printf '%s' "$FAILOVER_API_PW" > "$OUT/db/failover-api-password"; printf '%s' "$FAILOVER_API_PW" > "$OUT/reliability-core/backup/failover-api-password"
 # Backups run without a person for the one synthetic facility (AutoBackup): "cell facility key-reference".
 printf '%s %s synthetic-backup-1\n' "$CELL" "$FACILITY" > "$OUT/reliability-core/backup/auto-scopes"
 printf 'medicuria_backup_reader %s\nmedicuria_backup_restore %s\n' "$BACKUP_READER_PW" "$BACKUP_RESTORE_PW" > "$OUT/db/backup_roles"

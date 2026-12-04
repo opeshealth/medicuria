@@ -38,3 +38,7 @@ medicuria:
     backup:
       archive-dir: ${MEDICURIA_RELIABILITY_BACKUP_ARCHIVE_DIR:}
       secrets-dir: ${MEDICURIA_RELIABILITY_BACKUP_SECRETS_DIR:}
+    # Database failover set. Comma-separated control addresses of its nodes (Patroni REST); empty means the deployment has no such set.
+    # The password for changing its configuration is the secret file failover-api-password in backup.secrets-dir.
+    failover:
+      api-urls: ${MEDICURIA_RELIABILITY_FAILOVER_API_URLS:}

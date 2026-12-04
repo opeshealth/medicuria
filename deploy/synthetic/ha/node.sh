@@ -5,6 +5,8 @@
 set -eu
 PW=$(cat /run/medicuria/postgres_password)
 REPL=$(printf '%s:replication' "$PW" | sha256sum | cut -c1-48)
+# Reading the state needs no login; changing the configuration or forcing a switch needs this password (held by reliability-core only).
+API=$(cat /run/medicuria/failover-api-password)
 umask 077
 cat > /tmp/patroni.yml <<EOF
 scope: medicuria
@@ -12,6 +14,7 @@ name: $NODE
 restapi:
   listen: 0.0.0.0:8008
   connect_address: $NODE:8008
+  authentication: { username: medicuria, password: "$API" }
 etcd3:
   hosts: pg-witness:2379
 bootstrap:

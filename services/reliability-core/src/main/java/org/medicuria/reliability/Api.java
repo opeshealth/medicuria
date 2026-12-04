@@ -28,6 +28,8 @@ public class Api {
  // ---- facility settings
  @GetMapping("/facility-settings") public ResponseEntity<Map<String,Object>> settingsView(@AuthenticationPrincipal Jwt j){return ok(settings.view(actor(j)));}
  @PostMapping("/facility-settings/{settingKey}") public ResponseEntity<Object> settingsChange(@PathVariable String settingKey,@RequestHeader(value=K,required=false)String k,@RequestBody FacilitySettings.Change b,@AuthenticationPrincipal Jwt j){return out(settings.change(actor(j),key(k),settingKey,req(b)));}
+ @org.springframework.beans.factory.annotation.Autowired private FailoverService failover;
+ @GetMapping("/failover") public ResponseEntity<Map<String,Object>> failoverStatus(@AuthenticationPrincipal Jwt j){return ok(failover.status(actor(j)));}
  // ---- backup/recovery objectives and posture
  @GetMapping("/backup-policies") public ResponseEntity<Map<String,Object>> policyList(@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(policies.list(actor(j),page,size));}
  @PostMapping("/backup-policies") public ResponseEntity<Object> policyCreate(@RequestHeader(value=K,required=false)String k,@RequestBody PolicyService.PolicyRequest b,@AuthenticationPrincipal Jwt j){return out(policies.create(actor(j),key(k),req(b)));}

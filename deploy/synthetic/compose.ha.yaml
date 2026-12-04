@@ -66,6 +66,11 @@ services:
       pg-a: { condition: service_healthy }
       pg-b: { condition: service_healthy }
 
+  # Failover status on the Health screen, and the hospital's failover settings applied to the set (FailoverService).
+  reliability-core:
+    environment:
+      MEDICURIA_RELIABILITY_FAILOVER_API_URLS: http://pg-a:8008,http://pg-b:8008
+
 volumes:
   pg-witness-data: {}
   pg-a-data: {}

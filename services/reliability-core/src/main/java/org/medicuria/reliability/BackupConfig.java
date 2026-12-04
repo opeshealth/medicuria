@@ -89,6 +89,8 @@ public class BackupConfig {
   try{String p=new String(secret(ref),StandardCharsets.UTF_8).strip();if(p.isEmpty())throw new Violation("backup_credentials_unavailable");return p;}
   catch(Violation v){throw new Violation("backup_credentials_unavailable");}
  }
+ /** A secret the service presents to another component of the deployment (never a database login). */
+ String apiSecret(String ref){return password(ref);}
  Connection reader(Target t)throws SQLException{return DriverManager.getConnection(t.jdbcUrl(),t.readerUser(),password(t.readerSecretRef()));}
  Connection restorer(Target t)throws SQLException{
   if(t.restoreJdbcUrl()==null||t.restoreJdbcUrl().isBlank())throw new Violation("restore_target_unavailable");
