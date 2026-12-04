@@ -21,7 +21,11 @@ public class BackupService {
 
  static final String BK="SELECT id,kind,snapshot_id,database_ref,started_at,finished_at,wal_start,wal_end,object_refs,size_bytes,digest,key_ref,retention_until,status,recorded_by,verified_by,version,created_at FROM medicuria_reliability.backups";
  public Reply record(Actor a,UUID cmd,BackupRequest r){
-  a.require(Perm.BACKUP_RECORD);ObservabilityService.req(r);
+  a.require(Perm.BACKUP_RECORD);return recordIn(a,cmd,r);
+ }
+ /** Catalogue entry for a backup this service took itself (the caller has checked its own permission). */
+ Reply recordIn(Actor a,UUID cmd,BackupRequest r){
+  ObservabilityService.req(r);
   if(!Set.of("FULL","INCREMENTAL","WAL_ARCHIVE").contains(r.kind())||r.snapshotId()==null||r.snapshotId().isBlank()||r.databaseRef()==null||r.databaseRef().isBlank()||r.startedAt()==null||r.finishedAt()==null||
      r.finishedAt().isBefore(r.startedAt())||r.walStart()<0||r.walEnd()<r.walStart()||r.sizeBytes()<=0||r.digest()==null||!r.digest().matches("[0-9a-f]{64}")||r.keyRef()==null||r.keyRef().isBlank()||
      r.retentionUntil()==null||!r.retentionUntil().isAfter(r.finishedAt())||(r.objectRefs()!=null&&r.objectRefs().size()>100))throw new Violation("invalid_backup");

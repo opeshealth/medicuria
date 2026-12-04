@@ -32,3 +32,9 @@ medicuria:
     issuer: ${MEDICURIA_RELIABILITY_OIDC_ISSUER}
     audience: ${MEDICURIA_RELIABILITY_OIDC_AUDIENCE}
     db-runtime-role: ${MEDICURIA_RELIABILITY_DB_RUNTIME_ROLE:medicuria_reliability_runtime}
+    # Logical backups. Every service database or schema to back up is one entry of "targets" (name, schema, jdbc-url, reader-user,
+    # reader-secret-ref, migrations-dir, restore-jdbc-url, restore-user, restore-secret-ref), set per deployment; none is fixed here.
+    # Passwords and the per-facility AES-256 keys (<facility id>.<key reference>, base64) are files in secrets-dir. Missing values fail closed.
+    backup:
+      archive-dir: ${MEDICURIA_RELIABILITY_BACKUP_ARCHIVE_DIR:}
+      secrets-dir: ${MEDICURIA_RELIABILITY_BACKUP_SECRETS_DIR:}

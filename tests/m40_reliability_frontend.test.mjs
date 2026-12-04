@@ -44,7 +44,7 @@ test("every translation key used by a component exists, including the dynamic fa
   step: ["FENCE", "RESTORE_DB", "RECONCILE_OBJECTS", "RECOVER_AUDIT", "RECONCILE_EFFECTS", "BEGIN_VALIDATION"],
   scenario: ["DATABASE_FAILURE", "APPLICATION_FAILURE", "INFRASTRUCTURE_LOSS", "CONNECTIVITY_INTERRUPTION", "ISOLATED_CELL_FAILURE"],
   item: ["SMOKE_TESTS", "IDENTITY_CONTINUITY", "CLINICAL_RECONCILIATION", "FINANCIAL_RECONCILIATION", "AUDIT_CONTINUITY", "EGRESS_STATE"],
-  level: ["DEBUG", "INFO", "WARN", "ERROR"], source: ["EXERCISE", "REAL"]
+  level: ["DEBUG", "INFO", "WARN", "ERROR"], source: ["EXERCISE", "REAL"], rr: ["REQUESTED", "APPROVED", "COMPLETED", "FAILED"]
  };
  for (const [g, vals] of Object.entries(families)) for (const v of vals) assert.ok(keys.has(`enum.${g}.${v}`), `${g}.${v}`);
 });
@@ -164,4 +164,19 @@ test("posture and policy screens: proxy allow-list entries, route, confirmations
  for (const c of ["NO_ACTIVE_POLICY", "BACKUP_NONE", "BACKUP_STALE", "DRILL_NONE", "DRILL_STALE", "RTO_BREACHED", "RPO_BREACHED", "RPO_UNKNOWN"]) assert.ok(`enum.cond.${c}` in i18n.dictionaries.en, c);
  for (const c of ["invalid_policy", "invalid_evaluation"]) assert.notEqual(i18n.errorKey(c), "err.generic", c);
  assert.equal(i18n.enumLabel("fr", "posture", "UNKNOWN"), "Inconnue");
+});
+
+test("logical backup runs and the two-person restore are reachable only through their own routes, with EN/FR wording", () => {
+ const U = "0f6b2c3e-1a2b-4c3d-8e4f-5a6b7c8d9e01";
+ for (const p of ["backup-schedule", "restore-requests"]) assert.ok(policy.isAllowed("GET", p), p);
+ for (const p of ["backup-runs", `backups/${U}/artifact-verification`, `backups/${U}/restore-requests`, `restore-requests/${U}/approval`, `restore-requests/${U}/execution`]) assert.ok(policy.isAllowed("POST", p), p);
+ assert.ok(!policy.isAllowed("GET", "backup-runs") && !policy.isAllowed("POST", "backup-schedule") && !policy.isAllowed("POST", "restore-requests/not-a-uuid/execution"));
+ for (const c of ["backup_key_unavailable", "backup_tampered", "backup_target_unknown", "restore_target_not_empty", "restore_role_not_restricted", "invalid_restore_request"]) {
+  assert.notEqual(i18n.errorKey(c), "err.generic", c);
+  assert.notEqual(i18n.dictionaries.fr[`err.${c}`], i18n.dictionaries.en[`err.${c}`], c);
+ }
+ const java = readFileSync(join(javaDir, "LogicalBackupService.java"), "utf8");
+ for (const c of ["backup_tampered", "restore_role_not_restricted", "restore_target_not_empty", "approver_must_be_independent"]) assert.ok(java.includes(`"${c}"`), c);
+ const ui = readFileSync(join(compDir, "BackupRuns.tsx"), "utf8");
+ for (const p of ["backup-runs", "artifact-verification", "restore-requests", "approval", "execution", "backup-schedule"]) assert.ok(ui.includes(p), p);
 });

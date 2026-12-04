@@ -2143,6 +2143,13 @@
    "count": 2,
    "category": "protocol_constant",
    "reason": "International Normalised Ratio (TP/INR) clotting test label, not the Indian rupee"
+  },
+  {
+   "file": "apps/web/lib/app-shell/role-dashboard.mjs",
+   "kind": "phone",
+   "text": "+86400000",
+   "category": "protocol_constant",
+   "reason": "Milliseconds in one day, used to compute the end of the local day for the theatre-today card; not a phone number"
   }
  ]
 }

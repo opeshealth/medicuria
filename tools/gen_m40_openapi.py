@@ -12,7 +12,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "services/reliability-core/src/main/java/org/medicuria/reliability"
 api = (SRC / "Api.java").read_text(encoding="utf-8")
-services = {n: (SRC / f"{n}.java").read_text(encoding="utf-8") for n in ("ObservabilityService", "IncidentService", "BackupService", "RecoveryService", "PolicyService", "PostureService", "FacilitySettings")}
+services = {n: (SRC / f"{n}.java").read_text(encoding="utf-8") for n in ("ObservabilityService", "IncidentService", "BackupService", "RecoveryService", "PolicyService", "PostureService", "FacilitySettings", "LogicalBackupService")}
 perm_src = (SRC / "domain/Domain.java").read_text(encoding="utf-8")
 
 PERM_CONST = dict(re.findall(r'\b([A-Z_]+)="(m40:[a-z_]+)"', perm_src))
@@ -65,7 +65,7 @@ perm_by_method = {}
 for sname, body in services.items():
     for m in re.finditer(r"public (?:Reply|Map<String,Object>|List<Map<String,Object>>) (\w+)\(([^)]*)\)\{\s*a\.require\(Perm\.([A-Z_]+)\);", body):
         perm_by_method[(sname, m.group(1))] = PERM_CONST[m.group(3)]
-FIELD_TO_SERVICE = {"obs": "ObservabilityService", "incidents": "IncidentService", "backups": "BackupService", "recoveries": "RecoveryService", "policies": "PolicyService", "posture": "PostureService", "settings": "FacilitySettings"}
+FIELD_TO_SERVICE = {"obs": "ObservabilityService", "incidents": "IncidentService", "backups": "BackupService", "recoveries": "RecoveryService", "policies": "PolicyService", "posture": "PostureService", "settings": "FacilitySettings", "logical": "LogicalBackupService"}
 
 paths = {}
 op_ids = set()
@@ -125,6 +125,8 @@ doc = {
             "reopening is scoped to named services and approved by someone who neither planned nor authorized the recovery. RPO/RTO rows exist only for recoveries that actually reopened and are labelled EXERCISE or REAL. "
             "RECOVERY POINT: rpoSeconds is outageStartedAt (the disruption, or the drill reference time) minus lastRecoveredTransactionAt, the commit time evidenced in the RESTORE_DB step, rounded up; targetTime is only the request and is never used. "
             "rpoSeconds and rpoBreached are null (unknown, never a pass) when no transaction was evidenced or the evidence is dated after the disruption; the posture then needs attention and raises RPO_UNKNOWN. "
+            "LOGICAL BACKUP: POST /backup-runs takes an AES-256-GCM encrypted backup of one configured target (every service schema is a configured target) with the facility key from the secret store; a missing key or credential refuses it. "
+            "Artifact verification recomputes digest, decryption and table checksums. A restore is requested by one person (m40:restore_request), approved by a different person (m40:restore_approve) and then executed once into an empty database by a restricted owner role (no superuser, no BYPASSRLS); FORCE RLS is confirmed before commit. "
             "IDEMPOTENCY: every POST needs Idempotency-Key (replays return the stored response); transitions carry expectedVersion (mismatch is 409 stale_version)."),
     },
     "servers": [{"url": "/api/v1/reliability"}], "security": [{"oidc": []}],
@@ -143,7 +145,7 @@ doc = {
         },
         "schemas": {"Error": {"type": "object", "required": ["error", "details"], "properties": {"error": {"type": "string"}, "details": {"type": "array", "items": {"type": "string"}}}}, **schemas},
     },
-    "x-permissions": {"vocabulary": perms, "checker": sorted(PERM_CONST[c] for c in ("BACKUP_VERIFY", "INCIDENT_VERIFY", "RECOVERY_AUTHORIZE", "RECOVERY_VALIDATE", "REOPEN_APPROVE"))},
+    "x-permissions": {"vocabulary": perms, "checker": sorted(PERM_CONST[c] for c in ("BACKUP_VERIFY", "INCIDENT_VERIFY", "RECOVERY_AUTHORIZE", "RECOVERY_VALIDATE", "REOPEN_APPROVE", "RESTORE_APPROVE"))},
 }
 out = ROOT / "contracts/openapi/medicuria-m40-reliability-v1.yaml"
 out.write_text(yaml.safe_dump(doc, sort_keys=False, allow_unicode=True, width=140), encoding="utf-8")
