@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // SYNTHETIC-DATA ONLY. Drives real Chrome through the login page against deploy/synthetic (compose.yaml + compose.e2e.yaml): every demo card signs in through the
 // real OIDC flow as its own persona, lands on that role's home and is refused outside its grants.
-// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, MEDICURIA_SYNTHETIC_WEB_PORT (13443), MEDICURIA_SYNTHETIC_OIDC_PORT (13444), COMPOSE_PROJECT_NAME, E2E_OUT.
+// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, MEDICURIA_SYNTHETIC_WEB_HOST (web-synthetic.test), MEDICURIA_SYNTHETIC_WEB_PORT (13443), MEDICURIA_SYNTHETIC_OIDC_PORT (13444), COMPOSE_PROJECT_NAME, E2E_OUT.
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -10,7 +10,8 @@ const { revealAccount } = require("../deploy/synthetic/e2e/reveal-account.cjs");
 
 const WEB_PORT = process.env.MEDICURIA_SYNTHETIC_WEB_PORT || "13443";
 const OIDC_PORT = process.env.MEDICURIA_SYNTHETIC_OIDC_PORT || "13444";
-const WEB = `https://web-synthetic.test:${WEB_PORT}`;
+const WEB_HOST = process.env.MEDICURIA_SYNTHETIC_WEB_HOST || "web-synthetic.test";
+const WEB = `https://${WEB_HOST}:${WEB_PORT}`;
 const OUT = process.env.E2E_OUT || path.join(process.cwd(), "e2e-synthetic-results");
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -29,7 +30,7 @@ const check = (name, ok, detail = "") => { console.log(`${ok ? "PASS" : "FAIL"} 
 
 (async () => {
   const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH,
-    args: [`--host-resolver-rules=MAP web-synthetic.test 127.0.0.1:${WEB_PORT}, MAP oidc-synthetic.test 127.0.0.1:${OIDC_PORT}`, "--no-sandbox"] });
+    args: [`--host-resolver-rules=MAP ${WEB_HOST} 127.0.0.1:${WEB_PORT}, MAP oidc-synthetic.test 127.0.0.1:${OIDC_PORT}`, "--no-sandbox"] });
 
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage();
