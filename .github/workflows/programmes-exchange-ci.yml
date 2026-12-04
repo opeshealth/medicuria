@@ -17,6 +17,7 @@ on:
       - 'tests/test_health_programmes_register.py'
       - 'tools/gen_programmes_openapi.py'
       - 'tools/verify_health_programmes.py'
+      - 'tools/pg_required/programmes-core.txt'
       - '.github/workflows/programmes-exchange-ci.yml'
   pull_request:
     paths:
@@ -65,12 +66,14 @@ jobs:
           MEDICURIA_PROGRAMMES_TEST_ADMIN_USER: postgres
           MEDICURIA_PROGRAMMES_TEST_ADMIN_PASSWORD: programmes-ci-admin
         run: mvn -B -ntp verify
+      - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
+        run: python3 tools/assert_surefire_ran.py services/programmes-core/target/surefire-reports --required tools/pg_required/programmes-core.txt --allow tools/pg_skip_allowlist.txt
       - name: Surefire summary
         if: always()
         run: grep -h "Tests run" services/programmes-core/target/surefire-reports/*.txt || true
       - name: State what this run is not
         if: always()
-        run: echo "Synthetic data and an in-test OHN peer only. No real OHN endpoint was called and gates G1 to G8 stay open."
+        run: echo "Synthetic data, an in-test OHN peer and local UHC adapter stubs only. No real OHN, payer, registry or authority endpoint was called and gates G1 to G8 stay open."
   contract-and-web:
     name: Contract parity, programme register and web tests (Node 26)
     runs-on: ubuntu-latest

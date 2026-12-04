@@ -145,3 +145,20 @@ Kept by Medicuria, for OHN to correct in its OpenAPI file: the envelope names ar
 12. Confirm that `/health-ids/resolve`, `/mpi/match` and `/patients` accept the `health_exchange_sender` facility token, or name the role and purpose they need.
 
 Destination profile `disabled` is the first choice on X-F-P01 and can never be activated. With no active connection Medicuria reports `not configured`, local work continues and messages wait.
+
+## 8. UHC adapters (payer, CSU registry, enrolment authority, tariffs)
+
+The specification names the pages (UHC-F-P02 to P05) and their fields but no wire format for a payer or the CSU registry, and OHN-30 and OHN-51 are not used by this foundation (section 1). Medicuria therefore defines one small HTTPS contract that a payer, the registry or the authority serves directly or through a gateway. It is configured per hospital in `uhc_adapters` (one person drafts, a second activates; REAL mode needs gate evidence and the deployment authorisation) and behind the facility settings `uhc_registry_adapter`, `uhc_authority_adapter`, `uhc_eligibility_adapter` and `uhc_tariff_adapter`, all 0 at installation.
+
+Transport: the same guarded client as OHN (HTTPS only, no redirect, 1 MiB answer limit, loopback and link-local refused, private networks only when approved). Authentication is OAuth client credentials (`grant_type=client_credentials`, Basic client authentication, optional `scope`) or mTLS with a PKCS#12 certificate from the secret store (`<facility>.<certificateRef>` and `<certificateRef>-pass`); both can be combined. Every request carries `Idempotency-Key: <command id>`; a repeated command is answered from the record and is not sent again. Time limit per adapter, 1 to 60 seconds.
+
+| Adapter | Request | Answer Medicuria accepts |
+|---|---|---|
+| ELIGIBILITY (UHC-F-P04) | `POST /eligibility-inquiries` `{inquiry_ref, scheme_ref, member_ref, provider_ref, encounter_ref, service_codes[], service_date, policy_version?}` | `{inquiry_ref (same), member_ref (same), decision: covered/partial/not_covered, expiry (future date or date-time), package_version, service_line_restrictions[] (required when partial), reason_codes[]?, decision_ref?}` |
+| REGISTRY (UHC-F-P02) | `POST /beneficiary-searches` `{query_ref, scheme_ref, issuer, identifier, service_date}` | `{matches: [{member_ref, scheme_ref, status: active/inactive/suspended, assurance: exact/probable, valid_from, valid_to?}]}` at most 20 |
+| AUTHORITY (UHC-F-P03) | `GET /applications/{Medicuria request id}` | `{application_ref (same), status: pending/approved/declined, decision_ref (required unless pending), membership_ref? (approved only), reason_codes[]?}` |
+| TARIFF (UHC-F-P05) | `POST /tariff-lookups` `{lookup_ref, service_codes[], service_date, package_code?}` | `{tariff_version, currency (ISO 4217), lines: [{service_code (one asked for), package_code, amount_minor (integer), covered}]}` |
+
+Anything else (a timeout, a refusal, a token failure, an unreadable or out-of-contract answer) is recorded as `UNKNOWN` with a short code. `UNKNOWN` and `UNCONFIGURED` are never shown as "not covered", nothing is enrolled, and care continues. The local patient id and the registry identifier are not kept in the answer record; an answer is kept as a dated reference (`current` until the payer's expiry or the adapter's reference minutes) and never decides anything: the reviewer still records an enrolment decision with the authority reference, and an approval against a `declined` authority answer is refused. Without a tariff adapter, UHC-F-P05 uses only tariffs the hospital copied from the payer's publication and a second person approved (`uhc_tariffs`, shipped empty); with neither there is no price.
+
+UHC-F-P08 (consumption, release, reversal): section 11 defines no dataset for it, so the page stays closed and nothing is sent. A dataset would have to be agreed and added to section 11 first.

@@ -4692,5 +4692,93 @@
   "web": {
    "read": ""
   }
+ },
+ {
+  "key": "programmes.uhc_registry_adapter",
+  "module": "PROGRAMMES",
+  "labelEn": "CSU national registry lookup (0 off, 1 on)",
+  "labelFr": "Recherche au registre national CSU (0 désactivé, 1 activé)",
+  "type": "integer",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "programmes-core",
+  "readApi": "GET /api/v1/programmes/facility-settings",
+  "writeApi": "POST /api/v1/programmes/facility-settings/{settingKey}",
+  "screenId": "UHC-F-P02",
+  "permission": "programmes:settings:manage",
+  "effect": "immediate",
+  "basis": "Off by default by product decision: the payer, registry or authority decides; the hospital turns the lookup on only after a second person activates its HTTPS adapter.",
+  "state": "working",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "programmes.uhc_authority_adapter",
+  "module": "PROGRAMMES",
+  "labelEn": "Enrolment authority decision lookup (0 off, 1 on)",
+  "labelFr": "Consultation des décisions de l'autorité d'adhésion (0 désactivé, 1 activé)",
+  "type": "integer",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "programmes-core",
+  "readApi": "GET /api/v1/programmes/facility-settings",
+  "writeApi": "POST /api/v1/programmes/facility-settings/{settingKey}",
+  "screenId": "UHC-F-P03",
+  "permission": "programmes:settings:manage",
+  "effect": "immediate",
+  "basis": "Off by default by product decision: the payer, registry or authority decides; the hospital turns the lookup on only after a second person activates its HTTPS adapter.",
+  "state": "working",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "programmes.uhc_eligibility_adapter",
+  "module": "PROGRAMMES",
+  "labelEn": "Payer eligibility check (0 off, 1 on)",
+  "labelFr": "Vérification de l'éligibilité auprès du payeur (0 désactivé, 1 activé)",
+  "type": "integer",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "programmes-core",
+  "readApi": "GET /api/v1/programmes/facility-settings",
+  "writeApi": "POST /api/v1/programmes/facility-settings/{settingKey}",
+  "screenId": "UHC-F-P04",
+  "permission": "programmes:settings:manage",
+  "effect": "immediate",
+  "basis": "Off by default by product decision: the payer, registry or authority decides; the hospital turns the lookup on only after a second person activates its HTTPS adapter.",
+  "state": "working",
+  "web": {
+   "read": ""
+  }
+ },
+ {
+  "key": "programmes.uhc_tariff_adapter",
+  "module": "PROGRAMMES",
+  "labelEn": "Payer package and tariff lookup (0 off, 1 on)",
+  "labelFr": "Consultation des forfaits et tarifs du payeur (0 désactivé, 1 activé)",
+  "type": "integer",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "programmes-core",
+  "readApi": "GET /api/v1/programmes/facility-settings",
+  "writeApi": "POST /api/v1/programmes/facility-settings/{settingKey}",
+  "screenId": "UHC-F-P05",
+  "permission": "programmes:settings:manage",
+  "effect": "immediate",
+  "basis": "Off by default by product decision: the payer, registry or authority decides; the hospital turns the lookup on only after a second person activates its HTTPS adapter.",
+  "state": "working",
+  "web": {
+   "read": ""
+  }
  }
 ]

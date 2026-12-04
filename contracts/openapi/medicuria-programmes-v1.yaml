@@ -3197,6 +3197,598 @@ paths:
               schema:
                 type: object
                 additionalProperties: true
+  /uhc/adapters:
+    get:
+      operationId: uhcAdapters
+      summary: Uhc adapters
+      description: Requires programmes:connection:read.
+      x-permission:
+      - programmes:connection:read
+      parameters: []
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: uhcAdapterDraft
+      summary: Uhc adapter draft
+      description: Requires programmes:connection:command.
+      x-permission:
+      - programmes:connection:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdapterRequest'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /uhc/adapters/{id}/decision:
+    post:
+      operationId: uhcAdapterDecision
+      summary: Uhc adapter decision
+      description: Requires programmes:connection:approve.
+      x-permission:
+      - programmes:connection:approve
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Decision'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /uhc/adapters/{id}/stop:
+    post:
+      operationId: uhcAdapterStop
+      summary: Uhc adapter stop
+      description: Requires programmes:connection:command.
+      x-permission:
+      - programmes:connection:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Decision'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /uhc/answers:
+    get:
+      operationId: uhcAnswers
+      summary: Uhc answers
+      description: Requires programmes:coverage:read.
+      x-permission:
+      - programmes:coverage:read
+      parameters:
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: subject
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /uhc/eligibility/check:
+    post:
+      operationId: uhcEligibility
+      summary: Uhc eligibility
+      description: Requires programmes:coverage:command.
+      x-permission:
+      - programmes:coverage:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EligibilityCheck'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /uhc/registry/search:
+    post:
+      operationId: uhcRegistry
+      summary: Uhc registry
+      description: Requires programmes:coverage:command.
+      x-permission:
+      - programmes:coverage:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistrySearch'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /uhc/authority/check:
+    post:
+      operationId: uhcAuthority
+      summary: Uhc authority
+      description: Requires programmes:coverage:command.
+      x-permission:
+      - programmes:coverage:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthorityCheck'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /uhc/tariffs/lookup:
+    post:
+      operationId: uhcTariffLookup
+      summary: Uhc tariff lookup
+      description: Requires programmes:coverage:command.
+      x-permission:
+      - programmes:coverage:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TariffLookup'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /uhc/tariffs:
+    get:
+      operationId: uhcTariffs
+      summary: Uhc tariffs
+      description: Requires programmes:finance:read.
+      x-permission:
+      - programmes:finance:read
+      parameters:
+      - name: source
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: uhcTariffDraft
+      summary: Uhc tariff draft
+      description: Requires programmes:finance:command.
+      x-permission:
+      - programmes:finance:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TariffRequest'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /uhc/tariffs/{id}/decision:
+    post:
+      operationId: uhcTariffDecision
+      summary: Uhc tariff decision
+      description: Requires programmes:finance:approve.
+      x-permission:
+      - programmes:finance:approve
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Decision'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /uhc/tariffs/{id}/retire:
+    post:
+      operationId: uhcTariffRetire
+      summary: Uhc tariff retire
+      description: Requires programmes:finance:command.
+      x-permission:
+      - programmes:finance:command
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Decision'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /uhc/consumption:
+    get:
+      operationId: uhcConsumption
+      summary: Uhc consumption
+      description: Requires programmes:coverage:read.
+      x-permission:
+      - programmes:coverage:read
+      parameters: []
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id001
+        '403':
+          description: permission_denied or second_person_required
+          content: *id001
+        '404':
+          description: absent or outside the facility
+          content: *id001
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id001
+        '422':
+          description: refused value
+          content: *id001
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
   /fin/remittances:
     get:
       operationId: finRemittances
@@ -4361,6 +4953,138 @@ components:
           type: integer
         approve:
           type: boolean
+        reason:
+          type: string
+    AdapterRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+        sourceRef:
+          type: string
+        mode:
+          type: string
+        gateEvidenceRef:
+          type: string
+        baseUrl:
+          type: string
+        authMode:
+          type: string
+        tokenUrl:
+          type: string
+        clientRef:
+          type: string
+        secretRef:
+          type: string
+        tokenScope:
+          type: string
+        certificateRef:
+          type: string
+        privateNetworkApproved:
+          type: boolean
+        timeoutMs:
+          type: integer
+        referenceMinutes:
+          type: integer
+        reason:
+          type: string
+    EligibilityCheck:
+      type: object
+      additionalProperties: false
+      properties:
+        payerRef:
+          type: string
+        patientRef:
+          type: string
+          format: uuid
+        encounterRef:
+          type: string
+        schemeRef:
+          type: string
+        memberRef:
+          type: string
+        providerRef:
+          type: string
+        serviceCodes:
+          type: array
+          items:
+            type: string
+        serviceDate:
+          type: string
+          format: date
+        policyVersion:
+          type: string
+    RegistrySearch:
+      type: object
+      additionalProperties: false
+      properties:
+        registryRef:
+          type: string
+        patientRef:
+          type: string
+          format: uuid
+        schemeRef:
+          type: string
+        issuer:
+          type: string
+        identifier:
+          type: string
+        serviceDate:
+          type: string
+          format: date
+    AuthorityCheck:
+      type: object
+      additionalProperties: false
+      properties:
+        authorityRef:
+          type: string
+        applicationId:
+          type: string
+          format: uuid
+    TariffLookup:
+      type: object
+      additionalProperties: false
+      properties:
+        payerRef:
+          type: string
+        serviceCodes:
+          type: array
+          items:
+            type: string
+        serviceDate:
+          type: string
+          format: date
+        packageCode:
+          type: string
+    TariffRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        sourceRef:
+          type: string
+        packageCode:
+          type: string
+        serviceCode:
+          type: string
+        labelEn:
+          type: string
+        labelFr:
+          type: string
+        currency:
+          type: string
+        amountMinor:
+          type: integer
+        covered:
+          type: boolean
+        effectiveFrom:
+          type: string
+          format: date
+        effectiveTo:
+          type: string
+          format: date
+        publicationRef:
+          type: string
         reason:
           type: string
 x-permissions:

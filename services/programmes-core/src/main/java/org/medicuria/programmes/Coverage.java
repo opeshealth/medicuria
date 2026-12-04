@@ -39,6 +39,7 @@ public class Coverage {
    var l=db.rows("SELECT * FROM "+S+"applications WHERE (?::text IS NULL OR kind=?) AND (?::uuid IS NULL OR patient_ref=?) AND (?::text IS NULL OR status=?) ORDER BY created_at DESC LIMIT 200",
     kind,kind,patient,patient,status,status);
    for(var r:l)r.put("history",db.rows("SELECT action,status,reason,reference,actor_id,recorded_at FROM "+S+"application_events WHERE application_id=? ORDER BY seq",r.get("id")));
+   for(var r:l)r.put("authorityAnswer",UhcAdapters.authorityAnswer(db,(UUID)r.get("id")));
    return m("items",l);
   });
  }
@@ -99,6 +100,8 @@ public class Coverage {
    if(a.id().equals(r.get("createdBy")))throw new Violation("second_person_required");
    if("GRIEVANCE".equals(r.get("kind"))&&!a.id().equals(r.get("reviewer")))throw new Violation("independent_reviewer_required");
    if(yes&&!"GRIEVANCE".equals(r.get("kind"))&&ref==null)throw new Violation("approval_reference_required");
+   // An answer read from the authority through its adapter (UhcAdapters.checkAuthority) cannot be overruled here: a declined request is not approved locally.
+   if(yes&&"DECLINED".equals(UhcAdapters.authorityAnswer(db,id)))throw new Violation("authority_answer_conflict");
    String to=yes?"APPROVED":"REJECTED";
    db.jdbc.update("UPDATE "+S+"applications SET status=?,authority_ref=?,decision_reason=?,decided_by=?,decided_at=clock_timestamp(),updated_at=clock_timestamp(),version=version+1 WHERE id=?",to,ref,why,a.id(),id);
    event(a,id,to,to,why,ref);
