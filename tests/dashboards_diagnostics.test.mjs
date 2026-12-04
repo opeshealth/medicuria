@@ -1,0 +1,238 @@
+// Diagnostics role homes (pharmacist M13, laboratory M11, imaging M12, blood bank M15): data rules, BFF allow-lists, EN/FR rendering and style rules.
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync,existsSync} from "node:fs";
+import path from "node:path";
+import {createRequire} from "node:module";
+import {fileURLToPath,pathToFileURL} from "node:url";
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
+const appRequire=createRequire(path.join(root,"apps/web/package.json"));
+const React=appRequire("react"),{renderToStaticMarkup}=appRequire("react-dom/server"),ts=appRequire("typescript");
+const diag=await import(pathToFileURL(path.join(root,"apps/web/lib/dashboards/diagnostics.mjs")).href);
+const dash=await import(pathToFileURL(path.join(root,"apps/web/lib/app-shell/role-dashboard.mjs")).href);
+const {DEMO_ROLES}=await import(pathToFileURL(path.join(root,"apps/web/lib/demo-login.mjs")).href);
+const catalog=JSON.parse(readFileSync(path.join(root,"apps/web/lib/app-shell/catalog.json"),"utf8"));
+const routes=new Map(catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens)).map(s=>[s.id,s.route]));
+const cache=new Map();
+function load(relative){
+ const file=path.join(root,relative);if(cache.has(file))return cache.get(file).exports;
+ const module={exports:{}};cache.set(file,module);
+ const out=ts.transpileModule(readFileSync(file,"utf8"),{fileName:file,compilerOptions:{esModuleInterop:true,jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const from=createRequire(file);
+ new Function("require","module","exports",out)(name=>{
+  if(name==="react"||name.startsWith("react/"))return appRequire(name);
+  if(name==="next/link")return {__esModule:true,default:({children,...p})=>React.createElement("a",p,children)};
+  if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
+  if(name.endsWith("dashboards/diagnostics.mjs"))return diag;
+  if(name.endsWith("role-dashboard.mjs"))return dash;
+  if(name.startsWith(".")&&!path.extname(name)){const t=path.resolve(path.dirname(file),name);return load(path.relative(root,t+(existsSync(t+".ts")?".ts":".tsx")));}
+  if(name==="lucide-react")return appRequire(name);
+  return from(name);
+ },module,module.exports);return module.exports;
+}
+const NOW=Date.UTC(2026,11,4,12,0,0);
+const ok=(rows,capped=false)=>({phase:rows.length?"ready":"empty",rows,capped});
+
+test("the diagnostics home is chosen by the role's work area, only where the server lets the session open the module",()=>{
+ const open={M11:"check",M12:"check",M13:"available",M15:"available"};
+ assert.equal(diag.diagnosticsRole("M13",open),"pharmacy");assert.equal(diag.diagnosticsRole("M11",open),"laboratory");
+ assert.equal(diag.diagnosticsRole("M12",open),"imaging");assert.equal(diag.diagnosticsRole("M15",open),"bloodbank");
+ for(const s of [undefined,"role","off","setup","unreachable","signin"])assert.equal(diag.diagnosticsRole("M13",{M13:s}),null,String(s));
+ for(const a of [undefined,"","M05","M10","M22","programmes","__proto__","toString"])assert.equal(diag.diagnosticsRole(a,{...open,M05:"available"}),null,String(a));
+ const homes=Object.fromEntries(DEMO_ROLES.filter(r=>!r.portal).map(r=>[r.id,new URL(r.home,"https://x.invalid").searchParams.get("area")]));
+ assert.equal(diag.diagnosticsRole(homes.pharmacist,open),"pharmacy");
+ assert.equal(diag.diagnosticsRole(homes["lab-technician"],open),"laboratory");
+ assert.equal(diag.diagnosticsRole(homes.radiographer,open),"imaging");
+ assert.equal(diag.diagnosticsRole(homes.doctor,open),null,"sibling homes keep their own dashboards");
+});
+
+test("every source is an allow-listed BFF read and every panel opens a canonical screen",()=>{
+ const policy=rel=>load(rel);
+ const lab=policy("apps/web/lib/lab/proxy-policy.ts"),img=policy("apps/web/lib/imaging/proxy-policy.ts"),ph=policy("apps/web/lib/pharmacy/proxy-policy.ts"),m15=policy("apps/web/lib/m15/proxy-policy.ts");
+ const ops=readFileSync(path.join(root,"apps/web/app/api/operations/proxy/[...segments]/route.ts"),"utf8");
+ const check={
+  "/api/lab/proxy/":(r,q)=>lab.policy("GET",r)&&lab.scopedQuery("GET",q)!==null,
+  "/api/imaging/proxy/":(r,q)=>img.policy("GET",r)&&img.scopedQuery("GET",q)!==null,
+  "/api/pharmacy/proxy/":(r,q)=>ph.policy("GET",r)&&ph.scopedQuery("GET",q)!==null,
+  "/api/m15/proxy/":(r,q)=>m15.policy("GET",r)&&m15.scopedQuery("GET",q)!==null,
+  "/api/operations/proxy/":(r,q)=>/^M22\/stores\/reports\/(?:reorder|expiry)$/.test(r)&&ops.includes("reports/(?:reorder|expiry|returns-review|classification-review)")
+   &&ops.includes("const storesLimited=/^M22\\/stores\\/(?:reports\\/(?:reorder|expiry|returns-review)|adjustments)$/;")&&[...q.keys()].every(k=>k==="limit")&&Number(q.get("limit"))<=100,
+ };
+ for(const [role,sources] of Object.entries(diag.SOURCES)){
+  assert.equal(new Set(sources.map(s=>s.id)).size,sources.length,role);
+  for(const s of sources){
+   const url=new URL(s.api,"https://x.invalid"),prefix=Object.keys(check).find(p=>url.pathname.startsWith(p));
+   assert.ok(prefix,s.api);assert.ok(check[prefix](url.pathname.slice(prefix.length),url.searchParams),"allow-listed: "+s.api);
+   assert.ok(routes.has(s.module+"-S01"),s.module);
+  }
+ }
+ for(const [role,targets] of Object.entries(diag.TARGETS))for(const [k,id] of Object.entries(targets))
+  assert.equal(routes.get(id),"/workforce/clinical/"+id,role+"."+k);
+ for(const item of ["pharmacy","laboratory","imaging","bloodbank"])assert.ok(diag.SOURCES[item].length>0);
+});
+
+test("only a successful recognisable list may say nothing is waiting; gate, role and sign-in refusals stay distinct",()=>{
+ const src={id:"x",list:"items",cap:3};
+ assert.deepEqual(diag.readPhase(200,{items:[]},src),{phase:"empty",rows:[],capped:false});
+ assert.deepEqual(diag.readPhase(200,{items:[{a:1},{a:2},{a:3}]},src),{phase:"ready",rows:[{a:1},{a:2},{a:3}],capped:true});
+ assert.deepEqual(diag.readPhase(200,[{a:1}],{id:"y"}),{phase:"ready",rows:[{a:1}],capped:false});
+ for(const body of [null,{},{items:"x"},{items:[1]},[null],"[]"])assert.equal(diag.readPhase(200,body,src).phase,"unavailable",JSON.stringify(body));
+ assert.equal(diag.readPhase(401,null,src).phase,"login");
+ for(const s of [403,404])assert.equal(diag.readPhase(s,null,src).phase,"denied");
+ assert.equal(diag.readPhase(503,{error:"module_not_authorized"},src).phase,"off");
+ for(const s of [0,400,409,500,503])assert.equal(diag.readPhase(s,{error:"lab_unavailable"},src).phase,"unavailable");
+ assert.equal(diag.combinedPhase({a:ok([]),b:{phase:"unavailable"}},["a","b"]),"unavailable");
+ assert.equal(diag.combinedPhase({a:ok([]),b:ok([])},["a","b"]),"empty");
+ assert.equal(diag.combinedPhase({a:ok([{}])},["a","b"]),"loading");
+});
+
+const pharmacyReads=()=>({
+ queue:ok([{orderRef:"o1",priority:"ROUTINE",latestDispenseStatus:null,patientLabel:"Synthetic A",productCode:"P1",quantity:2,unit:"tab"},
+  {orderRef:"o2",priority:"STAT",latestDispenseStatus:"RELEASE_REQUESTED",patientLabel:"Synthetic B",productCode:"P2",quantity:1,unit:"amp"},
+  {orderRef:"o3",priority:"URGENT",latestDispenseStatus:"AUTHORIZED",patientLabel:"Synthetic C",productCode:"P3",quantity:5,unit:"ml"},
+  {orderRef:"o4",priority:"ASAP",latestDispenseStatus:"DENIED",patientLabel:"Synthetic D",productCode:"P4",quantity:1,unit:"tab"}]),
+ exceptions:ok([{exceptionId:"e1",kind:"STOP_REQUESTED",status:"OPEN",openedAt:"2026-12-04T09:00:00Z"},{exceptionId:"e2",kind:"OUTCOME_UNKNOWN",status:"RESOLVED"},
+  {exceptionId:"e3",kind:"STOP_REQUESTED",status:"RESOLVED",stopConfirmationStatus:"PENDING",openedAt:"2026-12-03T09:00:00Z"}]),
+ movements:ok([{movementId:"m1",movementType:"ADJUST_OUT",status:"PROPOSED",quantity:1,locationCode:"PH-1",reasonCode:"BREAKAGE",proposedAt:"2026-12-04T08:00:00Z"},{movementId:"m2",status:"APPROVED"}]),
+ stock:ok([{batchId:"b1",productCode:"P1",batchNo:"L1",expiryDate:"2026-12-03",status:"ACTIVE",onHand:4,available:4,locationCode:"PH-1"},
+  {batchId:"b2",productCode:"P2",batchNo:"L2",expiryDate:"2027-06-01",status:"QUARANTINED",onHand:3,available:3},
+  {batchId:"b3",productCode:"P3",batchNo:"L3",expiryDate:"2027-06-01",status:"ACTIVE",onHand:2,available:0},
+  {batchId:"b4",productCode:"P4",batchNo:"L4",expiryDate:"2026-12-04",status:"ACTIVE",onHand:2,available:2}]),
+ reorder:ok([{itemId:"i1",title:"Gloves",usableAvailable:2,reorderPoint:10},{itemId:"i2",title:"Gauze",usableAvailable:50,reorderPoint:10}]),
+ expiry:ok([{itemId:"i3",title:"Saline",lot:"S1",bin:"B1",expiryDate:"2026-12-20",status:"EXPIRING",daysToExpiry:16}]),
+});
+test("pharmacist: STAT first, stages from the latest dispense, open interventions, register checks and factual stock alerts",()=>{
+ const v=diag.pharmacyView(pharmacyReads(),NOW);
+ assert.deepEqual(v.queue.map(r=>r.orderRef),["o2","o4","o3","o1"]);
+ assert.deepEqual(v.queue.map(r=>r.stage),["release","denied","handover","verify"]);
+ assert.deepEqual(v.stat.map(r=>r.orderRef),["o2","o4"]);
+ assert.deepEqual(v.exceptions.map(e=>e.exceptionId),["e1","e3"],"a resolved stop still waiting for M08 confirmation stays open");
+ assert.deepEqual(v.registerChecks.map(m=>m.movementId),["m1"]);
+ assert.deepEqual(v.expired.map(b=>b.batchId),["b1"],"expiring today is not yet expired");
+ assert.deepEqual(v.blocked.map(b=>b.batchId),["b2"]);assert.deepEqual(v.outOfStock.map(b=>b.batchId),["b3"]);
+ assert.deepEqual(v.lowStock.map(r=>r.itemId),["i1"]);assert.equal(v.nearExpiry.length,1);
+ const items=diag.urgentItems("pharmacy",pharmacyReads(),NOW);
+ assert.deepEqual(items.map(i=>[i.id,i.count]),[["stopRequests",2],["statQueue",2],["expiredStock",1],["releaseDenied",1]]);
+ const failed={...pharmacyReads(),queue:{phase:"unavailable"}};
+ assert.ok(!diag.urgentItems("pharmacy",failed,NOW).some(i=>i.id==="statQueue"),"a failed read never produces an urgent figure");
+ assert.equal(diag.failedReads("pharmacy",failed),1);
+});
+
+const labReads=()=>({
+ critical:ok([{notificationId:"n1",interpretation:"HH",createdAt:"2026-12-04T10:00:00Z",dueAt:"2026-12-04T11:00:00Z",attempts:1,status:"OPEN"},
+  {notificationId:"n2",interpretation:"LL",createdAt:"2026-12-04T11:50:00Z",dueAt:"2026-12-04T12:30:00Z",attempts:0,status:"OPEN",escalatedAt:null}]),
+ bench:ok([{specimenId:"s1",accessionNo:"A-1",priority:"ROUTINE",specimenTypeCode:"BLD"},{specimenId:"s2",accessionNo:"A-2",priority:"STAT",specimenTypeCode:"SER"}]),
+ ...Object.fromEntries(diag.LAB_ORDER_STATUSES.map((s,i)=>["orders-"+s,ok(Array.from({length:i},(_,k)=>({orderId:s+k,priority:k===0?"STAT":"ROUTINE"})),s==="PROCESSED")])),
+});
+test("laboratory: statuses, bench STAT first, overdue critical results; TAT and QC are honestly not connected",()=>{
+ const v=diag.labView(labReads(),NOW);
+ assert.deepEqual(v.bench.map(s=>s.specimenId),["s2","s1"]);
+ assert.deepEqual(v.overdue.map(n=>n.notificationId),["n1"]);
+ assert.deepEqual(v.statuses.map(s=>s.count),[0,1,2,3,4,5]);assert.equal(v.statuses.find(s=>s.status==="PROCESSED").capped,true);
+ assert.equal(v.statuses[1].stat,1);
+ assert.deepEqual(diag.urgentItems("laboratory",labReads(),NOW).map(i=>[i.id,i.count]),[["criticalOverdue",1],["criticalOpen",1],["statBench",1],["recollect",5]]);
+ const t=diag.DIAGNOSTICS_TEXT;
+ assert.match(t.en.laboratory.tatGap,/not configured/);assert.match(t.en.laboratory.qcGap,/not connected/);
+});
+
+const imagingReads=()=>({
+ requests:ok([{requestId:"r1",priority:"ROUTINE",modalityCode:"CT",lifecycleState:"ACQUIRED",accessionNumber:"ACC1",procedureDisplay:"CT head"},
+  {requestId:"r2",priority:"STAT",modalityCode:"XR",lifecycleState:"REQUESTED",accessionNumber:"ACC2",procedureDisplay:"Chest X-ray"},
+  {requestId:"r3",priority:"URGENT",modalityCode:"CT",lifecycleState:"VERIFIED"},
+  {requestId:"r4",priority:"STAT",modalityCode:"US",lifecycleState:"REQUESTED",cancelledAt:"2026-12-04T09:00:00Z"},
+  {requestId:"r5",priority:"STAT",modalityCode:"CT",lifecycleState:"ACQUIRED",accessionNumber:"ACC5",procedureDisplay:"CT chest"}]),
+ acquisition:ok([]),
+ verification:ok([{versionId:"v1",accessionNumber:"ACC9",versionNo:1,kind:"ORIGINAL",criticalFinding:false},{versionId:"v2",accessionNumber:"ACC8",versionNo:2,kind:"AMENDMENT",criticalFinding:true}]),
+});
+test("imaging: open requests by modality and priority, reports to write and verify, critical findings first",()=>{
+ const v=diag.imagingView(imagingReads());
+ assert.deepEqual(v.open.map(r=>r.requestId),["r2","r5","r1"],"cancelled and verified requests are not open work");
+ assert.deepEqual(v.byModality,[{value:"CT",count:2},{value:"XR",count:1}]);
+ assert.deepEqual(v.byPriority.map(x=>x.value),["STAT","ROUTINE"]);
+ assert.deepEqual(v.toReport.map(r=>r.requestId),["r5","r1"]);
+ assert.deepEqual(v.verification.map(r=>r.versionId),["v2","v1"]);assert.deepEqual(v.critical.map(r=>r.versionId),["v2"]);
+ assert.deepEqual(diag.urgentItems("imaging",imagingReads()).map(i=>[i.id,i.count]),[["criticalFindings",1],["statImaging",2]]);
+});
+
+const bloodReads=()=>({
+ "units-AVAILABLE":ok([{unitId:"u1",unitRef:"U-1",groupCode:"O_NEG",state:"AVAILABLE",expiresAt:"2026-12-03T00:00:00Z",expired:true},{unitId:"u2",unitRef:"U-2",groupCode:"A_POS",state:"AVAILABLE",expiresAt:"2026-12-20T00:00:00Z",expired:false}]),
+ "units-RESERVED":ok([{unitId:"u3",unitRef:"U-3",groupCode:"B_POS",state:"RESERVED",expired:false,reservation:{requestRef:"REQ-7",status:"ACTIVE",reactionOpen:false}}]),
+ "units-QUARANTINED":ok([{unitId:"u4",unitRef:"U-4",state:"QUARANTINED",expired:false}]),
+ "units-RECEIVED":ok([]),
+ "units-ISSUED":ok([{unitId:"u5",unitRef:"U-5",state:"ISSUED",reservation:{reactionOpen:true}}]),
+});
+test("blood bank: units by state and expiry, reservations, quarantine, open reactions and expired units held",()=>{
+ const v=diag.bloodView(bloodReads());
+ assert.deepEqual(v.counts.map(c=>c.count),[2,1,1,0,1]);
+ assert.deepEqual(v.expiredHeld.map(u=>u.unitId),["u1"]);assert.deepEqual(v.byGroup,[{value:"A_POS",count:1}],"expired units are not counted as usable");
+ assert.deepEqual(v.reactions.map(u=>u.unitId),["u5"]);assert.deepEqual(v.quarantine.map(u=>u.unitId),["u4"]);
+ assert.deepEqual(diag.urgentItems("bloodbank",bloodReads()).map(i=>i.id),["transfusionReactions","expiredUnits"]);
+ const partial={...bloodReads(),"units-RECEIVED":{phase:"denied"}};
+ assert.ok(!diag.urgentItems("bloodbank",partial).some(i=>i.id==="expiredUnits"),"expired-held count needs every held state read");
+});
+
+const {DiagnosticsView}=load("apps/web/components/dashboards/diagnostics/DiagnosticsDashboard.tsx");
+const view=(role,lang,reads,readAt=NOW)=>renderToStaticMarkup(React.createElement(DiagnosticsView,{role,lang,reads,readAt,refresh(){},now:NOW}));
+test("each home renders real rows, links to canonical screens and its urgent strip in EN and FR",()=>{
+ const cases=[["pharmacy",pharmacyReads(),/Synthetic B/,"M13-S01",/Prescriptions to verify and dispense/,/Prescriptions à valider et à dispenser/],
+  ["laboratory",labReads(),/A-2/,"M11-S08",/Critical results awaiting acknowledgement/,/Résultats critiques à acquitter/],
+  ["imaging",imagingReads(),/CT chest/,"M12-S07",/Reports to verify/,/Comptes rendus à valider/],
+  ["bloodbank",bloodReads(),/REQ-7/,"M15-S03",/Pending crossmatch and requests/,/Compatibilités et demandes en attente/]];
+ for(const [role,reads,row,screen,en,fr] of cases){
+  const html=view(role,"en",reads);
+  assert.match(html,new RegExp('data-diagnostics-home="'+role+'"'));assert.match(html,row);assert.match(html,en);
+  assert.ok(html.includes('href="/workforce/clinical/'+screen+'"'),role+" links "+screen);
+  assert.match(html,/data-urgent-strip/);assert.match(html,/Needs attention now/);
+  assert.doesNotMatch(html,/href="\/workforce\/(?!clinical\/)/,"only canonical screen routes");
+  const f=view(role,"fr",reads);assert.match(f,fr);assert.match(f,/À traiter maintenant/);
+ }
+ const lab=view("laboratory","en",labReads());
+ assert.match(lab,/Turnaround time breaches/);assert.match(lab,/Quality control due/);assert.equal((lab.match(/data-gap/g)||[]).length,2);assert.match(lab,/Not connected/);
+ assert.match(view("pharmacy","en",pharmacyReads()),/controlled-drug register view is not connected/);
+ assert.match(view("bloodbank","fr",bloodReads()),/Non connecté/);
+});
+test("loading, empty, denied, gated and unavailable states are explicit and never shown as zero",()=>{
+ const loading=view("imaging","en",{},null);
+ assert.match(loading,/Loading…/);assert.doesNotMatch(loading,/Nothing waiting|Read at/);
+ const empty=view("imaging","en",{requests:ok([]),acquisition:ok([]),verification:ok([])});
+ assert.match(empty,/Nothing waiting\./);assert.match(empty,/No urgent exceptions in the lists that could be read/);
+ const denied=view("bloodbank","fr",Object.fromEntries(diag.SOURCES.bloodbank.map(s=>[s.id,{phase:"denied"}])));
+ assert.match(denied,/Votre rôle ne permet pas de consulter cette liste/);assert.doesNotMatch(denied,/Rien en attente/);
+ const off=view("laboratory","en",Object.fromEntries(diag.SOURCES.laboratory.map(s=>[s.id,{phase:"off"}])));
+ assert.match(off,/not switched on for this hospital/);assert.match(off,/8 of your work lists could not be read/);
+ assert.doesNotMatch(off,/<p class="tileValue">0<\/p>/);
+ const down=view("pharmacy","en",{...pharmacyReads(),queue:{phase:"unavailable"}});
+ assert.match(down,/1 of your work lists could not be read/);assert.match(down,/Unavailable\. This list could not be read/);
+ assert.match(view("pharmacy","en",{...pharmacyReads(),queue:{phase:"login"}}),/Sign in again/);
+ const capped=view("laboratory","en",labReads());assert.match(capped,/at least 4/);
+});
+test("EN and FR text have the same keys, and the French differs",()=>{
+ const keys=(o,p="")=>Object.entries(o).flatMap(([k,v])=>typeof v==="object"?keys(v,p+k+"."):[p+k]);
+ const {en,fr}=diag.DIAGNOSTICS_TEXT;assert.deepEqual(keys(en).sort(),keys(fr).sort());
+ const get=(o,k)=>k.split(".").reduce((x,y)=>x[y],o);
+ // Words spelled the same in both languages.
+ const shared=new Set(["STAT","Urgent","Routine","Patient","Type","Lot","Interventions","Version","Original","{n} STAT"]);
+ const same=keys(en).filter(k=>get(en,k)===get(fr,k)&&!shared.has(get(en,k)));
+ assert.deepEqual(same,[],"untranslated: "+same.join(", "));
+});
+test("the role home shows the diagnostics home instead of the generic cards for these areas only",()=>{
+ const {RoleDashboard,useRoleDashboard}=load("apps/web/components/app-shell/RoleDashboard.tsx");
+ assert.equal(typeof useRoleDashboard,"function");
+ const state={signedIn:true,identityReady:true,user:"u",facility:"f",statuses:{M13:"available",M11:"check"}};
+ const pharmacist=renderToStaticMarkup(React.createElement(RoleDashboard,{state,lang:"en",workArea:"M13"}));
+ assert.match(pharmacist,/data-diagnostics-home="pharmacy"/);assert.doesNotMatch(pharmacist,/data-dashboard-card|data-role-dashboard/);
+ const other=renderToStaticMarkup(React.createElement(RoleDashboard,{state,lang:"en",workArea:"M01"}));
+ assert.doesNotMatch(other,/data-diagnostics-home/);assert.match(other,/data-role-dashboard/);
+ const src=readFileSync(path.join(root,"apps/web/components/app-shell/RoleDashboard.tsx"),"utf8");
+ assert.ok(src.split("\n").filter(l=>/[Dd]iagnostics/.test(l)).length<=8,"the hook stays small");
+});
+test("styles use shared tokens only: no hex colours, shadows, gradients or text under 20px; layout is responsive",()=>{
+ const css=readFileSync(path.join(root,"apps/web/components/dashboards/diagnostics/diagnostics.module.css"),"utf8");
+ assert.doesNotMatch(css,/#[0-9a-fA-F]{3,8}\b/);assert.doesNotMatch(css,/shadow|gradient/i);
+ for(const m of css.matchAll(/font-size:\s*(\d+(?:\.\d+)?)px/g))assert.ok(Number(m[1])>=20,"font-size "+m[1]);
+ assert.doesNotMatch(css,/font-size:\s*(?:0?\.\d+|1(?:\.\d+)?)r?em/);
+ assert.match(css,/@media\(max-width:600px\)/);assert.match(css,/repeat\(auto-fill,minmax\(min\(100%,300px\),1fr\)\)/);
+ assert.match(css,/:focus-visible\{outline:3px solid var\(--focus\)/);
+ const src=readFileSync(path.join(root,"apps/web/lib/dashboards/diagnostics.mjs"),"utf8")+readFileSync(path.join(root,"apps/web/components/dashboards/diagnostics/DiagnosticsDashboard.tsx"),"utf8");
+ assert.doesNotMatch(src,/XAF|FCFA|Yaound|Douala|\+237|withinDays=\d|expiry_warning_days/,"no hospital value hardcoded");
+});

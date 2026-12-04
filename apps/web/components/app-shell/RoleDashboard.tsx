@@ -8,6 +8,8 @@ import {workspaceNavigationIntent} from "../../lib/app-shell/navigation-intent";
 import {cardPhase,cardUrl,selectCards,DASHBOARD_TEXT,type CardPhase,type DashboardCard} from "../../lib/app-shell/role-dashboard.mjs";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
 import styles from "./workspace-home.module.css";
+import {DiagnosticsDashboard} from "../dashboards/diagnostics/DiagnosticsDashboard";
+import {diagnosticsRole,type DiagnosticsRole} from "../../lib/dashboards/diagnostics.mjs";
 
 type Lang="en"|"fr";
 type Loaded=CardPhase|{phase:"loading"};
@@ -44,10 +46,11 @@ export function RoleDashboardCards({cards,lang,loaded}:{cards:DashboardCard[];la
   </li>;})}</ul>;
 }
 
-export type RoleDashboardData={cards:DashboardCard[];loaded:Record<string,Loaded>;refresh:()=>void};
+export type RoleDashboardData={cards:DashboardCard[];loaded:Record<string,Loaded>;refresh:()=>void;diagnostics?:DiagnosticsRole|null;session?:string};
 /** One read per selected card; restarts when the session context (user, facility, grants) or a refresh changes. */
 export function useRoleDashboard(state:ShellState,workArea:string|undefined,enabled:boolean):RoleDashboardData{
- const cards=enabled?selectCards(state.statuses,workArea):[];
+ const diagnostics=enabled?diagnosticsRole(workArea,state.statuses):null;
+ const cards=enabled&&!diagnostics?selectCards(state.statuses,workArea):[];
  const key=[state.user,state.facility,...cards.map(c=>c.id)].join("|");
  const [loaded,setLoaded]=useState<Record<string,Loaded>>({});const [tick,setTick]=useState(0);
  useEffect(()=>{
@@ -56,11 +59,12 @@ export function useRoleDashboard(state:ShellState,workArea:string|undefined,enab
   return ()=>controller.abort();
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[key,tick]);
- return {cards,loaded,refresh:()=>setTick(n=>n+1)};
+ return {cards,loaded,refresh:()=>setTick(n=>n+1),diagnostics,session:[state.user,state.facility].join("|")};
 }
 const isAlert=(c:DashboardCard)=>!!c.urgent;
 /** Urgent actionable exceptions: shown first on the role home, above quick actions (UIUX v1.1 workforce order). */
 export function RoleAlerts({data,lang}:{data:RoleDashboardData;lang:Lang}){
+ if(data.diagnostics)return <DiagnosticsDashboard role={data.diagnostics} lang={lang} sessionKey={data.session??""}/>;
  const t=DASHBOARD_TEXT[lang],cards=data.cards.filter(isAlert);
  const shown=cards.filter(c=>c.module!=="probe"||["ready","empty"].includes(data.loaded[c.id]?.phase??""));
  const down=data.cards.filter(c=>c.module!=="probe"&&data.loaded[c.id]?.phase==="unavailable").length;
@@ -73,6 +77,7 @@ export function RoleAlerts({data,lang}:{data:RoleDashboardData;lang:Lang}){
 }
 /** Assigned work lists: after quick actions, before secondary statistics. */
 export function RoleWorklists({data,lang}:{data:RoleDashboardData;lang:Lang}){
+ if(data.diagnostics)return null;
  const t=DASHBOARD_TEXT[lang],cards=data.cards.filter(c=>!isAlert(c));
  const own=data.cards.some(c=>c.module!=="probe");
  return <section className={styles.dashboard} aria-labelledby="role-dashboard" data-role-dashboard>
