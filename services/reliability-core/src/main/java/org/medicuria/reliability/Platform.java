@@ -30,6 +30,7 @@ import org.medicuria.reliability.domain.Domain.*;
 
 /** Separate hospital-cell M40 service. It never writes clinical, identity or allergy authorities. */
 @SpringBootApplication
+@org.springframework.scheduling.annotation.EnableScheduling
 public class Platform {
  public static void main(String[] args){SpringApplication.run(Platform.class,args);}
 

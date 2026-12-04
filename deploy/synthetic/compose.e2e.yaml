@@ -93,7 +93,7 @@ services:
   # SYNTHETIC: renews operations-core's M02 roster token (m02:read, one facility) from the issuer. Writes only into its own volume.
   m37-roster-token:
     image: medicuria-synthetic/web
-    restart: "on-failure:10"
+    restart: "unless-stopped"
     user: "0:0"
     networks: [backend]
     read_only: true
@@ -164,7 +164,7 @@ services:
 
   tls-edge:
     image: medicuria-synthetic/web
-    restart: "on-failure:10"
+    restart: "unless-stopped"
     entrypoint: ["node", "/app/deploy/synthetic/e2e/tls-edge.mjs"]
     environment:
       MEDICURIA_SYNTHETIC_WEB_HOST: ${MEDICURIA_SYNTHETIC_WEB_HOST:-web-synthetic.test}
@@ -194,7 +194,7 @@ services:
   m07-nutrition-delivery:
     image: medicuria-synthetic/clinical-core
     networks: [backend]
-    restart: "on-failure:10"
+    restart: "unless-stopped"
     read_only: true
     tmpfs: ["/tmp"]
     security_opt: ["no-new-privileges:true"]
@@ -233,7 +233,7 @@ services:
     profiles: [m13-pharmacy]
     image: medicuria-synthetic/pharmacy-core
     networks: [backend]
-    restart: "on-failure:10"
+    restart: "unless-stopped"
     read_only: true
     tmpfs: ["/tmp"]
     security_opt: ["no-new-privileges:true"]

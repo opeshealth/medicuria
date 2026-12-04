@@ -2,9 +2,10 @@
 # Use deploy/synthetic/up.sh. Secrets are generated into the stack's volume at start; none are committed.
 name: medicuria-synthetic
 
-# A service refuses to start without a verified issuer, so a late issuer, database or Docker start ends the process. Docker then retries it a bounded
-# number of times. Nothing skips discovery or accepts another issuer. After the last attempt the container stays exited and readiness.sh reports it.
-x-recovery: &recovery "on-failure:10"
+# A service refuses to start without a verified issuer, so a late issuer, database or Docker start ends the process. Docker then starts it again,
+# and keeps doing so: after a crash, a Docker restart or a server reboot the stack comes back without a person. Nothing skips discovery or accepts
+# another issuer. Only a container that an operator stopped stays stopped. readiness.sh reports any service that is not healthy.
+x-recovery: &recovery "unless-stopped"
 
 x-spring: &spring
   restart: *recovery
@@ -38,6 +39,7 @@ services:
   postgres:
     image: postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
     user: postgres
+    restart: *recovery
     networks: [backend]
     command: ["postgres", "-c", "ssl=on", "-c", "ssl_cert_file=/run/medicuria/server.crt", "-c", "ssl_key_file=/run/medicuria/server.key"]
     environment:

@@ -39,6 +39,28 @@ public class BackupConfig {
    throw new IllegalStateException("backup_target_invalid");
   this.targets=List.copyOf(targets);
  }
+ /** One facility whose backups run without a person. */
+ public record AutoScope(UUID cell,UUID facility,String keyRef){}
+ /**
+  * The facilities to back up automatically: one "cell facility key-reference" line each in the secret file {@code auto-scopes}, read at use.
+  * No file means none. A malformed line stops the whole list rather than silently skipping a hospital.
+  */
+ List<AutoScope> autoScopes(){
+  if(secretsDir==null)return List.of();
+  Path f=secretsDir.resolve("auto-scopes");
+  try{
+   if(!Files.isRegularFile(f))return List.of();
+   if(Files.size(f)>65536)throw new IllegalStateException("backup_auto_scope_invalid");
+   List<AutoScope> out=new ArrayList<>();
+   for(String line:Files.readAllLines(f,StandardCharsets.UTF_8)){
+    if(line.isBlank()||line.startsWith("#"))continue;
+    String[] p=line.strip().split("\\s+");
+    if(p.length!=3||!p[2].matches(REF))throw new IllegalStateException("backup_auto_scope_invalid");
+    try{out.add(new AutoScope(UUID.fromString(p[0]),UUID.fromString(p[1]),p[2]));}catch(IllegalArgumentException e){throw new IllegalStateException("backup_auto_scope_invalid");}
+   }
+   return out;
+  }catch(IOException e){throw new IllegalStateException("backup_auto_scope_invalid");}
+ }
  public List<String> names(){return targets.stream().map(Target::name).toList();}
  Target target(String name){return targets.stream().filter(t->t.name().equals(name)).findFirst().orElseThrow(()->new Violation("backup_target_unknown"));}
  Path archive(String file){

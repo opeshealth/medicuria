@@ -25,7 +25,9 @@ public class FacilitySettings {
   SettingSpec.number("ack_minutes_sev3","Minutes to acknowledge a SEV3 incident","Minutes pour prendre en charge un incident SEV3",60,1,10080),
   SettingSpec.number("ack_minutes_sev4","Minutes to acknowledge a SEV4 incident","Minutes pour prendre en charge un incident SEV4",240,1,10080),
   SettingSpec.number("backup_retention_days","Days a full backup is kept","Jours de conservation d'une sauvegarde complète",30,1,3650),
-  SettingSpec.number("backup_full_interval_hours","Hours between full backups","Heures entre deux sauvegardes complètes",24,1,720));
+  SettingSpec.number("backup_full_interval_hours","Hours between full backups","Heures entre deux sauvegardes complètes",24,1,720),
+  SettingSpec.number("backup_auto_enabled","Automatic backups (1 = on, 0 = off)","Sauvegardes automatiques (1 = activées, 0 = désactivées)",1,0,1),
+  SettingSpec.number("backup_auto_verify","Automatic checking of each backup (1 = on, 0 = off)","Vérification automatique de chaque sauvegarde (1 = activée, 0 = désactivée)",1,0,1));
  public record Change(Object value,Long expectedVersion,String reason){}
  private final Db db;
  public FacilitySettings(Db db){this.db=db;}

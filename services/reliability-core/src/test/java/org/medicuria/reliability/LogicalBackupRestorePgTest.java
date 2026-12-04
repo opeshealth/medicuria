@@ -36,7 +36,7 @@ class LogicalBackupRestorePgTest {
  MutableClock clock;Db db;BackupService bk;LogicalBackupService lb;FacilitySettings settings;ObservabilityService obs;JdbcTemplate admin;
  final UUID cell=UUID.randomUUID(),facility=UUID.randomUUID(),otherFacility=UUID.randomUUID();
  Actor ops,verifier,approver,other,admin40;
- String freshDb,pw;
+ String freshDb,pw;BackupConfig cfg;
 
  static Actor actor(UUID c,UUID f,String...p){return new Actor(UUID.randomUUID(),c,f,Set.of(p));}
  static UUID k(){return UUID.randomUUID();}
@@ -88,7 +88,7 @@ class LogicalBackupRestorePgTest {
  }
  void build(String restoreUser)throws Exception{
   if(!restoreUser.equals(RESTORER))Files.writeString(secrets.resolve("admin-pw"),adminPassword);
-  BackupConfig cfg=new BackupConfig(archive.toString(),secrets.toString(),List.of(target(M40,"db/migration",restoreUser),target(WARD,wardMigrations.toString(),restoreUser)));
+  BackupConfig cfg=this.cfg=new BackupConfig(archive.toString(),secrets.toString(),List.of(target(M40,"db/migration",restoreUser),target(WARD,wardMigrations.toString(),restoreUser)));
   DriverManagerDataSource rds=new DriverManagerDataSource(url,RUNTIME,RUNTIME_PW);
   clock=new MutableClock();
   db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,RUNTIME);
@@ -300,5 +300,27 @@ class LogicalBackupRestorePgTest {
   clock.now=clock.now.plus(Duration.ofHours(7));
   assertEquals(Boolean.TRUE,lb.schedule(ops).get("due"));
   assertEquals("invalid_setting_value",code(()->settings.change(admin40,k(),"backup_retention_days",new FacilitySettings.Change(0,0L,"zero days is not allowed"))));
+ }
+ /** Backups are taken and checked with nobody signed in; the hospital's settings decide when, and whether at all. */
+ @Test void backupsAreTakenAndCheckedWithoutAPerson()throws Exception{
+  AutoBackup auto=new AutoBackup(db,lb,cfg);
+  assertEquals(0,auto.run(),"no facility is named for automatic backups yet");
+  Files.writeString(secrets.resolve("auto-scopes"),"# cell facility key\n"+cell+" "+facility+" k1\n");
+  assertEquals(2,auto.run(),"one backup per configured target");
+  String verified="SELECT count(*) FROM "+M40+".backups WHERE status='VERIFIED' AND recorded_by='"+AutoBackup.RECORDER+"' AND verified_by='"+AutoBackup.VERIFIER+"'";
+  assertEquals(2,admin.queryForObject(verified,Integer.class));
+  assertEquals(0,auto.run(),"not due again inside the interval");
+  clock.now=clock.now.plus(Duration.ofHours(25));
+  assertEquals(2,auto.run());
+  assertEquals(4,admin.queryForObject(verified,Integer.class));
+  settings.change(admin40,k(),"backup_auto_verify",new FacilitySettings.Change(0L,0L,"checked by hand this week"));
+  clock.now=clock.now.plus(Duration.ofHours(25));
+  assertEquals(2,auto.run());
+  assertEquals(2,admin.queryForObject("SELECT count(*) FROM "+M40+".backups WHERE status='RECORDED'",Integer.class));
+  settings.change(admin40,k(),"backup_auto_enabled",new FacilitySettings.Change(0L,0L,"storage being replaced"));
+  clock.now=clock.now.plus(Duration.ofHours(25));
+  assertEquals(0,auto.run(),"the hospital turned automatic backups off");
+  Files.writeString(secrets.resolve("auto-scopes"),"not-a-uuid "+facility+" k1\n");
+  assertThrows(IllegalStateException.class,auto::run);
  }
 }
