@@ -26,6 +26,7 @@ M24 and M26 need governed values and stay off without them. "existing" personas 
 | M08 | `medconfigmaker` | M08 M09 configuration maker | existing | see init/secrets.sh |
 | M08 | `medconfigchecker` | M08 M09 configuration checker | existing | see init/secrets.sh |
 | M09 | `marnurse` | M09 administering nurse | existing | see init/secrets.sh |
+| M10 | `wardnurse` | ward nurse (demo Nurse card: ward board, medicines, observations, own tasks and handovers; no verification or planning grants) | existing | see init/secrets.sh |
 | M09 | `marwitness` | M09 dose witness | existing | see init/secrets.sh |
 | M10 | `nurseplanner` | M10 nurse planner | existing | see init/secrets.sh |
 | M10 | `nursechecker` | M10 nursing checker | existing | see init/secrets.sh |

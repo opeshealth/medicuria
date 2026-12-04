@@ -53,6 +53,26 @@ psql -d portal_synthetic_test -v ON_ERROR_STOP=1 -q -c "INSERT INTO medicuria_po
 if [ -f /demo/medicuria-demo.json ]; then
   $CL -v tenant="$TENANT" -v facility="$FACILITY" -v approver="$APPROVER" -v labverifier="$LABVERIFIER" -f /init/seed-demo-clinical.sql
   $PSQL -v storekeeper="$STORESCLERK" -v assetofficer="$ASSETOFFICER" -f /init/seed-demo-operations.sql
+  # SYNTHETIC-DEMO inpatients: the demo baseline's admitted patients, registered under the ids init/secrets.sh put in the staff care scope, each with the
+  # same synthetic M32 authority evidence as the one synthetic patient. Admin SQL like that patient; init/seed-clinical.sh admits them through the real API.
+  if [ -f /demo/admissions.txt ]; then
+    i=0
+    while IFS="$(printf '\t')" read -r _enc _bed _ward dob lang name; do
+      pid=$(printf '%s' "$DEMO_PATIENTS" | cut -d, -f"$((i+1))"); [ -n "$pid" ] || break
+      i=$((i+1))
+      $CL -v t="$TENANT" -v f="$FACILITY" -v p="$pid" -v dob="$dob" -v lang="$lang" -v name="SYNTHETIC-DEMO $name" <<'SQL'
+INSERT INTO patient_master_index(tenant_id,patient_id,home_facility_id,identity_status) VALUES(:'t',:'p',:'f','PROVISIONAL') ON CONFLICT DO NOTHING;
+INSERT INTO patient_registration_demographics(tenant_id,patient_id,facility_id,legal_name,date_of_birth,birth_information_status,preferred_language,recorded_at)
+ SELECT :'t',:'p',:'f',:'name',:'dob','KNOWN',:'lang',now() WHERE NOT EXISTS(SELECT 1 FROM patient_registration_demographics WHERE tenant_id=:'t' AND patient_id=:'p');
+SQL
+      $PV -v c="$CELL" -v f="$FACILITY" -v p="$pid" -v a="$APPROVER" <<'SQL'
+INSERT INTO medicuria_privacy.authority_evidence(proof_id,cell_id,facility_id,subject_ref,purpose,recipient,operation,source_ref,issuer,approved_by,valid_from,valid_until,digest_sha256)
+ SELECT gen_random_uuid(),:'c',:'f',:'p','SYNTHETIC_E2E_CARE','SYNTHETIC_CARE_TEAM','READ','SYNTHETIC-SEED','SYNTHETIC-E2E',:'a',now()-interval '1 minute',now()+interval '7 days',repeat('a',64)
+ WHERE NOT EXISTS(SELECT 1 FROM medicuria_privacy.authority_evidence WHERE subject_ref=:'p' AND purpose='SYNTHETIC_E2E_CARE');
+SQL
+    done < /demo/admissions.txt
+    echo "seeded SYNTHETIC-DEMO inpatients: $i"
+  fi
   echo "seeded SYNTHETIC-DEMO: wards=$($CL -Atc "SELECT count(*) FROM ward_units WHERE ward_name LIKE 'SYNTHETIC-DEMO %'") demo_items=$(psql -d $DB -Atc "SELECT count(*) FROM medicuria_operations.items WHERE fields->>'title' LIKE 'SYNTHETIC-DEMO %'")"
 else
   echo "demo dataset not mounted: SYNTHETIC-DEMO records skipped"

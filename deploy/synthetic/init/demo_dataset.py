@@ -5,9 +5,13 @@ Run on the CI host by deploy/synthetic/e2e/up-e2e.sh, never inside a production 
 archive (the generator scripts in the archive are never executed) and writes into OUT_DIR:
   medicuria-demo.json     the v3 baseline, read by init/seed-demo.sql through psql's jsonb functions
   encounters.txt         one deterministic UUID per demo reference encounter, provisioned through the real clinical API by init/seed-clinical.sh
+  admissions.txt         the demo inpatients who are admitted now (at most MAX_ADMISSIONS): encounter UUID, bed UUID, ward UUID, date of birth,
+                         language and name, tab separated. init/seed.sh registers them and init/seed-clinical.sh admits them through the real API.
 Usage: python3 -I demo_dataset.py <zip> <out_dir>
 """
+import hashlib
 import json
+import re
 import sys
 import uuid
 import zipfile
@@ -15,6 +19,41 @@ from pathlib import Path
 
 NAMESPACE = uuid.UUID("5d0c1f8e-7a43-4c55-9b1e-53594e544845")  # fixed: the same DEMO id always maps to the same UUID (idempotent seed)
 MAX_ENCOUNTERS = 12
+MAX_ADMISSIONS = 6  # init/secrets.sh puts this many demo patient ids in the synthetic care scope
+
+
+def sql_md5_uuid(demo_id: str) -> str:
+    """The id init/seed-demo-clinical.sql gives a demo ward or bed: md5('SYNTHETIC-DEMO:'||id)::uuid."""
+    return str(uuid.UUID(hashlib.md5(("SYNTHETIC-DEMO:" + demo_id).encode()).hexdigest()))
+
+
+def admissions(records: dict) -> list:
+    """Demo inpatients admitted now, each with the in-service bed the baseline gives them, or else the next free in-service bed."""
+    patients = {p["id"]: p for p in records.get("patients", [])}
+    beds = {b["id"]: b for b in records.get("beds", []) if b.get("operational_status") == "active"}
+    admission_of = {a["encounter_id"]: a["id"] for a in records.get("admissions", []) if a.get("status") == "admitted"}
+    open_bed = {b["admission_id"]: b["bed_id"] for b in records.get("bed_assignments", []) if not b.get("ended_at")}
+    taken = set(open_bed.values())
+    free = [b for b in beds if b not in taken]
+    out, used = [], set()
+    for e in records.get("encounters", []):
+        if e.get("status") != "admitted" or e["id"] not in admission_of or e.get("patient_id") not in patients:
+            continue
+        bed = open_bed.get(admission_of[e["id"]])
+        if bed not in beds or bed in used:
+            bed = next((b for b in free if b not in used), None)
+        if bed is None:
+            continue
+        used.add(bed)
+        p = patients[e["patient_id"]]
+        name = re.sub(r"[^A-Za-z\u00c0-\u00ff' -]", "", str(p.get("name", "")))[:80].strip()
+        dob = str(p.get("date_of_birth", ""))
+        if not name or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", dob):
+            continue
+        out.append((demo_uuid(e["id"]), sql_md5_uuid(bed), sql_md5_uuid(beds[bed]["room_id"]), dob, "fr" if p.get("language") == "fr" else "en", name, e["id"]))
+        if len(out) == MAX_ADMISSIONS:
+            break
+    return out
 
 
 def demo_uuid(demo_id: str) -> str:
@@ -38,7 +77,9 @@ def main(zip_path: str, out_dir: str) -> int:
     # Scenario reference encounters first (chart navigation anchors), then baseline order, bounded so CI stays light.
     encounters = [s["reference_encounter_id"] for s in data.get("scenarios", []) if s.get("reference_encounter_id")]
     encounters += [e["id"] for e in data["baseline"]["records"]["encounters"]]
-    seen, picked = set(), []
+    # An admitted inpatient's encounter belongs to that demo patient (admissions.txt), so it is not also provisioned for the one synthetic patient.
+    admitted = admissions(data["baseline"]["records"])
+    seen, picked = {row[6] for row in admitted}, []
     for e in encounters:
         if e not in seen:
             seen.add(e)
@@ -46,7 +87,8 @@ def main(zip_path: str, out_dir: str) -> int:
         if len(picked) == MAX_ENCOUNTERS:
             break
     (out / "encounters.txt").write_text("".join(f"{demo_uuid(e)} {e}\n" for e in picked), encoding="utf-8")
-    print(f"demo dataset: baseline extracted, {len(picked)} encounters selected")
+    (out / "admissions.txt").write_text("".join("\t".join(row[:6]) + "\n" for row in admitted), encoding="utf-8", newline="\n")
+    print(f"demo dataset: baseline extracted, {len(picked)} encounters selected, {len(admitted)} admitted inpatients")
     return 0
 
 

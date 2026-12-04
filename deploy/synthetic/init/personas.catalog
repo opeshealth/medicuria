@@ -26,6 +26,7 @@ M09|marnurse|SYNTHETIC M09 administering nurse|existing|
 M09|marwitness|SYNTHETIC M09 dose witness|existing|
 M10|nurseplanner|SYNTHETIC M10 nurse planner|existing|
 M10|nursechecker|SYNTHETIC M10 nursing checker|existing|
+M10|wardnurse|SYNTHETIC ward nurse|existing|
 M11|labordering|SYNTHETIC M11 ordering clinician|existing|
 M11|labtech|SYNTHETIC M11 laboratory technician|existing|
 M11|labverifier|SYNTHETIC M11 result verifier|existing|

@@ -106,6 +106,10 @@ EOF
 
 # clinical-core: the PR #346 synthetic composition root. Synthetic roster, identifiers random per stack.
 TENANT=$(uuid); FACILITY=$(uuid); ACTOR=$(uuid); PATIENT=$(uuid); CELL=$(uuid); APPROVER=$(uuid); DECEDENT=$(uuid); ISSUER_ACTOR=$(uuid)
+# SYNTHETIC-DEMO inpatients (init/demo_dataset.py MAX_ADMISSIONS): ids for the demo baseline's admitted patients. They join the one synthetic patient in the
+# care scope of the staff personas, so the role homes and the ward board show admitted patients. Unused when the demo dataset is not mounted.
+DEMO_PATIENTS="$(uuid),$(uuid),$(uuid),$(uuid),$(uuid),$(uuid)"
+CARE_SCOPE="$PATIENT,$DEMO_PATIENTS"
 CC_PW=$(hex)
 printf 'clinical_synthetic_test medicuria_clinical_runtime %s\n' "$CC_PW" >> "$OUT/db/role_passwords"
 mkdir -p "$OUT/clinical-core"
@@ -116,7 +120,7 @@ grant.1.actor=$ACTOR
 grant.1.tenant=$TENANT
 grant.1.facility=$FACILITY
 grant.1.capabilities=encounter.provision,patient:register,patient:read,patient:update,patient:identity-review,patient:identity-proof,patient:attribute-read,patient:attribute-write,patient:search
-grant.1.patients=$PATIENT
+grant.1.patients=$CARE_SCOPE
 grant.1.facilityActive=true
 grant.1.shiftActive=true
 grant.1.revoked=false
@@ -194,7 +198,7 @@ printf '%s' "$M32_CLIENT_SECRET" > "$OUT/clinical-core/m32_client_secret"
 printf 'https://%s:%s/api/operations/auth/callback' "$WEB_HOST" "$WEB_PORT" > "$OUT/issuer/redirect_uri"
 IDENTITYADMIN=$(uuid); CREDREC=$(uuid); CREDVER=$(uuid); SCHEDULER=$(uuid); WARD=$(uuid); STORES=$(uuid); TRIAGE=$(uuid); CLINICIAN=$(uuid); WARDMGR=$(uuid); ADMITAPPROVER=$(uuid); DIRMAKER=$(uuid); DIRCHECKER=$(uuid); DIRACTIVATOR=$(uuid)
 # M07-M13 personas: one role per persona, no all-capability persona, and every maker and checker is a separate user.
-ALLERGYREC=$(uuid); ALLERGYCHK=$(uuid); PRESCRIBER=$(uuid); MEDAUTH=$(uuid); MEDCFGMAKER=$(uuid); MEDCFGCHECK=$(uuid); MARNURSE=$(uuid); MARWITNESS=$(uuid)
+ALLERGYREC=$(uuid); ALLERGYCHK=$(uuid); PRESCRIBER=$(uuid); MEDAUTH=$(uuid); MEDCFGMAKER=$(uuid); MEDCFGCHECK=$(uuid); MARNURSE=$(uuid); MARWITNESS=$(uuid); WARDNURSE=$(uuid)
 NURSEPLAN=$(uuid); NURSECHECK=$(uuid); LABORDER=$(uuid); LABTECH=$(uuid); LABVERIFIER=$(uuid); LABCFGMAKER=$(uuid); LABCFGCHECK=$(uuid)
 # Login-page demo personas: one role each, least privilege, no approval or configuration authority. PORTALACCT is the portal account of the one synthetic patient.
 BILLING=$(uuid); HRMANAGER=$(uuid); STOREKEEPER=$(uuid); FACILITIES=$(uuid); DRIVER=$(uuid); DIETITIAN=$(uuid); MORTUARY=$(uuid); ITADMIN=$(uuid); AUDITOR=$(uuid); PORTALACCT=$(uuid)
@@ -270,6 +274,7 @@ medauthorizer|SYNTHETIC M08 order authorizer|$MEDAUTH|$TENANT|$FACILITY|$CELL|$C
 medconfigmaker|SYNTHETIC M08 M09 configuration maker|$MEDCFGMAKER|$TENANT|$FACILITY|$CELL|$CLIN=
 medconfigchecker|SYNTHETIC M08 M09 configuration checker|$MEDCFGCHECK|$TENANT|$FACILITY|$CELL|$CLIN=
 marnurse|SYNTHETIC M09 administering nurse|$MARNURSE|$TENANT|$FACILITY|$CELL|$CLIN=
+wardnurse|SYNTHETIC ward nurse|$WARDNURSE|$TENANT|$FACILITY|$CELL|$CLIN=
 marwitness|SYNTHETIC M09 dose witness|$MARWITNESS|$TENANT|$FACILITY|$CELL|$CLIN=
 nurseplanner|SYNTHETIC M10 nurse planner|$NURSEPLAN|$TENANT|$FACILITY|$CELL|$CLIN=
 nursechecker|SYNTHETIC M10 nursing checker|$NURSECHECK|$TENANT|$FACILITY|$CELL|$CLIN=
@@ -361,7 +366,7 @@ grant.4.actor=$CLINICIAN
 grant.4.tenant=$TENANT
 grant.4.facility=$FACILITY
 grant.4.capabilities=patient:read,patient:view,facility:view,encounter.read,encounter.worklist,bed:read,encounter.write,note.read,note.write,observation.read,observation.write,diagnosis:read,diagnosis:record,diagnosis:correct,lab:read,lab:critical_ack,medication:read
-grant.4.patients=$PATIENT
+grant.4.patients=$CARE_SCOPE
 grant.4.facilityActive=true
 grant.4.shiftActive=true
 grant.4.revoked=false
@@ -369,7 +374,7 @@ grant.2.actor=$WARD
 grant.2.tenant=$TENANT
 grant.2.facility=$FACILITY
 grant.2.capabilities=bed:read,bed:manage,bed:assign,adt:consent:record,encounter.read,encounter.provision,encounter.worklist,patient:read,patient:view,facility:view
-grant.2.patients=$PATIENT
+grant.2.patients=$CARE_SCOPE
 grant.2.facilityActive=true
 grant.2.shiftActive=true
 grant.2.revoked=false
@@ -385,7 +390,7 @@ grant.6.actor=$ADMITAPPROVER
 grant.6.tenant=$TENANT
 grant.6.facility=$FACILITY
 grant.6.capabilities=encounter.write,encounter.read,encounter.worklist,encounter.admission.approve,patient:read,patient:view,facility:view
-grant.6.patients=$PATIENT
+grant.6.patients=$CARE_SCOPE
 grant.6.facilityActive=true
 grant.6.shiftActive=true
 grant.6.revoked=false
@@ -394,7 +399,7 @@ EOF2
 n=7
 while IFS='|' read -r who scope caps; do
   [ -n "$who" ] || continue
-  pats=; [ "$scope" = P ] && pats=$PATIENT
+  pats=; [ "$scope" = P ] && pats=$CARE_SCOPE
   {
     printf 'grant.%s.actor=%s\ngrant.%s.tenant=%s\ngrant.%s.facility=%s\n' "$n" "$who" "$n" "$TENANT" "$n" "$FACILITY"
     printf 'grant.%s.capabilities=%s,patient:read,patient:view,facility:view\ngrant.%s.patients=%s\n' "$n" "$caps" "$n" "$pats"
@@ -414,6 +419,7 @@ $MEDCFGMAKER||medication:read,medication:config:propose,medication:policy:propos
 $MEDCFGCHECK||medication:read,medication:config:approve,medication:policy:approve,safety:config:approve
 $MARNURSE|P|medication:read,medication:check,medication:administer,medication:correct,medication:dose:outcome
 $MARWITNESS|P|medication:read,medication:witness
+$WARDNURSE|P|bed:read,encounter.read,encounter.worklist,observation.read,observation.write,allergy:read,medication:read,medication:check,medication:administer,medication:dose:outcome,nursing_plan:read,nursing_task:read,nursing_task:perform,nursing_handover:read,nursing_handover:acknowledge
 $NURSEPLAN|P|nursing_plan:read,nursing_plan:write,nursing_plan:publish,nursing_task:read,nursing_task:create,nursing_task:assign,nursing_task:perform,nursing_handover:read,nursing_handover:submit,nursing_policy:read,nursing_policy:propose
 $NURSECHECK|P|nursing_plan:read,nursing_plan:review,nursing_plan:close,nursing_task:read,nursing_task:verify,nursing_task:escalate,nursing_task:cancel,nursing_handover:read,nursing_handover:acknowledge,nursing_policy:read,nursing_policy:review
 $LABORDER|P|lab:read,lab:order,lab:critical_ack
@@ -440,7 +446,7 @@ grant.$n.actor=$chart_actor
 grant.$n.tenant=$TENANT
 grant.$n.facility=$FACILITY
 grant.$n.capabilities=patient:read,patient:view,facility:view,encounter.worklist,encounter.read,encounter.write,note.read,note.write,diagnosis:read
-grant.$n.patients=$PATIENT
+grant.$n.patients=$CARE_SCOPE
 grant.$n.facilityActive=true
 grant.$n.shiftActive=true
 grant.$n.revoked=false
@@ -540,6 +546,7 @@ EOF
 printf 'TENANT=%s
 ' "$TENANT" >> "$OUT/seed/ids.env"
 printf 'SCHEDULER=%s\nSTORES=%s\nWARD=%s\nPATIENT=%s\n' "$SCHEDULER" "$STORES" "$WARD" "$PATIENT" >> "$OUT/seed/ids.env"
+printf 'DEMO_PATIENTS=%s\n' "$DEMO_PATIENTS" >> "$OUT/seed/ids.env"
 printf 'BILLING=%s\nSTOREKEEPER=%s\nFACILITIES=%s\nDRIVER=%s\nMORTUARY=%s\nPORTALACCT=%s\n' "$BILLING" "$STOREKEEPER" "$FACILITIES" "$DRIVER" "$MORTUARY" "$PORTALACCT" >> "$OUT/seed/ids.env"
 printf 'LABVERIFIER=%s\nSTORESCLERK=%s\nASSETOFFICER=%s\nNUTRIWRITER=%s\n' "$LABVERIFIER" "$STORESCLERK" "$ASSETOFFICER" "$NUTRIWRITER" >> "$OUT/seed/ids.env"
 # actor|permissions: workforce_grants the seed writes. BFF and M20 tokens are a subset of these.
@@ -581,6 +588,11 @@ TENANT=$TENANT
 FACILITY=$FACILITY
 PATIENT=$PATIENT
 KID=$KID
+DEMO_PATIENTS=$DEMO_PATIENTS
+CLINICIAN=$CLINICIAN
+WARD=$WARD
+WARDMGR=$WARDMGR
+ADMITAPPROVER=$ADMITAPPROVER
 EOF
 
 # SYNTHETIC M37 role routing (compose.e2e.yaml). The M37 seed signs in as two catalog personas (routeproposer, routeactivator): an issuer

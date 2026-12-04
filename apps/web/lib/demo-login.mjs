@@ -8,7 +8,7 @@ const role=(id,persona,home,en,fr,portal=false)=>Object.freeze({id,persona,home,
 const home=area=>"/workforce?area="+area;
 export const DEMO_ROLES=Object.freeze([
  role("doctor","clinician",home("M05"),"Doctor","Médecin"),
- role("nurse","marnurse",home("M10"),"Nurse","Infirmier ou infirmière"),
+ role("nurse","wardnurse",home("M10"),"Nurse","Infirmier ou infirmière"),
  role("patient","patient","/portal/patient","Patient","Patient",true),
  role("pharmacist","pharmacist",home("M13"),"Pharmacist","Pharmacien"),
  role("lab-technician","labtech",home("M11"),"Lab technician","Technicien de laboratoire"),

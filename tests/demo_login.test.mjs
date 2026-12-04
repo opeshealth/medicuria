@@ -72,7 +72,7 @@ test("no persona holds every capability and new personas carry no approval or co
 });
 test("the Doctor persona reads laboratory and medication work of its own patient and decides none of it",()=>{
  const grant=k=>seed.match(new RegExp("^grant\\.4\\."+k+"=(.*)$","m"))[1];
- assert.equal(grant("actor"),"$CLINICIAN");assert.equal(grant("patients"),"$PATIENT","an empty list would not be the doctor's care scope");
+ assert.equal(grant("actor"),"$CLINICIAN");assert.equal(grant("patients"),"$CARE_SCOPE","an empty list would not be the doctor's care scope");assert.ok(seed.includes('CARE_SCOPE="$PATIENT,$DEMO_PATIENTS"'),"the care scope is the synthetic patient plus the demo inpatients");
  assert.deepEqual(grant("capabilities").split(",").filter(c=>/^(lab|medication|dispense|m37)[:.]/.test(c)).sort(),["lab:critical_ack","lab:read","medication:read"]);
 });
 test("role profiles of the demo accounts: facility work, the own inbox, and a restricted denied account for each",()=>{

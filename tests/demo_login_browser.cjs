@@ -15,7 +15,7 @@ const WEB = `https://${WEB_HOST}:${WEB_PORT}`;
 const OUT = process.env.E2E_OUT || path.join(process.cwd(), "e2e-synthetic-results");
 fs.mkdirSync(OUT, { recursive: true });
 
-const ROLES = { doctor: "clinician", nurse: "marnurse", patient: "patient", pharmacist: "pharmacist", "lab-technician": "labtech", radiographer: "imagingtech", radiologist: "imagingreporter", receptionist: "registrar",
+const ROLES = { doctor: "clinician", nurse: "wardnurse", patient: "patient", pharmacist: "pharmacist", "lab-technician": "labtech", radiographer: "imagingtech", radiologist: "imagingreporter", receptionist: "registrar",
   "ward-manager": "wardmanager", accountant: "billing", "hr-manager": "hrmanager", procurement: "procurement", stores: "storekeeper", facilities: "facilities", driver: "driver",
   dietitian: "dietitian", mortuary: "mortuary", "facility-admin": "orgeditor", "facility-approver": "orgreviewer", "it-admin": "itadmin", auditor: "auditor", "programmes-coverage": "coveragemaker", "programmes-finance": "financemaker" };
 const HOME = Object.fromEntries(Object.keys(ROLES).map(r => [r, r === "patient" ? "/portal/patient" : "/workforce"]));
